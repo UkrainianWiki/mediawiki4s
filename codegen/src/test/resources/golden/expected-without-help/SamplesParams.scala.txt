@@ -8,6 +8,7 @@ import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport, WireValue}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Parameters of `query+samples` (prefix `sm`). */
 final class SamplesParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -26,8 +27,8 @@ final class SamplesParams private (private val underlying: Vector[(String, Param
 
   /** `smnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
   @varargs
-  def namespace(values: Int*): SamplesParams =
-    withParam("smnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): SamplesParams =
+    withParam("smnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `smnamespace` = `*`: every value. */
   def namespaceAll(): SamplesParams = withParam("smnamespace", ParamValue.Single("*"))

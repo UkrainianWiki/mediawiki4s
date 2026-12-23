@@ -315,7 +315,7 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
     val query = "action=query&list=allpages&apfrom=B&apnamespace=0"
     val problems = differences(
       query,
-      "wiki.pager(AllPages(AllPagesParams().namespace(1))).all",
+      "wiki.pager(AllPages(AllPagesParams().namespace(Namespace.Talk))).all",
       Map(
         "action" -> "query",
         "list" -> "allpages",

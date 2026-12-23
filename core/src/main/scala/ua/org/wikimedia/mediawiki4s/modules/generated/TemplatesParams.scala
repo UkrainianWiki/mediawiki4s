@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Returns all pages transcluded on the given pages.
   *
@@ -35,8 +36,8 @@ final class TemplatesParams private (private val underlying: Vector[(String, Par
     * `tlnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): TemplatesParams =
-    withParam("tlnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): TemplatesParams =
+    withParam("tlnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `tlnamespace` = `*`: every value. */
   def namespaceAll(): TemplatesParams = withParam("tlnamespace", ParamValue.Single("*"))

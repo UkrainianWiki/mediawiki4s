@@ -66,7 +66,10 @@ class AllRedirectsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send the params' own parameters and limit" in {
-    AllRedirects(AllRedirects.ids, AllRedirectsParams().namespace(4).limit(20)).params shouldBe
+    AllRedirects(
+      AllRedirects.ids,
+      AllRedirectsParams().namespace(Namespace.Project).limit(20)
+    ).params shouldBe
       Vector(
         "arprop" -> Multi(Seq("ids")),
         "arnamespace" -> Single("4"),
@@ -75,7 +78,10 @@ class AllRedirectsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give the redirect pages as a generator, without the selection" in {
-    AllRedirects(AllRedirects.ids, AllRedirectsParams().namespace(4)).generatorParams shouldBe
+    AllRedirects(
+      AllRedirects.ids,
+      AllRedirectsParams().namespace(Namespace.Project)
+    ).generatorParams shouldBe
       Vector(
         "generator" -> Single("allredirects"),
         "garnamespace" -> Single("4"),

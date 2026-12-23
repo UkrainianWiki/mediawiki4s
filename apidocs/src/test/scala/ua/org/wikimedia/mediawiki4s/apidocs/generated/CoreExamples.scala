@@ -9,6 +9,7 @@ import scala.annotation.nowarn
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** MediaWiki's examples of the set core, in path order: each as its module's path, its index among
   * the module's examples, its query and the code that builds its request.
@@ -273,7 +274,7 @@ object CoreExamples:
         ImportParams()
           .interwikisource("meta")
           .interwikipage("Help:ParserFunctions")
-          .namespace(100)
+          .namespace(Namespace(100))
           .fullhistory()
           .token("123ABC")
           .toRequest
@@ -523,7 +524,10 @@ object CoreExamples:
       "purge",
       1,
       "action=purge&generator=allpages&gapnamespace=0&gaplimit=10",
-      () => PurgeParams.meta.request(AllPagesParams().namespace(0).limit(10).toGeneratorParams)
+      () =>
+        PurgeParams.meta.request(
+          AllPagesParams().namespace(Namespace.Main).limit(10).toGeneratorParams
+        )
     ),
     (
       "query",
@@ -595,7 +599,7 @@ object CoreExamples:
             .list(QueryParams.List.Alldeletedrevisions)
             .toParams ++ AllDeletedRevisionsParams()
             .dir(AllDeletedRevisionsParams.Dir.Newer)
-            .namespace(0)
+            .namespace(Namespace.Main)
             .limit(50)
             .toParams
         )
@@ -1094,7 +1098,7 @@ object CoreExamples:
           QueryParams().list(QueryParams.List.Deletedrevs).toParams ++ DeletedRevsParams()
             .dir(DeletedRevsParams.Dir.Newer)
             .limit(50)
-            .namespace(1)
+            .namespace(Namespace.Talk)
             .unique()
             .toParams
         )
@@ -1402,7 +1406,7 @@ object CoreExamples:
       () =>
         QueryParams.meta.request(
           QueryParams().prop(QueryParams.Prop.Links).titles("Main Page").toParams ++ LinksParams()
-            .namespace(2, 10)
+            .namespace(Namespace.User, Namespace.Template)
             .toParams
         )
     ),
@@ -1505,7 +1509,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .prop(QueryParams.Prop.Linkshere)
-            .toParams ++ ProtectedTitlesParams().namespace(0).toGeneratorParams
+            .toParams ++ ProtectedTitlesParams().namespace(Namespace.Main).toGeneratorParams
         )
     ),
     (
@@ -1527,7 +1531,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .list(QueryParams.List.Random)
-            .toParams ++ RandomParams().namespace(0).limit(2).toParams
+            .toParams ++ RandomParams().namespace(Namespace.Main).limit(2).toParams
         )
     ),
     (
@@ -1538,7 +1542,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .prop(QueryParams.Prop.Info)
-            .toParams ++ RandomParams().namespace(0).limit(2).toGeneratorParams
+            .toParams ++ RandomParams().namespace(Namespace.Main).limit(2).toGeneratorParams
         )
     ),
     (
@@ -1550,7 +1554,7 @@ object CoreExamples:
           QueryParams()
             .list(QueryParams.List.Random)
             .param("minsize", ParamValue.Single("500"))
-            .toParams ++ RandomParams().namespace(0).limit(1).toParams
+            .toParams ++ RandomParams().namespace(Namespace.Main).limit(1).toParams
         )
     ),
     (
@@ -1805,7 +1809,7 @@ object CoreExamples:
           QueryParams()
             .prop(QueryParams.Prop.Templates)
             .titles("Main Page")
-            .toParams ++ TemplatesParams().namespace(2, 10).toParams
+            .toParams ++ TemplatesParams().namespace(Namespace.User, Namespace.Template).toParams
         )
     ),
     (
@@ -2125,7 +2129,7 @@ object CoreExamples:
         SetNotificationTimestampParams.meta.request(
           SetNotificationTimestampParams()
             .token("123ABC")
-            .toParams ++ AllPagesParams().namespace(2).toGeneratorParams
+            .toParams ++ AllPagesParams().namespace(Namespace.User).toGeneratorParams
         )
     ),
     (
@@ -2278,7 +2282,9 @@ object CoreExamples:
       "action=watch&generator=allpages&gapnamespace=0&token=123ABC",
       () =>
         WatchParams.meta.request(
-          WatchParams().token("123ABC").toParams ++ AllPagesParams().namespace(0).toGeneratorParams
+          WatchParams().token("123ABC").toParams ++ AllPagesParams()
+            .namespace(Namespace.Main)
+            .toGeneratorParams
         )
     )
   )

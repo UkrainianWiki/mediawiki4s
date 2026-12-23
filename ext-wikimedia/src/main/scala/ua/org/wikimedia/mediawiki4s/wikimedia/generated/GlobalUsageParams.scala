@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Parameters of `query+globalusage` (prefix `gu`). */
 final class GlobalUsageParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -37,8 +38,8 @@ final class GlobalUsageParams private (private val underlying: Vector[(String, P
     * `*`.
     */
   @varargs
-  def namespace(values: Int*): GlobalUsageParams =
-    withParam("gunamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): GlobalUsageParams =
+    withParam("gunamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `gunamespace` = `*`: every value. */
   def namespaceAll(): GlobalUsageParams = withParam("gunamespace", ParamValue.Single("*"))

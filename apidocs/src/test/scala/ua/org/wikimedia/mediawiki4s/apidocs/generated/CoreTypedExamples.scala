@@ -7,6 +7,7 @@ import java.time.Instant
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.modules.*
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** MediaWiki's examples of the set core that a typed binding writes, in path order: each as its
   * module's path, its index among the module's examples, its query and the typed snippet as a
@@ -342,7 +343,11 @@ object CoreTypedExamples:
       2,
       "action=query&prop=links&titles=Main%20Page&plnamespace=2|10",
       wiki =>
-        wiki.query.titles(Seq("Main Page")).prop(Links(LinksParams().namespace(2, 10))).pages.all
+        wiki.query
+          .titles(Seq("Main Page"))
+          .prop(Links(LinksParams().namespace(Namespace.User, Namespace.Template)))
+          .pages
+          .all
     ),
     (
       "query+logevents",
@@ -443,7 +448,7 @@ object CoreTypedExamples:
       wiki =>
         wiki.query
           .titles(Seq("Main Page"))
-          .prop(Templates(TemplatesParams().namespace(2, 10)))
+          .prop(Templates(TemplatesParams().namespace(Namespace.User, Namespace.Template)))
           .pages
           .all
     ),

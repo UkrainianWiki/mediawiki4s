@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Returns all redirects to the given pages.
   *
@@ -43,8 +44,8 @@ final class RedirectsParams private (private val underlying: Vector[(String, Par
     * `rdnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): RedirectsParams =
-    withParam("rdnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): RedirectsParams =
+    withParam("rdnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `rdnamespace` = `*`: every value. */
   def namespaceAll(): RedirectsParams = withParam("rdnamespace", ParamValue.Single("*"))

@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Block a user.
   *
@@ -193,8 +194,8 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
     * `namespacerestrictions`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespacerestrictions(values: Int*): BlockParams =
-    withParam("namespacerestrictions", ParamValue.Multi(values.map(_.toString)))
+  def namespacerestrictions(values: Namespace*): BlockParams =
+    withParam("namespacerestrictions", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `namespacerestrictions` = `*`: every value. */
   def namespacerestrictionsAll(): BlockParams =
@@ -207,8 +208,8 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
     * `apihighlimits`).
     */
   @varargs
-  def createpagenamespacerestrictions(values: Int*): BlockParams =
-    withParam("createpagenamespacerestrictions", ParamValue.Multi(values.map(_.toString)))
+  def createpagenamespacerestrictions(values: Namespace*): BlockParams =
+    withParam("createpagenamespacerestrictions", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `createpagenamespacerestrictions` = `*`: every value. */
   def createpagenamespacerestrictionsAll(): BlockParams =

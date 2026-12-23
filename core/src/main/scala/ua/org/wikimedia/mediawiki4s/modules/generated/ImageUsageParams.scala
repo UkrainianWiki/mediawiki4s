@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Find all pages that use the given image title.
   *
@@ -58,8 +59,8 @@ final class ImageUsageParams private (private val underlying: Vector[(String, Pa
     * `iunamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): ImageUsageParams =
-    withParam("iunamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): ImageUsageParams =
+    withParam("iunamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `iunamespace` = `*`: every value. */
   def namespaceAll(): ImageUsageParams = withParam("iunamespace", ParamValue.Single("*"))

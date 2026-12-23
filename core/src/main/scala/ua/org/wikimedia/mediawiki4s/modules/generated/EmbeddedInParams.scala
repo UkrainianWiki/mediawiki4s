@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Find all pages that embed (transclude) the given title.
   *
@@ -55,8 +56,8 @@ final class EmbeddedInParams private (private val underlying: Vector[(String, Pa
     * `einamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): EmbeddedInParams =
-    withParam("einamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): EmbeddedInParams =
+    withParam("einamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `einamespace` = `*`: every value. */
   def namespaceAll(): EmbeddedInParams = withParam("einamespace", ParamValue.Single("*"))

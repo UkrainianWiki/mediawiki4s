@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.api.Pipeline
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class SnippetSpec extends AnyFlatSpec with Matchers:
 
@@ -22,6 +23,7 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
   private val on = SnippetOptions(comments = true)
   private val ImportParamValue = "// import ua.org.wikimedia.mediawiki4s.api.ParamValue"
   private val ImportInstant = "// import java.time.Instant"
+  private val ImportNamespace = "// import ua.org.wikimedia.mediawiki4s.title.Namespace"
 
   private def query(q: String): String = Snippet.render(Query.request(q, docs).get, docs, keep)
 
@@ -144,9 +146,10 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
 
   it should "build a write that takes a generator through the action's metadata" in {
     query("action=purge&generator=allpages&gapnamespace=0") shouldBe
-      "PurgeParams.meta.request(AllPagesParams().namespace(0).toGeneratorParams)"
+      ImportNamespace + "\n" +
+      "PurgeParams.meta.request(AllPagesParams().namespace(Namespace.Main).toGeneratorParams)"
     val purge: ApiRequest =
-      PurgeParams.meta.request(AllPagesParams().namespace(0).toGeneratorParams)
+      PurgeParams.meta.request(AllPagesParams().namespace(Namespace.Main).toGeneratorParams)
     purge.write shouldBe true
     flags(purge) shouldBe flags(PurgeParams().toRequest)
     wire(purge.params) shouldBe Map("generator" -> "allpages", "gapnamespace" -> "0")
@@ -257,12 +260,43 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     Snippet.identifier("with-dash") shouldBe "`with-dash`"
   }
 
+  it should "write a core namespace as its constant and any other as Namespace(n)" in {
+    query("action=query&list=allpages&apnamespace=-2") shouldBe
+      ImportNamespace + "\n" +
+      "QueryParams.meta.request(QueryParams().list(QueryParams.List.Allpages).toParams ++ " +
+      "AllPagesParams().namespace(Namespace.Media).toParams)"
+    query("action=query&list=allpages&apnamespace=3") should
+      include("AllPagesParams().namespace(Namespace.UserTalk)")
+    query("action=query&list=allpages&apnamespace=100") should
+      include("AllPagesParams().namespace(Namespace(100))")
+    val ns: ApiRequest =
+      QueryParams.meta.request(
+        QueryParams().list(QueryParams.List.Allpages).toParams ++
+          AllPagesParams().namespace(Namespace(100)).toParams
+      )
+    wire(ns.params) shouldBe Map("list" -> "allpages", "apnamespace" -> "100")
+  }
+
+  it should "name for every core namespace a constant of Namespace that is that namespace" in {
+    (Namespace.CanonicalNames.keys.toVector :+ Namespace.Main).foreach { ns =>
+      val name = Snippet.namespaceText(ns).stripPrefix("Namespace.")
+      Namespace.getClass.getMethod(name).invoke(Namespace) shouldBe Integer.valueOf(ns.value)
+    }
+  }
+
+  it should "keep a namespace that is not a whole number as written, without the import" in {
+    val text = query("action=query&list=allpages&apnamespace=06")
+    text should include("AllPagesParams().param(\"apnamespace\", ParamValue.Single(\"06\"))")
+    text should not include ImportNamespace
+  }
+
   it should "write the values of each kind" in {
     query(
       "action=query&pageids=1|2&list=categorymembers&cmtitle=C&cmnamespace=0|-1&cmlimit=20"
     ) shouldBe
+      ImportNamespace + "\n" +
       "QueryParams.meta.request(QueryParams().pageids(1L, 2L).list(QueryParams.List.Categorymembers).toParams ++ " +
-      "CategoryMembersParams().title(\"C\").namespace(0, -1).limit(20).toParams)"
+      "CategoryMembersParams().title(\"C\").namespace(Namespace.Main, Namespace.Special).limit(20).toParams)"
     query("action=opensearch&search=x&namespace=*") shouldBe
       "OpenSearchParams(\"x\").namespaceAll().toRequest"
     query("action=undelete&title=T&timestamps=2007-07-03T22:00:45Z|2007-07-02T19:48:56Z") shouldBe

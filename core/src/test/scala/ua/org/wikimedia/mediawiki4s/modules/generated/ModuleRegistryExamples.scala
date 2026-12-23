@@ -7,6 +7,7 @@ import java.time.Instant
 import scala.annotation.nowarn
 
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** One example per module of the set core, in path order: its class built with every setter called
   * once, the wire values of its enums and its request.
@@ -42,8 +43,8 @@ object ModuleRegistryExamples:
           .watchuser()
           .partial()
           .pagerestrictions("x")
-          .namespacerestrictions(0)
-          .createpagenamespacerestrictions(0)
+          .namespacerestrictions(Namespace.Main)
+          .createpagenamespacerestrictions(Namespace.Main)
           .actionrestrictions(BlockParams.Actionrestrictions.Create)
           .token("x"))
           .toParams,
@@ -72,8 +73,8 @@ object ModuleRegistryExamples:
             .watchuser()
             .partial()
             .pagerestrictions("x")
-            .namespacerestrictions(0)
-            .createpagenamespacerestrictions(0)
+            .namespacerestrictions(Namespace.Main)
+            .createpagenamespacerestrictions(Namespace.Main)
             .actionrestrictions(BlockParams.Actionrestrictions.Create)
             .token("x"))
             .toRequest
@@ -424,7 +425,7 @@ object ModuleRegistryExamples:
       () =>
         (FeedContributionsParams("x")
           .feedformat(FeedContributionsParams.Feedformat.Atom)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .year(7L)
           .month(7L)
           .tagfilter(FeedContributionsParams.Tagfilter.MwBlank)
@@ -444,7 +445,7 @@ object ModuleRegistryExamples:
         Some(
           (FeedContributionsParams("x")
             .feedformat(FeedContributionsParams.Feedformat.Atom)
-            .namespace(0)
+            .namespace(Namespace.Main)
             .year(7L)
             .month(7L)
             .tagfilter(FeedContributionsParams.Tagfilter.MwBlank)
@@ -461,7 +462,7 @@ object ModuleRegistryExamples:
       () =>
         (FeedRecentChangesParams()
           .feedformat(FeedRecentChangesParams.Feedformat.Atom)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .invert()
           .associated()
           .days(7L)
@@ -485,7 +486,7 @@ object ModuleRegistryExamples:
         Some(
           (FeedRecentChangesParams()
             .feedformat(FeedRecentChangesParams.Feedformat.Atom)
-            .namespace(0)
+            .namespace(Namespace.Main)
             .invert()
             .associated()
             .days(7L)
@@ -600,7 +601,7 @@ object ModuleRegistryExamples:
           .interwikipage("x")
           .fullhistory()
           .templates()
-          .namespace(0)
+          .namespace(Namespace.Main)
           .assignknownusers()
           .rootpage("x")
           .token("x"))
@@ -613,7 +614,7 @@ object ModuleRegistryExamples:
           .interwikipage("x")
           .fullhistory()
           .templates()
-          .namespace(0)
+          .namespace(Namespace.Main)
           .assignknownusers()
           .rootpage("x")
           .token("x"))
@@ -633,7 +634,7 @@ object ModuleRegistryExamples:
             .interwikipage("x")
             .fullhistory()
             .templates()
-            .namespace(0)
+            .namespace(Namespace.Main)
             .assignknownusers()
             .rootpage("x")
             .token("x"))
@@ -809,7 +810,7 @@ object ModuleRegistryExamples:
       "opensearch",
       () =>
         (OpenSearchParams("x")
-          .namespace(0)
+          .namespace(Namespace.Main)
           .limit(7)
           .suggest()
           .redirects(OpenSearchParams.Redirects.Resolve)
@@ -825,7 +826,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (OpenSearchParams("x")
-            .namespace(0)
+            .namespace(Namespace.Main)
             .limit(7)
             .suggest()
             .redirects(OpenSearchParams.Redirects.Resolve)
@@ -1136,7 +1137,7 @@ object ModuleRegistryExamples:
           .difftotextpst()
           .contentformat(AllDeletedRevisionsParams.Contentformat.ApplicationJson)
           .user("x")
-          .namespace(0)
+          .namespace(Namespace.Main)
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(AllDeletedRevisionsParams.Dir.Newer)
@@ -1223,7 +1224,7 @@ object ModuleRegistryExamples:
           .prefix("x")
           .unique()
           .prop(AllLinksParams.Prop.Ids)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .limit(7)
           .dir(AllLinksParams.Dir.Ascending))
           .toParams,
@@ -1269,7 +1270,7 @@ object ModuleRegistryExamples:
           .continue("x")
           .to("x")
           .prefix("x")
-          .namespace(0)
+          .namespace(Namespace.Main)
           .filterredir(AllPagesParams.Filterredir.All)
           .filterlanglinks(AllPagesParams.Filterlanglinks.All)
           .minsize(7L)
@@ -1304,7 +1305,7 @@ object ModuleRegistryExamples:
           .prefix("x")
           .unique()
           .prop(AllRedirectsParams.Prop.Fragment)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .limit(7)
           .dir(AllRedirectsParams.Dir.Ascending))
           .toParams,
@@ -1332,7 +1333,7 @@ object ModuleRegistryExamples:
           .difftotextpst()
           .contentformat(AllRevisionsParams.Contentformat.ApplicationJson)
           .user("x")
-          .namespace(0)
+          .namespace(Namespace.Main)
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(AllRevisionsParams.Dir.Newer)
@@ -1362,7 +1363,7 @@ object ModuleRegistryExamples:
           .prefix("x")
           .unique()
           .prop(AllTransclusionsParams.Prop.Ids)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .limit(7)
           .dir(AllTransclusionsParams.Dir.Ascending))
           .toParams,
@@ -1429,7 +1430,7 @@ object ModuleRegistryExamples:
           .title("x")
           .pageid(7L)
           .continue("x")
-          .namespace(0)
+          .namespace(Namespace.Main)
           .dir(BacklinksParams.Dir.Ascending)
           .filterredir(BacklinksParams.Filterredir.All)
           .limit(7)
@@ -1501,7 +1502,7 @@ object ModuleRegistryExamples:
           .title("x")
           .pageid(7L)
           .prop(CategoryMembersParams.Prop.Ids)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .`type`(CategoryMembersParams.Type.File)
           .continue("x")
           .limit(7)
@@ -1600,7 +1601,7 @@ object ModuleRegistryExamples:
           .to("x")
           .prefix("x")
           .unique()
-          .namespace(0)
+          .namespace(Namespace.Main)
           .tag("x")
           .user("x")
           .excludeuser("x")
@@ -1636,7 +1637,7 @@ object ModuleRegistryExamples:
           .title("x")
           .pageid(7L)
           .continue("x")
-          .namespace(0)
+          .namespace(Namespace.Main)
           .dir(EmbeddedInParams.Dir.Ascending)
           .filterredir(EmbeddedInParams.Filterredir.All)
           .limit(7))
@@ -1671,7 +1672,7 @@ object ModuleRegistryExamples:
           .continue("x")
           .protocol(ExtUrlUsageParams.Protocol.Empty)
           .query("x")
-          .namespace(0)
+          .namespace(Namespace.Main)
           .limit(7)
           .expandurl())
           .toParams,
@@ -1717,7 +1718,7 @@ object ModuleRegistryExamples:
       () =>
         (FileUsageParams()
           .prop(FileUsageParams.Prop.Pageid)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .show(FileUsageParams.Show.NotRedirect)
           .limit(7)
           .continue("x"))
@@ -1773,7 +1774,7 @@ object ModuleRegistryExamples:
           .title("x")
           .pageid(7L)
           .continue("x")
-          .namespace(0)
+          .namespace(Namespace.Main)
           .dir(ImageUsageParams.Dir.Ascending)
           .filterredir(ImageUsageParams.Filterredir.All)
           .limit(7)
@@ -1909,7 +1910,7 @@ object ModuleRegistryExamples:
       "query+links",
       () =>
         (LinksParams()
-          .namespace(0)
+          .namespace(Namespace.Main)
           .limit(7)
           .continue("x")
           .titles("x")
@@ -1924,7 +1925,7 @@ object ModuleRegistryExamples:
       () =>
         (LinksHereParams()
           .prop(LinksHereParams.Prop.Pageid)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .show(LinksHereParams.Show.NotRedirect)
           .limit(7)
           .continue("x"))
@@ -1950,7 +1951,7 @@ object ModuleRegistryExamples:
           .ids(7L)
           .user("x")
           .title("x")
-          .namespace(0)
+          .namespace(Namespace.Main)
           .prefix("x")
           .tag("x")
           .limit(7)
@@ -2011,7 +2012,7 @@ object ModuleRegistryExamples:
     ),
     ParamsExample(
       "query+prefixsearch",
-      () => (PrefixSearchParams("x").namespace(0).limit(7).offset(7L)).toParams,
+      () => (PrefixSearchParams("x").namespace(Namespace.Main).limit(7).offset(7L)).toParams,
       () => Vector.empty,
       () => Vector.empty,
       () => None
@@ -2020,7 +2021,7 @@ object ModuleRegistryExamples:
       "query+protectedtitles",
       () =>
         (ProtectedTitlesParams()
-          .namespace(0)
+          .namespace(Namespace.Main)
           .level(ProtectedTitlesParams.Level.Autoconfirmed)
           .limit(7)
           .dir(ProtectedTitlesParams.Dir.Newer)
@@ -2049,7 +2050,7 @@ object ModuleRegistryExamples:
       "query+random",
       () =>
         (RandomParams()
-          .namespace(0)
+          .namespace(Namespace.Main)
           .filterredir(RandomParams.Filterredir.All)
           .minsize(7L)
           .maxsize(7L)
@@ -2073,7 +2074,7 @@ object ModuleRegistryExamples:
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(RecentChangesParams.Dir.Newer)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .user("x")
           .excludeuser("x")
           .tag("x")
@@ -2103,7 +2104,7 @@ object ModuleRegistryExamples:
       () =>
         (RedirectsParams()
           .prop(RedirectsParams.Prop.Fragment)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .show(RedirectsParams.Show.NotFragment)
           .limit(7)
           .continue("x"))
@@ -2157,7 +2158,7 @@ object ModuleRegistryExamples:
       "query+search",
       () =>
         (SearchParams("x")
-          .namespace(0)
+          .namespace(Namespace.Main)
           .limit(7)
           .offset(7L)
           .what(SearchParams.What.Nearmatch)
@@ -2221,7 +2222,7 @@ object ModuleRegistryExamples:
       "query+templates",
       () =>
         (TemplatesParams()
-          .namespace(0)
+          .namespace(Namespace.Main)
           .limit(7)
           .continue("x")
           .templates("x")
@@ -2258,7 +2259,7 @@ object ModuleRegistryExamples:
       () =>
         (TranscludedInParams()
           .prop(TranscludedInParams.Prop.Pageid)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .show(TranscludedInParams.Show.NotRedirect)
           .limit(7)
           .continue("x"))
@@ -2284,7 +2285,7 @@ object ModuleRegistryExamples:
           .userprefix("x")
           .iprange("x")
           .dir(UserContribsParams.Dir.Newer)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .prop(UserContribsParams.Prop.Comment)
           .show(UserContribsParams.Show.NotAutopatrolled)
           .tag("x")
@@ -2326,7 +2327,7 @@ object ModuleRegistryExamples:
           .allrev()
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
-          .namespace(0)
+          .namespace(Namespace.Main)
           .user("x")
           .excludeuser("x")
           .dir(WatchlistParams.Dir.Newer)
@@ -2354,7 +2355,7 @@ object ModuleRegistryExamples:
       () =>
         (WatchlistRawParams()
           .continue("x")
-          .namespace(0)
+          .namespace(Namespace.Main)
           .limit(7)
           .prop(WatchlistRawParams.Prop.Changed)
           .show(WatchlistRawParams.Show.NotChanged)

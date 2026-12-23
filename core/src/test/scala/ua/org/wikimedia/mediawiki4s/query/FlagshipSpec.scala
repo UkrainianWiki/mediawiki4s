@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import PageResult.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** A generator with info, revisions and imageinfo as one typed call, over responses shaped like
   * those of a live wiki (`flagship/`). The continuation structure was recorded from a generator
@@ -25,7 +26,7 @@ class FlagshipSpec extends AnyFlatSpec with Matchers:
   private def files(wiki: Wiki[Identity]) = wiki.query
     .generator(
       CategoryMembers(
-        CategoryMembersParams().title("Category:Example files").namespace(6).limit(55)
+        CategoryMembersParams().title("Category:Example files").namespace(Namespace.File).limit(55)
       )
     )
     .prop(Info())

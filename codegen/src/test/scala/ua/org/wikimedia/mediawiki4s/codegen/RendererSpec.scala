@@ -213,7 +213,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
       "final class SamplesParams private (",
       "def title(value: String): SamplesParams",
       "def pageid(value: Long): SamplesParams",
-      "def namespace(values: Int*): SamplesParams",
+      "def namespace(values: Namespace*): SamplesParams",
       "def namespaceAll(): SamplesParams",
       "def limit(n: Int): SamplesParams",
       "def limitMax(): SamplesParams",
@@ -301,7 +301,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     // a default argument, not the result type of `contains`
     "Boolean = (true|false)".r.findFirstIn(text) shouldBe None
     Seq(
-      "@varargs def namespace(values: Int*)",
+      "@varargs def namespace(values: Namespace*)",
       "@varargs def `type`(values: SamplesParams.Type*)",
       "@varargs def tags(values: (String | SamplesParams.Tags)*)",
       "@varargs def user(values: String*)",
@@ -835,11 +835,22 @@ class RendererSpec extends AnyFlatSpec with Matchers:
       ".contentformatSlot(\"main\", SamplesParams.ContentformatSlot.TextXWiki)",
       ".format(SamplesParams.Format.Empty)",
       ".start(Instant.parse(\"2026-01-02T03:04:05Z\"))",
-      ".namespace(0)",
+      ".namespace(Namespace.Main)",
       ".pageid(7L)"
     ).foreach(s => samples should include(s))
     samples should startWith("SamplesParams().title(\"x\")")
     Seq(".tags(", "Max", "All").foreach(s => samples should not include s)
+  }
+
+  it should "write a single-valued namespace setter taking a Namespace, and import it" in {
+    val text = flat(render(listModule("x", param(1, "ns", "namespace"))).source)
+    text should include("def ns(value: Namespace): XParams =")
+    text should include("withParam(\"xxns\", ParamValue.Single(value.value.toString))")
+    text should include("import ua.org.wikimedia.mediawiki4s.title.Namespace")
+  }
+
+  it should "not import Namespace into a class without a namespace parameter" in {
+    render(listModule("x", param(1, "name"))).source should not include "title.Namespace"
   }
 
   "doc" should "keep a one-line text on one line and fill a long one as before" in {

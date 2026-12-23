@@ -144,10 +144,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       AllRevisions(revisions).generatorParams
     ),
     form("AllRevisions.apply(Fields, AllRevisionsParams)", AllRevisionsParams.meta)(
-      AllRevisions(revisions, AllRevisionsParams().namespace(0)).request.params
+      AllRevisions(revisions, AllRevisionsParams().namespace(Namespace.Main)).request.params
     ),
     generatorForm("AllRevisions.apply(Fields, AllRevisionsParams)", AllRevisionsParams.meta)(
-      AllRevisions(revisions, AllRevisionsParams().namespace(0)).generatorParams
+      AllRevisions(revisions, AllRevisionsParams().namespace(Namespace.Main)).generatorParams
     ),
     form("AllRevisions.byUser(String, Fields)", AllRevisionsParams.meta)(
       AllRevisions.byUser("ExampleUser", revisions).request.params
@@ -201,7 +201,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Redirects.generator().generatorParams
     ),
     generatorForm("Redirects.generator(RedirectsParams)", RedirectsParams.meta)(
-      Redirects.generator(RedirectsParams().namespace(0)).generatorParams
+      Redirects.generator(RedirectsParams().namespace(Namespace.Main)).generatorParams
     ),
     generatorForm("Categories.generator()", CategoriesParams.meta)(
       Categories.generator().generatorParams
@@ -257,10 +257,12 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       LangLinks(LangLinks.url, LangLinksParams().lang("de")).params
     ),
     form("Links.apply()", LinksParams.meta)(Links().params),
-    form("Links.apply(LinksParams)", LinksParams.meta)(Links(LinksParams().namespace(0)).params),
+    form("Links.apply(LinksParams)", LinksParams.meta)(
+      Links(LinksParams().namespace(Namespace.Main)).params
+    ),
     generatorForm("Links.generator()", LinksParams.meta)(Links.generator().generatorParams),
     generatorForm("Links.generator(LinksParams)", LinksParams.meta)(
-      Links.generator(LinksParams().namespace(0)).generatorParams
+      Links.generator(LinksParams().namespace(Namespace.Main)).generatorParams
     ),
     form("LogEvents.apply()", LogEventsParams.meta)(LogEvents().request.params),
     form("LogEvents.apply(Fields)", LogEventsParams.meta)(LogEvents(LogEvents.ids).request.params),
@@ -276,10 +278,16 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       AllRedirects(AllRedirects.ids).generatorParams
     ),
     form("AllRedirects.apply(Fields, AllRedirectsParams)", AllRedirectsParams.meta)(
-      AllRedirects(AllRedirects.ids, AllRedirectsParams().namespace(4)).request.params
+      AllRedirects(
+        AllRedirects.ids,
+        AllRedirectsParams().namespace(Namespace.Project)
+      ).request.params
     ),
     generatorForm("AllRedirects.apply(Fields, AllRedirectsParams)", AllRedirectsParams.meta)(
-      AllRedirects(AllRedirects.ids, AllRedirectsParams().namespace(4)).generatorParams
+      AllRedirects(
+        AllRedirects.ids,
+        AllRedirectsParams().namespace(Namespace.Project)
+      ).generatorParams
     ),
     form("RecentChanges.apply()", RecentChangesParams.meta)(RecentChanges().request.params),
     generatorForm("RecentChanges.apply()", RecentChangesParams.meta)(
@@ -350,13 +358,13 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     ),
     form("Templates.apply()", TemplatesParams.meta)(Templates().params),
     form("Templates.apply(TemplatesParams)", TemplatesParams.meta)(
-      Templates(TemplatesParams().namespace(10)).params
+      Templates(TemplatesParams().namespace(Namespace.Template)).params
     ),
     generatorForm("Templates.generator()", TemplatesParams.meta)(
       Templates.generator().generatorParams
     ),
     generatorForm("Templates.generator(TemplatesParams)", TemplatesParams.meta)(
-      Templates.generator(TemplatesParams().namespace(10)).generatorParams
+      Templates.generator(TemplatesParams().namespace(Namespace.Template)).generatorParams
     ),
     form("UserContribs.byUser(String)", UserContribsParams.meta)(
       UserContribs.byUser("ExampleUser").request.params
@@ -448,7 +456,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     val batch = ApiResponse(ujson.Obj(), Nil, None, true)
     val links: Seq[Vector[PageLink]] = Seq(
       Links().decode(page),
-      Links(LinksParams().namespace(0)).decode(page),
+      Links(LinksParams().namespace(Namespace.Main)).decode(page),
       Templates().decode(page),
       Templates(TemplatesParams()).decode(page),
       Images().decode(page),

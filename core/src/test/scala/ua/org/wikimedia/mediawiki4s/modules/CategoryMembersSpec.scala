@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.query.QueryTestKit
@@ -57,7 +58,7 @@ class CategoryMembersSpec extends AnyFlatSpec with Matchers:
 
   it should "give its parameters a g prefix as a generator" in {
     CategoryMembers(
-      CategoryMembersParams().title("Category:Example").namespace(6).limitMax()
+      CategoryMembersParams().title("Category:Example").namespace(Namespace.File).limitMax()
     ).generatorParams.toMap shouldBe Map(
       "generator" -> Single("categorymembers"),
       "gcmtitle" -> Single("Category:Example"),
@@ -130,7 +131,7 @@ class CategoryMembersSpec extends AnyFlatSpec with Matchers:
     CategoryMembersParams()
       .title("Category:Test")
       .limit(10)
-      .namespace(0, 14)
+      .namespace(Namespace.Main, Namespace.Category)
       .`type`(CategoryMembersParams.Type.Page, CategoryMembersParams.Type.Subcat)
       .toParams shouldBe Vector(
       "cmtitle" -> Single("Category:Test"),

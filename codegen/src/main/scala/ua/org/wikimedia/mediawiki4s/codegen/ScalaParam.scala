@@ -66,28 +66,31 @@ private[codegen] final class ScalaParam(
 
   /** The type of one value, as a setter takes it. */
   private def valueType: String = (api.kind, enumeration) match
-    case (ParamKind.Integer, _)                     => "Long"
-    case (ParamKind.Namespace | ParamKind.Limit, _) => "Int"
-    case (ParamKind.Timestamp, _)                   => "Instant"
-    case (_, Some(e)) if e.open                     => s"String | $cls.${e.typeName}"
-    case (_, Some(e))                               => s"$cls.${e.typeName}"
-    case _                                          => "String"
+    case (ParamKind.Integer, _)   => "Long"
+    case (ParamKind.Namespace, _) => "Namespace"
+    case (ParamKind.Limit, _)     => "Int"
+    case (ParamKind.Timestamp, _) => "Instant"
+    case (_, Some(e)) if e.open   => s"String | $cls.${e.typeName}"
+    case (_, Some(e))             => s"$cls.${e.typeName}"
+    case _                        => "String"
 
   /** The wire text of one value `x`. */
   private def single(x: String): String = (api.kind, enumeration) match
-    case (ParamKind.Integer | ParamKind.Namespace | ParamKind.Limit, _) => s"$x.toString"
-    case (ParamKind.Timestamp, _) => s"ParamsSupport.instant($x)"
-    case (_, Some(e)) if e.open   => s"ParamsSupport.wire($x)"
-    case (_, Some(_))             => s"$x.wire"
-    case _                        => x
+    case (ParamKind.Integer | ParamKind.Limit, _) => s"$x.toString"
+    case (ParamKind.Namespace, _)                 => s"$x.value.toString"
+    case (ParamKind.Timestamp, _)                 => s"ParamsSupport.instant($x)"
+    case (_, Some(e)) if e.open                   => s"ParamsSupport.wire($x)"
+    case (_, Some(_))                             => s"$x.wire"
+    case _                                        => x
 
   /** The wire texts of the values `xs`. */
   private def multi(xs: String): String = (api.kind, enumeration) match
-    case (ParamKind.Integer | ParamKind.Namespace, _) => s"$xs.map(_.toString)"
-    case (ParamKind.Timestamp, _)                     => s"$xs.map(ParamsSupport.instant)"
-    case (_, Some(e)) if e.open                       => s"$xs.map(ParamsSupport.wire)"
-    case (_, Some(_))                                 => s"$xs.map(_.wire)"
-    case _                                            => xs
+    case (ParamKind.Integer, _)   => s"$xs.map(_.toString)"
+    case (ParamKind.Namespace, _) => s"$xs.map(_.value.toString)"
+    case (ParamKind.Timestamp, _) => s"$xs.map(ParamsSupport.instant)"
+    case (_, Some(e)) if e.open   => s"$xs.map(ParamsSupport.wire)"
+    case (_, Some(_))             => s"$xs.map(_.wire)"
+    case _                        => xs
 
   private def isMultiSetter: Boolean = api.multi && (api.kind match
     case ParamKind.Limit | ParamKind.Bool | ParamKind.Upload => false
@@ -95,6 +98,8 @@ private[codegen] final class ScalaParam(
 
   def usesInstant: Boolean = api.kind == ParamKind.Timestamp ||
     (api.kind == ParamKind.Expiry && !isArgument && !api.multi)
+
+  def usesNamespace: Boolean = api.kind == ParamKind.Namespace
 
   def usesVarargs: Boolean = !isArgument && isMultiSetter
 
@@ -319,7 +324,7 @@ private[codegen] final class ScalaParam(
 
   private def sampleValue: Option[String] = api.kind match
     case ParamKind.Integer           => Some("7L")
-    case ParamKind.Namespace         => Some("0")
+    case ParamKind.Namespace         => Some(ScalaParam.SampleNamespace)
     case ParamKind.Limit             => Some("7")
     case ParamKind.Timestamp         => Some(ScalaParam.SampleInstant)
     case ParamKind.Enumeration(_, _) =>
@@ -356,6 +361,14 @@ private[codegen] object ScalaParam:
 
   /** The `timestamp` value of an example; its file imports `java.time.Instant`. */
   val SampleInstant: String = "Instant.parse(\"2026-01-02T03:04:05Z\")"
+
+  /** The `namespace` value of an example; its file imports `NamespaceImport`. */
+  val SampleNamespace: String = "Namespace.Main"
+
+  /** The import of the type a namespace setter takes (the generator depends on no project of the
+    * build, so it names the type as text).
+    */
+  val NamespaceImport: String = "import ua.org.wikimedia.mediawiki4s.title.Namespace"
 
   /** Names the bodies of setters and of `apply` use: a template variable may not take one. */
   def bodyNames(cls: String): Set[String] = Set(

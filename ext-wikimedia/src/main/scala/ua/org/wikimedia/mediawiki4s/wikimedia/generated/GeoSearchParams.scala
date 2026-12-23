@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Parameters of `query+geosearch` (prefix `gs`). */
 final class GeoSearchParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -57,8 +58,8 @@ final class GeoSearchParams private (private val underlying: Vector[(String, Par
     * `0`.
     */
   @varargs
-  def namespace(values: Int*): GeoSearchParams =
-    withParam("gsnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): GeoSearchParams =
+    withParam("gsnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `gsnamespace` = `*`: every value. */
   def namespaceAll(): GeoSearchParams = withParam("gsnamespace", ParamValue.Single("*"))

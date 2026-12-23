@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Get a set of random pages.
   *
@@ -42,8 +43,8 @@ final class RandomParams private (private val underlying: Vector[(String, ParamV
     * `rnnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): RandomParams =
-    withParam("rnnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): RandomParams =
+    withParam("rnnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `rnnamespace` = `*`: every value. */
   def namespaceAll(): RandomParams = withParam("rnnamespace", ParamValue.Single("*"))

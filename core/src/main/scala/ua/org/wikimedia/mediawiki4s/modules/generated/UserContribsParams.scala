@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Get all edits by a user.
   *
@@ -111,8 +112,8 @@ final class UserContribsParams private (private val underlying: Vector[(String, 
     * `ucnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): UserContribsParams =
-    withParam("ucnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): UserContribsParams =
+    withParam("ucnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `ucnamespace` = `*`: every value. */
   def namespaceAll(): UserContribsParams = withParam("ucnamespace", ParamValue.Single("*"))

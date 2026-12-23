@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
 
 import java.time.Instant
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The names a generator has to get right, read from the real generated classes. */
 class GeneratedNamesSpec extends AnyFlatSpec with Matchers:
@@ -47,7 +48,7 @@ class GeneratedNamesSpec extends AnyFlatSpec with Matchers:
     CategoryMembersParams()
       .limit(10)
       .limitMax()
-      .namespace(0, 14)
+      .namespace(Namespace.Main, Namespace.Category)
       .namespaceAll()
       .toParams shouldBe Vector("cmlimit" -> Single("max"), "cmnamespace" -> Single("*"))
     RevisionsParams()

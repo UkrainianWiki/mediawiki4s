@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Returns all links from the given pages.
   *
@@ -35,8 +36,8 @@ final class LinksParams private (private val underlying: Vector[(String, ParamVa
     * `plnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): LinksParams =
-    withParam("plnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): LinksParams =
+    withParam("plnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `plnamespace` = `*`: every value. */
   def namespaceAll(): LinksParams = withParam("plnamespace", ParamValue.Single("*"))

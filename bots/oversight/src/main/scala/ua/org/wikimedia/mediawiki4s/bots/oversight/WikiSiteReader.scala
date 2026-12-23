@@ -72,7 +72,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
   /** `title` is prefixed; the namespace's name is cut off for `adrfrom` and `adrto`. */
   def deletedOf(ns: Namespace, title: String): Vector[ArchivedRev] =
     val bare = unprefixed(ns, title)
-    deleted(AllDeletedRevisionsParams().namespace(ns.value).from(bare).to(bare))
+    deleted(AllDeletedRevisionsParams().namespace(ns).from(bare).to(bare))
 
   def logsBy(name: String): Vector[Log] = logs(LogEventsParams().user(name))
 
@@ -245,7 +245,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
 
   /** The subpages of `prefix`, a prefixed title in namespace `ns`. */
   def subpages(ns: Namespace, prefix: String): Vector[PageRef] =
-    val params = AllPagesParams().namespace(ns.value).prefix(unprefixed(ns, prefix) + "/")
+    val params = AllPagesParams().namespace(ns).prefix(unprefixed(ns, prefix) + "/")
     wiki.pager(AllPages(params)).all.map(p => PageRef(p.pageId, p.ns, p.title))
 
   /** The pages that hold `query` as a phrase (quoted, its own quotes escaped), in every namespace.

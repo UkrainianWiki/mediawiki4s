@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Perform a full text search.
   *
@@ -39,8 +40,8 @@ final class SearchParams private (private val underlying: Vector[(String, ParamV
     * `0`.
     */
   @varargs
-  def namespace(values: Int*): SearchParams =
-    withParam("srnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): SearchParams =
+    withParam("srnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `srnamespace` = `*`: every value. */
   def namespaceAll(): SearchParams = withParam("srnamespace", ParamValue.Single("*"))

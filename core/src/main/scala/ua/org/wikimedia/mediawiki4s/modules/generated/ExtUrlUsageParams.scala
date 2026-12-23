@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Enumerate pages that contain a given URL.
   *
@@ -68,8 +69,8 @@ final class ExtUrlUsageParams private (private val underlying: Vector[(String, P
     * `eunamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): ExtUrlUsageParams =
-    withParam("eunamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): ExtUrlUsageParams =
+    withParam("eunamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `eunamespace` = `*`: every value. */
   def namespaceAll(): ExtUrlUsageParams = withParam("eunamespace", ParamValue.Single("*"))

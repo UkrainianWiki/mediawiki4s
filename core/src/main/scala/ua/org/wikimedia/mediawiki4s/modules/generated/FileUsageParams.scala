@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Find all pages that use the given files.
   *
@@ -43,8 +44,8 @@ final class FileUsageParams private (private val underlying: Vector[(String, Par
     * `funamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): FileUsageParams =
-    withParam("funamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): FileUsageParams =
+    withParam("funamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `funamespace` = `*`: every value. */
   def namespaceAll(): FileUsageParams = withParam("funamespace", ParamValue.Single("*"))
