@@ -47,7 +47,7 @@ Everything here is the owner's; no task, script or workflow does it.
    `.orElse(Some("{version}"))` and keep the rest of the line, so the system property
    `mediawiki4s.compat.baseline` still overrides it (the baseline is `None` until the first release,
    and then nothing is promised about that release). Run `sbt compatCheck`: it now compares all
-   thirteen artifacts (the model, `apidocs`, `dumps` and `pageviews` included) with that version, with MiMa and TASTy-MiMa
+   sixteen artifacts (the model, `apidocs`, `dumps`, `pageviews` and the three `tables` modules included) with that version, with MiMa and TASTy-MiMa
    ([compatibility.md](compatibility.md)). Then open the pull request. Do this once `{version}` is
    on Maven Central.
 6. Write the change notes. For a version that breaks compatibility they list every removed or
