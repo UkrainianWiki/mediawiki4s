@@ -1,2 +1,5 @@
-# {table}.{column}<TAB>not in production, or only in production<TAB>{reason}, sorted: where a schema file and the published
-# table differ. The order of the columns is no difference.
+# {table}.{column}<TAB>{difference}<TAB>{reason}, sorted: where a schema file and the published table differ. The difference is
+# `not in production`, `only in production` or `may be null in production` (the schema says never null, and the generated type
+# follows the schema). The order of the columns is no difference, nor is a column that only the schema lets be null.
+geo_tags.gt_lat	may be null in production	no NULL in the whole tables of ukwiki, dewiki and enwiki (December 2026, 5.8 million rows), and GeoData's Coord takes a float that is never null
+geo_tags.gt_lon	may be null in production	no NULL in the whole tables of ukwiki, dewiki and enwiki (December 2026, 5.8 million rows), and GeoData's Coord takes a float that is never null

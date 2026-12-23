@@ -156,8 +156,10 @@ if the run was made from the same old tables, its links stop there. This is not 
 
 Master and production can differ for a while. The schema files decide what is generated, and the
 hand-kept file lists each accepted difference with its reason: a column production lacks (selecting
-it gives `NoColumn`) or one only production has (reachable through the raw form). An unlisted
-difference fails the check, so a refresh needs a decision but is never blocked.
+it gives `NoColumn`) or one only production has (reachable through the raw form). A third kind is a
+column that production lets be null and the schema does not: its type stays plain, as the schema
+says, and the reason tells why no null is expected. An unlisted difference fails the check, so a
+refresh needs a decision but is never blocked.
 
 A hand-kept file beside the generator's other name files says what the schema does not. It has one
 line per column that needs one:

@@ -25,6 +25,9 @@ final case class SchemaColumn(
 /** A dump table as its schema file describes it. */
 final case class SchemaTable(name: String, comment: Option[String], columns: Vector[SchemaColumn])
 
+/** A column of a published table's `CREATE TABLE`. */
+final case class CreatedColumn(name: String, nullable: Boolean)
+
 /** Reads what [[TableCrawl]] recorded in `snapshots/tables/`. What cannot be read is a
   * `GenerationError` naming the file, and the table and column where there is one.
   */
@@ -34,7 +37,11 @@ object TableSchema:
   private[codegen] val Enumeration = "mwenum"
 
   /** A column's line of a `CREATE TABLE`; a key's line does not start with a name. */
-  private val CreatedColumn = "(?m)^  `([^`]+)` ".r
+  private val ColumnLine = "(?m)^  `([^`]+)` (.*)$".r
+
+  /** A text of a `CREATE TABLE`: a default, a comment or an enumeration's value. */
+  private val Quoted = "'(?:[^'\\\\]|\\\\.)*'"
+  private val NotNull = "NOT NULL"
 
   /** The published tables, by name, each from the one schema file that describes it. */
   def read(directory: Path): Vector[SchemaTable] =
@@ -44,7 +51,7 @@ object TableSchema:
         table <- tablesOf(file)
       yield (file.getFileName.toString, table)
     val byName = described.groupBy((_, table) => table("name").str)
-    TableCrawl.published(directory).sorted.map { name =>
+    published(directory).sorted.map { name =>
       byName.getOrElse(name, Vector.empty) match
         case Vector((file, table)) => tableOf(file, name, table)
         case Vector()              => throw GenerationError(s"no file of schemas/ describes $name")
@@ -54,19 +61,40 @@ object TableSchema:
     }
 
   /** The columns of each published table's `CREATE TABLE`, in its order. */
-  def created(directory: Path): Map[String, Vector[String]] =
-    TableCrawl
-      .published(directory)
-      .map { table =>
-        val file = s"created/$table.sql"
-        val text =
-          try Files.readString(directory.resolve(file))
-          catch case e: IOException => throw unreadable(file, e)
-        val columns = CreatedColumn.findAllMatchIn(text).map(_.group(1)).toVector
-        if columns.isEmpty then throw GenerationError(s"$file has no column")
-        table -> columns
-      }
-      .toMap
+  def created(directory: Path): Map[String, Vector[CreatedColumn]] =
+    published(directory).map(table => table -> createdColumns(directory, table)).toMap
+
+  private def createdColumns(directory: Path, table: String): Vector[CreatedColumn] =
+    val file = s"created/$table.sql"
+    val text =
+      try Files.readString(directory.resolve(file))
+      catch case e: IOException => throw unreadable(file, e)
+    val columns = ColumnLine.findAllIn(text).toVector.collect { case ColumnLine(name, definition) =>
+      CreatedColumn(name, !definition.replaceAll(Quoted, "").contains(NotNull))
+    }
+    if columns.isEmpty then throw GenerationError(s"$file has no column")
+    columns
+
+  /** Every column of the schema files as `table.column`, those of unpublished tables included. */
+  def recorded(directory: Path): Set[String] =
+    val columns =
+      for
+        file <- schemaFiles(directory)
+        table <- tablesOf(file)
+        column <- reading(s"schemas/${file.getFileName}: ${table("name").str}") {
+          table("columns").arr.toVector.map(_("name").str)
+        }
+      yield s"${table("name").str}.$column"
+    columns.toSet
+
+  /** The published tables; a list that is missing or malformed is an error, unlike for a crawl. */
+  private def published(directory: Path): Vector[String] =
+    if !Files.isRegularFile(directory.resolve(TableCrawl.PublishedFile)) then
+      throw GenerationError(s"${TableCrawl.PublishedFile} is missing")
+    try TableCrawl.published(directory)
+    catch
+      case e: CrawlError  => throw GenerationError(e.getMessage)
+      case e: IOException => throw unreadable(TableCrawl.PublishedFile, e)
 
   private def schemaFiles(directory: Path): Vector[Path] =
     try

@@ -17,7 +17,8 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       |  {"name": "el_title", "type": "binary", "options": {"notnull": false, "length": 255}},
       |  {"name": "el_type", "type": "mwenum", "comment": "", "options": {"notnull": true,
       |    "PlatformOptions": {"enum_values": ["page", "file"]}}}
-      |]}, {"name": "unpublished", "columns": [{"name": "u_key", "type": "binary"}]}]""".stripMargin
+      |]}, {"name": "page", "columns": [
+      |  {"name": "page_id", "type": "integer"}, {"name": "page_title", "type": "binary"}]}]""".stripMargin
 
   private val Created = create("el_from", "el_title", "el_type")
   private val Names = "ex_links\tExLinksTable\texlinkstable"
@@ -39,7 +40,7 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     root
 
   private def check(notes: TableNotes, root: Path): Unit =
-    notes.check(TableSchema.read(root), TableSchema.created(root))
+    notes.check(TableSchema.read(root), TableSchema.created(root), TableSchema.recorded(root))
 
   private def refusal(body: => Any): String = the[GenerationError].thrownBy(body).getMessage
 
@@ -73,8 +74,17 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   "TableSchema.created" should "give the columns of each statement in its order, without the keys" in {
-    val root = folder(Schema, create("el_title", "el_from"))
-    TableSchema.created(root) shouldBe Map("ex_links" -> Vector("el_title", "el_from"))
+    val statement = create("el_title", "el_from").replace(
+      "  PRIMARY",
+      "  `el_note` blob DEFAULT NULL COMMENT 'NOT NULL, it''s said',\n  PRIMARY"
+    )
+    TableSchema.created(folder(Schema, statement)) shouldBe Map(
+      "ex_links" -> Vector(
+        CreatedColumn("el_title", false),
+        CreatedColumn("el_from", false),
+        CreatedColumn("el_note", true)
+      )
+    )
   }
 
   it should "refuse a published table without its statement" in {
@@ -82,6 +92,26 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     Files.delete(root.resolve("created/ex_links.sql"))
     refusal(TableSchema.created(root)) should include("ex_links.sql")
     refusal(TableSchema.created(folder(Schema, "\n"))) should include("ex_links.sql")
+  }
+
+  "Both" should "refuse a published.tsv that is missing or malformed" in {
+    val missing = folder(Schema, Created)
+    Files.delete(missing.resolve("published.tsv"))
+    val malformed = folder(Schema, Created)
+    Files.writeString(malformed.resolve("published.tsv"), "ex_links\txxwiki\n")
+    for root <- Seq(missing, malformed) do
+      refusal(TableSchema.read(root)) should include("published.tsv")
+      refusal(TableSchema.created(root)) should include("published.tsv")
+  }
+
+  "TableSchema.recorded" should "give the columns of every table, unpublished ones included" in {
+    TableSchema.recorded(folder(Schema, Created)) shouldBe Set(
+      "ex_links.el_from",
+      "ex_links.el_title",
+      "ex_links.el_type",
+      "page.page_id",
+      "page.page_title"
+    )
   }
 
   "TableNotes" should "give each table's names and each column's note" in {
@@ -128,6 +158,31 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       val rest = "ex_links.el_title\t-\ttext\t-\t-"
       val notes = TableNotes.parse(Names, Vector(line, rest).sorted.mkString("\n"), "")
       refusal(check(notes, folder(Schema, Created))) should include(line.takeWhile(_ != '\t'))
+  }
+
+  it should "refuse a reference to a column no schema file has, and one of a column of text" in {
+    val mistyped = TableNotes.parse(Names, Columns.replace("page.page_id", "page.page_di"), "")
+    refusal(check(mistyped, folder(Schema, Created))) should
+      (include("table-columns.tsv") and include("ex_links.el_from") and include("page.page_di"))
+    val ofText = TableNotes.parse(Names, "ex_links.el_title\t-\ttext\tpage.page_id\t-", "")
+    refusal(check(ofText, folder(Schema, Created))) should
+      (include("table-columns.tsv") and include("ex_links.el_title"))
+  }
+
+  it should "refuse a column that only production lets be null, unless it is listed" in {
+    val nullable = Created.replace("`el_from` int(8) NOT NULL DEFAULT 0", "`el_from` int(8)")
+    val unlisted = TableNotes.parse(Names, Columns, "")
+    refusal(check(unlisted, folder(Schema, nullable))) should
+      (include("table-differences.tsv") and include("ex_links.el_from"))
+
+    val listed = TableNotes.parse(
+      Names,
+      Columns,
+      "ex_links.el_from\tmay be null in production\tno null was seen"
+    )
+    noException should be thrownBy check(listed, folder(Schema, nullable))
+    refusal(check(listed, folder(Schema, Created))) should
+      (include("table-differences.tsv") and include("ex_links.el_from"))
   }
 
   it should "refuse a difference that is not listed" in {
@@ -194,7 +249,6 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   "The hand-kept files" should "agree with the recorded tables" in {
     val root = Paths.get(getClass.getResource("/tables/published.tsv").toURI).getParent
-    val tables = TableSchema.read(root)
-    tables should not be empty
-    noException should be thrownBy TableNotes.load().check(tables, TableSchema.created(root))
+    TableSchema.read(root) should not be empty
+    noException should be thrownBy check(TableNotes.load(), root)
   }

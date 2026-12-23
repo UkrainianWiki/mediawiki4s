@@ -20,12 +20,23 @@ final case class ColumnNote(
     none: Option[String]
 )
 
-/** An accepted difference between a table's schema and the table the wikis publish.
+/** How a column of a published table may differ from its schema.
   *
-  * @param inProduction
-  *   true for a column that only the published table has, false for one that only the schema has
+  * @param text
+  *   what a line of `table-differences.tsv` calls it
   */
-final case class TableDifference(inProduction: Boolean, reason: String)
+enum DifferenceKind(val text: String):
+  /** Only the schema has the column. */
+  case Absent extends DifferenceKind("not in production")
+
+  /** Only the published table has the column. */
+  case Extra extends DifferenceKind("only in production")
+
+  /** The published table lets the column be null and the schema does not. */
+  case Nullable extends DifferenceKind("may be null in production")
+
+/** An accepted difference between a table's schema and the table the wikis publish. */
+final case class TableDifference(kind: DifferenceKind, reason: String)
 
 /** What the schema files do not say about the dump tables, kept by hand: `table-names.tsv`,
   * `table-columns.tsv` and `table-differences.tsv`.
@@ -51,11 +62,16 @@ final class TableNotes private (
     columns.getOrElse(s"$table.$column", NoNote)
 
   /** Compares the files with the recorded tables: `tables` as the schemas describe them, `created`
-    * as the wikis publish them, in any order of the columns. Whatever does not agree is told in one
+    * as the wikis publish them, in any order of the columns. A reference has to name one of the
+    * `recorded` columns ([[TableSchema.recorded]]). Whatever does not agree is told in one
     * `GenerationError`, a line for each.
     */
-  def check(tables: Vector[SchemaTable], created: Map[String, Vector[String]]): Unit =
-    val problems = nameProblems(tables) ++ columnProblems(tables) ++
+  def check(
+      tables: Vector[SchemaTable],
+      created: Map[String, Vector[CreatedColumn]],
+      recorded: Set[String]
+  ): Unit =
+    val problems = nameProblems(tables) ++ columnProblems(tables, recorded) ++
       differenceProblems(tables, created)
     if problems.nonEmpty then throw GenerationError(problems.mkString("\n"))
 
@@ -69,7 +85,10 @@ final class TableNotes private (
       names.keys.toVector.sorted.diff(published).map(t => s"$t is not a published table")
     (missing ++ unknown).map(problem => s"$NamesFile: $problem")
 
-  private def columnProblems(tables: Vector[SchemaTable]): Vector[String] =
+  private def columnProblems(
+      tables: Vector[SchemaTable],
+      recorded: Set[String]
+  ): Vector[String] =
     val all =
       for
         table <- tables
@@ -81,7 +100,12 @@ final class TableNotes private (
     val unsuited = all.flatMap { (name, kind) =>
       unsuitedNote(kind, columns.getOrElse(name, NoNote)).map(problem => s"$name $problem")
     }
-    (unknown ++ unsuited).map(problem => s"$ColumnsFile: $problem")
+    val dangling =
+      for
+        (name, note) <- columns.toVector.sortBy((name, _) => name)
+        target <- note.refers.filterNot(recorded)
+      yield s"$name refers to $target, which no schema file has"
+    (unknown ++ unsuited ++ dangling).map(problem => s"$ColumnsFile: $problem")
 
   /** What of `note` does not suit a column of the schema's type `kind`. */
   private def unsuitedNote(kind: String, note: ColumnNote): Vector[String] =
@@ -92,28 +116,43 @@ final class TableNotes private (
     val wrongNone = note.none
       .filterNot(NoneValues(_)(kind))
       .map(value => s"is $kind, where $value cannot mean none")
-    Vector(unread, wrongKind, wrongNone).flatten
+    val wrongReference = note.refers
+      .filterNot(_ => WholeNumbers(kind))
+      .map(target => s"is $kind and cannot hold the id $target")
+    Vector(unread, wrongKind, wrongNone, wrongReference).flatten
 
   private def differenceProblems(
       tables: Vector[SchemaTable],
-      created: Map[String, Vector[String]]
+      created: Map[String, Vector[CreatedColumn]]
   ): Vector[String] =
-    val found = tables.flatMap { table =>
-      val inSchema = table.columns.map(_.name)
-      val inProduction = created.getOrElse(table.name, Vector.empty)
-      inSchema.diff(inProduction).map(column => s"${table.name}.$column" -> false) ++
-        inProduction.diff(inSchema).map(column => s"${table.name}.$column" -> true)
-    }.toMap
-    val unlisted = found.toVector.sorted.collect {
-      case (column, inProduction)
-          if !differences.get(column).exists(_.inProduction == inProduction) =>
-        s"$column is ${side(inProduction)}, which no line says"
+    val found = tables
+      .flatMap(table => differencesOf(table, created.getOrElse(table.name, Vector.empty)))
+      .toMap
+    val unlisted = found.toVector.sortBy((column, _) => column).collect {
+      case (column, kind) if !differences.get(column).exists(_.kind == kind) =>
+        s"$column: '${kind.text}', which no line says"
     }
     val gone = differences.toVector.sortBy((column, _) => column).collect {
-      case (column, listed) if !found.get(column).contains(listed.inProduction) =>
-        s"$column is listed as ${side(listed.inProduction)}, which it is not"
+      case (column, listed) if !found.get(column).contains(listed.kind) =>
+        s"$column is listed with '${listed.kind.text}', which is not so"
     }
     (unlisted ++ gone).map(problem => s"$DifferencesFile: $problem")
+
+  /** How `table` differs from its published columns, by `table.column`. A column that only the
+    * schema lets be null is no difference: its values are read all the same.
+    */
+  private def differencesOf(
+      table: SchemaTable,
+      published: Vector[CreatedColumn]
+  ): Vector[(String, DifferenceKind)] =
+    val inSchema = table.columns.map(_.name)
+    val inProduction = published.map(_.name)
+    val neverNull = table.columns.filterNot(_.nullable).map(_.name).toSet
+    val nullable = published.filter(column => column.nullable && neverNull(column.name))
+    val all = inSchema.diff(inProduction).map(_ -> DifferenceKind.Absent) ++
+      inProduction.diff(inSchema).map(_ -> DifferenceKind.Extra) ++
+      nullable.map(_.name -> DifferenceKind.Nullable)
+    all.map((column, kind) => s"${table.name}.$column" -> kind)
 
 object TableNotes:
 
@@ -153,10 +192,6 @@ object TableNotes:
 
   private val ColumnPath = "[A-Za-z0-9_]+\\.[A-Za-z0-9_]+".r
   private val Job = "[a-z0-9]+table".r
-
-  private val Absent = "not in production"
-  private val Extra = "only in production"
-  private def side(inProduction: Boolean): String = if inProduction then Extra else Absent
 
   private final case class Names(className: String, job: String)
 
@@ -214,9 +249,13 @@ object TableNotes:
       column: String,
       fields: Vector[String]
   ): Either[String, TableDifference] =
-    fields match
-      case Vector(Absent, reason) if ColumnPath.matches(column) =>
-        Right(TableDifference(false, reason))
-      case Vector(Extra, reason) if ColumnPath.matches(column) =>
-        Right(TableDifference(true, reason))
-      case _ => Left(s"not a column with '$Absent' or '$Extra' and the reason")
+    val read =
+      for
+        kind <- DifferenceKind.values.find(kind => fields.headOption.contains(kind.text))
+        reason <- fields.lift(1)
+        if ColumnPath.matches(column)
+      yield TableDifference(kind, reason)
+    read.toRight {
+      val kinds = DifferenceKind.values.map(kind => s"'${kind.text}'").mkString(", ")
+      s"not a column with one of $kinds and the reason"
+    }

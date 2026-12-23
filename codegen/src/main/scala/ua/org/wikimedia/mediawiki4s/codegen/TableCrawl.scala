@@ -36,7 +36,7 @@ object TableCrawl:
   val Wikis: Vector[String] = Vector("ukwiki", "wikidatawiki", "commonswiki")
 
   private val SourcesFile = "sources.tsv"
-  private val PublishedFile = "published.tsv"
+  private[codegen] val PublishedFile = "published.tsv"
 
   private val RawFiles = uri"https://raw.githubusercontent.com"
   private val DumpsSite = uri"https://dumps.wikimedia.org"
