@@ -64,7 +64,9 @@ class EditContainerSpec extends AnyFlatSpec with Matchers:
     val base = wiki.pages.text(title).get
     other.pages.save(title, "line B", "s")
     an[EditError.Conflict] should be thrownBy
-      wiki.call(Edit(EditParams().title(title).text("line C").baserevid(base.revId).nocreate()))
+      wiki.call(
+        Edit(EditParams().title(title).text("line C").baserevid(base.revId.value).nocreate())
+      )
   }
 
   "edit" should "retry on a conflict and build on the other edit" taggedAs Container in {

@@ -42,7 +42,7 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     // The wiki reports no suppression per item: read it back as the operator.
     val fields = Revisions.ids ++ Revisions.content ++ Revisions.texthidden ++ Revisions.suppressed
     val operator = wiki.query
-      .revIds(Seq(first.toLong, second.toLong))
+      .revIds(Seq(RevisionId(first.toLong), RevisionId(second.toLong)))
       .prop(Revisions(fields))
       .pages
       .all

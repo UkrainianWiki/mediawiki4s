@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.api.ApiCall
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.PagedCall
@@ -101,7 +102,7 @@ object OracleModules:
   /** The current revision of the ordinary page: the revision a one-revision example gets (the
     * seeding records no revision's page, so it is the same for every module).
     */
-  def ordinaryCurrentRevision(seeded: Seeded): Long = ordinaryRevisions(seeded).to
+  def ordinaryCurrentRevision(seeded: Seeded): Long = ordinaryRevisions(seeded).to.value
 
   private def restrictedOf(meta: ModuleMeta): Set[String] =
     Restricted.getOrElse(meta.path, Set.empty)
@@ -419,11 +420,11 @@ object OracleModules:
       .toVector
       .sorted
       .take(ComparedRevisions) match
-      case Vector(from, to) => Sides(from, to)
+      case Vector(from, to) => Sides(RevisionId(from), RevisionId(to))
       case other            => throw IllegalStateException(s"not two ordinary revisions: $other")
 
   /** The two revisions `compare` sets side by side. */
-  private final case class Sides(from: Long, to: Long)
+  private final case class Sides(from: RevisionId, to: RevisionId)
 
   private def baselineOf(set: Seeded => (String, ParamValue)): Seeded => Option[ApiRequest] =
     seeded => Some(ApiRequest(Query, Vector(set(seeded))))
@@ -775,11 +776,11 @@ object OracleModules:
         },
         Named(TextFromForm) { (seeded, fields) =>
           val params = textSide(CompareParams().fromslots(MainSlot), From)
-          callForm(Compare(fields, params.torev(ordinaryRevisions(seeded).to)))
+          callForm(Compare(fields, params.torev(ordinaryRevisions(seeded).to.value)))
         },
         Named(TextToForm) { (seeded, fields) =>
           val params = textSide(CompareParams().toslots(MainSlot), To)
-          callForm(Compare(fields, params.fromrev(ordinaryRevisions(seeded).from)))
+          callForm(Compare(fields, params.fromrev(ordinaryRevisions(seeded).from.value)))
         }
       )
     ),

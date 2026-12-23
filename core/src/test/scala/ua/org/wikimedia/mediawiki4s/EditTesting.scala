@@ -9,7 +9,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** What the write specs share: the read of `Sandbox` that `wiki.pages` sends before a guarded edit,
   * the guarded edit itself, the two answers an edit gets most often, a count of the edits sent, the
@@ -23,7 +23,7 @@ private[mediawiki4s] object EditTesting:
   /** The read of `Sandbox`, answering its revision `rev` (page id 7) with `content`. */
   def read(rev: Long, content: String): Step =
     TestSession.readText("Sandbox")(
-      Reply.json(TestSession.pageJson("Sandbox", PageId(7), rev, T, content))
+      Reply.json(TestSession.pageJson("Sandbox", PageId(7), RevisionId(rev), T, content))
     )
 
   /** The read of `Sandbox`, answering that the page does not exist. */

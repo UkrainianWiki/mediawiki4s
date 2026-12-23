@@ -26,7 +26,7 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)
     val fields = Revisions.ids ++ Revisions.content ++ Revisions.texthidden ++ Revisions.suppressed
-    wiki.query.revIds(Seq(7002L)).prop(Revisions(fields)).pages.all match
+    wiki.query.revIds(Seq(RevisionId(7002))).prop(Revisions(fields)).pages.all match
       case Vector(Found(_, _, _, props, _)) =>
         val row = props.revisions.head
         (row.revid, row.texthidden, row.suppressed, row.content) shouldBe

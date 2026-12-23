@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.session.{ClientLogin, Credentials, SessionCo
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
@@ -407,8 +407,8 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           .toslots("main")
           .totextSlot("main", "line two")
       ).request,
-      Compare.revisions(1L, 2L).request,
-      Compare.revisions(1L, 2L, everyCompareField).request,
+      Compare.revisions(RevisionId(1), RevisionId(2)).request,
+      Compare.revisions(RevisionId(1), RevisionId(2), everyCompareField).request,
       Compare(
         everyCompareField,
         CompareParams()
@@ -517,7 +517,11 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       modules("query").head
     ) shouldBe empty
     check(
-      wiki.query.revIds(Seq(1L, 2L)).prop(Revisions(Revisions.ids)).requests(50).head,
+      wiki.query
+        .revIds(Seq(RevisionId(1), RevisionId(2)))
+        .prop(Revisions(Revisions.ids))
+        .requests(50)
+        .head,
       "query",
       "revisions"
     ) shouldBe empty

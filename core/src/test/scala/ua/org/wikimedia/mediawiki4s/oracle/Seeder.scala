@@ -271,7 +271,7 @@ final class Seeder(
   /** One saved edit's revision id. */
   private def save(wiki: Wiki[Identity], title: String, text: String): Long =
     wiki.pages.save(title, text, Summary) match
-      case EditResult.Saved(_, _, _, revId, _, _) => revId
+      case EditResult.Saved(_, _, _, revId, _, _) => revId.value
       case other => throw IllegalStateException(s"$title was not saved: $other")
 
   private def created(state: StateId, title: String, text: String): Made =

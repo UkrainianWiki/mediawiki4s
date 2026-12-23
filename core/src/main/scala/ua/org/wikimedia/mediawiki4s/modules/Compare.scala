@@ -186,15 +186,16 @@ object Compare:
   ] = diff ++ ids ++ title ++ visibility ++ archive
 
   /** Revision `from` against revision `to`, the [[default]] selection. */
-  def revisions(from: Long, to: Long): ApiCall[default.Row] = revisions(from, to, default)
+  def revisions(from: RevisionId, to: RevisionId): ApiCall[default.Row] =
+    revisions(from, to, default)
 
   /** Revision `from` against revision `to`. */
   def revisions[N <: Tuple, V <: Tuple](
-      from: Long,
-      to: Long,
+      from: RevisionId,
+      to: RevisionId,
       fields: Fields[N, V]
   ): ApiCall[RowOf[N, V]] =
-    apply(fields, CompareParams().fromrev(from).torev(to))
+    apply(fields, CompareParams().fromrev(from.value).torev(to.value))
 
   /** `params` must name both sides. */
   def apply[N <: Tuple, V <: Tuple](

@@ -9,7 +9,7 @@ import scala.util.control.NonFatal
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.api.{Batch, Pacing, Pager}
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{EditResult, UploadResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
@@ -19,13 +19,18 @@ import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult}
 final case class PageText(
     pageId: PageId,
     title: String,
-    revId: Long,
+    revId: RevisionId,
     timestamp: Instant,
     content: String
 )
 
 /** A page's current revision. */
-final case class PageRevision(pageId: PageId, title: String, revId: Long, timestamp: Instant)
+final case class PageRevision(
+    pageId: PageId,
+    title: String,
+    revId: RevisionId,
+    timestamp: Instant
+)
 
 /** Common page reads, each one query of [[Wiki.query]] with its results mapped, and the writes most
   * bots need: a whole-page `save`, a guarded read-modify-write `edit`, `addSection` and `upload`.
@@ -74,7 +79,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
           val content = rev.content.getOrElse(
             malformed(title, NoText)
           )
-          Found(id, ns, title, PageText(id, title, rev.revid.value, rev.timestamp, content), raw)
+          Found(id, ns, title, PageText(id, title, rev.revid, rev.timestamp, content), raw)
         case Known(_, title, _, _) => Missing(Some(title), None)
         case other @ (Missing(_, _) | Invalid(_, _) | Special(_) | Interwiki(_, _)) => other
       }
@@ -107,7 +112,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     mapped(wiki.query.generator(generator).prop(Revisions(fields)).pages) {
       _.collect { case Found(id, _, title, props, _) =>
         val rev = props.revisions.headOption.getOrElse(malformed(title, "it has no revision"))
-        PageRevision(id, title, rev.revid.value, rev.timestamp)
+        PageRevision(id, title, rev.revid, rev.timestamp)
       }
     }
 
@@ -285,7 +290,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
       .title(title)
       .text(text)
       .summary(summary)
-      .baserevid(page.revId)
+      .baserevid(page.revId.value)
       .starttimestamp(page.timestamp)
       .nocreate()
 
