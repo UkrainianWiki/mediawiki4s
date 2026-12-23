@@ -26,6 +26,7 @@ val PekkoVersion = "1.1.3"
 val OxVersion = "1.1.3"
 val DeclineVersion = "2.6.2"
 val CommonsCompressVersion = "1.28.0"
+val FastCsvVersion = "4.4.1"
 
 // Live-API tests (Integration) and disposable-container tests (Container) run only on request.
 lazy val integrationSettings = Seq(
@@ -49,6 +50,52 @@ lazy val model = project
     description := "Shared data model of mediawiki4s: titles, namespaces and page, revision, file and account records, without HTTP",
     libraryDependencies += "com.lihaoyi" %% "upickle" % "4.4.1"
   )
+
+// Tables: a row described once as typed columns, written as a text table, TSV, wikitext, HTML, CSV
+// or JSON and read back from CSV or TSV by its header. The base module depends on nothing; CSV and
+// JSON are modules of their own, so a tool takes FastCSV or ujson only with the format it uses.
+lazy val tablesCore = project
+  .in(file("tables/core"))
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-tables",
+    description := "Tables for mediawiki4s: typed columns written as a text table, TSV, wikitext or HTML, and read back by header",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+lazy val tablesCsv = project
+  .in(file("tables/csv"))
+  .dependsOn(tablesCore)
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-tables-csv",
+    description := "CSV for mediawiki4s tables, written and read through FastCSV",
+    libraryDependencies ++= Seq(
+      "de.siegmar" % "fastcsv" % FastCsvVersion,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+lazy val tablesJson = project
+  .in(file("tables/json"))
+  .dependsOn(tablesCore)
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-tables-json",
+    description := "JSON lines and JSON arrays for mediawiki4s tables, through ujson",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1",
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+lazy val tables = project
+  .in(file("tables"))
+  .aggregate(tablesCore, tablesCsv, tablesJson)
+  .settings(compatNotPublished, publish / skip := true)
 
 // The last released version. None until the first release; the release task sets it.
 val CompatBaseline: Option[String] = sys.props.get("mediawiki4s.compat.baseline").orElse(None)
@@ -492,6 +539,7 @@ lazy val root = project
   .in(file("."))
   .aggregate(
     model,
+    tables,
     core,
     testkit,
     integrations,
