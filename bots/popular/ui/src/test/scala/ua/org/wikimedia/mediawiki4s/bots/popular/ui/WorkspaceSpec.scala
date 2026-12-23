@@ -133,6 +133,27 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
     failing.stage shouldBe Stage.Failed("a file could not be read or written: IOException")
   }
 
+  it should "end failed on a fatal error, let it go on, and take a later count" in {
+    val failing = synchronous(Failing(StackOverflowError("deep")))
+    a[StackOverflowError] should be thrownBy failing.count(options, absent)
+    failing.stage shouldBe Stage.Failed("stopped: StackOverflowError")
+    // Not refused as running: the later count is started, and fails the same way.
+    a[StackOverflowError] should be thrownBy failing.count(options, absent)
+    failing.stage shouldBe Stage.Failed("stopped: StackOverflowError")
+  }
+
+  it should "end failed when the count cannot be started" in {
+    val unstarted = Workspace(
+      tell => Engine(FakeSources(names), tell),
+      _ => throw IllegalStateException("no thread")
+    )
+    unstarted.count(options, absent) shouldBe Left("stopped: IllegalStateException")
+    unstarted.stage shouldBe Stage.Failed("stopped: IllegalStateException")
+    val fatal = Workspace(tell => Engine(FakeSources(names), tell), _ => throw OutOfMemoryError())
+    an[OutOfMemoryError] should be thrownBy fatal.count(options, absent)
+    fatal.stage shouldBe Stage.Failed("stopped: OutOfMemoryError")
+  }
+
   it should "count again after a count has ended" in {
     val workspace = synchronous(FakeSources(names))
     workspace.count(options, absent) shouldBe Right(())

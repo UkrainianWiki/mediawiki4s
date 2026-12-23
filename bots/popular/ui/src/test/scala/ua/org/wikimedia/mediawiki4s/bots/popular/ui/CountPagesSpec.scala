@@ -107,6 +107,22 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "send a clean form beside the progress, out of band, once the form is taken" in {
+    val routes = handlers(FakeSources(suggested))
+    post(routes, form("top" -> "0"), "count").status shouldBe 422
+    val response = post(routes, form("top" -> "2"), "count")
+    response.status shouldBe 200
+    val markup = text(response)
+    val sent = element(markup, "run-form")
+    sent.getAttribute("hx-swap-oob") shouldBe "true"
+    sent.getAttribute("hx-post") shouldBe "count"
+    element(markup, "input-top").getAttribute("value") shouldBe "2"
+    element(markup, "field-top").getAttribute("class") should not include "status-error"
+    markup should not include "cdx-field__validation-message"
+    Markup.parse(markup).byId("run-message") shouldBe None
+    element(markup, "progress-fragment")
+  }
+
   it should "answer the form with a refusal in its field" in {
     val response = post(handlers(FakeSources(suggested)), form("top" -> "0"), "count")
     response.status shouldBe 422
@@ -116,6 +132,7 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     field.getAttribute("class") should include("cdx-field--status-error")
     element(markup, "input-top").getAttribute("value") shouldBe "0"
     element(markup, "run-form").getAttribute("hx-post") shouldBe "count"
+    element(markup, "run-form").hasAttribute("hx-swap-oob") shouldBe false
   }
 
   it should "put a period's refusal under the year when the period is a year" in {

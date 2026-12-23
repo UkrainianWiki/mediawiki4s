@@ -92,7 +92,7 @@ object Server:
 
   private def send(exchange: HttpExchange, response: Response): Unit =
     val headers = exchange.getResponseHeaders
-    Headers.foreach((name, value) => headers.set(name, value))
+    (Headers ++ response.headers).foreach((name, value) => headers.set(name, value))
     headers.set("Content-Type", response.contentType)
     // A length of 0 would mean a chunked body; a HEAD has none.
     if response.body.isEmpty || exchange.getRequestMethod == "HEAD" then

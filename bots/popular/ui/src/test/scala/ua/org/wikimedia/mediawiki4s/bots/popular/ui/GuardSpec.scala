@@ -56,9 +56,23 @@ class GuardSpec extends AnyFlatSpec with Matchers:
 
   it should "give the routes the path after the token" in {
     text(guard("GET", s"/$token/", own, "")) shouldBe "Get  Vector()"
-    text(guard("GET", s"/$token", own, "")) shouldBe "Get  Vector()"
     text(guard("GET", s"/$token/assets/page.css", own, "")) shouldBe
       "Get assets|page.css Vector()"
+  }
+
+  it should "send a GET of the token without its closing slash to the address with it" in {
+    // The page's addresses are relative, so they resolve under the token only after the slash.
+    val response = guard("GET", s"/$token", own, "")
+    response.status shouldBe 303
+    response.headers shouldBe Vector("Location" -> s"/$token/")
+  }
+
+  it should "answer 404 for a POST of the token without its closing slash" in {
+    guard("POST", s"/$token", own, "a=b").status shouldBe 404
+  }
+
+  it should "check the Host before sending anything elsewhere" in {
+    guard("GET", s"/$token", Some("evil.example:4321"), "").status shouldBe 421
   }
 
   it should "decode each segment of the path, with + staying a plus" in {

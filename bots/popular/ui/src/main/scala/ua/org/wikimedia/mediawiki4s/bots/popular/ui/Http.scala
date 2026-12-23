@@ -21,25 +21,36 @@ final case class Request(
   def field(name: String): Option[String] =
     fields.collectFirst { case (`name`, value) => value }
 
-/** An answer: its status, its content type and its body. */
-final case class Response(status: Int, contentType: String, body: Array[Byte])
+/** An answer: its status, its content type, its body and the headers of its own (`Location`). */
+final case class Response(
+    status: Int,
+    contentType: String,
+    body: Array[Byte],
+    headers: Vector[(String, String)]
+)
 
 object Response:
 
   private val Ok = 200
+  private val SeeOther = 303
   private val HtmlType = "text/html; charset=utf-8"
   private val TextType = "text/plain; charset=utf-8"
 
   /** Markup as an HTML answer. */
   def page(status: Int, html: Html): Response =
-    Response(status, HtmlType, html.text.getBytes(UTF_8))
+    Response(status, HtmlType, html.text.getBytes(UTF_8), Vector.empty)
 
   /** A file the pages use. */
-  def asset(contentType: String, bytes: Array[Byte]): Response = Response(Ok, contentType, bytes)
+  def asset(contentType: String, bytes: Array[Byte]): Response =
+    Response(Ok, contentType, bytes, Vector.empty)
+
+  /** Sends the browser to `location`, a path of this server: 303, so it asks again with a GET. */
+  def redirect(location: String): Response =
+    Response(SeeOther, TextType, s"see $location".getBytes(UTF_8), Vector("Location" -> location))
 
   /** A plain text saying why there is no page. */
   def refused(status: Int, text: String): Response =
-    Response(status, TextType, text.getBytes(UTF_8))
+    Response(status, TextType, text.getBytes(UTF_8), Vector.empty)
 
 /** What the UI answers once the guard has let a request through. */
 trait Routes:
@@ -58,7 +69,9 @@ final class Guard(token: String, port: Int, routes: Routes):
   private val tokenBytes = token.getBytes(UTF_8)
   private val ownHost = s"127.0.0.1:${port.toString}"
 
-  /** 404 without the token, 421 for another `Host`, 405 for another method, else the routes. */
+  /** 404 without the token, 421 for another `Host`, 405 for another method, a redirect from the
+    * token without its closing slash to the token with it, else the routes.
+    */
   def apply(method: String, rawPath: String, host: Option[String], body: String): Response =
     val answer =
       for
@@ -69,10 +82,21 @@ final class Guard(token: String, port: Int, routes: Routes):
           Response.refused(Misdirected, "this address is not the bot's")
         )
         known <- methodOf(method)
+        _ <- underToken(known, segments)
         path <- pathOf(segments)
         fields <- fieldsOf(known, body)
       yield routes(Request(known, path, host, fields))
     answer.merge
+
+  /** The token without its closing slash is no page: the pages' addresses are relative and resolve
+    * under the token only after the slash, so a GET is sent there and anything else is not found.
+    */
+  private def underToken(method: Method, segments: Vector[String]): Either[Response, Unit] =
+    if segments.nonEmpty then Right(())
+    else
+      method match
+        case Method.Get  => Left(Response.redirect(s"/$token/"))
+        case Method.Post => Left(Response.refused(NotFound, "not found"))
 
   /** The path's segments after the token, compared in constant time. */
   private def afterToken(rawPath: String): Either[Response, Vector[String]] =

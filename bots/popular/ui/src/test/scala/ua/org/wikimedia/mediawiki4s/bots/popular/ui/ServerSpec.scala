@@ -65,6 +65,16 @@ class ServerSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "send its address without the closing slash to the address with it" in {
+    serving { (server, client) =>
+      val path = server.address.getPath
+      val response = get(client, server.address.resolve(path.dropRight(1)))
+      response.statusCode shouldBe 303
+      response.headers.firstValue("Location").toScala shouldBe Some(path)
+      guarded(response)
+    }
+  }
+
   it should "answer 404 for the same address without the token" in {
     serving { (server, client) =>
       val response = get(client, server.address.resolve("/"))

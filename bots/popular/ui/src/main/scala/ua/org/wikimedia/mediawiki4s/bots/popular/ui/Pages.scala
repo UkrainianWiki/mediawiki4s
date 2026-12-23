@@ -39,6 +39,20 @@ object Pages:
       fields: Vector[(String, String)],
       refusals: Vector[(Field, String)],
       message: Option[String]
+  ): Html = formWith(fields, refusals, message, html"")
+
+  /** The form with the values `fields` hold and nothing refused, marked to replace the page's form
+    * out of band (htmx's `hx-swap-oob`, outerHTML of the element with its id): sent beside the
+    * progress of a count it started, so no earlier refusal stays on the page.
+    */
+  def taken(fields: Vector[(String, String)]): Html =
+    formWith(fields, Vector.empty, None, html""" hx-swap-oob="true"""")
+
+  private def formWith(
+      fields: Vector[(String, String)],
+      refusals: Vector[(Field, String)],
+      message: Option[String],
+      extra: Html
   ): Html =
     val byName =
       refusals.groupMap((field, _) => RunForm.fieldName(field, fields))((_, text) => text)
@@ -59,7 +73,7 @@ object Pages:
         value("all-traffic").nonEmpty
       )
     val note = message.fold(html"")(text => html"""<div id="run-message">${alert(text)}</div>""")
-    html"""<form id="run-form" class="run-form" method="post" action="count" hx-post="count" hx-target="#progress-fragment" hx-swap="outerHTML" hx-status:4xx="target:#run-form swap:outerHTML">
+    html"""<form id="run-form" class="run-form" method="post" action="count" hx-post="count" hx-target="#progress-fragment" hx-swap="outerHTML" hx-status:4xx="target:#run-form swap:outerHTML"$extra>
 ${input("wiki", RunForm.label(Field.Wiki), "text")}
 ${choice("period", "Period", Vector("year" -> "A year", RunForm.Dates -> "From a day to a day"))}
 ${input("year", "Year", "number")}

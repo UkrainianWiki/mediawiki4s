@@ -56,7 +56,7 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
       case Left(refusals) => Response.page(Unprocessable, Pages.form(fields, refusals, None))
       case Right((options, review)) =>
         workspace.count(options, review) match
-          case Right(())               => Response.page(Ok, progress)
+          case Right(())               => Response.page(Ok, html"$progress${Pages.taken(fields)}")
           case Left(Workspace.Running) =>
             Response.page(Conflict, Pages.form(fields, Vector.empty, Some(Workspace.Running)))
           case Left(why) =>

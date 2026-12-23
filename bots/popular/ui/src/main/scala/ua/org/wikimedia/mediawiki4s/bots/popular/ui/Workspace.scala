@@ -76,13 +76,13 @@ final class Workspace(engineFor: (Event => Unit) => Engine, start: (() => Unit) 
           state.set(before)
           Left(why)
         case Right(decisions) =>
+          // A count that never began says so rather than stay counting; a fatal error goes on.
           try Right(start(() => run(options, reviewPath, decisions)))
           catch
-            case NonFatal(e) =>
-              // The count never began: say so rather than stay counting.
-              val why = RunFailure.of(e).text
-              state.set(State(Stage.Failed(why), Vector.empty))
-              Left(why)
+            case NonFatal(e)      => Left(failed(e))
+            case fatal: Throwable =>
+              failed(fatal): Unit
+              throw fatal
 
   private def decisionsAt(path: Path): Either[String, Vector[Decision]] =
     val empty =
@@ -102,7 +102,17 @@ final class Workspace(engineFor: (Event => Unit) => Engine, start: (() => Unit) 
         case _: InterruptedException =>
           Thread.currentThread.interrupt()
           Stage.Failed(Workspace.Interrupted)
+        case fatal: Throwable =>
+          // The run must not stay counting for the life of the server: told, then let go on.
+          failed(fatal): Unit
+          throw fatal
     state.updateAndGet(_.copy(stage = ended)): Unit
+
+  /** Ends the run as failed with `error`'s description, the lines kept; the description. */
+  private def failed(error: Throwable): String =
+    val why = RunFailure.of(error).text
+    state.updateAndGet(_.copy(stage = Stage.Failed(why))): Unit
+    why
 
   private def tell(event: Event): Unit =
     state.updateAndGet { now =>
