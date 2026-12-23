@@ -20,9 +20,9 @@ export generated.ExtractsParams
   * sends a request per page.
   *
   * `None` (TextExtracts' `ApiQueryExtracts::execute`, master): for a page beyond the limit until
-  * the continuation brings it (in a fragment), for a page the reader may not read (with a
-  * warning), for a missing page, and for an empty extract, which the server sends for a file page
-  * and for a page whose text gives none.
+  * the continuation brings it (in a fragment), for a page the reader may not read (with a warning),
+  * for a missing page, and for an empty extract, which the server sends for a file page and for a
+  * page whose text gives none.
   * {{{
   * wiki.query.titles(Seq("Example")).prop(Extracts(ExtractsParams().intro().plaintext())).pages
   * }}}
