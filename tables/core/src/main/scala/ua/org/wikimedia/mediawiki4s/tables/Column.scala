@@ -76,8 +76,10 @@ object Column:
   private def plain[R](header: String, align: Align)(get: R => Cell): Column[R] =
     Column(header, get, align, None)
 
-/** The columns of a table, in order; no two with one header. */
-final case class Columns[R](columns: Vector[Column[R]]):
+/** The columns of a table, in order; no two with one header. Built only through the companion's
+  * `apply`, whose one parameter list lets a lambda's row type come from `Columns[R]`.
+  */
+final class Columns[R] private (val columns: Vector[Column[R]]):
   columns
     .groupBy(_.header)
     .collectFirst { case (header, same) if same.size > 1 => header }
@@ -91,5 +93,5 @@ final case class Columns[R](columns: Vector[Column[R]]):
 
 object Columns:
 
-  /** The columns given, in order. */
-  def apply[R](columns: Column[R]*): Columns[R] = Columns(columns.toVector)
+  /** The columns given, in order (`Columns(vector*)` for a `Vector`). */
+  def apply[R](columns: Column[R]*): Columns[R] = new Columns(columns.toVector)
