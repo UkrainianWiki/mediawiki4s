@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.{DecodeError, Wiki}
-import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, ParamValue}
+import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, ParamValue, Pipeline}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.modules.{
   BindingStyle,
@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleUnavailable,
   SetSnapshot
 }
-import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.query.{PageResult, PropModule}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.{
@@ -419,30 +419,80 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       include("selected twice")
   }
 
-  "merge" should "append uses and keep the first image fields and extract" in {
-    val a = GlobalUsage().decode(
-      obj(
-        """{"globalusage":[{"title":"A","wiki":"en.example.org","url":"https://en.example.org/wiki/A"}]}"""
+  // one join of a page's answers: the merged JSON, decoded once
+
+  private val JoinTitle = "File:Example.jpg"
+
+  private def joinPage(pairs: (String, ujson.Value)*): ujson.Obj = ujson.Obj.from(
+    Seq[(String, ujson.Value)]("pageid" -> 101, "ns" -> 6, "title" -> JoinTitle) ++ pairs
+  )
+
+  /** The pages of a query of `module` for one title, answered in two parts: `first` with a
+    * continuation on `continueKey`, then `second` with `batchcomplete`.
+    */
+  private def joined[Name <: String & Singleton, R, P](
+      module: PropModule[Name, R, P],
+      continueKey: String
+  )(first: ujson.Obj, second: ujson.Obj) =
+    val sent = Seq("action" -> "query", "prop" -> (module.name: String), "titles" -> JoinTitle) ++
+      module.params.map((name, value) => name -> Pipeline.encodeValue(value))
+    val started = ujson.Obj(
+      "continue" -> ujson.Obj(continueKey -> "x", "continue" -> "||"),
+      "query" -> ujson.Obj("pages" -> ujson.Arr(first))
+    )
+    val completed =
+      ujson.Obj("batchcomplete" -> true, "query" -> ujson.Obj("pages" -> ujson.Arr(second)))
+    val backend = ScriptedBackend.sync(
+      Step.api(sent*)(Reply.json(ujson.write(started))),
+      Step.api(sent ++ Seq(continueKey -> "x", "continue" -> "||")*)(
+        Reply.json(ujson.write(completed))
       )
     )
-    val b = GlobalUsage().decode(
-      obj(
-        """{"globalusage":[{"title":"B","wiki":"uk.example.org","url":"https://uk.example.org/wiki/B"}]}"""
-      )
+    val pages = wiki(backend).query.titles(Seq(JoinTitle)).prop(module).pages.all
+    backend.assertExhausted()
+    pages
+
+  private def use(title: String): ujson.Obj =
+    ujson.Obj("title" -> title, "wiki" -> "en.example.org", "url" -> "")
+
+  "GlobalUsage" should "join two answers of one page into one row" in {
+    val pages = joined(GlobalUsage(), "gucontinue")(
+      joinPage("globalusage" -> ujson.Arr(use("A"))),
+      joinPage("globalusage" -> ujson.Arr(use("B"), use("C")))
     )
-    GlobalUsage().merge(a, b).map(_.title) shouldBe Vector("A", "B")
-    val images = PageImages(everyImage)
-    val src = ImageSource("https://upload.example.org/A.jpg", Some(800), Some(600))
-    val first = images.decode(obj("""{"pageimage":"A.jpg"}"""))
-    val second = images.decode(
-      obj(
-        """{"pageimage":"B.jpg","original":{"source":"https://upload.example.org/A.jpg","width":800,"height":600}}"""
-      )
+    pages match
+      case Vector(PageResult.Found(_, _, _, p, _)) =>
+        p.globalusage.map(_.title) shouldBe Vector("A", "B", "C")
+      case other => fail(s"not one found page: $other")
+  }
+
+  "PageImages" should "join two answers of one page into one row" in {
+    val original = ujson.Obj(
+      "source" -> "https://upload.example.org/A.jpg",
+      "width" -> 800,
+      "height" -> 600
     )
-    val merged = images.merge(first, second)
-    (merged.pageimage, merged.thumbnail, merged.original) shouldBe (Some("A.jpg"), None, Some(src))
-    Extracts().merge(None, Some("x")) shouldBe Some("x")
-    Extracts().merge(Some("y"), Some("x")) shouldBe Some("y")
+    val pages = joined(PageImages(everyImage), "picontinue")(
+      joinPage("pageimage" -> "A.jpg", "original" -> original),
+      joinPage()
+    )
+    pages match
+      case Vector(PageResult.Found(_, _, _, p, _)) =>
+        (p.pageimages.pageimage, p.pageimages.thumbnail, p.pageimages.original) shouldBe
+          (
+            Some("A.jpg"),
+            None,
+            Some(ImageSource("https://upload.example.org/A.jpg", Some(800), Some(600)))
+          )
+      case other => fail(s"not one found page: $other")
+  }
+
+  "Extracts" should "join two answers of one page into one row" in {
+    val pages =
+      joined(Extracts(), "excontinue")(joinPage("extract" -> "Example extract."), joinPage())
+    pages match
+      case Vector(PageResult.Found(_, _, _, p, _)) => p.extracts shouldBe Some("Example extract.")
+      case other                                   => fail(s"not one found page: $other")
   }
 
   // AbuseLog

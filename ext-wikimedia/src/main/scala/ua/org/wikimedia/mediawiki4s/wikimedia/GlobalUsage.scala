@@ -61,22 +61,24 @@ object GlobalUsage:
   ] =
     page ++ url
 
-  def apply(): PropModule["globalusage", Vector[default.Row]] = module(default, GlobalUsageParams())
+  def apply(): PropModule["globalusage", Vector[default.Row], Vector[default.Row]] =
+    module(default, GlobalUsageParams())
 
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V]
-  ): PropModule["globalusage", Vector[RowOf[N, V]]] = module(fields, GlobalUsageParams())
+  ): PropModule["globalusage", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] =
+    module(fields, GlobalUsageParams())
 
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: GlobalUsageParams
-  ): PropModule["globalusage", Vector[RowOf[N, V]]] = module(fields, params)
+  ): PropModule["globalusage", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] = module(fields, params)
 
   /** `gulimit=max` unless `params` set a limit; `guprop` from the selection. */
   private def module[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: GlobalUsageParams
-  ): PropModule["globalusage", Vector[RowOf[N, V]]] =
+  ): PropModule["globalusage", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] =
     val meta = GlobalUsageParams.meta
     SelectedRows(
       "globalusage",

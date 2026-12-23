@@ -19,9 +19,9 @@ export generated.PageImagesParams
 /** Response tier: selected.
   *
   * The image that represents a page, read from the page object itself, so a page's row is
-  * `(pageimages: row)`; a page the server sends in two fragments joins them field by field. For a
-  * file page the image is the file. `limit` defaults to `max` (50, or 100 with `apihighlimits`);
-  * the query engine follows the continuation for the pages beyond it.
+  * `(pageimages: row)`, read from the page's answers joined. For a file page the image is the file.
+  * `limit` defaults to `max` (50, or 100 with `apihighlimits`); the query engine follows the
+  * continuation for the pages beyond it.
   *
   * Every field is an `Option`: PageImages' `ApiQueryPageImages::execute` (master) sends nothing for
   * a page without a page image, and `setResultValues` sends `thumbnail` and `original` only when
@@ -58,15 +58,18 @@ object PageImages:
     Option[ImageSource] *: Option[String] *: EmptyTuple
   ] = thumbnail ++ name
 
-  def apply(): PropModule["pageimages", default.Row] = Prop(default, PageImagesParams())
+  def apply(): PropModule["pageimages", default.Row, default.Row] =
+    Prop(default, PageImagesParams())
 
-  def apply[N <: Tuple, V <: Tuple](fields: Fields[N, V]): PropModule["pageimages", RowOf[N, V]] =
+  def apply[N <: Tuple, V <: Tuple](
+      fields: Fields[N, V]
+  ): PropModule["pageimages", RowOf[N, V], RowOf[N, V]] =
     Prop(fields, PageImagesParams())
 
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: PageImagesParams
-  ): PropModule["pageimages", RowOf[N, V]] = Prop(fields, params)
+  ): PropModule["pageimages", RowOf[N, V], RowOf[N, V]] = Prop(fields, params)
 
   /** The image under its key: `None` for one whose `source` is null (no address); a size of 0 is
     * `None` ([[ImageSource]]).
@@ -84,7 +87,7 @@ object PageImages:
 
   /** `pilimit=max` unless `params` set a limit; `piprop` from the selection. */
   private final class Prop[N <: Tuple, V <: Tuple](fields: Fields[N, V], options: PageImagesParams)
-      extends PropModule["pageimages", RowOf[N, V]]:
+      extends PropModule["pageimages", RowOf[N, V], RowOf[N, V]]:
     def name: "pageimages" = "pageimages"
 
     def params: Vector[(String, ParamValue)] =
@@ -93,5 +96,5 @@ object PageImages:
 
     def decode(page: ujson.Obj): RowOf[N, V] = fields.decode(page)
 
-    def merge(earlier: RowOf[N, V], later: RowOf[N, V]): RowOf[N, V] =
-      fields.merge(earlier, later)
+    /** A field's absence means a page without that image, in a slice too. */
+    def decodeSlice(page: ujson.Obj): RowOf[N, V] = decode(page)

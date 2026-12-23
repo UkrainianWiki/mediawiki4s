@@ -29,14 +29,17 @@ export generated.ExtractsParams
   */
 object Extracts:
 
-  def apply(): PropModule["extracts", Option[String]] = Prop(ExtractsParams())
+  def apply(): PropModule["extracts", Option[String], Option[String]] = Prop(ExtractsParams())
 
-  def apply(params: ExtractsParams): PropModule["extracts", Option[String]] = Prop(params)
+  def apply(params: ExtractsParams): PropModule["extracts", Option[String], Option[String]] = Prop(
+    params
+  )
 
   private val extract = optionalText("extract", Gate.Always, "extract")
 
   /** `exlimit=max` unless `params` set a limit. */
-  private final class Prop(options: ExtractsParams) extends PropModule["extracts", Option[String]]:
+  private final class Prop(options: ExtractsParams)
+      extends PropModule["extracts", Option[String], Option[String]]:
     def name: "extracts" = "extracts"
 
     def params: Vector[(String, ParamValue)] =
@@ -45,5 +48,5 @@ object Extracts:
 
     def decode(page: ujson.Obj): Option[String] = extract.decode(page).extract
 
-    def merge(earlier: Option[String], later: Option[String]): Option[String] =
-      earlier.orElse(later)
+    /** An absent extract reads as `None`, in a slice too. */
+    def decodeSlice(page: ujson.Obj): Option[String] = decode(page)
