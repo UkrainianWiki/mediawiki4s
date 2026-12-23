@@ -495,6 +495,22 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       case other                                   => fail(s"not one found page: $other")
   }
 
+  it should "read the extract a later answer carries" in {
+    // A page beyond `exlimit` comes without its extract in the first answer; the continuation
+    // brings it, and the found page's row is read from both answers merged.
+    val pages =
+      joined(Extracts(), "excontinue")(joinPage(), joinPage("extract" -> "Example extract."))
+    pages shouldBe Vector(
+      PageResult.Found(
+        PageId(101),
+        6,
+        JoinTitle,
+        (extracts = Some("Example extract.")),
+        joinPage("extract" -> "Example extract.")
+      )
+    )
+  }
+
   // AbuseLog
 
   private def abuselog(pairs: (String, String)*)(reply: Reply) =
