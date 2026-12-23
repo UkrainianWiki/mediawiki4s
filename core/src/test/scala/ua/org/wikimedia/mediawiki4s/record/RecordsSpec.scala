@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{ImageInfo, Info, Revisions}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.record.Contributor.from
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 
 class RecordsSpec extends AnyFlatSpec with Matchers:
 
@@ -182,7 +182,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
   "Info.toRecord" should "convert an info row" in {
     Info.toRecord(
       PageId(7),
-      4,
+      Namespace.Project,
       "Project:Example page",
       Info.default.decode(
         ujson
@@ -194,7 +194,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
       )
     ) shouldBe PageRecord(
       PageId(7),
-      Title(4, "Example page"),
+      Title(Namespace.Project, "Example page"),
       Some(false),
       None,
       Some(RevisionId(501)),
@@ -208,8 +208,8 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
     val row = fileVersion(
       s"""{"timestamp":"2026-01-02T03:04:05Z","user":"ExampleUploader","userid":1002,"comment":"upload","size":2048,"width":640,"height":480,"sha1":"$hex","mime":"image/png","url":"https://example.org/Example.png"}"""
     )
-    ImageInfo.toRecord(Title(6, "Example.png"), row) shouldBe FileVersionRecord(
-      Title(6, "Example.png"),
+    ImageInfo.toRecord(Title(Namespace.File, "Example.png"), row) shouldBe FileVersionRecord(
+      Title(Namespace.File, "Example.png"),
       Some(ts),
       Some(Contributor.Named(UserId(1002), "ExampleUploader")),
       Some("upload"),
@@ -226,7 +226,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
 
   it should "report a hidden file version" in {
     val record = ImageInfo.toRecord(
-      Title(6, "Example.png"),
+      Title(Namespace.File, "Example.png"),
       fileVersion(
         """{"timestamp":"2026-01-02T03:04:05Z","user":"ExampleUploader","userid":1002,"size":2048,"width":640,"height":480,"filehidden":true}"""
       )
@@ -238,7 +238,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
 
   it should "tell an IP upload and an unregistered uploader apart" in {
     def contributor(json: String) =
-      ImageInfo.toRecord(Title(6, "Example.png"), fileVersion(json)).contributor
+      ImageInfo.toRecord(Title(Namespace.File, "Example.png"), fileVersion(json)).contributor
     contributor("""{"user":"192.0.2.1","userid":0,"anon":true}""") shouldBe
       Some(Contributor.Ip("192.0.2.1"))
     contributor("""{"user":"ImportedName","userid":0}""") shouldBe
@@ -247,8 +247,8 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
   }
 
   "PageRecord" should "hold a page id, not a number" in {
-    typeCheckErrors("PageRecord(5L, Title(0, \"Example\"))") should not be empty
-    typeCheckErrors("PageRecord(PageId(5), Title(0, \"Example\"))") shouldBe empty
+    typeCheckErrors("PageRecord(5L, Title(Namespace.Main, \"Example\"))") should not be empty
+    typeCheckErrors("PageRecord(PageId(5), Title(Namespace.Main, \"Example\"))") shouldBe empty
   }
 
   "RevisionRecord" should "hold revision ids, not numbers" in {
@@ -261,7 +261,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
   }
 
   "FileSummary.fromVersions" should "find the first and the latest upload" in {
-    val file = Title(6, "Example.png")
+    val file = Title(Namespace.File, "Example.png")
     def v(t: String, archive: Option[String]) =
       FileVersionRecord(
         file,
@@ -297,11 +297,11 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
     single.flatMap(_.first) shouldBe Some(only)
     single.flatMap(_.latest) shouldBe Some(only)
 
-    FileSummary.fromVersions(Title(6, "Example.png"), Nil) shouldBe None
+    FileSummary.fromVersions(Title(Namespace.File, "Example.png"), Nil) shouldBe None
   }
 
   it should "leave first and latest empty when no version has a timestamp" in {
-    val file = Title(6, "Example.png")
+    val file = Title(Namespace.File, "Example.png")
     val undated =
       FileVersionRecord(file, None, None, None, None, None, None, None, None, None, None)
     val summary = FileSummary.fromVersions(file, Seq(undated, undated))
@@ -309,7 +309,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "break a timestamp tie by the archive name, then by the API's latest-first order" in {
-    val file = Title(6, "Example.png")
+    val file = Title(Namespace.File, "Example.png")
     def at(comment: String, archive: Option[String]) =
       FileVersionRecord(
         file,
@@ -361,7 +361,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)
     wiki.query.titles(Seq("Example")).prop(Revisions(Revisions.recordFields)).pages.all match
-      case Vector(Found(pageId, 0, "Example", page, _)) =>
+      case Vector(Found(pageId, Namespace.Main, "Example", page, _)) =>
         Revisions.toRecord(
           page.revisions.head,
           pageId = Some(pageId)

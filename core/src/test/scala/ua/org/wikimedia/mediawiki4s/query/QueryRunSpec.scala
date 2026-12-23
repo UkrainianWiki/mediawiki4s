@@ -14,6 +14,7 @@ import sttp.shared.Identity
 import PageResult.*
 import QueryTestKit.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class QueryRunSpec extends AnyFlatSpec with Matchers:
 
@@ -121,7 +122,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       q(recordingTitles :+ ("titles" -> "File:Shared.png")*)(answer(Seq(raw), None))
     )
     wiki.query.titles(Seq("File:Shared.png")).prop(module).pages.all shouldBe
-      Vector(PageResult.Known(6, "File:Shared.png", Tuple1(Ran.Sliced), raw))
+      Vector(PageResult.Known(Namespace.File, "File:Shared.png", Tuple1(Ran.Sliced), raw))
     module.decoded shouldBe empty
     backend.assertExhausted()
   }
@@ -188,12 +189,12 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val result = two(wiki).pages.all
     result.map(_.title) shouldBe Vector(Some("Example A"), Some("Example B"))
     result(0) match
-      case Found(PageId(1L), 0, "Example A", p, raw) =>
+      case Found(PageId(1L), Namespace.Main, "Example A", p, raw) =>
         (p.alpha, p.beta) shouldBe (Vector(1), Vector(10, 11))
         raw("beta").arr.map(_.num.toInt) shouldBe Seq(10, 11)
       case other => fail(s"not the found page A: $other")
     result(1) match
-      case Found(PageId(2L), 0, "Example B", p, _) =>
+      case Found(PageId(2L), Namespace.Main, "Example B", p, _) =>
         (p.alpha, p.beta) shouldBe (Vector(2), Vector(20))
       case other => fail(s"not the found page B: $other")
     backend.assertExhausted()
@@ -311,8 +312,8 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     r should have size 3
     r(0) shouldBe Special("Special:Version")
     r(1) match
-      case Known(6, "File:Shared.jpg", p, _) => p.alpha shouldBe Vector(5)
-      case other                             => fail(s"not the shared file: $other")
+      case Known(Namespace.File, "File:Shared.jpg", p, _) => p.alpha shouldBe Vector(5)
+      case other                                          => fail(s"not the shared file: $other")
     r(2) shouldBe Interwiki("w:Example", "w")
     backend.assertExhausted()
   }
@@ -661,8 +662,9 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.query.titles(Seq("Example A")).prop(alphaDecliner).pages.all match
-      case Vector(Found(PageId(1L), 0, "Example A", p, _)) => p.alpha shouldBe Vector(1)
-      case other                                           => fail(s"not one found page: $other")
+      case Vector(Found(PageId(1L), Namespace.Main, "Example A", p, _)) =>
+        p.alpha shouldBe Vector(1)
+      case other => fail(s"not one found page: $other")
     backend.assertExhausted()
   }
 
@@ -740,7 +742,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.query.titles(Seq("Example A")).prop(alphaDecliner).prop(counter("beta")).pages.all match
-      case Vector(Found(PageId(1L), 0, "Example A", p, _)) =>
+      case Vector(Found(PageId(1L), Namespace.Main, "Example A", p, _)) =>
         (p.alpha, p.beta) shouldBe (Vector(1), Vector(10, 11))
       case other => fail(s"not one found page: $other")
     backend.assertExhausted()

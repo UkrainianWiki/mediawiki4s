@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.record.Contributor
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class RevisionsSpec extends AnyFlatSpec with Matchers:
 
@@ -61,7 +62,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     )
     val (backend, wiki) = setup(script*)
     revs(wiki).pages.all match
-      case Vector(Found(PageId(15580374L), 0, "Main Page", p, _)) =>
+      case Vector(Found(PageId(15580374L), Namespace.Main, "Main Page", p, _)) =>
         p.revisions.map(_.revid) shouldBe Vector(RevisionId(1182154321L), RevisionId(1182154000L))
         p.revisions.head.timestamp shouldBe Instant.parse("2023-10-27T14:55:10Z")
         (p.revisions.head.user, p.revisions.head.parentid) shouldBe
@@ -140,7 +141,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       .all
     result should have size 3
     result(0) match
-      case Found(PageId(11791L), 0, "Main Page", p, _) =>
+      case Found(PageId(11791L), Namespace.Main, "Main Page", p, _) =>
         val r = p.revisions.head
         (r.revid, r.user, r.comment, r.userhidden, r.commenthidden) shouldBe
           (RevisionId(1), None, None, true, true)

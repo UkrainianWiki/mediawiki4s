@@ -16,7 +16,7 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
     (site.general.sitename, site.general.server, site.general.wikiid) shouldBe
       ("Example Wiki", "https://example.org", "examplewiki")
     (site.general.articlepath, site.general.scriptpath) shouldBe ("/wiki/$1", "/w")
-    site.general.caseRule shouldBe Namespace.Case.CaseSensitive
+    site.general.caseRule shouldBe NamespaceInfo.Case.CaseSensitive
     site.general.lang shouldBe "uk"
     site.general.mediaWikiVersion.get should be >= ((1, 43))
     site.general.maxuploadsize shouldBe Some(5368709120L)
@@ -40,16 +40,22 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
 
   it should "read namespaces, aliases, the interwiki map and extensions" in {
     val ns = site.namespaces.map(n => n.id -> n).toMap
-    (ns(0).name, ns(1).name, ns(6).canonical, ns(-1).canonical) shouldBe
-      ("", "Обговорення", Some("File"), Some("Special"))
-    ns(0).canonical shouldBe None
-    ns(0).content shouldBe true
-    ns(1).subpages shouldBe true
-    ns(0).caseRule shouldBe Namespace.Case.CaseSensitive
-    ns(-1).caseRule shouldBe Namespace.Case.FirstLetter
+    (
+      ns(Namespace.Main).name,
+      ns(Namespace.Talk).name,
+      ns(Namespace.File).canonical,
+      ns(Namespace.Special).canonical
+    ) shouldBe ("", "Обговорення", Some("File"), Some("Special"))
+    ns(Namespace.Main).canonical shouldBe None
+    ns(Namespace.Main).content shouldBe true
+    ns(Namespace.Talk).subpages shouldBe true
+    ns(Namespace.Main).caseRule shouldBe NamespaceInfo.Case.CaseSensitive
+    ns(Namespace.Special).caseRule shouldBe NamespaceInfo.Case.FirstLetter
+    ns(Namespace.Media).canonical shouldBe Some("Media")
+    ns.contains(Namespace(100)) shouldBe true
     site.namespaces.map(_.id) shouldBe sorted
     site.namespaces should have size 28
-    site.namespaceAliases should contain(SiteInfo.NamespaceAlias(6, "Image"))
+    site.namespaceAliases should contain(SiteInfo.NamespaceAlias(Namespace.File, "Image"))
     site.namespaceAliases should have size 26
     site.interwikiMap.map(_.prefix) should contain allOf ("w", "commons", "de")
     site.interwikiMap.forall(_.url.contains("$1")) shouldBe true
@@ -73,8 +79,8 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
     val q = query()
     q("namespaces")("0")("case") = "something-new"
     q("interwikimap").arr.foreach(_.obj.remove("local"))
-    modules.SiteInfo.read(q).namespaces.find(_.id == 0).map(_.caseRule) shouldBe
-      Some(Namespace.Case.FirstLetter)
+    modules.SiteInfo.read(q).namespaces.find(_.id == Namespace.Main).map(_.caseRule) shouldBe
+      Some(NamespaceInfo.Case.FirstLetter)
     modules.SiteInfo.read(q).interwikiMap.exists(_.local) shouldBe false
   }
 
@@ -128,7 +134,8 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
   }
 
   "Namespace" should "name the well-known ids" in {
-    (Namespace.Main, Namespace.Talk, Namespace.File, Namespace.Category) shouldBe (0, 1, 6, 14)
+    (Namespace.Main, Namespace.Talk, Namespace.File, Namespace.Category) shouldBe
+      (Namespace(0), Namespace(1), Namespace(6), Namespace(14))
   }
 
   "modules.SiteInfo" should "ask for the five sections and decode them" in {

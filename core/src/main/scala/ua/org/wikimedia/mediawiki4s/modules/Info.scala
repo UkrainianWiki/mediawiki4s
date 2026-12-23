@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.model.Protection
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf, SliceOf}
 import ua.org.wikimedia.mediawiki4s.record.PageRecord
-import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 
 import BindingSupport.{propForm, propParameter}
 
@@ -103,7 +103,7 @@ object Info:
   /** The record of a page from its `pageid`, `ns` and `title` (prefixed, as the API gives it) and
     * its [[default]] row. The API tells no redirect target: `redirectTarget` is `None`.
     */
-  def toRecord(pageId: PageId, ns: Int, title: String, info: default.Row): PageRecord =
+  def toRecord(pageId: PageId, ns: Namespace, title: String, info: default.Row): PageRecord =
     PageRecord(
       pageId = pageId,
       title = Title.fromPrefixed(ns, title),

@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.title
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo}
 import ua.org.wikimedia.mediawiki4s.title.SiteInfo.{Extension, General, Interwiki, NamespaceAlias}
 
 /** The parameters of `meta=siteinfo`, generated from the snapshot.
@@ -42,7 +42,7 @@ object SiteInfo:
           "namespacealiases",
           a.objOpt.flatMap(_.get("alias")).flatMap(_.strOpt).getOrElse(s"#$i")
         ) {
-          NamespaceAlias(a("id").num.toInt, a("alias").str)
+          NamespaceAlias(Namespace(a("id").num.toInt), a("alias").str)
         }
       },
       arraySection(query, "interwikimap") { (i, w) =>
@@ -77,7 +77,7 @@ object SiteInfo:
       mainpage = required("mainpage"),
       base = required("base"),
       generator = required("generator"),
-      caseRule = Namespace.Case.fromWire(required("case")),
+      caseRule = NamespaceInfo.Case.fromWire(required("case")),
       lang = required("lang"),
       server = required("server"),
       articlepath = required("articlepath"),
@@ -89,12 +89,12 @@ object SiteInfo:
       )
     )
 
-  private def readNamespace(n: ujson.Obj): Namespace =
-    Namespace(
-      id = n("id").num.toInt,
+  private def readNamespace(n: ujson.Obj): NamespaceInfo =
+    NamespaceInfo(
+      id = Namespace(n("id").num.toInt),
       name = n("name").str,
       canonical = str(n, "canonical"),
-      caseRule = Namespace.Case.fromWire(n("case").str),
+      caseRule = NamespaceInfo.Case.fromWire(n("case").str),
       subpages = bool(n, "subpages"),
       content = bool(n, "content")
     )

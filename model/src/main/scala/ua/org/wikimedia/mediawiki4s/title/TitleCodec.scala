@@ -10,10 +10,10 @@ import java.util.Locale
   * formatted without a prefix.
   */
 final class TitleCodec private (
-    byId: Map[Int, Namespace],
-    byName: Map[String, Int],
+    byId: Map[Namespace, NamespaceInfo],
+    byName: Map[String, Namespace],
     interwikis: Set[String],
-    defaultCase: Namespace.Case
+    defaultCase: NamespaceInfo.Case
 ):
   import TitleCodec.*
 
@@ -34,7 +34,7 @@ final class TitleCodec private (
         case None    =>
           val rule = byId.get(ns).fold(defaultCase)(_.caseRule)
           val cased =
-            if interwiki.isEmpty && rule == Namespace.Case.FirstLetter then upperFirst(rest)
+            if interwiki.isEmpty && rule == NamespaceInfo.Case.FirstLetter then upperFirst(rest)
             else rest
           val bytes = cased.getBytes(StandardCharsets.UTF_8).length
           val max = if ns == Namespace.Special then MaxSpecialBytes else MaxBytes
@@ -57,12 +57,12 @@ final class TitleCodec private (
       case (Right(x), Right(y)) => x.copy(fragment = None) == y.copy(fragment = None)
       case _                    => false
 
-  def namespace(id: Int): Option[Namespace] = byId.get(id)
+  def namespace(id: Namespace): Option[NamespaceInfo] = byId.get(id)
 
   /** A local, canonical or alias name; case and `_` are ignored. */
-  def namespaceId(name: String): Option[Int] = byName.get(key(name))
+  def namespaceId(name: String): Option[Namespace] = byName.get(key(name))
 
-  private def splitPrefix(text: String): (Int, Option[String], String) =
+  private def splitPrefix(text: String): (Namespace, Option[String], String) =
     text.indexOf(':') match
       case -1 => (Namespace.Main, None, text)
       case i  =>
@@ -89,17 +89,17 @@ object TitleCodec:
     * the `first-letter` case rule.
     */
   def apply(
-      namespaces: Vector[Namespace],
+      namespaces: Vector[NamespaceInfo],
       aliases: Vector[SiteInfo.NamespaceAlias] = Vector.empty,
       interwiki: Vector[SiteInfo.Interwiki] = Vector.empty
   ): TitleCodec =
-    build(namespaces, aliases, interwiki, Namespace.Case.FirstLetter)
+    build(namespaces, aliases, interwiki, NamespaceInfo.Case.FirstLetter)
 
   private def build(
-      namespaces: Vector[Namespace],
+      namespaces: Vector[NamespaceInfo],
       aliases: Vector[SiteInfo.NamespaceAlias],
       interwiki: Vector[SiteInfo.Interwiki],
-      defaultCase: Namespace.Case
+      defaultCase: NamespaceInfo.Case
   ): TitleCodec =
     val named = namespaces.filter(_.id != Namespace.Main).sortBy(_.id)
     val canonical = named.flatMap(n => n.canonical.map(key(_) -> n.id))

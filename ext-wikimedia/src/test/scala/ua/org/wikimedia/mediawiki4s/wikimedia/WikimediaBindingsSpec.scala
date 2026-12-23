@@ -27,6 +27,7 @@ import java.nio.file.Path
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The response sides of the Wikimedia pack, scripted on hand-built answers whose keys follow the
   * extensions' PHP source (CentralAuth `ApiQueryGlobalUserInfo`, GlobalUsage `ApiQueryGlobalUsage`,
@@ -517,7 +518,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     pages shouldBe Vector(
       PageResult.Found(
         PageId(101),
-        6,
+        Namespace.File,
         JoinTitle,
         (extracts = Some("Example extract.")),
         joinPage("extract" -> "Example extract.")
