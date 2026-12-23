@@ -44,7 +44,9 @@ export generated.CompareParams
   * `slots` is refused inside `F`, before anything is sent: with it the server answers one body per
   * slot (`bodies`) instead of `body`; send it with `wiki.request`.
   * {{{
-  * wiki.call(Compare.revisions(5001L, 5002L)).body
+  * import ua.org.wikimedia.mediawiki4s.id.RevisionId
+  *
+  * wiki.call(Compare.revisions(RevisionId(5001), RevisionId(5002))).body
   * }}}
   */
 object Compare:
