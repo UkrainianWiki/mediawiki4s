@@ -20,7 +20,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
 /** A consumer's view of the published artifacts: public API only. */
 @main def smoke(): Unit =
   val reply = Reply.json(
-    """{"batchcomplete":true,"query":{"pages":[{"pageid":101,"ns":0,"title":"Example page","lastrevid":5001}]}}"""
+    """{"batchcomplete":true,"query":{"pages":[{"pageid":101,"ns":0,"title":"Example page","contentmodel":"wikitext","pagelanguage":"en","touched":"2026-01-01T00:00:00Z","lastrevid":5001,"length":10}]}}"""
   )
   val backend = ScriptedBackend.sync(
     Step.api("action" -> "query", "prop" -> "info", "titles" -> "Example page")(reply)
@@ -28,7 +28,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
   val wiki = Wiki(TestWiki.config, backend)
   val rows = wiki.query.titles(Seq("Example page")).prop(Info()).pages.all
   val revisions = rows.collect { case PageResult.Found(_, _, _, props, _) => props.info.lastrevid }
-  require(revisions == Vector(Some(RevisionId(5001))), s"unexpected rows: $revisions")
+  require(revisions == Vector(RevisionId(5001)), s"unexpected rows: $revisions")
   backend.assertExhausted()
 
   // requests built and not run

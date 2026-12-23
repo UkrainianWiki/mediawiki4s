@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.query
 
+import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.concurrent.{Await, ExecutionContext}
@@ -7,12 +8,12 @@ import scala.concurrent.duration.*
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.{Continuation, ParamValue}
-import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
+import ua.org.wikimedia.mediawiki4s.modules.{ImageInfo, Info, ModuleUnavailable, Revisions}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import sttp.shared.Identity
 import PageResult.*
 import QueryTestKit.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 class QueryRunSpec extends AnyFlatSpec with Matchers:
 
@@ -805,5 +806,96 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       .prop(counter("beta"))
       .pages
       .all shouldBe ModuleUnavailable("query+alpha")
+    backend.assertExhausted()
+  }
+
+  private val infoRevisions = Seq("prop" -> "info|revisions", "rvprop" -> "ids")
+
+  /** Page 101: its `info` and revision 5001 in the first answer, which continues `rvcontinue`;
+    * revision 5002 alone in the second, with `batchcomplete`.
+    */
+  private def infoThenRevisions =
+    val page = Seq[(String, ujson.Value)]("pageid" -> 101, "ns" -> 0, "title" -> "Example page")
+    val info = Seq[(String, ujson.Value)](
+      "contentmodel" -> "wikitext",
+      "pagelanguage" -> "en",
+      "touched" -> "2026-01-01T00:00:00Z",
+      "lastrevid" -> 5002,
+      "length" -> 1234
+    )
+    def revisions(id: Long) = "revisions" -> ujson.Arr(obj("revid" -> id, "parentid" -> 0))
+    val (backend, wiki) = setup(
+      q(infoRevisions :+ ("titles" -> "Example page")*)(
+        answer(
+          Seq(obj((page ++ info :+ revisions(5001))*)),
+          Some(obj("rvcontinue" -> "5002", "continue" -> "||"))
+        )
+      ),
+      q(
+        infoRevisions ++ Seq(
+          "titles" -> "Example page",
+          "rvcontinue" -> "5002",
+          "continue" -> "||"
+        )*
+      )(answer(Seq(obj((page :+ revisions(5002))*)), None))
+    )
+    (backend, wiki.query.titles(Seq("Example page")).prop(Info()).prop(Revisions(Revisions.ids)))
+
+  "Info in pages" should "read info plain when a later answer lacks it" in {
+    val (backend, query) = infoThenRevisions
+    query.pages.all match
+      case Vector(Found(_, _, _, props, _)) =>
+        (props.info.lastrevid, props.revisions.map(_.revid)) shouldBe (
+          RevisionId(5002),
+          Vector(RevisionId(5001), RevisionId(5002))
+        )
+      case other => fail(s"not one found page: $other")
+    backend.assertExhausted()
+  }
+
+  "Info in fragments" should "give a continuation answer's info as None in fragments" in {
+    val (backend, query) = infoThenRevisions
+    query.fragments.all match
+      case Vector(first, PageFragment(Found(_, _, _, props, _))) =>
+        props.info.touched shouldBe None
+        first.page match
+          case Found(_, _, _, firstProps, _) =>
+            firstProps.info.touched shouldBe Some(Instant.parse("2026-01-01T00:00:00Z"))
+          case other => fail(s"not a found page: $other")
+      case other => fail(s"not two fragments of a found page: $other")
+    backend.assertExhausted()
+  }
+
+  "Info in pages" should "read a shared file as Known with its imageinfo" in {
+    val raw = obj(
+      "ns" -> 6,
+      "title" -> "File:Shared.png",
+      "missing" -> true,
+      "known" -> true,
+      "contentmodel" -> "wikitext",
+      "pagelanguage" -> "en",
+      "imagerepository" -> "shared",
+      "imageinfo" -> ujson.Arr(obj("size" -> 4096, "width" -> 64, "height" -> 32))
+    )
+    val (backend, wiki) = setup(
+      q(
+        "prop" -> "info|imageinfo",
+        "iiprop" -> "size",
+        "titles" -> "File:Shared.png"
+      )(answer(Seq(raw), None))
+    )
+    wiki.query
+      .titles(Seq("File:Shared.png"))
+      .prop(Info())
+      .prop(ImageInfo(ImageInfo.size))
+      .pages
+      .all match
+      case Vector(Known(_, _, props, _)) =>
+        (props.info.touched, props.info.lastrevid, props.imageinfo.map(_.bytes)) shouldBe (
+          None,
+          None,
+          Vector(Some(4096L))
+        )
+      case other => fail(s"not one known page: $other")
     backend.assertExhausted()
   }

@@ -582,7 +582,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       query("revids" -> "101|102", "prop" -> "revisions|info", "rvprop" -> revProps)(
         s"""{"batchcomplete":true,"query":{"pages":[${page(
             s"$rev101,$rev102",
-            ""","lastrevid":102"""
+            ""","contentmodel":"wikitext","pagelanguage":"en","touched":"2026-01-02T00:00:00Z",""" +
+              """"lastrevid":102,"length":10"""
           )}]}}"""
       )
     )(_.revisions(Seq(RevisionId(101), RevisionId(102)))) shouldBe Vector(first, second)

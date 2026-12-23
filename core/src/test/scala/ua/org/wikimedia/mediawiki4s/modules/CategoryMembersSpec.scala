@@ -92,7 +92,16 @@ class CategoryMembersSpec extends AnyFlatSpec with Matchers:
       "prop" -> "info"
     )
     def info(id: Int, title: String) =
-      ujson.Obj("pageid" -> id, "ns" -> 0, "title" -> title, "contentmodel" -> "wikitext")
+      ujson.Obj(
+        "pageid" -> id,
+        "ns" -> 0,
+        "title" -> title,
+        "contentmodel" -> "wikitext",
+        "pagelanguage" -> "en",
+        "touched" -> "2026-01-01T00:00:00Z",
+        "lastrevid" -> (500 + id),
+        "length" -> 10
+      )
     def body(pages: ujson.Obj*)(extra: (String, ujson.Value)*) = Reply.json(
       ujson.write(
         ujson.Obj.from(extra :+ ("query" -> ujson.Obj("pages" -> pages.toSeq)))

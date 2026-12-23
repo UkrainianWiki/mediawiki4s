@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.Protection
-import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId}
+import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf, SliceOf}
 import ua.org.wikimedia.mediawiki4s.record.PageRecord
 import ua.org.wikimedia.mediawiki4s.title.Title
@@ -33,42 +33,71 @@ export generated.InfoParams
   */
 object Info:
 
-  /** Always sent. `newpage` reads the key `new`. */
+  /** Always sent. `newpage` reads the key `new`.
+    *
+    * `ApiQueryInfo::extractPageInfo` (REL1_35, REL1_39, REL1_43 and master) writes `contentmodel`
+    * and `pagelanguage` for every title, and `touched`, `lastrevid` and `length` for every page
+    * whose id is above 0, from `page_touched`, `page_latest` and `page_len`, which
+    * `requestExtraData` always asks of the page set: a found page has all five, so they read plain.
+    * The page's whole `info` goes into one answer (`addValue` of the page, else a continuation
+    * before it), so a found page's merged answers hold them; a found page without one fails its
+    * step with a `DecodeError`. A known page (a file of a shared repository) and a fragment have
+    * the slice row, where each is `None` when the answer did not carry it. `redirect` and `new` are
+    * written only when true.
+    */
   val default: Fields[
     "contentmodel" *: "pagelanguage" *: "touched" *: "lastrevid" *: "length" *: "redirect" *:
       "newpage" *: EmptyTuple,
-    Option[String] *: Option[String] *: Option[Instant] *: Option[RevisionId] *: Option[Int] *:
-      Boolean *: Boolean *: EmptyTuple
+    String *: String *: Instant *: RevisionId *: Int *: Boolean *: Boolean *: EmptyTuple
   ] =
-    optional[String]("contentmodel", Gate.Always) ++
-      optional[String]("pagelanguage", Gate.Always) ++
-      optional[Instant]("touched", Gate.Always) ++
-      optionalId[RevisionId]("lastrevid", Gate.Always) ++
-      optional[Int]("length", Gate.Always) ++
+    required[String]("contentmodel", Gate.Always) ++
+      required[String]("pagelanguage", Gate.Always) ++
+      required[Instant]("touched", Gate.Always) ++
+      required[RevisionId]("lastrevid", Gate.Always) ++
+      required[Int]("length", Gate.Always) ++
       flag("redirect", Gate.Always) ++
       flag("newpage", Gate.Always, "new")
 
-  /** The page's addresses. */
+  /** The page's addresses.
+    *
+    * `ApiQueryInfo::extractPageInfo` (REL1_35, REL1_39, REL1_43 and master) writes all three for
+    * every title whenever `inprop=url` is asked, so they read plain. REL1_35 writes the value of
+    * `wfExpandUrl`, which is `false` only for an address that cannot be made valid (a broken
+    * `$wgServer`); such an answer fails with a `DecodeError`. REL1_39 and later write a string.
+    */
   val url: Fields[
     "fullurl" *: "editurl" *: "canonicalurl" *: EmptyTuple,
-    Option[String] *: Option[String] *: Option[String] *: EmptyTuple
+    String *: String *: String *: EmptyTuple
   ] =
-    optional[String]("fullurl", Gate.anyOf("url")) ++
-      optional[String]("editurl", Gate.anyOf("url")) ++
-      optional[String]("canonicalurl", Gate.anyOf("url"))
+    required[String]("fullurl", Gate.anyOf("url")) ++
+      required[String]("editurl", Gate.anyOf("url")) ++
+      required[String]("canonicalurl", Gate.anyOf("url"))
 
+  /** The page's protections and the actions it can be protected for.
+    *
+    * `ApiQueryInfo::extractPageInfo` (REL1_35, REL1_39, REL1_43 and master) writes both for every
+    * title whenever `inprop=protection` is asked, an empty array when there are none, so they read
+    * plain.
+    */
   val protection: Fields[
     "protection" *: "restrictiontypes" *: EmptyTuple,
-    Option[Vector[Protection]] *: Option[Vector[String]] *: EmptyTuple
+    Vector[Protection] *: Vector[String] *: EmptyTuple
   ] =
-    optional[Vector[Protection]]("protection") ++
-      optional[Vector[String]]("restrictiontypes", Gate.anyOf("protection"))
+    required[Vector[Protection]]("protection") ++
+      required[Vector[String]]("restrictiontypes", Gate.anyOf("protection"))
 
+  /** The id of the page's talk page. `ApiQueryInfo::extractPageInfo` writes it only when the talk
+    * page exists, and a talk page has `subjectid` instead.
+    */
   val talkid: Fields["talkid" *: EmptyTuple, Option[PageId] *: EmptyTuple] =
     optionalId[PageId]("talkid")
 
-  val displaytitle: Fields["displaytitle" *: EmptyTuple, Option[String] *: EmptyTuple] =
-    optional[String]("displaytitle")
+  /** The title as the page displays it. `ApiQueryInfo::extractPageInfo` (REL1_35, REL1_39, REL1_43
+    * and master) writes it for every title whenever `inprop=displaytitle` is asked, the page's
+    * `DISPLAYTITLE` or else its prefixed title, so it reads plain.
+    */
+  val displaytitle: Fields["displaytitle" *: EmptyTuple, String *: EmptyTuple] =
+    required[String]("displaytitle")
 
   /** The record of a page from its `pageid`, `ns` and `title` (prefixed, as the API gives it) and
     * its [[default]] row. The API tells no redirect target: `redirectTarget` is `None`.
@@ -79,10 +108,10 @@ object Info:
       title = Title.fromPrefixed(ns, title),
       redirect = Some(info.redirect),
       redirectTarget = None,
-      latestRevId = info.lastrevid,
-      length = info.length.map(_.toLong),
-      contentModel = info.contentmodel,
-      touched = info.touched
+      latestRevId = Some(info.lastrevid),
+      length = Some(info.length.toLong),
+      contentModel = Some(info.contentmodel),
+      touched = Some(info.touched)
     )
 
   def apply(): PropModule["info", default.Row, default.Slice] = Prop(default, InfoParams())

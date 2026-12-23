@@ -30,6 +30,6 @@ class FlagshipIntegrationSpec extends AnyFlatSpec with Matchers:
       f.props.revisions should have size 1
       f.props.revisions.head.content shouldBe defined
       f.props.imageinfo.head.url shouldBe defined
-      f.props.info.touched shouldBe defined
+      f.props.info.lastrevid.value should be > 0L
     }
   }

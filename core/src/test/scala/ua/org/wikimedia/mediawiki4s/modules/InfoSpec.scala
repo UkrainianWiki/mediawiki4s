@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.compiletime.testing.typeCheckErrors
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.{DecodeError, Wiki}
 import ua.org.wikimedia.mediawiki4s.model.Protection
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
@@ -29,6 +29,57 @@ class InfoSpec extends AnyFlatSpec with Matchers:
   private def byTitle[R, P](results: Vector[PageResult[R, P]], title: String): PageResult[R, P] =
     results.find(_.title.contains(title)).getOrElse(fail(s"no result for $title"))
 
+  /** One found page, "Example page", with the keys MediaWiki sends for every existing page. */
+  private val infoFixture = ujson.Obj(
+    "pageid" -> 101,
+    "ns" -> 0,
+    "title" -> "Example page",
+    "contentmodel" -> "wikitext",
+    "pagelanguage" -> "en",
+    "touched" -> "2026-01-01T00:00:00Z",
+    "lastrevid" -> 201,
+    "length" -> 1234
+  )
+
+  private def infoWithout(key: String): ujson.Obj =
+    ujson.Obj.from(infoFixture.value.filter((name, _) => name != key))
+
+  /** The props of the one found page of an answer holding `page`, read with `Info()`. */
+  private def onePage(page: ujson.Obj): (info: Info.default.Row) =
+    val answer =
+      ujson.Obj("batchcomplete" -> true, "query" -> ujson.Obj("pages" -> ujson.Arr(page)))
+    val backend = ScriptedBackend.sync(
+      Step.api(Seq("action" -> "query", "titles" -> "Example page", "prop" -> "info")*)(
+        Reply.json(ujson.write(answer))
+      )
+    )
+    val results = wiki(backend).query.titles(Seq("Example page")).prop(Info()).pages.all
+    backend.assertExhausted()
+    results match
+      case Vector(Found(_, _, _, props, _)) => props
+      case other                            => fail(s"not one found page: $other")
+
+  "Info.default" should "read plain what every existing page has" in {
+    val row = onePage(infoFixture).info
+    val touched: Instant = row.touched
+    val lastrevid: RevisionId = row.lastrevid
+    val length: Int = row.length
+    val model: String = row.contentmodel
+    val language: String = row.pagelanguage
+    (touched, lastrevid, length, model, language) shouldBe (
+      Instant.parse("2026-01-01T00:00:00Z"),
+      RevisionId(201),
+      1234,
+      "wikitext",
+      "en"
+    )
+  }
+
+  it should "fail a found page without touched" in {
+    val error = intercept[DecodeError](onePage(infoWithout("touched")))
+    error.getMessage should startWith("prop info could not decode page \"Example page\", pageid ")
+  }
+
   "Info" should "send no inprop by default and read the always-present fields" in {
     val backend = ScriptedBackend.sync(info("prop" -> "info")(pages))
     val results = wiki(backend).query.titles(titles).prop(Info()).pages.all
@@ -41,10 +92,10 @@ class InfoSpec extends AnyFlatSpec with Matchers:
           p.info.length,
           p.info.redirect
         ) shouldBe (
-          Some("wikitext"),
-          Some(Instant.parse("2026-01-01T00:00:00Z")),
-          Some(RevisionId(201)),
-          Some(1234),
+          "wikitext",
+          Instant.parse("2026-01-01T00:00:00Z"),
+          RevisionId(201),
+          1234,
           false
         )
       case other => fail(s"not the found page: $other")
@@ -59,8 +110,8 @@ class InfoSpec extends AnyFlatSpec with Matchers:
     val results = wiki(backend).query.titles(titles).prop(module).pages.all
     byTitle(results, "Main Page") match
       case Found(_, _, _, p, _) =>
-        p.info.fullurl shouldBe Some("https://example.org/wiki/Main_Page")
-        p.info.protection.get.head shouldBe Protection("edit", "sysop", "infinity")
+        p.info.fullurl shouldBe "https://example.org/wiki/Main_Page"
+        p.info.protection.head shouldBe Protection("edit", "sysop", "infinity")
         p.info.talkid shouldBe Some(PageId(102))
       case other => fail(s"not the found page: $other")
     backend.assertExhausted()
@@ -96,11 +147,11 @@ class InfoSpec extends AnyFlatSpec with Matchers:
   "the row" should "hold exactly the props requested" in {
     summon[
       Info.default.Row =:= (
-          contentmodel: Option[String],
-          pagelanguage: Option[String],
-          touched: Option[Instant],
-          lastrevid: Option[RevisionId],
-          length: Option[Int],
+          contentmodel: String,
+          pagelanguage: String,
+          touched: Instant,
+          lastrevid: RevisionId,
+          length: Int,
           redirect: Boolean,
           newpage: Boolean
       )

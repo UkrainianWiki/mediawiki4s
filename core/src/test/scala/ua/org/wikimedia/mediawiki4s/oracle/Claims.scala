@@ -79,11 +79,18 @@ object Claims:
       if kept.exists(same(_, single)) then kept else kept :+ single
     }
 
-  /** A decoder over an answer body, its continuations merged: every page object of `query.pages` as
-    * the query engine reads a complete page, a found page through `module.decode` and a page marked
-    * `missing` (a known one too), `invalid` or `special` through `module.decodeSlice` (no `query`
-    * or no `pages` is no page). A page is told by its flags alone, so a sample without `pageid` or
-    * `ns` is still read as a found page.
+  /** A decoder over an answer body, its continuations merged: every page object of `query.pages`
+    * (no `query` or no `pages` is no page), a found page through `module.decode`, as the query
+    * engine reads it at `batchcomplete`, and every other page (missing, known, invalid or special)
+    * through `module.decodeSlice`. The engine decodes only a known page so, and nothing of a
+    * missing, invalid or special one; the oracle reads them all, so that their lookups are seen.
+    *
+    * A page is classified by the flags `PageResult.fromPage` reads, in its order (`invalid`,
+    * `special`, `missing`, a known page being a missing one too), which on a page with its
+    * `pageid`, `ns` and `title` gives what `fromPage` gives; `fromPage` itself is not called,
+    * because the probe's samples (`ProbeSpec`) carry no `pageid`, `ns` or `title`, on which it
+    * fails. The flags are read by walking the page's entries, so they are no lookups of the
+    * module's ([[Lookups]] records only a `get`).
     */
   def pages(module: PropModule[?, ?, ?]): ujson.Value => Any = body =>
     body.obj
@@ -93,13 +100,13 @@ object Claims:
       .map(page => decoded(module, page.obj))
 
   private def decoded(module: PropModule[?, ?, ?], page: ujson.Obj): Any =
-    if NotFound.exists(flag => page.value.get(flag).exists(set)) then module.decodeSlice(page)
-    else module.decode(page)
+    val notFound = page.value.iterator.exists((key, value) => NotFound.contains(key) && set(value))
+    if notFound then module.decodeSlice(page) else module.decode(page)
 
-  /** The flags of a page that is not found here, which the engine reads with `decodeSlice`. */
-  private val NotFound = Seq("missing", "invalid", "special")
+  /** The flags of a page that is not found, which `PageResult.fromPage` reads. */
+  private val NotFound = Set("invalid", "special", "missing")
 
-  /** A flag is set unless `false` or `null`, as the engine reads it. */
+  /** A flag is set unless `false` or `null`, as `PageResult.fromPage` reads it. */
   private def set(value: ujson.Value): Boolean = value match
     case ujson.Bool(on) => on
     case ujson.Null     => false

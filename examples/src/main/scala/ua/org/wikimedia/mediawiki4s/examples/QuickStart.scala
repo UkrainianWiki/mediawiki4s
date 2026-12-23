@@ -17,7 +17,7 @@ object QuickStart:
       .take(10)
     pages.foreach {
       case PageResult.Found(_, _, title, row, _) =>
-        val revision = row.info.lastrevid.fold("-")(_.toString)
+        val revision = row.info.lastrevid.value
         println(s"$title: revision $revision, ${row.revisions.head.timestamp}")
       case _ => ()
     }

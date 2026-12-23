@@ -195,11 +195,11 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
     pages match
       case Vector(Found(PageId(1L), 0, Title, p, _)) =>
         val expected: Info.default.Row = (
-          contentmodel = Some("wikitext"),
-          pagelanguage = Some("en"),
-          touched = Some(Instant.parse(touched)),
-          lastrevid = Some(RevisionId(201)),
-          length = Some(1234),
+          contentmodel = "wikitext",
+          pagelanguage = "en",
+          touched = Instant.parse(touched),
+          lastrevid = RevisionId(201),
+          length = 1234,
           redirect = false,
           newpage = false
         )
