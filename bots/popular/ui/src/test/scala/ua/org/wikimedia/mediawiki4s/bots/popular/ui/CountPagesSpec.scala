@@ -57,6 +57,10 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     Vector("run", "progress", "review", "cards", "write", "run-form", "progress-fragment")
       .foreach(id => element(page, id))
     element(page, "run-form").getAttribute("hx-post") shouldBe "count"
+    // A failure of the bot goes to the form's message, never over the Progress step.
+    element(page, "run-form").getAttribute("hx-status:5xx") shouldBe
+      "target:#run-message swap:innerHTML"
+    element(page, "run-message").getTextContent shouldBe ""
     page should include("""src="assets/htmx.min.js"""")
     page should include("""href="assets/codex.style.css"""")
     page should include("""href="assets/page.css"""")
@@ -74,6 +78,8 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
       element(Pages.progress(Stage.Counting(1, 2), Vector.empty).text, "progress-fragment")
     counting.getAttribute("hx-get") shouldBe "progress"
     counting.getAttribute("hx-trigger") shouldBe "every 1s"
+    // A poll the bot fails to answer leaves the fragment, which polls on.
+    counting.getAttribute("hx-status:5xx") shouldBe "swap:none"
     counting.getTextContent should include("1 of 2 files")
     Vector(Stage.Idle, Stage.Failed("stopped: DecodeError")).foreach { stage =>
       val still = element(Pages.progress(stage, Vector.empty).text, "progress-fragment")
@@ -119,7 +125,7 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     element(markup, "input-top").getAttribute("value") shouldBe "2"
     element(markup, "field-top").getAttribute("class") should not include "status-error"
     markup should not include "cdx-field__validation-message"
-    Markup.parse(markup).byId("run-message") shouldBe None
+    element(markup, "run-message").getTextContent shouldBe ""
     element(markup, "progress-fragment")
   }
 
@@ -148,6 +154,16 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     response.status shouldBe 422
     element(text(response), "field-review").getTextContent should include(
       "give the review table's path"
+    )
+  }
+
+  it should "refuse a review path that is not a path at its field" in {
+    val response =
+      post(handlers(FakeSources(suggested)), form("review" -> "review\u0000.tsv"), "count")
+    response.status shouldBe 422
+    // XML has no NUL, which the form echoes: read without it.
+    element(text(response).replace("\u0000", ""), "field-review").getTextContent should include(
+      "is not a path"
     )
   }
 

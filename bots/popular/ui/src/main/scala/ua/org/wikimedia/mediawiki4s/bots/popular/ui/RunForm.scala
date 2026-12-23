@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
-import java.nio.file.Path
+import java.nio.file.{InvalidPathException, Path}
 import java.time.{LocalDate, Month, Year}
 
 import scala.util.Try
@@ -27,6 +27,14 @@ object RunForm:
 
   /** The cards' folder is chosen at Write: the count writes nothing. */
   private val NoFolder = Path.of("")
+
+  /** The review table's path while its field is refused: only the rules about other settings are
+    * read with it.
+    */
+  private val StandInReview = Path.of("review.tsv")
+
+  /** The views' least while its field is refused. */
+  private val StandInViews = 1L
 
   /** A setting's label on the page. */
   def label(field: Field): String = field match
@@ -91,7 +99,10 @@ object RunForm:
 
   /** The `Options` of the form's fields with the review table's path, or the refusals by field
     * (unknown field names ignored). A blank number takes the command line's default; with
-    * `min-views` the spare articles are none and the spare field is not read.
+    * `min-views` the spare articles are none and the spare field is not read. The refusals are
+    * given at once: what does not parse, then the rules' refusals, read with a stand-in for each
+    * value that does not parse (its default, or a placeholder path) and leaving out every rule
+    * about a setting already refused.
     */
   def options(
       fields: Vector[(String, String)],
@@ -99,79 +110,91 @@ object RunForm:
       cache: Path
   ): Either[Vector[Refusal], (Options, Path)] =
     def text(name: String): String = value(fields, name).trim
-    val wiki = text("wiki")
-    val period = periodOf(fields)
-    val selection =
-      if text("selection") == MinViews then
-        long(text("min-views"), Field.MinViews).map(views => (Selection.AtLeast(views), 0))
-      else
-        for
-          top <- whole(text("top"), Field.Top, Some(Options.DefaultTop))
-          spare <- whole(text("spare"), Field.Spare, Some(Options.DefaultSpare))
-        yield (Selection.Top(top), spare)
+    val lastYear = Year.of(today.getYear - 1)
+    val period = periodOf(fields, lastYear)
+    val atLeast = text("selection") == MinViews
+    val top = whole(text("top"), Field.Top, Some(Options.DefaultTop))
+    val spare = whole(text("spare"), Field.Spare, Some(Options.DefaultSpare))
+    val minViews = long(text("min-views"), Field.MinViews)
     val below = whole(text("flag-below"), Field.FlagBelow, Some(MobileFlag.Default.below))
     val above = whole(text("flag-above"), Field.FlagAbove, Some(MobileFlag.Default.above))
     val connections = whole(text("connections"), Field.Connections, Some(Dumps.SiteConnections))
     val cardRows = whole(text("card-rows"), Field.CardRows, Some(CardSvg.DefaultRows))
     val barWidth = optionalWhole(text("bar-width"), Field.BarWidth)
-    val typed = value(fields, "review")
-    val review =
-      if typed.isBlank then Left(Vector(Field.ReviewIn -> "give the review table's path"))
-      else Right(Path.of(typed))
-    val read =
-      Vector(period, selection, below, above, connections, cardRows, barWidth, review)
-        .flatMap(_.left.toSeq.flatten)
-    val built =
-      for
-        dates <- period
-        chosen <- selection
-        flagBelow <- below
-        flagAbove <- above
-        connected <- connections
-        rows <- cardRows
-        width <- barWidth
-        path <- review
-      yield (dates, chosen) match
-        case ((from, to), (articles, spare)) =>
-          Options(
-            wiki,
-            from,
-            to,
-            articles,
-            spare,
-            allTraffic = fields.exists((name, _) => name == "all-traffic"),
-            review = Some(path),
-            reviewOut = None,
-            MobileFlag(flagBelow, flagAbove),
-            Format.Text,
-            out = None,
-            cache,
-            connected,
-            Some(CardOptions(NoFolder, width, rows))
-          ) -> path
-    built.left.map(_ => read).flatMap { taken =>
-      val problems = Options.problems(taken.head, today).map { problem =>
-        problem.fields.headOption.getOrElse(Field.Wiki) -> problem.text(label)
-      }
-      if problems.isEmpty then Right(taken) else Left(problems)
-    }
+    val review = reviewPath(value(fields, "review"))
+    val selection =
+      if atLeast then refusalsOf(minViews) else refusalsOf(top) ++ refusalsOf(spare)
+    val read = refusalsOf(period.refused) ++ selection ++ refusalsOf(below) ++
+      refusalsOf(above) ++ refusalsOf(connections) ++ refusalsOf(cardRows) ++
+      refusalsOf(barWidth) ++ refusalsOf(review)
+    val articles =
+      if atLeast then Selection.AtLeast(minViews.getOrElse(StandInViews))
+      else Selection.Top(top.getOrElse(Options.DefaultTop))
+    val spared = if atLeast then 0 else spare.getOrElse(Options.DefaultSpare)
+    val path = review.getOrElse(StandInReview)
+    val taken = Options(
+      text("wiki"),
+      period.from,
+      period.to,
+      articles,
+      spared,
+      allTraffic = fields.exists((name, _) => name == "all-traffic"),
+      review = Some(path),
+      reviewOut = None,
+      MobileFlag(
+        below.getOrElse(MobileFlag.Default.below),
+        above.getOrElse(MobileFlag.Default.above)
+      ),
+      Format.Text,
+      out = None,
+      cache,
+      connections.getOrElse(Dumps.SiteConnections),
+      Some(CardOptions(NoFolder, barWidth.getOrElse(None), cardRows.getOrElse(CardSvg.DefaultRows)))
+    )
+    val refused = read.map((field, _) => field).toSet
+    val problems = Options
+      .problems(taken, today)
+      .filterNot(_.fields.exists(refused.contains))
+      .map(problem => problem.fields.headOption.getOrElse(Field.Wiki) -> problem.text(label))
+    val refusals = read ++ problems
+    if refusals.isEmpty then Right(taken -> path) else Left(refusals)
 
-  private def periodOf(
-      fields: Vector[(String, String)]
-  ): Either[Vector[Refusal], (LocalDate, LocalDate)] =
+  private def refusalsOf[A](read: Either[Vector[Refusal], A]): Vector[Refusal] =
+    read.left.getOrElse(Vector.empty)
+
+  /** The review table's path as typed, or why it is none. */
+  private def reviewPath(typed: String): Either[Vector[Refusal], Path] =
+    if typed.isBlank then Left(Vector(Field.ReviewIn -> "give the review table's path"))
+    else
+      try Right(Path.of(typed))
+      catch case _: InvalidPathException => Left(Vector(Field.ReviewIn -> s"$typed is not a path"))
+
+  /** The period's days, a stand-in for each that does not parse, and the refusals of those. */
+  private final case class Period(
+      from: LocalDate,
+      to: LocalDate,
+      refused: Either[Vector[Refusal], Unit]
+  )
+
+  /** The period the fields ask for, last year's first or last day standing in for a day that does
+    * not parse.
+    */
+  private def periodOf(fields: Vector[(String, String)], lastYear: Year): Period =
     def text(name: String): String = value(fields, name).trim
+    val first = lastYear.atDay(1)
+    val last = lastYear.atMonth(Month.DECEMBER).atEndOfMonth
     if text("period") == Dates then
       val from = date(text("from"), Field.From)
       val to = date(text("to"), Field.To)
-      (from, to) match
-        case (Right(first), Right(last)) => Right((first, last))
-        case _                           => Left(Vector(from, to).flatMap(_.left.toSeq))
+      val refusals = Vector(from, to).flatMap(_.left.toSeq)
+      Period(from.getOrElse(first), to.getOrElse(last), Either.cond(refusals.isEmpty, (), refusals))
     else
       text("year").toIntOption.filter(FourDigits.contains) match
         case Some(number) =>
           val year = Year.of(number)
-          Right((year.atDay(1), year.atMonth(Month.DECEMBER).atEndOfMonth))
-        case None => Left(Vector(Field.From -> "Year is a year of four digits"))
+          Period(year.atDay(1), year.atMonth(Month.DECEMBER).atEndOfMonth, Right(()))
+        case None =>
+          Period(first, last, Left(Vector(Field.From -> "Year is a year of four digits")))
 
   private def date(text: String, field: Field): Either[Refusal, LocalDate] =
     Try(LocalDate.parse(text)).toOption.toRight(field -> s"${label(field)} is a date, yyyy-mm-dd")

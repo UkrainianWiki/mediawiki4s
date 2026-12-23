@@ -80,8 +80,8 @@ object WritePage:
 
   /** The step: the form with the values `fields` hold and each refusal at its field, `messages`
     * above the button and the `lines` of a write below it. The form posts to `write` and is
-    * answered with the step, a refusal (a 4xx answer) too. With `oob` it replaces the page's
-    * section out of band.
+    * answered with the step, a refusal (a 4xx answer) too; the bot's failure (a 5xx answer) goes to
+    * the step's message. With `oob` it replaces the page's section out of band.
     */
   def section(
       fields: Vector[(String, String)],
@@ -103,7 +103,7 @@ object WritePage:
     )
     val said = lines.map(line => html"<li>$line</li>")
     html"""<section id="write"${Pages.outOfBand(oob)}><h2>5 Write</h2>
-<form id="write-form" class="write-form" method="post" action="write" hx-post="write" hx-target="#write" hx-swap="outerHTML" hx-status:4xx="target:#write swap:outerHTML">
+<form id="write-form" class="write-form" method="post" action="write" hx-post="write" hx-target="#write" hx-swap="outerHTML" hx-status:4xx="target:#write swap:outerHTML" hx-status:5xx="target:#write-message swap:innerHTML">
 $format
 ${input("list", RunForm.label(Field.Out))}
 ${input("cards", RunForm.label(Field.Cards))}

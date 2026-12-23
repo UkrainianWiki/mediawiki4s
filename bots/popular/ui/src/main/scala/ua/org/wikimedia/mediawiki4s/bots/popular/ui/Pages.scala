@@ -41,7 +41,8 @@ $write
 
   /** The Run step's form with the values `fields` hold, each refusal in its field's validation
     * message and `message` above the button. It posts to `count`: a started count's progress
-    * replaces the progress fragment, a refused form (a 4xx answer) replaces the form.
+    * replaces the progress fragment, a refused form (a 4xx answer) replaces the form, and the bot's
+    * failure (a 5xx answer) goes to the message's place, never over the Progress step.
     */
   def form(
       fields: Vector[(String, String)],
@@ -80,8 +81,8 @@ $write
         "Also count views by crawlers and scripts",
         value("all-traffic").nonEmpty
       )
-    val note = message.fold(html"")(text => html"""<div id="run-message">${alert(text)}</div>""")
-    html"""<form id="run-form" class="run-form" method="post" action="count" hx-post="count" hx-target="#progress-fragment" hx-swap="outerHTML" hx-status:4xx="target:#run-form swap:outerHTML"$extra>
+    val note = html"""<div id="run-message">${message.toVector.map(alert)}</div>"""
+    html"""<form id="run-form" class="run-form" method="post" action="count" hx-post="count" hx-target="#progress-fragment" hx-swap="outerHTML" hx-status:4xx="target:#run-form swap:outerHTML" hx-status:5xx="target:#run-message swap:innerHTML"$extra>
 ${input("wiki", RunForm.label(Field.Wiki), "text")}
 ${choice("period", "Period", Vector("year" -> "A year", RunForm.Dates -> "From a day to a day"))}
 ${input("year", "Year", "number")}
@@ -103,13 +104,14 @@ $note
 </form>
 """
 
-  /** Where the run is and its lines. While a count runs it asks for itself again every second;
-    * otherwise it stays as it is.
+  /** Where the run is and its lines. While a count runs it asks for itself again every second, and
+    * a poll the bot fails to answer (a 5xx answer) leaves it as it is, to ask again; otherwise it
+    * stays as it is.
     */
   def progress(stage: Stage, lines: Vector[String]): Html =
     val polling = stage match
       case Stage.Counting(_, _) =>
-        html""" hx-get="progress" hx-trigger="every 1s" hx-swap="outerHTML""""
+        html""" hx-get="progress" hx-trigger="every 1s" hx-swap="outerHTML" hx-status:5xx="swap:none""""
       case _ => html""
     val status = stage match
       case Stage.Idle                  => html"<p>No count yet.</p>"
@@ -144,12 +146,13 @@ $status
 
   /** The Cards step of an ended count before its previews are drawn: it asks for them (`GET cards`)
     * as soon as it is on the page, so the page and the progress do not wait for the cards' fonts
-    * and logos. With `oob` it replaces the page's section out of band.
+    * and logos. The bot's failure to answer (a 5xx answer) is told in the step, which stays for the
+    * previews a decision brings. With `oob` it replaces the page's section out of band.
     */
   def drawing(oob: Boolean): Html =
     html"""<section id="cards"${outOfBand(
         oob
-      )} hx-get="cards" hx-trigger="load" hx-swap="outerHTML"><h2>4 Cards</h2><p>Drawing the cards.</p></section>"""
+      )} hx-get="cards" hx-trigger="load" hx-swap="outerHTML" hx-status:5xx="target:#cards-message swap:innerHTML"><h2>4 Cards</h2><p id="cards-message">Drawing the cards.</p></section>"""
 
   /** The Review step of an ended count: the summary ([[summary]]), the place for a refused
     * decision's message, and a row per counted article of `table` ([[row]]; the rows kept from an
@@ -170,14 +173,16 @@ $rows
 """
 
   /** One counted article's row: its place, title, readers, mobile share and flag, and its two
-    * decisions as inputs that post both on a change and are answered with the row.
+    * decisions as inputs that post both on a change. The answer swaps nothing into the row, where
+    * the person may be typing in its other input: the summary and the cards come out of band, and a
+    * refusal (a 4xx answer) or the bot's failure (a 5xx answer) goes to the review's message.
     */
   def row(row: TableRow): Html =
     val id = row.pageId.fold("")(_.value.toString)
     def cell(name: String, label: String, value: Option[String], hint: Option[String]): Html =
       val placeholder = hint.fold(html"")(text => html""" placeholder="$text"""")
       val typed = value.getOrElse("")
-      html"""<td><div class="cdx-text-input"><input id="input-$name-$id" class="cdx-text-input__input" type="text" name="$name" value="$typed" aria-label="$label: ${row.title}"$placeholder hx-post="review/$id" hx-trigger="change" hx-target="#row-$id" hx-swap="outerHTML" hx-include="closest tr" hx-status:4xx="target:#review-message swap:innerHTML" /></div></td>"""
+      html"""<td><div class="cdx-text-input"><input id="input-$name-$id" class="cdx-text-input__input" type="text" name="$name" value="$typed" aria-label="$label: ${row.title}"$placeholder hx-post="review/$id" hx-trigger="change" hx-swap="none" hx-include="closest tr" hx-status:4xx="target:#review-message swap:innerHTML" hx-status:5xx="target:#review-message swap:innerHTML" /></div></td>"""
     val flag =
       if row.flagged then
         html"""<span class="cdx-icon cdx-icon--medium" title="${ReviewTable.Flag}"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="${Icons.ViewBox}" role="img" aria-label="${ReviewTable.Flag}"><title>${ReviewTable.Flag}</title><path fill="currentColor" d="${Icons.Alert}" /></svg></span>"""

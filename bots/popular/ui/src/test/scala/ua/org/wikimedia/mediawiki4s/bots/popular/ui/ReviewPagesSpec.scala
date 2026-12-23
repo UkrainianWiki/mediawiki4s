@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 import java.io.{IOException, StringReader}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
+import java.nio.file.attribute.FileTime
 import java.time.LocalDate
 import java.util.Base64
 import java.util.concurrent.CountDownLatch
@@ -111,6 +112,10 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     placeholder.getAttribute("hx-get") shouldBe "cards"
     placeholder.getAttribute("hx-trigger") shouldBe "load"
     placeholder.getAttribute("hx-swap") shouldBe "outerHTML"
+    // A failure to draw them is told inside the step, which stays for the later previews.
+    placeholder.getAttribute("hx-status:5xx") shouldBe "target:#cards-message swap:innerHTML"
+    element(page, "cards-message").getTextContent shouldBe "Drawing the cards."
+    element(page, "review-message")
     sources.calls.filter(_.startsWith("cardAssets")) shouldBe Vector.empty[String]
     val drawn = get(fixture.routes, "cards")
     drawn.status shouldBe 200
@@ -155,9 +160,13 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
       input.getAttribute("name") shouldBe name
       input.getAttribute("hx-post") shouldBe "review/1"
       input.getAttribute("hx-trigger") shouldBe "change"
-      input.getAttribute("hx-target") shouldBe "#row-1"
-      input.getAttribute("hx-swap") shouldBe "outerHTML"
+      // The answer swaps nothing into the row, where the person may be typing in its other input:
+      // the summary and the cards come out of band, a refusal or a failure to the review's message.
+      input.hasAttribute("hx-target") shouldBe false
+      input.getAttribute("hx-swap") shouldBe "none"
       input.getAttribute("hx-include") shouldBe "closest tr"
+      input.getAttribute("hx-status:4xx") shouldBe "target:#review-message swap:innerHTML"
+      input.getAttribute("hx-status:5xx") shouldBe "target:#review-message swap:innerHTML"
     }
     element(page, "input-card_name-1").getAttribute("placeholder") shouldBe "First"
     element(page, "row-2").getElementsByTagName("svg").getLength shouldBe 1
@@ -343,4 +352,21 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     previews(text(decide(fixture, "1", "", "Una"))).size shouldBe 4
     fixture.workspace.previews.map(_.svgs.size) shouldBe Right(4)
     calls.get shouldBe 2
+  }
+
+  "counting" should "leave an existing review table as it is until the first decision" in {
+    val review = freshReview
+    val kept = "page_id\ttitle\tleave_out\tcard_name\n2\tTwo\t\tSecond one\n"
+    Files.writeString(review, kept, UTF_8)
+    val modified = FileTime.fromMillis(1_700_000_000_000L)
+    Files.setLastModifiedTime(review, modified)
+    val fixture = counted(FakeSources(suggested), review)
+    Vector(Vector.empty[String], Vector("progress"), Vector("cards")).foreach { path =>
+      get(fixture.routes, path*).status shouldBe 200
+    }
+    Files.readAllBytes(review) shouldBe kept.getBytes(UTF_8)
+    Files.getLastModifiedTime(review) shouldBe modified
+    decide(fixture, "1", "", "Uno").status shouldBe 200
+    Files.readString(review, UTF_8) should include("Uno")
+    Files.readString(review, UTF_8) should include("Second one")
   }

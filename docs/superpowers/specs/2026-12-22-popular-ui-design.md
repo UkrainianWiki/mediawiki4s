@@ -135,11 +135,12 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
 2. **Progress:** the run's lines as the command line prints them (`counted …`, the check, the
    notes), and the files counted of all. A count runs on a thread of its own; closing the tab does
    not stop it, and the page shows where it is when opened again. One count at a time: a second
-   `Count` while one runs is refused with a message.
+   `Count` while one runs is refused with a message, and so is a `Count` while a decision or a write
+   is being saved, so a count never reads the table without a decision made.
 3. **Review:** one row per article of the table. A change of `leave_out` or `card_name` is sent at
    once (`hx-post`, on `change`), applied to the run's table, saved to the table's file and answered
-   with the row, the list's summary (`list: 48 of 50 …`, or `list short by 3: raise spare`) and the
-   card previews.
+   with the list's summary (`list: 48 of 50 …`, or `list short by 3: raise spare`) and the card
+   previews; nothing is swapped into the row, where the person may be typing in its other field.
 4. **Cards:** the four SVGs inline, as `CardSvg.render` draws them for the list's first card rows,
    the fonts and logos loaded once per server.
 5. **Write:** the list, the cards and the sheet, and the table, each to a path the person gives,

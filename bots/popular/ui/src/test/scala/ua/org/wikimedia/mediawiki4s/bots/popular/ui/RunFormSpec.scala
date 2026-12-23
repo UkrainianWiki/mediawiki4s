@@ -105,6 +105,31 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "refuse what does not parse and what breaks a rule in one answer" in {
+    val first =
+      RunForm.defaults(today).map((name, value) => name -> (if name == "top" then "0" else value))
+    refusals(first) shouldBe Vector(
+      Field.ReviewIn -> "give the review table's path",
+      Field.Wiki -> "Wiki is a language code and a project, {language}.{project}",
+      Field.Top -> "Top is at least 1"
+    )
+    refusals(form("top" -> "many", "spare" -> "lots", "flag-below" -> "200")) shouldBe Vector(
+      Field.Top -> "Top is a whole number",
+      Field.Spare -> "Spare is a whole number",
+      Field.FlagBelow -> "Flag mobile below is a whole percent, 0 to 100"
+    )
+    refusals(form("period" -> "dates", "from" -> "2010-01-01", "to" -> "")) shouldBe Vector(
+      Field.To -> "To is a date, yyyy-mm-dd",
+      Field.From -> "page views are counted from 2015-07-01"
+    )
+  }
+
+  it should "refuse a review path that is not a path" in {
+    refusals(form("review" -> "review\u0000.tsv")) shouldBe Vector(
+      Field.ReviewIn -> "review\u0000.tsv is not a path"
+    )
+  }
+
   it should "ignore fields it does not know" in {
     RunForm.options(form("extra" -> "x"), today, cache).isRight shouldBe true
   }

@@ -95,6 +95,9 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     val page = text(get(fixture.routes))
     val form = element(page, "write-form")
     form.getAttribute("hx-post") shouldBe "write"
+    // A failure of the bot goes to the step's message: the step stays.
+    form.getAttribute("hx-status:5xx") shouldBe "target:#write-message swap:innerHTML"
+    element(page, "write-message")
     element(page, "input-list").getAttribute("value") shouldBe "list-2026-01-01-to-2026-02-01.txt"
     element(page, "input-cards").getAttribute("value") shouldBe "cards-2026-01-01-to-2026-02-01"
     element(page, "input-table").getAttribute("value") shouldBe fixture.review.toString
