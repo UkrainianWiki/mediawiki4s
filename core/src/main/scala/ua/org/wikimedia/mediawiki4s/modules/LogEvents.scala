@@ -47,14 +47,10 @@ object LogEvents:
     "logid" *: "pageid" *: "logpage" *: "revid" *: EmptyTuple,
     LogId *: Option[PageId] *: Option[PageId] *: Option[RevisionId] *: EmptyTuple
   ] =
-    required[LogId]("logid", Gate.anyOf("ids")) ++ optionalId[PageId](
-      "pageid",
-      Gate.anyOf("ids")
-    ) ++
-      optionalId[PageId]("logpage", Gate.anyOf("ids")) ++ optional[RevisionId](
-        "revid",
-        Gate.anyOf("ids")
-      )
+    required[LogId]("logid", Gate.anyOf("ids")) ++
+      optionalId[PageId]("pageid", Gate.anyOf("ids")) ++
+      optionalId[PageId]("logpage", Gate.anyOf("ids")) ++
+      optional[RevisionId]("revid", Gate.anyOf("ids"))
 
   /** `leprop=title`: the target's namespace and prefixed title, `None` when the action is hidden
     * from this reader.

@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.model.{BlockResult, RevisionDeleteResult}
+import ua.org.wikimedia.mediawiki4s.model.{BlockResult, DeleteResult, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
@@ -71,6 +71,45 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     rows.filter(_.revid.toString == first).map(_.texthidden) shouldBe Vector(true)
     rows.filter(_.revid.toString == second).map(_.texthidden) shouldBe Vector(true)
     rows.filter(_.revid.toString == current).map(_.texthidden) shouldBe Vector(false)
+  }
+
+  it should "hide a log entry's summary by its LogId, and refuse a change that hides nothing" taggedAs Container in {
+    val wiki = ContainerWiki.loggedIn()
+    val title = ContainerWiki.uniqueTitle("RevDelLog")
+    wiki.pages.save(title, "text", "s")
+    val logId = wiki.call(Delete(title, "Personal data in the summary")) match
+      case DeleteResult.Deleted(_, id) => id
+      case other                       => fail(s"not deleted: $other")
+
+    val hidden = wiki.call(
+      RevisionDelete.logEntries(
+        Seq(logId),
+        Seq(Hide.Comment),
+        Seq.empty,
+        Suppress.Yes,
+        "Personal data"
+      )
+    )
+    hidden match
+      case RevisionDeleteResult.Done(items) =>
+        items.map(i => (i.id, i.ok, i.commentHidden, i.textHidden, i.userHidden)) shouldBe
+          Vector((logId, true, true, false, false))
+      case other => fail(s"not done: $other")
+
+    val entry = LogEvents(
+      LogEvents.ids ++ LogEvents.comment ++ LogEvents.visibility,
+      LogEventsParams().title(title).`type`(LogEventsParams.Type.Delete)
+    )
+    ContainerWiki.wiki().pager(entry).all.map(r => (r.logid, r.comment, r.commenthidden)) shouldBe
+      Vector((logId, None, true))
+    wiki.pager(entry).all.map(r => (r.commenthidden, r.suppressed)) shouldBe Vector((true, true))
+
+    val nothing = intercept[RevisionDeleteError.Other](
+      wiki.call(RevisionDelete.logEntries(Seq(logId), Seq.empty, Seq.empty, Suppress.Nochange, "x"))
+    )
+    nothing.error match
+      case e: ApiError => e.code shouldBe "badparams"
+      case other       => fail(s"not an API error: $other")
   }
 
   it should "fail with NotAllowed for an account without the right" taggedAs Container in {
