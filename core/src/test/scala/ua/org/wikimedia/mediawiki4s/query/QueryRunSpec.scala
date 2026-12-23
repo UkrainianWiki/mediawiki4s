@@ -148,9 +148,39 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not compile where a PageResult is expected" in {
-    typeCheckErrors(
+    val errors = typeCheckErrors(
       """val p: PageResult[Any, Any] = PageFragment(PageResult.Missing(None, None))"""
-    ) should not be empty
+    )
+    errors should not be empty
+    val message = errors.map(_.message).mkString("\n")
+    message should include("Found:")
+    message should include("PageFragment")
+    message should include("Required:")
+    message should include("PageResult")
+    typeCheckErrors(
+      """val p: PageFragment[Any] = PageFragment(PageResult.Missing(None, None))"""
+    ) shouldBe empty
+  }
+
+  it should "not read info.touched of a fragment's Found page as an Instant" in {
+    // A fragment is one answer's piece: its info cells are Options, None where the answer did not
+    // carry the field.
+    val errors = typeCheckErrors(
+      """def touched(w: Wiki[Identity]): Vector[Instant] =
+        |  w.query.titles(Seq("A")).prop(Info()).fragments.all.collect {
+        |    case PageFragment(Found(_, _, _, props, _)) => props.info.touched
+        |  }""".stripMargin
+    )
+    errors should not be empty
+    val message = errors.map(_.message).mkString("\n")
+    message should include("Option[java.time.Instant]")
+    message should include("Required: java.time.Instant")
+    typeCheckErrors(
+      """def touched(w: Wiki[Identity]): Vector[Option[Instant]] =
+        |  w.query.titles(Seq("A")).prop(Info()).fragments.all.collect {
+        |    case PageFragment(Found(_, _, _, props, _)) => props.info.touched
+        |  }""".stripMargin
+    ) shouldBe empty
   }
 
   "pages" should "merge a page that arrives in three fragments, one of them without the prop" in {
