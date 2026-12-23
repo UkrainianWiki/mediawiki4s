@@ -258,8 +258,12 @@ Its outcome is a short design of its own; nothing of it is built in step 1 or st
 - Where `pageviews`' array wrapper (`PageId.all`, a view of an `Array[Long]` as ids) goes once the
   type moves to `model`.
 - How `Snippet.render` and the generated examples learn which parameter takes which id type in
-  step 2 (from `id-params.tsv` through the docs resource, or otherwise).
+  step 2 (from `id-params.tsv` through the docs resource, or otherwise). Built: the generator
+  writes each parameter's `idType` into the docs resource, which `apidocs` reads as
+  `ParamDoc.idType`.
 - Test helpers, if any.
 - The exact list of `id-params.tsv`, read from the snapshots, and of the kinds the spec leaves out.
+  Built: the list is `codegen/src/main/resources/id-params.tsv`, and the kinds left out are
+  `NameFilesSpec`'s `LeftOut` table, each with its reason.
 - Whether a binding's convenience keyed by an id gains an overload or only changes its type
   (typed only, by the owner's decision: no `Long` overload stays).

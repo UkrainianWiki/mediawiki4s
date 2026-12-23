@@ -185,7 +185,7 @@ object IdParams:
   private val Fields = 3
 
   /** The module field of a line that applies to every module. */
-  val AnyModule = "*"
+  val AnyModule: String = "*"
 
   private val IntegerType = "integer"
 

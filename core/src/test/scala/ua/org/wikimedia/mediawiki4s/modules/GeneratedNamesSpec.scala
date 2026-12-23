@@ -1,12 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import java.time.Instant
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
-
-import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The names a generator has to get right, read from the real generated classes. */
