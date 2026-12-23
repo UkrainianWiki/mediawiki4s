@@ -113,28 +113,43 @@ final class Engine(sources: Sources, tell: Event => Unit):
     // A failed lookup leaves the table without suggestions and the cards unwritten: not done.
     val lookup = if found.isDefined then Outcome.Done else Outcome.Incomplete
     options.cards.fold(lookup)(cards =>
-      (Cards.skipped(reviewed.list), found) match
-        case (Some(why), _) =>
-          line(why)
-          lookup
-        case (None, None) =>
-          line("cards not written: no names to give them")
-          Outcome.Incomplete
-        case (None, Some(names)) =>
-          try
-            val rendered =
-              renderCards(options, cards, reviewed, names, cardAssets(options.cache))
-            val written = Cards.write(cards.folder, rendered)
-            written.files.foreach(file => line(s"card: ${file.toString}"))
-            written.cut.foreach(name =>
-              line(s"name cut on a card: $name; give a shorter one in card_name")
-            )
-            Outcome.Done
-          catch
-            case NonFatal(e) =>
-              line(s"cards not written: ${Cards.describe(e)}")
-              Outcome.Incomplete
+      if writeCards(options, cards, reviewed, found, () => cardAssets(options.cache)) then lookup
+      else Outcome.Incomplete
     )
+
+  /** Draws the cards of `reviewed`'s list with the suggested `names` and the fonts and logos
+    * `assets` loads, and writes them to `cards.folder`, telling each file and each name cut;
+    * whether nothing failed. An empty list writes nothing, told; without names (their lookup
+    * failed), or when the assets, the drawing or a file fail, no card is written and the line says
+    * why.
+    */
+  def writeCards(
+      options: Options,
+      cards: CardOptions,
+      reviewed: Reviewed,
+      names: Option[Map[PageId, DisplayName]],
+      assets: () => CardAssets
+  ): Boolean =
+    (Cards.skipped(reviewed.list), names) match
+      case (Some(why), _) =>
+        line(why)
+        true
+      case (None, None) =>
+        line("cards not written: no names to give them")
+        false
+      case (None, Some(found)) =>
+        try
+          val rendered = renderCards(options, cards, reviewed, found, assets())
+          val written = Cards.write(cards.folder, rendered)
+          written.files.foreach(file => line(s"card: ${file.toString}"))
+          written.cut.foreach(name =>
+            line(s"name cut on a card: $name; give a shorter one in card_name")
+          )
+          true
+        catch
+          case NonFatal(e) =>
+            line(s"cards not written: ${Cards.describe(e)}")
+            false
 
   /** Counts and ranks `options`' period, then tells when the redirects were read. */
   def count(options: Options): Report =

@@ -13,11 +13,11 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.review.{ReviewTable, TableRow}
   */
 object Pages:
 
-  /** The whole page: the five steps, the Run step's `form`, the Progress step's `progress`, and the
-    * Review and Cards steps' sections ([[review]] and [[drawing]], or [[noReview]] and
-    * [[noCards]]).
+  /** The whole page: the five steps, the Run step's `form`, the Progress step's `progress`, the
+    * Review and Cards steps' sections ([[review]] and [[drawing]], or [[noReview]] and [[noCards]])
+    * and the Write step's ([[WritePage.section]], or [[WritePage.waiting]]).
     */
-  def page(form: Html, progress: Html, review: Html, cards: Html): Html =
+  def page(form: Html, progress: Html, review: Html, cards: Html, write: Html): Html =
     html"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -34,7 +34,7 @@ object Pages:
 <section id="progress"><h2>2 Progress</h2>$progress</section>
 $review
 $cards
-<section id="write"><h2>5 Write</h2><p>The list, the cards and the table, once a count has ended.</p></section>
+$write
 </body>
 </html>
 """
@@ -234,11 +234,12 @@ $rows
   /** A refused decision's message, for the Review step's message place. */
   def refusal(text: String): Html = alert(text)
 
-  private def outOfBand(oob: Boolean): Html = if oob then html""" hx-swap-oob="true"""" else html""
+  private[ui] def outOfBand(oob: Boolean): Html =
+    if oob then html""" hx-swap-oob="true"""" else html""
 
-  private def alert(text: String): Html = message("error", "alert", text)
+  private[ui] def alert(text: String): Html = message("error", "alert", text)
 
-  private def message(kind: String, role: String, text: String): Html =
+  private[ui] def message(kind: String, role: String, text: String): Html =
     html"""<div class="cdx-message cdx-message--block cdx-message--$kind" role="$role"><span class="cdx-message__icon"></span><div class="cdx-message__content">$text</div></div>"""
 
   private def label(name: String, text: String): Html =
@@ -258,7 +259,7 @@ $rows
         text
       )}<div class="cdx-field__control">$control</div>$validation</div>"""
 
-  private def textField(
+  private[ui] def textField(
       name: String,
       text: String,
       kind: String,
@@ -273,7 +274,7 @@ $rows
       refusals
     )
 
-  private def select(
+  private[ui] def select(
       name: String,
       text: String,
       chosen: String,

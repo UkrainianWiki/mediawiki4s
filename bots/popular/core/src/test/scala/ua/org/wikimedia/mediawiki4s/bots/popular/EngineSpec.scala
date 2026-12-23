@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
+import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
@@ -147,6 +148,28 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     val fx = Fixture(sources)
     fx.engine.cardAssets(Path.of("cache")).logos shouldBe empty
     sources.calls shouldBe Vector("cardAssets cache")
+  }
+
+  "writeCards" should "write the cards told, and tell why when they are not written" in {
+    val fx = Fixture(FakeSources(names))
+    val report = reportOf(fx.options)
+    val reviewed = Review(report.ranking.rows, Vector.empty, fx.options.selection)
+    val card = CardOptions(fx.cards, None, 1)
+    val assets = () => fx.engine.cardAssets(fx.folder.resolve("cache"))
+    fx.engine.writeCards(fx.options, card, reviewed, Some(names), assets) shouldBe true
+    fx.texts shouldBe Cards.files(fx.cards).map(file => s"card: ${file.toString}")
+    Cards.files(fx.cards).forall(Files.exists(_)) shouldBe true
+    fx.events.clear()
+    fx.engine.writeCards(fx.options, card, reviewed, None, assets) shouldBe false
+    fx.texts shouldBe Vector("cards not written: no names to give them")
+    fx.events.clear()
+    val error = IOException("fonts out of reach")
+    fx.engine.writeCards(fx.options, card, reviewed, Some(names), () => throw error) shouldBe false
+    fx.texts shouldBe Vector(s"cards not written: ${Cards.describe(error)}")
+    fx.events.clear()
+    val none = Review(Vector.empty, Vector.empty, fx.options.selection)
+    fx.engine.writeCards(fx.options, card, none, Some(names), assets) shouldBe true
+    fx.texts shouldBe Vector("no articles: no cards written")
   }
 
   "cardNames" should "take the review's name, else the suggested one, told when shortened" in {

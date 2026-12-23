@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
 import java.io.IOException
 import java.nio.file.{Files, Path}
+import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 
@@ -27,6 +28,15 @@ final case class CountedRun(
   /** The review applied to the count. */
   def reviewed: Reviewed = Review(report.ranking.rows, decisions, options.selection)
 
+  /** The review table's articles with a row by page id and one by title alone, as the page tells
+    * them.
+    */
+  def conflicts: Vector[String] =
+    val file = reviewPath.toString
+    reviewed.conflicts.map(title =>
+      s"$file: two rows for $title, one by page_id and one by title alone: keep one"
+    )
+
   /** The table the review path holds after a decision: every counted article with its decision and
     * suggested name, then the decisions on articles this count lacks.
     */
@@ -47,6 +57,19 @@ enum Stage:
 
   /** The count has ended. */
   case Counted(run: CountedRun)
+
+/** Why a write wrote nothing. */
+enum WriteRefusal:
+  /** No count has ended, or one runs: `why` tells which. */
+  case NoRun(why: String)
+
+  /** The paths break a rule of the files, each refusal at the setting it is about. */
+  case Fields(refusals: Vector[(Field, String)])
+
+  /** The review leaves the list unfit to write, as the command line would refuse it: the lines say
+    * why.
+    */
+  case Held(why: Vector[String])
 
 /** The run of one server: a value of its own, never global state. One count at a time; a count goes
   * on whether or not a page watches it, and the page reads where it is from [[stage]] and
@@ -128,11 +151,81 @@ final class Workspace(engineFor: (Event => Unit) => Engine, start: (() => Unit) 
       reviewed = run.reviewed
       _ <- Cards.skipped(reviewed.list).toLeft(())
       names <- run.names.toRight(Workspace.NoNames)
-      loaded <- cardAssets(run.options.cache)
       rendered <-
-        try Right(engineFor(_ => ()).renderCards(run.options, cards, reviewed, names, loaded))
+        try
+          val loaded = cardAssets(run.options.cache)
+          Right(engineFor(_ => ()).renderCards(run.options, cards, reviewed, names, loaded))
         catch case NonFatal(e) => Left(Workspace.notDrawn(e))
     yield rendered
+
+  /** Writes the ended count's list in `format` to `list`, its review table to `table` and its cards
+    * to the folder `cards`, through the engine as the command line writes them, and gives what each
+    * wrote, every file named by its absolute path (a relative path is taken from the working
+    * directory). Refused, with nothing written, while a count runs or before one has ended
+    * ([[WriteRefusal.NoRun]]), when the paths break the rule that the files are apart, or the list
+    * file or the table is the cards' folder ([[WriteRefusal.Fields]]), and when the review has two
+    * rows for one article or leaves the list short ([[WriteRefusal.Held]]). The run is taken as it
+    * stands, no decision landing halfway, and its cards are drawn afresh. A file that cannot be
+    * written ends the write with a line saying why, the files before it kept; the cards that cannot
+    * be drawn or written are a line too, the list and the table kept.
+    */
+  def write(
+      format: Format,
+      list: Path,
+      cards: Path,
+      table: Path
+  ): Either[WriteRefusal, Vector[String]] =
+    deciding.lock()
+    try
+      for
+        run <- counted.left.map(why =>
+          WriteRefusal.NoRun(if why == Workspace.NoCount then Workspace.CountFirst else why)
+        )
+        options = run.options.copy(
+          format = format,
+          out = Some(list.toAbsolutePath),
+          reviewOut = Some(table.toAbsolutePath),
+          cards = run.options.cards.map(_.copy(folder = cards.toAbsolutePath))
+        )
+        _ <- Workspace.filesApart(options).toLeft(()).left.map(WriteRefusal.Fields(_))
+        reviewed = run.reviewed
+        _ <- Workspace.held(run, reviewed).toLeft(()).left.map(WriteRefusal.Held(_))
+      yield written(run, options, reviewed)
+    finally deciding.unlock()
+
+  /** Writes the list, then the table, then the cards, stopping at the first file that fails. */
+  private def written(run: CountedRun, options: Options, reviewed: Reviewed): Vector[String] =
+    val lines = Vector.newBuilder[String]
+    val engine = engineFor(event => lines += event.text)
+    def step(what: String, path: Path, body: () => Unit): Boolean =
+      try
+        body()
+        true
+      catch
+        case e: IOException =>
+          lines += Workspace.notWritten(what, path, e)
+          false
+    val names = run.names.getOrElse(Map.empty)
+    val wrote = options.out.forall(path =>
+      step(
+        "the list",
+        path,
+        () =>
+          engine.writeList(options, reviewed, _ => ())
+          lines += s"list: ${path.toString}"
+      )
+    ) && options.reviewOut.forall(path =>
+      step(
+        "the review table",
+        path,
+        () => engine.writeTable(path, run.report, run.decisions, names, options)
+      )
+    )
+    if wrote then
+      options.cards.foreach(card =>
+        engine.writeCards(options, card, reviewed, run.names, () => cardAssets(options.cache)): Unit
+      )
+    lines.result()
 
   /** The ended count, or why there is none. */
   private def counted: Either[String, CountedRun] = state.get.stage match
@@ -158,27 +251,28 @@ final class Workspace(engineFor: (Event => Unit) => Engine, start: (() => Unit) 
       try
         ReviewFiles.write(path, Iterator(ReviewTable.write(run.table, run.options.allTraffic)))
         None
-      catch case e: IOException => Some(Workspace.notWritten(path, e))
+      catch case e: IOException => Some(Workspace.notWritten("the review table", path, e))
     state.updateAndGet { now =>
       now.stage match
         case Stage.Counted(current) if current eq run => now.copy(unsaved = failure)
         case _                                        => now
     }: Unit
 
-  private def cardAssets(cache: Path): Either[String, CardAssets] =
+  /** The cards' fonts and logos, loaded on the first call that needs them and kept once loaded; the
+    * failure of a load is thrown, and the next call loads again.
+    */
+  private def cardAssets(cache: Path): CardAssets =
     assets.get match
-      case Some(found) => Right(found)
+      case Some(found) => found
       case None        =>
         loading.lock()
         try
           assets.get match
-            case Some(found) => Right(found)
+            case Some(found) => found
             case None        =>
-              try
-                val loaded = engineFor(tell).cardAssets(cache)
-                assets.set(Some(loaded))
-                Right(loaded)
-              catch case NonFatal(e) => Left(Workspace.notDrawn(e))
+              val loaded = engineFor(tell).cardAssets(cache)
+              assets.set(Some(loaded))
+              loaded
         finally loading.unlock()
 
   /** Starts a count of `options` with the review table at `reviewPath`, which is read first: a path
@@ -265,6 +359,9 @@ object Workspace:
   /** Why there are no previews when the count asked for no cards. */
   val NoCards: String = "no cards asked for"
 
+  /** The refusal of a write before a count has ended. */
+  val CountFirst: String = "count first"
+
   /** Why there are no previews when the suggested names could not be looked up. */
   val NoNames: String = "cards not drawn: no names to give them"
 
@@ -294,6 +391,35 @@ object Workspace:
 
   private def notDrawn(error: Throwable): String = s"cards not drawn: ${Cards.describe(error)}"
 
-  /** Why the table at `path` was not written: the path and the kind of failure, no stack trace. */
-  private def notWritten(path: Path, error: IOException): String =
-    s"the review table could not be written: ${path.toString} (${error.getClass.getSimpleName})"
+  /** Why `what` was not written to `path`: the path and the kind of failure, no stack trace. */
+  private def notWritten(what: String, path: Path, error: IOException): String =
+    s"$what could not be written: ${path.toString} (${error.getClass.getSimpleName})"
+
+  /** The refusals of the rule that the files are apart, at each setting it is about, and of a list
+    * file or a review table that is the cards' folder itself, at both. Only the files' rules are
+    * read: the rest were checked when the count started.
+    */
+  private def filesApart(options: Options): Option[Vector[(Field, String)]] =
+    val apart = Options
+      .problems(options, LocalDate.MAX)
+      .filter(_.fields.exists(FileFields.contains))
+      .flatMap(problem =>
+        problem.fields.filter(FileFields.contains).map(_ -> problem.text(RunForm.label))
+      )
+    val folder = options.cards.map(_.folder.normalize)
+    val atFolder = Vector(Field.Out -> options.out, Field.ReviewOut -> options.reviewOut).collect {
+      case (field, Some(path)) if folder.contains(path.normalize) =>
+        val text = s"${RunForm.label(field)} and ${RunForm.label(Field.Cards)} are one path: " +
+          "give each its place"
+        Vector(field -> text, Field.Cards -> text)
+    }.flatten
+    Option.when(apart.nonEmpty || atFolder.nonEmpty)((apart ++ atFolder).distinct)
+
+  /** Why the review leaves `run`'s list unfit to write, as the summary tells it. */
+  private def held(run: CountedRun, reviewed: Reviewed): Option[Vector[String]] =
+    val short =
+      Option.when(reviewed.shortBy > 0)(s"list short by ${reviewed.shortBy.toString}: raise spare")
+    val why = run.conflicts ++ short
+    Option.when(why.nonEmpty)(why)
+
+  private val FileFields = Set(Field.Out, Field.ReviewOut, Field.ReviewIn, Field.Cards)
