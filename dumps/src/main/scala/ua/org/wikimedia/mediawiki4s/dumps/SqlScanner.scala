@@ -44,8 +44,9 @@ private[mediawiki4s] trait RowView:
   * @param source
   *   how a failure names the text: the table, after the file when it is known
   * @param read
-  *   the bytes already read, in the array that is then the scanner's own; the text ends between
-  *   statements, or after a row's comma when it is a block that says so
+  *   the array for what is read, which is then the scanner's own
+  * @param filled
+  *   how many bytes it already holds
   * @param from
   *   where in the dump the text starts
   * @param known
@@ -55,7 +56,8 @@ private[dumps] final class SqlScanner private (
     in: InputStream,
     table: String,
     source: String,
-    read: Blocks.Block,
+    read: Array[Byte],
+    filled: Int,
     from: SqlScanner.Place,
     known: Vector[String]
 ) extends RowView:
@@ -67,7 +69,8 @@ private[dumps] final class SqlScanner private (
       in,
       table,
       TableReader.tableSource(table),
-      SqlScanner.nothing(bufferSize),
+      new Array[Byte](bufferSize),
+      0,
       SqlScanner.Place.Start,
       Vector.empty
     )
@@ -78,7 +81,8 @@ private[dumps] final class SqlScanner private (
       in,
       table,
       source,
-      SqlScanner.nothing(SqlScanner.BufferSize),
+      new Array[Byte](SqlScanner.BufferSize),
+      0,
       SqlScanner.Place.Start,
       Vector.empty
     )
@@ -90,9 +94,9 @@ private[dumps] final class SqlScanner private (
   // scalafix:off DisableSyntax.var
 
   /** What was read and not yet passed is at `pos` until `limit`. */
-  private var buffer = read.bytes
+  private var buffer = read
   private var pos = 0
-  private var limit = read.length
+  private var limit = filled
 
   private var place = from
 
@@ -217,13 +221,11 @@ private[dumps] final class SqlScanner private (
       if toInsert() then
         place = Place.BeforeRow
         toRow()
-      else if read.endsInRows then throw damaged("a line that is not a row ends with a comma")
       else false
     case Place.BeforeRow =>
       skipSpace() match
-        case '('                    => true
-        case End if read.endsInRows => false
-        case c                      => throw unexpected(c, "a row does not start with (")
+        case '(' => true
+        case c   => throw unexpected(c, "a row does not start with (")
     case Place.AfterRow =>
       skipSpace() match
         case ',' => place = Place.BeforeRow
@@ -485,8 +487,9 @@ private[dumps] object SqlScanner:
 
   val BufferSize: Int = 1 << 20
 
-  /** A scanner of one block of a dump, whose columns are known. A block that does not start or end
-    * as it says is [[DumpError.Damaged]]. The scanner takes the block's array for its own.
+  /** A scanner of one block of a dump, whose columns are known. A block that does not start as it
+    * says, or that ends inside a statement, is [[DumpError.Damaged]]. The scanner takes the block's
+    * array for its own.
     */
   def ofRows(
       block: Blocks.Block,
@@ -495,11 +498,15 @@ private[dumps] object SqlScanner:
       source: String
   ): SqlScanner =
     val from = if block.startsInRows then Place.BeforeRow else Place.Statements
-    new SqlScanner(InputStream.nullInputStream(), table, source, block, from, columns)
-
-  /** A dump of which nothing was read yet, and room for `size` bytes. */
-  private def nothing(size: Int): Blocks.Block =
-    Blocks.Block(new Array[Byte](size), 0, startsInRows = false, endsInRows = false)
+    new SqlScanner(
+      InputStream.nullInputStream(),
+      table,
+      source,
+      block.bytes,
+      block.length,
+      from,
+      columns
+    )
 
   /** Where the scanner is in the text. */
   private enum Place:

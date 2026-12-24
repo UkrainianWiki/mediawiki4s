@@ -10,12 +10,12 @@ import scala.collection.mutable
 import scala.util.control.NonFatal
 
 /** Cuts the text after the opening of a table's first `INSERT` into blocks of about `size` bytes
-  * that can be read apart. A block ends with a line that a comma or a semicolon ends, so after a
-  * whole row or a whole statement, since `mysqldump` writes a line break inside a value as `\n`; it
-  * is longer than `size` when no such line ends within it. The last block is what follows, maybe
-  * nothing. After a failed read there are no more blocks.
+  * that can be read apart. A block ends after a line that a semicolon ends, so with a whole
+  * statement, since `mysqldump` writes a line break inside a value as `\n`; it is longer than
+  * `size` when no such line ends within it. The last block is what follows, maybe nothing. After a
+  * failed read there are no more blocks.
   *
-  * A text with other line breaks is cut inside a value or a statement. The block before the cut
+  * A text that has such a line inside a value or a comment is cut there. The block before the cut
   * then does not read, so no row is ever made up.
   *
   * @param source
@@ -31,7 +31,7 @@ private[dumps] final class Blocks(in: InputStream, size: Int, source: String):
   /** The next block's bytes, those already read. */
   private var buffer = new Array[Byte](size)
   private var length = 0
-  private var inRows = true
+  private var first = true
   private var open = true
   // scalafix:on DisableSyntax.var
 
@@ -40,16 +40,17 @@ private[dumps] final class Blocks(in: InputStream, size: Int, source: String):
   /** The next block, while [[hasNext]]. */
   def next(): Block =
     open = false
+    val startsInRows = first
+    first = false
     val end = readToCut()
-    if end == NoCut then Block(buffer, length, inRows, endsInRows = false)
+    if end == NoCut then Block(buffer, length, startsInRows)
     else
-      val block = Block(buffer, end, inRows, endsInRows = buffer(end - LineEnd) == ',')
       val rest = length - end
       val following = new Array[Byte](size.max(rest))
       System.arraycopy(buffer, end, following, 0, rest)
+      val block = Block(buffer, end, startsInRows)
       buffer = following
       length = rest
-      inRows = block.endsInRows
       open = true
       block
 
@@ -66,7 +67,7 @@ private[dumps] final class Blocks(in: InputStream, size: Int, source: String):
       if end != NoCut then end
       else
         if length == LargestArray then
-          throw DumpError.Damaged(s"$source: a line is too long to read")
+          throw DumpError.Damaged(s"$source: a statement is too long to read")
         buffer = Arrays.copyOf(buffer, min(length.toLong + length, LargestArray).toInt)
         readToCut()
 
@@ -75,19 +76,13 @@ private[dumps] object Blocks:
   /** The bytes of a block. */
   val Size: Int = 1 << 22
 
-  /** A part of a dump's text: the first `length` of `bytes`, which belong to whoever takes it.
+  /** A part of a dump's text: the first `length` of `bytes`, which belong to whoever takes it. It
+    * ends between statements, unless the dump is damaged.
     *
     * @param startsInRows
-    *   whether a row must come first, else a statement
-    * @param endsInRows
-    *   whether another row must follow, after a comma; else the block ends between statements
+    *   whether a row of the table must come first, as in the first block; else a statement
     */
-  final case class Block(
-      bytes: Array[Byte],
-      length: Int,
-      startsInRows: Boolean,
-      endsInRows: Boolean
-  )
+  final case class Block(bytes: Array[Byte], length: Int, startsInRows: Boolean)
 
   /** Folds every block with `work` on `threads` threads, and joins the results on the caller's
     * thread in the order of the blocks. At most [[HeldPerThread]] blocks for each thread are held
@@ -140,20 +135,20 @@ private[dumps] object Blocks:
 
   private val HeldPerThread = 2L
 
-  /** The comma or the semicolon, and the line break after it. */
-  private val LineEnd = 2
-
   private val NoCut = -1
 
   private val LargestArray = Int.MaxValue - 8
 
-  /** The end of the last line that a comma or a semicolon ends, its line break among the bytes from
-    * `from` until `until`.
+  /** The end of the last line that a semicolon ends, its `\n` among the bytes from `from` until
+    * `until`.
     */
   @tailrec
   private def lastCut(bytes: Array[Byte], from: Int, until: Int): Int =
-    if until <= from || until < LineEnd then NoCut
-    else if bytes(until - 1) == '\n' && endsPart(bytes(until - LineEnd)) then until
+    if until <= from then NoCut
+    else if bytes(until - 1) == '\n' && endsStatement(bytes, until - 1) then until
     else lastCut(bytes, from, until - 1)
 
-  private def endsPart(byte: Byte): Boolean = byte == ',' || byte == ';'
+  /** Whether a semicolon stands before the line break at `at`, which is `\n` or `\r\n`. */
+  private def endsStatement(bytes: Array[Byte], at: Int): Boolean =
+    val end = if at > 0 && bytes(at - 1) == '\r' then at - 1 else at
+    end > 0 && bytes(end - 1) == ';'

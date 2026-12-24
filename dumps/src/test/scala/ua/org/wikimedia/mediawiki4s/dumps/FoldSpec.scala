@@ -21,8 +21,10 @@ class FoldSpec extends AnyFlatSpec with Matchers:
 
   private val TimeoutSeconds = 30L
 
-  /** Blocks of a row or a few: each grows from here until it holds a whole line. */
+  /** Blocks of a statement or a few: each grows from here until it holds a whole one. */
   private val Smallest = 1
+
+  private val BlockSizes = Vector(Smallest, 64, 1000, 10000, 1000000)
 
   private val Header =
     """-- MySQL dump
@@ -55,6 +57,10 @@ class FoldSpec extends AnyFlatSpec with Matchers:
     rows.mkString("INSERT INTO `page` VALUES\n", ",\n", ";\n")
 
   private def dump(rows: String*): String = Header + insert(rows) + Trailer
+
+  /** The dump of another table, whose rows look like this one's. */
+  private def other(table: String, statements: Seq[String]*): String =
+    (Header + statements.map(insert).mkString + Trailer).replace("`page`", s"`$table`")
 
   private val ManyCount = 1000
   private val StatementRows = 150
@@ -97,7 +103,7 @@ class FoldSpec extends AnyFlatSpec with Matchers:
     expected should have size ManyCount.toLong
     for
       threads <- Vector(1, 2, 8)
-      blockSize <- Vector(Smallest, 64, 1000, 1000000)
+      blockSize <- BlockSizes
     do
       withClue(s"$threads threads, blocks of $blockSize: ") {
         folded(textOf(Many), threads, blockSize) shouldBe expected
@@ -116,9 +122,10 @@ class FoldSpec extends AnyFlatSpec with Matchers:
     textOf(Many).fold(PageTable, 1)(PageTable.id)(0)(count, _ + _) shouldBe ManyCount
   }
 
-  it should "agree with foreach on a dump cut at every byte" in {
-    val text = Header + insert(Vector("(1,'A,')", "(2,'It\\'s;')")) + insert(Vector("(3,'C')")) +
-      Trailer
+  it should "agree with foreach on a dump of several tables cut at every byte" in {
+    val text = other("notes", Vector("(8,'X')", "(9,'Y')")) +
+      Header + insert(Vector("(1,'A,')", "(2,'It\\'s;')")) + insert(Vector("(3,'C')")) + Trailer +
+      other("pages", Vector("(4,'D')", "(5,'E')"), Vector("(6,'F')"))
     val outcomes =
       for
         cut <- 0 to text.length
@@ -141,16 +148,25 @@ class FoldSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "tell a block that starts inside a value as damaged" in {
-    outcome(folded(textOf(dump("(1,'A,\n(2,B')", "(3,'C')")), 2, Smallest)) shouldBe
+    outcome(folded(textOf(dump("(1,'A;\n(2,B')", "(3,'C')")), 2, Smallest)) shouldBe
       Left("damaged dump: page table: a string is not closed")
   }
 
-  it should "never take another table's rows for its own" in {
-    val text = Header + insert(Vector("(1,'A')")) +
-      insert((2 to 100).map(id => s"($id,'B')")).replace("`page`", "`pages`")
-    folded(textOf(text), 2, Blocks.Size) shouldBe Vector((PageId(1), "A"))
-    outcome(folded(textOf(text), 2, Smallest)) shouldBe
-      Left("damaged dump: page table: the text ends inside a statement")
+  it should "read a value with a line break after a comma" in {
+    val reader = textOf(dump("(1,'A,\n(2,B')", "(3,'C')"))
+    folded(reader, 2, Smallest) shouldBe oneByOne(reader)
+  }
+
+  it should "pass over the tables before and after its own, each larger than a block" in {
+    val rows = (1 to ManyCount).map(id => s"($id,'Other_$id')").grouped(StatementRows).toVector
+    val before = other("notes", rows*)
+    val reader = textOf(before + Many + other("pages", rows*))
+    val expected = oneByOne(textOf(Many))
+    oneByOne(reader) shouldBe expected
+    BlockSizes.foreach { blockSize =>
+      withClue(s"blocks of $blockSize: ")(folded(reader, 2, blockSize) shouldBe expected)
+    }
+    before.length should be > 10000
   }
 
   it should "give zero for a table without rows, and refuse a column the dump lacks" in {
@@ -279,7 +295,7 @@ class FoldSpec extends AnyFlatSpec with Matchers:
     def reader = TableFile { () =>
       // More than the scanner of the header reads at once, so that the text fails after it.
       val space = " " * SqlScanner.BufferSize
-      SequenceInputStream(input(s"${Header}INSERT INTO `page` VALUES (1,'A'),\n$space"), broken)
+      SequenceInputStream(input(s"${Header}INSERT INTO `page` VALUES (1,'A');\n$space"), broken)
     }
     val mine = IllegalStateException("mine")
     val thrown = the[Throwable] thrownBy
@@ -351,6 +367,31 @@ class FoldSpec extends AnyFlatSpec with Matchers:
     rows.get shouldBe 1
   }
 
+  it should "pass on the failure of a read that an interrupt cut, without waiting" in {
+    val failure = IOException("closed")
+    val never = CountDownLatch(1)
+    val broken = new InputStream:
+      override def read(): Int =
+        Thread.currentThread.interrupt()
+        throw failure
+    val space = " " * SqlScanner.BufferSize
+    val reader = TableFile { () =>
+      SequenceInputStream(input(s"${Header}INSERT INTO `page` VALUES (1,'A');\n$space"), broken)
+    }
+    try
+      val thrown = the[Throwable] thrownBy
+        reader.foldBlocks(PageTable, 2, Smallest)(PageTable.id)(0)(
+          (_, _) =>
+            await(never)
+            0
+          ,
+          _ + _
+        )
+      thrown should be theSameInstanceAs failure
+      Thread.currentThread.isInterrupted shouldBe true
+    finally Thread.interrupted(): Unit
+  }
+
   it should "be interrupted before it reads when the caller already is" in {
     Thread.currentThread.interrupt()
     try an[InterruptedException] should be thrownBy folded(textOf(Many), 2, Smallest)
@@ -360,7 +401,7 @@ class FoldSpec extends AnyFlatSpec with Matchers:
   "Blocks" should "be held at most two for each thread" in {
     val threads = 2
     val bound = 2 * threads
-    val line = "(1,'A'),\n".getBytes(UTF_8)
+    val line = "(1,'A');\n".getBytes(UTF_8)
     val count = 50
     val caller = Thread.currentThread
     val asked = AtomicInteger()
@@ -396,19 +437,30 @@ class FoldSpec extends AnyFlatSpec with Matchers:
     most.get shouldBe bound
   }
 
-  it should "end after whole rows or statements, and give the rest last" in {
-    val blocks = Blocks(input("(1,'A'),\n(2,\n'B');\nUNLOCK"), 12, "a text")
-    val texts = Iterator
+  /** The text of each block and whether it starts in rows. */
+  private def cut(text: String, size: Int): Vector[(String, Boolean)] =
+    val blocks = Blocks(input(text), size, "a text")
+    Iterator
       .continually(blocks)
       .takeWhile(_.hasNext)
       .map(_.next())
-      .map { block =>
-        (String(block.bytes, 0, block.length, UTF_8), block.startsInRows, block.endsInRows)
-      }
+      .map(block => (String(block.bytes, 0, block.length, UTF_8), block.startsInRows))
       .toVector
-    texts shouldBe Vector(
-      ("(1,'A'),\n", true, true),
-      ("(2,\n'B');\n", true, false),
-      ("UNLOCK", false, false)
+
+  it should "end after whole statements only, and give the rest last" in {
+    cut("(1,'A'),\n(2,\n'B');\nSET a;\nUNLOCK", 12) shouldBe Vector(
+      ("(1,'A'),\n(2,\n'B');\n", true),
+      ("SET a;\n", false),
+      ("UNLOCK", false)
     )
+  }
+
+  it should "be cut at line ends of two characters too" in {
+    cut("(1,'A'),\r\n(2,'B');\r\nSET a;\r\nUNLOCK", 11) shouldBe Vector(
+      ("(1,'A'),\r\n(2,'B');\r\n", true),
+      ("SET a;\r\n", false),
+      ("UNLOCK", false)
+    )
+    val windows = Many.replace("\n", "\r\n")
+    folded(textOf(windows), 2, Smallest) shouldBe oneByOne(textOf(Many))
   }

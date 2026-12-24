@@ -76,13 +76,13 @@ trait TableReader:
     *
     * It fails as [[foreach]] does, but for the rows given before; the first failure in the order of
     * the dump is the one thrown, what `add` or `join` throws as it is. When the caller is
-    * interrupted it ends with an `InterruptedException`. However it ends, it first interrupts its
-    * threads and waits until `add` has returned.
+    * interrupted it ends at once: with an `InterruptedException`, or, while it reads the dump, with
+    * the failure of that read, the thread's interrupt then still set. However it ends, it first
+    * interrupts its threads and waits until `add` has returned.
     *
-    * It relies on `mysqldump` writing a line break inside a value as `\n`: a text that has one
-    * after a comma or a semicolon there may be [[DumpError.Damaged]] here and not for `foreach`. So
-    * may a file of several tables, when a block ends inside a statement of a table that follows
-    * this one; the files of a run hold one table each.
+    * The dump is cut after a line that a semicolon ends. `mysqldump` writes a line break inside a
+    * value as `\n`; a text that has a real one after a semicolon inside a value or a comment may be
+    * [[DumpError.Damaged]] here and not for `foreach`.
     */
   final def fold[T <: DumpTable, N <: Tuple, V <: Tuple, A](table: T, threads: Int)(
       fields: TableFields[T, N, V]

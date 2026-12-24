@@ -48,13 +48,13 @@ class SqlScannerSpec extends AnyFlatSpec with Matchers:
     val (_, all) = scan(text, "redirect", SqlScanner.BufferSize)
     all
 
-  private def ofBlock(text: String, startsInRows: Boolean, endsInRows: Boolean): SqlScanner =
+  private def ofBlock(text: String, startsInRows: Boolean): SqlScanner =
     val bytes = text.getBytes(UTF_8)
-    val block = Blocks.Block(bytes, bytes.length, startsInRows, endsInRows)
+    val block = Blocks.Block(bytes, bytes.length, startsInRows)
     SqlScanner.ofRows(block, "redirect", Vector("rd_from", "rd_title"), "a file: redirect table")
 
-  private def block(text: String, startsInRows: Boolean, endsInRows: Boolean): Rows =
-    rowsOf(ofBlock(text, startsInRows, endsInRows))
+  private def block(text: String, startsInRows: Boolean): Rows =
+    rowsOf(ofBlock(text, startsInRows))
 
   private def bySqlDump(text: String, table: String): Rows =
     val kept = Vector.newBuilder[Vector[Option[String]]]
@@ -275,41 +275,40 @@ class SqlScannerSpec extends AnyFlatSpec with Matchers:
     intercept[IOException](scanner.next()).getMessage shouldBe "cut"
   }
 
-  "SqlScanner.ofRows" should "read a block that starts and ends in rows or between statements" in {
+  "SqlScanner.ofRows" should "read a block that starts in rows or between statements" in {
     val both = Vector(values("1", "A"), values("2", "B"))
-    block("(1,'A'),\n(2,'B'),\n", true, true) shouldBe both
-    block("(1,'A');\nINSERT INTO `redirect` VALUES\n(2,'B');\n", true, false) shouldBe both
-    block("INSERT INTO `redirect` VALUES\n(1,'A'),\n(2,'B'),\n", false, true) shouldBe both
-    block("UNLOCK TABLES;\n-- Dump completed\n", false, false) shouldBe empty
-    block("", false, false) shouldBe empty
+    block("(1,'A'),\n(2,'B');\n", true) shouldBe both
+    block("(1,'A');\nINSERT INTO `redirect` VALUES\n(2,'B');\n", true) shouldBe both
+    block("INSERT INTO `redirect` VALUES\n(1,'A'),\n(2,'B');\n", false) shouldBe both
+    block("UNLOCK TABLES;\n-- Dump completed\n", false) shouldBe empty
+    block("", false) shouldBe empty
   }
 
   it should "know its columns before it reads" in {
-    ofBlock("", false, false).columns shouldBe Vector("rd_from", "rd_title")
+    ofBlock("", false).columns shouldBe Vector("rd_from", "rd_title")
   }
 
   it should "read no further than the block in its array" in {
-    val bytes = "(1,'A'),\n(2,'B'),\n".getBytes(UTF_8)
-    val first = Blocks.Block(bytes, bytes.length / 2, startsInRows = true, endsInRows = true)
+    val bytes = "(1,'A');\n(2,'B');\n".getBytes(UTF_8)
+    val first = Blocks.Block(bytes, bytes.length / 2, startsInRows = true)
     rowsOf(SqlScanner.ofRows(first, "redirect", Vector("a", "b"), "x")) shouldBe
       Vector(values("1", "A"))
   }
 
-  it should "refuse a block that does not start or end as it says, naming the file" in {
+  it should "refuse a block that does not start as it says or ends too early, naming the file" in {
     val wrong = Seq(
-      ("1,'A'),\n", true, true, "a row does not start with ("),
-      ("INSERT INTO `redirect` VALUES (1,'A');", true, false, "a row does not start with ("),
-      ("'A'),\n", false, true, "the text ends inside a statement"),
-      ("-- a,\n", false, true, "a line that is not a row ends with a comma"),
-      ("(1,'A');\n", true, true, "a line that is not a row ends with a comma"),
-      ("(1,'A'),\n", true, false, "the text ends inside a statement"),
-      ("", true, false, "the text ends inside a statement"),
-      ("(1,'A')", true, true, "the text ends inside a statement"),
-      ("(1,'A',2),\n", true, true, "a row has 3 values, not 2")
+      ("1,'A');\n", true, "a row does not start with ("),
+      ("INSERT INTO `redirect` VALUES (1,'A');", true, "a row does not start with ("),
+      ("", true, "the text ends inside a statement"),
+      ("'A'),\n", false, "the text ends inside a statement"),
+      ("(1,'A'),\n", true, "the text ends inside a statement"),
+      ("(1,'A')", true, "the text ends inside a statement"),
+      ("(1,'A;\n", true, "a string is not closed"),
+      ("(1,'A',2);\n", true, "a row has 3 values, not 2")
     )
-    wrong.foreach { (text, startsInRows, endsInRows, what) =>
+    wrong.foreach { (text, startsInRows, what) =>
       withClue(s"$text: ") {
-        damage(block(text, startsInRows, endsInRows)) shouldBe
+        damage(block(text, startsInRows)) shouldBe
           s"damaged dump: a file: redirect table: $what"
       }
     }
