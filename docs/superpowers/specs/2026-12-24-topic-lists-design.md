@@ -227,9 +227,10 @@ no	uk	Категорія:Доктори філософії	people with a PhD
 yes	uk	Категорія:Логіка
 ```
 
-Tab-separated: a word, then its fields; the last field of `yes` and `no` is an optional reason. `keep` names a reference that the size rule must not leave out. An
-unknown word, two marks for one category or a category that does not exist in the run is an error or,
-for the last, a note (a category may be created or renamed between runs). The tool only ever adds
+Tab-separated: a word, then its fields; the last field of `yes` and `no` is an optional reason. `keep` names a
+reference that the size rule must not leave out. An unknown word or two marks for one category is an
+error; a category that does not exist in the run is a note, since it may be created or renamed
+between runs. The tool only ever adds
 `yes` and `no` lines, from the review table, and never rewrites a person's lines.
 
 ## Dumps
@@ -300,9 +301,8 @@ walk's own list (from 0.1), marked as such.
 - The judge's address is a loopback one by default. Category names and article titles are public, but
   another host must be named by the person.
 - Memory: ukwiki and four references are read one after another; only the main wiki's graph and, for
-  each reference, which of the main wiki's articles exist there and which are in its cut topic stay
-  in memory. The goal is a
-  4 GB heap with enwiki as a reference, to be measured.
+  each reference, which of the main wiki's articles exist there and which are in its cut topic
+  stay in memory. The goal is a 4 GB heap with enwiki as a reference, to be measured.
 - Time: at the service's 5 a second a topic of 1,500 candidates takes 5 minutes, one of 16,000
   about 55 the first time and little afterwards. That is accepted: a service that groups questions
   is a later step, if it proves too slow.
