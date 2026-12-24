@@ -295,7 +295,7 @@ and writes neither `report.wiki` nor `totals.tsv`.
 
 | file | holds | names |
 |---|---|---|
-| `report.wiki` | totals against targets, programmes, activities, retention, rules, date | none |
+| `report.wiki` | totals against targets, programmes, directions with their coefficients (so that the method can be worked out by hand), activities, retention, rules, date | none |
 | `totals.tsv`, `activity-figures.tsv`, `retention.tsv` | the same as data (`activity-figures.tsv` is not called `activities.tsv`, so that it and the register may be in one folder) | none |
 | `notes.txt` | what was left out or needs a look and why, as counts, by the chosen rules only | none |
 | `local/people.tsv` | account, activities, new or not: to check a number | **yes, keep local** |

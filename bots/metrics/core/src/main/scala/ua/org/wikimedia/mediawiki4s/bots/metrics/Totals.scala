@@ -108,6 +108,7 @@ private[metrics] object Totals:
   /** The columns, for the rows of `year`. */
   def columns(year: YearCount): Columns[Total] =
     def said(is: Boolean): String = if is then InputFile.Yes else InputFile.No
+    def among(row: Total): Option[Set[String]] = row.programme.map(Set(_))
     Columns[Total](
       Column.optionalText("programme")(_.programme),
       Column.text("metric")(_.metric.id),
@@ -120,9 +121,7 @@ private[metrics] object Totals:
         }
       ),
       Column.optionalLong("target")(_.target),
-      Column.text("incomplete")(row => said(year.isIncomplete(row.programme))),
-      Column.text("final")(row =>
-        said(!year.isIncomplete(row.programme) && !year.isOpen(row.programme))
-      ),
-      Column.text("see_notes")(row => said(year.doubtful(row.programme)(row.metric)))
+      Column.text("incomplete")(row => said(year.isIncomplete(among(row)))),
+      Column.text("final")(row => said(!year.isIncomplete(among(row)) && !year.isOpen(among(row)))),
+      Column.text("see_notes")(row => said(year.doubtful(among(row))(row.metric)))
     )

@@ -370,6 +370,30 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.text("totals.tsv") should include("\teditors\tsum\t1\t")
   }
 
+  it should "name an activity of another year that one is a part of" in {
+    val older = row("older", Commons, "category", "Example photos").replace("2025-", "2024-")
+    val fixture = Fixture(Seq(older, Photos.stripSuffix("\t") + "\tolder"))
+    fixture.run(fixture.yearly) shouldBe Outcome.Done
+    val report = fixture.text("report.wiki")
+    report should include("2025-03-20 || older name ||")
+    report should include("is a part of “older name”")
+  }
+
+  it should "compare the rules before the decisions, and follow them in the figures" in {
+    val fixture = Fixture(Seq(Photos))
+    val decisions =
+      fixture.file("decided.tsv", Kept, "photos\tphoto-person\tExampleUploader\tleave-out\t")
+    val options = fixture.yearly.copy(
+      rules = compareRules(fixture).rules,
+      decisions = Some(decisions)
+    )
+    fixture.run(options) shouldBe Outcome.Done
+    val report = fixture.text("report.wiki")
+    report should include("| Editors || 0 || 0 || 0\n")
+    report should include("|| Editors || 1: the account that uploaded it first || 1: ")
+    report should include("before what people decided on the rule compared")
+  }
+
   it should "tell the problems of the affiliate's files with the others, and ask no wiki" in {
     val fixture = Fixture(Seq(Photos, Typed.replace("photos\t\t\t", "x\tX\tabsent\t2025-03-10")))
     val good = fixture.yearly
@@ -383,7 +407,9 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
       ("rules.tsv", Some(2), Some("value"))
     )
     fixture.file("targets.tsv", TargetHeader, "files\t\tmany\t")
-    refused(fixture.run(good.copy(register = register))).map(_.file) shouldBe Vector("targets.tsv")
+    // A mistake in the targets hides none in the register: the programmes alone tell of it.
+    refused(fixture.run(good.copy(register = register))).map(_.file) shouldBe
+      Vector("two.tsv", "targets.tsv")
     fixture.reads.calls shouldBe empty
     Files.exists(fixture.out) shouldBe false
   }

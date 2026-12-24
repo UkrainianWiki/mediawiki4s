@@ -33,23 +33,7 @@ final case class Affiliate(
     programmes: Vector[Programme],
     directions: Vector[Direction],
     targets: Vector[Target]
-):
-
-  /** The activities of the register `file` whose programme is not one of these, each by the line of
-    * its first row.
-    */
-  def unknownProgrammes(file: Path, activities: Vector[Activity]): Vector[ReadError] =
-    val known = programmes.map(_.id).toSet
-    activities
-      .filterNot(activity => known(activity.programme))
-      .map(activity =>
-        ReadError(
-          file.toString,
-          activity.sources.headOption.map(_.line),
-          Some(Affiliate.ProgrammeColumn),
-          Affiliate.UnknownProgramme
-        )
-      )
+)
 
 /** The three files of an affiliate, TSV files that staff edit, the columns found by their header. A
   * header must have every column of its file, so that a misspelt one is not read as empty; a cell
@@ -145,6 +129,34 @@ object Affiliate:
           Vector(readProgrammes, readDirections, readTargets)
             .flatMap(_.left.getOrElse(Vector.empty))
         )
+
+  /** The ids that the file of programmes gives, whatever is wrong with its other cells; `None` when
+    * its rows cannot be read.
+    */
+  private[metrics] def programmeIds(programmes: Path): Option[Set[String]] =
+    InputFile
+      .records(programmes, ProgrammeColumns, Vector.empty, "the programmes cannot be read")
+      .toOption
+      .map(_.map(cell(_, ProgrammeColumn)).toSet)
+
+  /** The activities of the register `file` whose programme is not a `known` one, each by the line
+    * of its first row.
+    */
+  def unknownProgrammes(
+      known: Set[String],
+      file: Path,
+      activities: Vector[Activity]
+  ): Vector[ReadError] =
+    activities
+      .filterNot(activity => known(activity.programme))
+      .map(activity =>
+        ReadError(
+          file.toString,
+          activity.sources.headOption.map(_.line),
+          Some(ProgrammeColumn),
+          UnknownProgramme
+        )
+      )
 
   /** What the rows of one file hold, or their problems and those found `across` rows, in line
     * order.

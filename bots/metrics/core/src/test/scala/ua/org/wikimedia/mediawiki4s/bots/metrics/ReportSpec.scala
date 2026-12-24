@@ -91,13 +91,17 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
   private def pages(numbers: Int*): Set[PageKey] =
     numbers.map(n => PageKey(Wikipedia, PageId(n))).toSet
 
+  /** The register's rows that type the numbers. */
+  private def typedRows(typed: Map[Metric, Long]): Vector[Source] =
+    typed.toVector.map((metric, n) => Source(2, "", Reading.Typed(metric, n)))
+
   private def count(
       activity: Activity,
       editors: Set[String] = Set.empty,
       newEditors: Set[String] = Set.empty,
       typed: Map[Metric, Long] = Map.empty
   ): ActivityCount = ActivityCount(
-    activity,
+    activity.copy(sources = activity.sources ++ typedRows(typed)),
     editors,
     newEditors,
     Set.empty,
@@ -112,9 +116,12 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     Vector.empty
   )
 
+  /** One of the decisions leaves an uploader out of the photos, so the rule alone gives 101 and the
+    * activity has 100 editors; the other is on who is new.
+    */
   private val OfContest = count(Contest, accounts(1 to 100*), accounts(1 to 40*)).copy(
     files = photos(400),
-    comparisons = Vector(Comparison(RuleName.PhotoPerson, "uploader", "author", 100, 98)),
+    comparisons = Vector(Comparison(RuleName.PhotoPerson, "uploader", "author", 101, 99)),
     decisionsApplied = 2,
     decisionsIdle = 1
   )
@@ -254,6 +261,25 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     shareOf(0) shouldBe "–"
   }
 
+  it should "round up the share of a figure that is at most so much" in {
+    val returning = Target(Metric.ReturningEditors, None, 90, Basis.Method)
+    val text =
+      wiki(counted(OfContest, OfTraining), Made.copy(targets = Vector(returning)), today = Today)
+    val (header, rows) = table(text, "Totals against targets")
+    // 40 × 0.9 = 36 -> 40 and 15 -> 20: 60 of 90 are 66.7%.
+    rows.head(header.indexOf("Reached")) shouldBe "at most 60"
+    rows.head(header.indexOf("Share of the target")) shouldBe "at most 67%"
+    text should include("* Shares are rounded down, and those that are “at most” so much up.")
+  }
+
+  it should "say of a year that has not begun that it has not" in {
+    val before = counted().copy(notBegun = Vector(Autumn))
+    val text = wiki(before, today = LocalDate.of(2024, 12, 31))
+    text should include("* The year has not begun")
+    for of <- Vector(Today, YearsEnd) do
+      wiki(before, today = of) should not include "The year has not begun"
+  }
+
   it should "say incomplete beside every total that lacks an activity" in {
     val of = Whole.copy(notBegun = Vector.empty, notFinal = Map.empty)
     val text = wiki(of)
@@ -283,7 +309,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     val text = wiki(counted(OfContest), Made.copy(targets = Vector.empty), today = Today)
     val (header, rows) = table(text, "Totals")
     header shouldBe
-      Vector("Figure", "Programme", "Reached", "How it is counted", "Exact count of people")
+      Vector("Figure", "Programme", "Total", "How it is counted", "Exact count of people")
     rows.head shouldBe
       Vector("Participants", "whole affiliate", "80", "affiliate’s method", "100")
     // 100 × 0.8 = 80 editors, of them 40 new: 40 × 0.9 = 36 -> 40, and the same returning.
@@ -295,6 +321,108 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     val by = rows.map(row => row.head -> row(header.indexOf("How it is counted"))).toMap
     by("Files") shouldBe "count and numbers typed in"
     by("Pages created, Wikipedia") shouldBe "numbers typed in"
+  }
+
+  it should "say so by the numbers that are in the total, not by those left out of it" in {
+    def filesBy(counts: ActivityCount*) =
+      val (header, rows) = table(wiki(counted(counts*)), "Totals against targets")
+      val row = rows.filter(row => row.head == "Files" && row(1) == "whole affiliate").head
+      (row(header.indexOf("Reached")), row(header.indexOf("How it is counted")))
+    val typed = count(Contest.copy(sources = Vector.empty), typed = Map(Metric.Files -> 400))
+    filesBy(typed, OfNational) shouldBe ("400", "numbers typed in")
+    filesBy(OfContest, OfNational.copy(typed = Map(Metric.Files -> 50))) shouldBe
+      ("400", "count")
+  }
+
+  it should "explain a small typed number that the method rounds to 0" in {
+    val few = count(Training, typed = Map(Metric.Organisers -> 4))
+    val text = wiki(counted(few))
+    val (header, rows) = table(text, "Totals against targets")
+    val organisers = rows.filter(_.head == "Organisers").head
+    organisers(header.indexOf("Reached")) shouldBe "0"
+    val totals = text.linesIterator.takeWhile(_ != "== People, counted in three ways ==")
+    totals.mkString should include("so a small number can become 0")
+  }
+
+  it should "not call the new editors at least so many where they are not known" in {
+    val text = wiki(counted(OfTraining))
+    val (_, rows) = table(text, "People, counted in three ways")
+    rows.filter(_.head == "New editors").head.slice(1, 4).distinct shouldBe Vector("not known")
+    text should not include "at least as many as shown"
+    text should include("How many editors are new is not known.")
+    wiki(counted(OfContest, OfTraining)) should include("at least as many as shown")
+  }
+
+  it should "leave a cell empty for what an activity does not count" in {
+    val (header, rows) = table(wiki(Whole), "Activities")
+    def cells(activity: String) = header.zip(rows.filter(_.head == activity).head).toMap
+    val contest = cells("Example photo contest")
+    for empty <- Vector("Partnerships", "Organisers", "Pages created, Wikipedia") do
+      contest(empty) shouldBe ""
+    // Its editors were typed without the new ones.
+    val training = cells("Example training")
+    training("New editors") shouldBe "not known"
+    training("Returning editors") shouldBe "not known"
+    training("Files") shouldBe ""
+    // It was to count these, and could not.
+    val lost = cells("Example lost contest")
+    for sought <- Vector("Participants", "Editors", "New editors", "Files") do
+      lost(sought) shouldBe "not known"
+    lost("Partnerships") shouldBe ""
+    wiki(Whole) should include("* An empty cell under a figure")
+  }
+
+  it should "give what the method is worked out from, by hand to the same total" in {
+    val text = wiki(Whole)
+    val (header, rows) = table(text, "Directions")
+    header.take(6) shouldBe Vector(
+      "Direction",
+      "Programmes",
+      "Coefficient for people",
+      "Coefficient for organisers",
+      "Coefficient for partnerships",
+      "Partnerships rounded to"
+    )
+    rows.map(_.take(6)) shouldBe Vector(
+      Vector("Content", "Contests, Community", "0.9", "0.5", "0.5", "10"),
+      Vector("Learning", "Education, Talks", "1", "1", "1", "10")
+    )
+    def of(column: String) = rows.map(_(header.indexOf(column)))
+    of("Participants") shouldBe Vector("180", "220")
+    of("Returning editors") shouldBe Vector("90", "at most 20")
+    of("New editors") shouldBe Vector("60", "not known")
+    of("Participants who did not edit") shouldBe Vector("30", "200")
+    of("Organisers") shouldBe Vector("not known", "10")
+    of("Remarks") shouldBe Vector("incomplete, so far", "")
+  }
+
+  it should "say that the comparison is before the decisions, whose numbers it has not" in {
+    val text = wiki(counted(OfContest))
+    val (header, rows) = table(text, "Activities")
+    rows.head(header.indexOf("Editors")) shouldBe "100"
+    val (_, compared) = table(text, "What another rule would give")
+    compared.head(3) should startWith("101:")
+    text should include("before what people decided on the rule compared")
+    text should include("The totals follow the rule used and all the decisions.")
+  }
+
+  it should "tell what the row of a part's programme lacks, and what its exact count has" in {
+    val editors = Target(Metric.Editors, Some("community"), 100, Basis.Method)
+    val text = wiki(Whole, Made.copy(targets = Vector(editors)))
+    val (_, rows) = table(text, "Totals against targets")
+    rows.head.slice(3, 6) shouldBe Vector("80", "affiliate’s method", "105")
+    text should include(
+      "* “National part” is a part of “Example photo contest”, which is in the programme " +
+        "“Contests”. So the row of its own programme has neither its people nor the numbers " +
+        "typed in for it, though an exact count for its own programme has its accounts."
+    )
+  }
+
+  it should "write a measure's own name so that it cannot change the page" in {
+    val odd = Map[Metric, Long](Metric.Other("a__notoc__") -> 1)
+    wiki(counted(count(Training, typed = odd))) should include(
+      "never added up: <nowiki>a__notoc__</nowiki>."
+    )
   }
 
   it should "tell a part that brings its own figures, and by which name" in {
@@ -313,6 +441,24 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     )
     val (_, rows) = table(text, "Totals against targets")
     rows.filter(_.last == "see the notes").map(_.head) shouldBe Vector("Organisers")
+    // Contests has none of the four, so nothing may say that it does.
+    text should not include "in the figures of that programme"
+    val (_, programmes) = table(text, "Programmes")
+    programmes.map(row => row.head -> row.last).toMap.get("Contests") shouldBe
+      Some("see the notes")
+  }
+
+  it should "mark the content that a programme lacks of its part's typed numbers" in {
+    val part = OfNational.copy(typed = Map(Metric.Files -> 50))
+    val files = Target(Metric.Files, Some("community"), 200, Basis.Method)
+    val of = counted(OfContest, part)
+    val affiliate = Made.copy(targets = Vector(files))
+    val (_, rows) = table(wiki(of, affiliate), "Totals against targets")
+    rows.head.head shouldBe "Files"
+    rows.head.last shouldBe "see the notes"
+    val totals = Report.totals(yearOf(of, affiliate)).linesIterator.toVector
+    totals.filter(_.startsWith("community\tfiles")).map(_.split('\t').last) shouldBe Vector("yes")
+    totals.filter(_.startsWith("contests\tfiles")).map(_.split('\t').last) shouldBe Vector("no")
   }
 
   it should "tell a typed number too low for its parts, and mark what is made of it" in {

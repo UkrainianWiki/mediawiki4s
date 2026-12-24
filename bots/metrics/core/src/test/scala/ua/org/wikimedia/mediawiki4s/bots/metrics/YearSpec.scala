@@ -186,7 +186,13 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val affiliate = Usual.copy(programmes = Vector(Contests, programme("courses")))
     val rows = year(affiliate, count(named("a"), Set(One))).programmes
     rows.map(_.programme.id) shouldBe Vector("contests", "courses")
-    rows.last shouldBe ProgrammeRow(affiliate.programmes.last, Figures.Nothing, Map.empty, 0)
+    rows.last shouldBe ProgrammeRow(
+      affiliate.programmes.last,
+      Figures.Nothing,
+      Map.empty,
+      Map.empty,
+      0
+    )
   }
 
   "The programmes of a direction" should "be added before they are multiplied" in {
@@ -340,9 +346,32 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val inner = named("inner", within = "middle")
     val own = named("own", "courses", within = "top")
     val counted = year(affiliate, Vector(top, middle, inner, own).map(count(_, Set(One)))*)
-    counted.partsElsewhere shouldBe Vector(PartElsewhere(middle, top), PartElsewhere(inner, top))
+    counted.partsElsewhere shouldBe Vector(
+      PartElsewhere(middle, top, Set.empty),
+      PartElsewhere(inner, top, Set.empty)
+    )
     // The top was not counted, so the middle one brings its own people, and those of the inner.
     year(affiliate, count(middle), count(inner)).partsElsewhere shouldBe empty
+  }
+
+  it should "make what is typed for it doubtful in its own programme, which lacks it" in {
+    val affiliate = Usual.copy(programmes = Vector(Contests, programme("courses")))
+    val whole = count(named("whole"), files = photos(3))
+    def part(metric: Metric) =
+      count(named("part", "courses", within = "whole"), typed = Map(metric -> 5))
+    def doubtful(counted: YearCount, of: String) = counted.doubtful(Some(Set(of)))
+    // The whole counts files, so the part's are told of nowhere but by the programme.
+    val files = year(affiliate, whole, part(Metric.Files))
+    doubtful(files, "courses") should contain(Metric.Files)
+    doubtful(files, "contests") shouldBe empty
+    files.doubtful(None) shouldBe empty
+    // It has no organisers, so both programmes and the year lack these.
+    val organisers = year(affiliate, whole, part(Metric.Organisers))
+    for of <- Vector("courses", "contests") do
+      doubtful(organisers, of) should contain(Metric.Organisers)
+    organisers.doubtful(None) shouldBe Set(Metric.Organisers)
+    // Together the two programmes lack nothing of a part.
+    files.doubtful(Some(Set("courses", "contests"))) shouldBe empty
   }
 
   it should "stay out when what it is within is itself part of a counted one" in {
@@ -469,7 +498,9 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val counted = year(Usual, whole, part)
     // The whole counts files, and a typed 0 adds nothing.
     counted.sum.organisers shouldBe None
-    counted.partsNotAdded shouldBe Vector(TypedNumber(part.activity, Metric.Organisers))
+    counted.partsNotAdded shouldBe Vector(
+      PartNumber(part.activity, whole.activity, Metric.Organisers)
+    )
     year(
       Usual,
       typedWhole(Metric.Organisers -> 50, Metric.Files -> 9),
@@ -496,6 +527,37 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val counted = year(affiliate, typedWhole(Articles -> 1528), part)
     counted.programmes.map(_.content(Articles)) shouldBe Vector(1528L, 6L)
     counted.content(Articles) shouldBe 1528
+  }
+
+  "A number of the content" should "be known by what is in it, counted or typed" in {
+    val both = Set(Origin.Counted, Origin.Typed)
+    def origins(counts: ActivityCount*) = year(Usual, counts*).origins.get(Metric.Files)
+    val part = count(named("part", within = "whole"), files = photos(2))
+    val typedPart = count(named("part", within = "whole"), typed = Map(Metric.Files -> 5))
+    val typed = count(named("whole"), typed = Map(Metric.Files -> 9))
+    val counted = count(named("whole"), files = photos(4))
+    origins(typed, part) shouldBe Some(Set(Origin.Typed))
+    origins(counted, typedPart) shouldBe Some(Set(Origin.Counted))
+    origins(typed, count(named("other"), files = photos(1))) shouldBe Some(both)
+    origins(count(named("other"))) shouldBe None
+  }
+
+  "The directions" should "be the method's figures before they are added" in {
+    val affiliate = Affiliate(
+      Vector(Contests, programme("courses"), programme("talks", direction = "learning")),
+      Vector(Content, direction(1, 1, 1, 10, "learning")),
+      Vector.empty
+    )
+    val counted = year(
+      affiliate,
+      count(named("a"), accounts(40)),
+      count(named("b", "courses"), typed = Map(Metric.Editors -> 30)),
+      count(named("c", "talks"), typed = Map(Metric.Editors -> 14))
+    )
+    // (40 + 30) × 0.9 = 63 -> 60, and 14 -> 10.
+    counted.directions.map(_.figures.people) shouldBe Vector(People(60, 0, 0), People(10, 0, 0))
+    counted.directions.map(_.newUnknown) shouldBe Vector(30, 14)
+    counted.method.people shouldBe People(70, 0, 0)
   }
 
   "A target" should "be compared with the programme's row, before the direction's coefficients" in {

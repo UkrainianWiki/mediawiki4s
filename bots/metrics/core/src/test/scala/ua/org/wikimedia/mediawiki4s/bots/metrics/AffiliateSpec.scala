@@ -293,10 +293,11 @@ class AffiliateSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
       val day = LocalDate.of(2025, 1, 1)
       val source = Source(line, "", Reading.Typed(Metric.Editors, 1))
       Activity(id, "Example", programme, day, day, cohort = false, None, Vector(source))
-    val affiliate = read().value
+    val known = Set("campaigns", "courses")
     val file = Path.of("activities.tsv")
 
-    val problems = affiliate.unknownProgrammes(
+    val problems = Affiliate.unknownProgrammes(
+      known,
       file,
       Vector(
         activity("first", "campaigns", 2),
@@ -308,5 +309,9 @@ class AffiliateSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     places(problems) shouldBe Vector(3L, 5L).map(at("activities", _, "programme"))
     problems.map(_.message).distinct shouldBe
       Vector("programme is not a programme of the programmes file")
-    affiliate.unknownProgrammes(file, Vector(activity("first", "campaigns", 2))) shouldBe empty
+    Affiliate.unknownProgrammes(
+      known,
+      file,
+      Vector(activity("first", "campaigns", 2))
+    ) shouldBe empty
   }

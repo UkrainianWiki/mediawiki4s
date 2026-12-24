@@ -86,7 +86,18 @@ final case class ActivityCount(
     * Commons files, which only a category gives, on another wiki articles, and with either their
     * editors.
     */
-  def lookedFor: Set[Metric] =
+  def lookedFor: Set[Metric] = ActivityCount.lookedFor(activity)
+
+private object ActivityCount:
+
+  /** What an activity counts, each once. */
+  type Found = String | PageKey | FileKey
+
+  private val Commons = "commons"
+
+  private def isCommons(wiki: String): Boolean = PageKey.projectOf(wiki) == Commons
+
+  private def lookedFor(activity: Activity): Set[Metric] =
     def articles(wiki: String, listed: Listed): Vector[Metric] =
       val project = PageKey.projectOf(wiki)
       val pages = listed match
@@ -97,25 +108,32 @@ final case class ActivityCount(
     activity.sources
       .flatMap(source =>
         source.reading match
-          case Reading.Category(_, _) if ActivityCount.isCommons(source.wiki) =>
+          case Reading.Category(_, _) if isCommons(source.wiki) =>
             Vector(Metric.Editors, Metric.Files)
-          case Reading.Template(_, _) if ActivityCount.isCommons(source.wiki) => Vector.empty
-          case Reading.Category(_, listed) => articles(source.wiki, listed)
-          case Reading.Template(_, listed) => articles(source.wiki, listed)
+          case Reading.Template(_, _) if isCommons(source.wiki) => Vector.empty
+          case Reading.Category(_, listed)                      => articles(source.wiki, listed)
+          case Reading.Template(_, listed)                      => articles(source.wiki, listed)
           case Reading.PeopleCategory(_) | Reading.PeoplePage(_) | Reading.Accounts(_, _) =>
             Vector(Metric.NonEditors)
           case Reading.Typed(_, _) | Reading.Wlx(_, _) => Vector.empty
       )
       .toSet
 
-private object ActivityCount:
-
-  /** What an activity counts, each once. */
-  type Found = String | PageKey | FileKey
-
-  private val Commons = "commons"
-
-  private def isCommons(wiki: String): Boolean = PageKey.projectOf(wiki) == Commons
+  /** Whether the activity's rows are to give `metric`, counted or typed: where they are and it has
+    * no figure, the figure is not known, and elsewhere it does not apply. The files and editors of
+    * a `wlx` row are among them, though such a row is not counted yet.
+    */
+  private[metrics] def isAsked(activity: Activity, metric: Metric): Boolean =
+    val rows = lookedFor(activity) ++ activity.sources.map(_.reading).flatMap {
+      case Reading.Typed(typed, _) => Vector(typed)
+      case Reading.Wlx(_, _)       => Vector(Metric.Editors, Metric.Files)
+      case _                       => Vector.empty
+    }
+    metric match
+      case Metric.Participants     => rows(Metric.Editors) || rows(Metric.NonEditors)
+      case Metric.NewEditors       => rows(metric) || rows(Metric.Editors)
+      case Metric.ReturningEditors => rows(Metric.Editors)
+      case _                       => rows(metric)
 
 /** Counts an activity from its facts, its rules and what people decided; it reads nothing. */
 object Rules:

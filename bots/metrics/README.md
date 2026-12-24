@@ -263,7 +263,7 @@ already or its name is misspelt.
 | file | holds | account names |
 |---|---|---|
 | `activity-figures.tsv` | one row for each activity with its figures; the column `final` says whether it was over when it was read, and `typed` which part you typed | none |
-| `report.wiki` | the report of the year, wikitext to paste into a page: the totals against the targets, the people in three figures, the programmes, the activities, what other rules would give, the rules, the number of decisions and the date | none |
+| `report.wiki` | the report of the year, wikitext to paste into a page: the totals against the targets, the people in three figures, the programmes, the directions with their coefficients, the activities, what other rules would give, the rules, the number of decisions and the date | none |
 | `totals.tsv` | the totals of the year and of each programme as data | none |
 | `notes.txt` | the year and the time zone, when it was counted, the rules used, and for each activity what was left out and why, the decisions applied and the compared figures | none |
 | `local/people.tsv` | each account of each activity and what it counts as (`new_editors`, `returning_editors`, `non_editors`), to check a figure | **yes** |
@@ -278,14 +278,22 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 
 | in `report.wiki` | in the data | means |
 |---|---|---|
-| not known | an empty cell | nothing was counted or typed for it; it is not 0. A 0 is a count that found nothing, or a 0 you typed |
+| not known | an empty cell | nothing was counted or typed for it, or it could not be found out; it is not 0. A 0 is a count that found nothing, or a 0 you typed |
 | incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again |
-| so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted |
+| so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
 | at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new |
 | see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, or a coefficient that leaves fewer editors than are new |
 
+In the report's table of activities an empty cell is a figure that the activity's rows do not give, such as
+the files of a training.
+
 Before the year is over the report also shows the day of the year and the share reached of each target,
-rounded down. Do not publish a report that says incomplete.
+rounded down (one of a figure that is "at most" so much is rounded up). Do not publish a report that says
+incomplete.
+
+The table of the directions has their coefficients and what they give, so a reader can work out the
+totals of your own method from the table of the programmes. The comparison of the rules is made before
+your decisions on the rule compared; the totals follow them.
 
 In `totals.tsv` one row is one figure. `programme` is empty for the whole organisation, and `figure` is
 one of these:

@@ -18,6 +18,7 @@ private[metrics] final class WikiReport(
   import WikiReport.*
 
   private val during = today.getYear == counted.year
+  private val before = today.getYear < counted.year
 
   private val activities: Vector[Activity] =
     counted.counts.map(_.activity) ++ year.incomplete.failed ++ year.incomplete.notBegun
@@ -28,7 +29,7 @@ private[metrics] final class WikiReport(
     year.programmes.map(row => row.programme.id -> row.programme.name).toMap
 
   def text: String =
-    val parts = Vector(intro, totals, people, programmes, held, compared, settings, end)
+    val parts = Vector(intro, totals, people, programmes, directions, held, compared, settings, end)
     parts.filter(_.nonEmpty).mkString(LineEnd)
 
   // What the marks mean, and what the totals lack.
@@ -47,10 +48,11 @@ private[metrics] final class WikiReport(
       case (_, n)               => n > 0
     })
     val doubts = (None +: year.programmes.map(row => Some(row.programme.id)))
-      .exists(year.doubtful(_).nonEmpty)
+      .exists(id => year.doubtful(id.map(Set(_))).nonEmpty)
     val lines = Vector(
       Some(labels(Label.Intro, "year" -> counted.year.toString)),
       day,
+      Option.when(before)(labels(Label.YearNotBegun)),
       Some(meaning(Label.NotKnownMeans, Label.NotKnown)),
       about(Label.IncompleteMeans, Label.IncompleteMark, lacks.failed),
       about(Label.UnplacedMeans, Label.IncompleteMark, year.unplaced),
@@ -114,7 +116,9 @@ private[metrics] final class WikiReport(
         Column.text[TotalRow](labels(Label.TargetColumn))(_.target.fold(NoFigure)(_.toString))
       ),
       Some(
-        Column.text[TotalRow](labels(Label.ReachedColumn))(row => number(row.reached, row.bound))
+        Column.text[TotalRow](
+          labels(if aimed.isEmpty then Label.TotalColumn else Label.ReachedColumn)
+        )(row => number(row.reached, row.bound))
       ),
       Option.when(aimed.nonEmpty && during)(
         Column.text[TotalRow](labels(Label.ShareColumn))(share)
@@ -129,32 +133,37 @@ private[metrics] final class WikiReport(
     val ofRows = aimed.exists(row => row.programme.nonEmpty && row.figure == Figure.Method)
     val notes = Vector(
       Option.when(ofRows)(labels(Label.ProgrammeTargets)),
-      Option.when(aimed.nonEmpty && during)(labels(Label.SharesDown))
+      Option.when(aimed.nonEmpty && during)(labels(Label.SharesDown)),
+      Some(labels(Label.MethodRounds))
     )
     section(
       if aimed.isEmpty then Label.TotalsHeading else Label.TargetsHeading,
-      table(aimed ++ others, columns)(row => remarks(row.programme, Set(row.metric))),
+      table(aimed ++ others, columns)(row => remarks(row.programme.map(Set(_)), Set(row.metric))),
       notes.flatten
     )
 
-  /** The part of the target reached, in whole percents, rounded down. */
+  /** The part of the target reached, in whole percents, rounded down; rounded up for a figure that
+    * is at most so much, so that the share is too.
+    */
   private def share(row: TotalRow): String =
     row.target
       .filter(_ > 0)
       .fold(NoFigure)(target =>
-        val percent = row.reached.map(n => (BigInt(n) * Percent / target).toString + "%")
+        val up = if row.bound.contains(Bound.AtMost) then target - 1 else 0L
+        val percent = row.reached.map(n => ((BigInt(n) * Percent + up) / target).toString + "%")
         bounded(percent, row.bound)
       )
 
   private def basis(row: TotalRow): String =
     val label = row.figure match
       case Figure.Count =>
-        val of =
-          counted.counts.filter(count => row.programme.forall(_ == count.activity.programme))
-        (of.exists(_.typed.contains(row.metric)), of.exists(_.counted(row.metric))) match
-          case (true, true)  => Label.ByCountTyped
-          case (true, false) => Label.ByTyped
-          case _             => Label.ByCount
+        val origins = row.programme.fold(year.origins)(id =>
+          year.programmes.find(_.programme.id == id).fold(Map.empty)(_.origins)
+        )
+        val of = origins.getOrElse(row.metric, Set.empty)
+        if !of(Origin.Typed) then Label.ByCount
+        else if of(Origin.Counted) then Label.ByCountTyped
+        else Label.ByTyped
       case Figure.Exact | Figure.ExactAccounts => Label.ByExact
       case Figure.Method | Figure.Sum          => Label.ByMethod
     labels(label)
@@ -179,8 +188,13 @@ private[metrics] final class WikiReport(
       Label.MethodMeans,
       Label.ExactMeans
     ).map(labels(_))
+    val newShown =
+      Vector(year.sum.of, year.method.of, year.exact.of).exists(_(Metric.NewEditors).nonEmpty)
     val newUnknown = Option.when(year.newUnknown > 0)(
-      labels(Label.NewUnknown, "n" -> year.newUnknown.toString)
+      labels(
+        if newShown then Label.NewUnknown else Label.NewNotKnown,
+        "n" -> year.newUnknown.toString
+      )
     )
     section(
       Label.PeopleHeading,
@@ -212,16 +226,10 @@ private[metrics] final class WikiReport(
 
   private def programmes: String =
     val rows = year.programmes
-    val others = Metric.inOrder(
-      Set(Metric.Organisers, Metric.Partnerships).filter(metric =>
-        rows.exists(_.figures.of(metric).nonEmpty)
-      ) ++ rows.flatMap(_.content.keySet)
-    )
+    val others = Metric.inOrder(typedOnly.toSet ++ rows.flatMap(_.content.keySet))
     val columns = Vector(
       Column.text[ProgrammeRow](labels(Label.ProgrammeColumn))(_.programme.name),
-      Column.text[ProgrammeRow](labels(Label.OverlapColumn))(
-        _.programme.overlap.bigDecimal.stripTrailingZeros.toPlainString
-      )
+      Column.text[ProgrammeRow](labels(Label.OverlapColumn))(row => plain(row.programme.overlap))
     ) ++ (OfPeople ++ others).map(metric =>
       Column.text[ProgrammeRow](name(metric))(row =>
         val value = row.figures.of(metric).orElse(row.content.get(metric))
@@ -246,10 +254,53 @@ private[metrics] final class WikiReport(
         val empty = Option.when(!counted.counts.exists(_.activity.programme == id))(
           labels(Label.NoActivity)
         )
-        empty.toVector ++ remarks(Some(id), OfPeople.toSet ++ others)
+        empty.toVector ++ remarks(Some(Set(id)), OfPeople.toSet ++ others)
       ),
       Vector(labels(Label.RowsMean), labels(Label.RowsDoNotAdd)) ++ tooLow ++ elsewhere
     )
+
+  /** The organisers and the partnerships, those that some programme has. */
+  private def typedOnly: Vector[Metric] =
+    Vector(Metric.Organisers, Metric.Partnerships).filter(metric =>
+      year.programmes.exists(_.figures.of(metric).nonEmpty)
+    )
+
+  /** The coefficients of each direction and what they give, so that a reader can work the method
+    * out from the programmes.
+    */
+  private def directions: String =
+    def own(row: DirectionRow) =
+      year.programmes.map(_.programme).filter(_.direction == row.direction.id)
+    val columns = Vector(
+      Column.text[DirectionRow](labels(Label.DirectionColumn))(_.direction.name),
+      Column.text[DirectionRow](labels(Label.ProgrammesColumn))(
+        own(_).map(_.name).mkString(ListSeparator)
+      ),
+      Column.text[DirectionRow](labels(Label.PeopleByColumn))(row => plain(row.direction.people)),
+      Column.text[DirectionRow](labels(Label.OrganisersByColumn))(row =>
+        plain(row.direction.organisers)
+      ),
+      Column.text[DirectionRow](labels(Label.PartnershipsByColumn))(row =>
+        plain(row.direction.partnerships)
+      ),
+      Column.text[DirectionRow](labels(Label.PartnershipsToColumn))(
+        _.direction.partnershipsTo.toString
+      )
+    ) ++ (OfPeople ++ typedOnly).map(metric =>
+      Column.text[DirectionRow](name(metric))(row =>
+        number(row.figures.of(metric), Bound.of(metric, row.newUnknown))
+      )
+    )
+    section(
+      Label.DirectionsHeading,
+      table(year.directions, columns)(row =>
+        remarks(Some(own(row).map(_.id).toSet), OfPeople.toSet ++ typedOnly)
+      ),
+      Vector(labels(Label.DirectionsMean), labels(Label.DirectionsAdd))
+    )
+
+  private def plain(coefficient: BigDecimal): String =
+    coefficient.bigDecimal.stripTrailingZeros.toPlainString
 
   // The activities.
 
@@ -286,16 +337,23 @@ private[metrics] final class WikiReport(
       Option.when(rows.exists(_.activity.within.nonEmpty))(
         Column.optionalText[Held](labels(Label.WithinColumn))(_.activity.within.map(activityName))
       )
-    ).flatten ++ metrics.map(metric =>
-      Column.text[Held](name(metric))(row => number(row.count.flatMap(_.value(metric)), None))
-    ) ++ Option.when(counted.counts.exists(_.typed.nonEmpty))(
-      Column.optionalText[Held](labels(Label.TypedColumn))(_.count.map(typedPart))
-    )
+    ).flatten ++ metrics.map(metric => Column.text[Held](name(metric))(figure(_, metric))) ++ Option
+      .when(counted.counts.exists(_.typed.nonEmpty))(
+        Column.optionalText[Held](labels(Label.TypedColumn))(_.count.map(typedPart))
+      )
     section(
       Label.ActivitiesHeading,
       table(rows, columns)(_.mark.map(labels(_))),
-      heldNotes(metrics)
+      Option
+        .when(rows.exists(row => metrics.exists(figure(row, _).isEmpty)))(labels(Label.EmptyCell))
+        .toVector ++ heldNotes(metrics)
     )
+
+  /** Nothing for a figure that the activity's rows do not give. */
+  private def figure(row: Held, metric: Metric): String =
+    val value = row.count.flatMap(_.value(metric))
+    if value.isEmpty && !ActivityCount.isAsked(row.activity, metric) then ""
+    else number(value, None)
 
   private def pagesOf(count: ActivityCount): Set[Metric] =
     count.created.map(page => Metric.PagesCreated(page.project)) ++
@@ -322,18 +380,18 @@ private[metrics] final class WikiReport(
     val notAdded = year.partsNotAdded.map(number =>
       labels(
         Label.PartNotAdded,
-        "figure" -> name(number.metric),
-        "part" -> quoted(number.activity.name)
+        "figure" -> written(number.metric),
+        "part" -> quoted(number.part.name)
       )
     )
     val tooLow = year.typedTooLow.map(number =>
       labels(
         Label.TypedTooLow,
-        "figure" -> name(number.metric),
+        "figure" -> written(number.metric),
         "whole" -> quoted(number.activity.name)
       )
     )
-    val own = metrics.collect { case Metric.Other(name) => name }
+    val own = metrics.collect { case own: Metric.Other => written(own) }
     val measures = Option.when(own.nonEmpty)(
       labels(Label.OwnMeasures, "names" -> own.mkString(ListSeparator))
     )
@@ -415,12 +473,14 @@ private[metrics] final class WikiReport(
 
   // What the sections share.
 
-  /** What is to be said beside the figures `metrics` of a programme, or of the year without one. */
-  private def remarks(programme: Option[String], metrics: Set[Metric]): Vector[String] =
+  /** What is to be said beside the figures `metrics` of some programmes, or of the year without any
+    * given.
+    */
+  private def remarks(of: Option[Set[String]], metrics: Set[Metric]): Vector[String] =
     Vector(
-      Option.when(year.isIncomplete(programme))(Label.IncompleteMark),
-      Option.when(year.isOpen(programme))(Label.SoFar),
-      Option.when(year.doubtful(programme).exists(metrics))(Label.SeeNotes)
+      Option.when(year.isIncomplete(of))(Label.IncompleteMark),
+      Option.when(year.isOpen(of))(Label.SoFar),
+      Option.when(year.doubtful(of).exists(metrics))(Label.SeeNotes)
     ).flatten.map(labels(_))
 
   private def number(value: Option[Long], bound: Option[Bound]): String =
@@ -449,12 +509,16 @@ private[metrics] final class WikiReport(
     case Metric.PagesImproved(project) => labels(Label.PagesImproved, "project" -> named(project))
     case Metric.Other(id)              => id
 
+  /** The name for a text outside a table, whose cells are made safe by the table. */
+  private def written(metric: Metric): String = WikiTable.plain(name(metric))
+
   private def named(project: String): String =
     Label.values.find(_.key == s"$ProjectKey$project").fold(project)(labels(_))
 
   private def programmeName(id: String): String = programmeNames.getOrElse(id, id)
 
-  private def activityName(id: String): String = activityNames.getOrElse(id, id)
+  /** Of whatever year. */
+  private def activityName(id: String): String = year.names.getOrElse(id, id)
 
   private def quoted(name: String): String =
     labels(Label.Quoted, "name" -> WikiTable.plain(name))

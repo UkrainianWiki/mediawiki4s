@@ -261,8 +261,9 @@ object Engine:
     )
     val unknownProgrammes = for
       activities <- year.toOption.toVector
-      of <- affiliate.toOption.flatten.toVector
-      problem <- of.unknownProgrammes(options.register, activities)
+      files <- options.affiliate.toVector
+      known <- Affiliate.programmeIds(files.programmes).toVector
+      problem <- Affiliate.unknownProgrammes(known, options.register, activities)
     yield problem
     val notPeople = options.notPeople.fold(Right(Set.empty[String]))(names)
     val accounts = all.flatMap(_.sources).map(_.reading).collect { case Reading.Accounts(file, _) =>
