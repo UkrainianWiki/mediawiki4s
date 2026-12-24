@@ -53,6 +53,44 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
     CardFiles.nameProblem("a\u007fb").fold("")(identity) should include("U+007F")
   }
 
+  private def problem(prefix: String): String = CardFiles.nameProblem(prefix).getOrElse("")
+
+  it should "refuse a percent escape, naming it" in {
+    problem("a%41b") should include("'%41'")
+    problem("a%c3b") should include("'%c3'")
+    CardFiles.nameProblem("100% a, %4g") shouldBe None
+  }
+
+  it should "refuse an HTML entity, naming it" in {
+    for entity <- Vector("&amp;", "&nbsp;", "&frac12;", "&#123;", "&#x1F;", "&#X1f;") do
+      withClue(s"$entity: ") {
+        problem(s"a${entity}b") should include(s"'$entity'")
+      }
+    CardFiles.nameProblem("A & B; C&D, ;&") shouldBe None
+  }
+
+  it should "refuse three tildes, naming them" in {
+    problem("a~~~b") should include("'~~~'")
+    CardFiles.nameProblem("a~~b") shouldBe None
+  }
+
+  it should "refuse spaces or underscores the wiki would fold or trim" in {
+    for prefix <- Vector("a  b", "a__b", "a _b", "a_ b") do
+      withClue(s"'$prefix': ") {
+        problem(prefix) should include("two or more spaces or underscores")
+      }
+    for prefix <- Vector(" a", "_a") do
+      withClue(s"'$prefix': ") {
+        problem(prefix) should include("start with a space or an underscore")
+      }
+    for prefix <- Vector("a ", "a_") do
+      withClue(s"'$prefix': ") {
+        problem(prefix) should include("end with a space or an underscore")
+      }
+    problem("") should include("empty")
+    CardFiles.nameProblem("a b_c d") shouldBe None
+  }
+
   it should "refuse a prefix whose longest file name is over 240 bytes, naming the length" in {
     val longest = CardFiles.name(
       "",
@@ -144,5 +182,6 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
     val named = CardFiles.description(description.copy(licence = "Cc-zero"))
     val templated = CardFiles.description(description.copy(licence = "{{Cc-zero}}"))
     templated shouldBe named
+    CardFiles.description(description.copy(licence = " {{Cc-zero}} \n")) shouldBe named
     named should include("\n{{Cc-zero}}\n")
   }

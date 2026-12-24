@@ -12,8 +12,8 @@ object PageDiff:
 
   /** The change from `before` (`None`: there is no page yet) to `after`: one block from the first
     * line that differs to the last, the removed lines (`- `) before the added ones (`+ `), with up
-    * to two unchanged lines (` `) on each side; nothing when no line differs. Line ends are not
-    * compared, as the wiki normalises them.
+    * to two unchanged lines (marked by two spaces, `  `) on each side; nothing when no line
+    * differs. Line ends are not compared, as the wiki normalises them.
     */
   def lines(before: Option[String], after: String): Vector[String] =
     val old = before.fold(Vector.empty[String])(_.linesIterator.toVector)

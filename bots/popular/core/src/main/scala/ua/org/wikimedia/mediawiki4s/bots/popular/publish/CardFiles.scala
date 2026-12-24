@@ -13,6 +13,10 @@ final case class CardFile(name: String, look: Look, shape: Shape, description: S
   *
   * @param wiki
   *   the counted wiki, `{language}.{project}`
+  * @param from
+  *   the first day of the counted period
+  * @param to
+  *   its last day
   * @param today
   *   the day the file is made
   * @param author
@@ -21,6 +25,8 @@ final case class CardFile(name: String, look: Look, shape: Shape, description: S
   *   the list's page on the counted wiki, if it is published
   * @param licence
   *   the licence's template on Commons, by its name or as `{{name}}`
+  * @param categories
+  *   the categories on Commons the file is put in, by their names without `Category:`
   * @param logos
   *   the file names on Commons of the logos the card holds
   */
@@ -44,6 +50,15 @@ object CardFiles:
 
   /** What a title cannot hold, and what a file name cannot (`/`, `:` and `\`). */
   private val Forbidden = "#<>[]|{}/:\\"
+
+  /** What MediaWiki refuses in a title, or reads as another character. */
+  private val PercentEscape = "%[0-9A-Fa-f]{2}".r
+  private val HtmlEntity = "&(?:[\\p{L}\\p{N}]+|#[0-9]+|#[xX][0-9A-Fa-f]+);".r
+  private val Signature = "~~~"
+
+  /** MediaWiki reads an underscore as a space, folds a run of them and trims the ends. */
+  private val SpaceRun = "[ _]{2}".r
+  private val Spaces = " _"
 
   private val PrefixKey = "card.file.prefix"
   private val DescriptionKey = "card.description"
@@ -78,23 +93,59 @@ object CardFiles:
       else s"${from.toString}\u2013${to.toString}"
     s"$prefix ${look.name} ${shape.fileName} $period.svg"
 
-  /** Why files cannot be named with this prefix: a character a name cannot have, or a longest name
-    * (of any card and period) over 240 bytes; `None` when they can.
+  /** Why files cannot be named with this prefix: what a name cannot have (a character, a percent
+    * escape, an HTML entity or `~~~`), what the wiki would change (a run of spaces or underscores,
+    * or one at either end, an empty prefix among them), or a longest name (of any card and period)
+    * over 240 bytes; `None` when they can.
     */
   def nameProblem(prefix: String): Option[String] =
+    // The entity first: `&#123;` would else be refused for its `#` alone.
+    entity(prefix)
+      .orElse(forbidden(prefix))
+      .orElse(sequence(prefix))
+      .orElse(spacing(prefix))
+      .orElse(tooLong(prefix))
+
+  private def entity(prefix: String): Option[String] =
+    HtmlEntity
+      .findFirstIn(prefix)
+      .map(found => s"a file name cannot have an HTML entity, such as '$found'")
+
+  private def forbidden(prefix: String): Option[String] =
     prefix
       .find(c => Forbidden.indexOf(c.toInt) >= 0 || c.isControl)
       .map { c =>
         val shown = if c.isControl then f"U+${c.toInt}%04X" else s"'${c.toString}'"
         s"a file name cannot have the character $shown"
       }
-      .orElse {
-        val bytes = longestName(prefix).getBytes(UTF_8).length
-        Option.when(bytes > MaxNameBytes)(
-          s"the file names would be ${bytes.toString} bytes long, " +
-            s"over the ${MaxNameBytes.toString} a wiki takes: give a shorter prefix"
-        )
-      }
+
+  private def sequence(prefix: String): Option[String] =
+    PercentEscape
+      .findFirstIn(prefix)
+      .map(found => s"a file name cannot have a percent escape, such as '$found'")
+      .orElse(
+        Option.when(prefix.contains(Signature))(s"a file name cannot have '$Signature'")
+      )
+
+  private def spacing(prefix: String): Option[String] =
+    def spaceAt(index: Int): Boolean =
+      prefix.lift(index).exists(c => Spaces.indexOf(c.toInt) >= 0)
+    if prefix.isEmpty then Some("the prefix is empty")
+    else if spaceAt(0) then Some("a file name cannot start with a space or an underscore")
+    else if spaceAt(prefix.length - 1) then
+      Some("the prefix cannot end with a space or an underscore")
+    else
+      Option.when(SpaceRun.findFirstIn(prefix).isDefined)(
+        "a file name cannot have two or more spaces or underscores in a row: the wiki makes " +
+          "them one"
+      )
+
+  private def tooLong(prefix: String): Option[String] =
+    val bytes = longestName(prefix).getBytes(UTF_8).length
+    Option.when(bytes > MaxNameBytes)(
+      s"the file names would be ${bytes.toString} bytes long, " +
+        s"over the ${MaxNameBytes.toString} a wiki takes: give a shorter prefix"
+    )
 
   private def longestName(prefix: String): String =
     (for
@@ -132,7 +183,7 @@ object CardFiles:
     val own = Labels.texts(in.wiki).get(DescriptionKey).filter(_ => language != English)
     val descriptions = said(English, EnglishDescription) + own.fold("")(said(language, _))
     val source = (Project +: in.listPage.flatMap(interwiki(in.wiki, _)).toVector).mkString(", ")
-    val licence = in.licence.stripPrefix("{{").stripSuffix("}}")
+    val licence = in.licence.trim.stripPrefix("{{").stripSuffix("}}")
     val derived = Option.when(in.logos.nonEmpty)(in.logos.mkString("{{Derived from|", "|", "}}"))
     val information = Vector(
       "=={{int:filedesc}}==",

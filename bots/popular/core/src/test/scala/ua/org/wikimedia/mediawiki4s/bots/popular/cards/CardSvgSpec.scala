@@ -329,6 +329,18 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
     name.getAttribute("aria-label") shouldBe "Довга назва"
   }
 
+  it should "keep an all-space line out of the label's spaces" in {
+    def label(content: String*) = TextForm
+      .Outlines(Placed)
+      .lines("#note", 0, 0, 1, content.toVector, Look.Codex.regular, 1, "#000", 1)
+      .attributes
+      .find(_.name == "aria-label")
+      .map(_.value)
+    label("one", " \t ", "two") shouldBe Some("one two")
+    label("one", " ") shouldBe Some("one")
+    label(" ", "two") shouldBe Some("two")
+  }
+
   it should "anchor an end-aligned text at its right edge" in {
     val fonts = TestFonts.require()
     val measure = FontMeasure(fonts)

@@ -64,7 +64,7 @@ enum TextForm:
       val paths = drawn.zipWithIndex.map((line, index) =>
         glyphs.outline(line, face, size, x, y + index * lineHeight)
       )
-      Svg.outlined(id, paths.mkString, drawn.mkString(" "), fill, opacity)
+      Svg.outlined(id, paths.mkString, drawn.filter(_.nonEmpty).mkString(" "), fill, opacity)
 
 object TextForm:
 

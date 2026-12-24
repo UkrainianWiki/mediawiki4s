@@ -50,9 +50,8 @@ class ListPageSpec extends AnyFlatSpec with Matchers with EitherValues:
   }
 
   "summary" should "say the period in the wiki's language" in {
-    val summary = ListPage.summary("uk.wikipedia", from, to)
-    summary should (include("2026-01-01") and include("2026-12-19") and include("статті"))
-    summary should not include "{"
+    ListPage.summary("uk.wikipedia", from, to) shouldBe
+      "Найпопулярніші статті з 2026-01-01 до 2026-12-19 (бот popular, mediawiki4s)"
   }
 
   it should "be English for a language the bot has no text for" in {
