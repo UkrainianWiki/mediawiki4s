@@ -87,7 +87,7 @@ final case class Register(activities: Vector[Activity]):
   */
 object Register:
 
-  import InputFile.{No, Yes, cell, names, problem}
+  import InputFile.{No, Yes, cell, filled, names, problem}
 
   private val ActivityColumn = "activity"
   private val NameColumn = "name"
@@ -163,11 +163,6 @@ object Register:
     ).flatten
     if problems.isEmpty then Right(Register(activities.flatMap(_.toOption)))
     else Left(problems.sortBy(_.line))
-
-  private def filled(record: Record, column: String): Either[ReadError, String] =
-    Some(cell(record, column))
-      .filter(_.nonEmpty)
-      .toRight(problem(record, column, s"no $column"))
 
   /** The activity of its rows, described by the first of them. */
   private def activity(rows: Vector[Record], sources: Vector[Source]): Checked[Activity] =
