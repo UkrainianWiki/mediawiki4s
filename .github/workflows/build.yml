@@ -65,6 +65,11 @@ jobs:
         run: |
           sbt -Dsbt.color=false botsPopularCli/assembly
           java -jar bots/popular/cli/target/mediawiki4s-popular.jar --help > /dev/null
+      # The topics tool's, too (bots/topics/README.md)
+      - name: Topics jar
+        run: |
+          sbt -Dsbt.color=false botsTopicsCli/assembly
+          java -jar bots/topics/cli/target/mediawiki4s-topics.jar --help > /dev/null
 
   # The binary (MiMa) and TASTy (TASTy-MiMa) compatibility of every published artifact with the last
   # release (docs/compatibility.md). Until a baseline is set in build.sbt both checks pass without
