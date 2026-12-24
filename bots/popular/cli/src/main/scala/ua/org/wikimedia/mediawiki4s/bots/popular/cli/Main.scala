@@ -9,10 +9,11 @@ import scala.util.control.NonFatal
 
 import sttp.client4.DefaultSyncBackend
 import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.bots.popular.publish.{ListPage, LivePublishing}
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.ReviewFiles
 import ua.org.wikimedia.mediawiki4s.bots.popular.ui.{Server, Ui}
 import ua.org.wikimedia.mediawiki4s.bots.popular.{Engine, LiveSources, Options, Outcome, RunFailure}
-import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
+import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, ExitStatus, StopSignal}
 import ua.org.wikimedia.mediawiki4s.pageviews.SliceStore
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
@@ -89,10 +90,31 @@ object Main:
     val decisions = options.review.fold(Right(Vector.empty))(ReviewFiles.read)
     val backend = DefaultSyncBackend()
     try
-      val sources = LiveSources(backend, UserAgent.fromEnv, Credentials.fromEnv)
-      val engine = Engine(sources, event => tell(event.text))
-      status(engine.run(options, decisions, write(System.out, _)), tell)
+      val userAgent = UserAgent.fromEnv
+      val credentials = Credentials.fromEnv
+      val stop = StopSignal()
+      // Logged in and the rights checked before anything is counted, so a missing right costs no
+      // download.
+      val publishing = options.publish
+        .filter(_ => decisions.isRight)
+        .map(publish =>
+          val summary = ListPage.summary(options.wiki, options.from, options.to)
+          LivePublishing
+            .open(publish, options.wiki, summary, backend, userAgent, credentials, tell, stop)
+        )
+      try
+        // Ctrl-C inside a write lets it finish and starts no other; elsewhere it quits at once.
+        if options.publish.exists(_.confirm) then
+          CtrlC.install(stop, () => tell(Stopping), code => sys.exit(code))
+        val sources = LiveSources(backend, userAgent, credentials)
+        val engine = Engine(sources, event => tell(event.text), publishing)
+        val outcome = status(engine.run(options, decisions, write(System.out, _)), tell)
+        stop.stoppedWith.getOrElse(outcome)
+      finally publishing.foreach(_.close())
     finally backend.close()
+
+  /** What a Ctrl-C inside a write tells. */
+  private val Stopping = "stopping: the write in flight finishes, no other starts"
 
   /** The exit status of a run that ended with `outcome`, telling through `tell` why the review
     * table could not be read; the engine has told the rest as it ran.
