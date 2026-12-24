@@ -10,14 +10,16 @@ import scala.collection.immutable.ArraySeq
 import scala.collection.mutable.ArrayBuilder
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Pages with their views and titles, one row per page id, sorted by page id.
   *
   * The rows are held in a few arrays (the ids, the desktop and the mobile views, the titles' UTF-8
   * bytes end to end and where each ends) rather than as an object per page: a year of a large wiki
   * is millions of pages, which as objects a garbage collector would walk again at every full
-  * collection, while an array of numbers or bytes it does not look into. A title is decoded when it
-  * is asked for. The arrays are never changed once the table is made.
+  * collection, while an array of numbers or bytes it does not look into. A title is kept as the
+  * dump spells it, with underscores, and decoded when it is asked for, as a page's title (an
+  * underscore read as a space). The arrays are never changed once the table is made.
   */
 final class PageTable private (
     private val ids: Array[Long],
@@ -91,7 +93,7 @@ final class PageTable private (
     val start = titleStart(row)
     PageViews(
       PageId(ids(row)),
-      String(titleBytes, start, titleEnds(row) - start, UTF_8),
+      PageTitle(String(titleBytes, start, titleEnds(row) - start, UTF_8)),
       Views(desktop(row), mobile(row))
     )
 
@@ -226,11 +228,11 @@ object PageTable:
       byteAt + length
 
   /** The pages as a table; a page id given twice is one row, its views summed and its title the
-    * later one.
+    * later one, kept in the dump's form (its spaces as underscores).
     */
   def apply(pages: Seq[PageViews]): PageTable =
     val builder = Builder()
-    pages.foreach(page => builder.add(page.pageId, page.title, page.views))
+    pages.foreach(page => builder.add(page.pageId, page.title.value.replace(' ', '_'), page.views))
     builder.result()
 
   /** Rows added in any order, made into a table sorted by page id. Told how many rows and title

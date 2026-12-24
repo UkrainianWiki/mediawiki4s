@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.tables
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.compiletime.testing.typeCheckErrors
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 class WikiTableSpec extends AnyFlatSpec with Matchers:
 
@@ -11,7 +11,7 @@ class WikiTableSpec extends AnyFlatSpec with Matchers:
 
   private val columns = Columns[Row](
     Column.int("#")(_.rank),
-    Column.page("Article")(_.title),
+    Column.page("Article")(row => PageTitle(row.title)),
     Column.long("Readers")(_.readers),
     Column.text("Note")(_.note)
   )
@@ -40,7 +40,7 @@ class WikiTableSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "write a link whose title no page can have as a plain text" in {
-    val links = Columns[String](Column.page("P")(identity))
+    val links = Columns[String](Column.page("P")(PageTitle(_)))
     val table = WikiTable(WikiTable.Options.Default)
     table.text(links, Vector("a|b||c!!d\ne")).linesIterator.toVector(3) shouldBe
       "| a&#124;b&#124;&#124;c!!d e"
@@ -73,32 +73,47 @@ class WikiTableSpec extends AnyFlatSpec with Matchers:
       Column.markup[Row]("Gallery", row => Cell.Whole(row.readers))(row =>
         s"[[${row.title}|${row.readers}]]"
       ),
-      Column.page("Page")(_.title)
+      Column.page("Page")(row => PageTitle(row.title))
     )
     WikiTable(WikiTable.Options.Default).text(withMarkup, Vector(Row(1, "G", 12, ""))) should
       include("| [[G|12]] || [[G]]")
   }
 
   it should "put a colon before the title of a file or a category only" in {
-    final case class Link(namespace: Namespace, title: String)
+    final case class Link(namespace: Namespace, title: PageTitle)
     val links = Columns[Link](Column.pageIn[Link]("P")(_.namespace, _.title))
     def written(link: Link) =
       WikiTable(WikiTable.Options.Default).text(links, Vector(link)).linesIterator.toVector(3)
-    written(Link(Namespace.Main, "Star Wars: Episode IV")) shouldBe "| [[Star Wars: Episode IV]]"
-    written(Link(Namespace.Template, "Template:Example")) shouldBe "| [[Template:Example]]"
-    written(Link(Namespace.Category, "Category:Example")) shouldBe "| [[:Category:Example]]"
-    written(Link(Namespace.File, "Файл:Example.jpg")) shouldBe "| [[:Файл:Example.jpg]]"
-    written(Link(Namespace(100), "Lexeme:Example")) shouldBe "| [[Lexeme:Example]]"
+    written(
+      Link(Namespace.Main, PageTitle("Star Wars: Episode IV"))
+    ) shouldBe "| [[Star Wars: Episode IV]]"
+    written(
+      Link(Namespace.Template, PageTitle("Template:Example"))
+    ) shouldBe "| [[Template:Example]]"
+    written(
+      Link(Namespace.Category, PageTitle("Category:Example"))
+    ) shouldBe "| [[:Category:Example]]"
+    written(Link(Namespace.File, PageTitle("Файл:Example.jpg"))) shouldBe "| [[:Файл:Example.jpg]]"
+    written(Link(Namespace(100), PageTitle("Lexeme:Example"))) shouldBe "| [[Lexeme:Example]]"
     typeCheckErrors("Cell.PageLink(6, \"File:X\", None)") should not be empty
+    typeCheckErrors("Cell.PageLink(Namespace.Main, \"X\", None)") should not be empty
+    WikiTable(WikiTable.Options.Default).text(
+      Columns[Int](
+        Column.cell[Int]("P", Align.Left)(_ =>
+          Cell.PageLink(Namespace.Category, PageTitle("Категорія:Приклад"), None)
+        )
+      ),
+      Vector(1)
+    ) should include("| [[:Категорія:Приклад]]")
     WikiTable(WikiTable.Options.Default)
-      .text(Columns[String](Column.page("P")(identity)), Vector("Star Wars: Episode IV")) should
+      .text(Columns[String](Column.page("P")(PageTitle(_))), Vector("Star Wars: Episode IV")) should
       include("| [[Star Wars: Episode IV]]")
   }
 
   it should "write a link's label by the plain rules" in {
     val labelled = Columns[Row](
       Column.cell[Row]("Page", Align.Left)(row =>
-        Cell.PageLink(Namespace.Main, row.title, Some(Cell.Text("a|b")))
+        Cell.PageLink(Namespace.Main, PageTitle(row.title), Some(Cell.Text("a|b")))
       )
     )
     WikiTable(WikiTable.Options.Default).text(labelled, Vector(Row(1, "One", 1, ""))) should
