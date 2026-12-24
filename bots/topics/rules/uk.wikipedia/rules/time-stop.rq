@@ -1,7 +1,9 @@
 # stop
-# reason: a category about one time holds everything that happened in it, as "XX століття" in "Новітня історія"
+# reason: a category about one time holds everything that happened in it, as "XX століття" in "Новітня історія"; a kind of time has a class above it and is left out
 ?child mediawiki:isInCategory ?parent .
-?child schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q186081 .
+?child schema:about/wdt:P301 ?m .
+?m wdt:P31/wdt:P279* wd:Q186081 .
+FILTER NOT EXISTS { ?m wdt:P279 ?class }
 FILTER NOT EXISTS {
   ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q186081
 }

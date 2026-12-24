@@ -1,7 +1,9 @@
 # stop
-# reason: a category about one organisation holds its people, buildings and events too, as "Лейпцизький університет" in "Вищі навчальні заклади Лейпцига"
+# reason: a category about one organisation holds its people, buildings and events too, as "Лейпцизький університет" in "Вищі навчальні заклади Лейпцига"; a kind of organisation has a class above it and is left out
 ?child mediawiki:isInCategory ?parent .
-?child schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q43229 .
+?child schema:about/wdt:P301 ?m .
+?m wdt:P31/wdt:P279* wd:Q43229 .
+FILTER NOT EXISTS { ?m wdt:P279 ?class }
 FILTER NOT EXISTS {
   ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q43229
 }

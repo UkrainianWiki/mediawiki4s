@@ -1,7 +1,9 @@
 # stop
-# reason: a category about one event holds its people, places and consequences too, as "Реформація" in "Суперечки, пов'язані з християнством"
+# reason: a category about one event holds its people, places and consequences too, as "Війна в Перській затоці" in "Війни XX століття"; a kind of event has a class above it and is left out
 ?child mediawiki:isInCategory ?parent .
-?child schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q1190554 .
+?child schema:about/wdt:P301 ?m .
+?m wdt:P31/wdt:P279* wd:Q1190554 .
+FILTER NOT EXISTS { ?m wdt:P279 ?class }
 FILTER NOT EXISTS {
   ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q1190554
 }

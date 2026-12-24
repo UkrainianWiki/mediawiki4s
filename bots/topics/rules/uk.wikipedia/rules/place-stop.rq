@@ -1,7 +1,9 @@
 # stop
-# reason: a category about one place holds everything that is in the place, as "Хеврон" in "Міста Ханаану"
+# reason: a category about one place holds everything that is in the place, as "Хеврон" in "Міста Ханаану"; a kind of place has a class above it and is left out
 ?child mediawiki:isInCategory ?parent .
-?child schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213 .
+?child schema:about/wdt:P301 ?m .
+?m wdt:P31/wdt:P279* wd:Q27096213 .
+FILTER NOT EXISTS { ?m wdt:P279 ?class }
 FILTER NOT EXISTS {
   ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213
 }
