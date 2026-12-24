@@ -340,8 +340,8 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       "rvend" -> RevisionsParams().end(at),
       "rvstartid" -> RevisionsParams().startid(RevisionId(1)),
       "rvendid" -> RevisionsParams().endid(RevisionId(1)),
-      "rvuser" -> RevisionsParams().user("ExampleUser"),
-      "rvexcludeuser" -> RevisionsParams().excludeuser("ExampleUser")
+      "rvuser" -> RevisionsParams().user(UserName("ExampleUser")),
+      "rvexcludeuser" -> RevisionsParams().excludeuser(UserName("ExampleUser"))
     )
     val (backend, wiki) = setup()
     singlePage.foreach { (name, params) =>

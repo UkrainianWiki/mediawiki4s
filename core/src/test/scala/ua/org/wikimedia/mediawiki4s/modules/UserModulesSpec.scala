@@ -534,7 +534,8 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       .params
       .map((name, _) => name) shouldBe
       Vector("list", "ucuser", "uclimit")
-    val ignored = UserContribsParams().user("A").limit(5).prop(UserContribsParams.Prop.Tags)
+    val ignored =
+      UserContribsParams().user(UserName("A")).limit(5).prop(UserContribsParams.Prop.Tags)
     UserContribs(UserContribs.user ++ UserContribs.ids, ignored).request.params shouldBe
       Vector(
         "list" -> Single("usercontribs"),

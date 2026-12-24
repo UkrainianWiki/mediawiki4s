@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikimedia
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.modules.GeneratedSetBehaviours
 import ua.org.wikimedia.mediawiki4s.wikimedia.generated.*
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** Every generated class of the Wikimedia set, checked against `snapshots/wikimedia/`: the cases
   * every set shares (`GeneratedSetBehaviours`), and those that name a Wikimedia module.
@@ -17,7 +18,7 @@ class WikimediaGeneratedSpec
 
   "the Wikimedia request sides" should "send prefixed names and string families" in {
     GlobalUserInfoParams()
-      .user("ExampleUser")
+      .user(UserName("ExampleUser"))
       .prop(GlobalUserInfoParams.Prop.Merged, GlobalUserInfoParams.Prop.Editcount)
       .toParams shouldBe
       Vector("guiuser" -> Single("ExampleUser"), "guiprop" -> Multi(Seq("merged", "editcount")))
