@@ -5,7 +5,7 @@
 **Goal:** A tool that decides every link of a wiki's category tree by a written rulebook, lists a topic's
 articles with the reason for each, and measures every new rule before it is accepted.
 
-**Architecture:** `dumps/categories`, on `dumps`, reads one run into a `CategoryGraph` of plain arrays, whose links are numbered.
+**Architecture:** `dumps/categories`, on `dumps/core`, reads one run into a `CategoryGraph` of plain arrays, whose links are numbered.
 `bots/topics/core` joins it with a dated file of Wikidata statements, runs each SPARQL rule to the set of
 links it selects, and lets marks, locks and rules decide each link. Lists, metrics and suggestions are walks
 over the decided links. Jena parses the rules and is the reference our evaluator is compared with.
@@ -258,18 +258,20 @@ bots/topics/README.md
     case PagesOf(wiki: String)       // items with a page (an article, a category) on the wiki
     case TopicsOf(wiki: String)      // items that a category of the wiki names by P301, P971 or P4224
   final case class Wanted(property: Property, scope: Scope)
-  final class StatementSource(http: Backend[Identity], endpoint: Uri, userAgent: UserAgent):
+  final class StatementSource(http: dumps.Http, endpoint: Uri):
     def fetch(wanted: Vector[Wanted], today: LocalDate): Statements
   object StatementSource:
     val Wikidata: Uri = uri"https://query-next.wikidata.org/sparql"     // the service's new engine
     def forRules(wiki: String): Vector[Wanted]
     def forTopics(wiki: String, properties: Set[Property]): Vector[Wanted]   // PagesOf, for `inside` and `outside`
   final case class StatementsError(property: Property, reason: String) extends RuntimeException(…)
+  final class FreshConnections extends Backend[Identity]   // a connection of its own per request
   ```
 - `forRules`: P279 and P425 `Whole`; P301, P971, P4224 and P31 `PagesOf`; P31 also `TopicsOf`.
 - For each wanted set two requests, one after another: a count, `SELECT (COUNT(*) AS ?n) WHERE { pattern }`, then
-  `SELECT ?i ?v WHERE { pattern }`, as form POSTs with `Accept: text/tab-separated-values` and gzip. The patterns, run on
-  24 December 2026 for `uk.wikipedia`:
+  `SELECT ?i ?v WHERE { pattern }`, as GETs with `Accept: text/tab-separated-values` and gzip, every reserved
+  character of the query encoded. Wikidata's service is asked over `FreshConnections`: the answer to a second request
+  on a connection was often cut. The patterns, run on 24 December 2026 for `uk.wikipedia`:
 
   | Scope | Pattern | P31 |
   |---|---|---|
