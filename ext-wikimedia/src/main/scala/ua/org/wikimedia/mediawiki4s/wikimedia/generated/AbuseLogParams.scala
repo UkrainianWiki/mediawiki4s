@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parameters of `query+abuselog` (prefix `afl`). */
 final class AbuseLogParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -41,8 +42,9 @@ final class AbuseLogParams private (private val underlying: Vector[(String, Para
   /** `afluser`: string. */
   def user(value: String): AbuseLogParams = withParam("afluser", ParamValue.Single(value))
 
-  /** `afltitle`: string. */
-  def title(value: String): AbuseLogParams = withParam("afltitle", ParamValue.Single(value))
+  /** `afltitle`: string; title form `page`. */
+  def title[A](value: A)(using form: PageForm[A]): AbuseLogParams =
+    withParam("afltitle", ParamValue.Single(form.title(value).value))
 
   /** `aflfilter`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
   @varargs

@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Get all pages on the current user's watchlist.
@@ -99,16 +99,17 @@ final class WatchlistRawParams private (private val underlying: Vector[(String, 
 
   /** Title (with namespace prefix) to begin enumerating from.
     *
-    * `wrfromtitle`: string.
+    * `wrfromtitle`: string; title form `page`.
     */
-  def fromtitle(value: String): WatchlistRawParams =
-    withParam("wrfromtitle", ParamValue.Single(value))
+  def fromtitle[A](value: A)(using form: PageForm[A]): WatchlistRawParams =
+    withParam("wrfromtitle", ParamValue.Single(form.title(value).value))
 
   /** Title (with namespace prefix) to stop enumerating at.
     *
-    * `wrtotitle`: string.
+    * `wrtotitle`: string; title form `page`.
     */
-  def totitle(value: String): WatchlistRawParams = withParam("wrtotitle", ParamValue.Single(value))
+  def totitle[A](value: A)(using form: PageForm[A]): WatchlistRawParams =
+    withParam("wrtotitle", ParamValue.Single(form.title(value).value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
   def param(wireName: String, value: ParamValue): WatchlistRawParams = withParam(wireName, value)

@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parameters of `wbcreateclaim`. */
 final class WbCreateClaimParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -47,8 +48,9 @@ final class WbCreateClaimParams private (private val underlying: Vector[(String,
   def bot(on: Boolean): WbCreateClaimParams =
     if on then withParam("bot", ParamValue.Flag) else without("bot")
 
-  /** `returnto`: title. */
-  def returnto(value: String): WbCreateClaimParams = withParam("returnto", ParamValue.Single(value))
+  /** `returnto`: title; title form `page`. */
+  def returnto[A](value: A)(using form: PageForm[A]): WbCreateClaimParams =
+    withParam("returnto", ParamValue.Single(form.title(value).value))
 
   /** `returntoquery`: string; default empty. */
   def returntoquery(value: String): WbCreateClaimParams =

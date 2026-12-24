@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Rotate one or more images.
   *
@@ -51,10 +52,11 @@ final class ImageRotateParams private (private val underlying: Vector[(String, P
 
   /** A list of titles to work on.
     *
-    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
+    * `page`.
     */
-  @varargs
-  def titles(values: String*): ImageRotateParams = withParam("titles", ParamValue.Multi(values))
+  def titles[A](values: A*)(using form: PageForm[A]): ImageRotateParams =
+    withParam("titles", ParamValue.Multi(values.map(v => form.title(v).value)))
 
   /** A list of page IDs to work on.
     *

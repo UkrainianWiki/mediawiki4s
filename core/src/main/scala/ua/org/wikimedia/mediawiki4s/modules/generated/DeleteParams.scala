@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Delete a page.
   *
@@ -35,9 +36,10 @@ final class DeleteParams private (private val underlying: Vector[(String, ParamV
 
   /** Title of the page to delete. Cannot be used together with `pageid`.
     *
-    * `title`: string.
+    * `title`: string; title form `page`.
     */
-  def title(value: String): DeleteParams = withParam("title", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): DeleteParams =
+    withParam("title", ParamValue.Single(form.title(value).value))
 
   /** Page ID of the page to delete. Cannot be used together with `title`.
     *

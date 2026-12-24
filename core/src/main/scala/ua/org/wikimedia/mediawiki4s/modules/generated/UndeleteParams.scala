@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Undelete revisions of a deleted page.
   *
@@ -119,10 +120,10 @@ object UndeleteParams:
     * @param title
     *   Title of the page to undelete.
     */
-  def apply(title: String): UndeleteParams =
+  def apply[A](title: A)(using titleForm: PageForm[A]): UndeleteParams =
     new UndeleteParams(
       Vector(
-        "title" -> ParamValue.Single(title)
+        "title" -> ParamValue.Single(titleForm.title(title).value)
       )
     )
 

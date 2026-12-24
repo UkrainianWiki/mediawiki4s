@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parameters of `wbmergeitems`. */
 final class WbMergeItemsParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -44,8 +45,9 @@ final class WbMergeItemsParams private (private val underlying: Vector[(String, 
   /** `token`: string; sensitive; the session supplies it when it is not set. */
   def token(value: String): WbMergeItemsParams = withParam("token", ParamValue.Single(value))
 
-  /** `returnto`: title. */
-  def returnto(value: String): WbMergeItemsParams = withParam("returnto", ParamValue.Single(value))
+  /** `returnto`: title; title form `page`. */
+  def returnto[A](value: A)(using form: PageForm[A]): WbMergeItemsParams =
+    withParam("returnto", ParamValue.Single(form.title(value).value))
 
   /** `returntoquery`: string; default empty. */
   def returntoquery(value: String): WbMergeItemsParams =

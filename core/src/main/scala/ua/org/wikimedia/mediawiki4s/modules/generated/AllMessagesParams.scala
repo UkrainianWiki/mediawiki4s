@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Return messages from this site.
   *
@@ -121,9 +122,10 @@ final class AllMessagesParams private (private val underlying: Vector[(String, P
 
   /** Page name to use as context when parsing message (for amenableparser option).
     *
-    * `amtitle`: string.
+    * `amtitle`: string; title form `page`.
     */
-  def title(value: String): AllMessagesParams = withParam("amtitle", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): AllMessagesParams =
+    withParam("amtitle", ParamValue.Single(form.title(value).value))
 
   /** Return messages with this prefix.
     *

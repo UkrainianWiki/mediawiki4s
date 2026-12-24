@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Add or remove pages from the current user's watchlist.
   *
@@ -37,10 +38,11 @@ final class WatchParams private (private val underlying: Vector[(String, ParamVa
 
   /** The page to (un)watch. Use `titles` instead.
     *
-    * `title`: string.
+    * `title`: string; title form `page`.
     */
   @deprecated("Deprecated in the MediaWiki API.", "")
-  def title(value: String): WatchParams = withParam("title", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): WatchParams =
+    withParam("title", ParamValue.Single(form.title(value).value))
 
   /** Label IDs to assign to the pages being watched. This will replace all existing labels on the
     * pages with the ones specified.
@@ -71,10 +73,11 @@ final class WatchParams private (private val underlying: Vector[(String, ParamVa
 
   /** A list of titles to work on.
     *
-    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
+    * `page`.
     */
-  @varargs
-  def titles(values: String*): WatchParams = withParam("titles", ParamValue.Multi(values))
+  def titles[A](values: A*)(using form: PageForm[A]): WatchParams =
+    withParam("titles", ParamValue.Multi(values.map(v => form.title(v).value)))
 
   /** A list of page IDs to work on.
     *

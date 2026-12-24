@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** List deleted revisions.
@@ -77,19 +77,20 @@ final class DeletedRevsParams private (private val underlying: Vector[(String, P
 
   /** Start listing at this title.
     *
-    * `drfrom`: string.
+    * `drfrom`: string; title form `text`.
     *
     * Mode: 3
     */
-  def from(value: String): DeletedRevsParams = withParam("drfrom", ParamValue.Single(value))
+  def from(value: TitleText): DeletedRevsParams =
+    withParam("drfrom", ParamValue.Single(value.value))
 
   /** Stop listing at this title.
     *
-    * `drto`: string.
+    * `drto`: string; title form `text`.
     *
     * Mode: 3
     */
-  def to(value: String): DeletedRevsParams = withParam("drto", ParamValue.Single(value))
+  def to(value: TitleText): DeletedRevsParams = withParam("drto", ParamValue.Single(value.value))
 
   /** Search for all page titles that begin with this value.
     *

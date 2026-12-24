@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Returns file information and upload history.
   *
@@ -126,10 +127,10 @@ final class ImageInfoParams private (private val underlying: Vector[(String, Par
   /** If `badfilecontexttitleprop=badfile` is set, this is the page title used when evaluating the
     * MediaWiki:Bad image list
     *
-    * `iibadfilecontexttitle`: string.
+    * `iibadfilecontexttitle`: string; title form `page`.
     */
-  def badfilecontexttitle(value: String): ImageInfoParams =
-    withParam("iibadfilecontexttitle", ParamValue.Single(value))
+  def badfilecontexttitle[A](value: A)(using form: PageForm[A]): ImageInfoParams =
+    withParam("iibadfilecontexttitle", ParamValue.Single(form.title(value).value))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on

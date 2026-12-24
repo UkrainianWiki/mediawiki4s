@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Delete and undelete revisions.
   *
@@ -31,9 +32,10 @@ final class RevisionDeleteParams private (private val underlying: Vector[(String
 
   /** Page title for the revision deletion, if required for the type.
     *
-    * `target`: string.
+    * `target`: string; title form `page`.
     */
-  def target(value: String): RevisionDeleteParams = withParam("target", ParamValue.Single(value))
+  def target[A](value: A)(using form: PageForm[A]): RevisionDeleteParams =
+    withParam("target", ParamValue.Single(form.title(value).value))
 
   /** What to hide for each revision.
     *

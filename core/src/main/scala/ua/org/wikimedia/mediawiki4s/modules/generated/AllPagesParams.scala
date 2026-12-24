@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 
 /** Enumerate all pages sequentially in a given namespace.
   *
@@ -33,9 +33,9 @@ final class AllPagesParams private (private val underlying: Vector[(String, Para
 
   /** The page title to start enumerating from.
     *
-    * `apfrom`: string.
+    * `apfrom`: string; title form `text`.
     */
-  def from(value: String): AllPagesParams = withParam("apfrom", ParamValue.Single(value))
+  def from(value: TitleText): AllPagesParams = withParam("apfrom", ParamValue.Single(value.value))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on
@@ -47,9 +47,9 @@ final class AllPagesParams private (private val underlying: Vector[(String, Para
 
   /** The page title to stop enumerating at.
     *
-    * `apto`: string.
+    * `apto`: string; title form `text`.
     */
-  def to(value: String): AllPagesParams = withParam("apto", ParamValue.Single(value))
+  def to(value: TitleText): AllPagesParams = withParam("apto", ParamValue.Single(value.value))
 
   /** Search for all page titles that begin with this value.
     *

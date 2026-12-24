@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parameters of `wbgetentities`. */
 final class WbGetEntitiesParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -30,9 +31,11 @@ final class WbGetEntitiesParams private (private val underlying: Vector[(String,
   @varargs
   def sites(values: String*): WbGetEntitiesParams = withParam("sites", ParamValue.Multi(values))
 
-  /** `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
-  @varargs
-  def titles(values: String*): WbGetEntitiesParams = withParam("titles", ParamValue.Multi(values))
+  /** `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
+    * `page`.
+    */
+  def titles[A](values: A*)(using form: PageForm[A]): WbGetEntitiesParams =
+    withParam("titles", ParamValue.Multi(values.map(v => form.title(v).value)))
 
   /** `redirects`: enum; default `yes`. */
   def redirects(value: WbGetEntitiesParams.Redirects): WbGetEntitiesParams =

@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Fetch data from and about MediaWiki.
   *
@@ -126,10 +127,11 @@ final class QueryParams private (private val underlying: Vector[(String, ParamVa
 
   /** A list of titles to work on.
     *
-    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
+    * `page`.
     */
-  @varargs
-  def titles(values: String*): QueryParams = withParam("titles", ParamValue.Multi(values))
+  def titles[A](values: A*)(using form: PageForm[A]): QueryParams =
+    withParam("titles", ParamValue.Multi(values.map(v => form.title(v).value)))
 
   /** A list of page IDs to work on.
     *

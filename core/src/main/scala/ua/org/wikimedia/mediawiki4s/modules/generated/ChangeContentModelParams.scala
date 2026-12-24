@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Change the content model of a page
   *
@@ -34,9 +35,10 @@ final class ChangeContentModelParams private (private val underlying: Vector[(St
 
   /** Title of the page to change the contentmodel of. Cannot be used together with `pageid`.
     *
-    * `title`: string.
+    * `title`: string; title form `page`.
     */
-  def title(value: String): ChangeContentModelParams = withParam("title", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): ChangeContentModelParams =
+    withParam("title", ParamValue.Single(form.title(value).value))
 
   /** Page ID of the page to change the contentmodel of. Cannot be used together with `title`.
     *

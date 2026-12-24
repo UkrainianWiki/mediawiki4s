@@ -8,7 +8,7 @@ import scala.annotation.nowarn
 
 import ua.org.wikimedia.mediawiki4s.id.*
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, FileName, Namespace, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** One example per module of the set core, in path order: its class built with every setter called
@@ -44,7 +44,7 @@ object ModuleRegistryExamples:
           .newblock()
           .watchuser()
           .partial()
-          .pagerestrictions("x")
+          .pagerestrictions(PageTitle("x"))
           .namespacerestrictions(Namespace.Main)
           .createpagenamespacerestrictions(Namespace.Main)
           .actionrestrictions(BlockParams.Actionrestrictions.Create)
@@ -74,7 +74,7 @@ object ModuleRegistryExamples:
             .newblock()
             .watchuser()
             .partial()
-            .pagerestrictions("x")
+            .pagerestrictions(PageTitle("x"))
             .namespacerestrictions(Namespace.Main)
             .createpagenamespacerestrictions(Namespace.Main)
             .actionrestrictions(BlockParams.Actionrestrictions.Create)
@@ -93,7 +93,7 @@ object ModuleRegistryExamples:
       "changecontentmodel",
       () =>
         (ChangeContentModelParams(ChangeContentModelParams.Model.Css)
-          .title("x")
+          .title(PageTitle("x"))
           .pageid(PageId(7))
           .summary("x")
           .bot()
@@ -108,7 +108,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (ChangeContentModelParams(ChangeContentModelParams.Model.Css)
-            .title("x")
+            .title(PageTitle("x"))
             .pageid(PageId(7))
             .summary("x")
             .bot()
@@ -163,7 +163,7 @@ object ModuleRegistryExamples:
       "compare",
       () =>
         (CompareParams()
-          .fromtitle("x")
+          .fromtitle(PageTitle("x"))
           .fromid(PageId(7))
           .fromrev(RevisionId(7))
           .fromslots(CompareParams.Fromslots.Main)
@@ -172,7 +172,7 @@ object ModuleRegistryExamples:
           .fromcontentformat(CompareParams.Fromcontentformat.ApplicationJson)
           .fromcontentmodel(CompareParams.Fromcontentmodel.Css)
           .fromsection("x")
-          .totitle("x")
+          .totitle(PageTitle("x"))
           .toid(PageId(7))
           .torev(RevisionId(7))
           .torelative(CompareParams.Torelative.Cur)
@@ -215,7 +215,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (CompareParams()
-            .fromtitle("x")
+            .fromtitle(PageTitle("x"))
             .fromid(PageId(7))
             .fromrev(RevisionId(7))
             .fromslots(CompareParams.Fromslots.Main)
@@ -224,7 +224,7 @@ object ModuleRegistryExamples:
             .fromcontentformat(CompareParams.Fromcontentformat.ApplicationJson)
             .fromcontentmodel(CompareParams.Fromcontentmodel.Css)
             .fromsection("x")
-            .totitle("x")
+            .totitle(PageTitle("x"))
             .toid(PageId(7))
             .torev(RevisionId(7))
             .torelative(CompareParams.Torelative.Cur)
@@ -280,7 +280,7 @@ object ModuleRegistryExamples:
       "delete",
       () =>
         (DeleteParams()
-          .title("x")
+          .title(PageTitle("x"))
           .pageid(PageId(7))
           .reason("x")
           .deletetalk()
@@ -299,7 +299,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (DeleteParams()
-            .title("x")
+            .title(PageTitle("x"))
             .pageid(PageId(7))
             .reason("x")
             .deletetalk()
@@ -315,7 +315,7 @@ object ModuleRegistryExamples:
       "edit",
       () =>
         (EditParams()
-          .title("x")
+          .title(PageTitle("x"))
           .pageid(PageId(7))
           .section("x")
           .sectiontitle("x")
@@ -342,7 +342,7 @@ object ModuleRegistryExamples:
           .contentformat(EditParams.Contentformat.ApplicationJson)
           .contentmodel(EditParams.Contentmodel.Css)
           .token("x")
-          .returnto("x")
+          .returnto(PageTitle("x"))
           .returntoquery("x")
           .returntoanchor("x"))
           .toParams,
@@ -357,7 +357,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (EditParams()
-            .title("x")
+            .title(PageTitle("x"))
             .pageid(PageId(7))
             .section("x")
             .sectiontitle("x")
@@ -384,7 +384,7 @@ object ModuleRegistryExamples:
             .contentformat(EditParams.Contentformat.ApplicationJson)
             .contentmodel(EditParams.Contentmodel.Css)
             .token("x")
-            .returnto("x")
+            .returnto(PageTitle("x"))
             .returntoquery("x")
             .returntoanchor("x"))
             .toRequest
@@ -401,7 +401,7 @@ object ModuleRegistryExamples:
       "expandtemplates",
       () =>
         (ExpandTemplatesParams("x")
-          .title("x")
+          .title(PageTitle("x"))
           .revid(RevisionId(7))
           .prop(ExpandTemplatesParams.Prop.Categories)
           .includecomments()
@@ -413,7 +413,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (ExpandTemplatesParams("x")
-            .title("x")
+            .title(PageTitle("x"))
             .revid(RevisionId(7))
             .prop(ExpandTemplatesParams.Prop.Categories)
             .includecomments()
@@ -479,7 +479,7 @@ object ModuleRegistryExamples:
           .hidecategorization()
           .tagfilter("x")
           .inverttags()
-          .target("x")
+          .target(PageTitle("x"))
           .showlinkedto())
           .toParams,
       () => Vector.empty,
@@ -503,7 +503,7 @@ object ModuleRegistryExamples:
             .hidecategorization()
             .tagfilter("x")
             .inverttags()
-            .target("x")
+            .target(PageTitle("x"))
             .showlinkedto())
             .toRequest
         )
@@ -546,10 +546,10 @@ object ModuleRegistryExamples:
     ),
     ParamsExample(
       "filerevert",
-      () => (FileRevertParams("x", "x").comment("x").token("x")).toParams,
+      () => (FileRevertParams(FileName("x"), "x").comment("x").token("x")).toParams,
       () => Vector.empty,
       () => Vector.empty,
-      () => Some((FileRevertParams("x", "x").comment("x").token("x")).toRequest)
+      () => Some((FileRevertParams(FileName("x"), "x").comment("x").token("x")).toRequest)
     ),
     ParamsExample(
       "help",
@@ -564,7 +564,7 @@ object ModuleRegistryExamples:
       () =>
         (ImageRotateParams(ImageRotateParams.Rotation.V90)
           .continue("x")
-          .titles("x")
+          .titles(PageTitle("x"))
           .pageids(PageId(7))
           .revids(RevisionId(7))
           .generator(ImageRotateParams.Generator.Allcategories)
@@ -583,7 +583,7 @@ object ModuleRegistryExamples:
         Some(
           (ImageRotateParams(ImageRotateParams.Rotation.V90)
             .continue("x")
-            .titles("x")
+            .titles(PageTitle("x"))
             .pageids(PageId(7))
             .revids(RevisionId(7))
             .generator(ImageRotateParams.Generator.Allcategories)
@@ -748,9 +748,9 @@ object ModuleRegistryExamples:
       "mergehistory",
       () =>
         (MergeHistoryParams()
-          .from("x")
+          .from(PageTitle("x"))
           .fromid(PageId(7))
-          .to("x")
+          .to(PageTitle("x"))
           .toid(PageId(7))
           .timestamp("x")
           .reason("x")
@@ -762,9 +762,9 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (MergeHistoryParams()
-            .from("x")
+            .from(PageTitle("x"))
             .fromid(PageId(7))
-            .to("x")
+            .to(PageTitle("x"))
             .toid(PageId(7))
             .timestamp("x")
             .reason("x")
@@ -776,8 +776,8 @@ object ModuleRegistryExamples:
     ParamsExample(
       "move",
       () =>
-        (MoveParams("x")
-          .from("x")
+        (MoveParams(PageTitle("x"))
+          .from(PageTitle("x"))
           .fromid(PageId(7))
           .reason("x")
           .movetalk()
@@ -795,8 +795,8 @@ object ModuleRegistryExamples:
         ),
       () =>
         Some(
-          (MoveParams("x")
-            .from("x")
+          (MoveParams(PageTitle("x"))
+            .from(PageTitle("x"))
             .fromid(PageId(7))
             .reason("x")
             .movetalk()
@@ -902,11 +902,11 @@ object ModuleRegistryExamples:
       "parse",
       () =>
         (ParseParams()
-          .title("x")
+          .title(PageTitle("x"))
           .text("x")
           .revid(RevisionId(7))
           .summary("x")
-          .page("x")
+          .page(PageTitle("x"))
           .pageid(PageId(7))
           .redirects()
           .oldid(RevisionId(7))
@@ -945,11 +945,11 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (ParseParams()
-            .title("x")
+            .title(PageTitle("x"))
             .text("x")
             .revid(RevisionId(7))
             .summary("x")
-            .page("x")
+            .page(PageTitle("x"))
             .pageid(PageId(7))
             .redirects()
             .oldid(RevisionId(7))
@@ -989,7 +989,7 @@ object ModuleRegistryExamples:
       "protect",
       () =>
         (ProtectParams(Seq("x"))
-          .title("x")
+          .title(PageTitle("x"))
           .pageid(PageId(7))
           .expiry("x")
           .reason("x")
@@ -1007,7 +1007,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (ProtectParams(Seq("x"))
-            .title("x")
+            .title(PageTitle("x"))
             .pageid(PageId(7))
             .expiry("x")
             .reason("x")
@@ -1025,7 +1025,7 @@ object ModuleRegistryExamples:
           .forcelinkupdate()
           .forcerecursivelinkupdate()
           .continue("x")
-          .titles("x")
+          .titles(PageTitle("x"))
           .pageids(PageId(7))
           .revids(RevisionId(7))
           .generator(PurgeParams.Generator.Allcategories)
@@ -1040,7 +1040,7 @@ object ModuleRegistryExamples:
             .forcelinkupdate()
             .forcerecursivelinkupdate()
             .continue("x")
-            .titles("x")
+            .titles(PageTitle("x"))
             .pageids(PageId(7))
             .revids(RevisionId(7))
             .generator(PurgeParams.Generator.Allcategories)
@@ -1063,7 +1063,7 @@ object ModuleRegistryExamples:
           .iwurl()
           .continue("x")
           .rawcontinue()
-          .titles("x")
+          .titles(PageTitle("x"))
           .pageids(PageId(7))
           .revids(RevisionId(7))
           .generator(QueryParams.Generator.Allcategories)
@@ -1092,7 +1092,7 @@ object ModuleRegistryExamples:
             .iwurl()
             .continue("x")
             .rawcontinue()
-            .titles("x")
+            .titles(PageTitle("x"))
             .pageids(PageId(7))
             .revids(RevisionId(7))
             .generator(QueryParams.Generator.Allcategories)
@@ -1105,9 +1105,9 @@ object ModuleRegistryExamples:
       "query+allcategories",
       () =>
         (AllCategoriesParams()
-          .from("x")
+          .from(CategoryName("x"))
           .continue("x")
-          .to("x")
+          .to(CategoryName("x"))
           .prefix("x")
           .dir(AllCategoriesParams.Dir.Ascending)
           .min(7L)
@@ -1143,8 +1143,8 @@ object ModuleRegistryExamples:
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(AllDeletedRevisionsParams.Dir.Newer)
-          .from("x")
-          .to("x")
+          .from(TitleText("x"))
+          .to(TitleText("x"))
           .prefix("x")
           .excludeuser(UserName("x"))
           .tag("x")
@@ -1168,8 +1168,8 @@ object ModuleRegistryExamples:
       () =>
         (AllFileUsagesParams()
           .continue("x")
-          .from("x")
-          .to("x")
+          .from(FileName("x"))
+          .to(FileName("x"))
           .prefix("x")
           .unique()
           .prop(AllFileUsagesParams.Prop.Ids)
@@ -1190,8 +1190,8 @@ object ModuleRegistryExamples:
         (AllImagesParams()
           .sort(AllImagesParams.Sort.Name)
           .dir(AllImagesParams.Dir.Ascending)
-          .from("x")
-          .to("x")
+          .from(FileName("x"))
+          .to(FileName("x"))
           .continue("x")
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
@@ -1221,8 +1221,8 @@ object ModuleRegistryExamples:
       () =>
         (AllLinksParams()
           .continue("x")
-          .from("x")
-          .to("x")
+          .from(TitleText("x"))
+          .to(TitleText("x"))
           .prefix("x")
           .unique()
           .prop(AllLinksParams.Prop.Ids)
@@ -1253,7 +1253,7 @@ object ModuleRegistryExamples:
           .lang("x")
           .from("x")
           .to("x")
-          .title("x")
+          .title(PageTitle("x"))
           .prefix("x"))
           .toParams,
       () => Vector.empty,
@@ -1268,9 +1268,9 @@ object ModuleRegistryExamples:
       "query+allpages",
       () =>
         (AllPagesParams()
-          .from("x")
+          .from(TitleText("x"))
           .continue("x")
-          .to("x")
+          .to(TitleText("x"))
           .prefix("x")
           .namespace(Namespace.Main)
           .filterredir(AllPagesParams.Filterredir.All)
@@ -1302,8 +1302,8 @@ object ModuleRegistryExamples:
       () =>
         (AllRedirectsParams()
           .continue("x")
-          .from("x")
-          .to("x")
+          .from(TitleText("x"))
+          .to(TitleText("x"))
           .prefix("x")
           .unique()
           .prop(AllRedirectsParams.Prop.Fragment)
@@ -1360,8 +1360,8 @@ object ModuleRegistryExamples:
       () =>
         (AllTransclusionsParams()
           .continue("x")
-          .from("x")
-          .to("x")
+          .from(TitleText("x"))
+          .to(TitleText("x"))
           .prefix("x")
           .unique()
           .prop(AllTransclusionsParams.Prop.Ids)
@@ -1429,7 +1429,7 @@ object ModuleRegistryExamples:
       "query+backlinks",
       () =>
         (BacklinksParams()
-          .title("x")
+          .title(PageTitle("x"))
           .pageid(PageId(7))
           .continue("x")
           .namespace(Namespace.Main)
@@ -1501,7 +1501,7 @@ object ModuleRegistryExamples:
       "query+categorymembers",
       () =>
         (CategoryMembersParams()
-          .title("x")
+          .title(CategoryName("x"))
           .pageid(PageId(7))
           .prop(CategoryMembersParams.Prop.Ids)
           .namespace(Namespace.Main)
@@ -1599,8 +1599,8 @@ object ModuleRegistryExamples:
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(DeletedRevsParams.Dir.Newer)
-          .from("x")
-          .to("x")
+          .from(TitleText("x"))
+          .to(TitleText("x"))
           .prefix("x")
           .unique()
           .namespace(Namespace.Main)
@@ -1636,7 +1636,7 @@ object ModuleRegistryExamples:
       "query+embeddedin",
       () =>
         (EmbeddedInParams()
-          .title("x")
+          .title(PageTitle("x"))
           .pageid(PageId(7))
           .continue("x")
           .namespace(Namespace.Main)
@@ -1690,8 +1690,8 @@ object ModuleRegistryExamples:
       "query+filearchive",
       () =>
         (FileArchiveParams()
-          .from("x")
-          .to("x")
+          .from(FileName("x"))
+          .to(FileName("x"))
           .prefix("x")
           .dir(FileArchiveParams.Dir.Ascending)
           .sha1("x")
@@ -1748,7 +1748,7 @@ object ModuleRegistryExamples:
           .extmetadatamultilang()
           .extmetadatafilter("x")
           .urlparam("x")
-          .badfilecontexttitle("x")
+          .badfilecontexttitle(PageTitle("x"))
           .continue("x")
           .localonly())
           .toParams,
@@ -1773,7 +1773,7 @@ object ModuleRegistryExamples:
       "query+imageusage",
       () =>
         (ImageUsageParams()
-          .title("x")
+          .title(FileName("x"))
           .pageid(PageId(7))
           .continue("x")
           .namespace(Namespace.Main)
@@ -1795,7 +1795,7 @@ object ModuleRegistryExamples:
       () =>
         (InfoParams()
           .prop(InfoParams.Prop.Associatedpage)
-          .linkcontext("x")
+          .linkcontext(PageTitle("x"))
           .defaultlinkcaption()
           .testactions("x")
           .testactionsdetail(InfoParams.Testactionsdetail.Boolean)
@@ -1822,7 +1822,7 @@ object ModuleRegistryExamples:
       () =>
         (IwBacklinksParams()
           .prefix("x")
-          .title("x")
+          .title(PageTitle("x"))
           .continue("x")
           .limit(7)
           .prop(IwBacklinksParams.Prop.Iwprefix)
@@ -1842,7 +1842,7 @@ object ModuleRegistryExamples:
         (IwLinksParams()
           .prop(IwLinksParams.Prop.Url)
           .prefix("x")
-          .title("x")
+          .title(PageTitle("x"))
           .dir(IwLinksParams.Dir.Ascending)
           .limit(7)
           .continue("x")
@@ -1861,7 +1861,7 @@ object ModuleRegistryExamples:
       () =>
         (LangBacklinksParams()
           .lang("x")
-          .title("x")
+          .title(PageTitle("x"))
           .continue("x")
           .limit(7)
           .prop(LangBacklinksParams.Prop.Lllang)
@@ -1881,7 +1881,7 @@ object ModuleRegistryExamples:
         (LangLinksParams()
           .prop(LangLinksParams.Prop.Autonym)
           .lang("x")
-          .title("x")
+          .title(PageTitle("x"))
           .dir(LangLinksParams.Dir.Ascending)
           .inlanguagecode("x")
           .limit(7)
@@ -1915,7 +1915,7 @@ object ModuleRegistryExamples:
           .namespace(Namespace.Main)
           .limit(7)
           .continue("x")
-          .titles("x")
+          .titles(PageTitle("x"))
           .dir(LinksParams.Dir.Ascending))
           .toParams,
       () => Vector.empty,
@@ -1952,7 +1952,7 @@ object ModuleRegistryExamples:
           .dir(LogEventsParams.Dir.Newer)
           .ids(LogId(7))
           .user(UserName("x"))
-          .title("x")
+          .title(PageTitle("x"))
           .namespace(Namespace.Main)
           .prefix("x")
           .tag("x")
@@ -2085,7 +2085,7 @@ object ModuleRegistryExamples:
           .limit(7)
           .`type`(RecentChangesParams.Type.Categorize)
           .toponly()
-          .title("x")
+          .title(PageTitle("x"))
           .continue("x")
           .generaterevisions()
           .slot(RecentChangesParams.Slot.Main))
@@ -2364,8 +2364,8 @@ object ModuleRegistryExamples:
           .owner(UserName("x"))
           .token("x")
           .dir(WatchlistRawParams.Dir.Ascending)
-          .fromtitle("x")
-          .totitle("x"))
+          .fromtitle(PageTitle("x"))
+          .totitle(PageTitle("x")))
           .toParams,
       () => Vector.empty,
       () =>
@@ -2394,7 +2394,7 @@ object ModuleRegistryExamples:
       "revisiondelete",
       () =>
         (RevisionDeleteParams(RevisionDeleteParams.Type.Archive, Seq("x"))
-          .target("x")
+          .target(PageTitle("x"))
           .hide(RevisionDeleteParams.Hide.Comment)
           .show(RevisionDeleteParams.Show.Comment)
           .suppress(RevisionDeleteParams.Suppress.No)
@@ -2413,7 +2413,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (RevisionDeleteParams(RevisionDeleteParams.Type.Archive, Seq("x"))
-            .target("x")
+            .target(PageTitle("x"))
             .hide(RevisionDeleteParams.Hide.Comment)
             .show(RevisionDeleteParams.Show.Comment)
             .suppress(RevisionDeleteParams.Suppress.No)
@@ -2426,7 +2426,7 @@ object ModuleRegistryExamples:
       "rollback",
       () =>
         (RollbackParams(UserName("x"))
-          .title("x")
+          .title(PageTitle("x"))
           .pageid(PageId(7))
           .summary("x")
           .markbot()
@@ -2442,7 +2442,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (RollbackParams(UserName("x"))
-            .title("x")
+            .title(PageTitle("x"))
             .pageid(PageId(7))
             .summary("x")
             .markbot()
@@ -2467,7 +2467,7 @@ object ModuleRegistryExamples:
           .torevid(RevisionId(7))
           .newerthanrevid(RevisionId(7))
           .continue("x")
-          .titles("x")
+          .titles(PageTitle("x"))
           .pageids(PageId(7))
           .revids(RevisionId(7))
           .generator(SetNotificationTimestampParams.Generator.Allcategories)
@@ -2485,7 +2485,7 @@ object ModuleRegistryExamples:
             .torevid(RevisionId(7))
             .newerthanrevid(RevisionId(7))
             .continue("x")
-            .titles("x")
+            .titles(PageTitle("x"))
             .pageids(PageId(7))
             .revids(RevisionId(7))
             .generator(SetNotificationTimestampParams.Generator.Allcategories)
@@ -2499,7 +2499,7 @@ object ModuleRegistryExamples:
       "setpagelanguage",
       () =>
         (SetPageLanguageParams(SetPageLanguageParams.Lang.Aae)
-          .title("x")
+          .title(PageTitle("x"))
           .pageid(PageId(7))
           .reason("x")
           .token("x"))
@@ -2513,7 +2513,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (SetPageLanguageParams(SetPageLanguageParams.Lang.Aae)
-            .title("x")
+            .title(PageTitle("x"))
             .pageid(PageId(7))
             .reason("x")
             .token("x"))
@@ -2577,7 +2577,7 @@ object ModuleRegistryExamples:
     ParamsExample(
       "undelete",
       () =>
-        (UndeleteParams("x")
+        (UndeleteParams(PageTitle("x"))
           .reason("x")
           .timestamps(Instant.parse("2026-01-02T03:04:05Z"))
           .fileids(FileArchiveId(7))
@@ -2593,7 +2593,7 @@ object ModuleRegistryExamples:
         ),
       () =>
         Some(
-          (UndeleteParams("x")
+          (UndeleteParams(PageTitle("x"))
             .reason("x")
             .timestamps(Instant.parse("2026-01-02T03:04:05Z"))
             .fileids(FileArchiveId(7))
@@ -2614,7 +2614,7 @@ object ModuleRegistryExamples:
       "upload",
       () =>
         (UploadParams()
-          .filename("x")
+          .filename(FileName("x"))
           .comment("x")
           .text("x")
           .watch()
@@ -2636,7 +2636,7 @@ object ModuleRegistryExamples:
           .toParams,
       () =>
         (UploadParams()
-          .filename("x")
+          .filename(FileName("x"))
           .comment("x")
           .text("x")
           .watch()
@@ -2665,7 +2665,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (UploadParams()
-            .filename("x")
+            .filename(FileName("x"))
             .comment("x")
             .text("x")
             .watch()
@@ -2733,11 +2733,11 @@ object ModuleRegistryExamples:
       "watch",
       () =>
         (WatchParams()
-          .title("x")
+          .title(PageTitle("x"))
           .labels(7L)
           .unwatch()
           .continue("x")
-          .titles("x")
+          .titles(PageTitle("x"))
           .pageids(PageId(7))
           .revids(RevisionId(7))
           .generator(WatchParams.Generator.Allcategories)
@@ -2750,11 +2750,11 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (WatchParams()
-            .title("x")
+            .title(PageTitle("x"))
             .labels(7L)
             .unwatch()
             .continue("x")
-            .titles("x")
+            .titles(PageTitle("x"))
             .pageids(PageId(7))
             .revids(RevisionId(7))
             .generator(WatchParams.Generator.Allcategories)
