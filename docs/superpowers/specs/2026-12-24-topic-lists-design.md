@@ -1,4 +1,4 @@
-# Topic lists (design, 24 December 2026)
+# Topic lists from a rulebook (design, 24 December 2026)
 
 **Status:** proposed. The second of four steps towards reports on articles by topic; the first,
 [typed dump tables](2026-12-23-typed-dump-tables-design.md), has landed. Background:
@@ -13,269 +13,228 @@ A topic list is the set of a wiki's articles that belong to a topic, subcategori
 report (step 3) will ask of it which articles are popular but short, unillustrated or unsourced, and
 how a topic compares between wikis.
 
-Taking every subcategory does not work: the tree drifts. From "Фізика" (physics) 395,567 of ukwiki's
-433,082 categories can be reached. Cutting the tree by hand has been tried for decades and tires a
-person out in a day or two, so the work must be automatic over a million articles and thousands of
-categories (decided). A person corrects; a person never has to finish.
+Taking every subcategory does not work: from "Фізика" (physics) 395,567 of ukwiki's 433,082
+categories can be reached. The way to military ranks, for example, is physical quantities, geometric
+measurement, dimension, time, future, planning, strategy, military strategy, defence, armed forces.
+
+The owner's direction (decided): **no guess per topic, no oracle, no single attempt, but a systematic
+process**. Rules say what is surely inside and surely outside; rules that work are kept and rules that
+do harm are named so that nobody tries them again; they are applied again and again, and the
+undecided territory shrinks. Extremely vague categories are locked. Established rules may later be
+enforced on the wiki.
+
+Cutting trees by hand, topic by topic, has been tried for decades and tires a person out in a day or
+two (decided: not the method). A rule or a lock is made once and serves every topic.
 
 ## Goals
 
-- One command gives a topic's articles in one wiki, from dumps, with the category that brought each.
-- General topics and local ones (decided: physics as well as Ukrainian literature).
-- It runs on a person's own computer, the language model included (decided).
-- A person sees a short list, the most articles first, and may stop at any line. Every answer is
-  kept and never asked again.
-- Any dump run can be used, also an old one kept in a folder, with no network (decided: a report on a
-  period uses the dumps of that period).
-- The quality is measured, not assumed.
+- **One rulebook per wiki**, in a text file a person can read, for all topics at once.
+- Every link of the category tree is **followed, stopped or undecided**, and the rule that decided it
+  can be shown.
+- A cycle that finds the worst leak, tries a rule on it, measures the rule and records the outcome.
+- A topic's list with the reason for every article, and the undecided part counted apart.
+- Progress in one number a wiki: how much is still undecided.
+- Any dump run, also an old one in a folder with no network (decided).
 
 ## Non-goals
 
-- The report, page views and article properties (step 3); proposals to the community (step 4).
-- Editing categories on a wiki. Nothing here writes to one.
-- Judging single articles: the judge's unit is a category.
-- Wikidata's descriptions of categories (P971, P4224) in the judge's question: measured, no gain.
-  Showing where they contradict the judge is a possible later step.
-- A model trained by us on the tree's shape and other wikis' shares. It was measured (below) and
-  can be added later; it needs a learning library and gains less than the ready-made model.
+- The report (step 3). Writing to a wiki: nothing here does. Enforcement and the proposal to the
+  community (step 4) get their own design; see "Later: on the wiki".
+- Judging single articles by a model.
+- A finished rulebook for ukwiki: this delivers the tool and a first rulebook that shows it working.
 
 ## Anti-goals
 
-- A list that is silently wrong: a missing wiki, model or table is told, and a list says which dump,
-  model and rules made it.
-- An endless review queue, or a run that waits for a person.
-- Quietly using another dump than the one asked for.
+- A decision that no written rule or mark explains. A model never decides.
+- A rule accepted because it sounds right. Each is measured first.
+- A result that depends on the order of the rules.
+- A silent change: another dump, a rule that stopped fitting, a missing table is told.
 
 ## What was measured
 
-On ukwiki's run of 1 December 2026, 12 general and 12 Ukrainian topics. F joins the share of listed
-articles that belong and the share found, against dewiki's tree for the topic, over articles that
-exist in both wikis. The measuring code was throwaway and is kept outside the repository.
+On ukwiki's run of 1 December 2026, over 12 general topics and 12 about Ukraine, with throwaway code
+kept outside the repository. "Found" is the share of dewiki's articles on the topic (its own tree cut by
+a walk) that the descent still reaches; F joins it with the share of reached articles that belong.
 
-| Method | General, mean F | Ukrainian, mean F |
-|---|---|---|
-| every subcategory | 0.44 | not measured |
-| subcategories to depth 4 | 0.71 | not measured |
-| the upward walk alone | 0.72 | 0.50 |
-| trees trained on shape and the ru, pl, fr wikis | 0.77 | 0.59 |
+### Few places hold the tangle together
 
-Judging each candidate category of physics (1,496 of them) with a language model:
+For 11 topics, the shortest ways to 16 plainly foreign categories (sedans, football, villages, fashion)
+were followed. **One link, "Абстрактні поняття > Структура", lies on 28 of the 45 ways.** Cutting
+links one at a time, always the one on most ways:
 
-| Judge | F | F, from a chance of 0.9 | Categories a second |
+| Categories reached | No cut | 10 links cut | 10 categories locked |
 |---|---|---|---|
-| none | 0.51 | | |
-| Claude Sonnet, by hand-written rules | 0.73 | | |
-| SenseNova-Decision-4B | 0.67 | 0.71 | 8 |
-| Qwen4-35B-A3B, 3-bit, on Strata | 0.68 | gives no chance | 12 |
-| Qwen3.6-35B-A3B, 4-bit | 0.65 | 0.67 | 4 |
-| Gemma 4 E2B | 0.62 | 0.63 | 28 |
-| Qwen3.5-4B (SenseNova's base) | 0.62 | not measured | 8 |
+| Physics | 336,753 | 186,000 | 5,664 |
+| Medicine | 336,169 | 71,779 | 56,439 |
+| Biology | 347,221 | 83,106 | 66,712 |
+| Mathematics | 335,781 | 225,680 | 65,379 |
+| Philosophy | 338,338 | 333,138 | 281,868 |
 
-The limits of these numbers:
+(With the kind rules below. The machine's choice is a suggestion only: it also picked sound places,
+such as "Література за країною > Письменники за країною" and the category "Поети".)
 
-- **The key is itself wrong in places.** dewiki's "Philosophie" holds galaxies, so philosophy cannot
-  be scored against it. Read by eye, the 550 of 10,456 categories SenseNova accepts from 0.9 are
-  sound but for one large mistake, "Доктори філософії" (people with a PhD, 1,409 articles).
-- **The cut-off 0.9 was chosen after seeing the results** for three topics.
-- **Ukrainian topics have no sound key at all**; see "Measuring quality".
-- **The question measured is not quite the one designed here**: it had no borders, at most three
-  parents, and four articles in no fixed order. The new form is measured on physics again before
-  0.9 is relied on.
-- The speeds are of a script that sends texts of one length together. SenseNova's own HTTP service
-  answers one question at a time: 5 a second, however many are sent at once, with the same answers
-  up to 0.02 in the chance.
-- The judges' agreement was compared with always answering "yes" (59% for physics, 75% for Ukrainian
-  literature, 85% for the Cossacks), since a high agreement can mean nothing.
+### Locks and kind rules on all 24 topics
 
-### Wikidata
+Five vague categories locked: Абстрактні поняття, Час, Антропогеографія, Класифікація, Процеси. A kind
+rule does not enter a category whose main topic is a person, place, organisation, time, event, work or
+taxon, unless the topic is of that kind.
 
-Wikidata was tried as the source of fixed rules, with no model: a topic is a set of concepts under
-its item, and an article belongs when its item or its occupation, field, genre, sport or main subject
-is among them; a category when a topic it combines (P971, set for 239,493 of ukwiki's categories) is.
-F against the same key, the best of the rule sets tried:
+| Mean of 12 general topics | Categories reached | Found | F |
+|---|---|---|---|
+| no rule | 179,145 | 90% | 0.43 |
+| five locks | 110,865 | 89% | 0.43 |
+| kind rules | 147,909 | 87% | 0.47 |
+| both | 54,224 | 85% | 0.49 |
+| both, and a category of people leads only to people (and so on for each kind) | 49,812 | 83% | 0.50 |
 
-| Football | Chess | Sport in Ukraine | Birds | Biology | Physics | Literature | Cossacks |
-|---|---|---|---|---|---|---|---|
-| **0.99** | **0.97** | 0.87 | 0.75 | 0.60 | 0.57 | 0.35 | 0.12 |
+- The topics about Ukraine are not in the big tangle: the locks change nothing there, the kind rules
+  raise F from 0.28 to 0.36 and the inheritance rule to 0.39 (architecture 0.23 to 0.55).
+- **The kind rules can do harm**: the Cossacks fall from 81% found to 44%, since events and organisations are
+  what that topic is about. A general rule needs exceptions, and the measuring shows where.
+- This is the first turn of the cycle, not its end: physics still reaches 86,658 categories with five
+  locks.
 
-- It is exact where a direct statement says the topic: a sport, an occupation.
-- Its class tree drifts as the category tree does: with "studied by" and "field of this occupation"
-  physics reaches 4.2 million concepts. With strict links it finds half of the articles.
-- **Its description of a category, added to the judge's question, did not help**: physics 0.72 at best
-  against 0.73 without, less agreement at 0.9 on all three topics, and "Доктори філософії" kept its
-  chance of 0.98.
+### Fixed rules over Wikidata
 
-### Borders
+Topics by statements alone (occupation, sport, field, class): football F 0.99, chess 0.97, sport in Ukraine
+0.87, but physics 0.57 and literature 0.35. Relations differ: "sport", "occupation" and "topics a category
+combines" (P971, set for 239,493 ukwiki categories) are exact; "studied by" (P2579) leads from physics to
+4.2 million concepts.
 
-One or two sentences of borders did help, on 9 categories of philosophy and 39 of physics (a trial, not
-a score):
+### Models
 
-| | Without | With borders |
-|---|---|---|
-| Одиниці довжини (units of length) | 0.91 | 0.05 |
-| Телескопи (telescopes) | 0.75 | 0.01 |
-| Оптичні ілюзії (optical illusions) | 0.92 | 0.04 |
-| Доктори філософії (holders of a PhD) | 0.98 | 0.74 |
-| Українські фізики, Термодинаміка (wanted) | 1.00, 0.97 | 1.00, 0.97 |
-
-So one sentence from a person does what many marks would.
+- They can **suggest**. [SenseNova-Decision-4B](https://huggingface.co/sensenova/SenseNova-Decision-4B), run
+  locally, agreed with a larger judge on 92% of 1,496 categories of physics from a chance of 0.9, a
+  cut-off chosen after seeing the results; always answering yes gives 59%. It gives a number and no reason.
+- A chat model (Qwen4-35B-A3B, local) judged 18 links with reasons, mostly soundly, and turned its
+  reasons into eight rules. Some are usable ("the child only adds a country or a language: follow"),
+  others contradict its own answers. **A reason a model gives need not be why it answered so**, so
+  its rule is a hypothesis like any other.
 
 ## Approaches
 
 | | What it is | Trade-off |
 |---|---|---|
-| A. Marks by hand | a person cuts the tree, the cuts are kept | exact where done; tried for decades, never finished |
-| B. By example | a category belongs when a sound wiki puts its articles under the topic | best score for general topics (0.86 against the wiki it copies); weak for local topics; needs a sound wiki |
-| C. A judge over candidates | the walk finds candidates, a local model judges each by name, parents and sample articles | works for any topic; needs a graphics card for a good speed |
-| D. Fixed rules over Wikidata | an article belongs by its item's statements | repeatable and exact for sports and occupations; misses most of a field of knowledge |
+| A. Marks by hand, per topic | a person cuts each tree | exact where done; never finished |
+| B. By example | what other wikis put under the topic | good for general topics; their trees drift too (dewiki's philosophy holds galaxies) |
+| C. A model judges each category for each topic | the previous version of this design | quick to a first list; every topic starts anew, and no answer teaches anything about the next |
+| **D. A rulebook over links (picked)** | rules, locks and marks shared by all topics, found and measured in a cycle | slower to the first good list of a tangled topic; each step stays and helps every topic; can be enforced on the wiki |
 
-The owner picked A and B together, then ruled out hand cuts as the method (decided). The proposal is
-**C, helped by B and D, with A only for corrections**: other wikis suggest candidates and contradict
-the judge, a topic that Wikidata states directly can say so in a rule, and a person's marks overrule
-everything.
+The owner chose D (decided). B and C stay as suggestions and checks inside it.
 
-## How a list is made
+## The rulebook
 
-### 1. The graph
+### What is decided
 
-From one run of the wiki's dump: `page`, `categorylinks`, `linktarget` and `page_props` (the Wikidata
-item, `wikibase_item`, and `hiddencat`). Hidden categories are left out, both as members and as
-parents, and so are articles that are redirects.
+The unit is a **link**: a category and one of its subcategories. Followed means that what belongs to
+the parent's subject includes the child's content. Stopped means the two are only associated. A link
+that nothing decides is undecided.
 
-### 2. The topic in each wiki
+### Kinds of entries
 
-A topic is a category in the main wiki. In another wiki it is the category with the same Wikidata
-item, or one named in the topic file, or none, which the output says.
+| Entry | Says | Example |
+|---|---|---|
+| **lock** | nothing below this category is followed, from any topic; the category itself, with its own articles, may still be reached | Абстрактні поняття |
+| **link** | this one link is followed or stopped | Час > Майбутнє: stop |
+| **rule** | every link with these facts is followed or stopped | the child's main topic is a place: stop |
+| **inside** | an article or category with this statement belongs to the subject | sport: chess |
+| **outside** | one with this statement surely does not | a taxon is never inside physics |
+| **except** | a rule or lock does not hold here | in the topic Cossacks, events are followed |
+| **avoid** | tried and rejected, with the reason; the tool refuses a rule that uses it | "shares a border with" (P47) |
 
-### 3. The walk
+A locked category that is itself the topic is not locked for that topic.
 
-Each category gets the chance that a random climb, choosing a parent evenly each time, reaches the
-topic before the top of the tree. The topic has 1, a category outside its tree 0, any other the mean
-of its parents. It is repeated until no value changes by 0.000001; at most 300 rounds.
+### The facts a rule may use
 
-The same walk cuts the topic's tree in each reference wiki, at 0.1. This replaced a list of "sound"
-wikis: frwiki's philosophy falls from 94% of the wiki's articles to 0.4%, its mathematics from 87% to
-2%. A reference whose topic still holds more than three times the median share of the other
-references is left out for that topic and the output says so (frwiki's physics stays at 31%). The
-rule needs at least three references; the topic file can keep one in (`keep fr`), since a neighbour
-may rightly cover a local topic far better.
+Only what a program can check without a model:
 
-### 4. Candidates
+- of the two categories: the kind of the main topic (P301, then its class P31 up P279), what it contains
+  (P4224), the topics it combines (P971), the same of the parent, and how they differ (the child adds a
+  country);
+- of names: a fixed text at the start or end ("… за країною"), per wiki;
+- of the articles: the share that has a statement;
+- of the graph: the number of parents, articles and subcategories.
 
-A category is a candidate when its walk is at least 0.05, or when it is under the topic at all, at
-least two of its articles are in one reference's cut topic, and those are at least 30% of its
-articles that exist there. The share of dewiki's articles that can still be found, and the mean number
-of categories to judge:
+A relation is on a list of its own with what is known of it: exact, usable with care, or avoid. "Shares
+a border with" is the model case of avoid: it gives every country its neighbours' articles.
 
-| | walk from 0.05 | with the references | everything below the topic |
-|---|---|---|---|
-| general | 80% (6,834) | 85% (16,307, before leaving out frwiki's physics) | 90% (179,145) |
-| Ukrainian | 74% (4,621) | 83% (5,290) | 90% (16,557) |
+### Who wins
 
-Philosophy (20% found) is in these means although its key is wrong.
+The narrower entry wins: except, then link, then lock, then rule. Two rules that say opposite things of one link
+leave it **undecided** and are reported. The order of lines never matters.
 
-### 5. The judge
+`inside` and `outside` speak of articles whatever the links say; an article under both is reported
+and undecided.
 
-The judge gets the topic's name, its borders, the category's name, up to three parents inside the
-topic's tree (the highest walk first) and up to four of its articles, and gives the chance that the category belongs. From **0.9** it
-is accepted, below **0.3** rejected, between them unsure. An unsure category is not in the list
-until a person or a later rule accepts it, and is counted in the output.
+### The file
 
-The question's fixed part, the rules, says what belongs: a specialist listing the topic's articles
-would want most of the category's articles. People of the topic, its works, institutions,
-instruments, awards and history belong; things named after its people, places and general notions do
-not. A topic's **borders** are one or two sentences of its own ("units of measurement: no;
-astrophysics: yes; a doctorate alone does not make a philosopher").
-
-The first judge is [SenseNova-Decision-4B](https://huggingface.co/sensenova/SenseNova-Decision-4B)
-(Apache 2.0), which answers with a chance in one pass and fits a 12 GB card (9.2 GB). It runs as its
-own local HTTP service; the bot does not install, start or bundle it. A judge is a port, so another
-model is another adapter.
-
-The service names no version of its weights, so the person states it when starting a run
-(`--judge-version`, for this model the revision of its page or the file's SHA-256, as free text). It
-is required the first time and remembered with the address; the notes tell to state it anew after
-changing the model.
-
-### 6. Answers kept
-
-An answer is kept under the model with its version, the version of the rules, the topic with its
-borders, and everything the question said. The same question is never asked twice; a changed name,
-parent or border asks again. Runs of neighbouring months therefore ask only about what changed. An
-interrupted run continues. When every answer is already kept, no judge has to run.
-
-The four sample articles are the ones with the lowest page ids, so that they are the same in every
-run while they stay in the category.
-
-### 7. The articles
-
-An article is in the topic when at least one accepted category holds it directly. Accepting a
-category says nothing about its subcategories, which are judged themselves.
-
-**Rules from Wikidata.** A topic file may name a statement, such as "sport: association football". An
-article whose item has it, or has a value that is a subclass of it, is in the topic without asking
-the judge. Rules only add articles; an accepted category still adds its own. Rules read a
-**statements file**: the chosen properties of all items, with the date it speaks for. See
-"Wikidata's statements".
-
-The list is a TSV with one row per article: page id, title, Wikidata item (empty without one), and
-the accepted category or the rule that brought it (of several, the one with the highest chance; a person's `yes`
-first), with that chance. Beside it `{name}.about.txt` holds what made it: each wiki's run, the
-references used and left out, the model and its version, the rules' version, the topic file's
-SHA-256, and the counts.
-
-### 8. The person
-
-The review table holds, the most articles first:
-
-- unsure categories;
-- accepted ones that the references contradict: at least two references have 5 or more of its
-  articles, and all of those put under 10% in the topic;
-- rejected ones that the references support: at least two have 5 or more of its articles, and most
-  of those put over 70% in the topic.
-
-A row has the category, its article count, the chance, the references' shares, the parents and four
-articles. The person writes `yes`, `no` or nothing. A mark goes to the topic file and overrules
-everything from then on. Nothing waits for the table to be finished.
-
-What a mark reaches:
-
-- `no` takes out the category's own articles **and stops the climb there**: the walk treats it as
-  outside the topic, so a subcategory with no other way to the topic is no longer a candidate, and
-  one with others gets a lower chance. One correction near the top so clears a whole branch.
-- `yes` takes the category in, also one that was no candidate; its subcategories are candidates and
-  are judged as usual.
-- A mark names its wiki. One for a reference wiki corrects that wiki's tree in the same way.
-
-What a person would see for philosophy:
+Tab-separated UTF-8 text, one file per wiki, in the repository beside the tool, so that every change
+has an author, a date and a reviewer:
 
 ```
-category              articles  chance  de   pl   parents                  belongs
-Атеїсти США                229    0.39   -    -   Атеїсти за країною
-Американські агностики     148    0.89   -    -   Агностики за країною
-Марксизм                   108    0.62  0.8  0.7  Філософські напрямки
+lock	Категорія:Абстрактні поняття	holds structures of anything	28 of 45 foreign ways, 2026-12-01
+link	stop	Категорія:Час	Категорія:Майбутнє	planning and strategy hang under it
+rule	stop	child.main is place	a place has everything in it	kinds
+except	Категорія:Козацтво	kinds	events and hosts are the topic itself
+avoid	P47	neighbouring countries share all their articles
 ```
 
-(The shares and parents of this sketch are made up.)
+The reason is required for every entry. The grammar of a condition is small and closed: a fact, a
+comparison, `and`; no `or` (write two rules) and no code.
 
-## The topic file
+## The cycle
 
-One UTF-8 text file per topic, kept by the person, readable without the tool:
+1. **Find.** `leaks` follows the ways from the topics to categories known to be foreign to them and ranks
+   the undecided places by how many ways cross them. The foreign pairs are a list in the
+   repository, which grows whenever a person sees something foreign in a list.
+2. **Propose.** A person writes an entry, or the tool offers some: a lock for a category on many ways, a
+   rule from facts that the stopped links share, a model's suggestion with its reason. All in the
+   same form.
+3. **Test.** `test` shows, before anything changes: how many links the entry decides, how many of these were
+   undecided, which earlier decisions and examples it contradicts, what each topic loses and
+   gains, and 20 links drawn at random for a person to look at.
+4. **Decide.** A person accepts it, or it goes to `avoid` with the reason. Nothing is accepted by itself.
+5. **Apply and measure.** The state of the wiki is written down: links followed, stopped, undecided, and the
+   same for each topic. Then again from 1.
+
+**Examples hold the ground gained.** Links whose answer is certain are kept in a list, some followed, some
+stopped. An entry that breaks one cannot be accepted until the example or the entry is changed. Every
+random link a person has looked at joins the list.
+
+**A new dump tests everything again.** An entry that names a category that is gone, or whose rule now breaks
+an example, is reported and stays as it is until a person changes it.
+
+## A topic's list
+
+A topic is a category and, optionally, a file with entries that hold only for it (`except`, `link`,
+`inside`, `outside`). Its articles come in two parts, never mixed:
+
+- **certain**: reached over followed links only, or by an `inside` entry;
+- **undecided**: reached, but only with an undecided link on every way; given with the links that would settle
+  the most articles.
+
+At the start most links are undecided, so the certain part is small and honest. Each row has the page id,
+the title, the Wikidata item and the shortest way that brought it, with the entry behind each link. A
+file beside it names the dump, the rulebook's version and the counts. `explain` prints all ways from a
+topic to one article.
+
+For a usable list before the rulebook is far enough, `--guess` adds a column to the undecided part: the
+share of random climbs from the category that reach the topic (measured: mean F 0.72 general, 0.50
+Ukrainian), other wikis' view and, when its service runs, the model's chance. The part stays named undecided.
+
+## What a person does
 
 ```
-topic	uk	Категорія:Філософія
-borders	A doctorate alone (доктор філософії) does not make a philosopher. Religion belongs only as philosophy of religion.
-root	fr	Catégorie:Philosophie
-rule	P106	Q4964182	occupation: philosopher
-no	uk	Категорія:Доктори філософії	people with a PhD
-yes	uk	Категорія:Логіка
+$ topics leaks --wiki uk
+ ways  undecided place                      e.g.
+   28  Абстрактні поняття                   Математика > … > Структура > Ієрархія > Владні посади
+    5  Час                                  Фізика > … > Розмірність > Час > Майбутнє > Планування
+
+$ topics test --wiki uk 'lock Категорія:Абстрактні поняття'
+decides 7 links, 7 of them undecided; contradicts nothing
 ```
 
-Tab-separated: a word, then its fields; the last field of `yes`, `no` and `rule` is an optional reason. `keep` names a
-reference that the size rule must not leave out. An unknown word or two marks for one category is an
-error; a category that does not exist in the run is a note, since it may be created or renamed
-between runs. The tool only ever adds
-`yes` and `no` lines, from the review table, and never rewrites a person's lines.
+An evening of ten entries helps every topic; stopping after it loses nothing.
 
 ## Dumps
 
@@ -342,73 +301,57 @@ one fixed form, so a small reader of our own is less to carry than any of them.
 
 ## Measuring quality
 
-- **A person's key, once.** For each of three Ukrainian topics about 70 categories (200 in all),
-  drawn evenly from chances under 0.3, 0.3 to 0.9 and over 0.9, shown in random order **without** the
-  judge's answer. `key` draws them from a finished list's saved candidates and writes two files: the
-  sheet for the person, and beside it the groups, their sizes and the chances, not to be looked at.
-- `score` reads the two, so it needs no dump and no judge. It scores the judge alone, among the
-  candidates: the share of accepted categories that belong and the share of belonging ones accepted,
-  weighted back to the groups' sizes, by categories and by articles, with an interval. What the
-  candidate step loses is not in these numbers.
-- The key is the owner's to fill in, when they want. **Nothing waits for it**: until then a list says
-  that its quality for local topics is not measured. If 0.9 or 0.3 turns out wrong, both are
-  parameters, and their defaults change with the measurement noted here.
-- Scoring against a reference wiki stays outside the tool; the measuring kit has it, and the builder
-  runs it once for the designed question, on physics and on two general topics not used to choose
-  the cut-offs (chemistry and music, whose trees in dewiki looked sound).
-- Every list says how many categories were accepted, rejected, unsure and marked, and how many
-  articles each group holds.
+- **Settled:** the share of links, and of the articles reached from the topics, that is no longer undecided.
+- **Right:** a person's sample. 200 links drawn evenly from those followed, stopped and undecided, shown
+  without the answer; scored with an interval. Once for the first rulebook, again when the owner wants.
+- **Nothing lost:** for the general topics, what share of the reference wikis' articles is still reached. A drop
+  is shown in `test`; it is a warning and never a verdict, since those trees are wrong in places.
 
 ## Where the code goes
 
-- `dumps` (published): opening a run kept in a folder; later the reader of Wikidata's truthy dump; a `CategoryGraph` of one run beside
-  `PageIndex` (categories, parents, members, items), since other tasks need it.
-- `bots/topics/core` (unpublished): the walk, candidates, the judge's port and its HTTP adapter over
-  sttp, the kept answers, the topic file, the review table (over the `tables` modules), the scoring.
-- `bots/topics/cli` (unpublished): the command line.
+- `dumps` (published): opening a run kept in a folder; a `CategoryGraph` of one run beside `PageIndex`;
+  later the reader of Wikidata's truthy dump.
+- `bots/topics/core` (unpublished): the facts, the rulebook with its grammar, the engine that decides links,
+  the leaks, the test of an entry, the lists.
+- `bots/topics/cli` (unpublished): `leaks`, `test`, `accept`, `avoid`, `list`, `explain`, `status`.
+- `bots/topics/rules/` : the rulebook, the examples and the foreign pairs of each wiki.
 
-A small client on sttp is enough for one request; [llm4s](https://llm4s.org/1.1/) was looked at and
-its generic client [sends no log probabilities](https://llm4s.org/1.1/reference/providers/openai-compatible/).
+In order, each usable alone: the graph with `explain`; the rulebook with locks, links and `list`; `leaks` and
+`test`; rules over Wikidata's facts; suggestions by other wikis and models. The first rulebook is made with
+the tool as it grows.
 
-```
-topics list   --topic physics.topic --out physics.tsv --review-out review.tsv
-              [--run 20260301] [--folder DIR] [--references de,pl,ru,fr]
-topics review --topic physics.topic --table review.tsv   # takes the person's marks over
-topics key    --list physics.tsv --out key.tsv           # the sheet for measuring
-topics score  --key key.tsv
-```
+## Later: on the wiki
 
-`list` saves its candidates with their chances beside the list. When answers are missing and no
-judge runs, it stops and says how to start one; with `--no-judge` it writes the
-walk's own list (from 0.1), marked as such.
+Not part of this work, but the rulebook is shaped for it: an entry names categories and statements and
+gives its reason, so it can be read outside the tool. Possible uses, each with the community's agreement
+and a design of its own:
+
+- a report page, kept by a bot, of new links that a rule stops;
+- a tracking category or a warning from the category's own template or module;
+- a site script that warns while a category is being added;
+- a proposal to dissolve or rename the vague categories, with the measured ways as evidence.
 
 ## Constraints
 
-- Scala 3 in direct style, code style and checks as in `CLAUDE.md`; no test needs a network, a dump
-  or a model: the graph's specs use small made-up tables, the judge's a scripted service.
+- Scala 3 in direct style, code style and checks as in `CLAUDE.md`; no test needs a network, a dump or a
+  model: the specs use small made-up graphs and rulebooks.
 - At most three connections to dumps.wikimedia.org.
-- The judge's address is a loopback one by default. Category names and article titles are public, but
-  another host must be named by the person.
-- Memory: ukwiki and four references are read one after another; only the main wiki's graph and, for
-  each reference, which of the main wiki's articles exist there and which are in its cut topic
-  stay in memory. The goal is a 4 GB heap with enwiki as a reference, to be measured.
-- Time: at the service's 5 a second a topic of 1,500 candidates takes 5 minutes, one of 16,000
-  about 55 the first time and little afterwards. That is accepted: a service that groups questions
-  is a later step, if it proves too slow.
+- `test` answers in seconds, or nobody will use it: the graph and the facts are prepared once per dump and
+  kept. The throwaway code did 24 topics and five rule sets in under half a minute.
+- The rulebook and the examples hold category names only, no account names.
 
 ## Left to the builder
 
-The names of types, the storage format of kept answers, how the graph is held in memory, how many
-questions are sent at once, and the wording of messages.
+The names of types, the layout of the prepared graph, the exact words of the grammar, how ways are counted
+in a graph with loops, and the wording of messages.
 
 ## Risks and open points
 
-- **The model is days old** and its scores are its authors'. Its revision is recorded with every
-  answer, and the port keeps it replaceable.
-- **It was tested only on Ukrainian names.** Before step 3 compares wikis, the judge is measured in
-  the other languages; until then a list of another wiki says it is unmeasured.
-- **It accepts too easily** at 0.5. The cut-off of 0.9 leaves more to the unsure group; how long the
-  review table gets is reported for the first ten topics before anything is tuned.
-- **What no candidate rule reaches is lost**: a tenth of the articles even with every subcategory,
-  since the main wiki files them elsewhere. Articles the references hold and the list lacks are
-  counted in the output; listing them is a possible later step.
+- **How far rules reach is not known.** Five locks and seven kind rules leave 86,658 categories under physics.
+  If after about 50 entries the undecided share stops falling, the approach is looked at again.
+- **Vague is a judgement.** The machine shows that a category leaks; that it is vague, and not merely
+  large, a person decides.
+- **Facts are missing**: 27% of ukwiki's categories have none of the three statements used (P301, P4224,
+  P971), and half have neither a main topic nor contents. A rule says nothing of them, so they stay
+  undecided.
+- **Other wikis need rulebooks of their own.** Entries over Wikidata's facts carry over; locks and names do not.
