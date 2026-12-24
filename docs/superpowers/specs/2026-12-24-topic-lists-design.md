@@ -293,7 +293,11 @@ between runs. The tool only ever adds
   is read, and the output says it was not checked. `DumpStore` starts to keep the status, so that
   every run it has downloaded can be opened later without the site.
 - There is no limit on a run's age.
-- A table whose format changed fails as `DumpError` already does, before any list is written.
+- **Older runs name a category link's parent by title**, in `categorylinks.cl_to`, and have no
+  `cl_target_id`. The graph is read from whichever of the two the run's own `CREATE TABLE` has: the
+  typed table for today's form, the raw reader of `dumps` for the older one, which needs no
+  `linktarget`. A spec reads the same small graph in both forms.
+- A table whose format changed in another way fails as `DumpError` already does, before any list is written.
 
 ## Wikidata's statements
 
