@@ -218,6 +218,7 @@ tables and the first of each rule file, and nothing else is done until they are 
 | `subjects.tsv` | `general` or `local`, category: the topics that later checks are made on. `main`, category: a main subject, under one of which every article should be; a category may be both |
 | `topics/{name}.tsv` | what holds for one topic only |
 | `foreign.tsv` | subject, category plainly not of it: for later checks |
+| `concepts.tsv` | for later checks, which judge articles by Wikidata: `lock`, item, reason. `topic`, category, `in` or `out`, item, reason ([below](#concepts)) |
 
 A lock is for a vague category, one whose members have nothing in common, such as "Час". A sound
 category that leaks is not locked: a `link` below it is stopped instead.
@@ -239,6 +240,27 @@ outside	P31	Q5	people are not wanted in this list
 ```
 
 `with subclasses` is optional and takes the item's subclasses in too.
+
+### Concepts
+
+The checks to come ask Wikidata which articles belong to a subject: one whose class, occupation, genre
+or other statement leads to what the subject is about, as in `occupation: chemist, works in chemistry`. Some
+concepts lead there wrongly. `concepts.tsv` names them by their items; it changes no list and decides no link:
+
+```text
+lock	Q795052	individual: every person is one, and biology and philosophy have it as a facet
+topic	Категорія:Біологія	in	Q16521	taxon: every article about a species has this class
+topic	Категорія:Астрономія	out	Q22719	spaceflight: holds every astronaut
+```
+
+- `lock` is for a vague concept: nothing below it belongs to any subject because of it. The article about the
+  concept itself may still belong.
+- `topic … in` gives a concept, and all kinds of it, to one subject, even a locked one. `topic … out` takes one away
+  from it. The category must be a `general` or `local` one of `subjects.tsv`.
+- Two locks of one item, or two lines of one item for one subject, are a mistake.
+
+An article about something of another subject counts as wrong unless the two subjects are `nested` or `share` articles, so
+write those lines of `marks.tsv` first.
 
 ### Writing a rule
 
@@ -307,7 +329,7 @@ delete.
 the run. When the two are more than 45 days apart, every command warns, and so does the file beside a
 list. To work on an old run again, keep the statements of its time and give them with `--statements`.
 
-Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` take about ten
+Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` take about twenty
 seconds, most of it for loading, and run with `-Xmx1g`; making the graph takes half a minute once the
 tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed about 10 GB.
 
@@ -338,8 +360,8 @@ files. The newest run of a folder is the newest with all four tables; an older r
 ## What is not there yet
 
 - The commands that find and test new entries (`leaks`, `gaps`, `overlaps`, `test`, `accept`,
-  `reject`) and the log of what was tried. `share`, `nested`, `foreign.tsv`, `subjects.tsv` and
-  `references` are read and checked, and nothing uses them yet.
+  `reject`) and the log of what was tried. `share`, `nested`, `foreign.tsv`, `subjects.tsv`,
+  `concepts.tsv` and `references` are read and checked, and no command uses them yet.
 - Only ukwiki has a rulebook. Rules on Wikidata's statements carry over to another wiki; those on
   names, and the locks, do not.
 - Its rules were chosen by measurement, but no person has judged their links yet. Lists on Ukrainian

@@ -235,6 +235,7 @@ bots/topics/rules/uk.wikipedia/
   rules/place-stop.rq
   marks.tsv                 locks, links, shares, nested, avoid: plain facts, one a line
   topics/kozatstvo.tsv      what holds for one topic only
+  concepts.tsv              where Wikidata's statements mislead when articles are judged by them
   log.tsv                   written by the tool alone
 ```
 
@@ -252,6 +253,14 @@ A topic's file, here that of the Cossacks:
 topic	Категорія:Козацтво
 except	event-stop	uprisings and wars are the topic itself
 except	organisation-stop	so are hosts and regiments
+```
+
+`concepts.tsv`, whose lines are explained [below](#wikidata-the-first-judge):
+
+```
+lock	Q795052	individual: every person is one, and biology and philosophy have it as a facet
+topic	Категорія:Біологія	in	Q16521	taxon: every article about a species has this class
+topic	Категорія:Астрономія	out	Q22719	spaceflight: holds every astronaut
 ```
 
 **The log** has a line for every entry accepted or rejected: the date, the dump, the entry with its text's SHA-256, the
@@ -542,10 +551,10 @@ it, once the tool reads them.
 
 | Metric | What it is | Better |
 |---|---|---|
-| **right** | of the certain articles, the share that belongs by the vote | up |
-| **found** | of the articles that belong by the vote, the share that is certain | up |
+| **right** | of the certain articles, the share that belongs by the judges | up |
+| **found** | of the articles that belong by the judges, the share that is certain | up |
 | **score** | F0.5 of the two: a wrong article costs more than a missing one | up |
-| **kept** | of the articles that belong by the vote, the share still reached over all but stopped links: what a wrong stop takes away | up |
+| **kept** | of the articles that belong by the judges, the share still reached over all but stopped links: what a wrong stop takes away | up |
 | **wrong** | of the judged articles, the share that is clearly wrong (below), for the certain and for the possible ones | down |
 | **settled** | the share of links that are followed or stopped | up |
 | **leaks** | how many of the foreign pairs can still be reached, over undecided links too | down |
@@ -554,7 +563,8 @@ it, once the tool reads them.
 `right`, `found` and `score` are means over the 24 topics, given apart for general and Ukrainian ones, with the
 worst topic named.
 
-**Who says what belongs: a vote.** An article counts when at least two of dewiki, ruwiki, plwiki and frwiki have
+**Who says what belongs: two judges.** Wikidata's statements first ([below](#wikidata-the-first-judge)), and where
+they are silent a vote of other wikis. In the vote an article counts when at least two of dewiki, ruwiki, plwiki and frwiki have
 it, and belongs when more than half of those put it under the topic, each tree cut by the walk at 0.1. One
 drifted tree is outvoted, which one reference alone could not offer.
 A reference has no voice for a general topic that holds over 3 times the median share of the references'
@@ -562,6 +572,101 @@ articles (its physics holds poets and kings); a note names it. Fewer than half o
 For a local topic it keeps its voice and only the note is written: ruwiki may simply cover Ukraine more.
 An article is **clearly wrong** for a topic when two or more references with a voice have it and none
 of them has it under the topic. Where only some have it the trees differ, which is no fault.
+
+### Wikidata, the first judge
+
+The owner's decision of 24 December. The trees of other wikis drift and cannot say why an article is where it is;
+a statement of Wikidata has a type, and so a chain of them is a reason that a person can read:
+`occupation: chemist, works in chemistry`.
+
+**The concepts of a topic.** A topic is about the main topic (P301) of its category's item. One step from there lead
+"kind of" (P279), "part of" (P361), "facet of" (P1269) and, for an occupation, its field (P425); then come the kinds of all
+that was reached, and the occupations of the topic's kinds and parts. "Studied by" (P2579) is no such step: physics
+studies every physical object.
+
+**An article** is, for a topic,
+
+- **in**, when its item is such a concept or a statement of it names one: class (P31), occupation (P106), field of
+  work (P101), genre (P136), main subject (P921), sport (P641), kind of, part of, facet of; or when it is studied by the
+  topic itself;
+- **out** of a general topic, when it is not in it but in another general one, and the two are neither `nested` nor declared to
+  `share`. Nothing is out of a local topic, which crosses the general ones by design;
+- else **silent**: no statement is no evidence.
+
+**The two together.** Wikidata's word counts, and the vote's where Wikidata is silent. An article that is in by one and clearly
+wrong by the other, or out and belonging, is **contradicted**: Wikidata counts, the scores tell how many there are, and
+each can be shown with both reasons, a find for whoever edits either. **Clearly wrong** is what is out by Wikidata, or
+silent there and clearly wrong by the vote. A topic is judged when the judges judge 100 articles or more
+for it and one is in; that does not depend on the rulebook, so two rulebooks are always judged in the same topics. A verdict prints
+the numbers of each judge alone beside the joined ones.
+
+**Vague concepts.** The classes drift as the trees do, but each drift goes through a concept that has a name.
+`Typed.widest(topic, count)` lists the concepts one step from a topic by the articles that come in by them, and how many of these by it
+alone. `concepts.tsv` corrects them, each line with its reason:
+
+- `lock`, item: nothing below it belongs, for any topic. The concept's own article stays; a topic that is about it
+  or is given it is not touched;
+- `topic`, category, `in`, item: the concept is given to this topic, such as what it studies;
+- `topic`, category, `out`, item: the statements do not lead to this topic by it.
+
+Measured on ukwiki's run of 1 December with the statements of 24 December. Before the file and with it, articles in:
+
+| Topic | Before | With the file |
+|---|---|---|
+| Фізика | 62,412 | 5,310 |
+| Математика | 248,356 | 14,616 |
+| Біологія | 355,223 | 109,397 |
+| Хімія | 4,653 | 10,751 |
+| Медицина | 37,848 | 12,482 |
+| Музика | 41,882 | 41,882 |
+| Футбол | 71,542 | 71,542 |
+| Шахи | 3,395 | 3,395 |
+| Птахи | 415 | 415 |
+| Астрономія | 3,130 | 43,143 |
+| Філософія | 461,325 | 6,298 |
+| Література | 33,925 | 47,599 |
+
+The local topics, which no line names, stay as they are.
+
+Of the locks the widest were "individual" (327,703 articles, in biology and in philosophy), "mathematical concept" (241,735;
+not locked itself, but the two kinds of relation below it that hold every worker and every event) and theoretical philosophy
+(275,511; locked at science, below it). Locks were chosen by reading the chains, the vote's opinion beside them, so the agreement below
+is not independent of them.
+
+**Coverage and agreement.** Of 1,445,165 articles 1,397,526 have a statement that is read, but most say nothing of the 24
+topics (a village, a year): 346,221 are in at least one. For the general topics, of the articles that the vote judges:
+
+| Topic | in | out | silent | most wikis have it: in, out | none has it: in, out | contradicted |
+|---|---|---|---|---|---|---|
+| Фізика | 3,540 | 156,272 | 441,960 | 36%, 18% | 0.1%, 26% | 1,773 |
+| Математика | 10,672 | 182,401 | 547,286 | 87%, 1% | 0.4%, 24% | 3,078 |
+| Біологія | 32,032 | 127,710 | 442,030 | 84%, 6% | 0.2%, 22% | 3,260 |
+| Хімія | 7,685 | 185,388 | 547,286 | 71%, 6% | 0.1%, 25% | 1,118 |
+| Медицина | 8,417 | 184,656 | 547,286 | 45%, 35% | 0.3%, 24% | 5,404 |
+| Музика | 26,212 | 166,861 | 547,286 | 90%, 1% | 0.2%, 23% | 1,648 |
+| Футбол | 48,594 | 144,479 | 547,286 | 100%, 0% | 0.0%, 21% | 257 |
+| Шахи | 2,128 | 190,945 | 547,286 | 97%, 0% | 0.0%, 26% | 48 |
+| Птахи | 359 | 154,909 | 585,091 | 2%, 0% | 0.0%, 21% | 151 |
+| Астрономія | 26,429 | 166,644 | 547,286 | 90%, 1% | 0.0%, 23% | 594 |
+| Філософія | 4,849 | 167,283 | 440,931 | 63%, 10% | 0.4%, 26% | 2,447 |
+| Література | 28,094 | 164,979 | 547,286 | 77%, 2% | 0.9%, 23% | 6,285 |
+
+Together it says "in" of 81% of what most wikis have there and "out" of 4%, and "in" of 0.2% of what none has. Of species of
+birds it is silent for "Птахи": their class is taxon, and what a taxon is below (P171) is not read. The wikis know them all.
+
+**Where "out" is weak.** It rests on another subject alone. A film about a singer is out of music because its genre is
+literature's; Alan Turing is out of chess as a mathematician. Without `share` lines the subjects that a person
+would name (physics with mathematics, chemistry and astronomy; medicine with biology and chemistry; biology with chemistry)
+throw each other's articles out: with these six lines the contradictions fall from 26,063 to 19,977 over the 12
+topics and the clearly wrong of the certain from 11.0% to 8.3%, and `main-combined-follow` is no longer refused, for its two pairs
+may then share. So `share` and `nested` lines come before verdicts. `nested` of birds in
+biology is in the rulebook already, since the taxa given to biology would put every bird out of "Птахи".
+
+**Local topics.** Wikidata has almost nothing in for them (5 to 198 articles): their items have few parts. A line that
+joins a field with a country (`topic … both Q638 Q212`) could judge more, with Ukraine taken by P17 and P27: 2,342 articles for "Українська музика", 3,041 for "Українська література", 12,259 for "Спорт в Україні", 4,597 for
+"Релігія в Україні" and 24,019 for "Архітектура України"; more than half of what most wikis have in the last three, a third to a half in the
+first two.
+It needs statements that are not fetched (P17, P27, P495, and P131 up to the country) and a kind of line of its own, so it is left to the second plan.
 
 ### How an entry is judged
 
@@ -574,7 +679,7 @@ that took 180,000 articles out of every topic "raised" it by 8 points. Of all ar
 is in reach's unit, so the tenth below compares like with like.
 
 **The general topics judge.** `right`, `score`, `kept`, `wrong` and the halves are taken over the general topics that
-the vote judges; the local ones are printed beside. Without a judged general topic reach and overlap alone
+the joined judges judge; the local ones are printed beside. Without a judged general topic reach and overlap alone
 decide, and with fewer than five there is no interval; the verdict says so. `right`, `score` and `wrong` rise or
 fall only when the mean changes by 0.002 or more and the 90% interval lies on that side of 0: a change may be
 certain and still of no size.
@@ -584,7 +689,8 @@ certain and still of no size.
 | a follow entry that adds a loop, or puts a subject inside another that is not `nested` | refuse |
 | a follow entry: certain reach (from the root or from a main subject) rises, no undeclared pair goes above its ceiling, `right` does not fall, no more of the certain is clearly wrong | accept |
 | a stop or a lock: possible overlap falls, and possible reach and `kept` each lose less than a tenth of what overlap loses | accept |
-| `right` or `score` of one general topic falls by more than 0.05; a stop: `kept` of one by more than 5 points; a follow entry: `wrong` of one rises by more than 5 points | leave out, the topic named, whatever the mean says |
+| a stop: `kept` of one general topic falls by more than 5 points; a follow entry: `wrong` of one rises by more than 5 points | leave out, the topic named, whatever the mean says |
+| `right` or `score` of one general topic falls by more than 0.05 | only a warning beside the verdict: categories may differ, but not bring what is clearly wrong (the owner's principle) |
 | nothing is harmed and nothing gained but `settled`, by 0.1 point or more | accept, "settles links only" |
 | either makes its own metric worse, or `score` falls (by 0.002 or more, the 90% interval below 0) | reject |
 | anything else, no change at all among it | leave out, with the numbers: what cannot be shown to help is only something to maintain |
@@ -597,6 +703,8 @@ The tenth is a first value, as the ceilings are; both are looked at again after 
 - A person confirms the verdicts, all at once if they like, and may overrule any with a reason.
 
 ### What the vote says of the first rules
+
+Measured with throwaway code before either judge was built.
 
 Score 0.472 with everything on (general 0.648, Ukrainian 0.295). The change when one thing is taken away:
 

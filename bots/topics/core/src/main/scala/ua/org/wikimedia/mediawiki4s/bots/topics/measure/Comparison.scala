@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
-/** One topic that the vote judges, by the two rulebooks. */
+/** One topic that a judge judges, by the two rulebooks. */
 private[measure] final case class Compared(
     title: String,
     local: Boolean,
@@ -26,8 +26,8 @@ private[measure] final case class Compared(
   def fall: Double = right.fold(score)(_.min(score))
 
 /** What differs between the numbers of two rulebooks with the same topics. The general topics that
-  * the vote judges are what an entry is judged by; it cannot judge the local ones, of which other
-  * wikis have too little.
+  * the joined judges judge are what an entry is judged by; they cannot judge the local ones, of
+  * which other wikis have too little and Wikidata says only what is in.
   */
 private[measure] final class Comparison(val before: Scores, val after: Scores):
 
@@ -38,14 +38,14 @@ private[measure] final class Comparison(val before: Scores, val after: Scores):
       topics.forall((was, is) =>
         was.topic == is.topic && was.voted.isDefined == is.voted.isDefined
       ),
-    "the scores are of other topics, or the vote judges others"
+    "the scores are of other topics, or the judges judge others"
   )
 
-  private val judged: Vector[Compared] =
+  private def judged(by: TopicScore => Option[Voted]): Vector[Compared] =
     for
       (was, is) <- topics
-      votedBefore <- was.voted
-      votedAfter <- is.voted
+      votedBefore <- by(was)
+      votedAfter <- by(is)
     yield Compared(
       is.title,
       is.local,
@@ -57,7 +57,16 @@ private[measure] final class Comparison(val before: Scores, val after: Scores):
     )
 
   /** The judged topics in the book's order. */
-  val (local, general) = judged.partition(_.local)
+  val (local, general) = judged(_.voted).partition(_.local)
+
+  /** The general topics by each of the two judges alone, empty unless both judge some: one that is
+    * the only judge says what the joined ones say.
+    */
+  val (byWikidata, byWikis) =
+    val wikidata = judged(_.wikidata).filterNot(_.local)
+    val wikis = judged(_.wikis).filterNot(_.local)
+    if wikidata.isEmpty || wikis.isEmpty then (Vector.empty[Compared], Vector.empty[Compared])
+    else (wikidata, wikis)
 
   /** How many topics, judged or not, have another number of any kind. */
   val changed: Int = topics.count((was, is) => was != is)
@@ -68,7 +77,9 @@ private[measure] final class Comparison(val before: Scores, val after: Scores):
   val score: Option[Change] = change(_.score)
   val wrongCertain: Option[Change] = change(_.wrongCertain)
 
-  /** The general topic whose right or score falls the most, when that is over the limit. */
+  /** The general topic whose right or score falls the most, when that is over the limit: to be
+    * looked at, for the trees may differ without a fault.
+    */
   def harmed: Option[Compared] =
     general.minByOption(_.fall).filter(_.fall < -Comparison.TopicLimit)
 
@@ -100,7 +111,7 @@ private[measure] final class Comparison(val before: Scores, val after: Scores):
   /** What the possible reach loses, from the root or from the main subjects, whichever is more. */
   val reachLost: Double = reach(_.reachPossible).map(-_).max
 
-  /** What is lost of the articles that belong; 0 without a vote. */
+  /** What is lost of the articles that belong; 0 without a judge. */
   val keptLost: Double = change(_.kept).fold(0.0)(-_.mean)
 
   /** The change of the possible overlap: of the share of all articles that two subjects or more
@@ -145,7 +156,7 @@ private[measure] object Comparison:
   /** The least share of the links that an entry must settle to be of use for that alone. */
   val SettledStep: Double = 0.001
 
-  /** No general topic may lose more of a number of the vote, whatever the others gain. */
+  /** What one general topic may lose of a number of the judges, whatever the others gain. */
   private val TopicLimit = 0.05
 
   /** A pair above its ceiling may come to share this much more. */

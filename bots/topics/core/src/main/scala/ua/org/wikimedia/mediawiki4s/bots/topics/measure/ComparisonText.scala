@@ -5,7 +5,7 @@ import java.util.Locale
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** How a verdict writes what differs. A share is written as it is after, in percent, and its change
-  * in points; a number of the vote as a part of 1, with its change and the 90% interval of that.
+  * in points; a number of the judges as a part of 1, with its change and the 90% interval of that.
   */
 private[measure] final class ComparisonText(compared: Comparison):
 
@@ -80,19 +80,39 @@ private[measure] final class ComparisonText(compared: Comparison):
         s"$judging: ${(numbers ++ wrong).mkString(", ")}" +: worst("general", general).toVector
     val changed =
       s"${compared.changed.toString} of ${after.perTopic.size.toString} topics changed"
-    (own ++ vote ++ locals :+ changed).concat(side).mkString("; ")
+    val apart = alone("Wikidata", compared.byWikidata) ++ alone("the wikis", compared.byWikis)
+    (own ++ vote ++ apart ++ locals :+ changed).concat(side).mkString("; ")
 
-  /** What the vote says of the local topics, which judge nothing. */
+  /** What one of the judges says alone of the general topics. */
+  private def alone(judge: String, topics: Vector[Compared]): Option[String] =
+    val numbers = Vector[(String, Voted => Double)](
+      "right" -> (_.right),
+      "found" -> (_.found),
+      "score" -> (_.score),
+      "kept" -> (_.kept),
+      "clearly wrong of the certain" -> (_.wrongCertain)
+    ).flatMap((name, of) => told(name, of, topics, topics.map(_.change(of))))
+    val count = s"${topics.size.toString} general ${topicWord(topics.size)}"
+    Option.when(topics.nonEmpty)(s"by $judge alone, $count: ${numbers.mkString(", ")}")
+
+  /** The mean of a number and its mean change, without an interval. */
+  private def told(
+      name: String,
+      of: Voted => Double,
+      topics: Vector[Compared],
+      changes: Vector[Double]
+  ): Option[String] =
+    for
+      is <- Voted.mean(topics.map(_.after))
+      change <- Change.of(changes)
+    yield s"$name ${number(of(is))} (${signed(change.mean)})"
+
+  /** What the judges say of the local topics, by which no entry is judged. */
   private def locals: Vector[String] =
-    def text(name: String, of: Voted => Double, changes: Vector[Double]): Option[String] =
-      for
-        is <- Voted.mean(local.map(_.after))
-        change <- Change.of(changes)
-      yield s"$name ${number(of(is))} (${signed(change.mean)})"
-    val told = text("right", _.right, local.flatMap(_.right)) ++
-      text("score", _.score, local.map(_.score))
+    val numbers = told("right", _.right, local, local.flatMap(_.right)) ++
+      told("score", _.score, local, local.map(_.score))
     if local.isEmpty then Vector.empty
-    else s"local topics, not judging: ${told.mkString(", ")}" +: worst("local", local).toVector
+    else s"local topics, not judging: ${numbers.mkString(", ")}" +: worst("local", local).toVector
 
   private def worst(kind: String, topics: Vector[Compared]): Option[String] =
     topics.minByOption(_.fall).map { topic =>
@@ -104,7 +124,7 @@ private[measure] final class ComparisonText(compared: Comparison):
     val right = topic.right.fold("")(change => s"right ${signed(change)}, ")
     s"${topic.title}: ${right}score ${signed(topic.score)}"
 
-  /** A topic with one number of the vote, before and after. */
+  /** A topic with one number of the judges, before and after. */
   def moved(topic: Compared, name: String, of: Voted => Double): String =
     s"${topic.title}: $name ${number(of(topic.before))} to ${number(of(topic.after))}"
 

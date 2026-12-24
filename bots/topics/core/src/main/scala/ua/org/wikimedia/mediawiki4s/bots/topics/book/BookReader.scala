@@ -14,6 +14,7 @@ private[book] object BookReader:
   val MarksName: String = "marks.tsv"
   private val SubjectsName = "subjects.tsv"
   private val ForeignName = "foreign.tsv"
+  private val ConceptsName = "concepts.tsv"
   val RulesFolder: String = "rules"
   val TopicsFolder: String = "topics"
   private val RuleEnding = ".rq"
@@ -55,24 +56,27 @@ private[book] object BookReader:
     // A main subject alone is none that the topics' metrics are measured on.
     val measured = named(settings, subjects.lines.filterNot(_.word == MainKind))
     val foreign = table(folder, ForeignName)(pair(settings, measured, _))
+    val concepts = table(folder, ConceptsName)(ConceptLines.concept(settings, measured, _))
 
     val errors = wiki.errors ++ rules.part.errors ++ marks.errors ++
       MarkLines.clashes(marks.value) ++ avoided.errors(rules.part.value) ++ topics.errors ++
       twoFiles(topics.value) ++ subjects.errors ++ secondSubjects(topical, "subject") ++
-      secondSubjects(main, "main subject") ++ foreign.errors
+      secondSubjects(main, "main subject") ++ foreign.errors ++ concepts.errors ++
+      ConceptLines.repeated(concepts.value)
     NonEmptyList.fromList(errors.sortBy(e => (e.file, e.line.getOrElse(0L))).toList) match
       case Some(all) => Left(all)
       case None      =>
         val files =
           wiki.files ++ rules.part.files ++ marks.files ++ topics.files ++ subjects.files ++
-            foreign.files
+            foreign.files ++ concepts.files
         val places =
           wiki.value.root.map(line => Entered.OfRoot -> line.place).toVector ++
             marks.value.map((line, mark) => Entered.OfMark(mark) -> line.place) ++
             topics.value.flatMap(_.places) ++
             topical.map((line, s) => Entered.OfSubject(s.category) -> line.place) ++
             main.map((line, s) => Entered.OfMain(s.category) -> line.place) ++
-            foreign.value.map((line, pair) => Entered.OfForeign(pair) -> line.place)
+            foreign.value.map((line, pair) => Entered.OfForeign(pair) -> line.place) ++
+            concepts.value.map((line, concept) => Entered.OfConcept(concept) -> line.place)
         Right(
           Rulebook(
             settings,
@@ -82,6 +86,7 @@ private[book] object BookReader:
             topical.map((_, s) => s.category),
             main.map((_, s) => s.category),
             foreign.value.map((_, pair) => pair),
+            concepts.value.map((_, concept) => concept),
             topical.collect { case (_, s) if s.kind == LocalKind => s.category }.toSet,
             BookFiles.version(files),
             places.toMap
@@ -258,12 +263,7 @@ private[book] object BookReader:
     line.cells match
       case Vector(of, foreign) =>
         for
-          subject <- line.category(wiki, of)
+          subject <- line.subject(wiki, subjects, of)
           category <- line.category(wiki, foreign)
-          _ <- Either.cond(
-            subjects.contains(subject),
-            (),
-            line.error(s"${Titles.spaced(subject)} is not a subject")
-          )
         yield ForeignPair(subject, category)
       case _ => Left(line.wrongCells("subject, category"))

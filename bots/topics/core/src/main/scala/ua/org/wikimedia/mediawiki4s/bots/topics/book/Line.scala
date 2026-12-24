@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Property
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, Titles}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
@@ -33,6 +33,13 @@ private[book] final case class Line(file: String, number: Long, cells: Vector[St
 
   def category(wiki: WikiFile, cell: String): Either[ReadError, String] =
     wiki.category(cell).toRight(error("no category"))
+
+  /** The category `cell` names, one of `subjects`. */
+  def subject(wiki: WikiFile, subjects: Set[String], cell: String): Either[ReadError, String] =
+    category(wiki, cell).filterOrElse(
+      subjects.contains,
+      error(s"${wiki.category(cell).fold(cell)(Titles.spaced)} is not a subject")
+    )
 
   def direction(cell: String): Either[ReadError, Direction] =
     Mark.Directions.get(cell).toRight(error(s"$cell is not follow or stop"))

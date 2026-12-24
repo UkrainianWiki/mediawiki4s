@@ -24,7 +24,7 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
 
   private val topics = names.zipWithIndex.map { (title, at) =>
     val voted = Voted(0.8, 0.5, 0.6, 0.9, 0.02, 0.4)
-    TopicScore(CategoryNode(at + 1), title, at == Kyiv, 10, 20, 8, 100, Some(voted))
+    TopicScore(CategoryNode(at + 1), title, at == Kyiv, 10, 20, 8, 100, Some(voted), None, None, 0)
   }
 
   private def pair(share: Double) = PairOverlap(Physics, Mathematics, 1, share, 0.01)
@@ -159,7 +159,7 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     val unvoted = before.copy(perTopic = topics.map(_.copy(voted = None)))
     acceptance(
       Verdict.of(follow, unvoted, unvoted.copy(reachCertain = better.reachCertain))
-    ) shouldBe Some("no general topic is judged by a vote: this rests on reach and overlap alone")
+    ) shouldBe Some("no general topic is judged: this rests on reach and overlap alone")
   }
 
   it should "rest on reach and overlap when only local topics are judged" in {
@@ -183,17 +183,19 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     verdict.why should include("1 of 7 topics changed")
   }
 
-  it should "be left out when right or score of one general topic falls by over 0.05" in {
+  it should "be accepted with a warning when right or score of one general topic falls by over 0.05" in {
     def one(by: Double, rest: Double) = voted(better) { (v, at) =>
       v.copy(right = v.right + (if at == 2 then -by else rest))
     }
-    left(Verdict.of(follow, before, one(0.06, 0.02))) should startWith("harms Biology")
+    acceptance(Verdict.of(follow, before, one(0.06, 0.02))) shouldBe
+      Some("warning: Biology: right -0.0600, score 0.0000")
     acceptance(Verdict.of(follow, before, one(0.04, 0.02))) shouldBe None
     Verdict.of(follow, before, one(0.04, 0.02)).why should
       include("worst general topic Biology: right -0.0400, score 0.0000")
     val score =
-      voted(better)((v, at) => v.copy(score = v.score + (if at == 2 then -0.06 else 0.02)))
-    left(Verdict.of(follow, before, score)) should startWith("harms Biology")
+      voted(better)((v, at) => v.copy(score = v.score + (if at == 2 then -0.06 else 0.05)))
+    acceptance(Verdict.of(follow, before, score)) shouldBe
+      Some("warning: Biology: right 0.0000, score -0.0600")
   }
 
   it should "count the change of right only where certain articles are judged on both sides" in {
@@ -237,6 +239,21 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     verdict.why should include("score 0.600 (0.0000)")
   }
 
+  it should "tell what each judge says alone, when there are two" in {
+    def judged(scores: Scores, by: Double) = scores.copy(perTopic = scores.perTopic.map { topic =>
+      val wikis = topic.voted.map(v => v.copy(score = 0.3 + by))
+      topic.copy(wikidata = topic.voted.map(_.copy(right = 0.9)), wikis = wikis)
+    })
+    val why = Verdict.of(follow, judged(before, 0.0), judged(better, 0.01)).why
+    why should include(
+      "by Wikidata alone, 6 general topics: right 0.900 (0.0000), found 0.500 (0.0000), " +
+        "score 0.600 (0.0000), kept 0.900 (0.0000), clearly wrong of the certain 0.020 (0.0000)"
+    )
+    why should include("by the wikis alone, 6 general topics: right 0.800 (0.0000)")
+    why should include("score 0.310 (+0.0100)")
+    Verdict.of(follow, before, better).why should not include "alone"
+  }
+
   it should "tell what else changes: leaks and possible overlap" in {
     val after = better.copy(leaks = 5, overlapPossible = overlap(0.82, 0.62))
     val why = Verdict.of(follow, before, after).why
@@ -254,8 +271,11 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
       startWith("certain reach falls")
     rejection(Verdict.of(follow, before, falling(better, 0.06))) should startWith("the score falls")
     // One topic's harm before one half's, and that before what the entry does not bring.
-    left(Verdict.of(follow, before, halves(better, 0.02, -0.06))) should startWith(
-      "harms Mathematics"
+    val spoiled = voted(halves(better, 0.02, -0.003)) { (v, at) =>
+      if at == 1 then v.copy(wrongCertain = v.wrongCertain + 0.06) else v
+    }
+    left(Verdict.of(follow, before, spoiled)) should startWith(
+      "brings clearly wrong articles to Mathematics"
     )
     left(Verdict.of(stop, before, halves(before, 0.02, -0.003))) should startWith(
       "it helps one half"

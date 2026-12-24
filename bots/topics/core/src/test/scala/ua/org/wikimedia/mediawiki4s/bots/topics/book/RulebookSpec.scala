@@ -70,6 +70,12 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
 
   private val Foreign = Vector("Фізика\tМайбутнє")
 
+  private val Concepts = Vector(
+    "lock\tQ223557\tanything one can touch",
+    "topic\tФізика\tin\tQ483247\twhat physics studies",
+    "topic\tКатегорія:Фізика\tout\tQ11023\tengineering is no physics"
+  )
+
   private val Full: Map[String, Vector[String]] = Map(
     "wiki.tsv" -> Wiki,
     "rules/split-follow.rq" -> SplitRule,
@@ -77,7 +83,8 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     "marks.tsv" -> Marks,
     "topics/kozatstvo.tsv" -> Cossacks,
     "subjects.tsv" -> Subjects,
-    "foreign.tsv" -> Foreign
+    "foreign.tsv" -> Foreign,
+    "concepts.tsv" -> Concepts
   )
 
   private def put(folder: Path, name: String, text: String): Unit =
@@ -125,7 +132,10 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       Mark.Nested("Фізика", "Хімія", "made up"),
       Mark.Nested("Хімія", "Фізика", "made up")
     )
-    val made = book(Full - "topics/kozatstvo.tsv" - "subjects.tsv" - "foreign.tsv")
+    val made = book(
+      Full - "topics/kozatstvo.tsv" - "subjects.tsv" - "foreign.tsv" -
+        "concepts.tsv"
+    )
     for
       first <- pairs
       second <- pairs
@@ -161,6 +171,11 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       Mark.Share("Фізика", "Хімія", Percent.parse("15%").get, "physical chemistry"),
       Mark.Nested("Птахи", "Біологія", "birds are a part of biology"),
       Mark.Avoid("P47", "neighbours share all")
+    )
+    read.concepts shouldBe Vector(
+      Concept.Lock(ItemId(223557), "anything one can touch"),
+      Concept.In("Фізика", ItemId(483247), "what physics studies"),
+      Concept.Out("Фізика", ItemId(11023), "engineering is no physics")
     )
     read.topics shouldBe Vector(
       TopicFile(
@@ -455,10 +470,30 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
         "topics/other.tsv" -> Vector("topic\tКозацтво"),
         "topics/untitled.tsv" -> Vector("except\tplace-stop\tx"),
         "subjects.tsv" -> (Subjects :+ "both\tФізика" :+ "local\tФізика" :+ "main\tБіологія"),
-        "foreign.tsv" -> (Foreign :+ "Біологія\tЧас" :+ "Фізика")
+        "foreign.tsv" -> (Foreign :+ "Біологія\tЧас" :+ "Фізика"),
+        "concepts.tsv" -> (Concepts ++ Vector(
+          "both\tQ1\tx",
+          "lock\tP31\tx",
+          "lock\tQ223557\tagain",
+          "lock\tQ5",
+          "topic\tФізика\tnear\tQ1\tx",
+          "topic\tБіологія\tin\tQ1\tx",
+          "topic\tФізика\tout\tQ483247\tx",
+          "topic\tФізика\tin\tQ2\t",
+          // A lock is for every topic, and one topic may differ.
+          "topic\tФізика\tin\tQ223557\tx"
+        ))
       )
     )
     val expected = Vector(
+      "concepts.tsv:4: unknown word both",
+      "concepts.tsv:5: P31 is not an item",
+      "concepts.tsv:6: a second lock of Q223557, the first at line 1",
+      "concepts.tsv:7: a line is: lock, item, reason",
+      "concepts.tsv:8: near is not in or out",
+      "concepts.tsv:9: Біологія is not a subject",
+      "concepts.tsv:10: a second line of Q483247 for Фізика, the first at line 2",
+      "concepts.tsv:11: no reason",
       "foreign.tsv:2: Біологія is not a subject",
       "foreign.tsv:3: a line is: subject, category",
       "marks.tsv:8: a line is: lock, category, reason",
@@ -552,6 +587,10 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     resolved.main shouldBe Vector("Фізика", "Біологія").map(node)
     resolved.local shouldBe Set(node("Козацтво"))
     resolved.foreign shouldBe Vector(ResolvedPair(node("Фізика"), node("Майбутнє")))
+    resolved.concepts shouldBe ResolvedConcepts(
+      Set(ItemId(223557)),
+      Map(node("Фізика") -> TopicConcepts(Vector(ItemId(483247)), Set(ItemId(11023))))
+    )
     val topic = resolved.topics(node("Козацтво"))
     topic.exceptRules shouldBe Set("place-stop")
     topic.exceptLocks shouldBe Set(node("Абстрактні_поняття"))
@@ -572,10 +611,12 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "topics/gone.tsv" -> Vector("topic\tЗникле", "link\tstop\tЧас\tЗникле\tx"),
       "topics/other.tsv" -> Vector("topic\tФізика", "except\tЗникле\tx"),
       "subjects.tsv" -> (Subjects :+ "general\tЗникле" :+ "main\tЗникле"),
-      "foreign.tsv" -> (Foreign :+ "Зникле\tЧас")
+      "foreign.tsv" -> (Foreign :+ "Зникле\tЧас"),
+      "concepts.tsv" -> (Concepts :+ "topic\tЗникле\tin\tQ1\tx")
     )
     val (resolved, notes) = book(files).resolve(Graph.graph)
     notes.map(_.text) shouldBe Vector(
+      "concepts.tsv:4: no category Зникле",
       "foreign.tsv:2: no category Зникле",
       "marks.tsv:8: no category Зникле",
       "marks.tsv:9: no link from Фізика to Хімія",
@@ -593,6 +634,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     resolved.nested should have size 1
     resolved.subjects should have size 3
     resolved.foreign should have size 1
+    resolved.concepts.topics.keySet shouldBe Set(Graph.node("Фізика"))
     resolved.topics.keySet shouldBe Set(Graph.node("Козацтво"), Graph.node("Фізика"))
   }
 
@@ -614,6 +656,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     version(folder => put(folder, "rules/notes.txt", "about\n")) shouldBe plain
     version(folder => put(folder, "marks.tsv", Marks.map(_ + "\n").mkString + "# more\n")) should
       not be plain
+    version(folder => put(folder, "concepts.tsv", "")) should not be plain
     version(folder =>
       Files.move(folder.resolve("topics/kozatstvo.tsv"), folder.resolve("topics/k.tsv")): Unit
     ) should not be plain

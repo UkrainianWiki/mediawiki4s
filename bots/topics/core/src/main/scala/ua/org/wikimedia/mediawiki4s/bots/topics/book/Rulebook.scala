@@ -95,6 +95,7 @@ enum Entered:
   case OfSubject(category: String)
   case OfMain(category: String)
   case OfForeign(pair: ForeignPair)
+  case OfConcept(concept: Concept)
 
 /** Where an entry stands: its file, as a path inside the folder, and its line. */
 final case class Place(file: String, line: Option[Long])
@@ -115,6 +116,8 @@ final case class Place(file: String, line: Option[Long])
   *   be. A category may be both
   * @param foreign
   *   the lines of `foreign.tsv`
+  * @param concepts
+  *   the lines of `concepts.tsv`
   * @param local
   *   the `subjects` that are `local`; the others are `general`
   * @param version
@@ -131,6 +134,7 @@ final case class Rulebook(
     subjects: Vector[String],
     main: Vector[String],
     foreign: Vector[ForeignPair],
+    concepts: Vector[Concept],
     local: Set[String],
     version: String,
     places: Map[Entered, Place]

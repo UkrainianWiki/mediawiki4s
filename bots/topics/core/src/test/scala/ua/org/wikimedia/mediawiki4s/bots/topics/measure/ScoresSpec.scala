@@ -73,6 +73,7 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
       Vector("Physics", "Biology", "Kyiv"),
       Vector("Physics", "Biology"),
       Vector(ForeignPair("Physics", "Vision"), ForeignPair("Physics", "Biology")),
+      Vector.empty,
       Set("Kyiv"),
       "version",
       Map.empty
@@ -100,7 +101,10 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     )
   )
 
-  private val scores = Scores.of(Decider(facts, book(marks, Vector.empty)), Some(vote))
+  private val judges = Judges.of(Some(vote), None, 1)
+  private val none = Judges.of(None, None)
+
+  private val scores = Scores.of(Decider(facts, book(marks, Vector.empty)), judges)
 
   "The scores" should "hold the share of the links that are settled" in {
     scores.settled shouldBe 5.0 / 7
@@ -165,7 +169,7 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "have no means without a vote" in {
-    val without = Scores.of(Decider(facts, book(marks, Vector.empty)), None)
+    val without = Scores.of(Decider(facts, book(marks, Vector.empty)), none)
     without.all shouldBe None
     without.perTopic.map(_.voted) shouldBe Vector(None, None, None)
     without.perTopic.map(_.certain) shouldBe Vector(5, 6, 1)
@@ -179,7 +183,9 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
         topicVote(2, of(11), of(11), of())
       )
     )
-    val found = Scores.of(Decider(facts, book(marks, Vector.empty)), Some(nothing)).perTopic
+    val found = Scores
+      .of(Decider(facts, book(marks, Vector.empty)), Judges.of(Some(nothing), None, 1))
+      .perTopic
     found.map(_.voted) shouldBe
       Vector(
         None,
@@ -194,7 +200,7 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
       link(Direction.Follow, "Optics", "Vision"),
       link(Direction.Follow, "Vision", "Optics")
     )
-    val found = Scores.of(Decider(facts, book(looped, Vector.empty)), None)
+    val found = Scores.of(Decider(facts, book(looped, Vector.empty)), none)
     found.loops shouldBe Vector(Vector("Optics", "Vision"))
   }
 
@@ -209,9 +215,48 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
       link(Direction.Follow, "Physics", "Kyiv")
     )
     def inside(marks: Vector[Mark]) =
-      Scores.of(Decider(linked.facts, book(marks, Vector.empty)), None).inside
+      Scores.of(Decider(linked.facts, book(marks, Vector.empty)), none).inside
     inside(follow) shouldBe Vector(Inside("Biology", "Physics"))
     inside(follow :+ Mark.Nested("Biology", "Physics", "made up")) shouldBe empty
+  }
+
+  it should "measure each topic by Wikidata too, and by the two judges together" in {
+    val wiki = MadeSubjects(
+      Vector("Physics" -> Some(1), "Biology" -> Some(2)),
+      Vector(100L, 101L, 102L, 103L),
+      Vector(100L -> 1L, 101L -> 2L, 102L -> 1L).map((item, field) =>
+        MadeStatement(Property.FieldOfWork, item, field)
+      ),
+      Set.empty
+    )
+    def set(numbers: Int*) = ArticleSet.where(4)(article => numbers.contains(article.value))
+    // The wikis have the second under physics too, of which Wikidata says biology, and the fourth.
+    val vote = Vote(
+      Vector(
+        topicVote(2, set(0, 1, 3), set(0, 1, 3), set()),
+        topicVote(2, set(0, 1, 3), set(1), set(0, 3))
+      )
+    )
+    val both = Judges.of(Some(vote), Some(wiki.typed(Vector.empty, Vector.empty)), 1)
+    val certain = set(0, 1)
+    def voted(judge: Judge) = both.of(judge, 0).map(Voted.of(certain, certain, _)).get
+    voted(Judge.Wikis).right shouldBe 1.0
+    voted(Judge.Wikidata).right shouldBe 0.5
+    voted(Judge.Joined).right shouldBe 0.5
+    voted(Judge.Joined).wrongCertain shouldBe 0.5
+    // 0, 2 and 3 are in.
+    voted(Judge.Joined).found shouldBe 1.0 / 3
+    val lists = Scores.of(
+      Decider(
+        wiki.facts,
+        book(Vector.empty, Vector.empty)
+          .copy(subjects = Vector("Physics", "Biology"), foreign = Vector.empty)
+      ),
+      both
+    )
+    lists.perTopic.map(_.contradicted) shouldBe Vector(1, 0)
+    lists.perTopic.flatMap(topic => Vector(topic.voted, topic.wikidata, topic.wikis).flatten) should
+      have size 6
   }
 
   "A trial" should "score the rulebook without the entry and with it, there already or not" in {
@@ -219,12 +264,12 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     val without = Decider(facts, book(marks, Vector.empty))
     val withEntry = without.withEntry(entry)
     val expected = Trial(
-      Scores.of(without, Some(vote)),
-      Scores.of(withEntry, Some(vote)),
-      Verdict.of(entry, Scores.of(without, Some(vote)), Scores.of(withEntry, Some(vote)))
+      Scores.of(without, judges),
+      Scores.of(withEntry, judges),
+      Verdict.of(entry, Scores.of(without, judges), Scores.of(withEntry, judges))
     )
-    Trial.of(without, entry, Some(vote)) shouldBe expected
-    Trial.of(withEntry, entry, Some(vote)) shouldBe expected
+    Trial.of(without, entry, judges) shouldBe expected
+    Trial.of(withEntry, entry, judges) shouldBe expected
     // The root comes to Physics and Optics too: 6 and 5 of 14.
     expected.before.reachCertain.root shouldBe 6.0 / 14
     expected.after.reachCertain.root shouldBe 11.0 / 14
@@ -259,7 +304,7 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
       .copy(subjects = Vector("Topic"), main = Vector("Topic"), foreign = Vector.empty)
     val facts = Facts(made.graph, builder.result())
     val decider = Decider(facts, held)
-    val topic = Scores.of(decider, None).perTopic.head
+    val topic = Scores.of(decider, none).perTopic.head
     val node = made.node("Topic")
     val list = TopicList.of(
       made.graph,

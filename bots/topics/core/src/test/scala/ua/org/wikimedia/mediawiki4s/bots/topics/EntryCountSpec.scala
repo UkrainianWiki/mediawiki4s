@@ -41,6 +41,7 @@ class EntryCountSpec extends AnyFlatSpec with Matchers:
     Vector.empty,
     Vector.empty,
     Vector.empty,
+    Vector.empty,
     Set.empty,
     "0123456789ab",
     Map.empty

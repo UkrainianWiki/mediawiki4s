@@ -51,7 +51,8 @@ final case class ResolvedBook(
     subjects: Vector[CategoryNode],
     local: Set[CategoryNode],
     main: Vector[CategoryNode],
-    foreign: Vector[ResolvedPair]
+    foreign: Vector[ResolvedPair],
+    concepts: ResolvedConcepts
 )
 
 /** One resolving of `book` in `graph`. */
@@ -94,6 +95,13 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
         category <- node(pair.category, key)
       yield ResolvedPair(subject, category)
     }
+    val concepts = found(book.concepts) {
+      case Concept.Lock(_, _)            => Right(None)
+      case own @ Concept.In(topic, _, _) =>
+        node(topic, Entered.OfConcept(own)).map(at => Some(at -> own))
+      case own @ Concept.Out(topic, _, _) =>
+        node(topic, Entered.OfConcept(own)).map(at => Some(at -> own))
+    }
     val resolved = ResolvedBook(
       root.values.headOption,
       book.rules,
@@ -105,10 +113,21 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
       subjects.values.map((_, node) => node),
       subjects.values.collect { case (name, node) if book.local(name) => node }.toSet,
       main.values,
-      foreign.values
+      foreign.values,
+      ResolvedConcepts(
+        book.concepts.collect { case Concept.Lock(item, _) => item }.toSet,
+        concepts.values.flatten.groupMap((topic, _) => topic)((_, concept) => concept).map {
+          (topic, lines) =>
+            topic -> TopicConcepts(
+              lines.collect { case Concept.In(_, item, _) => item },
+              lines.collect { case Concept.Out(_, item, _) => item }.toSet
+            )
+        }
+      )
     )
     val notes = root.notes ++ locks.notes ++ links.notes ++ shares.notes ++ nested.notes ++
-      topics.flatMap(_.notes) ++ subjects.notes ++ main.notes ++ foreign.notes
+      topics.flatMap(_.notes) ++ subjects.notes ++ main.notes ++ foreign.notes ++
+      concepts.notes
     (resolved, notes.sortBy(note => (note.file, note.line.getOrElse(0L))))
 
   private def topic(file: TopicFile): Found[ResolvedTopic] =

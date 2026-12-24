@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.book.ResolvedTopic
 import ua.org.wikimedia.mediawiki4s.bots.topics.{ArticleStatements, Decider, LinkSet, Titles}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 
-/** What the vote says of a topic's list, or the means of several topics.
+/** What a judge says of a topic's list, or the means of several topics.
   *
   * @param right
   *   of the certain articles that are judged, the share that belongs; 0 when none is judged
@@ -16,7 +16,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
   *   of the articles that belong, the share that is still in the list, certain or not: what a wrong
   *   stop takes away
   * @param wrongCertain
-  *   of the certain articles that are judged, the share that is clearly wrong ([[Vote.wrongOf]])
+  *   of the certain articles that are judged, the share that is clearly wrong ([[Judgement]])
   * @param wrongPossible
   *   the same of all in the list, certain or not
   */
@@ -35,19 +35,18 @@ object Voted:
   private val RightWeight = 0.25
   private val Whole = 1 + RightWeight
 
-  /** What the vote says of the list whose articles are `certain`, and `possible` with the undecided
-    * ones too; one article at least belongs to `topic`.
+  /** What a judge says of the list whose articles are `certain`, and `possible` with the undecided
+    * ones too; one article at least belongs to the topic.
     */
   private[measure] def of(
       certain: ArticleSet,
       possible: ArticleSet,
-      vote: Vote,
-      topic: Int
+      judgement: Judgement
   ): Voted =
-    val judged = vote.judgedOf(topic)
-    val belonging = vote.belongingOf(topic)
+    val judged = judgement.judged
+    val belonging = judgement.belonging
     def wrong(list: ArticleSet): Double =
-      Shares.of(list.shared(vote.wrongOf(topic)), list.shared(judged))
+      Shares.of(list.shared(judgement.wrong), list.shared(judged))
     val both = certain.shared(belonging)
     val right = Shares.of(both, certain.shared(judged))
     val found = Shares.of(both, belonging.size)
@@ -84,12 +83,18 @@ object Voted:
   * @param possible
   *   those and the undecided ones
   * @param judged
-  *   how many of the certain ones the vote judges
+  *   how many of the certain ones the joined judges judge
   * @param wrong
   *   how many of the possible ones are clearly wrong
   * @param voted
-  *   `None` when the vote does not judge it: fewer than two of the reference wikis have it, or they
-  *   put nothing under it
+  *   what the joined judges say ([[Judges]]), `None` when they do not judge it. This decides
+  * @param wikidata
+  *   what Wikidata's statements alone say
+  * @param wikis
+  *   what the vote of the other wikis alone says
+  * @param contradicted
+  *   how many articles those two contradict each other in for the topic, whether it holds them or
+  *   not
   */
 final case class TopicScore(
     topic: CategoryNode,
@@ -99,7 +104,10 @@ final case class TopicScore(
     possible: Int,
     judged: Int,
     wrong: Int,
-    voted: Option[Voted]
+    voted: Option[Voted],
+    wikidata: Option[Voted],
+    wikis: Option[Voted],
+    contradicted: Int
 )
 
 /** A subject that lies inside another over followed links, both by their titles. */
@@ -139,8 +147,8 @@ final case class Scores(
     perTopic: Vector[TopicScore]
 ):
 
-  /** The means over the topics that the vote judges, `None` when it judges none or there is no
-    * vote; so also [[general]] and [[local]].
+  /** The means over the topics that the joined judges judge, `None` when they judge none; so also
+    * [[general]] and [[local]].
     */
   def all: Option[Voted] = mean(perTopic)
 
@@ -161,10 +169,10 @@ object Scores:
 
   /** The numbers of the rulebook of `decider`.
     *
-    * @param vote
-    *   the vote for the book's subjects in their order ([[References.vote]])
+    * @param judges
+    *   the judges for the book's subjects in their order ([[References.vote]], [[Typed.of]])
     */
-  def of(decider: Decider, vote: Option[Vote]): Scores = Scoring(decider, vote).result()
+  def of(decider: Decider, judges: Judges): Scores = Scoring(decider, judges).result()
 
   /** A general or local topic's list, by its walks. */
   private final case class Subject(
@@ -175,7 +183,7 @@ object Scores:
       possible: ArticleSet
   )
 
-  private final class Scoring(decider: Decider, vote: Option[Vote]):
+  private final class Scoring(decider: Decider, judges: Judges):
 
     private val graph = decider.facts.graph
     private val book = decider.book
@@ -184,8 +192,8 @@ object Scores:
 
     def result(): Scores =
       require(
-        vote.forall(_.voices.size == book.subjects.size),
-        "the vote is not for the rulebook's subjects"
+        judges.topics == 0 || judges.topics == book.subjects.size,
+        "the judges are not for the rulebook's subjects"
       )
       val wiki = decider.wiki
       val notStopped = every - wiki.stopped
@@ -248,16 +256,19 @@ object Scores:
       book.foreign.count(pair => walked.get(pair.subject).exists(_.reaches(pair.category)))
 
     private def score(subject: Subject, at: Int): TopicScore =
-      val voted = vote
-        .filter(held => held.voices(at) >= Vote.Needed && held.belongingOf(at).size > 0)
-        .map(Voted.of(subject.certain, subject.possible, _, at))
+      def voted(judge: Judge): Option[Voted] =
+        judges.of(judge, at).map(Voted.of(subject.certain, subject.possible, _))
+      val joined = judges.of(Judge.Joined, at)
       TopicScore(
         topic = subject.topic,
         title = title(subject.topic),
         local = book.local(subject.topic),
         certain = subject.certain.size,
         possible = subject.possible.size,
-        judged = vote.fold(0)(held => subject.certain.shared(held.judgedOf(at))),
-        wrong = vote.fold(0)(held => subject.possible.shared(held.wrongOf(at))),
-        voted = voted
+        judged = joined.fold(0)(found => subject.certain.shared(found.judged)),
+        wrong = joined.fold(0)(found => subject.possible.shared(found.wrong)),
+        voted = voted(Judge.Joined),
+        wikidata = voted(Judge.Wikidata),
+        wikis = voted(Judge.Wikis),
+        contradicted = judges.contradicted(at)
       )

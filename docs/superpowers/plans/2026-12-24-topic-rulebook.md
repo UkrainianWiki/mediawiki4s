@@ -581,6 +581,35 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
   it was chosen on is left out; the same input gives the same interval.
 - [ ] **Step 2 to 5:** run, implement, run, commit `Topics: scores and the proposed verdict`
 
+### Task 14b: Wikidata as the first judge (added; the owner's decision)
+
+**Files:** Create `measure/Typed.scala`, `measure/Concepts.scala`, `measure/ArticleValues.scala`, `measure/Judges.scala`,
+`book/Concept.scala`, `rules/uk.wikipedia/concepts.tsv`; Modify `StatementSource.scala`, `measure/Scores.scala`,
+`measure/Verdict.scala`, `measure/Comparison.scala`, the reader of the rulebook; Test `TypedSpec.scala`, `JudgesSpec.scala`
+
+**Interfaces:**
+- Produces:
+  ```scala
+  object StatementSource: def forJudging(wiki: String): Vector[Wanted]
+  object Typed: def of(facts: Facts, book: ResolvedBook): (Option[Typed], Vector[Note])
+  final class Typed:
+    def in(topic: Int): ArticleSet; def out(topic: Int): ArticleSet
+    def said(topic: Int, article: ArticleNode): Said       // In(reason), Out(other, reason) or Silent
+    def widest(topic: Int, count: Int): Vector[Wide]       // the concepts that bring the most articles
+  object Judges: def of(vote: Option[Vote], typed: Option[Typed]): Judges
+  final class Judges:
+    def of(judge: Judge, topic: Int): Option[Judgement]    // Joined, Wikidata or Wikis
+    def contradicted(topic: Int): Int
+    def contradiction(topic: Int, article: ArticleNode): Option[Contradiction]   // both reasons
+  object Scores: def of(decider: Decider, judges: Judges): Scores                // so also Trial.of
+  ```
+- `widest` serves a person through the command line later (Task 16): a new wiki's `concepts.tsv` starts from it.
+
+- [x] **Step 1: Failing tests:** each kind of chain with its reason; a lock; silent without a statement; out only by another
+  subject; nested and shared subjects not out; a contradiction counted with both reasons; a loop of classes ends.
+- [x] **Step 2 to 5:** run, implement, measure (the design's "Wikidata, the first judge"), commit
+  `Topics: statements to judge articles by`, `Topics: Wikidata as the first judge, with its reasons`
+
 ### Task 15: What to look at next
 
 **Files:** Create `cycle/Leaks.scala`, `cycle/Gaps.scala`, `cycle/Overlaps.scala`, `cycle/Cuts.scala`, `cycle/Blame.scala`; Test one spec each
@@ -639,6 +668,8 @@ topics of the spec, `foreign.tsv`: its 16 foreign categories, `share` and `neste
   narrower forms before its verdict: without Q5; with Q5 only when the child also combines a topic of the parent (P971); and as it
   is. `work-stop`'s doubtful stops too (Твори для хору, Жінки в музиці, Астрономія в Естонії). The design's stop-rule numbers are
   replaced by the new ones.
+- [ ] **Step 0b:** The `share` and `nested` lines come before any verdict: Wikidata takes an article of one subject out of every
+  other that is not declared beside it (Task 14b).
 - [ ] **Step 1:** Run `test` for each of the 23 entries (eleven follow rules, seven stop rules, five locks) against the
   rulebook of all the others. Put the table of verdicts in the pull request's text.
 - [ ] **Step 2: Stop for the owner.** They confirm the verdicts, all at once if they like, or overrule some with a reason.

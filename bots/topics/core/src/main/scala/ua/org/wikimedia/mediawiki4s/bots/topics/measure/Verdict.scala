@@ -35,19 +35,22 @@ object Verdict:
   /** A stop may cost this part of what the overlap loses, not more. */
   private val Cost = 0.1
 
-  private val NoVote =
-    "no general topic is judged by a vote: this rests on reach and overlap alone"
+  private val Unjudging =
+    "no general topic is judged: this rests on reach and overlap alone"
   private val SettlesOnly = "settles links only"
 
   /** The verdict on `entry` by the numbers of the rulebook without it and with it, which are of the
-    * same topics and vote ([[Trial.of]] makes both).
+    * same topics and judges ([[Trial.of]] makes both).
     *
     * An entry that follows is judged by the certain reach, one that stops, a lock among them, by
-    * the possible overlap, and both by the vote on the general topics. The checks come in this
-    * order, and the first that applies gives the verdict: a broken rule (refused), its own metric
-    * or the score made worse (rejected), then, each left out, harm to one general topic, more that
-    * is clearly wrong, one half of the topics helped and the other harmed, and no gain. An entry
-    * that gains nothing but settled links, and harms nothing, is accepted with a note.
+    * the possible overlap, and both by the joined judges on the general topics. The checks come in
+    * this order, and the first that applies gives the verdict: a broken rule (refused); its own
+    * metric or the score made worse (rejected); then, each left out, one general topic that a stop
+    * takes too much of what belongs from, or that a follow entry brings too much to that is clearly
+    * wrong; more of the certain clearly wrong; one half of the topics helped and the other harmed;
+    * and no gain. An entry that gains nothing but settled links, and harms nothing, is accepted
+    * with a note. That `right` or the score of one topic falls only warns, in the note: the trees
+    * may differ, but not bring what is clearly wrong.
     *
     * A `share`, `nested` or `avoid` line has no verdict; whether the rulebook takes it is
     * [[ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook.refusals]]'s to say.
@@ -78,7 +81,7 @@ object Verdict:
       if broken.nonEmpty then Refuse(because(broken.mkString("; ")))
       else if falls && !rises then Reject(because("certain reach falls"))
       else
-        weighed(because, harm.orElse(spoils)) {
+        weighed(because, spoils) {
           if falls then Left("certain reach rises from one side and falls from the other")
           else if rightFalls then Left("right falls")
           else if rises then Right(Gain("certain reach rises and right does not fall", None))
@@ -91,7 +94,7 @@ object Verdict:
       def because(reason: String): String = s"$reason: ${text.possible}"
       if gained < -Comparison.Step then Reject(because("possible overlap rises"))
       else
-        weighed(because, harm.orElse(cuts)) {
+        weighed(because, cuts) {
           if gained <= Comparison.Step then
             val harmless = compared.reachLost <= 0 && compared.keptLost <= 0 && !rightFalls
             settles(harmless, "possible overlap does not fall")
@@ -104,8 +107,8 @@ object Verdict:
 
     private def rightFalls: Boolean = compared.right.exists(_.falls)
 
-    private def harm: Option[String] =
-      compared.harmed.map(topic => s"harms ${text.fall(topic)}")
+    private def warning: Option[String] =
+      compared.harmed.map(topic => s"warning: ${text.fall(topic)}")
 
     private def cuts: Option[String] =
       compared.cut.map(topic => s"cuts ${text.moved(topic, "kept", _.kept)}")
@@ -143,12 +146,12 @@ object Verdict:
         own match
           case Left(reason) => LeaveOut(because(reason))
           case Right(gain)  =>
-            val notes = gain.note ++ voteNote
+            val notes = gain.note ++ warning ++ judgesNote
             Accept(because(gain.reason), Option.when(notes.nonEmpty)(notes.mkString("; ")))
 
-    private def voteNote: Option[String] =
+    private def judgesNote: Option[String] =
       val topics = compared.general.size
-      if topics == 0 then Some(NoVote)
+      if topics == 0 then Some(Unjudging)
       else
         val word = if topics == 1 then "topic is" else "topics are"
         Option.when(topics < Change.Fewest) {
@@ -165,10 +168,11 @@ object Trial:
 
   /** Tries `entry` on the rulebook of `decider`, whether that has it already or not.
     *
-    * @param vote
-    *   as [[Scores.of]] takes it
+    * @param judges
+    *   as [[Scores.of]] takes them, the same for both sides: a `share` or `nested` line on trial
+    *   does not change what is out of a topic
     */
-  def of(decider: Decider, entry: Entry, vote: Option[Vote]): Trial =
-    val before = Scores.of(decider.without(entry), vote)
-    val after = Scores.of(decider.withEntry(entry), vote)
+  def of(decider: Decider, entry: Entry, judges: Judges): Trial =
+    val before = Scores.of(decider.without(entry), judges)
+    val after = Scores.of(decider.withEntry(entry), judges)
     Trial(before, after, Verdict.of(entry, before, after))
