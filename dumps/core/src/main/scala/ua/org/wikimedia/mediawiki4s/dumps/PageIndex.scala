@@ -85,9 +85,10 @@ object PageIndex:
   def builder(): Builder = Builder()
 
   /** The title of `row` as the wiki writes it, with the local name of its namespace that `codec`
-    * gives ([[TitleCodec.title]]).
+    * gives ([[TitleCodec.title]]); `None` for a namespace `codec` does not list.
     */
-  def title(row: PageRow, codec: TitleCodec): PageTitle = codec.title(row.namespace, row.title)
+  def title(row: PageRow, codec: TitleCodec): Option[PageTitle] =
+    codec.title(row.namespace, row.title)
 
   /** The newest run of `wiki` that has finished both its `page` and its `redirect` table
     * ([[DatabaseDumps.latest]]): `None` for a wiki without one, and [[DumpError.NoTable]] when a

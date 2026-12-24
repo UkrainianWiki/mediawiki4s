@@ -125,8 +125,9 @@ class PageIndexSpec extends AnyFlatSpec with Matchers:
       )
     )
     PageIndex.title(page(3, Project, "Правила_гри", true), codec) shouldBe
-      PageTitle("Вікіпедія:Правила гри")
-    PageIndex.title(article, codec) shouldBe PageTitle("Стаття")
+      Some(PageTitle("Вікіпедія:Правила гри"))
+    PageIndex.title(article, codec) shouldBe Some(PageTitle("Стаття"))
+    PageIndex.title(page(9, Namespace(2600), "Стаття", false), codec) shouldBe None
   }
 
   private val December = "20261201"

@@ -52,11 +52,13 @@ final class TitleCodec private (
   /** [[parse]] under the name the other title types use. */
   def read(text: String): Either[TitleError, Title] = parse(text)
 
-  /** The title of `text` in `ns` as the wiki writes it: the namespace's local name and `:`, none
-    * for the main namespace or a namespace this codec does not list (as [[format]] does).
+  /** The title of `text` in `ns` as the wiki writes it: the namespace's local name and `:`, no
+    * prefix for the main namespace. `None` for another namespace this codec does not list (one an
+    * extension removed while its pages stay, a codec built from a partial list), whose title it
+    * cannot write: [[format]] would write it without a prefix, as a page of the main namespace.
     */
-  def title(ns: Namespace, text: TitleText): PageTitle =
-    PageTitle(format(Title(ns, text)))
+  def title(ns: Namespace, text: TitleText): Option[PageTitle] =
+    Option.when(ns == Namespace.Main || byId.contains(ns))(PageTitle(format(Title(ns, text))))
 
   /** `title` as a file's when its prefix is a name of the file namespace this codec knows (local,
     * canonical or an alias); `None` otherwise or when it is no title.
