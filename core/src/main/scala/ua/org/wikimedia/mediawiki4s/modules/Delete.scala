@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.id.LogId
@@ -45,7 +46,7 @@ object Delete:
     apply(DeleteParams().title(title).reason(reason))
 
   private def read(delete: ujson.Obj): DeleteResult =
-    val title = requiredKey[String](delete, "delete", "title")
+    val title = requiredKey[PageTitle](delete, "delete", "title")
     if flagOf(delete, "scheduled") then DeleteResult.Scheduled(title)
     else
       delete.value.get("logid") match

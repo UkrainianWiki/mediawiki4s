@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.io.IOException
 import java.time.Instant
 import scala.collection.mutable.ListBuffer
@@ -80,7 +81,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
     val fx = logged(read(10, "old"), csrf, write(10, "new")(saved))
     exhausted(fx)(fx.wiki.pages.save("Sandbox", "new", "s")) shouldBe EditResult.Saved(
       PageId(7L),
-      "Sandbox",
+      PageTitle("Sandbox"),
       Some(RevisionId(10)),
       RevisionId(11),
       Instant.parse("2026-01-02T03:04:05Z"),
@@ -120,7 +121,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
   it should "send nothing and say so when the transform returns the same text" in {
     val fx = logged(read(10, "old"))
     exhausted(fx)(fx.wiki.pages.edit("Sandbox", "s")(identity)) shouldBe
-      EditResult.Unchanged(PageId(7L), "Sandbox")
+      EditResult.Unchanged(PageId(7L), PageTitle("Sandbox"))
     fx.sent should have size 1
   }
 
@@ -202,7 +203,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
     val result = exhausted(fx) {
       fx.wiki.pages.edit("Sandbox", "s")(text => if text.endsWith("!") then text else text + "!")
     }
-    result shouldBe EditResult.Unchanged(PageId(7L), "Sandbox")
+    result shouldBe EditResult.Unchanged(PageId(7L), PageTitle("Sandbox"))
     edits(fx) shouldBe 1
   }
 

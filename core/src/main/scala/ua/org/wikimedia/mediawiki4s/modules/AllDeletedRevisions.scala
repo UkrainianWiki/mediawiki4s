@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.DeletedPage
 import ua.org.wikimedia.mediawiki4s.query.{Fields, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 import BindingSupport.{mainSlot, objectOf, propParameter, requiredKey, sized}
@@ -47,7 +47,7 @@ object AllDeletedRevisions:
         pageId =
           page.value.get("pageid").flatMap(_.numOpt).map(_.toLong).filter(_ != 0L).map(PageId(_)),
         ns = requiredKey[Namespace](page, meta.name, "ns"),
-        title = requiredKey[String](page, meta.name, "title"),
+        title = requiredKey[PageTitle](page, meta.name, "title"),
         revisions = fields.decodeArray(page, "revisions")
       )
     }

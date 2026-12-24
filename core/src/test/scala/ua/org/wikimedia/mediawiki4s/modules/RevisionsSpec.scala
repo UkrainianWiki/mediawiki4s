@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.record.Contributor
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class RevisionsSpec extends AnyFlatSpec with Matchers:
@@ -63,7 +63,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     )
     val (backend, wiki) = setup(script*)
     revs(wiki).pages.all match
-      case Vector(Found(PageId(15580374L), Namespace.Main, "Main Page", p, _)) =>
+      case Vector(Found(PageId(15580374L), Namespace.Main, PageTitle("Main Page"), p, _)) =>
         p.revisions.map(_.revid) shouldBe Vector(RevisionId(1182154321L), RevisionId(1182154000L))
         p.revisions.head.timestamp shouldBe Instant.parse("2023-10-27T14:55:10Z")
         (p.revisions.head.user, p.revisions.head.parentid) shouldBe
@@ -142,15 +142,15 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       .all
     result should have size 3
     result(0) match
-      case Found(PageId(11791L), Namespace.Main, "Main Page", p, _) =>
+      case Found(PageId(11791L), Namespace.Main, PageTitle("Main Page"), p, _) =>
         val r = p.revisions.head
         (r.revid, r.user, r.comment, r.userhidden, r.commenthidden) shouldBe
           (RevisionId(1), None, None, true, true)
       case other => fail(s"not the found page: $other")
-    result(1) shouldBe Missing(Some("NoSuchPageXyz123"), None)
+    result(1) shouldBe Missing(Some(PageTitle("NoSuchPageXyz123")), None)
     result(2) match
       case Invalid(title0, reason) =>
-        title0 shouldBe "Bad<Title"
+        title0 shouldBe PageTitle("Bad<Title")
         reason.get should include("invalid characters")
       case other => fail(s"not the invalid page: $other")
     backend.assertExhausted()
@@ -168,9 +168,9 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       )(Reply.fixture("/query", "all_missing2"))
     )
     wiki.query.generator(QueryTestKit.links).prop(Revisions(meta)).pages.all shouldBe Vector(
-      Missing(Some("Example A"), None),
-      Missing(Some("Example B"), None),
-      Missing(Some("Example C"), None)
+      Missing(Some(PageTitle("Example A")), None),
+      Missing(Some(PageTitle("Example B")), None),
+      Missing(Some(PageTitle("Example C")), None)
     )
     backend.assertExhausted()
   }

@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.FileName
 import java.util.Locale
 
 import ua.org.wikimedia.mediawiki4s.*
@@ -167,7 +168,7 @@ object Upload:
               val info = upload.obj.get("imageinfo").flatMap(_.objOpt)
               def address(key: String) = info.flatMap(_.get(key)).flatMap(_.strOpt)
               UploadResult.Uploaded(
-                required(upload, "filename", _.strOpt),
+                FileName(required(upload, "filename", _.strOpt)),
                 address("url"),
                 address("descriptionurl"),
                 address("sha1"),
@@ -253,11 +254,11 @@ object Upload:
 
   private def warning(code: String, value: ujson.Value): UploadWarning =
     (code, value) match
-      case ("exists", ujson.Str(name))            => UploadWarning.Exists(name)
-      case ("duplicate-archive", ujson.Str(name)) => UploadWarning.DuplicateArchive(name)
-      case ("was-deleted", ujson.Str(name))       => UploadWarning.WasDeleted(name)
-      case ("badfilename", ujson.Str(name))       => UploadWarning.BadFilename(name)
+      case ("exists", ujson.Str(name))            => UploadWarning.Exists(FileName(name))
+      case ("duplicate-archive", ujson.Str(name)) => UploadWarning.DuplicateArchive(FileName(name))
+      case ("was-deleted", ujson.Str(name))       => UploadWarning.WasDeleted(FileName(name))
+      case ("badfilename", ujson.Str(name))       => UploadWarning.BadFilename(FileName(name))
       case ("duplicate", ujson.Arr(names)) if names.forall(_.strOpt.isDefined) =>
-        UploadWarning.Duplicate(names.map(_.str).toList)
+        UploadWarning.Duplicate(names.map(n => FileName(n.str)).toList)
       case ("nochange", _) => UploadWarning.NoChange
       case _               => UploadWarning.Other(code, ujson.write(value))

@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.session
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -41,7 +42,7 @@ abstract class SessionEffectBehaviours[F[_]] extends AnyFlatSpec with Matchers:
     run(wiki.call(Edit(EditParams().title("Sandbox").text("new")))) should matchPattern {
       case EditResult.Saved(
             PageId(7L),
-            "Sandbox",
+            PageTitle("Sandbox"),
             Some(RevisionId(10L)),
             RevisionId(11L),
             _,

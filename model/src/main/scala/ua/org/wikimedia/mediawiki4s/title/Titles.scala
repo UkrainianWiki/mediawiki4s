@@ -6,8 +6,8 @@ package ua.org.wikimedia.mediawiki4s.title
   * space, the form the API answers with; nothing else is folded, and the prefix is kept as given (a
   * localised or aliased prefix is not rewritten: [[TitleCodec]] knows the wiki's names).
   *
-  * An opaque type over `String`: the compiler tells it from any other text. It compares with a title
-  * of its family only ([[FileTitle]] and [[CategoryTitle]] are titles too).
+  * An opaque type over `String`: the compiler tells it from any other text. It compares with a
+  * title of its family only ([[FileTitle]] and [[CategoryTitle]] are titles too).
   */
 opaque type PageTitle = String
 
@@ -15,6 +15,9 @@ object PageTitle:
 
   /** `title` with every underscore a space. */
   def apply(title: String): PageTitle = Titles.spaced(title)
+
+  /** The text, so that a pattern can match a title: `case PageTitle("Example page") =>`. */
+  def unapply(title: PageTitle): Some[String] = Some(title)
 
   extension (title: PageTitle)
     def value: String = title

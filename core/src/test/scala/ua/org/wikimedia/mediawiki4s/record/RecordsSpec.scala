@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{ImageInfo, Info, Revisions}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.record.Contributor.from
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class RecordsSpec extends AnyFlatSpec with Matchers:
@@ -177,7 +177,10 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
     val row = fileVersion(
       s"""{"timestamp":"2026-01-02T03:04:05Z","user":"ExampleUploader","userid":1002,"comment":"upload","size":2048,"width":640,"height":480,"sha1":"$hex","mime":"image/png","url":"https://example.org/Example.png"}"""
     )
-    ImageInfo.toRecord(Title(Namespace.File, TitleText("Example.png")), row) shouldBe FileVersionRecord(
+    ImageInfo.toRecord(
+      Title(Namespace.File, TitleText("Example.png")),
+      row
+    ) shouldBe FileVersionRecord(
       Title(Namespace.File, TitleText("Example.png")),
       Some(ts),
       Some(Contributor.Named(UserId(1002), UserName("ExampleUploader"))),
@@ -207,7 +210,9 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
 
   it should "tell an IP upload and an unregistered uploader apart" in {
     def contributor(json: String) =
-      ImageInfo.toRecord(Title(Namespace.File, TitleText("Example.png")), fileVersion(json)).contributor
+      ImageInfo
+        .toRecord(Title(Namespace.File, TitleText("Example.png")), fileVersion(json))
+        .contributor
     contributor("""{"user":"192.0.2.1","userid":0,"anon":true}""") shouldBe
       Some(Contributor.Ip("192.0.2.1"))
     contributor("""{"user":"ImportedName","userid":0}""") shouldBe
@@ -216,8 +221,12 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
   }
 
   "PageRecord" should "hold a page id, not a number" in {
-    typeCheckErrors("PageRecord(5L, Title(Namespace.Main, TitleText(\"Example\")))") should not be empty
-    typeCheckErrors("PageRecord(PageId(5), Title(Namespace.Main, TitleText(\"Example\")))") shouldBe empty
+    typeCheckErrors(
+      "PageRecord(5L, Title(Namespace.Main, TitleText(\"Example\")))"
+    ) should not be empty
+    typeCheckErrors(
+      "PageRecord(PageId(5), Title(Namespace.Main, TitleText(\"Example\")))"
+    ) shouldBe empty
   }
 
   "RevisionRecord" should "hold revision ids, not numbers" in {
@@ -330,7 +339,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)
     wiki.query.titles(Seq("Example")).prop(Revisions(Revisions.recordFields)).pages.all match
-      case Vector(Found(pageId, Namespace.Main, "Example", page, _)) =>
+      case Vector(Found(pageId, Namespace.Main, PageTitle("Example"), page, _)) =>
         Revisions.toRecord(
           page.revisions.head,
           pageId = Some(pageId)

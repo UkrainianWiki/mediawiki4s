@@ -11,7 +11,7 @@ import java.nio.file.{Files, Path}
 import java.util.Arrays
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{FileTitle, Namespace}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** What every hand-written binding file shares, so that the bindings read alike. */
@@ -465,10 +465,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Links().decode(page),
       Links(LinksParams().namespace(Namespace.Main)).decode(page),
       Templates().decode(page),
-      Templates(TemplatesParams()).decode(page),
-      Images().decode(page),
-      Images(ImagesParams()).decode(page)
+      Templates(TemplatesParams()).decode(page)
     )
+    val fileRows: Seq[Vector[FileTitle]] =
+      Seq(Images().decode(page), Images(ImagesParams()).decode(page))
     val generators: Seq[GeneratorModule] = Seq(
       Links.generator(),
       Links.generator(LinksParams()),
@@ -509,7 +509,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
         .map(_.url)
     )
     val lookups = Users(Users.editcount, UsersParams()).decodeBatch(batch)
-    (links ++ ids ++ urls).foreach(_ shouldBe empty)
+    (links ++ fileRows ++ ids ++ urls).foreach(_ shouldBe empty)
     lookups shouldBe empty
     generators.map(_.generatorParams.head).map((name, _) => name).distinct shouldBe Seq("generator")
   }

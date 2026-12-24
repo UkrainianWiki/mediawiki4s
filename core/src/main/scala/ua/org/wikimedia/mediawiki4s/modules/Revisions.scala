@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, RevisionSlot}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Sha1, Visibility}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 import BindingSupport.*
@@ -334,7 +334,7 @@ object Revisions:
           PageRevisions(
             id,
             Namespace(page("ns").num.toInt),
-            page("title").str,
+            PageTitle(page("title").str),
             fields.decodeArray(page, "revisions")
           )
         }

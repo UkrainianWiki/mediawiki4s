@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.time.{Duration, Instant}
 
 import scala.annotation.tailrec
@@ -494,8 +495,9 @@ final class Seeder(
     */
   private def awaitIndex(prefix: String): Unit =
     val pages = admin.pager(AllPages(AllPagesParams().prefix(prefix))).all.map(_.title)
-    def left(): Vector[String] =
-      val found = admin.pager(Search(prefix, Search.page)).all.map(_.title).toSet
+    def left(): Vector[PageTitle] =
+      val found =
+        admin.pager(Search(prefix, Search.page)).all.map(hit => PageTitle(hit.title)).toSet
       pages.filterNot(found)
     waited += Waited(
       SearchIndex,

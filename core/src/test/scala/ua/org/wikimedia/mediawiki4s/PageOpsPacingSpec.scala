@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.concurrent.duration.*
 import scala.util.{Failure, Success}
@@ -256,7 +257,8 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
         await(wiki.request(purge))
         Await.ready(unused(wiki), 5.seconds).value match
           case Some(Failure(e)) => withClue(e.toString)(expected(e) shouldBe true)
-          case other => other shouldBe Some(Success(EditResult.Unchanged(PageId(7L), "Sandbox")))
+          case other            =>
+            other shouldBe Some(Success(EditResult.Unchanged(PageId(7L), PageTitle("Sandbox"))))
         await(wiki.request(purge))
         await(time.slept) shouldBe Vector(s10)
         backend.assertExhausted()

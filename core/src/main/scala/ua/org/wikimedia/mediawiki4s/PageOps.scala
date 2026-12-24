@@ -14,11 +14,12 @@ import ua.org.wikimedia.mediawiki4s.model.{EditResult, UploadResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The text of a page's current revision. */
 final case class PageText(
     pageId: PageId,
-    title: String,
+    title: PageTitle,
     revId: RevisionId,
     timestamp: Instant,
     content: String
@@ -27,7 +28,7 @@ final case class PageText(
 /** A page's current revision. */
 final case class PageRevision(
     pageId: PageId,
-    title: String,
+    title: PageTitle,
     revId: RevisionId,
     timestamp: Instant
 )
@@ -100,7 +101,8 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
         case Known(_, title, _, _)    => title
       }.toSet
       inputs.foldLeft(answers) { (acc, input) =>
-        if existing(batch.titles.resolve(sent(input))) then acc.updated(input, true) else acc
+        if existing(batch.titles.resolve(PageTitle(sent(input)))) then acc.updated(input, true)
+        else acc
       }
     }
 
@@ -312,22 +314,22 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
   private val NoText =
     "the main slot of its current revision has no readable text (hidden or missing)"
 
-  private def malformed(title: String, what: String): Nothing =
+  private def malformed(title: PageTitle, what: String): Nothing =
     throw DecodeError(
       s"page \"$title\": $what",
       new NoSuchElementException(s"$what: \"$title\"")
     )
 
   /** `Bad title "{title}": {reason}`, ending with one period, or `Bad title "{title}".` */
-  private def badTitle(title: String, reason: Option[String]): String =
+  private def badTitle(title: PageTitle, reason: Option[String]): String =
     reason.map(_.trim).filter(_.nonEmpty) match
       case Some(r) =>
         val end = if r.endsWith(".") || r.endsWith("!") || r.endsWith("?") then "" else "."
         s"Bad title \"$title\": $r$end"
       case None => s"Bad title \"$title\"."
 
-  private def invalidTitle(title: String, info: String): ApiError =
-    ApiError("invalidtitle", info, data = ujson.Obj("title" -> title))
+  private def invalidTitle(title: PageTitle, info: String): ApiError =
+    ApiError("invalidtitle", info, data = ujson.Obj("title" -> title.value))
 
 object PageOps:
 

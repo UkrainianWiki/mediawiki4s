@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.query.{Fields, PropModule, QueryTestKit, Row
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.record.Contributor
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 import upickle.default.read
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
@@ -50,14 +50,14 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       wiki(backend).query.titles(Seq("File:A.jpg", "File:Missing.jpg")).prop(module).pages.all
     result should have size 2
     result(0) match
-      case Found(PageId(1001L), Namespace.File, "File:A.jpg", p, _) =>
+      case Found(PageId(1001L), Namespace.File, PageTitle("File:A.jpg"), p, _) =>
         p.imageinfo.map(_.timestamp) shouldBe Vector(
           at("2024-03-01T00:00:00Z"),
           at("2024-02-01T00:00:00Z"),
           at("2024-01-01T00:00:00Z")
         )
       case other => fail(s"not the found file: $other")
-    result(1) shouldBe Missing(Some("File:Missing.jpg"), None)
+    result(1) shouldBe Missing(Some(PageTitle("File:Missing.jpg")), None)
     backend.assertExhausted()
   }
 
@@ -90,7 +90,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       .pages
       .all
       .match
-        case Vector(Known(Namespace.File, "File:Shared.jpg", p, _)) =>
+        case Vector(Known(Namespace.File, PageTitle("File:Shared.jpg"), p, _)) =>
           p.imageinfo.map(_.user) shouldBe Vector(
             Some(UserTarget.Name(UserName("ExampleUploader")))
           )
@@ -255,9 +255,9 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       .prop(ImageInfo(ImageInfo.timestamp))
       .pages
       .all shouldBe Vector(
-      Missing(Some("Example A"), None),
-      Missing(Some("Example B"), None),
-      Missing(Some("Example C"), None)
+      Missing(Some(PageTitle("Example A")), None),
+      Missing(Some(PageTitle("Example B")), None),
+      Missing(Some(PageTitle("Example C")), None)
     )
     backend.assertExhausted()
     ImageInfo(ImageInfo.timestamp).decode(ujson.Obj("title" -> "File:A.jpg")) shouldBe empty

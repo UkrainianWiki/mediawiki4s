@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.title.FileName
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 
 /** One warning of `action=upload`: a reason the wiki did not publish the file without being told to
@@ -8,19 +9,19 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 enum UploadWarning:
 
   /** A file of this name exists. */
-  case Exists(fileName: String)
+  case Exists(fileName: FileName)
 
   /** Files with the same content exist under these names. */
-  case Duplicate(fileNames: List[String])
+  case Duplicate(fileNames: List[FileName])
 
   /** A deleted file had the same content. */
-  case DuplicateArchive(fileName: String)
+  case DuplicateArchive(fileName: FileName)
 
   /** A file of this name was deleted. */
-  case WasDeleted(fileName: String)
+  case WasDeleted(fileName: FileName)
 
   /** The name is not valid as given; the wiki would use `normalized`. */
-  case BadFilename(normalized: String)
+  case BadFilename(normalized: FileName)
 
   /** The content is that of the file's current version. */
   case NoChange
@@ -34,7 +35,7 @@ enum UploadResult:
   /** The file was published. `warnings` are those the wiki raised and that were ignored on request.
     */
   case Uploaded(
-      fileName: String,
+      fileName: FileName,
       url: Option[String],
       descriptionUrl: Option[String],
       sha1: Option[String],

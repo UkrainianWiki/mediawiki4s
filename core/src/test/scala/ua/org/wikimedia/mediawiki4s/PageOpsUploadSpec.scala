@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
+import ua.org.wikimedia.mediawiki4s.title.FileName
 import java.io.IOException
 
 import scala.collection.mutable.ListBuffer
@@ -57,10 +58,10 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
     Reply.json(s"""{"errors":[{"code":"$code","text":"$code","module":"upload"}]}""")
 
   private val six: List[UploadWarning] = List(
-    Exists("Example.png"),
-    Duplicate(List("Other.png", "Third.png")),
-    WasDeleted("Example.png"),
-    BadFilename("Example_file.png"),
+    Exists(FileName("Example.png")),
+    Duplicate(List(FileName("Other.png"), FileName("Third.png"))),
+    WasDeleted(FileName("Example.png")),
+    BadFilename(FileName("Example_file.png")),
     NoChange,
     Other("large-file", "[100,200]")
   )

@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.query.QueryTestKit
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 class PageOpsSpec extends AnyFlatSpec with Matchers:
 
@@ -48,7 +48,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
   "text" should "return the current revision's text" in {
     val (backend, wiki) = sync(text("Example")(Reply.json(one)))
     wiki.pages.text("Example") shouldBe Some(
-      PageText(PageId(101L), "Example", RevisionId(201), at, "Example text")
+      PageText(PageId(101L), PageTitle("Example"), RevisionId(201), at, "Example text")
     )
     backend.assertExhausted()
   }
@@ -149,7 +149,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
     val r = wiki.pages.texts(titles).all
     r should have size 51
     r.last.map(_.content) should matchPattern {
-      case Found(PageId(101L), Namespace.Main, "Example", "Example text", _) =>
+      case Found(PageId(101L), Namespace.Main, PageTitle("Example"), "Example text", _) =>
     }
     backend.assertExhausted()
   }
@@ -165,10 +165,10 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
     wiki.pages
       .texts(Seq("File:Shared.jpg", "Special:RecentChanges", "Bad<Title", "w:Foo"))
       .all shouldBe Vector(
-      Missing(Some("File:Shared.jpg"), None),
-      Special("Special:RecentChanges"),
-      Invalid("Bad<Title", Some("bad title")),
-      Interwiki("w:Foo", "w")
+      Missing(Some(PageTitle("File:Shared.jpg")), None),
+      Special(PageTitle("Special:RecentChanges")),
+      Invalid(PageTitle("Bad<Title"), Some("bad title")),
+      Interwiki(PageTitle("w:Foo"), "w")
     )
     backend.assertExhausted()
   }
@@ -251,7 +251,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.pages.revisionIds(EmbeddedIn("Template:Example")).all shouldBe
-      Vector(PageRevision(PageId(101L), "Example", RevisionId(201), at))
+      Vector(PageRevision(PageId(101L), PageTitle("Example"), RevisionId(201), at))
     backend.assertExhausted()
   }
 
@@ -273,7 +273,9 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.pages.text("Redirect") shouldBe
-      Some(PageText(PageId(102L), "Redirect", RevisionId(202), at, "#REDIRECT [[Example]]"))
+      Some(
+        PageText(PageId(102L), PageTitle("Redirect"), RevisionId(202), at, "#REDIRECT [[Example]]")
+      )
     backend.assertExhausted()
   }
 
@@ -302,7 +304,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.pages.text("main_Page") shouldBe Some(
-      PageText(PageId(101L), "Main Page", RevisionId(201), at, "Main text")
+      PageText(PageId(101L), PageTitle("Main Page"), RevisionId(201), at, "Main text")
     )
     backend.assertExhausted()
   }
@@ -378,8 +380,8 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.pages.revisionIds(EmbeddedIn("Template:Example")).all shouldBe Vector(
-      PageRevision(PageId(101L), "Example", RevisionId(201), at),
-      PageRevision(PageId(102L), "Second", RevisionId(202), at)
+      PageRevision(PageId(101L), PageTitle("Example"), RevisionId(201), at),
+      PageRevision(PageId(102L), PageTitle("Second"), RevisionId(202), at)
     )
     backend.assertExhausted()
   }

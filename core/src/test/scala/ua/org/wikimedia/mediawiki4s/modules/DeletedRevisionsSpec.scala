@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.model.DeletedPage
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
@@ -71,7 +71,7 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
       DeletedPage(
         None,
         Namespace.Main,
-        "Example page",
+        PageTitle("Example page"),
         Vector((7101L, None, Some("Example summary")))
       )
     )

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.model.{MoveResult, SubpageMove, SubpageMoves, TalkMove}
@@ -40,8 +42,8 @@ object Move:
 
   private def read(move: ujson.Obj): MoveResult =
     MoveResult.Moved(
-      requiredKey[String](move, "move", "from"),
-      requiredKey[String](move, "move", "to"),
+      requiredKey[PageTitle](move, "move", "from"),
+      requiredKey[PageTitle](move, "move", "to"),
       flagOf(move, "redirectcreated"),
       flagOf(move, "moveoverredirect"),
       talk(move),
@@ -55,8 +57,8 @@ object Move:
     else if move.value.contains("talkfrom") then
       Some(
         TalkMove.Moved(
-          requiredKey[String](move, "move", "talkfrom"),
-          requiredKey[String](move, "move", "talkto"),
+          requiredKey[PageTitle](move, "move", "talkfrom"),
+          requiredKey[PageTitle](move, "move", "talkto"),
           flagOf(move, "talkmoveoverredirect")
         )
       )
@@ -76,10 +78,10 @@ object Move:
         )
 
   private def subpage(page: ujson.Obj, key: String): SubpageMove =
-    val from = requiredKey[String](page, key, "from")
+    val from = requiredKey[PageTitle](page, key, "from")
     if page.value.contains("errors") then
       SubpageMove.Failed(from, Pipeline.messages(page.value.get("errors")))
-    else SubpageMove.Moved(from, requiredKey[String](page, key, "to"))
+    else SubpageMove.Moved(from, requiredKey[PageTitle](page, key, "to"))
 
 /** What `action=move` can fail with, beyond the errors every request has. Each case keeps the
   * original error as its cause.

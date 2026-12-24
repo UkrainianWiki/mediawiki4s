@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.ApiMessage
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 
@@ -19,8 +20,8 @@ enum MoveResult:
     * `SubpageMoves.NotAttempted` when the server did not try to move them.
     */
   case Moved(
-      from: String,
-      to: String,
+      from: PageTitle,
+      to: PageTitle,
       redirectCreated: Boolean,
       overRedirect: Boolean,
       talk: Option[TalkMove],
@@ -35,7 +36,7 @@ enum MoveResult:
 enum TalkMove:
 
   /** The talk page was moved; `overRedirect` says that its target existed before. */
-  case Moved(from: String, to: String, overRedirect: Boolean)
+  case Moved(from: PageTitle, to: PageTitle, overRedirect: Boolean)
 
   /** The talk page stayed where it was: the page itself was moved all the same, so the failure is
     * reported here rather than as an error of the call.
@@ -62,5 +63,5 @@ enum SubpageMoves:
 
 /** The move of one subpage. */
 enum SubpageMove:
-  case Moved(from: String, to: String)
-  case Failed(from: String, errors: List[ApiMessage])
+  case Moved(from: PageTitle, to: PageTitle)
+  case Failed(from: PageTitle, errors: List[ApiMessage])

@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.query
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import scala.util.control.NonFatal
 
 import sttp.monad.MonadError
@@ -340,7 +341,7 @@ private[mediawiki4s] final class QueryRun[F[_], R, P](
     val interwiki = query
       .flatMap(_.value.get("interwiki"))
       .fold(Vector.empty[PageResult.Interwiki])(
-        _.arr.toVector.map(e => PageResult.Interwiki(e("title").str, e("iw").str))
+        _.arr.toVector.map(e => PageResult.Interwiki(PageTitle(e("title").str), e("iw").str))
       )
     val withPages = pages.foldLeft(acc)((a, page) => addPage(a, asObj("page", page)))
     withPages.copy(

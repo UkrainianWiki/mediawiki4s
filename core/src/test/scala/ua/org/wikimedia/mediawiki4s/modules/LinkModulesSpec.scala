@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.PageLink
 import ua.org.wikimedia.mediawiki4s.query.{PageResult, PropModule}
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{File, Namespace, PageTitle}
 
 class LinkModulesSpec extends AnyFlatSpec with Matchers:
 
@@ -41,7 +41,10 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
 
   it should "decode links, and none for a page without the key" in {
     Links().decode(page("full")) shouldBe
-      Vector(PageLink(Namespace.Main, "Example one"), PageLink(Namespace.Help, "Help:Example two"))
+      Vector(
+        PageLink(Namespace.Main, PageTitle("Example one")),
+        PageLink(Namespace.Help, PageTitle("Help:Example two"))
+      )
     Links().decode(missing("full")) shouldBe empty
   }
 
@@ -93,10 +96,10 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
     Templates().decode(missing("full")) shouldBe empty
     Images().name shouldBe "images"
     Images().decode(page("full")) shouldBe
-      Vector(
-        PageLink(Namespace.File, "File:Example one.png"),
-        PageLink(Namespace.File, "File:Example two.png")
-      )
+      Vector(File("Example one.png"), File("Example two.png"))
+    Images().decode(
+      ujson.Obj("images" -> ujson.Arr(ujson.Obj("ns" -> 6, "title" -> "Файл:Приклад.jpg")))
+    ) shouldBe Vector(File("Приклад.jpg"))
     Templates.generator().generatorParams.head shouldBe "generator" -> Single("templates")
     Images.generator().generatorParams.head shouldBe "generator" -> Single("images")
     Templates().params shouldBe Vector("tllimit" -> Single("max"))
@@ -270,8 +273,8 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, backend)
     val r = wiki.query.titles(Seq("Help:Example", "Missing page")).prop(Links()).pages.all
     r.collect { case PageResult.Found(id, _, title, p, _) => (id, title, p.links) } shouldBe
-      Vector((101L, "Help:Example", Vector(PageLink(Namespace.Main, "Example one"))))
-    r should contain(PageResult.Missing(Some("Missing page"), None))
+      Vector((101L, "Help:Example", Vector(PageLink(Namespace.Main, PageTitle("Example one")))))
+    r should contain(PageResult.Missing(Some(PageTitle("Missing page")), None))
     backend.assertExhausted()
   }
 

@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 
 /** One restriction `action=protect` applied: the action (`edit`, `move`, `upload`, `create`), the
@@ -13,7 +14,7 @@ final case class AppliedProtection(action: String, level: Option[String], expiry
 enum ProtectResult:
 
   /** The page's restrictions were set: one entry per action of the request, in its order. */
-  case Protected(title: String, protections: Vector[AppliedProtection])
+  case Protected(title: PageTitle, protections: Vector[AppliedProtection])
 
   /** `config.dryRun`: what would have been sent, with the token unresolved. */
   case DryRun(request: ApiRequest)

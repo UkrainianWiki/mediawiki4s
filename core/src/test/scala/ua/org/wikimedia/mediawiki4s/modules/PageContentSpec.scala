@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The page-content actions, each a selection: `parse`, `expandtemplates` and `compare`. */
@@ -64,22 +64,34 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     r.text should include("mw-parser-output")
     (r.wikitext, r.displaytitle) shouldBe ((text, "Example page"))
     r.categories shouldBe Vector(
-      ParsedCategory("Example_category", None, hidden = false, missing = true, known = false),
       ParsedCategory(
-        "Example_hidden_category",
+        CategoryName("Example category"),
+        None,
+        hidden = false,
+        missing = true,
+        known = false
+      ),
+      ParsedCategory(
+        CategoryName("Example hidden category"),
         Some("Example"),
         hidden = true,
         missing = false,
         known = false
       ),
-      ParsedCategory("Example_known_category", None, hidden = false, missing = true, known = true)
+      ParsedCategory(
+        CategoryName("Example known category"),
+        None,
+        hidden = false,
+        missing = true,
+        known = true
+      )
     )
     r.links shouldBe Vector(
-      ParsedLink(Namespace.Main, "Example one", exists = false),
-      ParsedLink(Namespace.Main, "Example two", exists = true)
+      ParsedLink(Namespace.Main, PageTitle("Example one"), exists = false),
+      ParsedLink(Namespace.Main, PageTitle("Example two"), exists = true)
     )
     r.templates shouldBe Vector(
-      ParsedLink(Namespace.Template, "Template:Example template", exists = false)
+      ParsedLink(Namespace.Template, PageTitle("Template:Example template"), exists = false)
     )
     (r.images, r.externallinks, r.parsewarnings) shouldBe
       ((Vector.empty, Vector("https://example.org"), Vector.empty))

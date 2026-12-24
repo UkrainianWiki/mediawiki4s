@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.*
@@ -37,7 +38,7 @@ object Edit:
     edit("result").str match
       case "Success" =>
         val pageId = PageId(edit("pageid").num.toLong)
-        val title = edit("title").str
+        val title = PageTitle(edit("title").str)
         if edit.obj.get("nochange").exists(_.boolOpt.contains(true)) then
           EditResult.Unchanged(pageId, title)
         else

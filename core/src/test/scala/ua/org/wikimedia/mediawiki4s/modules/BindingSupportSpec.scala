@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.model.PageLink
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestWiki}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 import BindingSupport.{
@@ -102,7 +102,10 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       FixedRows("links", "links", LinksParams.meta, () => Vector("pllimit" -> Single("max")))
     module.params shouldBe Vector("pllimit" -> Single("max"))
     val rows = module.decode(obj("""{"links":[{"ns":0,"title":"A"},{"ns":12,"title":"Help:B"}]}"""))
-    rows shouldBe Vector(PageLink(Namespace.Main, "A"), PageLink(Namespace.Help, "Help:B"))
+    rows shouldBe Vector(
+      PageLink(Namespace.Main, PageTitle("A")),
+      PageLink(Namespace.Help, PageTitle("Help:B"))
+    )
     module.decodeSlice(
       obj("""{"links":[{"ns":0,"title":"A"},{"ns":12,"title":"Help:B"}]}""")
     ) shouldBe rows

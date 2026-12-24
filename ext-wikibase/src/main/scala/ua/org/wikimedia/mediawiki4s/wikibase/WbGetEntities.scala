@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikibase
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.WikiError
@@ -185,6 +186,6 @@ object WbGetEntities:
           case None     =>
             EntityLookup.MissingTitle(
               requiredKey[String](entity, "entities", "site"),
-              requiredKey[String](entity, "entities", "title")
+              requiredKey[PageTitle](entity, "entities", "title")
             )
     }.toVector

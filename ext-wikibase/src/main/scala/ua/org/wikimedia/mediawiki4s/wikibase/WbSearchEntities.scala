@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikibase
 
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.WikiError
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.id.PageId
@@ -66,7 +68,7 @@ object WbSearchEntities:
     val matched = objectOf(requiredKey[ujson.Value](hit, "search", "match"), "search match")
     WbSearchHit(
       id = requiredKey[String](hit, "search", "id"),
-      title = requiredKey[String](hit, "search", "title"),
+      title = requiredKey[PageTitle](hit, "search", "title"),
       pageId = optionalKey[Long](hit, "search", "pageid").filter(_ != 0L).map(PageId(_)),
       conceptUri = requiredKey[String](hit, "search", "concepturi"),
       url = requiredKey[String](hit, "search", "url"),

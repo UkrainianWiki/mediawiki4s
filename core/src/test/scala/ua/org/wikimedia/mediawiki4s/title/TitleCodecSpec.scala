@@ -59,7 +59,11 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
     ("ew:about", Title(Namespace.Project, TitleText("About")), "Example Wiki:About"),
     ("project:About", Title(Namespace.Project, TitleText("About")), "Example Wiki:About"),
     ("Lexeme:lowercase", Title(Namespace(100), TitleText("lowercase")), "Lexeme:lowercase"),
-    ("Шаблон:Foo#Section_1", Title(Namespace.Template, TitleText("Foo"), Some("Section 1")), "Шаблон:Foo"),
+    (
+      "Шаблон:Foo#Section_1",
+      Title(Namespace.Template, TitleText("Foo"), Some("Section 1")),
+      "Шаблон:Foo"
+    ),
     (":Категорія:Foo", Title(Namespace.Category, TitleText("Foo")), "Категорія:Foo"),
     ("w:foo bar", Title(Namespace.Main, TitleText("foo bar"), None, Some("w")), "w:foo bar"),
     ("W:Foo", Title(Namespace.Main, TitleText("Foo"), None, Some("w")), "w:Foo"),
@@ -116,7 +120,9 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
   it should "keep an interwiki title with an empty text, and only examine the first prefix" in {
     codec.parse("w:") shouldBe Right(Title(Namespace.Main, TitleText(""), None, Some("w")))
     codec.normalize("w:") shouldBe Right("w:")
-    codec.parse("w:Talk:foo") shouldBe Right(Title(Namespace.Main, TitleText("Talk:foo"), None, Some("w")))
+    codec.parse("w:Talk:foo") shouldBe Right(
+      Title(Namespace.Main, TitleText("Talk:foo"), None, Some("w"))
+    )
     codec.parse("Foo:w:bar") shouldBe Right(Title(Namespace.Main, TitleText("Foo:w:bar")))
     codec.parse("Talk:w:bar") shouldBe Right(Title(Namespace.Talk, TitleText("W:bar")))
     codec.parse("w:Bad<") shouldBe Left(TitleError.IllegalCharacter('<'))
@@ -125,12 +131,16 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
   it should "work on code points" in {
     val deseretSmall = new String(Character.toChars(0x10428))
     val deseretCapital = new String(Character.toChars(0x10400))
-    codec.parse(deseretSmall + "x") shouldBe Right(Title(Namespace.Main, TitleText(deseretCapital + "x")))
+    codec.parse(deseretSmall + "x") shouldBe Right(
+      Title(Namespace.Main, TitleText(deseretCapital + "x"))
+    )
     codec.parse("\u0301a") shouldBe Right(Title(Namespace.Main, TitleText("\u0301a")))
   }
 
   it should "allow 512 bytes in the Special namespace and 255 elsewhere" in {
-    codec.parse("Special:" + "a" * 300) shouldBe Right(Title(Namespace.Special, TitleText("A" + "a" * 299)))
+    codec.parse("Special:" + "a" * 300) shouldBe Right(
+      Title(Namespace.Special, TitleText("A" + "a" * 299))
+    )
     codec.parse("Special:" + "a" * 512).isRight shouldBe true
     codec.parse("Special:" + "a" * 513) shouldBe Left(TitleError.TooLong(513))
     codec.parse("Talk:" + "a" * 256) shouldBe Left(TitleError.TooLong(256))
@@ -209,7 +219,9 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
     c.parse("project:about") shouldBe Right(Title(Namespace.Project, TitleText("about")))
     c.parse("вікісловник:about").map(_.ns) shouldBe Right(Namespace.Project)
     // "w" is an interwiki prefix of the recorded site; the text is kept as written.
-    c.parse("w:Example") shouldBe Right(Title(Namespace.Main, TitleText("Example"), None, Some("w")))
+    c.parse("w:Example") shouldBe Right(
+      Title(Namespace.Main, TitleText("Example"), None, Some("w"))
+    )
     c.parse("w:example").map(_.text.value) shouldBe Right("example")
   }
 
@@ -246,7 +258,9 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "upper-case the first letter in a namespace the parts do not list" in {
-    TitleCodec(Vector.empty).parse("example") shouldBe Right(Title(Namespace.Main, TitleText("Example")))
+    TitleCodec(Vector.empty).parse("example") shouldBe Right(
+      Title(Namespace.Main, TitleText("Example"))
+    )
   }
 
   private val localised = TitleCodec(
