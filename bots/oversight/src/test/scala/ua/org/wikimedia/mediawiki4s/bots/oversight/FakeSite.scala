@@ -8,7 +8,7 @@ import java.time.Instant
 import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
-import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** A write the fake received, whatever its outcome. */
@@ -68,7 +68,7 @@ final class FakeSite(val site: Site):
   private val logs = mutable.ArrayBuffer.empty[LogRec]
   private val changes = mutable.ArrayBuffer.empty[Change]
   private val users = mutable.LinkedHashMap.empty[String, UserRec]
-  private val abuse = mutable.Map.empty[String, Vector[Long]]
+  private val abuse = mutable.Map.empty[String, Vector[AbuseLogId]]
   private val rights = mutable.Set.empty[String]
   private val readCounts = mutable.Map.empty[String, Int].withDefaultValue(0)
   private val written = mutable.ArrayBuffer.empty[FakeWrite]
@@ -244,7 +244,7 @@ final class FakeSite(val site: Site):
   def oversighters(n: Int): Unit = oversighterCount = n
 
   /** The AbuseFilter log entries (ids) of an account. */
-  def abuseEntries(name: String, ids: Long*): Unit = abuse(name) = ids.toVector
+  def abuseEntries(name: String, ids: Long*): Unit = abuse(name) = ids.toVector.map(AbuseLogId(_))
 
   // ---- inspection ----
 
@@ -476,7 +476,7 @@ final class FakeSite(val site: Site):
     def search(query: String): Vector[PageRef] =
       count("search")
       currentPages.filter(_.text.toLowerCase.contains(query.toLowerCase)).map(ref).toVector
-    def abuseLog(name: String): Vector[Long] =
+    def abuseLog(name: String): Vector[AbuseLogId] =
       count("abuseLog")
       abuse.getOrElse(name, Vector.empty)
     def bots(names: Seq[String]): Set[String] =

@@ -16,6 +16,7 @@ compare	toid	PageId
 compare	tons	Namespace
 compare	torevid	RevisionId
 compare	touserid	UserId
+query+abuselog	id	AbuseLogId
 query+allredirects	fromid	PageId
 query+globaluserinfo	id	GlobalUserId
 query+globaluserinfo	merged[].id	UserId

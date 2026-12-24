@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, PageId}
 import ua.org.wikimedia.mediawiki4s.modules.generated.{LogEventsParams, RecentChangesParams}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, UserName}
 
@@ -34,7 +34,7 @@ private[oversight] object ChangeKinds:
 private[oversight] object Links:
   def deletePage(pageId: PageId): String = s"index.php?curid=${pageId.value}&action=delete"
   def history(pageId: PageId): String = s"index.php?curid=${pageId.value}&action=history"
-  def abuseLog(id: Long): String = s"Special:AbuseLog/$id"
+  def abuseLog(id: AbuseLogId): String = s"Special:AbuseLog/${id.value}"
 
 /** The account's own pages, `User:{name}` and `User talk:{name}`, under the canonical prefixes
   * every wiki reads.

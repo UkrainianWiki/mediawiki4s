@@ -182,7 +182,6 @@ object IdKeyCheck:
     */
   val LeftOut: Vector[(String, String, String)] =
     Vector(
-      ("query+abuselog", "id", "an AbuseFilter log id, not a logging id"),
       ("wbgetentities", "id", "a Wikibase entity id, a string")
     )
 
