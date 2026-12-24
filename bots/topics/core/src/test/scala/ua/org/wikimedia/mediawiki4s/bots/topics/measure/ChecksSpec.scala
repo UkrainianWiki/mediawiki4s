@@ -78,6 +78,15 @@ class ChecksSpec extends AnyFlatSpec with Matchers:
     Checks.subjectInside(subjects, turned) should have size 4
   }
 
+  it should "be no finding when nested lines lead from the one to the other" in {
+    val subjects = walked(inside, "Biology", "Birds", "Zoology")
+    val nested = Vector(
+      ResolvedNested(inside.node("Zoology"), inside.node("Biology")),
+      ResolvedNested(inside.node("Birds"), inside.node("Zoology"))
+    )
+    Checks.subjectInside(subjects, nested) shouldBe empty
+  }
+
   "The steps" should "be the median and the most from the subjects to what they reach" in {
     // From Biology 1 and 2, from Art 1, from Zoology 1.
     Checks.steps(walked(inside, "Biology", "Art", "Zoology")) shouldBe Steps(1.0, 2)
@@ -104,13 +113,20 @@ class ChecksSpec extends AnyFlatSpec with Matchers:
   private def listed(made: MadeGraph): Vector[SplitOverlap] =
     Checks.splits(made.graph, made.all, "за")
 
+  /** `count` splits of the kind `kind` whose children share nothing. */
+  private def plain(count: Int, kind: String): Vector[Split] =
+    (1 to count).toVector.map(n => Split(s"Plain${n.toString}_за_$kind", 0, 100))
+
   "The splits" should "list those far above what is usual for their kind" in {
+    val years = (1 to 5).toVector.map(n => Split(s"Події${n.toString}_за_роком", 90, 10))
     val made = split(
-      Split("Паровози_за_країною", 50, 50),
-      Split("Міста_за_країною", 10, 90),
-      Split("Річки_за_країною", 0, 100),
-      Split("Події_за_роком", 90, 10)
+      (Vector(
+        Split("Паровози_за_країною", 50, 50),
+        Split("Міста_за_країною", 10, 90),
+        Split("Річки_за_країною", 10, 90)
+      ) ++ plain(2, "країною") ++ years)*
     )
+    // The kind's shares are 0, 0, 0.1, 0.1 and 0.5; the years' 0.9 is usual for them.
     listed(made) shouldBe Vector(
       SplitOverlap(made.node("Паровози_за_країною"), "країною", 100, 0.5, 0.1)
     )
@@ -118,13 +134,8 @@ class ChecksSpec extends AnyFlatSpec with Matchers:
 
   it should "list a share over 20% and over three times the usual only" in {
     def of(high: Int, usual: Int) =
-      listed(
-        split(
-          Split("A_за_x", high, 100 - high),
-          Split("B_за_x", usual, 100 - usual),
-          Split("C_за_x", usual, 100 - usual)
-        )
-      )
+      val others = Vector("B", "C", "D", "E").map(n => Split(s"${n}_за_x", usual, 100 - usual))
+      listed(split((Split("A_за_x", high, 100 - high) +: others)*))
     of(21, 6) should have size 1
     of(20, 0) shouldBe empty
     of(30, 10) shouldBe empty
@@ -135,10 +146,24 @@ class ChecksSpec extends AnyFlatSpec with Matchers:
     val made = split(
       Split("A_за_x", 90, 10),
       Split("B_за_x", 4, 96),
-      Split("C_за_x", 2, 98),
-      Split("D_за_x", 0, 100)
+      Split("C_за_x", 4, 96),
+      Split("D_за_x", 2, 98),
+      Split("E_за_x", 0, 100),
+      Split("F_за_x", 0, 100)
     )
     listed(made).map(_.usual) shouldBe Vector(0.03)
+  }
+
+  it should "take the usual of all splits for a kind of fewer than five" in {
+    val four = Vector(90, 80, 80, 80).zipWithIndex.map { (both, at) =>
+      Split(s"R${at.toString}_за_рідким", both, 100 - both)
+    }
+    // Of the nine shares, five of 0 and the four, the middle one is 0.
+    listed(split((four ++ plain(5, "країною"))*)).map(s => (s.share, s.usual)) shouldBe
+      Vector((0.9, 0.0), (0.8, 0.0), (0.8, 0.0), (0.8, 0.0))
+    // With a fifth of its kind, 0.8 is usual for it.
+    val five = four :+ Split("R5_за_рідким", 80, 20)
+    listed(split((five ++ plain(5, "країною"))*)) shouldBe empty
   }
 
   it should "pass over a small split, one with one child, and a word that is only a part" in {

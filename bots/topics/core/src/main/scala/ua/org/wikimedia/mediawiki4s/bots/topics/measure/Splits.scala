@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNod
   * @param share
   *   those that lie directly in two or more of the children, over `articles`
   * @param usual
-  *   the median share of the splits of its kind
+  *   the median share of the splits of its kind, or of all splits when its kind has fewer than five
   */
 final case class SplitOverlap(
     category: CategoryNode,
@@ -33,6 +33,9 @@ private[measure] object Splits:
 
   /** ... and over this part. */
   private val LeastShare = 0.2
+
+  /** A kind with fewer splits has no usual share of its own. */
+  private val FewestOfKind = 5
 
   private final case class Split(category: CategoryNode, kind: String, articles: Int, share: Double)
 
@@ -86,9 +89,12 @@ private[measure] object Splits:
       .filter(_.articles >= FewestArticles)
       .toVector
 
-    val usual = splits.groupMap(_.kind)(_.share).map { (kind, shares) =>
+    def median(shares: Vector[Double]): Double =
       val sorted = shares.sorted
-      kind -> Median.of(sorted.size, sorted(_))
+      Median.of(sorted.size, sorted(_))
+    lazy val ofAll = median(splits.map(_.share))
+    val usual = splits.groupMap(_.kind)(_.share).map { (kind, shares) =>
+      kind -> (if shares.sizeIs < FewestOfKind then ofAll else median(shares))
     }
     splits
       .filter(split => split.share > LeastShare && split.share > TimesUsual * usual(split.kind))

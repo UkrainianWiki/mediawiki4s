@@ -1,0 +1,208 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.measure
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, Percent}
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, Rule}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
+
+class VerdictSpec extends AnyFlatSpec with Matchers:
+
+  private def rule(direction: Direction): Entry =
+    Entry.OfRule(Rule("made-up", direction, "made up", Vector.empty, ""))
+
+  private val follow = rule(Direction.Follow)
+  private val stop = rule(Direction.Stop)
+
+  private val Physics = CategoryNode(1)
+  private val Mathematics = CategoryNode(2)
+
+  private val topics = Vector("Physics", "Mathematics", "Biology", "Music").zipWithIndex.map {
+    (title, at) =>
+      TopicScore(CategoryNode(at + 1), title, false, 10, 20, Some(Voted(0.8, 0.5, 0.6, 0.9)))
+  }
+
+  private def pair(share: Double) = PairOverlap(Physics, Mathematics, 1, share, 0.01)
+
+  private def overlap(ofAll: Double, share: Double) =
+    OverlapResult(0.85, ofAll, share, Vector(pair(share)))
+
+  private val before = Scores(
+    settled = 0.7,
+    contested = 0.01,
+    reachCertain = Reach(0.10, Some(0.50)),
+    reachPossible = Reach(0.90, Some(0.95)),
+    overlapCertain = overlap(0.04, 0.005),
+    overlapPossible = overlap(0.80, 0.60),
+    loops = Vector(Vector("Awards", "Orders", "Prizes")),
+    inside = Vector(Inside("Birds", "Biology")),
+    leaks = 3,
+    perTopic = topics
+  )
+
+  /** `scores` with the vote's numbers of each topic changed by `change`, given its place. */
+  private def voted(scores: Scores)(change: (Voted, Int) => Voted): Scores =
+    scores.copy(perTopic = scores.perTopic.zipWithIndex.map { (topic, at) =>
+      topic.copy(voted = topic.voted.map(change(_, at)))
+    })
+
+  private def risen(by: Double): Scores = before.copy(reachCertain = Reach(0.10, Some(0.50 + by)))
+
+  private val better = risen(0.02)
+
+  private def refusal(after: Scores): String = Verdict.of(follow, before, after) match
+    case Verdict.Refuse(why) => why
+    case other               => fail(s"not refused: ${other.toString}")
+
+  private def left(verdict: Verdict): String = verdict match
+    case Verdict.LeaveOut(why) => why
+    case other                 => fail(s"not left out: ${other.toString}")
+
+  private def rejection(verdict: Verdict): String = verdict match
+    case Verdict.Reject(why) => why
+    case other               => fail(s"not rejected: ${other.toString}")
+
+  private def acceptance(verdict: Verdict): Option[String] = verdict match
+    case Verdict.Accept(_, note) => note
+    case other                   => fail(s"not accepted: ${other.toString}")
+
+  "A follow entry" should "be refused when it adds a loop, which is named" in {
+    refusal(better.copy(loops = before.loops :+ Vector("Optics", "Vision"))) should
+      include("Optics, Vision")
+    // A loop that takes in another category is a new one.
+    refusal(better.copy(loops = Vector(Vector("Awards", "Medals", "Orders", "Prizes")))) should
+      include("Awards, Medals, Orders, Prizes")
+  }
+
+  it should "not be refused for a loop that was there, or for a part of it" in {
+    acceptance(Verdict.of(follow, before, better)) shouldBe None
+    acceptance(
+      Verdict.of(follow, before, better.copy(loops = Vector(Vector("Awards", "Orders"))))
+    ) shouldBe None
+  }
+
+  it should "be refused when it puts a subject inside another" in {
+    refusal(better.copy(inside = before.inside :+ Inside("Music", "Physics"))) should
+      include("Music lies inside Physics")
+  }
+
+  it should "be refused when a pair goes above its ceiling, or further above it by over a point" in {
+    def sharing(share: Double) = better.copy(overlapCertain = overlap(0.04, share))
+    refusal(sharing(0.012)) should include("Physics and Mathematics")
+    acceptance(Verdict.of(follow, before, sharing(0.009))) shouldBe None
+    val above = before.copy(overlapCertain = overlap(0.04, 0.10))
+    Verdict.of(follow, above, sharing(0.108)) shouldBe a[Verdict.Accept]
+    Verdict.of(follow, above, sharing(0.112)) shouldBe a[Verdict.Refuse]
+  }
+
+  it should "be accepted when certain reach rises, from the root or from a main subject" in {
+    acceptance(Verdict.of(follow, before, risen(0.0002))) shouldBe None
+    val root = before.copy(reachCertain = Reach(0.1002, Some(0.50)))
+    acceptance(Verdict.of(follow, before, root)) shouldBe None
+    left(Verdict.of(follow, before, risen(0.00005))) should include("does not rise")
+  }
+
+  it should "be left out when right falls, over the topics and not in one alone" in {
+    left(Verdict.of(follow, before, voted(better)((v, _) => v.copy(right = v.right - 0.01)))) should
+      include("right falls")
+    val mixed = voted(better) { (v, at) =>
+      v.copy(right = v.right + (if at == 0 then -0.03 else 0.01))
+    }
+    acceptance(Verdict.of(follow, before, mixed)) shouldBe None
+  }
+
+  it should "be rejected when certain reach falls, or the score does" in {
+    rejection(Verdict.of(follow, before, risen(-0.02))) should include("certain reach falls")
+    val worse = voted(better)((v, _) => v.copy(score = v.score - 0.01))
+    rejection(Verdict.of(follow, before, worse)) should include("the score falls")
+  }
+
+  /** The score changed by `even` for the first and the third topic, by `odd` for the others. */
+  private def halves(scores: Scores, even: Double, odd: Double): Scores =
+    voted(scores)((v, at) => v.copy(score = v.score + (if at % 2 == 0 then even else odd)))
+
+  it should "be left out when it helps one half of the topics and harms the other" in {
+    left(Verdict.of(follow, before, halves(better, 0.02, -0.003))) should include("one half")
+    left(Verdict.of(follow, before, halves(better, -0.003, 0.02))) should include("one half")
+    acceptance(Verdict.of(follow, before, halves(better, 0.02, -0.0015))) shouldBe None
+    acceptance(Verdict.of(follow, before, halves(better, 0.02, 0.003))) shouldBe None
+  }
+
+  it should "be left out with its numbers when nothing changes" in {
+    val why = left(Verdict.of(follow, before, before))
+    why should include("certain reach from the root 10.00% (0.00)")
+    why should include("score 0.600 (0.0000, 0.0000 to 0.0000)")
+  }
+
+  it should "rest on reach and overlap without a vote, and say so" in {
+    val unvoted = before.copy(perTopic = topics.map(_.copy(voted = None)))
+    acceptance(
+      Verdict.of(follow, unvoted, unvoted.copy(reachCertain = better.reachCertain))
+    ) shouldBe Some("there is no vote: this rests on reach and overlap alone")
+  }
+
+  /** Possible overlap 10 points lower, and reach by `root` and `subjects`. */
+  private def cut(root: Double, subjects: Double): Scores = before.copy(
+    reachPossible = Reach(0.90 - root, Some(0.95 - subjects)),
+    overlapPossible = overlap(0.70, 0.50)
+  )
+
+  "A stop entry" should "be accepted when overlap falls and reach loses less than a tenth of it" in {
+    acceptance(Verdict.of(stop, before, cut(0.009, 0.009))) shouldBe None
+    left(Verdict.of(stop, before, cut(0.011, 0.0))) should include("reach loses")
+    left(Verdict.of(stop, before, cut(0.0, 0.011))) should include("reach loses")
+  }
+
+  it should "be accepted when only the share of the articles that subjects hold rises" in {
+    val after = cut(0.0, 0.0)
+    val shrunk = after.copy(overlapPossible = after.overlapPossible.copy(shareInTwo = 0.93))
+    acceptance(Verdict.of(stop, before, shrunk)) shouldBe None
+  }
+
+  it should "be left out when the articles that belong are lost, by a tenth of it or more" in {
+    def losing(by: Double) = voted(cut(0.0, 0.0))((v, _) => v.copy(kept = v.kept - by))
+    acceptance(Verdict.of(stop, before, losing(0.009))) shouldBe None
+    left(Verdict.of(stop, before, losing(0.011))) should include("kept loses")
+  }
+
+  it should "be left out when overlap does not fall, and rejected when it rises" in {
+    left(Verdict.of(stop, before, before)) should include("does not fall")
+    val slight = before.copy(overlapPossible = overlap(0.79995, 0.60))
+    left(Verdict.of(stop, before, slight)) should include("does not fall")
+    val risen = before.copy(overlapPossible = overlap(0.81, 0.61))
+    rejection(Verdict.of(stop, before, risen)) should include("possible overlap rises")
+  }
+
+  it should "be rejected when the score falls, and left out when it helps one half only" in {
+    val worse = voted(cut(0.0, 0.0))((v, _) => v.copy(score = v.score - 0.01))
+    rejection(Verdict.of(stop, before, worse)) should include("the score falls")
+    left(Verdict.of(stop, before, halves(cut(0.0, 0.0), 0.02, -0.003))) should include("one half")
+  }
+
+  "A lock and a link" should "be judged by what they do" in {
+    val lock = Entry.OfMark(Mark.Lock("Vague", "made up"))
+    acceptance(Verdict.of(lock, before, cut(0.0, 0.0))) shouldBe None
+    def link(direction: Direction) =
+      Entry.OfMark(Mark.Link(direction, "Physics", "Optics", "made up"))
+    acceptance(Verdict.of(link(Direction.Stop), before, cut(0.0, 0.0))) shouldBe None
+    left(Verdict.of(link(Direction.Follow), before, cut(0.0, 0.0))) should include("certain reach")
+    acceptance(Verdict.of(link(Direction.Follow), before, better)) shouldBe None
+  }
+
+  "A share or a nested line" should "have no verdict, but the pairs it brings under a ceiling" in {
+    val share = Mark.Share("Physics", "Mathematics", Percent.parse("70%").get, "made up")
+    val declared = before.copy(overlapPossible =
+      OverlapResult(0.85, 0.80, 0.60, Vector(pair(0.60).copy(ceiling = 0.7)))
+    )
+    Verdict.of(Entry.OfMark(share), before, declared) match
+      case Verdict.Unjudged(what) =>
+        what should include("possible overlap: Physics and Mathematics")
+        what should not include "certain overlap"
+      case other => fail(other.toString)
+    val nested = Mark.Nested("Mathematics", "Physics", "made up")
+    val inside = before.copy(overlapPossible = OverlapResult(0.0, 0.0, 0.0, Vector.empty))
+    Verdict.of(Entry.OfMark(nested), before, inside).why should include("Physics and Mathematics")
+    val avoid = Entry.OfMark(Mark.Avoid("P47", "made up"))
+    Verdict.of(avoid, before, before) shouldBe
+      Verdict.Unjudged("no pair of subjects comes under its ceiling")
+  }

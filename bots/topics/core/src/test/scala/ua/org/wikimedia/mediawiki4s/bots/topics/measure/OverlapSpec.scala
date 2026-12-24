@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.topics.LinkSet
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Percent, ResolvedNested, ResolvedShare}
 
 class OverlapSpec extends AnyFlatSpec with Matchers:
@@ -21,8 +22,8 @@ class OverlapSpec extends AnyFlatSpec with Matchers:
   )
   private val walks = Walks(made.graph)
 
-  private def subjects(titles: String*): Vector[Walked] =
-    made.nodes(titles*).map(walks.walk(_, made.all))
+  private def subjects(titles: String*): Vector[Held] =
+    made.nodes(titles*).map(node => Held(node, walks.articles(node, made.all)))
 
   private def node(title: String) = made.node(title)
 
@@ -61,6 +62,17 @@ class OverlapSpec extends AnyFlatSpec with Matchers:
     found.shareInTwo shouldBe 1.0 / 12
   }
 
+  it should "leave out a pair that two nested lines put inside each other" in {
+    // Birds lie in Animals, and Animals in Biology.
+    val nested = Vector(
+      ResolvedNested(node("Birds"), node("Animals")),
+      ResolvedNested(node("Animals"), node("Biology"))
+    )
+    val found = Overlap.of(subjects("Biology", "Birds", "Animals"), Vector.empty, nested)
+    found.pairs shouldBe empty
+    found.shareInTwo shouldBe 0.0
+  }
+
   it should "count an article that a third subject holds beside a nested pair" in {
     val nested = Vector(ResolvedNested(node("Birds"), node("Biology")))
     val found = Overlap.of(subjects("Biology", "Birds", "Animals"), Vector.empty, nested)
@@ -79,5 +91,19 @@ class OverlapSpec extends AnyFlatSpec with Matchers:
     )
     found.pairs.filter(_.b == node("Empty")).map(_.share) shouldBe Vector.fill(4)(0.0)
     val none = Overlap.of(subjects("Empty"), Vector.empty, Vector.empty)
-    (none.shareInTwo, none.meanPair, none.pairs) shouldBe ((0.0, 0.0, Vector.empty))
+    none shouldBe OverlapResult(0.0, 0.0, 0.0, Vector.empty)
+  }
+
+  it should "count the articles in two of all too, which a cut link does not raise" in {
+    def of(links: LinkSet) =
+      Overlap.of(
+        made.nodes("Physics", "Chemistry", "Biology").map(n => Held(n, walks.articles(n, links))),
+        Vector.empty,
+        Vector.empty
+      )
+    val whole = of(made.all)
+    (whole.shareInTwo, whole.ofAll) shouldBe ((1.0 / 12, 1.0 / 12))
+    // Without the birds the one shared article is one of nine held, and still one of twelve.
+    val cut = of(made.allBut("Biology" -> "Birds"))
+    (cut.shareInTwo, cut.ofAll) shouldBe ((1.0 / 9, 1.0 / 12))
   }

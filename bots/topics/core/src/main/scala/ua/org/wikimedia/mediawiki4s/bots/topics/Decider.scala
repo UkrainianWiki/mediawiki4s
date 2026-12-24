@@ -21,7 +21,11 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
   * once for each topic; only a rule that joins `?topic` to the link is run again for each. A
   * decider made by [[withEntry]] or [[without]] shares the runs. Several threads may ask at once.
   */
-final class Decider private[topics] (facts: Facts, rulebook: Rulebook, selected: Selections):
+final class Decider private[topics] (
+    private[topics] val facts: Facts,
+    rulebook: Rulebook,
+    selected: Selections
+):
 
   def this(facts: Facts, book: Rulebook) = this(facts, book, Selections.of(facts))
 

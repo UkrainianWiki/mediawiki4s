@@ -7,8 +7,8 @@ import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ArticleNode
 
-/** Some of the articles of one graph, a bit for each article. Nothing changes it: `&` and `|` give
-  * new sets. Two sets are equal when they are of as many articles and hold the same ones.
+/** Some of the articles of one graph, a bit for each article. Nothing changes it: `&`, `|` and `-`
+  * give new sets. Two sets are equal when they are of as many articles and hold the same ones.
   *
   * @param articles
   *   how many articles the graph has
@@ -30,6 +30,9 @@ final class ArticleSet private (val articles: Int, words: Array[Long]):
 
   /** The articles in either. */
   def |(other: ArticleSet): ArticleSet = joined(other)(_ | _)
+
+  /** The articles that `other` does not hold. */
+  def -(other: ArticleSet): ArticleSet = joined(other)(_ & ~_)
 
   /** How many articles both hold. */
   def shared(other: ArticleSet): Int =

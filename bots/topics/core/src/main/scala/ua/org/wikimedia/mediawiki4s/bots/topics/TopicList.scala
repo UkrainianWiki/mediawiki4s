@@ -67,7 +67,9 @@ final case class Placed(
   *   the followed links from the categories reached; so also [[linksStopped]] and
   *   [[linksUndecided]]
   * @param settling
-  *   what [[settle]] gives; two summaries are compared without it
+  *   what [[settle]] gives; two summaries are compared without it. It holds the arrays of the whole
+  *   list, also once it is worked out, so whoever wants only numbers copies them and lets the
+  *   summary go
   */
 final case class TopicSummary(
     certain: Int,

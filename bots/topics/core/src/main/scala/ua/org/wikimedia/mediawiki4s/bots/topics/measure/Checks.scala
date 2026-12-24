@@ -18,18 +18,19 @@ object Checks:
     Loops(graph, over)
 
   /** The pairs of `subjects`, an outer and an inner one, where a way leads from the outer to the
-    * inner, but those that `nested` declares, in the subjects' order.
+    * inner, but those that `nested` declares, by one line or by several in a row, in the subjects'
+    * order.
     */
   def subjectInside(
       subjects: Vector[Walked],
       nested: Vector[ResolvedNested]
   ): Vector[(CategoryNode, CategoryNode)] =
-    val declared = nested.map(n => (n.outer, n.inner)).toSet
+    val declared = Nested(nested)
     for
       outer <- subjects
       inner <- subjects
       if outer.start != inner.start && outer.reaches(inner.start)
-      if !declared((outer.start, inner.start))
+      if !declared(inner.start, outer.start)
     yield (outer.start, inner.start)
 
   /** The splits by `word` whose children share far more articles than is usual for their kind
