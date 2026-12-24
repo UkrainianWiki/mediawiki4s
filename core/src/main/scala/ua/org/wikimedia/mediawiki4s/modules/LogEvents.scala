@@ -65,9 +65,9 @@ object LogEvents:
     required[String]("logtype", Gate.anyOf("type"), "type") ++
       required[String]("action", Gate.anyOf("type"))
 
-  /** `leprop=user`: the performer, read from the flags `ApiQueryLogEvents::extractRowInfo` sets (`anon` for no
-    * account, `temp` for a temporary one; [[BindingSupport.actorByFlags]]); `None` when it is
-    * hidden from this reader.
+  /** `leprop=user`: the performer, read from the flags `ApiQueryLogEvents::extractRowInfo` sets
+    * (`anon` for no account, `temp` for a temporary one; [[BindingSupport.actorByFlags]]); `None`
+    * when it is hidden from this reader.
     */
   val user: Fields["user" *: EmptyTuple, Option[UserTarget.Actor] *: EmptyTuple] =
     actorByFlags("user", Gate.anyOf("user"))

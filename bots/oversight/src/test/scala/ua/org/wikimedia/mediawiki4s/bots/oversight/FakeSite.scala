@@ -434,7 +434,10 @@ final class FakeSite(val site: Site):
               val h = c.revId
                 .flatMap(id => (live ++ archive).find(_.revId == id))
                 .fold(Hidden.Visible)(_.hidden)
-              c.copy(user = c.user.filter(_ => sees(h) || !h.user), comment = commentOf(h, c.comment))
+              c.copy(
+                user = c.user.filter(_ => sees(h) || !h.user),
+                comment = commentOf(h, c.comment)
+              )
         }
       rows.grouped(batch).foldLeft(zero)(step)
     def history(pageId: PageId, since: Instant): Vector[Rev] =
@@ -517,7 +520,9 @@ final class FakeSite(val site: Site):
           u.stopped = true
           if hideName then
             val hide = (h: Hidden) => h.copy(user = true, suppressed = true)
-            (live ++ archive).filter(r => UserName(r.user) == name).foreach(r => r.hidden = hide(r.hidden))
+            (live ++ archive)
+              .filter(r => UserName(r.user) == name)
+              .foreach(r => r.hidden = hide(r.hidden))
             logs.filter(l => UserName(l.user) == name).foreach(l => l.hidden = hide(l.hidden))
           val action = if reblock then "reblock" else "block"
           log(

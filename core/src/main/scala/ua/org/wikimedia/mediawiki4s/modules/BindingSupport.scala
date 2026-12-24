@@ -314,8 +314,8 @@ private[mediawiki4s] object BindingSupport:
       case Some(_)                 => Some(requiredKey[A](obj, where, key))
 
   /** The user of a revision, an upload, a log entry or a recent change, read from the server's
-    * flags (`user`, `anon`, `temp`): `None` without a `user` (hidden from this reader, or not sent);
-    * with `temp` a [[UserTarget.Temp]]; with `anon` (no account: `ApiQueryRevisionsBase`,
+    * flags (`user`, `anon`, `temp`): `None` without a `user` (hidden from this reader, or not
+    * sent); with `temp` a [[UserTarget.Temp]]; with `anon` (no account: `ApiQueryRevisionsBase`,
     * `ApiQueryImageInfo`, `ApiQueryLogEvents`, and for recent changes `VocabFields::userType`) a
     * [[UserTarget.Interwiki]] when the name holds `>` (`ExternalUserNames::isExternal`, an imported
     * author), else a [[UserTarget.Ip]]; otherwise a [[UserTarget.Name]]. A slice reads it when any

@@ -305,10 +305,17 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     (r.fromuser, r.fromuserid, r.touser, r.touserid) shouldBe
       ((Some(UserTarget.Ip("192.0.2.1")), None, None, None))
     val named = Compare.user.decode(
-      ujson.read("""{"fromuser":"imported>Example","fromuserid":0,"touser":"ExampleUser","touserid":1001}""").obj
+      ujson
+        .read(
+          """{"fromuser":"imported>Example","fromuserid":0,"touser":"ExampleUser","touserid":1001}"""
+        )
+        .obj
     )
     (named.fromuser, named.touser) shouldBe
-      (Some(UserTarget.Interwiki("imported>Example")), Some(UserTarget.Name(UserName("ExampleUser"))))
+      (
+        Some(UserTarget.Interwiki("imported>Example")),
+        Some(UserTarget.Name(UserName("ExampleUser")))
+      )
     (r.fromcomment, r.fromparsedcomment, r.tocomment, r.toparsedcomment) shouldBe
       ((Some("Example edit"), Some("Example edit"), None, None))
     val neighbours: (Option[RevisionId], Option[RevisionId]) = (r.prev, r.next)

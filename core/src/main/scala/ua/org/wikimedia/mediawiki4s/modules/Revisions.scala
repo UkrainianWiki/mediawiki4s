@@ -10,10 +10,10 @@ import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, RevisionSlot}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Sha1, Visibility}
-import ua.org.wikimedia.mediawiki4s.user.UserTarget
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
-import BindingSupport.{SelectedRows, actorByFlags, mainSlot, objectOf, propParameter, sized}
+import BindingSupport.*
 
 /** The parameters of `prop=revisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Revisions
@@ -144,11 +144,10 @@ object Revisions:
   /** What a [[RevisionRecord]] needs, without the content; convert a row with [[toRecord]]. */
   val recordFields: Fields[
     "revid" *: "parentid" *: "timestamp" *: "user" *: "userid" *: "unregistered" *: "userhidden" *:
-      "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *:
-      "minor" *: EmptyTuple,
+      "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *: "minor" *: EmptyTuple,
     RevisionId *: Option[RevisionId] *: Instant *: Option[UserTarget.Actor] *: Option[UserId] *:
-      Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *:
-      Boolean *: Boolean *: EmptyTuple
+      Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *: Boolean *:
+      Boolean *: EmptyTuple
   ] =
     ids ++ timestamp ++ user ++ userid ++ unregistered ++ userhidden ++ comment ++
       commenthidden ++ size ++ sha1 ++ sha1hidden ++ flags
@@ -156,11 +155,11 @@ object Revisions:
   /** [[recordFields]] with the main slot's content; convert a row with [[toRecordWithContent]]. */
   val recordFieldsWithContent: Fields[
     "revid" *: "parentid" *: "timestamp" *: "user" *: "userid" *: "unregistered" *: "userhidden" *:
-      "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *:
-      "minor" *: "content" *: "slots" *: EmptyTuple,
+      "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *: "minor" *: "content" *:
+      "slots" *: EmptyTuple,
     RevisionId *: Option[RevisionId] *: Instant *: Option[UserTarget.Actor] *: Option[UserId] *:
-      Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *:
-      Boolean *: Boolean *: Option[String] *: Map[String, RevisionSlot] *: EmptyTuple
+      Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *: Boolean *:
+      Boolean *: Option[String] *: Map[String, RevisionSlot] *: EmptyTuple
   ] =
     recordFields ++ content ++ slots
 

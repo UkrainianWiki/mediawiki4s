@@ -235,9 +235,9 @@ object ImageInfo:
       "commenthidden" *: "bytes" *: "width" *: "height" *: "sha1" *: "mime" *: "url" *:
       "descriptionurl" *: "descriptionshorturl" *: "archivename" *: "filehidden" *: EmptyTuple,
     Option[Instant] *: Option[UserTarget.Actor] *: Option[UserId] *: Boolean *: Boolean *:
-      Option[String] *: Boolean *: Option[Long] *: Option[Int] *: Option[Int] *:
+      Option[String] *: Boolean *: Option[Long] *: Option[Int] *: Option[Int] *: Option[String] *:
       Option[String] *: Option[String] *: Option[String] *: Option[String] *: Option[String] *:
-      Option[String] *: Boolean *: EmptyTuple
+      Boolean *: EmptyTuple
   ] =
     timestamp ++ user ++ userid ++ unregistered ++ userhidden ++ comment ++
       commenthidden ++ size ++ sha1 ++ mime ++ url ++ archivename ++ filehidden

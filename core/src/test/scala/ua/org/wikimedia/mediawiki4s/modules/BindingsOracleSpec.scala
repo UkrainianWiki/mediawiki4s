@@ -234,7 +234,10 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       (AllUsers.active(Users.identity).request, "allusers"),
       (AllUsers().request.continued(c("aufrom")), "allusers"),
       (UserContribs.byUser(UserName("ExampleUser"), allContribFields).request, "usercontribs"),
-      (UserContribs.byUser(UserName("ExampleUser")).request.continued(c("uccontinue")), "usercontribs")
+      (
+        UserContribs.byUser(UserName("ExampleUser")).request.continued(c("uccontinue")),
+        "usercontribs"
+      )
     ).foreach((r, name) => check(r, "query", name) shouldBe empty)
 
     val everyAllPages = AllPagesParams()

@@ -5,9 +5,9 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.PageRevisions
 import ua.org.wikimedia.mediawiki4s.query.{Fields, GeneratorModule, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 import BindingSupport.*
-import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The parameters of `list=allrevisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Allrevisions

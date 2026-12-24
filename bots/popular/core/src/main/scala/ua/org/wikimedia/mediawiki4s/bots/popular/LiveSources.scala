@@ -90,7 +90,9 @@ object LiveSources:
     val limits =
       if reading.highLimits then "500 titles and 5,000 rows a request"
       else "50 titles and 500 rows a request"
-    reading.user.fold(s"reading anonymously: $limits")(user => s"reading as ${user.user.wire}: $limits")
+    reading.user.fold(s"reading anonymously: $limits")(user =>
+      s"reading as ${user.user.wire}: $limits"
+    )
 
   /** The wiki's pages; its redirects from the newest database dump and the recent changes since
     * (else the wiki's API), kept with their articles under the cache for a day.

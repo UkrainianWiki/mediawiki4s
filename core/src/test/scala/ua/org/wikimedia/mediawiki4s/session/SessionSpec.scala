@@ -123,7 +123,9 @@ class SessionSpec extends AnyFlatSpec with Matchers:
   it should "fail when the wiki reports another user than the one logged in" in {
     val steps = TestSession.login()
     val other =
-      TestSession.userInfoJson(TestSession.user.copy(id = Some(UserId(2)), user = UserTarget.Name(UserName("ExampleUser"))))
+      TestSession.userInfoJson(
+        TestSession.user.copy(id = Some(UserId(2)), user = UserTarget.Name(UserName("ExampleUser")))
+      )
     val w = wiki(steps(0), steps(1), userInfoStep(Reply.json(other)))
     val e = intercept[LoginFailed](w.wiki.session.login(TestSession.credentials))
     (e.result, e.reason) shouldBe ("NoSession", Some("the wiki reports ExampleUser"))

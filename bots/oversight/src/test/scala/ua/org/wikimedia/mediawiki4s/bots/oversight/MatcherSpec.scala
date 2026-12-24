@@ -115,7 +115,9 @@ class MatcherSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse no strings and a blank one without quoting them" in {
     val none =
-      intercept[IllegalArgumentException](Sensitive(Nil, UserName("ExampleVandal"), NameLevel.Metadata))
+      intercept[IllegalArgumentException](
+        Sensitive(Nil, UserName("ExampleVandal"), NameLevel.Metadata)
+      )
     none.getMessage should not include "ExampleVandal"
     val blank = intercept[IllegalArgumentException](
       Sensitive(Seq("1 Example Street", " \u200B "), UserName("ExampleVandal"), NameLevel.Metadata)

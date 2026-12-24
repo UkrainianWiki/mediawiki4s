@@ -43,10 +43,18 @@ private[oversight] final class NearMissReader(
 
   private def archived(r: ArchivedRev): Unit =
     seen.note(s"archive:${r.revId.value}", text, r.content)
-    seen.note(s"archive-meta:${r.revId.value}", meta, r.comment.toVector ++ r.user.map(_.wire) :+ r.title)
+    seen.note(
+      s"archive-meta:${r.revId.value}",
+      meta,
+      r.comment.toVector ++ r.user.map(_.wire) :+ r.title
+    )
 
   private def log(l: Log): Unit =
-    seen.note(s"log:${l.logId.value}", meta, l.comment.toVector ++ l.title ++ l.user.map(_.wire) ++ l.params)
+    seen.note(
+      s"log:${l.logId.value}",
+      meta,
+      l.comment.toVector ++ l.title ++ l.user.map(_.wire) ++ l.params
+    )
 
   private def change(c: Change): Unit =
     val key =

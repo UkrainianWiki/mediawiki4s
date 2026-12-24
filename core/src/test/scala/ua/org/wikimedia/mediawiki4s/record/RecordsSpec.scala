@@ -57,7 +57,12 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep the name of a temporary account the source reports as unregistered" in {
-    from(Some(UserTarget.Temp(UserName("~2025-1"))), None, unregistered = true, hidden = false) shouldBe
+    from(
+      Some(UserTarget.Temp(UserName("~2025-1"))),
+      None,
+      unregistered = true,
+      hidden = false
+    ) shouldBe
       Some(Contributor.Unregistered("~2025-1"))
   }
 

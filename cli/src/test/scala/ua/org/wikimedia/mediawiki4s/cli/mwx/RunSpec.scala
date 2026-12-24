@@ -1077,7 +1077,9 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   /** The one request of an OAuth 2 login: the identity, answering `account`. */
   private def bearerLogin(account: String): Step =
     Step.api("action" -> "query", "meta" -> "userinfo", "uiprop" -> "groups|rights|ratelimits")(
-      Reply.json(TestSession.userInfoJson(TestSession.user.copy(user = UserTarget.Name(UserName(account)))))
+      Reply.json(
+        TestSession.userInfoJson(TestSession.user.copy(user = UserTarget.Name(UserName(account))))
+      )
     )
 
   private val withBearer = anonymous + ("MEDIAWIKI4S_OAUTH2_TOKEN" -> "example-access-t0ken")

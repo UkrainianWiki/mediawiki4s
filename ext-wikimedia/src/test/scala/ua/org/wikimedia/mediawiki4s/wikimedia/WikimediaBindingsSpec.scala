@@ -180,7 +180,8 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     val w = wiki(backend)
     w.call(GlobalUserInfo.byName(UserName("ExampleUser"))).map(u => (u.id, u.home)) shouldBe
       Some((GlobalUserId(1001), Some("examplewiki")))
-    val call = GlobalUserInfo.byName(UserName("ExampleUser"),
+    val call = GlobalUserInfo.byName(
+      UserName("ExampleUser"),
       GlobalUserInfo.identity ++ GlobalUserInfo.merged ++ GlobalUserInfo.editcount
     )
     w.call(call).map(u => (u.merged, u.editcount)) shouldBe Some((Vector.empty, 3L))
@@ -191,7 +192,8 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     val backend = ScriptedBackend.sync(
       gui("guiprop" -> "editcount|merged")(Reply.json(unrecognized.format("globaluserinfo")))
     )
-    val call = GlobalUserInfo.byName(UserName("ExampleUser"),
+    val call = GlobalUserInfo.byName(
+      UserName("ExampleUser"),
       GlobalUserInfo.identity ++ GlobalUserInfo.merged ++ GlobalUserInfo.editcount
     )
     the[ModuleUnavailable] thrownBy wiki(backend).call(call) shouldBe
@@ -613,7 +615,10 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         )
       )
     val number = ids("""{"id":6,"filter_id":12}""")
-    wiki(number).pager(AbuseLog.byUser(UserName("ExampleVandal"), AbuseLog.ids)).all.map(_.filterId) shouldBe
+    wiki(number)
+      .pager(AbuseLog.byUser(UserName("ExampleVandal"), AbuseLog.ids))
+      .all
+      .map(_.filterId) shouldBe
       Vector(Some(FilterRef.Local(AbuseFilterId(12))))
     number.assertExhausted()
     val wrong = ids("""{"id":6,"filter_id":"global-x"}""")
@@ -847,7 +852,12 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         Seq(snapshot.info("sitematrix"))
       ) shouldBe empty
     )
-    GlobalUserInfo.byName(UserName("ExampleUser"), everyGlobal).request.params.toMap.get("guiprop") shouldBe
+    GlobalUserInfo
+      .byName(UserName("ExampleUser"), everyGlobal)
+      .request
+      .params
+      .toMap
+      .get("guiprop") shouldBe
       Some(Multi(Seq("editcount", "groups", "merged", "rights", "unattached")))
   }
 

@@ -95,7 +95,9 @@ object Verifier:
       if w.isBefore(findings.startedAt) then w else findings.startedAt
     )
     def matched(c: Change): Boolean =
-      meta.matches(c.title) || c.comment.exists(meta.matches) || c.user.exists(u => meta.matches(u.wire)) ||
+      meta.matches(c.title) || c.comment.exists(meta.matches) || c.user.exists(u =>
+        meta.matches(u.wire)
+      ) ||
         c.logParams.exists(meta.matches)
     val items = planned(plan, findings, lock)
     val archiveTitles =

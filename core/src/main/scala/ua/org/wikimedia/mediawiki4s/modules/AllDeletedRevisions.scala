@@ -5,9 +5,9 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.DeletedPage
 import ua.org.wikimedia.mediawiki4s.query.{Fields, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 import BindingSupport.{mainSlot, objectOf, propParameter, requiredKey, sized}
-import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The parameters of `list=alldeletedrevisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Alldeletedrevisions

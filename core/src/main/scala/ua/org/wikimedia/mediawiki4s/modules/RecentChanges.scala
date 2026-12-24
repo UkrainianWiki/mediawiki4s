@@ -68,9 +68,9 @@ object RecentChanges:
         Gate.anyOf("ids")
       )
 
-  /** `rcprop=user`: the performer, read from the flags `VocabFields::userType`, through `VocabConversions` sets (`anon` for no
-    * account, `temp` for a temporary one; [[BindingSupport.actorByFlags]]); `None` when it is
-    * hidden from this reader.
+  /** `rcprop=user`: the performer, read from the flags `VocabFields::userType`, through
+    * `VocabConversions` sets (`anon` for no account, `temp` for a temporary one;
+    * [[BindingSupport.actorByFlags]]); `None` when it is hidden from this reader.
     */
   val user: Fields["user" *: EmptyTuple, Option[UserTarget.Actor] *: EmptyTuple] =
     actorByFlags("user", Gate.anyOf("user"))

@@ -11,7 +11,8 @@ import ua.org.wikimedia.mediawiki4s.user.UserName
 class NearMissesSpec extends AnyFlatSpec with Matchers:
 
   private val site = Site("example", uri"http://localhost/api.php")
-  private val sensitive = Sensitive(Seq("1 Example Street"), UserName("ExampleVandal"), NameLevel.Metadata)
+  private val sensitive =
+    Sensitive(Seq("1 Example Street"), UserName("ExampleVandal"), NameLevel.Metadata)
 
   "NearMissReader" should "count a log entry read as itself and as a window row once" in {
     val fake = FakeSite(site)

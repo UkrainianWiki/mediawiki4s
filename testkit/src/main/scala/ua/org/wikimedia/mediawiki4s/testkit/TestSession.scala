@@ -5,8 +5,8 @@ import scala.collection.immutable.SortedMap
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.session.{Credentials, RateLimit, UserInfo}
-import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
+import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
 
 /** Scripted logins for offline tests: the steps of a bot-password login, a csrf token, and a test
   * wiki that has logged in. Every value is an obvious fake.

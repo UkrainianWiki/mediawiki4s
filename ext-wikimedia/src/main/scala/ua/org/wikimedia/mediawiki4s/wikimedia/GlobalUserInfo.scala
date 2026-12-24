@@ -10,10 +10,10 @@ import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{FieldReader, Fields, Gate, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
+import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.{LocalBlock, MergedAccount, UnattachedAccount}
 
 import BindingSupport.*
-import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The parameters of `meta=globaluserinfo` (CentralAuth), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:CentralAuth/API
@@ -90,7 +90,8 @@ object GlobalUserInfo:
   /** The fields an [[AccountRecord]] is made of; convert a row with [[toRecord]]. */
   val recordFields: Fields[
     "id" *: "name" *: "home" *: "registration" *: "locked" *: "hidden" *: "editcount" *: EmptyTuple,
-    GlobalUserId *: UserName *: Option[String] *: Instant *: Boolean *: Boolean *: Long *: EmptyTuple
+    GlobalUserId *: UserName *: Option[String] *: Instant *: Boolean *: Boolean *: Long *:
+      EmptyTuple
   ] = identity ++ editcount
 
   /** The global account: `globalId` is the CentralAuth id; `localId` is not known from this module.

@@ -748,7 +748,10 @@ class SessionRepairSpec extends AnyFlatSpec with Matchers:
     )(Reply.json("""{"login":{"result":"Success","lguserid":2,"lgusername":"ExampleUser"}}""")),
     Step.api("action" -> "query", "meta" -> "userinfo", "uiprop" -> "groups|rights|ratelimits")(
       Reply.json(
-        TestSession.userInfoJson(TestSession.user.copy(id = Some(UserId(2)), user = UserTarget.Name(UserName("ExampleUser"))))
+        TestSession.userInfoJson(
+          TestSession.user
+            .copy(id = Some(UserId(2)), user = UserTarget.Name(UserName("ExampleUser")))
+        )
       )
     )
   )

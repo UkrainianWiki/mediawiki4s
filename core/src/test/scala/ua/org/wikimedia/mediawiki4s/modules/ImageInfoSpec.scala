@@ -91,7 +91,9 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       .all
       .match
         case Vector(Known(Namespace.File, "File:Shared.jpg", p, _)) =>
-          p.imageinfo.map(_.user) shouldBe Vector(Some(UserTarget.Name(UserName("ExampleUploader"))))
+          p.imageinfo.map(_.user) shouldBe Vector(
+            Some(UserTarget.Name(UserName("ExampleUploader")))
+          )
         case other => fail(s"not one known file: $other")
     backend.assertExhausted()
   }

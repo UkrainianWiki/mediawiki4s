@@ -27,8 +27,8 @@ object Contributor:
     * `Unregistered`, keeping its name; a named account the source reports as `unregistered` is
     * `Unregistered`, else with an id `Named`.
     *
-    * For an account without an id that is not reported as `unregistered`, the source tells
-    * nothing: `None`.
+    * For an account without an id that is not reported as `unregistered`, the source tells nothing:
+    * `None`.
     */
   def from(
       user: Option[UserTarget.Actor],
@@ -39,9 +39,9 @@ object Contributor:
     if hidden then Some(Hidden)
     else
       user.flatMap {
-        case UserTarget.Ip(address)    => Some(Ip(address))
+        case UserTarget.Ip(address)     => Some(Ip(address))
         case UserTarget.Interwiki(name) => Some(Unregistered(name))
-        case UserTarget.Temp(name)     =>
+        case UserTarget.Temp(name)      =>
           userId.map(Temporary(_, name)).orElse(Option.when(unregistered)(Unregistered(name.value)))
         case UserTarget.Name(name) =>
           if unregistered then Some(Unregistered(name.value)) else userId.map(Named(_, name))

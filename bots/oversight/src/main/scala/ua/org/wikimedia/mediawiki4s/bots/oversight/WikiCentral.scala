@@ -3,8 +3,8 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.wikimedia.model.{GlobalStatusResult, HiddenLevel}
 import ua.org.wikimedia.mediawiki4s.user.UserName
+import ua.org.wikimedia.mediawiki4s.wikimedia.model.{GlobalStatusResult, HiddenLevel}
 import ua.org.wikimedia.mediawiki4s.wikimedia.{
   GlobalStatusError,
   GlobalUserInfo,

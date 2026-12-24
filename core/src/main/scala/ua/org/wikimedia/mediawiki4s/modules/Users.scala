@@ -9,9 +9,9 @@ import ua.org.wikimedia.mediawiki4s.model.{UserBlock, UserLookup}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 import BindingSupport.{objectOf, propParameter, wireName}
-import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The parameters of `list=users`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Users

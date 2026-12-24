@@ -9,8 +9,8 @@ import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{BlockResult, EditResult, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, PageOps, RetriesExhausted, Wiki}
 import ua.org.wikimedia.mediawiki4s.user.UserName
+import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, PageOps, RetriesExhausted, Wiki}
 
 /** The [[SiteWriter]] of one wiki, on the library's typed writes. A typed refusal (a `ModuleError`)
   * is `Outcome.Refused` with its code only ([[WikiSiteWriter.refusal]]); any other failure

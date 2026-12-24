@@ -9,10 +9,10 @@ import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.FilterRef
 
 import BindingSupport.{selectedList, sized}
-import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The parameters of `list=abuselog` (AbuseFilter), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:AbuseFilter/API

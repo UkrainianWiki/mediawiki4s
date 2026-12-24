@@ -263,7 +263,10 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       query("list" -> "users", "ususers" -> "ExampleUser51", "usprop" -> "groups")(
         answer(Seq("ExampleUser51"), Set("ExampleUser51"))
       )
-    )(_.bots(names.map(UserName(_)))) shouldBe Set(UserName("ExampleUser2"), UserName("ExampleUser51"))
+    )(_.bots(names.map(UserName(_)))) shouldBe Set(
+      UserName("ExampleUser2"),
+      UserName("ExampleUser51")
+    )
     read()(_.bots(Seq.empty)) shouldBe empty
   }
 

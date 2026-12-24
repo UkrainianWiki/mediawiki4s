@@ -11,8 +11,8 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, StopSignal, Terminal, UsageError}
 import ua.org.wikimedia.mediawiki4s.session.Credentials
-import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki, WikiConfig}
 import ua.org.wikimedia.mediawiki4s.user.UserName
+import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki, WikiConfig}
 
 /** The bot's entry point: the options, the credentials from the environment, the console, one
   * logged-in `Wiki` per site (several where the operator has `noratelimit`), an anonymous one per

@@ -43,14 +43,14 @@ sealed trait UserTarget:
 
 object UserTarget:
 
-  /** The form `text` has as a `user` parameter, by the order of MediaWiki's
-    * `UserDef::processUser`: `#` and digits an id ([[Id]]), a text with `>` an imported author
-    * ([[Interwiki]], `ExternalUserNames::isExternal`), a range ([[Range.parse]]), an address
-    * ([[Ip.parse]]), else a name ([[Name]], an underscore read as a space). Read as text alone: a
-    * temporary account's name, which only the wiki's own pattern tells apart
-    * (`$wgAutoCreateTempUser['matchPattern']`), reads as a [[Name]], sent the same; a name the wiki
-    * would refuse is still a [[Name]], refused when sent. For text that comes untyped (a command
-    * line, a form, a file); code that knows the form builds it.
+  /** The form `text` has as a `user` parameter, by the order of MediaWiki's `UserDef::processUser`:
+    * `#` and digits an id ([[Id]]), a text with `>` an imported author ([[Interwiki]],
+    * `ExternalUserNames::isExternal`), a range ([[Range.parse]]), an address ([[Ip.parse]]), else a
+    * name ([[Name]], an underscore read as a space). Read as text alone: a temporary account's
+    * name, which only the wiki's own pattern tells apart (`$wgAutoCreateTempUser['matchPattern']`),
+    * reads as a [[Name]], sent the same; a name the wiki would refuse is still a [[Name]], refused
+    * when sent. For text that comes untyped (a command line, a form, a file); code that knows the
+    * form builds it.
     */
   def parse(text: String): UserTarget =
     idOf(text)
@@ -125,8 +125,8 @@ object UserTarget:
 
     /** `text` when it is an IP address as MediaWiki's `IPUtils::isIPAddress` reads one: IPv4, four
       * decimal parts of one to three digits, each at most 255; IPv6, eight groups of one to four
-      * hexadecimal digits, any case, a run of zero groups written once as `::` (no IPv4 tail).
-      * Read as text, never through a name lookup.
+      * hexadecimal digits, any case, a run of zero groups written once as `::` (no IPv4 tail). Read
+      * as text, never through a name lookup.
       */
     def parse(text: String): Option[Ip] =
       Option.when(Address.isV4(text) || Address.isV6(text))(Ip(text))
@@ -149,8 +149,8 @@ object UserTarget:
     private val PrefixDigits = 3
 
   private object Address:
-    val V4Bits = 32
-    val V6Bits = 128
+    val V4Bits: Int = 32
+    val V6Bits: Int = 128
     private val V4Parts = 4
     private val V4Digits = 3
     private val V4Max = 255

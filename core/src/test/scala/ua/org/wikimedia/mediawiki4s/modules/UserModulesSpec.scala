@@ -297,7 +297,15 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     items shouldBe Vector(
       None,
       Some(
-        UserBlock(None, Some(UserName("ExampleAdmin")), "Example reason", timestamp, "infinite", None, false)
+        UserBlock(
+          None,
+          Some(UserName("ExampleAdmin")),
+          "Example reason",
+          timestamp,
+          "infinite",
+          None,
+          false
+        )
       ),
       Some(UserBlock(Some(BlockId(6)), None, "", timestamp, "2027-01-02T03:04:05Z", None, false)),
       Some(UserBlock(None, Some(UserName("ExampleAdmin")), "", timestamp, "infinite", None, false))
@@ -319,8 +327,14 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       .collect { case UserLookup.Found(r) => (r.name, r.block) }
     found shouldBe Vector(
       ("ExampleUser", None),
-      ("ExampleBlocked", Some(blockOf(Some(BlockId(5)), Some(UserName("ExampleAdmin")), Some(true), false))),
-      ("ExampleHidden", Some(blockOf(Some(BlockId(7)), Some(UserName("ExampleAdmin")), Some(false), true))),
+      (
+        "ExampleBlocked",
+        Some(blockOf(Some(BlockId(5)), Some(UserName("ExampleAdmin")), Some(true), false))
+      ),
+      (
+        "ExampleHidden",
+        Some(blockOf(Some(BlockId(7)), Some(UserName("ExampleAdmin")), Some(false), true))
+      ),
       ("ExampleBot", Some(blockOf(None, None, None, false)))
     )
     backend.assertExhausted()
@@ -556,7 +570,8 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "read a hidden comment as None and keep the rest" in {
-    val list = UserContribs.byUser(UserName("ExampleUser"), UserContribs.user ++ UserContribs.comment)
+    val list =
+      UserContribs.byUser(UserName("ExampleUser"), UserContribs.user ++ UserContribs.comment)
     list
       .decodeBatch(
         response(
@@ -568,7 +583,8 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "read a size the wiki does not have as None, and a flag it leaves out as false" in {
-    val list = UserContribs.byUser(UserName("ExampleUser"),
+    val list = UserContribs.byUser(
+      UserName("ExampleUser"),
       UserContribs.user ++ UserContribs.size ++ UserContribs.flags
     )
     list

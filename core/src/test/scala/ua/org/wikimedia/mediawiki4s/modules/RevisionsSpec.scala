@@ -183,7 +183,12 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
           case Vector(anonymous, first) => (anonymous, first)
           case other                    => fail(s"not two revisions: $other")
         (first.revid, first.parentid, first.userid, first.user) shouldBe
-          (RevisionId(2000), None, Some(UserId(12345)), Some(UserTarget.Name(UserName("ExampleUser"))))
+          (
+            RevisionId(2000),
+            None,
+            Some(UserId(12345)),
+            Some(UserTarget.Name(UserName("ExampleUser")))
+          )
         (anonymous.revid, anonymous.parentid, anonymous.userid, anonymous.user) shouldBe
           (RevisionId(2001), Some(RevisionId(2000)), None, Some(UserTarget.Ip("192.0.2.1")))
       case other => fail(s"not one found page: $other")
@@ -206,7 +211,9 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     def slice(json: String) = Revisions.user.decodeSlice(ujson.read(json).obj).user
     slice("""{"revid":5}""") shouldBe None
     slice("""{"anon":true}""") shouldBe Some(None)
-    slice("""{"user":"ExampleUser"}""") shouldBe Some(Some(UserTarget.Name(UserName("ExampleUser"))))
+    slice("""{"user":"ExampleUser"}""") shouldBe Some(
+      Some(UserTarget.Name(UserName("ExampleUser")))
+    )
     typeCheckErrors("Revisions.anon") should not be empty
     typeCheckErrors("Revisions.temp") should not be empty
   }

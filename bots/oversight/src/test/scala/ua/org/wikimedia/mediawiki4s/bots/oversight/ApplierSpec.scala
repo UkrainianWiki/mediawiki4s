@@ -45,7 +45,8 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
 
   "the applier" should "block, clean, then suppress, in that order" in {
     val (fake, rev1, rev2) = newFake()
-    val out = Applier.site(fake.writer, UserName("ExampleVandal"), plan(fake, rev1, rev2), matcher, texts)
+    val out =
+      Applier.site(fake.writer, UserName("ExampleVandal"), plan(fake, rev1, rev2), matcher, texts)
     fake.writes.map(_.getClass.getSimpleName.takeWhile(_ != '(')) shouldBe
       Vector("Blocked", "Cleaned", "Suppressed")
     out.stop shouldBe Some(Outcome.Done)
@@ -73,7 +74,8 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
 
   it should "leave its block's log entry alone without hideEntry, and say when it finds none" in {
     val (fake, rev1, rev2) = newFake()
-    val out = Applier.site(fake.writer, UserName("ExampleVandal"), plan(fake, rev1, rev2), matcher, texts)
+    val out =
+      Applier.site(fake.writer, UserName("ExampleVandal"), plan(fake, rev1, rev2), matcher, texts)
     out.entry shouldBe None
     fake.writes.count(_.isInstanceOf[FakeWrite.Suppressed]) shouldBe 1
 
@@ -216,7 +218,13 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       override def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
         CleanResult(Outcome.Refused("protectedpage"), Vector(left))
     val out =
-      Applier.site(stopping, UserName("ExampleVandal"), plan(fake, rev1, rev2, block = false), matcher, texts)
+      Applier.site(
+        stopping,
+        UserName("ExampleVandal"),
+        plan(fake, rev1, rev2, block = false),
+        matcher,
+        texts
+      )
     out.handOffs.map(h => (h.reason, h.item.map(_.id), h.parts)) shouldBe
       Vector((HandOffReason.CleanEditStopped, Some(left), Set(Part.Text)))
     // The base revision is no longer current: its text is suppressed as planned.

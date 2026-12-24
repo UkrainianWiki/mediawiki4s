@@ -5,10 +5,11 @@ import ua.org.wikimedia.mediawiki4s.title.Namespace
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import upickle.default.{ReadWriter, readwriter}
 
-/** The upickle codecs of `model`'s ids, of `title.Namespace` and of `user.UserName`, which `model` keeps out of its own
-  * companions so that it depends on no JSON library. Each id is read and written as the number it
-  * is. Bring them in with `import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given` wherever
-  * upickle reads or writes an id, a case class's reader (`macroR`) included.
+/** The upickle codecs of `model`'s ids, of `title.Namespace` and of `user.UserName`, which `model`
+  * keeps out of its own companions so that it depends on no JSON library. Each id is read and
+  * written as the number it is. Bring them in with
+  * `import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given` wherever upickle reads or writes an
+  * id, a case class's reader (`macroR`) included.
   */
 object IdCodecs:
 

@@ -153,7 +153,10 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, backend)
     val fields = Revisions.ids ++ Revisions.content ++ Revisions.texthidden
     val rows =
-      wiki.pager(AllDeletedRevisions.byUser(UserName("ExampleUser"), fields)).all.flatMap(_.revisions)
+      wiki
+        .pager(AllDeletedRevisions.byUser(UserName("ExampleUser"), fields))
+        .all
+        .flatMap(_.revisions)
     rows.map(row => (row.revid, row.content, row.texthidden)) shouldBe Vector(
       (RevisionId(7102), Some("Example deleted text"), false),
       (RevisionId(7101), None, true)
