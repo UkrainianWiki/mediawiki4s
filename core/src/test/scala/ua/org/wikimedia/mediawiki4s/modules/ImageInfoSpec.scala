@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.query.{Fields, PropModule, QueryTestKit, Row
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.record.Contributor
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{FileTitle, Namespace, PageTitle, Title, TitleText}
 import upickle.default.read
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
@@ -278,7 +278,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
           userid: Option[UserId],
           comment: Option[String],
           parsedcomment: Option[String],
-          canonicaltitle: Option[String],
+          canonicaltitle: Option[FileTitle],
           url: Option[String],
           descriptionurl: Option[String],
           descriptionshorturl: Option[String],

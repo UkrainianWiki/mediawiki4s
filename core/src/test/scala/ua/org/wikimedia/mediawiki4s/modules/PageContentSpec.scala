@@ -60,7 +60,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       "title" -> "Example page",
       "contentmodel" -> "wikitext"
     )(fixture("parse"))
-    (r.title, r.pageid, r.revid) shouldBe (("Example page", None, None))
+    (r.title, r.pageid, r.revid) shouldBe ((PageTitle("Example page"), None, None))
     r.text should include("mw-parser-output")
     (r.wikitext, r.displaytitle) shouldBe ((text, "Example page"))
     r.categories shouldBe Vector(
@@ -110,7 +110,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       )
     )
     (page.title, page.pageid, page.revid, page.text) shouldBe
-      (("Example page", Some(PageId(101)), Some(RevisionId(5001)), "<p>x</p>"))
+      ((PageTitle("Example page"), Some(PageId(101)), Some(RevisionId(5001)), "<p>x</p>"))
     val deleted = run(
       Parse(Parse.revid ++ Parse.text ++ Parse.visibility, ParseParams().oldid(RevisionId(5001))),
       "action" -> "parse",

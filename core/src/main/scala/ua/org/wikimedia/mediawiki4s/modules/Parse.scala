@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.api.ApiCall
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
@@ -45,8 +46,8 @@ object Parse:
     * A selection of only this (or [[visibility]]) asks for no prop, so the server parses with its
     * own default props, which it then sends unread.
     */
-  val title: Fields["title" *: "pageid" *: EmptyTuple, String *: Option[PageId] *: EmptyTuple] =
-    required[String]("title", Gate.Always) ++ optionalId[PageId]("pageid", Gate.Always)
+  val title: Fields["title" *: "pageid" *: EmptyTuple, PageTitle *: Option[PageId] *: EmptyTuple] =
+    required[PageTitle]("title", Gate.Always) ++ optionalId[PageId]("pageid", Gate.Always)
 
   /** `prop=revid`: the revision parsed, `None` for a text (the server sends it only when it parsed
     * a page or a revision, `$oldid` in `ApiParse::execute`); a request by `oldid` gets it whatever

@@ -8,7 +8,7 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.FilterRef
 
@@ -84,8 +84,11 @@ object AbuseLog:
     BindingSupport.actorByAddress("user", Gate.anyOf("user"))
 
   /** `aflprop=title`: the namespace and prefixed title of the page acted on. */
-  val title: Fields["ns" *: "title" *: EmptyTuple, Namespace *: String *: EmptyTuple] =
-    required[Namespace]("ns", Gate.anyOf("title")) ++ required[String]("title", Gate.anyOf("title"))
+  val title: Fields["ns" *: "title" *: EmptyTuple, Namespace *: PageTitle *: EmptyTuple] =
+    required[Namespace]("ns", Gate.anyOf("title")) ++ required[PageTitle](
+      "title",
+      Gate.anyOf("title")
+    )
 
   /** `aflprop=action`: what the user did (`edit`, `move`, `upload`, `createaccount`, …). */
   val action: Fields["action" *: EmptyTuple, String *: EmptyTuple] =
@@ -140,7 +143,7 @@ object AbuseLog:
         Option[FilterRef],
         UserTarget.Actor,
         Namespace,
-        String,
+        PageTitle,
         String,
         Vector[String],
         Instant,

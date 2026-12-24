@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 import BindingSupport.{requiredActorById, selectedList, sized}
@@ -57,8 +57,11 @@ object UserContribs:
       optionalId[RevisionId]("parentid", Gate.anyOf("ids"))
 
   /** `ucprop=title`: the page's namespace and prefixed title. */
-  val title: Fields["ns" *: "title" *: EmptyTuple, Namespace *: String *: EmptyTuple] =
-    required[Namespace]("ns", Gate.anyOf("title")) ++ required[String]("title", Gate.anyOf("title"))
+  val title: Fields["ns" *: "title" *: EmptyTuple, Namespace *: PageTitle *: EmptyTuple] =
+    required[Namespace]("ns", Gate.anyOf("title")) ++ required[PageTitle](
+      "title",
+      Gate.anyOf("title")
+    )
 
   /** `ucprop=timestamp`. */
   val timestamp: Fields["timestamp" *: EmptyTuple, Instant *: EmptyTuple] =
@@ -118,7 +121,7 @@ object UserContribs:
         RevisionId,
         Option[RevisionId],
         Namespace,
-        String,
+        PageTitle,
         Instant,
         Option[String],
         Boolean,

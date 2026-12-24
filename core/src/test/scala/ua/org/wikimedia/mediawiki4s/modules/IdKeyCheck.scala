@@ -11,11 +11,12 @@ import ua.org.wikimedia.mediawiki4s.query.Fields
   * name or `Namespace`); the table gives the kind each key holds, per module path or for every
   * module (`*`); a binding's selections are its public zero-argument methods that return a
   * `Fields`. A field whose kind differs from its key's, a field that reads an id-like key (`id`, or
-  * a name ending in `id` or `ids`) as no kind without a line or an entry of [[LeftOut]], and a line
-  * no field reads all fail. Core and the two packs each run it on their own binding objects,
-  * through [[BindingStyle]]; the `*` lines are checked by core's run. Computed fields and the
-  * hand-written decoders are outside it (their keys are no field's), and so are the nested keys a
-  * model's own reader reads inside one selection, which [[Nested]] lists with that reader.
+  * a name ending in `id` or `ids`) or a title-like key (`title`, or a name ending in `title`) as no
+  * kind without a line or an entry of [[LeftOut]], and a line no field reads all fail. Core and the
+  * two packs each run it on their own binding objects, through [[BindingStyle]]; the `*` lines are
+  * checked by core's run. Computed fields and the hand-written decoders are outside it (their keys
+  * are no field's), and so are the nested keys a model's own reader reads inside one selection,
+  * which [[Nested]] lists with that reader.
   */
 object IdKeyCheck:
 
@@ -120,6 +121,9 @@ object IdKeyCheck:
   private def idLike(key: String): Boolean =
     key.endsWith("id") || key.endsWith("ids")
 
+  /** A key named `title` or ending in it (`fromtitle`, `redirecttitle`). */
+  private def titleLike(key: String): Boolean = key.endsWith("title")
+
   /** Each field whose kind is not its key's, and each id-like key read as no kind that no line
     * gives a kind and `leftOut` (module, key, reason) does not hold.
     */
@@ -141,6 +145,12 @@ object IdKeyCheck:
         Some(
           s"${f.module}: ${f.label} reads ${f.key}, which looks like an id, as a plain value; " +
             "give it a line of id-keys.tsv or an entry of IdKeyCheck.LeftOut with its reason"
+        )
+      else if f.kind.isEmpty && titleLike(f.key) && !held((f.module, f.key)) then
+        Some(
+          s"${f.module}: ${f.label} reads ${f.key}, which looks like a title, as a plain " +
+            "value; give it a line of id-keys.tsv (PageTitle or another title kind) or an entry " +
+            "of IdKeyCheck.LeftOut with its reason"
         )
       else None
     }.distinct
@@ -191,12 +201,15 @@ object IdKeyCheck:
     ) ++
       (listed -- nestedLines).toVector.sorted.map((m, p) => s"$m $p: no line of id-keys.tsv")
 
-  /** The id-like keys read as plain values, with the reason (the kinds the opaque ids leave out, as
-    * `NameFilesSpec`'s `LeftOut` does on the request side).
+  /** The id-like and title-like keys read as plain values, with the reason (the kinds the opaque
+    * ids leave out, as `NameFilesSpec`'s `LeftOut` does on the request side).
     */
   val LeftOut: Vector[(String, String, String)] =
     Vector(
-      ("wbgetentities", "id", "a Wikibase entity id, a string")
+      ("wbgetentities", "id", "a Wikibase entity id, a string"),
+      ("query+info", "displaytitle", "HTML the page shows as its title, not a title"),
+      ("query+search", "sectiontitle", "a section heading, not a page's title"),
+      ("parse", "displaytitle", "HTML the page shows as its title, not a title")
     )
 
   /** The nested key paths of id-keys.tsv, each read by a model's own reader inside one selection,

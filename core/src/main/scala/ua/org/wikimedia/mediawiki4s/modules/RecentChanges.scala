@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RecentChangeId, RevisionI
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 import BindingSupport.{actorByFlags, optionalText, selectedGenerator, sized}
@@ -46,9 +46,13 @@ object RecentChanges:
   /** `rcprop=title`: the page's namespace and prefixed title, `None` for a log entry whose action
     * is hidden from this reader.
     */
-  val title
-      : Fields["ns" *: "title" *: EmptyTuple, Option[Namespace] *: Option[String] *: EmptyTuple] =
-    optional[Namespace]("ns", Gate.anyOf("title")) ++ optional[String]("title", Gate.anyOf("title"))
+  val title: Fields["ns" *: "title" *: EmptyTuple, Option[
+    Namespace
+  ] *: Option[PageTitle] *: EmptyTuple] =
+    optional[Namespace]("ns", Gate.anyOf("title")) ++ optional[PageTitle](
+      "title",
+      Gate.anyOf("title")
+    )
 
   /** `rcprop=ids`: the change's id, always sent; the page id, the revision and the previous
     * revision, each `None` where the server sends 0 (a log entry has no revision, a page creation
@@ -198,7 +202,7 @@ object RecentChanges:
     (
         String,
         Option[Namespace],
-        Option[String],
+        Option[PageTitle],
         Instant,
         RecentChangeId,
         Option[PageId],

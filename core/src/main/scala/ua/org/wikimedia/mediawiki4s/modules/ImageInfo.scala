@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.model.imageinfo.{ExtMetadataValue, MetadataI
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId}
 import ua.org.wikimedia.mediawiki4s.query.{FieldReader, Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, FileVersionRecord, Sha1, Visibility}
-import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.title.{FileTitle, Title}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 import BindingSupport.{SelectedRows, actorByFlags, optionalText, propParameter, sized}
@@ -68,8 +68,8 @@ object ImageInfo:
   val parsedcomment: Fields["parsedcomment" *: EmptyTuple, Option[String] *: EmptyTuple] =
     optional[String]("parsedcomment")
 
-  val canonicaltitle: Fields["canonicaltitle" *: EmptyTuple, Option[String] *: EmptyTuple] =
-    optional[String]("canonicaltitle")
+  val canonicaltitle: Fields["canonicaltitle" *: EmptyTuple, Option[FileTitle] *: EmptyTuple] =
+    optional[FileTitle]("canonicaltitle")
 
   /** The file's address and the addresses of its description page. */
   val url: Fields[
@@ -207,7 +207,7 @@ object ImageInfo:
         Option[UserId],
         Option[String],
         Option[String],
-        Option[String],
+        Option[FileTitle],
         Option[String],
         Option[String],
         Option[String],

@@ -181,13 +181,13 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
       .head shouldBe
       (
         "de",
-        "Hilfe:Beispiel",
+        PageTitle("Hilfe:Beispiel"),
         Some("https://de.example.org/wiki/Hilfe:Beispiel"),
         Some("German"),
         Some("Deutsch")
       )
     LangLinks().decode(page("plain")).map(r => (r.lang, r.title)) shouldBe
-      Vector(("de", "Hilfe:Beispiel"), ("fr", "Aide:Exemple"))
+      Vector(("de", PageTitle("Hilfe:Beispiel")), ("fr", PageTitle("Aide:Exemple")))
     LangLinks().decode(missing("full")) shouldBe empty
   }
 

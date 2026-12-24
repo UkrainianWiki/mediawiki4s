@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
@@ -25,8 +27,8 @@ export generated.LangLinksParams
 object LangLinks:
 
   /** Always sent: the language code and the title on that wiki. */
-  val link: Fields["lang" *: "title" *: EmptyTuple, String *: String *: EmptyTuple] =
-    required[String]("lang", Gate.Always) ++ required[String]("title", Gate.Always)
+  val link: Fields["lang" *: "title" *: EmptyTuple, String *: PageTitle *: EmptyTuple] =
+    required[String]("lang", Gate.Always) ++ required[PageTitle]("title", Gate.Always)
 
   /** `llprop=url`: the address of the page on the other wiki; `None` when the wiki cannot build a
     * title for the link.

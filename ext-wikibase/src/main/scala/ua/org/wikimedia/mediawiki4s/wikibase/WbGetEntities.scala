@@ -72,12 +72,12 @@ object WbGetEntities:
     */
   val info: Fields[
     "pageid" *: "ns" *: "title" *: "lastrevid" *: "modified" *: EmptyTuple,
-    PageId *: Namespace *: String *: RevisionId *: Instant *: EmptyTuple
+    PageId *: Namespace *: PageTitle *: RevisionId *: Instant *: EmptyTuple
   ] =
     val gate = Gate.anyOf("info")
     required[PageId]("pageid", gate) ++
       required[Namespace]("ns", gate) ++
-      required[String]("title", gate) ++
+      required[PageTitle]("title", gate) ++
       required[RevisionId]("lastrevid", gate) ++
       required[Instant]("modified", gate)
 
@@ -130,9 +130,9 @@ object WbGetEntities:
     "id" *: "entityType" *: "redirectedFrom" *: "pageid" *: "ns" *: "title" *: "lastrevid" *:
       "modified" *: "labels" *: "descriptions" *: "aliases" *: "claims" *: "sitelinks" *:
       "datatype" *: EmptyTuple,
-    String *: String *: Option[String] *: PageId *: Namespace *: String *: RevisionId *: Instant *:
-      Option[ujson.Value] *: Option[ujson.Value] *: Option[ujson.Value] *: Option[ujson.Value] *:
-      Option[ujson.Value] *: Option[String] *: EmptyTuple
+    String *: String *: Option[String] *: PageId *: Namespace *: PageTitle *: RevisionId *:
+      Instant *: Option[ujson.Value] *: Option[ujson.Value] *: Option[ujson.Value] *:
+      Option[ujson.Value] *: Option[ujson.Value] *: Option[String] *: EmptyTuple
   ] = identity ++ info ++ labels ++ descriptions ++ aliases ++ claims ++ sitelinks ++ datatype
 
   /** The entities with these ids, with [[default]]. For no id and for more than [[MaxIds]] the call

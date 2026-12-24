@@ -317,14 +317,14 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       )
     file.globalusage.map(u => (u.title, u.wiki, u.url, u.pageid, u.ns)) shouldBe Vector(
       (
-        "Example_page",
+        PageTitle("Example_page"),
         "en.example.org",
         Some("https://en.example.org/wiki/Example_page"),
         PageId(201),
         Namespace.Main
       ),
       (
-        "Project:Example_two",
+        PageTitle("Project:Example_two"),
         "uk.example.org",
         Some("https://uk.example.org/wiki/Project:Example_two"),
         PageId(202),

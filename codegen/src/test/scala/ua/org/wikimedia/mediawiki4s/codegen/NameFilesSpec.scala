@@ -110,6 +110,17 @@ class NameFilesSpec extends AnyFlatSpec with Matchers:
     keys.rules should contain(IdKeys.Rule("*", "pageid", "PageId"))
     keys.rules should contain(IdKeys.Rule("query+globaluserinfo", "merged[].id", "UserId"))
     keys.rules.map(_.kind).filterNot(IdKeys.Kinds) shouldBe empty
+    keys.rules should contain(IdKeys.Rule("query+categories", "title", "CategoryTitle"))
+  }
+
+  it should "take the title kinds" in {
+    IdKeys
+      .parse("compare\tfromtitle\tPageTitle\nquery+categories\ttitle\tCategoryTitle\n")
+      .rules
+      .map(_.kind) shouldBe Vector("PageTitle", "CategoryTitle")
+    Vector("FileTitle", "FileName", "CategoryName", "TitleText").foreach(
+      IdKeys.Kinds should contain(_)
+    )
   }
 
   it should "refuse an unknown kind, a pattern, a short line and an overlap, naming the line" in {

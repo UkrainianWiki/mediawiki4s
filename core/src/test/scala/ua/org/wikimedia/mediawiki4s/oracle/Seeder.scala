@@ -474,6 +474,7 @@ final class Seeder(
         .pager(RecentChanges(RecentChanges.ids ++ RecentChanges.title, edits))
         .all
         .flatMap(_.title)
+        .map(_.value)
         .filter(deleted)
         .distinct
     waited += Waited(
@@ -497,7 +498,7 @@ final class Seeder(
     val pages = admin.pager(AllPages(AllPagesParams().prefix(prefix))).all.map(_.title)
     def left(): Vector[PageTitle] =
       val found =
-        admin.pager(Search(prefix, Search.page)).all.map(hit => PageTitle(hit.title)).toSet
+        admin.pager(Search(prefix, Search.page)).all.map(_.title).toSet
       pages.filterNot(found)
     waited += Waited(
       SearchIndex,

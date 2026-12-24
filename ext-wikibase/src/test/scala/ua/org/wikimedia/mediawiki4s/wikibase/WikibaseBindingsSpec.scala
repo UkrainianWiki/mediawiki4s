@@ -101,7 +101,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     item.claims.get("P101")(0)("mainsnak")("datavalue")("value").str shouldBe "Example value"
     item.sitelinks.get("examplewiki")("title").str shouldBe "Example page"
     (property.entityType, property.datatype, property.ns, property.title) shouldBe
-      ("property", Some("string"), Namespace(120), "Property:P101")
+      ("property", Some("string"), Namespace(120), PageTitle("Property:P101"))
     property.sitelinks shouldBe None
     property.aliases shouldBe Some(ujson.Obj())
     backend.assertExhausted()
