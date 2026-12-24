@@ -39,7 +39,8 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       signedUp: Set[String] = Set.empty,
       evidence: Evidence = Known,
       activity: Activity = Example.activity(Photos, Pages),
-      notes: Vector[Note] = Vector.empty
+      notes: Vector[Note] = Vector.empty,
+      named: Set[String] = Set.empty
   ): Facts =
     Facts(
       activity,
@@ -48,6 +49,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       photos.map(Photo(Commons, _)),
       ByHashtag.Nothing,
       signedUp,
+      named,
       evidence,
       notes
     )
@@ -560,6 +562,75 @@ class RulesSpec extends AnyFlatSpec with Matchers:
     counted.signedUp shouldBe Set("OtherUser")
     counted.differences.map(_.account) shouldBe Vector("ExampleUser")
     counted.decisionsApplied shouldBe 0
+  }
+
+  private val Named = Set("ExampleUser")
+  private val NamedReading =
+    Reading.Accounts(Path.of("results.txt"), Named.toVector, PeopleAs.Editors)
+  private val NamedRow = Wikipedia -> NamedReading
+
+  "An editor named by the register" should "be one without any work and whatever improved says" in {
+    val of = collected(Vector(improved(1, edit("ExampleUser", 1))), named = Named)
+    val counted = count(of, improving(ImprovedRule.Added(1000), ImprovedRule.Edits(1)))
+    counted.editors shouldBe Named
+    counted.comparisons.map(by => by.byValue -> by.byCompare) shouldBe Vector(1 -> 1)
+    counted.differences shouldBe empty
+
+    val alone = count(collected(named = Named, activity = Example.activity(NamedRow)))
+    val people = Vector(Metric.Participants, Metric.Editors, Metric.NewEditors)
+    people.map(alone.value) shouldBe Vector(Some(1), Some(1), Some(0))
+    alone.value(Metric.ReturningEditors) shouldBe Some(1)
+    alone.value(Metric.NonEditors) shouldBe None
+  }
+
+  it should "be counted once, also with works of their own or where they signed up too" in {
+    val of = collected(
+      Vector(created(1, "ExampleUser")),
+      signedUp = Set("ExampleUser", "OtherUser"),
+      named = Named
+    )
+    val counted = count(of)
+    counted.people shouldBe People(1, 0, 1)
+    counted.notes shouldBe Vector(Note.NamedEditors(1), Note.SignedUpOnly(1))
+  }
+
+  it should "be left out by no decision, and be new by one" in {
+    val of = collected(named = Named)
+    for rule <- Vector(RuleName.Improved, RuleName.PhotoPerson) do
+      val counted = count(of, decisions = Vector(decision(rule, "ExampleUser", Verdict.LeaveOut)))
+      counted.editors shouldBe Named
+      counted.decisionsIdle shouldBe 1
+    val fresh = Vector(decision(RuleName.New, "ExampleUser", Verdict.Count))
+    count(of, decisions = fresh).newEditors shouldBe Named
+  }
+
+  it should "not be known as new or not where no wiki was asked, which is told" in {
+    val nowhere = Example.activity("" -> NamedReading)
+    val evidence = Evidence(Map.empty, Map("ExampleUser" -> Some(Inside)), Map.empty, Set.empty)
+    for rule <- Vector(NewRule.Wiki(0), NewRule.Global(0)) do
+      val counted =
+        count(collected(named = Named, evidence = evidence, activity = nowhere), newBy(rule))
+      counted.newEditors shouldBe empty
+      counted.notes shouldBe Vector(Note.NewnessUnknown(1), Note.NamedEditors(1))
+  }
+
+  it should "be added to the editors typed" in {
+    val typed = "" -> Reading.Typed(Metric.Editors, 4)
+    val counted = count(collected(named = Named, activity = Example.activity(NamedRow, typed)))
+    counted.value(Metric.Editors) shouldBe Some(5)
+    counted.newUnknown shouldBe 4
+  }
+
+  it should "be one account of the year when two activities name them" in {
+    val one = collected(named = Named, activity = Example.activity(NamedRow))
+    val other = one.copy(activity = one.activity.copy(id = "other"))
+    val counts = Vector(one, other).map(count(_))
+    val affiliate = Affiliate(Vector.empty, Vector.empty, Vector.empty)
+    val year =
+      Year.count(counts, affiliate, Incomplete.Nothing, Register(counts.map(_.activity)))
+    year.sum.of(Metric.Editors) shouldBe Some(2)
+    year.exact.of(Metric.Editors) shouldBe Some(1)
+    year.exact.accounts(Metric.Editors) shouldBe Some(1)
   }
 
   "The values" should "join what was counted with what was typed" in {

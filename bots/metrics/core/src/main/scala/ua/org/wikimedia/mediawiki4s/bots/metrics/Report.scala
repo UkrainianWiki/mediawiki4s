@@ -240,11 +240,13 @@ object Report:
       "Files uploaded outside the activity's days, counted as files but making nobody an " +
         s"editor (many may mean a wrong date in the register): ${n.toString}"
     case Note.NewnessUnknown(n) =>
-      "Editors of whom it is not known whether they are new (no registration date, or no unified " +
-        s"account to look up), not counted as new: ${n.toString}"
+      "Editors of whom it is not known whether they are new (no registration date, no unified " +
+        s"account or no wiki to look up), not counted as new: ${n.toString}"
     case Note.UnknownAccounts(n) =>
       "Accounts the activity's wikis do not know (a misspelt name, perhaps), none counted as " +
         s"new: ${n.toString}"
+    case Note.NamedEditors(n) =>
+      s"Editors named by the register, whatever is found of their work: ${n.toString}"
     case Note.SignedUpOnly(n) =>
       "Accounts that signed up and made no article, file or tagged edit that counts: " +
         n.toString
