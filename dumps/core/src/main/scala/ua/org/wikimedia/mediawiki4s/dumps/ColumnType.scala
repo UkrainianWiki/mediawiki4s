@@ -7,7 +7,7 @@ import java.time.{Instant, LocalDateTime, ZoneOffset}
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, FileName, Namespace, PageTitle, TitleText}
 
 /** How a column's value is read from a row. A value that is not of the type, `NULL` included unless
   * the type is made by `nullable` or `noneWhen`, fails with an exception of any kind;
@@ -47,6 +47,20 @@ private[mediawiki4s] object ColumnType:
 
   /** `infinity` or a timestamp, as it is written. */
   val expiry: ColumnType[String] = text
+
+  /** A title's text without its namespace, as the tables keep it (`Main_Page`), each `_` read as a
+    * space.
+    */
+  val titleText: ColumnType[TitleText] = (row, index) => TitleText(row.text(index))
+
+  /** A file's name without its namespace, each `_` read as a space. */
+  val fileName: ColumnType[FileName] = (row, index) => FileName(row.text(index))
+
+  /** A category's name without its namespace, each `_` read as a space. */
+  val categoryName: ColumnType[CategoryName] = (row, index) => CategoryName(row.text(index))
+
+  /** A page's title with its prefix, as another wiki writes it, each `_` read as a space. */
+  val pageTitle: ColumnType[PageTitle] = (row, index) => PageTitle(row.text(index))
 
   val namespace: ColumnType[Namespace] = (row, index) => Namespace(int.read(row, index))
 

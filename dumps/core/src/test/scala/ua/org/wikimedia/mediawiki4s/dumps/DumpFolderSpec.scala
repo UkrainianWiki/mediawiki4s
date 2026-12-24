@@ -18,6 +18,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{sha1, temporary}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.{CategoryTable, PageTable}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class DumpFolderSpec extends AnyFlatSpec with Matchers:
 
@@ -66,9 +67,9 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
     run.described shouldBe true
     run.tables shouldBe Set("page", "category")
     ids(run) shouldBe Vector(101L, 102L)
-    val titles = Vector.newBuilder[String]
+    val titles = Vector.newBuilder[CategoryName]
     run.foreach(CategoryTable)(CategoryTable.title)(row => titles += row.title)
-    titles.result() shouldBe Vector("Beta")
+    titles.result() shouldBe Vector(CategoryName("Beta"))
   }
 
   it should "find both ways of naming a table" in temporary { folder =>

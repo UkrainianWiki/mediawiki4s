@@ -149,6 +149,34 @@ class TableRendererSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll
       withClue(name)(refusal(render(s"ex_$name:mwenum")) should include(s"ex_$name"))
   }
 
+  it should "read a title column as the title type its kind names, with its import" in {
+    val notes = Vector(
+      "ex.ex_cat\t-\tcategory-name\t-\t-\t-",
+      "ex.ex_file\t-\tfile-name\t-\t-\t-",
+      "ex.ex_link\t-\tpage-title\t-\t-\t-",
+      "ex.ex_title\t-\ttitle-text\t-\t-\t-"
+    ).mkString("\n")
+    val source = render("ex_title:binary ex_cat:binary ex_file:binary ex_link:binary", notes)
+    source should include(
+      "import ua.org.wikimedia.mediawiki4s.title.{CategoryName, FileName, PageTitle, TitleText}"
+    )
+    source should include("ExTable.type, \"title\", TitleText]")
+    source should include("column(\"title\", \"ex_title\", ColumnType.titleText)")
+    source should include("column(\"cat\", \"ex_cat\", ColumnType.categoryName)")
+    source should include("column(\"file\", \"ex_file\", ColumnType.fileName)")
+    source should include("column(\"link\", \"ex_link\", ColumnType.pageTitle)")
+  }
+
+  it should "refuse a title kind on a column that holds no text" in {
+    val columns = resource("/golden/tables/columns.tsv").replace(
+      "sample_types.st_page\t-\t-\tpage.page_id\t-\t-",
+      "sample_types.st_page\t-\ttitle-text\t-\t-\t-"
+    )
+    val wrong = TableNotes.parse(resource("/golden/tables/names.tsv"), columns, "")
+    refusal(TableRenderer.generate(folder("/golden/tables/published.tsv"), wrong)) should
+      (include("sample_types.st_page") and include("cannot be title-text"))
+  }
+
   it should "refuse a type it does not know, and text not said to be text or bytes" in {
     refusal(render("ex_a:geometry")) should (include("ex.ex_a") and include("geometry"))
     refusal(render("ex_a:blob")) should (include("ex.ex_a") and include("blob"))

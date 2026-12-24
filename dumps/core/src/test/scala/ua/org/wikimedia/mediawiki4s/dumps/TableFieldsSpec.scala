@@ -11,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, FileName, Namespace, PageTitle, TitleText}
 
 class TableFieldsSpec extends AnyFlatSpec with Matchers:
 
@@ -137,6 +137,24 @@ class TableFieldsSpec extends AnyFlatSpec with Matchers:
     cell(ColumnType.text, "'It\\'s'") shouldBe "It's"
     cell(ColumnType.bytes, "'\\0a'") shouldBe Array[Byte](0, 'a')
     cell(ColumnType.expiry, "'infinity'") shouldBe "infinity"
+  }
+
+  it should "read a title's text, a file's and a category's name and a page's title, _ as a space" in {
+    cell(ColumnType.titleText, "'Main_Page'") shouldBe TitleText("Main Page")
+    cell(ColumnType.fileName, "'Example_file.jpg'") shouldBe FileName("Example file.jpg")
+    cell(ColumnType.categoryName, "'Example_files'") shouldBe CategoryName("Example files")
+    cell(ColumnType.pageTitle, "'Help:Example_page'") shouldBe PageTitle("Help:Example page")
+  }
+
+  it should "give a page row's title as its text without the namespace" in {
+    val row = readFrom(
+      "page",
+      Vector("page_id", "page_namespace", "page_title"),
+      "(101,0,'Main_Page')",
+      tables.PageTable.id ++ tables.PageTable.namespace ++ tables.PageTable.title
+    )
+    row.title shouldBe TitleText("Main Page")
+    row.namespace shouldBe Namespace.Main
   }
 
   it should "read namespaces and ids" in {

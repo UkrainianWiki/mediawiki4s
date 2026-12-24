@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSite, Http, PageRow, RedirectRow}
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, TitleText}
 
 class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
 
@@ -20,10 +20,10 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
   private val MainPage = PageTitle("Головна сторінка")
 
   private def row(id: Long, ns: Namespace, title: String, interwiki: Option[String]) =
-    RedirectRow(PageId(id), ns, title, interwiki, None)
+    RedirectRow(PageId(id), ns, TitleText(title), interwiki, None)
 
   private def page(id: Long, ns: Namespace, title: String, redirect: Boolean) =
-    PageRow(PageId(id), ns, title, redirect)
+    PageRow(PageId(id), ns, TitleText(title), redirect)
 
   /** A run's two tables, or a failure to give the run or to read a table. */
   private final class Tables(

@@ -30,6 +30,7 @@ import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{sha1, temporary}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.{PageTable, RedirectTable}
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.TitleText
 
 class TableReaderSpec extends AnyFlatSpec with Matchers:
 
@@ -330,15 +331,15 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     TableFile(() => ByteArrayInputStream(sql.getBytes(UTF_8)))
 
   "foreach" should "give the selected columns of every row in the dump's order, and their count" in {
-    val rows = ArrayBuffer.empty[(PageId, String, Long)]
+    val rows = ArrayBuffer.empty[(PageId, TitleText, Long)]
     val count = textOf(Sized).foreach(PageTable)(SizedFields) { page =>
       rows += ((page.id, page.title, page.length))
     }
     count shouldBe 3L
     rows.toVector shouldBe Vector(
-      (PageId(103), "Example_page", 2048L),
-      (PageId(101), "It's", 0L),
-      (PageId(102), "", 7L)
+      (PageId(103), TitleText("Example page"), 2048L),
+      (PageId(101), TitleText("It's"), 0L),
+      (PageId(102), TitleText(""), 7L)
     )
   }
 

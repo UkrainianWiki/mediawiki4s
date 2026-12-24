@@ -7,7 +7,14 @@ import scala.compiletime.testing.typeCheckErrors
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{
+  Namespace,
+  NamespaceInfo,
+  PageTitle,
+  SiteInfo,
+  TitleCodec,
+  TitleText
+}
 
 class PageIndexSpec extends AnyFlatSpec with Matchers:
 
@@ -15,10 +22,10 @@ class PageIndexSpec extends AnyFlatSpec with Matchers:
   private val Project = Namespace.Project
 
   private def page(id: Long, namespace: Namespace, title: String, redirect: Boolean) =
-    PageRow(PageId(id), namespace, title, redirect)
+    PageRow(PageId(id), namespace, TitleText(title), redirect)
 
   private def redirect(from: Long, namespace: Namespace, title: String) =
-    RedirectRow(PageId(from), namespace, title, None, None)
+    RedirectRow(PageId(from), namespace, TitleText(title), None, None)
 
   private val article = page(1, Main, "Стаття", false)
   private val first = page(2, Main, "Перше_ім'я", true)
@@ -40,7 +47,7 @@ class PageIndexSpec extends AnyFlatSpec with Matchers:
       redirect(3, Main, "Стаття"),
       redirect(4, Main, "Петля_Б"),
       redirect(5, Main, "Петля_А"),
-      RedirectRow(PageId(6), Main, "Elsewhere", Some("en"), None),
+      RedirectRow(PageId(6), Main, TitleText("Elsewhere"), Some("en"), None),
       redirect(8, Main, "Немає_такої"),
       redirect(10, Project, "Правила"),
       redirect(99, Main, "Стаття")
@@ -48,32 +55,34 @@ class PageIndexSpec extends AnyFlatSpec with Matchers:
     builder.result()
 
   "PageIndex" should "find a page by its namespace and title, and by its id" in {
-    index.page(Main, "Стаття") shouldBe Some(article)
-    index.page(Project, "Правила") shouldBe Some(project)
-    index.page(Main, "Правила") shouldBe Some(toProject)
+    index.page(Main, TitleText("Стаття")) shouldBe Some(article)
+    index.page(Project, TitleText("Правила")) shouldBe Some(project)
+    index.page(Main, TitleText("Правила")) shouldBe Some(toProject)
     index.page(PageId(3)) shouldBe Some(second)
-    index.page(Main, "Немає_такої") shouldBe None
+    index.page(Main, TitleText("Немає_такої")) shouldBe None
     index.page(PageId(99)) shouldBe None
     index.target(PageId(3)) shouldBe Some(redirect(3, Main, "Стаття"))
     index.size shouldBe 10
   }
 
   it should "follow a chain of redirects to the page at its end" in {
-    index.path(Main, "Перше_ім'я") shouldBe Vector(first, second, article)
-    index.resolve(Main, "Перше_ім'я") shouldBe Some(article)
-    index.resolve(Main, "Стаття") shouldBe Some(article)
-    index.resolve(Main, "Правила") shouldBe Some(project)
+    index.path(Main, TitleText("Перше_ім'я")) shouldBe Vector(first, second, article)
+    index.resolve(Main, TitleText("Перше_ім'я")) shouldBe Some(article)
+    index.resolve(Main, TitleText("Стаття")) shouldBe Some(article)
+    index.resolve(Main, TitleText("Правила")) shouldBe Some(project)
   }
 
   it should "end a path at a loop, an interwiki target, a redirect without its row and a missing target" in {
-    index.path(Main, "Петля_А") shouldBe Vector(loopA, loopB)
-    index.path(Main, "Назовні") shouldBe Vector(outward)
-    index.path(Main, "Без_цілі") shouldBe Vector(broken)
-    index.path(Main, "До_нікуди") shouldBe Vector(dangling)
-    Seq("Петля_А", "Назовні", "Без_цілі", "До_нікуди").map(index.resolve(Main, _)) shouldBe
+    index.path(Main, TitleText("Петля_А")) shouldBe Vector(loopA, loopB)
+    index.path(Main, TitleText("Назовні")) shouldBe Vector(outward)
+    index.path(Main, TitleText("Без_цілі")) shouldBe Vector(broken)
+    index.path(Main, TitleText("До_нікуди")) shouldBe Vector(dangling)
+    Seq("Петля_А", "Назовні", "Без_цілі", "До_нікуди").map(t =>
+      index.resolve(Main, TitleText(t))
+    ) shouldBe
       Seq(None, None, None, None)
-    index.path(Main, "Немає_такої") shouldBe Vector.empty
-    index.resolve(Main, "Немає_такої") shouldBe None
+    index.path(Main, TitleText("Немає_такої")) shouldBe Vector.empty
+    index.resolve(Main, TitleText("Немає_такої")) shouldBe None
   }
 
   it should "end a path at a redirect into the Special namespace, and take a namespace only" in {
@@ -82,10 +91,42 @@ class PageIndexSpec extends AnyFlatSpec with Matchers:
     builder.addPage(toSpecial)
     builder.addRedirect(redirect(11, Namespace.Special, "Пошук"))
     val special = builder.result()
-    special.path(Main, "До_спеціальної") shouldBe Vector(toSpecial)
-    special.resolve(Main, "До_спеціальної") shouldBe None
-    special.page(Namespace.Main, "До_спеціальної") shouldBe Some(toSpecial)
+    special.path(Main, TitleText("До_спеціальної")) shouldBe Vector(toSpecial)
+    special.resolve(Main, TitleText("До_спеціальної")) shouldBe None
+    special.page(Namespace.Main, TitleText("До_спеціальної")) shouldBe Some(toSpecial)
     typeCheckErrors("special.page(0, \"До_спеціальної\")") should not be empty
+    typeCheckErrors("special.page(Namespace.Main, \"До_спеціальної\")") should not be empty
+  }
+
+  "PageIndex.title" should "write a row's title as the wiki does, its namespace's local name first" in {
+    val codec = TitleCodec(
+      SiteInfo(
+        SiteInfo.General(
+          sitename = "Example Wiki",
+          mainpage = "Main Page",
+          base = "https://example.org/wiki/Main_Page",
+          generator = "MediaWiki 1.47.0",
+          caseRule = NamespaceInfo.Case.FirstLetter,
+          lang = "uk",
+          server = "https://example.org",
+          articlepath = "/wiki/$1",
+          scriptpath = "/w",
+          wikiid = "examplewiki",
+          maxuploadsize = None,
+          minuploadchunksize = 1024L
+        ),
+        Vector(
+          NamespaceInfo(Main, "", None, NamespaceInfo.Case.FirstLetter),
+          NamespaceInfo(Project, "Вікіпедія", Some("Project"), NamespaceInfo.Case.FirstLetter)
+        ),
+        Vector.empty,
+        Vector.empty,
+        Vector.empty
+      )
+    )
+    PageIndex.title(page(3, Project, "Правила_гри", true), codec) shouldBe
+      PageTitle("Вікіпедія:Правила гри")
+    PageIndex.title(article, codec) shouldBe PageTitle("Стаття")
   }
 
   private val December = "20261201"
@@ -107,7 +148,9 @@ class PageIndexSpec extends AnyFlatSpec with Matchers:
     val read = PageIndex.read(site.dumps.run("xx.wikipedia", LocalDate.of(2026, 12, 1)))
     read.size shouldBe 3
     read.page(PageId(3)) shouldBe Some(page(3, Project, "Правила", true))
-    read.path(Main, "Інше_ім'я").map(_.id) shouldBe Vector(PageId(2), PageId(1))
+    read.path(Main, TitleText("Інше_ім'я")).map(_.id) shouldBe Vector(PageId(2), PageId(1))
+    read.page(Main, TitleText("Інше ім'я")).map(_.id) shouldBe Some(PageId(2))
+    read.page(PageId(2)).map(_.title) shouldBe Some(TitleText("Інше ім'я"))
     site.requests shouldBe Vector(
       DumpSite.status(December),
       DumpSite.file(December, "page"),
@@ -121,7 +164,7 @@ class PageIndexSpec extends AnyFlatSpec with Matchers:
     read.target(PageId(2)) shouldBe Some(redirect(2, Main, "Стаття"))
     read.target(PageId(3)) shouldBe Some(redirect(3, Main, "Стаття"))
     read.target(PageId(4)) shouldBe
-      Some(RedirectRow(PageId(4), Main, "Elsewhere", Some("de"), Some("Part")))
+      Some(RedirectRow(PageId(4), Main, TitleText("Elsewhere"), Some("de"), Some("Part")))
   }
 
   private def latest(runs: Map[String, Vector[DumpSite.Job]]): Option[LocalDate] =

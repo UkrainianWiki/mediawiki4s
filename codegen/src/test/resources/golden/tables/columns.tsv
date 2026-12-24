@@ -10,5 +10,5 @@ sample_types.st_page	-	-	page.page_id	-	-
 sample_types.st_rev_id	-	-	revision.rev_id	-	-
 sample_types.st_size	length	text	-	''	-
 sample_types.st_target_id	-	-	linktarget.lt_id	-	-
-sample_types.st_title	-	text	-	-	-
+sample_types.st_title	-	title-text	-	-	-
 sample_types.st_user	-	-	user.user_id	0	-

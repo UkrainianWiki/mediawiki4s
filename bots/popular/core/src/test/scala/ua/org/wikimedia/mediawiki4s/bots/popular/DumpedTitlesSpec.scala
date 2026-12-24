@@ -4,17 +4,17 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.dumps.{PageIndex, PageRow, RedirectRow}
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, TitleText}
 
 class DumpedTitlesSpec extends AnyFlatSpec with Matchers:
 
   private val MainPage = PageTitle("Головна сторінка")
 
   private def page(id: Long, title: String, redirect: Boolean) =
-    PageRow(PageId(id), Namespace.Main, title, redirect)
+    PageRow(PageId(id), Namespace.Main, TitleText(title), redirect)
 
   private def to(from: Long, title: String) =
-    RedirectRow(PageId(from), Namespace.Main, title, None, None)
+    RedirectRow(PageId(from), Namespace.Main, TitleText(title), None, None)
 
   /** The article namespace of a run: an article, a chain of two redirects to it, the main page and
     * a redirect to it, and redirects whose way the tables do not finish.

@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import ua.org.wikimedia.mediawiki4s.dumps.{PageIndex, PageRow}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, TitleText}
 
 /** Where titles of the article namespace lead, read offline from a run's `page` and `redirect`
   * tables (`index`, which holds the run's pages of the article namespace), with `changes`, every
@@ -23,7 +23,7 @@ final class DumpedTitles(index: PageIndex, changes: RedirectChanges, mainPage: P
 
   /** Where `title` leads, `None` when the wiki must be asked. */
   def resolve(title: PageTitle): Option[Resolution] =
-    val path = index.path(Namespace.Main, title.value.replace(' ', '_'))
+    val path = index.path(Namespace.Main, TitleText(title.value))
     path.lastOption.filterNot(_.redirect).flatMap { end =>
       val article = Option.when(shown(end) != mainPage)(Article(end.id, shown(end)))
       // The way's end is the title itself or the last title passed, so touchedBy covers it.
@@ -33,5 +33,5 @@ final class DumpedTitles(index: PageIndex, changes: RedirectChanges, mainPage: P
       )(resolution)
     }
 
-  /** A page's title as the wiki shows it. */
-  private def shown(row: PageRow): PageTitle = PageTitle(row.title)
+  /** A page's title as the wiki shows it: its text, since the index holds the article namespace. */
+  private def shown(row: PageRow): PageTitle = PageTitle(row.title.value)
