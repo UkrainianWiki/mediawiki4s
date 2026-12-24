@@ -1,0 +1,381 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.time.{Instant, LocalDate}
+
+import scala.util.Using
+
+import org.scalatest.EitherValues
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.id.PageId
+
+/** The report of a made-up year, counted on its 182nd day. The numbers of the golden files are
+  * worked out by hand, as the comments here say.
+  */
+class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputFiles:
+
+  import Example.{Commons, Wikipedia}
+
+  private val Today = LocalDate.of(2025, 7, 1)
+  private val YearsEnd = LocalDate.of(2026, 1, 10)
+
+  private val Content = Direction("content", "Content", 0.9, 0.5, 0.5, 10)
+  private val Learning = Direction("learning", "Learning", 1, 1, 1, 10)
+
+  private val Articles = Metric.PagesCreated("wikipedia")
+  private val Everyone =
+    Target(Metric.Participants, None, 1000, Basis.Method)
+
+  private val Made = Affiliate(
+    Vector(
+      Programme("contests", "Contests", "content", BigDecimal("0.80")),
+      Programme("community", "Community", "content", 1),
+      Programme("education", "Education", "learning", 1),
+      Programme("talks", "Talks", "learning", 1)
+    ),
+    Vector(Content, Learning),
+    Vector(
+      Everyone,
+      Target(Metric.NewEditors, None, 200, Basis.Exact),
+      Target(Articles, Some("community"), 100, Basis.Method),
+      Target(Metric.Editors, Some("contests"), 150, Basis.Method),
+      Target(Metric.Partnerships, Some("contests"), 5, Basis.Method),
+      Target(Metric.Organisers, None, 20, Basis.Method)
+    )
+  )
+
+  private def activity(id: String, name: String, programme: String, start: String, end: String)(
+      readings: (String, Reading)*
+  ): Activity =
+    Example
+      .activity(readings*)
+      .copy(
+        id = id,
+        name = name,
+        programme = programme,
+        start = LocalDate.parse(start),
+        end = LocalDate.parse(end)
+      )
+
+  private val Photos = Commons -> Reading.Category("Example photos", Listed.Auto)
+  private val SignUp = Wikipedia -> Reading.PeoplePage("Example sign-up")
+
+  private val Contest =
+    activity("photos", "Example photo contest", "contests", "2025-03-01", "2025-03-31")(Photos)
+  private val National =
+    activity("national", "National part", "community", "2025-03-01", "2025-03-31")(Photos)
+      .copy(within = Some("photos"))
+  private val Marathon =
+    activity("marathon", "Example marathon", "community", "2025-01-25", "2025-01-31")(
+      Wikipedia -> Reading.Template("Example marathon", Listed.Auto),
+      SignUp
+    )
+  private val Training =
+    activity("training", "Example training", "education", "2025-04-12", "2025-04-12")()
+  private val Summer =
+    activity("summer", "Example summer week", "community", "2025-06-28", "2025-07-05")(
+      Wikipedia -> Reading.Category("Example summer", Listed.Improved)
+    )
+  private val Lost =
+    activity("lost", "Example lost contest", "contests", "2025-05-01", "2025-05-31")(Photos)
+  private val Autumn =
+    activity("autumn", "Example autumn contest", "contests", "2025-09-01", "2025-09-30")(Photos)
+
+  /** The accounts by their numbers. */
+  private def accounts(numbers: Int*): Set[String] = numbers.map(n => s"ExampleUser$n").toSet
+
+  private def photos(n: Int): Set[FileKey] =
+    (1 to n).map(at => FileKey(Commons, s"File:$at.jpg")).toSet
+
+  private def pages(numbers: Int*): Set[PageKey] =
+    numbers.map(n => PageKey(Wikipedia, PageId(n))).toSet
+
+  private def count(
+      activity: Activity,
+      editors: Set[String] = Set.empty,
+      newEditors: Set[String] = Set.empty,
+      typed: Map[Metric, Long] = Map.empty
+  ): ActivityCount = ActivityCount(
+    activity,
+    editors,
+    newEditors,
+    Set.empty,
+    Set.empty,
+    Set.empty,
+    Set.empty,
+    typed,
+    Vector.empty,
+    Vector.empty,
+    0,
+    0,
+    Vector.empty
+  )
+
+  private val OfContest = count(Contest, accounts(1 to 100*), accounts(1 to 40*)).copy(
+    files = photos(400),
+    comparisons = Vector(Comparison(RuleName.PhotoPerson, "uploader", "author", 100, 98)),
+    decisionsApplied = 2,
+    decisionsIdle = 1
+  )
+
+  /** Its people and files are in the contest's too. */
+  private val OfNational =
+    count(National, accounts(1 to 30*), accounts(1 to 10*)).copy(files = photos(120))
+
+  /** Ten of its 70 editors are in the contest too; one who signed up edited. */
+  private val OfMarathon = count(Marathon, accounts(91 to 160*), accounts(141 to 160*)).copy(
+    signedUp = accounts(141 +: (201 to 230)*),
+    created = pages(1 to 50*),
+    improved = pages(51 to 80*),
+    decisionsApplied = 1
+  )
+
+  private val OfTraining = count(
+    Training,
+    typed = Map(
+      Metric.Editors -> 15,
+      Metric.NonEditors -> 200,
+      Metric.Organisers -> 13,
+      Metric.Partnerships -> 12,
+      Metric.Other("course_completed") -> 18
+    )
+  )
+
+  /** Page 50 was created in the marathon, so for the year it is created and not improved. */
+  private val OfSummer =
+    count(Summer, accounts((1 to 5) ++ (161 to 165)*), accounts(161 to 165*))
+      .copy(improved = pages(50 +: (81 to 89)*))
+
+  private val Counts = Vector(OfContest, OfNational, OfMarathon, OfTraining, OfSummer)
+
+  private val Rules: RuleBook =
+    val file = write(
+      folder().resolve("rules.tsv"),
+      Seq(
+        "rule\tscope\tvalue\tcompare",
+        "photo-person\t\tuploader\tauthor",
+        "new\tmarathon\twiki:2\t"
+      )
+    )
+    RuleBook.read(file, Set("marathon"), Set.empty).value
+
+  private def counted(counts: ActivityCount*): Counted = Counted(
+    2025,
+    Some(Example.Zone),
+    counts.toVector,
+    Vector.empty,
+    Vector.empty,
+    Map.empty,
+    0,
+    Rules.used,
+    Instant.parse("2025-07-01T09:00:00Z"),
+    Some(Instant.parse("2025-06-30T09:00:00Z"))
+  )
+
+  private val Whole: Counted = counted(Counts*).copy(
+    failed = Vector(Lost -> "IOException"),
+    notBegun = Vector(Autumn),
+    notFinal = Map("summer" -> None)
+  )
+
+  private def yearOf(of: Counted, affiliate: Affiliate): YearCount =
+    val register = Register(
+      of.counts.map(_.activity) ++ of.failed.map((activity, _) => activity) ++ of.notBegun
+    )
+    Year.count(of.counts, affiliate, of.incomplete, register)
+
+  private def wiki(
+      of: Counted,
+      affiliate: Affiliate = Made,
+      labels: Labels = Labels.English,
+      today: LocalDate = YearsEnd
+  ): String = Report.wiki(yearOf(of, affiliate), of, Rules, labels, today)
+
+  private def golden(name: String): String =
+    Using.resource(classOf[ReportSpec].getResourceAsStream(name))(in =>
+      String(in.readAllBytes, UTF_8)
+    )
+
+  /** A section's table: its header and its rows, each a vector of cells. */
+  private def table(text: String, heading: String): (Vector[String], Vector[Vector[String]]) =
+    val lines = text.linesIterator.dropWhile(_ != s"== $heading ==").drop(1).toVector
+    val own = lines.takeWhile(line => !line.startsWith("=="))
+    val header = own.find(_.startsWith("! ")).get.stripPrefix("! ").split(" !! ", -1).toVector
+    val rows = own
+      .filter(_.startsWith("| "))
+      .map(_.stripPrefix("| ").split(""" \|\|(?: |$)""", -1).toVector)
+    (header, rows)
+
+  // The sums: 100 + 70 + 15 + 10 = 195 editors, 40 + 20 + 5 = 65 of them new, 30 + 200 = 230 more
+  // people; the national part is in the contest.
+  // Contests: 100 × 0.8 = 80 editors, less 40 new. Community: 70 + 10 editors, 25 new.
+  // The method: content returning (40 + 55) × 0.9 = 85.5 -> 90, new (40 + 25) × 0.9 = 58.5 -> 60,
+  // others 30 × 0.9 = 27 -> 30; learning returning 15 -> 20, others 200; organisers 13 -> 10 and
+  // partnerships 12 -> 10. So 110 + 60 + 230 = 400.
+  // Exactly: the accounts 1 to 165, of them 1 to 40 and 141 to 165 new, and 201 to 230; with the
+  // typed 15 and 200.
+  // Improved: 51 to 80 and 81 to 89.
+  "report.wiki" should "be the golden report of the made-up year" in {
+    wiki(Whole, today = Today) shouldBe golden("report.wiki")
+  }
+
+  "totals.tsv" should "have the same year as data" in {
+    Report.totals(yearOf(Whole, Made)) shouldBe golden("totals.tsv")
+  }
+
+  "The report" should "hold no account name, in any language" in {
+    for language <- Labels.Languages do
+      val text = wiki(Whole, labels = Labels.of(language).value, today = Today)
+      text should not include "ExampleUser"
+    Report.totals(yearOf(Whole, Made)) should not include "ExampleUser"
+  }
+
+  it should "show the day of the year and the shares only before the year's end" in {
+    val during = wiki(Whole, today = LocalDate.of(2025, 12, 31))
+    during should include("day 365 of 365")
+    during should include("Share of the target")
+    val after = wiki(Whole, today = LocalDate.of(2026, 1, 1))
+    for gone <- Vector("The year is not over", "Share", "%") do after should not include gone
+    after should include("| Participants || whole affiliate || 1000 || 400 ||")
+  }
+
+  it should "round a share down, and give none of a target of 0" in {
+    def shareOf(target: Long) =
+      val text = wiki(
+        counted(OfContest),
+        Made.copy(targets = Vector(Target(Metric.Files, None, target, Basis.Method))),
+        today = Today
+      )
+      table(text, "Totals against targets") match
+        case (header, rows) => rows.head(header.indexOf("Share of the target"))
+    shareOf(401) shouldBe "99%"
+    shareOf(300) shouldBe "133%"
+    shareOf(0) shouldBe "–"
+  }
+
+  it should "say incomplete beside every total that lacks an activity" in {
+    val of = Whole.copy(notBegun = Vector.empty, notFinal = Map.empty)
+    val text = wiki(of)
+    for heading <- Vector("Totals against targets", "People, counted in three ways") do
+      val (header, rows) = table(text, heading)
+      header.last shouldBe "Remarks"
+      for row <- rows if !row.contains("Community") do
+        withClue(row)(row.last should include("incomplete"))
+    val (_, programmes) = table(text, "Programmes")
+    programmes.filter(_.last.contains("incomplete")).map(_.head) shouldBe Vector("Contests")
+    text should include("(incomplete)")
+    val totals = Report.totals(yearOf(of, Made)).linesIterator.toVector
+    totals.head shouldBe "# incomplete: not counted: lost"
+    totals.filter(_.startsWith("\t")).foreach(_ should include("\tyes\t"))
+  }
+
+  it should "have no mark, nor the words for one, where nothing is wrong" in {
+    val text = wiki(counted(OfContest))
+    for mark <- Vector("incomplete", "so far", "see the notes", "at least", "at most", "typed in")
+    do text should not include s"“$mark”"
+    val (header, _) = table(text, "People, counted in three ways")
+    header should not contain "Remarks"
+    Report.totals(yearOf(counted(OfContest), Made)) should startWith("programme\tmetric")
+  }
+
+  it should "give the totals alone where there are no targets" in {
+    val text = wiki(counted(OfContest), Made.copy(targets = Vector.empty), today = Today)
+    val (header, rows) = table(text, "Totals")
+    header shouldBe
+      Vector("Figure", "Programme", "Reached", "How it is counted", "Exact count of people")
+    rows.head shouldBe
+      Vector("Participants", "whole affiliate", "80", "affiliate’s method", "100")
+    // 100 × 0.8 = 80 editors, of them 40 new: 40 × 0.9 = 36 -> 40, and the same returning.
+  }
+
+  it should "say what a typed total is made of" in {
+    val typed = count(Training, typed = Map(Metric.Files -> 5, Articles -> 3))
+    val (header, rows) = table(wiki(counted(OfContest, typed)), "Totals against targets")
+    val by = rows.map(row => row.head -> row(header.indexOf("How it is counted"))).toMap
+    by("Files") shouldBe "count and numbers typed in"
+    by("Pages created, Wikipedia") shouldBe "numbers typed in"
+  }
+
+  it should "tell a part that brings its own figures, and by which name" in {
+    wiki(counted(OfNational).copy(failed = Vector(Contest -> "IOException"))) should (include(
+      "* “National part” is a part of “Example photo contest”, which is not among the activities " +
+        "counted. So its own figures are in the totals."
+    ) and not include "not added to the totals again")
+  }
+
+  it should "tell a number typed for a part that is in no total, and mark the figure" in {
+    val part = OfNational.copy(typed = Map(Metric.Organisers -> 4))
+    val text = wiki(counted(OfContest, part, OfTraining))
+    text should include(
+      "* Organisers: the number typed in for “National part” is in no total, as the activity it " +
+        "is a part of has no such figure."
+    )
+    val (_, rows) = table(text, "Totals against targets")
+    rows.filter(_.last == "see the notes").map(_.head) shouldBe Vector("Organisers")
+  }
+
+  it should "tell a typed number too low for its parts, and mark what is made of it" in {
+    val whole = count(Contest, typed = Map(Metric.Editors -> 3, Metric.NewEditors -> 0))
+    val text = wiki(counted(whole, OfNational))
+    text should include(
+      "* Editors: the number typed in for “Example photo contest” is lower than what was counted " +
+        "for its parts."
+    )
+    val (_, rows) = table(text, "People, counted in three ways")
+    rows.filter(_.last == "see the notes").map(_.head) shouldBe
+      Vector("Participants", "Editors", "New editors", "Returning editors")
+  }
+
+  it should "tell a coefficient that is too low, and mark the programme" in {
+    val low = Made.copy(programmes =
+      Vector(Programme("contests", "Contests", "content", BigDecimal("0.3")))
+    )
+    val text = wiki(counted(OfContest), low.copy(targets = Vector.empty))
+    text should include("fewer editors than the new ones alone: “Contests”.")
+    val (_, rows) = table(text, "Programmes")
+    rows.map(_.last) shouldBe Vector("see the notes")
+    rows.head.take(6) shouldBe Vector("Contests", "0.3", "40", "40", "40", "0")
+  }
+
+  it should "say incomplete where the method lacks an activity without a direction" in {
+    val placeless = OfTraining.copy(activity = Training.copy(programme = "gone"))
+    val text = wiki(counted(OfContest, placeless))
+    text should include("the affiliate’s method lacks activities")
+    text should include("“Example training”.")
+    val (_, rows) = table(text, "People, counted in three ways")
+    rows.foreach(_.last should include("incomplete"))
+  }
+
+  it should "write a name so that it cannot change the page" in {
+    val odd = "A [[B]] | <b>C</b>"
+    val named = Made.copy(programmes = Made.programmes.map(_.copy(name = odd)))
+    val text = wiki(counted(OfContest, OfNational), named.copy(targets = Vector.empty))
+    val safe = "<nowiki>A [[B]] &#124; &lt;b>C&lt;/b></nowiki>"
+    text should not include odd
+    text should include(s"| $safe || 0.8 ||")
+    text should include(s"in the programme “$safe”")
+  }
+
+  it should "say what each value of a rule means" in {
+    val values = Vector("author", "wiki:0", "global:3", "no-edits-before:0", "net:5", "edits:2")
+    def compared(rule: RuleName, value: String) = Comparison(rule, value, value, 1, 1)
+    val comparisons = values.map(value =>
+      val rule = RuleName.values.find(rule => RuleText.of(rule, value, Labels.English).nonEmpty)
+      compared(rule.get, value)
+    )
+    val (_, rows) = table(
+      wiki(counted(OfContest.copy(comparisons = comparisons))),
+      "What another rule would give"
+    )
+    rows.map(_.last) shouldBe Vector(
+      "1: the account named as the author on the file’s page, or else the one that uploaded it",
+      "1: registered on the activity’s wiki on its first day or later",
+      "1: registered their account, one for all wikis, no earlier than so many days before the " +
+        "activity’s first day: 3",
+      "1: made no edit on any wiki before the activity’s first day",
+      "1: whoever made it longer, by bytes at least: 5",
+      "1: whoever edited it, times at least: 2"
+    )
+    rows.map(row => row(2)).distinct shouldBe Vector("Editors", "New editors")
+  }

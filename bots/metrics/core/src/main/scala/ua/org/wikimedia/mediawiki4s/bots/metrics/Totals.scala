@@ -1,0 +1,128 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns}
+
+/** How a figure of `totals.tsv` was reached. */
+private[metrics] enum Figure(val id: String):
+  /** The activities' numbers added. */
+  case Sum extends Figure("sum")
+
+  /** The affiliate's method; for a programme its row, before the coefficients of its direction. */
+  case Method extends Figure("method")
+
+  /** The distinct accounts and the typed people. */
+  case Exact extends Figure("exact")
+
+  /** The distinct accounts of `exact` alone. */
+  case ExactAccounts extends Figure("exact_accounts")
+
+  /** Pages, files and objects, each once, and the typed ones. */
+  case Count extends Figure("count")
+
+/** A row of `totals.tsv`: a figure of a programme or, without one, of the whole affiliate; `value`
+  * is `None` where it is not known.
+  */
+private[metrics] final case class Total(
+    programme: Option[String],
+    metric: Metric,
+    figure: Figure,
+    value: Option[Long],
+    bound: Option[Bound],
+    target: Option[Long]
+)
+
+/** The rows of `totals.tsv` and its columns. */
+private[metrics] object Totals:
+
+  private val OfPeople = Metric.inOrder(People.Metrics)
+  private val ByMethod = OfPeople ++ Vector(Metric.Organisers, Metric.Partnerships)
+
+  /** The figure that a target is compared with. */
+  def figureOf(target: Target): Figure = figureOf(target.metric, target.basis)
+
+  /** The figure that a target of the metric would be compared with. */
+  def figureOf(metric: Metric, basis: Basis): Figure =
+    if !ByMethod.contains(metric) then Figure.Count
+    else if People.Metrics(metric) && basis == Basis.Exact then Figure.Exact
+    else Figure.Method
+
+  /** The year's rows, each programme's, and those that only a target asks for. */
+  def of(year: YearCount): Vector[Total] =
+    val own = whole(year) ++ year.programmes.flatMap(programme)
+    val targets = year.targets.map(row => key(row, figureOf(row.target)) -> row.target.target).toMap
+    val asked = year.targets.flatMap(ofTarget)
+    val known = own.map(key).toSet
+    (own ++ asked.filterNot(row => known(key(row))))
+      .map(row => row.copy(target = targets.get(key(row))))
+
+  private def whole(year: YearCount): Vector[Total] =
+    def row(metric: Metric, figure: Figure, value: Option[Long]) =
+      total(None, metric, figure, value, Bound.of(metric, year.newUnknown))
+    val people = ByMethod.flatMap { metric =>
+      val added = Vector(
+        row(metric, Figure.Sum, year.sum.of(metric)),
+        row(metric, Figure.Method, year.method.of(metric))
+      )
+      val exact = Option.when(People.Metrics(metric))(
+        row(metric, Figure.Exact, year.exact.of(metric))
+      )
+      val accounts = year.exact
+        .accounts(metric)
+        .map(n => row(metric, Figure.ExactAccounts, Some(n.toLong)))
+      added ++ exact ++ accounts
+    }
+    people ++ content(None, year.content)
+
+  private def programme(row: ProgrammeRow): Vector[Total] =
+    val id = Some(row.programme.id)
+    ByMethod.map(metric =>
+      val bound = Bound.of(metric, row.newUnknown)
+      total(id, metric, Figure.Method, row.figures.of(metric), bound)
+    ) ++ content(id, row.content)
+
+  private def content(programme: Option[String], found: Map[Metric, Long]): Vector[Total] =
+    Metric
+      .inOrder(found.keySet)
+      .map(metric => total(programme, metric, Figure.Count, found.get(metric), None))
+
+  private def ofTarget(row: TargetRow): Vector[Total] =
+    val metric = row.target.metric
+    val exact = Option.when(People.Metrics(metric))(Figure.Exact -> row.exact)
+    (Vector(figureOf(row.target) -> row.reached) ++ exact).distinct
+      .map((figure, value) => total(row.target.programme, metric, figure, value, row.bound))
+
+  private def total(
+      programme: Option[String],
+      metric: Metric,
+      figure: Figure,
+      value: Option[Long],
+      bound: Option[Bound]
+  ): Total = Total(programme, metric, figure, value, bound.filter(_ => value.nonEmpty), None)
+
+  private def key(row: Total): (Option[String], Metric, Figure) =
+    (row.programme, row.metric, row.figure)
+
+  private def key(row: TargetRow, figure: Figure): (Option[String], Metric, Figure) =
+    (row.target.programme, row.target.metric, figure)
+
+  /** The columns, for the rows of `year`. */
+  def columns(year: YearCount): Columns[Total] =
+    def said(is: Boolean): String = if is then InputFile.Yes else InputFile.No
+    Columns[Total](
+      Column.optionalText("programme")(_.programme),
+      Column.text("metric")(_.metric.id),
+      Column.text("figure")(_.figure.id),
+      Column.optionalLong("value")(_.value),
+      Column.optionalText("bound")(
+        _.bound.map {
+          case Bound.AtLeast => "at-least"
+          case Bound.AtMost  => "at-most"
+        }
+      ),
+      Column.optionalLong("target")(_.target),
+      Column.text("incomplete")(row => said(year.isIncomplete(row.programme))),
+      Column.text("final")(row =>
+        said(!year.isIncomplete(row.programme) && !year.isOpen(row.programme))
+      ),
+      Column.text("see_notes")(row => said(year.doubtful(row.programme)(row.metric)))
+    )

@@ -1,0 +1,122 @@
+# The texts of report.wiki in English: a key, a tab, the text.
+# The marks beside a figure, and how names are quoted. {n}, {name} and the like are filled in.
+mark.not-known	not known
+mark.at-least	at least {n}
+mark.at-most	at most {n}
+mark.incomplete	incomplete
+mark.so-far	so far
+mark.see-notes	see the notes
+mark.not-counted	not counted
+mark.not-begun	not begun
+mark.no-activity	no activity counted
+quoted	“{name}”
+# What the report begins with.
+intro.year	This report counts the activities that began in {year}.
+intro.during	The year is not over: this count was made on day {day} of {days}.
+intro.not-known	“{mark}”: nothing was counted or typed in for this figure. It does not mean 0.
+intro.incomplete	“{mark}”: the total lacks one or more activities that could not be counted: {names}.
+intro.unplaced	“{mark}” stands also where the affiliate’s method lacks activities, as their programmes are in none of its directions: {names}.
+intro.not-final	“{mark}”: the total may still change, since these activities were not over when they were counted: {names}.
+intro.not-begun	“{mark}”: the total lacks activities that have not begun yet: {names}.
+intro.see-notes	“{mark}”: something below the tables of this report changes how the figure is to be read.
+intro.typed	Some numbers were typed in by hand, as the organisers gave them. They are not matched to accounts or pages, so wherever they are included the same person or page may be counted more than once.
+# The sections.
+heading.targets	Totals against targets
+heading.totals	Totals
+heading.people	People, counted in three ways
+heading.programmes	Programmes
+heading.activities	Activities
+heading.compared	What another rule would give
+heading.rules	Rules of the count
+heading.decisions	Decisions and date
+# The columns.
+column.figure	Figure
+column.programme	Programme
+column.target	Target
+column.reached	Reached
+column.share	Share of the target
+column.basis	How it is counted
+column.sum	Sum of the activities
+column.method	Affiliate’s method (estimate)
+column.exact	Exact count of people
+column.exact-typed	Exact count of accounts, and people typed in
+column.overlap	Coefficient
+column.activity	Activity
+column.days	Days
+column.within	Part of
+column.typed	Of these, typed in by hand
+column.compared	What is counted
+column.by-rule	By the rule used
+column.by-other	By another rule
+column.scope	Applies to
+column.rule	Rule
+column.setting	Setting
+column.remarks	Remarks
+# What the figures are.
+metric.participants	Participants
+metric.editors	Editors
+metric.new-editors	New editors
+metric.returning-editors	Returning editors
+metric.non-editors	Participants who did not edit
+metric.organisers	Organisers
+metric.partnerships	Partnerships
+metric.files	Files
+metric.objects	Objects pictured
+metric.objects-first	Objects pictured for the first time
+metric.pages-created	Pages created, {project}
+metric.pages-improved	Pages improved, {project}
+project.wikipedia	Wikipedia
+project.wikiquote	Wikiquote
+project.wikivoyage	Wikivoyage
+# The totals.
+totals.whole	whole affiliate
+totals.by-method	affiliate’s method
+totals.by-exact	exact count
+totals.by-count	count
+totals.by-count-typed	count and numbers typed in
+totals.by-typed	numbers typed in
+totals.programme-targets	A target of a programme is compared with the programme’s own row below, before the coefficients of its direction.
+totals.shares	Shares are rounded down.
+# The people.
+people.participants	Participants are the editors and those who signed up or came and did not edit. Where one of the two is not known, the participants are the other alone.
+people.returning	Returning editors are all the editors less the new ones. This is not retention: it does not say that they came back.
+people.sum	Sum of the activities: whoever took part in several activities is counted in each of them.
+people.method	Affiliate’s method: an estimate. The editors of each programme are multiplied by the programme’s coefficient, then the people of each direction by the direction’s, and rounded to tens. Organisers and partnerships have coefficients of their own and are rounded too.
+people.exact	Exact count: each account once for the whole year.
+people.exact-typed	The exact count includes these people typed in by hand, who are not matched to accounts: {numbers}.
+people.new-unknown	Editors typed in without how many of them are new: {n}. They are among the returning editors. So the new editors are at least as many as shown, and the returning ones at most.
+# The programmes.
+programmes.rows	Editors are the sum of the programme’s activities multiplied by its coefficient, the affiliate’s estimate for people who took part in several of them. Returning editors are what is left of these without the new ones.
+programmes.not-added	The rows do not add up to the totals of the year: the coefficients of the directions are applied after them, and a page or file of several programmes counts once for the year.
+programmes.overlap-too-low	The coefficient is too low, as it leaves fewer editors than the new ones alone: {names}. The new editors are shown there as all the editors.
+programmes.part-elsewhere	{part} is a part of {whole}, which is in the programme {programme}. Its people and the numbers typed in for it are in the figures of that programme, not of its own.
+# The activities.
+activities.parts	An activity that is a part of another is shown, but its figures are not added to the totals again.
+activities.part-added	{part} is a part of {whole}, which is not among the activities counted. So its own figures are in the totals.
+activities.part-not-added	{figure}: the number typed in for {part} is in no total, as the activity it is a part of has no such figure.
+activities.typed-too-low	{figure}: the number typed in for {whole} is lower than what was counted for its parts. One of the two is wrong, and so may be the totals with it.
+activities.own	Measures of single activities, never added up: {names}.
+# The rules.
+compared.accounts	Only accounts are compared, without the numbers typed in. The totals follow the rule used.
+rules.not-people	Bots, IP addresses and temporary accounts are not counted as people. Edits that were reverted make nobody an editor.
+rules.everything	all activities
+rules.changed	not the usual setting of the bot
+rule.photo-person	Whose a photo is
+rule.new	Who is a new editor
+rule.improved	Who improved an article
+value.uploader	the account that uploaded it first
+value.author	the account named as the author on the file’s page, or else the one that uploaded it
+value.wiki	registered on the activity’s wiki on its first day or later
+value.wiki-days	registered on the activity’s wiki no earlier than so many days before its first day: {n}
+value.global	registered their account, one for all wikis, on the activity’s first day or later
+value.global-days	registered their account, one for all wikis, no earlier than so many days before the activity’s first day: {n}
+value.no-edits	made no edit on any wiki before the activity’s first day
+value.no-edits-days	made no edit on any wiki earlier than so many days before the activity’s first day: {n}
+value.added	whoever added text to it, in bytes at least: {n}
+value.net	whoever made it longer, by bytes at least: {n}
+value.edits	whoever edited it, times at least: {n}
+# The end.
+decisions.applied	Decisions made by a person about single accounts, in place of a rule: {applied}. Decisions that changed nothing: {idle}.
+date.counted	Counted on {date}. Days are those of the time zone {zone}.
+date.oldest	The oldest data used was read from a wiki on {date}.
+date.changing	Pages are deleted and accounts renamed later, so another count may differ.

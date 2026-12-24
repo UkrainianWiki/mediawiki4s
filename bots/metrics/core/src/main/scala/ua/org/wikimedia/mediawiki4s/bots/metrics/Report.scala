@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.temporal.ChronoUnit.SECONDS
-import java.time.{Instant, ZoneId}
+import java.time.{Instant, LocalDate, ZoneId}
 
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
 
@@ -29,14 +29,37 @@ final case class Counted(
   /** The line that each of the report's files begins with when an activity failed: a comment, which
     * the bot skips when it reads the file again.
     */
-  def mark: String =
-    if failed.isEmpty then ""
-    else
-      val ids = failed.map((activity, _) => activity.id).mkString(", ")
-      s"# incomplete: not counted: $ids\n"
+  def mark: String = Report.mark(incomplete.failed)
+
+  /** The activities that the year's totals lack or may still change by. */
+  def incomplete: Incomplete = Incomplete(
+    failed.map((activity, _) => activity),
+    notBegun,
+    counts.map(_.activity).filter(activity => notFinal.contains(activity.id))
+  )
 
 /** The report's texts. Only [[people]] names accounts. */
 object Report:
+
+  private[metrics] def mark(failed: Vector[Activity]): String =
+    if failed.isEmpty then ""
+    else s"# incomplete: not counted: ${failed.map(_.id).mkString(", ")}\n"
+
+  /** The year as wikitext, in the language of `labels`: its totals against the targets, its people
+    * in three figures, the programmes, the activities, what other rules would give, the rules, the
+    * number of decisions and the date. `today` tells whether the year is still going on.
+    */
+  def wiki(
+      year: YearCount,
+      counted: Counted,
+      rules: RuleBook,
+      labels: Labels,
+      today: LocalDate
+  ): String = WikiReport(year, counted, rules, labels, today).text
+
+  /** The totals of the year and of its programmes as data. */
+  def totals(year: YearCount): String =
+    mark(year.incomplete.failed) + Tsv.text(Totals.columns(year), Totals.of(year))
 
   private val ActivityColumn = "activity"
   private val NameColumn = "name"
@@ -222,10 +245,11 @@ object Report:
     */
   private def metrics(counts: Vector[ActivityCount]): Vector[Metric] =
     val typed = counts.flatMap(_.typed.keys).distinct
+    val sought = typed ++ counts.flatMap(_.lookedFor)
     val created = counts.flatMap(_.created.map(_.project)) ++
-      typed.collect { case Metric.PagesCreated(project) => project }
+      sought.collect { case Metric.PagesCreated(project) => project }
     val improved = counts.flatMap(_.improved.map(_.project)) ++
-      typed.collect { case Metric.PagesImproved(project) => project }
+      sought.collect { case Metric.PagesImproved(project) => project }
     val pages = created.distinct.sorted.map(Metric.PagesCreated(_)) ++
       improved.distinct.sorted.map(Metric.PagesImproved(_))
     val others = typed.collect { case other: Metric.Other => other }.sortBy(_.id)

@@ -118,7 +118,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       )
     )
     counted.editors shouldBe Set("Example User")
-    counted.value(Metric.NonEditors) shouldBe Some(0)
+    counted.signedUp -- counted.editors shouldBe empty
   }
 
   "A created article" should "make its creator an editor, and nobody else" in {
@@ -521,6 +521,25 @@ class RulesSpec extends AnyFlatSpec with Matchers:
     counted.value(Metric.Files) shouldBe Some(9)
     counted.value(Metric.Organisers) shouldBe Some(2)
     counted.value(Metric.Objects) shouldBe None
+  }
+
+  it should "not know what nothing of the activity could give, and tell a 0 that was found" in {
+    def valued(readings: (String, Reading)*)(metric: Metric) =
+      count(collected().copy(activity = Example.activity(readings*))).value(metric)
+    val articles = Metric.PagesCreated("wikipedia")
+    val signUp = valued(Example.Wikipedia -> Reading.PeoplePage("Example sign-up"))
+    signUp(Metric.NonEditors) shouldBe Some(0)
+    signUp(Metric.Participants) shouldBe Some(0)
+    for metric <- Vector(Metric.Editors, Metric.NewEditors, Metric.ReturningEditors) do
+      signUp(metric) shouldBe None
+    signUp(Metric.Files) shouldBe None
+    signUp(articles) shouldBe None
+    val listed = valued(Example.Wikipedia -> Reading.Category("Example articles", Listed.Created))
+    listed(articles) shouldBe Some(0)
+    listed(Metric.Editors) shouldBe Some(0)
+    listed(Metric.NewEditors) shouldBe Some(0)
+    listed(Metric.NonEditors) shouldBe None
+    listed(Metric.PagesImproved("wikipedia")) shouldBe None
   }
 
   it should "not know the new of the editors typed without them, also beside counted ones" in {

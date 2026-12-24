@@ -5,7 +5,7 @@ import java.time.ZoneId
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.Options
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{AffiliateFiles, Labels, Options}
 
 class CommandLineSpec extends AnyFlatSpec with Matchers:
 
@@ -29,7 +29,9 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
         None,
         Path.of("report"),
         cache,
-        keep = false
+        keep = false,
+        None,
+        Labels.English
       )
     )
   }
@@ -46,7 +48,15 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       "Europe/Kyiv",
       "--cache",
       "elsewhere",
-      "--keep"
+      "--keep",
+      "--programmes",
+      "programmes.tsv",
+      "--directions",
+      "directions.tsv",
+      "--targets",
+      "targets.tsv",
+      "--language",
+      "uk"
     )
     parse((Needed ++ more)*) shouldBe Right(
       Options(
@@ -58,13 +68,37 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
         Some(ZoneId.of("Europe/Kyiv")),
         Path.of("report"),
         Path.of("elsewhere"),
-        keep = true
+        keep = true,
+        Some(
+          AffiliateFiles(
+            Path.of("programmes.tsv"),
+            Path.of("directions.tsv"),
+            Some(Path.of("targets.tsv"))
+          )
+        ),
+        Labels.of("uk").toOption.get
       )
     )
   }
 
   it should "refuse an unknown time zone" in {
     refused((Needed ++ Vector("--zone", "Nowhere"))*) should include("--zone is a time zone")
+  }
+
+  it should "take the affiliate's files without targets, and refuse a part of them" in {
+    val programmes = Vector("--programmes", "p.tsv")
+    val directions = Vector("--directions", "d.tsv")
+    val targets = Vector("--targets", "t.tsv")
+    parse((Needed ++ programmes ++ directions)*).map(_.affiliate) shouldBe
+      Right(Some(AffiliateFiles(Path.of("p.tsv"), Path.of("d.tsv"), None)))
+    for some <- Vector(programmes, directions, targets, programmes ++ targets) do
+      refused((Needed ++ some)*) should include(
+        "--programmes and --directions go together, and --targets with them"
+      )
+  }
+
+  it should "refuse a language without labels, naming those there are" in {
+    refused((Needed ++ Vector("--language", "xx"))*) should include("only in: en, uk")
   }
 
   it should "refuse a year that is not four digits" in {
@@ -79,6 +113,7 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
   it should "give the help when asked" in {
     val stop = parse("--help").left.getOrElse(fail("no help"))
     stop.helpWanted shouldBe true
-    for flag <- Vector("--rules", "--decisions", "--not-people", "--zone", "--cache", "--keep")
+    for flag <- Vector("--rules", "--decisions", "--not-people", "--zone", "--cache", "--keep") ++
+        Vector("--programmes", "--directions", "--targets", "--language")
     do stop.text should include(flag)
   }

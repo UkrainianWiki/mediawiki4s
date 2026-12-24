@@ -35,6 +35,29 @@ enum Metric:
 
 object Metric:
 
+  private val OfPeople =
+    Vector(
+      Participants,
+      Editors,
+      NewEditors,
+      ReturningEditors,
+      NonEditors,
+      Organisers,
+      Partnerships
+    )
+
+  private val OfFiles = Vector(Files, Objects, ObjectsFirst)
+
+  /** The metrics as a reader looks for them: people, pages, files, then those of a register's own.
+    */
+  def inOrder(metrics: Set[Metric]): Vector[Metric] =
+    val byId = metrics.toVector.sortBy(_.id)
+    OfPeople.filter(metrics) ++
+      byId.collect { case created: PagesCreated => created } ++
+      byId.collect { case improved: PagesImproved => improved } ++
+      OfFiles.filter(metrics) ++
+      byId.collect { case other: Other => other }
+
   private val PagesCreatedName = "pages_created"
   private val PagesImprovedName = "pages_improved"
 

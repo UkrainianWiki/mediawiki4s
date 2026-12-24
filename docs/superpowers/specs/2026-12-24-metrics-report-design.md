@@ -257,8 +257,8 @@ method is compared with that method; the exact figure is shown next to it. The r
 that one replaces the other: that is the affiliate's decision with its funder.
 
 Editors typed without `new_editors` may be new or not: the activity's new and returning editors are shown
-empty, and the year keeps these editors among the returning, as the method has it, telling how many: the year's new are then at least, and its returning at
-most, so many.
+empty, and the year keeps these editors among the returning, as the method has it, telling how many: the
+year's new are then at least, and its returning at most, so many.
 
 The accounts, pages and files of an activity `within` another are joined into the exact figure and the
 content, but not for a metric that the other types: that number has them already. What a third activity
@@ -279,6 +279,9 @@ metrics --year 2025 --register activities.tsv --programmes programmes.tsv \
         --directions directions.tsv --targets targets.tsv --rules rules.tsv \
         --decisions differences-2025.tsv --zone Europe/Paris --out report-2025/
 ```
+
+A run without `--programmes` and `--directions` counts the activities alone: it has no totals of the year
+and writes neither `report.wiki` nor `totals.tsv`.
 
 1. Read and check the input files; every problem is told at once, by file and line, before any request.
    A run whose report would be written over one of its inputs is refused, whatever path or link leads to

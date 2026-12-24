@@ -48,7 +48,7 @@ class InputFileSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
 
   "An input file" should "name a column it knows that the header has twice" in {
     for (read, required, optional) <- Readers; name <- required.last +: optional.toVector do
-      val errors = read(headed((required ++ optional).distinct :+ name)).left.value
+      val errors = read(headed((required ++ optional) :+ name)).left.value
       errors.map(error => error.message -> error.column) shouldBe
         Vector(s"the header has two $name columns" -> Some(name))
   }

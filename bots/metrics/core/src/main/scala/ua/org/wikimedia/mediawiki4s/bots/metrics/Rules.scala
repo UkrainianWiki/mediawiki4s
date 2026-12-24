@@ -32,11 +32,12 @@ final case class ActivityCount(
 ):
 
   /** What was counted and what was typed, together; `None` where it is not known: for a metric that
-    * is only ever typed and was not, and for the new and the returning editors when [[newUnknown]]
-    * of the editors may be either.
+    * nothing of the activity could give, and for the new and the returning editors when
+    * [[newUnknown]] of the editors may be either.
     */
   def value(metric: Metric): Option[Long] = metric match
     case Metric.NewEditors | Metric.ReturningEditors if newUnknown > 0 => None
+    case _ if !has(metric)                                             => None
     case Metric.Files                                     => Some(files.size + typedOf(metric))
     case Metric.PagesCreated(_) | Metric.PagesImproved(_) =>
       Some(found(metric).size + typedOf(metric))

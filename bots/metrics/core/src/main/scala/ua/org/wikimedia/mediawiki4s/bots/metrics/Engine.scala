@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 import java.io.IOException
 import java.nio.file.{Files, Path}
 import java.time.format.DateTimeFormatter
-import java.time.{Instant, ZoneOffset}
+import java.time.{Instant, LocalDate, ZoneOffset}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -70,6 +70,7 @@ final class Engine(wikis: Wikis, tell: String => Unit, now: () => Instant):
       val until = Period.of(one.count.activity, options.days).until
       until.isAfter(started) || one.oldest.exists(until.isAfter)
     )
+    val registered = inputs.register.activities.map(_.id).toSet
     val report = Counted(
       options.year,
       options.zone,
@@ -78,15 +79,27 @@ final class Engine(wikis: Wikis, tell: String => Unit, now: () => Instant):
       later,
       notFinal.map(one => one.count.activity.id -> one.oldest).toMap,
       inputs.decisions.count(decision =>
-        decision.verdict.nonEmpty && !inputs.registered(decision.activity)
+        decision.verdict.nonEmpty && !registered(decision.activity)
       ),
       inputs.rules.used,
       started,
       answered.flatMap(_.oldest).minOption
     )
-    written(options.out, report, inputs)
+    written(options, report, inputs)
 
-  private def written(out: Path, report: Counted, inputs: Inputs): Outcome =
+  /** The files of the year as a whole; none when the run was given no programmes. */
+  private def yearly(options: Options, report: Counted, inputs: Inputs): Map[String, String] =
+    inputs.affiliate.fold(Map.empty) { affiliate =>
+      val year = Year.count(report.counts, affiliate, report.incomplete, inputs.register)
+      val today = LocalDate.ofInstant(report.countedOn, options.days)
+      Map(
+        ReportFile -> Report.wiki(year, report, inputs.rules, options.labels, today),
+        TotalsFile -> Report.totals(year)
+      )
+    }
+
+  private def written(options: Options, report: Counted, inputs: Inputs): Outcome =
+    val out = options.out
     val differences = report.counts.flatMap(_.differences)
     val table = report.mark + Decisions.table(differences, inputs.decisions)
     try
@@ -106,7 +119,7 @@ final class Engine(wikis: Wikis, tell: String => Unit, now: () => Instant):
         ActivitiesFile -> Report.activities(report),
         NotesFile -> Report.notes(report, kept),
         PeopleFile -> Report.people(report)
-      )
+      ) ++ yearly(options, report, inputs)
       val (name, seen) =
         if changed then (ReportFiles.freeName(out, NewDifferences), None)
         else (DifferencesFile, earlier)
@@ -130,6 +143,9 @@ final class Engine(wikis: Wikis, tell: String => Unit, now: () => Instant):
             s"were: it is kept as $aside"
         )
       )
+      val old = OfTheYear.filter(name => !files.contains(name) && Files.exists(out.resolve(name)))
+      if old.nonEmpty then
+        tell(s"${old.mkString(", ")}: of an earlier run, as this one was given no programmes")
       tell("the report is written")
       if report.failed.isEmpty then Outcome.Done else Outcome.Incomplete
     catch
@@ -142,6 +158,11 @@ object Engine:
   /** Not the register's usual name, so that both may be in one folder. */
   private val ActivitiesFile = "activity-figures.tsv"
   private val NotesFile = "notes.txt"
+  private val ReportFile = "report.wiki"
+  private val TotalsFile = "totals.tsv"
+
+  /** The files that only a run with the affiliate's files writes. */
+  private val OfTheYear = Vector(ReportFile, TotalsFile)
   private val PeopleFile = "local/people.tsv"
   private val DifferencesFile = "local/differences.tsv"
   private val NewDifferences = "local/differences-new"
@@ -166,13 +187,13 @@ object Engine:
         )
       case other => Vector(because(other))
 
-  /** What the files of a run hold: the activities are the year's, and `registered` the ids of the
-    * whole register. `earlier` is the report folder's differences as [[earlierDifferences]] found
-    * them.
+  /** What the files of a run hold: the activities are the year's, and `register` has all. `earlier`
+    * is the report folder's differences as [[earlierDifferences]] found them.
     */
   private final case class Inputs(
       activities: Vector[Activity],
-      registered: Set[String],
+      register: Register,
+      affiliate: Option[Affiliate],
       rules: RuleBook,
       decisions: Vector[Decision],
       notPeople: Set[String],
@@ -235,22 +256,37 @@ object Engine:
       else read.left.map(_.filterNot(_.column.contains(RuleBook.ScopeColumn)))
     }
     val decisions = options.decisions.fold(Right(Vector.empty))(Decisions.read)
+    val affiliate = options.affiliate.fold[Checked[Option[Affiliate]]](Right(None))(files =>
+      Affiliate.read(files.programmes, files.directions, files.targets).map(Some(_))
+    )
+    val unknownProgrammes = for
+      activities <- year.toOption.toVector
+      of <- affiliate.toOption.flatten.toVector
+      problem <- of.unknownProgrammes(options.register, activities)
+    yield problem
     val notPeople = options.notPeople.fold(Right(Set.empty[String]))(names)
     val accounts = all.flatMap(_.sources).map(_.reading).collect { case Reading.Accounts(file, _) =>
       file
     }
     val problems = Vector(
       year.left.getOrElse(Vector.empty),
+      unknownProgrammes,
+      affiliate.left.getOrElse(Vector.empty),
       rules.left.getOrElse(Vector.empty),
       decisions.left.getOrElse(Vector.empty),
       notPeople.left.getOrElse(Vector.empty),
       outProblems(options),
       overwritten(options, accounts)
     ).flatten
-    (year, rules, decisions, notPeople) match
-      case (Right(activities), Right(book), Right(decided), Right(excluded)) if problems.isEmpty =>
-        Right(Inputs(activities, all.map(_.id).toSet, book, decided, excluded, earlier))
-      case _ => Left(problems)
+    val read = for
+      activities <- year
+      whole <- register
+      of <- affiliate
+      book <- rules
+      decided <- decisions
+      excluded <- notPeople
+    yield Inputs(activities, whole, of, book, decided, excluded, earlier)
+    if problems.isEmpty then read else Left(problems)
 
   private def names(file: Path): Checked[Set[String]] =
     InputFile
@@ -263,12 +299,16 @@ object Engine:
     * as the decisions, since they are kept in what is written.
     */
   private def overwritten(options: Options, accounts: Vector[Path]): Vector[ReadError] =
-    def written(names: String*)(input: Path): Boolean =
+    def written(names: Vector[String])(input: Path): Boolean =
       names.map(options.out.resolve(_)).exists(isSame(input, _))
-    val others = options.register +: (options.rules.toVector ++ options.notPeople ++ accounts)
-    val lost =
-      others.filter(written(ActivitiesFile, NotesFile, PeopleFile, DifferencesFile)) ++
-        options.decisions.filter(written(ActivitiesFile, NotesFile, PeopleFile))
+    val affiliate = options.affiliate.toVector
+      .flatMap(files => Vector(files.programmes, files.directions) ++ files.targets)
+    val others =
+      options.register +: (options.rules.toVector ++ options.notPeople ++ affiliate ++ accounts)
+    val replaced = Vector(ActivitiesFile, NotesFile, PeopleFile) ++
+      options.affiliate.toVector.flatMap(_ => OfTheYear)
+    val lost = others.filter(written(replaced :+ DifferencesFile)) ++
+      options.decisions.filter(written(replaced))
     lost.distinct.map(
       problem(_, "the run would write its report over this file: choose another --out")
     )

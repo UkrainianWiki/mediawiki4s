@@ -9,7 +9,7 @@ import scala.jdk.CollectionConverters.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, FakeReads, Outcome}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{AffiliateFiles, Engine, FakeReads, Outcome}
 
 /** The guide's made-up year: the files parse, and the command line is one the bot takes. */
 class ReadmeSpec extends AnyFlatSpec with Matchers:
@@ -42,7 +42,15 @@ class ReadmeSpec extends AnyFlatSpec with Matchers:
       Files.writeString(dir.resolve(name), content, UTF_8)
       name
     }.toVector
-    names should contain allOf ("activities.tsv", "rules.tsv", "signed-up.txt", "not-people.txt")
+    names should contain allOf (
+      "activities.tsv",
+      "rules.tsv",
+      "signed-up.txt",
+      "not-people.txt",
+      "programmes.tsv",
+      "directions.tsv",
+      "targets.tsv"
+    )
 
     val command = Command.findFirstMatchIn(text).map(_.group(1)).get
     val args = command.replace("\\\n", " ").trim.split("\\s+").toVector
@@ -54,10 +62,18 @@ class ReadmeSpec extends AnyFlatSpec with Matchers:
       register = inDir(options.register),
       rules = options.rules.map(inDir),
       notPeople = options.notPeople.map(inDir),
+      affiliate = options.affiliate.map(files =>
+        AffiliateFiles(
+          inDir(files.programmes),
+          inDir(files.directions),
+          files.targets.map(inDir)
+        )
+      ),
       out = inDir(options.out)
     )
     val told = ConcurrentLinkedQueue[String]()
     val later = Instant.parse("2027-01-01T00:00:00Z")
     val outcome = Engine(FakeReads(), told.add(_): Unit, () => later).run(moved)
     withClue(told.asScala.mkString("\n"))(outcome shouldBe Outcome.Done)
+    Files.exists(moved.out.resolve("report.wiki")) shouldBe true
   }

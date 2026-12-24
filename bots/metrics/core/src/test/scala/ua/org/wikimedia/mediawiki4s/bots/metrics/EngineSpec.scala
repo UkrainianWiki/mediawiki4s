@@ -33,6 +33,11 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
   private val Typed = "photos\t\t\t\t\t\ttyped\t3\torganisers\t\t"
   private val Lost = row("lost", Broken, "category", "Example articles")
 
+  private val ProgrammeHeader = "programme\tname\tdirection\toverlap"
+  private val DirectionHeader =
+    "direction\tname\tpeople\torganisers\tpartnerships\tpartnerships_to"
+  private val TargetHeader = "metric\tprogramme\ttarget\tbasis"
+
   private val Accounts = Vector("ExampleUploader", "ExampleAuthor", "ExampleSigner")
 
   private def wikis(): FakeReads =
@@ -73,7 +78,20 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
       Some(Example.Zone),
       out,
       dir.resolve("cache"),
-      keep = false
+      keep = false,
+      None,
+      Labels.English
+    )
+
+    /** The options with the affiliate's files, whose one programme is that of the activities. */
+    def yearly: Options = options.copy(affiliate =
+      Some(
+        AffiliateFiles(
+          file("programmes.tsv", ProgrammeHeader, "contests\tContests\tcontent\t"),
+          file("directions.tsv", DirectionHeader, "content\tContent\t\t\t\t"),
+          Some(file("targets.tsv", TargetHeader, "files\t\t2\t"))
+        )
+      )
     )
 
     def file(name: String, content: String*): Path = write(dir.resolve(name), content)
@@ -293,6 +311,115 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     val notPeople = fixture.file("not-people.txt", "# a tool", "ExampleSigner")
     fixture.run(fixture.options.copy(notPeople = Some(notPeople))) shouldBe Outcome.Done
     fixture.text("local/people.tsv") should not include "ExampleSigner"
+  }
+
+  private val Yearly = Vector("report.wiki", "totals.tsv")
+
+  it should "write the year's report too when given the affiliate's files, naming no account" in {
+    val fixture = Fixture(Seq(Photos, SignUp, Typed))
+    fixture.run(fixture.yearly) shouldBe Outcome.Done
+    fixture.text("report.wiki") should include("day 152 of 365")
+    fixture.text("report.wiki") should include("| Files || whole affiliate || 2 || 1 || 50% ||")
+    fixture.text("totals.tsv") should include("\tfiles\tcount\t1\t\t2\tno\tyes\tno")
+    for name <- Written ++ Yearly; account <- Accounts if !name.startsWith("local/") do
+      fixture.text(name) should not include account
+  }
+
+  it should "write no report of the year without them, and tell of an earlier one there" in {
+    val fixture = Fixture(Seq(Photos))
+    fixture.run() shouldBe Outcome.Done
+    for name <- Yearly do Files.exists(fixture.out.resolve(name)) shouldBe false
+    fixture.told.mkString should not include "earlier run"
+
+    fixture.run(fixture.yearly) shouldBe Outcome.Done
+    val before = Yearly.map(fixture.text)
+    fixture.run() shouldBe Outcome.Done
+    fixture.told should contain(
+      "report.wiki, totals.tsv: of an earlier run, as this one was given no programmes"
+    )
+    Yearly.map(fixture.text) shouldBe before
+  }
+
+  it should "say in the year's report too what was not counted, not begun and not over" in {
+    val fixture = Fixture(
+      Seq(
+        Lost,
+        Photos,
+        dated("running", "2025-05-30", "2025-06-05"),
+        dated("later", "2025-07-01", "2025-07-02")
+      )
+    )
+    fixture.run(fixture.yearly) shouldBe Outcome.Incomplete
+    fixture.text("totals.tsv").linesIterator.next() shouldBe "# incomplete: not counted: lost"
+    val report = fixture.text("report.wiki")
+    report should include("could not be counted: “lost name”.")
+    report should include("not over when they were counted: “running name”.")
+    report should include("have not begun yet: “later name”.")
+  }
+
+  it should "follow a part through the register, also by an activity of another year" in {
+    val part = Photos.stripSuffix("\t") + "\tolder"
+    val older = Photos
+      .replace("photos\tphotos", "older\tolder")
+      .replace("2025-", "2024-")
+      .stripSuffix("\t") + "\twhole"
+    val whole = Photos.replace("photos\tphotos", "whole\twhole")
+    val fixture = Fixture(Seq(whole, older, part))
+    fixture.run(fixture.yearly) shouldBe Outcome.Done
+    // One file and one editor, not two, in the sum of the activities.
+    fixture.text("totals.tsv") should include("\teditors\tsum\t1\t")
+  }
+
+  it should "tell the problems of the affiliate's files with the others, and ask no wiki" in {
+    val fixture = Fixture(Seq(Photos, Typed.replace("photos\t\t\t", "x\tX\tabsent\t2025-03-10")))
+    val good = fixture.yearly
+    val unknown =
+      Seq(Photos, Photos.replace("photos\tphotos", "x\tx").replace("contests", "absent"))
+    val register = fixture.file("two.tsv", (Header +: unknown)*)
+    val rules = fixture.file("rules.tsv", "rule\tvalue", "new\tnever")
+    val errors = refused(fixture.run(good.copy(register = register, rules = Some(rules))))
+    errors.map(error => (error.file, error.line, error.column)) shouldBe Vector(
+      ("two.tsv", Some(3), Some("programme")),
+      ("rules.tsv", Some(2), Some("value"))
+    )
+    fixture.file("targets.tsv", TargetHeader, "files\t\tmany\t")
+    refused(fixture.run(good.copy(register = register))).map(_.file) shouldBe Vector("targets.tsv")
+    fixture.reads.calls shouldBe empty
+    Files.exists(fixture.out) shouldBe false
+  }
+
+  it should "not ask for the programme of an activity of another year" in {
+    val older = Photos
+      .replace("photos\tphotos", "older\tolder")
+      .replace("2025-", "2024-")
+      .replace("contests", "retired")
+    val fixture = Fixture(Seq(Photos, older))
+    fixture.run(fixture.yearly) shouldBe Outcome.Done
+  }
+
+  it should "refuse to write its report over the affiliate's files" in {
+    val fixture = Fixture(Seq(Photos))
+    val here = fixture.yearly.copy(out = fixture.dir)
+    val files = here.affiliate.get
+    val totals = Files.copy(files.programmes, fixture.dir.resolve("totals.tsv"))
+    keeps(fixture, withFiles(here, files.copy(programmes = totals)), totals, "totals.tsv")
+    val report = Files.copy(files.directions, fixture.dir.resolve("report.wiki"))
+    keeps(fixture, withFiles(here, files.copy(directions = report)), report, "report.wiki")
+    val notes = Files.copy(files.targets.get, fixture.dir.resolve("notes.txt"))
+    keeps(fixture, withFiles(here, files.copy(targets = Some(notes))), notes, "notes.txt")
+    val link = Files.createSymbolicLink(fixture.dir.resolve("linked.tsv"), notes)
+    keeps(fixture, withFiles(here, files.copy(targets = Some(link))), notes, "linked.tsv")
+  }
+
+  private def withFiles(options: Options, files: AffiliateFiles): Options =
+    options.copy(affiliate = Some(files))
+
+  it should "refuse a register in the place of the year's totals, only when it writes them" in {
+    val fixture = Fixture(Seq(Photos))
+    val register = Files.copy(fixture.options.register, fixture.dir.resolve("totals.tsv"))
+    val here = fixture.yearly.copy(out = fixture.dir, register = register)
+    keeps(fixture, here, register, "totals.tsv")
+    fixture.run(here.copy(affiliate = None)) shouldBe Outcome.Done
   }
 
   private val Counting = "photos\tnew\tExampleUploader\tcount\t"
@@ -564,9 +691,9 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run() shouldBe Outcome.Done
     val rows = fixture.text(Figures).linesIterator.map(_.split("\t", -1).toVector).toVector
     def of(column: String) = rows.tail.map(_(rows.head.indexOf(column)))
-    of("editors") shouldBe Vector("6", "0")
-    of("new_editors") shouldBe Vector("", "0")
-    of("returning_editors") shouldBe Vector("", "0")
+    of("editors") shouldBe Vector("6", "")
+    of("new_editors") shouldBe Vector("", "")
+    of("returning_editors") shouldBe Vector("", "")
     of("participants") shouldBe Vector("6", "1")
     val told = "- Editors typed without new_editors, so it is not known how many of the " +
       "activity's editors are new or returning: 5"

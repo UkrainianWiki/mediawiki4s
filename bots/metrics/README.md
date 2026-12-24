@@ -6,8 +6,10 @@ counts from the wikis, each account and each page once for each activity. You ke
 year's activities, the **register**, and the bot does the rest. It only reads the wikis; it never
 writes to them.
 
-It does not count the year as a whole yet (programmes, the whole year's totals, targets, retention
-and the wikitable come later), and it does not count contest objects (`wlx` rows) yet.
+Given also your programmes and their directions, it adds the year up, compares it with your targets
+and writes a report ready to paste into a wiki page.
+
+It does not count retention yet, nor contest objects (`wlx` rows).
 
 ## Running it
 
@@ -25,8 +27,12 @@ Put your files in one folder, open a terminal there and run:
 
 ```bash
 java -jar mediawiki4s-metrics.jar --year 2025 --register activities.tsv \
+  --programmes programmes.tsv --directions directions.tsv --targets targets.tsv \
   --rules rules.tsv --not-people not-people.txt --zone Europe/Paris --out report-2025
 ```
+
+Without `--programmes`, `--directions` and `--targets` the bot counts the activities alone and
+writes no report of the year.
 
 The bot says which activities it has counted and writes the report into `report-2025`. If your files
 have mistakes it lists all of them, with the file and the line, asks the wikis nothing and writes
@@ -38,6 +44,10 @@ nothing. It does the same when the report would be written over one of the files
 | `--year` | required: count the activities that start in this year |
 | `--register` | required: the register of activities |
 | `--out` | required: the folder the report is written to |
+| `--programmes` | your programmes; with `--directions`, for the report of the year |
+| `--directions` | the directions of your programmes |
+| `--targets` | your targets for the year, if you have any |
+| `--language` | the language of `report.wiki`: `en` (without it) or `uk` |
 | `--rules` | the rules file, where you want other rules than the built-in ones |
 | `--decisions` | a `differences.tsv` in which you wrote decisions |
 | `--not-people` | a file of names that are not people, one a line |
@@ -114,6 +124,55 @@ And the names that are not people, for `--not-people` (bots with a bot flag are 
 # accounts of a tool
 ExampleTool
 ```
+
+## Programmes, directions and targets
+
+For the report of the year the bot needs to know how your programmes are grouped, and the
+coefficients by which your organisation takes off people counted twice. If you use none, leave the
+cells empty: nothing is taken off then. Write a coefficient with a point, from 0 to 1. Each file
+needs all its columns; you may add your own.
+
+```tsv programmes.tsv
+programme	name	direction	overlap
+contests	Photo contests	content	
+community	Community	content	0.8
+education	Education	learning	
+```
+
+`programme` is the id that the register uses, and `overlap` the coefficient for the sum of the
+programme's editors.
+
+```tsv directions.tsv
+direction	name	people	organisers	partnerships	partnerships_to
+content	Content	0.9	0.5	0.5	10
+learning	Learning				
+```
+
+`people`, `organisers` and `partnerships` are the direction's coefficients, and `partnerships_to`
+what partnerships are rounded to (10 when empty).
+
+```tsv targets.tsv
+metric	programme	target	basis
+participants		1000	
+new_editors		200	exact
+pages_created:wikipedia	community	100	
+```
+
+`metric` is one of those a typed number may count (not a measure of your own), or `participants` or
+`returning_editors`. An empty
+`programme` stands for the whole organisation. `basis` says which figure of people the target is
+compared with: `method` (also when empty), your organisation's method, or `exact`, the exact count.
+
+People are counted in three ways, side by side:
+
+| figure | how |
+|---|---|
+| sum | the figures of the activities added: whoever took part in two is counted twice |
+| method | an estimate, as many organisations make it: each programme's editors multiplied by `overlap`, then each direction's people by its coefficient and rounded to tens |
+| exact | each account once in the whole year, and beside the accounts the people you typed in |
+
+An activity `within` another is not added again: the figures of the other have its people, also when
+the two are in different programmes. What you type in is matched to no account or page.
 
 ## Who counts: rules, compared values and decisions
 
@@ -204,9 +263,42 @@ already or its name is misspelt.
 | file | holds | account names |
 |---|---|---|
 | `activity-figures.tsv` | one row for each activity with its figures; the column `final` says whether it was over when it was read, and `typed` which part you typed | none |
+| `report.wiki` | the report of the year, wikitext to paste into a page: the totals against the targets, the people in three figures, the programmes, the activities, what other rules would give, the rules, the number of decisions and the date | none |
+| `totals.tsv` | the totals of the year and of each programme as data | none |
 | `notes.txt` | the year and the time zone, when it was counted, the rules used, and for each activity what was left out and why, the decisions applied and the compared figures | none |
 | `local/people.tsv` | each account of each activity and what it counts as (`new_editors`, `returning_editors`, `non_editors`), to check a figure | **yes** |
 | `local/differences.tsv` | the accounts on which two values of a rule disagree, for your decisions | **yes** |
+
+`report.wiki` and `totals.tsv` are written only with `--programmes` and `--directions`. A run without
+them leaves those of an earlier run in the folder as they are, and tells you.
+
+### The marks in the report
+
+A figure that is not a plain count says so beside it. `report.wiki` explains each mark that it uses:
+
+| in `report.wiki` | in the data | means |
+|---|---|---|
+| not known | an empty cell | nothing was counted or typed for it; it is not 0. A 0 is a count that found nothing, or a 0 you typed |
+| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again |
+| so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted |
+| at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new |
+| see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, or a coefficient that leaves fewer editors than are new |
+
+Before the year is over the report also shows the day of the year and the share reached of each target,
+rounded down. Do not publish a report that says incomplete.
+
+In `totals.tsv` one row is one figure. `programme` is empty for the whole organisation, and `figure` is
+one of these:
+
+- `sum`, `method` and `exact`, as above. The `method` of a programme is its row in the report, before
+  the coefficients of its direction, so the programmes do not add up to the year.
+- `exact_accounts`: the accounts of `exact` alone, without the people you typed in.
+- `count`: pages and files, each once, and the ones you typed.
+
+In `activity-figures.tsv` a cell is empty when nothing in the activity's rows could give the figure,
+such as the files of a training.
+
+### What to look at first
 
 Read `notes.txt` before you use a figure. A wrong date shows there, as many of these:
 
@@ -220,7 +312,8 @@ So do a row that gave nothing, and accounts that the wikis do not know. What no 
 show: the bot cannot know of an article that somebody forgot to put into the category or to give the
 template.
 
-When an activity could not be counted, every file begins with a line `# incomplete: …`; run again.
+When an activity could not be counted, every file but `report.wiki` begins with a line
+`# incomplete: …`, and `report.wiki` names the activity at its top; run again.
 
 **Do not publish `local/` or the cache folder: they hold account names.** Unless
 `--cache` says otherwise, the cache is `$XDG_CACHE_HOME/mediawiki4s/metrics`, or

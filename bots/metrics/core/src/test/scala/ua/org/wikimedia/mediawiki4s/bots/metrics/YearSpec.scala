@@ -333,6 +333,18 @@ class YearSpec extends AnyFlatSpec with Matchers:
       counted.partsAdded.map(_.id) shouldBe Vector("part")
   }
 
+  it should "be told when its people are in the figures of another programme" in {
+    val affiliate = Usual.copy(programmes = Vector(Contests, programme("courses")))
+    val top = named("top", "courses")
+    val middle = named("middle", within = "top")
+    val inner = named("inner", within = "middle")
+    val own = named("own", "courses", within = "top")
+    val counted = year(affiliate, Vector(top, middle, inner, own).map(count(_, Set(One)))*)
+    counted.partsElsewhere shouldBe Vector(PartElsewhere(middle, top), PartElsewhere(inner, top))
+    // The top was not counted, so the middle one brings its own people, and those of the inner.
+    year(affiliate, count(middle), count(inner)).partsElsewhere shouldBe empty
+  }
+
   it should "stay out when what it is within is itself part of a counted one" in {
     val middle = named("middle", within = "whole")
     val inner = count(named("inner", within = "middle"), Set(One, Other))
