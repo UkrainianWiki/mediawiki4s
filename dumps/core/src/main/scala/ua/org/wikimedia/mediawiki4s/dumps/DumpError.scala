@@ -14,7 +14,7 @@ object DumpError:
   /** The file is not published (yet), or is not in the folder a run is read from. */
   final case class NoFile(path: String) extends DumpError(s"no such dump file: $path")
 
-  /** The file does not read as the table's dump. */
+  /** The file does not read as what it should be, or nothing tells whether all of it has come. */
   final case class Damaged(what: String) extends DumpError(s"damaged dump: $what")
 
   /** The run does not list the table (this wiki, or this run, has none), or it lists the table but
@@ -29,8 +29,9 @@ object DumpError:
   final case class NoColumn(table: String, column: String)
       extends DumpError(s"the $table table has no column $column")
 
-  /** A file, downloaded or found in a folder, is not the one its run describes: it has another size
-    * or checksum.
+  /** A file, downloaded or found in a folder, is not the one the site describes: it has another
+    * size than the site gives for it (in a run's status, a listing or the answer itself), or
+    * another checksum where the site gives one.
     */
   final case class Mismatch(file: String)
-      extends DumpError(s"$file is not the file its run describes: another size or checksum")
+      extends DumpError(s"$file is not the file the site describes: another size or checksum")
