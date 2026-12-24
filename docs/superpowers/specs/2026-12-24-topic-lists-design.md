@@ -260,7 +260,7 @@ except	organisation-stop	so are hosts and regiments
 ```
 lock	Q795052	individual: every person is one, and biology and philosophy have it as a facet
 topic	Категорія:Біологія	in	Q16521	taxon: every article about a species has this class
-topic	Категорія:Астрономія	out	Q22719	spaceflight: holds every astronaut
+topic	Категорія:Астрономія	out	Q22719	spaceflight: engineering, and holds every astronaut
 ```
 
 **The log** has a line for every entry accepted or rejected: the date, the dump, the entry with its text's SHA-256, the
@@ -607,7 +607,12 @@ alone. `concepts.tsv` corrects them, each line with its reason:
 - `lock`, item: nothing below it belongs, for any topic. The concept's own article stays; a topic that is about it
   or is given it is not touched;
 - `topic`, category, `in`, item: the concept is given to this topic, such as what it studies;
-- `topic`, category, `out`, item: the statements do not lead to this topic by it.
+- `topic`, category, `out`, item: the statements do not lead to this topic by it. It is for a concept that is not the topic's
+  by its own label. One that is stays, and the narrowest concept below it that lets the wrong articles in is taken out: chemistry
+  keeps "chemical technique" and loses the laboratory techniques of biology below it, with inbreeding and cloning.
+
+The judge says nothing, and names what to fetch, unless each set of statements it reads was fetched for the items it needs: "part of"
+of the wiki's pages alone, which a topic's file may ask for, would lose the chains through items without a page.
 
 Measured on ukwiki's run of 1 December with the statements of 24 December. Before the file and with it, articles in:
 
@@ -615,8 +620,8 @@ Measured on ukwiki's run of 1 December with the statements of 24 December. Befor
 |---|---|---|
 | Фізика | 62,412 | 5,310 |
 | Математика | 248,356 | 14,616 |
-| Біологія | 355,223 | 109,397 |
-| Хімія | 4,653 | 10,751 |
+| Біологія | 355,223 | 109,680 |
+| Хімія | 4,653 | 10,871 |
 | Медицина | 37,848 | 12,482 |
 | Музика | 41,882 | 41,882 |
 | Футбол | 71,542 | 71,542 |
@@ -634,22 +639,22 @@ not locked itself, but the two kinds of relation below it that hold every worker
 is not independent of them.
 
 **Coverage and agreement.** Of 1,445,165 articles 1,397,526 have a statement that is read, but most say nothing of the 24
-topics (a village, a year): 346,221 are in at least one. For the general topics, of the articles that the vote judges:
+topics (a village, a year): 346,312 are in at least one. For the general topics, of the articles that the vote judges:
 
 | Topic | in | out | silent | most wikis have it: in, out | none has it: in, out | contradicted |
 |---|---|---|---|---|---|---|
-| Фізика | 3,540 | 156,272 | 441,960 | 36%, 18% | 0.1%, 26% | 1,773 |
-| Математика | 10,672 | 182,401 | 547,286 | 87%, 1% | 0.4%, 24% | 3,078 |
-| Біологія | 32,032 | 127,710 | 442,030 | 84%, 6% | 0.2%, 22% | 3,260 |
-| Хімія | 7,685 | 185,388 | 547,286 | 71%, 6% | 0.1%, 25% | 1,118 |
-| Медицина | 8,417 | 184,656 | 547,286 | 45%, 35% | 0.3%, 24% | 5,404 |
-| Музика | 26,212 | 166,861 | 547,286 | 90%, 1% | 0.2%, 23% | 1,648 |
-| Футбол | 48,594 | 144,479 | 547,286 | 100%, 0% | 0.0%, 21% | 257 |
-| Шахи | 2,128 | 190,945 | 547,286 | 97%, 0% | 0.0%, 26% | 48 |
-| Птахи | 359 | 154,909 | 585,091 | 2%, 0% | 0.0%, 21% | 151 |
-| Астрономія | 26,429 | 166,644 | 547,286 | 90%, 1% | 0.0%, 23% | 594 |
-| Філософія | 4,849 | 167,283 | 440,931 | 63%, 10% | 0.4%, 26% | 2,447 |
-| Література | 28,094 | 164,979 | 547,286 | 77%, 2% | 0.9%, 23% | 6,285 |
+| Фізика | 3,540 | 156,331 | 441,901 | 36%, 18% | 0.1%, 26% | 1,779 |
+| Математика | 10,672 | 182,471 | 547,216 | 87%, 1% | 0.4%, 24% | 3,079 |
+| Біологія | 32,214 | 127,587 | 441,971 | 85%, 6% | 0.2%, 22% | 3,229 |
+| Хімія | 7,777 | 185,366 | 547,216 | 71%, 6% | 0.1%, 25% | 1,118 |
+| Медицина | 8,417 | 184,726 | 547,216 | 45%, 35% | 0.3%, 24% | 5,404 |
+| Музика | 26,212 | 166,931 | 547,216 | 90%, 1% | 0.2%, 23% | 1,648 |
+| Футбол | 48,594 | 144,549 | 547,216 | 100%, 0% | 0.0%, 21% | 257 |
+| Шахи | 2,128 | 191,015 | 547,216 | 97%, 0% | 0.0%, 26% | 48 |
+| Птахи | 359 | 154,979 | 585,021 | 2%, 0% | 0.0%, 21% | 151 |
+| Астрономія | 26,429 | 166,714 | 547,216 | 90%, 1% | 0.0%, 23% | 594 |
+| Філософія | 4,849 | 167,350 | 440,864 | 63%, 10% | 0.4%, 26% | 2,447 |
+| Література | 28,094 | 165,049 | 547,216 | 77%, 2% | 0.9%, 23% | 6,285 |
 
 Together it says "in" of 81% of what most wikis have there and "out" of 4%, and "in" of 0.2% of what none has. Of species of
 birds it is silent for "Птахи": their class is taxon, and what a taxon is below (P171) is not read. The wikis know them all.
@@ -657,7 +662,7 @@ birds it is silent for "Птахи": their class is taxon, and what a taxon is b
 **Where "out" is weak.** It rests on another subject alone. A film about a singer is out of music because its genre is
 literature's; Alan Turing is out of chess as a mathematician. Without `share` lines the subjects that a person
 would name (physics with mathematics, chemistry and astronomy; medicine with biology and chemistry; biology with chemistry)
-throw each other's articles out: with these six lines the contradictions fall from 26,063 to 19,977 over the 12
+throw each other's articles out: with these six lines, tried before two concepts were narrowed, the contradictions fell from 26,063 (now 26,039) to 19,977 over the 12
 topics and the clearly wrong of the certain from 11.0% to 8.3%, and `main-combined-follow` is no longer refused, for its two pairs
 may then share. So `share` and `nested` lines come before verdicts. `nested` of birds in
 biology is in the rulebook already, since the taxa given to biology would put every bird out of "Птахи".

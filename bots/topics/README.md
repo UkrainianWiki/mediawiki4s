@@ -250,17 +250,17 @@ concepts lead there wrongly. `concepts.tsv` names them by their items; it change
 ```text
 lock	Q795052	individual: every person is one, and biology and philosophy have it as a facet
 topic	Категорія:Біологія	in	Q16521	taxon: every article about a species has this class
-topic	Категорія:Астрономія	out	Q22719	spaceflight: holds every astronaut
+topic	Категорія:Астрономія	out	Q22719	spaceflight: engineering, and holds every astronaut
 ```
 
 - `lock` is for a vague concept: nothing below it belongs to any subject because of it. The article about the
   concept itself may still belong.
 - `topic … in` gives a concept, and all kinds of it, to one subject, even a locked one. `topic … out` takes one away
-  from it. The category must be a `general` or `local` one of `subjects.tsv`.
+  from it. Take away what is not the subject's by its own name; if only something below it is wrong, name that. The category must be a `general` or `local` one of `subjects.tsv`.
 - Two locks of one item, or two lines of one item for one subject, are a mistake.
 
-An article about something of another subject counts as wrong unless the two subjects are `nested` or `share` articles, so
-write those lines of `marks.tsv` first.
+An article about something of another subject counts as wrong, unless Wikidata puts it in both subjects, or the two are
+`nested` or `share` articles. So write those lines of `marks.tsv` first.
 
 ### Writing a rule
 
