@@ -100,6 +100,8 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case RowsDoNotAdd extends Label("metrics-programmes-not-added")
   case OverlapTooLow extends Label("metrics-programmes-overlap-too-low", Text)
   case PartElsewhere extends Label("metrics-programmes-part-elsewhere", Text, Text, Text)
+  case PeopleNotInRow
+      extends Label("metrics-programmes-people-not-added", Text, Text, Number, Text, Text)
   case DirectionsMean extends Label("metrics-directions-rows")
   case DirectionsAdd extends Label("metrics-directions-add")
   case PartsMean extends Label("metrics-activities-parts")
@@ -113,6 +115,7 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case ComparedMeans extends Label("metrics-compared-accounts")
   case NotPeople extends Label("metrics-rules-not-people")
   case ByHashtag extends Label("metrics-rules-hashtag", Text)
+  case ByName extends Label("metrics-rules-named", Text)
   case Everything extends Label("metrics-rules-everything")
   case Changed extends Label("metrics-rules-changed")
   case PhotoPerson extends Label("metrics-rule-photo-person")
