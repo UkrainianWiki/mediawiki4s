@@ -5,7 +5,8 @@ import java.time.format.{DateTimeFormatter, FormatStyle}
 import java.time.{LocalDate, MonthDay}
 import java.util.Locale
 
-import ua.org.wikimedia.mediawiki4s.bots.popular.Labels
+import ua.org.wikimedia.mediawiki4s.bots.Messages
+import ua.org.wikimedia.mediawiki4s.bots.popular.{Label, Labels}
 
 /** The words of a card: its title, its period, its footer, and the views as the wiki's language
   * writes numbers.
@@ -16,12 +17,8 @@ final case class CardText(title: String, period: String, footer: String, locale:
   def views(n: Long): String = NumberFormat.getIntegerInstance(locale).format(n)
 
 object CardText:
-  private val TitleKey = "card.title."
-  private val FooterKey = "card.footer"
-  private val EnglishTitle = "Most read articles of {wiki}"
-  private val EnglishFooter =
-    "Readers' views from {from} to {to}, redirects included, bots and crawlers left out. " +
-      "Source: Wikimedia page view dumps (dumps.wikimedia.org)."
+  /** The project whose cards have a title of their own. */
+  private val Wikipedia = "wikipedia"
   private val NewYear = MonthDay.of(1, 1)
   private val NewYearsEve = MonthDay.of(12, 31)
 
@@ -30,29 +27,27 @@ object CardText:
     from.getYear == to.getYear && MonthDay.from(from) == NewYear &&
       MonthDay.from(to) == NewYearsEve
 
-  /** The texts of `wiki` (`{language}.{project}`) over the period, from `texts` (the keys
-    * `card.title.{project}` and `card.footer`), English for what they lack.
+  /** The words of the cards of `wiki` (`{language}.{project}`) over the period. The days and the
+    * numbers are written as in the footer's language.
     */
-  def apply(wiki: String, from: LocalDate, to: LocalDate, texts: Map[String, String]): CardText =
-    val language = wiki.takeWhile(_ != '.')
-    val project = wiki.drop(language.length + 1)
-    val ownTexts = texts.contains(FooterKey)
-    val locale = if ownTexts then Locale.forLanguageTag(language) else Locale.ENGLISH
+  def apply(wiki: String, from: LocalDate, to: LocalDate, texts: Messages): CardText =
+    val project = wiki.dropWhile(_ != '.').drop(1)
+    val language = texts.languageOf(Label.CardFooter)
+    val locale = Locale.forLanguageTag(language)
     val days =
-      if ownTexts then DateTimeFormatter.ofPattern("d MMMM yyyy", locale)
-      else DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
+      if language == Messages.English then
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
+      else DateTimeFormatter.ofPattern("d MMMM yyyy", locale)
     val first = days.format(from)
     val last = days.format(to)
     CardText(
-      title = texts.getOrElse(TitleKey + project, EnglishTitle.replace("{wiki}", wiki)),
+      title =
+        texts(if project == Wikipedia then Label.WikipediaCardTitle else Label.CardTitle, wiki),
       period = if wholeYear(from, to) then from.getYear.toString else s"$first — $last",
-      footer = texts
-        .getOrElse(FooterKey, EnglishFooter)
-        .replace("{from}", first)
-        .replace("{to}", last),
+      footer = texts(Label.CardFooter, first, last),
       locale = locale
     )
 
-  /** The texts kept for the wiki's language in the bot's resources (`labels/{language}.tsv`). */
+  /** The words in the wiki's language, English for what the bot lacks in it. */
   def forWiki(wiki: String, from: LocalDate, to: LocalDate): CardText =
     CardText(wiki, from, to, Labels.texts(wiki))

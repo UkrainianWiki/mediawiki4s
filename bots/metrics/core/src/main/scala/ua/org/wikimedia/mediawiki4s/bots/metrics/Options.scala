@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 import java.nio.file.Path
 import java.time.{ZoneId, ZoneOffset}
 
+import ua.org.wikimedia.mediawiki4s.bots.Messages
+
 /** The affiliate's files: its programmes, its directions and, where it has any, its targets. */
 final case class AffiliateFiles(programmes: Path, directions: Path, targets: Option[Path])
 
@@ -22,7 +24,7 @@ final case class Options(
     cache: Path,
     keep: Boolean,
     affiliate: Option[AffiliateFiles],
-    labels: Labels
+    labels: Messages
 ):
 
   /** The time zone of the register's days: the one given, else UTC. */

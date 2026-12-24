@@ -319,7 +319,12 @@ and writes neither `report.wiki` nor `totals.tsv`.
 - A run without `--decisions` is refused over a folder whose `local/differences.tsv` holds a decision or
   a note. With it, a file there that says what the given one lacks is kept beside, and one changed during
   the run is kept, the new table written beside it.
-- Labels come from a file per language, as the popular bot's do.
+- Labels come from a file per language in MediaWiki's i18n format, as the popular bot's do:
+  `i18n/{language}.json`, with `qqq.json` for translators
+  (<https://www.mediawiki.org/wiki/Help:System_message>). `botsCommon`'s `Messages` reads them, English for a
+  text that a language lacks, with `$1` and `{{PLURAL:$1|…}}` by CLDR's rules
+  (<https://github.com/xyzsd/cldr-plural-rules>). A specification that each bot runs on its files finds a
+  missing key, a value the bot does not give and a plural that cannot be read.
 - A run during the year counts the activities begun so far and prints each target's share reached,
   and the day of the year. It does not project: most of the people come with two contests.
 

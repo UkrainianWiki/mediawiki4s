@@ -373,7 +373,7 @@ final class Engine(
       svg: RenderedSvg
   ): Engine.CardUpload =
     val prefix =
-      cardPublish.prefix.getOrElse(CardFiles.defaultPrefix(options.wiki, options.from, options.to))
+      cardPublish.prefix.getOrElse(CardFiles.defaultPrefix(options.wiki))
     val description = CardDescription(
       options.wiki,
       options.from,

@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 import java.time.temporal.ChronoUnit.SECONDS
 import java.time.{Instant, LocalDate, ZoneId}
 
+import ua.org.wikimedia.mediawiki4s.bots.Messages
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
 
 /** What a run of `year` counted, the register's days in `zone` or, without one, in UTC: the
@@ -54,7 +55,7 @@ object Report:
       year: YearCount,
       counted: Counted,
       rules: RuleBook,
-      labels: Labels,
+      labels: Messages,
       today: LocalDate
   ): String = WikiReport(year, counted, rules, labels, today).text
 

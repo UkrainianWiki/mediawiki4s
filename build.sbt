@@ -434,7 +434,11 @@ lazy val botsCommon = project
     botsChecks,
     name := "mediawiki4s-bots-common",
     publish / skip := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies ++= Seq(
+      // The plural rules of CLDR for the bots' texts (`Messages`); no dependencies of its own.
+      "net.xyzsd.plurals" % "cldr-plural-rules" % "48.2",
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 lazy val botsOversight = project
@@ -725,7 +729,8 @@ extractDepSources := {
     (cats / Test / updateClassifiers).value,
     (zio / Test / updateClassifiers).value,
     (pekko / Test / updateClassifiers).value,
-    (ox / Test / updateClassifiers).value
+    (ox / Test / updateClassifiers).value,
+    (botsCommon / Test / updateClassifiers).value
   )
   val outDir = target.value / "dep-sources"
   val log = streams.value.log

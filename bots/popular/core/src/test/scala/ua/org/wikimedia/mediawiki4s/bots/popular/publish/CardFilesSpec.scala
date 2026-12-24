@@ -5,7 +5,7 @@ import java.time.LocalDate
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{CardText, Look, Shape}
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Look, Shape}
 
 class CardFilesSpec extends AnyFlatSpec with Matchers:
 
@@ -139,13 +139,13 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
   }
 
   "defaultPrefix" should "be the labels' file prefix, with the wiki" in {
-    CardFiles.defaultPrefix("uk.wikipedia", from, to) shouldBe
+    CardFiles.defaultPrefix("uk.wikipedia") shouldBe
       "Найпопулярніші статті uk.wikipedia"
   }
 
-  it should "be the card's title where the labels have none" in {
-    CardFiles.defaultPrefix("de.wikipedia", from, to) shouldBe
-      CardText.forWiki("de.wikipedia", from, to).title
+  it should "be English for a language without a file" in {
+    CardFiles.defaultPrefix("de.wikipedia") shouldBe
+      "Most read articles of de.wikipedia"
   }
 
   "description" should "hold the information, the licences and the categories" in {

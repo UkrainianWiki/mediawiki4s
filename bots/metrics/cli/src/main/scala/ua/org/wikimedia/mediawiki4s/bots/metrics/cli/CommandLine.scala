@@ -8,6 +8,7 @@ import scala.util.Try
 import cats.data.Validated
 import cats.syntax.all.*
 import com.monovore.decline.{Command, Opts}
+import ua.org.wikimedia.mediawiki4s.bots.Messages
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{AffiliateFiles, Labels, Options}
 
 /** The command line: the arguments read into the [[Options]] of a run. */
@@ -75,7 +76,7 @@ object CommandLine:
         "--programmes and --directions go together, and --targets with them".invalidNel
     }
 
-  private def language: Opts[Labels] =
+  private def language: Opts[Messages] =
     Opts
       .option[String](
         "language",

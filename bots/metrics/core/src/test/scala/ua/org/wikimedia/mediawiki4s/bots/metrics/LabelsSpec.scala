@@ -1,23 +1,19 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
-import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
-import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.{Messages, MessagesBehaviours}
 
-class LabelsSpec extends AnyFlatSpec with Matchers with EitherValues:
+class LabelsSpec extends AnyFlatSpec with MessagesBehaviours:
 
-  private def placeholders(text: String): Set[String] =
-    """\{[^}]*\}""".r.findAllIn(text).toSet
+  "The files of texts" should behave like
+    filesOfTexts(classOf[Label], Labels.Languages, Label.values.toVector)
 
-  "Every language" should "have each text of the report, and no other" in {
+  "Every language" should "have each text of the report" in {
+    val english = Messages.read(classOf[Label], Messages.English).keySet
     for language <- Labels.Languages do
-      withClue(language)(Labels.read(language).keySet shouldBe Label.values.map(_.key).toSet)
-  }
-
-  it should "fill in the same values in each text" in {
-    val english = Labels.read("en")
-    for language <- Labels.Languages; (key, text) <- Labels.read(language) do
-      withClue(s"$language, $key: ")(placeholders(text) shouldBe placeholders(english(key)))
+      withClue(s"$language: ")(
+        (english -- Messages.read(classOf[Label], language).keySet) shouldBe empty
+      )
   }
 
   "Labels" should "be refused for a language without a file, naming those there are" in {
@@ -29,8 +25,66 @@ class LabelsSpec extends AnyFlatSpec with Matchers with EitherValues:
     Labels.of("uk").value(Label.NotKnown) shouldBe "невідомо"
   }
 
-  "A text" should "have its values filled in as they are, once" in {
-    Labels.English(Label.AtLeast, "n" -> "5") shouldBe "at least 5"
-    Labels.English(Label.PartAdded, "part" -> "{whole} $1", "whole" -> "W") should
-      startWith("{whole} $1 is a part of W,")
+  private val ukrainian = Labels.of("uk").value
+
+  "A setting" should "agree with its number" in {
+    Vector(1, 2, 5, 21).map(Labels.English(Label.Edits, _)) shouldBe Vector(
+      "whoever edited it at least once",
+      "whoever edited it at least 2 times",
+      "whoever edited it at least 5 times",
+      "whoever edited it at least 21 times"
+    )
+    Vector(1, 2, 5, 21).map(ukrainian(Label.Added, _)) shouldBe Vector(
+      "людей, які додали до неї щонайменше 1 байт тексту",
+      "людей, які додали до неї щонайменше 2 байти тексту",
+      "людей, які додали до неї щонайменше 5 байтів тексту",
+      "людей, які додали до неї щонайменше 21 байт тексту"
+    )
+    Vector(1, 3, 30).map(ukrainian(Label.NewOnWikiDays, _)) shouldBe Vector(
+      "людей, які зареєструвалися у вікі заходу не раніше, ніж за 1 день до його першого дня",
+      "людей, які зареєструвалися у вікі заходу не раніше, ніж за 3 дні до його першого дня",
+      "людей, які зареєструвалися у вікі заходу не раніше, ніж за 30 днів до його першого дня"
+    )
+  }
+
+  "The note on editors who may be new" should "speak of one, and of 21 as of many" in {
+    def begins(labels: Messages, n: Long) =
+      labels(Label.NewUnknown, n).takeWhile(_ != '.')
+    begins(Labels.English, 1) shouldBe
+      "1 editor was typed in without saying whether they are new"
+    begins(Labels.English, 15) shouldBe
+      "15 editors were typed in without saying how many of them are new"
+    Vector(1L, 3L, 15L, 21L).map(begins(ukrainian, _)) shouldBe Vector(
+      "1 людина редагувала, але невідомо, чи вона нова",
+      "3 людини редагували, але невідомо, скільки серед них нових",
+      "15 людей редагували, але невідомо, скільки серед них нових",
+      "21 людина редагувала, але невідомо, скільки серед них нових"
+    )
+  }
+
+  "The activities that could not be counted" should "be so many" in {
+    def lacks(n: Int) = ukrainian(Label.IncompleteMeans, "неповні дані", "«A»", n)
+    lacks(1) shouldBe
+      "«неповні дані»: у сумі бракує 1 заходу, який не вдалося підрахувати: «A»."
+    lacks(2) shouldBe
+      "«неповні дані»: у сумі бракує 2 заходів, які не вдалося підрахувати: «A»."
+    lacks(21) shouldBe
+      "«неповні дані»: у сумі бракує 21 заходу, які не вдалося підрахувати: «A»."
+  }
+
+  "The decisions" should "agree with their numbers, 0 among them" in {
+    Labels.English(Label.DecisionsApplied, 1, 0) shouldBe
+      "1 decision made by a person about a single account was applied in place of a rule. " +
+      "0 decisions had no effect."
+    ukrainian(Label.DecisionsApplied, 3, 1) shouldBe
+      "Замість правила застосовано 3 рішення людини щодо окремих облікових записів. " +
+      "1 рішення не мало наслідків."
+    ukrainian(Label.DecisionsApplied, 0, 5) shouldBe
+      "Замість правила застосовано 0 рішень людини щодо окремих облікових записів. " +
+      "5 рішень не мали наслідків."
+  }
+
+  "A name" should "be filled in as it is" in {
+    Labels.English(Label.PartAdded, "$2 {{PLURAL:$1|a}} | b", "W") should
+      startWith("$2 {{PLURAL:$1|a}} | b is a part of W,")
   }

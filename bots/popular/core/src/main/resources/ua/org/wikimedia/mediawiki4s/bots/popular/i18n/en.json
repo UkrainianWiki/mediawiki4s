@@ -1,0 +1,15 @@
+{
+	"@metadata": {
+		"authors": []
+	},
+	"popular-column-rank": "#",
+	"popular-column-article": "Article",
+	"popular-column-readers": "Readers' views",
+	"popular-column-all": "All views, bots included",
+	"popular-card-title": "Most read articles of $1",
+	"popular-card-title-wikipedia": "Most read articles of $1",
+	"popular-card-footer": "Readers' views from $1 to $2, redirects included, bots and crawlers left out. Source: Wikimedia page view dumps (dumps.wikimedia.org).",
+	"popular-publish-summary": "Most read articles, $1 to $2 (mediawiki4s popular bot)",
+	"popular-card-description": "Most read articles of $1 from $2 to $3, by readers' views.",
+	"popular-card-file-prefix": "Most read articles of $1"
+}

@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.{Instant, LocalDate, ZoneId, ZoneOffset}
 
+import ua.org.wikimedia.mediawiki4s.bots.Messages
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, WikiTable}
 
 /** Writes `report.wiki`, for readers who know nothing of the bot: a figure that is not known, that
@@ -12,7 +13,7 @@ private[metrics] final class WikiReport(
     year: YearCount,
     counted: Counted,
     rules: RuleBook,
-    labels: Labels,
+    labels: Messages,
     today: LocalDate
 ):
   import WikiReport.*
@@ -39,8 +40,8 @@ private[metrics] final class WikiReport(
     val day = Option.when(during)(
       labels(
         Label.During,
-        "day" -> today.getDayOfYear.toString,
-        "days" -> today.lengthOfYear.toString
+        today.getDayOfYear,
+        today.lengthOfYear
       )
     )
     val typed = counted.counts.exists(_.typed.exists {
@@ -49,12 +50,20 @@ private[metrics] final class WikiReport(
     })
     val doubts = (None +: year.programmes.map(row => Some(row.programme.id)))
       .exists(id => year.doubtful(id.map(Set(_))).nonEmpty)
+    val failed = Option.when(lacks.failed.nonEmpty)(
+      labels(
+        Label.IncompleteMeans,
+        labels(Label.IncompleteMark),
+        quoted(lacks.failed.map(_.name)),
+        lacks.failed.size
+      )
+    )
     val lines = Vector(
-      Some(labels(Label.Intro, "year" -> counted.year.toString)),
+      Some(labels(Label.Intro, counted.year)),
       day,
       Option.when(before)(labels(Label.YearNotBegun)),
       Some(meaning(Label.NotKnownMeans, Label.NotKnown)),
-      about(Label.IncompleteMeans, Label.IncompleteMark, lacks.failed),
+      failed,
       about(Label.PartlyMeans, Label.IncompleteMark, lacks.inPart),
       about(Label.UnplacedMeans, Label.IncompleteMark, year.unplaced),
       about(Label.NotFinalMeans, Label.SoFar, lacks.notFinal),
@@ -64,11 +73,11 @@ private[metrics] final class WikiReport(
     )
     list(lines.flatten)
 
-  private def meaning(label: Label, mark: Label): String = labels(label, "mark" -> labels(mark))
+  private def meaning(label: Label, mark: Label): String = labels(label, labels(mark))
 
   private def about(label: Label, mark: Label, of: Vector[Activity]): Option[String] =
     Option.when(of.nonEmpty)(
-      labels(label, "mark" -> labels(mark), "names" -> quoted(of.map(_.name)))
+      labels(label, labels(mark), quoted(of.map(_.name)))
     )
 
   // The totals.
@@ -194,7 +203,7 @@ private[metrics] final class WikiReport(
     val newUnknown = Option.when(year.newUnknown > 0)(
       labels(
         if newShown then Label.NewUnknown else Label.NewNotKnown,
-        "n" -> year.newUnknown.toString
+        year.newUnknown
       )
     )
     section(
@@ -220,7 +229,7 @@ private[metrics] final class WikiReport(
     val marks = remarks(None, Set.empty)
     val beside = if marks.isEmpty then "" else marks.mkString(" (", ListSeparator, ")")
     Option.when(numbers.nonEmpty)(
-      labels(Label.ExactTyped, "numbers" -> (numbers.mkString(NumberSeparator) + beside))
+      labels(Label.ExactTyped, numbers.mkString(NumberSeparator) + beside)
     )
 
   // The programmes.
@@ -242,13 +251,13 @@ private[metrics] final class WikiReport(
     val elsewhere = year.partsElsewhere.map(of =>
       labels(
         Label.PartElsewhere,
-        "part" -> quoted(of.part.name),
-        "whole" -> quoted(of.whole.name),
-        "programme" -> quoted(programmeName(of.whole.programme))
+        quoted(of.part.name),
+        quoted(of.whole.name),
+        quoted(programmeName(of.whole.programme))
       )
     )
     val tooLow = Option.when(year.overlapTooLow.nonEmpty)(
-      labels(Label.OverlapTooLow, "names" -> quoted(year.overlapTooLow.map(_.name)))
+      labels(Label.OverlapTooLow, quoted(year.overlapTooLow.map(_.name)))
     )
     section(
       Label.ProgrammesHeading,
@@ -379,27 +388,27 @@ private[metrics] final class WikiReport(
     val added = year.partsAdded.map(part =>
       labels(
         Label.PartAdded,
-        "part" -> quoted(part.name),
-        "whole" -> quoted(part.within.fold("")(activityName))
+        quoted(part.name),
+        quoted(part.within.fold("")(activityName))
       )
     )
     val notAdded = year.partsNotAdded.map(number =>
       labels(
         Label.PartNotAdded,
-        "figure" -> written(number.metric),
-        "part" -> quoted(number.part.name)
+        written(number.metric),
+        quoted(number.part.name)
       )
     )
     val tooLow = year.typedTooLow.map(number =>
       labels(
         Label.TypedTooLow,
-        "figure" -> written(number.metric),
-        "whole" -> quoted(number.activity.name)
+        written(number.metric),
+        quoted(number.activity.name)
       )
     )
     val own = metrics.collect { case own @ (Metric.Other(_) | Metric.Edits) => written(own) }
     val measures = Option.when(own.nonEmpty)(
-      labels(Label.OwnMeasures, "names" -> own.mkString(ListSeparator))
+      labels(Label.OwnMeasures, own.mkString(ListSeparator))
     )
     parts.toVector ++ added ++ notAdded ++ tooLow ++ measures
 
@@ -461,18 +470,18 @@ private[metrics] final class WikiReport(
       Some(
         labels(
           Label.DecisionsApplied,
-          "applied" -> counted.counts.map(_.decisionsApplied).sum.toString,
-          "idle" -> counted.counts.map(_.decisionsIdle).sum.toString
+          counted.counts.map(_.decisionsApplied).sum,
+          counted.counts.map(_.decisionsIdle).sum
         )
       ),
       Some(
         labels(
           Label.CountedOn,
-          "date" -> day(counted.countedOn, zone),
-          "zone" -> counted.zone.fold("UTC")(_.getId)
+          day(counted.countedOn, zone),
+          counted.zone.fold("UTC")(_.getId)
         )
       ),
-      counted.oldestAnswer.map(at => labels(Label.OldestAnswer, "date" -> day(at, zone))),
+      counted.oldestAnswer.map(at => labels(Label.OldestAnswer, day(at, zone))),
       Some(labels(Label.Changing))
     )
     section(Label.DecisionsHeading, "", lines.flatten)
@@ -495,8 +504,8 @@ private[metrics] final class WikiReport(
   private def bounded(value: Option[String], bound: Option[Bound]): String =
     value.fold(labels(Label.NotKnown))(n =>
       bound match
-        case Some(Bound.AtLeast) => labels(Label.AtLeast, "n" -> n)
-        case Some(Bound.AtMost)  => labels(Label.AtMost, "n" -> n)
+        case Some(Bound.AtLeast) => labels(Label.AtLeast, n)
+        case Some(Bound.AtMost)  => labels(Label.AtMost, n)
         case None                => n
     )
 
@@ -512,8 +521,8 @@ private[metrics] final class WikiReport(
     case Metric.Organisers             => labels(Label.Organisers)
     case Metric.Partnerships           => labels(Label.Partnerships)
     case Metric.Edits                  => labels(Label.HashtagEdits)
-    case Metric.PagesCreated(project)  => labels(Label.PagesCreated, "project" -> named(project))
-    case Metric.PagesImproved(project) => labels(Label.PagesImproved, "project" -> named(project))
+    case Metric.PagesCreated(project)  => labels(Label.PagesCreated, named(project))
+    case Metric.PagesImproved(project) => labels(Label.PagesImproved, named(project))
     case Metric.Other(id)              => id
 
   /** The name for a text outside a table, whose cells are made safe by the table. */
@@ -528,7 +537,7 @@ private[metrics] final class WikiReport(
   private def activityName(id: String): String = year.names.getOrElse(id, id)
 
   private def quoted(name: String): String =
-    labels(Label.Quoted, "name" -> WikiTable.plain(name))
+    labels(Label.Quoted, WikiTable.plain(name))
 
   private def quoted(names: Vector[String]): String = names.map(quoted).mkString(ListSeparator)
 
@@ -558,7 +567,7 @@ private object WikiReport:
   private val NoFigure = "–"
 
   private val Percent = 100
-  private val ProjectKey = "project."
+  private val ProjectKey = "metrics-project-"
 
   /** Not sortable, as some cells hold words. */
   private val Style = WikiTable.Options("wikitable", None, Set.empty)

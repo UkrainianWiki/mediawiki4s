@@ -9,6 +9,7 @@ import scala.util.Using
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.Messages
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The report of a made-up year, counted on its 182nd day. The numbers of the golden files are
@@ -197,9 +198,12 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
   private def wiki(
       of: Counted,
       affiliate: Affiliate = Made,
-      labels: Labels = Labels.English,
+      labels: Messages = Labels.English,
       today: LocalDate = YearsEnd
   ): String = Report.wiki(yearOf(of, affiliate), of, Rules, labels, today)
+
+  /** What a text has where the bot gave no value, or where it could not be read. */
+  private val LeftOver = """\$[0-9]|\{\{(?!formatnum:)|⧼""".r
 
   private def golden(name: String): String =
     Using.resource(classOf[ReportSpec].getResourceAsStream(name))(in =>
@@ -233,10 +237,11 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     Report.totals(yearOf(Whole, Made)) shouldBe golden("totals.tsv")
   }
 
-  "The report" should "hold no account name, in any language" in {
+  "The report" should "hold no account name and no mark left to fill in, in any language" in {
     for language <- Labels.Languages do
       val text = wiki(Whole, labels = Labels.of(language).value, today = Today)
       text should not include "ExampleUser"
+      withClue(s"$language: ")(LeftOver.findFirstIn(text) shouldBe None)
     Report.totals(yearOf(Whole, Made)) should not include "ExampleUser"
   }
 
@@ -609,11 +614,11 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     rows.map(_.last) shouldBe Vector(
       "1: the account named as the author on the file’s page, or else the one that uploaded it",
       "1: registered on the activity’s wiki on its first day or later",
-      "1: registered their account, one for all wikis, no earlier than so many days before the " +
-        "activity’s first day: 3",
+      "1: registered their account, one for all wikis, no earlier than 3 days before the " +
+        "activity’s first day",
       "1: made no edit on any wiki before the activity’s first day",
-      "1: whoever made it longer, by bytes at least: 5",
-      "1: whoever edited it, times at least: 2"
+      "1: whoever made it longer by at least 5 bytes",
+      "1: whoever edited it at least 2 times"
     )
     rows.map(row => row(2)).distinct shouldBe Vector("Editors", "New editors")
   }

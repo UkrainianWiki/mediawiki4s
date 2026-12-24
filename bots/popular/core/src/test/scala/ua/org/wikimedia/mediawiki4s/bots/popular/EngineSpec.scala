@@ -216,7 +216,7 @@ class EngineSpec extends AnyFlatSpec with Matchers:
 
   /** The four cards' file names, in the order they are drawn and uploaded. */
   private def cardNames(options: Options): Vector[String] =
-    val prefix = CardFiles.defaultPrefix(options.wiki, options.from, options.to)
+    val prefix = CardFiles.defaultPrefix(options.wiki)
     for
       look <- Look.All
       shape <- Shape.values.toVector

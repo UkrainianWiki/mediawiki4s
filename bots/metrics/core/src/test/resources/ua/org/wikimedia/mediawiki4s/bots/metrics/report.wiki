@@ -1,7 +1,7 @@
 * This report counts the activities that began in 2025.
 * The year is not over: this count was made on day 182 of 365.
 * “not known”: nothing was counted or typed in for this figure, or it could not be found out. It does not mean 0.
-* “incomplete”: the total lacks one or more activities that could not be counted: “Example lost contest”.
+* “incomplete”: the total lacks 1 activity that could not be counted: “Example lost contest”.
 * “so far”: the total may still change, since these activities were not over when they were counted: “Example summer week”.
 * “so far”: the total lacks activities that have not begun yet: “Example autumn contest”.
 * “see the notes”: something below the tables of this report changes how the figure is to be read.
@@ -61,7 +61,7 @@
 * Affiliate’s method: an estimate. The editors of each programme are multiplied by the programme’s coefficient, then the people of each direction by the direction’s, and rounded to tens. Organisers and partnerships have coefficients of their own and are rounded too.
 * Exact count: each account once for the whole year.
 * The exact count includes these people typed in by hand, who are not matched to accounts: Editors: 15; Participants who did not edit: 200 (incomplete, so far).
-* Editors typed in without how many of them are new: 15. They are among the returning editors. So the new editors are at least as many as shown, and the returning ones at most.
+* 15 editors were typed in without saying how many of them are new. They are among the returning editors. So the new editors are at least as many as shown, and the returning ones at most.
 
 == Programmes ==
 {| class="wikitable"
@@ -129,14 +129,14 @@
 |-
 | all activities || Who is a new editor || registered on the activity’s wiki on its first day or later ||
 |-
-| all activities || Who improved an article || whoever added text to it, in bytes at least: 1000 ||
+| all activities || Who improved an article || whoever added at least 1000 bytes of text to it ||
 |-
-| Example marathon || Who is a new editor || registered on the activity’s wiki no earlier than so many days before its first day: 2 || not the usual setting of the bot
+| Example marathon || Who is a new editor || registered on the activity’s wiki no earlier than 2 days before its first day || not the usual setting of the bot
 |}
 * Bots, IP addresses and temporary accounts are not counted as people. Edits that were reverted make nobody an editor.
 
 == Decisions and date ==
-* Decisions made by a person about single accounts, in place of a rule: 3. Decisions that changed nothing: 1.
+* 3 decisions made by a person about single accounts were applied in place of a rule. 1 decision had no effect.
 * Counted on 2025-07-01. Days are those of the time zone +02:00.
 * The oldest data used was read from a wiki on 2025-06-30.
 * Pages are deleted and accounts renamed later, so another count may differ.

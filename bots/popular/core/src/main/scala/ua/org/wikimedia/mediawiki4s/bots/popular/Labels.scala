@@ -1,46 +1,48 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
-import java.nio.charset.StandardCharsets.UTF_8
+import ua.org.wikimedia.mediawiki4s.bots.{MessageKey, Messages}
+
+/** A text of the list, its page or its cards, by its key in the files of texts, and how many values
+  * it takes.
+  */
+enum Label(val key: String, val params: Int) extends MessageKey:
+  case RankColumn extends Label("popular-column-rank", 0)
+  case ArticleColumn extends Label("popular-column-article", 0)
+  case ReadersColumn extends Label("popular-column-readers", 0)
+  case AllColumn extends Label("popular-column-all", 0)
+  case CardTitle extends Label("popular-card-title", 1)
+  case WikipediaCardTitle extends Label("popular-card-title-wikipedia", 1)
+  case CardFooter extends Label("popular-card-footer", 2)
+  case Summary extends Label("popular-publish-summary", 2)
+  case CardDescription extends Label("popular-card-description", 3)
+  case CardFilePrefix extends Label("popular-card-file-prefix", 1)
 
 /** The column headers of the wikitable, in the wiki's language where the bot has them. */
 final case class Labels(rank: String, article: String, readers: String, all: String)
 
 object Labels:
-  /** A line holds a key and a text. */
-  private val KeyAndText = 2
 
-  val English: Labels = Labels("#", "Article", "Readers' views", "All views, bots included")
+  /** The languages that have a file, `i18n/{language}.json` in the bot's resources. */
+  val Languages: Vector[String] = Vector(Messages.English, "uk")
 
-  /** The labels of the wiki's language (`labels/{language}.tsv` in the bot's resources, the
-    * language being the first part of the wiki's name), English for what they lack.
+  val English: Labels = of(load(Messages.English))
+
+  /** The labels of the wiki's language, English for what the bot lacks in it. */
+  def forWiki(wiki: String): Labels = of(texts(wiki))
+
+  /** The bot's texts in the wiki's language, the first part of the wiki's name; English for a
+    * language without a file and for a text that a file lacks.
     */
-  def forWiki(wiki: String): Labels =
-    val own = texts(wiki)
-    Labels(
-      own.getOrElse("rank", English.rank),
-      own.getOrElse("article", English.article),
-      own.getOrElse("readers", English.readers),
-      own.getOrElse("all", English.all)
-    )
-
-  /** Every text the bot keeps for the wiki's language (`labels/{language}.tsv` in its resources,
-    * the language being the first part of the wiki's name); empty for a language it has no file
-    * for.
-    */
-  def texts(wiki: String): Map[String, String] =
+  def texts(wiki: String): Messages =
     val language = wiki.takeWhile(_ != '.')
-    Option(classOf[Labels].getResourceAsStream(s"labels/$language.tsv")).fold(Map.empty) { in =>
-      try read(String(in.readAllBytes, UTF_8).linesIterator.toVector)
-      finally in.close()
-    }
+    load(if Languages.contains(language) then language else Messages.English)
 
-  /** Lines of a key, a tab and the text; blank lines and lines that start with `#` are skipped. */
-  def read(lines: Seq[String]): Map[String, String] =
-    lines
-      .filterNot(line => line.isBlank || line.startsWith("#"))
-      .flatMap(line =>
-        line.split("\t", KeyAndText) match
-          case Array(key, text) => Some(key.trim -> text.trim)
-          case _                => None
-      )
-      .toMap
+  private def load(language: String): Messages = Messages.load(classOf[Label], language)
+
+  private def of(texts: Messages): Labels =
+    Labels(
+      texts(Label.RankColumn),
+      texts(Label.ArticleColumn),
+      texts(Label.ReadersColumn),
+      texts(Label.AllColumn)
+    )

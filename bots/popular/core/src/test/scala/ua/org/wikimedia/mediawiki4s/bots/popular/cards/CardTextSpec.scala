@@ -4,6 +4,8 @@ import java.time.LocalDate
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.Messages
+import ua.org.wikimedia.mediawiki4s.bots.popular.Label
 
 class CardTextSpec extends AnyFlatSpec with Matchers:
 
@@ -32,11 +34,15 @@ class CardTextSpec extends AnyFlatSpec with Matchers:
     text.views(765011) shouldBe "765,011"
   }
 
-  "apply" should "take a footer without the days' places as it is" in {
-    CardText("uk.wikipedia", first, last, Map("card.footer" -> "Plain")).footer shouldBe "Plain"
-  }
-
-  it should "take the title of the wiki's project only" in {
-    CardText("uk.wikisource", first, last, Map("card.title.wikipedia" -> "W")).title shouldBe
-      "Most read articles of uk.wikisource"
+  "apply" should "write the days and the numbers in the footer's language, not the title's" in {
+    val english = Map(Label.CardFooter.key -> "From $1 to $2")
+    val title = Map(Label.WikipediaCardTitle.key -> "W")
+    def text(own: Map[String, String]) =
+      CardText("uk.wikipedia", first, last, Messages.of("uk", own, english))
+    text(title).title shouldBe "W"
+    text(title).footer shouldBe "From January 1, 2025 to December 31, 2025"
+    text(title).views(765011) shouldBe "765,011"
+    val translated = text(title + (Label.CardFooter.key -> "З $1 до $2"))
+    translated.footer shouldBe "З 1 січня 2025 до 31 грудня 2025"
+    translated.views(765011) shouldBe "765\u00a0011"
   }

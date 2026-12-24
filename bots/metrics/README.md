@@ -47,7 +47,7 @@ nothing. It does the same when the report would be written over one of the files
 | `--programmes` | your programmes; with `--directions`, for the report of the year |
 | `--directions` | the directions of your programmes |
 | `--targets` | your targets for the year, if you have any |
-| `--language` | the language of `report.wiki`: `en` (without it) or `uk` |
+| `--language` | the language of `report.wiki`: `en` (without it) or `uk` ([another one](#adding-a-language)) |
 | `--rules` | the rules file, where you want other rules than the built-in ones |
 | `--decisions` | a `differences.tsv` in which you wrote decisions |
 | `--not-people` | a file of names that are not people, one a line |
@@ -341,6 +341,20 @@ one of these:
 
 In `activity-figures.tsv` a cell is empty when nothing in the activity's rows could give the figure,
 such as the files of a training.
+
+### Adding a language
+
+The texts of `report.wiki` are kept in the format of MediaWiki's own: a JSON file a language in
+`bots/metrics/core/src/main/resources/ua/org/wikimedia/mediawiki4s/bots/metrics/i18n/`.
+
+1. Copy `en.json` to `{language}.json` and translate the texts; `qqq.json` says where each one stands and what
+   `$1`, `$2` and `$3` are.
+2. A text with a number has plural forms, `{{PLURAL:$1|day|days}}`, in the order of your language's
+   [plural categories](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)
+   for whole numbers: Ukrainian has three, `{{PLURAL:$1|день|дні|днів}}`. The last form serves for those you
+   leave out, and `1=…` is the form of that number alone. No other `{{…}}` is supported.
+3. Add the language to `Labels.Languages` and run `sbt "botsMetrics/testOnly *LabelsSpec"`, which names a
+   text that is missing or cannot be used.
 
 ### What to look at first
 

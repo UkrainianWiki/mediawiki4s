@@ -67,7 +67,7 @@ Engine, `bots/metrics/core/src/main/scala/ua/org/wikimedia/mediawiki4s/bots/metr
 | `Report.scala`, `Labels.scala`, `ReportFiles.scala` | the texts; the languages; the folder |
 | `Options.scala`, `Engine.scala` | a run's settings; the run |
 
-Labels in `core/src/main/resources/…/bots/metrics/labels/{en,uk}.tsv`. Command line,
+Labels in `core/src/main/resources/…/bots/metrics/i18n/{en,uk,qqq}.json` (Task 11b). Command line,
 `bots/metrics/cli/…/bots/metrics/cli/`: `CommandLine.scala`, `Main.scala`. Specs mirror the names. Test support in
 core's tests: `FakeReads.scala`.
 
@@ -539,6 +539,29 @@ after, and keep the rows inside the period.
 - [ ] **Step 5: Check by hand** on one campaign of 2026 with a hashtag whose organisers published its edits, people and
   pages; each difference explained. No name in the repository.
 - [ ] **Step 6: Commit** `Metrics bot: campaigns followed by a hashtag`.
+
+### Task 11b: The bots' texts in MediaWiki's i18n format
+
+**Files:** Create in `bots/common` `Messages.scala`, `MessageText.scala`, `PluralForms.scala`, `MessagesSpec.scala`,
+`MessagesBehaviours.scala`; in both bots `i18n/{en,uk,qqq}.json`, and the popular bot's `TextsSpec.scala`. Modify both
+`Labels.scala`, their users and specs, `build.sbt` (`botsCommon` on `net.xyzsd.plurals:cldr-plural-rules`), both READMEs,
+the design, `CLAUDE.md`. Delete `labels/*.tsv`.
+
+**Interfaces:**
+- Produces:
+
+```scala
+trait MessageKey { def key: String; def params: Int }
+type Value = String | Int | Long // of Messages
+def load(anchor: Class[?], language: String): Messages
+def apply(key: MessageKey, values: Messages.Value*): String // of a Messages
+```
+
+- [ ] **Step 1: Write the specs**: first the popular bot's whole output for three wikis, which passes on the old code;
+  then the plural of 1, 2, 5, 11, 21, 22, 25 and 111 in Ukrainian and of 1 and 2 in English, a single number's own form,
+  a value with markup, the fallback, texts that cannot be read; and what holds of every bot's files.
+- [ ] **Step 2:** fails. **Step 3: Implement**; texts that wrote around a number get its plural. **Step 4:** passes.
+- [ ] **Step 5: Commit** `Bots: texts in MediaWiki's i18n format, with plurals`.
 
 ### Task 12: A whole reported year, then the next
 
