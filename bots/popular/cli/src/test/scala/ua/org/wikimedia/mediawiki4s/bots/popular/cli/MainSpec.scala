@@ -212,3 +212,41 @@ class MainSpec extends AnyFlatSpec with Matchers with TableDrivenPropertyChecks:
       }
     }
   }
+
+  it should "keep the signal's status when the write in flight fails with an unknown outcome" in {
+    val signals = Table("status", ExitStatus.Interrupted, ExitStatus.Terminated)
+    forAll(signals) { status =>
+      val probe = Fixture(listPage(confirm = true), withCredentials)
+      val text = ListPage.replaced(current, probe.list).toOption.get
+      val summary = ListPage.summary(probe.options.wiki, probe.options.from, probe.options.to)
+      val found =
+        """{"batchcomplete":true,"query":{"pages":[{"pageid":7,"ns":0,"title":"Sandbox"}]}}"""
+      val internal = Reply.json(
+        """{"errors":[{"code":"internal_api_error_DBQueryError","text":"Failed.","module":"main"}]}"""
+      )
+      val edit = Step.write(
+        "action" -> "edit",
+        "title" -> page,
+        "text" -> text,
+        "summary" -> summary,
+        "baserevid" -> "10",
+        "starttimestamp" -> EditTesting.T,
+        "nocreate" -> ""
+      )(internal)
+      val logout =
+        Step.api("action" -> "logout", "token" -> TestSession.CsrfToken)(Reply.json("{}"))
+      val steps = TestSession.login() ++
+        Seq(lagged(Step.user("action" -> "query", "titles" -> page)(Reply.json(found)))) ++
+        Seq(lagged(EditTesting.read(10, current)), TestSession.csrf(), lagged(edit), logout)
+      val fx = Fixture(listPage(confirm = true), withCredentials, steps*)
+      fx.backend.whenEditing(() =>
+        CtrlC.handler(fx.installed.head, () => (), code => fail(s"quit with $code"), status)()
+      )
+      val ended = fx.run()
+      withClue(s"${status.code}: ${fx.told.mkString(" | ")}: ") {
+        ended shouldBe status
+        fx.told.exists(_.contains("internal_api_error_DBQueryError")) shouldBe true
+        fx.scripted.assertExhausted()
+      }
+    }
+  }

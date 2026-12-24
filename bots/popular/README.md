@@ -215,7 +215,10 @@ A person's notes after the list.
 
 The dry run prints `page {page}:` and the lines that would change, with up to two unchanged lines
 on each side (`  ` unchanged, `- ` removed, `+ ` added). The live run prints `saved {page}`,
-`{page} unchanged`, or `{page} not saved: {reason}`.
+`{page} unchanged`, or `{page} not saved: {reason}`. A failure whose outcome is not known (no
+answer, a server error, or an exception MediaWiki did not expect, `internal_api_error_{Class}`)
+ends the run with status 3: the edit may have been saved, so read the page's history before
+running again. A stop asked for during that write still ends with 130 (143 for SIGTERM).
 
 ### The cards on Commons
 

@@ -156,7 +156,10 @@ object Main:
       if options.publish.exists(_.confirm) then wiring.installCtrlC(stop)
       val sources = wiring.sources(userAgent, credentials)
       val engine = Engine(sources, event => wiring.tell(event.text), publishing)
-      val outcome = status(engine.run(options, decisions, wiring.stdout), wiring.tell)
+      // A failure is told here, so a stop asked for during the write that failed keeps its status.
+      val outcome =
+        try status(engine.run(options, decisions, wiring.stdout), wiring.tell)
+        catch case NonFatal(e) => failed(e, wiring.tell)
       stop.stoppedWith.getOrElse(outcome)
     finally publishing.foreach(_.close())
 

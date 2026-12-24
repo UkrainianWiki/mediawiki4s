@@ -58,9 +58,9 @@ final class LivePublishing private (
             ListSaved.DryRun(Some(change.before), change.after)
           )
     catch
-      case MarkersMissing(why)  => ListSaved.Refused(why)
-      case _: EditError.Missing => created(target, page, list, summary)
-      case e: EditError         => ListSaved.Refused(SafeError.describe(e))
+      case MarkersMissing(why)          => ListSaved.Refused(why)
+      case _: EditError.Missing         => created(target, page, list, summary)
+      case e: EditError if !internal(e) => ListSaved.Refused(SafeError.describe(e))
 
   /** The list on a new page, which `createonly` keeps from replacing one made since the read. */
   private def created(target: Wiki[Identity], page: String, list: String, summary: String) =
@@ -74,7 +74,14 @@ final class LivePublishing private (
     catch
       case _: EditError.AlreadyExists =>
         ListSaved.Refused("the page was created since it was read (articleexists): run again")
-      case e: EditError => ListSaved.Refused(SafeError.describe(e))
+      case e: EditError if !internal(e) => ListSaved.Refused(SafeError.describe(e))
+
+  /** Whether `error` is the wiki's own exception ([[InternalError]]), whose outcome is not known:
+    * thrown, never told as a refusal.
+    */
+  private def internal(error: EditError): Boolean = error match
+    case EditError.Other(e: ApiError) => e.code.startsWith(InternalError)
+    case _                            => false
 
   def cardsExisting(names: Vector[String]): Set[String] =
     if names.isEmpty then Set.empty

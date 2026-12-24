@@ -16,7 +16,7 @@ import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Look, Shape}
 import ua.org.wikimedia.mediawiki4s.bots.popular.{CardPublish, Publish, RunFailure}
 import ua.org.wikimedia.mediawiki4s.cli.{StopSignal, UsageError}
-import ua.org.wikimedia.mediawiki4s.modules.Upload
+import ua.org.wikimedia.mediawiki4s.modules.{EditError, Upload}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 /** [[LivePublishing]] on scripted wikis: the login and the rights before anything is counted, the
@@ -268,6 +268,45 @@ class LivePublishingSpec extends AnyFlatSpec with Matchers:
       case ListSaved.Refused(why) => why should include("articleexists")
       case other                  => fail(s"not refused: $other")
     raced.done()
+  }
+
+  it should "throw the wiki's internal error on either edit, whose outcome is not known" in {
+    val internal = refusal("internal_api_error_DBQueryError")
+    def thrownCode(fx: Fixture): String =
+      intercept[EditError.Other](fx.publishing.saveList(page, list, summary)).error match
+        case e: ApiError => e.code
+        case other       => fail(s"not an ApiError: $other")
+    val current = marked("Intro\n", "old\n", "\nOutro\n")
+    val guarded = Fixture(
+      listOnly(confirm = true),
+      anonymous = false,
+      (TestSession.login() ++ Seq(
+        pageExists(found = true),
+        EditTesting.read(10, current),
+        TestSession.csrf(),
+        EditTesting.write(10, ListPage.replaced(current, list).toOption.get)(internal)
+      ))*
+    )
+    thrownCode(guarded) shouldBe "internal_api_error_DBQueryError"
+    guarded.done()
+    val creating = Fixture(
+      listOnly(confirm = true),
+      anonymous = false,
+      (TestSession.login(withCreate) ++ Seq(
+        pageExists(found = false),
+        EditTesting.missing,
+        TestSession.csrf(),
+        Step.write(
+          "action" -> "edit",
+          "title" -> page,
+          "text" -> ListPage.created(list),
+          "summary" -> summary,
+          "createonly" -> ""
+        )(internal)
+      ))*
+    )
+    thrownCode(creating) shouldBe "internal_api_error_DBQueryError"
+    creating.done()
   }
 
   it should "refuse a page without the markers, sending no edit" in {
