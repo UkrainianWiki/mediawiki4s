@@ -3,11 +3,13 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.publish
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.DefaultSyncBackend
+import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.bots.popular.Publish
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.model.EditResult
-import ua.org.wikimedia.mediawiki4s.{Container, ContainerWiki, PageText}
+import ua.org.wikimedia.mediawiki4s.session.Credentials
+import ua.org.wikimedia.mediawiki4s.{Container, ContainerWiki, PageText, Wiki}
 
 /** The list published on the disposable wiki through [[LivePublishing]], as the container's
   * administrator (its bot password): a new page made with `createonly`, a person's text around the
@@ -33,6 +35,7 @@ class PublishContainerSpec extends AnyFlatSpec with Matchers:
     try
       ContainerWiki.requireExampleWiki(ContainerWiki.wiki(backend))
       val config = ContainerWiki.config
+      // The container stands in for Commons too: with no cards, Commons is never opened.
       val publication = LivePublishing.opened(
         Publish(Some(page), None, confirm = true),
         LivePublishing.Wikis(site, config, site, config),
@@ -45,9 +48,26 @@ class PublishContainerSpec extends AnyFlatSpec with Matchers:
       finally publication.close()
     finally backend.close()
 
+  /** `use` of the container's wiki on a backend of its own, closed after. */
+  private def onWiki[A](use: Wiki[Identity] => A): A =
+    val backend = DefaultSyncBackend()
+    try use(ContainerWiki.wiki(backend))
+    finally backend.close()
+
+  /** `use` of the container's wiki logged in with `credentials` once it has answered as the
+    * container's wiki, logged out after.
+    */
+  private def loggedIn[A](credentials: Credentials)(use: Wiki[Identity] => A): A =
+    onWiki { wiki =>
+      ContainerWiki.requireExampleWiki(wiki)
+      wiki.session.login(credentials)
+      try use(wiki)
+      finally wiki.session.logout
+    }
+
   /** The page as an anonymous reader reads it now. */
   private def read(page: String): PageText =
-    ContainerWiki.wiki().pages.text(page).getOrElse(fail(s"$page was not found"))
+    onWiki(_.pages.text(page).getOrElse(fail(s"$page was not found")))
 
   "LivePublishing" should "create the list's page and keep a person's text around the list" taggedAs Container in {
     val page = ContainerWiki.uniqueTitle("Popular list")
@@ -55,11 +75,10 @@ class PublishContainerSpec extends AnyFlatSpec with Matchers:
     // MediaWiki drops the whitespace a page's text ends with.
     read(page).content shouldBe ListPage.created(firstList).stripTrailing
 
-    val person = ContainerWiki.wiki()
-    ContainerWiki.requireExampleWiki(person)
-    person.session.login(ContainerWiki.vandal)
-    person.pages.edit(page, "a person's text around the list")(text =>
-      s"A person's introduction.\n\n$text\n\nA person's closing words.\n"
+    loggedIn(ContainerWiki.vandal)(
+      _.pages.edit(page, "a person's text around the list")(text =>
+        s"A person's introduction.\n\n$text\n\nA person's closing words.\n"
+      )
     ) shouldBe a[EditResult.Saved]
     val around = read(page).content
     around should (startWith("A person's introduction.") and endWith("closing words."))
@@ -70,11 +89,9 @@ class PublishContainerSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse a page without the markers, leaving its revision as it was" taggedAs Container in {
     val page = ContainerWiki.uniqueTitle("Popular list without markers")
-    ContainerWiki
-      .loggedIn()
-      .pages
-      .save(page, "A page a person wrote, with no markers.", "s") shouldBe
-      a[EditResult.Saved]
+    loggedIn(ContainerWiki.credentials)(
+      _.pages.save(page, "A page a person wrote, with no markers.", "s")
+    ) shouldBe a[EditResult.Saved]
     val before = read(page)
     val refusal = ListPage.replaced(before.content, firstList).swap.toOption.get
     published(page)(_.saveList(page, firstList, summary)) shouldBe ListSaved.Refused(refusal)

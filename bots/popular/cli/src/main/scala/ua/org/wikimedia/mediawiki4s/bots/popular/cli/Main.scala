@@ -84,21 +84,24 @@ object Main:
     stopped.await()
 
   /** A count on the network, with the process's environment and streams; Ctrl-C and SIGTERM quit at
-    * once outside a write and let one finish inside it.
+    * once outside a write and let one finish inside it. A failure anywhere, the backend's creation
+    * and close included, is told and given its status.
     */
   private def run(options: Options): ExitStatus =
-    val backend = DefaultSyncBackend()
     try
-      val wiring = Wiring(
-        sys.env,
-        backend,
-        LiveSources(backend, _, _),
-        stop => CtrlC.install(stop, () => tell(Stopping), code => sys.exit(code)),
-        write(System.out, _),
-        tell
-      )
-      count(options, wiring)
-    finally backend.close()
+      val backend = DefaultSyncBackend()
+      try
+        val wiring = Wiring(
+          sys.env,
+          backend,
+          LiveSources(backend, _, _),
+          stop => CtrlC.install(stop, () => tell(Stopping), code => sys.exit(code)),
+          write(System.out, _),
+          tell
+        )
+        count(options, wiring)
+      finally backend.close()
+    catch case NonFatal(e) => failed(e, tell)
 
   /** What a count runs on, so that a spec can run one without the network or the process: the
     * environment the User-Agent and the credentials are read from, the backend, the sources made

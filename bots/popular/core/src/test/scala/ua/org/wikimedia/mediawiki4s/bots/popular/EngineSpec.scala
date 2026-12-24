@@ -384,6 +384,9 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     shown.texts should contain(s"file ${files(1)}: would replace the file there; $kept")
     shown.texts should not contain s"file ${files(1)}:"
     shown.texts.count(_ == s"file ${files(0)}:") shouldBe 1
+    // Every card has the same description: it is told for the three new cards, not the replaced.
+    val described = uploads(dryPort).head.file.description.linesIterator.next()
+    shown.texts.count(_ == described) shouldBe files.size - 1
   }
 
   it should "tell a dry run of each card as its name and its description page" in {

@@ -1,10 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cli
 
 import java.io.{ByteArrayOutputStream, IOException, OutputStream, PrintStream}
-import java.nio.file.Files
+import java.nio.file.{Files, Path}
 import java.time.LocalDate
+import java.util.{Comparator, UUID}
 
 import scala.collection.mutable.ArrayBuffer
+import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -102,7 +104,8 @@ class MainSpec extends AnyFlatSpec with Matchers with TableDrivenPropertyChecks:
   /** A count of the fake sources on a scripted backend, publishing as `publish` asks, with `env`.
     */
   private final class Fixture(publish: Option[Publish], env: Map[String, String], steps: Step*):
-    private val folder = Files.createTempDirectory("main")
+    /** Made by [[run]] and deleted after it, so a fixture that never runs leaves nothing. */
+    private val folder = Path.of(System.getProperty("java.io.tmpdir"), s"main-${UUID.randomUUID}")
     val options: Options = Options(
       "xx.wiki",
       LocalDate.of(2026, 1, 1),
@@ -126,15 +129,22 @@ class MainSpec extends AnyFlatSpec with Matchers with TableDrivenPropertyChecks:
     val installed: ArrayBuffer[StopSignal] = ArrayBuffer.empty
     val told: ArrayBuffer[String] = ArrayBuffer.empty
 
+    /** Runs the count once in the fixture's folder, then deletes the folder. */
     def run(): ExitStatus =
       val wiring = Main.Wiring(env, backend, (_, _) => sources, installed += _, _ => (), told += _)
-      Main.count(options, wiring)
+      Files.createDirectories(folder)
+      try Main.count(options, wiring)
+      finally deleteTree(folder)
 
     /** The list as the engine saves it on the page. */
     def list: String =
       val ranked = sources.count(options, _ => ()).ranking.rows
       val reviewed = Review(ranked, Vector.empty, options.selection)
       Render.list(reviewed.list, Format.Wiki, Labels.forWiki(options.wiki), options.flag)
+
+  /** Deletes `folder` and everything under it, the deepest first. */
+  private def deleteTree(folder: Path): Unit =
+    Using.resource(Files.walk(folder))(_.sorted(Comparator.reverseOrder()).forEach(Files.delete))
 
   private def listPage(confirm: Boolean) = Some(Publish(Some(page), None, confirm))
 
