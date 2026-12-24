@@ -1,0 +1,48 @@
+package ua.org.wikimedia.mediawiki4s.dumps.history
+
+import java.time.Instant
+
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
+
+/** One edit, as a file of the edit history has it: names, titles and what is hidden are those of
+  * the version's time, not of the edit's.
+  *
+  * @param at
+  *   when the edit was saved
+  * @param parent
+  *   the revision it was made on; `None` for a page's first
+  * @param title
+  *   the page's title with spaces and without its namespace's name
+  * @param pageBegun
+  *   the time of the page's first edit, `None` when the file gives none
+  * @param user
+  *   who made it; `None` when the name is hidden or the file gives none
+  * @param userId
+  *   the account's id; `None` without an account, and when the name is hidden
+  * @param summary
+  *   the edit summary; `None` when it is hidden or empty
+  * @param bytes
+  *   the size of the page's text after the edit, `None` when the file gives none
+  * @param delta
+  *   the change in that size, `None` when the file gives none
+  * @param reverted
+  *   whether a later edit reverted it, by MediaWiki's tag `mw-reverted`
+  */
+final case class RevisionRow(
+    at: Instant,
+    revision: RevisionId,
+    parent: Option[RevisionId],
+    page: PageId,
+    namespace: Namespace,
+    title: String,
+    pageBegun: Option[Instant],
+    user: Option[UserTarget.Actor],
+    userId: Option[UserId],
+    summary: Option[String],
+    bytes: Option[Long],
+    delta: Option[Long],
+    tags: Set[String],
+    reverted: Boolean
+)
