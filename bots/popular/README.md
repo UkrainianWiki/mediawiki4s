@@ -271,8 +271,9 @@ the known gaps): a refusal of either uploads none of the cards.
 - A refusal of Commons (a protected or blacklisted name, an abuse filter, a file its checks refuse,
   a right missing on that page) stops that upload and every one after it too, naming the refusal's
   code (`{name} not uploaded: ApiError({code})`). A failure whose outcome is not known (no answer,
-  a server error) ends the run with status 3: the card may have been uploaded, so read the file's
-  history before running again.
+  a server error, or an exception MediaWiki did not expect, `internal_api_error_{Class}`) ends the
+  run with status 3: the card may have been uploaded, so read the file's history before running
+  again.
 
 The dry run prints `file {name}:` and the description page of each new card; the live run prints
 `uploaded {name}`.

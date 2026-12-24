@@ -10,7 +10,7 @@ import sttp.capabilities.Effect
 import sttp.client4.{Backend, GenericRequest, Response}
 import sttp.monad.MonadError
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.{DecodeError, EditTesting}
+import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, EditTesting}
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Look, Shape}
@@ -446,6 +446,22 @@ class LivePublishingSpec extends AnyFlatSpec with Matchers:
       ))*
     )
     intercept[DecodeError](fx.publishing.uploadCard(file, svg, replace = false))
+    fx.done()
+  }
+
+  it should "throw the wiki's internal error, whose outcome is not known" in {
+    val fx = Fixture(
+      cardsOnly(cards, confirm = true),
+      anonymous = false,
+      (TestSession.login(withCreate) ++ Seq(
+        TestSession.csrf(),
+        upload("text" -> file.description, "comment" -> comment)(
+          refusal("internal_api_error_DBQueryError")
+        )
+      ))*
+    )
+    val thrown = intercept[ApiError](fx.publishing.uploadCard(file, svg, replace = false))
+    thrown.code shouldBe "internal_api_error_DBQueryError"
     fx.done()
   }
 

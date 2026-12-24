@@ -85,7 +85,8 @@ final class LivePublishing private (
   /** The card uploaded, or stopped at the wiki's warnings or its refusal (an [[ApiError]]: the
     * file's title protected, blacklisted or filtered, the file refused by the upload's checks, a
     * right lacking), named by its code. A failure whose outcome is not known (an `HttpError`, a
-    * `DecodeError`, `RetriesExhausted`, a lost connection) is thrown.
+    * `DecodeError`, `RetriesExhausted`, a lost connection, or the wiki's own exception, an
+    * `ApiError` of [[InternalError]], which may come after the file was stored) is thrown.
     */
   def uploadCard(file: CardFile, svg: Array[Byte], replace: Boolean): CardUploaded =
     written(CardUploaded.Stopped(Stopped)) {
@@ -97,7 +98,9 @@ final class LivePublishing private (
           case _: UploadResult.Uploaded          => CardUploaded.Uploaded
           case _: UploadResult.DryRun            => CardUploaded.DryRun
           case UploadResult.Warnings(found, key) => warned(file, found, key, replace)
-      catch case e: ApiError => CardUploaded.Stopped(SafeError.describe(e))
+      catch
+        case e: ApiError if !e.code.startsWith(InternalError) =>
+          CardUploaded.Stopped(SafeError.describe(e))
     }
 
   /** What the wiki's `warnings` on the first request leave: the file unchanged when it holds these
@@ -143,6 +146,11 @@ object LivePublishing:
 
   /** Why a write was not started. */
   private val Stopped = "stopped: the operator asked to stop"
+
+  /** The code's prefix of an exception MediaWiki did not expect (`internal_api_error_{Class}`): not
+    * a refusal, since it may come after the file was stored, so its outcome is not known.
+    */
+  private val InternalError = "internal_api_error_"
 
   private val FilePrefix = "File:"
 
