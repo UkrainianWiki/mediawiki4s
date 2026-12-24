@@ -458,7 +458,8 @@ object Year:
 Rounding is half up. A programme's editors are the sum × `overlap` to a whole number, its returning that less its
 new; a direction's returning, new and non-editors are each × `people` to ten, organisers × `organisers` to ten,
 partnerships × `partnerships` to `partnershipsTo`. An activity `within` another is left out of these sums and its typed
-numbers too; its accounts and pages are in the exact figures and the content.
+numbers too; its accounts and pages are in the exact figures and the content, but for the metrics that the other
+types, whose number has them already.
 
 - [ ] **Step 1: Write `YearSpec`.** Made-up subtotals, their totals worked out by hand:
 

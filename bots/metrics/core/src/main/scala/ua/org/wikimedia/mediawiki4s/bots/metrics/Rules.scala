@@ -58,6 +58,33 @@ final case class ActivityCount(
 
   private def typedOf(metric: Metric): Long = typed.getOrElse(metric, 0L)
 
+  /** What the activity's rows look for on a wiki, so that finding nothing is a count of 0: on
+    * Commons files, on another wiki articles, and with either their editors.
+    */
+  def lookedFor: Set[Metric] =
+    def articles(wiki: String, listed: Listed): Vector[Metric] =
+      val project = PageKey.projectOf(wiki)
+      val pages = listed match
+        case Listed.Created  => Vector(Metric.PagesCreated(project))
+        case Listed.Improved => Vector(Metric.PagesImproved(project))
+        case Listed.Auto     => Vector(Metric.PagesCreated(project), Metric.PagesImproved(project))
+      Metric.Editors +: pages
+    activity.sources
+      .flatMap(source =>
+        source.reading match
+          case Reading.Category(_, _) if PageKey.projectOf(source.wiki) == ActivityCount.Commons =>
+            Vector(Metric.Editors, Metric.Files)
+          case Reading.Category(_, listed) => articles(source.wiki, listed)
+          case Reading.Template(_, listed) => articles(source.wiki, listed)
+          case Reading.PeopleCategory(_) | Reading.PeoplePage(_) | Reading.Accounts(_, _) =>
+            Vector(Metric.NonEditors)
+          case Reading.Typed(_, _) | Reading.Wlx(_, _) => Vector.empty
+      )
+      .toSet
+
+private object ActivityCount:
+  private val Commons = "commons"
+
 /** Counts an activity from its facts, its rules and what people decided; it reads nothing. */
 object Rules:
 

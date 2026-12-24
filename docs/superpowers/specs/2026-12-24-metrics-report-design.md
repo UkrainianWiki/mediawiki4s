@@ -259,6 +259,16 @@ that one replaces the other: that is the affiliate's decision with its funder.
 Editors typed without `new_editors` may be new or not: the activity's new and returning editors are shown
 empty, and the year keeps these editors among the returning, as the method has it, telling how many.
 
+The accounts, pages and files of an activity `within` another are joined into the exact figure and the
+content, but not for a metric that the other types: that number has them already. What a third activity
+has too stays in through that one.
+
+A programme's returning editors are never fewer than 0: where its `overlap` leaves fewer editors than are
+new, its editors are the new ones, and the report names it as one whose coefficient is too low.
+
+A total or a target for which nothing was counted or typed is not known, and shown so, not as 0. A typed 0
+is a 0, and so is a count that found nothing.
+
 ## The run
 
 ```

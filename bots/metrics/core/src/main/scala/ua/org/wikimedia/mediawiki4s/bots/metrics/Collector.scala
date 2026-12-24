@@ -11,12 +11,15 @@ final case class PageKey(wiki: String, id: PageId):
   /** The wiki's project, as metrics name it: `wikipedia` for `xx.wikipedia`, and `commons` for
     * `commons.wikimedia`.
     */
-  def project: String =
-    val parts = wiki.split('.').toVector
-    if parts.last == PageKey.Wikimedia then parts.head else parts.last
+  def project: String = PageKey.projectOf(wiki)
 
 private object PageKey:
   private val Wikimedia = "wikimedia"
+
+  /** The project of a wiki, as [[PageKey.project]] has it. */
+  def projectOf(wiki: String): String =
+    val parts = wiki.split('.').toVector
+    if parts.last == Wikimedia then parts.head else parts.last
 
 /** A file of a wiki: its title as the wiki writes it, since one title on two wikis is two files. */
 final case class FileKey(wiki: String, title: String)

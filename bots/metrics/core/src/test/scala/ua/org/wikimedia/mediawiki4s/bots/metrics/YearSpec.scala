@@ -79,21 +79,23 @@ class YearSpec extends AnyFlatSpec with Matchers:
   "The affiliate's method" should "multiply each direction, round it and add the directions" in {
     val subtotals = Vector(
       direction(people = 0.9, organisers = 0.5, partnerships = 0.9, to = 10) ->
-        Figures(People(1004, 306, 52), 33, 48),
-      direction(0.8, 0.5, 0.8, 1) -> Figures(People(110, 0, 404), 30, 4)
+        Figures(People(1004, 306, 52), Some(33), Some(48)),
+      direction(0.8, 0.5, 0.8, 1) -> Figures(People(110, 0, 404), Some(30), Some(4))
     )
     val method = Year.method(subtotals)
     // Returning: 903.6 -> 900 and 88 -> 90. New: 275.4 -> 280 and 0. Non-editors: 46.8 -> 50 and
     // 323.2 -> 320. Organisers: 16.5 -> 20 and 15 -> 20. Partnerships: 43.2 -> 40 and 3.2 -> 3.
-    method shouldBe Figures(People(990, 280, 370), 40, 43)
+    method shouldBe Figures(People(990, 280, 370), Some(40), Some(43))
     method.people.participants shouldBe 1640
   }
 
   it should "round a half up, on exact decimals" in {
     // 50 × 0.5 = 25 -> 30, where to the even ten it would be 20; 100 × 0.145 = 14.5 -> 15, where
     // binary fractions give 14.499999999999998.
-    Year.method(Vector(direction(0.5, 0.5, 0.145, 1) -> Figures(People(50, 0, 0), 0, 100))) shouldBe
-      Figures(People(30, 0, 0), 0, 15)
+    Year.method(
+      Vector(direction(0.5, 0.5, 0.145, 1) -> Figures(People(50, 0, 0), None, Some(100)))
+    ) shouldBe
+      Figures(People(30, 0, 0), None, Some(15))
   }
 
   "A programme" should "have its editors multiplied by the overlap, its returning those less the new" in {
@@ -105,10 +107,10 @@ class YearSpec extends AnyFlatSpec with Matchers:
     )
     // 120 + 80 = 200 editors, × 0.5 = 100, less 4 + 6 = 10 new.
     val row = counted.programmes.head
-    row.figures shouldBe Figures(People(90, 10, 1), 3, 0)
-    counted.sum shouldBe Figures(People(190, 10, 1), 3, 0)
+    row.figures shouldBe Figures(People(90, 10, 1), Some(3), None)
+    counted.sum shouldBe Figures(People(190, 10, 1), Some(3), None)
     // The direction: 81 -> 80, 9 -> 10, 0.9 -> 0, 1.5 -> 0.
-    counted.method shouldBe Figures(People(80, 10, 0), 0, 0)
+    counted.method shouldBe Figures(People(80, 10, 0), Some(0), None)
   }
 
   it should "round its editors to a whole number, a half up" in {
@@ -118,20 +120,27 @@ class YearSpec extends AnyFlatSpec with Matchers:
       People(5, 0, 0)
   }
 
-  it should "keep the method's sum where more are new than the overlap leaves" in {
-    val affiliate = Usual.copy(programmes = Vector(programme("contests", overlap = 0.5)))
-    // 10 × 0.5 = 5 editors, of whom 8 new: 5 - 8 = -3 returning, and the editors stay 5.
-    val people =
-      year(affiliate, count(named("a"), accounts(10), accounts(8))).programmes.head.figures.people
-    people shouldBe People(-3, 8, 0)
-    people.editors shouldBe 5
+  it should "have no returning, and be named, where more are new than the overlap leaves" in {
+    val low = programme("contests", overlap = 0.5)
+    val even = programme("courses", overlap = 0.5)
+    val counted = year(
+      Usual.copy(programmes = Vector(low, even)),
+      count(named("a"), accounts(10), accounts(8)),
+      count(named("b", "courses"), accounts(10), accounts(5))
+    )
+    // Both: 10 × 0.5 = 5 editors. 8 of them new would leave -3: none returns, so 8 editors.
+    // 5 new leave 0, and the coefficient holds.
+    counted.programmes.map(_.figures.people) shouldBe Vector(People(0, 8, 0), People(0, 5, 0))
+    counted.overlapTooLow shouldBe Vector(low)
+    // 0; (8 + 5) × 0.9 = 11.7 -> 10.
+    counted.method.people shouldBe People(0, 10, 0)
   }
 
   it should "have a row without activities too" in {
     val affiliate = Usual.copy(programmes = Vector(Contests, programme("courses")))
     val rows = year(affiliate, count(named("a"), Set(One))).programmes
     rows.map(_.programme.id) shouldBe Vector("contests", "courses")
-    rows.last shouldBe ProgrammeRow(affiliate.programmes.last, Figures.Zero, Map.empty, 0)
+    rows.last shouldBe ProgrammeRow(affiliate.programmes.last, Figures.Nothing, Map.empty, 0)
   }
 
   "The programmes of a direction" should "be added before they are multiplied" in {
@@ -256,9 +265,9 @@ class YearSpec extends AnyFlatSpec with Matchers:
 
   "An activity within another" should "add its accounts and pages alone, and no number to a sum" in {
     val counted = year(Usual, Whole, Part)
-    counted.sum shouldBe Figures(People(1, 0, 0), 0, 0)
+    counted.sum shouldBe Figures(People(1, 0, 0), None, None)
     counted.programmes.head.figures shouldBe counted.sum
-    counted.method shouldBe Figures.Zero
+    counted.method shouldBe Figures.Nothing
     counted.exact shouldBe Exact(2, 1, 1, People.Zero)
     counted.content shouldBe Map(Articles -> 2L)
     counted.newUnknown shouldBe 0
@@ -270,7 +279,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val elsewhere = Year.count(Vector(Part), Usual, Incomplete.Nothing)
     for counted <- Vector(Year.count(Vector(Part), Usual, failed), elsewhere) do
       // Editors: 2 and the 5 typed, of whom Other is new; non-editors: Third and the 6 typed.
-      counted.sum shouldBe Figures(People(6, 1, 7), 40, 40)
+      counted.sum shouldBe Figures(People(6, 1, 7), Some(40), Some(40))
       counted.exact.typed shouldBe People(5, 0, 6)
       counted.content shouldBe Map(Articles -> 51L)
       counted.newUnknown shouldBe 5
@@ -289,6 +298,86 @@ class YearSpec extends AnyFlatSpec with Matchers:
       counted.sum.people shouldBe People(1, 0, 0)
       counted.exact.editors shouldBe 2
       counted.partsAdded shouldBe empty
+  }
+
+  /** A whole of typed numbers alone, and the national part of it, which was counted. */
+  private def typedWhole(typed: (Metric, Long)*): ActivityCount =
+    count(named("whole"), typed = typed.toMap)
+
+  private val National = count(
+    named("national", within = "whole"),
+    Set(One, Other),
+    Set(Other),
+    Set(Third),
+    created = (1 to 6).map(page(_)).toSet,
+    improved = Set(page(7)),
+    files = Set(FileKey(Commons, "File:A.jpg"))
+  )
+
+  it should "be in what the other types, metric by metric, and not joined again" in {
+    val counted = year(Usual, typedWhole(Articles -> 1528), National)
+    // The 6 created are in the 1,528; the page improved and the file are in no typed number.
+    val content = Map[Metric, Long](Articles -> 1528, Improved -> 1, Metric.Files -> 1)
+    counted.content shouldBe content
+    counted.programmes.head.content shouldBe content
+    counted.exact shouldBe Exact(2, 1, 1, People.Zero)
+
+    val files = year(Usual, typedWhole(Metric.Files -> 40, Improved -> 3), National)
+    files.content shouldBe Map(Articles -> 6L, Improved -> 3L, Metric.Files -> 40L)
+  }
+
+  it should "be in the people the other types, each metric by itself" in {
+    val editors = Metric.Editors -> 330L
+    val all = typedWhole(editors, Metric.NewEditors -> 30, Metric.NonEditors -> 20)
+    val counted = year(Usual, all, National)
+    counted.exact shouldBe Exact(0, 0, 0, People(300, 30, 20))
+    counted.exact.withTyped.participants shouldBe 350
+
+    // The new are not typed: Other is known to be one of the 330, and Third signed up beside them.
+    val some = year(Usual, typedWhole(editors), National).exact
+    some shouldBe Exact(0, 1, 1, People(330, 0, 0))
+    some.withTyped shouldBe People(329, 1, 1)
+
+    // Only who signed up is typed: the editors are joined.
+    year(Usual, typedWhole(Metric.NonEditors -> 20), National).exact shouldBe
+      Exact(2, 1, 0, People(0, 0, 20))
+  }
+
+  it should "leave in what a third activity has too" in {
+    val third = count(
+      named("third"),
+      Set(One),
+      signedUp = Set(Other),
+      created = Set(page(1)),
+      improved = Set(page(2), page(8))
+    )
+    val whole = typedWhole(Articles -> 1528, Metric.Editors -> 330, Metric.NewEditors -> 30)
+    val counted = year(Usual, whole, National, third)
+    // Page 1 by the third; page 2 was created in the part, so it is in the 1,528 and not improved;
+    // pages 7 and 8 were improved.
+    counted.content shouldBe Map(Articles -> 1529L, Improved -> 2L, Metric.Files -> 1L)
+    // One by the third; Other edited in the part, so is no non-editor; Third signed up there.
+    counted.exact shouldBe Exact(1, 0, 1, People(300, 30, 0))
+  }
+
+  it should "be in what the other types also as a part of a part, counted or not" in {
+    val inner = National.copy(activity = named("inner", within = "middle"))
+    val middle = named("middle", within = "whole")
+    val whole = typedWhole(Articles -> 1528)
+    // The middle one's own typed pages are in no total, so they hold nothing.
+    val counted = count(middle, typed = Map(Articles -> 100, Metric.Files -> 100))
+    year(Usual, whole, counted, inner).content shouldBe
+      Map(Articles -> 1528L, Improved -> 1L, Metric.Files -> 1L)
+    val failed = Incomplete.Nothing.copy(failed = Vector(middle))
+    Year.count(Vector(whole, inner), Usual, failed).content(Articles) shouldBe 1528
+  }
+
+  it should "be joined in the row of a programme that does not have the other's numbers" in {
+    val affiliate = Usual.copy(programmes = Vector(Contests, programme("courses")))
+    val part = National.copy(activity = named("national", "courses", "whole"))
+    val counted = year(affiliate, typedWhole(Articles -> 1528), part)
+    counted.programmes.map(_.content(Articles)) shouldBe Vector(1528L, 6L)
+    counted.content(Articles) shouldBe 1528
   }
 
   "A target" should "be compared with the programme's row, before the direction's coefficients" in {
@@ -314,13 +403,13 @@ class YearSpec extends AnyFlatSpec with Matchers:
     // The affiliate: (50 + 1) × 0.9 = 45.9 -> 50 editors, 61 accounts, 50 × 0.5 = 25 -> 30, 3 pages.
     counted.targets shouldBe targets
       .zip(
-        Vector[(Long, Option[Long])](
-          (50, Some(60)),
-          (50, None),
-          (2, None),
-          (50, Some(61)),
-          (30, None),
-          (3, None)
+        Vector[(Option[Long], Option[Long])](
+          (Some(50), Some(60)),
+          (Some(50), None),
+          (Some(2), None),
+          (Some(50), Some(61)),
+          (Some(30), None),
+          (Some(3), None)
         )
       )
       .map { case (of, (reached, exact)) => TargetRow(of, reached, exact) }
@@ -353,9 +442,69 @@ class YearSpec extends AnyFlatSpec with Matchers:
     )
     // Editors: One and Other, and 4; non-editors: Third, an editor of another programme only, and 6.
     counted.targets.init.map(row => row.reached -> row.exact) shouldBe
-      people.map((_, n) => n -> Some(n))
+      people.map((_, n) => Some(n) -> Some(n))
     // The basis matters only for people: 20 × 0.5 = 10 by the method.
-    counted.targets.last shouldBe TargetRow(affiliate.targets.last, 10, None)
+    counted.targets.last shouldBe TargetRow(affiliate.targets.last, Some(10), None)
+  }
+
+  private def reading(id: String, readings: (String, Reading)*): Activity =
+    named(id).copy(sources = Example.activity(readings*).sources)
+
+  private def reached(count: ActivityCount, metrics: Metric*): Vector[Option[Long]] =
+    val targets = metrics.toVector.map(target(_, Some("contests")))
+    year(Usual.copy(targets = targets), count).targets.map(_.reached)
+
+  private val OfPeople = Vector(
+    Metric.Participants,
+    Metric.Editors,
+    Metric.NewEditors,
+    Metric.ReturningEditors,
+    Metric.NonEditors
+  )
+
+  "What nothing counted or typed" should "be not known, for a target and for a total" in {
+    val metrics = OfPeople ++
+      Vector(Metric.Organisers, Metric.Partnerships, Articles, Metric.Files, Metric.Objects)
+    val nothing = count(named("a"), typed = Map(Metric.Other("volunteer_hours") -> 9))
+    reached(nothing, metrics*).flatten shouldBe empty
+    val counted = year(
+      Usual.copy(targets = metrics.map(target(_)) ++ metrics.map(target(_, None, Basis.Exact))),
+      nothing
+    )
+    counted.targets.flatMap(row => row.reached ++ row.exact) shouldBe empty
+    counted.method shouldBe Figures.Nothing
+    counted.content shouldBe empty
+  }
+
+  it should "be a 0 where it was typed" in {
+    val metrics = Vector(Metric.Organisers, Metric.Partnerships, Articles, Metric.NonEditors)
+    val zeros = count(named("a"), typed = metrics.map(_ -> 0L).toMap)
+    reached(zeros, metrics*) shouldBe metrics.map(_ => Some(0L))
+    val counted = year(Usual, zeros)
+    counted.method shouldBe Figures(People.Zero, Some(0), Some(0))
+    counted.content shouldBe Map(Articles -> 0L)
+  }
+
+  it should "be a 0 where a count found nothing" in {
+    val pages = count(reading("a", Wikipedia -> Reading.Category("Example", Listed.Auto)))
+    year(Usual, pages).content shouldBe Map(Articles -> 0L, Improved -> 0L)
+    reached(pages, OfPeople*) shouldBe Vector(Some(0L), Some(0L), Some(0L), Some(0L), None)
+
+    val created = count(reading("a", Wikipedia -> Reading.Template("Example", Listed.Created)))
+    year(Usual, created).content shouldBe Map(Articles -> 0L)
+    val improved = count(reading("a", Wikipedia -> Reading.Template("Example", Listed.Improved)))
+    year(Usual, improved).content shouldBe Map(Improved -> 0L)
+
+    val photos = count(reading("a", Commons -> Reading.Category("Example", Listed.Auto)))
+    year(Usual, photos).content shouldBe Map(Metric.Files -> 0L)
+
+    val signUp = count(reading("a", Wikipedia -> Reading.PeoplePage("Example")))
+    reached(signUp, OfPeople*) shouldBe Vector(Some(0L), None, None, None, Some(0L))
+  }
+
+  it should "be so for the new of editors typed without them" in {
+    val typed = count(named("a"), typed = Map(Metric.Editors -> 5))
+    reached(typed, Metric.Editors, Metric.NewEditors) shouldBe Vector(Some(5L), None)
   }
 
   "An activity of no programme of the affiliate" should "be told, in every total but the method's" in {
@@ -373,7 +522,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val counted = year(affiliate, count(named("a"), accounts(10)))
     counted.unplaced.map(_.id) shouldBe Vector("a")
     counted.programmes.head.figures.people shouldBe People(10, 0, 0)
-    counted.method shouldBe Figures.Zero
+    counted.method shouldBe Figures.Nothing
   }
 
   "What the year lacks" should "be kept by activity, each kind apart, for a programme too" in {
