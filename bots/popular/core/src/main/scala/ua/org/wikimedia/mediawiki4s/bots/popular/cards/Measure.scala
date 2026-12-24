@@ -77,21 +77,21 @@ private[cards] final case class FontMetrics(
   def laidOut(text: String, size: Double): Layout =
     val scaling = Scaling(size.toFloat, unitsPerEm)
     val codePoints = text.codePoints.toArray.toVector
-    import FontMetrics.Placing
     val placed = ScriptRuns
       .runs(codePoints)
-      .foldLeft(Placing(Vector.empty, 0f)) { (done, run) =>
+      .foldLeft(FontMetrics.Placing(Vector.empty, 0f)) { (done, run) =>
         val glyphs = codePoints.slice(run.start, run.end).map(shaped(_, scaling))
         val deltas = kerning.deltas(glyphs.map(_.glyph), run.tag)
         val inRun =
-          glyphs.zip(deltas).foldLeft(Placing(done.glyphs, 0f)) { (sofar, glyphAndDelta) =>
-            val (glyph, delta) = glyphAndDelta
-            Placing(
-              sofar.glyphs :+ PlacedGlyph(glyph.glyph, (done.end + sofar.end).toDouble),
-              sofar.end + (glyph.advance + scaling.kern(delta)).toFloat / FontMetrics.Fixed16Dot16
-            )
+          glyphs.zip(deltas).foldLeft(FontMetrics.Placing(done.glyphs, 0f)) {
+            (sofar, glyphAndDelta) =>
+              val (glyph, delta) = glyphAndDelta
+              FontMetrics.Placing(
+                sofar.glyphs :+ PlacedGlyph(glyph.glyph, (done.end + sofar.end).toDouble),
+                sofar.end + (glyph.advance + scaling.kern(delta)).toFloat / FontMetrics.Fixed16Dot16
+              )
           }
-        Placing(inRun.glyphs, done.end + inRun.end)
+        FontMetrics.Placing(inRun.glyphs, done.end + inRun.end)
       }
     Layout(placed.glyphs, placed.end.toDouble)
 

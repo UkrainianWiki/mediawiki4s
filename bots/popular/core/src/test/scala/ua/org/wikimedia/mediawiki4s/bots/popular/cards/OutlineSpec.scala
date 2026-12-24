@@ -211,7 +211,16 @@ class OutlineSpec extends AnyFlatSpec with Matchers:
         withFont(bytes) { font =>
           val glyph = glyphOf(font, ShortI)
           contours(path) should have size glyph.getDescription.getContourCount.toLong
-          outside(path, glyph, LetterSize / font.getHeader.getUnitsPerEm) shouldBe empty
+          val scale = LetterSize / font.getHeader.getUnitsPerEm
+          outside(path, glyph, scale) shouldBe empty
+          // The box is computed from the placed parts: a misplaced one leaves an edge unreached.
+          val box = glyph.getBoundingBox
+          val xs = points(path).map(_.x)
+          val ys = points(path).map(_.y)
+          xs.min shouldBe (box.getLowerLeftX * scale +- HalfRounding)
+          xs.max shouldBe (box.getUpperRightX * scale +- HalfRounding)
+          ys.min shouldBe (-box.getUpperRightY * scale +- HalfRounding)
+          ys.max shouldBe (-box.getLowerLeftY * scale +- HalfRounding)
         }
       }
   }

@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.Ranked
   * address, a status.
   */
 final class CardsFailure(message: String, cause: Option[Throwable])
-    extends IOException(message, cause.orNull): // scalafix:ok DisableSyntax.null
+    extends IOException(message, cause.orNull):
   def this(message: String) = this(message, None)
 
 /** The files written, and the names some card had to cut. */

@@ -3,7 +3,6 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.cards
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.security.MessageDigest
 import java.time.{Instant, LocalDate}
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -40,20 +39,26 @@ class CardsSpec extends AnyFlatSpec with Matchers:
 
   private def rows(count: Int) = report(count).ranking.rows
 
-  /** The SHA-256 of the folder's cards of three rows, in [[Look.All]] and [[Shape]] order. */
-  private val FolderCards = Vector(
-    "183bdb2778e44b1e8ce3bd3e0e11bd185585009fd1e7b36428f4f0529f3385cb",
-    "563ed206ec4c7daa8d6677584431740636283ffc2f97e4080e70a6c3f0367676",
-    "e25680f132b77a2f929ac3144513d84e5b98ed59bde88b86388d06d0949d0c90",
-    "203de82561e9f668979a0fcd413462f407872f94d01052da1ed9d3c657b642e7"
-  )
+  /** The golden cards: the folder's cards of three rows as `golden/{look}-{shape}.svg` among the
+    * test resources. To record them again after a deliberate change of the layout, run this spec:
+    * the failure names a folder holding the cards as drawn now; read the difference, then copy them
+    * over
+    * `bots/popular/core/src/test/resources/ua/org/wikimedia/mediawiki4s/bots/popular/cards/golden/`.
+    */
+  private def golden(card: RenderedSvg): String =
+    Option(getClass.getResourceAsStream(s"golden/${goldenName(card)}")).fold("") { in =>
+      try String(in.readAllBytes, UTF_8)
+      finally in.close()
+    }
 
-  private def sha256(content: String): String =
-    MessageDigest
-      .getInstance("SHA-256")
-      .digest(content.getBytes(UTF_8))
-      .map(byte => f"$byte%02x")
-      .mkString
+  private def goldenName(card: RenderedSvg): String =
+    s"${card.look.name}-${card.shape.fileName}.svg"
+
+  /** A new folder holding the cards as drawn now, under their golden names. */
+  private def drawnNow(cards: Vector[RenderedSvg]): Path =
+    val folder = Files.createTempDirectory("golden-cards")
+    for card <- cards do Files.writeString(folder.resolve(goldenName(card)), card.svg, UTF_8)
+    folder
 
   private def elements(svg: String, name: String): Vector[Element] =
     val found = DocumentBuilderFactory.newInstance
@@ -65,6 +70,10 @@ class CardsSpec extends AnyFlatSpec with Matchers:
   /** A layer's fill opacity; 1, SVG's default, when it has none. */
   private def opacity(element: Element): Double =
     Some(element.getAttribute("fill-opacity")).filter(_.nonEmpty).fold(1.0)(_.toDouble)
+
+  /** A text layer's words: its lines, a space between them. */
+  private def spoken(layer: Element): String =
+    layer.getTextContent.split("\n").filter(_.nonEmpty).mkString(" ")
 
   private def fonts = TestFonts.require()
 
@@ -165,7 +174,7 @@ class CardsSpec extends AnyFlatSpec with Matchers:
     rendered.cut shouldBe empty
   }
 
-  it should "keep the folder's cards byte for byte" in {
+  it should "draw the folder's cards as the golden files have them" in {
     val plain =
       Cards.render(rows(3), names(3), text, Map.empty, fonts, None, CardSvg.DefaultRows)
     val asText = Cards.render(
@@ -179,7 +188,14 @@ class CardsSpec extends AnyFlatSpec with Matchers:
       TextForm.Text
     )
     asText shouldBe plain
-    plain.svgs.map(svg => sha256(svg.svg)) shouldBe FolderCards
+    plain.svgs should have size 4
+    val differing = plain.svgs.filterNot(card => card.svg == golden(card))
+    if differing.nonEmpty then
+      val folder = drawnNow(plain.svgs)
+      for card <- differing do
+        withClue(s"${goldenName(card)}, drawn now in ${folder.toString}: ") {
+          card.svg shouldBe golden(card)
+        }
   }
 
   it should "outline every text" in {
@@ -200,6 +216,7 @@ class CardsSpec extends AnyFlatSpec with Matchers:
         val path = paths(layer.getAttribute("id"))
         path.getAttribute("fill") shouldBe layer.getAttribute("fill")
         opacity(path) shouldBe opacity(layer)
+        path.getAttribute("aria-label") shouldBe spoken(layer)
         path.getAttribute("d") should startWith("M")
     }
   }

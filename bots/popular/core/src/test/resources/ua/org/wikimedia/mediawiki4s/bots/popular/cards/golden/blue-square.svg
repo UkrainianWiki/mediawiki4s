@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1080" viewBox="0 0 1080 1080">
+<rect x="0" y="0" width="1080" height="1080" rx="0" fill="#004aad" fill-opacity="1"/>
+<line x1="54" y1="0" x2="54" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="108" y1="0" x2="108" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="162" y1="0" x2="162" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="216" y1="0" x2="216" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="270" y1="0" x2="270" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="324" y1="0" x2="324" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="378" y1="0" x2="378" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="432" y1="0" x2="432" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="486" y1="0" x2="486" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="540" y1="0" x2="540" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="594" y1="0" x2="594" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="648" y1="0" x2="648" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="702" y1="0" x2="702" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="756" y1="0" x2="756" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="810" y1="0" x2="810" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="864" y1="0" x2="864" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="918" y1="0" x2="918" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="972" y1="0" x2="972" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="1026" y1="0" x2="1026" y2="1080" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="54" x2="1080" y2="54" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="108" x2="1080" y2="108" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="162" x2="1080" y2="162" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="216" x2="1080" y2="216" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="270" x2="1080" y2="270" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="324" x2="1080" y2="324" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="378" x2="1080" y2="378" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="432" x2="1080" y2="432" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="486" x2="1080" y2="486" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="540" x2="1080" y2="540" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="594" x2="1080" y2="594" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="648" x2="1080" y2="648" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="702" x2="1080" y2="702" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="756" x2="1080" y2="756" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="810" x2="1080" y2="810" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="864" x2="1080" y2="864" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="918" x2="1080" y2="918" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="972" x2="1080" y2="972" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="0" y1="1026" x2="1080" y2="1026" stroke="#ffffff" stroke-opacity="0.06"/>
+<text id="#title" font-family="Montserrat" font-weight="700" font-size="38" fill="#ffffff" fill-opacity="1">
+<tspan x="64" y="102">НАЙПОПУЛЯРНІШІ СТАТТІ УКРАЇНСЬКОЇ</tspan>
+<tspan x="64" y="147.6">ВІКІПЕДІЇ</tspan>
+</text>
+<text id="#period" x="64" y="219.6" font-family="Montserrat" font-weight="700" font-size="60" fill="#ffffff" text-anchor="start">2025</text>
+<rect id="#bar.1" x="64" y="260" width="952" height="52.8" rx="26.4" fill="#ffffff" fill-opacity="1"/>
+<text id="#rank.1" x="90.4" y="294.16" font-family="Montserrat" font-weight="700" font-size="22.18" fill="#101418" text-anchor="start">1</text>
+<text id="#name.1" x="127.45" y="294.16" font-family="Montserrat" font-weight="500" font-size="22.18" fill="#101418" text-anchor="start">Назва 1</text>
+<text id="#views.1" x="989.6" y="294.16" font-family="Montserrat" font-weight="500" font-size="22.18" fill="#101418" text-anchor="end">3 000</text>
+<rect id="#bar.2" x="64" y="326" width="951.37" height="52.8" rx="26.4" fill="#ffffff" fill-opacity="1"/>
+<text id="#rank.2" x="90.4" y="360.16" font-family="Montserrat" font-weight="700" font-size="22.18" fill="#101418" text-anchor="start">2</text>
+<text id="#name.2" x="127.45" y="360.16" font-family="Montserrat" font-weight="500" font-size="22.18" fill="#101418" text-anchor="start">Назва 2</text>
+<text id="#views.2" x="988.97" y="360.16" font-family="Montserrat" font-weight="500" font-size="22.18" fill="#101418" text-anchor="end">2 998</text>
+<rect id="#bar.3" x="64" y="392" width="950.73" height="52.8" rx="26.4" fill="#ffffff" fill-opacity="1"/>
+<text id="#rank.3" x="90.4" y="426.16" font-family="Montserrat" font-weight="700" font-size="22.18" fill="#101418" text-anchor="start">3</text>
+<text id="#name.3" x="127.45" y="426.16" font-family="Montserrat" font-weight="500" font-size="22.18" fill="#101418" text-anchor="start">Назва 3</text>
+<text id="#views.3" x="988.33" y="426.16" font-family="Montserrat" font-weight="500" font-size="22.18" fill="#101418" text-anchor="end">2 996</text>
+<text id="#footer" font-family="Montserrat" font-weight="500" font-style="italic" font-size="18" fill="#ffffff" fill-opacity="0.75">
+<tspan x="64" y="968">Перегляди читачів з 1 січня 2025 до 31 грудня 2025, разом із</tspan>
+<tspan x="64" y="989.6">перенаправленнями, без ботів і краулерів. Джерело: дампи</tspan>
+<tspan x="64" y="1011.2">переглядів Вікімедіа (dumps.wikimedia.org).</tspan>
+</text>
+</svg>

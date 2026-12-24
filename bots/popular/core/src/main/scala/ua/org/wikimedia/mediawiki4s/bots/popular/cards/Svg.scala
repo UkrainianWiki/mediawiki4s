@@ -181,11 +181,19 @@ object Svg:
       spans.flatMap(span => Vector(NewLine, span)) :+ NewLine
     )
 
-  /** A text drawn as path data ([[Glyphs.outline]]), a layer of its own. */
-  def outlined(id: String, d: String, fill: String, opacity: Double): Element =
+  /** A text drawn as path data ([[Glyphs.outline]]), a layer of its own; `text`, the words drawn,
+    * is the path's `aria-label`, so they can still be read and searched.
+    */
+  def outlined(id: String, d: String, text: String, fill: String, opacity: Double): Element =
     Element(
       "path",
-      Vector(idOf(id), Attribute("d", d), Attribute("fill", fill), at("fill-opacity", opacity)),
+      Vector(
+        idOf(id),
+        Attribute("aria-label", text),
+        Attribute("d", d),
+        Attribute("fill", fill),
+        at("fill-opacity", opacity)
+      ),
       Vector.empty
     )
 

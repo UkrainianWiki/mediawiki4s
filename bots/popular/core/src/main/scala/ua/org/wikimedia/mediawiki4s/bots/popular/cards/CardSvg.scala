@@ -40,11 +40,11 @@ enum TextForm:
   ): Element = this match
     case Text             => Svg.text(id, x, y, content, face, size, fill, anchor)
     case Outlines(glyphs) =>
-      val drawn = Svg.allowed(content)
+      val drawn = TextForm.shown(content)
       val start = anchor match
         case Anchor.Start => x
         case Anchor.End   => x - glyphs.width(drawn, face, size)
-      Svg.outlined(id, glyphs.outline(drawn, face, size, start, y), fill, 1)
+      Svg.outlined(id, glyphs.outline(drawn, face, size, start, y), drawn, fill, 1)
 
   /** Lines of one text, each starting at `x`, the first on the baseline `y` ([[Svg.lines]]). */
   private[cards] def lines(
@@ -60,10 +60,22 @@ enum TextForm:
   ): Element = this match
     case Text             => Svg.lines(id, x, y, lineHeight, content, face, size, fill, opacity)
     case Outlines(glyphs) =>
-      val paths = content.zipWithIndex.map((line, index) =>
-        glyphs.outline(Svg.allowed(line), face, size, x, y + index * lineHeight)
+      val drawn = content.map(TextForm.shown)
+      val paths = drawn.zipWithIndex.map((line, index) =>
+        glyphs.outline(line, face, size, x, y + index * lineHeight)
       )
-      Svg.outlined(id, paths.mkString, fill, opacity)
+      Svg.outlined(id, paths.mkString, drawn.mkString(" "), fill, opacity)
+
+object TextForm:
+
+  private val XmlSpace = "[ \\t\\r\\n]+"
+  private val Space = " "
+
+  /** The words a viewer shows of an SVG `<text>`: without the characters XML forbids, each run of
+    * XML white space one space, none at the start or the end.
+    */
+  private def shown(content: String): String =
+    Svg.allowed(content).split(XmlSpace).filter(_.nonEmpty).mkString(Space)
 
 /** A card as SVG: the title and the period, a bar per article whose length follows its views, the
   * logos and the footer. Every layer a person may fill from a sheet has an id in Google Sheets

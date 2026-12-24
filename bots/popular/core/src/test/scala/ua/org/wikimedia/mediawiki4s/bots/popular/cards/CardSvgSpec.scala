@@ -313,6 +313,22 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
     placed(byId(outlined, "#name.1").get.getAttribute("d")).map(_.text) shouldBe Vector("abc")
   }
 
+  it should "collapse the white space of a text as SVG's text does" in {
+    val spaced = " Довга \t  назва \n "
+    val outlined = parsed(
+      CardSvg.render(
+        card(2, spaced),
+        Look.Blue,
+        Shape.Square,
+        FixedMeasure,
+        TextForm.Outlines(Placed)
+      )
+    )
+    val name = byId(outlined, "#name.1").get
+    placed(name.getAttribute("d")).map(_.text) shouldBe Vector("Довга назва")
+    name.getAttribute("aria-label") shouldBe "Довга назва"
+  }
+
   it should "anchor an end-aligned text at its right edge" in {
     val fonts = TestFonts.require()
     val measure = FontMeasure(fonts)
