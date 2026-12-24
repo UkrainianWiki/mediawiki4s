@@ -90,11 +90,18 @@ object Main:
     val backend = DefaultSyncBackend()
     try
       val sources = LiveSources(backend, UserAgent.fromEnv, Credentials.fromEnv)
-      Engine(sources, event => tell(event.text)).run(options, decisions, write(System.out, _)) match
-        case Outcome.Done            => ExitStatus.Ok
-        case Outcome.Unreadable(why) =>
-          tell(why)
-          ExitStatus.Usage
-        case Outcome.Conflicts(_)                  => ExitStatus.Usage
-        case Outcome.Short(_) | Outcome.Incomplete => ExitStatus.Failed
+      val engine = Engine(sources, event => tell(event.text))
+      status(engine.run(options, decisions, write(System.out, _)), tell)
     finally backend.close()
+
+  /** The exit status of a run that ended with `outcome`, telling through `tell` why the review
+    * table could not be read; the engine has told the rest as it ran.
+    */
+  private[popular] def status(outcome: Outcome, tell: String => Unit): ExitStatus =
+    outcome match
+      case Outcome.Done            => ExitStatus.Ok
+      case Outcome.Unreadable(why) =>
+        tell(why)
+        ExitStatus.Usage
+      case Outcome.Conflicts(_)                  => ExitStatus.Usage
+      case Outcome.Short(_) | Outcome.Incomplete => ExitStatus.Failed

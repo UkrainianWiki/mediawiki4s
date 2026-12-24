@@ -192,6 +192,13 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     fixture.workspace.reviewed.map(_.list.map(_.article.title)) shouldBe Some(Vector("Two"))
   }
 
+  it should "clear a refusal's message once a decision is taken" in {
+    val fixture = counted(FakeSources(suggested))
+    val message = element(text(decide(fixture, "1", "a duplicate", "")), "review-message")
+    message.getAttribute("hx-swap-oob") shouldBe "true"
+    message.getChildNodes.getLength shouldBe 0
+  }
+
   it should "carry a card name escaped to the row, as text to the cards and as one cell" in {
     val fixture = counted(FakeSources(suggested))
     val markup = text(decide(fixture, "1", "", " A & <B>\tC "))
@@ -220,6 +227,34 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
       Decision(Some(PageId(2)), "Two", Some("Deux"), None),
       Decision(Some(PageId(1)), "One", Some("Uno"), None)
     )
+  }
+
+  it should "tell in the summary how short the list is" in {
+    val fixture = counted(FakeSources(suggested))
+    decide(fixture, "1", "a duplicate", "").status shouldBe 200
+    val short = text(decide(fixture, "2", "a list", ""))
+    element(short, "summary").getTextContent should include("list short by 1: raise spare")
+    element(text(get(fixture.routes)), "summary").getTextContent should include(
+      "list short by 1: raise spare"
+    )
+    element(text(decide(fixture, "2", "", "")), "summary").getTextContent should not include
+      "list short"
+  }
+
+  it should "keep a row for an article this count lacks when it writes a decision" in {
+    val review = freshReview
+    Files.writeString(review, "page_id\ttitle\tleave_out\tcard_name\n9\tNine\tgone\t\n", UTF_8)
+    val fixture = counted(FakeSources(suggested), review)
+    decide(fixture, "1", "", "Uno").status shouldBe 200
+    val decisions = Vector(
+      Decision(Some(PageId(9)), "Nine", None, Some("gone")),
+      Decision(Some(PageId(1)), "One", Some("Uno"), None)
+    )
+    run(fixture.workspace).decisions shouldBe decisions
+    val written = Files.readString(review, UTF_8)
+    written shouldBe table(fixture, decisions)
+    written.linesIterator.toVector.last.split("\t", -1).toVector shouldBe
+      Vector("", "9", "Nine", "", "", "", "", "", "gone")
   }
 
   it should "answer 404 for a page id the count does not hold" in {
@@ -278,7 +313,9 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     val review = freshReview
     Files.writeString(review, "page_id\ttitle\tleave_out\n1\tOne\t\n\tOne\told\n", UTF_8)
     val fixture = counted(FakeSources(suggested), review)
-    val conflict = "two rows for One, one by page_id and one by title alone: keep one"
+    // The engine's line, and the UI's clause about the decisions it saves.
+    val conflict = Engine.conflict(review.toString, "One") +
+      ", then count again; a decision saved before that writes both back"
     element(text(get(fixture.routes)), "summary").getTextContent should include(conflict)
     element(text(decide(fixture, "2", "", "")), "summary").getTextContent should include(conflict)
   }

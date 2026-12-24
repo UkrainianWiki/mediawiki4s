@@ -109,7 +109,11 @@ class EngineSpec extends AnyFlatSpec with Matchers:
       Decision(None, "One", Some("Uno"), None)
     )
     fx.run(options, Right(decisions)) shouldBe Outcome.Conflicts(Vector("One"))
-    fx.texts.last shouldBe "t.tsv: two rows for One, one by page_id and one by title alone: keep one"
+    // The command line's line names only what applies to it: no decision is saved by a run.
+    fx.texts.last shouldBe
+      "t.tsv: two rows for One, one by page_id and one by title alone: delete one of them from " +
+      "the file"
+    fx.texts.last shouldBe Engine.conflict("t.tsv", "One")
     Files.exists(fx.list) shouldBe false
     Files.exists(fx.table) shouldBe false
     Files.exists(fx.cards) shouldBe false

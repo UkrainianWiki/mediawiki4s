@@ -205,8 +205,10 @@ java -jar "$JAR" --wiki uk.wikipedia --year 2026 --review review-2026.tsv \
   holds is refused before anything is written: raise `--spare`.
 - A row of the table read in is matched to an article by `page_id` when it has one, else by `title`
   (`_` read as a space, letter case as written). A row without `page_id` for an article that has
-  its own row by `page_id` stops the run before anything is written: keep one of the two. The numbers always come from the count: one changed in the table is
-  rewritten by the next run.
+  its own row by `page_id` stops the run before anything is written: delete one of the two from
+  the table and run again. The UI's line adds that a count must come before the next decision,
+  whose save would write both rows back. The numbers always come from the count: one changed in the table is rewritten by the
+  next run.
 - Columns are found by their header, so they may be reordered; the bot writes only its own columns
   back. `title` and `leave_out` must be there; blank lines and lines that start with `#` are skipped,
   and cells are trimmed. Two rows for one article are refused, naming the file.
@@ -250,6 +252,8 @@ with another `Host`, is refused. It serves until the program is stopped (Ctrl-C)
 The page has five steps:
 
 1. **Run:** the wiki, the period and the other options of a count, with the review table's path.
+   A path that names nothing (or an empty file) starts a new table; the progress's first line says
+   so, or how many decisions the table held.
 2. **Progress:** the count's lines and the dump files counted so far. One count runs at a time;
    closing the tab does not stop it, and the page shows where it is when opened again.
 3. **Review:** every counted article with its numbers and flag, and the fields `leave_out` and
