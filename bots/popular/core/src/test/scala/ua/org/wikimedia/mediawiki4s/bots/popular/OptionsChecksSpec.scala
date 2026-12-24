@@ -5,6 +5,7 @@ import java.time.LocalDate
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.popular.publish.CardFiles
 
 class OptionsChecksSpec extends AnyFlatSpec with Matchers:
 
@@ -24,7 +25,8 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
     out = None,
     Path.of("cache"),
     connections = 3,
-    cards = None
+    cards = None,
+    publish = None
   )
 
   private val card = CardOptions(Path.of("cards"), None, 10)
@@ -32,6 +34,15 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
   /** Each problem as its fields and its text under the fields' own names. */
   private def problems(options: Options): Vector[(Vector[Field], String)] =
     Options.problems(options, today).map(p => (p.fields, p.text(_.toString)))
+
+  private val cardPublish =
+    CardPublish(None, CardPublish.DefaultLicence, Vector.empty, replace = false)
+
+  private def publishing(listPage: Option[String], cards: Option[CardPublish] = None): Options =
+    valid.copy(publish = Some(Publish(listPage, cards, confirm = false)))
+
+  /** A wiki whose default card prefix is too long for a file name. */
+  private val longWiki = "x" * 300 + ".wikipedia"
 
   private def one(fields: Field*)(text: String): Vector[(Vector[Field], String)] =
     Vector((fields.toVector, text))
@@ -123,6 +134,51 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
         "Out, ReviewOut and Cards are all different, and ReviewIn is none of them but " +
           "ReviewOut: give each its place"
       )
+  }
+
+  it should "find none in a publication with a page's title and a file prefix" in {
+    problems(publishing(Some("Project:Popular (2025)/list"))) shouldBe Vector.empty
+    problems(publishing(None, Some(cardPublish))) shouldBe Vector.empty
+    problems(publishing(None, Some(cardPublish.copy(prefix = Some("Example cards"))))) shouldBe
+      Vector.empty
+  }
+
+  it should "refuse a blank list page" in {
+    for blank <- Vector("", "  ") do
+      problems(publishing(Some(blank))) shouldBe
+        one(Field.PublishList)("PublishList is a page's title, not a blank")
+  }
+
+  it should "refuse a list page with a character a title cannot have" in {
+    for forbidden <- Vector("#", "<", ">", "[", "]", "|", "{", "}") do
+      withClue(s"$forbidden: ") {
+        problems(publishing(Some(s"a${forbidden}b"))) shouldBe one(Field.PublishList)(
+          "PublishList is a page's title, which cannot have # < > [ ] | { }"
+        )
+      }
+  }
+
+  it should "refuse a card prefix that cannot name files, with the reason" in {
+    problems(publishing(None, Some(cardPublish.copy(prefix = Some("a/b"))))) shouldBe
+      one(Field.CardPrefix)("CardPrefix: a file name cannot have the character '/'")
+  }
+
+  it should "check the default card prefix of the wiki and period when none is given" in {
+    val long = publishing(None, Some(cardPublish)).copy(wiki = longWiki)
+    val reason =
+      CardFiles.nameProblem(CardFiles.defaultPrefix(longWiki, long.from, long.to)).getOrElse("")
+    reason should include("bytes long")
+    problems(long) shouldBe one(Field.PublishCards, Field.CardPrefix)(
+      s"PublishCards names the files after the wiki: $reason; give CardPrefix"
+    )
+    val prefixed = cardPublish.copy(prefix = Some("Short"))
+    problems(long.copy(publish = Some(Publish(None, Some(prefixed), confirm = false)))) shouldBe
+      Vector.empty
+  }
+
+  it should "check no publication's rule without one" in {
+    problems(valid.copy(wiki = longWiki)) shouldBe Vector.empty
+    problems(publishing(Some("Page")).copy(wiki = longWiki)) shouldBe Vector.empty
   }
 
   it should "give every broken rule, in order" in {

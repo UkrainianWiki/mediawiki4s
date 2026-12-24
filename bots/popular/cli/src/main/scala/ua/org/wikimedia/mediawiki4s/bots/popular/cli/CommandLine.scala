@@ -35,21 +35,24 @@ object CommandLine:
 
   /** A setting as the command line names it. */
   private def flagName(field: Field): String = field match
-    case Field.Wiki        => "--wiki"
-    case Field.From        => "--from"
-    case Field.To          => "--to"
-    case Field.Top         => "--top"
-    case Field.MinViews    => "--min-views"
-    case Field.Spare       => "--spare"
-    case Field.FlagBelow   => "--flag-mobile-below"
-    case Field.FlagAbove   => "--flag-mobile-above"
-    case Field.Connections => "--connections"
-    case Field.CardRows    => "--card-rows"
-    case Field.BarWidth    => "--bar-width"
-    case Field.ReviewIn    => "--review"
-    case Field.ReviewOut   => "--review-out"
-    case Field.Out         => "--out"
-    case Field.Cards       => "the cards' files"
+    case Field.Wiki         => "--wiki"
+    case Field.From         => "--from"
+    case Field.To           => "--to"
+    case Field.Top          => "--top"
+    case Field.MinViews     => "--min-views"
+    case Field.Spare        => "--spare"
+    case Field.FlagBelow    => "--flag-mobile-below"
+    case Field.FlagAbove    => "--flag-mobile-above"
+    case Field.Connections  => "--connections"
+    case Field.CardRows     => "--card-rows"
+    case Field.BarWidth     => "--bar-width"
+    case Field.ReviewIn     => "--review"
+    case Field.ReviewOut    => "--review-out"
+    case Field.Out          => "--out"
+    case Field.Cards        => "the cards' files"
+    case Field.PublishList  => "--publish-list"
+    case Field.PublishCards => "--publish-cards"
+    case Field.CardPrefix   => "--card-prefix"
 
   /** The options when they break no rule, else every refusal with the command line's names. */
   private def checked(options: Options, today: LocalDate): ValidatedNel[String, Options] =
@@ -111,7 +114,7 @@ object CommandLine:
         .option[Path]("cache", "folder for the counted parts of the dumps")
         .withDefault(defaultCache),
       connections,
-      cards
+      cardsAndPublish
     ).mapN {
       case (
             wiki,
@@ -125,7 +128,7 @@ object CommandLine:
             out,
             cache,
             connections,
-            cards
+            (cards, publish)
           ) =>
         Options(
           wiki,
@@ -141,7 +144,8 @@ object CommandLine:
           out,
           cache,
           connections,
-          cards
+          cards,
+          publish
         )
     }.mapValidated(checked(_, today))
 
@@ -169,6 +173,61 @@ object CommandLine:
         Some(CardOptions(folder, width, rows.getOrElse(CardSvg.DefaultRows))).validNel
       case (None, None, None) => None.validNel
       case _                  => "--bar-width and --card-rows need --cards".invalidNel
+    }
+
+  private val cardPublish: Opts[Option[CardPublish]] =
+    (
+      Opts.flag("publish-cards", "upload the cards to Wikimedia Commons").orFalse,
+      Opts
+        .option[String]("card-prefix", "what the cards' file names start with", metavar = "text")
+        .orNone,
+      Opts
+        .option[String](
+          "card-licence",
+          s"the licence template on Commons (${CardPublish.DefaultLicence})",
+          metavar = "template"
+        )
+        .orNone,
+      Opts
+        .options[String](
+          "card-category",
+          "a category on Commons for the cards (repeatable)",
+          metavar = "name"
+        )
+        .orEmpty,
+      Opts.flag("replace-cards", "upload over files that are there already").orFalse
+    ).tupled.mapValidated {
+      case (true, prefix, licence, categories, replace) =>
+        val template = licence.getOrElse(CardPublish.DefaultLicence)
+        Some(CardPublish(prefix, template, categories.toVector, replace)).validNel
+      case (false, None, None, Nil, false) => None.validNel
+      case _                               =>
+        ("--card-prefix, --card-licence, --card-category and --replace-cards need " +
+          "--publish-cards").invalidNel
+    }
+
+  private val publish: Opts[Option[Publish]] =
+    (
+      Opts
+        .option[String](
+          "publish-list",
+          "publish the list on this page of the wiki",
+          metavar = "page"
+        )
+        .orNone,
+      cardPublish,
+      Opts.flag("confirm", "publish: without it, only show what would be published").orFalse
+    ).tupled.mapValidated {
+      case (None, None, true)  => "--confirm needs --publish-list or --publish-cards".invalidNel
+      case (None, None, false) => None.validNel
+      case (listPage, cards, confirm) => Some(Publish(listPage, cards, confirm)).validNel
+    }
+
+  /** The cards written and what is published, whose cards are the written ones. */
+  private val cardsAndPublish: Opts[(Option[CardOptions], Option[Publish])] =
+    (cards, publish).tupled.mapValidated {
+      case (None, Some(Publish(_, Some(_), _))) => "--publish-cards needs --cards".invalidNel
+      case both                                 => both.validNel
     }
 
   private val wiki: Opts[String] =

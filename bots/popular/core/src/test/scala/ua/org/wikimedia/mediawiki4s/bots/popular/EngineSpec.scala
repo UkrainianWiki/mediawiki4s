@@ -45,7 +45,8 @@ class EngineSpec extends AnyFlatSpec with Matchers:
       out = Some(list),
       folder.resolve("cache"),
       connections = 3,
-      cards = Some(CardOptions(cards, None, CardSvg.DefaultRows))
+      cards = Some(CardOptions(cards, None, CardSvg.DefaultRows)),
+      publish = None
     )
 
     def run(options: Options, decisions: Either[String, Vector[Decision]]): Outcome =

@@ -56,7 +56,8 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
           out = None,
           cache,
           connections = 3,
-          cards = Some(CardOptions(Path.of(""), None, 5))
+          cards = Some(CardOptions(Path.of(""), None, 5)),
+          publish = None
         ),
         Path.of("t.tsv")
       )
@@ -150,6 +151,9 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
       "Review table",
       "Review table to write",
       "List file",
-      "Cards folder"
+      "Cards folder",
+      "List page",
+      "Publish cards",
+      "Card file prefix"
     )
   }
