@@ -1,0 +1,61 @@
+# What Wikidata's statements lead to wrongly when articles are judged by them. An item is followed by what it is.
+# The first lines are for every topic: below these concepts anything can be found.
+lock	Q795052	individual: every person is one, and biology and philosophy have it as a facet
+lock	Q219858	zone: every gene is one, and physics and medicine have it as a facet
+lock	Q336	science: by psychology and behaviour every sports contest is below it, and philosophy has it as a kind
+lock	Q12370437	monad: every interval of time is one, and so every season of a league
+lock	Q1272626	image as a form of information: holds symbols, coats of arms and points of view
+lock	Q12777906	the acting subject, a part of philosophy: every creator is below it, writers and actors among them
+lock	Q1799072	method: holds tactics, and so every military unit, and music as a treatment
+lock	Q3059502	critique: holds every commentator, of sport and films too; literary criticism is given back to literature
+lock	Q2167061	the study of systems: holds software and those who write it
+lock	Q2855609	environmentalism: a movement, whose people are no biologists or philosophers
+lock	Q1066689	communication: holds orders, essays and everything that is said
+lock	Q141973867	relation of things, a kind of binary relation below which every worker, creator and event is
+lock	Q142216509	a kind of binary relation below which life and so sport is
+lock	Q478798	image: a flat figure to Wikidata, and holds portraits and coats of arms
+lock	Q2912517	value in mathematics: holds physical quantities, and by work every rower
+lock	Q133250	sequence: holds phrases and so titles and degrees, history, and computer programs
+lock	Q3251388	continuum: holds every mixture and so every protein
+lock	Q379825	element of a set: holds finals of contests and manuscripts
+lock	Q1105784	code point: holds letters and signs
+lock	Q50701	variable: holds records of data, and so pages of a wiki
+lock	Q11461	sound: all music is below it, and it is a kind of radiation, a part of physics
+lock	Q11271324	energy converter: by engines it holds rowing and sailors
+lock	Q45045	simulation: holds video games, and is a part of physics
+lock	Q6657015	medical equipment: holds telephones, food, ammunition and telescopes
+
+# Concepts that a topic studies, or that no step leads to.
+topic	Категорія:Фізика	in	Q214070	physical law
+topic	Категорія:Математика	in	Q16317911	positive whole number: no step leads to it
+topic	Категорія:Біологія	in	Q16521	taxon: every article about a species has this class
+topic	Категорія:Біологія	in	Q7187	gene
+topic	Категорія:Біологія	in	Q8054	protein
+topic	Категорія:Хімія	in	Q11173	chemical compound
+topic	Категорія:Хімія	in	Q17339814	class of chemical compounds, minerals among them
+topic	Категорія:Хімія	in	Q11369	molecule
+topic	Категорія:Хімія	in	Q11344	chemical element
+topic	Категорія:Медицина	in	Q12136	disease
+topic	Категорія:Астрономія	in	Q6999	astronomical object
+topic	Категорія:Література	in	Q36180	writer: no field is given for the occupation
+topic	Категорія:Література	in	Q58854	literary criticism
+
+# Concepts that Wikidata joins to a topic and people do not.
+topic	Категорія:Фізика	out	Q897825	firefighting, as a kind of thermodynamics
+topic	Категорія:Фізика	out	Q12132	calendar, as a kind of reference system
+topic	Категорія:Біологія	out	Q864601	biomedicine: holds surgeons and all their fields
+topic	Категорія:Біологія	out	Q3606845	agricultural sciences: hold farmers and milkmaids
+topic	Категорія:Хімія	out	Q100526288	holds inbreeding and cloning
+topic	Категорія:Астрономія	out	Q22719	spaceflight: holds every astronaut
+topic	Категорія:Астрономія	out	Q46255	geophysics: studies the Earth
+topic	Категорія:Філософія	out	Q4932206	jurisprudence: holds every lawyer
+topic	Категорія:Філософія	out	Q50675	historiography: holds every historian
+topic	Категорія:Філософія	out	Q19890758	political activism: holds activists and priests
+topic	Категорія:Філософія	out	Q97570923	radicalism: holds terrorists and pirates
+topic	Категорія:Філософія	out	Q5431887	social inequality: holds the Holocaust and the films about it
+topic	Категорія:Філософія	out	Q1475848	risk factor, as a kind of causality: holds alcoholism
+topic	Категорія:Література	out	Q591041	scientific publication: holds the journals of every science
+topic	Категорія:Література	out	Q157394	fantasy films
+topic	Категорія:Література	out	Q2143665	children's films
+topic	Категорія:Література	out	Q2297927	spy films
+topic	Категорія:Література	out	Q98526245	fantasy television
