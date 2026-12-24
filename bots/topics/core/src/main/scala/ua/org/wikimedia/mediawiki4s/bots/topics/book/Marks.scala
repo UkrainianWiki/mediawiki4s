@@ -29,6 +29,14 @@ object Percent:
 
   given CanEqual[Percent, Percent] = CanEqual.derived
 
+/** The first word of a mark's line, which the reader and [[Mark.line]] share. */
+private[book] object Word:
+  val Lock: String = "lock"
+  val Link: String = "link"
+  val Share: String = "share"
+  val Nested: String = "nested"
+  val Avoid: String = "avoid"
+
 /** A plain fact of `marks.tsv` (a link also of a topic's file), and why it holds. Categories are
   * titles as the graph keeps them, with underscores and without a prefix.
   */
@@ -54,37 +62,40 @@ enum Mark(val reason: String):
   /** A short text that names the mark: `lock Абстрактні поняття`. */
   def name: String =
     this match
-      case Lock(category, _)                 => s"lock ${Mark.spaced(category)}"
+      case Lock(category, _)                 => s"${Word.Lock} ${Mark.spaced(category)}"
       case Link(direction, parent, child, _) =>
-        s"link ${Mark.word(direction)} ${Mark.spaced(parent)} > ${Mark.spaced(child)}"
-      case Share(a, b, _, _)       => s"share ${Mark.spaced(a)}, ${Mark.spaced(b)}"
-      case Nested(inner, outer, _) => s"nested ${Mark.spaced(inner)} in ${Mark.spaced(outer)}"
-      case Avoid(property, _)      => s"avoid $property"
+        val ends = s"${Mark.spaced(parent)} > ${Mark.spaced(child)}"
+        s"${Word.Link} ${Mark.word(direction)} $ends"
+      case Share(a, b, _, _)       => s"${Word.Share} ${Mark.spaced(a)}, ${Mark.spaced(b)}"
+      case Nested(inner, outer, _) =>
+        s"${Word.Nested} ${Mark.spaced(inner)} in ${Mark.spaced(outer)}"
+      case Avoid(property, _) => s"${Word.Avoid} $property"
 
   /** The line of `marks.tsv` that reads back as the same mark, without a line break. A tab or a
     * line break in the reason, which no reason read from a file has, becomes a space.
     */
   def line: String =
     val cells = this match
-      case Lock(category, _)                 => Vector("lock", Mark.cell(category))
+      case Lock(category, _)                 => Vector(Word.Lock, Mark.cell(category))
       case Link(direction, parent, child, _) =>
-        Vector("link", Mark.word(direction), Mark.cell(parent), Mark.cell(child))
+        Vector(Word.Link, Mark.word(direction), Mark.cell(parent), Mark.cell(child))
       case Share(a, b, ceiling, _) =>
-        Vector("share", Mark.cell(a), Mark.cell(b), ceiling.text)
-      case Nested(inner, outer, _) => Vector("nested", Mark.cell(inner), Mark.cell(outer))
-      case Avoid(property, _)      => Vector("avoid", property)
+        Vector(Word.Share, Mark.cell(a), Mark.cell(b), ceiling.text)
+      case Nested(inner, outer, _) => Vector(Word.Nested, Mark.cell(inner), Mark.cell(outer))
+      case Avoid(property, _)      => Vector(Word.Avoid, property)
     (cells :+ reason.replaceAll("[\t\r\n]", " ")).mkString("\t")
 
 object Mark:
 
-  /** The words a file writes for a [[Direction]]. */
-  private[book] val Directions: Map[String, Direction] =
-    Map("follow" -> Direction.Follow, "stop" -> Direction.Stop)
-
+  /** The word a file writes for a direction. */
   private def word(direction: Direction): String =
     direction match
       case Direction.Follow => "follow"
       case Direction.Stop   => "stop"
+
+  /** The directions by the words a file writes for them. */
+  private[book] val Directions: Map[String, Direction] =
+    Direction.values.map(direction => word(direction) -> direction).toMap
 
   private[book] def spaced(category: String): String = category.replace('_', ' ')
 

@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.book
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, LinkOption, Path}
 import java.security.MessageDigest
 
 import scala.jdk.CollectionConverters.*
@@ -48,32 +48,43 @@ private[book] object BookFiles:
   def error(file: String, line: Option[Long], message: String): ReadError =
     ReadError(file, line, None, message)
 
-  /** The file at `path` inside `folder`; `None` when there is none. */
+  /** The file at `path` inside `folder`; `None` when nothing stands there. What stands there and is
+    * no file that can be read, a link that leads nowhere among it, is an error.
+    */
   def file(folder: Path, path: String): Either[ReadError, Option[BookFile]] =
     val found = folder.resolve(path)
-    if !Files.exists(found) then Right(None)
-    else
+    if absent(found) then Right(None)
+    else if Files.isRegularFile(found) then
       Try(Files.readAllBytes(found)).toEither
         .map(bytes => Some(BookFile(path, cleaned(bytes))))
         .left
-        .map(_ => error(path, None, "cannot be read"))
+        .map(_ => unreadable(path))
+    else if Files.exists(found) then Left(error(path, None, "is not a file"))
+    else Left(unreadable(path))
 
-  /** The files of `folder/sub` whose names end with `ending`, by name; none when there is no such
-    * folder.
+  /** What stands in `folder/sub` under a name that ends with `ending`, by name; nothing when there
+    * is no `sub`.
     */
   def all(folder: Path, sub: String, ending: String): Vector[Either[ReadError, BookFile]] =
     val inner = folder.resolve(sub)
-    if !Files.isDirectory(inner) then Vector.empty
+    if absent(inner) then Vector.empty
+    else if !Files.isDirectory(inner) then
+      val why = if Files.exists(inner) then error(sub, None, "is not a folder") else unreadable(sub)
+      Vector(Left(why))
     else
       Try(Using.resource(Files.list(inner))(_.iterator.asScala.toVector)) match
         case Failure(_)     => Vector(Left(error(sub, None, "cannot be listed")))
         case Success(found) =>
           found
-            .filter(Files.isRegularFile(_))
             .map(_.getFileName.toString)
             .filter(name => name.endsWith(ending) && !name.startsWith("."))
             .sorted
             .flatMap(name => file(folder, s"$sub/$name").fold(e => Some(Left(e)), _.map(Right(_))))
+
+  // Not to be seen without following a link: what cannot be told is not absent.
+  private def absent(path: Path): Boolean = Files.notExists(path, LinkOption.NOFOLLOW_LINKS)
+
+  private def unreadable(path: String): ReadError = error(path, None, "cannot be read")
 
   /** SHA-256 over the paths, lengths and bytes of `files`, in the order of their paths. */
   def version(files: Vector[BookFile]): String =

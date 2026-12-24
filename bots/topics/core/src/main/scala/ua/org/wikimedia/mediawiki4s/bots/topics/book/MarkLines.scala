@@ -9,12 +9,12 @@ private[book] object MarkLines:
 
   def mark(wiki: WikiFile, line: Line): Either[ReadError, Mark] =
     line.word match
-      case "lock"   => lock(wiki, line)
-      case "link"   => link(wiki, line)
-      case "share"  => share(wiki, line)
-      case "nested" => nested(wiki, line)
-      case "avoid"  => avoid(line)
-      case other    => Left(line.error(s"unknown word $other"))
+      case Word.Lock   => lock(wiki, line)
+      case Word.Link   => link(wiki, line)
+      case Word.Share  => share(wiki, line)
+      case Word.Nested => nested(wiki, line)
+      case Word.Avoid  => avoid(line)
+      case other       => Left(line.error(s"unknown word $other"))
 
   def link(wiki: WikiFile, line: Line): Either[ReadError, Mark.Link] =
     line.cells match
@@ -78,7 +78,8 @@ private[book] object MarkLines:
       case _ => Left(line.wrongCells("avoid, property, reason"))
 
   /** The errors of marks that cannot stand together: a second lock, link, share or nested of the
-    * same categories (a share in either order), and a pair both shared and nested.
+    * same categories (a share in either order), a pair both shared and nested, and two nested in
+    * each other.
     */
   def clashes(marks: Vector[(Line, Mark)]): Vector[ReadError] =
     val repeated = Repeated(marks.flatMap((line, mark) => same(mark).map(key => (line, key)))) {
@@ -94,23 +95,35 @@ private[book] object MarkLines:
           line.error(s"$pair are shared at line ${at.toString} and cannot be nested too")
         }
     }
-    repeated ++ both
+    repeated ++ both ++ eachOther(marks)
+
+  /** The errors of a nested line that an earlier one turns round. */
+  private def eachOther(marks: Vector[(Line, Mark)]): Vector[ReadError] =
+    val nested = marks.collect { case (line, mark: Mark.Nested) => (line, mark) }
+    val first = nested.reverse.map((line, mark) => (mark.inner, mark.outer) -> line.number).toMap
+    nested.flatMap { (line, mark) =>
+      first.get((mark.outer, mark.inner)).filter(_ < line.number).map { at =>
+        val inner = Mark.spaced(mark.inner)
+        val outer = Mark.spaced(mark.outer)
+        line.error(s"$inner cannot be nested in $outer, which line ${at.toString} nests in it")
+      }
+    }
 
   /** What a mark may stand only once for, and how a message names it. */
   private def same(mark: Mark): Option[Same] =
     mark match
       case Mark.Lock(category, _) =>
-        Some(Same(Vector("lock", category), s"lock of ${Mark.spaced(category)}"))
+        Some(Same(Vector(Word.Lock, category), s"lock of ${Mark.spaced(category)}"))
       case Mark.Link(_, parent, child, _) =>
         val what = s"link from ${Mark.spaced(parent)} to ${Mark.spaced(child)}"
-        Some(Same(Vector("link", parent, child), what))
+        Some(Same(Vector(Word.Link, parent, child), what))
       case Mark.Share(a, b, _, _) =>
         val pair = Vector(a, b).sorted
         val what = s"share of ${pair.map(Mark.spaced).mkString(" and ")}"
-        Some(Same("share" +: pair, what))
+        Some(Same(Word.Share +: pair, what))
       case Mark.Nested(inner, outer, _) =>
         val what = s"nested of ${Mark.spaced(inner)} in ${Mark.spaced(outer)}"
-        Some(Same(Vector("nested", inner, outer), what))
+        Some(Same(Vector(Word.Nested, inner, outer), what))
       case Mark.Avoid(_, _) => None
 
 /** What may stand only once: its key, and its name in a message. */

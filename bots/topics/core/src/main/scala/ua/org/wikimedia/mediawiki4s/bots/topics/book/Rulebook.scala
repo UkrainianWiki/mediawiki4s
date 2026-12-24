@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
 import java.nio.file.Path
+import java.text.Normalizer
+import java.util.Locale
 
 import cats.data.NonEmptyList
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Rule
@@ -20,26 +22,50 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
   */
 final case class WikiFile(wiki: String, prefix: String, root: String, references: Vector[String]):
 
-  /** The category `text` names, as the graph keeps it: with underscores, runs of spaces and
-    * underscores as one, without the wiki's own prefix or `Category:` (in any case), the first
-    * letter as written. `None` when nothing is left. Another word before a colon is a part of the
+  /** The category `text` names, as the graph keeps it: in NFC, a no-break space as a space, without
+    * the marks of the direction of writing (U+200E, U+200F), with underscores for spaces and runs
+    * of either as one; without the wiki's own prefix or `Category:` (in any case, a space before
+    * its colon allowed); the first letter in upper case, as the wiki keeps a title, unless the wiki
+    * is a Wiktionary. `None` when nothing is left. Another word before a colon is a part of the
     * title.
     */
   def category(text: String): Option[String] =
-    val joined = WikiFile.joined(text)
-    val title = Vector(WikiFile.joined(prefix), WikiFile.CanonicalPrefix)
+    val title = unprefixed(WikiFile.joined(text))
+    Option.when(title.nonEmpty)(if wiki.endsWith(WikiFile.Wiktionary) then title else upper(title))
+
+  private def unprefixed(joined: String): String =
+    Vector(WikiFile.joined(prefix), WikiFile.CanonicalPrefix)
       .filter(_.nonEmpty)
-      .map(_ + ":")
-      .find(start => joined.regionMatches(true, 0, start, 0, start.length))
-      .fold(joined)(start => joined.drop(start.length).stripPrefix("_"))
-    Option.when(title.nonEmpty)(title)
+      .filter(start => joined.regionMatches(true, 0, start, 0, start.length))
+      .map(start => joined.drop(start.length).stripPrefix("_"))
+      .collectFirst { case rest if rest.startsWith(":") => rest.drop(1).stripPrefix("_") }
+      .getOrElse(joined)
+
+  // As MediaWiki does: a letter whose upper case is more than one, such as `ß`, stays.
+  private def upper(title: String): String =
+    val first = title.substring(0, title.offsetByCodePoints(0, 1))
+    val raised = first.toUpperCase(Locale.ROOT)
+    if raised.codePointCount(0, raised.length) == 1 then raised + title.drop(first.length)
+    else title
 
 object WikiFile:
 
   /** The prefix that every wiki reads for its category namespace. */
   private[book] val CanonicalPrefix = "Category"
 
-  private def joined(text: String): String = text.split("[ _]+").filter(_.nonEmpty).mkString("_")
+  private val Wiktionary = ".wiktionary"
+
+  private val NoBreakSpace = '\u00a0'
+  private val DirectionMarks = Set('\u200e', '\u200f')
+
+  private def joined(text: String): String =
+    Normalizer
+      .normalize(text, Normalizer.Form.NFC)
+      .filterNot(DirectionMarks.contains)
+      .replace(NoBreakSpace, ' ')
+      .split("[ _]+")
+      .filter(_.nonEmpty)
+      .mkString("_")
 
 /** A line of `foreign.tsv`: `category` is plainly not of `subject`. */
 final case class ForeignPair(subject: String, category: String)

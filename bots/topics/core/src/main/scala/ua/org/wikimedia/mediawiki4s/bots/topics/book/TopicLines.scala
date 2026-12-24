@@ -13,6 +13,7 @@ private[book] final case class TopicRead(
 private[book] object TopicLines:
 
   private val Subclasses = "with subclasses"
+  private val TopicWord = "topic"
   private val TopicUsage = "topic, category"
 
   /** One entry of a topic's file. */
@@ -39,47 +40,45 @@ private[book] object TopicLines:
       locks: Set[String],
       avoided: Map[String, String]
   ): TopicRead =
-    lines.headOption.filter(_.word == "topic") match
+    val first = lines.headOption.filter(_.word == TopicWord)
+    val topic: Either[ReadError, (Line, String)] = first match
+      case Some(line) =>
+        line.cells match
+          case Vector(_, category) => line.category(wiki, category).map(line -> _)
+          case _                   => Left(line.wrongCells(TopicUsage))
       case None =>
         val at = lines.headOption.map(_.number)
-        val missing = BookFiles.error(path, at, s"the first line is: $TopicUsage")
-        TopicRead(None, Vector(missing), Vector.empty, None)
-      case Some(first) =>
-        val topic = first.cells match
-          case Vector(_, category) => first.category(wiki, category)
-          case _                   => Left(first.wrongCells(TopicUsage))
-        val read = lines.drop(1).map { line =>
-          entry(wiki, line, rules, locks, avoided).map(own => line -> own)
+        Left(BookFiles.error(path, at, s"the first line is: $TopicUsage"))
+    // Without a first line that names the topic, a later one is that same mistake.
+    val rest =
+      if first.isDefined then lines.drop(1) else lines.filterNot(_.word == TopicWord)
+    val read = rest.map { line =>
+      entry(wiki, line, rules, locks, avoided).map(own => line -> own)
+    }
+    val entries = read.collect { case Right(found) => found }
+    val links = entries.collect { case (line, Own.Linking(link)) =>
+      val what = s"link from ${Mark.spaced(link.parent)} to ${Mark.spaced(link.child)}"
+      line -> Same(Vector(link.parent, link.child), what)
+    }
+    val repeated = Repeated(links) { (line, what, at) =>
+      line.error(s"a second $what, the first at line ${at.toString}")
+    }
+    val errors = read.collect { case Left(error) => error } ++ repeated
+    topic match
+      case Left(error)         => TopicRead(None, error +: errors, Vector.empty, None)
+      case Right((line, name)) =>
+        val file = TopicFile(
+          name,
+          entries.collect { case (_, Own.Excepting(except)) => except },
+          entries.collect { case (_, Own.Inside(statement)) => statement },
+          entries.collect { case (_, Own.Outside(statement)) => statement },
+          entries.collect { case (_, Own.Linking(link)) => link }
+        )
+        val places = entries.collect {
+          case (at, Own.Excepting(except)) => Entered.OfExcept(name, except) -> at.place
+          case (at, Own.Linking(link))     => Entered.OfTopicMark(name, link) -> at.place
         }
-        val errors = read.collect { case Left(error) => error }
-        val entries = read.collect { case Right(found) => found }
-        val links = entries.collect { case (line, Own.Linking(link)) =>
-          val what = s"link from ${Mark.spaced(link.parent)} to ${Mark.spaced(link.child)}"
-          line -> Same(Vector(link.parent, link.child), what)
-        }
-        val repeated = Repeated(links) { (line, what, at) =>
-          line.error(s"a second $what, the first at line ${at.toString}")
-        }
-        topic match
-          case Left(error) => TopicRead(None, error +: (errors ++ repeated), Vector.empty, None)
-          case Right(name) =>
-            val file = TopicFile(
-              name,
-              entries.collect { case (_, Own.Excepting(except)) => except },
-              entries.collect { case (_, Own.Inside(statement)) => statement },
-              entries.collect { case (_, Own.Outside(statement)) => statement },
-              entries.collect { case (_, Own.Linking(link)) => link }
-            )
-            val places = entries.collect {
-              case (line, Own.Excepting(except)) => Entered.OfExcept(name, except) -> line.place
-              case (line, Own.Linking(link))     => Entered.OfTopicMark(name, link) -> line.place
-            }
-            TopicRead(
-              Some(file),
-              errors ++ repeated,
-              (Entered.OfTopic(name) -> first.place) +: places,
-              Some(first)
-            )
+        TopicRead(Some(file), errors, (Entered.OfTopic(name) -> line.place) +: places, Some(line))
 
   private def entry(
       wiki: WikiFile,
@@ -89,9 +88,9 @@ private[book] object TopicLines:
       avoided: Map[String, String]
   ): Either[ReadError, Own] =
     line.word match
-      case "except" => except(wiki, line, rules, locks).map(Own.Excepting(_))
-      case "link"   => MarkLines.link(wiki, line).map(Own.Linking(_))
-      case "inside" =>
+      case "except"  => except(wiki, line, rules, locks).map(Own.Excepting(_))
+      case Word.Link => MarkLines.link(wiki, line).map(Own.Linking(_))
+      case "inside"  =>
         statement(line).flatMap { found =>
           avoided
             .get(found.property.text)
@@ -99,7 +98,7 @@ private[book] object TopicLines:
             .toLeft(Own.Inside(found))
         }
       case "outside" => statement(line).map(Own.Outside(_))
-      case "topic"   => Left(line.error("a second topic line"))
+      case TopicWord => Left(line.error("a second topic line"))
       case other     => Left(line.error(s"unknown word $other"))
 
   private def except(

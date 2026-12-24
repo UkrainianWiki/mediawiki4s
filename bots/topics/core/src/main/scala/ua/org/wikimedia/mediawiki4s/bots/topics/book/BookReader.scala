@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
 import java.nio.file.Path
-import java.util.regex.Pattern
 
 import cats.data.NonEmptyList
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Rule, RuleParser}
@@ -23,6 +22,14 @@ private[book] object BookReader:
   private val Kinds = Set("general", "local")
   private val LocalKind = "local"
 
+  /** The lines of a table, the entries read of them, and its errors and files. */
+  private final case class Table[A](
+      lines: Vector[Line],
+      value: Vector[(Line, A)],
+      errors: Vector[ReadError],
+      files: Vector[BookFile]
+  )
+
   /** What was read of a part of a rulebook, its errors and the files it was read from. */
   private final case class Part[A](value: A, errors: Vector[ReadError], files: Vector[BookFile])
 
@@ -36,20 +43,24 @@ private[book] object BookReader:
     val marks = table(folder, MarksName)(MarkLines.mark(settings, _))
     val marked = marks.value.map((_, mark) => mark)
     val avoided = marked.collect { case Mark.Avoid(property, why) => property -> why }.toMap
-    val locks = marked.collect { case Mark.Lock(category, _) => category }.toSet
-    val topics = topicFiles(folder, settings, rules.files.map(ruleName).toSet, locks, avoided)
+    // The names that other lines speak of are those of the cells, also of a line that is wrong
+    // otherwise: one mistake, one error.
+    val locks = named(settings, marks.lines.filter(_.word == Word.Lock))
+    val topics = topicFiles(folder, settings, rules.names, locks, avoided)
     val subjects = table(folder, SubjectsName)(subject(settings, _))
     val names = subjects.value.map((_, subject) => subject.category)
-    val foreign = table(folder, ForeignName)(pair(settings, names.toSet, _))
+    val foreign =
+      table(folder, ForeignName)(pair(settings, named(settings, subjects.lines), _))
 
-    val errors = wiki.errors ++ rules.errors ++ marks.errors ++
-      MarkLines.clashes(marks.value) ++ avoidedRules(rules, avoided) ++ topics.errors ++
+    val errors = wiki.errors ++ rules.part.errors ++ marks.errors ++
+      MarkLines.clashes(marks.value) ++ avoidedRules(rules.part.value, avoided) ++ topics.errors ++
       twoFiles(topics.value) ++ subjects.errors ++ secondSubjects(subjects.value) ++ foreign.errors
     NonEmptyList.fromList(errors.sortBy(e => (e.file, e.line.getOrElse(0L))).toList) match
       case Some(all) => Left(all)
       case None      =>
-        val files = wiki.files ++ rules.files ++ marks.files ++ topics.files ++ subjects.files ++
-          foreign.files
+        val files =
+          wiki.files ++ rules.part.files ++ marks.files ++ topics.files ++ subjects.files ++
+            foreign.files
         val places =
           wiki.value.root.map(line => Entered.OfRoot -> line.place).toVector ++
             marks.value.map((line, mark) => Entered.OfMark(mark) -> line.place) ++
@@ -59,7 +70,7 @@ private[book] object BookReader:
         Right(
           Rulebook(
             settings,
-            rules.value,
+            rules.part.value,
             marked,
             topics.value.flatMap(_.file),
             names,
@@ -135,57 +146,56 @@ private[book] object BookReader:
   /** The file `name`, each of its lines read by `entry`. */
   private def table[A](folder: Path, name: String)(
       entry: Line => Either[ReadError, A]
-  ): Part[Vector[(Line, A)]] =
+  ): Table[A] =
     val (lines, errors, files) = linesOf(folder, name)
     val read = lines.map(line => entry(line).map(line -> _))
-    Part(
+    Table(
+      lines,
       read.collect { case Right(found) => found },
       errors ++ read.collect { case Left(error) => error },
       files
     )
 
-  private def ruleName(file: BookFile): String = file.name.stripSuffix(RuleEnding)
+  /** The categories that the second cells of `lines` name. */
+  private def named(wiki: WikiFile, lines: Vector[Line]): Set[String] =
+    lines.flatMap(_.cells.drop(1).headOption).flatMap(wiki.category).toSet
 
-  private def ruleFiles(folder: Path): Part[Vector[Rule]] =
+  /** The rules, and the names of the rules' files, those that were not read too. */
+  private final case class Rules(part: Part[Vector[Rule]], names: Set[String])
+
+  private def ruleName(path: String): String =
+    path.substring(path.lastIndexOf('/') + 1).stripSuffix(RuleEnding)
+
+  private def ruleFiles(folder: Path): Rules =
     val found = BookFiles.all(folder, RulesFolder, RuleEnding)
     val files = found.collect { case Right(file) => file }
     val read = files.map { file =>
       file.text.flatMap { text =>
         RuleParser
-          .parse(ruleName(file), text)
+          .parse(ruleName(file.path), text)
           .left
           .map(e => BookFiles.error(file.path, e.line.map(_.toLong), e.message))
       }
     }
-    Part(
+    val part = Part(
       read.collect { case Right(rule) => rule },
       found.collect { case Left(error) => error } ++ read.collect { case Left(error) => error },
       files
     )
+    Rules(part, found.map(_.fold(_.file, _.path)).map(ruleName).toSet)
 
   private def avoidedRules(
-      rules: Part[Vector[Rule]],
+      rules: Vector[Rule],
       avoided: Map[String, String]
   ): Vector[ReadError] =
     for
-      rule <- rules.value
+      rule <- rules
       property <- rule.properties.toVector.sorted
       why <- avoided.get(property)
     yield
       val path = s"$RulesFolder/${rule.name}$RuleEnding"
-      BookFiles.error(path, lineOf(rule.text, property), s"$property is avoided: $why")
-
-  /** The first line of `text`, comments left out, that names `property`. */
-  private def lineOf(text: String, property: String): Option[Long] =
-    val named = Pattern.compile(s":${Pattern.quote(property)}(?![0-9])")
-    text
-      .split("\n")
-      .toVector
-      .zipWithIndex
-      .collectFirst {
-        case (line, at) if !line.trim.startsWith(BookFiles.Comment) && named.matcher(line).find() =>
-          at + 1L
-      }
+      val line = rule.line(property).map(_.toLong)
+      BookFiles.error(path, line, s"$property is avoided: $why")
 
   private def topicFiles(
       folder: Path,

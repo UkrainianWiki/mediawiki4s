@@ -80,6 +80,10 @@ private[rule] final class RuleSource(val text: String):
       case (line, at) if regex.matcher(line).find() => at + 1
     }
 
+  /** The first line that names the property `id`, outside comments and strings. */
+  def property(id: String): Option[Int] =
+    Vector(s"wdt:$id", s"<${RuleVocabulary.Wdt}$id>").flatMap(first).minOption
+
   // A word does not stand inside a longer one. A variable or a prefixed name is matched as
   // written, a keyword in any case.
   private def pattern(word: String): Pattern =

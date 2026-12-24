@@ -27,6 +27,12 @@ final case class Rule(
   /** Whether the rule depends on the topic: `?topic` stands anywhere in it. */
   def usesTopic: Boolean = Clause.variables(where).contains(RuleVocabulary.Topic)
 
+  /** The first line of the file that names the property `id` (`P31`) in the pattern, prefixed or as
+    * a whole IRI.
+    */
+  private[topics] def line(id: String): Option[Int] =
+    RuleSource(text.stripPrefix("\uFEFF")).property(id)
+
   /** The Wikidata properties the rule uses (`P301`), which `avoid` refuses. */
   def properties: Set[String] =
     Clause.predicates(where).collect { case Predicate.Direct(property) => property.text }.toSet

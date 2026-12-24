@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.util.Comparator
 
+import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -148,10 +149,136 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "Час життя",
       " категорія: Час  життя "
     ).map(wiki.category).distinct shouldBe Vector(Some("Час_життя"))
-    wiki.category("час") shouldBe Some("час")
+    wiki.category("час") shouldBe Some("Час")
+    wiki.category("Категорія:час") shouldBe Some("Час")
+    wiki.category("ßa") shouldBe Some("ßa")
     wiki.category("2001: odyssey") shouldBe Some("2001:_odyssey")
     wiki.category("") shouldBe None
     wiki.category("Категорія:") shouldBe None
+  }
+
+  it should "keep the first letter's case on a Wiktionary" in {
+    val wiki = book(Map("wiki.tsv" -> Wiki.updated(0, "wiki\tuk.wiktionary"))).wiki
+    wiki.category("Категорія:час") shouldBe Some("час")
+  }
+
+  it should "read a category as the wiki would" in {
+    val wiki = book(Map("wiki.tsv" -> Wiki)).wiki
+    Vector(
+      "Час\u00a0життя",
+      "\u200eЧас життя\u200f",
+      "Категорія : Час __ життя",
+      "Category\u00a0: Час_ життя"
+    ).map(wiki.category).distinct shouldBe Vector(Some("Час_життя"))
+    wiki.category("Краи\u0306") shouldBe Some("Край")
+    wiki.category("\u200e") shouldBe None
+  }
+
+  it should "give the errors of a topic's file whose first line is wrong" in {
+    val links = Vector("link\tstop\tА\tБ\tx", "link\tstop\tА\tБ\ty")
+    errors(
+      Map(
+        "wiki.tsv" -> Wiki,
+        "topics/bad.tsv" -> (Vector("topic\tА\tБ", "except\tnone\tx") ++ links),
+        "topics/untitled.tsv" -> Vector("inside\tX31\tQ5\tx", "topic\tФізика", "guess\tx")
+      )
+    ) shouldBe Vector(
+      "topics/bad.tsv:1: a line is: topic, category",
+      "topics/bad.tsv:2: none names no rule and no lock",
+      "topics/bad.tsv:4: a second link from А to Б, the first at line 3",
+      "topics/untitled.tsv:1: the first line is: topic, category",
+      "topics/untitled.tsv:1: X31 is not a property",
+      "topics/untitled.tsv:3: unknown word guess"
+    )
+  }
+
+  it should "find an avoided property where the rule uses it, however it is written" in {
+    val direct = "<http://www.wikidata.org/prop/direct/P31>"
+    val start = Vector("# stop", "# reason: x", "?child mediawiki:isInCategory ?parent .")
+    errors(
+      Map(
+        "wiki.tsv" -> Wiki,
+        "marks.tsv" -> Vector("avoid\tP31\tpoor data"),
+        "rules/iri.rq" -> (start ++ Vector(
+          "# wdt:P31 in a comment",
+          "?child rdfs:label ?c . FILTER(CONTAINS(?c, 'wdt:P31'))",
+          s"?child schema:about/$direct ?x ."
+        )),
+        "rules/prefixed.rq" -> (start :+ "?child schema:about/wdt:P31 ?x . # wdt:P31")
+      )
+    ) shouldBe Vector(
+      "rules/iri.rq:6: P31 is avoided: poor data",
+      "rules/prefixed.rq:4: P31 is avoided: poor data"
+    )
+  }
+
+  it should "give one error for one bad line that others name" in {
+    errors(
+      Map(
+        "wiki.tsv" -> Wiki,
+        "marks.tsv" -> Vector("lock\tЧас"),
+        "topics/a.tsv" -> Vector("topic\tФізика", "except\tЧас\tx"),
+        "subjects.tsv" -> Vector("both\tФізика", "general\tХімія\textra"),
+        "foreign.tsv" -> Vector("Фізика\tЧас", "Хімія\tЧас")
+      )
+    ) shouldBe Vector(
+      "marks.tsv:1: a line is: lock, category, reason",
+      "subjects.tsv:1: both is not general or local",
+      "subjects.tsv:2: a line is: general or local, category"
+    )
+  }
+
+  it should "refuse two categories nested in each other" in {
+    errors(
+      Map(
+        "wiki.tsv" -> Wiki,
+        "marks.tsv" -> Vector("nested\tПтахи\tБіологія\tx", "nested\tБіологія\tПтахи\ty")
+      )
+    ) shouldBe Vector(
+      "marks.tsv:2: Біологія cannot be nested in Птахи, which line 1 nests in it"
+    )
+  }
+
+  /** The errors of the full rulebook after `change`. */
+  private def broken(change: Path => Unit): Vector[String] =
+    inFolder { folder =>
+      write(folder, Full)
+      change(folder)
+      Rulebook.read(folder).fold(_.toList.toVector.map(_.text), _ => fail("the rulebook was read"))
+    }
+
+  private def remove(path: Path): Unit =
+    if Files.isDirectory(path) then
+      Using.resource(Files.list(path))(_.iterator.asScala.toVector).foreach(remove)
+    Files.delete(path)
+
+  private def dangle(path: Path): Unit =
+    if Files.exists(path) then remove(path)
+    Files.createSymbolicLink(path, path.resolveSibling("nowhere")): Unit
+
+  it should "not pass over what stands where a file or a folder should" in {
+    broken(folder => dangle(folder.resolve("marks.tsv"))) should contain(
+      "marks.tsv: cannot be read"
+    )
+    broken(folder => dangle(folder.resolve("rules/more.rq"))) shouldBe
+      Vector("rules/more.rq: cannot be read")
+    broken(folder => dangle(folder.resolve("topics"))) shouldBe Vector("topics: cannot be read")
+    broken { folder =>
+      Files.createDirectory(folder.resolve("rules/x.rq")): Unit
+    } shouldBe Vector("rules/x.rq: is not a file")
+    broken { folder =>
+      remove(folder.resolve("foreign.tsv"))
+      Files.createDirectory(folder.resolve("foreign.tsv")): Unit
+    } shouldBe Vector("foreign.tsv: is not a file")
+    broken { folder =>
+      remove(folder.resolve("topics"))
+      put(folder, "topics", "x")
+    } shouldBe Vector("topics: is not a folder")
+  }
+
+  it should "give no second error for a rule file that cannot be read" in {
+    broken(folder => dangle(folder.resolve("rules/place-stop.rq"))) shouldBe
+      Vector("rules/place-stop.rq: cannot be read")
   }
 
   it should "be empty but for wiki.tsv, and skip a BOM, CRs, comments and blank lines" in {
