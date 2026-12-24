@@ -25,6 +25,17 @@ class TitlesSpec extends AnyFlatSpec with Matchers:
     CategoryName("Example_files") shouldBe CategoryName("Example files")
   }
 
+  "TitleText, FileName and CategoryName" should "be map keys whatever the underscores" in {
+    Map(TitleText("Main_Page") -> 1).get(TitleText("Main Page")) shouldBe Some(1)
+    Map(FileName("A_b.jpg") -> 1).get(FileName("A b.jpg")) shouldBe Some(1)
+    Map(CategoryName("Example_files") -> 1).get(CategoryName("Example files")) shouldBe Some(1)
+  }
+
+  "TitleText.inMain" should "be the title of the main namespace's page, which has no prefix" in {
+    TitleText("Main_Page").inMain shouldBe PageTitle("Main Page")
+    TitleText("Star Wars: X").inMain shouldBe PageTitle("Star Wars: X")
+  }
+
   "File and Category" should "hold the canonical prefix" in {
     File("Example.jpg").value shouldBe "File:Example.jpg"
     Category("Example_files").value shouldBe "Category:Example files"

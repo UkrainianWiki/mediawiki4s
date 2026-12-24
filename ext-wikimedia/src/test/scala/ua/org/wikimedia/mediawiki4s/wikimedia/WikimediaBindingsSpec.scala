@@ -36,7 +36,7 @@ import ua.org.wikimedia.mediawiki4s.id.{
   RevisionId,
   UserId
 }
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The response sides of the Wikimedia pack, scripted on hand-built answers whose keys follow the
@@ -305,7 +305,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     val file = rows(PageId(101))
     (file.pageimages.pageimage, file.pageimages.thumbnail, file.pageimages.original) shouldBe
       (
-        Some("Example.jpg"),
+        Some(FileName("Example.jpg")),
         Some(
           ImageSource(
             "https://upload.example.org/thumb/Example.jpg/100px-Example.jpg",
@@ -366,12 +366,15 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       """"pageimage":"Example.ogg","original":{"source":"https://upload.example.org/Example.ogg","width":0,"height":0}"""
     )
     (sound.pageimage, sound.original) shouldBe
-      (Some("Example.ogg"), Some(ImageSource("https://upload.example.org/Example.ogg", None, None)))
+      (
+        Some(FileName("Example.ogg")),
+        Some(ImageSource("https://upload.example.org/Example.ogg", None, None))
+      )
     val unexpanded = page(
       """"pageimage":"Example.ogg","thumbnail":{"source":null,"width":50,"height":50},"original":{"source":null,"width":0,"height":0}"""
     )
     (unexpanded.pageimage, unexpanded.thumbnail, unexpanded.original) shouldBe
-      (Some("Example.ogg"), None, None)
+      (Some(FileName("Example.ogg")), None, None)
   }
 
   it should "fail with ModuleUnavailable on a wiki without GlobalUsage" in {
@@ -520,7 +523,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       case Vector(PageResult.Found(_, _, _, p, _)) =>
         (p.pageimages.pageimage, p.pageimages.thumbnail, p.pageimages.original) shouldBe
           (
-            Some("A.jpg"),
+            Some(FileName("A.jpg")),
             None,
             Some(ImageSource("https://upload.example.org/A.jpg", Some(800), Some(600)))
           )

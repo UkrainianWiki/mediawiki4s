@@ -33,5 +33,5 @@ final class DumpedTitles(index: PageIndex, changes: RedirectChanges, mainPage: P
       )(resolution)
     }
 
-  /** A page's title as the wiki shows it: its text, since the index holds the article namespace. */
-  private def shown(row: PageRow): PageTitle = PageTitle(row.title.value)
+  /** A page's title as the wiki shows it, since the index holds the article namespace. */
+  private def shown(row: PageRow): PageTitle = row.title.inMain

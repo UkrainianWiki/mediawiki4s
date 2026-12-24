@@ -143,7 +143,13 @@ object TitleText:
   /** `text` with every underscore a space. */
   def apply(text: String): TitleText = Titles.spaced(text)
 
-  extension (text: TitleText) def value: String = text
+  extension (text: TitleText)
+    def value: String = text
+
+    /** The title of the page of `text` in the main namespace, which writes no prefix: the same for
+      * every wiki, so no [[TitleCodec]] is needed.
+      */
+    def inMain: PageTitle = PageTitle(text)
 
   given Ordering[TitleText] = Ordering.String
 
