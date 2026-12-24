@@ -1,12 +1,16 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
+import java.nio.ByteBuffer
+import java.nio.file.{Files, NoSuchFileException, Path}
 import java.time.LocalDate
 
 import scala.compiletime.testing.typeCheckErrors
+import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class CategoryGraphSpec extends AnyFlatSpec with Matchers:
@@ -203,6 +207,211 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
   it should "build an empty graph from no rows" in {
     val empty = build(Vector.empty)
     (empty.categories, empty.articles, empty.links) shouldBe ((0, 0, 0))
+  }
+
+  // A run of today's form: every membership names its category by the id of a link target.
+
+  private def page(id: Long, namespace: Int, title: String, redirect: Boolean = false): String =
+    s"($id,$namespace,'$title',${if redirect then 1 else 0},0,0.5,'20260101000000',NULL,1,1," +
+      "NULL,NULL)"
+
+  private val Pages = Vector(
+    page(10, 14, "Наука"),
+    page(20, 14, "Фізика"),
+    page(30, 14, "Прихована"),
+    page(40, 14, "Переспрямована_категорія", redirect = true),
+    page(101, 0, "Атом"),
+    page(102, 0, "Світло"),
+    page(103, 0, "Атоми", redirect = true),
+    page(104, 0, "Лінза"),
+    page(201, 6, "Example.png"),
+    page(301, 1, "Атом")
+  ).mkString(",")
+
+  private val Targets =
+    "(1,14,'Наука'),(2,14,'Фізика'),(3,14,'Прихована'),(4,14,'Переспрямована_категорія')," +
+      "(5,0,'Наука'),(6,14,'Без_сторінки')"
+
+  /** Page, the parent's link target and title, and the type of the membership. */
+  private val Memberships: Vector[(Long, Int, String, String)] = Vector(
+    (20, 1, "Наука", "subcat"),
+    (30, 1, "Наука", "subcat"),
+    (40, 1, "Наука", "subcat"),
+    (101, 2, "Фізика", "page"),
+    (102, 2, "Фізика", "page"),
+    (103, 2, "Фізика", "page"),
+    (102, 3, "Прихована", "page"),
+    (104, 4, "Переспрямована_категорія", "page"),
+    (104, 2, "Фізика", "file"),
+    (201, 2, "Фізика", "file"),
+    (301, 2, "Фізика", "page"),
+    (101, 6, "Без_сторінки", "page")
+  )
+
+  private val Today = Memberships
+    .map((from, target, _, kind) => s"($from,'K','2026-01-01 00:00:00','','$kind',1,$target)")
+    .mkString(",")
+
+  private val Older = Memberships
+    .map((from, _, to, kind) => s"($from,'$to','K','2026-01-01 00:00:00','','uca','$kind')")
+    .mkString(",")
+
+  private val OlderCreate =
+    """CREATE TABLE `categorylinks` (
+      |  `cl_from` int(8) unsigned NOT NULL DEFAULT 0,
+      |  `cl_to` varbinary(255) NOT NULL DEFAULT '',
+      |  `cl_sortkey` varbinary(230) NOT NULL DEFAULT '',
+      |  `cl_timestamp` timestamp NOT NULL,
+      |  `cl_sortkey_prefix` varbinary(255) NOT NULL DEFAULT '',
+      |  `cl_collation` varbinary(32) NOT NULL DEFAULT '',
+      |  `cl_type` enum('page','subcat','file') NOT NULL DEFAULT 'page',
+      |  PRIMARY KEY (`cl_from`,`cl_to`)
+      |) ENGINE=InnoDB DEFAULT CHARSET=binary;""".stripMargin
+
+  private val Properties = "(10,'wikibase_item','Q101',NULL),(101,'wikibase_item','Q103',NULL)," +
+    "(102,'wikibase_item','not an item',NULL),(104,'displaytitle','Q5',NULL)," +
+    "(30,'hiddencat','',NULL)"
+
+  private val PageJob = DumpSite.done("page", Pages)
+  private val PropertiesJob = DumpSite.done("page_props", Properties)
+  private val TargetsJob = DumpSite.done("linktarget", Targets)
+  private val TodayJob = DumpSite.done("categorylinks", Today)
+  private val OlderJob = DumpSite.written("categorylinks", OlderCreate, Older)
+
+  private val RunDay = LocalDate.of(2026, 12, 1)
+  private val Stamp = "20261201"
+
+  private def siteOf(jobs: DumpSite.Job*): DumpSite = DumpSite(Map(Stamp -> jobs.toVector))
+
+  private def read(site: DumpSite): CategoryGraph =
+    CategoryGraph.read(site.dumps.run("xx.wikipedia", RunDay))
+
+  private def todays: CategoryGraph = read(siteOf(PageJob, TodayJob, PropertiesJob, TargetsJob))
+
+  "The graph of a run" should "read links by their target's id" in {
+    val read = todays
+    read.wiki shouldBe "xx.wikipedia"
+    read.date shouldBe RunDay
+    read.allCategories.map(read.title).toVector shouldBe
+      Vector("Наука", "Фізика", "Переспрямована_категорія")
+    linksOf(read) shouldBe
+      Vector("Наука" -> "Фізика", "Наука" -> "Переспрямована_категорія")
+    articlesOf(read, read.category("Фізика").get) shouldBe Vector("Атом", "Світло")
+    articlesOf(read, read.category("Переспрямована_категорія").get) shouldBe Vector("Лінза")
+  }
+
+  it should "read an older run, which names the parent by title" in {
+    val site = siteOf(PageJob, OlderJob, PropertiesJob, TargetsJob)
+    contents(read(site)) shouldBe contents(todays)
+    site.requests.filter(_.contains("linktarget")) shouldBe empty
+    contents(read(siteOf(PageJob, OlderJob, PropertiesJob))) shouldBe contents(todays)
+  }
+
+  it should "tell an older row without a page id as damaged" in {
+    val bad = DumpSite.written(
+      "categorylinks",
+      OlderCreate,
+      "(NULL,'Наука','K','2026-01-01 00:00:00','','uca','page')"
+    )
+    a[DumpError.Damaged] should be thrownBy read(siteOf(PageJob, bad, PropertiesJob))
+  }
+
+  it should "take the item and the hidden mark from page_props" in {
+    val read = todays
+    read.category("Прихована") shouldBe None
+    read.item(read.category("Наука").get) shouldBe Some(ItemId(101))
+    read.item(read.category("Фізика").get) shouldBe None
+    read.allArticles
+      .map(found => read.articleTitle(found) -> read.articleItem(found))
+      .toVector shouldBe
+      Vector("Атом" -> Some(ItemId(103)), "Світло" -> None, "Лінза" -> None)
+  }
+
+  it should "say that linktarget is missing" in {
+    val site = siteOf(PageJob, TodayJob, PropertiesJob)
+    the[DumpError.NoTable] thrownBy read(site) shouldBe
+      DumpError.NoTable("linktarget", s"xxwiki $Stamp")
+  }
+
+  it should "leave out redirects" in {
+    val read = todays
+    read.allArticles.map(read.articleTitle).toVector shouldBe Vector("Атом", "Світло", "Лінза")
+  }
+
+  it should "pass on a missing column other than cl_target_id" in {
+    val create =
+      OlderCreate.replace("`cl_type` enum('page','subcat','file') NOT NULL DEFAULT 'page',", "")
+    val bad = DumpSite.written(
+      "categorylinks",
+      create,
+      "(101,'Наука','K','2026-01-01 00:00:00','','uca')"
+    )
+    the[DumpError.NoColumn] thrownBy read(siteOf(PageJob, bad, PropertiesJob)) shouldBe
+      DumpError.NoColumn("categorylinks", "cl_type")
+  }
+
+  it should "name the tables a run of each form must have" in {
+    CategoryGraph.Tables.map(_.tableName) shouldBe
+      Set("page", "categorylinks", "linktarget", "page_props")
+    CategoryGraph.OlderTables.map(_.tableName) shouldBe
+      Set("page", "categorylinks", "page_props")
+  }
+
+  // A kept graph
+
+  /** The bytes of `graph` as [[CategoryGraph.save]] writes them. */
+  private def bytesOf(graph: CategoryGraph, folder: Path): Array[Byte] =
+    val file = folder.resolve("graph")
+    CategoryGraph.save(graph, file)
+    Files.readAllBytes(file)
+
+  private def loaded(folder: Path, bytes: Array[Byte]): Option[CategoryGraph] =
+    CategoryGraph.load(Files.write(folder.resolve("changed"), bytes))
+
+  private def toldBy(graph: CategoryGraph): Vector[Any] =
+    Vector(graph.wiki, graph.date, graph.categories, graph.articles, contents(graph))
+
+  "A kept graph" should "come back the same" in temporary { folder =>
+    Vector(graph, todays, build(Vector.empty)).foreach { saved =>
+      val file = folder.resolve("kept").resolve("graph")
+      CategoryGraph.save(saved, file)
+      val back = CategoryGraph.load(file).get
+      toldBy(back) shouldBe toldBy(saved)
+      back.allCategories.foreach(node => back.category(back.title(node)) shouldBe Some(node))
+    }
+    Using.resource(Files.list(folder.resolve("kept")))(_.count()) shouldBe 1L
+  }
+
+  it should "give none for a file cut at any length, or with more after its end" in temporary {
+    folder =>
+      val bytes = bytesOf(graph, folder)
+      (0 until bytes.length).foreach { length =>
+        withClue(length)(loaded(folder, bytes.take(length)) shouldBe None)
+      }
+      loaded(folder, bytes :+ 0.toByte) shouldBe None
+  }
+
+  it should "give none for another format version or another end mark" in temporary { folder =>
+    val bytes = bytesOf(graph, folder)
+    val version0 = ByteBuffer.wrap(bytes.clone()).putInt(0, 0).array()
+    loaded(folder, version0) shouldBe None
+    val last = bytes.length - 1
+    loaded(folder, bytes.updated(last, (bytes(last) + 1).toByte)) shouldBe None
+  }
+
+  it should "not trust a length or a number in the file" in temporary { folder =>
+    val bytes = bytesOf(graph, folder)
+    // Every four bytes in turn hold a huge number, then a negative one.
+    Vector(Int.MaxValue, -1).foreach { number =>
+      (4 to bytes.length - 4).foreach { at =>
+        val changed = ByteBuffer.wrap(bytes.clone()).putInt(at, number).array()
+        loaded(folder, changed).foreach(toldBy(_))
+      }
+    }
+  }
+
+  it should "leave a file that cannot be read as the failure it is" in temporary { folder =>
+    a[NoSuchFileException] should be thrownBy CategoryGraph.load(folder.resolve("missing"))
   }
 
   "The graph's numbers" should "not compare with another kind or a plain number" in {

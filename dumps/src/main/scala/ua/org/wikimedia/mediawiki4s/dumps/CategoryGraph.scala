@@ -1,10 +1,17 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
+import java.nio.file.Path
 import java.time.LocalDate
 import java.util.Arrays
 
 import scala.collection.mutable
 
+import ua.org.wikimedia.mediawiki4s.dumps.tables.{
+  CategoryLinksTable,
+  LinkTargetTable,
+  PagePropsTable,
+  PageTable
+}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A category of one [[CategoryGraph]], by its number there: `0 until graph.categories`, in the
@@ -125,13 +132,81 @@ final class CategoryGraph private (
   /** Every article, in the order of their numbers. */
   def allArticles: Iterator[ArticleNode] = Iterator.range(0, articles).map(ArticleNode(_))
 
+  /** What the graph is made of, which a file keeps. */
+  private[dumps] def data: CategoryGraph.Data =
+    CategoryGraph.Data(wiki, date, categoryPages, articlePages, children, incoming, members)
+
 object CategoryGraph:
+
+  /** The tables of a run of today's form: the ones to ask [[DatabaseDumps.latest]] for. */
+  val Tables: Set[DumpTable] =
+    Set(PageTable, CategoryLinksTable, LinkTargetTable, PagePropsTable)
+
+  /** The tables an older run has, whose `categorylinks` names a category by its title: what a run
+    * asked for by its date must have.
+    */
+  val OlderTables: Set[DumpTable] = Set(PageTable, CategoryLinksTable, PagePropsTable)
+
+  /** The graph of `run`, from its `page`, `categorylinks` and `page_props` tables, and from
+    * `linktarget` when `categorylinks` names a category by the id of a link target (today's form;
+    * an older run names it by its title, and is not asked for `linktarget`). Categories are the
+    * pages of the category namespace, articles the pages of the main namespace that are not
+    * redirects; a file's membership is left out. The items and the hidden categories are those of
+    * `page_props`.
+    *
+    * It fails as reading a table does ([[TableReader.foreach]]); a run of today's form without
+    * `linktarget` is [[DumpError.NoTable]]. That table is read while `categorylinks` is still open,
+    * so a run of the site without a [[DumpStore]] holds two connections, one of them idle for as
+    * long; with a store, or from a [[DumpFolder]], nothing waits on the network.
+    */
+  def read(run: DumpRun): CategoryGraph = CategoryGraphRun(run)
+
+  /** Keeps `graph` in `file`, which is replaced whole or not at all: it is written beside it first,
+    * in a folder that is made when it is not there. The file is readable by its owner only.
+    */
+  def save(graph: CategoryGraph, file: Path): Unit = CategoryGraphFile.save(graph, file)
+
+  /** The graph kept in `file` by [[save]]; `None` when the file is not a whole graph of this
+    * version of the format (another version, cut short, changed), so that it can be read from the
+    * run again. A file that cannot be read fails as the `IOException` it is.
+    */
+  def load(file: Path): Option[CategoryGraph] = CategoryGraphFile.load(file)
+
+  /** What a graph is made of; the rest follows from it. */
+  private[dumps] final case class Data(
+      wiki: String,
+      date: LocalDate,
+      categories: Pages,
+      articles: Pages,
+      children: Adjacency,
+      incoming: Adjacency,
+      members: Adjacency
+  )
+
+  /** The graph of `data`, whose categories' titles and whose links' parents it finds again. */
+  private[dumps] def of(data: Data): CategoryGraph =
+    CategoryGraph(
+      data.wiki,
+      data.date,
+      numberedTitles(data.categories),
+      data.categories,
+      data.articles,
+      data.children,
+      data.children.sources,
+      data.incoming,
+      data.members
+    )
+
+  private def numberedTitles(categories: Pages): collection.Map[String, Int] =
+    val byTitle = mutable.HashMap.empty[String, Int]
+    categories.titles.indices.foreach(n => byTitle.update(categories.titles(n), n))
+    byTitle
 
   /** The bits of the lower number in a pair packed into a `Long`. */
   private val PairShift = 32
 
   /** Numbered pages: their ids ascending, their titles, and their items' numbers, 0 for none. */
-  private final class Pages(
+  private[dumps] final class Pages(
       val ids: Array[Long],
       val titles: Array[String],
       val items: Array[Long]
@@ -148,8 +223,16 @@ object CategoryGraph:
   /** The targets of each of a number of sources, those of one source next to each other: the ones
     * of source `n` are at `offsets(n) until offsets(n + 1)` of `targets`.
     */
-  private final class Adjacency(val offsets: Array[Int], val targets: Array[Int]):
+  private[dumps] final class Adjacency(val offsets: Array[Int], val targets: Array[Int]):
     def range(source: Int): Range = offsets(source) until offsets(source + 1)
+
+    /** The source of each target. */
+    def sources: Array[Int] =
+      val found = new Array[Int](targets.length)
+      (0 until offsets.length - 1).foreach { source =>
+        Arrays.fill(found, offsets(source), offsets(source + 1), source)
+      }
+      found
 
   /** Pairs of numbers, each a source in the upper half of a `Long` and its target in the lower, so
     * that their order is by source and then by target.
@@ -235,8 +318,7 @@ object CategoryGraph:
       val categories = declaredCategories.numbered(hiddenPages)
       val articles = declaredArticles.numbered(Set.empty[Long])
       setItems(categories, articles)
-      val byTitle = mutable.HashMap.empty[String, Int]
-      categories.titles.indices.foreach(n => byTitle.update(categories.titles(n), n))
+      val byTitle = numberedTitles(categories)
       val (linkPairs, articlePairs) = resolve(categories, articles, byTitle)
 
       val children = adjacency(categories.size, linkPairs)
