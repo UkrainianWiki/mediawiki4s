@@ -9,8 +9,9 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
-import BindingSupport.{answerObjectOf, propParameter, wireName}
+import BindingSupport.{actorById, answerObjectOf, propParameter, wireName}
 
 /** The parameters of `action=compare`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Compare
@@ -118,19 +119,22 @@ object Compare:
     optional[Instant]("fromtimestamp", Gate.anyOf("timestamp")) ++
       optional[Instant]("totimestamp", Gate.anyOf("timestamp"))
 
-  /** `prop=user`: each side's author and the author's id. The name is `None` when the author is
-    * hidden from this reader and for a side given as a text; the id is `None` likewise and for an
-    * unregistered author (the server sends 0).
+  /** `prop=user`: each side's author and the author's id. The author is `None` when it is hidden
+    * from this reader and for a side given as a text; the id is `None` likewise and for an
+    * unregistered author (the server sends 0). The answer has no `anon` or `temp`, so the author is
+    * read by its id ([[BindingSupport.actorById]]): a temporary account reads as a
+    * [[UserTarget.Name]].
     */
   val user: Fields[
     "fromuser" *: "fromuserid" *: "touser" *: "touserid" *: EmptyTuple,
-    Option[String] *: Option[UserId] *: Option[String] *: Option[UserId] *: EmptyTuple
+    Option[UserTarget.Actor] *: Option[UserId] *: Option[UserTarget.Actor] *: Option[UserId] *:
+      EmptyTuple
   ] =
-    optional[String]("fromuser", Gate.anyOf("user")) ++ optionalId[UserId](
+    actorById("fromuser", Gate.anyOf("user"), "fromuserid") ++ optionalId[UserId](
       "fromuserid",
       Gate.anyOf("user")
     ) ++
-      optional[String]("touser", Gate.anyOf("user")) ++ optionalId[UserId](
+      actorById("touser", Gate.anyOf("user"), "touserid") ++ optionalId[UserId](
         "touserid",
         Gate.anyOf("user")
       )

@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.FilterRef
 
 import BindingSupport.{selectedList, sized}
@@ -74,9 +75,13 @@ object AbuseLog:
   val filter: Fields["filter" *: EmptyTuple, String *: EmptyTuple] =
     required[String]("filter", Gate.anyOf("filter"))
 
-  /** `aflprop=user`: the name (or the address) of the user whose action matched. */
-  val user: Fields["user" *: EmptyTuple, String *: EmptyTuple] =
-    required[String]("user", Gate.anyOf("user"))
+  /** `aflprop=user`: the user whose action matched. AbuseFilter sends the name alone (no `anon` or
+    * `temp`), so it is read by its form ([[BindingSupport.actorByAddress]]): an IP address, an
+    * imported author (`>` in the name), or else a [[UserTarget.Name]], a temporary account among
+    * them.
+    */
+  val user: Fields["user" *: EmptyTuple, UserTarget.Actor *: EmptyTuple] =
+    BindingSupport.actorByAddress("user", Gate.anyOf("user"))
 
   /** `aflprop=title`: the namespace and prefixed title of the page acted on. */
   val title: Fields["ns" *: "title" *: EmptyTuple, Namespace *: String *: EmptyTuple] =
@@ -133,7 +138,7 @@ object AbuseLog:
     (
         AbuseLogId,
         Option[FilterRef],
-        String,
+        UserTarget.Actor,
         Namespace,
         String,
         String,
@@ -167,8 +172,11 @@ object AbuseLog:
         list.decodeBatch(response)
 
   /** The entries of the user (or address) `user`, with [[default]]. */
-  def byUser(user: String): ListModule[default.Row] = byUser(user, default)
+  def byUser(user: UserName | UserTarget.Ip): ListModule[default.Row] = byUser(user, default)
 
   /** The entries of the user (or address) `user`, with the selected fields. */
-  def byUser[N <: Tuple, V <: Tuple](user: String, fields: Fields[N, V]): ListModule[RowOf[N, V]] =
-    apply(fields, AbuseLogParams().user(user))
+  def byUser[N <: Tuple, V <: Tuple](
+      user: UserName | UserTarget.Ip,
+      fields: Fields[N, V]
+  ): ListModule[RowOf[N, V]] =
+    apply(fields, AbuseLogParams().user(UserTarget.wire(user)))

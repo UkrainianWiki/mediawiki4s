@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.session
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.testkit.TestSession
 import ua.org.wikimedia.mediawiki4s.{DecodeError, LoginFailed, TestFixtures}
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse}
@@ -20,8 +21,7 @@ class UserInfoSpec extends AnyFlatSpec with Matchers:
     val user = fixture("userinfo")
     user shouldBe UserInfo(
       Some(UserId(1)),
-      "ExampleAdmin",
-      false,
+      UserTarget.Name(UserName("ExampleAdmin")),
       Set("*", "user", "sysop"),
       Set("read", "edit", "upload", "writeapi", "apihighlimits"),
       Map("edit" -> Map("user" -> RateLimit(90, 60)))
@@ -49,9 +49,17 @@ class UserInfoSpec extends AnyFlatSpec with Matchers:
 
   it should "mark an anonymous user" in {
     val user = fixture("userinfo_anon")
-    (user.id, user.name, user.anonymous, user.highLimits, user.rateLimits) shouldBe
-      (None, "192.0.2.1", true, false, Map.empty)
+    (user.id, user.user, user.highLimits, user.rateLimits) shouldBe
+      (None, UserTarget.Ip("192.0.2.1"), false, Map.empty)
     user.multiValueLimit shouldBe UserInfo.MultiValueLimit
+  }
+
+  it should "read the user as an address, a name or a temporary account by the wiki's flags" in {
+    def user(json: String) = UserInfo.decode(response(s"""{"query":{"userinfo":$json}}""")).user
+    user("""{"id":0,"name":"127.0.0.1","anon":true}""") shouldBe UserTarget.Ip("127.0.0.1")
+    user("""{"id":1001,"name":"Example_User"}""") shouldBe UserTarget.Name(UserName("Example User"))
+    user("""{"id":1002,"name":"~2026-12345-6","temp":true}""") shouldBe
+      UserTarget.Temp(UserName("~2026-12345-6"))
   }
 
   it should "read the wiki's 0 as no id, and any other as the user's" in {
@@ -65,7 +73,13 @@ class UserInfoSpec extends AnyFlatSpec with Matchers:
 
   it should "tolerate absent groups, rights and rate limits" in {
     val user = UserInfo.decode(response("""{"query":{"userinfo":{"id":2,"name":"ExampleUser"}}}"""))
-    user shouldBe UserInfo(Some(UserId(2)), "ExampleUser", false, Set.empty, Set.empty, Map.empty)
+    user shouldBe UserInfo(
+      Some(UserId(2)),
+      UserTarget.Name(UserName("ExampleUser")),
+      Set.empty,
+      Set.empty,
+      Map.empty
+    )
   }
 
   it should "read rate limits that are not an object as none" in {

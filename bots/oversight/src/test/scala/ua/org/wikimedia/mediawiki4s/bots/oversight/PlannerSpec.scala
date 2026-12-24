@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.cli.Masking
 import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class PlannerSpec extends AnyFlatSpec with Matchers:
 
@@ -16,6 +17,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   private val siteB = Site("b", uri"http://localhost/b/api.php")
   private val t0 = Instant.parse("2026-01-01T00:00:00Z")
   private val Vandal = "ExampleVandal"
+  private val Account = UserName(Vandal)
   private val Patroller = "ExamplePatroller"
   private val Street = "1 Example Street"
   private val matcher = Matcher(Seq(Street))
@@ -23,7 +25,13 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   private val LinkForm = """^(index\.php\?curid=\d+&action=delete|Special:AbuseLog/\d+)$""".r
 
   private def operator(rights: String*): UserInfo =
-    UserInfo(Some(UserId(1)), "ExampleAdmin", anonymous = false, Set.empty, rights.toSet, Map.empty)
+    UserInfo(
+      Some(UserId(1)),
+      UserTarget.Name(UserName("ExampleAdmin")),
+      Set.empty,
+      rights.toSet,
+      Map.empty
+    )
   private val oversighter = operator("block", "edit", "suppressrevision")
 
   private def rev(page: Long, id: Long, user: String, current: Boolean = false): Rev =
@@ -34,7 +42,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       RevisionId(id),
       Some(RevisionId(id - 1)),
       t0.plusSeconds(id),
-      Some(user),
+      UserTarget.Actor.parse(user),
       None,
       Hidden.Visible,
       current
@@ -115,7 +123,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       sites: Vector[SiteInput],
       level: NameLevel = NameLevel.Metadata,
       options: PlanOptions = PlanOptions()
-  ): Plan = Planner.plan(level, Vandal, account, central, sites, matcher, options)
+  ): Plan = Planner.plan(level, Account, account, central, sites, matcher, options)
 
   private def hideOf(sp: SitePlan, id: Long): Set[Part] =
     sp.suppressions.find(_.ids.contains(id)).fold(Set.empty[Part])(_.hide)

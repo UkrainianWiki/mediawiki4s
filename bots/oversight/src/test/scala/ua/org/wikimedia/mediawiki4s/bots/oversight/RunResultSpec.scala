@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 class RunResultSpec extends AnyFlatSpec with Matchers:
 
@@ -40,14 +41,14 @@ class RunResultSpec extends AnyFlatSpec with Matchers:
   }
 
   "AccountPages" should "name the user page and its talk page under the canonical prefixes" in {
-    AccountPages("ExampleVandal").titles shouldBe Vector(
+    AccountPages(UserName("ExampleVandal")).titles shouldBe Vector(
       TitleRef(Namespace.User, "User:ExampleVandal"),
       TitleRef(Namespace.UserTalk, "User talk:ExampleVandal")
     )
   }
 
   it should "know the pages under a local namespace name and with underscores" in {
-    val pages = AccountPages("Example Vandal")
+    val pages = AccountPages(UserName("Example Vandal"))
     pages.contains(Namespace.User, "Користувач:Example_Vandal") shouldBe true
     pages.contains(Namespace.UserTalk, "User talk:Example Vandal") shouldBe true
     pages.contains(Namespace.User, "User:Example Vandal/sandbox") shouldBe false

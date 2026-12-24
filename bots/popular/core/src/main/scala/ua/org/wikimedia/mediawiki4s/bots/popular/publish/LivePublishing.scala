@@ -272,7 +272,7 @@ object LivePublishing:
             comment,
             onWiki.map(_.wiki),
             onCommons.map(_.wiki),
-            onWiki.orElse(onCommons).map(_.user.name),
+            onWiki.orElse(onCommons).map(_.user.user.wire),
             sessions.toVector,
             stop
           )

@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
 
@@ -66,7 +67,7 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)
     val fields = Revisions.ids ++ Revisions.comment
-    wiki.pager(AllDeletedRevisions.byUser("ExampleUser", fields)).all shouldBe Vector(
+    wiki.pager(AllDeletedRevisions.byUser(UserName("ExampleUser"), fields)).all shouldBe Vector(
       DeletedPage(
         None,
         Namespace.Main,
@@ -93,7 +94,7 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)
     intercept[DecodeError](
-      wiki.pager(AllDeletedRevisions.byUser("ExampleUser", Revisions.ids)).all
+      wiki.pager(AllDeletedRevisions.byUser(UserName("ExampleUser"), Revisions.ids)).all
     ).getMessage should include("key title is absent")
     backend.assertExhausted()
   }
@@ -114,7 +115,7 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)
     intercept[DecodeError](
-      wiki.pager(AllDeletedRevisions.byUser("ExampleUser", Revisions.ids)).all
+      wiki.pager(AllDeletedRevisions.byUser(UserName("ExampleUser"), Revisions.ids)).all
     ).getMessage should include("key ns is absent")
     backend.assertExhausted()
   }
@@ -152,7 +153,10 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, backend)
     val fields = Revisions.ids ++ Revisions.content ++ Revisions.texthidden
     val rows =
-      wiki.pager(AllDeletedRevisions.byUser("ExampleUser", fields)).all.flatMap(_.revisions)
+      wiki
+        .pager(AllDeletedRevisions.byUser(UserName("ExampleUser"), fields))
+        .all
+        .flatMap(_.revisions)
     rows.map(row => (row.revid, row.content, row.texthidden)) shouldBe Vector(
       (RevisionId(7102), Some("Example deleted text"), false),
       (RevisionId(7101), None, true)
@@ -163,14 +167,14 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
   it should "send adrslots=main from every entry point whose selection needs slot data" in {
     val main = Some(ParamValue.Multi(Seq("main")))
     def slotsOf(module: ListModule[?]) = module.params.toMap.get("adrslots")
-    slotsOf(AllDeletedRevisions.byUser("ExampleUser", Revisions.content)) shouldBe main
+    slotsOf(AllDeletedRevisions.byUser(UserName("ExampleUser"), Revisions.content)) shouldBe main
     slotsOf(
       AllDeletedRevisions.ofPage(Namespace.User, "User:ExampleUser", Revisions.texthidden)
     ) shouldBe main
     slotsOf(
       AllDeletedRevisions(Revisions.slots, AllDeletedRevisionsParams().user("ExampleUser"))
     ) shouldBe main
-    slotsOf(AllDeletedRevisions.byUser("ExampleUser", Revisions.ids)) shouldBe None
+    slotsOf(AllDeletedRevisions.byUser(UserName("ExampleUser"), Revisions.ids)) shouldBe None
     slotsOf(
       AllDeletedRevisions(
         Revisions.content,

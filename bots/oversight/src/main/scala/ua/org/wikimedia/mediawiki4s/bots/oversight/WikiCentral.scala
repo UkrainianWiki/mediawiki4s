@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.{GlobalStatusResult, HiddenLevel}
 import ua.org.wikimedia.mediawiki4s.wikimedia.{
   GlobalStatusError,
@@ -26,7 +27,7 @@ final class WikiCentral(wiki: Wiki[Identity]) extends Central:
     * any other: the account's edits are still there, and the operator's rights there decide what
     * can be done.
     */
-  def account(name: String): Option[GlobalAccount] =
+  def account(name: UserName): Option[GlobalAccount] =
     val fields =
       GlobalUserInfo.identity ++ GlobalUserInfo.merged ++ GlobalUserInfo.unattached ++
         GlobalUserInfo.editcount
@@ -61,9 +62,9 @@ final class WikiCentral(wiki: Wiki[Identity]) extends Central:
     * hide level comes from the server's answer; a read that shows the account hidden takes the
     * level the refusal sent, else says the level is unknown.
     */
-  def lock(name: String, hide: Boolean, reason: String): Outcome =
+  def lock(name: UserName, hide: Boolean, reason: String): Outcome =
     val locking =
-      SetGlobalAccountStatusParams(name).locked(SetGlobalAccountStatusParams.Locked.Lock)
+      SetGlobalAccountStatusParams(name.value).locked(SetGlobalAccountStatusParams.Locked.Lock)
     val params =
       (if hide then locking.hidden(SetGlobalAccountStatusParams.Hidden.Suppressed) else locking)
         .reason(reason)
@@ -82,7 +83,7 @@ final class WikiCentral(wiki: Wiki[Identity]) extends Central:
 
   /** The account's lock and hide as the server reads them now; `fallback` when it cannot be read.
     */
-  private def stateNow(name: String, fallback: Option[State]): Option[State] =
+  private def stateNow(name: UserName, fallback: Option[State]): Option[State] =
     try
       wiki
         .call(GlobalUserInfo.byName(name, GlobalUserInfo.identity))

@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, PageId}
 import ua.org.wikimedia.mediawiki4s.modules.generated.{LogEventsParams, RecentChangesParams}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, UserName}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The log types and actions the bot reads, the types as the wiki enumerates them
   * (`LogEventsParams.Type`).
@@ -39,7 +40,7 @@ private[oversight] object Links:
 /** The account's own pages, `User:{name}` and `User talk:{name}`, under the canonical prefixes
   * every wiki reads.
   */
-private[oversight] final case class AccountPages(name: String):
+private[oversight] final case class AccountPages(name: UserName):
 
   /** `User:{name}`. */
   val user: TitleRef = page(Namespace.User)
@@ -50,13 +51,13 @@ private[oversight] final case class AccountPages(name: String):
   /** Both, the user page first. */
   val titles: Vector[TitleRef] = Vector(user, talk)
 
-  private def page(ns: Namespace) = TitleRef(ns, s"${Namespace.CanonicalNames(ns)}:$name")
+  private def page(ns: Namespace) = TitleRef(ns, s"${Namespace.CanonicalNames(ns)}:${name.value}")
 
   /** Whether the page `title` (prefixed, of namespace `ns`) is one of them, whatever the
     * namespace's local name.
     */
   def contains(ns: Namespace, title: String): Boolean =
-    AccountPages.Namespaces.contains(ns) && UserName.same(Title.fromPrefixed(ns, title).text, name)
+    AccountPages.Namespaces.contains(ns) && UserName(Title.fromPrefixed(ns, title).text) == name
 
 private[oversight] object AccountPages:
   val Namespaces: Vector[Namespace] = Vector(Namespace.User, Namespace.UserTalk)

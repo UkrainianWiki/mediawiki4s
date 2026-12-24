@@ -28,12 +28,13 @@ object Tiers:
 
   def packs(): Unit =
     import ua.org.wikimedia.mediawiki4s.Wiki
+    import ua.org.wikimedia.mediawiki4s.user.UserName
     import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
     import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
     import ua.org.wikimedia.mediawiki4s.wikimedia.generated.GlobalUserInfoParams
 
     val wiki = Wiki("commons.wikimedia.org")
     wiki.site.require(GlobalUserInfoParams.meta)
-    println(wiki.call(GlobalUserInfo.byName("ExampleUser")))
+    println(wiki.call(GlobalUserInfo.byName(UserName("ExampleUser"))))
     val wikidata = Wiki("www.wikidata.org")
     println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))

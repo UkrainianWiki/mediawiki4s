@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.model.{UserBlock, UserLookup}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 import BindingSupport.{objectOf, propParameter, wireName}
 
@@ -39,8 +40,8 @@ object Users:
   val MaxNames: Int = 50
 
   /** Always sent for a found user: the id and the name. */
-  val identity: Fields["userid" *: "name" *: EmptyTuple, UserId *: String *: EmptyTuple] =
-    required[UserId]("userid", Gate.Always) ++ required[String]("name", Gate.Always)
+  val identity: Fields["userid" *: "name" *: EmptyTuple, UserId *: UserName *: EmptyTuple] =
+    required[UserId]("userid", Gate.Always) ++ required[UserName]("name", Gate.Always)
 
   /** `prop=editcount`. */
   val editcount: Fields["editcount" *: EmptyTuple, Long *: EmptyTuple] =
@@ -96,7 +97,7 @@ object Users:
   /** The fields an [[AccountRecord]] is made of; convert a row with [[toRecord]]. */
   val recordFields: Fields[
     "userid" *: "name" *: "registration" *: "editcount" *: EmptyTuple,
-    UserId *: String *: Option[Instant] *: Long *: EmptyTuple
+    UserId *: UserName *: Option[Instant] *: Long *: EmptyTuple
   ] = identity ++ registration ++ editcount
 
   /** The local account: `localId` is this wiki's user id; the global id is not known from this
@@ -121,18 +122,18 @@ object Users:
   /** The users with these names, with `identity`. For no name and for more than [[MaxNames]] the
     * call fails inside the pager, sending nothing.
     */
-  def byNames(names: Seq[String]): ListModule[UserLookup[default.Row]] =
+  def byNames(names: Seq[UserName]): ListModule[UserLookup[default.Row]] =
     byNames(names, default)
 
   def byNames[N <: Tuple, V <: Tuple](
-      names: Seq[String],
+      names: Seq[UserName],
       fields: Fields[N, V]
   ): ListModule[UserLookup[RowOf[N, V]]] =
     ListModule("users", propParameter(UsersParams.meta, fields, named(names).toParams))(
       lookup(fields, _)
     )
 
-  private def named(names: Seq[String]): UsersParams =
+  private def named(names: Seq[UserName]): UsersParams =
     val users = wireName(UsersParams.meta, "users")
     if names.isEmpty then
       throw IllegalArgumentException(s"$users is empty: give Users.byNames at least one name")
@@ -141,7 +142,7 @@ object Users:
         s"$users has ${names.size} names, at most $MaxNames in one request: split them over " +
           "several requests"
       )
-    UsersParams().users(names*)
+    UsersParams().users(names.map(_.value)*)
 
   private def lookup[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
@@ -151,7 +152,7 @@ object Users:
     if present(obj, "invalid") then UserLookup.Invalid(key(obj, "name").str)
     else if present(obj, "missing") then
       obj.value.get("name") match
-        case Some(name) => UserLookup.MissingName(name.str)
+        case Some(name) => UserLookup.MissingName(UserName(name.str))
         case None       => UserLookup.MissingId(UserId(key(obj, "userid").num.toLong))
     else UserLookup.Found(fields.decode(obj))
 
@@ -176,7 +177,7 @@ object Users:
     obj.value.get("blockexpiry").filter(_ != ujson.Null).map { expiry =>
       UserBlock(
         obj.value.get("blockid").collect { case ujson.Num(n) => BlockId(n.toLong) },
-        obj.value.get("blockedby").collect { case ujson.Str(by) if by.nonEmpty => by },
+        obj.value.get("blockedby").collect { case ujson.Str(by) if by.nonEmpty => UserName(by) },
         obj("blockreason").str,
         Instant.parse(obj("blockedtimestamp").str),
         expiry.str,

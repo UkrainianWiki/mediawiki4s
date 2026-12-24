@@ -5,6 +5,7 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 /** Which parts of a revision or log entry are hidden (`suppressed`: from administrators too). */
 final case class Hidden(text: Boolean, comment: Boolean, user: Boolean, suppressed: Boolean)
@@ -19,7 +20,7 @@ final case class Rev(
     revId: RevisionId,
     parentId: Option[RevisionId],
     timestamp: Instant,
-    user: Option[String],
+    user: Option[UserTarget.Actor],
     comment: Option[String],
     hidden: Hidden,
     current: Boolean
@@ -30,7 +31,7 @@ final case class ArchivedRev(
     title: String,
     revId: RevisionId,
     timestamp: Instant,
-    user: Option[String],
+    user: Option[UserTarget.Actor],
     comment: Option[String],
     content: Option[String],
     hidden: Hidden
@@ -46,7 +47,7 @@ final case class Log(
     action: String,
     ns: Namespace,
     title: Option[String],
-    user: Option[String],
+    user: Option[UserTarget.Actor],
     comment: Option[String],
     params: Vector[String],
     timestamp: Instant,
@@ -65,7 +66,7 @@ final case class Change(
     revId: Option[RevisionId],
     oldRevId: Option[RevisionId],
     logId: Option[LogId],
-    user: Option[String],
+    user: Option[UserTarget.Actor],
     comment: Option[String],
     logParams: Vector[String],
     timestamp: Instant,

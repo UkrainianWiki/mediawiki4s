@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 import PageResult.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** A generator with info, revisions and imageinfo as one typed call, over responses shaped like
   * those of a live wiki (`flagship/`). The continuation structure was recorded from a generator
@@ -108,7 +109,7 @@ class FlagshipSpec extends AnyFlatSpec with Matchers:
     val a = byTitle("File:Example A.jpg")
     a.imageinfo.head.url shouldBe Some("https://example.org/files/Example_A.jpg")
     (a.imageinfo.head.width, a.imageinfo.head.bytes) shouldBe (Some(640), Some(1001L))
-    a.revisions.head.user shouldBe Some("ExampleUser")
+    a.revisions.head.user shouldBe Some(UserTarget.Name(UserName("ExampleUser")))
     backend.assertExhausted()
   }
 

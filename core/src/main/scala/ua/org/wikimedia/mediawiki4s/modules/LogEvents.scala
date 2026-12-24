@@ -7,9 +7,10 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 import ujson.Obj
 
-import BindingSupport.{selectedList, sized}
+import BindingSupport.{actorByFlags, selectedList, sized}
 
 /** The parameters of `list=logevents`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Logevents
@@ -64,16 +65,12 @@ object LogEvents:
     required[String]("logtype", Gate.anyOf("type"), "type") ++
       required[String]("action", Gate.anyOf("type"))
 
-  /** `leprop=user`: the performer's name, `None` when it is hidden from this reader; `anon` for an
-    * unregistered performer and `temp` for a temporary account, both `false` when the performer is
-    * hidden.
+  /** `leprop=user`: the performer, read from the flags `ApiQueryLogEvents::extractRowInfo` sets
+    * (`anon` for no account, `temp` for a temporary one; [[BindingSupport.actorByFlags]]); `None`
+    * when it is hidden from this reader.
     */
-  val user: Fields[
-    "user" *: "anon" *: "temp" *: EmptyTuple,
-    Option[String] *: Boolean *: Boolean *: EmptyTuple
-  ] =
-    optional[String]("user", Gate.anyOf("user")) ++ flag("anon", Gate.anyOf("user")) ++
-      flag("temp", Gate.anyOf("user"))
+  val user: Fields["user" *: EmptyTuple, Option[UserTarget.Actor] *: EmptyTuple] =
+    actorByFlags("user", Gate.anyOf("user"))
 
   /** `leprop=userid`: the performer's id, `None` for an unregistered performer (the server sends 0)
     * and when the performer is hidden from this reader.
@@ -147,8 +144,6 @@ object LogEvents:
         "logtype",
         "action",
         "user",
-        "anon",
-        "temp",
         "timestamp",
         "comment",
         "params",
@@ -166,9 +161,7 @@ object LogEvents:
         Option[String],
         String,
         String,
-        Option[String],
-        Boolean,
-        Boolean,
+        Option[UserTarget.Actor],
         Instant,
         Option[String],
         Option[Obj],

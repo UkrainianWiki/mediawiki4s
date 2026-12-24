@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleUnavailable,
   SetSnapshot
 }
-import ua.org.wikimedia.mediawiki4s.query.{PageResult, PropModule}
+import ua.org.wikimedia.mediawiki4s.query.{ListModule, PageResult, PropModule}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.{
@@ -37,6 +37,7 @@ import ua.org.wikimedia.mediawiki4s.id.{
   UserId
 }
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The response sides of the Wikimedia pack, scripted on hand-built answers whose keys follow the
   * extensions' PHP source (CentralAuth `ApiQueryGlobalUserInfo`, GlobalUsage `ApiQueryGlobalUsage`,
@@ -77,7 +78,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         Reply.fixture("/wikimedia", "globaluserinfo")
       )
     )
-    val u = wiki(backend).call(GlobalUserInfo.byName("ExampleUser", everyGlobal)).get
+    val u = wiki(backend).call(GlobalUserInfo.byName(UserName("ExampleUser"), everyGlobal)).get
     (u.id, u.name, u.home, u.registration, u.locked, u.hidden, u.editcount) shouldBe
       (
         GlobalUserId(1001),
@@ -158,8 +159,13 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     val backend = ScriptedBackend.sync(
       gui()(Reply.json("""{"batchcomplete":true,"query":{"globaluserinfo":{"missing":true}}}"""))
     )
-    wiki(backend).call(GlobalUserInfo.byName("ExampleUser")) shouldBe None
+    wiki(backend).call(GlobalUserInfo.byName(UserName("ExampleUser"))) shouldBe None
     backend.assertExhausted()
+  }
+
+  it should "send the account's name with a space for each underscore" in {
+    GlobalUserInfo.byName(UserName("Example_User")).request.params.toMap.get("guiuser") shouldBe
+      Some(Single("Example User"))
   }
 
   it should "send no guiprop for the default selection and the sorted selection otherwise" in {
@@ -172,10 +178,10 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       )
     )
     val w = wiki(backend)
-    w.call(GlobalUserInfo.byName("ExampleUser")).map(u => (u.id, u.home)) shouldBe
+    w.call(GlobalUserInfo.byName(UserName("ExampleUser"))).map(u => (u.id, u.home)) shouldBe
       Some((GlobalUserId(1001), Some("examplewiki")))
     val call = GlobalUserInfo.byName(
-      "ExampleUser",
+      UserName("ExampleUser"),
       GlobalUserInfo.identity ++ GlobalUserInfo.merged ++ GlobalUserInfo.editcount
     )
     w.call(call).map(u => (u.merged, u.editcount)) shouldBe Some((Vector.empty, 3L))
@@ -187,7 +193,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       gui("guiprop" -> "editcount|merged")(Reply.json(unrecognized.format("globaluserinfo")))
     )
     val call = GlobalUserInfo.byName(
-      "ExampleUser",
+      UserName("ExampleUser"),
       GlobalUserInfo.identity ++ GlobalUserInfo.merged ++ GlobalUserInfo.editcount
     )
     the[ModuleUnavailable] thrownBy wiki(backend).call(call) shouldBe
@@ -214,10 +220,10 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
 
   it should "not compile a read of a field that was not selected or a duplicate selection" in {
     typeCheckErrors(
-      """GlobalUserInfo.byName("A").decode(response("{}")).get.editcount"""
+      """GlobalUserInfo.byName(UserName("A")).decode(response("{}")).get.editcount"""
     ).head.message should include("value editcount is not a member of")
     typeCheckErrors(
-      """GlobalUserInfo.byName("A", GlobalUserInfo.merged).decode(response("{}")).get.unattached"""
+      """GlobalUserInfo.byName(UserName("A"), GlobalUserInfo.merged).decode(response("{}")).get.unattached"""
     ).head.message should include("value unattached is not a member of")
     typeCheckErrors("GlobalUserInfo.identity ++ GlobalUserInfo.identity").head.message should
       include("selected twice")
@@ -233,7 +239,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     )
     GlobalUserInfo.toRecord(row) shouldBe
       AccountRecord(
-        "ExampleUser",
+        UserName("ExampleUser"),
         None,
         Some(GlobalUserId(7001)),
         Some(at("2020-01-02T03:04:05Z")),
@@ -565,7 +571,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         "continue" -> "-||"
       )(Reply.json(second))
     )
-    val rows = wiki(backend).pager(AbuseLog.byUser("ExampleVandal", AbuseLog.ids)).all
+    val rows = wiki(backend).pager(AbuseLog.byUser(UserName("ExampleVandal"), AbuseLog.ids)).all
     rows.map(r => (r.id, r.filterId)) shouldBe Vector(
       (AbuseLogId(9), Some(FilterRef.Local(AbuseFilterId(12)))),
       (AbuseLogId(8), None),
@@ -585,7 +591,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         "afllimit" -> "max"
       )(Reply.json(s"""{"batchcomplete":true,"query":{"abuselog":[$entry,$saved]}}"""))
     )
-    val rows = wiki(backend).pager(AbuseLog.byUser("ExampleVandal")).all
+    val rows = wiki(backend).pager(AbuseLog.byUser(UserName("ExampleVandal"))).all
     rows.map(r => (r.id, r.ns, r.title, r.result, r.hidden, r.revid)) shouldBe Vector(
       (AbuseLogId(5), Namespace.Main, "Example", Vector("warn", "disallow"), false, None),
       (
@@ -609,12 +615,15 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         )
       )
     val number = ids("""{"id":6,"filter_id":12}""")
-    wiki(number).pager(AbuseLog.byUser("ExampleVandal", AbuseLog.ids)).all.map(_.filterId) shouldBe
+    wiki(number)
+      .pager(AbuseLog.byUser(UserName("ExampleVandal"), AbuseLog.ids))
+      .all
+      .map(_.filterId) shouldBe
       Vector(Some(FilterRef.Local(AbuseFilterId(12))))
     number.assertExhausted()
     val wrong = ids("""{"id":6,"filter_id":"global-x"}""")
     val failure = the[DecodeError] thrownBy wiki(wrong)
-      .pager(AbuseLog.byUser("ExampleVandal", AbuseLog.ids))
+      .pager(AbuseLog.byUser(UserName("ExampleVandal"), AbuseLog.ids))
       .all
     failure.getMessage should include("filterId")
     wrong.assertExhausted()
@@ -630,6 +639,24 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       .foreach(text => FilterRef.of(text) shouldBe None)
   }
 
+  "AbuseLog" should "read its user as an account, an address or an imported author" in {
+    def users(names: String*) =
+      AbuseLog(AbuseLog.user)
+        .decodeBatch(
+          response(
+            s"""{"query":{"abuselog":[${names.map(n => s"""{"user":"$n"}""").mkString(",")}]}}"""
+          )
+        )
+        .map(_.user)
+        .toVector
+    users("Example_Vandal", "192.0.2.5", "2001:db8::5", "imported>Example") shouldBe Vector(
+      UserTarget.Name(UserName("Example Vandal")),
+      UserTarget.Ip("192.0.2.5"),
+      UserTarget.Ip("2001:db8::5"),
+      UserTarget.Interwiki("imported>Example")
+    )
+  }
+
   "AbuseLog" should "read details as an object, an empty array as an empty object" in {
     val backend = ScriptedBackend.sync(
       abuselog("aflprop" -> "details|ids", "afllimit" -> "max")(
@@ -637,7 +664,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       )
     )
     val rows = wiki(backend)
-      .pager(AbuseLog.byUser("ExampleVandal", AbuseLog.ids ++ AbuseLog.details))
+      .pager(AbuseLog.byUser(UserName("ExampleVandal"), AbuseLog.ids ++ AbuseLog.details))
       .all
     rows.head.details.obj.keySet shouldBe Set("action", "user_name")
     rows(1).details shouldBe ujson.Obj()
@@ -651,7 +678,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       )
     )
     val failure = the[DecodeError] thrownBy wiki(backend)
-      .pager(AbuseLog.byUser("ExampleVandal", AbuseLog.details))
+      .pager(AbuseLog.byUser(UserName("ExampleVandal"), AbuseLog.details))
       .all
     failure.getMessage should include("details")
     backend.assertExhausted()
@@ -664,7 +691,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         "afllimit" -> "max"
       )(Reply.fixture("/wikimedia", "abuselog-rel143"))
     )
-    val rows = wiki(backend).pager(AbuseLog.byUser("ExampleVandal")).all
+    val rows = wiki(backend).pager(AbuseLog.byUser(UserName("ExampleVandal"))).all
     rows.map(r => (r.revid, r.filterId)) shouldBe Vector(
       (None, None),
       (Some(RevisionId(31)), Some(FilterRef.Local(AbuseFilterId(12))))
@@ -677,7 +704,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     )
     val failure =
       the[DecodeError] thrownBy wiki(bad)
-        .pager(AbuseLog.byUser("ExampleVandal", AbuseLog.revid))
+        .pager(AbuseLog.byUser(UserName("ExampleVandal"), AbuseLog.revid))
         .all
     failure.getMessage should include("revid")
     bad.assertExhausted()
@@ -690,7 +717,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       )
     )
     the[ModuleUnavailable] thrownBy wiki(backend)
-      .pager(AbuseLog.byUser("ExampleVandal", AbuseLog.ids))
+      .pager(AbuseLog.byUser(UserName("ExampleVandal"), AbuseLog.ids))
       .all shouldBe ModuleUnavailable("query+abuselog")
     backend.assertExhausted()
   }
@@ -726,6 +753,13 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     )
     sites.last.url shouldBe "https://zz.example.org"
     backend.assertExhausted()
+  }
+
+  "AbuseLog.byUser" should "send an account's name or an address as afluser" in {
+    def user(log: ListModule[?]) = log.params.toMap.get("afluser")
+    user(AbuseLog.byUser(UserTarget.Ip("192.0.2.5"))) shouldBe Some(Single("192.0.2.5"))
+    user(AbuseLog.byUser(UserName("Example_Vandal"), AbuseLog.ids)) shouldBe
+      Some(Single("Example Vandal"))
   }
 
   it should "send its own langprop whatever the params set, and fail on a wiki without SiteMatrix" in {
@@ -788,7 +822,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     check(
       "query+globaluserinfo",
       GlobalUserInfo
-        .byName("ExampleUser", everyGlobal)
+        .byName(UserName("ExampleUser"), everyGlobal)
         .request
         .params
         .filterNot((name, _) => name == "meta")
@@ -818,7 +852,12 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         Seq(snapshot.info("sitematrix"))
       ) shouldBe empty
     )
-    GlobalUserInfo.byName("ExampleUser", everyGlobal).request.params.toMap.get("guiprop") shouldBe
+    GlobalUserInfo
+      .byName(UserName("ExampleUser"), everyGlobal)
+      .request
+      .params
+      .toMap
+      .get("guiprop") shouldBe
       Some(Multi(Seq("editcount", "groups", "merged", "rights", "unattached")))
   }
 
@@ -879,9 +918,9 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     "AbuseLog.apply(Fields)" -> (() => AbuseLog(AbuseLog.ids).params),
     "AbuseLog.apply(Fields, AbuseLogParams)" ->
       (() => AbuseLog(AbuseLog.ids, AbuseLogParams().title("Example")).params),
-    "AbuseLog.byUser(String)" -> (() => AbuseLog.byUser("ExampleUser").params),
-    "AbuseLog.byUser(String, Fields)" -> (() =>
-      AbuseLog.byUser("ExampleUser", AbuseLog.ids).params
+    "AbuseLog.byUser(Serializable)" -> (() => AbuseLog.byUser(UserName("ExampleUser")).params),
+    "AbuseLog.byUser(Serializable, Fields)" -> (() =>
+      AbuseLog.byUser(UserName("ExampleUser"), AbuseLog.ids).params
     ),
     "Extracts.apply()" -> (() => Extracts().params),
     "Extracts.apply(ExtractsParams)" -> (() => Extracts(ExtractsParams().intro()).params),

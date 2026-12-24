@@ -7,6 +7,7 @@ import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The applier under a stop: a unit of writes started runs to its end, with the follow-ups that
   * cover what the bot itself just did; no other unit starts.
@@ -19,6 +20,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
   private val matcher = Matcher(Seq(Street))
   private val texts = Texts.Default
   private val Name = "ExampleVandal"
+  private val Account = UserName(Name)
 
   private def kinds(fake: FakeSite) =
     fake.writes.map(_.getClass.getSimpleName.takeWhile(_ != '('))
@@ -46,10 +48,10 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
       extends SiteWriter:
     private def mark(method: String): Unit = if method == at then stop.requestStop()
     def site: Site = inner.site
-    def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
+    def block(n: UserName, h: Boolean, rb: Boolean, r: String): Outcome =
       mark("block")
       inner.block(n, h, rb, r)
-    def blockEntry(n: String): Option[LogId] = inner.blockEntry(n)
+    def blockEntry(n: UserName): Option[LogId] = inner.blockEntry(n)
     def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
       mark("suppress")
       inner.suppress(s, r)
@@ -61,7 +63,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     val scene = Scene()
     val stop = StopSignal()
     stop.requestStop()
-    val out = Applier.site(Vector(scene.fake.writer), Name, scene.plan, matcher, texts, stop)
+    val out = Applier.site(Vector(scene.fake.writer), Account, scene.plan, matcher, texts, stop)
     out.stop shouldBe Some(Outcome.NotSent)
     out.entry shouldBe None
     out.clean.map(_.outcome) shouldBe Vector(Outcome.NotSent)
@@ -73,7 +75,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     val scene = Scene(hideEntry = true)
     val stop = StopSignal()
     val writer = StoppingAt(scene.fake.writer, stop, "block")
-    val out = Applier.site(Vector(writer), Name, scene.plan, matcher, texts, stop)
+    val out = Applier.site(Vector(writer), Account, scene.plan, matcher, texts, stop)
     out.stop shouldBe Some(Outcome.Done)
     out.entry shouldBe Some(Outcome.Done)
     out.clean.map(_.outcome) shouldBe Vector(Outcome.NotSent)
@@ -85,7 +87,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     val scene = Scene()
     val stop = StopSignal()
     stop.requestStop()
-    val out = Applier.site(Vector(scene.fake.writer), Name, scene.plan, matcher, texts, stop)
+    val out = Applier.site(Vector(scene.fake.writer), Account, scene.plan, matcher, texts, stop)
     out.handOffs shouldBe empty
     out.items.map(i => i.item.id -> i.outcome) shouldBe
       Vector(scene.rev1 -> Outcome.NotSent, scene.rev2 -> Outcome.NotSent)
@@ -132,7 +134,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     val scene = UndoScene()
     val stop = StopSignal()
     val writer = StoppingAt(scene.fake.writer, stop, "clean")
-    val out = Applier.site(Vector(writer), Name, scene.plan, matcher, texts, stop)
+    val out = Applier.site(Vector(writer), Account, scene.plan, matcher, texts, stop)
     out.clean.map(_.outcome) shouldBe Vector(Outcome.Done, Outcome.NotSent)
     scene.saved should have size 2
   }
@@ -141,7 +143,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     val scene = UndoScene()
     val stop = StopSignal()
     val writer = StoppingAt(scene.fake.writer, stop, "clean")
-    val out = Applier.site(Vector(writer), Name, scene.plan, matcher, texts, stop)
+    val out = Applier.site(Vector(writer), Account, scene.plan, matcher, texts, stop)
     val carrying = scene.saved.head
     out.intermediate.map(i => i.item.id -> i.outcome) shouldBe Vector(carrying -> Outcome.Done)
     out.items.map(_.outcome).distinct shouldBe Vector(Outcome.NotSent)
@@ -153,7 +155,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     val scene = Scene()
     val stop = StopSignal()
     stop.requestStop()
-    val out = Applier.site(Vector(scene.fake.writer), Name, scene.plan, matcher, texts, stop)
+    val out = Applier.site(Vector(scene.fake.writer), Account, scene.plan, matcher, texts, stop)
     Report.state(scene.plan, Some(out), None) shouldBe Report.NotApplied
   }
 
@@ -170,13 +172,13 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     // The summaries' step fails as the stop is requested; the text step is then not sent.
     val failing = new SiteWriter:
       def site: Site = scene.fake.writer.site
-      def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
-      def blockEntry(n: String): Option[LogId] = None
+      def block(n: UserName, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
+      def blockEntry(n: UserName): Option[LogId] = None
       def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
         stop.requestStop()
         throw IllegalStateException("summaries' step")
       def clean(e: CleanEdit, s: String, m: Matcher): CleanResult = CleanResult(Outcome.Done)
-    val out = Applier.site(Vector(failing), Name, plan, matcher, texts, stop)
+    val out = Applier.site(Vector(failing), Account, plan, matcher, texts, stop)
     out.items.map(_.outcome) shouldBe Vector(Outcome.NotSent)
     out.notSent shouldBe true
     Report.state(plan, Some(out), None) shouldBe Report.NotApplied
@@ -197,8 +199,8 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     // step is then not sent.
     val refusing = new SiteWriter:
       def site: Site = scene.fake.writer.site
-      def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
-      def blockEntry(n: String): Option[LogId] = None
+      def block(n: UserName, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
+      def blockEntry(n: UserName): Option[LogId] = None
       def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
         stop.requestStop()
         s.ids.map(id =>
@@ -208,7 +210,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
           )
         )
       def clean(e: CleanEdit, s: String, m: Matcher): CleanResult = CleanResult(Outcome.Done)
-    val out = Applier.site(Vector(refusing), Name, plan, matcher, texts, stop)
+    val out = Applier.site(Vector(refusing), Account, plan, matcher, texts, stop)
     out.items.map(_.outcome) shouldBe Vector(Outcome.Refused(WikiSiteWriter.SameTimestamp))
     out.handOffs.map(_.reason) shouldBe Vector(HandOffReason.SameTimestamp)
   }

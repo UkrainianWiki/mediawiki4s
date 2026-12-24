@@ -11,6 +11,7 @@ import com.monovore.decline.{Command, Opts}
 import sttp.model.Uri
 import ua.org.wikimedia.mediawiki4s.bots.{Site, Sites}
 import ua.org.wikimedia.mediawiki4s.cli.{HelpLayout, Suggest, UsageError}
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** What the operator asked for on the command line. Its text shows no value the operator gave (the
   * account name among them), only the shape of the run.
@@ -30,7 +31,7 @@ import ua.org.wikimedia.mediawiki4s.cli.{HelpLayout, Suggest, UsageError}
   *   ids of wikis searched and reported but left to their own oversighters
   */
 final case class Options(
-    account: String,
+    account: UserName,
     level: NameLevel,
     sites: Vector[Site],
     global: Boolean,
@@ -260,7 +261,7 @@ object Options:
       lockReason <- text(LockReason, Texts.Default.lockReason)
       blockReason <- text(BlockReason, Texts.Default.blockReason)
     yield Options(
-      account.trim,
+      UserName(account.trim),
       level,
       sites,
       has(Global),
