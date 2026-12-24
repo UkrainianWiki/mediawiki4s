@@ -185,6 +185,8 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers:
     namespace("idType") shouldBe ujson.Null
     paramOf(samples, "pageid")("idType").str shouldBe "PageId"
     paramOf(samples, "pageid")("kind").str shouldBe "integer"
+    paramOf(samples, "user")("userTypes").arr.map(_.str).toVector shouldBe Vector("name", "ip")
+    paramOf(samples, "pageid")("userTypes").arr shouldBe empty
     val edit = moduleOf(docs(g), "sampleedit")
     val arguments = edit("parameters").arr.filter(_("role").str == "argument")
     arguments.map(a => a("setter").str -> a("argumentPosition").num.toInt).toVector shouldBe

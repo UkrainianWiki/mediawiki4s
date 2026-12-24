@@ -54,6 +54,53 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     out should not include "mediawiki4s.id."
   }
 
+  private def userParam(subtypes: String*) =
+    param(1, "user", "user").copy(subtypes = subtypes.toVector)
+
+  "A user parameter" should "take the actor whole when its subtypes allow the four actor forms" in {
+    val out = render(listModule("x", userParam("name", "ip", "temp", "interwiki")))
+    flat(out.source) should include(
+      "def user(value: UserName | UserTarget.Actor): XParams = withParam(\"xxuser\", " +
+        "ParamValue.Single(UserTarget.wire(value)))"
+    )
+    out.source should include("import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}")
+    out.example should include(".user(UserName(\"x\"))")
+  }
+
+  it should "take a bare name beside the cases its subtypes allow" in {
+    flat(render(listModule("x", userParam("name", "id"))).source) should include(
+      "def user(value: UserName | UserTarget.Name | UserTarget.Id): XParams"
+    )
+  }
+
+  it should "take the whole target when its subtypes allow all six forms" in {
+    val all = userParam("name", "ip", "temp", "cidr", "interwiki", "id")
+    flat(render(listModule("x", all)).source) should include(
+      "def user(value: UserName | UserTarget): XParams"
+    )
+  }
+
+  it should "take varargs of its union when it is multi-valued" in {
+    val users = param(1, "users", "user")
+      .copy(subtypes = Vector("name", "ip", "temp", "cidr"), multi = true)
+    val out = flat(render(listModule("x", users)).source)
+    out should include(
+      "@varargs def users(values: (UserName | UserTarget.Name | UserTarget.Ip | UserTarget.Temp | " +
+        "UserTarget.Range)*): XParams"
+    )
+    out should include("ParamValue.Multi(values.map(UserTarget.wire))")
+  }
+
+  it should "import only the target for subtypes without a name, and stay a String without any" in {
+    val ip = render(listModule("x", userParam("ip", "cidr")))
+    flat(ip.source) should include("def user(value: UserTarget.Ip | UserTarget.Range): XParams")
+    ip.source should include("import ua.org.wikimedia.mediawiki4s.user.UserTarget\n")
+    ip.example should include(".user(UserTarget.Ip(\"192.0.2.1\"))")
+    val plain = render(listModule("x", param(1, "user", "user"))).source
+    plain should include("def user(value: String): XParams")
+    plain should not include "mediawiki4s.user."
+  }
+
   /** The classes of the golden set's generated modules, by path, as the generator gives them. */
   private val classes =
     Generator.classNames(
@@ -259,7 +306,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
       "def limit(n: Int): SamplesParams",
       "def limitMax(): SamplesParams",
       "def start(value: Instant): SamplesParams",
-      "def user(values: String*): SamplesParams",
+      "def user(values: (UserName | UserTarget.Name | UserTarget.Ip)*): SamplesParams",
       "def param(wireName: String, value: ParamValue): SamplesParams",
       "def toParams: Vector[(String, ParamValue)]",
       "def toGeneratorParams: Vector[(String, ParamValue)]",
@@ -345,7 +392,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
       "@varargs def namespace(values: Namespace*)",
       "@varargs def `type`(values: SamplesParams.Type*)",
       "@varargs def tags(values: (String | SamplesParams.Tags)*)",
-      "@varargs def user(values: String*)",
+      "@varargs def user(values: (UserName | UserTarget.Name | UserTarget.Ip)*)",
       "@varargs def show(values: SamplesParams.Show*)",
       "import scala.annotation.varargs"
     ).foreach(s => text should include(s))

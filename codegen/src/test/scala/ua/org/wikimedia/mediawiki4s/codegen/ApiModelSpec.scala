@@ -19,6 +19,19 @@ class ApiModelSpec extends AnyFlatSpec with Matchers:
     model("query+samples").parameters.flatMap(_.idKind) shouldBe empty
   }
 
+  "A user parameter" should "carry the forms its subtypes name, and the others none" in {
+    val samples = model("query+samples")
+    samples.parameters.find(_.name == "user").map(_.userForms) shouldBe
+      Some(Vector(UserForm.Name, UserForm.Ip))
+    samples.parameters.filter(_.name != "user").flatMap(_.userForms) shouldBe empty
+  }
+
+  it should "refuse a subtype the generator does not know, naming the module and the parameter" in {
+    val robot = param(1, "user", "user").copy(subtypes = Vector("name", "robot"))
+    val e = intercept[GenerationError](ApiModel.module(listModule("x", robot), open))
+    e.getMessage should (include("query+x") and include("\"user\"") and include("\"robot\""))
+  }
+
   private def p(m: ApiModule, name: String): ApiParam =
     m.allParameters.find(_.name == name).getOrElse(fail(s"no parameter $name"))
 
