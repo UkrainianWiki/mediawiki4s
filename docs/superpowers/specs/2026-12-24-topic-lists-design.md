@@ -411,6 +411,35 @@ nested	Категорія:Птахи	Категорія:Біологія	birds a
 What they cannot see: an article that sits in one wrong subject and no other, and a wrong link inside one
 subject. The metrics below and a person's look are for that.
 
+### More of the same kind
+
+Six further checks of the tree against itself were measured; those that tell a good set of links from a bad one
+are kept.
+
+| Check | Every link | Not stopped, not locked | Followed only | Use |
+|---|---|---|---|---|
+| 3. **No loops:** no category lies below itself | 343 categories in 86 loops, the largest 91 | 115 in 49, the largest 4 | 21 in 10, the largest 3 | must be 0 over followed links |
+| 4. **No subject inside another,** unless `nested` (131 ordered pairs) | 25 | 0 | 0 | must be 0 over followed links |
+| 5. **Every article has a subject:** it is under a main subject below the root | 97.9% | 94.2% | 58.0% | up; `gaps` ranks by it |
+| 6. **Short ways:** steps from a subject to its categories, median and most | 10, 22 | 9, 17 | 4, 7 | no target; the longest ways are looked at first |
+| 7. **A category of people leads to people** (300 at random; share of something else) | 4.6% | 3.7% | 2.9% | finds wrong data, see below |
+
+- **3 and 4 are rules without exceptions**, so `test` refuses a follow entry that adds a loop or puts one subject
+  inside another. The entry names the loop.
+- **5 completes the reach from the root**: 1.1% of the articles are certain from "Статті", but 58.0% from some main
+  subject, so the missing part is mostly the few links between the root and the subjects.
+- **6 is a sign, not a fault**: the way from physics to military ranks has 13 steps. `leaks` and `overlaps` put the longest ways first.
+- **7 hardly differs between the sets of links**, so it does not judge rules. Where it is high something is
+  described wrongly: Wikidata says that "Винаходи США" (inventions) contains people. For living things it is 14% everywhere,
+  because breeds are no taxa to Wikidata. The outliers are printed as a list for whoever wants to mend them.
+
+**Left out:** an article both in a category and in its direct subcategory (5.9% of all memberships). It
+is a question of the wiki's habits and says nothing of the links; the count can go into the report.
+
+**Not measured yet: a calm list.** Between two monthly dumps a topic's certain part should change by about as much
+as the wiki itself did; a jump points at one edit that moved a branch. The nine monthly runs at hand allow
+it, once the tool reads them.
+
 ### The other metrics
 
 | Metric | What it is | Better |
@@ -436,7 +465,8 @@ links (what is certain) and over all but stopped ones (what is possible).
 
 | Result | Verdict proposed |
 |---|---|
-| a follow entry: certain reach rises, no undeclared pair goes above its ceiling, `right` does not fall | accept |
+| a follow entry that adds a loop, or puts a subject inside another that is not `nested` | refuse |
+| a follow entry: certain reach (from the root or from a main subject) rises, no undeclared pair goes above its ceiling, `right` does not fall | accept |
 | a stop or a lock: possible overlap falls, and possible reach loses less than a tenth of what overlap loses | accept |
 | either makes its own metric worse, or `score` falls with a 90% interval below 0 | reject |
 | nothing changes | leave out: a rule that does nothing is only something to maintain |
