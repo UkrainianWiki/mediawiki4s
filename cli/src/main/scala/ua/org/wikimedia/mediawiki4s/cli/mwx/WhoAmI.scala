@@ -27,9 +27,9 @@ private[mediawiki4s] object WhoAmI:
     yield s"$action: $group ${limit.hits}/${limit.seconds}s"
     val high = info.multiValueLimit == UserInfo.HighMultiValueLimit
     Vector(
-      field("name", Vector(info.name)),
+      field("name", Vector(info.user.wire)),
       field("id", Vector(info.id.fold(NoneText)(_.value.toString))),
-      field("anonymous", Vector(if info.anonymous then Yes else No)),
+      field("anonymous", Vector(if info.user.account.isEmpty then Yes else No)),
       listed("groups", info.groups, width),
       listed("rights", info.rights, width),
       field("rate limits", if limits.isEmpty then Vector(NoneText) else limits),

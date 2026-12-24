@@ -17,7 +17,7 @@ object Migration:
   def login(): Unit =
     val wiki = Wiki("commons.wikimedia.org")
     val me = wiki.session.login(Credentials.fromEnv.get)
-    println(s"Logged in as ${me.name}")
+    println(s"Logged in as ${me.user.wire}")
 
   def generatorWithProps(): Unit =
     val rows = wiki.query
@@ -66,13 +66,15 @@ object Migration:
     println(wiki.pages.upload("Example.png", bytes, "Description", "Comment", options))
 
   def users(): Unit =
-    println(wiki.pager(Users.byNames(Seq("ExampleUser", "ExampleBot"))).all)
-    println(wiki.pager(UserContribs.byUser("ExampleUser")).take(50))
+    import ua.org.wikimedia.mediawiki4s.user.UserName
+    println(wiki.pager(Users.byNames(Seq(UserName("ExampleUser"), UserName("ExampleBot")))).all)
+    println(wiki.pager(UserContribs.byUser(UserName("ExampleUser"))).take(50))
     println(wiki.pager(AllUsers()).take(50))
 
   def globalUserInfo(): Unit =
+    import ua.org.wikimedia.mediawiki4s.user.UserName
     import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
-    println(wiki.call(GlobalUserInfo.byName("ExampleUser")))
+    println(wiki.call(GlobalUserInfo.byName(UserName("ExampleUser"))))
 
   def subcategories(): Unit =
     val params = CategoryMembersParams()

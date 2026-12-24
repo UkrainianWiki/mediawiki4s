@@ -7,6 +7,7 @@ import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class FakeSiteSpec extends AnyFlatSpec with Matchers:
 
@@ -14,6 +15,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
   private val t0 = Instant.parse("2026-01-01T00:00:00Z")
   private def t(n: Long): Instant = t0.plusSeconds(n)
   private val Vandal = "ExampleVandal"
+  private val Account = UserName(Vandal)
   private val Street = "1 Example Street"
   private val matcher = Matcher(Seq(Street))
 
@@ -27,8 +29,8 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     revs.map(r => (r.revId, r.current)) shouldBe Vector((rev1, false), (rev2, true))
     revs(1).parentId shouldBe Some(rev1)
     revs(0).parentId shouldBe None
-    fake.reader().contributions(Vandal).map(_.revId) shouldBe Vector(rev2)
-    fake.reader().account(Vandal).map(_.editCount) shouldBe Some(1L)
+    fake.reader().contributions(Account).map(_.revId) shouldBe Vector(rev2)
+    fake.reader().account(Account).map(_.editCount) shouldBe Some(1L)
   }
 
   it should "append to the recent changes, oldest first" in {
@@ -52,10 +54,10 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
   it should "mask the user of a revision hidden by a block in the window" in {
     val fake = FakeSite(site)
     fake.edit("Page", Vandal, "a", "x", t(1))
-    fake.writer.block(Vandal, hideName = true, reblock = false, "Abuse")
+    fake.writer.block(Account, hideName = true, reblock = false, "Abuse")
     // The edit's user is masked; the block's own log entry, by the operator, follows it.
     Forwarding.rows(fake.reader(anonymous = true), t(0)).map(c => (c.kind, c.user)) shouldBe
-      Vector(("new", None), ("log", Some("ExampleAdmin")))
+      Vector(("new", None), ("log", Some(UserTarget.Name(UserName("ExampleAdmin")))))
   }
 
   it should "drop a deleted page's edit rows from the window and keep the delete log" in {
@@ -124,8 +126,8 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val fake = FakeSite(site)
     fake.edit("Page", Vandal, Street, "x", t(1))
     fake.delete("Page", "ExampleAdmin", "spam", t(2))
-    fake.reader().contributions(Vandal) shouldBe Vector.empty
-    val del = fake.reader().deletedContributions(Vandal)
+    fake.reader().contributions(Account) shouldBe Vector.empty
+    val del = fake.reader().deletedContributions(Account)
     del.map(_.content) shouldBe Vector(Some(Street))
     fake.reader().deletedOf(Namespace.Main, "Page") shouldBe del
     fake.reader().logsAbout("Page").map(l => (l.logType, l.action)) shouldBe
@@ -178,12 +180,12 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
   "FakeSite.block" should "refuse to hide the name over 1000 edits and block without hiding" in {
     val fake = FakeSite(site)
     fake.register(Vandal, 1500)
-    fake.writer.block(Vandal, hideName = true, reblock = false, "Abuse") shouldBe Outcome.Refused(
+    fake.writer.block(Account, hideName = true, reblock = false, "Abuse") shouldBe Outcome.Refused(
       "ipb_hide_invalid"
     )
-    fake.reader().account(Vandal).map(_.blocked) shouldBe Some(false)
-    fake.writer.block(Vandal, hideName = false, reblock = false, "Abuse") shouldBe Outcome.Done
-    fake.reader().account(Vandal).map(_.blocked) shouldBe Some(true)
+    fake.reader().account(Account).map(_.blocked) shouldBe Some(false)
+    fake.writer.block(Account, hideName = false, reblock = false, "Abuse") shouldBe Outcome.Done
+    fake.reader().account(Account).map(_.blocked) shouldBe Some(true)
     fake.writes shouldBe Vector(
       FakeWrite.Blocked(Vandal, true, false, "Abuse"),
       FakeWrite.Blocked(Vandal, false, false, "Abuse")
@@ -194,17 +196,17 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val fake = FakeSite(site)
     fake.register(Vandal, 3)
     fake.blockedBefore(Vandal, stops = false)
-    fake.reader().account(Vandal).map(a => (a.blocked, a.stopped)) shouldBe Some((true, false))
-    fake.writer.block(Vandal, hideName = false, reblock = false, "Abuse") shouldBe
+    fake.reader().account(Account).map(a => (a.blocked, a.stopped)) shouldBe Some((true, false))
+    fake.writer.block(Account, hideName = false, reblock = false, "Abuse") shouldBe
       Outcome.Refused("alreadyblocked")
-    fake.writer.block(Vandal, hideName = false, reblock = true, "Abuse") shouldBe Outcome.Done
-    fake.reader().account(Vandal).map(a => (a.blocked, a.stopped)) shouldBe Some((true, true))
+    fake.writer.block(Account, hideName = false, reblock = true, "Abuse") shouldBe Outcome.Done
+    fake.reader().account(Account).map(a => (a.blocked, a.stopped)) shouldBe Some((true, true))
   }
 
   it should "hide the name from the edits of a small account" in {
     val fake = FakeSite(site)
     val rev1 = fake.edit("Page", Vandal, "a", "x", t(1))
-    fake.writer.block(Vandal, hideName = true, reblock = false, "Abuse") shouldBe Outcome.Done
+    fake.writer.block(Account, hideName = true, reblock = false, "Abuse") shouldBe Outcome.Done
     fake.reader(anonymous = true).revisions(Seq(rev1)).head.user shouldBe None
   }
 
@@ -282,7 +284,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val fake = FakeSite(site)
     fake.grant("suppressrevision", "deletedtext")
     fake.reader().operator.rights should contain allOf ("suppressrevision", "deletedtext")
-    fake.reader(anonymous = true).operator.anonymous shouldBe true
+    fake.reader(anonymous = true).operator.user.account shouldBe None
     fake.reader().oversighters shouldBe 1
     fake.oversighters(3)
     fake.reader().oversighters shouldBe 3
@@ -291,12 +293,12 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
   "FakeCentral" should "refuse a hide over 1000 edits and record the calls" in {
     val central = FakeCentral()
     central.register("ExampleVandal", editCount = 1200, attached = Vector(site))
-    central.lock("ExampleVandal", hide = true, "Cross-wiki abuse") shouldBe
+    central.lock(UserName("ExampleVandal"), hide = true, "Cross-wiki abuse") shouldBe
       Outcome.Refused("centralauth-admin-too-many-edits")
-    central.account("ExampleVandal").map(_.locked) shouldBe Some(false)
-    central.lock("ExampleVandal", hide = false, "Cross-wiki abuse") shouldBe Outcome.Done
-    central.account("ExampleVandal").map(_.locked) shouldBe Some(true)
-    central.account("Nobody") shouldBe None
+    central.account(UserName("ExampleVandal")).map(_.locked) shouldBe Some(false)
+    central.lock(UserName("ExampleVandal"), hide = false, "Cross-wiki abuse") shouldBe Outcome.Done
+    central.account(UserName("ExampleVandal")).map(_.locked) shouldBe Some(true)
+    central.account(UserName("Nobody")) shouldBe None
     central.locks shouldBe Vector(
       FakeLock("ExampleVandal", true, "Cross-wiki abuse"),
       FakeLock("ExampleVandal", false, "Cross-wiki abuse")

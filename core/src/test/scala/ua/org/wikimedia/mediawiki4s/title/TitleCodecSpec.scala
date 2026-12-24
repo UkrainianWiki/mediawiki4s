@@ -236,12 +236,6 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
     Namespace.CanonicalNames.keySet shouldBe ((-2 to 15).map(Namespace(_)).toSet - Namespace.Main)
   }
 
-  "UserName.same" should "read an underscore as a space and fold nothing else" in {
-    UserName.same("Example_User", "Example User") shouldBe true
-    UserName.same("ExampleUser", "exampleUser") shouldBe false
-    UserName.canonical("Example_User_2") shouldBe "Example User 2"
-  }
-
   "TitleCodec" should "be buildable from namespaces alone" in {
     TitleCodec(
       Vector(

@@ -5,6 +5,7 @@ import scala.collection.immutable.SortedMap
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.session.{Credentials, RateLimit, UserInfo}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
 
 /** Scripted logins for offline tests: the steps of a bot-password login, a csrf token, and a test
@@ -39,8 +40,7 @@ object TestSession:
   /** The logged-in user: an administrator with `apihighlimits`. */
   val user: UserInfo = UserInfo(
     id = Some(UserId(1)),
-    name = "ExampleAdmin",
-    anonymous = false,
+    user = UserTarget.Name(UserName("ExampleAdmin")),
     groups = Set("*", "user", "sysop"),
     rights = Set("read", "edit", "upload", "writeapi", "apihighlimits"),
     rateLimits = Map("edit" -> Map("user" -> RateLimit(EditHits, EditSeconds)))
@@ -50,7 +50,7 @@ object TestSession:
   def userInfoJson(user: UserInfo = user): String =
     val info = ujson.Obj(
       "id" -> ujson.Num(user.id.fold(0L)(_.value).toDouble),
-      "name" -> user.name,
+      "name" -> user.user.wire,
       "groups" -> ujson.Arr.from(user.groups.toSeq.sorted.map(ujson.Str(_))),
       "rights" -> ujson.Arr.from(user.rights.toSeq.sorted.map(ujson.Str(_))),
       "ratelimits" -> ujson.Obj.from(SortedMap.from(user.rateLimits).map { (action, groups) =>
@@ -59,7 +59,10 @@ object TestSession:
         })
       })
     )
-    if user.anonymous then info("anon") = true
+    user.user match
+      case UserTarget.Temp(_)                         => info("temp") = true
+      case UserTarget.Ip(_) | UserTarget.Interwiki(_) => info("anon") = true
+      case UserTarget.Name(_)                         => ()
     ujson.write(ujson.Obj("batchcomplete" -> true, "query" -> ujson.Obj("userinfo" -> info)))
 
   /** The three requests of a bot-password login with `credentials`: the login token (which sets
@@ -74,7 +77,7 @@ object TestSession:
       "login" -> ujson.Obj(
         "result" -> "Success",
         "lguserid" -> ujson.Num(user.id.fold(0L)(_.value).toDouble),
-        "lgusername" -> user.name
+        "lgusername" -> user.user.wire
       )
     )
     Seq(

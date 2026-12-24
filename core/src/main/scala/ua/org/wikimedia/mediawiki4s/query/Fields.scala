@@ -210,6 +210,16 @@ object Fields:
   ): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
     single(label, gate, obj => reading(s"field $label")(read(obj)), Vector.empty, None)
 
+  /** A field read by `read` from the whole object that names the keys it reads, so a slice reads it
+    * when one of them is present and not null ([[decodeSlice]]); `read` names the field and the key
+    * in its own failures. Its value has no kind ([[ValueKind]]), so the response checks see no
+    * single key of it.
+    */
+  private[mediawiki4s] def keyed[T](label: String & Singleton, gate: Gate, keys: Vector[String])(
+      read: ujson.Obj => T
+  ): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
+    single(label, gate, read, keys, None)
+
   /** The definition of a field of one kind: how a value of `A` read from a key becomes a cell of
     * `T`.
     *

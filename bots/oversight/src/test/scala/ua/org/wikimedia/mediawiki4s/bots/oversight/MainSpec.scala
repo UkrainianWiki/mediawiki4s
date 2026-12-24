@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The console's edge: whatever leaves the run is printed masked, never by the JVM's handler. */
 class MainSpec extends AnyFlatSpec with Matchers:
@@ -40,6 +41,6 @@ class MainSpec extends AnyFlatSpec with Matchers:
   it should "give the options and print nothing when they are well formed" in {
     val lines = mutable.Buffer.empty[String]
     val args = Vector("--account", "ExampleVandal", "--site", "a=http://localhost:8080/api.php")
-    Main.options(args, lines += _).map(_.account) shouldBe Right("ExampleVandal")
+    Main.options(args, lines += _).map(_.account) shouldBe Right(UserName("ExampleVandal"))
     lines shouldBe empty
   }

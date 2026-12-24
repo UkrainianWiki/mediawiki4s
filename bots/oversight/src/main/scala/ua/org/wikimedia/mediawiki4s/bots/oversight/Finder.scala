@@ -4,6 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** How far the finder reads. The window starts at the account's first action on the wiki; `since`
   * moves it earlier (never later), or starts it on a wiki where the account did not act (a
@@ -191,7 +192,7 @@ object Finder:
     val existing = reader.existing(entries.flatMap(_.pageId))
     entries.map(l => FileUpload(l.logId, l.pageId.filter(existing)))
 
-  private def readSeeds(reader: SiteReader, name: String): Seeds =
+  private def readSeeds(reader: SiteReader, name: UserName): Seeds =
     val contribs = reader.contributions(name)
     val deleted = reader.deletedContributions(name)
     val by = reader.logsBy(name)

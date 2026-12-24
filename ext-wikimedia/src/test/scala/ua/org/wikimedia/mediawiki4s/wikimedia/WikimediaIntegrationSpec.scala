@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikimedia
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.tags.Slow
+import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.{Integration, Wiki}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.wikimedia.generated.GeoSearchParams
@@ -25,7 +26,7 @@ class WikimediaIntegrationSpec extends AnyFlatSpec with Matchers:
   }
 
   "GlobalUserInfo" should "answer a name without a global account with None" taggedAs Integration in {
-    commons.call(GlobalUserInfo.byName("NoSuchUserXyz12345")) shouldBe None
+    commons.call(GlobalUserInfo.byName(UserName("NoSuchUserXyz12345"))) shouldBe None
   }
 
   "Extracts" should "give the extract of the main page" taggedAs Integration in {

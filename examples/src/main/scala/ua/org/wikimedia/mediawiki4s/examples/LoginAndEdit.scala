@@ -13,7 +13,7 @@ object LoginAndEdit:
       case None              => println("Set MEDIAWIKI4S_BOT_USER and MEDIAWIKI4S_BOT_PASSWORD")
       case Some(credentials) =>
         val me = wiki.session.login(credentials)
-        println(s"Logged in as ${me.name}")
+        println(s"Logged in as ${me.user.wire}")
         try println(wiki.pages.edit("Sandbox", "Add a line")(_ + "\nA line."))
         catch case EditError.Conflict(info) => println(s"Edit conflict: $info")
 

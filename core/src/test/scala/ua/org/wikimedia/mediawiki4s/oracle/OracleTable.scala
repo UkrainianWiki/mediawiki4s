@@ -125,7 +125,7 @@ object OracleTable:
     // suppressed (Catalogue.DeletedPartsHidden, DeletedPartsSuppressed).
     Vector(
       unknownParent("query+alldeletedrevisions", rows, RevisionInfo),
-      PresenceNotSeeded("query+alldeletedrevisions", "temp", s"$rows.temp", TemporaryAccount)
+      PresenceNotSeeded("query+alldeletedrevisions", "user", s"$rows.temp", TemporaryAccount)
     ) ++
       slotKeys("query+alldeletedrevisions", rows)
 
@@ -133,7 +133,7 @@ object OracleTable:
     val rows = "query.allrevisions[].revisions[]"
     Vector(
       unknownParent("query+allrevisions", rows, RevisionInfo),
-      PresenceNotSeeded("query+allrevisions", "temp", s"$rows.temp", TemporaryAccount)
+      PresenceNotSeeded("query+allrevisions", "user", s"$rows.temp", TemporaryAccount)
     ) ++ slotKeys("query+allrevisions", rows)
 
   /** The block details and account keys of `users` and `allusers` rows. */
@@ -168,8 +168,9 @@ object OracleTable:
       labels.toVector.map { case (label, key) =>
         OmissionNotSeeded(module, label, s"$rows.$key", state, ImageInfo)
       }
-    def absent(state: String)(labels: String*): Vector[Accepted] =
-      labels.toVector.map(label => PresenceNotSeeded(module, label, s"$rows.$label", state))
+    // The user's flags, which the field `user` reads beside the name.
+    def flagOfUser(state: String)(keys: String*): Vector[Accepted] =
+      keys.toVector.map(key => PresenceNotSeeded(module, "user", s"$rows.$key", state))
     // A hidden old version still sends these four (`getInfo` writes them before it checks what the
     // reader may see), so only a missing file omits them (in 1.47 an old version whose file is
     // missing still sends them while it has a database record, `OldLocalFile::hasDbRecord`); the
@@ -189,8 +190,8 @@ object OracleTable:
         "FormatMetadata::fetchExtendedMetadata, through the GetExtendedMetadata hook"
       )
     } ++ Vector(NoneByValue(module, "uploadwarning", s"$rows.html", ImageInfo)) ++
-      absent("a file uploaded by an IP")("anon") ++
-      absent("a file uploaded by a temporary account (temporary accounts are off)")("temp") ++
+      flagOfUser("a file uploaded by an IP")("anon") ++
+      flagOfUser("a file uploaded by a temporary account (temporary accounts are off)")("temp") ++
       unread(module, NoField)(
         "query.pages[].badfile",
         "query.pages[].imagerepository",
@@ -232,13 +233,13 @@ object OracleTable:
 
   private val logEvents: Vector[Accepted] =
     Vector(
-      PresenceNotSeeded("query+logevents", "temp", "query.logevents[].temp", TemporaryAccount)
+      PresenceNotSeeded("query+logevents", "user", "query.logevents[].temp", TemporaryAccount)
     )
 
   private val recentChanges: Vector[Accepted] =
     PresenceNotSeeded(
       "query+recentchanges",
-      "temp",
+      "user",
       "query.recentchanges[].temp",
       TemporaryAccount
     ) +:
@@ -260,7 +261,7 @@ object OracleTable:
   private val revisions: Vector[Accepted] =
     val rows = "query.pages[].revisions[]"
     Vector(
-      PresenceNotSeeded("query+revisions", "temp", s"$rows.temp", TemporaryAccount),
+      PresenceNotSeeded("query+revisions", "user", s"$rows.temp", TemporaryAccount),
       unknownParent("query+revisions", rows, RevisionInfo)
     ) ++ slotKeys("query+revisions", rows)
 

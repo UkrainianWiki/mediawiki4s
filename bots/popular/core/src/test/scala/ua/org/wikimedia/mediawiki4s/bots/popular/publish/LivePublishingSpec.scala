@@ -196,7 +196,7 @@ class LivePublishingSpec extends AnyFlatSpec with Matchers:
       anonymous = false,
       (TestSession.login() ++ Seq(pageExists(found = true)) ++ logout)*
     )
-    fx.publishing.account shouldBe Some(TestSession.user.name)
+    fx.publishing.account shouldBe Some(TestSession.user.user.wire)
     fx.publishing.close()
     fx.done()
   }

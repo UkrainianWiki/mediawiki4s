@@ -90,7 +90,7 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
     plan.sites.head.stop shouldBe None
     val outcome = scene.apply(plan.sites.head)
     val refused = Some(Outcome.Refused("x"))
-    val lock = LockResult.on(scene.site, plan.global, refused, central.account(Vandal))
+    val lock = LockResult.on(scene.site, plan.global, refused, central.account(Account))
     val check = scene.verify(plan.sites.head, found, lock)
     check.notHidden shouldBe empty
     check.stopExpected shouldBe true
@@ -160,7 +160,7 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
     val plan = scene.plan(found, Some(central))
     plan.global shouldBe Some(Stop.GlobalLock(true))
     val outcome = scene.apply(plan.sites.head)
-    val account = central.account(Vandal)
+    val account = central.account(Account)
     def check(lockOutcome: Outcome) =
       val lock = LockResult.on(scene.site, plan.global, Some(lockOutcome), account)
       scene.verify(plan.sites.head, found, lock)
@@ -192,7 +192,7 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
     scene.fake.blockedBefore(Vandal, stops = false)
     val outcome = scene.apply(sp)
     scene.fake.globalHide(Vandal) shouldBe false
-    val account = central.account(Vandal)
+    val account = central.account(Account)
     val lock = LockResult.on(scene.site, plan.global, Some(Outcome.Done), account)
     val check = scene.verify(sp, found, lock)
     ids(check.notHidden, Kind.Revision) should contain allOf (scene.otherVandal, scene.titled)
@@ -216,7 +216,7 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
     outcome.stop shouldBe Some(Outcome.Done)
     scene.fake.writes.collect { case FakeWrite.Blocked(_, _, reblock, _) => reblock } shouldBe
       Vector(true)
-    val lock = LockResult.on(scene.site, plan.global, Some(Outcome.Done), central.account(Vandal))
+    val lock = LockResult.on(scene.site, plan.global, Some(Outcome.Done), central.account(Account))
     val check = scene.verify(sp, found, lock)
     ids(check.notHidden, Kind.Revision) should contain(scene.titled)
     check.accountStopped shouldBe true

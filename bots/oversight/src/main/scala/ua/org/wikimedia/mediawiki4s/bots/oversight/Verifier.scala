@@ -4,7 +4,8 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, UserName}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The planned global lock as it bears on one wiki: `covers`, the global account is attached there;
   * `hide`, the lock was planned with the name hidden; `done`, its outcome was `Done`.
@@ -83,7 +84,7 @@ object Verifier:
   def verify(
       operator: SiteReader,
       anonymous: SiteReader,
-      name: String,
+      name: UserName,
       plan: SitePlan,
       findings: SiteFindings,
       sensitive: Sensitive,
@@ -94,18 +95,20 @@ object Verifier:
       if w.isBefore(findings.startedAt) then w else findings.startedAt
     )
     def matched(c: Change): Boolean =
-      meta.matches(c.title) || c.comment.exists(meta.matches) || c.user.exists(meta.matches) ||
+      meta.matches(c.title) || c.comment.exists(meta.matches) || c.user.exists(u =>
+        meta.matches(u.wire)
+      ) ||
         c.logParams.exists(meta.matches)
     val items = planned(plan, findings, lock)
     val archiveTitles =
       items.map(_.ref).filter(_.kind == Kind.Archive).flatMap(_.target).toSet
     val logIds = items.map(_.ref).flatMap(Kind.refine(Kind.Logging, _)).map(_.id).toSet
     def recent(at: Instant) = !at.isBefore(findings.startedAt)
-    def mine(c: Change) = c.user.exists(UserName.same(_, name))
+    def mine(c: Change) = c.user.flatMap(_.account).contains(name)
 
     /** One answer of a reader's window folded into what the verification needs of it. */
-    def keep(me: String, anon: Boolean)(acc: Seen, batch: Vector[Change]): Seen =
-      def own(c: Change) = c.user.exists(UserName.same(_, me))
+    def keep(me: Option[UserName], anon: Boolean)(acc: Seen, batch: Vector[Change]): Seen =
+      def own(c: Change) = me.exists(c.user.flatMap(_.account).contains)
       val visible =
         if !anon then Vector.empty
         else
@@ -130,11 +133,11 @@ object Verifier:
         acc.visible ++ visible,
         (acc.acts ++ acts).distinct
       )
-    val me = operator.operator
-    val op = operator.window(since, Seen.Empty)(keep(me.name, anon = false))
-    val anon = anonymous.window(since, Seen.Empty)(keep(me.name, anon = true))
+    val me = operator.operator.user.account
+    val op = operator.window(since, Seen.Empty)(keep(me, anon = false))
+    val anon = anonymous.window(since, Seen.Empty)(keep(me, anon = true))
     val states = hiddenStates(operator, name, items, op.ns, op.logRows)
-    val pages = cleanedPages(operator, me.name, plan, findings, sensitive.textMatcher)
+    val pages = cleanedPages(operator, me, plan, findings, sensitive.textMatcher)
     val account = operator.account(name)
     val contribs = operator.contributions(name)
     val logs = operator.logsBy(name)
@@ -186,7 +189,7 @@ object Verifier:
     */
   private def hiddenStates(
       reader: SiteReader,
-      name: String,
+      name: UserName,
       items: Vector[PlannedItem],
       ns: Map[String, Namespace],
       logRows: Vector[LogRow]
@@ -207,7 +210,7 @@ object Verifier:
 
   private def archiveStates(
       reader: SiteReader,
-      name: String,
+      name: UserName,
       archives: Vector[ItemRef[RevisionId]],
       rowNs: Map[String, Namespace]
   ): Map[ItemKey[?], Hidden] =
@@ -222,7 +225,7 @@ object Verifier:
 
   private def logStates(
       reader: SiteReader,
-      name: String,
+      name: UserName,
       ids: Set[LogId],
       rows: Vector[LogRow]
   ): Map[ItemKey[?], Hidden] =
@@ -243,7 +246,7 @@ object Verifier:
     */
   private def cleanedPages(
       reader: SiteReader,
-      me: String,
+      me: Option[UserName],
       plan: SitePlan,
       findings: SiteFindings,
       text: Matcher
@@ -258,7 +261,7 @@ object Verifier:
         case Some(cur) =>
           val earlier = revs.init.filter(r =>
             !r.timestamp.isBefore(findings.startedAt) &&
-              r.user.exists(UserName.same(_, me)) &&
+              me.exists(r.user.flatMap(_.account).contains) &&
               !FinderItems.done(Part.Text, r.hidden)
           )
           val toRead = earlier :+ cur
