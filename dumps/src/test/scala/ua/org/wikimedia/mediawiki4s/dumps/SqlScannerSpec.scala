@@ -56,11 +56,6 @@ class SqlScannerSpec extends AnyFlatSpec with Matchers:
   private def block(text: String, startsInRows: Boolean): Rows =
     rowsOf(ofBlock(text, startsInRows))
 
-  private def bySqlDump(text: String, table: String): Rows =
-    val kept = Vector.newBuilder[Vector[Option[String]]]
-    SqlDump.rows(input(text), table)(kept.addOne(_): Unit): Unit
-    kept.result()
-
   private def values(texts: String*): Vector[Option[String]] = texts.map(Some(_)).toVector
 
   private def damage(read: => Any): String = intercept[DumpError.Damaged](read).getMessage
@@ -314,47 +309,70 @@ class SqlScannerSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  "SqlScanner and SqlDump" should "give the same rows for SqlDump's fixtures" in {
+  "SqlScanner of a whole dump" should "give every row as Wikimedia's dumps write them" in {
     val five = Vector("rd_from", "rd_namespace", "rd_title", "rd_interwiki", "rd_fragment")
+    val several = create("redirect", five*) + create("category", "a", "b", "c", "d", "e") +
+      """INSERT INTO `category` VALUES (1,'NowCommons',0,0,0);
+        |INSERT INTO `redirect` VALUES (2,0,'A','','');
+        |INSERT INTO `redirects` VALUES (3,0,'B','','');
+        |""".stripMargin
     val fixtures = Vector(
-      "redirect" -> (create("redirect", five*) +
-        """INSERT INTO `redirect` VALUES
-          |(2,0,'Есперанто','',''),
-          |(6077247,0,'Куш\'яр_ібн_Лаббан','','');
-          |/*!40000 ALTER TABLE `redirect` ENABLE KEYS */;
-          |-- Dump completed on 2026-12-02  0:54:31
-          |""".stripMargin),
-      "redirect" -> (create("redirect", five*) +
-        """INSERT INTO `redirect` VALUES (1,-1,'A\\B\"C','',NULL),(2,0,'Part, (one)','de','');
-          |INSERT INTO `redirect` VALUES (3,0,'Line\nbreak\ttab\0end',NULL,'');
-          |""".stripMargin),
-      "page" -> (create("page", "a", "b", "c", "d", "e", "f", "g") +
-        "INSERT INTO `page` VALUES (1,0,'A',0.874117632551,1.5e-7,-2.0E+3,'20261201000000');")
-    ) ++ Vector("redirect", "category").map(
-      _ -> (create("redirect", five*) + create("category", "a", "b", "c", "d", "e") +
-        """INSERT INTO `category` VALUES (1,'NowCommons',0,0,0);
-          |INSERT INTO `redirect` VALUES (2,0,'A','','');
-          |INSERT INTO `redirects` VALUES (3,0,'B','','');
-          |""".stripMargin)
-    ) ++ Vector(
-      "redirect" -> (create("redirect", five*) +
-        """INSERT INTO `notes` VALUES ('INSERT INTO `redirect` VALUES (9,0,7,NULL,NULL);');
-          |INSERT INTO `notes` VALUES ("it\"s INSERT INTO `redirect` VALUES (8,0,'B','','');");
-          |/* INSERT INTO `redirect` VALUES (7,0,'C','',''); */
-          |-- INSERT INTO `redirect` VALUES (6,0,'D','','');
-          |INSERT INTO `redirect` VALUES (2,0,'A','','');
-          |""".stripMargin)
+      (
+        "redirect",
+        create("redirect", five*) +
+          """INSERT INTO `redirect` VALUES
+            |(2,0,'Есперанто','',''),
+            |(6077247,0,'Куш\'яр_ібн_Лаббан','','');
+            |/*!40000 ALTER TABLE `redirect` ENABLE KEYS */;
+            |-- Dump completed on 2026-12-02  0:54:31
+            |""".stripMargin,
+        Vector(
+          values("2", "0", "Есперанто", "", ""),
+          values("6077247", "0", "Куш'яр_ібн_Лаббан", "", "")
+        )
+      ),
+      (
+        "redirect",
+        create("redirect", five*) +
+          """INSERT INTO `redirect` VALUES (1,-1,'A\\B\"C','',NULL),(2,0,'Part, (one)','de','');
+            |INSERT INTO `redirect` VALUES (3,0,'Line\nbreak\ttab\0end',NULL,'');
+            |""".stripMargin,
+        Vector(
+          Vector(Some("1"), Some("-1"), Some("A\\B\"C"), Some(""), None),
+          values("2", "0", "Part, (one)", "de", ""),
+          Vector(Some("3"), Some("0"), Some("Line\nbreak\ttab\u0000end"), None, Some(""))
+        )
+      ),
+      (
+        "page",
+        create("page", "a", "b", "c", "d", "e", "f", "g") +
+          "INSERT INTO `page` VALUES (1,0,'A',0.874117632551,1.5e-7,-2.0E+3,'20261201000000');",
+        Vector(values("1", "0", "A", "0.874117632551", "1.5e-7", "-2.0E+3", "20261201000000"))
+      ),
+      ("redirect", several, Vector(values("2", "0", "A", "", ""))),
+      ("category", several, Vector(values("1", "NowCommons", "0", "0", "0"))),
+      (
+        "redirect",
+        create("redirect", five*) +
+          """INSERT INTO `notes` VALUES ('INSERT INTO `redirect` VALUES (9,0,7,NULL,NULL);');
+            |INSERT INTO `notes` VALUES ("it\"s INSERT INTO `redirect` VALUES (8,0,'B','','');");
+            |/* INSERT INTO `redirect` VALUES (7,0,'C','',''); */
+            |-- INSERT INTO `redirect` VALUES (6,0,'D','','');
+            |INSERT INTO `redirect` VALUES (2,0,'A','','');
+            |""".stripMargin,
+        Vector(values("2", "0", "A", "", ""))
+      )
     )
-    fixtures.foreach { (table, text) =>
-      val (_, scanned) = scan(text, table, SqlScanner.BufferSize)
-      scanned should not be empty
-      scanned shouldBe bySqlDump(text, table)
+    fixtures.foreach { (table, text, expected) =>
+      withClue(s"$text: ") {
+        val (_, scanned) = scan(text, table, SqlScanner.BufferSize)
+        scanned shouldBe expected
+      }
     }
     val none = create("redirect", five*)
-    rows(none) shouldBe bySqlDump(none, "redirect")
+    rows(none) shouldBe empty
     Seq("(1,0,'Unclosed", "(x,0,'A','','');", "(1,0,'A' 'B');").foreach { text =>
-      a[DumpError.Damaged] should be thrownBy rows(none + Insert + text)
-      a[DumpError.Damaged] should be thrownBy bySqlDump(none + Insert + text, "redirect")
+      damage(rows(none + Insert + text)) should startWith("damaged dump: redirect table: ")
     }
   }
 
@@ -370,7 +388,6 @@ class SqlScannerSpec extends AnyFlatSpec with Matchers:
       SmallBuffers.foreach { bufferSize =>
         val (_, scanned) = scan(text, "redirect", bufferSize)
         scanned shouldBe Vector(values("1", "A"), values("2", "B"), values("3", "C"))
-        scanned shouldBe bySqlDump(text, "redirect")
       }
     }
   }

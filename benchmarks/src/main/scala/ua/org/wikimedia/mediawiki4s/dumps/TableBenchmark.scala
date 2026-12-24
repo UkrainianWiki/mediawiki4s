@@ -4,14 +4,13 @@ import java.io.ByteArrayInputStream
 import java.util.concurrent.TimeUnit
 
 import org.openjdk.jmh.annotations.*
-import org.openjdk.jmh.infra.Blackhole
 import ua.org.wikimedia.mediawiki4s.dumps.tables.CategoryLinksTable
 import ua.org.wikimedia.mediawiki4s.pageviews.Runs
 
 /** One row of a `categorylinks` dump read by its columns, three of the seven, one after another and
-  * folded on two threads, against [[SqlDump.rows]], which gives every value as text. The text is in
-  * memory and not packed, so unpacking is not in the times. It makes only three of a fold's blocks,
-  * which two threads cannot share evenly, so a whole table gains more from the second one.
+  * folded on two threads. The text is in memory and not packed, so unpacking is not in the times.
+  * It makes only three of a fold's blocks, which two threads cannot share evenly, so a whole table
+  * gains more from the second one.
   */
 @State(Scope.Benchmark)
 @BenchmarkMode(Array(Mode.AverageTime))
@@ -42,10 +41,6 @@ class TableBenchmark:
       (sum, row) => sum + row.from.value + row.`type`.ordinal + row.targetId.value,
       _ + _
     )
-
-  @Benchmark
-  def sqlDump(hole: Blackhole): Int =
-    SqlDump.rows(ByteArrayInputStream(text), CategoryLinksTable.tableName)(row => hole.consume(row))
 
 object TableBenchmark:
   final val Rows: 100000 = 100000

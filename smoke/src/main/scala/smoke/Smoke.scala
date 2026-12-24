@@ -7,9 +7,10 @@ import ua.org.wikimedia.mediawiki4s.cli.mwx.Mwx
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime.given
 import ua.org.wikimedia.mediawiki4s.modules.{Info, Move}
 import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
-import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, SqlDump}
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, TableFile}
+import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpFile, DumpSpan}
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
 import ua.org.wikimedia.mediawiki4s.title.TitleCodec
@@ -68,9 +69,29 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
   val names = spans.map(DumpFile(_, Agent.User).name)
   require(names.size == 4 && names(2) == "pageviews-202601-user.bz2", s"pageviews: $names")
 
-  // mediawiki4s-dumps: a dump's rows and a wiki's database name, offline
-  val dumped = "INSERT INTO `page` VALUES (1,0,'Example',0);\n".getBytes("UTF-8")
-  val count = SqlDump.rows(java.io.ByteArrayInputStream(dumped), "page")(_ => ())
+  // mediawiki4s-dumps: a table's rows by a chosen column and a wiki's database name, offline
+  val dumped =
+    """CREATE TABLE `page` (
+      |  `page_id` int(8) unsigned NOT NULL AUTO_INCREMENT,
+      |  `page_namespace` int(11) NOT NULL DEFAULT 0,
+      |  `page_title` varbinary(255) NOT NULL DEFAULT '',
+      |  `page_is_redirect` tinyint(1) unsigned NOT NULL DEFAULT 0,
+      |  `page_is_new` tinyint(1) unsigned NOT NULL DEFAULT 0,
+      |  `page_random` double unsigned NOT NULL DEFAULT 0,
+      |  `page_touched` binary(14) NOT NULL,
+      |  `page_links_updated` binary(14) DEFAULT NULL,
+      |  `page_latest` int(8) unsigned NOT NULL DEFAULT 0,
+      |  `page_len` int(8) unsigned NOT NULL DEFAULT 0,
+      |  `page_content_model` varbinary(32) DEFAULT NULL,
+      |  `page_lang` varbinary(35) DEFAULT NULL,
+      |  PRIMARY KEY (`page_id`)
+      |) ENGINE=InnoDB DEFAULT CHARSET=binary;
+      |INSERT INTO `page` VALUES (101,0,'Example',0,1,0.5,'20261201000000',NULL,5001,20,NULL,NULL);
+      |""".stripMargin.getBytes("UTF-8")
+  val ids = Vector.newBuilder[PageId]
+  val count = TableFile(() => java.io.ByteArrayInputStream(dumped))
+    .foreach(PageTable)(PageTable.id)(page => ids += page.id)
+  require(ids.result() == Vector(PageId(101)), "dumps: the page's id")
   require(count == 1 && DatabaseDumps.database("uk.wikipedia") == "ukwiki", s"dumps: $count")
 
   // the effect adapters compile against the published artifacts
