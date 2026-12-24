@@ -140,6 +140,20 @@ class StatementsSpec extends AnyFlatSpec with Matchers:
     second.subjects(Property.InstanceOf, q(101)).toVector shouldBe Vector(q(101), q(102))
   }
 
+  it should "keep its builder usable after a result, however many statements it was given" in {
+    // Sixteen fills an array builder exactly, which then hands out its own array.
+    val builder = Statements.builder(Date)
+    (101L to 116L).foreach(item => builder.add(Property.InstanceOf, q(item), q(101)))
+    val first = builder.result()
+    val second = builder.result()
+    builder.add(Property.InstanceOf, q(117), q(101))
+    val third = builder.result()
+    def items(of: Statements) = of.subjects(Property.InstanceOf, q(101)).toVector.map(_.value)
+    items(first) shouldBe (101L to 116L).toVector
+    items(second) shouldBe (101L to 116L).toVector
+    items(third) shouldBe (101L to 117L).toVector
+  }
+
   "A statements file" should "be written sorted, with its date and its number of rows" in {
     temporary { folder =>
       val file = folder.resolve("made").resolve("statements.tsv.gz")

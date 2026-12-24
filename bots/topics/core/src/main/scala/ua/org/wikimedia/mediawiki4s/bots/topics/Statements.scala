@@ -77,7 +77,10 @@ object Statements:
   /** A builder of the statements as they were on `date`. */
   def builder(date: LocalDate): Builder = Builder(date)
 
-  /** Writes `statements` to `file` as gzip TSV ([[StatementsFile]]), whole or not at all. */
+  /** Writes `statements` to `file` as gzip TSV ([[StatementsFile]]), which is replaced whole or not
+    * at all: it is written beside it first, in a folder that is made when it is not there. The file
+    * is readable by its owner only.
+    */
   def write(statements: Statements, file: Path): Unit = StatementsFile.write(statements, file)
 
   /** The statements of `file`, or why it does not hold them; a file that cannot be read fails with
@@ -101,6 +104,10 @@ object Statements:
     def result(): Statements =
       val indexes = added.map { (property, pairs) =>
         val byItem = distinct(pairs.result())
+        // A builder that was exactly full gave its own array away and cannot be added to until it
+        // is cleared; refilled, it keeps what was added, each once.
+        pairs.clear()
+        pairs.addAll(byItem)
         val byValue = byItem.map(p => pair(p & LowerHalf, p >>> HalfBits))
         Arrays.sort(byValue)
         property -> Index(byItem, byValue)

@@ -278,6 +278,15 @@ object CategoryGraph:
     }
     kept.result()
 
+  /** What `builder` holds, which it goes on holding: a builder that is exactly full gives its own
+    * array away in `result()` and cannot be used again until it is cleared and refilled.
+    */
+  private def held[A](builder: mutable.ArrayBuilder[A]): Array[A] =
+    val values = builder.result()
+    builder.clear()
+    builder.addAll(values)
+    values
+
   /** The adjacency of `pairs`, which are sorted and whose sources are below `sources`. */
   private def adjacency(sources: Int, pairs: Array[Long]): Adjacency =
     val offsets = new Array[Int](sources + 1)
@@ -298,7 +307,7 @@ object CategoryGraph:
       * title it was given last.
       */
     def numbered(leftOut: collection.Set[Long]): Pages =
-      val declared = ids.result()
+      val declared = held(ids)
       val numbers = sortedOnce(declared.filterNot(leftOut.contains))
       val named = new Array[String](numbers.length)
       declared.indices.foreach { at =>
@@ -341,7 +350,9 @@ object CategoryGraph:
       memberPages += page.value
       memberCategories += namedCategories.getOrElseUpdate(category, namedCategories.size)
 
-    /** The graph of what was told. The builder is not used after it. */
+    /** The graph of what was told so far. The builder may be told more afterwards, for a graph of
+      * its own.
+      */
     def result(): CategoryGraph =
       val categories = declaredCategories.numbered(hiddenPages)
       val articles = declaredArticles.numbered(Set.empty[Long])
@@ -368,8 +379,8 @@ object CategoryGraph:
       )
 
     private def setItems(categories: Pages, articles: Pages): Unit =
-      val pages = itemPages.result()
-      val numbers = itemNumbers.result()
+      val pages = held(itemPages)
+      val numbers = held(itemNumbers)
       val kinds = Vector(categories, articles)
       pages.indices.foreach { at =>
         kinds.foreach { kind =>
@@ -388,8 +399,8 @@ object CategoryGraph:
     ): (Array[Long], Array[Long]) =
       val named = new Array[Int](namedCategories.size)
       namedCategories.foreach((title, at) => named(at) = byTitle.getOrElse(title, -1))
-      val pages = memberPages.result()
-      val inCategories = memberCategories.result()
+      val pages = held(memberPages)
+      val inCategories = held(memberCategories)
       val links = mutable.ArrayBuilder.make[Long]
       val ofArticles = mutable.ArrayBuilder.make[Long]
       pages.indices.foreach { at =>

@@ -191,6 +191,29 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
     contents(twice) shouldBe contents(graph)
   }
 
+  it should "keep its builder usable after a result, however many rows it was given" in {
+    // Sixteen of each fills an array builder exactly, which then hands out its own array.
+    val builder = CategoryGraph.Builder("xx.wikipedia", Date)
+    (1L to 16L).foreach { number =>
+      builder.category(PageId(number), s"C$number")
+      builder.article(PageId(100 + number), s"A$number")
+      builder.item(PageId(number), ItemId(100 + number))
+      builder.member(PageId(100 + number), "C1")
+    }
+    val first = builder.result()
+    val told = contents(first)
+    contents(builder.result()) shouldBe told
+
+    builder.category(PageId(17), "C17")
+    builder.article(PageId(117), "A17")
+    builder.item(PageId(17), ItemId(117))
+    builder.member(PageId(117), "C1")
+    val third = builder.result()
+    (third.categories, third.articles) shouldBe ((17, 17))
+    articlesOf(third, third.category("C1").get) should have size 17
+    contents(first) shouldBe told
+  }
+
   it should "give the same graph for the rows in any order" in {
     contents(build(rows.reverse)) shouldBe contents(graph)
     contents(build(memberships ++ facts ++ articles ++ categories)) shouldBe contents(graph)
