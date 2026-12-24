@@ -2,14 +2,18 @@ package ua.org.wikimedia.mediawiki4s.json
 
 import ua.org.wikimedia.mediawiki4s.id.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserName
 import upickle.default.{ReadWriter, readwriter}
 
-/** The upickle codecs of `model`'s ids and of `title.Namespace`, which `model` keeps out of its own
+/** The upickle codecs of `model`'s ids, of `title.Namespace` and of `user.UserName`, which `model` keeps out of its own
   * companions so that it depends on no JSON library. Each id is read and written as the number it
   * is. Bring them in with `import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given` wherever
   * upickle reads or writes an id, a case class's reader (`macroR`) included.
   */
 object IdCodecs:
+
+  /** A user name as its text, every underscore read as a space. */
+  given ReadWriter[UserName] = readwriter[String].bimap[UserName](_.value, UserName(_))
 
   /** A page id as its number. */
   given ReadWriter[PageId] = readwriter[Long].bimap[PageId](_.value, PageId(_))

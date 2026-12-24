@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, RevisionSlot}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Sha1, Visibility}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.{SelectedRows, mainSlot, objectOf, propParameter, sized}
@@ -414,14 +415,13 @@ object Revisions:
       anon: Boolean,
       temp: Boolean
   ): Option[Contributor] =
-    Contributor.from(
-      user,
-      userid,
-      unregistered = unregistered,
-      hidden = userhidden,
-      anonymous = anon,
-      temporary = temp
-    )
+    val actor = user.map { name =>
+      if temp then UserTarget.Temp(UserName(name))
+      else if anon then
+        if name.contains('>') then UserTarget.Interwiki(name) else UserTarget.Ip(name)
+      else UserTarget.Name(UserName(name))
+    }
+    Contributor.from(actor, userid, unregistered = unregistered, hidden = userhidden)
 
   /** The object holds `"userid": 0`. */
   private[modules] def reportsUserIdZero(obj: ujson.Obj): Boolean =
