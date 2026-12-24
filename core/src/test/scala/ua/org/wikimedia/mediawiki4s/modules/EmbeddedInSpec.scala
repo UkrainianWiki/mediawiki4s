@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 class EmbeddedInSpec extends AnyFlatSpec with Matchers:
 
@@ -24,7 +24,7 @@ class EmbeddedInSpec extends AnyFlatSpec with Matchers:
 
   "EmbeddedIn" should "follow the continuation and read the redirect flag" in {
     val backend = ScriptedBackend.sync(first(page("page1")), second(page("page2")))
-    val r = Wiki(TestWiki.config, backend).pager(EmbeddedIn("Template:Example")).all
+    val r = Wiki(TestWiki.config, backend).pager(EmbeddedIn(PageTitle("Template:Example"))).all
     r.map(_.title) shouldBe Vector("Article One", "Article Two", "Template:Example/doc")
     r.map(_.redirect) shouldBe Vector(false, true, false)
     backend.assertExhausted()
@@ -47,7 +47,7 @@ class EmbeddedInSpec extends AnyFlatSpec with Matchers:
   }
 
   "EmbeddedIn" should "serve as a generator" in {
-    EmbeddedIn("Template:Example").generatorParams.toMap shouldBe Map(
+    EmbeddedIn(PageTitle("Template:Example")).generatorParams.toMap shouldBe Map(
       "generator" -> Single("embeddedin"),
       "geititle" -> Single("Template:Example"),
       "geilimit" -> Single("max")

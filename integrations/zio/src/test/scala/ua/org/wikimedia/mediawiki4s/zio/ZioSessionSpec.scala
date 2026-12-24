@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.zio
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration.*
@@ -45,8 +46,8 @@ class ZioSessionSpec extends SessionEffectBehaviours[Task] with ZioEffectTestHel
       reached <- Promise.make[Nothing, Unit]
       wiki = Wiki(TestWiki.config, HoldsOne(scripted, CancelledRead, reached))(using time)
       _ <- wiki.session.login(TestSession.credentials)
-      _ <- wiki.pages.save("Sandbox", "a", "s")
-      edit <- wiki.pages.edit("Sandbox", "s")(_ + "!").fork
+      _ <- wiki.pages.save(PageTitle("Sandbox"), "a", "s")
+      edit <- wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!").fork
       _ <- reached.await
       exit <- edit.interrupt
       // A slot that was not given back would hold this write for ever: the timeout fails the case.

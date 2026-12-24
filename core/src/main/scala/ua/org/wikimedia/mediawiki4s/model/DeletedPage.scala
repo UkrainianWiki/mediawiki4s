@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.model
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** A page of `list=alldeletedrevisions`: its deleted revisions, read through a selection as `R`.
   *
@@ -18,6 +18,6 @@ import ua.org.wikimedia.mediawiki4s.title.Namespace
 final case class DeletedPage[+R](
     pageId: Option[PageId],
     ns: Namespace,
-    title: String,
+    title: PageTitle,
     revisions: Vector[R]
 )

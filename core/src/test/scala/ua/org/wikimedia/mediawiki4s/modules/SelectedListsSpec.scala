@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The read lists of selections: `logevents`, `recentchanges` and `search`. */
@@ -338,15 +338,15 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     )(fixture("search"))
     val (full, bare) = (hits(0), hits(1))
     (full.ns, full.title, full.pageid, full.bytes, full.wordcount, full.timestamp) shouldBe
-      (Namespace.Main, "Example page", PageId(101), 120L, 20L, at(5))
+      (Namespace.Main, PageTitle("Example page"), PageId(101), 120L, 20L, at(5))
     full.snippet shouldBe Some("An <span class=\"searchmatch\">example</span> page")
     full.titlesnippet shouldBe Some("<span class=\"searchmatch\">Example</span> page")
     (full.categorysnippet, full.redirecttitle, full.sectiontitle, full.sectionsnippet) shouldBe
-      (None, Some("Example redirect"), Some("Example section"), None)
+      (None, Some(PageTitle("Example redirect")), Some("Example section"), None)
     full.redirectsnippet shouldBe Some("<span class=\"searchmatch\">Example</span> redirect")
     full.isfilematch shouldBe false
     (bare.title, bare.pageid, bare.bytes, bare.snippet, bare.titlesnippet) shouldBe
-      ("Example page two", PageId(102), 0L, None, None)
+      (PageTitle("Example page two"), PageId(102), 0L, None, None)
     (bare.redirecttitle, bare.redirectsnippet, bare.sectiontitle, bare.sectionsnippet) shouldBe
       (None, None, None, None)
   }

@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, RevisionSlot}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Sha1, Visibility}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 import BindingSupport.*
@@ -232,18 +232,21 @@ object Revisions:
       override def pageLimit: Option[Int] = Option.when(fields.values("content"))(ContentPageLimit)
 
   /** The revisions of one page, latest first; no page, or a missing one, gives no items. */
-  def history[N <: Tuple, V <: Tuple](title: String, fields: Fields[N, V]): PagedCall[RowOf[N, V]] =
+  def history[N <: Tuple, V <: Tuple](
+      title: PageTitle,
+      fields: Fields[N, V]
+  ): PagedCall[RowOf[N, V]] =
     history(title, fields, RevisionsParams())
 
   /** Oldest first when `params` set `dir(RevisionsParams.Dir.Newer)`. Without a limit in `params`,
     * `rvlimit=max` is sent.
     */
   def history[N <: Tuple, V <: Tuple](
-      title: String,
+      title: PageTitle,
       fields: Fields[N, V],
       params: RevisionsParams
   ): PagedCall[RowOf[N, V]] =
-    historyOf("titles" -> Multi(Seq(title)), fields, params)
+    historyOf("titles" -> Multi(Seq(title.value)), fields, params)
 
   /** [[history]] of the page with this id. */
   def historyById[N <: Tuple, V <: Tuple](
@@ -265,17 +268,17 @@ object Revisions:
     * (`user`) gives its page with no rows.
     */
   def historyWithPage[N <: Tuple, V <: Tuple](
-      title: String,
+      title: PageTitle,
       fields: Fields[N, V]
   ): PagedCall[PageRevisions[RowOf[N, V]]] =
     historyWithPage(title, fields, RevisionsParams())
 
   def historyWithPage[N <: Tuple, V <: Tuple](
-      title: String,
+      title: PageTitle,
       fields: Fields[N, V],
       params: RevisionsParams
   ): PagedCall[PageRevisions[RowOf[N, V]]] =
-    pagesOf("titles" -> Multi(Seq(title)), fields, params)
+    pagesOf("titles" -> Multi(Seq(title.value)), fields, params)
 
   /** [[historyWithPage]] of the page with this id. */
   def historyWithPageById[N <: Tuple, V <: Tuple](
@@ -334,7 +337,7 @@ object Revisions:
           PageRevisions(
             id,
             Namespace(page("ns").num.toInt),
-            page("title").str,
+            PageTitle(page("title").str),
             fields.decodeArray(page, "revisions")
           )
         }

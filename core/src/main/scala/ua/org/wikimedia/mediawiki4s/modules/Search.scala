@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.SearchAnswer
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 import BindingSupport.*
 
@@ -47,9 +47,9 @@ object Search:
     */
   val page: Fields[
     "ns" *: "title" *: "pageid" *: EmptyTuple,
-    Namespace *: String *: PageId *: EmptyTuple
+    Namespace *: PageTitle *: PageId *: EmptyTuple
   ] =
-    required[Namespace]("ns", Gate.Always) ++ required[String]("title", Gate.Always) ++
+    required[Namespace]("ns", Gate.Always) ++ required[PageTitle]("title", Gate.Always) ++
       required[PageId]("pageid", Gate.Always)
 
   /** `srprop=size`, labelled `bytes`: the page's length in bytes. */
@@ -81,8 +81,8 @@ object Search:
   /** `srprop=redirecttitle`: the redirect through which the page matched, `None` for a page that
     * matched itself (the server sends it only for a match through a redirect).
     */
-  val redirecttitle: Fields["redirecttitle" *: EmptyTuple, Option[String] *: EmptyTuple] =
-    optional[String]("redirecttitle", Gate.anyOf("redirecttitle"))
+  val redirecttitle: Fields["redirecttitle" *: EmptyTuple, Option[PageTitle] *: EmptyTuple] =
+    optional[PageTitle]("redirecttitle", Gate.anyOf("redirecttitle"))
 
   /** `srprop=redirectsnippet`: that redirect's title with the matches marked, `None` for a page
     * that matched itself and when the engine does not mark it (`""`).
@@ -115,7 +115,7 @@ object Search:
   /** What MediaWiki sends without `srprop` (`size`, `wordcount`, `timestamp`, `snippet`). */
   val default: Fields[
     ("ns", "title", "pageid", "bytes", "wordcount", "timestamp", "snippet"),
-    (Namespace, String, PageId, Long, Long, Instant, Option[String])
+    (Namespace, PageTitle, PageId, Long, Long, Instant, Option[String])
   ] = page ++ size ++ wordcount ++ timestamp ++ snippet
 
   /** The pages that match `query`, the [[default]] selection, `srlimit=max`. */

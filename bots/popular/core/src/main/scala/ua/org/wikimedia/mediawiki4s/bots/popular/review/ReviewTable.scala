@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.review
 import cats.syntax.all.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.tables.{Columns as TableColumns, *}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** A person's decisions on one article, read from a review table: `pageId` when the row has one,
   * else the article is found by `title`; a name for the cards instead of the suggested one, and a
@@ -10,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.tables.{Columns as TableColumns, *}
   */
 final case class Decision(
     pageId: Option[PageId],
-    title: String,
+    title: PageTitle,
     cardName: Option[String],
     leaveOut: Option[String]
 )
@@ -22,7 +23,7 @@ final case class Decision(
 final case class TableRow(
     place: Option[Int],
     pageId: Option[PageId],
-    title: String,
+    title: PageTitle,
     readers: Option[Long],
     allTraffic: Option[Long],
     mobile: Option[Int],
@@ -87,7 +88,7 @@ object ReviewTable:
       record(field).map(_.map(_.trim).filter(_.nonEmpty)).left.map(_.text)
     for
       title <- cell(TitleField)
-      named <- title.map(_.replace('_', ' ')).toRight(s"${record.where}: a row without a title")
+      named <- title.map(PageTitle(_)).toRight(s"${record.where}: a row without a title")
       idText <- cell(PageIdField)
       pageId <- idText.traverse(text =>
         text.toLongOption
@@ -104,10 +105,10 @@ object ReviewTable:
       .foldLeft(Right(Set.empty[String]): Either[String, Set[String]]) { (seen, decision) =>
         seen.flatMap { keys =>
           val key =
-            decision.pageId.fold(s"$Title:${decision.title}")(id =>
+            decision.pageId.fold(s"$Title:${decision.title.value}")(id =>
               s"$PageIdColumn:${id.value.toString}"
             )
-          if keys.contains(key) then Left(s"$file: two rows for ${decision.title}")
+          if keys.contains(key) then Left(s"$file: two rows for ${decision.title.value}")
           else Right(keys + key)
         }
       }
@@ -120,7 +121,7 @@ object ReviewTable:
     val columns = Vector(
       Column.optionalInt[TableRow](Place)(_.place),
       Column.optionalLong[TableRow](PageIdColumn)(_.pageId.map(_.value)),
-      Column.text[TableRow](Title)(_.title),
+      Column.text[TableRow](Title)(_.title.value),
       Column.optionalLong[TableRow](Readers)(_.readers)
     ) ++ all ++ Vector(
       Column.optionalInt[TableRow](Mobile)(_.mobile),

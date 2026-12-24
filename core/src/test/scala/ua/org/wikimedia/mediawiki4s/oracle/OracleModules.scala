@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import ua.org.wikimedia.mediawiki4s.title.{Category, PageTitle}
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.api.ApiCall
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
@@ -676,24 +677,28 @@ object OracleModules:
       NoBaseline,
       single(CategoryMembersParams.meta, "title")(target(_, Catalogue.FullCategory)),
       wires(CategoryMembersParams.meta, "title", "pageid")
-    )(seeded => listForm(CategoryMembers(target(seeded, Catalogue.FullCategory)))),
+    )(seeded =>
+      listForm(
+        CategoryMembers(Category(target(seeded, Catalogue.FullCategory).stripPrefix("Category:")))
+      )
+    ),
     fixed(
       EmbeddedInParams.meta,
       listRows("embeddedin"),
       NoBaseline,
       single(EmbeddedInParams.meta, "title")(template),
       wires(EmbeddedInParams.meta, "title", "pageid")
-    )(seeded => listForm(EmbeddedIn(template(seeded)))),
+    )(seeded => listForm(EmbeddedIn(PageTitle(template(seeded))))),
     fixed(
       BacklinksParams.meta,
       listRows("backlinks"),
       NoBaseline,
       single(BacklinksParams.meta, "title")(target(_, Catalogue.OrdinaryPage)),
       wires(BacklinksParams.meta, "title", "pageid")
-    )(seeded => listForm(Backlinks(target(seeded, Catalogue.OrdinaryPage))))
+    )(seeded => listForm(Backlinks(PageTitle(target(seeded, Catalogue.OrdinaryPage)))))
       .plus(
         entryPoint(BacklinksParams.meta, ThroughRedirects)(seeded =>
-          listForm(Backlinks.throughRedirects(target(seeded, Catalogue.OrdinaryPage)))
+          listForm(Backlinks.throughRedirects(PageTitle(target(seeded, Catalogue.OrdinaryPage))))
         )
       ),
     fixed(
@@ -721,11 +726,17 @@ object OracleModules:
       NoBaseline,
       single(ParseParams.meta, "page")(target(_, Catalogue.Linking)),
       wires(ParseParams.meta, "page", "pageid", "oldid")
-    )((seeded, fields) => callForm(Parse.page(target(seeded, Catalogue.Linking), fields)))
+    )((seeded, fields) =>
+      callForm(Parse.page(PageTitle(target(seeded, Catalogue.Linking)), fields))
+    )
       .plus(
         moreForms(ParseParams.meta, Parse)(Named(WikitextForm) { (seeded, fields) =>
           callForm(
-            Parse.fromWikitext(parsedText(seeded), target(seeded, Catalogue.Missing), fields)
+            Parse.fromWikitext(
+              parsedText(seeded),
+              PageTitle(target(seeded, Catalogue.Missing)),
+              fields
+            )
           )
         })
       )

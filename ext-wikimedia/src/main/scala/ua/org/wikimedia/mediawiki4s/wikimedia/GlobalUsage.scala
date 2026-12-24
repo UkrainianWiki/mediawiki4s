@@ -1,10 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
 import ua.org.wikimedia.mediawiki4s.query.Fields.required
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 import BindingSupport.*
 
@@ -34,8 +35,8 @@ object GlobalUsage:
   /** Always sent: the using page's prefixed title (with underscores, as the other wiki stores it)
     * and the wiki's name (`WikiMap::getWikiName`: its host, such as `en.example.org`).
     */
-  val page: Fields["title" *: "wiki" *: EmptyTuple, String *: String *: EmptyTuple] =
-    required[String]("title", Gate.Always) ++ required[String]("wiki", Gate.Always)
+  val page: Fields["title" *: "wiki" *: EmptyTuple, PageTitle *: String *: EmptyTuple] =
+    required[PageTitle]("title", Gate.Always) ++ required[String]("wiki", Gate.Always)
 
   /** `guprop=url`: the page's address; `None` when the server could not expand it (it then sends
     * the empty string, `?? ''`).
@@ -58,7 +59,7 @@ object GlobalUsage:
   /** What the server sends without `guprop` (its default is `url`); sent explicitly. */
   val default: Fields[
     "title" *: "wiki" *: "url" *: EmptyTuple,
-    String *: String *: Option[String] *: EmptyTuple
+    PageTitle *: String *: Option[String] *: EmptyTuple
   ] =
     page ++ url
 

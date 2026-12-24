@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.time.Instant
 import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
 import scala.jdk.CollectionConverters.*
@@ -37,7 +38,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       1,
       Option.when(block)(new Stop.LocalBlock(site, hideName = false, reblock = false)),
       Vector(
-        CleanEdit(site, fake.pageId("Page"), "Page", rev1, CleanKind.Redact, "preview")
+        CleanEdit(site, fake.pageId("Page"), PageTitle("Page"), rev1, CleanKind.Redact, "preview")
       ),
       Vector(Suppression(site, Kind.Revision, None, Vector(rev1, rev2), Set(Part.Text))),
       Vector.empty
@@ -63,7 +64,8 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val out = Applier.site(fake.writer, UserName("ExampleVandal"), hiding, matcher, texts)
     out.stop shouldBe Some(Outcome.Done)
     out.entry shouldBe Some(Outcome.Done)
-    val entry = fake.reader().logsAbout("User:ExampleVandal").filter(_.logType == "block")
+    val entry =
+      fake.reader().logsAbout(PageTitle("User:ExampleVandal")).filter(_.logType == "block")
     entry.map(l => (l.hidden.text, l.hidden.suppressed)) shouldBe Vector((true, true))
     // Right after the block, before the clean edits.
     fake.writes.map(_.getClass.getSimpleName.takeWhile(_ != '(')) shouldBe
@@ -109,7 +111,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
         Suppression(
           site,
           Kind.Archive,
-          Some("Gone"),
+          Some(PageTitle("Gone")),
           Vector(RevisionId(204)),
           Set(Part.Text, Part.Author)
         )
@@ -121,7 +123,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     out.handOffs shouldBe Vector(
       HandOff(
         site,
-        Some(ItemRef(site, Kind.Archive, RevisionId(204), None, Some("Gone"))),
+        Some(ItemRef(site, Kind.Archive, RevisionId(204), None, Some(PageTitle("Gone")))),
         Set(Part.Text, Part.Author),
         HandOffReason.SameTimestamp,
         None
@@ -184,12 +186,14 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       site,
       1,
       None,
-      Vector(CleanEdit(site, page, "Page", cur, CleanKind.Undo(Vector(rev2, rev1)), "p")),
+      Vector(
+        CleanEdit(site, page, PageTitle("Page"), cur, CleanKind.Undo(Vector(rev2, rev1)), "p")
+      ),
       Vector(
         Suppression(
           site,
           Kind.Revision,
-          Some("Page"),
+          Some(PageTitle("Page")),
           Vector(rev1, rev2, cur),
           Set(Part.Text),
           Some(page)
@@ -297,12 +301,12 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
         Suppression(
           site,
           Kind.Revision,
-          Some("Page"),
+          Some(PageTitle("Page")),
           Vector(rev1),
           Set(Part.Text, Part.Summary)
         ),
         Suppression(site, Kind.Logging, None, Vector(logId), Set(Part.Summary)),
-        Suppression(site, Kind.Revision, Some("Other"), Vector(rev2), Set(Part.Author))
+        Suppression(site, Kind.Revision, Some(PageTitle("Other")), Vector(rev2), Set(Part.Author))
       )
     )
     val out = Applier.site(fake.writer, UserName("ExampleVandal"), planned, matcher, texts)
@@ -334,7 +338,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
         Suppression(
           site,
           Kind.Revision,
-          Some("Other"),
+          Some(PageTitle("Other")),
           Vector(rev2),
           Set(Part.Text, Part.Summary)
         )
@@ -350,9 +354,10 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val rev3 = fake.edit("Page", "ExampleVandal", s"a\n$Street\nb\nc", "more", t0.plusSeconds(3))
     val page = Some(fake.pageId("Page"))
     def on(ids: Vector[RevisionId], hide: Set[Part]) =
-      Suppression(site, Kind.Revision, Some("Page"), ids, hide, page)
+      Suppression(site, Kind.Revision, Some(PageTitle("Page")), ids, hide, page)
     val planned = plan(fake, rev1, rev2, block = false).copy(
-      clean = Vector(CleanEdit(site, page.get, "Page", rev3, CleanKind.Redact, "preview")),
+      clean =
+        Vector(CleanEdit(site, page.get, PageTitle("Page"), rev3, CleanKind.Redact, "preview")),
       suppressions =
         Vector(on(Vector(rev3), Set(Part.Text, Part.Summary)), on(Vector(rev1), Set(Part.Summary)))
     )
@@ -375,21 +380,21 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     def blockEntry(n: UserName): Option[LogId] = None
     def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
       val step = if s.kind != Kind.Logging && s.hide(Part.Text) then "text" else "meta"
-      log.add((index, step, s.target.getOrElse(s"${s.kind} ${s.ids.mkString(",")}")))
+      log.add((index, step, s.target.fold(s"${s.kind} ${s.ids.mkString(",")}")(_.value)))
       s.ids.map(id => ItemOutcome(ItemRef(site, s.kind, id, None, s.target), Outcome.Done))
     def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
-      log.add((index, "clean", e.title))
+      log.add((index, "clean", e.title.value))
       CleanResult(Outcome.Done)
 
   private def spreadPlan: SitePlan =
     val pages = Map("A" -> PageId(1), "B" -> PageId(2), "C" -> PageId(3), "D" -> PageId(4))
     def edit(title: String, rev: Long) =
-      CleanEdit(site, pages(title), title, RevisionId(rev), CleanKind.Redact, "p")
+      CleanEdit(site, pages(title), PageTitle(title), RevisionId(rev), CleanKind.Redact, "p")
     def rev(title: String, ids: Long*) =
       Suppression(
         site,
         Kind.Revision,
-        Some(title),
+        Some(PageTitle(title)),
         ids.toVector.map(RevisionId(_)),
         Set(Part.Text, Part.Summary),
         Some(pages(title))

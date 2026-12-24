@@ -17,7 +17,7 @@ import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpFile, DumpSpan}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
-import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+import ua.org.wikimedia.mediawiki4s.title.{PageTitle, TitleCodec}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
@@ -39,7 +39,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
 
   // requests built and not run
   val _ = (
-    Move("A", "B", "r"),
+    Move(PageTitle("A"), PageTitle("B"), "r"),
     GlobalUserInfo.byName(UserName("ExampleUser")),
     WbGetEntities.byIds(Seq("Q101"))
   )

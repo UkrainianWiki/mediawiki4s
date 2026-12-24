@@ -13,7 +13,7 @@ private[json] object JsonCell:
     case Cell.Whole(value)              => value.toString
     case Cell.Decimal(value)            => value.bigDecimal.toPlainString
     case Cell.Empty                     => "null"
-    case Cell.PageLink(_, title, label) => label.fold(ujson.write(ujson.Str(title)))(text)
+    case Cell.PageLink(_, title, label) => label.fold(ujson.write(ujson.Str(title.value)))(text)
 
   /** The row as one compact object keyed by the headers, in order; a markup column gives its plain
     * form.

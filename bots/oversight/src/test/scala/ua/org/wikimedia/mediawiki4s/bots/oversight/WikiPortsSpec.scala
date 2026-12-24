@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The ports over the library, each method scripted with the exact parameters it sends. Every
@@ -113,7 +113,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Rev(
         PageId(7),
         Namespace.Main,
-        "Example page",
+        PageTitle("Example page"),
         RevisionId(101),
         None,
         at("10:00:00"),
@@ -125,7 +125,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Rev(
         PageId(7),
         Namespace.Main,
-        "Example page",
+        PageTitle("Example page"),
         RevisionId(103),
         Some(RevisionId(102)),
         at("12:00:00"),
@@ -149,7 +149,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   private val deletedRevs = Vector(
     ArchivedRev(
       Namespace.Main,
-      "Deleted page",
+      PageTitle("Deleted page"),
       RevisionId(204),
       at("08:00:00"),
       None,
@@ -159,7 +159,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     ),
     ArchivedRev(
       Namespace.Main,
-      "Deleted page",
+      PageTitle("Deleted page"),
       RevisionId(205),
       at("09:00:00"),
       Some(UserTarget.Name(Account)),
@@ -194,7 +194,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           "adrto" -> "ExampleVandal/notes"
         ) ++ deletedProps)*
       )(deletedAnswer)
-    )(_.deletedOf(Namespace.User, "User:ExampleVandal/notes")) shouldBe deletedRevs
+    )(_.deletedOf(Namespace.User, PageTitle("User:ExampleVandal/notes"))) shouldBe deletedRevs
   }
 
   private val logProps =
@@ -219,7 +219,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       "move",
       "move",
       Namespace.Main,
-      Some("Example page"),
+      Some(PageTitle("Example page")),
       Some(UserTarget.Name(Account)),
       Some("moving"),
       Vector("Moved page", "noredirect"),
@@ -287,15 +287,15 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           |{"pageid":7,"ns":2,"title":"User:ExampleVandal"},
           |{"ns":3,"title":"User talk:ExampleVandal","missing":true}]}}""".stripMargin
       )
-    )(_.pages(Seq(s"User:$Vandal", s"User talk:$Vandal"))) shouldBe
-      Vector(PageRef(PageId(7), Namespace.User, s"User:$Vandal"))
+    )(_.pages(Seq(PageTitle(s"User:$Vandal"), PageTitle(s"User talk:$Vandal")))) shouldBe
+      Vector(PageRef(PageId(7), Namespace.User, PageTitle(s"User:$Vandal")))
     read()(_.pages(Seq.empty)) shouldBe empty
   }
 
   "WikiSiteReader.logsAbout" should "read the log entries of a target" in {
     read(
       query((Seq("list" -> "logevents", "letitle" -> "User:ExampleVandal") ++ logProps)*)(logAnswer)
-    )(_.logsAbout("User:ExampleVandal")) shouldBe logRows
+    )(_.logsAbout(PageTitle("User:ExampleVandal"))) shouldBe logRows
   }
 
   private val oldestChange =
@@ -333,7 +333,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Change(
         "edit",
         Namespace.Main,
-        "Example page",
+        PageTitle("Example page"),
         Some(PageId(7)),
         Some(RevisionId(102)),
         Some(RevisionId(101)),
@@ -346,7 +346,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Change(
         "log",
         Namespace.User,
-        "User:ExampleVandal",
+        PageTitle("User:ExampleVandal"),
         None,
         None,
         None,
@@ -361,7 +361,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Change(
         "log",
         Namespace.Main,
-        "",
+        PageTitle(""),
         None,
         None,
         None,
@@ -418,7 +418,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Change(
         "new",
         Namespace.Main,
-        "Example page",
+        PageTitle("Example page"),
         Some(PageId(7)),
         Some(RevisionId(101)),
         None,
@@ -431,7 +431,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Change(
         "edit",
         Namespace.Main,
-        "Example page",
+        PageTitle("Example page"),
         Some(PageId(7)),
         Some(RevisionId(102)),
         Some(RevisionId(101)),
@@ -444,7 +444,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Change(
         "log",
         Namespace.User,
-        "User:ExampleVandal",
+        PageTitle("User:ExampleVandal"),
         None,
         None,
         None,
@@ -534,7 +534,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     Rev(
       PageId(7),
       Namespace.Main,
-      "Example page",
+      PageTitle("Example page"),
       RevisionId(100),
       None,
       Instant.parse("2025-12-31T23:00:00Z"),
@@ -547,7 +547,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     Rev(
       PageId(7),
       Namespace.Main,
-      "Example page",
+      PageTitle("Example page"),
       RevisionId(101),
       Some(RevisionId(100)),
       at("10:00:00"),
@@ -560,7 +560,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     Rev(
       PageId(7),
       Namespace.Main,
-      "Example page",
+      PageTitle("Example page"),
       RevisionId(102),
       Some(RevisionId(101)),
       at("11:00:00"),
@@ -681,8 +681,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         """{"batchcomplete":true,"query":{"backlinks":[
           |{"pageid":11,"ns":4,"title":"Project:Noticeboard"}]}}""".stripMargin
       )
-    )(_.backlinks("User:ExampleVandal")) shouldBe Vector(
-      PageRef(PageId(11), Namespace.Project, "Project:Noticeboard")
+    )(_.backlinks(PageTitle("User:ExampleVandal"))) shouldBe Vector(
+      PageRef(PageId(11), Namespace.Project, PageTitle("Project:Noticeboard"))
     )
   }
 
@@ -697,8 +697,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         """{"batchcomplete":true,"query":{"allpages":[
           |{"pageid":12,"ns":2,"title":"User:ExampleVandal/notes"}]}}""".stripMargin
       )
-    )(_.subpages(Namespace.User, "User:ExampleVandal")) shouldBe Vector(
-      PageRef(PageId(12), Namespace.User, "User:ExampleVandal/notes")
+    )(_.subpages(Namespace.User, PageTitle("User:ExampleVandal"))) shouldBe Vector(
+      PageRef(PageId(12), Namespace.User, PageTitle("User:ExampleVandal/notes"))
     )
   }
 
@@ -724,7 +724,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)(using VirtualTime[Identity])
     WikiSiteReader(site, wiki).search(s"Say \"$Street\"") shouldBe
-      Vector(PageRef(PageId(7), Namespace.Main, "Example page"))
+      Vector(PageRef(PageId(7), Namespace.Main, PageTitle("Example page")))
     backend.assertExhausted()
     backend.sent.map(_.method) shouldBe Vector("POST")
     backend.sent.head.uri should not include "Example"
@@ -835,7 +835,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     val s = Suppression(
       site,
       Kind.Revision,
-      Some("Example page"),
+      Some(PageTitle("Example page")),
       Vector(RevisionId(101), RevisionId(102)),
       Set(Part.Text, Part.Summary)
     )
@@ -858,7 +858,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         )
       )
     )(_.suppress(s, "Personal data"))
-    def ref(id: Long) = ItemRef(site, Kind.Revision, RevisionId(id), None, Some("Example page"))
+    def ref(id: Long) =
+      ItemRef(site, Kind.Revision, RevisionId(id), None, Some(PageTitle("Example page")))
     outcomes shouldBe Vector(
       ItemOutcome(ref(101), Outcome.Done),
       ItemOutcome(ref(102), Outcome.Refused("revdelete-hide-current"))
@@ -898,7 +899,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )(reply)
 
   private def archiveRef(id: Long) =
-    ItemRef(site, Kind.Archive, RevisionId(id), None, Some("Deleted page"))
+    ItemRef(site, Kind.Archive, RevisionId(id), None, Some(PageTitle("Deleted page")))
 
   it should "hide deleted revisions by their timestamp, the id the answer names them by" in {
     // Recorded from the container: 204 and 205 were saved in one second, so revisiondelete
@@ -906,7 +907,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     val s = Suppression(
       site,
       Kind.Archive,
-      Some("Deleted page"),
+      Some(PageTitle("Deleted page")),
       Vector(RevisionId(204), RevisionId(205), RevisionId(206)),
       Set(Part.Text, Part.Author)
     )
@@ -926,7 +927,13 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   it should "not hide a deleted revision that shares its second with one that is not planned" in {
     val s =
-      Suppression(site, Kind.Archive, Some("Deleted page"), Vector(RevisionId(204)), Set(Part.Text))
+      Suppression(
+        site,
+        Kind.Archive,
+        Some(PageTitle("Deleted page")),
+        Vector(RevisionId(204)),
+        Set(Part.Text)
+      )
     write(siteinfoStep, deletedOfPage(Reply.fixture("oversight", "alldeletedrevisions-page")))(
       _.suppress(s, "Personal data")
     ) shouldBe Vector(ItemOutcome(archiveRef(204), Outcome.Refused("sametimestamp")))
@@ -937,7 +944,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Suppression(
         site,
         Kind.Archive,
-        Some("Deleted page"),
+        Some(PageTitle("Deleted page")),
         Vector(RevisionId(204), RevisionId(205)),
         Set(Part.Text)
       )
@@ -953,7 +960,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Suppression(
         site,
         Kind.Archive,
-        Some("Deleted page"),
+        Some(PageTitle("Deleted page")),
         Vector(RevisionId(204), RevisionId(205)),
         Set(Part.Author)
       )
@@ -1056,7 +1063,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     val edit = CleanEdit(
       site,
       PageId(7),
-      "Example page",
+      PageTitle("Example page"),
       RevisionId(102),
       CleanKind.Restore(RevisionId(100)),
       "preview"
@@ -1079,7 +1086,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     val edit = CleanEdit(
       site,
       PageId(7),
-      "Example page",
+      PageTitle("Example page"),
       RevisionId(102),
       CleanKind.Restore(RevisionId(100)),
       "preview"
@@ -1120,7 +1127,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       CleanEdit(
         site,
         PageId(7),
-        "Example page",
+        PageTitle("Example page"),
         RevisionId(105),
         CleanKind.Undo(Vector(RevisionId(103), RevisionId(105))),
         "preview"
@@ -1153,7 +1160,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       CleanEdit(
         site,
         PageId(7),
-        "Example page",
+        PageTitle("Example page"),
         RevisionId(105),
         CleanKind.Undo(Vector(RevisionId(105))),
         "preview"
@@ -1172,7 +1179,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       CleanEdit(
         site,
         PageId(7),
-        "Example page",
+        PageTitle("Example page"),
         RevisionId(105),
         CleanKind.Undo(Vector(RevisionId(103), RevisionId(105))),
         "preview"
@@ -1192,7 +1199,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       CleanEdit(
         site,
         PageId(7),
-        "Example page",
+        PageTitle("Example page"),
         RevisionId(105),
         CleanKind.Undo(Vector(RevisionId(103), RevisionId(105))),
         "preview"
@@ -1213,7 +1220,14 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   it should "redact the current text, guarded by the revision it read" in {
     val edit =
-      CleanEdit(site, PageId(7), "Example page", RevisionId(105), CleanKind.Redact, "preview")
+      CleanEdit(
+        site,
+        PageId(7),
+        PageTitle("Example page"),
+        RevisionId(105),
+        CleanKind.Redact,
+        "preview"
+      )
     write(
       readPage("Example page", 105, "2026-01-01T12:00:00Z", s"At $Street."),
       TestSession.csrf(),
@@ -1223,7 +1237,14 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse, sending nothing, when the page was moved since the plan" in {
     val edit =
-      CleanEdit(site, PageId(7), "Example page", RevisionId(105), CleanKind.Redact, "preview")
+      CleanEdit(
+        site,
+        PageId(7),
+        PageTitle("Example page"),
+        RevisionId(105),
+        CleanKind.Redact,
+        "preview"
+      )
     write(readPage("Moved page", 105, "2026-01-01T12:00:00Z", s"At $Street."))(
       _.clean(edit, Summary, matcher).outcome
     ) shouldBe Outcome.Refused("moved")
@@ -1231,7 +1252,14 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse, sending nothing, when the current text no longer matches" in {
     val edit =
-      CleanEdit(site, PageId(7), "Example page", RevisionId(105), CleanKind.Redact, "preview")
+      CleanEdit(
+        site,
+        PageId(7),
+        PageTitle("Example page"),
+        RevisionId(105),
+        CleanKind.Redact,
+        "preview"
+      )
     write(readPage("Example page", 106, "2026-01-01T12:00:00Z", "Clean now"))(
       _.clean(edit, Summary, matcher).outcome
     ) shouldBe Outcome.Refused("nochange")
@@ -1239,7 +1267,14 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   it should "read the page again after an edit conflict" in {
     val edit =
-      CleanEdit(site, PageId(7), "Example page", RevisionId(105), CleanKind.Redact, "preview")
+      CleanEdit(
+        site,
+        PageId(7),
+        PageTitle("Example page"),
+        RevisionId(105),
+        CleanKind.Redact,
+        "preview"
+      )
     write(
       readPage("Example page", 105, "2026-01-01T12:00:00Z", s"At $Street."),
       TestSession.csrf(),
@@ -1254,7 +1289,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       CleanEdit(
         site,
         PageId(7),
-        "Example page",
+        PageTitle("Example page"),
         RevisionId(106),
         CleanKind.Undo(Vector(RevisionId(105))),
         "preview"
@@ -1278,7 +1313,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       CleanEdit(
         site,
         PageId(7),
-        "Example page",
+        PageTitle("Example page"),
         RevisionId(105),
         CleanKind.Undo(Vector(RevisionId(105))),
         "preview"
@@ -1302,7 +1337,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       CleanEdit(
         site,
         PageId(7),
-        "Example page",
+        PageTitle("Example page"),
         RevisionId(106),
         CleanKind.Undo(Vector(RevisionId(105))),
         "preview"

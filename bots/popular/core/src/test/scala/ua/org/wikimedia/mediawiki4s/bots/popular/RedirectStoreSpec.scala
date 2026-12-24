@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.io.{BufferedReader, InputStreamReader, OutputStreamWriter}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
@@ -23,12 +24,12 @@ class RedirectStoreSpec extends AnyFlatSpec with Matchers:
 
   private def targetsFrom(source: RedirectSource, pairs: (Long, String)*): RedirectTargets =
     val builder = RedirectTargets.builder(At, source)
-    pairs.foreach((id, target) => builder.add(PageId(id), target))
+    pairs.foreach((id, target) => builder.add(PageId(id), PageTitle(target)))
     builder.result()
 
   private def listed(redirects: RedirectTargets): Vector[(PageId, String)] =
     val rows = Vector.newBuilder[(PageId, String)]
-    redirects.foreach((id, target) => rows += (id -> target))
+    redirects.foreach((id, target) => rows += (id -> target.value))
     rows.result()
 
   private def folder(): Path = Files.createTempDirectory("redirect-store")
@@ -128,7 +129,8 @@ class RedirectStoreSpec extends AnyFlatSpec with Matchers:
 
   it should "keep a resolved title named end, which a case-sensitive wiki may have" in {
     val store = RedirectStore(folder())
-    val articles = Map("end" -> Resolution(Some(Article(PageId(7), "end")), Vector.empty))
+    val articles =
+      Map(PageTitle("end") -> Resolution(Some(Article(PageId(7), PageTitle("end"))), Vector.empty))
     store.saveArticles(Wiki, At, articles)
     store.loadArticles(Wiki, At) shouldBe articles
   }
@@ -136,10 +138,16 @@ class RedirectStoreSpec extends AnyFlatSpec with Matchers:
   it should "give back the resolved titles, with the titles they passed, for the same list only" in {
     val store = RedirectStore(folder())
     val articles = Map(
-      "A" -> Resolution(Some(Article(PageId(7), "Приклад")), Vector("Приклад")),
-      "Old A" -> Resolution(Some(Article(PageId(7), "Приклад")), Vector("A", "Приклад")),
-      "Elsewhere" -> Resolution(None, Vector("Project:Elsewhere")),
-      "Main Page" -> Resolution(None, Vector.empty)
+      PageTitle("A") -> Resolution(
+        Some(Article(PageId(7), PageTitle("Приклад"))),
+        Vector(PageTitle("Приклад"))
+      ),
+      PageTitle("Old A") -> Resolution(
+        Some(Article(PageId(7), PageTitle("Приклад"))),
+        Vector(PageTitle("A"), PageTitle("Приклад"))
+      ),
+      PageTitle("Elsewhere") -> Resolution(None, Vector(PageTitle("Project:Elsewhere"))),
+      PageTitle("Main Page") -> Resolution(None, Vector.empty)
     )
     store.saveArticles(Wiki, At, articles)
     store.loadArticles(Wiki, At) shouldBe articles

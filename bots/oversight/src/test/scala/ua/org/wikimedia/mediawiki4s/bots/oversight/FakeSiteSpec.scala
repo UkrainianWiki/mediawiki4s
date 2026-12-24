@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class FakeSiteSpec extends AnyFlatSpec with Matchers:
@@ -48,7 +48,12 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val id = fake.log("move", "move", Vandal, Some(Street), t(1), params = Vector("Elsewhere"))
     fake.revdelLog(id, Hidden(text = true, comment = true, user = false, suppressed = true))
     val c = Forwarding.rows(fake.reader(anonymous = true), t(0)).head
-    (c.title, c.logParams, c.comment, c.logId) shouldBe ("", Vector.empty, None, Some(id))
+    (c.title, c.logParams, c.comment, c.logId) shouldBe (
+      PageTitle(""),
+      Vector.empty,
+      None,
+      Some(id)
+    )
   }
 
   it should "mask the user of a revision hidden by a block in the window" in {
@@ -129,8 +134,8 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.reader().contributions(Account) shouldBe Vector.empty
     val del = fake.reader().deletedContributions(Account)
     del.map(_.content) shouldBe Vector(Some(Street))
-    fake.reader().deletedOf(Namespace.Main, "Page") shouldBe del
-    fake.reader().logsAbout("Page").map(l => (l.logType, l.action)) shouldBe
+    fake.reader().deletedOf(Namespace.Main, PageTitle("Page")) shouldBe del
+    fake.reader().logsAbout(PageTitle("Page")).map(l => (l.logType, l.action)) shouldBe
       Vector(("delete", "delete"))
   }
 
@@ -165,8 +170,8 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val id = fake.log("move", "move", Vandal, Some(Street), t(1))
     val s = Suppression(site, Kind.Logging, None, Vector(id), Set(Part.Text, Part.Target))
     fake.writer.suppress(s, "Personal data").map(_.outcome) shouldBe Vector(Outcome.Done)
-    fake.reader(anonymous = true).logsAbout(Street) shouldBe Vector.empty
-    fake.reader().logsAbout(Street).map(_.logId) shouldBe Vector(id)
+    fake.reader(anonymous = true).logsAbout(PageTitle(Street)) shouldBe Vector.empty
+    fake.reader().logsAbout(PageTitle(Street)).map(_.logId) shouldBe Vector(id)
   }
 
   it should "refuse everything without suppressrevision" in {
@@ -215,7 +220,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.edit("Page", "ExampleUser", "keep\nnear " + Street + " here", "x", t(1))
     val cur = fake.edit("Page", Vandal, "keep\nnear " + Street + " here", "y", t(2))
     val pid = fake.pageId("Page")
-    val e = CleanEdit(site, pid, "Page", cur, CleanKind.Redact, "")
+    val e = CleanEdit(site, pid, PageTitle("Page"), cur, CleanKind.Redact, "")
     fake.writer.clean(e, "Removing personal data", matcher).outcome shouldBe Outcome.Done
     fake.text("Page") shouldBe Some("keep\nnear [removed] here")
     fake.writes shouldBe Vector(FakeWrite.Cleaned(e, "Removing personal data"))
@@ -225,7 +230,8 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val fake = FakeSite(site)
     val rev1 = fake.edit("Page", "ExampleUser", "good", "x", t(1))
     val cur = fake.edit("Page", Vandal, "bad " + Street, "y", t(2))
-    val e = CleanEdit(site, fake.pageId("Page"), "Page", cur, CleanKind.Restore(rev1), "")
+    val e =
+      CleanEdit(site, fake.pageId("Page"), PageTitle("Page"), cur, CleanKind.Restore(rev1), "")
     fake.writer.clean(e, "s", matcher).outcome shouldBe Outcome.Done
     fake.text("Page") shouldBe Some("good")
     fake.reader().revisions(Seq(cur)).head.current shouldBe false
@@ -236,7 +242,8 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.edit("Page", "ExampleUser", "one\ntwo\nthree", "x", t(1))
     val bad = fake.edit("Page", Vandal, "one\ntwo\n" + Street + "\nthree", "y", t(2))
     val cur = fake.edit("Page", "ExamplePatroller", "ONE\ntwo\n" + Street + "\nthree", "z", t(3))
-    val e = CleanEdit(site, fake.pageId("Page"), "Page", cur, CleanKind.Undo(Vector(bad)), "")
+    val e =
+      CleanEdit(site, fake.pageId("Page"), PageTitle("Page"), cur, CleanKind.Undo(Vector(bad)), "")
     fake.writer.clean(e, "s", matcher).outcome shouldBe Outcome.Done
     fake.text("Page") shouldBe Some("ONE\ntwo\nthree")
   }
@@ -246,7 +253,8 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.edit("Page", "ExampleUser", "one", "x", t(1))
     val bad = fake.edit("Page", Vandal, "one\n" + Street, "y", t(2))
     val cur = fake.edit("Page", "ExamplePatroller", "one\nother " + Street, "z", t(3))
-    val e = CleanEdit(site, fake.pageId("Page"), "Page", cur, CleanKind.Undo(Vector(bad)), "")
+    val e =
+      CleanEdit(site, fake.pageId("Page"), PageTitle("Page"), cur, CleanKind.Undo(Vector(bad)), "")
     fake.writer.clean(e, "s", matcher).outcome shouldBe Outcome.Done
     fake.text("Page") shouldBe Some("one\nother [removed]")
   }
@@ -258,7 +266,14 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val rev2 = fake.edit("Page", Vandal, "one\n" + Street + "\ntwo\nmore", "y", t(3))
     val cur = fake.edit("Page", "ExamplePatroller", "ONE\n" + Street + "\ntwo\nmore", "z", t(4))
     val e =
-      CleanEdit(site, fake.pageId("Page"), "Page", cur, CleanKind.Undo(Vector(rev2, rev1)), "")
+      CleanEdit(
+        site,
+        fake.pageId("Page"),
+        PageTitle("Page"),
+        cur,
+        CleanKind.Undo(Vector(rev2, rev1)),
+        ""
+      )
     val result = fake.writer.clean(e, "s", matcher)
     result.outcome shouldBe Outcome.Done
     result.saved should have size 2
@@ -274,8 +289,8 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.edit("A", "ExampleUser", "see [[Target]] and [[Other|x]]", "x", t(1))
     fake.edit("B", "ExampleUser", "plain " + Street, "x", t(2))
     fake.edit("User:ExampleVandal/sandbox", "ExampleUser", "t", "x", t(3), ns = Namespace.User)
-    fake.reader().backlinks("Target").map(_.title) shouldBe Vector("A")
-    fake.reader().subpages(Namespace.User, "User:ExampleVandal").map(_.title) shouldBe
+    fake.reader().backlinks(PageTitle("Target")).map(_.title) shouldBe Vector("A")
+    fake.reader().subpages(Namespace.User, PageTitle("User:ExampleVandal")).map(_.title) shouldBe
       Vector("User:ExampleVandal/sandbox")
     fake.reader().search("example street").map(_.title) shouldBe Vector("B")
   }

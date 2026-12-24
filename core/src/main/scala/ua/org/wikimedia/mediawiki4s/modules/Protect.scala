@@ -2,7 +2,9 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.{AppliedProtection, ProtectResult}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 import BindingSupport.*
 
@@ -41,14 +43,14 @@ object Protect:
     * `reason` set.
     */
   def apply(
-      title: String,
+      title: PageTitle,
       protections: Seq[(String, String)],
       expiry: String,
       reason: String
   ): ApiCall[ProtectResult] =
     apply(
       ProtectParams(protections.map((action, level) => s"$action=$level"))
-        .title(title)
+        .title(title.value)
         .expiry(expiry)
         .reason(reason)
     )
@@ -60,7 +62,7 @@ object Protect:
         throw IllegalArgumentException(
           s"protect: key protections is not an array: ${ApiResponse.shown(protect)}"
         )
-    ProtectResult.Protected(requiredKey[String](protect, "protect", "title"), protections)
+    ProtectResult.Protected(requiredKey[PageTitle](protect, "protect", "title"), protections)
 
   /** One element of `protections`: `expiry` and one key, the action, whose value is the level
     * (`ApiProtect::execute`), `""` for an unrestricted action.

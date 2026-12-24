@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -28,7 +29,7 @@ class NearMissesSpec extends AnyFlatSpec with Matchers:
     val seen = NearMisses()
     val reader =
       NearMissReader(fake.reader(), sensitive.textMatcher, sensitive.metaMatcher, seen)
-    reader.logsAbout("User:Other").size shouldBe 1
+    reader.logsAbout(PageTitle("User:Other")).size shouldBe 1
     seen.count shouldBe 1
     reader.window(Instant.EPOCH, 0)((n, rows) => n + rows.size) shouldBe 1
     seen.count shouldBe 1

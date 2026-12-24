@@ -58,10 +58,11 @@ The consumer's compiler is older than the one that built the library: raise the 
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.title.{Category, PageTitle}
 
 val wiki = Wiki("commons.wikimedia.org")
 val pages = wiki.query
-  .generator(CategoryMembers("Category:Example files"))
+  .generator(CategoryMembers(Category("Example files")))
   .prop(Info())
   .prop(Revisions(Revisions.ids ++ Revisions.timestamp))
   .pages
@@ -72,7 +73,7 @@ pages.foreach {
     println(s"$title: revision $revision, ${row.revisions.head.timestamp}")
   case _ => ()
 }
-println(wiki.pages.text("Commons:Sandbox"))
+println(wiki.pages.text(PageTitle("Commons:Sandbox")))
 ```
 
 `pages` is a pager of complete pages: a `Found` page carries the props you asked for, as named fields, and a field you did not select does not compile. `Wiki(host)` runs with no effect library, each call returning its value.
@@ -88,11 +89,12 @@ import sttp.client4.httpclient.cats.HttpClientCatsBackend
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.cats.syntax.{*, given}
 import ua.org.wikimedia.mediawiki4s.modules.CategoryMembers
+import ua.org.wikimedia.mediawiki4s.title.Category
 
 val titles = HttpClientCatsBackend.resource[IO]().use { backend =>
   val wiki = Wiki("commons.wikimedia.org", backend)
   wiki
-    .pager(CategoryMembers("Category:Example files"))
+    .pager(CategoryMembers(Category("Example files")))
     .stream
     .map(_.title)
     .take(100)
@@ -112,6 +114,7 @@ Credentials come from the environment, never from code. Set one of three pairs o
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.modules.EditError
 import ua.org.wikimedia.mediawiki4s.session.Credentials
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 val wiki = Wiki("test.wikipedia.org")
 Credentials.fromEnv match
@@ -119,7 +122,7 @@ Credentials.fromEnv match
   case Some(credentials) =>
     val me = wiki.session.login(credentials)
     println(s"Logged in as ${me.user.wire}")
-    try println(wiki.pages.edit("Sandbox", "Add a line")(_ + "\nA line."))
+    try println(wiki.pages.edit(PageTitle("Sandbox"), "Add a line")(_ + "\nA line."))
     catch case EditError.Conflict(info) => println(s"Edit conflict: $info")
 ```
 
@@ -128,10 +131,11 @@ Credentials.fromEnv match
 ```scala
 import sttp.client4.DefaultSyncBackend
 import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 val config = WikiConfig.forHost("test.wikipedia.org").copy(dryRun = true)
 val wiki = Wiki(config, DefaultSyncBackend())
-println(wiki.pages.save("Sandbox", "Text", "Summary"))
+println(wiki.pages.save(PageTitle("Sandbox"), "Text", "Summary"))
 ```
 
 An account that the wiki asks for more (a second factor) logs in with `wiki.session.clientLogin(account)(respond)`, where the responder you pass answers each challenge.
@@ -145,6 +149,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
+import ua.org.wikimedia.mediawiki4s.title.{Category, PageTitle}
 
 val wiki = Wiki("commons.wikimedia.org")
 
@@ -155,12 +160,12 @@ println(raw.body("query"))
 println(search.body)
 
 // fixed: typed rows; the module decides the fields
-val members = wiki.pager(CategoryMembers("Category:Example files")).take(5)
+val members = wiki.pager(CategoryMembers(Category("Example files"))).take(5)
 println(members.map(_.title))
 
 // selected: you choose the fields, and a field you did not choose does not compile
 val fields = Revisions.ids ++ Revisions.user
-val history = wiki.pager(Revisions.history("Commons:Sandbox", fields)).take(5)
+val history = wiki.pager(Revisions.history(PageTitle("Commons:Sandbox"), fields)).take(5)
 println(history.map(row => (row.revid, row.user)))
 ```
 

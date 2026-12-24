@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikibase.model
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+
 /** One entity of `action=wbgetentities`, in the order the wiki answers: an entity it found, with
   * the selected fields as `R`, or the id or the site and title for which it has none. Wikibase's
   * `ResultBuilder::addMissingEntity` sends a missing entity as the details that were asked for and
@@ -16,4 +18,4 @@ enum EntityLookup[+R]:
     * the title as asked for, as the server echoes it; a normalised form, if the wiki gives one, is
     * not read.
     */
-  case MissingTitle(site: String, title: String)
+  case MissingTitle(site: String, title: PageTitle)

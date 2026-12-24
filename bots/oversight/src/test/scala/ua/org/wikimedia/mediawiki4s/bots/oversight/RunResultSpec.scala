@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.compiletime.testing.typeCheckErrors
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 class RunResultSpec extends AnyFlatSpec with Matchers:
@@ -42,21 +42,21 @@ class RunResultSpec extends AnyFlatSpec with Matchers:
 
   "AccountPages" should "name the user page and its talk page under the canonical prefixes" in {
     AccountPages(UserName("ExampleVandal")).titles shouldBe Vector(
-      TitleRef(Namespace.User, "User:ExampleVandal"),
-      TitleRef(Namespace.UserTalk, "User talk:ExampleVandal")
+      TitleRef(Namespace.User, PageTitle("User:ExampleVandal")),
+      TitleRef(Namespace.UserTalk, PageTitle("User talk:ExampleVandal"))
     )
   }
 
   it should "know the pages under a local namespace name and with underscores" in {
     val pages = AccountPages(UserName("Example Vandal"))
-    pages.contains(Namespace.User, "Користувач:Example_Vandal") shouldBe true
-    pages.contains(Namespace.UserTalk, "User talk:Example Vandal") shouldBe true
-    pages.contains(Namespace.User, "User:Example Vandal/sandbox") shouldBe false
-    pages.contains(Namespace.Main, "Example Vandal") shouldBe false
+    pages.contains(Namespace.User, PageTitle("Користувач:Example_Vandal")) shouldBe true
+    pages.contains(Namespace.UserTalk, PageTitle("User talk:Example Vandal")) shouldBe true
+    pages.contains(Namespace.User, PageTitle("User:Example Vandal/sandbox")) shouldBe false
+    pages.contains(Namespace.Main, PageTitle("Example Vandal")) shouldBe false
   }
 
   "A page's namespace" should "be typed in the bot's model and its title read without its prefix" in {
-    WikiSiteReader.unprefixed(Namespace.User, "User:X") shouldBe "X"
+    WikiSiteReader.unprefixed(Namespace.User, PageTitle("User:X")) shouldBe TitleText("X")
     typeCheckErrors("TitleRef(2, \"User:X\")") should not be empty
     typeCheckErrors("WikiSiteReader.unprefixed(2, \"User:X\")") should not be empty
   }

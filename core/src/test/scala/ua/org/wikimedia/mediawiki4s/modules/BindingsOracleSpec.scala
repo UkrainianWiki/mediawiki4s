@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.{FileArchiveId, PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Category, File, Namespace, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 class BindingsOracleSpec extends AnyFlatSpec with Matchers:
@@ -45,7 +45,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
             CategoryMembersParams.Type.File
           )
       ).request,
-      CategoryMembers("Category:Example").request.continued(c("cmcontinue")),
+      CategoryMembers(Category("Example")).request.continued(c("cmcontinue")),
       CategoryMembers(CategoryMembersParams().pageid(PageId(1))).request
     )
     categoryMembers.foreach(r => check(r, "query", "categorymembers") shouldBe empty)
@@ -71,9 +71,15 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       wiki.query.pageIds(Seq(PageId(1L), PageId(2L))).prop(Revisions(meta)).requests(50).head,
       Revisions.historyById(PageId(1L), meta).request,
       Revisions
-        .history("A", everyProp, RevisionsParams().limit(5).dir(RevisionsParams.Dir.Newer))
+        .history(
+          PageTitle("A"),
+          everyProp,
+          RevisionsParams().limit(5).dir(RevisionsParams.Dir.Newer)
+        )
         .request,
-      Revisions.history("A", meta, RevisionsParams().dir(RevisionsParams.Dir.Older)).request
+      Revisions
+        .history(PageTitle("A"), meta, RevisionsParams().dir(RevisionsParams.Dir.Older))
+        .request
     )
     revisions.foreach(r => check(r, "query", "revisions") shouldBe empty)
     revisions.map(_.params.toMap.get("rvlimit")) shouldBe
@@ -106,16 +112,16 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
         .head,
       ImageInfo
         .history(
-          "File:Example.jpg",
+          File("Example.jpg"),
           ImageInfo.all ++ ImageInfo.userhidden ++ ImageInfo.commenthidden,
           ImageInfoParams().limit(3)
         )
         .request
         .continued(c("iistart")),
-      ImageInfo.history("File:Example.jpg", ImageInfo.url).request,
+      ImageInfo.history(File("Example.jpg"), ImageInfo.url).request,
       ImageInfo
         .history(
-          "File:Example.jpg",
+          File("Example.jpg"),
           ImageInfo.url ++ ImageInfo.thumb,
           ImageInfoParams().urlwidth(320).urlheight(200)
         )
@@ -145,12 +151,12 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
     val records = Seq(
       wiki.query.titles(Seq("A")).prop(Revisions(Revisions.recordFields)).requests(50).head,
-      Revisions.history("A", Revisions.recordFields).request,
-      Revisions.history("A", Revisions.recordFieldsWithContent).request
+      Revisions.history(PageTitle("A"), Revisions.recordFields).request,
+      Revisions.history(PageTitle("A"), Revisions.recordFieldsWithContent).request
     )
     records.foreach(r => check(r, "query", "revisions") shouldBe empty)
     check(
-      ImageInfo.history("File:Example.jpg", ImageInfo.recordFields).request,
+      ImageInfo.history(File("Example.jpg"), ImageInfo.recordFields).request,
       "query",
       "imageinfo"
     ) shouldBe empty
@@ -277,9 +283,9 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       (AllRedirects(AllRedirects.title, AllRedirectsParams().unique()).request, "allredirects"),
       (AllRedirects().request.continued(c("arcontinue")), "allredirects"),
       (Backlinks(everyBacklinks).request, "backlinks"),
-      (Backlinks("A").request.continued(c("blcontinue")), "backlinks"),
+      (Backlinks(PageTitle("A")).request.continued(c("blcontinue")), "backlinks"),
       (Backlinks.throughRedirects(everyBacklinks).request, "backlinks"),
-      (Backlinks.throughRedirects("A").request, "backlinks"),
+      (Backlinks.throughRedirects(PageTitle("A")).request, "backlinks"),
       (UserInfoBinding().request, "userinfo")
     ).foreach((r, name) => check(r, "query", name) shouldBe empty)
     Seq(
@@ -292,9 +298,9 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       ),
       (AllRedirects().generatorParams, "allredirects"),
       (Backlinks(everyBacklinks).generatorParams, "backlinks"),
-      (Backlinks("A").generatorParams, "backlinks"),
+      (Backlinks(PageTitle("A")).generatorParams, "backlinks"),
       (Backlinks.throughRedirects(everyBacklinks).generatorParams, "backlinks"),
-      (Backlinks.throughRedirects("A").generatorParams, "backlinks")
+      (Backlinks.throughRedirects(PageTitle("A")).generatorParams, "backlinks")
     ).foreach { (g, name) =>
       ParamInfoOracle.generatorViolations(
         g,
@@ -387,8 +393,8 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Parse.displaytitle ++ Parse.categories ++ Parse.links ++ Parse.templates ++ Parse.images ++
       Parse.externallinks ++ Parse.parsewarnings ++ Parse.visibility
     Seq(
-      Parse.fromWikitext("[[Example one]]", "Example page", everyParseField).request,
-      Parse.page("A", Parse.text).request,
+      Parse.fromWikitext("[[Example one]]", PageTitle("Example page"), everyParseField).request,
+      Parse.page(PageTitle("A"), Parse.text).request,
       Parse(
         everyParseField,
         ParseParams()
@@ -436,7 +442,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
     val deleted = Seq(
       AllDeletedRevisions.byUser(UserName("ExampleUser"), allRevisionFields).request,
-      AllDeletedRevisions.ofPage(Namespace.User, "User:ExampleUser", Revisions.ids).request,
+      AllDeletedRevisions.ofPage(Namespace.User, TitleText("ExampleUser"), Revisions.ids).request,
       AllDeletedRevisions
         .byUser(UserName("ExampleUser"), Revisions.ids)
         .request
@@ -459,7 +465,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     )
     all.foreach(r => check(r, "query", "allrevisions") shouldBe empty)
     Seq(
-      Revisions.historyWithPage("Example", allRevisionFields).request,
+      Revisions.historyWithPage(PageTitle("Example"), allRevisionFields).request,
       Revisions.historyWithPageById(PageId(1L), Revisions.ids, RevisionsParams().limit(1)).request
     ).foreach(r => check(r, "query", "revisions") shouldBe empty)
 
@@ -530,7 +536,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       "embeddedin"
     ) shouldBe empty
     ParamInfoOracle.generatorViolations(
-      EmbeddedIn("Template:Example").generatorParams,
+      EmbeddedIn(PageTitle("Template:Example")).generatorParams,
       modules("embeddedin").head,
       modules("query").head
     ) shouldBe empty
@@ -792,7 +798,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           .ignorewarnings()
           .watchlist(MoveParams.Watchlist.Nochange)
       ).request -> "move",
-      Move("A", "B", "r").request -> "move",
+      Move(PageTitle("A"), PageTitle("B"), "r").request -> "move",
       Delete(DeleteParams().title("A").reason("r").deletetalk()).request -> "delete",
       Delete(
         DeleteParams()
@@ -800,8 +806,8 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           .oldimage("20260101000000!Example.png")
           .watchlist(DeleteParams.Watchlist.Nochange)
       ).request -> "delete",
-      Delete("A", "r").request -> "delete",
-      Undelete("A", "r").request -> "undelete",
+      Delete(PageTitle("A"), "r").request -> "delete",
+      Undelete(PageTitle("A"), "r").request -> "undelete",
       Undelete(
         UndeleteParams("A")
           .timestamps(t)
@@ -809,7 +815,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           .undeletetalk()
           .watchlist(UndeleteParams.Watchlist.Nochange)
       ).request -> "undelete",
-      Protect("A", Seq("edit" -> "sysop"), "infinite", "r").request -> "protect",
+      Protect(PageTitle("A"), Seq("edit" -> "sysop"), "infinite", "r").request -> "protect",
       Protect(
         ProtectParams(Seq("edit=sysop", "move=all"))
           .pageid(PageId(1))
@@ -820,7 +826,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Purge(PurgeParams().titles("A").forcelinkupdate()).request -> "purge",
       Purge(PurgeParams().pageids(PageId(1)).forcerecursivelinkupdate()).request -> "purge",
       Purge(PurgeParams().revids(RevisionId(1)).redirects().converttitles()).request -> "purge",
-      Purge.titles(Seq("A", "B")).request -> "purge"
+      Purge.titles(Seq(PageTitle("A"), PageTitle("B"))).request -> "purge"
     )
     requests.foreach((r, m) => withClue(r)(check(asSent(r), m) shouldBe empty))
     requests.map((request, _) => request.token).distinct shouldBe Seq(Some("csrf"), None)

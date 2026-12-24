@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 class FinderSpec extends AnyFlatSpec with Matchers:
@@ -117,7 +117,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
         Kind.Revision,
         s.vandalEdit,
         Some(s.fake.pageId("Article")),
-        Some("Article")
+        Some(PageTitle("Article"))
       )
     )
     revision(f, s.vandalEdit).map(_.preAttack) shouldBe Some(false)
@@ -144,7 +144,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val f = s.find()
     finding(f, Kind.Archive, s.deletedRev) shouldBe Some(
       Finding(
-        ItemRef(site, Kind.Archive, s.deletedRev, None, Some("Vandal page")),
+        ItemRef(site, Kind.Archive, s.deletedRev, None, Some(PageTitle("Vandal page"))),
         Set(Part.Text, Part.Author),
         current = false,
         preAttack = false
@@ -578,7 +578,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     fake.edit("Article", Vandal, s"$base\n$Street", "add", t(10))
     val later = fake.edit("Article", by, text, "tagging", t(11))
     val f = Finder.find(wrap(fake.reader()), sensitive, defaults, t(100))
-    (later, f.dirtyPages.find(_.page.title == "Article").get)
+    (later, f.dirtyPages.find(_.page.title == PageTitle("Article")).get)
 
   it should "mark a bot's later edit that only added a template or a category as tagging" in {
     for added <- Vector("{{Unreferenced|date=January 2026}}", "[[Category:Example]]", "") do
@@ -666,9 +666,9 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def account(name: UserName) = locked(inner.account(name))
     def contributions(name: UserName) = locked(inner.contributions(name))
     def deletedContributions(name: UserName) = locked(inner.deletedContributions(name))
-    def deletedOf(ns: Namespace, title: String) = locked(inner.deletedOf(ns, title))
+    def deletedOf(ns: Namespace, title: PageTitle) = locked(inner.deletedOf(ns, title))
     def logsBy(name: UserName) = locked(inner.logsBy(name))
-    def logsAbout(title: String) = locked(inner.logsAbout(title))
+    def logsAbout(title: PageTitle) = locked(inner.logsAbout(title))
     // The step may read through the other workers: it runs outside the lock.
     def window[S](since: Instant, zero: S)(
         step: (S, Vector[Change]) => S
@@ -679,13 +679,13 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def revisions(revIds: Seq[RevisionId]) = locked(inner.revisions(revIds))
     def content(revIds: Seq[RevisionId]) = locked(inner.content(revIds))
     def diff(from: RevisionId, to: RevisionId) = locked(inner.diff(from, to))
-    def backlinks(title: String) = locked(inner.backlinks(title))
-    def subpages(ns: Namespace, prefix: String) = locked(inner.subpages(ns, prefix))
+    def backlinks(title: PageTitle) = locked(inner.backlinks(title))
+    def subpages(ns: Namespace, prefix: PageTitle) = locked(inner.subpages(ns, prefix))
     def search(query: String) = locked(inner.search(query))
     def abuseLog(name: UserName) = locked(inner.abuseLog(name))
     def bots(names: Seq[UserName]) = locked(inner.bots(names))
     def existing(pageIds: Seq[PageId]) = locked(inner.existing(pageIds))
-    def pages(titles: Seq[String]) = locked(inner.pages(titles))
+    def pages(titles: Seq[PageTitle]) = locked(inner.pages(titles))
 
   "Finder over several readers" should "find what one reader finds" in {
     val scene = Scene()

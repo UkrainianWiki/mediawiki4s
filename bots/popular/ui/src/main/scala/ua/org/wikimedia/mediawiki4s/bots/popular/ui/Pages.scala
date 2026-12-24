@@ -182,7 +182,7 @@ $rows
     def cell(name: String, label: String, value: Option[String], hint: Option[String]): Html =
       val placeholder = hint.fold(html"")(text => html""" placeholder="$text"""")
       val typed = value.getOrElse("")
-      html"""<td><div class="cdx-text-input"><input id="input-$name-$id" class="cdx-text-input__input" type="text" name="$name" value="$typed" aria-label="$label: ${row.title}"$placeholder hx-post="review/$id" hx-trigger="change" hx-swap="none" hx-include="closest tr" hx-status:4xx="target:#review-message swap:innerHTML" hx-status:5xx="target:#review-message swap:innerHTML" /></div></td>"""
+      html"""<td><div class="cdx-text-input"><input id="input-$name-$id" class="cdx-text-input__input" type="text" name="$name" value="$typed" aria-label="$label: ${row.title.value}"$placeholder hx-post="review/$id" hx-trigger="change" hx-swap="none" hx-include="closest tr" hx-status:4xx="target:#review-message swap:innerHTML" hx-status:5xx="target:#review-message swap:innerHTML" /></div></td>"""
     val flag =
       if row.flagged then
         html"""<span class="cdx-icon cdx-icon--medium" title="${ReviewTable.Flag}"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="${Icons.ViewBox}" role="img" aria-label="${ReviewTable.Flag}"><title>${ReviewTable.Flag}</title><path fill="currentColor" d="${Icons.Alert}" /></svg></span>"""
@@ -190,7 +190,7 @@ $rows
     val place = row.place.fold("")(_.toString)
     val readers = row.readers.fold("")(_.toString)
     val mobile = row.mobile.fold("")(share => s"${share.toString}%")
-    html"""<tr id="row-$id"><td>$place</td><td>${row.title}</td><td>$readers</td><td>$mobile</td><td>$flag</td>${cell(
+    html"""<tr id="row-$id"><td>$place</td><td>${row.title.value}</td><td>$readers</td><td>$mobile</td><td>$flag</td>${cell(
         "leave_out",
         "Leave out, why",
         row.leaveOut,

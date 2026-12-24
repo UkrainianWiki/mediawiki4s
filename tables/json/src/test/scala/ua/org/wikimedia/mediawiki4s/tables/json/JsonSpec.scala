@@ -6,7 +6,7 @@ import scala.collection.mutable
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.tables.{Align, Cell, Column, Columns}
 
 class JsonSpec extends AnyFlatSpec with Matchers:
@@ -32,7 +32,7 @@ class JsonSpec extends AnyFlatSpec with Matchers:
     JsonLines.text(
       Columns[Row](
         Column.cell[Row]("gallery", Align.Right)(row =>
-          Cell.PageLink(Namespace.Main, row.title, Some(Cell.Whole(row.views)))
+          Cell.PageLink(Namespace.Main, PageTitle(row.title), Some(Cell.Whole(row.views)))
         )
       ),
       Vector(Row("G", 12, None))

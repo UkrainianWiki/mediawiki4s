@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.model
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** One page's revisions in one answer: the page's id, namespace and prefixed title, then its rows
   * (`list=allrevisions` groups an answer's revisions by page; `Revisions.historyWithPage` gives the
@@ -11,6 +11,6 @@ import ua.org.wikimedia.mediawiki4s.title.Namespace
 final case class PageRevisions[+R](
     pageId: PageId,
     ns: Namespace,
-    title: String,
+    title: PageTitle,
     revisions: Vector[R]
 )

@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.{Edit as _, *}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Category, FileTitle, Namespace, PageTitle, Title}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 
@@ -113,7 +113,7 @@ private object LiveReads:
 
   /** A file as its category lists it: its versions, the latest first, two at most. */
   private final case class ListedFile(
-      title: String,
+      title: FileTitle,
       versions: Vector[VersionFields.Row],
       author: Option[String]
   )
@@ -153,17 +153,16 @@ private object LiveReads:
     /** `title` with the canonical prefix of `ns`, which every wiki takes. A prefix of another
       * namespace is a part of the name.
       */
-    private def titleIn(ns: Namespace, title: String): String =
-      val name = wiki.site.titleCodec
-        .parse(title)
-        .toOption
-        .filter(_.ns == ns)
-        .fold(title)(_.text)
-      s"${Namespace.CanonicalNames(ns)}:$name"
+    private def titleIn(ns: Namespace, title: String): PageTitle =
+      PageTitle(s"${Namespace.CanonicalNames(ns)}:${nameIn(ns, title)}")
+
+    /** `title` without the prefix of `ns`, written with or without it. */
+    private def nameIn(ns: Namespace, title: String): String =
+      wiki.site.titleCodec.parse(title).toOption.filter(_.ns == ns).fold(title)(_.text.value)
 
     def category(title: String): CategoryRead =
       wiki
-        .pager(CategoryMembers(titleIn(Namespace.Category, title)))
+        .pager(CategoryMembers(Category(nameIn(Namespace.Category, title))))
         .foldLeft(CategoryRead(Vector.empty, 0)) { (read, member) =>
           if member.ns == Namespace.Category then read.copy(subcategories = read.subcategories + 1)
           else read.copy(pages = read.pages :+ PageRef(member.ns, member.title))
@@ -171,7 +170,7 @@ private object LiveReads:
 
     def template(title: String): Vector[PageRef] =
       val params = EmbeddedInParams()
-        .title(titleIn(Namespace.Template, title))
+        .title(titleIn(Namespace.Template, title).value)
         .namespace(Namespace.Main, Namespace.Talk)
       wiki.pager(EmbeddedIn(params)).map(page => PageRef(page.ns, page.title)).all
 
@@ -185,11 +184,11 @@ private object LiveReads:
         .all
         .collect { case PageResult.Found(_, _, _, props, _) => props.links }
         .flatten
-        .map(link => Title.fromPrefixed(link.ns, link.title).text.takeWhile(_ != '/'))
+        .map(link => Title.fromPrefixed(link.ns, link.title.value).text.value.takeWhile(_ != '/'))
         .distinct
 
-    def articles(titles: Vector[String], period: Period): ArticlesRead =
-      val pages = wiki.query.titles(titles).prop(Info()).pages.all
+    def articles(titles: Vector[PageTitle], period: Period): ArticlesRead =
+      val pages = wiki.query.titles(titles.map(_.value)).prop(Info()).pages.all
       val existing = pages
         .collect { case PageResult.Found(id, _, title, props, _) =>
           (id, title, props.info.redirect)
@@ -236,7 +235,7 @@ private object LiveReads:
         Creation(actor(row.user, row.userhidden), row.timestamp)
       }
 
-    def edits(article: String, period: Period): Vector[Edit] =
+    def edits(article: PageTitle, period: Period): Vector[Edit] =
       val params = RevisionsParams()
         .start(period.from)
         .end(lastSecondBefore(period.until))
@@ -283,9 +282,9 @@ private object LiveReads:
     /** The category's files. A redirect to a file is left out: the wiki answers it with its
       * target's versions, so it would count the target again.
       */
-    private def listed(category: String, withAuthor: Boolean): Vector[ListedFile] =
+    private def listed(category: PageTitle, withAuthor: Boolean): Vector[ListedFile] =
       val members =
-        CategoryMembersParams().title(category).`type`(CategoryMembersParams.Type.File)
+        CategoryMembersParams().title(category.value).`type`(CategoryMembersParams.Type.File)
       val files = wiki.query
         .generator(CategoryMembers(members))
         .prop(Info())
@@ -294,15 +293,17 @@ private object LiveReads:
       val answers =
         if withAuthor then
           files.prop(Revisions(Revisions.content)).pages.map {
-            case PageResult.Found(_, _, title, props, _) if !props.info.redirect =>
+            case PageResult.Found(_, ns, title, props, _) if !props.info.redirect =>
               val text = props.revisions.headOption.flatMap(_.content)
-              Some(ListedFile(title, props.imageinfo, text.flatMap(AuthorField.account)))
+              title
+                .asFile(ns)
+                .map(ListedFile(_, props.imageinfo, text.flatMap(AuthorField.account)))
             case _ => None
           }
         else
           files.pages.map {
-            case PageResult.Found(_, _, title, props, _) if !props.info.redirect =>
-              Some(ListedFile(title, props.imageinfo, None))
+            case PageResult.Found(_, ns, title, props, _) if !props.info.redirect =>
+              title.asFile(ns).map(ListedFile(_, props.imageinfo, None))
             case _ => None
           }
       answers.all.flatten

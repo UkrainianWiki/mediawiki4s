@@ -5,6 +5,7 @@ import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.id.LogId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.DeleteResult
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 import BindingSupport.*
 
@@ -41,11 +42,11 @@ object Delete:
         DeleteError.from(error, singleValue(params.toParams, wireName(DeleteParams.meta, "title")))
 
   /** Deletes the page `title`: `DeleteParams().title(title).reason(reason)`. */
-  def apply(title: String, reason: String): ApiCall[DeleteResult] =
-    apply(DeleteParams().title(title).reason(reason))
+  def apply(title: PageTitle, reason: String): ApiCall[DeleteResult] =
+    apply(DeleteParams().title(title.value).reason(reason))
 
   private def read(delete: ujson.Obj): DeleteResult =
-    val title = requiredKey[String](delete, "delete", "title")
+    val title = requiredKey[PageTitle](delete, "delete", "title")
     if flagOf(delete, "scheduled") then DeleteResult.Scheduled(title)
     else
       delete.value.get("logid") match

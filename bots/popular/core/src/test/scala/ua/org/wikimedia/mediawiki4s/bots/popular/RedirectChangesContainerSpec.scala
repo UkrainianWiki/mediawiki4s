@@ -6,6 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{Delete, Move, MoveParams, Undelete}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.{Container, ContainerWiki}
 
 /** The change read against the disposable wiki: a redirect list read before every kind of change
@@ -15,8 +16,8 @@ import ua.org.wikimedia.mediawiki4s.{Container, ContainerWiki}
   */
 class RedirectChangesContainerSpec extends AnyFlatSpec with Matchers:
 
-  private def listed(redirects: RedirectTargets): Vector[(PageId, String)] =
-    val rows = Vector.newBuilder[(PageId, String)]
+  private def listed(redirects: RedirectTargets): Vector[(PageId, PageTitle)] =
+    val rows = Vector.newBuilder[(PageId, PageTitle)]
     redirects.foreach((id, target) => rows += (id -> target))
     rows.result()
 
@@ -51,7 +52,9 @@ class RedirectChangesContainerSpec extends AnyFlatSpec with Matchers:
     admin.pages.save(madeRedirect, s"#REDIRECT [[$a]]", "s")
     admin.call(Move(moved, page("moved to"), "r"))
     admin.call(
-      Move(MoveParams(page("quietly moved to")).from(movedQuietly).reason("r").noredirect())
+      Move(
+        MoveParams(page("quietly moved to").value).from(movedQuietly.value).reason("r").noredirect()
+      )
     )
     admin.call(Delete(deleted, "r"))
     admin.call(Delete(restored, "r"))

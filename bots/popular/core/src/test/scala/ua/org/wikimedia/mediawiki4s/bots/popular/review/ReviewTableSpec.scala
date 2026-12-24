@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.review
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.PageId
@@ -12,7 +13,7 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
     TableRow(
       Some(1),
       Some(PageId(pageId)),
-      title,
+      PageTitle(title),
       Some(1000),
       Some(1200),
       Some(97),
@@ -27,7 +28,7 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
       "leave_out\ttitle\tnotes\tpage_id\tcard_name",
       "technical\tExample_Page\tmine\t12\t"
     ) shouldBe
-      Right(Vector(Decision(Some(PageId(12)), "Example Page", None, Some("technical"))))
+      Right(Vector(Decision(Some(PageId(12)), PageTitle("Example Page"), None, Some("technical"))))
   }
 
   it should "read a spreadsheet's export" in {
@@ -39,8 +40,8 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
       "Other Page\r"
     ) shouldBe Right(
       Vector(
-        Decision(Some(PageId(12)), "Example Page", Some("Name"), Some("technical")),
-        Decision(None, "Other Page", None, None)
+        Decision(Some(PageId(12)), PageTitle("Example Page"), Some("Name"), Some("technical")),
+        Decision(None, PageTitle("Other Page"), None, None)
       )
     )
   }
@@ -52,7 +53,7 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
 
   it should "read a cell of spaces as empty" in {
     read("title\tleave_out\tcard_name", "Example Page\t  \t ") shouldBe
-      Right(Vector(Decision(None, "Example Page", None, None)))
+      Right(Vector(Decision(None, PageTitle("Example Page"), None, None)))
   }
 
   it should "refuse a header without title or leave_out" in {
@@ -84,7 +85,18 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
 
   "write" should "write the columns in order, all_traffic only when counted" in {
     val kept =
-      TableRow(None, None, "Gone\tPage", None, None, None, false, None, Some("A\nname"), None)
+      TableRow(
+        None,
+        None,
+        PageTitle("Gone\tPage"),
+        None,
+        None,
+        None,
+        false,
+        None,
+        Some("A\nname"),
+        None
+      )
     ReviewTable.write(Vector(row("Example Page", 12), kept), allTraffic = false) shouldBe
       "place\tpage_id\ttitle\treaders\tmobile\tflag\tsuggested_name\tcard_name\tleave_out\n" +
       "1\t12\tExample Page\t1000\t97\tperhaps not readers\tНазва\t\ttechnical\n" +
@@ -107,8 +119,8 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
     ) shouldBe
       Right(
         Vector(
-          Decision(Some(PageId(12)), "Example Page", None, Some("technical")),
-          Decision(Some(PageId(13)), "Other Page", Some("Інша"), Some("technical"))
+          Decision(Some(PageId(12)), PageTitle("Example Page"), None, Some("technical")),
+          Decision(Some(PageId(13)), PageTitle("Other Page"), Some("Інша"), Some("technical"))
         )
       )
   }

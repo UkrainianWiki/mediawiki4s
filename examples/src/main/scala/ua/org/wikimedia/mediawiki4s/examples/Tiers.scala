@@ -8,6 +8,7 @@ object Tiers:
     import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
     import ua.org.wikimedia.mediawiki4s.modules.*
     import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
+    import ua.org.wikimedia.mediawiki4s.title.{Category, PageTitle}
 
     val wiki = Wiki("commons.wikimedia.org")
 
@@ -18,12 +19,12 @@ object Tiers:
     println(search.body)
 
     // fixed: typed rows; the module decides the fields
-    val members = wiki.pager(CategoryMembers("Category:Example files")).take(5)
+    val members = wiki.pager(CategoryMembers(Category("Example files"))).take(5)
     println(members.map(_.title))
 
     // selected: you choose the fields, and a field you did not choose does not compile
     val fields = Revisions.ids ++ Revisions.user
-    val history = wiki.pager(Revisions.history("Commons:Sandbox", fields)).take(5)
+    val history = wiki.pager(Revisions.history(PageTitle("Commons:Sandbox"), fields)).take(5)
     println(history.map(row => (row.revid, row.user)))
 
   def packs(): Unit =

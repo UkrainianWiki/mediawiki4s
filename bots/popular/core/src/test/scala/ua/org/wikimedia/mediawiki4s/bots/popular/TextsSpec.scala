@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.cards.CardText
 import ua.org.wikimedia.mediawiki4s.bots.popular.publish.{CardDescription, CardFiles, ListPage}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.Views
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Every text the bot writes for a wiki in Ukrainian, one in English and one in a language without
   * a file, whole: what is on the wikis already must not change with where the texts are kept.
@@ -19,7 +20,7 @@ class TextsSpec extends AnyFlatSpec with Matchers:
   private val november = LocalDate.of(2025, 11, 30)
 
   private def table(wiki: String): String =
-    val row = Ranked(Article(PageId(1), "One"), Views(30, 70), Some(157))
+    val row = Ranked(Article(PageId(1), PageTitle("One")), Views(30, 70), Some(157))
     Render.list(Vector(row), Format.Wiki, Labels.forWiki(wiki), MobileFlag.Default)
 
   private def headers(wiki: String): Option[String] =

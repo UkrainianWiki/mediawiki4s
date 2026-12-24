@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.user
 
 import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The name of an account, registered or temporary (MediaWiki's `User::getName()`, the `name` of a
   * `user` parameter). An underscore and a space are the same character to the wiki, so the name is
@@ -18,7 +19,17 @@ object UserName:
   /** `name` with every underscore a space. */
   def apply(name: String): UserName = name.replace('_', ' ')
 
-  extension (name: UserName) def value: String = name
+  extension (name: UserName)
+    def value: String = name
+
+    /** The account's user page, `User:` and the name (canonical prefix). */
+    def page: PageTitle = PageTitle(UserPrefix + name)
+
+    /** The account's user talk page, `User talk:` and the name (canonical prefix). */
+    def talkPage: PageTitle = PageTitle(UserTalkPrefix + name)
+
+  private val UserPrefix = "User:"
+  private val UserTalkPrefix = "User talk:"
 
   given Ordering[UserName] = Ordering.String
 

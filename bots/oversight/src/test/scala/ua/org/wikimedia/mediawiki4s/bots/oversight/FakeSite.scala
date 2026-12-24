@@ -9,7 +9,7 @@ import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** A write the fake received, whatever its outcome. */
@@ -105,7 +105,7 @@ final class FakeSite(val site: Site):
     changes += Change(
       if created then "new" else "edit",
       ns,
-      title,
+      PageTitle(title),
       Some(pid),
       Some(rec.revId),
       parent,
@@ -168,7 +168,7 @@ final class FakeSite(val site: Site):
     changes += Change(
       "log",
       ns,
-      title.getOrElse(""),
+      title.fold(PageTitle(""))(PageTitle(_)),
       None,
       None,
       None,
@@ -321,7 +321,7 @@ final class FakeSite(val site: Site):
       Rev(
         r.pageId,
         r.ns,
-        r.title,
+        PageTitle(r.title),
         r.revId,
         r.parentId,
         r.timestamp,
@@ -333,7 +333,7 @@ final class FakeSite(val site: Site):
     private def archived(r: RevRec): ArchivedRev =
       ArchivedRev(
         r.ns,
-        r.title,
+        PageTitle(r.title),
         r.revId,
         r.timestamp,
         userOf(r.hidden, r.user),
@@ -348,7 +348,7 @@ final class FakeSite(val site: Site):
         l.logType,
         if textSeen then l.action else "",
         l.ns,
-        if textSeen then l.title else None,
+        if textSeen then l.title.map(PageTitle(_)) else None,
         userOf(l.hidden, l.user),
         commentOf(l.hidden, l.comment),
         if textSeen then l.params else Vector.empty,
@@ -392,12 +392,12 @@ final class FakeSite(val site: Site):
           .sortBy(_.timestamp)
           .map(archived)
           .toVector
-    def deletedOf(ns: Namespace, title: String): Vector[ArchivedRev] =
+    def deletedOf(ns: Namespace, title: PageTitle): Vector[ArchivedRev] =
       count("deletedOf")
       if anonymous then Vector.empty
       else
         archive
-          .filter(r => r.ns == ns && r.title == title)
+          .filter(r => r.ns == ns && r.title == title.value)
           .sortBy(_.timestamp)
           .map(archived)
           .toVector
@@ -408,10 +408,10 @@ final class FakeSite(val site: Site):
         .sortBy(_.timestamp)
         .map(logEntry)
         .toVector
-    def logsAbout(title: String): Vector[Log] =
+    def logsAbout(title: PageTitle): Vector[Log] =
       count("logsAbout")
       logs
-        .filter(l => l.title.contains(title) && (!l.hidden.text || sees(l.hidden)))
+        .filter(l => l.title.contains(title.value) && (!l.hidden.text || sees(l.hidden)))
         .sortBy(_.timestamp)
         .map(logEntry)
         .toVector
@@ -423,7 +423,7 @@ final class FakeSite(val site: Site):
             case Some(l) =>
               val e = logEntry(l)
               c.copy(
-                title = e.title.getOrElse(""),
+                title = e.title.getOrElse(PageTitle("")),
                 user = e.user,
                 comment = e.comment,
                 logParams = e.params,
@@ -471,15 +471,20 @@ final class FakeSite(val site: Site):
           hs.exists(h => i >= h.start && i < h.start + h.removed.size)
         }
         Diff(hs.flatMap(_.removed), hs.flatMap(_.added), context.map(old).toVector)
-    def backlinks(title: String): Vector[PageRef] =
+    def backlinks(title: PageTitle): Vector[PageRef] =
       count("backlinks")
       currentPages
-        .filter(r => r.text.contains(s"[[$title]]") || r.text.contains(s"[[$title|"))
+        .filter(r =>
+          r.text.contains(s"[[${title.value}]]") || r.text.contains(s"[[${title.value}|")
+        )
         .map(ref)
         .toVector
-    def subpages(ns: Namespace, prefix: String): Vector[PageRef] =
+    def subpages(ns: Namespace, prefix: PageTitle): Vector[PageRef] =
       count("subpages")
-      currentPages.filter(r => r.ns == ns && r.title.startsWith(prefix + "/")).map(ref).toVector
+      currentPages
+        .filter(r => r.ns == ns && r.title.startsWith(prefix.value + "/"))
+        .map(ref)
+        .toVector
     def search(query: String): Vector[PageRef] =
       count("search")
       currentPages.filter(_.text.toLowerCase.contains(query.toLowerCase)).map(ref).toVector
@@ -492,9 +497,10 @@ final class FakeSite(val site: Site):
     def existing(pageIds: Seq[PageId]): Set[PageId] =
       count("existing")
       pageIds.filter(FakeSite.this.pages.values.toSet).toSet
-    def pages(titles: Seq[String]): Vector[PageRef] =
+    def pages(titles: Seq[PageTitle]): Vector[PageRef] =
       count("pages")
       titles.distinct
+        .map(_.value)
         .flatMap(FakeSite.this.pages.get)
         .flatMap { pid =>
           live.findLast(_.pageId == pid).map(ref)
@@ -504,7 +510,7 @@ final class FakeSite(val site: Site):
     private def userSeen(h: Hidden): Boolean = !h.user || sees(h)
     private def currentPages: Vector[RevRec] =
       FakeSite.this.pages.values.toVector.flatMap(pid => live.findLast(_.pageId == pid))
-    private def ref(r: RevRec): PageRef = PageRef(r.pageId, r.ns, r.title)
+    private def ref(r: RevRec): PageRef = PageRef(r.pageId, r.ns, PageTitle(r.title))
 
   private final class Writer extends SiteWriter:
     def site: Site = FakeSite.this.site
@@ -595,7 +601,7 @@ final class FakeSite(val site: Site):
       pageTitle.flatMap(_ => current) match
         case None => CleanResult(Outcome.Refused("missingtitle"))
         // as WikiSiteWriter: a redaction (also after undos) reads the page and refuses a move
-        case Some(_) if !restores(edit) && !pageTitle.contains(edit.title) =>
+        case Some(_) if !restores(edit) && !pageTitle.contains(edit.title.value) =>
           CleanResult(Outcome.Refused("moved"))
         case Some(cur) =>
           val saved = mutable.ArrayBuffer.empty[RevisionId]
@@ -640,7 +646,7 @@ final class FakeSite(val site: Site):
       changes += Change(
         "edit",
         cur.ns,
-        cur.title,
+        PageTitle(cur.title),
         Some(cur.pageId),
         Some(r.revId),
         Some(cur.revId),
