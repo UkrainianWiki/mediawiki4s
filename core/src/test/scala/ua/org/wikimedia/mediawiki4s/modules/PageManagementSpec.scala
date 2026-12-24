@@ -17,10 +17,10 @@ import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 /** The page-management writes `move`, `delete`, `undelete`, `protect` and `purge`, scripted. */
 class PageManagementSpec extends AnyFlatSpec with Matchers:
 
-  private val mv = Move("Example one", "Example two", "r")
-  private val del = Delete("Example one", "r")
-  private val undel = Undelete("Example one", "r")
-  private val prot = Protect("Example one", Seq("edit" -> "sysop"), "infinite", "r")
+  private val mv = Move(PageTitle("Example one"), PageTitle("Example two"), "r")
+  private val del = Delete(PageTitle("Example one"), "r")
+  private val undel = Undelete(PageTitle("Example one"), "r")
+  private val prot = Protect(PageTitle("Example one"), Seq("edit" -> "sysop"), "infinite", "r")
   private val purgeTitles = Seq(
     "<bad>",
     "Special:Nothing here",
@@ -31,7 +31,7 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
     "Example one",
     "Example two"
   )
-  private val purge = Purge.titles(purgeTitles)
+  private val purge = Purge.titles(purgeTitles.map(PageTitle(_)))
 
   private def err(code: String) =
     Reply.json(s"""{"errors":[{"code":"$code","text":"text of $code","module":"main"}]}""")
@@ -339,7 +339,8 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
   }
 
   "Protect" should "send action=level pairs and decode the applied protections" in {
-    val call = Protect("Example one", Seq("edit" -> "sysop", "move" -> "all"), "infinite", "r")
+    val call =
+      Protect(PageTitle("Example one"), Seq("edit" -> "sysop", "move" -> "all"), "infinite", "r")
     val step = Step.write(
       "action" -> "protect",
       "protections" -> "edit=sysop|move=all",

@@ -414,7 +414,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       Vector[(revid: RevisionId, parentid: Option[RevisionId])]
     ] = Revisions(Revisions.ids)
     val history: PagedCall[(revid: RevisionId, parentid: Option[RevisionId])] =
-      Revisions.history("A", Revisions.ids)
+      Revisions.history(PageTitle("A"), Revisions.ids)
     (module.name, history.request.action) shouldBe ("revisions", "query")
   }
 
@@ -422,7 +422,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) =
       setup(base("titles" -> "Main Page", "rvlimit" -> "1")(fixture("page1")))
     wiki
-      .pager(Revisions.history("Main Page", meta, RevisionsParams().limit(1)))
+      .pager(Revisions.history(PageTitle("Main Page"), meta, RevisionsParams().limit(1)))
       .take(1)
       .map(_.revid) shouldBe Vector(RevisionId(1182154321L))
     backend.sent should have size 1
@@ -444,7 +444,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
   it should "ask for the server ceiling when no size is given" in {
     val (backend, wiki) =
       setup(base("titles" -> "Main Page", "rvlimit" -> "max")(fixture("page2")))
-    wiki.pager(Revisions.history("Main Page", meta)).all should have size 1
+    wiki.pager(Revisions.history(PageTitle("Main Page"), meta)).all should have size 1
     backend.assertExhausted()
   }
 
@@ -454,7 +454,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       base("titles" -> "A", "rvlimit" -> "max")(fixture("no_query"))
     )
     wiki.pager(Revisions.historyById(PageId(999999999L), meta)).all shouldBe empty
-    wiki.pager(Revisions.history("A", meta)).all shouldBe empty
+    wiki.pager(Revisions.history(PageTitle("A"), meta)).all shouldBe empty
     backend.assertExhausted()
   }
 
@@ -465,7 +465,11 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     wiki
       .pager(
         Revisions
-          .history("Main Page", meta, RevisionsParams().limitMax().dir(RevisionsParams.Dir.Newer))
+          .history(
+            PageTitle("Main Page"),
+            meta,
+            RevisionsParams().limitMax().dir(RevisionsParams.Dir.Newer)
+          )
       )
       .all should have size 1
     backend.assertExhausted()

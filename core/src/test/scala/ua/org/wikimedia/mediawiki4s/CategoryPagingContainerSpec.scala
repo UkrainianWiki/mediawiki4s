@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.util.concurrent.atomic.AtomicInteger
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -44,7 +45,7 @@ class CategoryPagingContainerSpec extends AnyFlatSpec with Matchers:
     val run = System.nanoTime
     val category = s"Category:Paging $run"
     val titles = (1 to Members).map(i => f"Paging $run member $i%03d").toVector
-    titles.foreach(title => wiki.pages.save(title, s"[[$category]]", "s"))
+    titles.foreach(title => wiki.pages.save(PageTitle(title), s"[[$category]]", "s"))
     // The members' category links now, not after the deferred updates of their saves.
     wiki.call(Purge(PurgeParams().titles(titles*).forcelinkupdate()))
     (category, titles)

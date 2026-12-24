@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.Category
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.tags.Slow
@@ -10,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 class CategoryMembersIntegrationSpec extends AnyFlatSpec with Matchers:
 
   private val host = "commons.wikimedia.org"
-  private val category = "Category:Images from Wiki Loves Earth 2025 in Peru"
+  private val category = Category("Images from Wiki Loves Earth 2025 in Peru")
 
   "CategoryMembers" should "return a long list from the live API" taggedAs Integration in {
     val result = Wiki(host).pager(CategoryMembers(category)).all

@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{File, FileName, FileTitle, PageTitle}
 import java.time.{Duration, Instant}
 
 import scala.annotation.tailrec
@@ -272,7 +272,7 @@ final class Seeder(
 
   /** One saved edit's revision id. */
   private def save(wiki: Wiki[Identity], title: String, text: String): Long =
-    wiki.pages.save(title, text, Summary) match
+    wiki.pages.save(PageTitle(title), text, Summary) match
       case EditResult.Saved(_, _, _, revId, _, _) => revId.value
       case other => throw IllegalStateException(s"$title was not saved: $other")
 
@@ -289,7 +289,7 @@ final class Seeder(
 
   private def protectedPage(title: String): Made =
     val revision = save(editor, title, "A protected page.")
-    admin.call(Protect(title, Protections, Infinite, Reason)) match
+    admin.call(Protect(PageTitle(title), Protections, Infinite, Reason)) match
       case ProtectResult.Protected(_, _) => made(Protected, title, Vector(revision))
       case other => throw IllegalStateException(s"$title was not protected: $other")
 
@@ -340,7 +340,7 @@ final class Seeder(
         unwritten
       )
     )
-    admin.call(Delete(title, Reason)) match
+    admin.call(Delete(PageTitle(title), Reason)) match
       case DeleteResult.Deleted(_, logId) => logId.value
       case other => throw IllegalStateException(s"$title was not deleted: $other")
 
@@ -411,7 +411,7 @@ final class Seeder(
 
   private def upload(fileName: String, text: String): Unit =
     admin.pages.upload(
-      fileName,
+      FileName(fileName),
       ContainerWiki.randomPng(),
       text,
       Summary,
@@ -425,23 +425,27 @@ final class Seeder(
     upload(fileName, text)
     upload(fileName, text)
     val title = FilePrefix + fileName
-    made(state, title, admin.pager(Revisions.history(title, Revisions.ids)).all.map(_.revid.value))
+    made(
+      state,
+      title,
+      admin.pager(Revisions.history(PageTitle(title), Revisions.ids)).all.map(_.revid.value)
+    )
 
   private def fileWithOldVersionDeleted(fileName: String): Made =
     val two = file(OldVersionDeleted, fileName, "A file whose old version is deleted.")
     val title = FilePrefix + fileName
-    val archiveName = oldVersion(title)
+    val archiveName = oldVersion(File(fileName))
     val log =
       admin.call(Delete(DeleteParams().title(title).oldimage(archiveName).reason(Reason))) match
         case DeleteResult.Deleted(_, logId) => logId.value
         case other => throw IllegalStateException(s"$archiveName was not deleted: $other")
     two ++ Made.log(log, OldVersionDeleted)
 
-  /** The archive name of the one old version of the file `title`, else it fails. */
-  private def oldVersion(title: String): String =
-    admin.pager(ImageInfo.history(title, ImageInfo.archivename)).all.flatMap(_.archivename) match
+  /** The archive name of the one old version of `file`, else it fails. */
+  private def oldVersion(file: FileTitle): String =
+    admin.pager(ImageInfo.history(file, ImageInfo.archivename)).all.flatMap(_.archivename) match
       case Vector(archiveName) => archiveName
-      case other => throw IllegalStateException(s"not one old version of $title: $other")
+      case other => throw IllegalStateException(s"not one old version of ${file.value}: $other")
 
   /** A file of two versions whose old version has its file, uploader and comment hidden (and
     * suppressed with `suppress`) by revision deletion. An old version is named by the timestamp
@@ -451,7 +455,7 @@ final class Seeder(
   private def fileWithOldVersionHidden(state: StateId, fileName: String, suppress: Suppress): Made =
     val two = file(state, fileName, "A file whose old version is hidden.")
     val title = FilePrefix + fileName
-    val timestamp = oldVersion(title).takeWhile(_ != ArchiveNameSeparator)
+    val timestamp = oldVersion(File(fileName)).takeWhile(_ != ArchiveNameSeparator)
     val params = RevisionDeleteParams(Type.Oldimage, Seq(timestamp))
       .target(title)
       .hide(Hide.Content, Hide.User, Hide.Comment)
@@ -465,7 +469,11 @@ final class Seeder(
     * the same rows; fails naming the pages after [[PurgeTimeout]].
     */
   private def awaitPurge(titles: Vector[String], started: Instant): Unit =
-    val deleted = admin.pages.exists(titles).collect { case (title, false) => title }.toSet
+    val deleted =
+      admin.pages
+        .exists(titles.map(PageTitle(_)))
+        .collect { case (title, false) => title.value }
+        .toSet
     val edits = RecentChangesParams()
       .`type`(RecentChangesParams.Type.Edit, RecentChangesParams.Type.New)
       .end(started.minus(ClockMargin))

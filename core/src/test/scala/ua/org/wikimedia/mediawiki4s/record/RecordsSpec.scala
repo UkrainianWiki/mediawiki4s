@@ -152,7 +152,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
     Info.toRecord(
       PageId(7),
       Namespace.Project,
-      "Project:Example page",
+      PageTitle("Project:Example page"),
       Info.default.decode(
         ujson
           .read(

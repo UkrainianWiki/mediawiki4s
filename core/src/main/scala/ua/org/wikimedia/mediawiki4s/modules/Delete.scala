@@ -42,8 +42,8 @@ object Delete:
         DeleteError.from(error, singleValue(params.toParams, wireName(DeleteParams.meta, "title")))
 
   /** Deletes the page `title`: `DeleteParams().title(title).reason(reason)`. */
-  def apply(title: String, reason: String): ApiCall[DeleteResult] =
-    apply(DeleteParams().title(title).reason(reason))
+  def apply(title: PageTitle, reason: String): ApiCall[DeleteResult] =
+    apply(DeleteParams().title(title.value).reason(reason))
 
   private def read(delete: ujson.Obj): DeleteResult =
     val title = requiredKey[PageTitle](delete, "delete", "title")

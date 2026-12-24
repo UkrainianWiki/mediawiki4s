@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.model.{EditResult, UploadResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult}
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{FileForm, PageTitle}
 
 /** The text of a page's current revision. */
 final case class PageText(
@@ -46,7 +46,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     * `ApiError("invalidtitle")`. No `redirects` is sent: a redirect page gives its own text
     * (`#REDIRECT [[…]]`).
     */
-  def text(title: String): F[Option[PageText]] =
+  def text(title: PageTitle): F[Option[PageText]] =
     monad.flatMap(texts(Seq(title)).take(1)) { results =>
       results.headOption match
         case Some(Found(_, _, _, text, _)) => monad.unit(Some(text))
@@ -71,9 +71,9 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     * is given once per chunk of `titles`: two spellings of one title in different chunks give it
     * twice.
     */
-  def texts(titles: Seq[String]): Pager[F, PageResult[PageText, Nothing]] =
+  def texts(titles: Seq[PageTitle]): Pager[F, PageResult[PageText, Nothing]] =
     val fields = Revisions.ids ++ Revisions.timestamp ++ Revisions.content
-    mapped(wiki.query.titles(titles).prop(Revisions(fields)).pages) {
+    mapped(wiki.query.titles(titles.map(_.value)).prop(Revisions(fields)).pages) {
       _.map {
         case Found(id, ns, title, props, raw) =>
           val rev = props.revisions.headOption.getOrElse(malformed(title, "it has no revision"))
@@ -91,9 +91,10 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     * form are one value of the request and two keys of the answer. A redirect exists; an invalid,
     * missing, special or interwiki title does not.
     */
-  def exists(titles: Seq[String]): F[Map[String, Boolean]] =
+  def exists(titles: Seq[PageTitle]): F[Map[PageTitle, Boolean]] =
     val inputs = titles.distinct
-    val sent = inputs.map(input => input -> Normalizer.normalize(input, Normalizer.Form.NFC)).toMap
+    val sent =
+      inputs.map(input => input -> Normalizer.normalize(input.value, Normalizer.Form.NFC)).toMap
     val start = inputs.map(_ -> false).toMap
     wiki.query.titles(inputs.map(sent)).batches.foldLeft(start) { (answers, batch) =>
       val existing = batch.pages.collect {
@@ -135,12 +136,12 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     * save is based on a read made after the wait. Other writers of this `Wiki` wait until the save
     * is done; reads do not.
     */
-  def save(title: String, text: String, summary: String): F[EditResult] =
+  def save(title: PageTitle, text: String, summary: String): F[EditResult] =
     wiki.withWriteSlot { pacing =>
       monad.flatMap(this.text(title)) {
         case Some(page) => wiki.callWith(Edit(guarded(title, page, text, summary)), pacing)
         case None       =>
-          val created = EditParams().title(title).text(text).summary(summary).createonly()
+          val created = EditParams().title(title.value).text(text).summary(summary).createonly()
           wiki.callWith(Edit(created), pacing)
       }
     }
@@ -171,11 +172,11 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     * (`transform` included); reads do not. An attempt that sends no edit leaves the time of the
     * last write as it was.
     */
-  def edit(title: String, summary: String)(transform: String => String): F[EditResult] =
+  def edit(title: PageTitle, summary: String)(transform: String => String): F[EditResult] =
     def once: F[EditResult] = wiki.withWriteSlot { pacing =>
       for
         read <- text(title)
-        page <- read.fold(monad.error[PageText](EditError.Missing(title)))(monad.unit)
+        page <- read.fold(monad.error[PageText](EditError.Missing(title.value)))(monad.unit)
         updated <- applied(transform, page.content)
         result <-
           if updated == page.content then monad.unit(EditResult.Unchanged(page.pageId, page.title))
@@ -191,32 +192,40 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
   /** Appends a new section headed `heading` to `title`, in one request without a read; a missing
     * page is created. A paced write: it waits out `config.writeInterval` since the last write.
     */
-  def addSection(title: String, heading: String, text: String, summary: String): F[EditResult] =
+  def addSection(title: PageTitle, heading: String, text: String, summary: String): F[EditResult] =
     wiki.call(
       Edit(
-        EditParams().title(title).section("new").sectiontitle(heading).text(text).summary(summary)
+        EditParams()
+          .title(title.value)
+          .section("new")
+          .sectiontitle(heading)
+          .text(text)
+          .summary(summary)
       )
     )
 
-  /** Uploads `bytes` as `File:{fileName}` with the description page `text` and the log `comment`,
-    * with the default [[UploadOptions]].
+  /** Uploads `bytes` as `file` (its name or its title; the name is sent) with the description page
+    * `text` and the log `comment`, with the default [[UploadOptions]].
     */
-  def upload(fileName: String, bytes: Array[Byte], text: String, comment: String): F[UploadResult] =
-    upload(fileName, bytes, text, comment, UploadOptions())
+  def upload[A](file: A, bytes: Array[Byte], text: String, comment: String)(using
+      FileForm[A]
+  ): F[UploadResult] =
+    upload(file, bytes, text, comment, UploadOptions())
 
-  /** Uploads `bytes` as `File:{fileName}` with the description page `text` and the log `comment`,
-    * each omitted when empty. A file of at most `options.chunkSize` bytes goes in one request. A
-    * larger one goes in chunks of `options.chunkSize` bytes to the stash, each chunk starting at
-    * the offset the wiki returned for the previous one, and is then published by one more request;
-    * only that request is spaced by `config.writeInterval`, so an upload counts as one write. The
-    * content type (`options.contentType`, else by extension) is that of a direct upload; chunks are
-    * sent as `application/octet-stream` and the wiki detects the type of the assembled file.
+  /** Uploads `bytes` as `file` (its name or its title; the name is sent) with the description page
+    * `text` and the log `comment`, each omitted when empty. A file of at most `options.chunkSize`
+    * bytes goes in one request. A larger one goes in chunks of `options.chunkSize` bytes to the
+    * stash, each chunk starting at the offset the wiki returned for the previous one, and is then
+    * published by one more request; only that request is spaced by `config.writeInterval`, so an
+    * upload counts as one write. The content type (`options.contentType`, else by extension) is
+    * that of a direct upload; chunks are sent as `application/octet-stream` and the wiki detects
+    * the type of the assembled file.
     *
     * Warnings (an existing name, a duplicate, a bad name, …) are a value, `UploadResult.Warnings`,
     * and `ignorewarnings` is sent only when `options.ignoreWarnings` is set. When the warnings
     * answer a whole file, their `fileKey` names the stashed file, which
-    * `wiki.call(Upload.publish(UploadParams(fileName).filekey(key).ignorewarnings()))` publishes;
-    * when they answer a chunk, the upload stops there and offers no key, since the stash holds a
+    * `wiki.call(Upload.publish(UploadParams(name).filekey(key).ignorewarnings()))` publishes; when
+    * they answer a chunk, the upload stops there and offers no key, since the stash holds a
     * fragment.
     *
     * Nothing is sent twice here: a chunk or a publication whose answer is lost (a timeout, a server
@@ -235,13 +244,14 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     * Under `config.dryRun` nothing is sent and the result is `UploadResult.DryRun` with the first
     * request, a direct upload or the first chunk.
     */
-  def upload(
-      fileName: String,
+  def upload[A](
+      file: A,
       bytes: Array[Byte],
       text: String,
       comment: String,
       options: UploadOptions
-  ): F[UploadResult] =
+  )(using form: FileForm[A]): F[UploadResult] =
+    val fileName = form.name(file).value
     val base = UploadParams().filename(fileName).ignorewarnings(options.ignoreWarnings)
     val commented = if comment.isEmpty then base else base.comment(comment)
     val described = if text.isEmpty then commented else commented.text(text)
@@ -287,9 +297,9 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     * lets an account's own intervening edit through. No `md5`: the wiki hashes the text after its
     * own normalisation.
     */
-  private def guarded(title: String, page: PageText, text: String, summary: String): EditParams =
+  private def guarded(title: PageTitle, page: PageText, text: String, summary: String): EditParams =
     EditParams()
-      .title(title)
+      .title(title.value)
       .text(text)
       .summary(summary)
       .baserevid(page.revId)

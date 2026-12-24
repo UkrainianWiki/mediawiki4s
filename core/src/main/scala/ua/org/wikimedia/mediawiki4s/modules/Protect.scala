@@ -43,14 +43,14 @@ object Protect:
     * `reason` set.
     */
   def apply(
-      title: String,
+      title: PageTitle,
       protections: Seq[(String, String)],
       expiry: String,
       reason: String
   ): ApiCall[ProtectResult] =
     apply(
       ProtectParams(protections.map((action, level) => s"$action=$level"))
-        .title(title)
+        .title(title.value)
         .expiry(expiry)
         .reason(reason)
     )

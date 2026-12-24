@@ -34,8 +34,8 @@ object Undelete:
       override def mapError(error: WikiError): WikiError = UndeleteError.from(error)
 
   /** Restores every deleted revision of `title`: `UndeleteParams(title).reason(reason)`. */
-  def apply(title: String, reason: String): ApiCall[UndeleteResult] =
-    apply(UndeleteParams(title).reason(reason))
+  def apply(title: PageTitle, reason: String): ApiCall[UndeleteResult] =
+    apply(UndeleteParams(title.value).reason(reason))
 
   private def read(undelete: ujson.Obj): UndeleteResult =
     UndeleteResult.Restored(

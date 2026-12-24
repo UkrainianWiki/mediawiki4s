@@ -43,7 +43,8 @@ object Purge:
     }
 
   /** Purges the pages `titles`: `PurgeParams().titles(titles*)`. */
-  def titles(titles: Seq[String]): ApiCall[PurgeResult] = apply(PurgeParams().titles(titles*))
+  def titles(titles: Seq[PageTitle]): ApiCall[PurgeResult] =
+    apply(PurgeParams().titles(titles.map(_.value)*))
 
   /** One page as `ApiPurge::execute` reports it: an invalid title with its reason, a special page,
     * a missing id, revision or title, an interwiki title, or an existing page.

@@ -80,8 +80,8 @@ abstract class SessionEffectBehaviours[F[_]] extends AnyFlatSpec with Matchers:
     val backend = EditTesting.Timed(scripted, time)
     val wiki = Wiki(TestWiki.config, backend)(using time)
     run(wiki.session.login(TestSession.credentials))
-    run(wiki.pages.save("Sandbox", "a", "s")) shouldBe a[EditResult.Saved]
-    run(wiki.pages.save("Sandbox", "b", "s")) shouldBe a[EditResult.Saved]
+    run(wiki.pages.save(PageTitle("Sandbox"), "a", "s")) shouldBe a[EditResult.Saved]
+    run(wiki.pages.save(PageTitle("Sandbox"), "b", "s")) shouldBe a[EditResult.Saved]
     backend.timeline.drop(TestSession.login().size) shouldBe Vector(
       "read" -> 0.seconds,
       "token/csrf" -> 0.seconds,

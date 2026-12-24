@@ -93,7 +93,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send bllimit=max for a title" in {
-    Backlinks("Example page").params shouldBe
+    Backlinks(PageTitle("Example page")).params shouldBe
       Vector("bltitle" -> Single("Example page"), "bllimit" -> Single("max"))
   }
 
@@ -112,16 +112,17 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "fail loudly, naming the list and the key, for a row without its title" in {
-    val thrown = the[IllegalArgumentException] thrownBy Backlinks("Example page").decodeBatch(
-      response("""{"query":{"backlinks":[{"pageid":105,"ns":1}]}}""")
-    )
+    val thrown =
+      the[IllegalArgumentException] thrownBy Backlinks(PageTitle("Example page")).decodeBatch(
+        response("""{"query":{"backlinks":[{"pageid":105,"ns":1}]}}""")
+      )
     thrown.getMessage should startWith("backlinks:")
     thrown.getMessage should include("missing keys in dictionary: title")
   }
 
   "Backlinks.throughRedirects" should "give each redirect the pages that link through it" in {
     val rows = one(
-      Backlinks.throughRedirects("Example page"),
+      Backlinks.throughRedirects(PageTitle("Example page")),
       (backlinks ++ Seq("bllimit" -> "max", "blredirect" -> ""))*
     )(fixture("backlinks_redirects"))
     rows shouldBe Vector(
@@ -167,7 +168,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
 
   it should "fail loudly, naming the list and the key, for a page behind a redirect without its id" in {
     val thrown = the[IllegalArgumentException] thrownBy Backlinks
-      .throughRedirects("Example page")
+      .throughRedirects(PageTitle("Example page"))
       .decodeBatch(
         response(
           """{"query":{"backlinks":[{"pageid":103,"ns":0,"title":"Example redirect",""" +
@@ -182,12 +183,12 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, ScriptedBackend.sync())
     wiki.query.generator(AllPages(AllPagesParams().limit(5))).requests(50).map(_.params) shouldBe
       Vector(Vector("generator" -> Single("allpages"), "gaplimit" -> Single("5")))
-    Backlinks("A").generatorParams shouldBe Vector(
+    Backlinks(PageTitle("A")).generatorParams shouldBe Vector(
       "generator" -> Single("backlinks"),
       "gbltitle" -> Single("A"),
       "gbllimit" -> Single("max")
     )
-    Backlinks.throughRedirects("A").generatorParams shouldBe Vector(
+    Backlinks.throughRedirects(PageTitle("A")).generatorParams shouldBe Vector(
       "generator" -> Single("backlinks"),
       "gbltitle" -> Single("A"),
       "gbllimit" -> Single("max"),

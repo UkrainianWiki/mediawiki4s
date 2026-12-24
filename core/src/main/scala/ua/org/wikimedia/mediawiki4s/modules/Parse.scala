@@ -109,20 +109,20 @@ object Parse:
   /** The page `title` parsed, as stored; a redirect is parsed as itself (set `redirects` through
     * `apply` to follow it).
     */
-  def page[N <: Tuple, V <: Tuple](title: String, fields: Fields[N, V]): ApiCall[RowOf[N, V]] =
-    apply(fields, ParseParams().page(title))
+  def page[N <: Tuple, V <: Tuple](title: PageTitle, fields: Fields[N, V]): ApiCall[RowOf[N, V]] =
+    apply(fields, ParseParams().page(title.value))
 
   /** The wikitext `text` parsed as it would render at `title`, as wikitext whatever the title's
     * content model.
     */
   def fromWikitext[N <: Tuple, V <: Tuple](
       text: String,
-      title: String,
+      title: PageTitle,
       fields: Fields[N, V]
   ): ApiCall[RowOf[N, V]] =
     apply(
       fields,
-      ParseParams().text(text).title(title).contentmodel(ParseParams.Contentmodel.Wikitext)
+      ParseParams().text(text).title(title.value).contentmodel(ParseParams.Contentmodel.Wikitext)
     )
 
   /** `params` must name what to parse (`page`, `pageid`, `oldid`, or `text` with a `title`). */

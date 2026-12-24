@@ -53,7 +53,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
 
   "Parse" should "decode every selected prop of a parsed text" in {
     val r = run(
-      Parse.fromWikitext(text, "Example page", everyParseField),
+      Parse.fromWikitext(text, PageTitle("Example page"), everyParseField),
       "action" -> "parse",
       "prop" -> everyParseProp,
       "text" -> text,
@@ -100,7 +100,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
 
   it should "read a page's id and revision, and a deleted revision's flags" in {
     val page = run(
-      Parse.page("Example page", Parse.title ++ Parse.revid ++ Parse.text),
+      Parse.page(PageTitle("Example page"), Parse.title ++ Parse.revid ++ Parse.text),
       "action" -> "parse",
       "prop" -> "revid|text",
       "page" -> "Example page"
@@ -127,9 +127,9 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send the selection's props first, and ignore a prop set in the params" in {
-    Parse.page("Example page", Parse.text).request shouldBe
+    Parse.page(PageTitle("Example page"), Parse.text).request shouldBe
       ApiRequest("parse", Vector("prop" -> Multi(Seq("text")), "page" -> Single("Example page")))
-    Parse.fromWikitext("x", "Example page", Parse.text).request.params shouldBe Vector(
+    Parse.fromWikitext("x", PageTitle("Example page"), Parse.text).request.params shouldBe Vector(
       "prop" -> Multi(Seq("text")),
       "text" -> Single("x"),
       "title" -> Single("Example page"),
@@ -142,7 +142,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   it should "leave a missing page and a missing revision to ApiError" in {
     intercept[ApiError](
       run(
-        Parse.page("Example page", Parse.text),
+        Parse.page(PageTitle("Example page"), Parse.text),
         "action" -> "parse",
         "prop" -> "text",
         "page" -> "Example page"
@@ -164,7 +164,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "fail loudly, naming the field, for an answer without a selected field or without parse" in {
-    val call = Parse.page("Example page", Parse.text)
+    val call = Parse.page(PageTitle("Example page"), Parse.text)
     val params = Seq("action" -> "parse", "prop" -> "text", "page" -> "Example page")
     val missing = intercept[DecodeError](
       run(call, params*)(Reply.json("""{"parse":{"title":"Example page","pageid":101}}"""))
@@ -174,13 +174,15 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       run(call, params*)(Reply.json("""{"batchcomplete":true}"""))
     ).getMessage should include("parse")
     the[NoSuchElementException] thrownBy
-      Parse.page("Example page", Parse.title).decode(response("""{"parse":{"pageid":0}}""")) should
+      Parse
+        .page(PageTitle("Example page"), Parse.title)
+        .decode(response("""{"parse":{"pageid":0}}""")) should
       have message "field title: key title is absent"
   }
 
   it should "not compile a read of a field that was not selected or a duplicate selection" in {
     typeCheckErrors(
-      """Parse.page("A", Parse.text).decode(response("{}")).wikitext"""
+      """Parse.page(PageTitle("A"), Parse.text).decode(response("{}")).wikitext"""
     ).head.message should include("value wikitext is not a member of")
     typeCheckErrors("Parse.text ++ Parse.text").head.message should include("selected twice")
     typeCheckErrors("Parse.title ++ Parse.visibility ++ Parse.title").head.message should

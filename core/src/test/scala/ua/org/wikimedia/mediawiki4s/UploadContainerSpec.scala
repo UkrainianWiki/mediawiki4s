@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s
 
-import ua.org.wikimedia.mediawiki4s.title.FileName
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.ContainerWiki.{name, randomPng, sha1}
@@ -32,12 +31,12 @@ class UploadContainerSpec extends AnyFlatSpec with Matchers:
     val n1 = name()
     wiki.pages.upload(n1, png, "text", "comment") shouldBe a[UploadResult.Uploaded]
     warnings(wiki.pages.upload(n1, randomPng(), "text", "comment")) should contain(
-      UploadWarning.Exists(FileName(n1))
+      UploadWarning.Exists(n1)
     )
     val duplicates = warnings(wiki.pages.upload(name(), png, "text", "comment")).collect {
       case UploadWarning.Duplicate(names) => names
     }
-    duplicates.flatten should contain(FileName(n1))
+    duplicates.flatten should contain(n1)
   }
 
   it should "replace a file when warnings are ignored" taggedAs Container in {
@@ -65,6 +64,6 @@ class UploadContainerSpec extends AnyFlatSpec with Matchers:
     val chunked = UploadOptions(chunkSize = 4096)
     wiki.pages.upload(n, randomPng(), "text", "comment", chunked) shouldBe a[UploadResult.Uploaded]
     warnings(wiki.pages.upload(n, randomPng(), "text", "comment", chunked)) should contain(
-      UploadWarning.Exists(FileName(n))
+      UploadWarning.Exists(n)
     )
   }

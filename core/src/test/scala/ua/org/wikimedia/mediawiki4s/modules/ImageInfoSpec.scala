@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.query.{Fields, PropModule, QueryTestKit, Row
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.record.Contributor
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.{FileTitle, Namespace, PageTitle, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{File, FileTitle, Namespace, PageTitle, Title, TitleText}
 import upickle.default.read
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
@@ -355,7 +355,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       )
     )
     val history: PagedCall[(timestamp: Option[Instant])] =
-      ImageInfo.history("File:A.jpg", ImageInfo.timestamp)
+      ImageInfo.history(File("A.jpg"), ImageInfo.timestamp)
     wiki(backend).pager(history).all.map(_.timestamp) shouldBe
       Vector(at("2024-03-01T00:00:00Z"), at("2024-02-01T00:00:00Z"))
     backend.assertExhausted()
@@ -367,7 +367,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
         versionOf(complete, "2024-03-01T00:00:00Z")
       )
     )
-    val history = ImageInfo.history("File:A.jpg", ImageInfo.timestamp, ImageInfoParams().limit(2))
+    val history = ImageInfo.history(File("A.jpg"), ImageInfo.timestamp, ImageInfoParams().limit(2))
     wiki(backend).pager(history).all should have size 1
     backend.assertExhausted()
   }
@@ -389,7 +389,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       ),
       ask(Reply.json("""{"batchcomplete":true}"""))
     )
-    val history = ImageInfo.history("File:A.jpg", ImageInfo.timestamp)
+    val history = ImageInfo.history(File("A.jpg"), ImageInfo.timestamp)
     for _ <- 1 to 3 do wiki(backend).pager(history).all shouldBe empty
     backend.assertExhausted()
   }
@@ -479,7 +479,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       have message "iiurlwidth must be at least 1 pixel, not 0"
     val history =
       ImageInfo.history(
-        "File:A.jpg",
+        File("A.jpg"),
         ImageInfo.thumb,
         ImageInfoParams().urlwidth(320).urlheight(-1)
       )

@@ -46,7 +46,7 @@ class RepairContainerSpec extends AnyFlatSpec with Matchers:
     val wiki = ContainerWiki.loggedIn(tamper)
     val edit = ApiRequest(
       "edit",
-      Vector("title" -> Single(ContainerWiki.uniqueTitle("Repair")), "text" -> Single("x")),
+      Vector("title" -> Single(ContainerWiki.uniqueTitle("Repair").value), "text" -> Single("x")),
       write = true,
       token = Some("csrf")
     )
@@ -93,7 +93,7 @@ class RepairContainerSpec extends AnyFlatSpec with Matchers:
     val title = ContainerWiki.uniqueTitle("Lost")
     val edit = ApiRequest(
       "edit",
-      Vector("title" -> Single(title), "text" -> Single("x")),
+      Vector("title" -> Single(title.value), "text" -> Single("x")),
       write = true,
       token = Some("csrf")
     )
@@ -106,7 +106,7 @@ class RepairContainerSpec extends AnyFlatSpec with Matchers:
         ApiRequest(
           "query",
           "prop" -> Multi(Seq("revisions")),
-          "titles" -> Single(title),
+          "titles" -> Single(title.value),
           "rvprop" -> Multi(Seq("ids")),
           "rvlimit" -> Single("max")
         )

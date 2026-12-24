@@ -103,7 +103,9 @@ class RevisionListsSpec extends AnyFlatSpec with Matchers:
     val special = response(
       """{"query":{"pages":[{"ns":-1,"title":"Special:Version","special":true}]}}"""
     )
-    Revisions.historyWithPage("Special:Version", rows).decodeBatch(special) shouldBe Vector.empty
+    Revisions
+      .historyWithPage(PageTitle("Special:Version"), rows)
+      .decodeBatch(special) shouldBe Vector.empty
   }
 
   it should "give nothing for a missing page, and a page whose rows are filtered out without rows" in {
@@ -112,7 +114,7 @@ class RevisionListsSpec extends AnyFlatSpec with Matchers:
     val filtered = response(
       """{"query":{"pages":[{"pageid":11,"ns":0,"title":"Example"}]}}"""
     )
-    Revisions.historyWithPage("Example", rows).decodeBatch(filtered) shouldBe
+    Revisions.historyWithPage(PageTitle("Example"), rows).decodeBatch(filtered) shouldBe
       Vector(PageRevisions(PageId(11L), Namespace.Main, PageTitle("Example"), Vector.empty))
   }
 

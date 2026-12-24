@@ -36,10 +36,10 @@ class EditContainerSpec extends AnyFlatSpec with Matchers:
     val text = "Текст українською: ґ, є, і, ї, апостроф ’ і «лапки»."
     val summary = "Підсумок: ґ є і ї"
     // Saved under a lower-case first letter, which the wiki capitalises (ґ to Ґ).
-    wiki.pages.save(s"ґанок $run", text, summary) should matchPattern {
+    wiki.pages.save(PageTitle(s"ґанок $run"), text, summary) should matchPattern {
       case EditResult.Saved(_, title, None, _, _, true) if title == PageTitle(s"Ґанок $run") =>
     }
-    wiki.pages.text(s"Ґанок $run").map(_.content) shouldBe Some(text)
+    wiki.pages.text(PageTitle(s"Ґанок $run")).map(_.content) shouldBe Some(text)
     wiki.query.titles(Seq(s"Ґанок $run")).prop(Revisions(Revisions.comment)).pages.all match
       case Vector(PageResult.Found(_, _, title, props, _)) =>
         title shouldBe PageTitle(s"Ґанок $run")
@@ -66,7 +66,7 @@ class EditContainerSpec extends AnyFlatSpec with Matchers:
     other.pages.save(title, "line B", "s")
     an[EditError.Conflict] should be thrownBy
       wiki.call(
-        Edit(EditParams().title(title).text("line C").baserevid(base.revId).nocreate())
+        Edit(EditParams().title(title.value).text("line C").baserevid(base.revId).nocreate())
       )
   }
 
