@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 /** A file of `topics/`, its errors, and where its entries stand. */
@@ -57,7 +58,7 @@ private[book] object TopicLines:
     }
     val entries = read.collect { case Right(found) => found }
     val links = entries.collect { case (line, Own.Linking(link)) =>
-      val what = s"link from ${Mark.spaced(link.parent)} to ${Mark.spaced(link.child)}"
+      val what = s"link from ${Titles.spaced(link.parent)} to ${Titles.spaced(link.child)}"
       line -> Same(Vector(link.parent, link.child), what)
     }
     val repeated = Repeated(links) { (line, what, at) =>

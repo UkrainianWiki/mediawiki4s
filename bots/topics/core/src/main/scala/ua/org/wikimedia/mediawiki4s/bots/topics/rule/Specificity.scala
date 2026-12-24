@@ -14,12 +14,37 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.rule
   *   - a stronger test, such as `?n > 5` where the other has `?n > 3`, a longer path or a longer
   *     `EXISTS`.
   *
-  * Two such rules of different directions leave a link they both select stopped and contested.
+  * Two such rules of different directions leave a link they both select stopped and contested. So
+  * do two whose conditions are so many and so alike that comparing them takes more than
+  * [[Specificity.MostSteps]] steps: neither then counts as having more.
   */
 private[topics] object Specificity:
 
-  /** Whether `rule` has all the conditions of `than` and more. */
-  def stricter(rule: Rule, than: Rule): Boolean = covers(than, rule) && !covers(rule, than)
+  /** The most pairs of parts of two rules that are held against each other to compare them: a part
+    * of a second, and far more than rules a person writes need.
+    */
+  val MostSteps: Int = 200000
+
+  /** Whether `rule` has all the conditions of `than` and more, which is told within [[MostSteps]];
+    * `false` when it is not.
+    */
+  def stricter(rule: Rule, than: Rule): Boolean =
+    val steps = Steps(MostSteps)
+    // An answer that the steps ran out on may be wrong either way.
+    covers(than, rule, steps) && !covers(rule, than, steps) && !steps.spent
+
+  /** Counts down the steps that are left. */
+  private final class Steps(most: Int):
+    // One comparison is one thread's, and its search is too branched to hand a number through.
+    private var left = most // scalafix:ok DisableSyntax.var
+
+    /** Whether more steps were asked for than there were. */
+    def spent: Boolean = left < 0
+
+    /** Takes a step; `false` when none is left. */
+    def take(): Boolean =
+      if left >= 0 then left -= 1
+      !spent
 
   /** What a variable of the general rule is called in the specific one. */
   private type Renaming = Map[String, String]
@@ -27,12 +52,13 @@ private[topics] object Specificity:
   /** Whether some renaming of the variables of `general` makes each of its clauses a clause of
     * `specific`. `?child`, `?parent` and `?topic` keep their names; two variables may be renamed to
     * one. A variable that stands only in an `EXISTS` is renamed to such a variable and to one that
-    * no other of them is renamed to, since it asks for any value.
+    * no other of them is renamed to, since it asks for any value. It ends soon, with any answer,
+    * once `steps` are spent.
     */
-  private def covers(general: Rule, specific: Rule): Boolean =
-    val matching = Matching(outer(general), outer(specific))
-    // The search below tries every pairing of clauses that are alike, so many of them take for
-    // ever; a clause that nothing matches, the usual case, is found before it.
+  private def covers(general: Rule, specific: Rule, steps: Steps): Boolean =
+    val matching = Matching(outer(general), outer(specific), steps)
+    // The search below tries every pairing of clauses that are alike, so many of them spend the
+    // steps; a clause that nothing matches, the usual case, is found before it.
     def matched(clause: Clause): Boolean =
       specific.where.exists(matching.unify(clause, _, Map.empty).nonEmpty)
     general.where.forall(matched) && general.where
@@ -51,12 +77,15 @@ private[topics] object Specificity:
   private def outer(rule: Rule): Set[String] =
     Planner.Given ++ Clause.variables(rule.where.collect { case triple: Clause.Triple => triple })
 
-  private final class Matching(val outer: Set[String], otherOuter: Set[String]):
+  private final class Matching(val outer: Set[String], otherOuter: Set[String], steps: Steps):
 
     /** The renamings, each `renaming` and more, that make `general` read as `specific`. The trees
       * are compared node by node, but the clauses of an `EXISTS` as a set.
       */
     def unify(general: Any, specific: Any, renaming: Renaming): LazyList[Renaming] =
+      if steps.take() then unified(general, specific, renaming) else LazyList.empty
+
+    private def unified(general: Any, specific: Any, renaming: Renaming): LazyList[Renaming] =
       (general, specific) match
         case (Term.Variable(name), Term.Variable(other)) =>
           bound(name, other, renaming).to(LazyList)

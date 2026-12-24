@@ -52,10 +52,18 @@ Only `prepare` uses the network. Wikimedia asks for a contact in the User-Agent;
 | `--most N` | `explain` | at most so many ways (10) |
 
 `status` and `explain` answer on the standard output. What a person should know as a command runs
-goes to the standard error. Exit statuses: 0 done; 2 a wrong option, a mistake in the rulebook, a
-topic, article or run that is not there, or something that must be prepared first; 1 a dump, the
-statements or a file failed, the output was closed before all was written, or java had too little
-memory; 3 anything else, such as no connection to the dumps' site or to Wikidata's service.
+goes to the standard error. Control and format characters in a title or a reason are shown there, and
+in the file about a list, as escapes such as `\u202e`; a list itself keeps titles as they are.
+
+Exit statuses:
+
+- 0: done;
+- 2: a wrong option, a mistake in the rulebook, a topic, article or run that is not there, a wiki
+  without a complete run, a graph or statements that must be prepared first, or a statements' file that
+  is damaged, of an older form or another wiki's;
+- 1: a dump, the service's answer or the reading or writing of a file failed, a rule failed or took too
+  long, the output was closed before all was written, or java had too little memory;
+- 3: anything else, such as no connection to the dumps' site or to Wikidata's service.
 
 All output is UTF-8, whatever the locale. What you type is read by the locale, though: under one that
 is not UTF-8 (`LC_ALL=C`) java loses the letters of a Ukrainian title. Use one that is, such as
@@ -159,6 +167,8 @@ AMBER (Дуже великий телескоп) is not in the list of Астр�
   Астрономічні установи > Європейська південна обсерваторія: stopped by organisation-stop
 ```
 
+The rulebook's notes, which `status` and `list` give too, go to the standard error.
+
 Other answers: the run has no such article; the article is not below the topic, so no links lead to
 it from there; or it was not looked far enough, since a tangle has more ways than can be gone
 through.
@@ -176,7 +186,8 @@ through.
 | **contradictory** | an article | an `inside` and an `outside` line both speak of it |
 
 A `link` wins over a `lock`, and a `lock` over the rules. Of two rules that disagree, one that has
-all the other's conditions and more wins. The order of the files and lines never matters.
+all the other's conditions and more wins; two whose conditions are too many and too alike to compare in
+a moment count as neither having more. The order of the files and lines never matters.
 
 Certain means that the rulebook says so. It does not mean that a person has looked.
 
@@ -270,6 +281,7 @@ selects and decides.
 | Folder | Files | Size for ukwiki |
 |---|---|---|
 | `~/.cache/mediawiki4s/topics` | `graph-{wiki}-{yyyyMMdd}.bin`, one for each run prepared | 147 MB |
+| the same | `graph-{wiki}-{yyyyMMdd}.checked`, beside a graph whose run's files were checked | empty |
 | the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day fetched | 32 MB |
 | `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded | the sizes that the dumps' site gives |
 
@@ -298,13 +310,15 @@ java -Xmx4g -jar "$JAR" prepare --wiki uk.wikipedia --folder DIR
 
 ```text
 reading the run 20261201
-the run 20261201 has no status in the folder: its files were not checked
+the run 20261201 was read without its status: its files were not checked
 graph of 425,493 categories, 1,445,165 articles and 1,062,849 links kept in {file}
 statements left as they are, since --folder asks nothing of the network: none are kept, so run: java -jar bots/topics/cli/target/mediawiki4s-topics.jar prepare --wiki uk.wikipedia
 ```
 
 With the run's `ukwiki-20261201-dumpstatus.json` beside them the files are checked by their size and
-SHA-1. The other commands take `--folder` too, but then read the run's tables each time; after a
+SHA-1. Without it every command that uses the kept graph says that the files were not checked, and so
+does the file beside a list, until a `prepare` over the network makes that graph again from checked
+files. The other commands take `--folder` too, but then read the run's tables each time; after a
 `prepare` with it they need it no more.
 
 ## What is not there yet
@@ -331,9 +345,12 @@ SHA-1. The other commands take `--folder` too, but then read the run's tables ea
 - A connection that stalls without breaking, while the statements are fetched, is waited for without
   a limit: stop `prepare` with Ctrl-C and run it again.
 - `IN` is refused, and one filter takes at most about 100 alternatives joined by `||`.
-- A rule that takes over 30 seconds is stopped, and the command with it.
+- A rule that takes over 30 seconds is stopped, and the command with it. A pattern of `REGEX` or
+  `REPLACE` is refused with a count over 1,000 (`{1001}`) or with counts inside each other that come to
+  more than 100,000.
 - A title's first letter is raised as MediaWiki does it, but for Georgian, whose Mkhedruli letters
-  Java raises and MediaWiki does not.
+  Java raises and MediaWiki does not, and for Turkish and Azerbaijani wikis, where MediaWiki raises `i`
+  to `İ` and the tool to `I`.
 - Hidden categories and categories without a page are not in the graph. An article is found by its
   own title only, not by a redirect's.
 - The kept graph has no checksum: a byte changed inside a title or a number is not noticed.

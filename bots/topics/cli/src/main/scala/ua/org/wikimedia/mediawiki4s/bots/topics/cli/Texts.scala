@@ -24,8 +24,8 @@ private[cli] object Words:
   /** A line of a label and what it says, the says of all lines under each other. */
   def line(label: String, says: String): String = label.padTo(LabelWidth, ' ') + says
 
-  /** A title as a person writes it. */
-  def spaced(title: String): String = title.replace('_', ' ')
+  /** A title of the graph as a person writes it, fit for a terminal. */
+  def title(title: String): String = Shown.line(Titles.spaced(title))
 
   def notes(notes: Vector[Note]): Vector[String] =
     if notes.isEmpty then Vector.empty
@@ -36,8 +36,8 @@ private[cli] final class LinkText(graph: CategoryGraph, decisions: Decisions):
 
   /** `Physics > Optics`. */
   def name(link: LinkId): String =
-    s"${Words.spaced(graph.title(graph.parent(link)))} > " +
-      Words.spaced(graph.title(graph.child(link)))
+    s"${Words.title(graph.title(graph.parent(link)))} > " +
+      Words.title(graph.title(graph.child(link)))
 
   /** The link and what decides it: `Physics > Optics: followed by name-follow`. */
   def decided(link: LinkId): String =
@@ -53,7 +53,7 @@ private[cli] final class LinkText(graph: CategoryGraph, decisions: Decisions):
 private[cli] object Warnings:
 
   def unchecked(run: LocalDate): String =
-    s"the run ${Kept.stamp(run)} has no status in the folder: its files were not checked"
+    s"the run ${Kept.stamp(run)} was read without its status: its files were not checked"
 
   def apart(run: LocalDate, statements: LocalDate): Option[String] =
     Prepared.apart(run, statements).map { days =>

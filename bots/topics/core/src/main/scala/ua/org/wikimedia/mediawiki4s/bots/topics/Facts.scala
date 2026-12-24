@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNod
 final class Facts(val graph: CategoryGraph, val statements: Statements):
 
   /** The category's name in a rule: its title with spaces. */
-  private[topics] def label(node: CategoryNode): String = graph.title(node).replace('_', ' ')
+  private[topics] def label(node: CategoryNode): String = Titles.spaced(graph.title(node))
 
   /** The category that `label` names. */
   private[topics] def labelled(label: String): Option[CategoryNode] =

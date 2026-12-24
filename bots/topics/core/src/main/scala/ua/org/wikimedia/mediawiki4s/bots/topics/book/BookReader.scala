@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.book
 import java.nio.file.Path
 
 import cats.data.NonEmptyList
+import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Rule, RuleParser}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
@@ -13,8 +14,8 @@ private[book] object BookReader:
   private val MarksName = "marks.tsv"
   private val SubjectsName = "subjects.tsv"
   private val ForeignName = "foreign.tsv"
-  private val RulesFolder = "rules"
-  private val TopicsFolder = "topics"
+  val RulesFolder: String = "rules"
+  val TopicsFolder: String = "topics"
   private val RuleEnding = ".rq"
   private val TableEnding = ".tsv"
 
@@ -222,7 +223,7 @@ private[book] object BookReader:
     val first = named.reverse.map((line, topic) => topic -> line.file).toMap
     named.collect {
       case (line, topic) if first(topic) != line.file =>
-        val name = Mark.spaced(topic)
+        val name = Titles.spaced(topic)
         line.error(s"a second file of the topic $name, the first is ${first(topic)}")
     }
 
@@ -237,7 +238,7 @@ private[book] object BookReader:
 
   private def secondSubjects(subjects: Vector[(Line, Subject)]): Vector[ReadError] =
     val entries = subjects.map { (line, subject) =>
-      line -> Same(Vector(subject.category), s"subject ${Mark.spaced(subject.category)}")
+      line -> Same(Vector(subject.category), s"subject ${Titles.spaced(subject.category)}")
     }
     Repeated(entries) { (line, what, first) =>
       line.error(s"a second $what, the first at line ${first.toString}")
@@ -256,7 +257,7 @@ private[book] object BookReader:
           _ <- Either.cond(
             subjects.contains(subject),
             (),
-            line.error(s"${Mark.spaced(subject)} is not a subject")
+            line.error(s"${Titles.spaced(subject)} is not a subject")
           )
         yield ForeignPair(subject, category)
       case _ => Left(line.wrongCells("subject, category"))

@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Statement, TopicFile}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, ResolvedTopic, Statement}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleNode,
   CategoryGraph,
@@ -158,7 +158,7 @@ object TopicList:
       statements: Statements,
       decisions: Decisions,
       topic: CategoryNode,
-      file: Option[TopicFile]
+      file: Option[ResolvedTopic]
   ): TopicList =
     Listing(
       graph,
@@ -311,7 +311,7 @@ object TopicList:
             Option.when(isOutside(article))(text("outside", outsideLines(outside(article))))
         Row(
           graph.articleId(node),
-          graph.articleTitle(node).replace('_', ' '),
+          Titles.spaced(graph.articleTitle(node)),
           graph.articleItem(node),
           part,
           found.fold("")(_.categories),
@@ -322,7 +322,7 @@ object TopicList:
         undecided.iterator.map(row(_, Part.Undecided)) ++
         contradictory.iterator.map(row(_, Part.Contradictory))
 
-    private def spaced(node: CategoryNode): String = graph.title(node).replace('_', ' ')
+    private def spaced(node: CategoryNode): String = Titles.spaced(graph.title(node))
 
     private def text(word: String, line: Statement): String =
       s"$word ${line.property.text} ${line.item.text}"

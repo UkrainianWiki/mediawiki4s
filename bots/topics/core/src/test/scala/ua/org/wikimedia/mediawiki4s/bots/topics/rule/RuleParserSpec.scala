@@ -316,6 +316,48 @@ class RuleParserSpec extends AnyFlatSpec with Matchers:
     at(labelled + "FILTER(REPLACE(?c, \"x\", \"\", \"i\") = ?c)", Some(Third + 1), "REPLACE")
   }
 
+  it should "be refused for a pattern that repeats too often" in {
+    // Each as it stands in the rule's file, a `\\\\` of SPARQL being one backslash of the pattern.
+    Vector(
+      "a{1001}",
+      "a{0,1001}",
+      "a{1001,}",
+      "(?:(?:){2000000000}){2000000000}",
+      "(?:(?:a{100}){100}){11}",
+      "(b|a{1000}|b){101}",
+      "(?:(?:a{1000})+){101}",
+      "(?<name>a{1000}){101}",
+      "[]](?:a{1000}){101}",
+      "(?:[])]a{1000}){101}",
+      "(?:[^])]a{1000}){101}",
+      "\\\\d{1001}",
+      "\\\\x{61}{1001}",
+      "(?x)a{2 000}",
+      "(?ix)a#{\\n{2 000}"
+    ).foreach { pattern =>
+      withClue(pattern) {
+        at(Labelled + s"""FILTER(REGEX(?c, "$pattern"))""", Some(Third + 1), "REGEX")
+      }
+    }
+    at(replacing("a{1001}"), Some(Third + 1), "REPLACE")
+  }
+
+  it should "take a pattern that repeats less, and what only looks like a count" in {
+    Vector(
+      "a{1000}b{1000}",
+      "(?:a{100}){1000}",
+      "(?:a{1000}|b{1000}){100}",
+      "[{2000}]",
+      "[a[{2000}]{2000}]",
+      "\\\\{2000}",
+      "\\\\x{1F600}",
+      "\\\\Qa{2000}\\\\E",
+      "(?x)a b"
+    ).foreach { pattern =>
+      withClue(pattern)(parsed(Labelled + s"""FILTER(REGEX(?c, "$pattern"))"""))
+    }
+  }
+
   it should "be refused without the link" in {
     val error = refused(s"$Header?child rdfs:label ?c .")
     error.line shouldBe None

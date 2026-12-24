@@ -124,16 +124,21 @@ object CommandLine:
         common,
         statements,
         topic,
-        Opts.option[Path]("out", "write the certain articles to this file, and about them beside"),
-        Opts
-          .option[Path]("undecided", "write the undecided articles, which may be many, here")
-          .orNone
+        written("out", "write the certain articles to this file, and about them beside"),
+        written("undecided", "write the undecided articles, which may be many, here").orNone
       ).mapN(Invocation.ListOf(_, _, _, _, _)).mapValidated {
         case Invocation.ListOf(_, _, _, out, Some(undecided)) if same(out, undecided) =>
           "--undecided is a file of its own".invalidNel
         case asked => asked.validNel
       }
     )
+
+  /** The option `name` of a file to write; a root such as `/` has no name that a file could have.
+    */
+  private def written(name: String, help: String): Opts[Path] =
+    Opts
+      .option[Path](name, help)
+      .validate(s"--$name is a file")(path => Option(path.getFileName).isDefined)
 
   private def same(out: Path, undecided: Path): Boolean =
     val written = Vector(out, Outputs.about(out)).map(_.toAbsolutePath.normalize)

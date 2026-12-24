@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, Note, Rulebook}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Rulebook}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, Rule}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
 
@@ -41,7 +41,7 @@ object Lacking:
     */
   def notes(statements: Statements, book: Rulebook): Vector[Note] =
     rules(statements, book.rules) ++ book.topics.flatMap { file =>
-      ArticleStatements.missing(Mark.spaced(file.topic), statements, file.inside ++ file.outside)
+      ArticleStatements.missing(Titles.spaced(file.topic), statements, file.inside ++ file.outside)
     }
 
   /** The notes of the `rules` alone. */

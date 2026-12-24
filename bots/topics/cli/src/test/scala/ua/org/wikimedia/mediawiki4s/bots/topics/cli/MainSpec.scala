@@ -114,7 +114,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
 
     /** Keeps the graph and the statements of the day `date`. */
     def keep(date: LocalDate): Unit =
-      CategoryGraph.save(graph, kept.graphFile(Wiki, Day))
+      kept.keep(graph, true): Unit
       Statements.write(statements(date), kept.statementsFile(Wiki, date))
 
     def run(network: UserAgent => Network, args: String*): ExitStatus =
@@ -206,7 +206,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.kept.graphs(Wiki) shouldBe Vector(Day)
     fx.kept.statements(Wiki) shouldBe empty
     fx.told should contain(
-      "the run 20261201 has no status in the folder: its files were not checked"
+      Unchecked
     )
     fx.told.last shouldBe "statements left as they are, since --folder asks nothing of the " +
       "network: none are kept, so run: topics prepare --wiki xx.wikipedia"
@@ -216,6 +216,20 @@ class MainSpec extends AnyFlatSpec with Matchers:
       "statements left as they are, since --folder asks nothing of the network: those of 20260101"
     )
     fx.told.last should include("the statements are 334 days from the run")
+  }
+
+  it should "make a graph again that was not checked, when it uses the network" in fixture { fx =>
+    fx.kept.keep(graph, false)
+    val online = Online("20261201")
+    fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+    fx.told should contain("reading the run 20261201")
+    fx.offline("status") shouldBe ExitStatus.Ok
+    fx.told shouldBe empty
+  }
+
+  it should "end with 2 when the wiki has no complete run" in fresh { fx =>
+    fx.run(Online().network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Usage
+    fx.told.last shouldBe s"$Wiki has no complete run"
   }
 
   it should "need a contact for the network, and none for a folder" in temporary { folder =>
@@ -356,8 +370,56 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.stdout.toString should include("run         20261101")
     fx.told.take(2).toVector shouldBe Vector(
       s"reading the run in ${fx.folder}",
-      "the run 20261101 has no status in the folder: its files were not checked"
+      "the run 20261101 was read without its status: its files were not checked"
     )
+  }
+
+  private val Unchecked = "the run 20261201 was read without its status: its files were not checked"
+
+  it should "tell of a kept graph that its run was not checked" in fixture { fx =>
+    fx.kept.keep(graph, false)
+    commands(fx).tail.foreach { args =>
+      fx.offline(args.head, args.tail*) shouldBe ExitStatus.Ok
+      fx.told should contain(Unchecked)
+    }
+    Files.readString(fx.folder.resolve("f.tsv.about.txt")) should include(Unchecked)
+  }
+
+  it should "show the control and format characters of titles and reasons as escapes" in fixture {
+    fx =>
+      val builder = CategoryGraph.Builder(Wiki, Day)
+      builder.category(PageId(10), "Physics")
+      builder.category(PageId(11), "Optics\u001b[2J\nforged")
+      builder.member(PageId(11), "Physics")
+      builder.article(PageId(101), "Lens\u202e\u0007")
+      builder.member(PageId(101), "Optics\u001b[2J\nforged")
+      builder.item(PageId(101), ItemId(7))
+      fx.kept.keep(builder.result(), true)
+      fx.write(
+        Map(
+          "topics/physics.tsv" ->
+            "topic\tCategory:Physics\ninside\tP641\tQ2\ta \u001b[31mred\u200b game\n",
+          "marks.tsv" -> "lock\tCategory:Go\u009bne\tmade up\n"
+        )
+      )
+      val out = fx.folder.resolve("f")
+      fx.offline("list", "--topic", "Physics", "--out", out.toString) shouldBe ExitStatus.Ok
+      val about = Files.readString(fx.folder.resolve("f.about.txt"))
+      fx.told.mkString("", "\n", "\n") should include(about)
+      about should include("no category Go\\u009bne\n")
+      Files.readString(out) should include("Lens\u202e\u0007")
+      fx.offline("explain", "--topic", "Physics", "--article", "Lens\u202e\u0007") shouldBe
+        ExitStatus.Ok
+      fx.stdout.toString should startWith(
+        "Lens\\u202e\\u0007 is certain in Physics: taken in by inside P641 Q2 " +
+          "(a \\u001b[31mred\\u200b game)\n"
+      )
+      fx.write(Map("topics/physics.tsv" -> "topic\tCategory:Physics\n"))
+      fx.offline("explain", "--topic", "Physics", "--article", "Lens\u202e\u0007") shouldBe
+        ExitStatus.Ok
+      fx.stdout.toString should endWith("  Physics > Optics\\u001b[2J\\u000aforged: undecided\n")
+      fx.offline("explain", "--topic", "Phy\u001bsics", "--article", "x") shouldBe ExitStatus.Usage
+      fx.told.last should startWith("no category Phy\\u001bsics in the run")
   }
 
   /** One line of each command, all of which work on the fixture. */
@@ -489,6 +551,37 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.told.toVector shouldBe Vector(s"a folder, not a file: ${fx.path("rules")}")
   }
 
+  it should "refuse what names no file" in fixture { fx =>
+    fx.offline("list", "--topic", "Physics", "--out", "/") shouldBe ExitStatus.Usage
+    fx.told.mkString should include("--out is a file")
+    val args = Vector("--topic", "Physics", "--out", fx.path("f"), "--undecided", "/")
+    fx.offline("list", args*) shouldBe ExitStatus.Usage
+    fx.told.mkString should include("--undecided is a file")
+  }
+
+  it should "look only at the inputs it needs, and name one that cannot be read" in fixture { fx =>
+    val dumps = fx.folder.resolve("dumps")
+    // The first two hold nothing that the tool reads.
+    val closed =
+      Vector(fx.rules.resolve(Wiki).resolve("other"), fx.kept.folder.resolve("other"), dumps)
+    closed.foreach(Files.createDirectory(_))
+    def permit(permissions: String): Unit =
+      closed.foreach(Files.setPosixFilePermissions(_, PosixFilePermissions.fromString(permissions)))
+    permit("---------")
+    try
+      assume(!Files.isReadable(dumps), "this account reads anything")
+      val list = Vector("--topic", "Physics", "--out", fx.path("f"))
+      fx.offline("list", list*) shouldBe ExitStatus.Ok
+      fx.offline("list", (list ++ Vector("--folder", dumps.toString))*) shouldBe ExitStatus.Failed
+      fx.told.toVector shouldBe
+        Vector(s"a file could not be read or written: $dumps (AccessDeniedException)")
+      // A wrong rulebook's folder is told as such, not walked.
+      fx.offline("list", (list ++ Vector("--rules", fx.folder.toString))*) shouldBe
+        ExitStatus.Usage
+      fx.told.head should startWith("wiki.tsv")
+    finally permit("rwx------")
+  }
+
   it should "refuse a folder in the place of the file about the list" in fixture { fx =>
     Files.createDirectory(fx.folder.resolve("f.about.txt"))
     fx.offline("list", "--topic", "Physics", "--out", fx.path("f")) shouldBe ExitStatus.Usage
@@ -590,6 +683,11 @@ class MainSpec extends AnyFlatSpec with Matchers:
     explained(fx, "Rock") shouldBe "Rock is not below Physics: no links lead to it from there\n"
     explained(fx, "Quantum chess") shouldBe
       "Quantum chess is certain in Physics: taken in by inside P641 Q2 (a game of physics)\n"
+  }
+
+  it should "tell the notes, those of the rulebook too" in fixture { fx =>
+    fx.offline("explain", "--topic", "Physics", "--article", "Atom") shouldBe ExitStatus.Ok
+    fx.told.toVector shouldBe Vector("notes:", "  marks.tsv:1: no category Gone")
   }
 
   it should "refuse an article that is not there" in fixture { fx =>

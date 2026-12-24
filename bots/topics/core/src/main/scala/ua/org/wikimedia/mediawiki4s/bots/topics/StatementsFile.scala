@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import java.io.{BufferedReader, BufferedWriter, EOFException, InputStreamReader, OutputStreamWriter}
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
+import java.nio.file.StandardOpenOption.{CREATE_NEW, WRITE}
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.util.zip.{GZIPInputStream, GZIPOutputStream, ZipException}
@@ -44,20 +44,14 @@ private[topics] object StatementsFile:
   private val End = "end"
   private val Tab = "\t"
 
-  private val PartialPrefix = ".mediawiki4s-"
-  private val PartialSuffix = ".part"
-
   def write(statements: Statements, file: Path): Unit =
-    val folder = file.toAbsolutePath.getParent
-    Files.createDirectories(folder): Unit
-    val partial = Files.createTempFile(folder, PartialPrefix, PartialSuffix)
-    try
-      Using.resource(writer(partial))(written(statements, _))
-      Files.move(partial, file, ATOMIC_MOVE, REPLACE_EXISTING): Unit
-    finally Files.deleteIfExists(partial): Unit
+    Files.createDirectories(file.toAbsolutePath.getParent): Unit
+    Replacement.whole(file)(part => Using.resource(writer(part))(written(statements, _)))
 
   private def writer(file: Path): BufferedWriter =
-    BufferedWriter(OutputStreamWriter(GZIPOutputStream(Files.newOutputStream(file)), UTF_8))
+    BufferedWriter(
+      OutputStreamWriter(GZIPOutputStream(Files.newOutputStream(file, CREATE_NEW, WRITE)), UTF_8)
+    )
 
   private def written(statements: Statements, out: BufferedWriter): Unit =
     def line(cells: String*): Unit =

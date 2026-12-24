@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, Rule}
 
 /** A whole percentage from 0 to 100, the ceiling of what two subjects may share. An opaque type
@@ -62,13 +63,13 @@ enum Mark(val reason: String):
   /** A short text that names the mark: `lock Абстрактні поняття`. */
   def name: String =
     this match
-      case Lock(category, _)                 => s"${Word.Lock} ${Mark.spaced(category)}"
+      case Lock(category, _)                 => s"${Word.Lock} ${Titles.spaced(category)}"
       case Link(direction, parent, child, _) =>
-        val ends = s"${Mark.spaced(parent)} > ${Mark.spaced(child)}"
+        val ends = s"${Titles.spaced(parent)} > ${Titles.spaced(child)}"
         s"${Word.Link} ${Mark.word(direction)} $ends"
-      case Share(a, b, _, _)       => s"${Word.Share} ${Mark.spaced(a)}, ${Mark.spaced(b)}"
+      case Share(a, b, _, _)       => s"${Word.Share} ${Titles.spaced(a)}, ${Titles.spaced(b)}"
       case Nested(inner, outer, _) =>
-        s"${Word.Nested} ${Mark.spaced(inner)} in ${Mark.spaced(outer)}"
+        s"${Word.Nested} ${Titles.spaced(inner)} in ${Titles.spaced(outer)}"
       case Avoid(property, _) => s"${Word.Avoid} $property"
 
   /** The line of `marks.tsv` that reads back as the same mark, without a line break. A tab or a
@@ -97,11 +98,9 @@ object Mark:
   private[book] val Directions: Map[String, Direction] =
     Direction.values.map(direction => word(direction) -> direction).toMap
 
-  private[topics] def spaced(category: String): String = category.replace('_', ' ')
-
   // With the prefix, so that a title that starts with one reads back whole.
   private def cell(category: String): String =
-    s"${WikiFile.CanonicalPrefix}:${spaced(category)}"
+    s"${WikiFile.CanonicalPrefix}:${Titles.spaced(category)}"
 
 /** What a rulebook decides links by, and what `except` and the log name. */
 enum Entry:

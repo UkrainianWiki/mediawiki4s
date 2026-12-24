@@ -162,6 +162,31 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     fx.kept.graphs(Wiki) shouldBe Vector(Day, older)
   }
 
+  it should "be remembered as not checked, and be made again of a checked run" in temporary {
+    folder =>
+      val fx = Fixture(folder)
+      def checked = Prepared.open(Wiki, None, None, None, fx.kept).checked
+      fx.keepStatements(Today)
+      MadeRun.write(folder, "20261201", MadeRun.whole)
+      fx.preparation.graph(Wiki, None, Runs.in(folder))
+      checked shouldBe false
+      val runs = siteOf("20261201" -> MadeRun.whole)
+      fx.told.clear()
+      fx.preparation.graph(Wiki, Some(Day), runs)
+      fx.told.head shouldBe Preparing.Reading(Day, true)
+      checked shouldBe true
+      fx.preparation.graph(Wiki, None, runs)
+      fx.told.last shouldBe Preparing.GraphKept(Day, fx.kept.graphFile(Wiki, Day))
+      // A graph of a folder in the place of a checked one is not checked, also once it was removed.
+      fx.preparation.graph(Wiki, None, Runs.in(folder))
+      checked shouldBe false
+      fx.preparation.graph(Wiki, None, runs)
+      Files.delete(fx.kept.graphFile(Wiki, Day))
+      fx.preparation.graph(Wiki, None, Runs.in(folder))
+      checked shouldBe false
+      fx.kept.graphs(Wiki) shouldBe Vector(Day)
+  }
+
   it should "be made again of a folder though one of that day is kept" in temporary { folder =>
     val fx = Fixture(folder)
     MadeRun.write(folder, "20261201", MadeRun.whole)
@@ -232,7 +257,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       newest.graph.date shouldBe Day
       newest.statements.date shouldBe Today
       newest.apart shouldBe None
-      newest.checked shouldBe true
+      newest.checked shouldBe false
       val asked = Prepared.open(Wiki, Some(older), None, Some(first), fx.kept)
       asked.graph.date shouldBe older
       asked.statements.date shouldBe older

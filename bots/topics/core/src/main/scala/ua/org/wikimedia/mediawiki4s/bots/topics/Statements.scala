@@ -106,8 +106,7 @@ object Statements:
     Builder(wiki, date, fetched)
 
   /** Writes `statements` to `file` as gzip TSV ([[StatementsFile]]), which is replaced whole or not
-    * at all: it is written beside it first, in a folder that is made when it is not there. The file
-    * is readable by its owner only.
+    * at all: it is written beside it first, in a folder that is made when it is not there.
     */
   def write(statements: Statements, file: Path): Unit = StatementsFile.write(statements, file)
 

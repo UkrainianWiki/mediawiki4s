@@ -106,6 +106,13 @@ object Main:
   /** Runs the command that `args` ask for and gives its exit status; a failure is told in a line.
     */
   private[cli] def run(args: Vector[String], wiring: Wiring): ExitStatus =
+    val shown = wiring.copy(
+      stdout = text => wiring.stdout(Shown.lines(text)),
+      tell = line => wiring.tell(Shown.lines(line))
+    )
+    ran(args, shown)
+
+  private def ran(args: Vector[String], wiring: Wiring): ExitStatus =
     CommandLine.parse(args) match
       case Left(stop) =>
         wiring.tell(stop.text)
@@ -129,7 +136,6 @@ object Main:
       case BookErrors(errors) =>
         errors.foreach(error => tell(error.text))
         ExitStatus.Usage
-      case e: PrepareError.NoRuns              => ended(e.getMessage, ExitStatus.Failed)
       case e: PrepareError                     => ended(e.getMessage, ExitStatus.Usage)
       case e: StatementsError if e.unreachable => ended(e.getMessage, ExitStatus.Transport)
       case e: (DumpError | StatementsError | RuleTimeout | RuleFailed | OutputLost) =>
@@ -141,6 +147,8 @@ object Main:
         )
       case e: IOException =>
         ended(s"a file could not be read or written: ${SafeError.describe(e)}", ExitStatus.Failed)
+      // What a stream of a folder's files wraps.
+      case e: UncheckedIOException => failed(e.getCause, tell)
       case other => ended(s"stopped: ${SafeError.describe(other)}", ExitStatus.Transport)
 
 /** A POSIX shell's words. */

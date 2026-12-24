@@ -146,6 +146,10 @@ final case class Rulebook(
 
 object Rulebook:
 
+  /** The folders that [[read]] looks into, inside the rulebook's own. */
+  private[topics] val Folders: Vector[String] =
+    Vector(BookReader.RulesFolder, BookReader.TopicsFolder)
+
   /** What a mark speaks of: a link whatever its direction, else what its name says. */
   private def subject(mark: Mark): Either[(String, String), String] = mark match
     case Mark.Link(_, parent, child, _) => Left(parent -> child)

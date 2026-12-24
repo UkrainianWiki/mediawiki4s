@@ -91,7 +91,9 @@ private[rule] final class ExpressionReader(source: RuleSource, patterns: Pattern
       case _ =>
         Left(Fault(source.first("REGEX"), "`REGEX` takes no flags: compare with LCASE instead"))
 
-  /** The constant text `expr`, which `java.util.regex` compiles. */
+  /** The constant text `expr`, which `java.util.regex` compiles and which does not repeat too often
+    * ([[Repetitions]]).
+    */
   private def constantPattern(function: String, expr: JenaExpr): Either[Fault, String] =
     def fault(why: String): Fault =
       Fault(source.only(function), s"the pattern of `$function` $why")
@@ -101,7 +103,7 @@ private[rule] final class ExpressionReader(source: RuleSource, patterns: Pattern
       else
         Try(Pattern.compile(pattern)).toEither.left
           .map(_ => fault("does not compile"))
-          .map(_ => pattern)
+          .flatMap(_ => Repetitions.refused(pattern).map(fault).toLeft(pattern))
     }
 
   private def constantText(expr: JenaExpr): Option[String] =

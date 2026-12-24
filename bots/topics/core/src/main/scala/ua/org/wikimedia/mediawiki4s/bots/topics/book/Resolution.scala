@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Rule
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 
@@ -141,7 +142,7 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
     Note(place.file, place.line, message)
 
   private def node(category: String, key: Entered): Either[Note, CategoryNode] =
-    graph.category(category).toRight(note(key, s"no category ${Mark.spaced(category)}"))
+    graph.category(category).toRight(note(key, s"no category ${Titles.spaced(category)}"))
 
   private def linked(link: Mark.Link, key: Entered): Either[Note, (LinkId, Mark.Link)] =
     for
@@ -152,7 +153,7 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
         .map(LinkId(_))
         .find(graph.child(_) == child)
         .toRight {
-          val ends = s"${Mark.spaced(link.parent)} to ${Mark.spaced(link.child)}"
+          val ends = s"${Titles.spaced(link.parent)} to ${Titles.spaced(link.child)}"
           note(key, s"no link from $ends")
         }
     yield id -> link

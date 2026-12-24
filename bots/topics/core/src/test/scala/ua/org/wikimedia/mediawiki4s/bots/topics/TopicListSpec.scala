@@ -5,7 +5,7 @@ import java.time.LocalDate
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Statement, TopicFile}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{ResolvedTopic, Statement}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleNode,
   CategoryGraph,
@@ -82,7 +82,7 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
       )
       Decisions(set(State.Followed), set(State.Stopped), LinkSet.empty(graph.links), name)
 
-    def list(file: Option[TopicFile]): TopicList =
+    def list(file: Option[ResolvedTopic]): TopicList =
       TopicList.of(graph, facts, decisions, node("Topic"), file)
 
     def list: TopicList = list(None)
@@ -101,8 +101,8 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
   private def wiki(links: Link*)(articles: Article*): Wiki =
     Wiki(links.toVector, articles.toVector, Vector.empty)
 
-  private def file(inside: Vector[Statement], outside: Vector[Statement]): Option[TopicFile] =
-    Some(TopicFile("Topic", Vector.empty, inside, outside, Vector.empty))
+  private def file(inside: Vector[Statement], outside: Vector[Statement]): Option[ResolvedTopic] =
+    Some(ResolvedTopic(CategoryNode(0), Set.empty, Set.empty, Map.empty, inside, outside))
 
   private def statement(item: Long, subclasses: Boolean) =
     Statement(Sport, ItemId(item), subclasses, "made up")

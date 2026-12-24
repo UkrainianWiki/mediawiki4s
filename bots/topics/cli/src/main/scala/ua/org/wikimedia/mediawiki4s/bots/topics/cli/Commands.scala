@@ -7,7 +7,7 @@ import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Rulebook, TopicFile}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, ResolvedTopic, Rulebook}
 import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.DatabaseDumps
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryGraph, CategoryNode}
@@ -30,7 +30,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   def run(invocation: Invocation): Unit = invocation match
     case Invocation.Prepare(common)            => prepare(common)
-    case Invocation.Status(common, statements) => status(Work(common, statements))
+    case Invocation.Status(common, statements) => status(opened(common, statements))
     case asked: Invocation.ListOf              => list(asked)
     case asked: Invocation.Explain             => explain(asked)
 
@@ -125,10 +125,11 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   // What the other commands work on
 
-  /** The rulebook, and the graph and the statements it is asked about. */
-  private final class Work(common: Common, file: Option[Path]):
+  private def opened(common: Common, statements: Option[Path]): Work =
+    Work(common, rulebook(common), statements)
 
-    val book: Rulebook = rulebook(common)
+  /** The rulebook, and the graph and the statements it is asked about. */
+  private final class Work(common: Common, val book: Rulebook, file: Option[Path]):
 
     val prepared: Prepared =
       common.folder.foreach(folder => wiring.tell(s"reading the run in ${folder.toString}"))
@@ -152,15 +153,14 @@ private[cli] final class Commands(wiring: Main.Wiring):
     /** The category that `text` names. */
     def topic(text: String): CategoryNode =
       book.wiki.category(text).flatMap(graph.category).getOrElse {
-        val titles = graph.allCategories.map(node => Words.spaced(graph.title(node))).toVector
-        val typed = book.wiki.category(text).fold(text)(Words.spaced)
+        val titles = graph.allCategories.map(node => Titles.spaced(graph.title(node))).toVector
+        val typed = book.wiki.category(text).fold(text)(Titles.spaced)
         throw UsageError(s"no category $typed in the run", Suggest.nearest(typed, titles))
       }
 
-    def file(topic: CategoryNode): Option[TopicFile] =
-      book.topics.find(file => graph.category(file.topic).contains(topic))
+    def file(topic: CategoryNode): Option[ResolvedTopic] = decider.book.topics.get(topic)
 
-    def name(topic: CategoryNode): String = Words.spaced(graph.title(topic))
+    def name(topic: CategoryNode): String = Words.title(graph.title(topic))
 
     /** The notes of a list: the rulebook's, and what the statements lack for it. */
     def notes(list: TopicList): Vector[Note] =
@@ -183,16 +183,19 @@ private[cli] final class Commands(wiring: Main.Wiring):
   // list
 
   private def list(asked: Invocation.ListOf): Unit =
+    // The rulebook first, so that a wrong folder is told as such.
+    val book = rulebook(asked.common)
     val aboutFile = Outputs.about(asked.out)
     Outputs.check(
       Vector(asked.out, aboutFile) ++ asked.undecided,
       Inputs.of(
-        Vector(rulesOf(asked.common), kept.folder),
+        rulesOf(asked.common),
+        kept.folder,
         asked.common.folder,
         asked.statements
       )
     )
-    val work = Work(asked.common, asked.statements)
+    val work = Work(asked.common, book, asked.statements)
     val topic = work.topic(asked.topic)
     val decisions = work.decider.topic(topic)
     val list =
@@ -209,9 +212,9 @@ private[cli] final class Commands(wiring: Main.Wiring):
     def table(file: Path, wanted: Part => Boolean) =
       Output(file, out => Tsv.write(TopicList.columns, rows(wanted), out): Unit)
     Outputs.write(
-      Output(aboutFile, _.write(about.mkString("", "\n", "\n"))),
-      table(asked.out, _ == Part.Certain) +:
-        asked.undecided.toVector.map(table(_, _ != Part.Certain))
+      Output(aboutFile, _.write(Shown.lines(about.mkString("", "\n", "\n")))),
+      table(asked.out, _ == Part.Certain),
+      asked.undecided.toVector.map(table(_, _ != Part.Certain))
     )
     about.foreach(wiring.tell)
     if asked.undecided.isEmpty && list.summary.undecided > 0 then
@@ -222,18 +225,18 @@ private[cli] final class Commands(wiring: Main.Wiring):
   // explain
 
   private def explain(asked: Invocation.Explain): Unit =
-    val work = Work(asked.common, asked.statements)
+    val work = opened(asked.common, asked.statements)
     val topic = work.topic(asked.topic)
     val article = found(work, asked.article)
     val decisions = work.decider.topic(topic)
     val list =
       TopicList.of(work.graph, work.statements, decisions, topic, work.file(topic))
     work.warn()
-    list.notes.foreach(note => wiring.tell(note.text))
+    Words.notes(work.notes(list)).filter(_.nonEmpty).foreach(wiring.tell)
     val explained =
       Explain.article(work.graph, decisions, list, topic, article, asked.most)
     val lines = ExplainText(
-      Words.spaced(work.graph.articleTitle(article)),
+      Words.title(work.graph.articleTitle(article)),
       work.name(topic),
       explained,
       LinkText(work.graph, decisions).decided
@@ -245,7 +248,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
     title
       .flatMap(name => work.graph.allArticles.find(work.graph.articleTitle(_) == name))
       .getOrElse {
-        val typed = title.fold(text)(Words.spaced)
+        val typed = title.fold(text)(Titles.spaced)
         throw UsageError(
           s"no article $typed in the run (a redirect and a page of another namespace are none)"
         )

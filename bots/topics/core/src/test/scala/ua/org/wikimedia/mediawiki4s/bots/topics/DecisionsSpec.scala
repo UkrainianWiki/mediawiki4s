@@ -256,6 +256,34 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     found.asScala.toVector shouldBe Vector(false)
   }
 
+  it should "be told in a bounded time that rules of many alike conditions cannot be compared" in {
+    // Each condition alone could be one of the other rule's, but not all of them together.
+    val alike = Vector.tabulate(14)(at => s"?child mediawiki:isInCategory ?x${at.toString} .")
+    val general = rule(
+      "general",
+      "follow",
+      ((Link +: alike) ++
+        Vector("?child mediawiki:pages ?n .", "?child mediawiki:subcategories ?n ."))*
+    )
+    val specific = rule(
+      "specific",
+      "stop",
+      ((Link +: alike) ++
+        Vector("?child mediawiki:pages ?n .", "?child mediawiki:subcategories ?m ."))*
+    )
+    val told = CountDownLatch(1)
+    val found = ConcurrentLinkedQueue[Boolean]()
+    val asking = Thread.ofPlatform().daemon().start { () =>
+      found.add(Specificity.stricter(specific, general)): Unit
+      // This way round it is the second search, for what the first rule lacks, that takes for ever.
+      found.add(Specificity.stricter(general, specific)): Unit
+      told.countDown()
+    }
+    told.await(10, TimeUnit.SECONDS) shouldBe true
+    asking.join()
+    found.asScala.toVector shouldBe Vector(false, false)
+  }
+
   private val narrowStop = rule("old-split-stop", "stop", Link, ParentName, ChildName, Split, Old)
   private val narrowest = rule(
     "old-science-follow",

@@ -1,23 +1,20 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import java.io.{IOException, Writer}
-import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
 import java.nio.file.StandardOpenOption.{CREATE_NEW, WRITE}
 import java.nio.file.{Files, Path}
-import java.util.UUID
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.Replacement
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 
 /** A file to write, and what writes it. */
 private[cli] final case class Output(file: Path, write: Writer => Unit)
 
 private[cli] object Outputs:
-
-  private val PartialPrefix = ".mediawiki4s-"
-  private val PartialSuffix = ".part"
 
   /** The file that tells about the list in `out`. */
   def about(out: Path): Path = out.resolveSibling(s"${out.getFileName.toString}.about.txt")
@@ -51,32 +48,29 @@ private[cli] object Outputs:
       val whole = file.toAbsolutePath
       whole.getParent.toRealPath().resolve(whole.getFileName)
 
-  /** Writes `lists` and `about`, the file that tells of them, beside their places first, and only
-    * then puts them there, `about` before the lists: a list that was there is replaced whole or not
-    * at all, and never stands new beside an old or a missing `about`. When a list cannot be put in
-    * its place, `about` is removed, for it tells of lists that are not there.
+  /** Writes `list`, the file `about` it and the lists `more` beside their places first, and only
+    * then puts them there, `about` before `list` and `more` last: a file that was there is replaced
+    * whole or not at all, and `list` never stands new beside an old or a missing `about`. When
+    * `list` cannot be put in its place, `about` is removed, for it tells of a list that is not
+    * there; when one of `more` cannot, `list` and `about` stay.
     */
-  def write(about: Output, lists: Vector[Output]): Unit =
-    val all = about +: lists
-    val partial = all.map(output => output -> part(output.file))
+  def write(about: Output, list: Output, more: Vector[Output]): Unit =
+    val ofAbout = Replacement.of(about.file)
+    val ofList = Replacement.of(list.file)
+    val others = more.map(output => output -> Replacement.of(output.file))
+    val all = Vector(about -> ofAbout, list -> ofList) ++ others
     try
-      partial.foreach { (output, file) =>
-        Using.resource(Files.newBufferedWriter(file, CREATE_NEW, WRITE))(output.write)
+      all.foreach { (output, replacement) =>
+        Using.resource(Files.newBufferedWriter(replacement.part, CREATE_NEW, WRITE))(output.write)
       }
-      partial.take(1).foreach(place)
-      try partial.drop(1).foreach(place)
+      ofAbout.place()
+      try ofList.place()
       catch
         case error: IOException =>
           Files.deleteIfExists(about.file): Unit
           throw error
-    finally partial.foreach((_, file) => Files.deleteIfExists(file))
-
-  private def place(output: Output, partial: Path): Unit =
-    Files.move(partial, output.file, ATOMIC_MOVE, REPLACE_EXISTING): Unit
-
-  private def part(file: Path): Path =
-    file.toAbsolutePath
-      .resolveSibling(s"$PartialPrefix${UUID.randomUUID.toString}$PartialSuffix")
+      others.foreach((_, replacement) => replacement.place())
+    finally all.foreach((_, replacement) => replacement.drop())
 
 /** What the tool reads, which it does not write over: everything in `folders`, and `files`. */
 private[cli] final class Inputs private (folders: Vector[Path], files: Set[Path]):
@@ -86,26 +80,33 @@ private[cli] final class Inputs private (folders: Vector[Path], files: Set[Path]
 
 private[cli] object Inputs:
 
-  /** The inputs of a command.
+  /** The inputs of a command. Only the folders that the tool reads files of are looked into, each
+    * for itself; one that cannot be listed fails as the `IOException` that names it.
     *
-    * @param folders
-    *   those that are the tool's own as a whole: the rulebook's and that of the kept files
+    * @param rules
+    *   the rulebook's folder, the tool's own as a whole
+    * @param kept
+    *   the folder of the kept files, the tool's own as a whole
     * @param dumps
     *   the folder of the runs' files, which may hold other files too
     * @param statements
     *   the statements' file, when one was named
     */
-  def of(folders: Vector[Path], dumps: Option[Path], statements: Option[Path]): Inputs =
-    val whole = folders.filter(Files.isDirectory(_))
-    val tables = dumps.filter(Files.isDirectory(_)).toVector.flatMap(within(_, 1)).filter(isTable)
-    val files = whole.flatMap(within(_, Int.MaxValue)) ++ tables ++ statements
+  def of(rules: Path, kept: Path, dumps: Option[Path], statements: Option[Path]): Inputs =
+    val inside = Rulebook.Folders.map(rules.resolve)
+    // A file of these may be a link to one that stands elsewhere.
+    val own = (Vector(rules, kept) ++ inside).flatMap(listed)
+    val files = own ++ dumps.toVector.flatMap(listed).filter(isTable) ++ statements
     Inputs(
-      whole.map(_.toRealPath()),
+      Vector(rules, kept).filter(Files.isDirectory(_)).map(_.toRealPath()),
       files.filter(Files.exists(_)).map(_.toRealPath()).toSet
     )
 
-  private def within(folder: Path, depth: Int): Vector[Path] =
-    Using.resource(Files.walk(folder.toRealPath(), depth))(_.iterator.asScala.toVector)
+  /** What stands in `folder`, nothing when it is no folder. */
+  private def listed(folder: Path): Vector[Path] =
+    if Files.isDirectory(folder) then
+      Using.resource(Files.list(folder))(_.iterator.asScala.toVector)
+    else Vector.empty
 
   private def isTable(file: Path): Boolean =
     val name = file.getFileName.toString
