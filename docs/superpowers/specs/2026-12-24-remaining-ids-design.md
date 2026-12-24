@@ -1,6 +1,7 @@
 # The remaining id kinds
 
-Date: 2026-12-24. Status: for the owner's approval. The second step of the order the owner set in
+Date: 2026-12-24. Status: approved by the owner (2026-12-24) and built (plan
+`docs/superpowers/plans/2026-12-24-remaining-ids.md`). The second step of the order the owner set in
 the opaque-ids design (`2026-12-22-opaque-ids-design.md`, "Continuation: names, titles and sums"):
 the id kinds the first round left as numbers, which `NameFilesSpec`'s `LeftOut` (request side) and
 `IdKeyCheck.LeftOut` (response side) list.

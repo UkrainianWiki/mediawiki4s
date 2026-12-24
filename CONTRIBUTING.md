@@ -303,16 +303,16 @@ described under [The dump tables](#the-dump-tables); the other three are:
   generated enumeration whose openness is not what this file, a submodule list or the lack of values
   gives.
 - `id-params.tsv`: `{module path or *}<TAB>{unprefixed parameter name}<TAB>{type}`, the type one of
-  `PageId`, `RevisionId`, `UserId`, `GlobalUserId` and `LogId`. The `integer` parameter a line names
+  `PageId`, `RevisionId`, `UserId`, `GlobalUserId`, `LogId`, `RecentChangeId`, `BlockId`,
+  `AbuseLogId`, `AbuseFilterId` and `FileArchiveId`. The `integer` parameter a line names
   takes that id type of `mediawiki4s-model` in its setter or argument of `apply` (a snapshot types
   an id only as `integer`), and its docs resource entry gives it as `idType`. A `*` line names the
   parameter in every module of every set; a module is a path or `*` alone, never a pattern.
   `sbt generateModules` fails when a line matches a parameter that is not an `integer` or two lines
   match one parameter; `NameFilesSpec` also fails for a line that matches no parameter of any set,
   and lists every `integer` parameter whose name ends in `id` or `ids` that is neither in the file
-  nor in its `LeftOut` table, each kind there with its reason (block ids, recent-change ids,
-  filearchive ids, AbuseFilter log and filter ids): a new id parameter gets a line here or an entry
-  there.
+  nor in its `LeftOut` table, each kind there with its reason (empty today: every such parameter
+  has its type): a new id parameter gets a line here or an entry there.
 - `id-keys.tsv`: `{module path or *}<TAB>{key path}<TAB>{type}`, the response side's table, the
   type one of `id-params.tsv`'s or `Namespace`: the key a binding's selection reads in the answer
   object it decodes (`parentid`; `merged[].id` for a key of an array's objects) and the kind it
