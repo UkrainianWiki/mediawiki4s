@@ -207,7 +207,11 @@ first pull request leaves every generated file as it is.
 | `text` | `TitleText` | the text |
 
 - A multi-value parameter takes varargs of one `A` (a mixed list converts each item first; the
-  subtypes of `PageTitle` mix freely).
+  subtypes of `PageTitle` mix freely). The forms are contravariant (`PageForm[-A]`), so a list
+  of `PageTitle` and `FileTitle` infers `A = PageTitle` and takes its form. Such a setter carries
+  no `@varargs`: Scala 3.9.0 refuses it when the repeated parameter is followed by the `using`
+  clause, and with the clause first the type is not inferred before the given is chosen (both
+  compiled on 2026-12-24). Java callers are left to the planned Java facade.
 - Position parameters of a list in one namespace (`apfrom`, `apto`, `arfrom`, `alfrom`, …) are
   `text`; in `allimages` and `allcategories` they are `file-name` and `category-name`; a prefix
   (`apprefix`) is not a title and stays `String`.
