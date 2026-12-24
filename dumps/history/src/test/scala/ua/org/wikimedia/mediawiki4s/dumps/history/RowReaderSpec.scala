@@ -18,7 +18,11 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
 
   private val RowNumber = 4321L
 
-  private def read(line: Array[Byte]): Line = RowReader.read(line, line.length, RowNumber, Name)
+  /** The time of a row that a spec gives no other. */
+  private val Saved = Instant.parse("2025-03-04T05:06:07Z")
+
+  private def read(line: Array[Byte]): Line =
+    RowReader.read(line, 0, line.length, RowNumber, Name)
 
   private def row(changes: (String, String)*): RevisionRow =
     read(Rows.line(changes*)) match
@@ -47,10 +51,12 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  it should "be read only up to its length" in {
+  it should "be read only between its ends" in {
+    val before = "the row before it\t".getBytes
     val line = Rows.line("tags" -> "minor")
-    val buffer = line ++ "\tleft from a longer row".getBytes
-    RowReader.read(buffer, line.length, RowNumber, Name) shouldBe Line.Revision(
+    val buffer = before ++ line ++ "\tthe row after it".getBytes
+    val end = before.length + line.length
+    RowReader.read(buffer, before.length, end, RowNumber, Name) shouldBe Line.Revision(
       row("tags" -> "minor")
     )
   }
@@ -152,17 +158,50 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
   }
 
   "A deleted page's row" should "be Deleted, as one of a revision deleted with its page" in {
-    read(Rows.line("pageDeleted" -> "true")) shouldBe Line.Deleted
-    read(Rows.line("deletedWithPage" -> "true", "page" -> "")) shouldBe Line.Deleted
+    read(Rows.line("pageDeleted" -> "true")) shouldBe Line.Deleted(Saved)
+    read(Rows.line("deletedWithPage" -> "true", "page" -> "")) shouldBe Line.Deleted(Saved)
   }
 
-  "A row of a page or a user" should "be Other, its other values not read" in {
+  "A row of a page or a user" should "be Other, with its time or none, its other values not read" in {
     for entity <- Seq("page", "user") do
-      read(Rows.line("entity" -> entity, "revision" -> "", "time" -> "")) shouldBe Line.Other
+      read(Rows.line("entity" -> entity, "revision" -> "")) shouldBe Line.Other(Some(Saved))
+      read(Rows.line("entity" -> entity, "time" -> "")) shouldBe Line.Other(None)
   }
 
   "A row of an unknown entity" should "be Other, also when its name is as long as revision" in {
-    read(Rows.line("entity" -> "category")) shouldBe Line.Other
+    read(Rows.line("entity" -> "category")) shouldBe Line.Other(Some(Saved))
+  }
+
+  "A row's time" should "be read to the tenth of a second, on a leap day too" in {
+    row("time" -> "2024-02-29 23:59:59.7").at shouldBe Instant.parse("2024-02-29T23:59:59.700Z")
+  }
+
+  it should "be damage in every kind of row when it does not read" in {
+    val times = Seq(
+      "yesterday",
+      "2025-02-29 05:06:07.0",
+      "2025-13-01 05:06:07.0",
+      "2025-03-04 24:00:00.0",
+      "2025-03-04 05:06:60.0",
+      "2025-03-04T05:06:07.0",
+      "2025-03-04 05:06:07",
+      "2025-03-04 05:06:07.00",
+      "2025-03-04 05:06:0x.0"
+    )
+    val kinds = Seq("tags" -> "", "pageDeleted" -> "true", "entity" -> "page")
+    for
+      time <- times
+      kind <- kinds
+    do
+      withClue(s"$time, $kind: ") {
+        val message = damage(Rows.line("time" -> time, kind))
+        message should include("column 4 (event_timestamp)")
+        message should not include time
+      }
+  }
+
+  it should "be there for every revision, a deleted one as well" in {
+    damage(Rows.line("pageDeleted" -> "true", "time" -> "")) should include("(event_timestamp)")
   }
 
   "Damage" should "be told for a row with a column too few or too many" in {

@@ -2,7 +2,6 @@ package ua.org.wikimedia.mediawiki4s.dumps.history
 
 import java.lang.Byte.toUnsignedInt
 import java.nio.charset.StandardCharsets.UTF_8
-import java.time.format.{DateTimeFormatter, ResolverStyle}
 import java.time.{Instant, LocalDateTime, ZoneOffset}
 
 import scala.annotation.tailrec
@@ -26,21 +25,44 @@ private[history] object RowReader:
     case Revision(row: RevisionRow)
 
     /** A revision of a deleted page, or one deleted with its page. */
-    case Deleted
+    case Deleted(at: Instant)
 
-    /** An event of a page or of a user. */
-    case Other
+    /** An event of a page or of a user, which may have no time. */
+    case Other(at: Option[Instant])
 
-  /** Reads the first `length` bytes of `line`, a row without its line end; `number` is the row's in
-    * the file `name`.
+    /** The time of the event. */
+    def time: Option[Instant] = this match
+      case Revision(row) => Some(row.at)
+      case Deleted(at)   => Some(at)
+      case Other(at)     => at
+
+  /** Reads the bytes of `buffer` from `from` to `until`, a row without its line end; `number` is
+    * the row's in the file `name`.
     */
-  def read(line: Array[Byte], length: Int, number: Long, name: PartName): Line =
-    val row = Row(line, columnEnds(line, length, number, name), number, name)
+  def read(buffer: Array[Byte], from: Int, until: Int, number: Long, name: PartName): Line =
+    val row = Row(buffer, from, columnEnds(buffer, from, until, number, name), number, name)
     if !row.holds(Column.Wiki, name.database) then
       throw row.damaged(Column.Wiki, "is not the file's wiki")
-    else if !row.holds(Column.Entity, RevisionEntity) then Line.Other
-    else if row.flag(Column.PageDeleted) || row.flag(Column.DeletedWithPage) then Line.Deleted
+    else if !row.holds(Column.Entity, RevisionEntity) then Line.Other(row.time(Column.At))
+    else if row.flag(Column.PageDeleted) || row.flag(Column.DeletedWithPage) then
+      Line.Deleted(savedAt(row))
     else Line.Revision(revision(row))
+
+  /** The damage of the row `number`, whose time is before that of an earlier row. */
+  def early(name: PartName, number: Long): DumpError.Damaged =
+    damaged(name, number, Column.At, "is earlier than in a row before it")
+
+  def damaged(name: PartName, number: Long, what: String): DumpError.Damaged =
+    DumpError.Damaged(s"${name.fileName}: row $number: $what")
+
+  /** The damage of a column, named by its number, counted from 0, and its name. */
+  private def damaged(
+      name: PartName,
+      number: Long,
+      column: Column,
+      what: String
+  ): DumpError.Damaged =
+    damaged(name, number, s"column ${column.index} (${column.title}) $what")
 
   private val ColumnCount = 78
 
@@ -53,8 +75,21 @@ private[history] object RowReader:
   /** What the name of an imported edit's author has, and no account's or address does. */
   private val ImportMark = '>'
 
-  private val Time =
-    DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.S").withResolverStyle(ResolverStyle.STRICT)
+  /** How a time is written, each digit as 0. */
+  private val TimeShape = "0000-00-00 00:00:00.0"
+
+  /** The numbers of a time: where in [[TimeShape]] each begins and how many digits it has. */
+  private enum TimePart(val at: Int, val length: Int):
+    case Year extends TimePart(0, 4)
+    case Month extends TimePart(5, 2)
+    case Day extends TimePart(8, 2)
+    case Hour extends TimePart(11, 2)
+    case Minute extends TimePart(14, 2)
+    case Second extends TimePart(17, 2)
+    case Tenth extends TimePart(20, 1)
+
+  private val NanosInTenth = 100_000_000
+  private val Decimal = 10
 
   /** The columns that are used: where each is, counted from 0, and its name in the documentation.
     */
@@ -80,12 +115,14 @@ private[history] object RowReader:
     case DeletedWithPage extends Column(70, "revision_is_deleted_by_page_deletion")
     case Tags extends Column(77, "revision_tags")
 
+  private def savedAt(row: Row): Instant = row.required(Column.At, row.time(Column.At))
+
   private def revision(row: Row): RevisionRow =
     val hidden = row.list(Column.Hidden)
     val userHidden = hidden.contains(HiddenUser)
     val tags = row.list(Column.Tags)
     RevisionRow(
-      at = row.required(Column.At, row.time(Column.At)),
+      at = savedAt(row),
       revision = RevisionId(row.required(Column.Revision, row.id(Column.Revision))),
       parent = row.id(Column.Parent).map(RevisionId(_)),
       page = PageId(row.required(Column.Page, row.id(Column.Page))),
@@ -117,48 +154,47 @@ private[history] object RowReader:
 
   /** Where each column ends: at its tab, the last one at the line's end. */
   private def columnEnds(
-      line: Array[Byte],
-      length: Int,
+      buffer: Array[Byte],
+      from: Int,
+      until: Int,
       number: Long,
       name: PartName
   ): Array[Int] =
     val ends = new Array[Int](ColumnCount)
     @tailrec
     def loop(at: Int, column: Int): Int =
-      val end = at == length
-      if end || line(at) == '\t' then
+      val end = at == until
+      if end || buffer(at) == '\t' then
         if column < ColumnCount then ends(column) = at
         if end then column + 1 else loop(at + 1, column + 1)
       else loop(at + 1, column)
-    val columns = loop(0, 0)
+    val columns = loop(from, 0)
     if columns != ColumnCount then
       throw damaged(name, number, s"$columns columns, not $ColumnCount")
     ends
 
-  private def damaged(name: PartName, number: Long, what: String): DumpError.Damaged =
-    DumpError.Damaged(s"${name.fileName}: row $number: $what")
-
   /** The values of one line, each made only when it is asked for; an empty one is `None`. */
-  private final class Row(line: Array[Byte], ends: Array[Int], number: Long, name: PartName):
+  private final class Row(
+      buffer: Array[Byte],
+      from: Int,
+      ends: Array[Int],
+      number: Long,
+      name: PartName
+  ):
 
-    /** The damage of a column, named by its number, counted from 0, and its name. */
     def damaged(column: Column, what: String): DumpError.Damaged =
-      RowReader.damaged(
-        name,
-        number,
-        s"column ${column.index} (${column.title}) $what"
-      )
+      RowReader.damaged(name, number, column, what)
 
     /** Whether the value is `text`, which is ASCII; no string is made of it. */
     def holds(column: Column, text: String): Boolean =
-      val from = start(column)
-      ends(column.index) - from == text.length &&
-      text.indices.forall(at => toUnsignedInt(line(from + at)) == text.charAt(at))
+      val first = start(column)
+      ends(column.index) - first == text.length &&
+      text.indices.forall(at => toUnsignedInt(buffer(first + at)) == text.charAt(at))
 
     def text(column: Column): Option[String] =
-      val from = start(column)
-      val length = ends(column.index) - from
-      Option.when(length > 0)(String(line, from, length, UTF_8))
+      val first = start(column)
+      val length = ends(column.index) - first
+      Option.when(length > 0)(String(buffer, first, length, UTF_8))
 
     /** The value as `read` reads it; one that it does not is damage. */
     def value[A](column: Column, read: String => Option[A]): Option[A] =
@@ -173,11 +209,40 @@ private[history] object RowReader:
     def id(column: Column): Option[Long] =
       value(column, _.toLongOption.filter(_ >= 0)).filter(_ > 0)
 
+    /** The value as a time, read without making a string of it. */
     def time(column: Column): Option[Instant] =
-      value(
-        column,
-        text => Try(LocalDateTime.parse(text, Time).toInstant(ZoneOffset.UTC)).toOption
-      )
+      val first = start(column)
+      val length = ends(column.index) - first
+      Option.when(length > 0) {
+        if length == TimeShape.length && isTime(first) then
+          Try(instant(first)).getOrElse(throw unread(column))
+        else throw unread(column)
+      }
+
+    private def isTime(first: Int): Boolean =
+      TimeShape.indices.forall { at =>
+        val byte = buffer(first + at)
+        if TimeShape(at) == '0' then '0' <= byte && byte <= '9' else byte == TimeShape(at)
+      }
+
+    /** The time whose digits are at `first`; a `DateTimeException` for a day or an hour that there
+      * is not.
+      */
+    private def instant(first: Int): Instant =
+      def number(part: TimePart): Int =
+        (first + part.at until first + part.at + part.length)
+          .foldLeft(0)((value, at) => value * Decimal + buffer(at) - '0')
+      LocalDateTime
+        .of(
+          number(TimePart.Year),
+          number(TimePart.Month),
+          number(TimePart.Day),
+          number(TimePart.Hour),
+          number(TimePart.Minute),
+          number(TimePart.Second),
+          number(TimePart.Tenth) * NanosInTenth
+        )
+        .toInstant(ZoneOffset.UTC)
 
     /** A flag, which is not set when the file leaves it empty. */
     def flag(column: Column): Boolean = value(column, _.toBooleanOption).contains(true)
@@ -186,6 +251,6 @@ private[history] object RowReader:
       text(column).fold(Set.empty)(_.split(ListSeparator).toSet)
 
     private def start(column: Column): Int =
-      if column.index == 0 then 0 else ends(column.index - 1) + 1
+      if column.index == 0 then from else ends(column.index - 1) + 1
 
     private def unread(column: Column) = damaged(column, "does not read as what it should be")

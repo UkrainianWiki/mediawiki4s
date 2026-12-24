@@ -1,7 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.dumps.history
 
-import java.nio.file.Path
-import java.time.YearMonth
+import java.io.InputStream
+import java.nio.file.{Files, NoSuchFileException, Path}
+import java.time.{Instant, YearMonth}
+
+import scala.annotation.tailrec
+import scala.util.Using
+
+import ua.org.wikimedia.mediawiki4s.dumps.DumpError
 
 /** The time whose events one file of a wiki holds. The site splits the largest wikis by month,
   * others by year, and gives the rest one file.
@@ -74,4 +80,59 @@ object PartFile:
       .sortBy(_.name.fileName)
 
 /** One file of the edit history, whole, on this computer. */
-final class HistoryPart private[history] (val name: PartName, private[history] val path: Path)
+final class HistoryPart private[history] (val name: PartName, private[history] val path: Path):
+
+  /** Gives `use` the edits saved from `from` on and before `until`, in the order of time, on the
+    * caller's thread, and tells how many there were. The file is streamed and read only up to the
+    * first row at or after `until`; what follows is not looked at.
+    *
+    * A deleted revision is counted and not given. A file that is cut short or corrupt, a row of
+    * another layout and one earlier than a row before it are [[DumpError.Damaged]]; `use` may have
+    * been given rows from before the damage, which are then not all there are. A file that is gone
+    * is [[DumpError.NoFile]]. A failure to read the file and one of `use` stay what they are.
+    */
+  def revisions(from: Instant, until: Instant)(use: RevisionRow => Unit): HistoryRead =
+    val file =
+      try Files.newInputStream(path)
+      catch case _: NoSuchFileException => throw DumpError.NoFile(name.fileName)
+    HistoryPart.read(name, file, from, until)(use)
+
+object HistoryPart:
+
+  /** [[HistoryPart.revisions]] of the part `name` whose file is `file`, which is closed. */
+  private[history] def read(name: PartName, file: InputStream, from: Instant, until: Instant)(
+      use: RevisionRow => Unit
+  ): HistoryRead =
+    Using.resource(file) { in =>
+      val rows = PackedRows(in, name)
+
+      @tailrec
+      def loop(last: Instant, read: HistoryRead): HistoryRead =
+        if !rows.next() then read
+        else
+          val line = RowReader.read(rows.bytes, rows.start, rows.end, rows.number, name)
+          line.time match
+            case None                           => loop(last, read)
+            case Some(at) if at.isBefore(last)  => throw RowReader.early(name, rows.number)
+            case Some(at) if at.isBefore(from)  => loop(at, read)
+            case Some(at) if at.isBefore(until) => loop(at, counted(line, read))
+            case Some(_)                        => read
+
+      def counted(line: RowReader.Line, read: HistoryRead): HistoryRead = line match
+        case RowReader.Line.Revision(row) =>
+          use(row)
+          read.copy(revisions = read.revisions + 1)
+        case RowReader.Line.Deleted(_) => read.copy(deleted = read.deleted + 1)
+        case RowReader.Line.Other(_)   => read
+
+      loop(Instant.MIN, HistoryRead(0, 0))
+    }
+
+/** How many edits a read gave.
+  *
+  * @param revisions
+  *   the edits given
+  * @param deleted
+  *   the edits of the same time that were left out, because their page was deleted
+  */
+final case class HistoryRead(revisions: Long, deleted: Long)

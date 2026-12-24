@@ -13,7 +13,8 @@ final case class HistoryVersion(month: YearMonth):
   def text: String = month.toString
 
   /** The end of what the version covers, not covered itself: the first instant after its month, in
-    * UTC.
+    * UTC. A wiki's newest file may hold a few edits made after it, before the file was: not all of
+    * that time.
     */
   def until: Instant = month.plusMonths(1).atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant
 
