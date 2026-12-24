@@ -52,41 +52,41 @@ final class FontGlyphs(fonts: Map[Face, Array[Byte]]) extends Glyphs:
       throw IllegalArgumentException(s"no font for ${face.family} ${face.weight.toString}")
     )
     val scale = size / font.unitsPerEm
-    def at(point: Point) =
+    def at(point: Outline.Point) =
       s"${Svg.number(x + point.x * scale)} ${Svg.number(baseline - point.y * scale)}"
     val drawn =
       if glyph == Kerning.Ignorable || glyph == Kerning.Invisible then Vector.empty
       else font.contours(glyph)
     drawn.map { contour =>
       val segments = contour.segments.map {
-        case Segment.Line(to)           => s"L${at(to)}"
-        case Segment.Curve(control, to) => s"Q${at(control)} ${at(to)}"
+        case Outline.Segment.Line(to)           => s"L${at(to)}"
+        case Outline.Segment.Curve(control, to) => s"Q${at(control)} ${at(to)}"
       }
       s"M${at(contour.start)}${segments.mkString}Z"
     }.mkString
 
-/** A point of an outline, in the font's units, y upwards. */
-private final case class Point(x: Double, y: Double):
-  def midway(other: Point): Point =
-    Point((x + other.x) / Outline.Halves, (y + other.y) / Outline.Halves)
-
-/** A point of a TrueType contour as the `glyf` table gives it: on the curve, or its control. */
-private final case class Node(point: Point, onCurve: Boolean)
-
-/** A piece of a contour from where the previous one ended. */
-private enum Segment:
-  case Line(to: Point)
-  case Curve(control: Point, to: Point)
-
-/** A closed contour: its start and the pieces that lead back to it, the last line back left to the
-  * path's `Z`.
-  */
-private final case class Contour(start: Point, segments: Vector[Segment])
-
-/** The pieces of a contour drawn so far and the control point of a curve not yet ended. */
-private final case class Walk(segments: Vector[Segment], control: Option[Point])
-
 private object Outline:
+
+  /** A point of an outline, in the font's units, y upwards. */
+  final case class Point(x: Double, y: Double):
+    def midway(other: Point): Point =
+      Point((x + other.x) / Halves, (y + other.y) / Halves)
+
+  /** A point of a TrueType contour as the `glyf` table gives it: on the curve, or its control. */
+  final case class Node(point: Point, onCurve: Boolean)
+
+  /** A piece of a contour from where the previous one ended. */
+  enum Segment:
+    case Line(to: Point)
+    case Curve(control: Point, to: Point)
+
+  /** A closed contour: its start and the pieces that lead back to it, the last line back left to
+    * the path's `Z`.
+    */
+  final case class Contour(start: Point, segments: Vector[Segment])
+
+  /** The pieces of a contour drawn so far and the control point of a curve not yet ended. */
+  private final case class Walk(segments: Vector[Segment], control: Option[Point])
 
   /** The divisor of a midpoint. */
   val Halves: Double = 2.0
@@ -125,12 +125,12 @@ private object Outline:
 private final class GlyphOutlines(table: Option[GlyphTable], val unitsPerEm: Int):
 
   /** The glyph's contours; none for a glyph without an outline or that the font does not have. */
-  def contours(glyph: Int): Vector[Contour] =
+  def contours(glyph: Int): Vector[Outline.Contour] =
     table
       .flatMap(glyphs => synchronized(Option(glyphs.getGlyph(glyph))))
       .fold(Vector.empty)(data => contoursOf(data.getDescription))
 
-  private def contoursOf(description: GlyphDescription): Vector[Contour] =
+  private def contoursOf(description: GlyphDescription): Vector[Outline.Contour] =
     val ends = (0 until description.getContourCount).map(description.getEndPtOfContours).toVector
     val starts = 0 +: ends.map(_ + 1)
     starts
@@ -138,8 +138,8 @@ private final class GlyphOutlines(table: Option[GlyphTable], val unitsPerEm: Int
       .collect {
         case (first, last) if last >= first =>
           Outline.contour((first to last).toVector.map { point =>
-            Node(
-              Point(
+            Outline.Node(
+              Outline.Point(
                 description.getXCoordinate(point).toDouble,
                 description.getYCoordinate(point).toDouble
               ),

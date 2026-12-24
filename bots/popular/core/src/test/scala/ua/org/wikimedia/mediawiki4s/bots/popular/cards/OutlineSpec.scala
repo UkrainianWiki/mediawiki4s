@@ -21,6 +21,7 @@ class OutlineSpec extends AnyFlatSpec with Matchers:
   private val HalfRounding = Rounding / 2
 
   private val Emoji = "\uD83D\uDE42"
+  private val ShortI = 'й'
   private val ClosedContours = "^M[^M]*Z(M[^M]*Z)*$"
   private val Number = "-?[0-9]+(?:\\.[0-9]+)?".r
 
@@ -43,6 +44,48 @@ class OutlineSpec extends AnyFlatSpec with Matchers:
 
   private def glyphOf(font: TrueTypeFont, codePoint: Int): GlyphData =
     font.getGlyph.getGlyph(font.getUnicodeCmapLookup.getGlyphId(codePoint))
+
+  private def at(x: Double, y: Double) = Outline.Point(x, y)
+  private def on(x: Double, y: Double) = Outline.Node(at(x, y), onCurve = true)
+  private def off(x: Double, y: Double) = Outline.Node(at(x, y), onCurve = false)
+  private def curve(control: Outline.Point, to: Outline.Point) = Outline.Segment.Curve(control, to)
+  private def contour(nodes: Outline.Node*) = Outline.contour(nodes.toVector)
+
+  /** The path's points that lie outside the glyph's box, at `size`, from the origin. */
+  private def outside(path: String, glyph: GlyphData, scale: Double): Vector[Point] =
+    val box = glyph.getBoundingBox
+    points(path).filterNot(point =>
+      point.x >= box.getLowerLeftX * scale - HalfRounding &&
+        point.x <= box.getUpperRightX * scale + HalfRounding &&
+        point.y >= -box.getUpperRightY * scale - HalfRounding &&
+        point.y <= -box.getLowerLeftY * scale + HalfRounding
+    )
+
+  "contour" should "put the implied point midway between two control points" in {
+    contour(on(0, 0), off(10, 0), off(10, 10), on(0, 10)) shouldBe Outline.Contour(
+      at(0, 0),
+      Vector(curve(at(10, 0), at(10, 5)), curve(at(10, 10), at(0, 10)))
+    )
+  }
+
+  it should "start at the last point of a contour that starts off the curve" in {
+    contour(off(10, 0), on(10, 10), off(0, 10), on(0, 0)) shouldBe Outline.Contour(
+      at(0, 0),
+      Vector(curve(at(10, 0), at(10, 10)), curve(at(0, 10), at(0, 0)))
+    )
+  }
+
+  it should "start midway in a contour of control points only" in {
+    contour(off(0, 0), off(10, 0), off(10, 10), off(0, 10)) shouldBe Outline.Contour(
+      at(0, 5),
+      Vector(
+        curve(at(0, 0), at(5, 0)),
+        curve(at(10, 0), at(10, 5)),
+        curve(at(10, 10), at(5, 10)),
+        curve(at(0, 10), at(0, 5))
+      )
+    )
+  }
 
   "layout" should "lay glyphs out where the width ends" in {
     val fonts = TestFonts.require()
@@ -83,19 +126,10 @@ class OutlineSpec extends AnyFlatSpec with Matchers:
     val fonts = TestFonts.require()
     val path = FontGlyphs(fonts).outline("I", bold, LetterSize, 0, 0)
     path should fullyMatch regex ClosedContours
-    val (box, unitsPerEm) = withFont(fonts(bold))(font =>
-      (glyphOf(font, 'I').getBoundingBox, font.getHeader.getUnitsPerEm)
-    )
-    val scale = LetterSize / unitsPerEm
-    val found = points(path)
-    found should not be empty
-    val outside = found.filterNot(point =>
-      point.x >= box.getLowerLeftX * scale - HalfRounding &&
-        point.x <= box.getUpperRightX * scale + HalfRounding &&
-        point.y >= -box.getUpperRightY * scale - HalfRounding &&
-        point.y <= -box.getLowerLeftY * scale + HalfRounding
-    )
-    outside shouldBe empty
+    points(path) should not be empty
+    withFont(fonts(bold))(font =>
+      outside(path, glyphOf(font, 'I'), LetterSize / font.getHeader.getUnitsPerEm)
+    ) shouldBe empty
   }
 
   it should "place the second glyph at its layout x" in {
@@ -161,6 +195,33 @@ class OutlineSpec extends AnyFlatSpec with Matchers:
           glyphs.outline("I", face, LetterSize, 0, 0) +
           glyphs.glyphOutline(face, layout(2).glyph, LetterSize, layout(2).x, 0)
       }
+  }
+
+  it should "draw a composite glyph through its parts, inside its box" in {
+    val fonts = TestFonts.require()
+    val glyphs = FontGlyphs(fonts)
+    val composite = fonts.toVector.filter((_, bytes) =>
+      withFont(bytes)(font => glyphOf(font, ShortI).getDescription.isComposite)
+    )
+    composite should not be empty
+    for (face, bytes) <- composite do
+      val path = glyphs.outline(ShortI.toString, face, LetterSize, 0, 0)
+      withClue(s"${face.toString}: ") {
+        path should fullyMatch regex ClosedContours
+        withFont(bytes) { font =>
+          val glyph = glyphOf(font, ShortI)
+          contours(path) should have size glyph.getDescription.getContourCount.toLong
+          outside(path, glyph, LetterSize / font.getHeader.getUnitsPerEm) shouldBe empty
+        }
+      }
+  }
+
+  it should "draw the missing glyph of a font that has one with an outline" in {
+    val fonts = TestFonts.require()
+    val glyphs = FontGlyphs(fonts)
+    val drawn = fonts.keys.toVector
+      .map(glyphs.glyphOutline(_, FontMetrics.MissingGlyph, LetterSize, 0, 0))
+    atLeast(1, drawn) should not be empty
   }
 
   it should "draw nothing for nothing" in {

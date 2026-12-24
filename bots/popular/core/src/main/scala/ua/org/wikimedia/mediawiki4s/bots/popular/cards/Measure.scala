@@ -46,9 +46,6 @@ final case class PlacedGlyph(glyph: Int, x: Double)
 /** A text laid out: its glyphs in order, and where the last ends, which is the text's width. */
 private[cards] final case class Layout(glyphs: Vector[PlacedGlyph], end: Double)
 
-/** The glyphs placed so far and where they end, while a text is laid out. */
-private final case class Placing(glyphs: Vector[PlacedGlyph], end: Float)
-
 /** The tables of one font that a width needs, read once; the font is closed after reading, so the
   * metrics hold no file and can be read from any thread.
   */
@@ -80,6 +77,7 @@ private[cards] final case class FontMetrics(
   def laidOut(text: String, size: Double): Layout =
     val scaling = Scaling(size.toFloat, unitsPerEm)
     val codePoints = text.codePoints.toArray.toVector
+    import FontMetrics.Placing
     val placed = ScriptRuns
       .runs(codePoints)
       .foldLeft(Placing(Vector.empty, 0f)) { (done, run) =>
@@ -174,6 +172,9 @@ private object Scaling:
     )
 
 private[cards] object FontMetrics:
+
+  /** The glyphs placed so far and where they end, while a text is laid out. */
+  private final case class Placing(glyphs: Vector[PlacedGlyph], end: Float)
 
   /** 16.16 fixed point: the bits of the fraction, and one in it. */
   private[cards] val FixedBits = 16
