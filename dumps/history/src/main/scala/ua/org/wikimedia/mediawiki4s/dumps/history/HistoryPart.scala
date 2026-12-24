@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.dumps.history
 
 import java.io.InputStream
 import java.nio.file.{Files, NoSuchFileException, Path}
-import java.time.{Instant, YearMonth}
+import java.time.{Instant, LocalDate, YearMonth, ZoneOffset}
 
 import scala.annotation.tailrec
 import scala.util.Using
@@ -23,9 +23,23 @@ enum PartSpan:
     case OfYear(year)   => year.toString
     case OfMonth(month) => month.toString
 
+  /** Whether the span, in UTC, shares any instant with the time from `from` on and before `until`:
+    * whether its file may hold edits of that time. [[AllTime]] shares one with every time; a time
+    * that is empty or ends before it starts shares none.
+    */
+  def overlaps(from: Instant, until: Instant): Boolean =
+    def shares(first: LocalDate, next: LocalDate): Boolean =
+      from.isBefore(PartSpan.start(next)) && until.isAfter(PartSpan.start(first))
+    from.isBefore(until) && (this match
+      case AllTime        => true
+      case OfYear(year)   => shares(LocalDate.of(year, 1, 1), LocalDate.of(year + 1, 1, 1))
+      case OfMonth(month) => shares(month.atDay(1), month.plusMonths(1).atDay(1)))
+
 object PartSpan:
 
   private val AllTimeText = "all-time"
+
+  private def start(day: LocalDate): Instant = day.atStartOfDay(ZoneOffset.UTC).toInstant
 
   /** The span `text` names; `None` for anything but the three forms of [[PartSpan.text]]. */
   def parse(text: String): Option[PartSpan] =
@@ -84,7 +98,8 @@ final class HistoryPart private[history] (val name: PartName, private[history] v
 
   /** Gives `use` the edits saved from `from` on and before `until`, in the order of time, on the
     * caller's thread, and tells how many there were. The file is streamed and read only up to the
-    * first row at or after `until`; what follows is not looked at.
+    * first row at or after `until`; what follows is not looked at. Of a row outside the span only
+    * the number of its columns, its wiki, its time and the order are checked.
     *
     * A deleted revision is counted and not given. A file that is cut short or corrupt, a row of
     * another layout and one earlier than a row before it are [[DumpError.Damaged]]; `use` may have
@@ -115,11 +130,13 @@ private[history] object HistoryPart:
     Using.resource(file) { in =>
       val rows = PackedRows(in, name)
 
+      def inside(at: Instant): Boolean = !at.isBefore(from) && at.isBefore(until)
+
       @tailrec
       def loop(last: Instant, read: HistoryRead): HistoryRead =
         if !rows.next() then read
         else
-          val line = RowReader.read(rows.bytes, rows.start, rows.end, rows.number, name)
+          val line = RowReader.read(rows.bytes, rows.start, rows.end, rows.number, name)(inside)
           line.time match
             case None                           => loop(last, read)
             case Some(at) if at.isBefore(last)  => throw RowReader.early(name, rows.number)
@@ -132,7 +149,7 @@ private[history] object HistoryPart:
           use(row)
           read.copy(revisions = read.revisions + 1)
         case RowReader.Line.Deleted(_) => read.copy(deleted = read.deleted + 1)
-        case RowReader.Line.Other(_)   => read
+        case RowReader.Line.Other(_) | RowReader.Line.Outside(_) => read
 
       loop(Instant.MIN, HistoryRead(0, 0))
     }

@@ -22,7 +22,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
   private val Saved = Instant.parse("2025-03-04T05:06:07Z")
 
   private def read(line: Array[Byte]): Line =
-    RowReader.read(line, 0, line.length, RowNumber, Name)
+    RowReader.read(line, 0, line.length, RowNumber, Name)(_ => true)
 
   private def row(changes: (String, String)*): RevisionRow =
     read(Rows.line(changes*)) match
@@ -47,7 +47,8 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
       bytes = Some(1500),
       delta = Some(-20),
       tags = Set("visualeditor", "mw-reverted"),
-      reverted = true
+      reverted = true,
+      hidden = Set.empty
     )
   }
 
@@ -56,7 +57,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
     val line = Rows.line("tags" -> "minor")
     val buffer = before ++ line ++ "\tthe row after it".getBytes
     val end = before.length + line.length
-    RowReader.read(buffer, before.length, end, RowNumber, Name) shouldBe Line.Revision(
+    RowReader.read(buffer, before.length, end, RowNumber, Name)(_ => true) shouldBe Line.Revision(
       row("tags" -> "minor")
     )
   }
@@ -138,12 +139,15 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
     edit.user shouldBe None
     edit.userId shouldBe None
     edit.summary shouldBe Some("an example summary")
+    edit.hidden shouldBe Set(HiddenPart.Text, HiddenPart.User)
     row("hidden" -> "user", "anonymous" -> "true").user shouldBe None
   }
 
   "A summary" should "be none when hidden" in {
     val edit = row("hidden" -> "comment")
     edit.summary shouldBe None
+    edit.hidden shouldBe Set(HiddenPart.Summary)
+    row("summary" -> "").hidden shouldBe empty
     edit.user shouldBe Some(UserTarget.Name(UserName("ExampleUser")))
   }
 
@@ -239,6 +243,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
       ("revision", "0", "revision_id"),
       ("revision", "-12", "revision_id"),
       ("parent", "12x34", "revision_parent_id"),
+      ("hidden", "text,perhaps", "revision_deleted_parts"),
       ("bytes", "12x34", "revision_text_bytes"),
       ("delta", "12x34", "revision_text_bytes_diff"),
       ("deletedWithPage", "perhaps", "revision_is_deleted_by_page_deletion")
@@ -253,7 +258,27 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
       }
   }
 
-  it should "carry no cause that would show the value" in {
+  it should "tell a required value that is empty from one that does not read" in {
+    for field <- Seq("time", "page", "revision") do
+      withClue(field)(damage(Rows.line(field -> "")) should endWith("is empty"))
+    damage(Rows.line("revision" -> "0")) should endWith("does not read as what it should be")
+  }
+
+  "A row outside the span" should "be Outside, its columns, wiki and time checked and no more" in {
+    def outside(line: Array[Byte]): Line =
+      RowReader.read(line, 0, line.length, RowNumber, Name)(_ => false)
+    outside(Rows.line("page" -> "12x34", "pageDeleted" -> "perhaps")) shouldBe Line.Outside(Saved)
+    outside(Rows.line("entity" -> "page", "time" -> "")) shouldBe Line.Other(None)
+    for line <- Seq(
+        Rows.line("wiki" -> "examplewiki"),
+        Rows.line("time" -> "yesterday"),
+        Rows.line("time" -> ""),
+        Rows.bytes(Rows.values().init)
+      )
+    do a[DumpError.Damaged] should be thrownBy outside(line)
+  }
+
+  "Damage of a time" should "carry no cause that would show the value" in {
     val error = intercept[DumpError.Damaged](read(Rows.line("time" -> "yesterday")))
     Option(error.getCause) shouldBe None
   }

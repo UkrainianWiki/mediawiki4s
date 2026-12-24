@@ -132,6 +132,26 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
       site.requests shouldBe Vector(Address)
     }
 
+  it should "download a kept file of another size than the listed again, and replace it" in
+    temporary { kept =>
+      val path = Files.write(kept.resolve(Name.fileName), Content.take(10))
+      val site = whole()
+      files(site, kept).file(PartFile(Name, None)).path shouldBe path
+      Files.size(path) shouldBe 10
+      site.requests shouldBe empty
+      Files.readAllBytes(files(site, kept).file(Part).path) shouldBe Content
+      files(site, kept).file(Part): Unit
+      site.requests shouldBe Vector(Address)
+      names(kept) shouldBe Vector(Name.fileName)
+    }
+
+  it should "leave a kept file of another size as it is when the download fails" in
+    temporary { kept =>
+      val path = Files.write(kept.resolve(Name.fileName), Content.take(10))
+      a[DumpError.NoFile] should be thrownBy files(HistorySite(Map.empty), kept).file(Part)
+      Files.readAllBytes(path) shouldBe Content.take(10)
+    }
+
   it should "take a file from another root" in temporary { kept =>
     val address = s"https://example.org/mirror/2026-11/xxwiki/${Name.fileName}"
     val site = HistorySite(Map(address -> body(ByteArrayInputStream(Content), Some(Length))))

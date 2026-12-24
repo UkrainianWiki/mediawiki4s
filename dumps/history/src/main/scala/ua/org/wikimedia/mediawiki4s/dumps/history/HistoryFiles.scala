@@ -28,6 +28,7 @@ final class HistoryFiles(http: Http, root: Uri, store: HistoryStore):
   def this(http: Http, store: HistoryStore) = this(http, HistoryFiles.Root, store)
 
   /** The versions the site has, the newest first; [[DumpError.NoFile]] when `root` has no listing.
+    * A listing in a form the library does not know gives none.
     */
   def versions: Vector[HistoryVersion] =
     val address = root.addPath("")
@@ -41,7 +42,7 @@ final class HistoryFiles(http: Http, root: Uri, store: HistoryStore):
 
   /** The files of `wiki` (`{language}.{project}`) in `version`, in the order of time: one for all
     * years, one a year or one a month, as the site splits it. None for a wiki, or a version, that
-    * the site does not have.
+    * the site does not have, and for a listing in a form the library does not know.
     */
   def parts(version: HistoryVersion, wiki: String): Vector[PartFile] =
     val database = DatabaseDumps.database(wiki)
@@ -53,20 +54,25 @@ final class HistoryFiles(http: Http, root: Uri, store: HistoryStore):
       yield PartFile(name, Option(size).flatMap(_.toLongOption))
     PartFile.of(files.toVector, version, database)
 
-  /** The file of `part`, downloaded unless the store has it, and then the site is asked nothing.
-    * [[DumpError.NoFile]] when the site does not have it, [[DumpError.Damaged]] when the body
-    * breaks off, or when neither the listing nor the answer gives a length to check it by, and
-    * [[DumpError.Mismatch]] when its length is not the listed or the announced one; the store then
-    * keeps nothing of it.
+  /** The file of `part`, downloaded unless the store has it, and then the site is asked nothing. A
+    * kept file of another size than `part.size` is downloaded again and replaced; without that size
+    * it is taken as it is.
+    *
+    * It fails with [[DumpError.NoFile]] when the site does not have the file, [[DumpError.Http]]
+    * when it refuses, [[DumpError.Damaged]] when the body breaks off or neither the listing nor the
+    * answer gives a length to check it by, and [[DumpError.Mismatch]] when its length is not the
+    * listed or the announced one. A connection that never opens is sttp's `SttpClientException`, a
+    * failure to write to the folder an `IOException`. An interrupt of the thread gives an
+    * `InterruptedException`, or, once the body has started to arrive, the `IOException` of that
+    * read. The store then keeps nothing of the download, and a file it had stays.
     */
   def file(part: PartFile): HistoryPart =
-    if store.has(part.name) then store.file(part.name)
-    else
-      alone {
+    store
+      .whole(part)
+      .getOrElse(alone {
         // Another thread may have downloaded it while this one waited.
-        if store.has(part.name) then store.file(part.name)
-        else store.download(http, addressOf(part.name), part)
-      }
+        store.whole(part).getOrElse(store.download(http, addressOf(part.name), part))
+      })
 
   private def addressOf(name: PartName): Uri =
     root.addPath(name.version.text, name.database, name.fileName)

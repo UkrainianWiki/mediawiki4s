@@ -13,13 +13,17 @@ import ua.org.wikimedia.mediawiki4s.dumps.{CacheFolder, DatabaseDumps, DumpError
   * downloads into it; files put there by hand are read as well.
   *
   * A download goes to a temporary file of its own in the folder (`.mediawiki4s-*.part`), is checked
-  * by its length and only then renamed, so a file downloaded here is whole and is not checked
-  * again; the size of one put here by hand is not checked. One that fails is removed and starts
-  * over the next time. Nothing else is ever removed, so the folder grows with every file until its
-  * owner clears it: the site keeps only the newest versions, and an older one cannot be downloaded
-  * again. A downloaded file is readable by its owner only (it is made with `Files.createTempFile`),
-  * so a folder is not shared between accounts. A process that is killed can leave its `.part` file,
-  * which is never read and is safe to delete.
+  * by its length and only then renamed; one that fails is removed and starts over the next time.
+  * [[HistoryFiles.file]] downloads a kept file again, and replaces it, when its size is not the one
+  * the site lists. Opened from the folder alone, by [[file]], a file is not checked: a damaged one
+  * fails when it is read, each time, until somebody deletes it, and one put here by hand that was
+  * cut exactly between two of its bzip2 streams reads as if it were whole.
+  *
+  * Nothing else is ever removed, so the folder grows with every file until its owner clears it: the
+  * site keeps only the newest versions, and an older one cannot be downloaded again. A downloaded
+  * file is readable by its owner only (it is made with `Files.createTempFile`), so a folder is not
+  * shared between accounts. A process that is killed can leave its `.part` file, which is never
+  * read and is safe to delete.
   */
 final class HistoryStore(folder: Path):
 
@@ -42,6 +46,12 @@ final class HistoryStore(folder: Path):
       .filter(Files.isRegularFile(_))
       .map(HistoryPart(name, _))
       .getOrElse(throw DumpError.NoFile(name.fileName))
+
+  /** The file of `part` when the folder has it, with the size of `part` where that is known. */
+  private[history] def whole(part: PartFile): Option[HistoryPart] =
+    pathOf(part.name)
+      .filter(path => Files.isRegularFile(path) && part.size.forall(_ == Files.size(path)))
+      .map(HistoryPart(part.name, _))
 
   /** Downloads `part` from `address`. Its length must be the one the listing gave and the one the
     * answer announces; without either nothing tells a whole file from a cut one, and it is refused.

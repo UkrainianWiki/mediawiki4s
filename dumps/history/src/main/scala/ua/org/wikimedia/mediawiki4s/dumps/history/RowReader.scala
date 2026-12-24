@@ -15,8 +15,9 @@ import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 /** Reads one line of an edit history file. The files have no header, so a line is checked against
   * the layout of
   * https://wikitech.wikimedia.org/wiki/Data_Platform/Data_Lake/Edits/MediaWiki_history_dumps: the
-  * number of its columns, the wiki in the first, and every value that is used. One that does not
-  * read is a [[DumpError.Damaged]] with the file, the row's number and the column, never the value.
+  * number of its columns, the wiki in the first, its time, and in a row of the time asked for every
+  * value that is used. One that does not read is a [[DumpError.Damaged]] with the file, the row's
+  * number and the column, never the value.
   */
 private[history] object RowReader:
 
@@ -30,23 +31,30 @@ private[history] object RowReader:
     /** An event of a page or of a user, which may have no time. */
     case Other(at: Option[Instant])
 
+    /** An event of any kind at a time that is not asked for; no other value of it was read. */
+    case Outside(at: Instant)
+
     /** The time of the event. */
     def time: Option[Instant] = this match
       case Revision(row) => Some(row.at)
       case Deleted(at)   => Some(at)
       case Other(at)     => at
+      case Outside(at)   => Some(at)
 
   /** Reads the bytes of `buffer` from `from` to `until`, a row without its line end; `number` is
-    * the row's in the file `name`.
+    * the row's in the file `name`. A row whose time is not `inside` is not read further.
     */
-  def read(buffer: Array[Byte], from: Int, until: Int, number: Long, name: PartName): Line =
+  def read(buffer: Array[Byte], from: Int, until: Int, number: Long, name: PartName)(
+      inside: Instant => Boolean
+  ): Line =
     val row = Row(buffer, from, columnEnds(buffer, from, until, number, name), number, name)
     if !row.holds(Column.Wiki, name.database) then
       throw row.damaged(Column.Wiki, "is not the file's wiki")
-    else if !row.holds(Column.Entity, RevisionEntity) then Line.Other(row.time(Column.At))
-    else if row.flag(Column.PageDeleted) || row.flag(Column.DeletedWithPage) then
-      Line.Deleted(savedAt(row))
-    else Line.Revision(revision(row))
+    val time = row.time(Column.At)
+    time.filterNot(inside) match
+      case Some(at)                                          => Line.Outside(at)
+      case None if !row.holds(Column.Entity, RevisionEntity) => Line.Other(time)
+      case None => edit(row, row.required(Column.At, time))
 
   /** The damage of the row `number`, whose time is before that of an earlier row. */
   def early(name: PartName, number: Long): DumpError.Damaged =
@@ -68,8 +76,11 @@ private[history] object RowReader:
 
   private val RevisionEntity = "revision"
   private val RevertedTag = "mw-reverted"
-  private val HiddenUser = "user"
-  private val HiddenSummary = "comment"
+
+  /** The words of the column of hidden parts. */
+  private val HiddenParts =
+    Map("text" -> HiddenPart.Text, "comment" -> HiddenPart.Summary, "user" -> HiddenPart.User)
+
   private val ListSeparator = ','
 
   /** What the name of an imported edit's author has, and no account's or address does. */
@@ -115,14 +126,17 @@ private[history] object RowReader:
     case DeletedWithPage extends Column(70, "revision_is_deleted_by_page_deletion")
     case Tags extends Column(77, "revision_tags")
 
-  private def savedAt(row: Row): Instant = row.required(Column.At, row.time(Column.At))
+  private def edit(row: Row, at: Instant): Line =
+    if row.flag(Column.PageDeleted) || row.flag(Column.DeletedWithPage) then Line.Deleted(at)
+    else Line.Revision(revision(row, at))
 
-  private def revision(row: Row): RevisionRow =
-    val hidden = row.list(Column.Hidden)
-    val userHidden = hidden.contains(HiddenUser)
+  private def revision(row: Row, at: Instant): RevisionRow =
+    val hidden =
+      row.list(Column.Hidden).map(part => row.required(Column.Hidden, HiddenParts.get(part)))
+    val userHidden = hidden.contains(HiddenPart.User)
     val tags = row.list(Column.Tags)
     RevisionRow(
-      at = savedAt(row),
+      at = at,
       revision = RevisionId(row.required(Column.Revision, row.id(Column.Revision))),
       parent = row.id(Column.Parent).map(RevisionId(_)),
       page = PageId(row.required(Column.Page, row.id(Column.Page))),
@@ -132,12 +146,13 @@ private[history] object RowReader:
       user = if userHidden then None else row.text(Column.UserText).map(actor(row, _)),
       userId = if userHidden then None else row.id(Column.User).map(UserId(_)),
       summary =
-        if hidden.contains(HiddenSummary) then None
+        if hidden.contains(HiddenPart.Summary) then None
         else row.text(Column.Summary).map(unescaped),
       bytes = row.number(Column.Bytes),
       delta = row.number(Column.Delta),
       tags = tags,
-      reverted = tags.contains(RevertedTag)
+      reverted = tags.contains(RevertedTag),
+      hidden = hidden
     )
 
   private def actor(row: Row, name: String): UserTarget.Actor =
@@ -200,8 +215,12 @@ private[history] object RowReader:
     def value[A](column: Column, read: String => Option[A]): Option[A] =
       text(column).map(text => read(text).getOrElse(throw unread(column)))
 
+    /** `value`, read from `column`; none is damage, told apart from a column that is empty. */
     def required[A](column: Column, value: Option[A]): A =
-      value.getOrElse(throw unread(column))
+      value.getOrElse(
+        throw if ends(column.index) == start(column) then damaged(column, "is empty")
+        else unread(column)
+      )
 
     def number(column: Column): Option[Long] = value(column, _.toLongOption)
 

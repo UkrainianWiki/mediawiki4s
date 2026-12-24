@@ -220,7 +220,14 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
     damage(readLines(inside(1, 0), Array.emptyByteArray)) should include("row 2: 1 columns")
   }
 
-  it should "not be looked at after the end of the span" in {
+  "An unreadable value" should "not stop the read before the span or at its end, only inside" in {
+    val bad = "page" -> "12x34"
+    readLines(edit(1, From.minusSeconds(1), bad), inside(2, 0), edit(3, Until, bad)).ids shouldBe
+      Vector(2)
+    damage(readLines(inside(1, 0), inside(2, 1, bad))) should include("row 2: column 28 (page_id)")
+  }
+
+  "A row after the end of the span" should "not be looked at" in {
     readLines(inside(1, 0), edit(2, Until), Rows.bytes(Rows.values().init)).ids shouldBe Vector(1)
   }
 

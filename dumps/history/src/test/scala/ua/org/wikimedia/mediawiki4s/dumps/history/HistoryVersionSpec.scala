@@ -39,6 +39,41 @@ class HistoryVersionSpec extends AnyFlatSpec with Matchers:
       withClue(text)(PartSpan.parse(text) shouldBe None)
   }
 
+  private def overlaps(span: PartSpan, from: String, until: String): Boolean =
+    span.overlaps(Instant.parse(from), Instant.parse(until))
+
+  it should "overlap a time that shares an instant with it, in UTC" in {
+    val year = PartSpan.OfYear(2025)
+    overlaps(year, "2024-06-01T00:00:00Z", "2025-01-01T00:00:00Z") shouldBe false
+    overlaps(year, "2024-06-01T00:00:00Z", "2025-01-01T00:00:00.001Z") shouldBe true
+    overlaps(year, "2025-12-31T23:59:59.999Z", "2026-02-01T00:00:00Z") shouldBe true
+    overlaps(year, "2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z") shouldBe false
+    overlaps(year, "2025-03-01T00:00:00Z", "2025-03-02T00:00:00Z") shouldBe true
+    overlaps(year, "2024-03-01T00:00:00Z", "2026-03-02T00:00:00Z") shouldBe true
+    val (from, until) = ("2024-12-31T22:00:00Z", "2026-01-01T00:00:00Z")
+    overlaps(PartSpan.OfYear(2024), from, until) shouldBe true
+    overlaps(PartSpan.OfYear(2026), from, until) shouldBe false
+  }
+
+  it should "overlap by its edges when it is a month, and always when it is all time" in {
+    val december = PartSpan.OfMonth(YearMonth.of(2025, 12))
+    overlaps(december, "2025-11-01T00:00:00Z", "2025-12-01T00:00:00Z") shouldBe false
+    overlaps(december, "2025-11-01T00:00:00Z", "2025-12-01T00:00:01Z") shouldBe true
+    overlaps(december, "2025-12-31T23:59:59Z", "2026-02-01T00:00:00Z") shouldBe true
+    overlaps(december, "2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z") shouldBe false
+    overlaps(PartSpan.AllTime, "1999-01-01T00:00:00Z", "1999-01-02T00:00:00Z") shouldBe true
+  }
+
+  it should "overlap no time that is empty or ends before it starts" in {
+    val spans =
+      Seq(PartSpan.AllTime, PartSpan.OfYear(2025), PartSpan.OfMonth(YearMonth.of(2025, 3)))
+    for span <- spans do
+      withClue(span.text) {
+        overlaps(span, "2025-03-05T00:00:00Z", "2025-03-05T00:00:00Z") shouldBe false
+        overlaps(span, "2025-03-06T00:00:00Z", "2025-03-05T00:00:00Z") shouldBe false
+      }
+  }
+
   "A part's name" should "give its file's name" in {
     def file(span: PartSpan) = PartName(November, "ukwiki", span).fileName
     file(PartSpan.OfYear(2025)) shouldBe "2026-11.ukwiki.2025.tsv.bz2"

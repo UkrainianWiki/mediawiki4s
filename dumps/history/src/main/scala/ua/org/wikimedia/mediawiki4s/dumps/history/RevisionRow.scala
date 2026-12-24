@@ -6,6 +6,10 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
+/** A part of an edit that an administrator has hidden from readers. */
+enum HiddenPart:
+  case Text, Summary, User
+
 /** One edit, as a file of the edit history has it: names, titles and what is hidden are those of
   * the version's time, not of the edit's.
   *
@@ -35,6 +39,9 @@ import ua.org.wikimedia.mediawiki4s.user.UserTarget
   *   the change in that size, `None` when the file gives none
   * @param reverted
   *   whether a later edit reverted it, by MediaWiki's tag `mw-reverted`
+  * @param hidden
+  *   the parts that are hidden: it tells a `user` or a `summary` that is `None` because it is
+  *   hidden from one the file does not give
   */
 final case class RevisionRow(
     at: Instant,
@@ -50,5 +57,6 @@ final case class RevisionRow(
     bytes: Option[Long],
     delta: Option[Long],
     tags: Set[String],
-    reverted: Boolean
+    reverted: Boolean,
+    hidden: Set[HiddenPart]
 )
