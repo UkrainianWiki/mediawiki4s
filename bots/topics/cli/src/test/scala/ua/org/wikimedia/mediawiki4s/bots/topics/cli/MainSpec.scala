@@ -1,0 +1,741 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.cli
+
+import java.io.ByteArrayOutputStream
+import java.net.ConnectException
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.attribute.PosixFilePermissions
+import java.nio.file.{Files, Path}
+import java.time.LocalDate
+import java.util.zip.GZIPOutputStream
+
+import scala.collection.mutable.ArrayBuffer
+import scala.jdk.CollectionConverters.*
+import scala.util.Using
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import sttp.client4.*
+import sttp.client4.testing.{BackendStub, ResponseStub}
+
+import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.bots.topics.*
+import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpSite, Http}
+import ua.org.wikimedia.mediawiki4s.id.PageId
+
+class MainSpec extends AnyFlatSpec with Matchers:
+
+  import MadeRun.Wiki
+
+  private val Day = LocalDate.of(2026, 12, 1)
+  private val Today = LocalDate.of(2026, 12, 24)
+  private val Contact = Map("MEDIAWIKI4S_USER_AGENT" -> "Example/1.0 (https://example.org)")
+
+  /** Physics holds a category that a rule follows, one that a link stops, and one undecided. */
+  private val graph: CategoryGraph =
+    val builder = CategoryGraph.Builder(Wiki, Day)
+    val categories = Vector(
+      "Physics" -> "Science",
+      "Physics_of_light" -> "Physics",
+      "Optics" -> "Physics",
+      "Isaac_Newton" -> "Physics",
+      "Science" -> "",
+      "Lone" -> ""
+    )
+    categories.zipWithIndex.foreach { case ((title, parent), at) =>
+      val id = PageId(10L + at)
+      builder.category(id, title)
+      if parent.nonEmpty then builder.member(id, parent)
+    }
+    val articles = Vector(
+      "Atom" -> "Physics",
+      "Light_ray" -> "Physics_of_light",
+      "Lens" -> "Optics",
+      "Apple" -> "Isaac_Newton",
+      "Rock" -> "Lone",
+      "Chess" -> "Physics",
+      "Quantum_chess" -> "Lone"
+    )
+    articles.zipWithIndex.foreach { case ((title, parent), at) =>
+      val id = PageId(101L + at)
+      builder.article(id, title)
+      builder.member(id, parent)
+    }
+    builder.item(PageId(106), ItemId(6))
+    builder.item(PageId(107), ItemId(7))
+    builder.result()
+
+  private val book = Map(
+    "wiki.tsv" ->
+      s"wiki\t$Wiki\nprefix\tCategory\nroot\tCategory:Science\nreferences\tyy.wikipedia\n",
+    "marks.tsv" -> ("lock\tCategory:Gone\tmade up\n" +
+      "link\tstop\tCategory:Physics\tCategory:Isaac Newton\ta person\n"),
+    "topics/physics.tsv" -> ("topic\tCategory:Physics\noutside\tP641\tQ1\ta game\n" +
+      "inside\tP641\tQ2\ta game of physics\n"),
+    "rules/name-follow.rq" ->
+      """# follow
+        |# reason: the name holds the name
+        |?child mediawiki:isInCategory ?parent .
+        |?parent rdfs:label ?p .
+        |?child rdfs:label ?c .
+        |FILTER(CONTAINS(?c, ?p))
+        |""".stripMargin
+  )
+
+  private val Sport = Property.parse("P641").get
+  private val Fetched =
+    StatementSource.forRules(Wiki) ++ StatementSource.forTopics(Wiki, Set(Sport))
+
+  private def statements(date: LocalDate): Statements =
+    val builder = Statements.builder(Wiki, date, Fetched)
+    builder.add(Sport, ItemId(6), ItemId(1))
+    builder.add(Sport, ItemId(7), ItemId(2))
+    builder.result()
+
+  /** A network that no spec may use. */
+  private val noNetwork: UserAgent => Network = _ => fail("the network was used")
+
+  private final class Fixture(val folder: Path, env: Map[String, String]):
+    val stdout: StringBuilder = StringBuilder()
+    val told: ArrayBuffer[String] = ArrayBuffer.empty
+    val kept: Kept = Kept(folder.resolve("cache").resolve("mediawiki4s").resolve("topics"))
+    val rules: Path = folder.resolve("rules")
+
+    /** Whether nobody reads the standard output any more. */
+    var closed: Boolean = false // scalafix:ok DisableSyntax.var
+
+    def write(files: Map[String, String]): Unit = files.foreach { (name, text) =>
+      val file = rules.resolve(Wiki).resolve(name)
+      Files.createDirectories(file.getParent)
+      Files.writeString(file, text)
+    }
+
+    /** Keeps the graph and the statements of the day `date`. */
+    def keep(date: LocalDate): Unit =
+      kept.keep(graph, true): Unit
+      Statements.write(statements(date), kept.statementsFile(Wiki, date))
+
+    def run(network: UserAgent => Network, args: String*): ExitStatus =
+      stdout.clear()
+      told.clear()
+      Main.run(
+        args.toVector,
+        Main.Wiring(
+          env ++ Map("XDG_CACHE_HOME" -> folder.resolve("cache").toString),
+          "topics",
+          rules,
+          () => Today,
+          network,
+          text => if closed then throw OutputLost() else stdout ++= text,
+          line => told += line
+        )
+      )
+
+    def offline(command: String, args: String*): ExitStatus =
+      run(noNetwork, (command +: "--wiki" +: Wiki +: args.toVector)*)
+
+    def path(name: String): String = folder.resolve(name).toString
+
+  private def fixture(test: Fixture => Unit): Unit = temporary { folder =>
+    val fx = Fixture(folder, Contact)
+    fx.write(book)
+    fx.keep(Today)
+    test(fx)
+  }
+
+  private def fresh(test: Fixture => Unit): Unit = temporary { folder =>
+    val fx = Fixture(folder, Contact)
+    fx.write(book)
+    test(fx)
+  }
+
+  // prepare
+
+  /** The made-up site, and a service that gives one row for each set and breaks its first one off.
+    */
+  private final class Online(days: String*):
+    val site: DumpSite = DumpSite(days.map(_ -> MadeRun.whole).toMap)
+    val asked: ArrayBuffer[String] = ArrayBuffer.empty
+    val closed: ArrayBuffer[Unit] = ArrayBuffer.empty
+    private val service = BackendStub.synchronous.whenAnyRequest.thenRespondF { request =>
+      asked += request.uri.params.get("query").get
+      val entity = "<http://www.wikidata.org/entity/Q"
+      val text =
+        if asked.last.contains("COUNT") then "?n\n1\n"
+        else if asked.size == 2 then "?i\t?v\n"
+        else s"?i\t?v\n${entity}1>\t${entity}2>\n"
+      ResponseStub.adjust(text.getBytes(UTF_8))
+    }
+    def network(userAgent: UserAgent): Network = new Network:
+      val runs = Runs.site(site.dumps)
+      val statements =
+        StatementSource(Http(service, userAgent, _ => ()), uri"https://example.org/sparql", _ => ())
+      def close() = closed += ()
+
+  "prepare" should "make the graph and the statements, telling a set's second attempt" in fresh {
+    fx =>
+      val online = Online("20261101", "20261201")
+      fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+      fx.stdout.toString shouldBe empty
+      fx.kept.graphs(Wiki) shouldBe Vector(Day)
+      fx.kept.statements(Wiki) shouldBe Vector(Today)
+      online.asked.count(_.contains("wdt:P641 ")) shouldBe 2
+      fx.told should contain("P279, every item: fetching again (attempt 2)")
+      fx.told.last should startWith("statements kept in ")
+      online.closed should have size 1
+      // The second time nothing is fetched or made.
+      val asked = online.asked.size
+      fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+      online.asked should have size asked
+      fx.told(1) should startWith("graph of the run 20261201 kept already: ")
+      fx.told.last should startWith("statements of today kept already: ")
+      // A property that a topic's file names from now on.
+      fx.write(Map("topics/science.tsv" -> "topic\tCategory:Science\ninside\tP106\tQ1\ta job\n"))
+      fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+      fx.told should contain(
+        "the statements of today lack P106, the wiki's pages: fetching all of them again"
+      )
+      online.asked.count(_.contains("wdt:P106 ")) shouldBe 2
+  }
+
+  it should "ask for nothing with a folder, and leave the statements as they are" in fresh { fx =>
+    MadeRun.write(fx.folder, "20261201", MadeRun.whole)
+    fx.offline("prepare", "--folder", fx.folder.toString) shouldBe ExitStatus.Ok
+    fx.kept.graphs(Wiki) shouldBe Vector(Day)
+    fx.kept.statements(Wiki) shouldBe empty
+    fx.told should contain(
+      Unchecked
+    )
+    fx.told.last shouldBe "statements left as they are, since --folder asks nothing of the " +
+      "network: none are kept, so run: topics prepare --wiki xx.wikipedia"
+    fx.keep(LocalDate.of(2026, 1, 1))
+    fx.offline("prepare", "--folder", fx.folder.toString) shouldBe ExitStatus.Ok
+    fx.told should contain(
+      "statements left as they are, since --folder asks nothing of the network: those of 20260101"
+    )
+    fx.told.last should include("the statements are 334 days from the run")
+  }
+
+  it should "make a graph again that was not checked, when it uses the network" in fixture { fx =>
+    fx.kept.keep(graph, false)
+    val online = Online("20261201")
+    fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+    fx.told should contain("reading the run 20261201")
+    fx.offline("status") shouldBe ExitStatus.Ok
+    fx.told shouldBe empty
+  }
+
+  it should "go on with the kept graph of a run that the site no longer has" in fresh { fx =>
+    fx.kept.keep(graph, false)
+    val online = Online("20270101")
+    fx.run(online.network, "prepare", "--wiki", Wiki, "--run", "20261201") shouldBe ExitStatus.Ok
+    fx.told should contain(Unchecked)
+    fx.kept.statements(Wiki) shouldBe Vector(Today)
+  }
+
+  it should "end with 2 when the wiki has no complete run" in fresh { fx =>
+    fx.run(Online().network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Usage
+    fx.told.last shouldBe s"$Wiki has no complete run"
+  }
+
+  it should "need a contact for the network, and none for a folder" in temporary { folder =>
+    val fx = Fixture(folder, Map.empty)
+    fx.write(book)
+    fx.offline("prepare") shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector("set MEDIAWIKI4S_USER_AGENT with an operator contact")
+    MadeRun.write(folder, "20261201", MadeRun.whole)
+    fx.offline("prepare", "--folder", folder.toString) shouldBe ExitStatus.Ok
+  }
+
+  it should "stop at a missing run, naming the nearest ones" in fresh { fx =>
+    val online = Online("20261101", "20261201")
+    fx.run(online.network, "prepare", "--wiki", Wiki, "--run", "20261115") shouldBe
+      ExitStatus.Usage
+    fx.told.drop(1).toVector shouldBe Vector(
+      "the run 20261115 of xx.wikipedia cannot be used: it is not there; complete runs nearest " +
+        "to it: 20261101 before, 20261201 after"
+    )
+    online.asked shouldBe empty
+    fx.offline("prepare", "--folder", fx.path("none")) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(s"no such folder: ${fx.path("none")}")
+  }
+
+  it should "say which files a folder lacks, as status does" in fixture { fx =>
+    val folder = Files.createDirectory(fx.folder.resolve("dumps"))
+    val files = Vector("page", "categorylinks", "page_props", "linktarget")
+      .map(table => s"xxwiki-{yyyymmdd}-$table.sql.gz")
+      .mkString(", ")
+    val needs =
+      s"$files (the last one not for an older run, which --run names); to download them, run: " +
+        s"topics prepare --wiki $Wiki"
+    val none = s"no run of $Wiki in $folder has the files a graph is made of: $needs"
+    Vector("prepare", "status").foreach { command =>
+      fx.offline(command, "--folder", folder.toString) shouldBe ExitStatus.Usage
+      fx.told.last shouldBe none
+      fx.offline(command, "--folder", folder.toString, "--run", "20261201") shouldBe
+        ExitStatus.Usage
+      fx.told.last shouldBe s"the run 20261201 of $Wiki cannot be used: it is not there; " +
+        "complete runs nearest to it: none before, none after; a graph is made of the files " +
+        s"$needs --run 20261201"
+    }
+    MadeRun.write(folder, "20261201", MadeRun.started)
+    fx.offline("prepare", "--folder", folder.toString) shouldBe ExitStatus.Usage
+    fx.told.last shouldBe none
+  }
+
+  it should "end with 3 when Wikidata's service cannot be reached" in fresh { fx =>
+    val site = DumpSite(Map("20261201" -> MadeRun.whole))
+    val refused = BackendStub.synchronous.whenAnyRequest.thenRespondF { request =>
+      throw SttpClientException.ConnectException(request, ConnectException("a detail"))
+    }
+    val network: UserAgent => Network = userAgent =>
+      new Network:
+        val runs = Runs.site(site.dumps)
+        val statements = StatementSource(
+          Http(refused, userAgent, _ => ()),
+          uri"https://example.org/sparql",
+          _ => ()
+        )
+        def close() = ()
+    fx.run(network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Transport
+    fx.told.last shouldBe "P279: the connection failed (ConnectException)"
+  }
+
+  it should "name the file that cannot be written" in fresh { fx =>
+    Files.writeString(fx.folder.resolve("cache"), "a file where a folder should be")
+    fx.offline("prepare", "--folder", fx.folder.toString) shouldBe ExitStatus.Failed
+    fx.told should have size 1
+    fx.told.head should startWith("a file could not be read or written: ")
+    fx.told.head should include(fx.path("cache"))
+  }
+
+  it should "end as a transport failure without a stack trace when there is no network" in fresh {
+    fx =>
+      val failing: UserAgent => Network = _ => throw RuntimeException("a detail")
+      fx.run(failing, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Transport
+      fx.told.toVector shouldBe Vector("stopped: RuntimeException")
+  }
+
+  // The rulebook
+
+  "Every command" should "print every error of the rulebook and do nothing else" in fixture { fx =>
+    fx.write(Map("marks.tsv" -> "lock\nshade\tx\n"))
+    commands(fx).foreach { args =>
+      fx.offline(args.head, args.tail*) shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector(
+        "marks.tsv:1: a line is: lock, category, reason",
+        "marks.tsv:2: unknown word shade"
+      )
+      fx.stdout.toString shouldBe empty
+    }
+    Files.exists(fx.folder.resolve("f.tsv")) shouldBe false
+  }
+
+  it should "say that there is no rulebook, or that it is another wiki's" in fixture { fx =>
+    commands(fx).foreach { args =>
+      val none = fx.path("none")
+      fx.offline(args.head, (args.tail ++ Vector("--rules", none))*) shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector(s"no rulebook in $none: name its folder with --rules")
+    }
+    val rules = fx.rules.resolve(Wiki).toString
+    fx.run(noNetwork, "status", "--wiki", "yy.wikipedia", "--rules", rules) shouldBe
+      ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(s"the rulebook in $rules is of $Wiki, not of yy.wikipedia")
+  }
+
+  it should "warn of statements over 45 days from the run" in fresh { fx =>
+    fx.keep(LocalDate.of(2026, 10, 1))
+    commands(fx).tail.foreach { args =>
+      fx.offline(args.head, args.tail*) shouldBe ExitStatus.Ok
+      fx.told should contain(Warning)
+    }
+    Files.readString(fx.folder.resolve("f.tsv.about.txt")) should include(Warning)
+  }
+
+  private val Warning = "warning: the statements are 61 days from the run (20261001, 20261201): " +
+    "a rule may follow or stop a link by what Wikidata said at another time"
+
+  it should "give the command that prepares what is missing" in fresh { fx =>
+    commands(fx).tail.foreach { args =>
+      fx.offline(args.head, args.tail*) shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector(
+        s"no statements are kept for $Wiki; run: topics prepare --wiki $Wiki"
+      )
+    }
+    Statements.write(statements(Today), fx.kept.statementsFile(Wiki, Today))
+    val rules = fx.rules.resolve(Wiki).toString
+    fx.offline("status", "--run", "20261201", "--rules", rules) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(
+      s"no graph of the run 20261201 of $Wiki is kept; " +
+        s"run: topics prepare --wiki $Wiki --run 20261201 --rules $rules"
+    )
+  }
+
+  it should "work on a folder's run without the network" in fixture { fx =>
+    MadeRun.write(fx.folder, "20261101", MadeRun.whole)
+    fx.offline("status", "--folder", fx.folder.toString) shouldBe ExitStatus.Ok
+    fx.stdout.toString should include("run         20261101")
+    fx.told.take(2).toVector shouldBe Vector(
+      s"reading the run in ${fx.folder}",
+      "the run 20261101: its files are not known to have been checked"
+    )
+  }
+
+  private val Unchecked = "the run 20261201: its files are not known to have been checked"
+
+  it should "tell of a kept graph that its run was not checked" in fixture { fx =>
+    fx.kept.keep(graph, false)
+    commands(fx).tail.foreach { args =>
+      fx.offline(args.head, args.tail*) shouldBe ExitStatus.Ok
+      fx.told should contain(Unchecked)
+    }
+    Files.readString(fx.folder.resolve("f.tsv.about.txt")) should include(Unchecked)
+  }
+
+  it should "show the control and format characters of titles and reasons as escapes" in fixture {
+    fx =>
+      val builder = CategoryGraph.Builder(Wiki, Day)
+      builder.category(PageId(10), "Physics")
+      builder.category(PageId(11), "Optics\u001b[2J\nforged")
+      builder.member(PageId(11), "Physics")
+      builder.article(PageId(101), "Lens\u202e\u0007")
+      builder.member(PageId(101), "Optics\u001b[2J\nforged")
+      builder.item(PageId(101), ItemId(7))
+      fx.kept.keep(builder.result(), true)
+      fx.write(
+        Map(
+          "topics/physics.tsv" ->
+            "topic\tCategory:Physics\ninside\tP641\tQ2\ta \u001b[31mred\u200b game\n",
+          "marks.tsv" -> "lock\tCategory:Go\u009bne\tmade up\n"
+        )
+      )
+      val out = fx.folder.resolve("f")
+      fx.offline("list", "--topic", "Physics", "--out", out.toString) shouldBe ExitStatus.Ok
+      val about = Files.readString(fx.folder.resolve("f.about.txt"))
+      fx.told.mkString("", "\n", "\n") should include(about)
+      about should include("no category Go\\u009bne\n")
+      Files.readString(out) should include("Lens\u202e\u0007")
+      fx.offline("explain", "--topic", "Physics", "--article", "Lens\u202e\u0007") shouldBe
+        ExitStatus.Ok
+      fx.stdout.toString should startWith(
+        "Lens\\u202e\\u0007 is certain in Physics: taken in by inside P641 Q2 " +
+          "(a \\u001b[31mred\\u200b game)\n"
+      )
+      fx.write(Map("topics/physics.tsv" -> "topic\tCategory:Physics\n"))
+      fx.offline("explain", "--topic", "Physics", "--article", "Lens\u202e\u0007") shouldBe
+        ExitStatus.Ok
+      fx.stdout.toString should endWith("  Physics > Optics\\u001b[2J\\u000aforged: undecided\n")
+      fx.offline("explain", "--topic", "Phy\u001bsics", "--article", "x") shouldBe ExitStatus.Usage
+      fx.told.last should startWith("no category Phy\\u001bsics in the run")
+  }
+
+  /** One line of each command, all of which work on the fixture. */
+  private def commands(fx: Fixture): Vector[Vector[String]] = Vector(
+    Vector("prepare"),
+    Vector("status"),
+    Vector("list", "--topic", "Physics", "--out", fx.path("f.tsv")),
+    Vector("explain", "--topic", "Physics", "--article", "Atom")
+  )
+
+  // status
+
+  "status" should "count the links by state and by entry, and give the notes" in fixture { fx =>
+    fx.offline("status") shouldBe ExitStatus.Ok
+    val text = fx.stdout.toString
+    val version = "rulebook    ([0-9a-f]{12})".r.findFirstMatchIn(text).get.group(1)
+    text shouldBe
+      s"""wiki        xx.wikipedia
+         |run         20261201: 6 categories, 7 articles, 4 links
+         |statements  20261224
+         |rulebook    $version
+         |
+         |links                count   share
+         |-------------------  -----  ------
+         |followed                 1  25.00%
+         |stopped                  1  25.00%
+         |  of them contested      0   0.00%
+         |undecided                2  50.00%
+         |
+         |entry                             says    selects  decides
+         |--------------------------------  ------  -------  -------
+         |name-follow                       follow        1        1
+         |link stop Physics > Isaac Newton  stop          1        1
+         |
+         |notes:
+         |  marks.tsv:1: no category Gone
+         |""".stripMargin
+    fx.told shouldBe empty
+  }
+
+  it should "note what the topics' files ask for and the statements lack" in fixture { fx =>
+    val bare = fx.folder.resolve("bare.tsv.gz")
+    def write(sets: Vector[Wanted]) =
+      Statements.write(Statements.builder(Wiki, Today, sets).result(), bare)
+    write(StatementSource.forRules(Wiki))
+    fx.offline("status", "--statements", bare.toString) shouldBe ExitStatus.Ok
+    fx.stdout.toString should include("  topic Physics: no P641 statements: fetch them\n")
+    write(Fetched)
+    fx.offline("status", "--statements", bare.toString) shouldBe ExitStatus.Ok
+    fx.stdout.toString should not include "fetch them"
+    fx.offline("status", "--statements", fx.path("none")) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(s"no such file: ${fx.path("none")}")
+  }
+
+  it should "refuse another wiki's statements, and those that do not name their wiki" in fixture {
+    fx =>
+      val file = fx.folder.resolve("s.tsv.gz")
+      val other = Statements.builder("yy.wikipedia", Today, Vector.empty).result()
+      Statements.write(other, file)
+      fx.offline("status", "--statements", file.toString) shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe
+        Vector(s"$file holds the statements for yy.wikipedia, not for $Wiki")
+      Vector(file, fx.kept.statementsFile(Wiki, Today)).foreach { old =>
+        Using.resource(GZIPOutputStream(Files.newOutputStream(old))) { out =>
+          out.write("mediawiki4s-statements\t1\t2026-12-24\nend\t0\n".getBytes(UTF_8))
+        }
+      }
+      val why = "a statements file of version 1, which does not name its wiki; " +
+        s"run: topics prepare --wiki $Wiki"
+      fx.offline("status", "--statements", file.toString) shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector(s"$file:1: $why")
+      fx.offline("status") shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe
+        Vector(s"the kept statements of 20261224 cannot be read: $why")
+  }
+
+  // list
+
+  "list" should "write the certain articles, and about them" in fixture { fx =>
+    val out = fx.folder.resolve("f.tsv")
+    Files.writeString(out, "old")
+    fx.offline("list", "--topic", "category:physics", "--out", out.toString) shouldBe ExitStatus.Ok
+    Files.readString(out) shouldBe
+      "page_id\ttitle\titem\tpart\tway\tentries\n" +
+      "101\tAtom\t\tcertain\tPhysics\t\n" +
+      "102\tLight ray\t\tcertain\tPhysics > Physics of light\tname-follow\n" +
+      "107\tQuantum chess\tQ7\tcertain\t\tinside P641 Q2\n"
+    fx.stdout.toString shouldBe empty
+    val about = Files.readString(fx.folder.resolve("f.tsv.about.txt"))
+    Vector(
+      "topic       Physics\n",
+      "run         20261201 of xx.wikipedia\n",
+      "statements  20261224\n",
+      "articles    3 certain, 1 undecided (0 of them contradictory), 1 left out by outside\n",
+      "categories  2 over followed links, 3 over all that are not stopped\n",
+      "links       1 followed, 1 stopped, 1 undecided, of those from these categories\n",
+      "  1  Physics > Optics\n",
+      "  marks.tsv:1: no category Gone\n"
+    ).foreach(about should include(_))
+    fx.told.mkString("", "\n", "\n") should include(about)
+    fx.told.last shouldBe
+      "the undecided articles are not written: --undecided FILE writes them, with their ways"
+    // Nothing of the writing is left.
+    names(fx.folder) shouldBe Vector("cache", "f.tsv", "f.tsv.about.txt", "rules")
+  }
+
+  it should "write the undecided articles to a file of their own" in fixture { fx =>
+    val args = Vector("--topic", "Physics", "--out", fx.path("f"), "--undecided", fx.path("u"))
+    fx.offline("list", args*) shouldBe ExitStatus.Ok
+    Files.readString(fx.folder.resolve("u")) shouldBe
+      "page_id\ttitle\titem\tpart\tway\tentries\n" +
+      "103\tLens\t\tundecided\tPhysics > Optics\tundecided\n"
+    fx.told.last should not include "--undecided"
+  }
+
+  it should "refuse a topic that is not there, naming those that are near" in fixture { fx =>
+    fx.offline("list", "--topic", "Phisics", "--out", fx.path("f")) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector("no category Phisics in the run, did you mean Physics?")
+    fx.offline("list", "--topic", "Weather", "--out", fx.path("f")) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector("no category Weather in the run")
+    names(fx.folder) shouldBe Vector("cache", "rules")
+  }
+
+  it should "refuse a file that cannot be written before any work" in fixture { fx =>
+    val missing = Path.of(fx.path("no"), "f").toString
+    fx.offline("list", "--topic", "Physics", "--out", missing) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(s"no such folder: ${fx.path("no")}")
+    fx.offline("list", "--topic", "Physics", "--out", fx.path("rules")) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(s"a folder, not a file: ${fx.path("rules")}")
+  }
+
+  it should "refuse what names no file" in fixture { fx =>
+    fx.offline("list", "--topic", "Physics", "--out", "/") shouldBe ExitStatus.Usage
+    fx.told.mkString should include("--out is a file")
+    val args = Vector("--topic", "Physics", "--out", fx.path("f"), "--undecided", "/")
+    fx.offline("list", args*) shouldBe ExitStatus.Usage
+    fx.told.mkString should include("--undecided is a file")
+  }
+
+  it should "look only at the inputs it needs, and name one that cannot be read" in fixture { fx =>
+    val dumps = fx.folder.resolve("dumps")
+    // The first two hold nothing that the tool reads.
+    val closed =
+      Vector(fx.rules.resolve(Wiki).resolve("other"), fx.kept.folder.resolve("other"), dumps)
+    closed.foreach(Files.createDirectory(_))
+    def permit(permissions: String): Unit =
+      closed.foreach(Files.setPosixFilePermissions(_, PosixFilePermissions.fromString(permissions)))
+    permit("---------")
+    try
+      assume(!Files.isReadable(dumps), "this account reads anything")
+      val list = Vector("--topic", "Physics", "--out", fx.path("f"))
+      fx.offline("list", list*) shouldBe ExitStatus.Ok
+      fx.offline("list", (list ++ Vector("--folder", dumps.toString))*) shouldBe ExitStatus.Failed
+      fx.told.toVector shouldBe
+        Vector(s"a file could not be read or written: $dumps (AccessDeniedException)")
+      // A wrong rulebook's folder is told as such, not walked.
+      fx.offline("list", (list ++ Vector("--rules", fx.folder.toString))*) shouldBe
+        ExitStatus.Usage
+      fx.told.head should startWith("wiki.tsv")
+    finally permit("rwx------")
+  }
+
+  it should "refuse a folder in the place of the file about the list" in fixture { fx =>
+    Files.createDirectory(fx.folder.resolve("f.about.txt"))
+    fx.offline("list", "--topic", "Physics", "--out", fx.path("f")) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(s"a folder, not a file: ${fx.path("f.about.txt")}")
+    Files.exists(fx.folder.resolve("f")) shouldBe false
+  }
+
+  it should "refuse a folder that cannot be written to before any work" in fixture { fx =>
+    val closed = Files.createDirectory(fx.folder.resolve("closed"))
+    Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("r-xr-xr-x"))
+    assume(!Files.isWritable(closed), "this account writes anywhere")
+    val out = closed.resolve("f").toString
+    fx.offline("list", "--topic", "Physics", "--out", out) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(s"cannot write to the folder: $closed")
+  }
+
+  it should "refuse to write over what it reads, links followed" in fixture { fx =>
+    val statements = Files.copy(
+      fx.kept.statementsFile(Wiki, Today),
+      fx.folder.resolve("s.tsv.gz")
+    )
+    val before = Files.readAllBytes(statements)
+    val link = Files.createSymbolicLink(fx.folder.resolve("link"), statements)
+    val rules = Files.createSymbolicLink(fx.folder.resolve("book"), fx.rules.resolve(Wiki))
+    MadeRun.write(fx.folder, "20261201", MadeRun.whole)
+    val table = fx.folder.resolve("xxwiki-20261201-page.sql.gz")
+    val inputs = Vector(
+      statements,
+      link,
+      fx.kept.graphFile(Wiki, Day),
+      rules.resolve("marks.tsv"),
+      // A new file there would be a part of the rulebook.
+      rules.resolve("topics").resolve("new.tsv"),
+      table
+    )
+    val asked = Vector("--topic", "Physics", "--statements", statements.toString) ++
+      Vector("--folder", fx.folder.toString)
+    inputs.foreach { input =>
+      val written = Vector(
+        Vector("--out", input.toString),
+        Vector("--out", fx.path("f"), "--undecided", input.toString)
+      )
+      written.foreach { outputs =>
+        fx.offline("list", (asked ++ outputs)*) shouldBe ExitStatus.Usage
+        fx.told.toVector shouldBe Vector(s"the tool reads from there, so it is not written: $input")
+      }
+    }
+    Files.readAllBytes(statements) shouldBe before
+  }
+
+  it should "refuse to write over the rulebook's files in folders that are links" in fixture { fx =>
+    val rules = fx.rules.resolve(Wiki)
+    Vector("rules", "topics").foreach { name =>
+      val shared = fx.folder.resolve(s"shared-$name")
+      Files.move(rules.resolve(name), shared)
+      Files.createSymbolicLink(rules.resolve(name), shared)
+      Vector("physics.tsv", "new.tsv").foreach { file =>
+        val out = shared.resolve(file).toString
+        fx.offline("list", "--topic", "Physics", "--out", out) shouldBe ExitStatus.Usage
+        fx.told.toVector shouldBe Vector(s"the tool reads from there, so it is not written: $out")
+      }
+    }
+    fx.offline("status") shouldBe ExitStatus.Ok
+  }
+
+  it should "refuse one file for both outputs, links followed" in fixture { fx =>
+    val out = Files.writeString(fx.folder.resolve("f"), "old")
+    val link = Files.createSymbolicLink(fx.folder.resolve("link"), out)
+    val args = Vector("--topic", "Physics", "--out", out.toString, "--undecided", link.toString)
+    fx.offline("list", args*) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(s"two outputs are one file: $link")
+    Files.readString(out) shouldBe "old"
+  }
+
+  private def names(folder: Path): Vector[String] =
+    val files = Files.list(folder)
+    try files.iterator.asScala.map(_.getFileName.toString).toVector.sorted
+    finally files.close()
+
+  // explain
+
+  private def explained(fx: Fixture, article: String): String =
+    fx.offline("explain", "--topic", "Physics", "--article", article) shouldBe ExitStatus.Ok
+    fx.stdout.toString
+
+  "explain" should "give the ways with the entry that decides each link" in fixture { fx =>
+    explained(fx, "light_ray") shouldBe
+      """Light ray is certain in Physics
+        |
+        |way 1, 1 link:
+        |  Physics > Physics of light: followed by name-follow
+        |""".stripMargin
+    explained(fx, "Lens") shouldBe
+      """Lens is undecided in Physics: every way to it has an undecided link
+        |
+        |way 1, 1 link:
+        |  Physics > Optics: undecided
+        |""".stripMargin
+    explained(fx, "Atom") shouldBe
+      """Atom is certain in Physics
+        |
+        |way 1: it is in the topic's own category
+        |""".stripMargin
+  }
+
+  it should "say what keeps an article out" in fixture { fx =>
+    explained(fx, "Apple") shouldBe
+      """Apple is not in the list of Physics: every way to it is stopped; the shortest, 1 link:
+        |  Physics > Isaac Newton: stopped by link stop Physics > Isaac Newton
+        |""".stripMargin
+    explained(fx, "Chess") should startWith(
+      "Chess is not in the list of Physics: left out by outside P641 Q1 (a game)\n"
+    )
+    explained(fx, "Rock") shouldBe "Rock is not below Physics: no links lead to it from there\n"
+    explained(fx, "Quantum chess") shouldBe
+      "Quantum chess is certain in Physics: taken in by inside P641 Q2 (a game of physics)\n"
+  }
+
+  it should "tell the notes, those of the rulebook too" in fixture { fx =>
+    fx.offline("explain", "--topic", "Physics", "--article", "Atom") shouldBe ExitStatus.Ok
+    fx.told.toVector shouldBe Vector("notes:", "  marks.tsv:1: no category Gone")
+  }
+
+  it should "refuse an article that is not there" in fixture { fx =>
+    fx.offline("explain", "--topic", "Physics", "--article", "None") shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe
+      Vector("no article None in the run (a redirect and a page of another namespace are none)")
+  }
+
+  "An output that is closed" should "be told as such" in fixture { fx =>
+    fx.closed = true
+    fx.offline("status") shouldBe ExitStatus.Failed
+    fx.told.toVector shouldBe Vector("the output was not written whole")
+  }
+
+  "The streams" should "write UTF-8 whatever the machine's encoding" in {
+    val bytes = ByteArrayOutputStream()
+    val out = Main.utf8(bytes)
+    out.print("Фізика")
+    out.flush()
+    bytes.toByteArray shouldBe "Фізика".getBytes(UTF_8)
+  }
+
+  "The help" should "be told and end well, and a wrong line as a usage error" in fixture { fx =>
+    fx.run(noNetwork, "--help") shouldBe ExitStatus.Ok
+    fx.run(noNetwork, "status") shouldBe ExitStatus.Usage
+    fx.told.mkString should include("--wiki")
+  }

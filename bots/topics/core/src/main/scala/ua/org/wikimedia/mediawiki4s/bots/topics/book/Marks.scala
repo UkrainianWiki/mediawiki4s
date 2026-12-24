@@ -1,0 +1,113 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.book
+
+import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, Rule}
+
+/** A whole percentage from 0 to 100, the ceiling of what two subjects may share. An opaque type
+  * over `Int`.
+  */
+opaque type Percent = Int
+
+object Percent:
+
+  private val Sign = "%"
+  private val Whole = 100
+
+  /** The percentage `text` writes: digits, from 0 to 100, and `%`. */
+  def parse(text: String): Option[Percent] =
+    val digits = text.stripSuffix(Sign)
+    val written = text.endsWith(Sign) && digits.forall(c => c >= '0' && c <= '9')
+    if written then digits.toIntOption.filter(_ <= Whole) else None
+
+  extension (percent: Percent)
+    def value: Int = percent
+
+    /** The share of a whole: 0.15 for 15%. */
+    def fraction: Double = percent.toDouble / Whole
+
+    /** As a file writes it: `15%`. */
+    def text: String = s"${percent.toString}$Sign"
+
+  given CanEqual[Percent, Percent] = CanEqual.derived
+
+/** The first word of a mark's line, which the reader and [[Mark.line]] share. */
+private[book] object Word:
+  val Lock: String = "lock"
+  val Link: String = "link"
+  val Share: String = "share"
+  val Nested: String = "nested"
+  val Avoid: String = "avoid"
+
+/** A plain fact of `marks.tsv` (a link also of a topic's file), and why it holds. Categories are
+  * titles as the graph keeps them, with underscores and without a prefix.
+  */
+enum Mark(val reason: String):
+
+  /** Nothing below `category` is followed, from any topic. */
+  case Lock(category: String, override val reason: String) extends Mark(reason)
+
+  /** This one link is followed or stopped. */
+  case Link(direction: Direction, parent: String, child: String, override val reason: String)
+      extends Mark(reason)
+
+  /** The subjects `a` and `b` may hold the same articles, up to `ceiling`. */
+  case Share(a: String, b: String, ceiling: Percent, override val reason: String)
+      extends Mark(reason)
+
+  /** The subject `inner` lies inside `outer`. */
+  case Nested(inner: String, outer: String, override val reason: String) extends Mark(reason)
+
+  /** No rule may use `property`, written as Wikidata does: `P47`. */
+  case Avoid(property: String, override val reason: String) extends Mark(reason)
+
+  /** A short text that names the mark: `lock Абстрактні поняття`. */
+  def name: String =
+    this match
+      case Lock(category, _)                 => s"${Word.Lock} ${Titles.spaced(category)}"
+      case Link(direction, parent, child, _) =>
+        val ends = s"${Titles.spaced(parent)} > ${Titles.spaced(child)}"
+        s"${Word.Link} ${Mark.word(direction)} $ends"
+      case Share(a, b, _, _)       => s"${Word.Share} ${Titles.spaced(a)}, ${Titles.spaced(b)}"
+      case Nested(inner, outer, _) =>
+        s"${Word.Nested} ${Titles.spaced(inner)} in ${Titles.spaced(outer)}"
+      case Avoid(property, _) => s"${Word.Avoid} $property"
+
+  /** The line of `marks.tsv` that reads back as the same mark, without a line break. A tab or a
+    * line break in the reason, which no reason read from a file has, becomes a space.
+    */
+  def line: String =
+    val cells = this match
+      case Lock(category, _)                 => Vector(Word.Lock, Mark.cell(category))
+      case Link(direction, parent, child, _) =>
+        Vector(Word.Link, Mark.word(direction), Mark.cell(parent), Mark.cell(child))
+      case Share(a, b, ceiling, _) =>
+        Vector(Word.Share, Mark.cell(a), Mark.cell(b), ceiling.text)
+      case Nested(inner, outer, _) => Vector(Word.Nested, Mark.cell(inner), Mark.cell(outer))
+      case Avoid(property, _)      => Vector(Word.Avoid, property)
+    (cells :+ reason.replaceAll("[\t\r\n]", " ")).mkString("\t")
+
+object Mark:
+
+  /** The word a file writes for a direction. */
+  private def word(direction: Direction): String =
+    direction match
+      case Direction.Follow => "follow"
+      case Direction.Stop   => "stop"
+
+  /** The directions by the words a file writes for them. */
+  private[book] val Directions: Map[String, Direction] =
+    Direction.values.map(direction => word(direction) -> direction).toMap
+
+  // With the prefix, so that a title that starts with one reads back whole.
+  private def cell(category: String): String =
+    s"${WikiFile.CanonicalPrefix}:${Titles.spaced(category)}"
+
+/** What a rulebook decides links by, and what `except` and the log name. */
+enum Entry:
+  case OfRule(rule: Rule)
+  case OfMark(mark: Mark)
+
+  def name: String =
+    this match
+      case OfRule(rule) => rule.name
+      case OfMark(mark) => mark.name

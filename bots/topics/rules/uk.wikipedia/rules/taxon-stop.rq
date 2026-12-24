@@ -1,0 +1,7 @@
+# stop
+# reason: a category about a group of living things holds all that is known of it and not only what its parent is about, as "Соколові" in "Хижі птахи"
+?child mediawiki:isInCategory ?parent .
+?child schema:about/wdt:P301/wdt:P31 wd:Q16521 .
+FILTER NOT EXISTS {
+  ?topic schema:about/wdt:P301/wdt:P31 wd:Q16521
+}

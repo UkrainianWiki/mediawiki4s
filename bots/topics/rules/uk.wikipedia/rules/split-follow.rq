@@ -1,0 +1,5 @@
+# follow
+# reason: a split of a subject "за" something holds only parts of that subject, as "Пісні за мовою" holds "Пісні мовою африкаанс"
+?child mediawiki:isInCategory ?parent .
+?parent rdfs:label ?p .
+FILTER(CONTAINS(?p, " за "))

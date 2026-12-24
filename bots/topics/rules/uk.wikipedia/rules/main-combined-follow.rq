@@ -1,0 +1,5 @@
+# follow
+# reason: a category that combines the main topic of its parent with another one is a part of the parent, as "2003 у біатлоні" in "2003"
+?child mediawiki:isInCategory ?parent .
+?parent schema:about/wdt:P301 ?x .
+?child schema:about/wdt:P971 ?x .

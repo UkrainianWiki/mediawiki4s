@@ -6,6 +6,10 @@ It reads only, but for the list's page on the wiki and the cards on Commons, whi
 with `--publish-list` or `--publish-cards` and `--confirm`
 ([Publishing](popular/README.md#publishing)).)
 
+(The topics tool, which lists the articles of a topic by a written rulebook over the wiki's category
+tree, has [its own page](topics/README.md) too. It reads the dumps and Wikidata's statements and
+writes to no wiki.)
+
 (The metrics bot, which counts the figures of an affiliate's yearly report from a register of its
 activities, has [its own page](metrics/README.md). It only reads.)
 

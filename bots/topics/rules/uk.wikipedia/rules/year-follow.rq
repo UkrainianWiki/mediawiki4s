@@ -1,0 +1,7 @@
+# follow
+# reason: a category with the same name as its parent but for the years is a part of the same series, as "Твори 1889" in "Твори 1880-х"
+?child mediawiki:isInCategory ?parent .
+?parent rdfs:label ?p .
+?child rdfs:label ?c .
+FILTER(REGEX(?p, "[0-9]"))
+FILTER(REPLACE(?p, "[0-9]+(-ті|-х)?", "#") = REPLACE(?c, "[0-9]+(-ті|-х)?", "#"))

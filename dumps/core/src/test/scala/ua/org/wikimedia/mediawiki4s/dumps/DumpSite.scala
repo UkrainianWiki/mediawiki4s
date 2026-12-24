@@ -88,7 +88,8 @@ object DumpSite:
       val sum = "ab01" * 10
       s""""status": "done", "files": {"${name(day, job.table)}": {"size": 101, "sha1": "$sum"}}"""
     }
-    s""""${job.table}table": {$described}"""
+    // The site names a job after its table, without the underscores: `pagepropstable`.
+    s""""${job.table.replace("_", "")}table": {$described}"""
 
   private def created(table: String): String =
     Using.resource(getClass.getResourceAsStream(s"/tables/created/$table.sql")) { in =>
