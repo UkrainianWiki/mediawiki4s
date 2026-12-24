@@ -13,8 +13,14 @@ import ua.org.wikimedia.mediawiki4s.user.UserTarget
   *   when the edit was saved
   * @param parent
   *   the revision it was made on; `None` for a page's first
+  * @param page
+  *   the page's id, which the file gives for every edit
+  * @param namespace
+  *   the page's namespace; `None` when the file does not say, and then it gives no title either:
+  *   such a page is known by its id only
   * @param title
-  *   the page's title with spaces and without its namespace's name
+  *   the page's title with spaces and without its namespace's name; `None` when the file does not
+  *   say, as `namespace`
   * @param pageBegun
   *   the time of the page's first edit, `None` when the file gives none
   * @param user
@@ -35,8 +41,8 @@ final case class RevisionRow(
     revision: RevisionId,
     parent: Option[RevisionId],
     page: PageId,
-    namespace: Namespace,
-    title: String,
+    namespace: Option[Namespace],
+    title: Option[String],
     pageBegun: Option[Instant],
     user: Option[UserTarget.Actor],
     userId: Option[UserId],

@@ -89,10 +89,8 @@ private[history] object RowReader:
       revision = RevisionId(row.required(Column.Revision, row.id(Column.Revision))),
       parent = row.id(Column.Parent).map(RevisionId(_)),
       page = PageId(row.required(Column.Page, row.id(Column.Page))),
-      namespace = Namespace(
-        row.required(Column.PageNamespace, row.value(Column.PageNamespace, _.toIntOption))
-      ),
-      title = row.required(Column.Title, row.text(Column.Title)).replace('_', ' '),
+      namespace = row.value(Column.PageNamespace, _.toIntOption).map(Namespace(_)),
+      title = row.text(Column.Title).map(_.replace('_', ' ')),
       pageBegun = row.time(Column.PageBegun),
       user = if userHidden then None else row.text(Column.UserText).map(actor(row, _)),
       userId = if userHidden then None else row.id(Column.User).map(UserId(_)),

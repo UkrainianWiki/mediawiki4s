@@ -34,8 +34,8 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
       revision = RevisionId(7002),
       parent = Some(RevisionId(7001)),
       page = PageId(101),
-      namespace = Namespace.Main,
-      title = "Example page",
+      namespace = Some(Namespace.Main),
+      title = Some("Example page"),
       pageBegun = Some(Instant.parse("2024-01-02T03:04:05Z")),
       user = Some(UserTarget.Name(UserName("ExampleUser"))),
       userId = Some(UserId(1001)),
@@ -57,8 +57,8 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
 
   it should "give a title in another alphabet and its namespace" in {
     val talk = row("title" -> "Приклад_сторінки", "namespace" -> "1")
-    talk.title shouldBe "Приклад сторінки"
-    talk.namespace shouldBe Namespace.Talk
+    talk.title shouldBe Some("Приклад сторінки")
+    talk.namespace shouldBe Some(Namespace.Talk)
   }
 
   it should "give none for what the file leaves empty" in {
@@ -79,6 +79,24 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
     bare.bytes shouldBe None
     bare.tags shouldBe Set.empty
     bare.reverted shouldBe false
+  }
+
+  it should "be read without a title and a namespace, the page known by its id" in {
+    val untitled = row("title" -> "", "namespace" -> "")
+    untitled.title shouldBe None
+    untitled.namespace shouldBe None
+    untitled.page shouldBe PageId(101)
+  }
+
+  it should "read an empty flag as not set" in {
+    val edit = row(
+      "anonymous" -> "",
+      "temporary" -> "",
+      "pageDeleted" -> "",
+      "deletedWithPage" -> ""
+    )
+    edit.user shouldBe Some(UserTarget.Name(UserName("ExampleUser")))
+    row("anonymous" -> "", "hidden" -> "user").user shouldBe None
   }
 
   it should "read a parent of 0 as none" in {
@@ -130,7 +148,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
   }
 
   "A title" should "keep every backslash" in {
-    row("title" -> raw"A\tB\nC\D").title shouldBe raw"A\tB\nC\D"
+    row("title" -> raw"A\tB\nC\D").title shouldBe Some(raw"A\tB\nC\D")
   }
 
   "A deleted page's row" should "be Deleted, as one of a revision deleted with its page" in {
@@ -141,6 +159,10 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
   "A row of a page or a user" should "be Other, its other values not read" in {
     for entity <- Seq("page", "user") do
       read(Rows.line("entity" -> entity, "revision" -> "", "time" -> "")) shouldBe Line.Other
+  }
+
+  "A row of an unknown entity" should "be Other, also when its name is as long as revision" in {
+    read(Rows.line("entity" -> "category")) shouldBe Line.Other
   }
 
   "Damage" should "be told for a row with a column too few or too many" in {
@@ -163,6 +185,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
     val cases = Seq(
       ("wiki", "examplewiki", "wiki_db"),
       ("wiki", "ukwikiquote", "wiki_db"),
+      ("wiki", "dewiki", "wiki_db"),
       ("time", "2025-02-30 05:06:07.0", "event_timestamp"),
       ("time", "", "event_timestamp"),
       ("userId", "12x34", "event_user_id"),
@@ -170,7 +193,6 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
       ("temporary", "perhaps", "event_user_is_temporary"),
       ("page", "12x34", "page_id"),
       ("page", "", "page_id"),
-      ("title", "", "page_title"),
       ("namespace", "12x34", "page_namespace"),
       ("pageDeleted", "perhaps", "page_is_deleted"),
       ("pageBegun", "yesterday", "page_first_edit_timestamp"),
