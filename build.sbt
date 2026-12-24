@@ -276,8 +276,12 @@ lazy val codegen = project
 // sbt "snapshotParamInfo core" records snapshots/core from its source (see snapshots/core/set.json).
 addCommandAlias("snapshotParamInfo", "codegen/run snapshot")
 
-// sbt generateModules writes every set under snapshots/ to its output directories, then the sets'
-// examples as code (apidocsGen), then formats.
+// sbt snapshotTables records snapshots/tables: the schema files that its sources.tsv lists and the
+// CREATE TABLE of every table in the wikis' dumps.
+addCommandAlias("snapshotTables", "codegen/run snapshot-tables")
+
+// sbt generateModules writes every set under snapshots/ to its output directories and the dump
+// tables of snapshots/tables to dumps, then the sets' examples as code (apidocsGen), then formats.
 addCommandAlias("generateModules", "codegen/run generate; apidocsGen/run; scalafmtAll")
 
 // sbt coverageReport writes docs/coverage.md: modules reachable, with generated parameters, typed.

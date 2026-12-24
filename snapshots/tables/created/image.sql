@@ -1,0 +1,21 @@
+CREATE TABLE `image` (
+  `img_name` varbinary(255) NOT NULL DEFAULT '',
+  `img_size` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `img_width` int(5) NOT NULL DEFAULT 0,
+  `img_height` int(5) NOT NULL DEFAULT 0,
+  `img_metadata` mediumblob NOT NULL,
+  `img_bits` int(3) NOT NULL DEFAULT 0,
+  `img_media_type` enum('UNKNOWN','BITMAP','DRAWING','AUDIO','VIDEO','MULTIMEDIA','OFFICE','TEXT','EXECUTABLE','ARCHIVE','3D') DEFAULT NULL,
+  `img_major_mime` enum('unknown','application','audio','image','text','video','message','model','multipart','chemical') NOT NULL DEFAULT 'unknown',
+  `img_minor_mime` varbinary(100) NOT NULL DEFAULT 'unknown',
+  `img_description_id` bigint(20) unsigned NOT NULL,
+  `img_actor` bigint(20) unsigned NOT NULL,
+  `img_timestamp` binary(14) NOT NULL,
+  `img_sha1` varbinary(32) NOT NULL DEFAULT '',
+  PRIMARY KEY (`img_name`),
+  KEY `img_size` (`img_size`),
+  KEY `img_timestamp` (`img_timestamp`),
+  KEY `img_media_mime` (`img_media_type`,`img_major_mime`,`img_minor_mime`),
+  KEY `img_actor_timestamp` (`img_actor`,`img_timestamp`),
+  KEY `img_sha1` (`img_sha1`(10))
+) ENGINE=InnoDB DEFAULT CHARSET=binary;

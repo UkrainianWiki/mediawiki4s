@@ -1,0 +1,258 @@
+[
+  {
+    "name": "sample_types",
+    "comment": "Holds one column of every type.\nIt is made up",
+    "columns": [
+      {
+        "name": "st_page",
+        "type": "integer",
+        "comment": "Key to page_id",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_id",
+        "type": "bigint",
+        "comment": "The row's own id",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_rev_id",
+        "type": "integer",
+        "options": {
+          "notnull": false
+        }
+      },
+      {
+        "name": "st_user",
+        "type": "integer",
+        "comment": "Who added it",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_log_id",
+        "type": "integer",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_target_id",
+        "type": "bigint",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_actor",
+        "type": "bigint",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_count",
+        "type": "smallint",
+        "comment": "How often",
+        "options": {
+          "notnull": false
+        }
+      },
+      {
+        "name": "st_namespace",
+        "type": "integer",
+        "comment": "Namespace of the page",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_level",
+        "type": "mwtinyint",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_is_new",
+        "type": "mwtinyint",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_random",
+        "type": "float",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_lat",
+        "type": "decimal",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_touched",
+        "type": "mwtimestamp",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_added",
+        "type": "datetimetz",
+        "options": {
+          "notnull": false
+        }
+      },
+      {
+        "name": "st_expiry",
+        "type": "mwtimestamp",
+        "comment": "When it ends",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_type",
+        "type": "mwenum",
+        "comment": "Kind of the page",
+        "options": {
+          "notnull": true,
+          "PlatformOptions": {
+            "enum_values": [
+              "page",
+              "3D",
+              "type",
+              "Other",
+              "a-b",
+              "a_b"
+            ]
+          }
+        }
+      },
+      {
+        "name": "st_state",
+        "type": "mwenum",
+        "options": {
+          "notnull": false,
+          "PlatformOptions": {
+            "enum_values": [
+              "on",
+              "off"
+            ]
+          }
+        }
+      },
+      {
+        "name": "st_title",
+        "type": "binary",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_size",
+        "type": "string",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_data",
+        "type": "blob",
+        "options": {
+          "notnull": true
+        }
+      },
+      {
+        "name": "st_note",
+        "type": "text",
+        "comment": "Ends the comment */ or opens one /*, names $wgSample, @since and [[Category:Foo|prefix]], writes {{{code}}}, {{defaultsort:x}}, `code`, *used inline* and \\u0041,\nand links to https://example.org/wiki/Some_page and 'http://', '//'",
+        "options": {
+          "notnull": false
+        }
+      }
+    ]
+  },
+  {
+    "name": "page",
+    "columns": [
+      {
+        "name": "page_id",
+        "type": "integer",
+        "options": {
+          "notnull": true
+        }
+      }
+    ]
+  },
+  {
+    "name": "revision",
+    "columns": [
+      {
+        "name": "rev_id",
+        "type": "integer",
+        "options": {
+          "notnull": true
+        }
+      }
+    ]
+  },
+  {
+    "name": "user",
+    "columns": [
+      {
+        "name": "user_id",
+        "type": "integer",
+        "options": {
+          "notnull": true
+        }
+      }
+    ]
+  },
+  {
+    "name": "logging",
+    "columns": [
+      {
+        "name": "log_id",
+        "type": "integer",
+        "options": {
+          "notnull": true
+        }
+      }
+    ]
+  },
+  {
+    "name": "linktarget",
+    "columns": [
+      {
+        "name": "lt_id",
+        "type": "integer",
+        "options": {
+          "notnull": true
+        }
+      }
+    ]
+  },
+  {
+    "name": "actor",
+    "columns": [
+      {
+        "name": "actor_id",
+        "type": "integer",
+        "options": {
+          "notnull": true
+        }
+      }
+    ]
+  }
+]
