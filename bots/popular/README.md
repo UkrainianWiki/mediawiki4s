@@ -6,8 +6,9 @@ any period since 2015-07-01: for a yearly list such as the one Wikimedia Ukraine
 campaign that takes articles by their views. The wiki is named as the dumps name it, its language
 code and project (`{language}.{project}`), and nothing in the bot is particular to one wiki. What
 a list leaves out and how a card names an article are a person's decisions, kept in a review table
-([below](#the-review-table)). It reads only: it makes no edits, and it logs in only to read more at
-once.
+([below](#the-review-table)). It writes to a wiki only when asked to, with `--publish-list` or
+`--publish-cards` and `--confirm` ([Publishing](#publishing)); otherwise it reads only, and it logs
+in only to read more at once.
 
 The bot is one jar, run on Java 21 or newer: build it with `sbt botsPopularCli/assembly`, which writes
 `bots/popular/cli/target/mediawiki4s-popular.jar`.
@@ -36,7 +37,8 @@ account. An account with `apihighlimits` (the groups `bot` and `sysop`; for a bo
 its "high-volume" grant) asks for 5,000 redirects and 500 page ids or titles a request, ten times
 what an anonymous reader or any other account may (500 and 50), and is less likely to be told to
 slow down (HTTP 429), which the bot waits out. The first line after the start says which: `reading
-anonymously` or `reading as {account}`, with the limits. The bot needs no right beyond reading, and
+anonymously` or `reading as {account}`, with the limits. A count needs no right beyond reading
+(publishing needs more: [The account and its rights](#the-account-and-its-rights)), and the bot
 logs out at the end.
 
 | Option | Meaning |
@@ -56,12 +58,21 @@ logs out at the end.
 | `--cards DIR` | also write the list's first articles as SVG cards and a sheet there ([Cards](#cards)) |
 | `--card-rows N` | the articles of a card, 1 to 13 (10; with `--cards`, at most `--top`); fewer than 10 keep the sizes of 10 |
 | `--bar-width PX` | the longest bar of the Figma template the sheet fills (with `--cards`; the square card's, 952) |
+| `--publish-list PAGE` | publish the list on this page of the wiki ([Publishing](#publishing)) |
+| `--publish-cards` | upload the cards to Wikimedia Commons (with `--cards`) |
+| `--card-prefix TEXT` | what the cards' file names start with (from the wiki's language file, else the card's title) |
+| `--card-licence TEMPLATE` | the licence template on Commons, by its name or as `{{name}}` (`Cc-by-sa-4.0`) |
+| `--card-category NAME` | a category on Commons for the cards, with or without `Category:` (repeatable) |
+| `--replace-cards` | upload a new version over a file that is there already |
+| `--confirm` | send the writes: without it, publishing only shows what it would do |
 | `--cache DIR` | where the wiki's parts of the dumps are kept (`$XDG_CACHE_HOME/mediawiki4s/pageviews`, else `~/.cache/mediawiki4s/pageviews`) |
 
 The list goes to the standard output, and what a person should check to the standard error. Exit
-statuses: 0 done, 1 a source failed or a file could not be written, 2 a wrong option, 3 anything
-else, such as no connection. A list that the review leaves short (`list short by {n}: raise
---spare`) ends with 1 before anything is written.
+statuses: 0 done, 1 a source failed, a file could not be written or something was not published, 2 a
+wrong option (a missing right or credentials for `--confirm` among them), 3 anything else, such as
+no connection, and 130 or 143 for a run stopped by Ctrl-C or SIGTERM ([Stopping a
+publication](#stopping-a-publication-ctrl-c)). A list that the review leaves short (`list short by
+{n}: raise --spare`) ends with 1 before anything is written.
 
 ## Cards
 
@@ -103,6 +114,152 @@ installed (Figma has both). Each part has an id that Google Sheets Sync can fill
 `#period`, `#bar.1` to `#bar.10` (or the card's last row), `#rank.n`, `#name.n`, `#views.n`, `#logo.1`, `#logo.2`,
 `#footer`). To fill a Figma template of your own: import `cards.csv` into a Google Sheet, name the
 template's layers as the ids, set `--bar-width` to the template's longest bar, and sync.
+
+## Publishing
+
+The bot can publish what it wrote: the list on a page of the counted wiki (`--publish-list PAGE`)
+and the cards on Wikimedia Commons (`--publish-cards`, which needs `--cards`). Nothing is sent
+without `--confirm`: a run without it is a dry run, which logs in as a run with `--confirm` does
+when credentials are set, checks the same rights, and prints what it would publish.
+
+```bash
+# The dry run: the page's diff and each card's file name and description page
+java -jar "$JAR" --wiki uk.wikipedia --year 2025 --review review-2025.tsv --cards cards-2025/ \
+  --publish-list "Вікіпедія:Найпопулярніші статті/2025" --publish-cards \
+  --card-category "Example cards"
+# The same with --confirm saves the page and uploads the cards
+java -jar "$JAR" --wiki uk.wikipedia --year 2025 --review review-2025.tsv --cards cards-2025/ \
+  --publish-list "Вікіпедія:Найпопулярніші статті/2025" --publish-cards \
+  --card-category "Example cards" --confirm
+```
+
+A run publishes after it has written its files (the list, the review table and the cards), the
+list first, then the cards, and tells what became of each on the standard error. Something not
+published ends the run with status 1; the files are written all the same. The two publications are
+independent: a list that is refused does not stop the cards, but their description pages then
+leave out the link to the list's page, which does not hold this list.
+
+### The account and its rights
+
+`--confirm` publishes as an account, from the same environment as the count
+(`MEDIAWIKI4S_BOT_USER` and `MEDIAWIKI4S_BOT_PASSWORD`, `MEDIAWIKI4S_OAUTH2_TOKEN`, or
+`MEDIAWIKI4S_ACCOUNT_USER` and `MEDIAWIKI4S_ACCOUNT_PASSWORD`); without credentials it is refused
+before anything is sent. A dry run without credentials reads anonymously, and the description pages
+it prints name the author as `{account}`. One account publishes on both wikis (a Wikimedia account
+is the same on every wiki): it logs in on the counted wiki for the list and on Commons for the
+cards, and the rights it needs are checked after the login and before anything is counted, so a
+missing right costs no download. A missing right ends the run with status 2, naming the right, the
+wiki and the grant a bot password needs for it:
+
+| Right | Wiki | When | The grant in Special:BotPasswords |
+|---|---|---|---|
+| `edit` | the counted wiki | `--publish-list` | Edit existing pages (`editpage`) |
+| `createpage` | the counted wiki | `--publish-list` of a page that does not exist yet | Create, edit, and move pages (`createeditmovepage`) |
+| `upload` | Commons | `--publish-cards` | Upload new files (`uploadfile`) |
+| `reupload` | Commons | `--replace-cards` | Upload, replace, and move files (`uploadeditmovefile`) |
+
+A bot password is made on one wiki and works on every Wikimedia wiki, so one with these grants
+serves both. Wikimedia asks for a contact in the User-Agent on every request, a dry run's included:
+without `MEDIAWIKI4S_USER_AGENT` naming one, the bot does not start.
+
+### The list's page
+
+The list is published as the wikitable `--format wiki` writes, whatever `--format` says, between two
+markers, `<!-- mediawiki4s-popular -->` and `<!-- /mediawiki4s-popular -->`. What a person writes
+around them is theirs and stays as it is:
+
+```text
+A person's introduction to the list.
+
+<!-- mediawiki4s-popular -->
+{| class="wikitable sortable"
+…
+|}
+<!-- /mediawiki4s-popular -->
+
+A person's notes after the list.
+```
+
+- A page that does not exist is created with the list between the markers alone (`createonly`, so
+  a page made by someone else since the bot read it is not replaced: run again).
+- A page that exists must hold each marker once, the opening one first; otherwise it is refused
+  (`{page} not saved: the page must hold … each once`) and left as it was. To start publishing on
+  a page a person wrote, add the two markers where the list goes.
+- The save is guarded by the revision the bot read, so an edit made in between is never
+  overwritten: the wiki merges it, or the bot reads the page again (at most three times).
+- The edit summary names the period and the bot, in the wiki's language where the bot has it
+  (`publish.summary` in `labels/{language}.tsv`).
+- A list with no articles (a `--min-views` that nothing reaches) is not saved, so that it does not
+  replace the page's previous list with an empty table: `{page} not saved: the list has no
+  articles`.
+
+The dry run prints `page {page}:` and the lines that would change, with up to two unchanged lines
+on each side (`  ` unchanged, `- ` removed, `+ ` added). The live run prints `saved {page}`,
+`{page} unchanged`, or `{page} not saved: {reason}`.
+
+### The cards on Commons
+
+The four cards written to `--cards` are uploaded, each under the name
+`{prefix} {look} {shape} {period}.svg`: the period is the year, or the first and last day joined by
+an en dash (`2026-01-01–2026-11-30`), and the prefix is `--card-prefix`, else the wiki's language
+file's (`card.file.prefix`; for Ukrainian `Найпопулярніші статті {wiki}`), else the card's title.
+A year of `uk.wikipedia` gives `Найпопулярніші статті uk.wikipedia blue square 2025.svg`,
+`… blue story 2025.svg`, `… codex square 2025.svg` and `… codex story 2025.svg`. A prefix is
+refused before anything is counted when the wiki would change or refuse the names: a character a
+title cannot hold, `/`, `:` or `\`, a Unicode space or a bidi mark, a run of spaces or one at either
+end, a lower-case first letter (Commons capitalises it), or a name over 240 bytes.
+
+The published cards hold their texts as the outlines of the fonts' glyphs, so Commons draws them as
+the bot did, whichever fonts it has; the cards in the folder keep their texts as text, editable in
+Figma. Each card's description page:
+
+```text
+=={{int:filedesc}}==
+{{Information
+|description={{en|1=Most read articles of uk.wikipedia from 2025-01-01 to 2025-12-31, by readers' views.}}{{uk|1=Найпопулярніші статті uk.wikipedia за переглядами читачів з 2025-01-01 до 2025-12-31.}}
+|date=2026-01-05
+|source=[https://github.com/UkrainianWiki/mediawiki4s mediawiki4s], [[:uk:Вікіпедія:Найпопулярніші статті/2025]]
+|author=[[User:ExampleBot|ExampleBot]]
+}}
+
+=={{int:license-header}}==
+{{Cc-by-sa-4.0}}
+{{Wikimedia trademark}}
+{{Derived from|Wikipedia-logo-v2.svg|Wikimedia Ukraine logo horiz W.svg}}
+[[Category:Example cards]]
+```
+
+The description is in English, and in the wiki's language where the bot has it
+(`card.description`); the date is the day of the upload; the source links the list's page when the
+list went through (by the project's interwiki prefix: none for Wikipedia, `wikt:`, `s:`, `q:`, `b:`,
+`n:`, `voy:` or `v:`; no link for another project); the author is the account; `{{Derived from}}`
+names the logos the card holds, and is left out when it holds none.
+
+Before any upload the bot asks Commons which of the names exist, and checks every card's texts (see
+the known gaps): a refusal of either uploads none of the cards.
+
+- A name that exists is refused (`{name} exists on Commons: give --replace-cards`) unless
+  `--replace-cards`, which uploads a new version of the file. A replaced file keeps its description
+  page as it is: the dry run says `file {name}: would replace the file there; its description page
+  stays as it is`, and the live run `{name}: replaced; its description page stays as it is`.
+- A file that already holds the same bytes is left as it is (`{name} unchanged on Commons`).
+- Any other warning of Commons (a duplicate of another file, a name once deleted, a bad name) stops
+  that upload and every one after it, naming the warnings (`{name} not uploaded: the wiki's
+  warnings: …`).
+
+The dry run prints `file {name}:` and the description page of each new card; the live run prints
+`uploaded {name}`.
+
+Not published: the sheet (`cards.csv`) and the review table, which stay in the folder for a person.
+
+### Stopping a publication (Ctrl-C)
+
+With `--confirm`, the first Ctrl-C (or SIGTERM) while the bot saves the page or uploads a card asks
+it to stop: it says so (`stopping: the write in flight finishes, no other starts`), lets that write
+finish, starts no other (the next is told as not saved or not uploaded: `stopped: the operator asked
+to stop`), logs out and ends with status 130 (143 for SIGTERM). Anywhere else (during the count,
+between two writes), or pressed a second time, Ctrl-C quits at once with 130 (143), without logging
+out, as the oversight bot does. A dry run sends nothing, and Ctrl-C quits it at once.
 
 ## How the views are counted
 
@@ -282,6 +439,24 @@ pinned in `ui/src/main/resources/ua/org/wikimedia/mediawiki4s/bots/popular/ui/as
   does not, the layers of a card imported into Figma are named by hand.
 - The cards' texts exist in Ukrainian and English only, and a card's title in Ukrainian only for
   Wikipedia.
+- A replaced card (`--replace-cards`) keeps its old description page: MediaWiki writes an upload's
+  text only on a new file's page, so the date, the list's link and the categories stay as the first
+  upload set them until a person edits the page. The dry run and the live run say so for each
+  replaced card.
+- Every card's description page carries the trademark template `{{Wikimedia trademark}}`, for the
+  Wikimedia logos the cards draw; the logos themselves are credited with `{{Derived from}}`.
+- The published cards' outlines place each glyph where the measurer lays it out, left to right:
+  there is no bidi reordering, no complex-script shaping and no placing of combining marks (the
+  fonts' GPOS mark positioning). So publishing refuses to outline a card whose text holds a
+  right-to-left character, a bidi embedding, override or isolate mark, a combining mark (a
+  decomposed accent among them), a character of a script that needs shaping (Devanagari, Thai and
+  the like), or a character the card's font lacks, naming the file, the character and the text that
+  holds it, such as an article's name (`{name}: not published, its text needs shaping the outlines
+  lack (…)`). Every card is checked before any upload, so a refusal uploads none; the cards in the
+  folder, which keep their texts as text, are not affected. Give such an article a `card_name` the outlines can draw, or
+  upload the cards by hand. A composite glyph whose part is placed by matching points rather than
+  by an offset has that part drawn at no offset (FontBox reads no such anchors).
+- The local UI does not publish yet: publishing from the app comes in a later pull request.
 - Not there yet: lists of one category or topic, the rule "1,000 views in a day", lists per country.
   Articles popular in Ukraine that the Ukrainian Wikipedia lacks are
   [listed daily](https://uk.wikipedia.org/wiki/Вікіпедія:Проєкт:Популярність/Статті_до_створення/Популярні_в_Україні)

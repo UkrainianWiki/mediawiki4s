@@ -20,8 +20,9 @@ import ua.org.wikimedia.mediawiki4s.pageviews.SliceStore
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
 /** The entry point: the list goes to the standard output or `--out`, the notes and the progress to
-  * the standard error. It reads only, logged in when credentials are set. `popular ui` serves the
-  * local UI until the JVM is stopped (Ctrl-C), its lines on the standard error.
+  * the standard error. It reads, logged in when credentials are set, and writes to a wiki only with
+  * `--publish-list` or `--publish-cards` and `--confirm`. `popular ui` serves the local UI until
+  * the JVM is stopped (Ctrl-C), its lines on the standard error.
   */
 object Main:
   def main(args: Array[String]): Unit =
