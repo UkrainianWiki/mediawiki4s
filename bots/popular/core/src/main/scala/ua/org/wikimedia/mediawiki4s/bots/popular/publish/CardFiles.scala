@@ -53,6 +53,20 @@ object CardFiles:
   private val Project = "[https://github.com/UkrainianWiki/mediawiki4s mediawiki4s]"
   private val Trademark = "{{Wikimedia trademark}}"
 
+  /** What Commons writes before `{language}:` to link to a page of a language's project, by the
+    * project's name; Wikipedia's pages need no more than the language.
+    */
+  private val InterwikiPrefixes = Map(
+    "wikipedia" -> "",
+    "wiktionary" -> "wikt:",
+    "wikisource" -> "s:",
+    "wikiquote" -> "q:",
+    "wikibooks" -> "b:",
+    "wikinews" -> "n:",
+    "wikivoyage" -> "voy:",
+    "wikiversity" -> "v:"
+  )
+
   /** A period that is no whole year, the longest a name gives one: its dates' lengths count. */
   private val LongestFrom = LocalDate.of(2000, 1, 2)
   private val LongestTo = LocalDate.of(2000, 12, 30)
@@ -95,6 +109,14 @@ object CardFiles:
       .get(PrefixKey)
       .fold(CardText.forWiki(wiki, from, to).title)(_.replace("{wiki}", wiki))
 
+  /** The link from Commons to a page of the counted wiki; `None` for a wiki that is not one of
+    * [[InterwikiPrefixes]]' projects, where no link is better than a wrong one.
+    */
+  private def interwiki(wiki: String, page: String): Option[String] =
+    val language = wiki.takeWhile(_ != '.')
+    val project = wiki.drop(language.length + 1)
+    InterwikiPrefixes.get(project).map(prefix => s"[[:$prefix$language:$page]]")
+
   /** The wikitext of a card's description page: the information (described in English, and in the
     * wiki's language where the bot has the text), the licences, the logos it is derived from and
     * the categories.
@@ -109,8 +131,7 @@ object CardFiles:
       s"{{$language|1=$filled}}"
     val own = Labels.texts(in.wiki).get(DescriptionKey).filter(_ => language != English)
     val descriptions = said(English, EnglishDescription) + own.fold("")(said(language, _))
-    val source = (Project +: in.listPage.map(page => s"[[:$language:$page]]").toVector)
-      .mkString(", ")
+    val source = (Project +: in.listPage.flatMap(interwiki(in.wiki, _)).toVector).mkString(", ")
     val licence = in.licence.stripPrefix("{{").stripSuffix("}}")
     val derived = Option.when(in.logos.nonEmpty)(in.logos.mkString("{{Derived from|", "|", "}}"))
     val information = Vector(

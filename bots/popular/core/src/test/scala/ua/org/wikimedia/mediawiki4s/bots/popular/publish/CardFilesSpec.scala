@@ -112,6 +112,34 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
     bare should endWith("{{Wikimedia trademark}}\n")
   }
 
+  it should "link the list's page by the prefix Commons has for the counted project" in {
+    def source(wiki: String) = CardFiles
+      .description(description.copy(wiki = wiki))
+      .linesIterator
+      .find(_.startsWith("|source="))
+      .fold("")(_.stripPrefix("|source=[https://github.com/UkrainianWiki/mediawiki4s mediawiki4s]"))
+    val links = Vector(
+      "uk.wikipedia" -> "uk",
+      "uk.wiktionary" -> "wikt:uk",
+      "uk.wikisource" -> "s:uk",
+      "uk.wikiquote" -> "q:uk",
+      "uk.wikibooks" -> "b:uk",
+      "uk.wikinews" -> "n:uk",
+      "uk.wikivoyage" -> "voy:uk",
+      "uk.wikiversity" -> "v:uk"
+    )
+    for (wiki, prefix) <- links do
+      withClue(s"$wiki: ") {
+        source(wiki) shouldBe s", [[:$prefix:Project:Example list]]"
+      }
+  }
+
+  it should "link no list page for a wiki that is not one of a language's projects" in {
+    val text = CardFiles.description(description.copy(wiki = "commons.wikimedia"))
+    text should include("|source=[https://github.com/UkrainianWiki/mediawiki4s mediawiki4s]\n")
+    text should not include "Project:Example list"
+  }
+
   it should "write a licence given as a template or as its name" in {
     val named = CardFiles.description(description.copy(licence = "Cc-zero"))
     val templated = CardFiles.description(description.copy(licence = "{{Cc-zero}}"))
