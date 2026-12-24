@@ -32,6 +32,8 @@ In a compatible release a refresh may add a module, a parameter method, an enum 
 
 These wait for a breaking version: a removed or renamed module, method or enum case; a setter whose argument type changed (a closed enum that became open included); a parameter that became required. Until then the refresh pull request stays open, and a parameter the snapshot lost stays reachable with `param(wireName, value)`.
 
+The dump tables of `mediawiki4s-dumps` (`dumps.tables`) are generated from a snapshot too (`snapshots/tables/`). In a compatible release a refresh may add a table, a column or a case of a column's enumeration, and change scaladoc. A removed or renamed table, column or case waits for a breaking version, and so does a column whose type changed (one that became an `Option`, or no longer is one, included). A table that Wikimedia stops publishing keeps its object until then; its documentation names the run it was recorded from. A column the library does not know is read with `raw`.
+
 ## Not promised
 
 - Source compatibility: a new enum case can make a `match` without a default non-exhaustive.

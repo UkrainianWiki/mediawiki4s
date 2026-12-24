@@ -12,6 +12,7 @@ import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 import scala.annotation.tailrec
 import scala.util.Using
 
+import ua.org.wikimedia.mediawiki4s.dumps.CacheFolder
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** Keeps two gzipped text files under `folder` for each wiki and dump file: the wiki's lines as the
@@ -199,13 +200,7 @@ object SliceStore:
 
   /** `$XDG_CACHE_HOME/mediawiki4s/pageviews`, or `~/.cache/mediawiki4s/pageviews` without it. */
   def defaultFolder(env: Map[String, String]): Path =
-    env
-      .get("XDG_CACHE_HOME")
-      .filter(_.nonEmpty)
-      .map(Path.of(_))
-      .getOrElse(Path.of(sys.props("user.home"), ".cache"))
-      .resolve("mediawiki4s")
-      .resolve("pageviews")
+    CacheFolder.of("pageviews", env)
 
   /** Changes when the layout or the way the views are summed does: the counts of the new format are
     * then made from the kept lines, beside those of the old.

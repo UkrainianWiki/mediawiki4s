@@ -48,13 +48,13 @@ class SqlScannerSpec extends AnyFlatSpec with Matchers:
     val (_, all) = scan(text, "redirect", SqlScanner.BufferSize)
     all
 
-  private def block(text: String): Rows =
-    rowsOf(SqlScanner.ofRows(input(text), "redirect", Vector("rd_from", "rd_title")))
+  private def ofBlock(text: String, startsInRows: Boolean): SqlScanner =
+    val bytes = text.getBytes(UTF_8)
+    val block = Blocks.Block(bytes, bytes.length, startsInRows)
+    SqlScanner.ofRows(block, "redirect", Vector("rd_from", "rd_title"), "a file: redirect table")
 
-  private def bySqlDump(text: String, table: String): Rows =
-    val kept = Vector.newBuilder[Vector[Option[String]]]
-    SqlDump.rows(input(text), table)(kept.addOne(_): Unit): Unit
-    kept.result()
+  private def block(text: String, startsInRows: Boolean): Rows =
+    rowsOf(ofBlock(text, startsInRows))
 
   private def values(texts: String*): Vector[Option[String]] = texts.map(Some(_)).toVector
 
@@ -270,73 +270,109 @@ class SqlScannerSpec extends AnyFlatSpec with Matchers:
     intercept[IOException](scanner.next()).getMessage shouldBe "cut"
   }
 
-  "SqlScanner.ofRows" should "read a block that starts with a row or with an INSERT" in {
+  "SqlScanner.ofRows" should "read a block that starts in rows or between statements" in {
     val both = Vector(values("1", "A"), values("2", "B"))
-    block("(1,'A'),\n(2,'B'),\n") shouldBe both
-    block("(1,'A');\nINSERT INTO `redirect` VALUES\n(2,'B');\n-- Dump completed\n") shouldBe both
-    block("INSERT INTO `redirect` VALUES\n(1,'A'),\n(2,'B'),\n") shouldBe both
-    block("INSERT INTO `redirect` VALUES\n") shouldBe empty
-    block("") shouldBe empty
+    block("(1,'A'),\n(2,'B');\n", true) shouldBe both
+    block("(1,'A');\nINSERT INTO `redirect` VALUES\n(2,'B');\n", true) shouldBe both
+    block("INSERT INTO `redirect` VALUES\n(1,'A'),\n(2,'B');\n", false) shouldBe both
+    block("UNLOCK TABLES;\n-- Dump completed\n", false) shouldBe empty
+    block("", false) shouldBe empty
   }
 
   it should "know its columns before it reads" in {
-    SqlScanner.ofRows(input(""), "redirect", Vector("a", "b")).columns shouldBe Vector("a", "b")
+    ofBlock("", false).columns shouldBe Vector("rd_from", "rd_title")
   }
 
-  it should "refuse a block that starts with neither, or whose rows do not fit" in {
-    Seq("1,'A'),\n(2,'B'),\n", "'A'),\n", ",\n(1,'A'),\n", "/* a comment */", "INSERT", "x")
-      .foreach { text =>
-        withClue(s"$text: ") {
-          damage(block(text)) shouldBe
-            "damaged dump: redirect table: a block starts with neither a row nor an INSERT"
-        }
-      }
-    damage(block("(1,'A',2),\n")) should endWith("a row has 3 values, not 2")
-    a[DumpError.Damaged] should be thrownBy block("(1,'A')")
-    a[DumpError.Damaged] should be thrownBy block("(1,'A'),\n(2,")
+  it should "read no further than the block in its array" in {
+    val bytes = "(1,'A');\n(2,'B');\n".getBytes(UTF_8)
+    val first = Blocks.Block(bytes, bytes.length / 2, startsInRows = true)
+    rowsOf(SqlScanner.ofRows(first, "redirect", Vector("a", "b"), "x")) shouldBe
+      Vector(values("1", "A"))
   }
 
-  "SqlScanner and SqlDump" should "give the same rows for SqlDump's fixtures" in {
-    val five = Vector("rd_from", "rd_namespace", "rd_title", "rd_interwiki", "rd_fragment")
-    val fixtures = Vector(
-      "redirect" -> (create("redirect", five*) +
-        """INSERT INTO `redirect` VALUES
-          |(2,0,'Есперанто','',''),
-          |(6077247,0,'Куш\'яр_ібн_Лаббан','','');
-          |/*!40000 ALTER TABLE `redirect` ENABLE KEYS */;
-          |-- Dump completed on 2026-12-02  0:54:31
-          |""".stripMargin),
-      "redirect" -> (create("redirect", five*) +
-        """INSERT INTO `redirect` VALUES (1,-1,'A\\B\"C','',NULL),(2,0,'Part, (one)','de','');
-          |INSERT INTO `redirect` VALUES (3,0,'Line\nbreak\ttab\0end',NULL,'');
-          |""".stripMargin),
-      "page" -> (create("page", "a", "b", "c", "d", "e", "f", "g") +
-        "INSERT INTO `page` VALUES (1,0,'A',0.874117632551,1.5e-7,-2.0E+3,'20261201000000');")
-    ) ++ Vector("redirect", "category").map(
-      _ -> (create("redirect", five*) + create("category", "a", "b", "c", "d", "e") +
-        """INSERT INTO `category` VALUES (1,'NowCommons',0,0,0);
-          |INSERT INTO `redirect` VALUES (2,0,'A','','');
-          |INSERT INTO `redirects` VALUES (3,0,'B','','');
-          |""".stripMargin)
-    ) ++ Vector(
-      "redirect" -> (create("redirect", five*) +
-        """INSERT INTO `notes` VALUES ('INSERT INTO `redirect` VALUES (9,0,7,NULL,NULL);');
-          |INSERT INTO `notes` VALUES ("it\"s INSERT INTO `redirect` VALUES (8,0,'B','','');");
-          |/* INSERT INTO `redirect` VALUES (7,0,'C','',''); */
-          |-- INSERT INTO `redirect` VALUES (6,0,'D','','');
-          |INSERT INTO `redirect` VALUES (2,0,'A','','');
-          |""".stripMargin)
+  it should "refuse a block that does not start as it says or ends too early, naming the file" in {
+    val wrong = Seq(
+      ("1,'A');\n", true, "a row does not start with ("),
+      ("INSERT INTO `redirect` VALUES (1,'A');", true, "a row does not start with ("),
+      ("", true, "the text ends inside a statement"),
+      ("'A'),\n", false, "the text ends inside a statement"),
+      ("(1,'A'),\n", true, "the text ends inside a statement"),
+      ("(1,'A')", true, "the text ends inside a statement"),
+      ("(1,'A;\n", true, "a string is not closed"),
+      ("(1,'A',2);\n", true, "a row has 3 values, not 2")
     )
-    fixtures.foreach { (table, text) =>
-      val (_, scanned) = scan(text, table, SqlScanner.BufferSize)
-      scanned should not be empty
-      scanned shouldBe bySqlDump(text, table)
+    wrong.foreach { (text, startsInRows, what) =>
+      withClue(s"$text: ") {
+        damage(block(text, startsInRows)) shouldBe
+          s"damaged dump: a file: redirect table: $what"
+      }
+    }
+  }
+
+  "SqlScanner of a whole dump" should "give every row as Wikimedia's dumps write them" in {
+    val five = Vector("rd_from", "rd_namespace", "rd_title", "rd_interwiki", "rd_fragment")
+    val several = create("redirect", five*) + create("category", "a", "b", "c", "d", "e") +
+      """INSERT INTO `category` VALUES (1,'NowCommons',0,0,0);
+        |INSERT INTO `redirect` VALUES (2,0,'A','','');
+        |INSERT INTO `redirects` VALUES (3,0,'B','','');
+        |""".stripMargin
+    val fixtures = Vector(
+      (
+        "redirect",
+        create("redirect", five*) +
+          """INSERT INTO `redirect` VALUES
+            |(2,0,'Есперанто','',''),
+            |(6077247,0,'Куш\'яр_ібн_Лаббан','','');
+            |/*!40000 ALTER TABLE `redirect` ENABLE KEYS */;
+            |-- Dump completed on 2026-12-02  0:54:31
+            |""".stripMargin,
+        Vector(
+          values("2", "0", "Есперанто", "", ""),
+          values("6077247", "0", "Куш'яр_ібн_Лаббан", "", "")
+        )
+      ),
+      (
+        "redirect",
+        create("redirect", five*) +
+          """INSERT INTO `redirect` VALUES (1,-1,'A\\B\"C','',NULL),(2,0,'Part, (one)','de','');
+            |INSERT INTO `redirect` VALUES (3,0,'Line\nbreak\ttab\0end',NULL,'');
+            |""".stripMargin,
+        Vector(
+          Vector(Some("1"), Some("-1"), Some("A\\B\"C"), Some(""), None),
+          values("2", "0", "Part, (one)", "de", ""),
+          Vector(Some("3"), Some("0"), Some("Line\nbreak\ttab\u0000end"), None, Some(""))
+        )
+      ),
+      (
+        "page",
+        create("page", "a", "b", "c", "d", "e", "f", "g") +
+          "INSERT INTO `page` VALUES (1,0,'A',0.874117632551,1.5e-7,-2.0E+3,'20261201000000');",
+        Vector(values("1", "0", "A", "0.874117632551", "1.5e-7", "-2.0E+3", "20261201000000"))
+      ),
+      ("redirect", several, Vector(values("2", "0", "A", "", ""))),
+      ("category", several, Vector(values("1", "NowCommons", "0", "0", "0"))),
+      (
+        "redirect",
+        create("redirect", five*) +
+          """INSERT INTO `notes` VALUES ('INSERT INTO `redirect` VALUES (9,0,7,NULL,NULL);');
+            |INSERT INTO `notes` VALUES ("it\"s INSERT INTO `redirect` VALUES (8,0,'B','','');");
+            |/* INSERT INTO `redirect` VALUES (7,0,'C','',''); */
+            |-- INSERT INTO `redirect` VALUES (6,0,'D','','');
+            |INSERT INTO `redirect` VALUES (2,0,'A','','');
+            |""".stripMargin,
+        Vector(values("2", "0", "A", "", ""))
+      )
+    )
+    fixtures.foreach { (table, text, expected) =>
+      withClue(s"$text: ") {
+        val (_, scanned) = scan(text, table, SqlScanner.BufferSize)
+        scanned shouldBe expected
+      }
     }
     val none = create("redirect", five*)
-    rows(none) shouldBe bySqlDump(none, "redirect")
+    rows(none) shouldBe empty
     Seq("(1,0,'Unclosed", "(x,0,'A','','');", "(1,0,'A' 'B');").foreach { text =>
-      a[DumpError.Damaged] should be thrownBy rows(none + Insert + text)
-      a[DumpError.Damaged] should be thrownBy bySqlDump(none + Insert + text, "redirect")
+      damage(rows(none + Insert + text)) should startWith("damaged dump: redirect table: ")
     }
   }
 
@@ -352,7 +388,6 @@ class SqlScannerSpec extends AnyFlatSpec with Matchers:
       SmallBuffers.foreach { bufferSize =>
         val (_, scanned) = scan(text, "redirect", bufferSize)
         scanned shouldBe Vector(values("1", "A"), values("2", "B"), values("3", "C"))
-        scanned shouldBe bySqlDump(text, "redirect")
       }
     }
   }

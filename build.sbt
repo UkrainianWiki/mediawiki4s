@@ -488,7 +488,7 @@ lazy val botsPopular = project
   .in(file("bots/popular/core"))
   .dependsOn(
     botsCommon % "compile->compile;test->test",
-    dumps,
+    dumps % "compile->compile;test->test",
     pageviews,
     extWikibase,
     tablesCore,
@@ -555,8 +555,9 @@ lazy val botsPopularCli = project
 lazy val LicenceFiles =
   Set("LICENSE", "LICENSE.TXT", "LICENSE.MD", "NOTICE", "NOTICE.TXT", "NOTICE.MD", "COPYING")
 
-// Benchmarks of the page views' hot paths with JMH (sbt-jmh): `sbt "benchmarks/Jmh/run"`. Not
-// published; the root aggregates it, so it compiles with the code it times.
+// Benchmarks of the hot paths of the page views and the dumps with JMH (sbt-jmh):
+// `sbt "benchmarks/Jmh/run"`. Not published; the root aggregates it, so it compiles with the code
+// it times.
 lazy val benchmarks = project
   .in(file("benchmarks"))
   .dependsOn(pageviews)
