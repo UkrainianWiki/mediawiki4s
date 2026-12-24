@@ -19,7 +19,7 @@ Sixteen artifacts, all under the organization `ua.org.wikimedia` and all at one 
 | `mediawiki4s-ext-wikimedia` | the Wikimedia extension modules |
 | `mediawiki4s-apidocs` | the API's own help for every generated module, requests written as code, and checks of a request |
 | `mediawiki4s-cli` | `mwx`, a command-line explorer of the API, and the command-line layer it is built on |
-| `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read as they stream |
+| `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read by typed columns |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
@@ -201,7 +201,40 @@ val december = DumpFile(DumpSpan.Month(YearMonth.of(2025, 12)), Agent.User)
 dumps.counts("uk.wikipedia", december).pages.top(10).foreach(page => println(page.title))
 ```
 
-The requests carry the User-Agent of `MEDIAWIKI4S_USER_AGENT`, as the client's do; Wikimedia asks for a way to reach the operator in it. `Http`, the client both sources share, comes from `mediawiki4s-dumps`, which also reads the wikis' [database dumps](https://dumps.wikimedia.org/backup-index.html): `RedirectDump` and `PageDump` give the rows of a wiki's `redirect` and `page` tables from its newest run, `PageIndex` follows a title through both to the page it leads to, offline, and `SqlDump` gives the rows of any table of a dump, as they stream. [The popular-articles bot](bots/popular/README.md) is built on it.
+The requests carry the User-Agent of `MEDIAWIKI4S_USER_AGENT`, as the client's do; Wikimedia asks for a way to reach the operator in it. `Http`, the client both sources share, comes from `mediawiki4s-dumps`, which also reads the wikis' database dumps ([below](#database-dumps)). [The popular-articles bot](bots/popular/README.md) is built on it.
+
+## Database dumps
+
+`mediawiki4s-dumps` reads the SQL tables of the wikis' [database dumps](https://dumps.wikimedia.org/backup-index.html), which are made [once a month](https://meta.wikimedia.org/wiki/Data_dumps). Each table Wikimedia publishes has an object in `dumps.tables` with a typed value for each of its columns. You select the columns you want: only those are decoded, and reading another does not compile. Columns are found by their names in the dump, never by position. It is blocking code, as the page views' is.
+
+```scala
+import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpStore, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+
+val dumps = DatabaseDumps(Http(DefaultSyncBackend()), DumpStore.default)
+val fields = PageTable.namespace ++ PageTable.title ++ PageTable.length
+dumps.latest("uk.wikipedia", Set(PageTable)).foreach { run =>
+  // every row in the file's order, on this thread
+  val large = Vector.newBuilder[fields.Row]
+  val pages = run.foreach(PageTable)(fields) { page =>
+    if page.namespace == Namespace.Main && page.length > 300_000 then large += page
+  }
+  println(s"$pages pages on ${run.date}, the largest articles:")
+  large.result().sortBy(-_.length).foreach(page => println(s"${page.title}: ${page.length}"))
+
+  // a sum over all rows, on several threads
+  val bytes = run.fold(PageTable)(PageTable.length)(0L)((sum, page) => sum + page.length, _ + _)
+  println(s"$bytes bytes of text")
+}
+```
+
+The example downloads one file of about 180 MB, ukwiki's `page` table (182,967,299 bytes in the [run of 1 December 2026](https://dumps.wikimedia.org/ukwiki/20261201/)), which stays in the store until you delete it.
+
+`DumpStore.default` keeps every downloaded file in `$XDG_CACHE_HOME/mediawiki4s/dumps` (else `~/.cache/mediawiki4s/dumps`), checked against the size and SHA-1 its run gives, so the second read above downloads nothing; the files stay until you delete them, and without a store a table is read as it streams. `fold` cuts the table into blocks, folds them on two threads (or as many as you say) and joins the results in the file's order, so the function that adds a row must not touch shared state.
+
+`run.raw("page")` gives every row by the names of its columns, also of a table the library has no object for; `TableFile` reads a file or a stream of your own in the same ways; and `PageIndex` holds a run's `page` and `redirect` tables in memory and follows a title through its redirects, offline.
 
 ## API help and request checks
 

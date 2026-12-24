@@ -18,6 +18,7 @@ import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 import java.util.{Comparator, HexFormat}
 
 import scala.collection.mutable.ArrayBuffer
+import scala.compiletime.testing.typeCheckErrors
 import scala.jdk.CollectionConverters.*
 import scala.util.{Random, Using}
 
@@ -28,6 +29,8 @@ import sttp.client4.testing.{BackendStub, ResponseStub, StubBody}
 import sttp.model.StatusCode
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.dumps.tables.{PageTable, RedirectTable}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class TableReaderSpec extends AnyFlatSpec with Matchers:
 
@@ -86,7 +89,7 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
         sent.add(request.uri.toString)
         answer()
       }
-    private val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
+    val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
     def requests: Vector[String] = sent.asScala.toVector
 
     def run(file: Array[Byte], store: Option[DumpStore]): DumpRun =
@@ -318,6 +321,140 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
       reader.raw("page")(_.bytes("page_nothing"): Unit)) shouldBe expected
   }
 
+  private val Sized =
+    """CREATE TABLE `page` (
+      |  `page_id` int(8) unsigned NOT NULL AUTO_INCREMENT,
+      |  `page_title` varbinary(255) NOT NULL DEFAULT '',
+      |  `page_new` int(8) DEFAULT NULL,
+      |  `page_len` int(8) unsigned NOT NULL DEFAULT 0,
+      |  PRIMARY KEY (`page_id`)
+      |) ENGINE=InnoDB;
+      |INSERT INTO `page` VALUES (103,'Example_page',NULL,2048),(101,'It\'s',1,0);
+      |INSERT INTO `page` VALUES (102,'',NULL,7);
+      |""".stripMargin
+
+  private val SizedFields = PageTable.id ++ PageTable.title ++ PageTable.length
+
+  private def textOf(sql: String): TableReader =
+    TableFile(() => ByteArrayInputStream(sql.getBytes(UTF_8)))
+
+  "foreach" should "give the selected columns of every row in the dump's order, and their count" in {
+    val rows = ArrayBuffer.empty[(PageId, String, Long)]
+    val count = textOf(Sized).foreach(PageTable)(SizedFields) { page =>
+      rows += ((page.id, page.title, page.length))
+    }
+    count shouldBe 3L
+    rows.toVector shouldBe Vector(
+      (PageId(103), "Example_page", 2048L),
+      (PageId(101), "It's", 0L),
+      (PageId(102), "", 7L)
+    )
+  }
+
+  it should "give rows that stay as they are when the next one is read" in {
+    val kept = ArrayBuffer.empty[SizedFields.Row]
+    textOf(Sized).foreach(PageTable)(SizedFields)(kept += _)
+    kept.map(_.title).toVector shouldBe Vector("Example_page", "It's", "")
+    kept.map(_.length).toVector shouldBe Vector(2048L, 0L, 7L)
+  }
+
+  it should "count no rows in a table without any, and still refuse a column it lacks" in {
+    val calls = AtomicInteger()
+    val empty = textOf(Create)
+    empty.foreach(PageTable)(PageTable.id)(_ => calls.incrementAndGet(): Unit) shouldBe 0L
+    (the[DumpError.NoColumn] thrownBy
+      empty.foreach(PageTable)(PageTable.length)(_ => calls.incrementAndGet(): Unit)) shouldBe
+      DumpError.NoColumn("page", "page_len")
+    calls.get shouldBe 0
+  }
+
+  it should "refuse a column the table lacks before the first row" in {
+    val calls = AtomicInteger()
+    (the[DumpError.NoColumn] thrownBy
+      TableFile(() => ByteArrayInputStream(Small))
+        .foreach(PageTable)(SizedFields)(_ => calls.incrementAndGet(): Unit)) shouldBe
+      DumpError.NoColumn("page", "page_len")
+    calls.get shouldBe 0
+  }
+
+  it should "name the file and the column of a value that does not read, not the value" in
+    temporary { folder =>
+      val sql = Sized.replace("(102,'',NULL,7)", "(102,'',NULL,'secret')")
+      val file = Files.write(folder.resolve("page.sql.gz"), gzip(sql.getBytes(UTF_8)))
+      val calls = AtomicInteger()
+      (the[DumpError.Damaged] thrownBy
+        TableFile(file)
+          .foreach(PageTable)(SizedFields)(_ => calls.incrementAndGet(): Unit)) shouldBe
+        DumpError.Damaged("page.sql.gz: page table: a value of the column page_len does not read")
+      calls.get shouldBe 2
+    }
+
+  it should "tell a cut file as damaged, after the rows before the cut" in temporary { folder =>
+    val file = Files.write(folder.resolve("page.sql.gz"), firstHalf(gzip(Large)))
+    val calls = AtomicInteger()
+    val error = the[DumpError.Damaged] thrownBy
+      TableFile(file).foreach(PageTable)(PageTable.id)(_ => calls.incrementAndGet(): Unit)
+    error.getMessage should include("page.sql.gz: page table")
+    calls.get should (be > 0 and be < LargeCount)
+  }
+
+  it should "pass on what the caller throws as it is, once" in {
+    val failures = Vector[Throwable](
+      IllegalStateException("mine"),
+      IOException("mine"),
+      NumberFormatException("mine"),
+      DumpError.Damaged("mine")
+    )
+    failures.foreach { failure =>
+      withClue(s"$failure: ") {
+        val calls = AtomicInteger()
+        val thrown = the[Throwable] thrownBy
+          textOf(Sized).foreach(PageTable)(SizedFields) { _ =>
+            calls.incrementAndGet()
+            throw failure
+          }
+        thrown should be theSameInstanceAs failure
+        calls.get shouldBe 1
+      }
+    }
+  }
+
+  it should "refuse a run without the table before any request" in {
+    val site = serving(gzip(Small))
+    val run = DumpRun("xx.wikipedia", LocalDate.of(2026, 12, 1), site.http, None, Map.empty)
+    a[DumpError.NoTable] should be thrownBy run.foreach(PageTable)(PageTable.id)(_ => ())
+    site.requests shouldBe empty
+  }
+
+  it should "not compile for the columns of another table or one not selected" in {
+    typeCheckErrors("textOf(Sized).foreach(PageTable)(PageTable.id)(p => p.id: Unit)") shouldBe
+      empty
+    typeCheckErrors(
+      "textOf(Sized).foreach(PageTable)(PageTable.id)(p => p.title: Unit)"
+    ) should not be empty
+    typeCheckErrors(
+      "textOf(Sized).foreach(PageTable)(RedirectTable.from)(_ => ())"
+    ) should not be empty
+  }
+
+  /** What a fold of `reader` fails with. */
+  private def foldDamage(reader: TableReader): String =
+    (the[DumpError.Damaged] thrownBy
+      reader.fold(PageTable)(PageTable.id)(0)((rows, _) => rows + 1, _ + _)).getMessage
+
+  "fold" should "tell a cut file as damaged, naming it" in temporary { folder =>
+    Vector(gzip(Small), gzip(Large)).foreach { packed =>
+      val file = Files.write(folder.resolve("page.sql.gz"), firstHalf(packed))
+      foldDamage(TableFile(file)) should include("page.sql.gz: page table")
+    }
+  }
+
+  it should "tell a run's body that breaks off as damaged, naming its address" in {
+    val site = serving(firstHalf(gzip(Large)))
+    foldDamage(site.run) should include(s"$Address: page table")
+    site.requests should have size 1
+  }
+
   "DumpRun" should "give a table's rows as they stream" in {
     val site = serving(gzip(Small))
     read(site.run) shouldBe SmallRead
@@ -349,6 +486,25 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
       DumpError.NoFile(Address.toString)
     (the[DumpError.Http] thrownBy answering(StatusCode.Forbidden).raw("page")(_ => ())) shouldBe
       DumpError.Http(403, Address.toString)
+  }
+
+  it should "ask again while the server is busy, before a row is given" in {
+    val answers = Iterator[() => Response[StubBody]](
+      () => ResponseStub.adjust(Array.emptyByteArray, StatusCode.ServiceUnavailable),
+      () => ResponseStub.adjust(Array.emptyByteArray, StatusCode.TooManyRequests),
+      () => ResponseStub.adjust(ByteArrayInputStream(gzip(Small)))
+    )
+    val site = Site(() => answers.next()())
+    read(site.run) shouldBe SmallRead
+    site.requests shouldBe Vector.fill(3)(Address.toString)
+  }
+
+  it should "leave a connection that never opens as sttp's failure, after its attempts" in {
+    val site = Site { () =>
+      throw SttpClientException.ConnectException(basicRequest.get(Address), IOException("refused"))
+    }
+    a[SttpClientException] should be thrownBy site.run.raw("page")(_ => ())
+    site.requests should have size 6
   }
 
   it should "read several gzip members whole when the next has not arrived yet" in {
@@ -440,19 +596,27 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
       InterruptedException("mine"),
       AssertionError("mine")
     )
+    val reads = Map[String, (TableReader, () => Nothing) => Any](
+      "raw" -> ((reader, fail) => reader.raw("page")(_ => fail())),
+      "foreach" -> ((reader, fail) => reader.foreach(PageTable)(PageTable.id)(_ => fail())),
+      "fold" -> ((reader, fail) => reader.fold(PageTable)(PageTable.id)(0)((_, _) => fail(), _ + _))
+    )
     for
       (what, reader) <- readers
+      (how, read) <- reads
       failure <- failures
     do
-      withClue(s"$what, $failure: ") {
+      withClue(s"$how of $what, $failure: ") {
         val rows = AtomicInteger()
-        val thrown = the[Throwable] thrownBy reader.raw("page") { _ =>
-          rows.incrementAndGet()
-          throw failure
-        }
+        val thrown = the[Throwable] thrownBy read(
+          reader,
+          () =>
+            rows.incrementAndGet()
+            throw failure
+        )
         thrown should be theSameInstanceAs failure
         rows.get shouldBe 1
       }
-    streamed.requests should have size failures.size.toLong
+    streamed.requests should have size (failures.size * reads.size).toLong
     kept.requests should have size 1
   }

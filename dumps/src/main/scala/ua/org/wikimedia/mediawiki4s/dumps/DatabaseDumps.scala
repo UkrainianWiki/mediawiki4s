@@ -1,24 +1,22 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter.BASIC_ISO_DATE
 import java.time.format.DateTimeParseException
-import java.util.regex.Pattern
-import java.util.zip.GZIPInputStream
 
 import sttp.client4.*
 import sttp.model.{StatusCode, Uri}
 
-/** The tables of the wikis' database dumps at `root`
-  * ([dumps.wikimedia.org](https://dumps.wikimedia.org/backup-index.html), made twice a month, each
-  * table as `{db}-{date}-{table}.sql.gz`): a wiki's runs and the tables each has finished, the
-  * newest run that has a table, and its rows. A file is one request, through `http`. `store` is
-  * where the files of the runs' tables are kept, when they are.
+/** The wikis' database dumps at `root`
+  * ([dumps.wikimedia.org](https://dumps.wikimedia.org/backup-index.html), made once a month
+  * (https://meta.wikimedia.org/wiki/Data_dumps), each table as `{db}-{date}-{table}.sql.gz`): a
+  * wiki's runs, one of them by its date, and the newest that has finished the tables asked for. The
+  * rows of its tables are read from the [[DumpRun]]. A file is one request, through `http`. `store`
+  * is where the files of the runs' tables are kept, when they are.
   *
   * A connection that never opens is not a [[DumpError]]: after its attempts `http` throws sttp's
-  * `SttpClientException` (only [[rows]] reports it as [[DumpError.Damaged]]).
+  * `SttpClientException`.
   *
   * Each streamed read or download is one connection, and nothing here caps them:
   * dumps.wikimedia.org allows three per address at once, which it may enforce by blocking
@@ -76,40 +74,6 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
       yield DumpRun(wiki, date, http, store, status.finished)
     finished.nextOption()
 
-  /** The day of the newest run whose `table` is done, as the table's feed names it; `None` for a
-    * wiki without one.
-    */
-  def latestRun(wiki: String, table: String): Option[LocalDate] =
-    val db = database(wiki)
-    val address = root.addPath(db, "latest", s"$db-latest-$table.sql.gz-rss.xml")
-    val response = http.get(address, Map.empty, FeedBytes)
-    if response.code == StatusCode.NotFound then None
-    else
-      succeeded(response, address)
-      runOf(String(response.body, UTF_8), db)
-
-  /** Gives `use` every row of `table` in `wiki`'s run of `run` ([[SqlDump.rows]]) as the file
-    * arrives, read from that run's dated file (so a newer run cannot replace it while it is read),
-    * and gives their count. A file that breaks off fails with [[DumpError.Damaged]] after the rows
-    * before the break were given; it is not read again.
-    */
-  def rows(wiki: String, run: LocalDate, table: String)(use: Vector[Option[String]] => Unit): Int =
-    val db = database(wiki)
-    val stamp = run.format(BASIC_ISO_DATE)
-    val address = root.addPath(db, stamp, s"$db-$stamp-$table.sql.gz")
-    val response =
-      try
-        http.stream(address) { in =>
-          val unzipped = GZIPInputStream(in, BufferSize)
-          try SqlDump.rows(unzipped, table)(use)
-          finally unzipped.close()
-        }
-      catch
-        case e: IOException => throw DumpError.Damaged(s"$address: ${e.getClass.getSimpleName}")
-        case e: SttpClientException if !Http.interrupted(e) =>
-          throw DumpError.Damaged(s"$address: cut short (${e.getClass.getSimpleName})")
-    streamed(response, address)
-
   private def requirePublished(
       status: RunStatus,
       wanted: Vector[DumpTable],
@@ -149,9 +113,6 @@ object DatabaseDumps:
   /** Where Wikimedia's database dumps are. */
   val Root: Uri = uri"https://dumps.wikimedia.org"
 
-  /** The most a feed is read. */
-  private val FeedBytes = 64 * 1024
-
   /** The most a listing or a run's status is read. */
   private val RunBytes = 4 * 1024 * 1024
 
@@ -160,9 +121,6 @@ object DatabaseDumps:
 
   /** The languages whose databases are still named after an older code. */
   private val RenamedLanguages = Map("be-tarask" -> "be_x_old")
-
-  /** The bytes read from the network at a time. */
-  private val BufferSize = 1 << 16
 
   /** The database name of `wiki` (`{language}.{project}`), as the dumps name their folders:
     * `ukwiki` for `uk.wikipedia`, `commonswiki` for `commons.wikimedia`, `ukwikisource` for
@@ -197,13 +155,3 @@ object DatabaseDumps:
   private def date(stamp: String): Option[LocalDate] =
     try Some(LocalDate.parse(stamp, BASIC_ISO_DATE))
     catch case _: DateTimeParseException => None
-
-  private def runOf(feed: String, db: String): Option[LocalDate] =
-    s"/${Pattern.quote(db)}/(\\d{8})</link>".r
-      .findFirstMatchIn(feed)
-      .map { found =>
-        try LocalDate.parse(found.group(1), BASIC_ISO_DATE)
-        catch
-          case _: DateTimeParseException =>
-            throw DumpError.Damaged(s"the feed of $db names a run that is not a date")
-      }

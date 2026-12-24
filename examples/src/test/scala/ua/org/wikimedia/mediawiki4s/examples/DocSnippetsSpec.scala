@@ -90,6 +90,7 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
       "Three response tiers",
       "Extension packs",
       "Page views",
+      "Database dumps",
       "API help and request checks",
       "mwx, the command line",
       "Etiquette defaults",

@@ -273,7 +273,14 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
       server("not JSON").dumps.latest("xx.wikipedia", Both)
   }
 
-  "DatabaseDumps.database" should "name a renamed language's database by its old code" in {
+  "DatabaseDumps.database" should "name a wiki's database as the dumps do" in {
+    DatabaseDumps.database("uk.wikipedia") shouldBe "ukwiki"
+    DatabaseDumps.database("uk.wikisource") shouldBe "ukwikisource"
+    DatabaseDumps.database("zh-min-nan.wikipedia") shouldBe "zh_min_nanwiki"
+    DatabaseDumps.database("commons.wikimedia") shouldBe "commonswiki"
+  }
+
+  it should "name a renamed language's database by its old code" in {
     DatabaseDumps.database("be-tarask.wikipedia") shouldBe "be_x_oldwiki"
     DatabaseDumps.database("be-tarask.wikisource") shouldBe "be_x_oldwikisource"
     DatabaseDumps.database("be.wikipedia") shouldBe "bewiki"

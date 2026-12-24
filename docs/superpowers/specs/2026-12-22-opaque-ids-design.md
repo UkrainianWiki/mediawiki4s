@@ -242,6 +242,100 @@ what it would check, for example:
 
 Its outcome is a short design of its own; nothing of it is built in step 1 or step 2.
 
+## Continuation: names, titles and sums (owner, 2026-12-24)
+
+The owner took these after the ids, with the response side's metadata
+([its design](2026-12-24-response-metadata-design.md)) and its follow-ups; each step is a pull
+request with a short design of its own.
+
+### Decided
+
+- **Sums are tagged, never unions of opaque types.** An opaque type is its representation at run
+  time, so `PageId | RevisionId` cannot be matched; where a value's kind depends on something else
+  it is an enum whose case names the kind, and a setter takes a union of exactly the case classes
+  its parameter allows (case classes are distinct at run time). First cases: `revisiondelete`'s
+  `type` with `ids` (revisions, deleted revisions by timestamp, log entries), a recent change by
+  its `type`, `query+revisions`' `diffto` (a revision id or `prev`, `next`, `cur`), and `compare`'s
+  pairs of exclusive sides (`torev` or `torelative`, and the same for `from`).
+- **Users:** `UserName` (an opaque type; equality reads `_` as a space, as `title.UserName.same`
+  does today), and `UserTarget`, a sealed type of `Name`, `Ip`, `Range`, `Id` (`#123`), `Temp` and
+  `Interwiki`. `paraminfo` gives each `user` parameter the forms it takes (its `subtypes`, 37
+  parameters), so the generator types every such setter exactly, with no hand-kept table:
+  `block`'s `user` takes a name, an address, a range or an id, `globaluserinfo`'s a name.
+- **Titles:** `PageTitle` (the prefixed title as the wiki writes it), `FileTitle` and
+  `CategoryTitle` as its subtypes (`opaque type FileTitle <: PageTitle`), and the unprefixed
+  `FileName` and `CategoryName`. A parameter's form comes from a hand-kept `title-params.tsv`
+  (about 95 core parameters are plain strings; `paraminfo`'s `title` type covers only 26, nearly
+  all `returnto`), with a completeness test as `NameFilesSpec` has for ids. A literal is built
+  with canonical prefixes, which every wiki accepts: `File("Example.jpg")`,
+  `Category("Example files")`. A title read from an answer is narrowed exactly by the row's `ns`
+  (`title.asFile`) when the row carries one; a title without `ns` stays a `PageTitle` as the wiki
+  wrote it: a language link's title (`prop=langlinks`, `lang` and `title` only) names a page of
+  another wiki, and narrowing it needs that wiki's site info, which nothing here fetches. One built
+  from a localised literal needs site info (`TitleCodec`) too.
+- **No type for talk pages or user pages:** no parameter takes only those. Functions instead:
+  `talk` and `subject` over the namespace and the text; `UserName.page` and `talkPage` (canonical
+  `User:` and `User talk:`), and `title.user`, the `UserTarget` (`Name` or `Ip`) a page in the
+  namespaces 2 or 3 belongs to, the text before the first `/`.
+- **As strict as ids:** no `String` overload; a literal is written through its type.
+- **Order:** the response check with the shared vocabulary of kinds; the remaining id kinds
+  (`NameFilesSpec`'s `LeftOut`); users and the user sum; titles; the tagged sums of `revisiondelete`
+  and recent changes; then the link graph in `apidocs`, chaining in `mwx` and a pipeline API in the
+  library, both consumers wanted; beside them the generated response tests, a binding's draft from
+  the oracle's schema, and fixtures from the container (the response-metadata design's follow-ups).
+
+### Decided: either form passed, the right one sent
+
+A parameter takes one form (`titles`, `cmtitle` and `imageinfo` the prefixed title, `upload`'s
+`filename`, `aifrom` and `acfrom` the unprefixed name), and answers give both (`allcategories`
+names, `prop=categories` titles). A setter takes either form and sends the one its parameter
+needs, chosen when the code compiles:
+
+```scala
+trait FileForm[A]:
+  def name(a: A): FileName     // "Example.jpg"
+  def title(a: A): FileTitle   // "File:Example.jpg"
+
+given FileForm[FileName]       // title adds "File:"
+given FileForm[FileTitle]      // name drops "File:"
+
+UploadParams(fileTitle)                       // filename=Example.jpg
+CategoryMembersParams().title(categoryName)   // cmtitle=Category:Example files
+wiki.query.titles(fileName)                   // titles=File:Example.jpg
+```
+
+- A type class, not a union: an opaque type is its string at run time, so a setter taking
+  `FileName | FileTitle` could not tell the two apart. `CategoryForm` is the same for categories;
+  a page parameter takes every form through a given that turns a name into its prefixed title.
+- Exact because `FileTitle` and `CategoryTitle` hold one canonical form, the English prefix:
+  a literal gets it from its constructor, a title read from an answer has its prefix rewritten when
+  decoded (exact where the row carries `ns`; a title without one, such as a language link's, stays
+  a `PageTitle`). A conversion adds or drops a fixed prefix and depends on
+  no rule a wiki configures; every wiki takes the canonical prefixes, and `Файл:X.jpg` from a
+  Ukrainian answer equals `File("X.jpg")`, as a value and as a map key.
+- A plain `String` still does not compile: there is no given for it.
+- Costs: a title read from an answer shows `File:X`, not the wiki's `Файл:X` (a bot that writes
+  text for people formats it through `TitleCodec`); a setter of either form has a type parameter
+  (`def filename[A: FileForm](file: A)`); a varargs call takes one type, so a mixed list converts
+  each item; a `PageTitle` built from a localised literal becomes a `FileTitle` only through site
+  info.
+- Extensible: a namespace whose pages have a name form gets its title subtype and a given pair in
+  the same way. `UserTitle <: PageTitle` with `UserName` is the first candidate, kept for when a
+  use asks for it (no parameter takes only user pages today): `UserName("Example")` to
+  `User:Example` is exact, while a subpage's title (`User:Example/sandbox`) gives its owner's name,
+  so that direction is a lookup, not a reversible form, and a `UserForm` must say so.
+
+### Decided: each type names its MediaWiki counterpart
+
+MediaWiki's own words differ by layer: the API's `title` is the prefixed text, core's
+`File::getName()`, `Category::getName()` and `User::getName()` the unprefixed name (`upload`'s
+`filename`, a file answer's `name`), and the database's `page_title` the unprefixed text beside
+`page_namespace` (core's `Title::getText()`); the API's help says "title" for both forms
+(`allimages`' `aifrom`, "the image title", takes a name). The types follow the API for titles and
+core for names, and each type's scaladoc names its counterparts. The unprefixed text of a page in a
+given namespace (`apfrom`, `apprefix`, `page_title`), if it is typed later, is `TitleText`, after
+`getText()`, not `PageName`, which the wikis read both ways (`{{PAGENAME}}`).
+
 ## Known costs
 
 - Tests wrap every literal id (`Article(PageId(2), "…")`); in #58 that was about 130 places for one
