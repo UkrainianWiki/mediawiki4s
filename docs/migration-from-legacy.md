@@ -61,7 +61,9 @@ println(wiki.query.pageIds(ids).pages.all)
 
 ```scala
 println(wiki.pages.text(PageTitle("Commons:Sandbox")))
-println(wiki.pages.texts(Seq(PageTitle("Commons:Sandbox"), PageTitle("Commons:Village pump"))).all)
+println(
+  wiki.pages.texts(Seq(PageTitle("Commons:Sandbox"), PageTitle("Commons:Village pump"))).all
+)
 ```
 
 ## The whole history of a page
