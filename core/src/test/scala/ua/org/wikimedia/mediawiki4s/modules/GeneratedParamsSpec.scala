@@ -4,7 +4,16 @@ import scala.compiletime.testing.typeCheckErrors
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
-import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{
+  AbuseFilterId,
+  AbuseLogId,
+  BlockId,
+  FileArchiveId,
+  LogId,
+  PageId,
+  RecentChangeId,
+  RevisionId
+}
 import ua.org.wikimedia.mediawiki4s.modules.generated.{ModuleRegistry, ModuleRegistryExamples}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -39,6 +48,21 @@ class GeneratedParamsSpec
       Vector("leids" -> ParamValue.Multi(Vector("9")))
     generated.CategoryMembersParams().namespace(Namespace.File).toParams shouldBe
       Vector("cmnamespace" -> ParamValue.Multi(Vector("6")))
+  }
+
+  "a setter of the later id kinds" should "refuse a plain number and take the typed value" in {
+    typeCheckErrors("generated.PatrolParams().rcid(1L)") should not be empty
+    typeCheckErrors("generated.BlocksParams().ids(1L)") should not be empty
+    typeCheckErrors("generated.UndeleteParams(\"Example\").fileids(1L)") should not be empty
+    generated.PatrolParams().rcid(RecentChangeId(5)).toParams shouldBe Vector("rcid" -> Single("5"))
+    generated.BlocksParams().ids(BlockId(1), BlockId(2)).toParams shouldBe
+      Vector("bkids" -> ParamValue.Multi(Vector("1", "2")))
+    generated.UnblockParams().id(BlockId(3)).toParams shouldBe Vector("id" -> Single("3"))
+    generated.UndeleteParams("Example").fileids(FileArchiveId(4)).toParams should contain(
+      "fileids" -> ParamValue.Multi(Vector("4"))
+    )
+    typeCheckErrors("generated.TagParams().rcid(AbuseLogId(1))") should not be empty
+    typeCheckErrors("generated.BlocksParams().ids(AbuseFilterId(1))") should not be empty
   }
 
   "the core snapshot" should "be recorded with its help" in {

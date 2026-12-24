@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
-import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.id.{BlockId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.{UserBlock, UserLookup}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, required}
@@ -175,7 +175,7 @@ object Users:
   private def readBlock(obj: ujson.Obj): Option[UserBlock] =
     obj.value.get("blockexpiry").filter(_ != ujson.Null).map { expiry =>
       UserBlock(
-        obj.value.get("blockid").collect { case ujson.Num(n) => n.toLong },
+        obj.value.get("blockid").collect { case ujson.Num(n) => BlockId(n.toLong) },
         obj.value.get("blockedby").collect { case ujson.Str(by) if by.nonEmpty => by },
         obj("blockreason").str,
         Instant.parse(obj("blockedtimestamp").str),

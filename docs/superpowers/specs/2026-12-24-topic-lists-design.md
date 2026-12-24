@@ -542,7 +542,7 @@ links (what is certain) and over all but stopped ones (what is possible).
 | a follow entry: certain reach (from the root or from a main subject) rises, no undeclared pair goes above its ceiling, `right` does not fall | accept |
 | a stop or a lock: possible overlap falls, and possible reach loses less than a tenth of what overlap loses | accept |
 | either makes its own metric worse, or `score` falls with a 90% interval below 0 | reject |
-| nothing changes | leave out: a rule that does nothing is only something to maintain |
+| anything else, no change at all among it | leave out, with the numbers: what cannot be shown to help is only something to maintain |
 
 The tenth is a first value, as the ceilings are; both are looked at again after the first rulebook.
 

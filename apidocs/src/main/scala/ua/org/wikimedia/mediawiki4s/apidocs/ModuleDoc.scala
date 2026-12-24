@@ -64,7 +64,8 @@ object ParamRole:
   * (package `id`) its setter takes.
   */
 enum IdType:
-  case PageId, RevisionId, UserId, GlobalUserId, LogId
+  case PageId, RevisionId, UserId, GlobalUserId, LogId, RecentChangeId, BlockId, AbuseLogId,
+    AbuseFilterId, FileArchiveId
 
 object IdType:
 

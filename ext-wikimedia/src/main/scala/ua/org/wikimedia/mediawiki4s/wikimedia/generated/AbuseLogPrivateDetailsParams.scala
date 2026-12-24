@@ -3,6 +3,7 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia.generated
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.AbuseLogId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
 
 /** Parameters of `abuselogprivatedetails`. */
@@ -13,9 +14,9 @@ final class AbuseLogPrivateDetailsParams private (
   private def withParam(name: String, value: ParamValue): AbuseLogPrivateDetailsParams =
     new AbuseLogPrivateDetailsParams(ParamsSupport.put(underlying, name, value))
 
-  /** `logid`: integer. */
-  def logid(value: Long): AbuseLogPrivateDetailsParams =
-    withParam("logid", ParamValue.Single(value.toString))
+  /** `logid`: integer; a `AbuseLogId`. */
+  def logid(value: AbuseLogId): AbuseLogPrivateDetailsParams =
+    withParam("logid", ParamValue.Single(value.value.toString))
 
   /** `reason`: string; default empty. */
   def reason(value: String): AbuseLogPrivateDetailsParams =

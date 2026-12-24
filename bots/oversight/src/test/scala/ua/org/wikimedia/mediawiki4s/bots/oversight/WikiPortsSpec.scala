@@ -8,7 +8,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The ports over the library, each method scripted with the exact parameters it sends. Every
@@ -743,7 +743,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   "WikiSiteReader.abuseLog" should "read the ids of the account's AbuseFilter log entries" in {
     read(query(abuse*)("""{"batchcomplete":true,"query":{"abuselog":[{"id":31},{"id":32}]}}"""))(
       _.abuseLog(Vandal)
-    ) shouldBe Vector(31L, 32L)
+    ) shouldBe Vector(AbuseLogId(31), AbuseLogId(32))
   }
 
   it should "read none on a wiki without AbuseFilter" in {

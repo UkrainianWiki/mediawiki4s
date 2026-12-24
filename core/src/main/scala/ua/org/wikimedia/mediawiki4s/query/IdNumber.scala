@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.query
 
-import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.*
 
 /** The number of an id, so that [[Fields.optionalId]] can read MediaWiki's 0 for "none" as `None`
   * whatever type the id has.
@@ -21,3 +21,13 @@ object IdNumber:
   given IdNumber[GlobalUserId] = _.value
 
   given IdNumber[LogId] = _.value
+
+  given IdNumber[RecentChangeId] = _.value
+
+  given IdNumber[BlockId] = _.value
+
+  given IdNumber[AbuseLogId] = _.value
+
+  given IdNumber[AbuseFilterId] = _.value
+
+  given IdNumber[FileArchiveId] = _.value

@@ -7,6 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.BlockId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -53,11 +54,11 @@ final class BlocksParams private (private val underlying: Vector[(String, ParamV
 
   /** List of block IDs to list (optional).
     *
-    * `bkids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `bkids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a `BlockId`.
     */
   @varargs
-  def ids(values: Long*): BlocksParams =
-    withParam("bkids", ParamValue.Multi(values.map(_.toString)))
+  def ids(values: BlockId*): BlocksParams =
+    withParam("bkids", ParamValue.Multi(values.map(_.value.toString)))
 
   /** List of users to search for (optional).
     *

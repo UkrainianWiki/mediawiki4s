@@ -3,14 +3,15 @@ package ua.org.wikimedia.mediawiki4s.wikimedia
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.id.{AbuseFilterId, AbuseLogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.wikimedia.model.FilterRef
 
-import BindingSupport.{optionalText, selectedList, sized}
+import BindingSupport.{selectedList, sized}
 
 /** The parameters of `list=abuselog` (AbuseFilter), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:AbuseFilter/API
@@ -39,15 +40,35 @@ export generated.AbuseLogParams
   */
 object AbuseLog:
 
-  /** `aflprop=ids`: the entry's id, and the filter's id (a global filter's as `global-{id}`),
-    * `None` when the reader may not see the filter's details.
+  /** `aflprop=ids`: the entry's id, and its filter, local or global ([[FilterRef]]), `None` when
+    * the reader may not see the filter's details (the server's `""`). A `filter_id` sent as a
+    * number is a local filter; text in neither of `FilterRef`'s forms fails the decoding.
     */
-  val ids: Fields["id" *: "filterId" *: EmptyTuple, Long *: Option[String] *: EmptyTuple] =
-    required[Long]("id", Gate.anyOf("ids")) ++ optionalText(
-      "filterId",
-      Gate.anyOf("ids"),
-      "filter_id"
-    )
+  val ids: Fields["id" *: "filterId" *: EmptyTuple, AbuseLogId *: Option[FilterRef] *: EmptyTuple] =
+    required[AbuseLogId]("id", Gate.anyOf("ids")) ++
+      computed("filterId", Gate.anyOf("ids"))(filterOf)
+
+  private val FilterIdKey = "filter_id"
+
+  private def filterOf(entry: ujson.Obj): Option[FilterRef] =
+    entry.value.get(FilterIdKey) match
+      case None | Some(ujson.Null) | Some(ujson.Str("")) => None
+      case Some(ujson.Str(text))                         =>
+        Some(
+          FilterRef
+            .of(text)
+            .getOrElse(
+              throw IllegalArgumentException(
+                s"key $FilterIdKey is no filter: ${ApiResponse.shown(ujson.Str(text))}"
+              )
+            )
+        )
+      case Some(number: ujson.Num) =>
+        Some(FilterRef.Local(AbuseFilterId(BindingSupport.wholeNumber.read(number))))
+      case Some(other) =>
+        throw IllegalArgumentException(
+          s"key $FilterIdKey is no filter: ${ApiResponse.shown(other)}"
+        )
 
   /** `aflprop=filter`: the filter's description, as the reader may see it. */
   val filter: Fields["filter" *: EmptyTuple, String *: EmptyTuple] =
@@ -110,8 +131,8 @@ object AbuseLog:
   val default: Fields[
     ("id", "filterId", "user", "ns", "title", "action", "result", "timestamp", "hidden", "revid"),
     (
-        Long,
-        Option[String],
+        AbuseLogId,
+        Option[FilterRef],
         String,
         Namespace,
         String,

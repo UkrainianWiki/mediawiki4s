@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.model
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.id.{BlockId, UserId}
 
 /** A block as `blockinfo` reports it. `expiry` is a timestamp or `infinite`.
   *
@@ -31,7 +31,7 @@ import ua.org.wikimedia.mediawiki4s.id.UserId
   *   the same two cases under names that promise a third.
   */
 final case class UserBlock(
-    id: Option[Long],
+    id: Option[BlockId],
     by: Option[String],
     reason: String,
     timestamp: Instant,

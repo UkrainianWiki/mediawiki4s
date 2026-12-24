@@ -5,7 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, RecentChangeId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -32,10 +32,12 @@ final class TagParams private (private val underlying: Vector[(String, ParamValu
 
   /** One or more recent changes IDs from which to add or remove the tag.
     *
-    * `rcid`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `rcid`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `RecentChangeId`.
     */
   @varargs
-  def rcid(values: Long*): TagParams = withParam("rcid", ParamValue.Multi(values.map(_.toString)))
+  def rcid(values: RecentChangeId*): TagParams =
+    withParam("rcid", ParamValue.Multi(values.map(_.value.toString)))
 
   /** One or more revision IDs from which to add or remove the tag.
     *

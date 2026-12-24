@@ -8,7 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class FinderSpec extends AnyFlatSpec with Matchers:
@@ -248,7 +248,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     fake.reads("search") shouldBe 0
     fake.reads("backlinks") shouldBe 0
     f.findings shouldBe empty
-    f.abuseLog shouldBe Vector(7L)
+    f.abuseLog shouldBe Vector(AbuseLogId(7))
     f.account shouldBe None
     f.windowStart shouldBe None
   }
