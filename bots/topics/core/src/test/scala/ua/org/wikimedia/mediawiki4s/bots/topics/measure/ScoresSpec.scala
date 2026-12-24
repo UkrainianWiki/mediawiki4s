@@ -82,14 +82,22 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     ArticleSet.where(Articles)(article => numbers.contains(article.value))
 
   // No score reads what the vote says of categories.
-  private val noCategories =
-    Vector.fill(3)(Vote.CategoryCounts(IArray.empty[Byte], IArray.empty[Byte]))
+  private def topicVote(
+      voices: Int,
+      judged: ArticleSet,
+      belonging: ArticleSet,
+      wrong: ArticleSet
+  ): Vote.OfTopic =
+    val categories = Vote.CategoryCounts(IArray.empty[Byte], IArray.empty[Byte])
+    Vote.OfTopic(voices, judged, belonging, wrong, categories, Vector.empty)
 
+  // 6 neither belongs to Physics nor is clearly wrong for it.
   private val vote = Vote(
-    Vector(2, 2, 1),
-    Vector(of(0, 1, 2, 5, 6, 7), of(0, 5, 7, 8, 9, 10), of()),
-    Vector(of(0, 2, 5), of(0, 7, 8), of()),
-    noCategories
+    Vector(
+      topicVote(2, of(0, 1, 2, 5, 6, 7), of(0, 2, 5), of(1, 7)),
+      topicVote(2, of(0, 5, 7, 8, 9, 10), of(0, 7, 8), of(5)),
+      topicVote(1, of(), of(), of())
+    )
   )
 
   private val scores = Scores.of(Decider(facts, book(marks, Vector.empty)), Some(vote))
@@ -159,10 +167,11 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
 
   it should "judge no topic that nothing belongs to, and give 0 for one with nothing judged" in {
     val nothing = Vote(
-      Vector(2, 2, 2),
-      Vector(of(0), of(12), of(11)),
-      Vector(of(), of(12), of(11)),
-      noCategories
+      Vector(
+        topicVote(2, of(0), of(), of(0)),
+        topicVote(2, of(12), of(12), of()),
+        topicVote(2, of(11), of(11), of())
+      )
     )
     val found = Scores.of(Decider(facts, book(marks, Vector.empty)), Some(nothing)).perTopic
     found.map(_.voted) shouldBe

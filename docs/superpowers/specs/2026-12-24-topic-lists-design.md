@@ -541,6 +541,10 @@ worst topic named.
 **Who says what belongs: a vote.** An article counts when at least two of dewiki, ruwiki, plwiki and frwiki have
 it, and belongs when more than half of those put it under the topic, each tree cut by the walk at 0.1. One
 drifted tree is outvoted, which one reference alone could not offer.
+A reference has no voice for a topic that holds over 3 times the median share of the references' articles
+(its physics holds poets and kings); a note names it. Fewer than half of them can lose their voice so.
+An article is **clearly wrong** for a topic when two or more references with a voice have it and none
+of them has it under the topic. Where only some have it the trees differ, which is no fault.
 
 ### How an entry is judged
 

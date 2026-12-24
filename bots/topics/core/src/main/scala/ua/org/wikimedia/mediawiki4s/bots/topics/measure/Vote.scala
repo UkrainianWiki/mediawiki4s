@@ -21,41 +21,43 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   * category of it has a chance of [[Vote.Cut]] or more to climb to it ([[Climb]]); one without the
   * topic has no voice for it. Of two pages of a wiki with one item the first by page id counts.
   *
+  * A reference whose tree has drifted has no voice for a topic either: one where the topic holds
+  * more than [[Vote.Drift]] times the median share of a reference's articles, as a physics that
+  * holds poets and kings does.
+  *
   * A topic is one of those the vote was made for, by its number among them. An article is judged
   * when two references that have a voice have it, and belongs when more than half of those that
-  * have it put it under the topic.
+  * have it put it under the topic. It is clearly wrong for the topic when it is judged and none of
+  * them does: between the two, trees only differ.
   *
-  * The vote says of the wiki's categories too in how many of the references that have the topic
-  * each one is, by its item, and in how many it is under the topic, its chance being [[Vote.Cut]]
-  * or more.
-  *
-  * @param voices
-  *   for each topic, how many references have it; one with fewer than two judges nothing
+  * The vote says of the wiki's categories too in how many of the references with a voice each one
+  * is, by its item, and in how many it is under the topic, its chance being [[Vote.Cut]] or more.
   */
-final class Vote private[measure] (
-    val voices: Vector[Int],
-    judging: Vector[ArticleSet],
-    belonging: Vector[ArticleSet],
-    private[measure] val categories: Vector[Vote.CategoryCounts]
-):
+final class Vote private[measure] (private[measure] val topics: Vector[Vote.OfTopic]):
 
-  /** How many references that have `topic` have `category` too. */
+  /** For each topic, how many references have a voice; one with fewer than two judges nothing. */
+  val voices: Vector[Int] = topics.map(_.voices)
+
+  /** How many references with a voice for `topic` have `category`. */
   def categoryVoices(topic: Int, category: CategoryNode): Int =
-    categories(topic).voices(category.value)
+    topics(topic).categories.voices(category.value)
 
   /** How many of those put `category` under `topic`. */
   def categoryUnder(topic: Int, category: CategoryNode): Int =
-    categories(topic).under(category.value)
+    topics(topic).categories.under(category.value)
 
   /** The articles judged for `topic`. */
-  def judgedOf(topic: Int): ArticleSet = judging(topic)
+  def judgedOf(topic: Int): ArticleSet = topics(topic).judged
 
   /** The articles that belong to `topic`, all of them judged. */
-  def belongingOf(topic: Int): ArticleSet = belonging(topic)
+  def belongingOf(topic: Int): ArticleSet = topics(topic).belonging
 
-  def judged(topic: Int, article: ArticleNode): Boolean = judging(topic).contains(article)
+  /** The articles that are clearly wrong for `topic`, all of them judged. */
+  def wrongOf(topic: Int): ArticleSet = topics(topic).wrong
 
-  def belongs(topic: Int, article: ArticleNode): Boolean = belonging(topic).contains(article)
+  def judged(topic: Int, article: ArticleNode): Boolean = judgedOf(topic).contains(article)
+
+  def belongs(topic: Int, article: ArticleNode): Boolean = belongingOf(topic).contains(article)
 
 object Vote:
 
@@ -65,15 +67,43 @@ object Vote:
   /** The fewest references that judge: of a topic, and of an article. */
   private[measure] val Needed = 2
 
+  /** A reference has no voice for a topic that holds more than so many times the median share of
+    * the references' articles.
+    */
+  private[measure] val Drift = 3
+
+  /** What the vote says of one topic. */
+  private[measure] final case class OfTopic(
+      voices: Int,
+      judged: ArticleSet,
+      belonging: ArticleSet,
+      wrong: ArticleSet,
+      categories: CategoryCounts,
+      drifted: Vector[Drifted]
+  )
+
+  /** A reference that has a topic and no voice for it, since the topic's tree has drifted there.
+    *
+    * @param share
+    *   the share of its articles that it has under the topic
+    * @param usual
+    *   the median share of the references that have the topic
+    */
+  private[measure] final case class Drifted(wiki: String, share: Double, usual: Double)
+
   /** For one topic, two counts for each of the wiki's categories, by its number: the references
-    * that have it, and those that put it under the topic. A byte each, for there are few
-    * references.
+    * with a voice that have it, and those of them that put it under the topic. A byte each, for
+    * there are few references.
     */
   private[measure] final case class CategoryCounts(voices: IArray[Byte], under: IArray[Byte])
 
   /** What one reference says of one topic, of the wiki's articles and of its categories, the latter
     * by their numbers.
     *
+    * @param wiki
+    *   the reference
+    * @param share
+    *   the share of all its articles that it has under the topic
     * @param has
     *   the articles it has
     * @param under
@@ -84,6 +114,8 @@ object Vote:
     *   whether it puts each under the topic
     */
   private final case class Ballot(
+      wiki: String,
+      share: Double,
       has: ArticleSet,
       under: ArticleSet,
       hasCategory: IArray[Boolean],
@@ -108,28 +140,39 @@ object Vote:
     val counted = atOnce(items.indices.toVector) { topic =>
       count(main.articles, main.categories, polls.flatMap(ballots => ballots(topic)))
     }
-    val vote = Vote(
-      counted.map(_.voices),
-      counted.map(_.judged),
-      counted.map(_.belonging),
-      counted.map(_.categories)
-    )
-    (vote, notes(main, topics, vote.voices))
+    val vote = Vote(counted)
+    (vote, notes(main, topics, vote))
 
-  /** Why each topic with fewer than [[Needed]] voices is not judged. */
+  /** Which references have no voice for a topic since they have drifted, and why each topic with
+    * fewer than [[Needed]] voices is not judged.
+    */
   private[measure] def notes(
       main: CategoryGraph,
       topics: Vector[CategoryNode],
-      voices: Vector[Int]
+      vote: Vote
   ): Vector[Note] =
-    topics.zip(voices).filter((_, held) => held < Needed).map { (topic, held) =>
+    def note(topic: CategoryNode, message: String): Note =
+      Note(s"topic ${Titles.spaced(main.title(topic))}", None, message)
+    val drifted =
+      for
+        (topic, of) <- topics.zip(vote.topics)
+        reference <- of.drifted
+      yield note(
+        topic,
+        s"${reference.wiki} has no voice: the topic holds ${Shares.percent(reference.share)} of its " +
+          s"articles, over ${Drift.toString} times the median of the reference wikis, " +
+          Shares.percent(reference.usual)
+      )
+    // Fewer than half can have drifted, so a topic with too few voices is one that few have.
+    val without = topics.zip(vote.voices).filter((_, held) => held < Needed).map { (topic, held) =>
       val why =
         if main.item(topic).isEmpty then "the category has no Wikidata item"
         else
           val have = if held == 1 then "has" else "have"
           s"${held.toString} of the reference wikis $have a category of its item, and two are needed"
-      Note(s"topic ${Titles.spaced(main.title(topic))}", None, s"no vote: $why")
+      note(topic, s"no vote: $why")
     }
+    drifted ++ without
 
   /** The first article of each item, by page id. */
   private def firstByItem(main: CategoryGraph): collection.Map[Long, Int] =
@@ -175,6 +218,8 @@ object Vote:
         val chances = climb.chances(topic)
         val under = articlesUnder(reference, chances)
         Ballot(
+          reference.wiki,
+          Shares.of(under.count(identity), reference.articles),
           has,
           ArticleSet.where(articles) { article =>
             val other = there(article.value)
@@ -223,29 +268,35 @@ object Vote:
     }
     IArray.unsafeFromArray(under)
 
-  private final case class Counted(
-      voices: Int,
-      judged: ArticleSet,
-      belonging: ArticleSet,
-      categories: CategoryCounts
-  )
+  /** The references that have the topic, those with a voice first, then those that have drifted. */
+  private def voiced(ballots: Vector[Ballot]): (Vector[Ballot], Vector[Drifted]) =
+    if ballots.isEmpty then (ballots, Vector.empty)
+    else
+      val shares = ballots.map(_.share).sorted
+      val usual = Median.of(shares.size, shares(_))
+      val (drifted, steady) = ballots.partition(_.share > Drift * usual)
+      (steady, drifted.map(ballot => Drifted(ballot.wiki, ballot.share, usual)))
 
-  private def count(articles: Int, categories: Int, ballots: Vector[Ballot]): Counted =
+  private def count(articles: Int, categories: Int, all: Vector[Ballot]): OfTopic =
+    val (ballots, drifted) = voiced(all)
     val counts = CategoryCounts(
       IArray.tabulate(categories)(at => ballots.count(_.hasCategory(at)).toByte),
       IArray.tabulate(categories)(at => ballots.count(_.underCategory(at)).toByte)
     )
     if ballots.size < Needed then
       val none = ArticleSet.where(articles)(_ => false)
-      Counted(ballots.size, none, none, counts)
+      OfTopic(ballots.size, none, none, none, counts, drifted)
     else
       def having(article: ArticleNode): Int = ballots.count(_.has.contains(article))
+      def under(article: ArticleNode): Int = ballots.count(_.under.contains(article))
       val judged = ArticleSet.where(articles)(having(_) >= Needed)
       val belonging = ArticleSet.where(articles) { article =>
-        val under = ballots.count(_.under.contains(article))
-        judged.contains(article) && under > having(article) - under
+        val inside = under(article)
+        judged.contains(article) && inside > having(article) - inside
       }
-      Counted(ballots.size, judged, belonging, counts)
+      val wrong =
+        ArticleSet.where(articles)(article => judged.contains(article) && under(article) == 0)
+      OfTopic(ballots.size, judged, belonging, wrong, counts, drifted)
 
   /** `run` of every item, as many at a time as there are processors, in the items' order. */
   private def atOnce[A, B](items: Vector[A])(run: A => B): Vector[B] =

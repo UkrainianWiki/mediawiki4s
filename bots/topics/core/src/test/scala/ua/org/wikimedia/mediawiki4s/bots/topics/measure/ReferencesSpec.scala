@@ -112,6 +112,22 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     categories(again) shouldBe categories(first)
   }
 
+  it should "name the references that have no voice each time" in fixture { fx =>
+    val wikis = Wikis :+ "fr.example"
+    def items(from: Long) = (from to 110L).toVector
+    Wikis.foreach(name => fx.keep(reference(name, Day, Vector(101), items(102)), true))
+    fx.keep(reference("fr.example", Day, items(101), Vector.empty), true)
+    def notes(): Vector[String] =
+      val (vote, found) = References.vote(wiki.graph, topics, wikis, fx.kept)
+      vote.map(_.voices) shouldBe Some(Vector(3))
+      vote.map(_.wrongOf(0).contains(ArticleNode(1))) shouldBe Some(true)
+      found.map(_.text)
+    val first = notes()
+    first.map(_.contains("fr.example has no voice")) shouldBe Vector(true)
+    wikis.foreach(fx.spoil(_, Day))
+    notes() shouldBe first
+  }
+
   it should "be made again for other topics, or other runs of the references" in fixture { fx =>
     Wikis.foreach(fx.keep(_, Day))
     fx.vote(): Unit

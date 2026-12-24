@@ -89,7 +89,7 @@ object References:
         VoteFile.save(made, header, file)
         made
       }
-      (Some(vote), notes ++ Vote.notes(main, topics, vote.voices))
+      (Some(vote), notes ++ Vote.notes(main, topics, vote))
 
   private def identified(reference: ReferenceRun, kept: Kept): VoteFile.ReferenceFile =
     val file = kept.graphFile(reference.wiki, reference.run)
