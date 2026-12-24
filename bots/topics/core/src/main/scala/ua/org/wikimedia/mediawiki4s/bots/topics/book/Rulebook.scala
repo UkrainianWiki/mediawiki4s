@@ -19,8 +19,17 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
   *   the category from which every article should be reached
   * @param references
   *   the wikis whose trees vote
+  * @param split
+  *   the word that splits a category in its subcategories' titles, "за" in "X за країною", as a
+  *   title keeps it; `None` when the file names none
   */
-final case class WikiFile(wiki: String, prefix: String, root: String, references: Vector[String]):
+final case class WikiFile(
+    wiki: String,
+    prefix: String,
+    root: String,
+    references: Vector[String],
+    split: Option[String]
+):
 
   /** The category `text` names, as the graph keeps it: in NFC, a no-break space as a space, without
     * the marks of the direction of writing (U+200E, U+200F), with underscores for spaces and runs
@@ -64,7 +73,7 @@ object WikiFile:
   private val NoBreakSpace = '\u00a0'
   private val DirectionMarks = Set('\u200e', '\u200f')
 
-  private def joined(text: String): String =
+  private[book] def joined(text: String): String =
     Normalizer
       .normalize(text, Normalizer.Form.NFC)
       .filterNot(DirectionMarks.contains)
@@ -84,6 +93,7 @@ enum Entered:
   case OfTopicMark(topic: String, mark: Mark)
   case OfExcept(topic: String, except: Except)
   case OfSubject(category: String)
+  case OfMain(category: String)
   case OfForeign(pair: ForeignPair)
 
 /** Where an entry stands: its file, as a path inside the folder, and its line. */
@@ -98,7 +108,11 @@ final case class Place(file: String, line: Option[Long])
   * @param topics
   *   the files of `topics/`, by the files' names
   * @param subjects
-  *   the topics the metrics are measured on, in the order of `subjects.tsv`
+  *   the topics the metrics are measured on, the `general` and `local` lines of `subjects.tsv` in
+  *   their order
+  * @param main
+  *   the main subjects, the `main` lines of `subjects.tsv`: under one of them every article should
+  *   be. A category may be both
   * @param foreign
   *   the lines of `foreign.tsv`
   * @param local
@@ -115,6 +129,7 @@ final case class Rulebook(
     marks: Vector[Mark],
     topics: Vector[TopicFile],
     subjects: Vector[String],
+    main: Vector[String],
     foreign: Vector[ForeignPair],
     local: Set[String],
     version: String,

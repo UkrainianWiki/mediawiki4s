@@ -210,10 +210,10 @@ tables and the first of each rule file, and nothing else is done until they are 
 
 | File | Lines |
 |---|---|
-| `wiki.tsv` (needed) | `wiki`, `prefix` (of its category namespace), `root` (the category all articles should be below) and `references` (other wikis, for later checks) |
+| `wiki.tsv` (needed) | `wiki`, `prefix` (of its category namespace), `root` (the category all articles should be below), `references` (other wikis, for later checks) and, if the wiki has one, `split`: the word of a split's title, "за" in "X за країною" |
 | `rules/{name}.rq` | one rule in each file |
 | `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: for later checks. `avoid`, property, reason: no rule may use it |
-| `subjects.tsv` | `general` or `local`, category: the topics that later checks are made on |
+| `subjects.tsv` | `general` or `local`, category: the topics that later checks are made on. `main`, category: a main subject, under one of which every article should be; a category may be both |
 | `topics/{name}.tsv` | what holds for one topic only |
 | `foreign.tsv` | subject, category plainly not of it: for later checks |
 

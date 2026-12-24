@@ -37,6 +37,8 @@ final case class ResolvedTopic(
   *   the topics' files, by their topic
   * @param local
   *   the `subjects` that are `local`
+  * @param main
+  *   the main subjects
   */
 final case class ResolvedBook(
     root: Option[CategoryNode],
@@ -48,6 +50,7 @@ final case class ResolvedBook(
     topics: Map[CategoryNode, ResolvedTopic],
     subjects: Vector[CategoryNode],
     local: Set[CategoryNode],
+    main: Vector[CategoryNode],
     foreign: Vector[ResolvedPair]
 )
 
@@ -83,6 +86,7 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
     val subjects = found(book.subjects) { subject =>
       node(subject, Entered.OfSubject(subject)).map(subject -> _)
     }
+    val main = found(book.main)(subject => node(subject, Entered.OfMain(subject)))
     val foreign = found(book.foreign) { pair =>
       val key = Entered.OfForeign(pair)
       for
@@ -100,10 +104,11 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
       topics.flatMap(_.values).map(t => t.topic -> t).toMap,
       subjects.values.map((_, node) => node),
       subjects.values.collect { case (name, node) if book.local(name) => node }.toSet,
+      main.values,
       foreign.values
     )
     val notes = root.notes ++ locks.notes ++ links.notes ++ shares.notes ++ nested.notes ++
-      topics.flatMap(_.notes) ++ subjects.notes ++ foreign.notes
+      topics.flatMap(_.notes) ++ subjects.notes ++ main.notes ++ foreign.notes
     (resolved, notes.sortBy(note => (note.file, note.line.getOrElse(0L))))
 
   private def topic(file: TopicFile): Found[ResolvedTopic] =

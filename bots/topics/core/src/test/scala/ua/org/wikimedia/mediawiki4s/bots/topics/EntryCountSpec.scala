@@ -26,7 +26,7 @@ class EntryCountSpec extends AnyFlatSpec with Matchers:
       .fold(error => fail(error.message), identity)
 
   private val book = Rulebook(
-    WikiFile("en.example", "Category", "A", Vector.empty),
+    WikiFile("en.example", "Category", "A", Vector.empty, None),
     Vector(
       rule("split", "follow", "?parent rdfs:label ?p . FILTER(CONTAINS(?p, \" за \"))"),
       rule("all", "stop", ""),
@@ -37,6 +37,7 @@ class EntryCountSpec extends AnyFlatSpec with Matchers:
       Mark.Lock("D", "made up"),
       Mark.Lock("Gone", "made up")
     ),
+    Vector.empty,
     Vector.empty,
     Vector.empty,
     Vector.empty,

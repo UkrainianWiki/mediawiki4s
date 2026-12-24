@@ -82,10 +82,11 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
 
   private def book(rules: Vector[Rule], marks: Vector[Mark], topics: Vector[TopicFile]): Rulebook =
     Rulebook(
-      WikiFile("en.example", "Category", "Root", Vector.empty),
+      WikiFile("en.example", "Category", "Root", Vector.empty, None),
       rules,
       marks,
       topics,
+      Vector.empty,
       Vector.empty,
       Vector.empty,
       Set.empty,
