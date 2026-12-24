@@ -1,6 +1,6 @@
 # Topic lists from a rulebook (design, 24 December 2026)
 
-**Status:** proposed. The second of four steps towards reports on articles by topic; the first,
+**Status:** approved on 2026-12-24. The second of four steps towards reports on articles by topic; the first,
 [typed dump tables](2026-12-23-typed-dump-tables-design.md), has landed. Background:
 [the investigation of the dumps' schema](../../research/2026-12-23-dumps-schema-and-relations.md).
 
@@ -206,8 +206,8 @@ FILTER NOT EXISTS { ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213 
   item and `wdt:` to its statements, as in Wikidata. Parts of a rule can be tried in a browser. The tool still builds its
   graph from the wiki's SQL dumps, which have the runs of a period.
 - **A closed part of SPARQL 1.1**: triple patterns; paths with `/`, `|` and `*` or `+` on one property; `FILTER` with
-  comparisons, `&&`, `!`, `CONTAINS`, `STRSTARTS`, `STRENDS`, `REGEX`, `LCASE`, `SUBSTR`, `STRLEN`; `FILTER EXISTS` and
-  `NOT EXISTS`. Anything else (`OPTIONAL`, `UNION`, sub-queries, `SERVICE`, aggregates) is refused with its line. A second rule
+  comparisons, `&&`, `||`, `!`, `+`, `-`, `CONTAINS`, `STRSTARTS`, `STRENDS`, `REGEX`, `LCASE`, `SUBSTR`, `STRLEN`,
+  `REPLACE`, `STRBEFORE`, `CONCAT`; `FILTER EXISTS` and `NOT EXISTS`. Anything else (`OPTIONAL`, `UNION`, sub-queries, `SERVICE`, aggregates) is refused with its line. A second rule
   is written instead of a union.
 - A property on the `avoid` list is refused in any rule. A rule without a direction or a reason is refused.
 - A rule sees one link, not the way that led to it. The measured rule "below a category of people only people" needs the way,
@@ -227,7 +227,7 @@ An article that is both `inside` and `outside` is reported and counted as undeci
 In the repository beside the tool, so that every change has an author, a date and a reviewer:
 
 ```
-bots/topics/rules/uk/
+bots/topics/rules/uk.wikipedia/
   rules/split-follow.rq     one file per rule, named as `except` and the log name it
   rules/place-stop.rq
   marks.tsv                 locks, links, shares, nested, avoid: plain facts, one a line
@@ -304,12 +304,12 @@ Ukrainian), other wikis' view and, when its service runs, the model's chance. Th
 ## What a person does
 
 ```
-$ topics leaks --wiki uk
+$ topics leaks --wiki uk.wikipedia
  ways  undecided place                      e.g.
    28  Абстрактні поняття                   Математика > … > Структура > Ієрархія > Владні посади
     5  Час                                  Фізика > … > Розмірність > Час > Майбутнє > Планування
 
-$ topics test --wiki uk split-follow.rq
+$ topics test --wiki uk.wikipedia split-follow.rq
 decides 299,504 links, 134,016 of them undecided; contradicts no judged link; contested 4,587
 ```
 
@@ -411,8 +411,9 @@ The truthy file is enough for the rules. Three samples of 40 MB, from different 
 
 A statements file is made in one of two ways:
 
-1. **From a query service**, for the properties and values the rules name: seconds to minutes, today's
-   statements only. This is the first version.
+1. **From a query service**, whole properties at a time, today's statements only. This is the first version.
+   Wikidata's new service gave all 5,277,715 "subclass of" pairs in 17 seconds. The old one cut the same answer
+   after 67 seconds and still reported success, so every answer is checked against a separate count.
 2. **From the truthy dump**, for a whole set of properties at a known date, streamed and filtered. It is
    a pull request of its own after the first version works, in `dumps`, with `Bzip2` moved where both
    modules reach it. The site kept about six weeks of entity dumps, and the newest found at
@@ -594,8 +595,8 @@ In order, each usable alone: the graph and the facts, with `explain`; the rulebo
 suggestions.
 
 **The first rulebook** holds what the metrics keep of the 21 entries measured here (nine follow rules, seven kind
-rules, five locks). The builder runs each through `test`; the owner confirms the verdicts. The work is done when
-each of the 21 has a verdict with its numbers; no level of the metrics is promised.
+rules, five locks). Written in SPARQL two of the follow rules become two each, so there are 23. The builder runs each through
+`test`; the owner confirms the verdicts. The work is done when each has a verdict with its numbers; no level of the metrics is promised.
 
 ## Later: on the wiki
 
