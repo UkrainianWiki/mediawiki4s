@@ -31,20 +31,32 @@ final case class ActivityCount(
     notes: Vector[Note]
 ):
 
-  /** What was counted and what was typed, together. */
-  def value(metric: Metric): Long = metric match
-    case Metric.Participants     => value(Metric.Editors) + value(Metric.NonEditors)
-    case Metric.ReturningEditors => value(Metric.Editors) - value(Metric.NewEditors)
-    case _                       => counted(metric) + typed.getOrElse(metric, 0L)
+  /** What was counted and what was typed, together; `None` where it is not known: for a metric that
+    * is only ever typed and was not, and for the new and the returning editors when [[newUnknown]]
+    * of the editors may be either.
+    */
+  def value(metric: Metric): Option[Long] = metric match
+    case Metric.NewEditors | Metric.ReturningEditors if newUnknown > 0 => None
+    case Metric.Files                 => Some(files.size + typedOf(metric))
+    case Metric.PagesCreated(project) => Some(created.count(_.project == project) + typedOf(metric))
+    case Metric.PagesImproved(project) =>
+      Some(improved.count(_.project == project) + typedOf(metric))
+    case _ => people.of(metric).orElse(typed.get(metric))
 
-  private def counted(metric: Metric): Int = metric match
-    case Metric.Editors                => editors.size
-    case Metric.NewEditors             => newEditors.size
-    case Metric.NonEditors             => (signedUp -- editors).size
-    case Metric.Files                  => files.size
-    case Metric.PagesCreated(project)  => created.count(_.project == project)
-    case Metric.PagesImproved(project) => improved.count(_.project == project)
-    case _                             => 0
+  /** How many editors were typed without how many of them are new. */
+  def newUnknown: Long = if typed.contains(Metric.NewEditors) then 0 else typedOf(Metric.Editors)
+
+  /** The accounts and the typed people added, the [[newUnknown]] among the returning. */
+  def people: People = typedPeople + People.of(
+    editors.size.toLong,
+    newEditors.size.toLong,
+    (signedUp -- editors).size.toLong
+  )
+
+  def typedPeople: People =
+    People.of(typedOf(Metric.Editors), typedOf(Metric.NewEditors), typedOf(Metric.NonEditors))
+
+  private def typedOf(metric: Metric): Long = typed.getOrElse(metric, 0L)
 
 /** Counts an activity from its facts, its rules and what people decided; it reads nothing. */
 object Rules:

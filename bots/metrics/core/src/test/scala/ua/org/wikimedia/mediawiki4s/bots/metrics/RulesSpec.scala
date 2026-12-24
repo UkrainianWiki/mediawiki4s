@@ -90,7 +90,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
     counted.editors shouldBe Set("ExampleUser")
     counted.files shouldBe
       Set("File:A.jpg", "File:B.jpg", "File:C.jpg").map(FileKey(Commons, _))
-    counted.value(Metric.Files) shouldBe 3
+    counted.value(Metric.Files) shouldBe Some(3)
   }
 
   "Two files" should "be two when one title is on two wikis" in {
@@ -98,7 +98,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
     val both = twice.copy(photos = twice.photos :+ Photo(Wikipedia, file("A", "ExampleUser")))
     count(both).files shouldBe
       Set(FileKey(Commons, "File:A.jpg"), FileKey(Wikipedia, "File:A.jpg"))
-    count(both).value(Metric.Files) shouldBe 2
+    count(both).value(Metric.Files) shouldBe Some(2)
   }
 
   "An uploader of a contest" should "not be an editor by a file without a date, which still counts" in {
@@ -118,7 +118,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       )
     )
     counted.editors shouldBe Set("Example User")
-    counted.value(Metric.NonEditors) shouldBe 0
+    counted.value(Metric.NonEditors) shouldBe Some(0)
   }
 
   "A created article" should "make its creator an editor, and nobody else" in {
@@ -141,7 +141,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       )
     )
     counted.editors shouldBe Set("ExampleUser")
-    counted.value(Metric.PagesCreated("wikipedia")) shouldBe 3
+    counted.value(Metric.PagesCreated("wikipedia")) shouldBe Some(3)
   }
 
   "The rule improved" should "add up a person's edits to one article, not to several" in {
@@ -155,7 +155,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       improving(ImprovedRule.Added(100))
     )
     counted.editors shouldBe Set("ExampleUser")
-    counted.value(Metric.PagesImproved("wikipedia")) shouldBe 2
+    counted.value(Metric.PagesImproved("wikipedia")) shouldBe Some(2)
   }
 
   it should "add what was added, or all the changes" in {
@@ -513,14 +513,34 @@ class RulesSpec extends AnyFlatSpec with Matchers:
     )
     val counted = count(OneNew.copy(activity = typed, signedUp = Set("ExampleUser", "ThirdUser")))
     counted.signedUp shouldBe Set("ExampleUser", "ThirdUser")
-    counted.value(Metric.Editors) shouldBe 6
-    counted.value(Metric.NewEditors) shouldBe 2
-    counted.value(Metric.ReturningEditors) shouldBe 4
-    counted.value(Metric.NonEditors) shouldBe 36
-    counted.value(Metric.Participants) shouldBe 42
-    counted.value(Metric.Files) shouldBe 9
-    counted.value(Metric.Organisers) shouldBe 2
-    counted.value(Metric.Objects) shouldBe 0
+    counted.value(Metric.Editors) shouldBe Some(6)
+    counted.value(Metric.NewEditors) shouldBe Some(2)
+    counted.value(Metric.ReturningEditors) shouldBe Some(4)
+    counted.value(Metric.NonEditors) shouldBe Some(36)
+    counted.value(Metric.Participants) shouldBe Some(42)
+    counted.value(Metric.Files) shouldBe Some(9)
+    counted.value(Metric.Organisers) shouldBe Some(2)
+    counted.value(Metric.Objects) shouldBe None
+  }
+
+  it should "not know the new of the editors typed without them, also beside counted ones" in {
+    def typing(readings: Reading*) =
+      count(OneNew.copy(activity = Example.activity(Photos +: readings.map("" -> _)*)))
+    val counted = typing(Reading.Typed(Metric.Editors, 4), Reading.Typed(Metric.Editors, 1))
+    counted.newEditors should have size 1
+    counted.value(Metric.Editors) shouldBe Some(7)
+    counted.value(Metric.NewEditors) shouldBe None
+    counted.value(Metric.ReturningEditors) shouldBe None
+    counted.value(Metric.Participants) shouldBe Some(7)
+    counted.newUnknown shouldBe 5
+
+    val none = typing(Reading.Typed(Metric.Editors, 0))
+    none.value(Metric.NewEditors) shouldBe Some(1)
+    none.newUnknown shouldBe 0
+    val said = typing(Reading.Typed(Metric.Editors, 4), Reading.Typed(Metric.NewEditors, 0))
+    said.value(Metric.NewEditors) shouldBe Some(1)
+    said.value(Metric.ReturningEditors) shouldBe Some(5)
+    said.newUnknown shouldBe 0
   }
 
   it should "count pages for each project" in {
@@ -537,9 +557,9 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       )
     )
     counted.created should have size 2
-    counted.value(Metric.PagesCreated("wikipedia")) shouldBe 1
-    counted.value(Metric.PagesCreated("wikiquote")) shouldBe 1
-    counted.value(Metric.PagesImproved("wikipedia")) shouldBe 1
+    counted.value(Metric.PagesCreated("wikipedia")) shouldBe Some(1)
+    counted.value(Metric.PagesCreated("wikiquote")) shouldBe Some(1)
+    counted.value(Metric.PagesImproved("wikipedia")) shouldBe Some(1)
   }
 
   "A page's project" should "be the wiki's, by its own name for a wiki of all languages" in {

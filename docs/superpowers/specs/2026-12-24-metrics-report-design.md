@@ -105,7 +105,7 @@ One row per **source**; an activity with several sources has several rows with t
 | `source`, `value` | what to read, below |
 | `counts` | `created`, `improved` or `auto` for pages; the metric's id (below) for a typed number |
 | `cohort` | `yes` to follow this activity's editors for retention |
-| `within` | the activity this one is a part of (a contest's national part): shown, but not added to the sums again |
+| `within` | the activity this one is a part of (a contest's national part): shown, but not added to the sums again. When no activity that it is within is among the year's counts, it is added, and told |
 
 `name`, `programme`, `start`, `end`, `cohort` and `within` may be left empty after an activity's
 first row; two rows that disagree are an error naming both lines. A register may hold several years:
@@ -255,6 +255,9 @@ Printed in the report beside the numbers.
 Typed people are inside the first two, as in such spreadsheets, and beside the third. A target based on the affiliate's
 method is compared with that method; the exact figure is shown next to it. The report does not say
 that one replaces the other: that is the affiliate's decision with its funder.
+
+Editors typed without `new_editors` may be new or not: the activity's new and returning editors are shown
+empty, and the year keeps these editors among the returning, as the method has it, telling how many.
 
 ## The run
 

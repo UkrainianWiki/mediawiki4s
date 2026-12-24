@@ -96,7 +96,9 @@ first row.
 `auto` means: an article begun during the activity's days is created, one begun before is improved.
 A typed number may count `editors`, `new_editors`, `non_editors`, `pages_created:wikipedia`,
 `pages_improved:wikipedia` (or another project), `files`, `objects`, `organisers`, `partnerships`,
-or a measure of your own such as `course_completed`.
+or a measure of your own such as `course_completed`. When you type `editors`, type `new_editors` too,
+`0` when there were none: without it the activity's new and returning editors are not known, and their
+cells are empty.
 
 The accounts file of the marathon above:
 

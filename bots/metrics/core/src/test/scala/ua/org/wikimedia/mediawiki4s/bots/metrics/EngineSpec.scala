@@ -491,6 +491,22 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.text("notes.txt") should include("wlx rows are not counted yet")
   }
 
+  it should "leave the new and the returning empty where editors were typed without the new" in {
+    val editors = "photos\t\t\t\t\t\ttyped\t5\teditors\t\t"
+    val fixture = Fixture(Seq(Photos, editors, dated("signed", "2025-03-10", "2025-03-20")))
+    fixture.run() shouldBe Outcome.Done
+    val rows = fixture.text(Figures).linesIterator.map(_.split("\t", -1).toVector).toVector
+    def of(column: String) = rows.tail.map(_(rows.head.indexOf(column)))
+    of("editors") shouldBe Vector("6", "0")
+    of("new_editors") shouldBe Vector("", "0")
+    of("returning_editors") shouldBe Vector("", "0")
+    of("participants") shouldBe Vector("6", "1")
+    val told = "- Editors typed without new_editors, so it is not known how many of the " +
+      "activity's editors are new or returning: 5"
+    fixture.text("notes.txt").linesIterator.count(_ == told) shouldBe 1
+    fixture.text("notes.txt").split("typed without new_editors") should have size 2
+  }
+
   it should "give the year and the time zone, and say when UTC was taken" in {
     val fixture = Fixture(Seq(Photos))
     fixture.run() shouldBe Outcome.Done

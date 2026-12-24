@@ -63,8 +63,9 @@ object Report:
     CountsAsColumn
   ) ++ Decisions.ColumnNames
 
-  /** One row for each activity counted: what was counted and what was typed, together. The column
-    * `final` says whether the activity was over when it was read, and `typed` which part was typed.
+  /** One row for each activity counted: what was counted and what was typed, together, and an empty
+    * cell where a figure is not known. The column `final` says whether the activity was over when
+    * it was read, and `typed` which part was typed.
     */
   def activities(counted: Counted): String =
     val columns = Vector(
@@ -77,7 +78,9 @@ object Report:
       Column.text[ActivityCount](FinalColumn)(count =>
         if counted.notFinal.contains(count.activity.id) then InputFile.No else InputFile.Yes
       )
-    ) ++ metrics(counted.counts).map(metricColumn) :+
+    ) ++ metrics(counted.counts).map(metric =>
+      Column.optionalLong[ActivityCount](metric.id)(_.value(metric))
+    ) :+
       Column.optionalText[ActivityCount](TypedColumn)(typedPart)
     counted.mark + Tsv.text(Columns(columns*), counted.counts)
 
@@ -154,12 +157,18 @@ object Report:
       Option.when(count.decisionsIdle > 0)(
         s"- Decisions that changed nothing: ${count.decisionsIdle.toString}"
       )
+    val newUnknown = Option.when(count.newUnknown > 0)(
+      "- Editors typed without new_editors, so it is not known how many of the activity's " +
+        s"editors are new or returning: ${count.newUnknown.toString}"
+    )
     val compared = count.comparisons.map { comparison =>
       val whom = if comparison.rule == RuleName.New then "new editors" else "editors"
       s"- Compared, ${comparison.rule.id}: $whom ${comparison.byValue.toString} by " +
         s"${comparison.value}, ${comparison.byCompare.toString} by ${comparison.compare}"
     }
-    decisions ++ compared ++ count.notes.map(note => s"- ${words(note, count.activity)}")
+    decisions ++ newUnknown ++ compared ++ count.notes.map(note =>
+      s"- ${words(note, count.activity)}"
+    )
 
   /** What `note` means for the activity's figures. */
   private def words(note: Note, activity: Activity): String = note match
@@ -229,16 +238,6 @@ object Report:
     ) ++ pages ++ Vector(Metric.Files) ++
       Vector(Metric.Objects, Metric.ObjectsFirst).filter(typed.contains) ++
       Vector(Metric.Organisers, Metric.Partnerships) ++ others
-
-  /** A metric that is only ever typed has an empty cell where it is not: the bot does not know that
-    * it is 0.
-    */
-  private def metricColumn(metric: Metric): Column[ActivityCount] =
-    metric match
-      case Metric.Objects | Metric.ObjectsFirst | Metric.Organisers | Metric.Partnerships |
-          Metric.Other(_) =>
-        Column.optionalLong(metric.id)(_.typed.get(metric))
-      case _ => Column.long(metric.id)(_.value(metric))
 
   private def typedPart(count: ActivityCount): Option[String] =
     val parts = count.typed.toVector
