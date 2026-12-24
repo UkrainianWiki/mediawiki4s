@@ -43,7 +43,7 @@ summaries, so every edit with a hashtag can be found without the hashtag tool, w
 - A figure mixed of two sources without a word about it.
 - A value read from the wrong column: the files have no header.
 - A cut or damaged file read as a complete one.
-- A large download that the user did not ask for.
+- A large download that the user is not told about.
 
 ## What was measured
 
@@ -112,12 +112,17 @@ commons-compress. Direct style, as its neighbours.
 
 ## In the bot
 
-A new option, `--history`, off unless given: it may download hundreds of megabytes, and the console
-says how many before it starts.
+The files are used by default (decided, since they are faster); `--no-history` reads everything from
+the wikis, as now. Before a download the console says which file and how many megabytes. A file is
+downloaded once, so the first count with a wiki's file can be slower than asking the wiki when the
+register is small, and later ones are not.
+
+A wiki whose files are split by month (Commons, Wikidata, English Wikipedia) stays with the wiki:
+its files are of a gigabyte and more for each month.
 
 **What comes from where**
 
-| question | with `--history` |
+| question | by default |
 |---|---|
 | articles of a category or template, sign-up lists | the wiki |
 | does the article exist, is it a redirect, its title now | the wiki, 50 at a time |
@@ -143,9 +148,9 @@ says how many before it starts.
 - **As at the version.** Reverts and hidden edits after the version are not in it. The report says
   for each activity which version its edits come from. An activity counts as final only when it was
   over by the version's end, as the rule for old answers says now.
-- **Without `--history`** nothing changes. A version that cannot be had stops the run with a
-  message; the bot does not fall back to the wiki by itself, since the two ways differ in what they
-  find for a hashtag.
+- **With `--no-history`** nothing changes. By default a file that cannot be had stops the run with a
+  message that names the option; the bot does not fall back to the wiki by itself, since the two
+  ways differ in what they find for a hashtag.
 - **Privacy.** The files hold account names, as the bot's cache does, and stay in the user's cache
   folder. The report's rules are unchanged: names only in `local/`.
 
@@ -161,12 +166,13 @@ the downloaded file with the report's inputs.
 - **The whole of 2025, both ways.** Every activity's figures are set side by side; each difference
   is traced to an edit. For hashtags the file should find at least what the tool led to. The 9
   changes in size and the one start of a page that differ are explained first.
-- The time of a count with the files at hand, before and after.
+- The time of a count before and after, with the files at hand and with their download.
 
 ## Order of work
 
 1. The library module, with its specs and documentation: a pull request of its own.
-2. The bot's `--history`, and the comparison over 2025: a second one.
+2. The bot reads them, with `--no-history`, and the comparison over 2025: a second one. It lands
+   only when the comparison's differences are explained, since it changes what every run does.
 
 The moves planned after the yearly report stay: user names into the model, then keeping the wikis'
 answers. The second loses most of its urgency, since the repeated reads are what the file replaces.
@@ -178,7 +184,5 @@ exact names of methods that are not part of the bot's reading interface.
 
 ## For the owner
 
-- `--history` as an option, off by default. After the comparison over 2025 it could become the
-  default for finished months.
 - For a hashtag the files replace the tool. A campaign's numbers may then be higher than those
   published from the tool.
