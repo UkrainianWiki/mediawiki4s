@@ -1,0 +1,184 @@
+# Edit history files (design, 24 December 2026)
+
+**Status:** proposed, awaiting the owner's review.
+
+In this document **decided** marks what the owner chose; everything else is the author's proposal,
+open to correction at review.
+
+## Intent
+
+The metrics bot asks a wiki about every improved article on its own, to see who added how much
+during a campaign. A year of an affiliate's campaigns is thousands of such requests, and the wikis
+answer many of them with a request to wait. The first count of a whole year had 53 of its 59
+activities after more than half an hour, with the processor idle.
+
+Wikimedia publishes the history of every edit, without texts, as monthly files
+([listing](https://dumps.wikimedia.org/other/mediawiki_history/),
+[description](https://dumps.wikimedia.org/other/mediawiki_history/readme.html),
+[fields](https://wikitech.wikimedia.org/wiki/Data_Platform/Data_Lake/Edits/MediaWiki_history_dumps)).
+Read the edits of finished months from there (the owner's idea). The files also hold the edit
+summaries, so every edit with a hashtag can be found without the hashtag tool, which misses some.
+
+## Goals
+
+- The figures of an activity are the same from the files as from the wiki, or the difference is
+  explained.
+- A count of a year whose files are downloaded waits for the wikis only for lists, accounts and
+  photos.
+- Every edit with a hashtag in the months of the files is found.
+- The reader is a library module that other tools can use (the owner's rule that finished parts of
+  a check become library code).
+
+## Non-goals
+
+- Texts of articles, and so the rule "added a source": it reads chosen revisions from the wiki, in
+  a design of its own. This design gives it their ids.
+- Photos: Commons' files are 1.1 to 1.5 GB a month, and its categories are quick to read.
+- The full-text dumps (`pages-meta-history`: 9.7 GB for Ukrainian Wikipedia, ordered by page).
+- Following edits as they happen.
+- Counting retention: the plan's next part. It can use this module.
+
+## Anti-goals
+
+- A figure mixed of two sources without a word about it.
+- A value read from the wrong column: the files have no header.
+- A cut or damaged file read as a complete one.
+- A large download that the user did not ask for.
+
+## What was measured
+
+Files of the version `2026-11`: Ukrainian Wikipedia's 2025 (240 MB, 3,831,741 rows) and Ukrainian
+Wikiquote (13 MB, 253,386 rows), against the live wikis' answers kept by the running count.
+
+| Question | Result |
+|---|---|
+| edits the bot had read, January to November 2025 | all 5,421 are in the files |
+| marked as reverted, or as undoing another (5,612 article edits) | equal in all, by the column of tags |
+| the change in size, the same edits | equal in all but 9 |
+| the start of a page | equal for 6,523 of 6,524 |
+| registration date and bot group, 50 accounts of each wiki | equal in all 100 |
+| one pass over 240 MB, one thread | about 55 s with `bzcat` and a filter |
+| the download of 240 MB | 6 min on that day |
+
+What the files are like:
+
+- **Versions.** One a month, named by its last month, made in the first days of the next. Only the
+  last two are kept at the site.
+- **Parts.** One file a month for the largest wikis (Commons, Wikidata, English Wikipedia), one a
+  year for about forty others, one for all years for the rest. The rows of both files are in the
+  order of time (all of Wikiquote's, the first 2.6 million of Wikipedia's).
+- **Columns.** 78, tab-separated, without a header. The documentation's introduction still says 76.
+- **No checksums** were seen in the listing. Bzip2 has its own for each block and for the stream.
+- **Names and titles** are given twice, as at the time of the edit and as at the time of the
+  version.
+- **Reverts** are given twice as well: MediaWiki's tags, as the API shows them, and a computed
+  column that calls 16 more of the 5,612 edits reverted. The tags are used.
+- **Hidden parts.** A revision with a hidden name is not marked as anonymous in the files, contrary
+  to the documentation; a column lists the hidden parts and is asked first. One compared revision
+  with a hidden summary had no change in size; of the first 2.6 million rows of Wikipedia's file
+  about 2,450 revisions have none.
+
+## Approaches
+
+| | what | for | against |
+|---|---|---|---|
+| **A. a library module, and a layer of the bot (recommended)** | `dumps` gets a module `history` that reads the files; the bot answers its questions from it where it can | reusable; the bot's rules do not change; both ways can be compared | two pull requests |
+| B. in the bot alone | the reader is written inside the bot | quickest | the next tool writes it again |
+| C. a database | the files are loaded into SQLite or DuckDB and queried | any question can be asked in SQL | a native library in the jar, a second copy of the data, and a schema to keep |
+
+## The library module
+
+`mediawiki4s-dumps-history`, in `dumps/history`, package `dumps.history`, on `dumpsCore` and
+commons-compress. Direct style, as its neighbours.
+
+- **`HistoryFiles(http, store)`**: `versions` (the newest first), `parts(version, wiki)` from the
+  site's listing, never from a table of which wiki is split how, and `file(part)`, downloaded once.
+- **`HistoryStore(folder)`**: by default `$XDG_CACHE_HOME/mediawiki4s/history`. A download goes to
+  a temporary file, its length is checked against the one the site gave, and then it gets its name.
+  Nothing is deleted by itself. A folder can be read without the site.
+- **`HistoryPart.revisions(from, until)(use)`**: the edits in the order of the file, as
+  `RevisionRow`s, and how many there were. Reading stops after `until`, since the rows are in the
+  order of time; a row out of order is an error, not a missed row.
+- **`RevisionRow`**: time, summary, user, page id, title and namespace as at the version,
+  the page's first edit, revision and parent ids, size, change in size, tags, and which parts are
+  hidden. Ids are `model`'s; a user is a `UserTarget.Actor`, or hidden. A summary, a user or a
+  change in size that the file does not give is `None`.
+- Only revisions are read. Events of pages and accounts are left for whoever needs them.
+- **The layout is checked**: 78 columns in every row, the wiki's name in the first, and values that
+  read as what they should be. Anything else stops the read, naming the file, the row's number and
+  the column, never a value.
+- **Speed**: one thread first. If a year's file takes more than two minutes, the decoder of single
+  bzip2 blocks that `pageviews` has moves to `dumpsCore` and is used by both.
+
+## In the bot
+
+A new option, `--history`, off unless given: it may download hundreds of megabytes, and the console
+says how many before it starts.
+
+**What comes from where**
+
+| question | with `--history` |
+|---|---|
+| articles of a category or template, sign-up lists | the wiki |
+| does the article exist, is it a redirect, its title now | the wiki, 50 at a time |
+| who started it and when | the file for an article begun in its months, else the wiki |
+| who edited it, how much, reverted or not | **the file** |
+| edits with a hashtag, in any namespace | **the file**; the hashtag tool is not asked |
+| when an account registered, whether it is a bot | the wiki, 50 at a time |
+| photos | the wiki |
+
+- **One source for an activity's edits.** The file is used when its version covers the whole
+  activity to its last second, else the wiki for all of it. An activity of December is therefore
+  read from the wiki until the first days of January.
+- **One pass for a wiki.** The bot knows every activity's days before it starts, so a wiki's file is
+  read once, keeping in memory only the edits inside those days: all of them, since the lists of
+  articles come later. Bots' edits are kept too; the rules leave them out, as now.
+- **By page id.** The bot already has an article's id. A move after the version does not matter.
+  The reading interface's `edits` therefore takes the article's facts, not its title.
+- **A hashtag's accounts** come from the edits themselves. The accounts that signed up are found the
+  same way, so nobody is missed because a tool was down.
+- **What the file does not know**: a revision without its change in size, and an account renamed
+  since the version (the wiki does not know the name). The bot then reads that article's edits, or
+  that account's tagged edits, from the wiki. The notes say how many.
+- **As at the version.** Reverts and hidden edits after the version are not in it. The report says
+  for each activity which version its edits come from. An activity counts as final only when it was
+  over by the version's end, as the rule for old answers says now.
+- **Without `--history`** nothing changes. A version that cannot be had stops the run with a
+  message; the bot does not fall back to the wiki by itself, since the two ways differ in what they
+  find for a hashtag.
+- **Privacy.** The files hold account names, as the bot's cache does, and stay in the user's cache
+  folder. The report's rules are unchanged: names only in `local/`.
+
+A report should be made from one version. Because the site keeps only two, the README says to keep
+the downloaded file with the report's inputs.
+
+## How it is checked
+
+- Offline specs on small made-up files: every field, hidden parts, imported users, temporary
+  accounts, escaped tabs and line ends in a summary, a row short of a column, rows out of order, a
+  file cut inside a block and at the end of one, days at the edges of a time zone.
+- The specs of the bot's rules run over both sources with the same made-up edits.
+- **The whole of 2025, both ways.** Every activity's figures are set side by side; each difference
+  is traced to an edit. For hashtags the file should find at least what the tool led to. The 9
+  changes in size and the one start of a page that differ are explained first.
+- The time of a count with the files at hand, before and after.
+
+## Order of work
+
+1. The library module, with its specs and documentation: a pull request of its own.
+2. The bot's `--history`, and the comparison over 2025: a second one.
+
+The moves planned after the yearly report stay: user names into the model, then keeping the wikis'
+answers. The second loses most of its urgency, since the repeated reads are what the file replaces.
+
+## Left to the builder
+
+The parser, the arrays the edits are kept in, the wording of messages and of the notes, and the
+exact names of methods that are not part of the bot's reading interface.
+
+## For the owner
+
+- `--history` as an option, off by default. After the comparison over 2025 it could become the
+  default for finished months.
+- For a hashtag the files replace the tool. A campaign's numbers may then be higher than those
+  published from the tool.
