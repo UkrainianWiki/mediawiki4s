@@ -134,7 +134,9 @@ Third example
 - A `people-page` gives everyone whose user or talk page it links to, the jury and the organisers too. Use a
   file when it names others than the editors.
 - Such an editor cannot be left out by a row of the decisions: take the name out of the list.
-  `--not-people` leaves an account out of all activities, and bots and IP addresses are left out anyway.
+  `--not-people` leaves an account out of all activities. IP addresses are left out anyway, and so are bots
+  with a bot flag, but only where the activity has a wiki to look them up on: give the row its `wiki`, or
+  name the bot in `--not-people`.
 - Do not also type `editors` for the people you name: a typed number is added to them.
 - `notes.txt` says how many of an activity's editors were named so.
 
