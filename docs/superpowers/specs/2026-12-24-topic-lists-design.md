@@ -214,10 +214,9 @@ category says nothing about its subcategories, which are judged themselves.
 
 **Rules from Wikidata.** A topic file may name a statement, such as "sport: association football". An
 article whose item has it, or has a value that is a subclass of it, is in the topic without asking
-the judge. Rules only add articles; an accepted category still adds its own. The SQL dumps hold no
-statements, so they are asked of a Wikidata query service, once per rule, and kept as a file with
-its date. With `--folder` only a kept file is used. The service gives today's statements, never
-those of an old period, and the output says so.
+the judge. Rules only add articles; an accepted category still adds its own. Rules read a
+**statements file**: the chosen properties of all items, with the date it speaks for. See
+"Wikidata's statements".
 
 The list is a TSV with one row per article: page id, title, Wikidata item (empty without one), and
 the accepted category or the rule that brought it (of several, the one with the highest chance; a person's `yes`
@@ -296,6 +295,47 @@ between runs. The tool only ever adds
 - There is no limit on a run's age.
 - A table whose format changed fails as `DumpError` already does, before any list is written.
 
+## Wikidata's statements
+
+The wikis' SQL dumps hold no statements, but Wikidata publishes
+[dumps of its entities](https://www.wikidata.org/wiki/Wikidata:Database_download). On 24 December
+2026 [the site](https://dumps.wikimedia.org/wikidatawiki/entities/) had:
+
+| File | Size, bzip2 | Holds |
+|---|---|---|
+| **truthy, N-Triples** | 43.9 GB | the direct value of every best statement, one a line |
+| all, JSON | 104.6 GB | everything, one entity a line |
+| all, Turtle | 127.2 GB | everything |
+
+The truthy file is enough for the rules. Three samples of 40 MB, from different places of one file:
+
+- 18 properties the rules may use come to about 2% of it, so **about 1 GB is kept** for all of
+  Wikidata, and the dump itself never has to be stored.
+- One connection gave 2.4 to 2.9 MB/s, so one pass takes about 5 hours, less if the site's three
+  connections add up; unpacking is of the same order (4 to 10 MB/s in a script on 6 threads).
+- The file is one bzip2 stream of blocks that start at any bit. `pageviews`' `Bzip2` reads such blocks
+  alone and in parallel already.
+
+A statements file is made in one of two ways:
+
+1. **From a query service**, for the properties and values the rules name: seconds to minutes, today's
+   statements only. This is the first version.
+2. **From the truthy dump**, for a whole set of properties at a known date, streamed and filtered. It is
+   a pull request of its own after the first version works, in `dumps`, with `Bzip2` moved where both
+   modules reach it. The site kept about six weeks of entity dumps, and the newest found at
+   [the Internet Archive](https://archive.org/details/wikimediadownloads) was of April 2022, so a
+   person who wants Wikidata as it was makes such a file every month.
+
+With `--folder` only a statements file is used. The output names its date, and warns when it is over 45
+days from the main wiki's run.
+
+**Own reader or a tool.** [WDSub](https://github.com/weso/wdsub) (Scala, MIT) cuts subsets out of the
+JSON dump by shape expressions. Its last change is of February 2023, it builds on Scala 3.2, and it
+brings Jena, the Wikidata Toolkit, cats-effect and fs2.
+[Jena](https://github.com/apache/jena) and [RDF4J](https://github.com/eclipse-rdf4j/rdf4j) are alive and
+read N-Triples, as general RDF frameworks. The rules need only "item, property, item" from lines of
+one fixed form, so a small reader of our own is less to carry than any of them.
+
 ## Measuring quality
 
 - **A person's key, once.** For each of three Ukrainian topics about 70 categories (200 in all),
@@ -317,7 +357,7 @@ between runs. The tool only ever adds
 
 ## Where the code goes
 
-- `dumps` (published): opening a run kept in a folder; a `CategoryGraph` of one run beside
+- `dumps` (published): opening a run kept in a folder; later the reader of Wikidata's truthy dump; a `CategoryGraph` of one run beside
   `PageIndex` (categories, parents, members, items), since other tasks need it.
 - `bots/topics/core` (unpublished): the walk, candidates, the judge's port and its HTTP adapter over
   sttp, the kept answers, the topic file, the review table (over the `tables` modules), the scoring.
