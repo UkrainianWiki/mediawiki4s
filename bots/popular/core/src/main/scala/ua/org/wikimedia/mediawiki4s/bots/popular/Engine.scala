@@ -249,9 +249,11 @@ final class Engine(
       form
     )
 
-  /** Publishes what `publish` asks for, the list and then the cards (those `drawing` wrote);
-    * whether all of it went through, a dry run's showing included. An empty list is not saved, and
-    * the cards' descriptions link the list's page only when the list went through.
+  /** Publishes what `publish` asks for, the list and then the cards (those `drawing` wrote), the
+    * cards' descriptions linking the list's page when it is published; whether all of it went
+    * through, a dry run's showing included. An empty list is not saved, and in a confirmed run no
+    * card is uploaded when the list was not saved, so that no card goes up without its link (a
+    * replaced card keeps its first description page); a dry run shows both.
     */
   private def publication(
       options: Options,
@@ -270,11 +272,13 @@ final class Engine(
             false
           else publishList(port, options, page, reviewed)
         )
-        val linked = publish.listPage.filter(_ => listDone.contains(true))
         val cards = publish.cards.forall { cardPublish =>
           drawing match
+            case _ if publish.confirm && listDone.contains(false) =>
+              line("cards not published: the list was not saved")
+              false
             case Some(written: Drawing.Written) =>
-              publishCards(port, options, linked, cardPublish, reviewed, written)
+              publishCards(port, options, publish.listPage, cardPublish, reviewed, written)
             case Some(Drawing.NoArticles) => true
             case _                        =>
               line("cards not published: they were not drawn")

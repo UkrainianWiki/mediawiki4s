@@ -128,6 +128,19 @@ class SitesSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  "Sites.paced" should "log in once and write through that wiki, paced, noratelimit or not" in {
+    for user <- Vector(TestSession.user, fast) do
+      withClue(s"${user.rights.contains("noratelimit")}: ") {
+        val backend = ScriptedBackend.sync(TestSession.login(user)*)
+        val opened = Sites.paced(site, TestSession.credentials, config, backend)
+        backend.assertExhausted()
+        opened.site shouldBe site
+        opened.user shouldBe user
+        opened.writers shouldBe Vector(opened.wiki)
+        opened.wiki.config.writeInterval shouldBe config.writeInterval
+      }
+  }
+
   "Sites.anonymous" should "open a wiki that sends nothing until asked" in {
     val backend = ScriptedBackend.sync()
     Sites.anonymous(config, backend).config shouldBe config

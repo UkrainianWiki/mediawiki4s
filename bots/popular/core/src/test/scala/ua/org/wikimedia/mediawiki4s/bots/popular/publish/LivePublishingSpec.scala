@@ -10,7 +10,7 @@ import sttp.capabilities.Effect
 import sttp.client4.{Backend, GenericRequest, Response}
 import sttp.monad.MonadError
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.EditTesting
+import ua.org.wikimedia.mediawiki4s.{DecodeError, EditTesting}
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Look, Shape}
@@ -48,7 +48,7 @@ class LivePublishingSpec extends AnyFlatSpec with Matchers:
     s"$before${ListPage.Open}\n$inside${ListPage.Close}$after"
 
   private val withCreate = TestSession.user.copy(rights = TestSession.user.rights + "createpage")
-  private val withReupload = TestSession.user.copy(rights = TestSession.user.rights + "reupload")
+  private val withReupload = withCreate.copy(rights = withCreate.rights + "reupload")
 
   /** A backend over `scripted` that notes, for each request, whether a write window was open, and
     * runs the hooks given to [[whenSent]] on each request before its answer is given back.
@@ -149,7 +149,9 @@ class LivePublishingSpec extends AnyFlatSpec with Matchers:
 
   it should "check the rights before anything is counted, naming the right and the grant" in {
     val noEdit = TestSession.user.copy(rights = TestSession.user.rights - "edit")
-    val noUpload = TestSession.user.copy(rights = TestSession.user.rights - "upload")
+    val noUpload = withCreate.copy(rights = withCreate.rights - "upload")
+    // Commons checks what an upload checks on the file's title: edit, createpage for a new file,
+    // upload, and reupload over a file that is there.
     val cases = Vector(
       ("edit", "editpage", listOnly(confirm = true), TestSession.login(noEdit)),
       (
@@ -158,11 +160,18 @@ class LivePublishingSpec extends AnyFlatSpec with Matchers:
         listOnly(confirm = true),
         TestSession.login() :+ pageExists(found = false)
       ),
+      ("edit", "editpage", cardsOnly(cards, confirm = true), TestSession.login(noEdit)),
+      ("createpage", "createeditmovepage", cardsOnly(cards, confirm = true), TestSession.login()),
       ("upload", "uploadfile", cardsOnly(cards, confirm = true), TestSession.login(noUpload)),
-      ("reupload", "uploadeditmovefile", cardsOnly(replacing, confirm = true), TestSession.login())
+      (
+        "reupload",
+        "uploadeditmovefile",
+        cardsOnly(replacing, confirm = true),
+        TestSession.login(withCreate)
+      )
     )
-    for (right, grant, publish, steps) <- cases do
-      withClue(s"$right: ") {
+    for ((right, grant, publish, steps), index) <- cases.zipWithIndex do
+      withClue(s"case $index, $right: ") {
         val fx = Fixture(publish, anonymous = false, (steps ++ logout)*)
         val refused = intercept[UsageError](fx.publishing)
         refused.getMessage should (include(s"'$right'") and include(s"'$grant'"))
@@ -172,7 +181,7 @@ class LivePublishingSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "log out of the wiki when Commons' rights are lacking" in {
-    val noUpload = TestSession.user.copy(rights = TestSession.user.rights - "upload")
+    val noUpload = withCreate.copy(rights = withCreate.rights - "upload")
     val both = Publish(Some(page), Some(cards), confirm = true)
     val steps = TestSession.login() ++ Seq(pageExists(found = true)) ++
       TestSession.login(noUpload) ++ logout ++ logout
@@ -308,7 +317,7 @@ class LivePublishingSpec extends AnyFlatSpec with Matchers:
     val fx = Fixture(
       cardsOnly(cards, confirm = true),
       anonymous = false,
-      (TestSession.login() ++ Seq(
+      (TestSession.login(withCreate) ++ Seq(
         fileExists(found = false),
         TestSession.csrf(),
         upload("text" -> file.description, "comment" -> comment)(uploaded)
@@ -324,7 +333,7 @@ class LivePublishingSpec extends AnyFlatSpec with Matchers:
     val fx = Fixture(
       cardsOnly(cards, confirm = true),
       anonymous = false,
-      (TestSession.login() :+ fileExists(found = true))*
+      (TestSession.login(withCreate) :+ fileExists(found = true))*
     )
     fx.publishing.cardsExisting(Vector(file.name)) shouldBe Set(file.name)
     fx.done()
@@ -389,12 +398,81 @@ class LivePublishingSpec extends AnyFlatSpec with Matchers:
     same.done()
   }
 
+  /** An answer refusing the upload with `code`, as MediaWiki writes an error. */
+  private def refusal(code: String): Reply = Reply.json(
+    s"""{"errors":[{"code":"$code","text":"Refused.","module":"upload"}]}"""
+  )
+
+  it should "stop at a refusal of the upload, naming its code, and send nothing more" in {
+    val fx = Fixture(
+      cardsOnly(cards, confirm = true),
+      anonymous = false,
+      (TestSession.login(withCreate) ++ Seq(
+        TestSession.csrf(),
+        upload("text" -> file.description, "comment" -> comment)(refusal("verification-error"))
+      ))*
+    )
+    fx.publishing.uploadCard(file, svg, replace = false) shouldBe
+      CardUploaded.Stopped("ApiError(verification-error)")
+    fx.done()
+  }
+
+  it should "stop at a refusal of the stashed file's publication, naming its code" in {
+    val fx = Fixture(
+      cardsOnly(replacing, confirm = true),
+      anonymous = false,
+      (TestSession.login(withReupload) ++ Seq(
+        TestSession.csrf(),
+        upload("text" -> file.description, "comment" -> comment)(
+          uploadAnswer(s""""exists":"${file.name}"""", Some("1card.abc.svg"))
+        ),
+        upload("filekey" -> "1card.abc.svg", "comment" -> comment, "ignorewarnings" -> "")(
+          refusal("protectedpage")
+        )
+      ))*
+    )
+    fx.publishing.uploadCard(file, svg, replace = true) shouldBe
+      CardUploaded.Stopped("ApiError(protectedpage)")
+    fx.done()
+  }
+
+  it should "throw a failure whose outcome is not known" in {
+    val fx = Fixture(
+      cardsOnly(cards, confirm = true),
+      anonymous = false,
+      (TestSession.login(withCreate) ++ Seq(
+        TestSession.csrf(),
+        upload("text" -> file.description, "comment" -> comment)(Reply.json("not json"))
+      ))*
+    )
+    intercept[DecodeError](fx.publishing.uploadCard(file, svg, replace = false))
+    fx.done()
+  }
+
+  "the writes" should "go through one paced session where the account has noratelimit" in {
+    val fast = withCreate.copy(rights = withCreate.rights + "noratelimit")
+    val fx = Fixture(
+      cardsOnly(cards, confirm = true),
+      anonymous = false,
+      (TestSession.login(fast) ++ Seq(
+        TestSession.csrf(),
+        upload("text" -> file.description, "comment" -> comment)(uploaded),
+        // The upload's csrf token serves the logout.
+        logout.last
+      ))*
+    )
+    fx.publishing.uploadCard(file, svg, replace = false) shouldBe CardUploaded.Uploaded
+    fx.publishing.close()
+    fx.done()
+    fx.actions.count(_ == "login") shouldBe 1
+  }
+
   "a stop" should "let the write in flight finish and start no write after it" in {
     val current = marked("", "old\n", "")
     val fx = Fixture(
       Publish(Some(page), Some(cards), confirm = true),
       anonymous = false,
-      (TestSession.login() ++ Seq(pageExists(found = true)) ++ TestSession.login() ++ Seq(
+      (TestSession.login() ++ Seq(pageExists(found = true)) ++ TestSession.login(withCreate) ++ Seq(
         EditTesting.read(10, current),
         TestSession.csrf(),
         EditTesting.write(10, ListPage.replaced(current, list).toOption.get)(EditTesting.saved)

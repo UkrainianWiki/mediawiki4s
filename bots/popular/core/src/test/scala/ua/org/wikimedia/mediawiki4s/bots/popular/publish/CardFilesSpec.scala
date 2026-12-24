@@ -179,7 +179,9 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
     bare should include("|source=[https://github.com/UkrainianWiki/mediawiki4s mediawiki4s]\n")
     bare should include("{{en|1=")
     bare should (not include "{{de|" and not include "Derived from" and not include "Category:")
-    bare should endWith("{{Wikimedia trademark}}\n")
+    // Without a logo on the card there is no Wikimedia trademark to mark.
+    bare should not include "Wikimedia trademark"
+    bare should endWith("{{Cc-by-sa-4.0}}\n")
   }
 
   it should "link the list's page by the prefix Commons has for the counted project" in {

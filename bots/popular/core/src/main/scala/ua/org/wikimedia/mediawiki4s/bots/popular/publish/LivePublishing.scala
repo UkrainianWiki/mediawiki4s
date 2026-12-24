@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.cli.{StopSignal, UsageError}
 import ua.org.wikimedia.mediawiki4s.model.{EditResult, UploadResult, UploadWarning}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.session.{Credentials, UserRight}
-import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki, WikiConfig}
+import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent, Wiki, WikiConfig}
 
 /** Publishing on the counted wiki and on Wikimedia Commons, through the library's writes: the list
   * with `wiki.pages.edit` (guarded by its read) or a `createonly` edit, the cards with
@@ -82,14 +82,22 @@ final class LivePublishing private (
       val found = files.pages.exists(names.map(fileTitle))
       names.filter(name => found.getOrElse(fileTitle(name), false)).toSet
 
+  /** The card uploaded, or stopped at the wiki's warnings or its refusal (an [[ApiError]]: the
+    * file's title protected, blacklisted or filtered, the file refused by the upload's checks, a
+    * right lacking), named by its code. A failure whose outcome is not known (an `HttpError`, a
+    * `DecodeError`, `RetriesExhausted`, a lost connection) is thrown.
+    */
   def uploadCard(file: CardFile, svg: Array[Byte], replace: Boolean): CardUploaded =
     written(CardUploaded.Stopped(Stopped)) {
-      // One request whatever the size: a chunked upload's warnings would leave no file key.
-      val options = UploadOptions(chunkSize = math.max(Upload.ChunkSize, svg.length))
-      files.pages.upload(file.name, svg, file.description, comment, options) match
-        case _: UploadResult.Uploaded          => CardUploaded.Uploaded
-        case _: UploadResult.DryRun            => CardUploaded.DryRun
-        case UploadResult.Warnings(found, key) => warned(file, found, key, replace)
+      // The refusal of the first request, or of the stashed file's publication over a file there.
+      try
+        // One request whatever the size: a chunked upload's warnings would leave no file key.
+        val options = UploadOptions(chunkSize = math.max(Upload.ChunkSize, svg.length))
+        files.pages.upload(file.name, svg, file.description, comment, options) match
+          case _: UploadResult.Uploaded          => CardUploaded.Uploaded
+          case _: UploadResult.DryRun            => CardUploaded.DryRun
+          case UploadResult.Warnings(found, key) => warned(file, found, key, replace)
+      catch case e: ApiError => CardUploaded.Stopped(SafeError.describe(e))
     }
 
   /** What the wiki's `warnings` on the first request leave: the file unchanged when it holds these
@@ -220,21 +228,26 @@ object LivePublishing:
         )
       case Some(login) =>
         val sessions = ArrayBuffer.empty[Wiki[Identity]]
-        // One writer: the wiki itself, or the one more session Sites.open opens for noratelimit.
+        // One session a wiki, paced by its write interval: a few writes gain nothing from speed.
         def logIn(site: Site, config: WikiConfig): OpenSite =
-          val open = Sites.open(site, login, config, backend, 1)
-          sessions ++= (open.wiki +: open.writers).distinct
+          val open = Sites.paced(site, login, config, backend)
+          sessions += open.wiki
           open
         try
           val onWiki = publish.listPage.map { page =>
             val open = logIn(wikis.wiki, wikiConfig)
             checked(open, ToEdit)
-            if !writer(open).pages.exists(Seq(page)).getOrElse(page, false) then
+            if !open.wiki.pages.exists(Seq(page)).getOrElse(page, false) then
               checked(open, ToCreate)
             open
           }
+          // What an upload checks on the file's title (UploadBase::authorizeUpload): edit, which
+          // on a page not there is create (createpage), then upload, then reupload over a file
+          // that is there. A card's file may be new under --replace-cards too.
           val onCommons = publish.cards.map { cards =>
             val open = logIn(wikis.commons, commonsConfig)
+            checked(open, ToEdit)
+            checked(open, ToCreate)
             checked(open, ToUpload)
             if cards.replace then checked(open, ToReupload)
             open
@@ -242,8 +255,8 @@ object LivePublishing:
           LivePublishing(
             publish.confirm,
             comment,
-            onWiki.map(writer),
-            onCommons.map(writer),
+            onWiki.map(_.wiki),
+            onCommons.map(_.wiki),
             onWiki.orElse(onCommons).map(_.user.name),
             sessions.toVector,
             stop
@@ -252,8 +265,6 @@ object LivePublishing:
           case NonFatal(e) =>
             sessions.reverseIterator.foreach(Sites.logOut)
             throw e
-
-  private def writer(open: OpenSite): Wiki[Identity] = open.writers.headOption.getOrElse(open.wiki)
 
   private def refuseAnonymousConfirm(publish: Publish, credentials: Option[Credentials]): Unit =
     if publish.confirm && credentials.isEmpty then

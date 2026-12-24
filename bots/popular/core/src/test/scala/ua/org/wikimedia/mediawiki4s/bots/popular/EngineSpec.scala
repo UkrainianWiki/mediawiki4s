@@ -306,7 +306,7 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  it should "link the list's page from the description only when the list is published" in {
+  it should "link the list's page from the descriptions" in {
     val port = FakePublishing()
     val fx = Fixture(FakeSources(names), Some(port))
     val options = publishing(fx, list = true, Some(cardPublish))
@@ -320,7 +320,7 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  it should "leave the list's link out of the descriptions when the list is refused" in {
+  it should "upload no card when the list is refused, told, and show both in a dry run" in {
     val refused = ListSaved.Refused("the page must hold the markers")
     val port = new FakePublishing(
       Some(FakePublishing.Account),
@@ -331,12 +331,23 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     val fx = Fixture(FakeSources(names), Some(port))
     val options = publishing(fx, list = true, Some(cardPublish))
     fx.run(options, Right(Vector.empty)) shouldBe Outcome.Incomplete
-    val described = uploads(port).map(_.file.description)
+    port.calls should matchPattern { case Vector(_: Call.SaveList) => }
+    fx.texts.last shouldBe "cards not published: the list was not saved"
+    // A dry run shows the cards as a confirmed run would upload them once the list is saved.
+    val dry = cardNames(options).map(_ -> CardUploaded.DryRun).toMap
+    val dryPort =
+      new FakePublishing(Some(FakePublishing.Account), Map(page -> refused), Set.empty, dry)
+    val shown = Fixture(FakeSources(names), Some(dryPort))
+    val confirmed = publishing(shown, list = true, Some(cardPublish))
+    val dryRun = confirmed.copy(publish = confirmed.publish.map(_.copy(confirm = false)))
+    shown.run(dryRun, Right(Vector.empty)) shouldBe Outcome.Incomplete
+    shown.texts should not contain "cards not published: the list was not saved"
+    val described = uploads(dryPort).map(_.file.description)
     described.size shouldBe 4
-    described.foreach(_ shouldBe description(options, None))
+    described.foreach(_ shouldBe description(dryRun, Some(page)))
   }
 
-  it should "save no empty list, told, and give no link to it" in {
+  it should "save no empty list, told, and so publish no card" in {
     val port = FakePublishing()
     val fx = Fixture(FakeSources(names), Some(port))
     val options =
@@ -344,6 +355,7 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     fx.run(options, Right(Vector.empty)) shouldBe Outcome.Incomplete
     port.calls shouldBe empty
     fx.texts should contain(s"$page not saved: the list has no articles")
+    fx.texts.last shouldBe "cards not published: the list was not saved"
   }
 
   it should "refuse a file that exists without --replace-cards, and upload none" in {
@@ -384,7 +396,8 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     shown.texts should contain(s"file ${files(1)}: would replace the file there; $kept")
     shown.texts should not contain s"file ${files(1)}:"
     shown.texts.count(_ == s"file ${files(0)}:") shouldBe 1
-    // Every card has the same description: it is told for the three new cards, not the replaced.
+    // Every card's description has the same first line: it is told for the three new cards, not
+    // the replaced one.
     val described = uploads(dryPort).head.file.description.linesIterator.next()
     shown.texts.count(_ == described) shouldBe files.size - 1
   }

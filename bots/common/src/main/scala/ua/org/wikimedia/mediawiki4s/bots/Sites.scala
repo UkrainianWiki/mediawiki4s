@@ -87,6 +87,17 @@ object Sites:
           (opened.result().reverse :+ wiki).foreach(logOut)
           throw e
 
+  /** Logs in on `config` and reads the user's rights; the logged-in wiki is the only writer, paced
+    * by the configuration's `writeInterval` whatever the user's rights (`noratelimit` opens no more
+    * sessions), for a bot whose few writes gain nothing from speed. A login that fails fails the
+    * call.
+    */
+  def paced(site: Site, credentials: Credentials, config: WikiConfig, backend: Backend[Identity])(
+      using ApiRuntime[Identity]
+  ): OpenSite =
+    val wiki = Wiki(config, backend)
+    OpenSite(site, wiki, wiki.session.login(credentials), Vector(wiki))
+
   /** A wiki on `config` that reads as the account of `credentials` when they are given, so it asks
     * as much in one request as that account may, else anonymously, sending nothing until asked. A
     * login that fails fails the call.

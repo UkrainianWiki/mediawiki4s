@@ -183,8 +183,8 @@ object CardFiles:
     InterwikiPrefixes.get(project).map(prefix => s"[[:$prefix$language:$page]]")
 
   /** The wikitext of a card's description page: the information (described in English, and in the
-    * wiki's language where the bot has the text), the licences, the logos it is derived from and
-    * the categories.
+    * wiki's language where the bot has the text), the licence, the Wikimedia trademark and the
+    * logos it is derived from (both only when the card holds a logo) and the categories.
     */
   def description(in: CardDescription): String =
     val language = in.wiki.takeWhile(_ != '.')
@@ -199,6 +199,8 @@ object CardFiles:
     val source = (Project +: in.listPage.flatMap(interwiki(in.wiki, _)).toVector).mkString(", ")
     val licence = licenceTemplate(in.licence)
     val derived = Option.when(in.logos.nonEmpty)(in.logos.mkString("{{Derived from|", "|", "}}"))
+    // The logos are what carries Wikimedia's marks: without one the card has none to mark.
+    val trademark = Option.when(in.logos.nonEmpty)(Trademark)
     val information = Vector(
       "=={{int:filedesc}}==",
       "{{Information",
@@ -209,8 +211,7 @@ object CardFiles:
       "}}",
       "",
       "=={{int:license-header}}==",
-      s"{{$licence}}",
-      Trademark
-    )
+      s"{{$licence}}"
+    ) ++ trademark
     val categories = in.categories.map(category => s"[[Category:$category]]")
     (information ++ derived ++ categories).map(_ + "\n").mkString
