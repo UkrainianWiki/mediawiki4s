@@ -201,8 +201,7 @@ object CommandLine:
     ).tupled.mapValidated {
       case (true, prefix, licence, categories, replace) =>
         val template = licence.getOrElse(CardPublish.DefaultLicence)
-        val named = categories.toVector.map(CardPublish.category)
-        Some(CardPublish(prefix, template, named, replace)).validNel
+        Some(CardPublish(prefix, template, categories.toVector, replace)).validNel
       case (false, None, None, Nil, false) => None.validNel
       case _                               =>
         ("--card-prefix, --card-licence, --card-category and --replace-cards need " +

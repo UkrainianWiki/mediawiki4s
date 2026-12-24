@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.time.{LocalDate, ZoneOffset}
+import java.time.LocalDate
 
 import scala.collection.mutable.ArrayBuffer
 
@@ -31,6 +31,9 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     PageId(3) -> DisplayName("Third", None)
   )
 
+  /** The day the fixtures' runs date their cards' descriptions with. */
+  private val publishedOn = LocalDate.of(2026, 3, 1)
+
   /** A run in a temporary folder: the list, the review table and the cards all written there. */
   private final class Fixture(sources: Sources, publishing: Option[Publishing] = None):
     val folder: Path = Files.createTempDirectory("engine")
@@ -39,7 +42,7 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     val cards: Path = folder.resolve("cards")
     val events: ArrayBuffer[Event] = ArrayBuffer.empty
     val printed: ArrayBuffer[String] = ArrayBuffer.empty
-    val engine: Engine = Engine(sources, events += _, publishing)
+    val engine: Engine = Engine(sources, events += _, publishing, () => publishedOn)
 
     val options: Options = Options(
       "xx.wiki",
@@ -219,29 +222,21 @@ class EngineSpec extends AnyFlatSpec with Matchers:
       shape <- Shape.values.toVector
     yield CardFiles.name(prefix, look, shape, options.from, options.to)
 
-  /** The description pages a card of `options`' run may have, made on either day of `days`. */
-  private def descriptions(
-      options: Options,
-      listPage: Option[String],
-      days: Vector[LocalDate]
-  ): Vector[String] =
-    days.distinct.map(today =>
-      CardFiles.description(
-        CardDescription(
-          options.wiki,
-          options.from,
-          options.to,
-          today,
-          FakePublishing.Account,
-          listPage,
-          cardPublish.licence,
-          cardPublish.categories,
-          Vector.empty
-        )
+  /** The description page of every card of `options`' run, made on [[publishedOn]]. */
+  private def description(options: Options, listPage: Option[String]): String =
+    CardFiles.description(
+      CardDescription(
+        options.wiki,
+        options.from,
+        options.to,
+        publishedOn,
+        FakePublishing.Account,
+        listPage,
+        cardPublish.licence,
+        cardPublish.categories,
+        Vector.empty
       )
     )
-
-  private def utcToday(): LocalDate = LocalDate.now(ZoneOffset.UTC)
 
   private def uploads(port: FakePublishing): Vector[Call.Upload] =
     port.calls.collect { case upload: Call.Upload => upload }
@@ -293,9 +288,7 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     val port = FakePublishing()
     val fx = Fixture(FakeSources(names), Some(port))
     val options = publishing(fx, list = false, Some(cardPublish))
-    val before = utcToday()
     fx.run(options, Right(Vector.empty)) shouldBe Outcome.Done
-    val after = utcToday()
     val files = cardNames(options)
     port.calls.head shouldBe Call.Existing(files)
     uploads(port).map(_.file.name) shouldBe files
@@ -304,7 +297,7 @@ class EngineSpec extends AnyFlatSpec with Matchers:
       withClue(s"${upload.file.name}: ") {
         upload.replace shouldBe false
         upload.svg should (include("<path") and not include "<text")
-        descriptions(options, None, Vector(before, after)) should contain(upload.file.description)
+        upload.file.description shouldBe description(options, None)
       }
     files.foreach(name => fx.texts should contain(s"uploaded $name"))
     // The folder's cards keep their text as text.
@@ -317,16 +310,40 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     val port = FakePublishing()
     val fx = Fixture(FakeSources(names), Some(port))
     val options = publishing(fx, list = true, Some(cardPublish))
-    val before = utcToday()
     fx.run(options, Right(Vector.empty)) shouldBe Outcome.Done
-    val after = utcToday()
     port.calls.head shouldBe a[Call.SaveList]
     val described = uploads(port).map(_.file.description)
     described.size shouldBe 4
     described.foreach { text =>
-      descriptions(options, Some(page), Vector(before, after)) should contain(text)
+      text shouldBe description(options, Some(page))
       text should (include(s"[[:xx:$page]]") and include(s"[[User:${FakePublishing.Account}|"))
     }
+  }
+
+  it should "leave the list's link out of the descriptions when the list is refused" in {
+    val refused = ListSaved.Refused("the page must hold the markers")
+    val port = new FakePublishing(
+      Some(FakePublishing.Account),
+      Map(page -> refused),
+      Set.empty,
+      Map.empty
+    )
+    val fx = Fixture(FakeSources(names), Some(port))
+    val options = publishing(fx, list = true, Some(cardPublish))
+    fx.run(options, Right(Vector.empty)) shouldBe Outcome.Incomplete
+    val described = uploads(port).map(_.file.description)
+    described.size shouldBe 4
+    described.foreach(_ shouldBe description(options, None))
+  }
+
+  it should "save no empty list, told, and give no link to it" in {
+    val port = FakePublishing()
+    val fx = Fixture(FakeSources(names), Some(port))
+    val options =
+      publishing(fx, list = true, Some(cardPublish)).copy(selection = Selection.AtLeast(1000000))
+    fx.run(options, Right(Vector.empty)) shouldBe Outcome.Incomplete
+    port.calls shouldBe empty
+    fx.texts should contain(s"$page not saved: the list has no articles")
   }
 
   it should "refuse a file that exists without --replace-cards, and upload none" in {
@@ -340,7 +357,7 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     run.texts.last shouldBe s"${files(1)} exists on Commons: give --replace-cards"
     val replacing = new FakePublishing(Some("ExampleBot"), Map.empty, Set(files(1)), Map.empty)
     val again = Fixture(FakeSources(names), Some(replacing))
-    val replace = cardPublish.copy(replace = true)
+    val replace = CardPublish(None, "Cc-zero", Vector("Example cards"), replace = true)
     again.run(publishing(again, list = false, Some(replace)), Right(Vector.empty)) shouldBe
       Outcome.Done
     uploads(replacing).map(upload => (upload.file.name, upload.replace)) shouldBe

@@ -59,9 +59,18 @@ enum Outcome:
   * cards, then publish the list and the cards through `publishing` as the options ask, telling each
   * step through `tell`. A failure the run cannot go past (a dump, a file, the login, a write whose
   * outcome is not known) is thrown; a failure of the names, the cards or a publication leaves the
-  * list written.
+  * list written. `today` gives the current day in UTC, which a card's description is dated with.
   */
-final class Engine(sources: Sources, tell: Event => Unit, publishing: Option[Publishing]):
+final class Engine(
+    sources: Sources,
+    tell: Event => Unit,
+    publishing: Option[Publishing],
+    today: () => LocalDate
+):
+
+  /** An engine that publishes through `publishing`, dating the cards by the clock. */
+  def this(sources: Sources, tell: Event => Unit, publishing: Option[Publishing]) =
+    this(sources, tell, publishing, () => LocalDate.now(ZoneOffset.UTC))
 
   /** An engine that cannot publish. */
   def this(sources: Sources, tell: Event => Unit) = this(sources, tell, None)
@@ -117,10 +126,10 @@ final class Engine(sources: Sources, tell: Event => Unit, publishing: Option[Pub
     )
     Render.notes(report, reviewed, options.selection, options.flag).foreach(line)
     val assets = () => cardAssets(options.cache)
-    val drawn = options.cards.map(cards => cardsWritten(options, cards, reviewed, found, assets))
-    val published = options.publish.forall(publication(options, _, reviewed, drawn))
+    val drawing = options.cards.map(cards => cardsWritten(options, cards, reviewed, found, assets))
+    val published = options.publish.forall(publication(options, _, reviewed, drawing))
     // A failed lookup leaves the table without suggestions and the cards unwritten: not done.
-    val done = found.isDefined && !drawn.contains(Drawing.Failed) && published
+    val done = found.isDefined && !drawing.contains(Drawing.Failed) && published
     if done then Outcome.Done else Outcome.Incomplete
 
   /** Draws the cards of `reviewed`'s list with the suggested `names` and the fonts and logos
@@ -241,7 +250,8 @@ final class Engine(sources: Sources, tell: Event => Unit, publishing: Option[Pub
     )
 
   /** Publishes what `publish` asks for, the list and then the cards (those `drawing` wrote);
-    * whether all of it went through, a dry run's showing included.
+    * whether all of it went through, a dry run's showing included. An empty list is not saved, and
+    * the cards' descriptions link the list's page only when the list went through.
     */
   private def publication(
       options: Options,
@@ -254,17 +264,23 @@ final class Engine(sources: Sources, tell: Event => Unit, publishing: Option[Pub
         line("nothing published: this run cannot publish")
         false
       case Some(port) =>
-        val list = publish.listPage.forall(publishList(port, options, _, reviewed))
+        val listDone = publish.listPage.map(page =>
+          if reviewed.list.isEmpty then
+            line(s"$page not saved: the list has no articles")
+            false
+          else publishList(port, options, page, reviewed)
+        )
+        val linked = publish.listPage.filter(_ => listDone.contains(true))
         val cards = publish.cards.forall { cardPublish =>
           drawing match
-            case Some(drawn: Drawing.Written) =>
-              publishCards(port, options, publish, cardPublish, reviewed, drawn)
+            case Some(written: Drawing.Written) =>
+              publishCards(port, options, linked, cardPublish, reviewed, written)
             case Some(Drawing.NoArticles) => true
             case _                        =>
               line("cards not published: they were not drawn")
               false
         }
-        list && cards
+        listDone.forall(identity) && cards
 
   /** Saves the list as a wikitable on `page`, telling what became of it; whether it went through.
     */
@@ -291,13 +307,14 @@ final class Engine(sources: Sources, tell: Event => Unit, publishing: Option[Pub
         false
 
   /** Uploads the cards `written` drew, drawn again with their texts as outlines, each with its
-    * description page: none when a text needs shaping the outlines lack or a file exists that is
-    * not to be replaced, and none after one the wiki stops; whether all went through.
+    * description page (dated with the day read once, linking `listPage` when given): none when a
+    * text needs shaping the outlines lack or a file exists that is not to be replaced, and none
+    * after one the wiki stops; whether all went through.
     */
   private def publishCards(
       port: Publishing,
       options: Options,
-      publish: Publish,
+      listPage: Option[String],
       cardPublish: CardPublish,
       reviewed: Reviewed,
       written: Drawing.Written
@@ -313,7 +330,10 @@ final class Engine(sources: Sources, tell: Event => Unit, publishing: Option[Pub
         line(s"cards not published: $why")
         false
       case Right(rendered) =>
-        val uploads = rendered.svgs.map(cardUpload(port, options, publish, cardPublish, assets, _))
+        val day = today()
+        val uploads = rendered.svgs.map(
+          cardUpload(port, options, day, listPage, cardPublish, assets, _)
+        )
         val unshaped = uploads.iterator
           .flatMap(upload =>
             glyphs
@@ -336,11 +356,12 @@ final class Engine(sources: Sources, tell: Event => Unit, publishing: Option[Pub
             refused.foreach(name => line(s"$name exists on Commons: give --replace-cards"))
             refused.isEmpty && uploads.forall(uploaded(port, _, cardPublish.replace))
 
-  /** A drawn card as the file to upload, with its name and description page. */
+  /** A drawn card as the file to upload, with its name and description page made on `day`. */
   private def cardUpload(
       port: Publishing,
       options: Options,
-      publish: Publish,
+      day: LocalDate,
+      listPage: Option[String],
       cardPublish: CardPublish,
       assets: CardAssets,
       svg: RenderedSvg
@@ -351,9 +372,9 @@ final class Engine(sources: Sources, tell: Event => Unit, publishing: Option[Pub
       options.wiki,
       options.from,
       options.to,
-      LocalDate.now(ZoneOffset.UTC),
+      day,
       port.account.getOrElse(Engine.UnknownAuthor),
-      publish.listPage,
+      listPage,
       cardPublish.licence,
       cardPublish.categories,
       svg.look.logoFiles.filter(assets.logos.contains)

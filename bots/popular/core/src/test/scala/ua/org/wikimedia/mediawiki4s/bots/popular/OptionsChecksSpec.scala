@@ -38,6 +38,10 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
   private val cardPublish =
     CardPublish(None, CardPublish.DefaultLicence, Vector.empty, replace = false)
 
+  /** [[cardPublish]] with the files named after `prefix`. */
+  private def prefixed(prefix: String): CardPublish =
+    CardPublish(Some(prefix), CardPublish.DefaultLicence, Vector.empty, replace = false)
+
   private def publishing(listPage: Option[String], cards: Option[CardPublish] = None): Options =
     valid.copy(publish = Some(Publish(listPage, cards, confirm = false)))
 
@@ -154,7 +158,7 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
   it should "find none in a publication with a page's title and a file prefix" in {
     problems(publishing(Some("Project:Popular (2025)/list"))) shouldBe Vector.empty
     problems(publishing(None, Some(cardPublish))) shouldBe Vector.empty
-    problems(publishing(None, Some(cardPublish.copy(prefix = Some("Example cards"))))) shouldBe
+    problems(publishing(None, Some(prefixed("Example cards")))) shouldBe
       Vector.empty
   }
 
@@ -188,7 +192,7 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
   }
 
   private def cards(licence: String, categories: String*): Options =
-    publishing(None, Some(cardPublish.copy(licence = licence, categories = categories.toVector)))
+    publishing(None, Some(CardPublish(None, licence, categories.toVector, replace = false)))
 
   it should "take a licence by its name or as a template, and categories by their names" in {
     problems(cards("Cc-zero", "Example cards", "Example statistics")) shouldBe Vector.empty
@@ -223,8 +227,24 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
       }
   }
 
+  it should "keep a category by its name, and refuse one with a leading colon" in {
+    CardPublish(
+      None,
+      "Cc-zero",
+      Vector(" Category:Example cards "),
+      replace = false
+    ).categories shouldBe
+      Vector("Example cards")
+    for colon <- Vector(":Example", "Category::Example") do
+      withClue(s"$colon: ") {
+        problems(cards("Cc-zero", colon)) shouldBe one(Field.CardCategory)(
+          "CardCategory is a category's name, without a leading ':'"
+        )
+      }
+  }
+
   it should "refuse a card prefix that cannot name files, with the reason" in {
-    problems(publishing(None, Some(cardPublish.copy(prefix = Some("a/b"))))) shouldBe
+    problems(publishing(None, Some(prefixed("a/b")))) shouldBe
       one(Field.CardPrefix)("CardPrefix: a file name cannot have the character '/'")
   }
 
@@ -236,8 +256,8 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
     problems(long) shouldBe one(Field.PublishCards, Field.CardPrefix)(
       s"PublishCards names the files after the wiki: $reason; give CardPrefix"
     )
-    val prefixed = cardPublish.copy(prefix = Some("Short"))
-    problems(long.copy(publish = Some(Publish(None, Some(prefixed), confirm = false)))) shouldBe
+    val short = prefixed("Short")
+    problems(long.copy(publish = Some(Publish(None, Some(short), confirm = false)))) shouldBe
       Vector.empty
   }
 

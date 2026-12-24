@@ -12,9 +12,11 @@ import scala.collection.mutable
   */
 object OutlineCheck:
 
-  /** The scripts the JDK lays out through its shaper, whose glyphs change shape or place with their
-    * neighbours (`FontUtilities.isComplexCharCode`), Hebrew and Arabic among them though their
-    * right-to-left characters are refused first.
+  /** The scripts that need shaping, whose glyphs change shape or place with their neighbours: not
+    * the JDK's own set (`FontUtilities.isComplexCharCode`, which leaves out Syriac, Thaana and Lao
+    * and takes in Hangul Jamo), but the scripts known to need it. Hebrew and Arabic are among them,
+    * though their right-to-left characters are refused first; Hangul Jamo, which no pinned font
+    * has, is refused as a character the font lacks.
     */
   val ComplexScripts: Set[UnicodeScript] = Set(
     UnicodeScript.HEBREW,
@@ -41,6 +43,11 @@ object OutlineCheck:
   private val RightToLeft: Set[Byte] =
     Set(Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC)
 
+  /** The bidi embedding, override and isolate marks (LRE, RLE, PDF, LRO, RLO; LRI, RLI, FSI, PDI):
+    * the measurer draws them with nothing, but a viewer reorders the text around them.
+    */
+  val BidiControls: Vector[Range] = Vector(0x202a to 0x202e, 0x2066 to 0x2069)
+
   private val Marks: Set[Int] = Set(
     Character.NON_SPACING_MARK.toInt,
     Character.COMBINING_SPACING_MARK.toInt,
@@ -48,9 +55,10 @@ object OutlineCheck:
   )
 
   /** Why `text`, drawn in `face` as the outlines of `glyphs`, would come out wrong, naming the
-    * first character and the text: a right-to-left character (bidi class R or AL), a character of
-    * one of [[ComplexScripts]], a combining mark (but an ignorable, drawn with nothing by the
-    * measurer too), or a character the face's font lacks; `None` when it would come out right.
+    * first character and the text: a right-to-left character (bidi class R or AL), a bidi
+    * embedding, override or isolate mark ([[BidiControls]]), a character of one of
+    * [[ComplexScripts]], a combining mark (but an ignorable, drawn with nothing by the measurer
+    * too), or a character the face's font lacks; `None` when it would come out right.
     */
   def problem(text: String, face: Face, glyphs: FontGlyphs): Option[String] =
     val codePoints = text.codePoints.toArray.toVector
@@ -58,6 +66,11 @@ object OutlineCheck:
     codePoints
       .find(codePoint => RightToLeft.contains(Character.getDirectionality(codePoint)))
       .map(found("a right-to-left character", _))
+      .orElse(
+        codePoints
+          .find(codePoint => BidiControls.exists(_.contains(codePoint)))
+          .map(found("a bidi embedding, override or isolate mark", _))
+      )
       .orElse(
         codePoints
           .find(codePoint => ComplexScripts.contains(UnicodeScript.of(codePoint)))

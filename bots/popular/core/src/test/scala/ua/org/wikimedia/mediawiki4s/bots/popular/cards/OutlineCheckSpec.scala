@@ -26,7 +26,16 @@ class OutlineCheckSpec extends AnyFlatSpec with Matchers:
     problem("a\u200fb") shouldBe Some("a right-to-left character, U+200F, in 'a\u200fb'")
   }
 
-  it should "refuse a script the JDK lays out as complex, naming it" in {
+  it should "refuse a bidi embedding, override or isolate mark, naming it" in {
+    for mark <- Vector(0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069) do
+      val text = s"a${Character.toString(mark)}b"
+      withClue(f"U+$mark%04X: ") {
+        problem(text) shouldBe
+          Some(f"a bidi embedding, override or isolate mark, U+$mark%04X, in '$text'")
+      }
+  }
+
+  it should "refuse a script that needs shaping, naming it" in {
     val devanagari = "\u0928\u092e\u0938\u094d\u0924\u0947"
     problem(devanagari) shouldBe
       Some(s"a character of the Devanagari script, U+0928, in '$devanagari'")

@@ -35,7 +35,8 @@ final case class CardOptions(folder: Path, barWidth: Option[Int], rows: Int)
   */
 final case class Publish(listPage: Option[String], cards: Option[CardPublish], confirm: Boolean)
 
-/** How the cards are uploaded to Wikimedia Commons.
+/** How the cards are uploaded to Wikimedia Commons, made only by [[CardPublish.apply]], which every
+  * front end goes through, so a category is always kept by its name alone.
   *
   * @param prefix
   *   what the files' names start with; [[CardFiles.defaultPrefix]] when `None`
@@ -43,11 +44,11 @@ final case class Publish(listPage: Option[String], cards: Option[CardPublish], c
   *   the licence's template on Commons, by its name or as `{{name}}`
   * @param categories
   *   the categories on Commons the files are put in, by their names without `Category:`
-  *   ([[CardPublish.category]] takes it off a name given with it)
+  *   ([[CardPublish.category]] has taken it off a name given with it)
   * @param replace
   *   whether a file that is there already is uploaded over
   */
-final case class CardPublish(
+final case class CardPublish private (
     prefix: Option[String],
     licence: String,
     categories: Vector[String],
@@ -57,6 +58,15 @@ final case class CardPublish(
 object CardPublish:
   /** The licence of the cards unless another is asked for. */
   val DefaultLicence: String = "Cc-by-sa-4.0"
+
+  /** How the cards are uploaded, each of `categories` by its name ([[category]]). */
+  def apply(
+      prefix: Option[String],
+      licence: String,
+      categories: Vector[String],
+      replace: Boolean
+  ): CardPublish =
+    new CardPublish(prefix, licence, categories.map(category), replace)
 
   /** The namespace's canonical English name, which a category may be given with. */
   private val CategoryPrefix = "category:"
@@ -224,6 +234,9 @@ object Options:
       titleProblem(licence.toVector, TemplateName, Field.CardLicence),
       rule(categories.exists(_.isBlank), Field.CardCategory)(name =>
         s"${name(Field.CardCategory)} is a category's name, not a blank"
+      ),
+      rule(categories.exists(_.startsWith(":")), Field.CardCategory)(name =>
+        s"${name(Field.CardCategory)} is a category's name, without a leading ':'"
       ),
       titleProblem(categories, CategoryName, Field.CardCategory)
     ).flatten
