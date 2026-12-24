@@ -79,7 +79,7 @@ object Sites:
           val writer = Wiki(fast, backend)
           val as = writer.session.login(credentials)
           opened += writer
-          if as.name != user.name then
+          if as.user != user.user then
             throw IllegalStateException("a writer logged in as another account")
         OpenSite(site, wiki, user, opened.result())
       catch

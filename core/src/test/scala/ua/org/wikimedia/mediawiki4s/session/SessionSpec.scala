@@ -22,6 +22,7 @@ import ua.org.wikimedia.mediawiki4s.api.{
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class SessionSpec extends AnyFlatSpec with Matchers:
 
@@ -122,7 +123,7 @@ class SessionSpec extends AnyFlatSpec with Matchers:
   it should "fail when the wiki reports another user than the one logged in" in {
     val steps = TestSession.login()
     val other =
-      TestSession.userInfoJson(TestSession.user.copy(id = Some(UserId(2)), name = "ExampleUser"))
+      TestSession.userInfoJson(TestSession.user.copy(id = Some(UserId(2)), user = UserTarget.Name(UserName("ExampleUser"))))
     val w = wiki(steps(0), steps(1), userInfoStep(Reply.json(other)))
     val e = intercept[LoginFailed](w.wiki.session.login(TestSession.credentials))
     (e.result, e.reason) shouldBe ("NoSession", Some("the wiki reports ExampleUser"))
@@ -493,7 +494,7 @@ class SessionSpec extends AnyFlatSpec with Matchers:
 
   it should "ask the wiki when anonymous" in {
     val w = wiki(userInfoStep(Reply.fixture("/session", "userinfo_anon")))
-    w.wiki.session.userInfo.anonymous shouldBe true
+    w.wiki.session.userInfo.user.account shouldBe None
     w.backend.assertExhausted()
   }
 

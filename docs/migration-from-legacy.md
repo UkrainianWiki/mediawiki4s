@@ -9,7 +9,7 @@ The old library kept one bot per host in a cache, logged in from `SCALAWIKI_LOGI
 ```scala
 val wiki = Wiki("commons.wikimedia.org")
 val me = wiki.session.login(Credentials.fromEnv.get)
-println(s"Logged in as ${me.name}")
+println(s"Logged in as ${me.user.wire}")
 ```
 
 ## A generator with info, revisions and imageinfo, held in memory
@@ -105,8 +105,9 @@ println(wiki.pages.upload("Example.png", bytes, "Description", "Comment", option
 ## User lookups and contributions
 
 ```scala
-println(wiki.pager(Users.byNames(Seq("ExampleUser", "ExampleBot"))).all)
-println(wiki.pager(UserContribs.byUser("ExampleUser")).take(50))
+import ua.org.wikimedia.mediawiki4s.user.UserName
+println(wiki.pager(Users.byNames(Seq(UserName("ExampleUser"), UserName("ExampleBot")))).all)
+println(wiki.pager(UserContribs.byUser(UserName("ExampleUser"))).take(50))
 println(wiki.pager(AllUsers()).take(50))
 ```
 
@@ -115,8 +116,9 @@ println(wiki.pager(AllUsers()).take(50))
 `globaluserinfo` is in `mediawiki4s-ext-wikimedia`.
 
 ```scala
+import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
-println(wiki.call(GlobalUserInfo.byName("ExampleUser")))
+println(wiki.call(GlobalUserInfo.byName(UserName("ExampleUser"))))
 ```
 
 ## Subcategories

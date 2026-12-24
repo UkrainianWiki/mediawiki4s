@@ -57,6 +57,33 @@ class UserTargetSpec extends AnyFlatSpec with Matchers:
       .map(UserTarget.Range.parse) shouldBe Seq.fill(6)(None)
   }
 
+  "UserTarget.parse" should "tell the forms apart by MediaWiki's rule, a name otherwise" in {
+    UserTarget.parse("#7") shouldBe UserTarget.Id(UserId(7))
+    UserTarget.parse("192.0.2.0/24") shouldBe UserTarget.Range("192.0.2.0/24")
+    UserTarget.parse("2001:db8::/32") shouldBe UserTarget.Range("2001:db8::/32")
+    UserTarget.parse("192.0.2.5") shouldBe UserTarget.Ip("192.0.2.5")
+    UserTarget.parse("2001:db8::1") shouldBe UserTarget.Ip("2001:db8::1")
+    UserTarget.parse("imported>Example") shouldBe UserTarget.Interwiki("imported>Example")
+    UserTarget.parse("Example_User") shouldBe UserTarget.Name(UserName("Example User"))
+    UserTarget.parse("~2026-12345-6") shouldBe UserTarget.Name(UserName("~2026-12345-6"))
+  }
+
+  it should "read a text that only looks like another form as a name" in {
+    UserTarget.parse("#") shouldBe UserTarget.Name(UserName("#"))
+    UserTarget.parse("#7a") shouldBe UserTarget.Name(UserName("#7a"))
+    UserTarget.parse("#99999999999999999999") shouldBe UserTarget.Name(UserName("#99999999999999999999"))
+    UserTarget.parse("192.0.2.256") shouldBe UserTarget.Name(UserName("192.0.2.256"))
+    UserTarget.parse("192.0.2.0/33") shouldBe UserTarget.Name(UserName("192.0.2.0/33"))
+  }
+
+  "UserTarget.Actor.parse" should "give an actor, and nothing for a range or an id" in {
+    UserTarget.Actor.parse("192.0.2.5") shouldBe Some(UserTarget.Ip("192.0.2.5"))
+    UserTarget.Actor.parse("Example_User") shouldBe Some(UserTarget.Name(UserName("Example User")))
+    UserTarget.Actor.parse("imported>Example") shouldBe Some(UserTarget.Interwiki("imported>Example"))
+    UserTarget.Actor.parse("192.0.2.0/24") shouldBe None
+    UserTarget.Actor.parse("#7") shouldBe None
+  }
+
   "Actor.account" should "give the name of an account only" in {
     UserTarget.Name(UserName("ExampleUser")).account shouldBe Some(UserName("ExampleUser"))
     UserTarget.Temp(UserName("~2026-12345-6")).account shouldBe Some(UserName("~2026-12345-6"))

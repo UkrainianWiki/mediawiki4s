@@ -6,6 +6,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.session.Credentials
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Logs in to the disposable wiki. The bot password is generated when the container starts; no
   * assertion here compares, prints or interpolates it.
@@ -21,7 +22,7 @@ class SessionContainerSpec extends AnyFlatSpec with Matchers:
   "login" should "succeed with the bot password and report rights" taggedAs Container in {
     val wiki = checkedWiki()
     val info = wiki.session.login(ContainerWiki.credentials)
-    (info.name, info.anonymous, info.highLimits) shouldBe ("ExampleAdmin", false, true)
+    (info.user, info.highLimits) shouldBe (UserTarget.Name(UserName("ExampleAdmin")), true)
     wiki.multiValueLimit shouldBe 500
     wiki.request(ApiRequest("query", "meta" -> Multi(Seq("siteinfo")))).batchComplete shouldBe true
   }
@@ -37,5 +38,5 @@ class SessionContainerSpec extends AnyFlatSpec with Matchers:
   "logout" should "leave an anonymous session" taggedAs Container in {
     val wiki = ContainerWiki.loggedIn()
     wiki.session.logout
-    wiki.session.userInfo.anonymous shouldBe true
+    wiki.session.userInfo.user.account shouldBe None
   }

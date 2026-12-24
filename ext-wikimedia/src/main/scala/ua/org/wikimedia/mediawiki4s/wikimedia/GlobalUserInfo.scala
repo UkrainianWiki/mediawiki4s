@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.{LocalBlock, MergedAccount, UnattachedAccount}
 
 import BindingSupport.*
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The parameters of `meta=globaluserinfo` (CentralAuth), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:CentralAuth/API
@@ -52,9 +53,9 @@ object GlobalUserInfo:
     */
   val identity: Fields[
     "id" *: "name" *: "home" *: "registration" *: "locked" *: "hidden" *: EmptyTuple,
-    GlobalUserId *: String *: Option[String] *: Instant *: Boolean *: Boolean *: EmptyTuple
+    GlobalUserId *: UserName *: Option[String] *: Instant *: Boolean *: Boolean *: EmptyTuple
   ] =
-    required[GlobalUserId]("id", Gate.Always) ++ required[String]("name", Gate.Always) ++
+    required[GlobalUserId]("id", Gate.Always) ++ required[UserName]("name", Gate.Always) ++
       optional[String]("home", Gate.Always) ++ required[Instant]("registration", Gate.Always) ++
       flag("locked", Gate.Always) ++ flag("hidden", Gate.Always)
 
@@ -89,7 +90,7 @@ object GlobalUserInfo:
   /** The fields an [[AccountRecord]] is made of; convert a row with [[toRecord]]. */
   val recordFields: Fields[
     "id" *: "name" *: "home" *: "registration" *: "locked" *: "hidden" *: "editcount" *: EmptyTuple,
-    GlobalUserId *: String *: Option[String] *: Instant *: Boolean *: Boolean *: Long *: EmptyTuple
+    GlobalUserId *: UserName *: Option[String] *: Instant *: Boolean *: Boolean *: Long *: EmptyTuple
   ] = identity ++ editcount
 
   /** The global account: `globalId` is the CentralAuth id; `localId` is not known from this module.
@@ -108,14 +109,14 @@ object GlobalUserInfo:
     )
 
   /** The global account named `user`, with [[default]]. */
-  def byName(user: String): ApiCall[Option[default.Row]] = byName(user, default)
+  def byName(user: UserName): ApiCall[Option[default.Row]] = byName(user, default)
 
   /** The global account named `user`, with the selected fields. */
   def byName[N <: Tuple, V <: Tuple](
-      user: String,
+      user: UserName,
       fields: Fields[N, V]
   ): ApiCall[Option[RowOf[N, V]]] =
-    apply(fields, GlobalUserInfoParams().user(user))
+    apply(fields, GlobalUserInfoParams().user(user.value))
 
   /** The global account `params` name (`user` or `id`; without either, the session's own). */
   def apply[N <: Tuple, V <: Tuple](

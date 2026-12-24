@@ -7,9 +7,9 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
-import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 import BindingSupport.{requiredActorById, selectedList, sized}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The parameters of `list=usercontribs`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Usercontribs
@@ -138,7 +138,10 @@ object UserContribs:
     selectedList(meta, fields, sized(meta, params.toParams))
 
   /** The user's contributions with the [[default]] selection, `uclimit=max`. */
-  def byUser(user: String): ListModule[default.Row] = byUser(user, default)
+  def byUser(user: UserName | UserTarget.Actor): ListModule[default.Row] = byUser(user, default)
 
-  def byUser[N <: Tuple, V <: Tuple](user: String, fields: Fields[N, V]): ListModule[RowOf[N, V]] =
-    apply(fields, UserContribsParams().user(user))
+  def byUser[N <: Tuple, V <: Tuple](
+      user: UserName | UserTarget.Actor,
+      fields: Fields[N, V]
+  ): ListModule[RowOf[N, V]] =
+    apply(fields, UserContribsParams().user(UserTarget.wire(user)))

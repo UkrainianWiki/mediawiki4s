@@ -22,6 +22,7 @@ import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress
 import ua.org.wikimedia.mediawiki4s.modules.generated.UnblockParams
 import ua.org.wikimedia.mediawiki4s.oracle.scan.SeedAttempts
 import ua.org.wikimedia.mediawiki4s.{ApiError, ContainerWiki, Wiki}
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** Creates the states of [[Catalogue]] on the container's wiki through the typed writes, every
   * title under `Oracle {run}/`, and records which revisions, log entries, titles and accounts it
@@ -556,13 +557,13 @@ final class Seeder(
     }.toMap
 
   private def isBlocked(name: String): Boolean =
-    admin.pager(Users.byNames(Seq(name), Users.identity ++ Users.block)).all match
+    admin.pager(Users.byNames(Seq(UserName(name)), Users.identity ++ Users.block)).all match
       case Vector(UserLookup.Found(user)) => user.block.isDefined
       case other => throw IllegalStateException(s"$name was not found: $other")
 
   /** The account `wiki` is logged in as, the author of the pages. */
   private def account(state: StateId, wiki: Wiki[Identity]): Account =
-    val name = wiki.session.userInfo.name
+    val name = wiki.session.userInfo.user.wire
     Account(state, name, Made.target(state, name))
 
   /** The account `wiki` is logged in as, which persists across runs: unblocked when an earlier run
@@ -586,7 +587,7 @@ final class Seeder(
       block: BlockParams,
       run: String
   ): Account =
-    val name = wiki.session.userInfo.name
+    val name = wiki.session.userInfo.user.wire
     // A run seeding at the same time may block the account again between the unblock and the
     // save: the save is tried again after another unblock, a bounded number of times.
     def attempt(): Option[Long] =

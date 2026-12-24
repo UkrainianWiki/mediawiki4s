@@ -20,6 +20,7 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, Pacing, Pipeli
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Token resolution and the two repairs of `SessionCore.execute`: a new token after `badtoken`, a
   * new login after a failed assertion, each at most once per request. Every case counts what was
@@ -747,7 +748,7 @@ class SessionRepairSpec extends AnyFlatSpec with Matchers:
     )(Reply.json("""{"login":{"result":"Success","lguserid":2,"lgusername":"ExampleUser"}}""")),
     Step.api("action" -> "query", "meta" -> "userinfo", "uiprop" -> "groups|rights|ratelimits")(
       Reply.json(
-        TestSession.userInfoJson(TestSession.user.copy(id = Some(UserId(2)), name = "ExampleUser"))
+        TestSession.userInfoJson(TestSession.user.copy(id = Some(UserId(2)), user = UserTarget.Name(UserName("ExampleUser"))))
       )
     )
   )
@@ -929,7 +930,7 @@ class SessionRepairSpec extends AnyFlatSpec with Matchers:
     val second = wiki.request(purge)
     // It passed the session's checks and waits for the interval holding only the write permit.
     time.nextSleep() shouldBe 10.seconds
-    await(wiki.session.login(other)).name shouldBe "ExampleUser"
+    await(wiki.session.login(other)).user shouldBe UserTarget.Name(UserName("ExampleUser"))
     time.wake()
     intercept[ApiError](await(second)).code shouldBe "assertnameduserfailed"
     logins(scripted.sent) shouldBe 2

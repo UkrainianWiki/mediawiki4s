@@ -5,13 +5,13 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.session.RateLimit
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class WhoAmISpec extends AnyFlatSpec with Matchers:
 
   private val admin = UserInfo(
     id = Some(UserId(7)),
-    name = "ExampleBot",
-    anonymous = false,
+    user = UserTarget.Name(UserName("ExampleBot")),
     groups = Set("user", "*", "bot"),
     rights = Set("read", "edit", "apihighlimits"),
     rateLimits = Map(
@@ -35,7 +35,7 @@ class WhoAmISpec extends AnyFlatSpec with Matchers:
   }
 
   it should "show the anonymous view: no groups' rights beyond its own, no limits, low limits" in {
-    val anonymous = UserInfo(None, "192.0.2.1", true, Set("*"), Set("read"), Map.empty)
+    val anonymous = UserInfo(None, UserTarget.Ip("192.0.2.1"), Set("*"), Set("read"), Map.empty)
     WhoAmI.lines(anonymous) shouldBe Vector(
       "name: 192.0.2.1",
       "id: none",
@@ -48,7 +48,13 @@ class WhoAmISpec extends AnyFlatSpec with Matchers:
   }
 
   it should "say none for no groups and no rights" in {
-    val bare = UserInfo(Some(UserId(3)), "ExampleUser", false, Set.empty, Set.empty, Map.empty)
+    val bare = UserInfo(
+      Some(UserId(3)),
+      UserTarget.Name(UserName("ExampleUser")),
+      Set.empty,
+      Set.empty,
+      Map.empty
+    )
     WhoAmI
       .lines(bare)
       .filter(line => line.startsWith("groups") || line.startsWith("rights")) shouldBe

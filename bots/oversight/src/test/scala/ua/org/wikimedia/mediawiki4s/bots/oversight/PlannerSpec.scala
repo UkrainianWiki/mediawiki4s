@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.cli.Masking
 import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class PlannerSpec extends AnyFlatSpec with Matchers:
 
@@ -23,7 +24,13 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   private val LinkForm = """^(index\.php\?curid=\d+&action=delete|Special:AbuseLog/\d+)$""".r
 
   private def operator(rights: String*): UserInfo =
-    UserInfo(Some(UserId(1)), "ExampleAdmin", anonymous = false, Set.empty, rights.toSet, Map.empty)
+    UserInfo(
+      Some(UserId(1)),
+      UserTarget.Name(UserName("ExampleAdmin")),
+      Set.empty,
+      rights.toSet,
+      Map.empty
+    )
   private val oversighter = operator("block", "edit", "suppressrevision")
 
   private def rev(page: Long, id: Long, user: String, current: Boolean = false): Rev =

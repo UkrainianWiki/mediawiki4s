@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** A write the fake received, whatever its outcome. */
 enum FakeWrite:
@@ -358,8 +359,7 @@ final class FakeSite(val site: Site):
       count("operator")
       UserInfo(
         Option.when(!anonymous)(UserId(1)),
-        if anonymous then "192.0.2.1" else OperatorName,
-        anonymous,
+        if anonymous then UserTarget.Ip("192.0.2.1") else UserTarget.Name(UserName(OperatorName)),
         if anonymous || !rights("suppressrevision") then Set.empty else Set("suppress"),
         if anonymous then Set.empty else rights.toSet,
         Map.empty

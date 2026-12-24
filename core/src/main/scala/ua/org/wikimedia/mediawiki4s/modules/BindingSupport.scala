@@ -325,13 +325,19 @@ private[mediawiki4s] object BindingSupport:
       label: String & Singleton,
       gate: Gate
   ): Fields[label.type *: EmptyTuple, Option[UserTarget.Actor] *: EmptyTuple] =
-    Fields.keyed(label, gate, Vector(UserKey, AnonKey, TempKey)) { obj =>
-      userName(label, UserKey, obj).map { name =>
-        if flagSet(obj, TempKey) then UserTarget.Temp(UserName(name))
-        else if flagSet(obj, AnonKey) then withoutAccount(name)
-        else UserTarget.Name(UserName(name))
-      }
-    }
+    Fields.keyed(label, gate, Vector(UserKey, AnonKey, TempKey))(obj =>
+      userName(label, UserKey, obj).map(
+        actorOf(_, anon = flagSet(obj, AnonKey), temp = flagSet(obj, TempKey))
+      )
+    )
+
+  /** The rule of [[actorByFlags]] for a `name` sent with the flags `anon` and `temp`
+    * (`meta=userinfo` too).
+    */
+  def actorOf(name: String, anon: Boolean, temp: Boolean): UserTarget.Actor =
+    if temp then UserTarget.Temp(UserName(name))
+    else if anon then withoutAccount(name)
+    else UserTarget.Name(UserName(name))
 
   /** The user of an answer that sends no flags but the account's id beside the name (`compare`'s
     * `fromuser` and `fromuserid`): `None` without the name; an id of 0, or none, is no account (an
@@ -402,8 +408,11 @@ private[mediawiki4s] object BindingSupport:
       throw new NoSuchElementException(s"field $label: key $label is absent")
     )
 
-  private def flagSet(obj: ujson.Obj, key: String): Boolean =
-    obj.value.get(key) match
+  private def flagSet(obj: ujson.Obj, key: String): Boolean = flagSet(obj.value.get(key))
+
+  /** A presence flag's value: set unless absent, `false` or `null`. */
+  def flagSet(value: Option[ujson.Value]): Boolean =
+    value match
       case None | Some(ujson.Null) | Some(ujson.False) => false
       case Some(_)                                     => true
 

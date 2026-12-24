@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.query.{Fields, GeneratorModule, ListModule, 
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.*
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The parameters of `list=allrevisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Allrevisions
@@ -72,7 +73,7 @@ object AllRevisions:
 
   /** The revisions of one user, `arvlimit=max`. */
   def byUser[N <: Tuple, V <: Tuple](
-      user: String,
+      user: UserName | UserTarget.Actor | UserTarget.Id,
       fields: Fields[N, V]
   ): ListModule[PageRevisions[RowOf[N, V]]] & GeneratorModule =
-    apply(fields, AllRevisionsParams().user(user))
+    apply(fields, AllRevisionsParams().user(UserTarget.wire(user)))

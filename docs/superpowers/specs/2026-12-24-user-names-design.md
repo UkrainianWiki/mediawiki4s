@@ -21,6 +21,12 @@ by the forms its parameter accepts, and read an answer's user as the case it is.
   in the three sets), with no hand-kept table.
 - An answer's user reads as a `UserTarget`, decided by the server's own flags.
 - As strict as ids: no `String` overload; sums are tagged, never unions of opaque types.
+- Added on 2026-12-24, during the first pull request: `UserTarget.parse(text): UserTarget`, the
+  form a text has as a `user` parameter, by the order of MediaWiki's `UserDef::processUser` (`#`
+  and digits an `Id`, a text with `>` an `Interwiki`, a range, an address, else a `Name`), and
+  `UserTarget.Actor.parse(text): Option[Actor]` (`None` for a range or an id), for text that
+  comes untyped (a command line, a form, a file). A temporary account's name reads as a `Name`,
+  since only the wiki's own pattern tells it apart; the entry points keep their typed parameters.
 
 ## What the server sends (MediaWiki master, read 2026-12-24)
 
@@ -136,7 +142,8 @@ The docs resource gains each `user` parameter's `subtypes` (`userTypes`), `apido
 reads it, and `Snippet` writes a `user` value as the case its text is (`#n` an `Id`, an address
 an `Ip`, an address with `/` a `Range`, a name with `>` an `Interwiki`, any other a bare
 `UserName("…")`; a temporary account's name is written as a name, which its setter takes), each
-type imported once, so `ExamplesSpec` keeps building every example exactly.
+type imported once, so `ExamplesSpec` keeps building every example exactly. It reads the form with
+`UserTarget.parse`, keeping the fallback to `.param` for a name that `UserName` would change.
 
 ## Non-goals
 

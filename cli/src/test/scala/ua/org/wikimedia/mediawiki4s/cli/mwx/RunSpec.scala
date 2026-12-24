@@ -36,6 +36,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.Step
 import ua.org.wikimedia.mediawiki4s.testkit.TestSession
 import ua.org.wikimedia.mediawiki4s.testkit.TestWiki
 import ua.org.wikimedia.mediawiki4s.testkit.VirtualTime
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
@@ -1076,7 +1077,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   /** The one request of an OAuth 2 login: the identity, answering `account`. */
   private def bearerLogin(account: String): Step =
     Step.api("action" -> "query", "meta" -> "userinfo", "uiprop" -> "groups|rights|ratelimits")(
-      Reply.json(TestSession.userInfoJson(TestSession.user.copy(name = account)))
+      Reply.json(TestSession.userInfoJson(TestSession.user.copy(user = UserTarget.Name(UserName(account)))))
     )
 
   private val withBearer = anonymous + ("MEDIAWIKI4S_OAUTH2_TOKEN" -> "example-access-t0ken")
@@ -1087,7 +1088,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       (
         "--no-login, an account's token",
         withCredentials,
-        TestReads.as(allPagesRequest, ListAllPages, TestSession.user.name),
+        TestReads.as(allPagesRequest, ListAllPages, TestSession.user.user.wire),
         Vector("--no-login")
       )
     ).foreach { (clue, env, read, options) =>
@@ -1146,12 +1147,12 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     // Another bot password of the same account: the wiki reports the same name.
     val otherBot = "ExampleAdmin@OtherBot"
     val login = TestSession.login()
-    val token = TestReads.as(allPagesRequest, ListAllPages, TestSession.user.name).at(None, 1)
+    val token = TestReads.as(allPagesRequest, ListAllPages, TestSession.user.user.wire).at(None, 1)
     val backend = ScriptedBackend.sync(
       login(0),
       login(1).copy(expected = login(1).expected + ("lgname" -> otherBot)),
       login(2),
-      accountRead(pagesAnswer(1 to 2, None), TestSession.user.name)
+      accountRead(pagesAnswer(1 to 2, None), TestSession.user.user.wire)
     )
     val ran = run(
       withCredentials + ("MEDIAWIKI4S_BOT_USER" -> otherBot),
@@ -1570,7 +1571,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     Step.api("action" -> "query", "meta" -> "userinfo", "uiprop" -> "groups|rights|ratelimits")(
       Reply.json(
         TestSession.userInfoJson(
-          UserInfo(None, "192.0.2.1", anonymous = true, Set("*"), Set("read"), Map.empty)
+          UserInfo(None, UserTarget.Ip("192.0.2.1"), Set("*"), Set("read"), Map.empty)
         )
       )
     )

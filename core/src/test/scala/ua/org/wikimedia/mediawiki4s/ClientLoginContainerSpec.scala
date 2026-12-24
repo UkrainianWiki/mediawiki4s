@@ -6,6 +6,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.session.Credentials
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Logs in to the disposable wiki with the main account's password, through `clientlogin`. The
   * password is generated when the container starts; no assertion here compares, prints or
@@ -24,7 +25,7 @@ class ClientLoginContainerSpec extends AnyFlatSpec with Matchers:
   "clientlogin" should "log in with the account password" taggedAs Container in {
     val wiki = checkedWiki()
     val info = wiki.session.login(ContainerWiki.account)
-    (info.name, info.anonymous, info.highLimits) shouldBe ("ExampleAdmin", false, true)
+    (info.user, info.highLimits) shouldBe (UserTarget.Name(UserName("ExampleAdmin")), true)
     wiki.multiValueLimit shouldBe 500
     wiki.request(ApiRequest("query", "meta" -> Multi(Seq("siteinfo")))).batchComplete shouldBe true
   }
@@ -34,7 +35,7 @@ class ClientLoginContainerSpec extends AnyFlatSpec with Matchers:
     val info = wiki.session.clientLogin(ContainerWiki.account) { challenge =>
       fail(s"the wiki asked ${challenge.name}")
     }
-    (info.name, info.anonymous) shouldBe ("ExampleAdmin", false)
+    info.user shouldBe UserTarget.Name(UserName("ExampleAdmin"))
   }
 
   it should "fail with FAIL on a wrong password" taggedAs Container in {
@@ -48,5 +49,5 @@ class ClientLoginContainerSpec extends AnyFlatSpec with Matchers:
     val wiki = checkedWiki()
     wiki.session.login(ContainerWiki.account)
     wiki.session.logout
-    wiki.session.userInfo.anonymous shouldBe true
+    wiki.session.userInfo.user.account shouldBe None
   }

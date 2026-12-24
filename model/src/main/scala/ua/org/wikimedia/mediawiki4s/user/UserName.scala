@@ -43,6 +43,34 @@ sealed trait UserTarget:
 
 object UserTarget:
 
+  /** The form `text` has as a `user` parameter, by the order of MediaWiki's
+    * `UserDef::processUser`: `#` and digits an id ([[Id]]), a text with `>` an imported author
+    * ([[Interwiki]], `ExternalUserNames::isExternal`), a range ([[Range.parse]]), an address
+    * ([[Ip.parse]]), else a name ([[Name]], an underscore read as a space). Read as text alone: a
+    * temporary account's name, which only the wiki's own pattern tells apart
+    * (`$wgAutoCreateTempUser['matchPattern']`), reads as a [[Name]], sent the same; a name the wiki
+    * would refuse is still a [[Name]], refused when sent. For text that comes untyped (a command
+    * line, a form, a file); code that knows the form builds it.
+    */
+  def parse(text: String): UserTarget =
+    idOf(text)
+      .orElse(Option.when(text.contains(ExternalMark))(Interwiki(text)))
+      .orElse(Range.parse(text))
+      .orElse(Ip.parse(text))
+      .getOrElse(Name(UserName(text)))
+
+  private val IdMark = '#'
+  private val ExternalMark = '>'
+
+  /** `#{digits}` as an id, when the digits fit one. */
+  private def idOf(text: String): Option[Id] =
+    Option
+      .when(text.length > 1 && text.head == IdMark && text.tail.forall(c => c >= '0' && c <= '9'))(
+        text.tail
+      )
+      .flatMap(_.toLongOption)
+      .map(number => Id(UserId(number)))
+
   /** Who did something (MediaWiki's `actor` table: `actor_name`, with `actor_user` for an account):
     * an account, named or temporary, or no account, an IP address or an imported author. What an
     * answer gives as a revision's, an upload's or a log entry's user.
@@ -51,6 +79,14 @@ object UserTarget:
 
     /** The account's name: `Some` for [[Name]] and [[Temp]], `None` for no account. */
     def account: Option[UserName]
+
+  object Actor:
+
+    /** [[UserTarget.parse]] of `text` when it is an actor's form: `None` for a range or an id. */
+    def parse(text: String): Option[Actor] =
+      UserTarget.parse(text) match
+        case actor: Actor => Some(actor)
+        case _            => None
 
   /** A named account. */
   final case class Name(name: UserName) extends Actor:
@@ -80,7 +116,7 @@ object UserTarget:
 
   /** An account named by its id, sent as `#{id}`. */
   final case class Id(id: UserId) extends UserTarget:
-    def wire: String = s"#${id.value}"
+    def wire: String = s"$IdMark${id.value}"
 
   /** The text a `user` parameter sends for a bare name or any form. */
   def wire(value: UserName | UserTarget): String = UserName.wireOf(value)

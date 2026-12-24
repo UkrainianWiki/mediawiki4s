@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** `AllRevisions`, `Revisions.historyWithPage` and `Search.answers`, with `PagedCall.posted`. */
 class RevisionListsSpec extends AnyFlatSpec with Matchers:
@@ -58,7 +59,7 @@ class RevisionListsSpec extends AnyFlatSpec with Matchers:
   it should "send arvslots=main with content, and a generator without the selection" in {
     AllRevisions(Revisions.ids ++ Revisions.content).params.toMap.get("arvslots") shouldBe
       Some(Multi(Seq("main")))
-    AllRevisions.byUser("ExampleUser", Revisions.content).generatorParams.map(_(0)) shouldBe
+    AllRevisions.byUser(UserName("ExampleUser"), Revisions.content).generatorParams.map(_(0)) shouldBe
       Vector("generator", "garvuser", "garvlimit")
   }
 

@@ -9,10 +9,10 @@ import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
-import ua.org.wikimedia.mediawiki4s.user.UserTarget
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.FilterRef
 
 import BindingSupport.{selectedList, sized}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The parameters of `list=abuselog` (AbuseFilter), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:AbuseFilter/API
@@ -172,8 +172,11 @@ object AbuseLog:
         list.decodeBatch(response)
 
   /** The entries of the user (or address) `user`, with [[default]]. */
-  def byUser(user: String): ListModule[default.Row] = byUser(user, default)
+  def byUser(user: UserName | UserTarget.Ip): ListModule[default.Row] = byUser(user, default)
 
   /** The entries of the user (or address) `user`, with the selected fields. */
-  def byUser[N <: Tuple, V <: Tuple](user: String, fields: Fields[N, V]): ListModule[RowOf[N, V]] =
-    apply(fields, AbuseLogParams().user(user))
+  def byUser[N <: Tuple, V <: Tuple](
+      user: UserName | UserTarget.Ip,
+      fields: Fields[N, V]
+  ): ListModule[RowOf[N, V]] =
+    apply(fields, AbuseLogParams().user(UserTarget.wire(user)))
