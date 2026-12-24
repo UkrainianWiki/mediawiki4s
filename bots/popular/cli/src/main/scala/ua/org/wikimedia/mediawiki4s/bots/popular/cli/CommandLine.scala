@@ -193,7 +193,7 @@ object CommandLine:
       Opts
         .options[String](
           "card-category",
-          "a category on Commons for the cards, named without Category: (repeatable)",
+          "a category on Commons for the cards, with or without Category: (repeatable)",
           metavar = "name"
         )
         .orEmpty,

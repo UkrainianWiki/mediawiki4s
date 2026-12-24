@@ -407,7 +407,8 @@ from the command line". It is approved. It builds on `docs/superpowers/specs/202
   - CLAUDE.md says the bot writes only with `--publish-list` or `--publish-cards` and
     `--confirm`.
 - [ ] **Step 2: Run** the whole build:
-  `timeout 3000 sbt -J-Xmx6G -Dsbt.server.forcestart=false "scalafmtCheckAll scalafmtSbtCheck Test/compile \"scalafixAll --check\" test compatCheck botsPopularCli/assembly"`.
+  `timeout 3000 sbt -J-Xmx6G -Dsbt.server.forcestart=false scalafmtCheckAll scalafmtSbtCheck Test/compile "scalafixAll --check" test compatCheck botsPopularCli/assembly`
+  (each task its own argument).
   Expected: `[success]`, and no `OutOfMemoryError`.
 - [ ] **Step 3: Commit** with the message `Popular publishing: documents`.
 

@@ -409,7 +409,7 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       |    --card-licence <template>
       |        the licence template on Commons (Cc-by-sa-4.0)
       |    --card-category <name>
-      |        a category on Commons for the cards, named without Category: (repeatable)
+      |        a category on Commons for the cards, with or without Category: (repeatable)
       |    --replace-cards
       |        upload over files that are there already
       |    --confirm

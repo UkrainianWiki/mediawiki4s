@@ -135,9 +135,13 @@ java -jar "$JAR" --wiki uk.wikipedia --year 2025 --review review-2025.tsv --card
 
 A run publishes after it has written its files (the list, the review table and the cards), the
 list first, then the cards, and tells what became of each on the standard error. Something not
-published ends the run with status 1; the files are written all the same. The two publications are
-independent: a list that is refused does not stop the cards, but their description pages then
-leave out the link to the list's page, which does not hold this list.
+published ends the run with status 1; the files are written all the same. With `--publish-list`,
+the cards wait for the list: when the list is not saved (refused, or not saved because it has no
+articles), no card is uploaded (`cards not published: the list was not saved`), since a card
+uploaded then would describe a list its page does not hold, and a later run could not add the link
+(a replaced card keeps its first description page). Fix what the line before it names (the page's
+markers, a protection, a conflict) and run again: the list and the cards then go up together. A
+dry run shows both all the same.
 
 ### The account and its rights
 
@@ -155,11 +159,27 @@ wiki and the grant a bot password needs for it:
 |---|---|---|---|
 | `edit` | the counted wiki | `--publish-list` | Edit existing pages (`editpage`) |
 | `createpage` | the counted wiki | `--publish-list` of a page that does not exist yet | Create, edit, and move pages (`createeditmovepage`) |
+| `edit` | Commons | `--publish-cards` | Edit existing pages (`editpage`) |
+| `createpage` | Commons | `--publish-cards` | Create, edit, and move pages (`createeditmovepage`) |
 | `upload` | Commons | `--publish-cards` | Upload new files (`uploadfile`) |
 | `reupload` | Commons | `--replace-cards` | Upload, replace, and move files (`uploadeditmovefile`) |
 
-A bot password is made on one wiki and works on every Wikimedia wiki, so one with these grants
-serves both. Wikimedia asks for a contact in the User-Agent on every request, a dry run's included:
+An upload is also an edit of the file's page: MediaWiki checks `edit` on the file's title before
+`upload`
+([`UploadBase::authorizeUpload`](https://github.com/wikimedia/mediawiki/blob/master/includes/Upload/UploadBase.php)),
+and an edit of a page that does not exist is a creation, which needs `createpage`
+([`PermissionManager`](https://github.com/wikimedia/mediawiki/blob/master/includes/Permissions/PermissionManager.php)).
+The cards' names are made after the count, so the bot asks for `createpage` with `--replace-cards`
+too: a card's name may be new. `--replace-cards` asks for `reupload`, which replaces a file whoever
+uploaded it last; MediaWiki lets the file's own last uploader replace it with `reupload-own` alone,
+which Upload new files grants
+([`GrantPermissions`](https://github.com/wikimedia/mediawiki/blob/master/includes/MainConfigSchema.php)),
+but whether the account uploaded each file last is not known before the count, so the bot asks for
+the broader right and, without it, stops before counting.
+
+A bot password is made on one wiki and works on every Wikimedia wiki
+([Manual:Bot passwords](https://www.mediawiki.org/wiki/Manual:Bot_passwords)), so one with these
+grants serves both. Wikimedia asks for a contact in the User-Agent on every request, a dry run's included:
 without `MEDIAWIKI4S_USER_AGENT` naming one, the bot does not start.
 
 ### The list's page
@@ -230,10 +250,11 @@ Figma. Each card's description page:
 ```
 
 The description is in English, and in the wiki's language where the bot has it
-(`card.description`); the date is the day of the upload; the source links the list's page when the
-list went through (by the project's interwiki prefix: none for Wikipedia, `wikt:`, `s:`, `q:`, `b:`,
+(`card.description`); the date is the day of the upload; the source links the list's page with
+`--publish-list` (by the project's interwiki prefix: none for Wikipedia, `wikt:`, `s:`, `q:`, `b:`,
 `n:`, `voy:` or `v:`; no link for another project); the author is the account; `{{Derived from}}`
-names the logos the card holds, and is left out when it holds none.
+names the logos the card holds, and `{{Wikimedia trademark}}` marks them; both are left out when it
+holds none.
 
 Before any upload the bot asks Commons which of the names exist, and checks every card's texts (see
 the known gaps): a refusal of either uploads none of the cards.
@@ -241,11 +262,17 @@ the known gaps): a refusal of either uploads none of the cards.
 - A name that exists is refused (`{name} exists on Commons: give --replace-cards`) unless
   `--replace-cards`, which uploads a new version of the file. A replaced file keeps its description
   page as it is: the dry run says `file {name}: would replace the file there; its description page
-  stays as it is`, and the live run `{name}: replaced; its description page stays as it is`.
-- A file that already holds the same bytes is left as it is (`{name} unchanged on Commons`).
+  stays as it is`, and the live run `{name}: replaced; its description page stays as it is`. Under
+  `--replace-cards` a file that already holds the same bytes is left as it is (`{name} unchanged on
+  Commons`).
 - Any other warning of Commons (a duplicate of another file, a name once deleted, a bad name) stops
   that upload and every one after it, naming the warnings (`{name} not uploaded: the wiki's
   warnings: …`).
+- A refusal of Commons (a protected or blacklisted name, an abuse filter, a file its checks refuse,
+  a right missing on that page) stops that upload and every one after it too, naming the refusal's
+  code (`{name} not uploaded: ApiError({code})`). A failure whose outcome is not known (no answer,
+  a server error) ends the run with status 3: the card may have been uploaded, so read the file's
+  history before running again.
 
 The dry run prints `file {name}:` and the description page of each new card; the live run prints
 `uploaded {name}`.
@@ -259,7 +286,8 @@ it to stop: it says so (`stopping: the write in flight finishes, no other starts
 finish, starts no other (the next is told as not saved or not uploaded: `stopped: the operator asked
 to stop`), logs out and ends with status 130 (143 for SIGTERM). Anywhere else (during the count,
 between two writes), or pressed a second time, Ctrl-C quits at once with 130 (143), without logging
-out, as the oversight bot does. A dry run sends nothing, and Ctrl-C quits it at once.
+out, as the oversight bot does. A dry run writes nothing (with credentials it logs in, reads the
+page and the file names, and logs out), and Ctrl-C quits it at once, without the logout.
 
 ## How the views are counted
 
@@ -440,11 +468,17 @@ pinned in `ui/src/main/resources/ua/org/wikimedia/mediawiki4s/bots/popular/ui/as
 - The cards' texts exist in Ukrainian and English only, and a card's title in Ukrainian only for
   Wikipedia.
 - A replaced card (`--replace-cards`) keeps its old description page: MediaWiki writes an upload's
-  text only on a new file's page, so the date, the list's link and the categories stay as the first
-  upload set them until a person edits the page. The dry run and the live run say so for each
-  replaced card.
-- Every card's description page carries the trademark template `{{Wikimedia trademark}}`, for the
-  Wikimedia logos the cards draw; the logos themselves are credited with `{{Derived from}}`.
+  text only on a new file's page ([API:Upload](https://www.mediawiki.org/wiki/API:Upload)), so the
+  date, the list's link and the categories stay as the first upload set them until a person edits
+  the page. The dry run and the live run say so for each replaced card.
+- `--replace-cards` replaces a file of the card's name whoever uploaded it last: the bot does not
+  check that its account uploaded the version there. The names hold the prefix, the look, the shape
+  and the period, so another's file under one is unlikely, and the dry run names each file it would
+  replace.
+- Running a finished publication again without `--replace-cards` refuses the cards that are there
+  (`{name} exists on Commons: give --replace-cards`) and ends with status 1, even when Commons holds
+  the same bytes; to publish the list alone again, leave out `--publish-cards`, or give
+  `--replace-cards`, which leaves a file of the same bytes as it is.
 - The published cards' outlines place each glyph where the measurer lays it out, left to right:
   there is no bidi reordering, no complex-script shaping and no placing of combining marks (the
   fonts' GPOS mark positioning). So publishing refuses to outline a card whose text holds a
