@@ -346,7 +346,7 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
   it should "give rows that stay as they are when the next one is read" in {
     val kept = ArrayBuffer.empty[SizedFields.Row]
     textOf(Sized).foreach(PageTable)(SizedFields)(kept += _)
-    kept.map(_.title).toVector shouldBe Vector("Example_page", "It's", "")
+    kept.map(_.title).toVector shouldBe Vector("Example page", "It's", "").map(TitleText(_))
     kept.map(_.length).toVector shouldBe Vector(2048L, 0L, 7L)
   }
 
