@@ -7,12 +7,14 @@ import java.util.concurrent.CountDownLatch
 
 import scala.util.control.NonFatal
 
-import sttp.client4.DefaultSyncBackend
+import sttp.client4.{Backend, DefaultSyncBackend}
+import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
+import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.publish.{ListPage, LivePublishing}
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.ReviewFiles
 import ua.org.wikimedia.mediawiki4s.bots.popular.ui.{Server, Ui}
-import ua.org.wikimedia.mediawiki4s.bots.popular.{Engine, LiveSources, Options, Outcome, RunFailure}
 import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, ExitStatus, StopSignal}
 import ua.org.wikimedia.mediawiki4s.pageviews.SliceStore
 import ua.org.wikimedia.mediawiki4s.session.Credentials
@@ -29,7 +31,7 @@ object Main:
       case Left(stop) =>
         tell(stop.text)
         sys.exit((if stop.helpWanted then ExitStatus.Ok else ExitStatus.Usage).code)
-      case Right(Invocation.Count(options)) => sys.exit(guarded(run(options)).code)
+      case Right(Invocation.Count(options)) => sys.exit(run(options).code)
       // Returns only while the JVM stops, with nothing left to exit with; a failed start exits.
       case Right(Invocation.Ui) => serve(cache).foreach(status => sys.exit(status.code))
 
@@ -40,12 +42,8 @@ object Main:
     out.print(text)
     if out.checkError() then throw IOException("the list was not written whole")
 
-  private def guarded(body: => ExitStatus): ExitStatus =
-    try body
-    catch case NonFatal(e) => failed(e)
-
-  /** Tells `error` as the run's failure and gives its status. */
-  private def failed(error: Throwable): ExitStatus =
+  /** Tells `error` as the run's failure through `tell` and gives its status. */
+  private def failed(error: Throwable, tell: String => Unit): ExitStatus =
     val failure = RunFailure.of(error)
     tell(failure.text)
     failure match
@@ -66,7 +64,7 @@ object Main:
       catch
         case NonFatal(e) =>
           backend.close()
-          Left(failed(e))
+          Left(failed(e, tell))
     started match
       case Left(status)  => Some(status)
       case Right(server) =>
@@ -85,33 +83,78 @@ object Main:
     Runtime.getRuntime.addShutdownHook(hook)
     stopped.await()
 
+  /** A count on the network, with the process's environment and streams; Ctrl-C and SIGTERM quit at
+    * once outside a write and let one finish inside it.
+    */
   private def run(options: Options): ExitStatus =
-    // The review is read before anything is counted, so a wrong table costs no download.
-    val decisions = options.review.fold(Right(Vector.empty))(ReviewFiles.read)
     val backend = DefaultSyncBackend()
     try
-      val userAgent = UserAgent.fromEnv
-      val credentials = Credentials.fromEnv
-      val stop = StopSignal()
-      // Logged in and the rights checked before anything is counted, so a missing right costs no
-      // download.
-      val publishing = options.publish
-        .filter(_ => decisions.isRight)
-        .map(publish =>
-          val summary = ListPage.summary(options.wiki, options.from, options.to)
-          LivePublishing
-            .open(publish, options.wiki, summary, backend, userAgent, credentials, tell, stop)
-        )
-      try
-        // Ctrl-C inside a write lets it finish and starts no other; elsewhere it quits at once.
-        if options.publish.exists(_.confirm) then
-          CtrlC.install(stop, () => tell(Stopping), code => sys.exit(code))
-        val sources = LiveSources(backend, userAgent, credentials)
-        val engine = Engine(sources, event => tell(event.text), publishing)
-        val outcome = status(engine.run(options, decisions, write(System.out, _)), tell)
-        stop.stoppedWith.getOrElse(outcome)
-      finally publishing.foreach(_.close())
+      val wiring = Wiring(
+        sys.env,
+        backend,
+        LiveSources(backend, _, _),
+        stop => CtrlC.install(stop, () => tell(Stopping), code => sys.exit(code)),
+        write(System.out, _),
+        tell
+      )
+      count(options, wiring)
     finally backend.close()
+
+  /** What a count runs on, so that a spec can run one without the network or the process: the
+    * environment the User-Agent and the credentials are read from, the backend, the sources made
+    * with those two, what installs the Ctrl-C handler on the run's stop signal, and where the list
+    * and the lines go.
+    */
+  private[popular] final case class Wiring(
+      env: Map[String, String],
+      backend: Backend[Identity],
+      sources: (UserAgent, Option[Credentials]) => Sources,
+      installCtrlC: StopSignal => Unit,
+      stdout: String => Unit,
+      tell: String => Unit
+  )
+
+  /** Runs the count `options` asks for on `wiring` and gives its exit status: a failure is told and
+    * given its status, and a stop the operator asked for during a write gives the signal's status
+    * whatever the run's outcome.
+    */
+  private[popular] def count(options: Options, wiring: Wiring)(using
+      ApiRuntime[Identity]
+  ): ExitStatus =
+    try counted(options, wiring)
+    catch case NonFatal(e) => failed(e, wiring.tell)
+
+  private def counted(options: Options, wiring: Wiring)(using ApiRuntime[Identity]): ExitStatus =
+    // The review is read before anything is counted, so a wrong table costs no download.
+    val decisions = options.review.fold(Right(Vector.empty))(ReviewFiles.read)
+    val userAgent = UserAgent.from(wiring.env)
+    val credentials = Credentials.from(wiring.env)
+    val stop = StopSignal()
+    // Logged in and the rights checked before anything is counted, so a missing right costs no
+    // download.
+    val publishing = options.publish
+      .filter(_ => decisions.isRight)
+      .map(publish =>
+        val summary = ListPage.summary(options.wiki, options.from, options.to)
+        LivePublishing.open(
+          publish,
+          options.wiki,
+          summary,
+          wiring.backend,
+          userAgent,
+          credentials,
+          wiring.tell,
+          stop
+        )
+      )
+    try
+      // Ctrl-C inside a write lets it finish and starts no other; elsewhere it quits at once.
+      if options.publish.exists(_.confirm) then wiring.installCtrlC(stop)
+      val sources = wiring.sources(userAgent, credentials)
+      val engine = Engine(sources, event => wiring.tell(event.text), publishing)
+      val outcome = status(engine.run(options, decisions, wiring.stdout), wiring.tell)
+      stop.stoppedWith.getOrElse(outcome)
+    finally publishing.foreach(_.close())
 
   /** What a Ctrl-C inside a write tells. */
   private val Stopping = "stopping: the write in flight finishes, no other starts"

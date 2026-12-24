@@ -354,7 +354,9 @@ final class Engine(
               if cardPublish.replace then Vector.empty
               else uploads.map(_.file.name).filter(existing.contains)
             refused.foreach(name => line(s"$name exists on Commons: give --replace-cards"))
-            refused.isEmpty && uploads.forall(uploaded(port, _, cardPublish.replace))
+            refused.isEmpty && uploads.forall(upload =>
+              uploaded(port, upload, cardPublish.replace, existing.contains(upload.file.name))
+            )
 
   /** A drawn card as the file to upload, with its name and description page made on `day`. */
   private def cardUpload(
@@ -385,15 +387,27 @@ final class Engine(
       svg.svg
     )
 
-  /** Uploads one card, telling what became of it; whether it went through. */
-  private def uploaded(port: Publishing, upload: Engine.CardUpload, replace: Boolean): Boolean =
+  /** Uploads one card, over the file Commons holds under its name when `exists`, telling what
+    * became of it; whether it went through. Commons keeps an existing file's description page, so a
+    * replaced card's is told as staying as it is, not as the new one.
+    */
+  private def uploaded(
+      port: Publishing,
+      upload: Engine.CardUpload,
+      replace: Boolean,
+      exists: Boolean
+  ): Boolean =
     val file = upload.file
     port.uploadCard(file, upload.svg.getBytes(UTF_8), replace) match
       case CardUploaded.Uploaded =>
-        line(s"uploaded ${file.name}")
+        line(if exists then s"${file.name}: replaced; ${Engine.KeptDescription}"
+        else s"uploaded ${file.name}")
         true
       case CardUploaded.Unchanged =>
         line(s"${file.name} unchanged on Commons")
+        true
+      case CardUploaded.DryRun if exists =>
+        line(s"file ${file.name}: would replace the file there; ${Engine.KeptDescription}")
         true
       case CardUploaded.DryRun =>
         line(s"file ${file.name}:")
@@ -443,6 +457,11 @@ object Engine:
 
   /** The author a description names when no account publishes: a dry run without a login. */
   val UnknownAuthor: String = "{account}"
+
+  /** What becomes of a replaced card's description page: `Upload.publish` of the stashed file sends
+    * no text, and MediaWiki keeps an existing file page's text.
+    */
+  private val KeptDescription = "its description page stays as it is"
 
   /** A card to upload: its file and its SVG. */
   private final case class CardUpload(file: CardFile, svg: String)

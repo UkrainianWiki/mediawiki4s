@@ -50,14 +50,20 @@ class LivePublishingSpec extends AnyFlatSpec with Matchers:
   private val withCreate = TestSession.user.copy(rights = TestSession.user.rights + "createpage")
   private val withReupload = TestSession.user.copy(rights = TestSession.user.rights + "reupload")
 
-  /** A backend over `scripted` that notes, for each request, whether a write window was open. */
+  /** A backend over `scripted` that notes, for each request, whether a write window was open, and
+    * runs the hooks given to [[whenSent]] on each request before its answer is given back.
+    */
   private final class Windowed(scripted: ScriptedBackend[Identity], stop: StopSignal)
       extends Backend[Identity]:
     val windows: ArrayBuffer[Boolean] = ArrayBuffer.empty
+    private val hooks = ArrayBuffer.empty[SentRequest => Unit]
     val monad: MonadError[Identity] = scripted.monad
+    def whenSent(hook: SentRequest => Unit): Unit = hooks += hook
     def send[T](request: GenericRequest[T, Any & Effect[Identity]]): Response[T] =
       windows += stop.inWriteWindow
-      scripted.send(request)
+      val response = scripted.send(request)
+      scripted.sent.lastOption.foreach(sent => hooks.foreach(_(sent)))
+      response
     def close(): Unit = ()
 
   /** A publication scripted by `steps`, logged in with the test credentials unless `anonymous`. */
@@ -396,14 +402,19 @@ class LivePublishingSpec extends AnyFlatSpec with Matchers:
     )
     val publishing = fx.publishing
     val opened = fx.backend.windows.size
+    // The operator asks to stop while the edit is in flight.
+    fx.backend.whenSent(sent =>
+      if sent.params.get("action").contains("edit") then fx.stop.requestStop()
+    )
     publishing.saveList(page, list, summary) shouldBe ListSaved.Saved
+    fx.stop.requested shouldBe true
     fx.backend.windows.drop(opened) shouldBe ArrayBuffer(true, true, true)
     fx.backend.windows.take(opened).toSet shouldBe Set(false)
-    fx.stop.requestStop()
     fx.publishing.uploadCard(file, svg, replace = false) match
       case CardUploaded.Stopped(why) => why should include("stop")
       case other                     => fail(s"not stopped: $other")
     fx.publishing.saveList(page, list, summary) should matchPattern { case ListSaved.Refused(_) =>
     }
     fx.done()
+    fx.actions.last shouldBe "edit"
   }

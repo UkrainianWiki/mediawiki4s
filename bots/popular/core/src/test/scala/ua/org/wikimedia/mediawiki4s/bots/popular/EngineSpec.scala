@@ -364,6 +364,28 @@ class EngineSpec extends AnyFlatSpec with Matchers:
       files.map((_, true))
   }
 
+  it should "say a replaced card's description page stays as it is, live and in a dry run" in {
+    val fx = Fixture(FakeSources(names))
+    val files = cardNames(publishing(fx, list = false, Some(cardPublish)))
+    val replace = CardPublish(None, "Cc-zero", Vector("Example cards"), replace = true)
+    val kept = "its description page stays as it is"
+    val live = new FakePublishing(Some("ExampleBot"), Map.empty, Set(files(1)), Map.empty)
+    val run = Fixture(FakeSources(names), Some(live))
+    run.run(publishing(run, list = false, Some(replace)), Right(Vector.empty)) shouldBe
+      Outcome.Done
+    run.texts should contain(s"${files(1)}: replaced; $kept")
+    run.texts should not contain s"uploaded ${files(1)}"
+    run.texts should contain(s"uploaded ${files(0)}")
+    val dry = files.map(_ -> CardUploaded.DryRun).toMap
+    val dryPort = new FakePublishing(Some("ExampleBot"), Map.empty, Set(files(1)), dry)
+    val shown = Fixture(FakeSources(names), Some(dryPort))
+    shown.run(publishing(shown, list = false, Some(replace)), Right(Vector.empty)) shouldBe
+      Outcome.Done
+    shown.texts should contain(s"file ${files(1)}: would replace the file there; $kept")
+    shown.texts should not contain s"file ${files(1)}:"
+    shown.texts.count(_ == s"file ${files(0)}:") shouldBe 1
+  }
+
   it should "tell a dry run of each card as its name and its description page" in {
     val fx = Fixture(FakeSources(names))
     val files = cardNames(publishing(fx, list = false, Some(cardPublish)))

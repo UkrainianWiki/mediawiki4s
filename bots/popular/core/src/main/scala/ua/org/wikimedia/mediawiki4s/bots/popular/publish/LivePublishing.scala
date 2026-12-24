@@ -85,7 +85,7 @@ final class LivePublishing private (
   def uploadCard(file: CardFile, svg: Array[Byte], replace: Boolean): CardUploaded =
     written(CardUploaded.Stopped(Stopped)) {
       // One request whatever the size: a chunked upload's warnings would leave no file key.
-      val options = UploadOptions(None, false, math.max(Upload.ChunkSize, svg.length))
+      val options = UploadOptions(chunkSize = math.max(Upload.ChunkSize, svg.length))
       files.pages.upload(file.name, svg, file.description, comment, options) match
         case _: UploadResult.Uploaded          => CardUploaded.Uploaded
         case _: UploadResult.DryRun            => CardUploaded.DryRun
@@ -131,7 +131,7 @@ final class LivePublishing private (
 object LivePublishing:
 
   /** Wikimedia Commons, where the cards go. */
-  val Commons: Site = Site.wikimedia("commons.wikimedia", "https://commons.wikimedia.org")
+  val Commons: Site = Site.wikimediaWiki("commons.wikimedia")
 
   /** Why a write was not started. */
   private val Stopped = "stopped: the operator asked to stop"
@@ -183,8 +183,7 @@ object LivePublishing:
       tell: String => Unit,
       stop: StopSignal
   )(using ApiRuntime[Identity]): LivePublishing =
-    refuseAnonymousConfirm(publish, credentials)
-    val site = Site.wikimedia(wiki, s"https://$wiki.org")
+    val site = Site.wikimediaWiki(wiki)
     val wikis = Wikis(
       site,
       BotConfig.forSite(site, userAgent, tell),
@@ -193,7 +192,9 @@ object LivePublishing:
     )
     opened(publish, wikis, comment, backend, credentials, stop)
 
-  /** [[open]] on `wikis` as configured. */
+  /** [[open]] on `wikis` as configured; it refuses `confirm` without credentials, for [[open]] too,
+    * before anything is sent.
+    */
   private[popular] def opened(
       publish: Publish,
       wikis: Wikis,
