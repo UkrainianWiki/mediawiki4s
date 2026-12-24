@@ -1,0 +1,7 @@
+# stop
+# reason: a category about one event holds its people, places and consequences too, as "Реформація" in "Суперечки, пов'язані з християнством"
+?child mediawiki:isInCategory ?parent .
+?child schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q1190554 .
+FILTER NOT EXISTS {
+  ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q1190554
+}

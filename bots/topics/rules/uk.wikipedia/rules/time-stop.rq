@@ -1,0 +1,7 @@
+# stop
+# reason: a category about one time holds everything that happened in it, as "XX століття" in "Новітня історія"
+?child mediawiki:isInCategory ?parent .
+?child schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q186081 .
+FILTER NOT EXISTS {
+  ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q186081
+}

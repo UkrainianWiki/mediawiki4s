@@ -1,0 +1,10 @@
+# follow
+# reason: a category named by the same thing as its parent, whatever follows a preposition or a bracket, is a kind of it, as "Піхотні формування за країною" in "Піхотні формування"
+?child mediawiki:isInCategory ?parent .
+?parent rdfs:label ?p .
+?child rdfs:label ?c .
+FILTER(STRLEN(REPLACE(?p, " ((за|у|в|на|з|із|та|по|для|про|до|від) |[(]).*$", "")) > 4)
+FILTER(STRENDS(
+  REPLACE(LCASE(?c), " ((за|у|в|на|з|із|та|по|для|про|до|від) |[(]).*$", ""),
+  REPLACE(LCASE(?p), " ((за|у|в|на|з|із|та|по|для|про|до|від) |[(]).*$", "")
+))

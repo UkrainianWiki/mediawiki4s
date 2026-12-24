@@ -1,0 +1,7 @@
+# stop
+# reason: a category about one organisation holds its people, buildings and events too, as "Лейпцизький університет" in "Вищі навчальні заклади Лейпцига"
+?child mediawiki:isInCategory ?parent .
+?child schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q43229 .
+FILTER NOT EXISTS {
+  ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q43229
+}
