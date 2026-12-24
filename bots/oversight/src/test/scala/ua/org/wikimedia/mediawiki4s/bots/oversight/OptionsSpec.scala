@@ -6,6 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 class OptionsSpec extends AnyFlatSpec with Matchers:
 
@@ -54,7 +55,7 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
     )
     parsed shouldBe Right(
       Options(
-        account = "ExampleVandal",
+        account = UserName("ExampleVandal"),
         level = NameLevel.Everywhere,
         sites = Vector(
           Site("a", uri"http://localhost:8080/api.php"),

@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site}
 import ua.org.wikimedia.mediawiki4s.cli.{StopSignal, Terminal}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestSession, TestWiki}
 import ua.org.wikimedia.mediawiki4s.id.LogId
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 class RunSpec extends AnyFlatSpec with Matchers:
   import RunScene.*
@@ -212,9 +213,9 @@ class RunSpec extends AnyFlatSpec with Matchers:
     fakeCentral.register(Vandal, 5, attached = Vector(siteA, siteB), unplaced = Vector("xxwiki"))
     fakeCentral.grant("centralauth-lock")
     val central = new Central:
-      def account(name: String) = fakeCentral.account(name)
+      def account(name: UserName) = fakeCentral.account(name)
       def rights = fakeCentral.rights
-      def lock(name: String, hide: Boolean, reason: String) =
+      def lock(name: UserName, hide: Boolean, reason: String) =
         events.add("lock")
         fakeCentral.lock(name, hide, reason)
     val all = scenes()
@@ -583,9 +584,9 @@ class RunSpec extends AnyFlatSpec with Matchers:
     val noEntry = new SiteWriter:
       private val inner = scene.fake.writer
       def site: Site = inner.site
-      def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
+      def block(name: UserName, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
         inner.block(name, hideName, reblock, reason)
-      def blockEntry(name: String): Option[LogId] = None
+      def blockEntry(name: UserName): Option[LogId] = None
       def suppress(s: Suppression[?], reason: String): Vector[ItemOutcome] =
         inner.suppress(s, reason)
       def clean(edit: CleanEdit, summary: String, matcher: Matcher): CleanResult =
@@ -709,16 +710,16 @@ object RunSpec:
 
   /** `inner` whose contributions fail with `error`. */
   final class Throwing(inner: SiteReader, error: Throwable) extends Forwarding(inner):
-    override def contributions(name: String) = throw error
+    override def contributions(name: UserName) = throw error
 
   /** `inner`, adding `write` to `events` before each write. */
   final class Recording(inner: SiteWriter, events: ConcurrentLinkedQueue[String])
       extends SiteWriter:
     def site: Site = inner.site
-    def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
+    def block(n: UserName, h: Boolean, rb: Boolean, r: String): Outcome =
       events.add("write")
       inner.block(n, h, rb, r)
-    def blockEntry(n: String): Option[LogId] = inner.blockEntry(n)
+    def blockEntry(n: UserName): Option[LogId] = inner.blockEntry(n)
     def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
       events.add("write")
       inner.suppress(s, r)

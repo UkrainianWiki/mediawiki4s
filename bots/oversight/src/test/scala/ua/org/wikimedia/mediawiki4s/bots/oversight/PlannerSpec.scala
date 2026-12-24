@@ -17,6 +17,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   private val siteB = Site("b", uri"http://localhost/b/api.php")
   private val t0 = Instant.parse("2026-01-01T00:00:00Z")
   private val Vandal = "ExampleVandal"
+  private val Account = UserName(Vandal)
   private val Patroller = "ExamplePatroller"
   private val Street = "1 Example Street"
   private val matcher = Matcher(Seq(Street))
@@ -41,7 +42,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       RevisionId(id),
       Some(RevisionId(id - 1)),
       t0.plusSeconds(id),
-      Some(user),
+      UserTarget.Actor.parse(user),
       None,
       Hidden.Visible,
       current
@@ -122,7 +123,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       sites: Vector[SiteInput],
       level: NameLevel = NameLevel.Metadata,
       options: PlanOptions = PlanOptions()
-  ): Plan = Planner.plan(level, Vandal, account, central, sites, matcher, options)
+  ): Plan = Planner.plan(level, Account, account, central, sites, matcher, options)
 
   private def hideOf(sp: SitePlan, id: Long): Set[Part] =
     sp.suppressions.find(_.ids.contains(id)).fold(Set.empty[Part])(_.hide)

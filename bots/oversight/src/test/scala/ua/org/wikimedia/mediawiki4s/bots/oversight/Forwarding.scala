@@ -4,17 +4,18 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** A reader that passes every read to `inner`; a test overrides the reads it changes. */
 class Forwarding(inner: SiteReader) extends SiteReader:
   def site: Site = inner.site
   def operator = inner.operator
   def oversighters = inner.oversighters
-  def account(name: String) = inner.account(name)
-  def contributions(name: String) = inner.contributions(name)
-  def deletedContributions(name: String) = inner.deletedContributions(name)
+  def account(name: UserName) = inner.account(name)
+  def contributions(name: UserName) = inner.contributions(name)
+  def deletedContributions(name: UserName) = inner.deletedContributions(name)
   def deletedOf(ns: Namespace, title: String) = inner.deletedOf(ns, title)
-  def logsBy(name: String) = inner.logsBy(name)
+  def logsBy(name: UserName) = inner.logsBy(name)
   def logsAbout(title: String) = inner.logsAbout(title)
   def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => S): S =
     inner.window(since, zero)(step)
@@ -25,8 +26,8 @@ class Forwarding(inner: SiteReader) extends SiteReader:
   def backlinks(title: String) = inner.backlinks(title)
   def subpages(ns: Namespace, prefix: String) = inner.subpages(ns, prefix)
   def search(query: String) = inner.search(query)
-  def abuseLog(name: String) = inner.abuseLog(name)
-  def bots(names: Seq[String]) = inner.bots(names)
+  def abuseLog(name: UserName) = inner.abuseLog(name)
+  def bots(names: Seq[UserName]) = inner.bots(names)
   def existing(pageIds: Seq[PageId]) = inner.existing(pageIds)
   def pages(titles: Seq[String]) = inner.pages(titles)
 

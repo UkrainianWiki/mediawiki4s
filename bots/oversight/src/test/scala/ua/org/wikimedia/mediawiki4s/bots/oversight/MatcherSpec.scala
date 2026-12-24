@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.cli.Span
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 class MatcherSpec extends AnyFlatSpec with Matchers:
 
@@ -92,7 +93,7 @@ class MatcherSpec extends AnyFlatSpec with Matchers:
 
   "Sensitive" should "add the name by level" in {
     val strings = Seq("1 Example Street")
-    def of(level: NameLevel) = Sensitive(strings, "ExampleVandal", level)
+    def of(level: NameLevel) = Sensitive(strings, UserName("ExampleVandal"), level)
     val none = of(NameLevel.NotSensitive)
     none.textMatcher.matches("ExampleVandal") shouldBe false
     none.metaMatcher.matches("ExampleVandal") shouldBe false
@@ -107,21 +108,21 @@ class MatcherSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "show neither the strings nor the name" in {
-    val s = Sensitive(Seq("1 Example Street"), "ExampleVandal", NameLevel.Everywhere)
+    val s = Sensitive(Seq("1 Example Street"), UserName("ExampleVandal"), NameLevel.Everywhere)
     s.toString should not include "Example"
     s.toString shouldBe "Sensitive(1 strings, Everywhere)"
   }
 
   it should "refuse no strings and a blank one without quoting them" in {
     val none =
-      intercept[IllegalArgumentException](Sensitive(Nil, "ExampleVandal", NameLevel.Metadata))
+      intercept[IllegalArgumentException](Sensitive(Nil, UserName("ExampleVandal"), NameLevel.Metadata))
     none.getMessage should not include "ExampleVandal"
     val blank = intercept[IllegalArgumentException](
-      Sensitive(Seq("1 Example Street", " \u200B "), "ExampleVandal", NameLevel.Metadata)
+      Sensitive(Seq("1 Example Street", " \u200B "), UserName("ExampleVandal"), NameLevel.Metadata)
     )
     blank.getMessage shouldBe "requirement failed: a sensitive string is blank"
     intercept[IllegalArgumentException](
-      Sensitive(Seq("x"), " ", NameLevel.Metadata)
+      Sensitive(Seq("x"), UserName(" "), NameLevel.Metadata)
     ).getMessage shouldBe "requirement failed: the sensitive name is blank"
   }
 

@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The ports over the library, each method scripted with the exact parameters it sends. Every
   * answer is hand-built with synthetic data.
@@ -18,6 +19,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   private val site = Site("examplewiki", uri"https://example.org/w/api.php")
   private val Vandal = "ExampleVandal"
+  private val Account = UserName(Vandal)
   private val Street = "1 Example Street"
   private val since = Instant.parse("2026-01-01T00:00:00Z")
   private def at(time: String) = Instant.parse(s"2026-01-01T${time}Z")
@@ -72,7 +74,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       query(users*)(
         """{"batchcomplete":true,"query":{"users":[{"name":"ExampleVandal","missing":true}]}}"""
       )
-    ) { r => (r.account(Vandal), r.account(Vandal)) } shouldBe
+    ) { r => (r.account(Account), r.account(Account)) } shouldBe
       ((Some(LocalAccount(UserId(9), 12, blocked = true, stopped = true)), None))
   }
 
@@ -84,7 +86,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         """{"batchcomplete":true,"query":{"users":[{"userid":9,"name":"ExampleVandal",
           |"editcount":12}]}}""".stripMargin
       )
-    ) { r => Vector.fill(3)(r.account(Vandal)) } shouldBe
+    ) { r => Vector.fill(3)(r.account(Account)) } shouldBe
       Vector.fill(2)(Some(LocalAccount(UserId(9), 12, blocked = true, stopped = false))) :+
       Some(LocalAccount(UserId(9), 12, blocked = false, stopped = false))
   }
@@ -106,7 +108,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           | "parentid":102,"ns":0,"title":"Example page","timestamp":"2026-01-01T12:00:00Z",
           | "new":false,"minor":false,"top":true,"commenthidden":true,"suppressed":true}]}}""".stripMargin
       )
-    )(_.contributions(Vandal))
+    )(_.contributions(Account))
     revs shouldBe Vector(
       Rev(
         PageId(7),
@@ -115,7 +117,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         RevisionId(101),
         None,
         at("10:00:00"),
-        Some(Vandal),
+        Some(UserTarget.Name(Account)),
         Some("first"),
         Hidden.Visible,
         current = false
@@ -127,7 +129,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         RevisionId(103),
         Some(RevisionId(102)),
         at("12:00:00"),
-        Some(Vandal),
+        Some(UserTarget.Name(Account)),
         None,
         Hidden(text = true, comment = true, user = false, suppressed = true),
         current = true
@@ -160,7 +162,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       "Deleted page",
       RevisionId(205),
       at("09:00:00"),
-      Some(Vandal),
+      Some(UserTarget.Name(Account)),
       Some("two"),
       Some("text two"),
       Hidden.Visible
@@ -179,7 +181,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       query((Seq("list" -> "alldeletedrevisions", "adruser" -> Vandal) ++ deletedProps)*)(
         deletedAnswer
       )
-    )(_.deletedContributions(Vandal)) shouldBe deletedRevs
+    )(_.deletedContributions(Account)) shouldBe deletedRevs
   }
 
   "WikiSiteReader.deletedOf" should "read one page's deleted revisions by its unprefixed title" in {
@@ -218,7 +220,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       "move",
       Namespace.Main,
       Some("Example page"),
-      Some(Vandal),
+      Some(UserTarget.Name(Account)),
       Some("moving"),
       Vector("Moved page", "noredirect"),
       at("11:00:00"),
@@ -231,7 +233,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       "delete",
       Namespace.Main,
       None,
-      Some(Vandal),
+      Some(UserTarget.Name(Account)),
       None,
       Vector.empty,
       at("11:30:00"),
@@ -241,7 +243,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   "WikiSiteReader.logsBy" should "read the account's log entries oldest first" in {
     read(query((Seq("list" -> "logevents", "leuser" -> Vandal) ++ logProps)*)(logAnswer))(
-      _.logsBy(Vandal)
+      _.logsBy(Account)
     ) shouldBe logRows
   }
 
@@ -261,7 +263,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       query("list" -> "users", "ususers" -> "ExampleUser51", "usprop" -> "groups")(
         answer(Seq("ExampleUser51"), Set("ExampleUser51"))
       )
-    )(_.bots(names)) shouldBe Set("ExampleUser2", "ExampleUser51")
+    )(_.bots(names.map(UserName(_)))) shouldBe Set(UserName("ExampleUser2"), UserName("ExampleUser51"))
     read()(_.bots(Seq.empty)) shouldBe empty
   }
 
@@ -333,7 +335,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         Some(RevisionId(102)),
         Some(RevisionId(101)),
         None,
-        Some(Vandal),
+        Some(UserTarget.Name(Account)),
         Some("c"),
         Vector.empty,
         at("11:00:00")
@@ -346,7 +348,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         None,
         None,
         Some(LogId(44)),
-        Some("ExampleAdmin"),
+        Some(UserTarget.Name(UserName("ExampleAdmin"))),
         Some("Abuse"),
         Vector("infinite", "nocreate"),
         at("12:00:00"),
@@ -418,7 +420,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         Some(RevisionId(101)),
         None,
         None,
-        Some(Vandal),
+        Some(UserTarget.Name(Account)),
         Some("new page"),
         Vector.empty,
         at("10:00:00")
@@ -444,7 +446,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         None,
         None,
         Some(LogId(44)),
-        Some("ExampleAdmin"),
+        Some(UserTarget.Name(UserName("ExampleAdmin"))),
         Some("Abuse"),
         Vector("infinite"),
         at("10:30:00"),
@@ -533,7 +535,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       RevisionId(100),
       None,
       Instant.parse("2025-12-31T23:00:00Z"),
-      Some("ExamplePatroller"),
+      Some(UserTarget.Name(UserName("ExamplePatroller"))),
       Some("base"),
       Hidden.Visible,
       current = false
@@ -546,7 +548,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       RevisionId(101),
       Some(RevisionId(100)),
       at("10:00:00"),
-      Some(Vandal),
+      Some(UserTarget.Name(Account)),
       Some("first"),
       Hidden.Visible,
       current = false
@@ -742,7 +744,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   "WikiSiteReader.abuseLog" should "read the ids of the account's AbuseFilter log entries" in {
     read(query(abuse*)("""{"batchcomplete":true,"query":{"abuselog":[{"id":31},{"id":32}]}}"""))(
-      _.abuseLog(Vandal)
+      _.abuseLog(Account)
     ) shouldBe Vector(AbuseLogId(31), AbuseLogId(32))
   }
 
@@ -754,7 +756,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           |{"code":"unrecognizedparams","text":"Unrecognized parameters","module":"main"}],
           |"batchcomplete":true}""".stripMargin
       )
-    )(_.abuseLog(Vandal)) shouldBe Vector.empty
+    )(_.abuseLog(Account)) shouldBe Vector.empty
   }
 
   // ---- the writer ----
@@ -781,29 +783,29 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   "WikiSiteWriter.block" should "block the account for good" in {
     write(TestSession.csrf(), block()(blocked))(
-      _.block(Vandal, hideName = false, reblock = false, "Abuse")
+      _.block(Account, hideName = false, reblock = false, "Abuse")
     ) shouldBe
       Outcome.Done
   }
 
   it should "replace a block that does not stop the account" in {
     write(TestSession.csrf(), block("reblock" -> "")(blocked))(
-      _.block(Vandal, hideName = false, reblock = true, "Abuse")
+      _.block(Account, hideName = false, reblock = true, "Abuse")
     ) shouldBe Outcome.Done
     write(TestSession.csrf(), block("hidename" -> "", "reblock" -> "")(blocked))(
-      _.block(Vandal, hideName = true, reblock = true, "Abuse")
+      _.block(Account, hideName = true, reblock = true, "Abuse")
     ) shouldBe Outcome.Done
   }
 
   it should "give a typed refusal as its code" in {
     write(TestSession.csrf(), block("hidename" -> "")(err("canthide", "block")))(
-      _.block(Vandal, hideName = true, reblock = false, "Abuse")
+      _.block(Account, hideName = true, reblock = false, "Abuse")
     ) shouldBe Outcome.Refused("canthide")
   }
 
   it should "withhold a refusal code that is not a plain identifier" in {
     write(TestSession.csrf(), block()(err(s"odd $Street", "block")))(
-      _.block(Vandal, hideName = false, reblock = false, "Abuse")
+      _.block(Account, hideName = false, reblock = false, "Abuse")
     ) shouldBe Outcome.Refused("withheld")
   }
 
@@ -823,7 +825,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           """{"batchcomplete":true,"query":{"logevents":[{"logid":51,"pageid":0,"logpage":0}]}}"""
         )
       )
-    )(_.blockEntry(Vandal)) shouldBe Some(LogId(51))
+    )(_.blockEntry(Account)) shouldBe Some(LogId(51))
   }
 
   "WikiSiteWriter.suppress" should "hide the parts of each item with suppression, item by item" in {
@@ -1357,7 +1359,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         )
       ),
       siteMatrix
-    )(_.account(Vandal))
+    )(_.account(Account))
     account shouldBe Some(
       GlobalAccount(
         locked = true,
@@ -1392,7 +1394,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         "guiuser" -> Vandal,
         "guiprop" -> "editcount|merged|unattached"
       )(Reply.json("""{"batchcomplete":true,"query":{"globaluserinfo":{"missing":true}}}"""))
-    )(_.account(Vandal)) shouldBe None
+    )(_.account(Account)) shouldBe None
   }
 
   "WikiCentral.rights" should "be the operator's rights on the central wiki" in {
@@ -1437,13 +1439,13 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   "WikiCentral.lock" should "lock and hide the account" in {
     central(gasTokenStep, lockStep(hide = true)(lockAnswer(true, "suppressed")))(
-      _.lock(Vandal, hide = true, "Cross-wiki abuse")
+      _.lock(Account, hide = true, "Cross-wiki abuse")
     ) shouldBe Outcome.Done
   }
 
   it should "report a lock answered short of the asked hide" in {
     central(gasTokenStep, lockStep(hide = true)(lockAnswer(true, "lists")))(
-      _.lock(Vandal, hide = true, "Cross-wiki abuse")
+      _.lock(Account, hide = true, "Cross-wiki abuse")
     ) shouldBe Outcome.Refused("notapplied; now locked, hidden (lists)")
   }
 
@@ -1452,13 +1454,13 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       gasTokenStep,
       lockStep(hide = true)(refusal("centralauth-state-mismatch", true, "lists")),
       reread(account(locked = true, hidden = true))
-    )(_.lock(Vandal, hide = true, "Cross-wiki abuse")) shouldBe
+    )(_.lock(Account, hide = true, "Cross-wiki abuse")) shouldBe
       Outcome.Refused("centralauth-state-mismatch; now locked, hidden (lists)")
   }
 
   it should "lock without a hide" in {
     central(gasTokenStep, lockStep(hide = false)(lockAnswer(true, "")))(
-      _.lock(Vandal, hide = false, "Cross-wiki abuse")
+      _.lock(Account, hide = false, "Cross-wiki abuse")
     ) shouldBe Outcome.Done
   }
 
@@ -1467,7 +1469,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       gasTokenStep,
       lockStep(hide = true)(refusal("centralauth-admin-too-many-edits", false, "")),
       reread(account(locked = true, hidden = false))
-    )(_.lock(Vandal, hide = true, "Cross-wiki abuse")) shouldBe
+    )(_.lock(Account, hide = true, "Cross-wiki abuse")) shouldBe
       Outcome.Refused("centralauth-admin-too-many-edits; now locked, not hidden")
   }
 
@@ -1476,7 +1478,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       gasTokenStep,
       lockStep(hide = true)(refusal("centralauth-admin-too-many-edits", true, "")),
       reread(err("readapidenied"))
-    )(_.lock(Vandal, hide = true, "Cross-wiki abuse")) shouldBe
+    )(_.lock(Account, hide = true, "Cross-wiki abuse")) shouldBe
       Outcome.Refused("centralauth-admin-too-many-edits; now locked, not hidden")
   }
 
@@ -1485,6 +1487,6 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       gasTokenStep,
       lockStep(hide = false)(err("nosuchuser", "setglobalaccountstatus")),
       reread(Reply.json("""{"batchcomplete":true,"query":{"globaluserinfo":{"missing":true}}}"""))
-    )(_.lock(Vandal, hide = false, "Cross-wiki abuse")) shouldBe
+    )(_.lock(Account, hide = false, "Cross-wiki abuse")) shouldBe
       Outcome.Refused("nosuchuser; state unknown")
   }

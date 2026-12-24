@@ -8,6 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 class ApplierSpec extends AnyFlatSpec with Matchers:
 
@@ -44,7 +45,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
 
   "the applier" should "block, clean, then suppress, in that order" in {
     val (fake, rev1, rev2) = newFake()
-    val out = Applier.site(fake.writer, "ExampleVandal", plan(fake, rev1, rev2), matcher, texts)
+    val out = Applier.site(fake.writer, UserName("ExampleVandal"), plan(fake, rev1, rev2), matcher, texts)
     fake.writes.map(_.getClass.getSimpleName.takeWhile(_ != '(')) shouldBe
       Vector("Blocked", "Cleaned", "Suppressed")
     out.stop shouldBe Some(Outcome.Done)
@@ -58,7 +59,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val hiding = plan(fake, rev1, rev2).copy(stop =
       Some(new Stop.LocalBlock(site, hideName = false, reblock = false, hideEntry = true))
     )
-    val out = Applier.site(fake.writer, "ExampleVandal", hiding, matcher, texts)
+    val out = Applier.site(fake.writer, UserName("ExampleVandal"), hiding, matcher, texts)
     out.stop shouldBe Some(Outcome.Done)
     out.entry shouldBe Some(Outcome.Done)
     val entry = fake.reader().logsAbout("User:ExampleVandal").filter(_.logType == "block")
@@ -72,18 +73,18 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
 
   it should "leave its block's log entry alone without hideEntry, and say when it finds none" in {
     val (fake, rev1, rev2) = newFake()
-    val out = Applier.site(fake.writer, "ExampleVandal", plan(fake, rev1, rev2), matcher, texts)
+    val out = Applier.site(fake.writer, UserName("ExampleVandal"), plan(fake, rev1, rev2), matcher, texts)
     out.entry shouldBe None
     fake.writes.count(_.isInstanceOf[FakeWrite.Suppressed]) shouldBe 1
 
     val (other, s1, s2) = newFake()
     val noEntry = new Failing(other.writer, raise = false):
-      override def blockEntry(n: String): Option[LogId] = None
+      override def blockEntry(n: UserName): Option[LogId] = None
     val hiding = plan(other, s1, s2).copy(
       clean = Vector.empty,
       stop = Some(new Stop.LocalBlock(site, hideName = false, reblock = false, hideEntry = true))
     )
-    Applier.site(noEntry, "ExampleVandal", hiding, matcher, texts).entry shouldBe
+    Applier.site(noEntry, UserName("ExampleVandal"), hiding, matcher, texts).entry shouldBe
       Some(Outcome.Refused("noentry"))
   }
 
@@ -113,7 +114,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       ),
       Vector.empty
     )
-    val out = Applier.site(sharing, "ExampleVandal", archived, matcher, texts)
+    val out = Applier.site(sharing, UserName("ExampleVandal"), archived, matcher, texts)
     out.items.map(_.outcome) shouldBe Vector(Outcome.Refused("sametimestamp"))
     out.handOffs shouldBe Vector(
       HandOff(
@@ -133,7 +134,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val hidden = plan(fake, rev1, rev2).copy(stop =
       Some(new Stop.LocalBlock(site, hideName = true, reblock = false))
     )
-    val out2 = Applier.site(fake.writer, "ExampleVandal", hidden, matcher, texts)
+    val out2 = Applier.site(fake.writer, UserName("ExampleVandal"), hidden, matcher, texts)
     out2.stop shouldBe Some(Outcome.Refused("ipb_hide_invalid"))
     out2.items should not be empty
     fake.writes.count(_.isInstanceOf[FakeWrite.Suppressed]) shouldBe 1
@@ -141,9 +142,9 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
 
   private class Failing(inner: SiteWriter, raise: Boolean) extends SiteWriter:
     def site: Site = inner.site
-    def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
+    def block(n: UserName, h: Boolean, rb: Boolean, r: String): Outcome =
       inner.block(n, h, rb, r)
-    def blockEntry(n: String): Option[LogId] = inner.blockEntry(n)
+    def blockEntry(n: UserName): Option[LogId] = inner.blockEntry(n)
     def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] = inner.suppress(s, r)
     def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
       if raise then throw new IllegalStateException(Street)
@@ -154,7 +155,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       val (fake, rev1, rev2) = newFake()
       val out = Applier.site(
         new Failing(fake.writer, raise),
-        "ExampleVandal",
+        UserName("ExampleVandal"),
         plan(fake, rev1, rev2, block = false),
         matcher,
         texts
@@ -194,7 +195,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       ),
       Vector.empty
     )
-    val out = Applier.site(fake.writer, "ExampleVandal", planned, matcher, texts)
+    val out = Applier.site(fake.writer, UserName("ExampleVandal"), planned, matcher, texts)
     out.clean.map(_.outcome) shouldBe Vector(Outcome.Done)
     val saved = fake.reader().history(page, t0).map(_.revId).filter(_.value > cur.value)
     saved should have size 2
@@ -215,7 +216,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       override def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
         CleanResult(Outcome.Refused("protectedpage"), Vector(left))
     val out =
-      Applier.site(stopping, "ExampleVandal", plan(fake, rev1, rev2, block = false), matcher, texts)
+      Applier.site(stopping, UserName("ExampleVandal"), plan(fake, rev1, rev2, block = false), matcher, texts)
     out.handOffs.map(h => (h.reason, h.item.map(_.id), h.parts)) shouldBe
       Vector((HandOffReason.CleanEditStopped, Some(left), Set(Part.Text)))
     // The base revision is no longer current: its text is suppressed as planned.
@@ -229,12 +230,12 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       override def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
         throw new InterruptedException()
     an[InterruptedException] should be thrownBy
-      Applier.site(interrupted, "ExampleVandal", plan(fake, rev1, rev2), matcher, texts)
+      Applier.site(interrupted, UserName("ExampleVandal"), plan(fake, rev1, rev2), matcher, texts)
     val suppressing = new Failing(fake.writer, raise = false):
       override def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
         throw new InterruptedException()
     an[InterruptedException] should be thrownBy
-      Applier.site(suppressing, "ExampleVandal", plan(fake, rev1, rev2), matcher, texts)
+      Applier.site(suppressing, UserName("ExampleVandal"), plan(fake, rev1, rev2), matcher, texts)
   }
 
   it should "keep the old revision's text suppressed when someone else cleaned the page" in {
@@ -243,7 +244,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val out =
       Applier.site(
         fake.writer,
-        "ExampleVandal",
+        UserName("ExampleVandal"),
         plan(fake, rev1, rev2, block = false),
         matcher,
         texts
@@ -259,7 +260,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val planned = plan(fake, rev1, rev2, block = false)
     fake.move("Page", "Moved page", "ExampleUser", t0.plusSeconds(2))
     val out =
-      Applier.site(fake.writer, "ExampleVandal", planned, matcher, texts)
+      Applier.site(fake.writer, UserName("ExampleVandal"), planned, matcher, texts)
     out.clean.map(_.outcome) shouldBe Vector(Outcome.Refused("moved"))
     out.handOffs.map(_.reason) shouldBe Vector(HandOffReason.CleanEditStopped)
     fake.writes.collect { case FakeWrite.Suppressed(s, _) => (s.ids, s.hide) } shouldBe
@@ -270,12 +271,12 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val (fake, rev1, rev2) = newFake()
     val boom = new SiteWriter:
       def site: Site = fake.writer.site
-      def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
-      def blockEntry(n: String): Option[LogId] = None
+      def block(n: UserName, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
+      def blockEntry(n: UserName): Option[LogId] = None
       def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
         throw new IllegalStateException(Street)
       def clean(e: CleanEdit, s: String, m: Matcher): CleanResult = CleanResult(Outcome.Done)
-    val out = Applier.site(boom, "ExampleVandal", plan(fake, rev1, rev2), matcher, texts)
+    val out = Applier.site(boom, UserName("ExampleVandal"), plan(fake, rev1, rev2), matcher, texts)
     out.items.map(_.outcome) shouldBe
       Vector.fill(2)(Outcome.Failed("IllegalStateException"))
   }
@@ -296,7 +297,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
         Suppression(site, Kind.Revision, Some("Other"), Vector(rev2), Set(Part.Author))
       )
     )
-    val out = Applier.site(fake.writer, "ExampleVandal", planned, matcher, texts)
+    val out = Applier.site(fake.writer, UserName("ExampleVandal"), planned, matcher, texts)
     fake.writes.map {
       case FakeWrite.Blocked(_, _, _, _) => "block"
       case FakeWrite.Cleaned(_, _)       => "clean"
@@ -331,7 +332,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    val out = Applier.site(fake.writer, "ExampleVandal", planned, matcher, texts)
+    val out = Applier.site(fake.writer, UserName("ExampleVandal"), planned, matcher, texts)
     out.items.map(_.outcome) shouldBe Vector(Outcome.Refused("revdelete-hide-current"))
     fake.writes.count(_.isInstanceOf[FakeWrite.Suppressed]) shouldBe 2
   }
@@ -347,7 +348,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       suppressions =
         Vector(on(Vector(rev3), Set(Part.Text, Part.Summary)), on(Vector(rev1), Set(Part.Summary)))
     )
-    val out = Applier.site(fake.writer, "ExampleVandal", planned, matcher, texts)
+    val out = Applier.site(fake.writer, UserName("ExampleVandal"), planned, matcher, texts)
     fake.writes.collect { case FakeWrite.Suppressed(s, _) => (s.ids, s.hide) } shouldBe Vector(
       (Vector(rev1, rev3), Set(Part.Summary)),
       (Vector(rev3), Set(Part.Text))
@@ -360,10 +361,10 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
   private final class Recording(val index: Int, log: ConcurrentLinkedQueue[(Int, String, String)])
       extends SiteWriter:
     def site: Site = ApplierSpec.this.site
-    def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
+    def block(n: UserName, h: Boolean, rb: Boolean, r: String): Outcome =
       log.add((index, "block", ""))
       Outcome.Done
-    def blockEntry(n: String): Option[LogId] = None
+    def blockEntry(n: UserName): Option[LogId] = None
     def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
       val step = if s.kind != Kind.Logging && s.hide(Part.Text) then "text" else "meta"
       log.add((index, step, s.target.getOrElse(s"${s.kind} ${s.ids.mkString(",")}")))
@@ -406,7 +407,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val writers = Vector.tabulate(2)(Recording(_, log))
     val out = Applier.site(
       writers,
-      "ExampleVandal",
+      UserName("ExampleVandal"),
       spreadPlan,
       matcher,
       texts
@@ -441,8 +442,8 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val together = ConcurrentLinkedQueue[Boolean]()
     final class Gated extends SiteWriter:
       def site: Site = ApplierSpec.this.site
-      def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
-      def blockEntry(n: String): Option[LogId] = None
+      def block(n: UserName, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
+      def blockEntry(n: UserName): Option[LogId] = None
       def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
         events.add("suppress")
         s.ids.map(id => ItemOutcome(ItemRef(site, s.kind, id, None, s.target), Outcome.Done))
@@ -454,7 +455,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
         CleanResult(Outcome.Done)
     val out = Applier.site(
       Vector.fill(writers)(Gated()),
-      "ExampleVandal",
+      UserName("ExampleVandal"),
       spreadPlan,
       matcher,
       texts
@@ -470,7 +471,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val central = new FakeCentral
     central.register("ExampleVandal", 3, Vector.empty, Vector.empty)
     central.grant("centralauth-lock")
-    Applier.global(central, "ExampleVandal", new Stop.GlobalLock(false), texts) shouldBe
+    Applier.global(central, UserName("ExampleVandal"), new Stop.GlobalLock(false), texts) shouldBe
       Outcome.Done
     central.locks.map(_.reason) shouldBe Vector("Cross-wiki abuse")
   }

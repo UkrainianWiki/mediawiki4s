@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.model.{BlockResult, EditResult, RevisionDele
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, PageOps, RetriesExhausted, Wiki}
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The [[SiteWriter]] of one wiki, on the library's typed writes. A typed refusal (a `ModuleError`)
   * is `Outcome.Refused` with its code only ([[WikiSiteWriter.refusal]]); any other failure
@@ -22,8 +23,8 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
     * block when `reblock` (one that does not stop it; without `reblock` the wiki answers
     * `alreadyblocked`).
     */
-  def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
-    val params = BlockParams().user(name).expiry("infinite").reason(reason)
+  def block(name: UserName, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
+    val params = BlockParams().user(name.value).expiry("infinite").reason(reason)
     val named = if hideName then params.hidename() else params
     refused(wiki.call(Block(if reblock then named.reblock() else named)) match
       case BlockResult.Blocked(_, _, _, _) => Outcome.Done
@@ -32,12 +33,12 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
   /** The latest block log entry the session's user made for `User:{name}` (`list=logevents`,
     * `letype=block`, `letitle`, `leuser`, newest first, one row).
     */
-  def blockEntry(name: String): Option[LogId] =
+  def blockEntry(name: UserName): Option[LogId] =
     val me = wiki.session.userInfo
     val params = LogEventsParams()
       .`type`(LogEventsParams.Type.Block)
       .title(AccountPages(name).user.title)
-      .user(me.name)
+      .user(me.user.wire)
       .dir(LogEventsParams.Dir.Older)
       .limit(1)
     wiki.pager(LogEvents(LogEvents.ids, params)).take(1).headOption.map(_.logid)

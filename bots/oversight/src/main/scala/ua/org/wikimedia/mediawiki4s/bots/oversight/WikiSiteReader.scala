@@ -14,7 +14,8 @@ import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, UserLookup}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PageResult}
 import ua.org.wikimedia.mediawiki4s.session.{UserGroup, UserInfo}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, UserName}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikimedia.AbuseLog
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 
@@ -37,7 +38,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
   /** `blocked`: a block is in force (`list=users` reports only those), partial, finite or infinite;
     * `stopped`: that block stops the account for good, infinite and sitewide.
     */
-  def account(name: String): Option[LocalAccount] =
+  def account(name: UserName): Option[LocalAccount] =
     wiki
       .pager(Users.byNames(Seq(name), AccountFields))
       .all
@@ -46,8 +47,8 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
         LocalAccount(u.userid, u.editcount, u.block.isDefined, stops)
       }
 
-  def contributions(name: String): Vector[Rev] =
-    val params = UserContribsParams().user(name).dir(UserContribsParams.Dir.Newer)
+  def contributions(name: UserName): Vector[Rev] =
+    val params = UserContribsParams().user(name.value).dir(UserContribsParams.Dir.Newer)
     wiki
       .pager(UserContribs(ContribFields, params))
       .all
@@ -66,15 +67,15 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
         )
       }
 
-  def deletedContributions(name: String): Vector[ArchivedRev] =
-    deleted(AllDeletedRevisionsParams().user(name))
+  def deletedContributions(name: UserName): Vector[ArchivedRev] =
+    deleted(AllDeletedRevisionsParams().user(name.value))
 
   /** `title` is prefixed; the namespace's name is cut off for `adrfrom` and `adrto`. */
   def deletedOf(ns: Namespace, title: String): Vector[ArchivedRev] =
     val bare = unprefixed(ns, title)
     deleted(AllDeletedRevisionsParams().namespace(ns).from(bare).to(bare))
 
-  def logsBy(name: String): Vector[Log] = logs(LogEventsParams().user(name))
+  def logsBy(name: UserName): Vector[Log] = logs(LogEventsParams().user(name.value))
 
   def logsAbout(title: String): Vector[Log] = logs(LogEventsParams().title(title))
 
@@ -270,14 +271,14 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
   /** The ids of the account's AbuseFilter log entries (the Wikimedia pack's `AbuseLog`); a wiki
     * without AbuseFilter has none.
     */
-  def abuseLog(name: String): Vector[AbuseLogId] =
+  def abuseLog(name: UserName): Vector[AbuseLogId] =
     try wiki.pager(AbuseLog.byUser(name, AbuseLog.ids)).all.map(_.id)
     catch case _: ModuleUnavailable => Vector.empty
 
   /** `list=users` with `usprop=groups`, at most [[Users.MaxNames]] names a request; the names are
     * given back as asked.
     */
-  def bots(names: Seq[String]): Set[String] =
+  def bots(names: Seq[UserName]): Set[UserName] =
     val chunks = names.distinct.grouped(Users.MaxNames).toVector
     val named = chunks.flatMap { chunk =>
       wiki
@@ -287,7 +288,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
           case UserLookup.Found(u) if u.groups.contains(UserGroup.Bot.wire) => u.name
         }
     }.toSet
-    names.filter(n => named.exists(UserName.same(_, n))).toSet
+    names.filter(named).toSet
 
   /** The query engine's page set of `titles`, without a prop: the pages it finds. */
   def pages(titles: Seq[String]): Vector[PageRef] =

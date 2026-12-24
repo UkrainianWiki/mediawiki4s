@@ -155,6 +155,27 @@ type imported once, so `ExamplesSpec` keeps building every example exactly. It r
 - `UserTitle` (decided for later), user pages and `title.user` (the titles step).
 - Telling a temporary account in a flagless answer.
 
+### An option to look at later: plain strings at the conveniences
+
+Raised by the owner on 2026-12-24 and set aside for now. Most libraries take a plain value where
+this one asks for `UserName(…)` or a `UserTarget` case, and finding the wrapper costs a lookup
+(the compiler names it: `Required: UserName | UserTarget.Actor`). The option: a `String` overload
+on the hand-written conveniences only (`UserContribs.byUser`, `AllRevisions.byUser`,
+`AllDeletedRevisions.byUser`, `AbuseLog.byUser`, `GlobalUserInfo.byName`, `Users.byNames`), read
+through `UserTarget.parse`, a form the parameter does not take (a range given to
+`UserContribs.byUser`) refused inside `F` before anything is sent; the generated setters stay
+typed. It gives up the check that a title or a misplaced argument never lands in a user slot, which
+matters little where the one key is plain; the overloads stay distinct after erasure (a `UserName`
+parameter is a `String`, the unions `Object` or `Serializable`). An implicit `String` to
+`UserName` conversion is not the way: Scala 3 warns where it is applied unless the caller imports
+`scala.language.implicitConversions`, which breaks builds with fatal warnings, and it would drop
+the check on the setters too.
+The titles step meets the same question, and the option would cover its typed titles as well, with
+one difference: a user target reads offline, but a title's namespace is read by the wiki's own
+names (`siteinfo`), so a `String` overload there would read the title inside `F` through
+`wiki.site.titleCodec`, and a name the wiki does not know as a namespace stays part of a main
+namespace title.
+
 ## Approaches
 
 1. **Two pull requests** (chosen by the owner): first the types, the answers, the hand-written entry points

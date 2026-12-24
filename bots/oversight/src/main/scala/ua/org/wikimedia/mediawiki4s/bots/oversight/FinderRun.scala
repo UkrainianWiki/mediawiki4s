@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, UserName}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** What a run with a window found (the rest of [[SiteFindings]] is known before it starts). */
 private[oversight] final case class Found(
@@ -125,7 +125,7 @@ private[oversight] final class FinderRun(
     */
   private def outside: Outside =
     val queries =
-      Vector(name).filter(_ => sensitive.level == NameLevel.NotSensitive) ++
+      Vector(name.value).filter(_ => sensitive.level == NameLevel.NotSensitive) ++
         sensitive.strings.filter(_ => options.searchStrings)
     val subs = accountTitles.flatMap(page => shared.subpages(page.ns, page.title))
     val links = accountTitles.flatMap(page => shared.backlinks(page.title))
@@ -270,15 +270,15 @@ private[oversight] final class FinderRun(
     * worker of their page.
     */
   private def botTagEdits(dirty: Vector[PageState]): Map[PageId, Set[RevisionId]] =
-    def mine(r: Rev) = r.user.exists(UserName.same(_, name))
+    def mine(r: Rev) = r.user.flatMap(_.account).contains(name)
     val candidates = dirty.flatMap { s =>
       if !s.sinceClean.headOption.exists(mine) then Vector.empty
       else s.sinceClean.filter(r => !mine(r) && r.user.isDefined && r.parentId.exists(_.value > 0))
     }
     if candidates.isEmpty then Map.empty
     else
-      val bots = shared.bots(candidates.flatMap(_.user).distinct)
-      val byBots = candidates.filter(_.user.exists(bots))
+      val bots = shared.bots(candidates.flatMap(_.user.flatMap(_.account)).distinct)
+      val byBots = candidates.filter(_.user.flatMap(_.account).exists(bots))
       val diffs = dealt(byBots)(r => Some(r.pageId)) { (reader, r) =>
         r.parentId.flatMap(parent => reader.diff(parent, r.revId))
       }

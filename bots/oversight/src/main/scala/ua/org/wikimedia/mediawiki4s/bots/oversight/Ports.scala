@@ -6,6 +6,7 @@ import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** What the engine reads from one wiki. Every method blocks until the wiki has answered; a read
   * that fails throws.
@@ -16,13 +17,13 @@ trait SiteReader:
 
   /** Members of the `suppress` group. */
   def oversighters: Int
-  def account(name: String): Option[LocalAccount]
+  def account(name: UserName): Option[LocalAccount]
 
   /** Oldest first. */
-  def contributions(name: String): Vector[Rev]
-  def deletedContributions(name: String): Vector[ArchivedRev]
+  def contributions(name: UserName): Vector[Rev]
+  def deletedContributions(name: UserName): Vector[ArchivedRev]
   def deletedOf(ns: Namespace, title: String): Vector[ArchivedRev]
-  def logsBy(name: String): Vector[Log]
+  def logsBy(name: UserName): Vector[Log]
   def logsAbout(title: String): Vector[Log]
 
   /** Every change since `since`, all types, folded into `zero` one answer of the wiki at a time by
@@ -46,10 +47,10 @@ trait SiteReader:
   def search(query: String): Vector[PageRef]
 
   /** Empty without AbuseFilter. */
-  def abuseLog(name: String): Vector[AbuseLogId]
+  def abuseLog(name: UserName): Vector[AbuseLogId]
 
   /** Those of `names` that are in the group `bot`. */
-  def bots(names: Seq[String]): Set[String]
+  def bots(names: Seq[UserName]): Set[UserName]
 
   /** Those of `pageIds` that are pages now. */
   def existing(pageIds: Seq[PageId]): Set[PageId]
@@ -59,10 +60,10 @@ trait SiteReader:
 
 trait SiteWriter:
   def site: Site
-  def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): Outcome
+  def block(name: UserName, hideName: Boolean, reblock: Boolean, reason: String): Outcome
 
   /** The id of the latest block log entry the operator made for the account `name`, if any. */
-  def blockEntry(name: String): Option[LogId]
+  def blockEntry(name: UserName): Option[LogId]
   def suppress(s: Suppression[?], reason: String): Vector[ItemOutcome]
 
   /** The clean edit of one page; [[CleanResult.carrying]] names the revisions it saved before its
@@ -71,6 +72,6 @@ trait SiteWriter:
   def clean(edit: CleanEdit, summary: String, matcher: Matcher): CleanResult
 
 trait Central:
-  def account(name: String): Option[GlobalAccount]
+  def account(name: UserName): Option[GlobalAccount]
   def rights: Set[String]
-  def lock(name: String, hide: Boolean, reason: String): Outcome
+  def lock(name: UserName, hide: Boolean, reason: String): Outcome

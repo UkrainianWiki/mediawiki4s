@@ -4,7 +4,8 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, UserName}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 /** The finder's pure rules: which parts of a revision, a deleted revision or a log entry carry a
   * string. Nothing here reads from a wiki.
@@ -14,10 +15,11 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive):
   val meta: Matcher = sensitive.metaMatcher
 
   /** Whether `user` is the account and its name is matched as an author. */
-  def isAccount(user: Option[String]): Boolean =
-    sensitive.level != NameLevel.NotSensitive && user.exists(sameName)
+  def isAccount(user: Option[UserTarget.Actor]): Boolean =
+    sensitive.level != NameLevel.NotSensitive && sameName(user)
 
-  private def sameName(user: String): Boolean = UserName.same(user, sensitive.name)
+  private def sameName(user: Option[UserTarget.Actor]): Boolean =
+    user.flatMap(_.account).contains(sensitive.name)
 
   private val accountPages = AccountPages(sensitive.name)
 
@@ -45,7 +47,7 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive):
       accountRevs: Set[RevisionId],
       t0: Instant
   ): Boolean =
-    def mine(id: RevisionId, user: Option[String]) = accountRevs(id) || user.exists(sameName)
+    def mine(id: RevisionId, user: Option[UserTarget.Actor]) = accountRevs(id) || sameName(user)
     val firsts = live.collect { case r if mine(r.revId, r.user) => RevKey(r.timestamp, r.revId) } ++
       archived.collect { case r if mine(r.revId, r.user) => RevKey(r.timestamp, r.revId) }
     val threshold = firsts.minOption.getOrElse(RevKey(t0, RevisionId(Long.MinValue)))
