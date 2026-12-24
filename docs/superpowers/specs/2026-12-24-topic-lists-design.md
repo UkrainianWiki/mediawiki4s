@@ -31,7 +31,8 @@ two (decided: not the method). A rule or a lock is made once and serves every to
 - **One rulebook per wiki**, in a text file a person can read, for all topics at once.
 - Every link of the category tree is **followed, stopped or undecided**, and the rule that decided it
   can be shown.
-- A cycle that finds the worst leak, tries a rule on it, measures the rule and records the outcome.
+- A cycle that finds the worst leak and the largest gap, tries an entry on it, measures it and records the
+  outcome.
 - A topic's list with the reason for every article, and the undecided part counted apart.
 - Progress in one number a wiki: how much is still undecided.
 - Any dump run, also an old one in a folder with no network (decided).
@@ -56,22 +57,48 @@ On ukwiki's run of 1 December 2026, over 12 general topics and 12 about Ukraine,
 kept outside the repository. "Found" is the share of dewiki's articles on the topic (its own tree cut by
 a walk) that the descent still reaches; F joins it with the share of reached articles that belong.
 
-### Few places hold the tangle together
+### Two turns of the cycle, by hand
+
+ukwiki has 1,060,463 links between categories that are not hidden. Rules of the kind described below were
+tried, then more were read off a random sample of what was left undecided. "Certain" is what a topic
+holds over followed links only.
+
+| | Links settled | General topics: right, found, F | About Ukraine: right, found, F |
+|---|---|---|---|
+| stop rules only (the kinds below) | 7.9% | nothing is certain | nothing is certain |
+| **turn 1:** five follow rules | 51.4% | 82%, 22%, 0.28 | 52%, 13%, 0.13 |
+| **turn 2:** four more rules, five locks | 71.0% | 80%, 47%, 0.55 | 51%, 28%, 0.29 |
+
+| Follow rule | Links it decides |
+|---|---|
+| the parent is a split ("Скульптури за роком") | 28.2% |
+| the child's name holds the parent's whole name or its head ("Поети", "Поети США") | 27.2% |
+| both contain the same things (P4224: people, films) | 15.4% |
+| the same words with another year, country or place ("1979 в Африці", "1979 в Уганді") | 10.7% |
+| the child combines all topics of the parent (P971) | 6.0% |
+| the child combines the parent's main topic | 5.1% |
+| the child names the parent's word, inflected | 2.8% |
+| the main topic is a class or a part of the parent's, one step | 1.6% |
+| the child is the occupation of the parent's field (P425) | 0.1% |
+
+Astronomy went from 2% to 64% found with 97% right, music from 13% to 77% with 94%, physics from 2% to
+28% with 75%. What was undecided after turn 2 shows the next rules plainly: "Роки в Малайзії > 2019 у
+Малайзії", "Водойми Непалу > Озера Непалу", "Села воєводства > Села повіту".
+
+The limits: the rules were written while looking at this wiki and scored against dewiki's tree, which is
+wrong in places; no rule's links have been checked by a person yet; the certain part of topics about
+Ukraine looks half wrong, and it is not known how much of that is the key's fault.
+
+### A few places leak the most
 
 For 11 topics, the shortest ways to 16 plainly foreign categories (sedans, football, villages, fashion)
-were followed. **One link, "Абстрактні поняття > Структура", lies on 28 of the 45 ways.** Cutting
-links one at a time, always the one on most ways:
+were followed, with the kind rules on. **One link, "Абстрактні поняття > Структура", lies on 28 of the 45
+ways.** Cutting the ten links on most ways takes medicine from 336,169 reached categories to 71,779, biology
+from 347,221 to 83,106 and physics from 336,753 to 186,000.
 
-| Categories reached | No cut | 10 links cut | 10 categories locked |
-|---|---|---|---|
-| Physics | 336,753 | 186,000 | 5,664 |
-| Medicine | 336,169 | 71,779 | 56,439 |
-| Biology | 347,221 | 83,106 | 66,712 |
-| Mathematics | 335,781 | 225,680 | 65,379 |
-| Philosophy | 338,338 | 333,138 | 281,868 |
-
-(With the kind rules below. The machine's choice is a suggestion only: it also picked sound places,
-such as "Література за країною > Письменники за країною" and the category "Поети".)
+The machine's choice is a suggestion only. After the five vague categories it picked
+"Електротехніка", a sound category that leaks: locking it takes physics from 86,658 to 5,664, and would be
+wrong. It also picked "Поети" and the link "Література за країною > Письменники за країною".
 
 ### Locks and kind rules on all 24 topics
 
@@ -91,8 +118,7 @@ taxon, unless the topic is of that kind.
   raise F from 0.28 to 0.36 and the inheritance rule to 0.39 (architecture 0.23 to 0.55).
 - **The kind rules can do harm**: the Cossacks fall from 81% found to 44%, since events and organisations are
   what that topic is about. A general rule needs exceptions, and the measuring shows where.
-- This is the first turn of the cycle, not its end: physics still reaches 86,658 categories with five
-  locks.
+- With the five locks and the kind rules physics still reaches 86,658 categories, all but a few undecided.
 
 ### Fixed rules over Wikidata
 
@@ -134,15 +160,24 @@ that nothing decides is undecided.
 
 | Entry | Says | Example |
 |---|---|---|
+| **rule** | every link with these facts is followed, or stopped | the parent is a split: follow |
 | **lock** | nothing below this category is followed, from any topic; the category itself, with its own articles, may still be reached | Абстрактні поняття |
-| **link** | this one link is followed or stopped | Час > Майбутнє: stop |
-| **rule** | every link with these facts is followed or stopped | the child's main topic is a place: stop |
-| **inside** | an article or category with this statement belongs to the subject | sport: chess |
-| **outside** | one with this statement surely does not | a taxon is never inside physics |
-| **except** | a rule or lock does not hold here | in the topic Cossacks, events are followed |
-| **avoid** | tried and rejected, with the reason; the tool refuses a rule that uses it | "shares a border with" (P47) |
+| **link** | this one link is followed or stopped, as a person judged it | Час > Майбутнє: stop |
+| **except** | a named rule or lock does not hold for this topic | the Cossacks: not the rule on events |
+| **inside** | an article with this statement belongs to this topic | chess: sport (P641) is chess |
+| **outside** | an article with this statement does not, whatever the links say | physics: a taxon |
+| **avoid** | a relation no rule may use, with the reason | "shares a border with" (P47) |
+| **rejected** | an entry that was tested and refused, with the reason and the dump | |
 
-A locked category that is itself the topic is not locked for that topic.
+- `except`, `inside` and `outside` speak of a topic and stand in its file; the others in the wiki's rulebook.
+- **A lock is for a vague category, one whose members have nothing in common.** A sound category that
+  leaks is not locked: the links below it are looked at, which `leaks` shows one step further on request.
+- `except` only takes an entry away; the next one that fits decides, or the link is undecided. To
+  follow, the topic's file has a rule or link of its own.
+- `inside` and `outside` take the statement's own value; `with subclasses` widens it, which is where
+  such rules begin to drift, so `test` shows how many classes it takes in.
+- `avoid` refuses every rule that uses the relation. `rejected` refuses only the same entry again, and
+  on another dump it may be tried once more, with the old reason shown.
 
 ### The facts a rule may use
 
@@ -153,18 +188,25 @@ Only what a program can check without a model:
   country);
 - of names: a fixed text at the start or end ("… за країною"), per wiki;
 - of the articles: the share that has a statement;
-- of the graph: the number of parents, articles and subcategories.
+- of the graph: the number of parents, articles and subcategories;
+- of the topic: the kind of its main topic, so that "a place is not entered" can say "unless the topic is a
+  place". Only such rules depend on the topic. The wiki's own numbers are counted without one.
+
+A rule sees one link, not the way that led to it. The measured rule "below a category of people only
+people" needs the way, and gains little; its one-link form (the parent contains people, the child
+does not: stop) is a candidate for the rulebook like any other.
 
 A relation is on a list of its own with what is known of it: exact, usable with care, or avoid. "Shares
 a border with" is the model case of avoid: it gives every country its neighbours' articles.
 
 ### Who wins
 
-The narrower entry wins: except, then link, then lock, then rule. Two rules that say opposite things of one link
-leave it **undecided** and are reported. The order of lines never matters.
+`link` wins over `lock`, `lock` over `rule`. Of two rules that disagree, one that has all the other's
+conditions and more wins; otherwise **stop wins**, so a list's certain part stays right and a closed leak
+stays closed, and the link is reported as contested. In the two turns about 1.6% of the links were. The order
+of lines never matters.
 
-`inside` and `outside` speak of articles whatever the links say; an article under both is reported
-and undecided.
+An article that is both `inside` and `outside` is reported and counted as undecided.
 
 ### The file
 
@@ -172,11 +214,19 @@ Tab-separated UTF-8 text, one file per wiki, in the repository beside the tool, 
 has an author, a date and a reviewer:
 
 ```
-lock	Категорія:Абстрактні поняття	holds structures of anything	28 of 45 foreign ways, 2026-12-01
+rule	split-follow	follow	parent.name contains " за "	a split holds only parts of the parent
+rule	place-stop	stop	child.main is place and topic.main is not place	a place has everything in it
+lock	Категорія:Абстрактні поняття	holds structures of anything; 28 of 45 foreign ways, 2026-12-01
 link	stop	Категорія:Час	Категорія:Майбутнє	planning and strategy hang under it
-rule	stop	child.main is place	a place has everything in it	kinds
-except	Категорія:Козацтво	kinds	events and hosts are the topic itself
 avoid	P47	neighbouring countries share all their articles
+```
+
+A topic's file, here that of the Cossacks:
+
+```
+topic	Категорія:Козацтво
+except	event-stop	uprisings and wars are the topic itself
+except	organisation-stop	so are hosts and regiments
 ```
 
 The reason is required for every entry. The grammar of a condition is small and closed: a fact, a
@@ -184,36 +234,39 @@ comparison, `and`; no `or` (write two rules) and no code.
 
 ## The cycle
 
-1. **Find.** `leaks` follows the ways from the topics to categories known to be foreign to them and ranks
-   the undecided places by how many ways cross them. The foreign pairs are a list in the
-   repository, which grows whenever a person sees something foreign in a list.
+1. **Find.** Two lists, both ranked by what an answer would settle:
+   - `leaks`: undecided places on the ways from the topics to categories foreign to them; what to **stop**.
+     The foreign pairs are a list in the repository, which grows whenever a person sees something foreign.
+   - `gaps`: undecided links that would bring the most articles into the topics' certain part, grouped by what they
+     have in common (the words of the names, the facts); what to **follow**.
 2. **Propose.** A person writes an entry, or the tool offers some: a lock for a category on many ways, a
-   rule from facts that the stopped links share, a model's suggestion with its reason. All in the
-   same form.
+   rule from facts that a group shares, a model's suggestion with its reason. All in the same form.
 3. **Test.** `test` shows, before anything changes: how many links the entry decides, how many of these were
-   undecided, which earlier decisions and examples it contradicts, what each topic loses and
-   gains, and 20 links drawn at random for a person to look at.
-4. **Decide.** A person accepts it, or it goes to `avoid` with the reason. Nothing is accepted by itself.
-5. **Apply and measure.** The state of the wiki is written down: links followed, stopped, undecided, and the
-   same for each topic. Then again from 1.
+   undecided, which `link` entries it contradicts, which other rules it disagrees with, what each topic's
+   certain part gains and loses, and 20 of its links drawn at random for a person to look at.
+4. **Decide.** A person accepts it, or it becomes `rejected` with the reason. Nothing is accepted by itself. What
+   the person said of the 20 links is kept as `link` entries, so every review leaves something behind.
+5. **Apply and measure.** The state is written down: links followed, stopped, contested and undecided, and each
+   topic's certain and undecided articles. Then again from 1.
 
-**Examples hold the ground gained.** Links whose answer is certain are kept in a list, some followed, some
-stopped. An entry that breaks one cannot be accepted until the example or the entry is changed. Every
-random link a person has looked at joins the list.
+**The judged links hold the ground gained.** A rule's error is the share of `link` entries it would decide
+otherwise. `test` and `status` show it for every rule, with the number it rests on.
 
-**A new dump tests everything again.** An entry that names a category that is gone, or whose rule now breaks
-an example, is reported and stays as it is until a person changes it.
+**A new dump tests everything again.** An entry that names a category that is gone, or a rule whose error or
+reach has changed much, is reported and stays as it is until a person changes it.
 
 ## A topic's list
 
 A topic is a category and, optionally, a file with entries that hold only for it (`except`, `link`,
 `inside`, `outside`). Its articles come in two parts, never mixed:
 
-- **certain**: reached over followed links only, or by an `inside` entry;
+- **certain**: an article of the topic's own category or of one reached over followed links only, or one that is
+  `inside`; never one that is `outside`;
 - **undecided**: reached, but only with an undecided link on every way; given with the links that would settle
   the most articles.
 
-At the start most links are undecided, so the certain part is small and honest. Each row has the page id,
+A topic's first link matters most: while "Фізика > Розділи фізики" is undecided, nothing below it is
+certain. `gaps` for one topic shows such links first. Each row has the page id,
 the title, the Wikidata item and the shortest way that brought it, with the entry behind each link. A
 file beside it names the dump, the rulebook's version and the counts. `explain` prints all ways from a
 topic to one article.
@@ -230,11 +283,12 @@ $ topics leaks --wiki uk
    28  Абстрактні поняття                   Математика > … > Структура > Ієрархія > Владні посади
     5  Час                                  Фізика > … > Розмірність > Час > Майбутнє > Планування
 
-$ topics test --wiki uk 'lock Категорія:Абстрактні поняття'
-decides 7 links, 7 of them undecided; contradicts nothing
+$ topics test --wiki uk 'rule split-follow follow parent.name contains " за "'
+decides 299,504 links, 134,016 of them undecided; contradicts no judged link; contested 4,587
 ```
 
-An evening of ten entries helps every topic; stopping after it loses nothing.
+(The numbers are the measured ones, with the other rules above in place.) An evening of ten entries helps every
+topic; stopping after it loses nothing.
 
 ## Dumps
 
@@ -301,7 +355,8 @@ one fixed form, so a small reader of our own is less to carry than any of them.
 
 ## Measuring quality
 
-- **Settled:** the share of links, and of the articles reached from the topics, that is no longer undecided.
+- **Settled:** the share of links that are followed or stopped, and, since most links matter to few readers,
+  the share of the articles reached from a fixed list of topics (the 24 measured here) that are certain.
 - **Right:** a person's sample. 200 links drawn evenly from those followed, stopped and undecided, shown
   without the answer; scored with an interval. Once for the first rulebook, again when the owner wants.
 - **Nothing lost:** for the general topics, what share of the reference wikis' articles is still reached. A drop
@@ -313,12 +368,17 @@ one fixed form, so a small reader of our own is less to carry than any of them.
   later the reader of Wikidata's truthy dump.
 - `bots/topics/core` (unpublished): the facts, the rulebook with its grammar, the engine that decides links,
   the leaks, the test of an entry, the lists.
-- `bots/topics/cli` (unpublished): `leaks`, `test`, `accept`, `avoid`, `list`, `explain`, `status`.
-- `bots/topics/rules/` : the rulebook, the examples and the foreign pairs of each wiki.
+- `bots/topics/cli` (unpublished): `leaks`, `gaps`, `test`, `accept`, `reject`, `list`, `explain`, `status`.
+- `bots/topics/rules/`: the rulebook, the topics' files and the foreign pairs of each wiki.
 
-In order, each usable alone: the graph with `explain`; the rulebook with locks, links and `list`; `leaks` and
-`test`; rules over Wikidata's facts; suggestions by other wikis and models. The first rulebook is made with
-the tool as it grows.
+In order, each usable alone: the graph and the facts, with `explain`; the rulebook with every kind of entry, and
+`list`; `leaks`, `gaps` and `test`, the reference wikis among what `test` shows; `--guess` and the models'
+suggestions.
+
+**The first rulebook** holds what was measured here: the nine follow rules, the seven kind rules and the five locks. The
+builder brings each through `test`; the owner looks at its 20 links and accepts or rejects it, some 350 links in
+all, in as many sittings as they like. The work is done when every one of the 21 is accepted or rejected; no
+share of settled links is promised.
 
 ## Later: on the wiki
 
@@ -338,7 +398,7 @@ and a design of its own:
 - At most three connections to dumps.wikimedia.org.
 - `test` answers in seconds, or nobody will use it: the graph and the facts are prepared once per dump and
   kept. The throwaway code did 24 topics and five rule sets in under half a minute.
-- The rulebook and the examples hold category names only, no account names.
+- The rulebook holds category names only, no account names.
 
 ## Left to the builder
 
@@ -347,8 +407,9 @@ in a graph with loops, and the wording of messages.
 
 ## Risks and open points
 
-- **How far rules reach is not known.** Five locks and seven kind rules leave 86,658 categories under physics.
-  If after about 50 entries the undecided share stops falling, the approach is looked at again.
+- **How far rules reach is not known.** Two turns settled 71% of the links and about half of what general
+  topics should hold. If a few further turns add little to the certain articles of the 24 topics, the
+  approach is looked at again.
 - **Vague is a judgement.** The machine shows that a category leaks; that it is vague, and not merely
   large, a person decides.
 - **Facts are missing**: 27% of ukwiki's categories have none of the three statements used (P301, P4224,
