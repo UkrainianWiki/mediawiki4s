@@ -117,6 +117,7 @@ an activity belongs to the year of its `start`, and `--year` picks the year coun
 | `template` | a template | the articles that carry it, or whose talk pages do |
 | `people-category` | a category of user pages | accounts that signed up |
 | `people-page` | a page | accounts whose user or talk page it links to: signed up |
+| `hashtag` | a hashtag, `#ExampleWeek2026` | the edits whose summary has it, their accounts and articles |
 | `accounts` | a file beside the register, one name a line | accounts that signed up |
 | `typed` | a whole number | a count entered by hand, for the metric in `counts` |
 | `wlx` | a wlx cache folder and campaign, `{folder}:{campaign}`; the year is the activity's | objects pictured, and for the first time |
@@ -187,6 +188,7 @@ new           marathon-2025   wiki:2
 | `non_editors` | accounts that signed up and did not edit | yes, the usual case |
 | `pages_created`, `pages_improved`, each with a project (`pages_created:wikipedia`) | counted for Wikipedia, Wikiquote and Wikivoyage | yes |
 | `files` | counted | yes |
+| `edits` | counted for a `hashtag` only; shown for its activity, never added up | no |
 | `objects`, `objects_first` | wlx | yes |
 | `organisers`, `partnerships` | – | only typed |
 
@@ -218,6 +220,18 @@ Printed in the report beside the numbers.
   out and told. A redirect is left out and told. A page deleted since is simply no longer listed, so
   the bot can tell of it only when an earlier run's cache has it. For the year a page counts once;
   created wins over improved.
+- **Tagged edits.** Some campaigns ask for a hashtag in the edit summary and use no category. The tag is
+  matched whole, whatever its case, in the summaries as the wiki shows them, between `start` and `end`.
+  Whose edits are read: the accounts that signed up by the activity's other rows, and those the hashtag
+  tool (<https://hashtags.wmcloud.org/>) names for the tag, the wiki and the days. **The tool gives only
+  names; every edit is read from the wiki.** It listens to a live stream and so loses what is made while
+  it is down: in October 2026 it held 104 edits of one campaign whose participants' own contributions
+  hold 160, all those missing from its last five days. The notes tell how many edits the tool lacked. Somebody who did
+  not sign up and edited only while the tool was down is not found.
+  An account with a tagged edit that was not reverted and restores nothing is an editor, without the rule
+  `improved`: the tag is its own word that it took part. The articles of such edits are created or
+  improved as for `auto`; a tagged edit outside the main namespace counts as an edit and makes an
+  editor, but no article.
 - **Files.** The files in the category now; whose they are is the rule `photo-person`.
 - **Retained at N months.** An editor of the cohort's activity (not one who only signed up) with at
   least one edit, on any wiki named in the register, in the 30 days that start N months after the
@@ -302,6 +316,8 @@ that contest is not a default cohort.
 - `Collector`: an activity's facts and notes, through the port.
 - `Rules`: the facts, the activity's settings and the decisions to its counts and differences; pure. `Year`: the joins and the three figures;
   pure.
+- `HashtagTool`: the names the hashtag tool has for a tag, from its CSV; it is sent the tag, the wiki and
+  the days, nothing else.
 - `Retention`: cohorts and windows over the same port.
 - `WlxCache`: wlx's cached CSV files by column name. When wlx moves here, only this part changes.
 - `Report` and `ReportFiles`: the files, through `tables`; `Engine`: the run.
@@ -316,7 +332,7 @@ Each step is a pull request and useful alone.
    activities' counts. **Check: 2025's
    Wikimarathon and three photo contests against the table above; CEE Spring and Asian Month 2025 to set
    the built-in value of `improved`.** Done.
-2. The year: programmes, three figures, targets, `report.wiki`. **Check: a whole reported year against
+2. The year: programmes, three figures, targets, `report.wiki`, and the source `hashtag`. **Check: a whole reported year against
    its published totals, each difference explained; then the next one.** This is what a yearly report
    needs.
 3. Retention. **Check: Wikimarathon 2025.** In the trial, of 45 newcomers who created an article, 3

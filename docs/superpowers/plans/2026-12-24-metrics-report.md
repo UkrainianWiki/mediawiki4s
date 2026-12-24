@@ -504,6 +504,41 @@ through `WikiTable`.
 - [ ] **Step 2:** fails. **Step 3: Implement.** **Step 4:** `sbt test` passes.
 - [ ] **Step 5: Commit** `Metrics bot: the year's report as wikitext and data`.
 
+### Task 11a: Hashtags
+
+**Files:** Create `HashtagTool.scala`, `HashtagToolSpec.scala`. Modify `Register.scala`, `Metric.scala`, `Reads.scala`,
+`CachedReads.scala` (its format goes up by one), `LiveReads.scala`, `Collector.scala`, `Rules.scala`, `Report.scala`, their
+specs, `FakeReads`, `build.sbt` (`botsMetrics` on `dumpsCore` for `Http` and on `tablesCsv`), the README, `CLAUDE.md`.
+
+**Interfaces:**
+- Produces:
+
+```scala
+final case class TaggedEdit(page: PageRef, at: Instant, reverted: Boolean, restores: Boolean)
+// WikiReads: the account's edits in the period whose summary has the tag, by its own contributions
+def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit]
+// Wikis: what the hashtag tool has for the tag on that wiki in the period
+def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead
+final case class ToolRead(accounts: Vector[String], edits: Int)
+```
+
+`Hashtag` is an opaque type or a small class that checks the value (`#`, then letters, digits or `_`, not digits alone)
+and matches a summary: the whole tag, any case, so `#ExampleWeek` is not found in `#ExampleWeek2026`. The tool's address is
+`https://hashtags.wmcloud.org/csv/?query={tag without #}&project={host}&startdate={day}&enddate={day}`; its columns are
+`Domain,Timestamp,Username,Page_title,Edit_summary,Revision_id`. It counts days in UTC: ask from the day before to the day
+after, and keep the rows inside the period.
+
+- [ ] **Step 1: Write the specs**: the tag's check and match; the CSV read by header, with a byte order mark, quoted
+  summaries and no rows; an answer that is not that CSV fails the activity; the request holds nothing but the tag, the wiki
+  and the days. On made-up activities: an account that signed up and whose edits the tool lacks is an editor, and the
+  notes tell the lacking edits; one that only the tool names is read from the wiki; a reverted tagged edit makes nobody an
+  editor; a small tagged edit does, whatever `improved` says; an article begun inside the days by a tagged account is
+  created, an older one improved; a page of another namespace is an edit and no article; a hidden summary is no match.
+- [ ] **Step 2:** fails. **Step 3: Implement.** **Step 4:** passes.
+- [ ] **Step 5: Check by hand** on one campaign of 2026 with a hashtag whose organisers published its edits, people and
+  pages; each difference explained. No name in the repository.
+- [ ] **Step 6: Commit** `Metrics bot: campaigns followed by a hashtag`.
+
 ### Task 12: A whole reported year, then the next
 
 **Files:** Modify `bots/metrics/README.md`. The registers stay outside the repository.
