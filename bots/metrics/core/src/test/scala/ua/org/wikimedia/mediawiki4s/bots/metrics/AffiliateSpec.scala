@@ -86,21 +86,44 @@ class AffiliateSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     )
   }
 
-  it should "take what an empty cell or a missing column leaves unsaid" in {
-    val affiliate = read(
-      Vector("programme\tname\tdirection", "campaigns\tCampaigns\tcontent"),
-      Vector("direction\tname", "content\tContent"),
-      Some(Vector("metric\ttarget", "editors\t10"))
-    ).value
-    val emptyCells = read().value
+  it should "take what an empty cell leaves unsaid" in {
+    val affiliate = read(targets = targets(tsv("editors", "", "10", ""))).value
 
-    affiliate.programmes.map(_.overlap) shouldBe Vector(BigDecimal(1))
-    affiliate.directions shouldBe
-      Vector(Direction("content", "Content", 1, 1, 1, 10))
+    affiliate.programmes shouldBe
+      Vector(Programme("campaigns", "Campaigns", "content", 1))
+    affiliate.directions shouldBe Vector(Direction("content", "Content", 1, 1, 1, 10))
     affiliate.targets shouldBe Vector(Target(Metric.Editors, None, 10, Basis.Method))
-    emptyCells.programmes shouldBe affiliate.programmes
-    emptyCells.directions shouldBe affiliate.directions
-    emptyCells.targets shouldBe empty
+    read().value.targets shouldBe empty
+  }
+
+  it should "refuse a misspelt programme column of the targets, naming the file and column" in {
+    val problems = read(targets =
+      Some(Vector("metric\tprogram\ttarget\tbasis", tsv("editors", "campaigns", "10", "")))
+    ).left.value
+
+    places(problems) shouldBe Vector(("targets.tsv", None, Some("programme")))
+    problems.map(_.message) shouldBe Vector("the header has no programme column")
+  }
+
+  it should "refuse a misspelt column of numbers in the directions" in {
+    val header = "direction\tname\tpeople\torganisers\tpartnership\tpartnerships_to"
+    val problems =
+      read(directions = Vector(header, tsv("content", "Content", "", "", "0.5", ""))).left.value
+
+    places(problems) shouldBe Vector(("directions.tsv", None, Some("partnerships")))
+  }
+
+  it should "accept a column of the operator's own" in {
+    def noted(lines: Vector[String]) =
+      s"${lines.head}\tnote" +: lines.tail.map(line => s"$line\tchecked")
+
+    val affiliate = read(
+      noted(OneProgramme),
+      noted(OneDirection),
+      targets(tsv("editors", "", "10", "")).map(noted)
+    ).value
+
+    affiliate shouldBe read(targets = targets(tsv("editors", "", "10", ""))).value
   }
 
   it should "refuse a coefficient that is not a number from 0 to 1" in {
@@ -235,14 +258,19 @@ class AffiliateSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
       Vector(("directions.tsv", None, None), ("targets.tsv", None, None))
   }
 
-  it should "stop at a header without a column it needs, in each file" in {
-    val problems = read(
-      Vector("programme\tname", "campaigns\tCampaigns"),
-      Vector("direction", "content"),
-      Some(Vector("metric", "editors"))
-    ).left.value
+  it should "need every column of each file in its header" in {
+    def without(header: String, column: String) =
+      Vector(header.split('\t').filterNot(_ == column).mkString("\t"))
+    def missing(header: String, read: Vector[String] => Checked[Affiliate]) =
+      header.split('\t').toVector.map { column =>
+        read(without(header, column)).left.value.map(_.column) -> Vector(Some(column))
+      }
 
-    problems.map(_.column) shouldBe Vector(Some("direction"), Some("name"), Some("target"))
+    val cases = missing(ProgrammeHeader, read(_)) ++
+      missing(DirectionHeader, lines => read(directions = lines)) ++
+      missing(TargetHeader, lines => read(targets = Some(lines)))
+
+    cases.map((found, _) => found) shouldBe cases.map((_, expected) => expected)
   }
 
   it should "quote no cell in a message" in {

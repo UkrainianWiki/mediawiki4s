@@ -51,7 +51,9 @@ final case class Affiliate(
         )
       )
 
-/** The three files of an affiliate, TSV files that staff edit, the columns found by their header.
+/** The three files of an affiliate, TSV files that staff edit, the columns found by their header. A
+  * header must have every column of its file, so that a misspelt one is not read as empty; a cell
+  * may be empty where there is a default. Other columns are not read.
   */
 object Affiliate:
 
@@ -72,6 +74,20 @@ object Affiliate:
   private val MethodBasis = "method"
   private val ExactBasis = "exact"
 
+  private val ProgrammeColumns =
+    Vector(ProgrammeColumn, NameColumn, DirectionColumn, OverlapColumn)
+
+  private val DirectionColumns = Vector(
+    DirectionColumn,
+    NameColumn,
+    PeopleColumn,
+    OrganisersColumn,
+    PartnershipsColumn,
+    PartnershipsToColumn
+  )
+
+  private val TargetColumns = Vector(MetricColumn, ProgrammeColumn, TargetColumn, BasisColumn)
+
   private val UnknownProgramme = "programme is not a programme of the programmes file"
 
   /** The coefficient where a file gives none: nothing is taken off. */
@@ -86,18 +102,12 @@ object Affiliate:
     * without targets sets none.
     */
   def read(programmes: Path, directions: Path, targets: Option[Path]): Checked[Affiliate] =
-    val programmeRows = InputFile.records(
-      programmes,
-      Vector(ProgrammeColumn, NameColumn, DirectionColumn),
-      "the programmes cannot be read"
-    )
-    val directionRows = InputFile.records(
-      directions,
-      Vector(DirectionColumn, NameColumn),
-      "the directions cannot be read"
-    )
+    val programmeRows =
+      InputFile.records(programmes, ProgrammeColumns, "the programmes cannot be read")
+    val directionRows =
+      InputFile.records(directions, DirectionColumns, "the directions cannot be read")
     val targetRows = targets.fold[Checked[Vector[Record]]](Right(Vector.empty))(
-      InputFile.records(_, Vector(MetricColumn, TargetColumn), "the targets cannot be read")
+      InputFile.records(_, TargetColumns, "the targets cannot be read")
     )
     val readProgrammes = programmeRows.flatMap(rows =>
       checked(

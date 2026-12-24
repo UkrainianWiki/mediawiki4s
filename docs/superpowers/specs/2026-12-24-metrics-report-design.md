@@ -136,6 +136,9 @@ pages; the affiliate's staff check them and supply the typed numbers.
 | `directions.tsv` | `direction`, `name`, `people`, `organisers`, `partnerships`: its coefficients (default 1); `partnerships_to`: what partnerships are rounded to (default 10) |
 | `targets.tsv` | `metric`, `programme` (empty for the whole affiliate), `target`, `basis`: `method` (default) or `exact` |
 
+Each file's header has every column listed for it, so that a misspelt one is not read as empty; a
+cell may be empty where there is a default, and columns of one's own are not read.
+
 A target of a programme is compared with the programme's row, before the direction's coefficients.
 The basis matters only for people.
 
