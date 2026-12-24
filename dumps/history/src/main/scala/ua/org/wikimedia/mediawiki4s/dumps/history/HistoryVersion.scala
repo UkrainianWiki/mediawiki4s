@@ -25,3 +25,7 @@ object HistoryVersion:
   /** `text` as a month, written with four digits and two. */
   private[history] def monthOf(text: String): Option[YearMonth] =
     if text.matches("[0-9]{4}-[0-9]{2}") then Try(YearMonth.parse(text)).toOption else None
+
+  /** `versions`, each once, the newest first. */
+  private[history] def newestFirst(versions: Vector[HistoryVersion]): Vector[HistoryVersion] =
+    versions.distinct.sortBy(_.month)(using Ordering[YearMonth].reverse)

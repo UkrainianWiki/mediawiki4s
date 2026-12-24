@@ -45,9 +45,9 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
   /** The days of the runs in `wiki`'s listing, the newest first; none for a wiki without dumps. */
   def runs(wiki: String): Vector[LocalDate] =
     val address = root.addPath(database(wiki), "")
-    body(address).fold(Vector.empty) { listing =>
+    listing(http, address).fold(Vector.empty) { bytes =>
       RunFolder
-        .findAllMatchIn(String(listing, UTF_8))
+        .findAllMatchIn(String(bytes, UTF_8))
         .flatMap(found => date(found.group(1)))
         .toVector
         .distinct
@@ -97,7 +97,7 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
     val stamp = date.format(BASIC_ISO_DATE)
     val prefix = filePrefix(wiki, date)
     val address = statusAddress(wiki, date)
-    body(address).map { bytes =>
+    listing(http, address).map { bytes =>
       val status = RunStatus.read(bytes, address.toString, prefix, root.addPath(db, stamp, _))
       store.foreach(keep(_, statusName(prefix), bytes))
       status
@@ -112,18 +112,6 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
 
   private def statusAddress(wiki: String, date: LocalDate): Uri =
     root.addPath(database(wiki), date.format(BASIC_ISO_DATE), "dumpstatus.json")
-
-  /** The listing or status at `address`, `None` for a 404. One longer than [[RunBytes]] fails,
-    * since what is cut off could be the newest run or a table.
-    */
-  private def body(address: Uri): Option[Array[Byte]] =
-    val response = http.get(address, Map.empty, RunBytes + 1)
-    if response.code == StatusCode.NotFound then None
-    else
-      succeeded(response, address)
-      if response.body.length > RunBytes then
-        throw DumpError.Damaged(s"$address: longer than $RunBytes bytes")
-      Some(response.body)
 
 object DatabaseDumps:
 
@@ -162,6 +150,18 @@ object DatabaseDumps:
   /** How [[DumpError.NoTable]] names a run. */
   private[dumps] def runName(wiki: String, date: LocalDate): String =
     s"${database(wiki)} ${date.format(BASIC_ISO_DATE)}"
+
+  /** The listing or status at `address`, `None` for a 404. One longer than [[RunBytes]] fails,
+    * since what is cut off could be the newest run or a file.
+    */
+  private[dumps] def listing(http: Http, address: Uri): Option[Array[Byte]] =
+    val response = http.get(address, Map.empty, RunBytes + 1)
+    if response.code == StatusCode.NotFound then None
+    else
+      succeeded(response, address)
+      if response.body.length > RunBytes then
+        throw DumpError.Damaged(s"$address: longer than $RunBytes bytes")
+      Some(response.body)
 
   /** What was made of the streamed body of the file at `address`; [[DumpError.NoFile]] for a 404,
     * [[DumpError.Http]] for any other answer without one.
