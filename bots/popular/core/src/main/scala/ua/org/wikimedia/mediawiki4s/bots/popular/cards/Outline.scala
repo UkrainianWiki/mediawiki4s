@@ -37,6 +37,17 @@ final class FontGlyphs(fonts: Map[Face, Array[Byte]]) extends Glyphs:
         .map(placed => glyphOutline(face, placed.glyph, size, x + placed.x, baseline))
         .mkString
 
+  /** The first character of `text` that `face`'s font lacks, drawn with its missing glyph; `None`
+    * when it has them all (a space or hyphen it lacks is drawn with a substitute, an ignorable with
+    * nothing).
+    */
+  private[cards] def missing(text: String, face: Face): Option[Int] =
+    // The glyph a character is drawn with does not depend on the size.
+    val glyphs = measure.metricsOf(face).layout(text, FontGlyphs.AnySize)
+    text.codePoints.toArray.toVector.zip(glyphs).collectFirst {
+      case (codePoint, placed) if placed.glyph == FontMetrics.MissingGlyph => codePoint
+    }
+
   /** One glyph of the face as path data, its origin at `x` on the baseline; `""` for a glyph with
     * no contour and for [[Kerning.Ignorable]] and [[Kerning.Invisible]].
     */
@@ -64,6 +75,10 @@ final class FontGlyphs(fonts: Map[Face, Array[Byte]]) extends Glyphs:
       }
       s"M${at(contour.start)}${segments.mkString}Z"
     }.mkString
+
+object FontGlyphs:
+  /** The size a text is laid out at to learn its glyphs. */
+  private val AnySize: Double = 1.0
 
 private object Outline:
 
