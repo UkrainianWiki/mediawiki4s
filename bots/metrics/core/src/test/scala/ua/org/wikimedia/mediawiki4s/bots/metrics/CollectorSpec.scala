@@ -572,6 +572,24 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     count.newEditors shouldBe Set("OtherUser")
   }
 
+  it should "keep an editor named whom the row's wiki does not know, not as new, and tell it" in {
+    val count = counted(collect(FakeReads(), Seq(named("ExampleUser"))))
+    count.editors shouldBe Set("ExampleUser")
+    count.newEditors shouldBe empty
+    count.notes shouldBe Vector(Note.UnknownAccounts(1), Note.NamedEditors(1))
+  }
+
+  it should "ask nothing of who is new where the activity has no wiki" in {
+    val wikis = FakeReads(
+      registrations = Map("ExampleUser" -> Inside),
+      firstEdits = Map("ExampleUser" -> Some(Inside))
+    )
+    val nowhere = "" -> Reading.Accounts(Guests, Vector("ExampleUser"), PeopleAs.Editors)
+    val found = collect(wikis, Seq(nowhere), rules("new\tglobal:0\tno-edits-before:0"))
+    wikis.calls shouldBe empty
+    counted(found).notes shouldBe Vector(Note.NewnessUnknown(1), Note.NamedEditors(1))
+  }
+
   it should "leave out of the editors named those who are no people, each told once" in {
     val wikis =
       FakeReads(users = Map(account(Wikipedia, "ExampleUser"), bot(Wikipedia, "ExampleBot")))

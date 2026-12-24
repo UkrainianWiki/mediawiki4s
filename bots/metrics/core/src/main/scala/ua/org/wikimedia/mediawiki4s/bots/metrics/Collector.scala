@@ -423,7 +423,8 @@ final class Collector(
     val bots = accounts.collect { case ((_, name), facts) if facts.bot => name }
     val notPeople = nameless ++ everyone.intersect(excluded) ++ bots
     val editors = (mayEdit -- notPeople).toVector.sorted
-    val news = rules.newEditor.all
+    // Without a wiki nobody is known to be new or not, by any value of the rule.
+    val news = if activity.wikis.isEmpty then Vector.empty else rules.newEditor.all
     val global =
       if news.exists { case NewRule.Global(_) => true; case _ => false } then
         editors.map(name => name -> wikis.registeredGlobally(name))

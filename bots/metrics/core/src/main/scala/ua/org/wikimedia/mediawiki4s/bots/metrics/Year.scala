@@ -138,14 +138,17 @@ enum Origin:
   case Counted, Typed
 
 /** A programme's figures, its editors multiplied by its `overlap`, before the coefficients of its
-  * direction. `content`, `origins` and `newUnknown` are as in [[YearCount]].
+  * direction. `content`, `origins`, `newUnknown` and `peopleNotAdded` are as in [[YearCount]], for
+  * the programme's activities alone: whoever signed up in it and edited in another programme only
+  * is none of its editors.
   */
 final case class ProgrammeRow(
     programme: Programme,
     figures: Figures,
     content: Map[Metric, Long],
     origins: Map[Metric, Set[Origin]],
-    newUnknown: Long
+    newUnknown: Long,
+    peopleNotAdded: Vector[PartPeople]
 )
 
 /** A direction's figures after its coefficients, rounded; `newUnknown` is that of its programmes
@@ -276,9 +279,13 @@ final case class YearCount(
     val notAdded = partsNotAdded
       .filter(number => in(number.part.programme) || in(number.whole.programme))
       .map(_.metric)
-    val people = peopleNotAdded
-      .filter(of => (of.whole +: of.parts).map(_.programme).exists(in))
-      .map(_.metric)
+    val ofYear =
+      peopleNotAdded.filter(of => (of.whole +: of.parts).map(_.programme).exists(in))
+    // A programme alone may lack more people than the year does.
+    val ofRows =
+      if of.isEmpty then Vector.empty
+      else programmes.filter(row => in(row.programme.id)).flatMap(_.peopleNotAdded)
+    val people = (ofYear ++ ofRows).map(_.metric)
     val tooLow = typedTooLow.filter(number => in(number.activity.programme)).map(_.metric)
     val low = overlapTooLow.filter(programme => in(programme.id)).map(_ => Metric.Editors)
     val elsewhere = partsElsewhere
@@ -348,7 +355,8 @@ object Year:
         overlapped(group.sum, programme),
         group.content,
         group.origins,
-        group.newUnknown
+        group.newUnknown,
+        group.peopleNotAdded
       )
     )
     val byDirection = affiliate.directions.map { direction =>

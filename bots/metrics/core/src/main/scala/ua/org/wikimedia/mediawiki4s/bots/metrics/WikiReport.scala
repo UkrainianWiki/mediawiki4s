@@ -255,6 +255,19 @@ private[metrics] final class WikiReport(
         quoted(programmeName(of.whole.programme))
       )
     )
+    val people = for
+      row <- rows
+      of <- row.peopleNotAdded
+      // What the year lacks too is told below the activities.
+      if !year.peopleNotAdded.contains(of)
+    yield labels(
+      Label.PeopleNotInRow,
+      written(of.metric),
+      quoted(row.programme.name),
+      of.n,
+      quoted(of.whole.name),
+      quoted(of.parts.map(_.name))
+    )
     val tooLow = Option.when(year.overlapTooLow.nonEmpty)(
       labels(Label.OverlapTooLow, quoted(year.overlapTooLow.map(_.name)))
     )
@@ -267,7 +280,7 @@ private[metrics] final class WikiReport(
         )
         empty.toVector ++ remarks(Some(Set(id)), OfPeople.toSet ++ others)
       ),
-      Vector(labels(Label.RowsMean), labels(Label.RowsDoNotAdd)) ++ tooLow ++ elsewhere
+      Vector(labels(Label.RowsMean), labels(Label.RowsDoNotAdd)) ++ tooLow ++ elsewhere ++ people
     )
 
   /** The organisers and the partnerships, those that some programme has. */
@@ -462,12 +475,15 @@ private[metrics] final class WikiReport(
       Column.text[SettingRow](labels(Label.RuleColumn))(_.rule),
       Column.text[SettingRow](labels(Label.SettingColumn))(_.means)
     )
-    val tagged = counted.counts.map(_.activity).filter(_.hasHashtag)
+    val activities = counted.counts.map(_.activity)
+    val tagged = activities.filter(_.hasHashtag)
+    val named = activities.filter(_.hasNamedEditors)
     section(
       Label.RulesHeading,
       table(rows, columns)(row => Option.when(!row.builtIn)(labels(Label.Changed)).toVector),
       Vector(labels(Label.NotPeople)) ++
-        Option.when(tagged.nonEmpty)(labels(Label.ByHashtag, quoted(tagged.map(_.name))))
+        Option.when(tagged.nonEmpty)(labels(Label.ByHashtag, quoted(tagged.map(_.name)))) ++
+        Option.when(named.nonEmpty)(labels(Label.ByName, quoted(named.map(_.name))))
     )
 
   private def end: String =

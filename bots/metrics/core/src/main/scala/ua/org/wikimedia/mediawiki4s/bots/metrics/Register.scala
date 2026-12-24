@@ -43,6 +43,15 @@ enum Reading:
   /** A campaign in a wlx cache folder; its year is the activity's. */
   case Wlx(folder: Path, campaign: String)
 
+object Reading:
+
+  /** Whether the people whom the row names are editors. */
+  private[metrics] def namesEditors(reading: Reading): Boolean = reading match
+    case Reading.PeopleCategory(_, as) => as == PeopleAs.Editors
+    case Reading.PeoplePage(_, as)     => as == PeopleAs.Editors
+    case Reading.Accounts(_, _, as)    => as == PeopleAs.Editors
+    case _                             => false
+
 /** One row's source: its line, its wiki (empty for a source that reads none) and what it reads. */
 final case class Source(line: Long, wiki: String, reading: Reading)
 
@@ -67,10 +76,7 @@ final case class Activity(
     val ofEditors = sources.filter(source =>
       source.reading match
         case Reading.Category(_, _) | Reading.Template(_, _) | Reading.Hashtag(_) => true
-        case Reading.PeopleCategory(_, as) => as == PeopleAs.Editors
-        case Reading.PeoplePage(_, as)     => as == PeopleAs.Editors
-        case Reading.Accounts(_, _, as)    => as == PeopleAs.Editors
-        case _                             => false
+        case reading => Reading.namesEditors(reading)
     )
     // A file of editors may have no wiki.
     Some(wikisOf(ofEditors)).filter(_.nonEmpty).getOrElse(wikisOf(sources))
@@ -86,6 +92,9 @@ final case class Activity(
       case Reading.Wlx(_, _) => true
       case _                 => false
   )
+
+  private[metrics] def hasNamedEditors: Boolean =
+    sources.exists(source => Reading.namesEditors(source.reading))
 
   private[metrics] def hasHashtag: Boolean = sources.exists(source =>
     source.reading match
