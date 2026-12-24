@@ -241,6 +241,8 @@ with another `Host`, is refused. It serves until the program is stopped (Ctrl-C)
 The page has five steps:
 
 1. **Run:** the wiki, the period and the other options of a count, with the review table's path.
+   A path that names nothing (or an empty file) starts a new table; the progress's first line says
+   so, or how many decisions the table held.
 2. **Progress:** the count's lines and the dump files counted so far. One count runs at a time;
    closing the tab does not stop it, and the page shows where it is when opened again.
 3. **Review:** every counted article with its numbers and flag, and the fields `leave_out` and

@@ -101,8 +101,8 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
     Response.page(Ok, whole)
 
   /** The decision on the page `id` names, answered with its row as saved (which the page does not
-    * swap in: the person may be typing in it) and, out of band, the summary and the cards; a page
-    * id that is not a whole positive number, or not counted, is 404.
+    * swap in: the person may be typing in it) and, out of band, the review's message cleared, the
+    * summary and the cards; a page id that is not a whole positive number, or not counted, is 404.
     */
   private def decide(id: String, request: Request): Response =
     val pageId =
@@ -113,7 +113,11 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
         workspace.decide(chosen, request.field("leave_out"), request.field("card_name")) match
           case Right(run) =>
             val row = Html.join(run.table.filter(_.pageId.contains(chosen)).map(Pages.row))
-            Response.page(Ok, html"$row${summary(run, workspace.unsaved, true)}${cards(true)}")
+            val cleared = Pages.reviewMessage(true)
+            Response.page(
+              Ok,
+              html"$row$cleared${summary(run, workspace.unsaved, true)}${cards(true)}"
+            )
           case Left(Workspace.NotInCount) =>
             Response.page(NotFound, Pages.refusal(Workspace.NotInCount))
           case Left(why) => Response.page(Conflict, Pages.refusal(why))

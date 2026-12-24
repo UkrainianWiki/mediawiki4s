@@ -61,7 +61,18 @@ class UiSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  it should "answer the printed address with the page" in {
+  "Ui.guardedBrowse" should "tell a browser that cannot be opened, a linkage error too" in {
+    val failures: Vector[Throwable] =
+      Vector(UnsatisfiedLinkError("no awt"), IllegalStateException("headless"))
+    for failure <- failures do
+      val lines = Vector.newBuilder[String]
+      Ui.guardedBrowse(_ => throw failure, line => (lines += line): Unit)(URI.create("http://x/"))
+      lines.result() shouldBe Vector(
+        s"the browser could not be opened (${failure.getClass.getSimpleName}): open the address"
+      )
+  }
+
+  "Ui.start" should "answer the printed address with the page" in {
     serving(FakeSources(Map.empty)) { (ui, client) =>
       val printed = URI.create(ui.lines.head.stripPrefix("popular ui: "))
       val response =

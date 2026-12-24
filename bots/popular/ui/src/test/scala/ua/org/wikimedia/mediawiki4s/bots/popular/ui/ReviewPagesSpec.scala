@@ -192,6 +192,13 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     fixture.workspace.reviewed.map(_.list.map(_.article.title)) shouldBe Some(Vector("Two"))
   }
 
+  it should "clear a refusal's message once a decision is taken" in {
+    val fixture = counted(FakeSources(suggested))
+    val message = element(text(decide(fixture, "1", "a duplicate", "")), "review-message")
+    message.getAttribute("hx-swap-oob") shouldBe "true"
+    message.getChildNodes.getLength shouldBe 0
+  }
+
   it should "carry a card name escaped to the row, as text to the cards and as one cell" in {
     val fixture = counted(FakeSources(suggested))
     val markup = text(decide(fixture, "1", "", " A & <B>\tC "))

@@ -115,6 +115,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
     report.ranking.rows.map(_.article.pageId) shouldBe Vector(PageId(1), PageId(2))
     sources.calls shouldBe Vector("count", "names")
     workspace.lines shouldBe Vector(
+      s"a new review table: ${review.toString}",
       "counted pageviews-202601-user.bz2",
       "counted pageviews-20260201-user.bz2",
       "redirects from 1970-01-01T00:00:00Z"
@@ -224,6 +225,34 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
     workspace.stage shouldBe Stage.Idle
   }
 
+  it should "tell whether the review table is new or how many decisions it read" in {
+    val review = absent
+    val workspace = synchronous(FakeSources(names))
+    workspace.count(options, review) shouldBe Right(())
+    workspace.lines.head shouldBe s"a new review table: ${review.toString}"
+    val table = Files.createTempFile(folder, "review", ".tsv")
+    Files.writeString(table, "page_id\ttitle\tleave_out\n2\tTwo\tyes\n", UTF_8)
+    workspace.count(options, table) shouldBe Right(())
+    workspace.lines.head shouldBe s"read 1 decision from ${table.toString}"
+    Files.writeString(table, "page_id\ttitle\tleave_out\n1\tOne\t\n2\tTwo\tyes\n", UTF_8)
+    workspace.count(options, table) shouldBe Right(())
+    workspace.lines.head shouldBe s"read 2 decisions from ${table.toString}"
+  }
+
+  "unclaimed" should "give back the run as it was, with the lines told since the claim" in {
+    val before = Snapshot(Stage.Idle, Vector("an earlier line"), Some("not saved"))
+    val claimed = Snapshot(Stage.Counting(0, 0), Vector("logo not found on Commons: x.png"), None)
+    Workspace.unclaimed(before, claimed) shouldBe
+      Snapshot(
+        Stage.Idle,
+        Vector("an earlier line", "logo not found on Commons: x.png"),
+        Some("not saved")
+      )
+    val full = Snapshot(Stage.Idle, Vector.tabulate(Workspace.LineLimit)(_.toString), None)
+    Workspace.unclaimed(full, claimed).lines.last shouldBe "logo not found on Commons: x.png"
+    Workspace.unclaimed(full, claimed).lines.size shouldBe Workspace.LineLimit
+  }
+
   "lines" should "keep the last 500 texts" in {
     val workspace = Workspace(
       tell =>
@@ -235,6 +264,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
     workspace.count(options, absent) shouldBe Right(())
     workspace.lines.size shouldBe Workspace.LineLimit
     workspace.lines.last shouldBe "redirects from 1970-01-01T00:00:00Z"
+    // The review table's line, 600 lines, two files counted and the redirects: 104 go.
     workspace.lines.head shouldBe "line 104"
   }
 
