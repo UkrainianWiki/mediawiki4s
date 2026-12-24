@@ -151,7 +151,7 @@ final case class HistoryRead(revisions: Long, deleted: Long)
 
 - [ ] **Step 1:** Write the documents and the example: the revisions of one month of a wiki, counted by namespace.
 - [ ] **Step 2: Run** `sbt -J-Xmx4g test "scalafixAll --check" scalafmtCheckAll scalafmtSbtCheck compatCheck`, expected: all pass.
-- [ ] **Step 3: Check on real files** (not committed): read the Wikipedia and Wikisource files in the cache and compare the numbers of revisions with the counts recorded in the design (2,867,154 revisions of which 56,603 deleted, for Wikipedia's 2025).
+- [ ] **Step 3: Check on real files** (not committed): read the Wikipedia and Wikisource files in the cache and compare the numbers of revisions with the counts recorded in the design (2,867,154 revisions of which 56,610 deleted, for Wikipedia's 2025).
 - [ ] **Step 4:** Commit, branch review, pull request.
 
 ---

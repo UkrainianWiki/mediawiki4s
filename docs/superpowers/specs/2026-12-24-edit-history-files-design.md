@@ -1,6 +1,6 @@
 # Edit history files (design, 24 December 2026)
 
-**Status:** proposed, awaiting the owner's review.
+**Status:** approved by the owner, 24 December 2026. The plan is in [docs/superpowers/plans/2026-12-24-edit-history-files.md](../plans/2026-12-24-edit-history-files.md).
 
 In this document **decided** marks what the owner chose; everything else is the author's proposal,
 open to correction at review.
@@ -85,7 +85,7 @@ What the files are like:
   order of time, to the end.
 - **Columns.** 78, tab-separated, without a header. The documentation's introduction still says 76.
 - **No checksums** were seen in the listing. Bzip2 has its own for each block and for the stream.
-- **Deleted revisions** are in the files: 56,603 of 2,867,154 in Wikipedia's 2025, without summaries.
+- **Deleted revisions** are in the files: 56,610 of 2,867,154 in Wikipedia's 2025, without summaries.
   The wiki's own history does not list them.
 - **Names and titles** are given twice, as at the time of the edit and as at the time of the
   version.
