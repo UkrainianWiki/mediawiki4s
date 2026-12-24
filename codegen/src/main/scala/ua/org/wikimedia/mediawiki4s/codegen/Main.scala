@@ -11,15 +11,16 @@ import scala.util.control.NonFatal
 import sttp.client4.{DefaultSyncBackend, SyncBackend}
 import sttp.model.Uri
 
-/** The generator's commands: `snapshot {set} [{endpoint}]`, `generate`, `coverage` and the version
-  * scan's `scan-crawl {version} [{endpoint}]`, `scan-diff {version}`, `scan-report [{date}]` and
-  * `scan-shapes`.
+/** The generator's commands: `snapshot {set} [{endpoint}]`, `snapshot-tables`, `generate`,
+  * `coverage` and the version scan's `scan-crawl {version} [{endpoint}]`, `scan-diff {version}`,
+  * `scan-report [{date}]` and `scan-shapes`.
   */
 object Main:
 
   private val Usage =
-    "usage: snapshot {set} [{endpoint}] | generate | coverage | scan-crawl {version} [{endpoint}]" +
-      " | scan-diff {version} | scan-report [{date}] | scan-shapes"
+    "usage: snapshot {set} [{endpoint}] | snapshot-tables | generate | coverage" +
+      " | scan-crawl {version} [{endpoint}] | scan-diff {version} | scan-report [{date}]" +
+      " | scan-shapes"
 
   def main(args: Array[String]): Unit =
     val status = execute(args.toList, Path.of("").toAbsolutePath, System.err)
@@ -55,7 +56,13 @@ object Main:
       try scanCrawl(root, version, endpoint, sys.env, backend, LocalDate.now())
       finally backend.close()
     }
+    def tables() = failing {
+      val backend = DefaultSyncBackend()
+      try snapshotTables(root, sys.env, backend)
+      finally backend.close()
+    }
     args match
+      case List("snapshot-tables")         => tables()
       case List("snapshot", set)           => crawl(set, None)
       case List("snapshot", set, endpoint) => crawl(set, Some(endpoint))
       case List("generate")                =>
@@ -86,6 +93,9 @@ object Main:
   private def oneLine(text: String): String = text.replaceAll("\\s*\\R\\s*", " ")
 
   private val SetName = "[A-Za-z0-9_-]+".r
+
+  /** The folder of `snapshots/` that holds the dump tables' schemas, which is no set. */
+  private val TablesFolder = "tables"
 
   /** The set of stock MediaWiki, whose classes the other sets' help may link to. */
   private val CoreSet = "core"
@@ -175,6 +185,19 @@ object Main:
       "dropped keys: " +
       s"${if dropped.isEmpty then "none" else dropped.mkString(", ")}; " +
       (if changed then "changed" else "unchanged")
+
+  /** Records the schemas of the published dump tables in `snapshots/tables/`
+    * ([[TableCrawl.record]]).
+    */
+  def snapshotTables(root: Path, env: Map[String, String], backend: SyncBackend): Unit =
+    val agent = env.getOrElse("MEDIAWIKI4S_USER_AGENT", ProjectAgent)
+    val directory = root.resolve("snapshots").resolve(TablesFolder)
+    val recorded = TableCrawl.record(directory, TableCrawl.Wikis, agent, backend)
+    // The crawl's one line of output, at the command line's edge.
+    println( // scalafix:ok DisableSyntax.println
+      s"snapshots/tables: ${recorded.schemas} schema files, ${recorded.tables} tables; " +
+        (if recorded.changed then "changed" else "unchanged")
+    )
 
   /** The scan's container: one wiki on the loopback port `MEDIAWIKI4S_SCAN_PORT`, by default 8090.
     */
@@ -306,6 +329,7 @@ object Main:
     * set is generated, and every output directory and file checked, the docs resources' too, before
     * any file is written, so a failure leaves all of them as they were. A set's `output`,
     * `testOutput` and `docsOutput` are paths inside `root`, each the output of one set and kind.
+    * The objects of the dump tables, from `snapshots/tables/`, are written with them.
     */
   def generate(root: Path): Vector[String] =
     val snapshots = root.resolve("snapshots")
@@ -346,11 +370,17 @@ object Main:
       val linked = if name == CoreSet then Map.empty[String, String] else coreLinks
       SetOutput(output, testOutput, docsOutput, Generator.generate(set, names, open, ids, linked))
     }
-    val targets = generated.flatMap { set =>
+    val tables = Option.when(Files.isDirectory(snapshots.resolve(TablesFolder))) {
+      TableRenderer.generate(snapshots.resolve(TablesFolder), TableNotes.load())
+    }
+    val setTargets = generated.flatMap { set =>
       Vector(
         Option.when(set.files.main.nonEmpty)(Target(set.output, set.files.main)),
         Option.when(set.files.test.nonEmpty)(Target(set.testOutput, set.files.test))
       ).flatten
+    }
+    val targets = setTargets ++ tables.map { t =>
+      Target(inside(root, "the dump tables' folder", TableRenderer.Folder), t.files)
     }
     val resources = generated.flatMap { set =>
       for
@@ -372,12 +402,17 @@ object Main:
         Output.planResource(resource.directory.resolve(DocsResource.FileName), resource.content)
       )
     plans.foreach(Output.apply)
-    generated.flatMap(_.files.warnings)
+    generated.flatMap(_.files.warnings) ++ tables.toVector.flatMap(_.warnings)
 
   /** `value` of a set's `key`, resolved against `root`, which it must not leave. */
   private def inside(root: Path, set: String, key: String, value: String): Path =
-    def bad(why: String) =
-      GenerationError(s"snapshots/$set/set.json: $key ${Naming.stringLiteral(value)} $why")
+    inside(root, s"snapshots/$set/set.json: $key", value)
+
+  /** The path `value`, which an error calls `what`, resolved against `root`, which it must not
+    * leave, nor go through a link below it.
+    */
+  private def inside(root: Path, what: String, value: String): Path =
+    def bad(why: String) = GenerationError(s"$what ${Naming.stringLiteral(value)} $why")
     val path =
       try Path.of(value)
       catch case _: InvalidPathException => throw bad("is not a path")
