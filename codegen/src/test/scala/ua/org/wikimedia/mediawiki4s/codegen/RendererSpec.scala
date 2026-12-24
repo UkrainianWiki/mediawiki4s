@@ -12,7 +12,8 @@ import TestModules.{
   module,
   param,
   sample,
-  sampleIds
+  sampleIds,
+  sampleTitles
 }
 
 class RendererSpec extends AnyFlatSpec with Matchers:
@@ -52,6 +53,85 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     val out = render(listModule("x", param(1, "ids", "integer")), IdParams.Empty).source
     out should include("def ids(value: Long): XParams")
     out should not include "mediawiki4s.id."
+  }
+
+  private def render(m: SnapshotModule, titles: TitleParams): Rendered =
+    render(m, IdParams.Empty, titles)
+
+  private def render(m: SnapshotModule, ids: IdParams, titles: TitleParams): Rendered =
+    Renderer.render("sample", "example.generated", m, names, open, ids, titles)
+
+  "A title parameter" should "take a file in either form and send its name, for file-name" in {
+    val m = listModule("x", param(1, "filename"))
+    val out = render(m, TitleParams.parse("query+x\tfilename\tfile-name\n"))
+    flat(out.source) should include(
+      "def filename[A](value: A)(using form: FileForm[A]): XParams = " +
+        "withParam(\"xxfilename\", ParamValue.Single(form.name(value).value))"
+    )
+    out.source should include("import ua.org.wikimedia.mediawiki4s.title.FileForm\n")
+    out.example should include(".filename(FileName(\"x\"))")
+    out.exampleImports should contain("ua.org.wikimedia.mediawiki4s.title.FileName")
+  }
+
+  it should "send the prefixed title for file-title and category-title" in {
+    val m = listModule("x", param(1, "file"), param(2, "category"))
+    val titles = TitleParams.parse("query+x\tcategory\tcategory-title\nquery+x\tfile\tfile-title\n")
+    val out = render(m, titles)
+    flat(out.source) should include(
+      "def file[A](value: A)(using form: FileForm[A]): XParams = " +
+        "withParam(\"xxfile\", ParamValue.Single(form.title(value).value))"
+    )
+    flat(out.source) should include(
+      "def category[A](value: A)(using form: CategoryForm[A]): XParams = " +
+        "withParam(\"xxcategory\", ParamValue.Single(form.title(value).value))"
+    )
+    out.source should include("import ua.org.wikimedia.mediawiki4s.title.{CategoryForm, FileForm}")
+    out.example should include(".category(CategoryName(\"x\"))")
+  }
+
+  it should "take varargs of any page form without @varargs when it is multi-valued" in {
+    val m = listModule("x", param(1, "titles").copy(multi = true))
+    val out = render(m, TitleParams.parse("query+x\ttitles\tpage\n"))
+    flat(out.source) should include(
+      "def titles[A](values: A*)(using form: PageForm[A]): XParams = " +
+        "withParam(\"xxtitles\", ParamValue.Multi(values.map(v => form.title(v).value)))"
+    )
+    out.source should not include "varargs"
+    out.example should include(".titles(PageTitle(\"x\"))")
+  }
+
+  it should "take a TitleText and send its text for text" in {
+    val m = listModule("x", param(1, "from"))
+    val out = render(m, TitleParams.parse("query+x\tfrom\ttext\n"))
+    flat(out.source) should include(
+      "def from(value: TitleText): XParams = " +
+        "withParam(\"xxfrom\", ParamValue.Single(value.value))"
+    )
+    out.source should include("import ua.org.wikimedia.mediawiki4s.title.TitleText\n")
+    out.example should include(".from(TitleText(\"x\"))")
+  }
+
+  it should "give a required argument of apply a type parameter of its own" in {
+    val m = action("move", param(1, "to").copy(required = true))
+    val out = flat(render(m, TitleParams.parse("move\tto\tpage\n")).source)
+    out should include("def apply[A](to: A)(using toForm: PageForm[A]): MoveParams =")
+    out should include("\"to\" -> ParamValue.Single(toForm.title(to).value)")
+    val two = action(
+      "wblinktitles",
+      param(1, "fromtitle").copy(required = true),
+      param(2, "totitle").copy(required = true)
+    )
+    val both = TitleParams.parse("wblinktitles\tfromtitle\tpage\nwblinktitles\ttotitle\tpage\n")
+    flat(render(two, both).source) should include(
+      "def apply[A, B](fromtitle: A, totitle: B)(using fromtitleForm: PageForm[A], " +
+        "totitleForm: PageForm[B]): WblinktitlesParams ="
+    )
+  }
+
+  it should "stay a String when no line names it" in {
+    val out = render(listModule("x", param(1, "title")), TitleParams.Empty).source
+    out should include("def title(value: String): XParams")
+    out should not include "mediawiki4s.title."
   }
 
   private def userParam(subtypes: String*) =
@@ -116,7 +196,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
 
   /** A module of the golden set rendered with its help, as the generator renders it. */
   private def out(path: String): Rendered =
-    val model = ApiModel.module(module(path), open, sampleIds, sample.help.get(path))
+    val model = ApiModel.module(module(path), open, sampleIds, sampleTitles, sample.help.get(path))
     Renderer.render("sample", "example.generated", model, names, classes.get)
 
   private def failure(m: SnapshotModule): String =
@@ -145,8 +225,12 @@ class RendererSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "render a module without help as it did before help was read" in {
-    render(module("query+samples"), sampleIds).source shouldBe goldenWithoutHelp("SamplesParams")
-    render(module("sampleedit"), sampleIds).source shouldBe goldenWithoutHelp("SampleeditParams")
+    render(module("query+samples"), sampleIds, sampleTitles).source shouldBe goldenWithoutHelp(
+      "SamplesParams"
+    )
+    render(module("sampleedit"), sampleIds, sampleTitles).source shouldBe goldenWithoutHelp(
+      "SampleeditParams"
+    )
   }
 
   it should "write the class scaladoc: description, parameters line, examples, then the URLs" in {
@@ -305,7 +389,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     val text = flat(out("query+samples").source)
     Seq(
       "final class SamplesParams private (",
-      "def title(value: String): SamplesParams",
+      "def title[A](value: A)(using form: PageForm[A]): SamplesParams",
       "def pageid(value: PageId): SamplesParams",
       "def namespace(values: Namespace*): SamplesParams",
       "def namespaceAll(): SamplesParams",
@@ -707,7 +791,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     val full = module("query+samples")
     val less = full.copy(parameters = full.parameters.filterNot(_.name == "start"))
     def defs(text: String) = text.linesIterator.map(_.trim).filter(_.startsWith("def ")).toSet
-    val without = render(less, sampleIds).source
+    val without = render(less, sampleIds, sampleTitles).source
     without should not include "def start("
     defs(without) shouldBe defs(out("query+samples").source).filterNot(_.startsWith("def start("))
   }
@@ -932,7 +1016,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
       ".namespace(Namespace.Main)",
       ".pageid(PageId(7))"
     ).foreach(s => samples should include(s))
-    samples should startWith("SamplesParams().title(\"x\")")
+    samples should startWith("SamplesParams().title(PageTitle(\"x\"))")
     Seq(".tags(", "Max", "All").foreach(s => samples should not include s)
   }
 

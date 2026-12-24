@@ -105,6 +105,107 @@ class NameFilesSpec extends AnyFlatSpec with Matchers:
     ids.kindOf("undelete", "fileids") shouldBe Some(IdKind.FileArchive)
   }
 
+  "TitleParams" should "read the forms and refuse an unknown one, a pattern and a short line" in {
+    val titles = TitleParams.parse("*\treturnto\tpage\nquery+allimages\tfrom\tfile-name\n")
+    titles.formOf("edit", "returnto") shouldBe Some(TitleForm.Page)
+    titles.formOf("query+allimages", "from") shouldBe Some(TitleForm.FileName)
+    titles.formOf("query+allpages", "from") shouldBe None
+    def refused(text: String): String =
+      (the[IllegalArgumentException] thrownBy TitleParams.parse(text)).getMessage
+    refused("*\ttitle\tpages") should (include("line 1") and include("pages"))
+    refused("query+*\ttitle\tpage") should (include("line 1") and include("pattern"))
+    refused("*\ttitle") should include("line 1")
+  }
+
+  it should "find a line that matches nothing, a match that is not a string, and a conflict" in {
+    val set = TestModules.sample.copy(
+      modules = Vector(
+        TestModules.action(
+          "query",
+          TestModules.param(1, "titles"),
+          TestModules.param(2, "pageids", "integer")
+        ),
+        TestModules.action("move", TestModules.param(1, "to", "title"))
+      )
+    )
+    val nothing = TitleParams.parse("*\tnothing\tpage").problems(Seq(set))
+    nothing.size shouldBe 1
+    nothing.head should include("*\tnothing\tpage")
+    val number = TitleParams.parse("query\tpageids\tpage").problems(Seq(set))
+    number.size shouldBe 1
+    number.head should (include("query") and include("integer"))
+    val both = TitleParams.parse("*\tto\tpage\nmove\tto\ttext").problems(Seq(set))
+    both.size shouldBe 1
+    both.head should (include("move") and include("to"))
+    TitleParams.parse("move\tto\tpage\nquery\ttitles\tpage").problems(Seq(set)) shouldBe empty
+  }
+
+  it should "have no problem against every snapshot set" in {
+    TitleParams.load().problems(allSets) shouldBe empty
+  }
+
+  it should "give the repository's forms" in {
+    val titles = TitleParams.load()
+    titles.formOf("query+categorymembers", "title") shouldBe Some(TitleForm.CategoryTitle)
+    titles.formOf("query+imageusage", "title") shouldBe Some(TitleForm.FileTitle)
+    titles.formOf("upload", "filename") shouldBe Some(TitleForm.FileName)
+    titles.formOf("query+allcategories", "to") shouldBe Some(TitleForm.CategoryName)
+    titles.formOf("query+allpages", "from") shouldBe Some(TitleForm.Text)
+    titles.formOf("wbsetlabel", "returnto") shouldBe Some(TitleForm.Page)
+  }
+
+  it should "name every title-like string parameter, or leave it out with a reason" in {
+    val titles = TitleParams.load()
+    val strings = for
+      set <- allSets
+      module <- set.modules
+      param <- module.parameters ++ module.templated
+      if param.typeName == "string" || param.typeName == "title"
+    yield (module.path, param.name)
+    val titleLike = for
+      set <- allSets
+      module <- set.modules
+      param <- module.parameters ++ module.templated
+      if param.typeName == "title" || param.typeName == "string" && TitleLike.matches(param.name)
+    yield (module.path, param.name)
+    val leftOut = TitleLeftOut.map((path, name, _) => (path, name)).toSet
+    titleLike.filterNot((path, name) =>
+      titles.formOf(path, name).isDefined || leftOut((path, name)) ||
+        leftOut(("*", name))
+    ) shouldBe empty
+    val stale = TitleLeftOut.filterNot((path, name, _) =>
+      strings.exists((p, n) =>
+        (path == "*" || p == path) && n == name && titles.formOf(p, n).isEmpty
+      )
+    )
+    stale shouldBe empty
+  }
+
+  /** A name that reads as a title: it holds `title`, `filename`, `target` or `returnto`, or is
+    * `page`.
+    */
+  private val TitleLike = "(.*(title|filename|target|returnto).*|page)".r
+
+  /** The title-like string parameters `title-params.tsv` leaves out: (module path or `*`, name,
+    * reason).
+    */
+  private val TitleLeftOut: Vector[(String, String, String)] = Vector(
+    ("*", "sectiontitle", "a section's heading, not a page"),
+    ("*", "returntoquery", "a query string for the page returned to"),
+    ("*", "returntoanchor", "a fragment of the page returned to"),
+    ("emailuser", "target", "a user to e-mail"),
+    ("query+allusers", "from", "a user name"),
+    ("query+allusers", "to", "a user name"),
+    ("query+globalallusers", "from", "a user name"),
+    ("query+globalallusers", "to", "a user name"),
+    ("query+allmessages", "from", "a message name"),
+    ("query+allmessages", "to", "a message name"),
+    ("wbcreateredirect", "from", "an entity id"),
+    ("wbcreateredirect", "to", "an entity id"),
+    ("wblmergelexemes", "target", "a lexeme id"),
+    ("query+wikisets", "from", "a wiki set's name")
+  )
+
   "IdKeys" should "read the repository's id-keys.tsv" in {
     val keys = IdKeys.load()
     keys.rules should contain(IdKeys.Rule("*", "pageid", "PageId"))

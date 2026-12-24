@@ -19,6 +19,21 @@ class ApiModelSpec extends AnyFlatSpec with Matchers:
     model("query+samples").parameters.flatMap(_.idKind) shouldBe empty
   }
 
+  "A title parameter" should "carry the form title-params.tsv gives it, the others none" in {
+    val titles = TitleParams.parse("query+samples\ttitle\tcategory-title\n")
+    val typed = ApiModel.module(module("query+samples"), open, IdParams.Empty, titles, None)
+    typed.parameters.find(_.name == "title").flatMap(_.titleForm) shouldBe
+      Some(TitleForm.CategoryTitle)
+    typed.parameters.filter(_.name != "title").flatMap(_.titleForm) shouldBe empty
+  }
+
+  it should "refuse a line on a parameter that is not a string or a title" in {
+    val titles = TitleParams.parse("query+samples\tpageid\tpage\n")
+    val e = the[GenerationError] thrownBy
+      ApiModel.module(module("query+samples"), open, IdParams.Empty, titles, None)
+    e.getMessage should (include("query+samples") and include("pageid") and include("integer"))
+  }
+
   "A user parameter" should "carry the forms its subtypes name, and the others none" in {
     val samples = model("query+samples")
     samples.parameters.find(_.name == "user").map(_.userForms) shouldBe

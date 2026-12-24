@@ -73,6 +73,20 @@ object Renderer:
   ): Rendered =
     render(set, pkg, ApiModel.module(module, open, ids, None), names)
 
+  /** One file, the `integer` parameters `ids` names taking their id types and the `string` or
+    * `title` parameters `titles` names their forms of a title.
+    */
+  def render(
+      set: String,
+      pkg: String,
+      module: SnapshotModule,
+      names: ModuleNames,
+      open: OpenEnums,
+      ids: IdParams,
+      titles: TitleParams
+  ): Rendered =
+    render(set, pkg, ApiModel.module(module, open, ids, titles, None), names)
+
   /** The file of a module whose help links to no class: a link to a module is a code span. */
   def render(set: String, pkg: String, model: ApiModule, names: ModuleNames): Rendered =
     render(set, pkg, model, names, _ => None)
@@ -333,15 +347,20 @@ object Renderer:
       enums: Vector[ScalaEnum]
   ): String =
     val head = Option.when(model.deprecated)(ScalaText.Deprecated).toVector :+ s"object $cls:"
-    val arguments = params.flatMap(_.argument)
+    val arguments = applyArguments(params)
     val empty = if params.exists(_.isUpload) then ", Vector.empty" else ""
     val apply =
       if arguments.isEmpty then
         s"  /** No parameter set yet. */\n  def apply(): $cls = new $cls(Vector.empty$empty)"
       else
         val entries = arguments.map(a => s"        ${a.entry}").mkString(",\n")
+        val typeParameters = arguments.flatMap(_.evidence).indices.map(typeParameter)
+        val generic =
+          if typeParameters.isEmpty then "" else typeParameters.mkString("[", ", ", "]")
+        val evidence = arguments.flatMap(_.evidence)
+        val using = if evidence.isEmpty then "" else evidence.mkString("(using ", ", ", ")")
         applyDoc(arguments) + "\n" +
-          s"  def apply(${arguments.map(_.declaration).mkString(", ")}): $cls =\n" +
+          s"  def apply$generic(${arguments.map(_.declaration).mkString(", ")})$using: $cls =\n" +
           s"    new $cls(\n      Vector(\n$entries\n      )" +
           (if empty.nonEmpty then ",\n      Vector.empty\n    )" else "\n    )")
     val meta = Vector(
@@ -366,6 +385,17 @@ object Renderer:
       "  )"
     ).mkString("\n")
     (head.mkString("\n") +: (Vector(apply, meta) ++ enums.map(_.render))).mkString("\n\n")
+
+  /** The arguments of `apply`, each that takes a title in any of several forms given the next type
+    * parameter (`A`, `B`, …) in the order of the arguments.
+    */
+  private def applyArguments(params: Vector[ScalaParam]): Vector[ApplyArgument] =
+    val required = params.filter(_.isArgument)
+    val generic = required.filter(_.takesTitleForm)
+    required.flatMap(p => p.argument(typeParameter(generic.indexOf(p).max(0))))
+
+  /** The `i`th type parameter of `apply`: `A`, `B`, … */
+  private def typeParameter(i: Int): String = ('A' + i).toChar.toString
 
   /** The scaladoc of `apply(required…)`, with a `@param` line for each argument the help describes.
     */
