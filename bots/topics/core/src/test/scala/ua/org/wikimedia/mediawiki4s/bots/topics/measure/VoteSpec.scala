@@ -67,7 +67,7 @@ class VoteSpec extends AnyFlatSpec with Matchers:
 
   private def voted(references: FiledGraph*): Vote =
     val (vote, _) =
-      Vote.of(wiki.graph, Vector(wiki.node("Topic")), references.iterator.map(_.graph))
+      Vote.of(wiki.graph, Vector(wiki.node("Topic")), Set.empty, references.iterator.map(_.graph))
     vote
 
   private def article(at: Int) = ArticleNode(at)
@@ -103,7 +103,7 @@ class VoteSpec extends AnyFlatSpec with Matchers:
     val steady = Vector("de", "ru", "pl").map(tenth(_, 1))
     val references = steady :+ tenth("fr", 4)
     val (vote, notes) =
-      Vote.of(wiki.graph, Vector(wiki.node("Topic")), references.iterator.map(_.graph))
+      Vote.of(wiki.graph, Vector(wiki.node("Topic")), Set.empty, references.iterator.map(_.graph))
     vote.voices shouldBe Vector(3)
     // The fourth has 102 under the topic; without its voice nobody has.
     vote.wrongOf(0).contains(article(1)) shouldBe true
@@ -115,6 +115,19 @@ class VoteSpec extends AnyFlatSpec with Matchers:
     val within = voted((steady :+ tenth("fr", 3))*)
     within.voices shouldBe Vector(4)
     within.wrongOf(0).contains(article(1)) shouldBe false
+  }
+
+  it should "keep every voice for a local topic, and note that the shares differ" in {
+    val references = Vector("de", "ru", "pl").map(tenth(_, 1)) :+ tenth("fr", 4)
+    val topic = wiki.node("Topic")
+    val (vote, notes) =
+      Vote.of(wiki.graph, Vector(topic), Set(topic), references.iterator.map(_.graph))
+    vote.voices shouldBe Vector(4)
+    vote.wrongOf(0).contains(article(1)) shouldBe false
+    notes.map(_.text) shouldBe Vector(
+      "topic Topic: fr.example differs much and keeps its voice, the topic being local: the topic " +
+        "holds 40.00% of its articles, over 3 times the median of the reference wikis, 10.00%"
+    )
   }
 
   it should "keep both voices when two references have the topic, whatever they hold" in {
@@ -180,6 +193,7 @@ class VoteSpec extends AnyFlatSpec with Matchers:
     val (vote, _) = Vote.of(
       home.graph,
       Vector(home.node("Topic")),
+      Set.empty,
       Iterator(de.graph, ru.graph, apart.graph, without.graph)
     )
     val names = Vector("Topic", "Sub", "Other", "No_item", "Sub_again")
@@ -203,7 +217,7 @@ class VoteSpec extends AnyFlatSpec with Matchers:
       Vector(FiledArticle(Some(101), Vector("Selten")))
     )
     val nodes = Vector("No_item", "Rare_one", "Topic").map(topics.node)
-    val (vote, notes) = Vote.of(topics.graph, nodes, Iterator(rare.graph, ru.graph))
+    val (vote, notes) = Vote.of(topics.graph, nodes, Set.empty, Iterator(rare.graph, ru.graph))
     vote.voices shouldBe Vector(0, 1, 2)
     Vector(0, 1).map(vote.judgedOf(_).size) shouldBe Vector(0, 0)
     vote.judgedOf(2).size shouldBe 1
@@ -231,7 +245,7 @@ class VoteSpec extends AnyFlatSpec with Matchers:
       made += WeakReference(graph)
       graph
     }
-    val (vote, _) = Vote.of(wiki.graph, Vector(wiki.node("Topic")), graphs)
+    val (vote, _) = Vote.of(wiki.graph, Vector(wiki.node("Topic")), Set.empty, graphs)
     vote.voices shouldBe Vector(references)
     made should have size references.toLong
   }

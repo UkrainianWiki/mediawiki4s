@@ -543,8 +543,9 @@ worst topic named.
 **Who says what belongs: a vote.** An article counts when at least two of dewiki, ruwiki, plwiki and frwiki have
 it, and belongs when more than half of those put it under the topic, each tree cut by the walk at 0.1. One
 drifted tree is outvoted, which one reference alone could not offer.
-A reference has no voice for a topic that holds over 3 times the median share of the references' articles
-(its physics holds poets and kings); a note names it. Fewer than half of them can lose their voice so.
+A reference has no voice for a general topic that holds over 3 times the median share of the references'
+articles (its physics holds poets and kings); a note names it. Fewer than half of them can lose their voice so.
+For a local topic it keeps its voice and only the note is written: ruwiki may simply cover Ukraine more.
 An article is **clearly wrong** for a topic when two or more references with a voice have it and none
 of them has it under the topic. Where only some have it the trees differ, which is no fault.
 
@@ -560,7 +561,9 @@ is in reach's unit, so the tenth below compares like with like.
 
 **The general topics judge.** `right`, `score`, `kept`, `wrong` and the halves are taken over the general topics that
 the vote judges; the local ones are printed beside. Without a judged general topic reach and overlap alone
-decide, and with fewer than five there is no interval; the verdict says so.
+decide, and with fewer than five there is no interval; the verdict says so. `right`, `score` and `wrong` rise or
+fall only when the mean changes by 0.002 or more and the 90% interval lies on that side of 0: a change may be
+certain and still of no size.
 
 | Result | Verdict proposed |
 |---|---|
@@ -569,7 +572,7 @@ decide, and with fewer than five there is no interval; the verdict says so.
 | a stop or a lock: possible overlap falls, and possible reach and `kept` each lose less than a tenth of what overlap loses | accept |
 | `right` or `score` of one general topic falls by more than 0.05; a stop: `kept` of one by more than 5 points; a follow entry: `wrong` of one rises by more than 5 points | leave out, the topic named, whatever the mean says |
 | nothing is harmed and nothing gained but `settled`, by 0.1 point or more | accept, "settles links only" |
-| either makes its own metric worse, or `score` falls with a 90% interval below 0 | reject |
+| either makes its own metric worse, or `score` falls (by 0.002 or more, the 90% interval below 0) | reject |
 | anything else, no change at all among it | leave out, with the numbers: what cannot be shown to help is only something to maintain |
 
 The tenth is a first value, as the ceilings are; both are looked at again after the first rulebook.

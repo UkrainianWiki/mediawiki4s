@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.topics.{Kept, PrepareError}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.VoteWikis.{main, reference, Day}
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
-import ua.org.wikimedia.mediawiki4s.dumps.categories.ArticleNode
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryNode}
 
 class ReferencesSpec extends AnyFlatSpec with Matchers:
 
@@ -26,7 +26,7 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
       kept.keep(made.graph, checked): Unit
 
     def vote(): (Option[Vote], Vector[String]) =
-      val (vote, notes) = References.vote(wiki.graph, topics, Wikis, kept)
+      val (vote, notes) = References.vote(wiki.graph, topics, Set.empty, Wikis, kept)
       (vote, notes.map(_.text))
 
     /** Makes the graph unreadable, its file's size and time as they were. */
@@ -117,15 +117,17 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     def items(from: Long) = (from to 110L).toVector
     Wikis.foreach(name => fx.keep(reference(name, Day, Vector(101), items(102)), true))
     fx.keep(reference("fr.example", Day, items(101), Vector.empty), true)
-    def notes(): Vector[String] =
-      val (vote, found) = References.vote(wiki.graph, topics, wikis, fx.kept)
-      vote.map(_.voices) shouldBe Some(Vector(3))
-      vote.map(_.wrongOf(0).contains(ArticleNode(1))) shouldBe Some(true)
+    def notes(local: Set[CategoryNode], voices: Int): Vector[String] =
+      val (vote, found) = References.vote(wiki.graph, topics, local, wikis, fx.kept)
+      vote.map(_.voices) shouldBe Some(Vector(voices))
       found.map(_.text)
-    val first = notes()
+    val first = notes(Set.empty, 3)
     first.map(_.contains("fr.example has no voice")) shouldBe Vector(true)
+    // The kept vote is not that of the same topic as a local one.
+    val local = notes(topics.toSet, 4)
+    local.map(_.contains("fr.example differs much")) shouldBe Vector(true)
     wikis.foreach(fx.spoil(_, Day))
-    notes() shouldBe first
+    notes(topics.toSet, 4) shouldBe local
   }
 
   it should "be made again for other topics, or other runs of the references" in fixture { fx =>
@@ -133,7 +135,7 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     fx.vote(): Unit
     Wikis.foreach(fx.spoil(_, Day))
     a[PrepareError.NoGraph] should be thrownBy
-      References.vote(wiki.graph, Vector(wiki.node("Sub")), Wikis, fx.kept)
+      References.vote(wiki.graph, Vector(wiki.node("Sub")), Set.empty, Wikis, fx.kept)
     Files.delete(fx.kept.graphFile("pl.example", Day))
     fx.keep("pl.example", Day.minusDays(1))
     a[PrepareError.NoGraph] should be thrownBy fx.vote()
@@ -155,7 +157,8 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     Wikis.foreach(fx.keep(_, Day))
     fx.vote(): Unit
     val other = main(102, 101)
-    val (vote, _) = References.vote(other.graph, Vector(other.node("Topic")), Wikis, fx.kept)
+    val (vote, _) =
+      References.vote(other.graph, Vector(other.node("Topic")), Set.empty, Wikis, fx.kept)
     vote.map(_.belongs(0, ArticleNode(1))) shouldBe Some(true)
     vote.map(_.belongs(0, ArticleNode(0))) shouldBe Some(false)
   }
@@ -167,7 +170,8 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     val other = wiki.copy(categories =
       Vector(Filed("Topic", Some(1)), Filed("Sub", None), Filed("Other", Some(2)))
     )
-    val (vote, _) = References.vote(other.graph, Vector(other.node("Topic")), Wikis, fx.kept)
+    val (vote, _) =
+      References.vote(other.graph, Vector(other.node("Topic")), Set.empty, Wikis, fx.kept)
     vote.map(_.categoryUnder(0, other.node("Other"))) shouldBe Some(3)
   }
 

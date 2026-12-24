@@ -29,8 +29,14 @@ class ChangeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "fall or rise only when the whole interval lies on one side of 0" in {
-    def change(low: Double, high: Double) = Change(0.0, Some(Interval(low, high)))
-    (change(-0.2, -0.01).falls, change(-0.2, 0.0).falls) shouldBe ((true, false))
-    (change(0.01, 0.2).rises, change(0.0, 0.2).rises) shouldBe ((true, false))
+    def change(mean: Double, low: Double, high: Double) = Change(mean, Some(Interval(low, high)))
+    (change(-0.1, -0.2, -0.01).falls, change(-0.1, -0.2, 0.0).falls) shouldBe ((true, false))
+    (change(0.1, 0.01, 0.2).rises, change(0.1, 0.0, 0.2).rises) shouldBe ((true, false))
     (Change(-0.2, None).falls, Change(0.2, None).rises) shouldBe ((false, false))
+  }
+
+  it should "fall or rise only by 0.002 or more, however sure it is" in {
+    def sure(by: Double) = Change(by, Some(Interval(by, by)))
+    Vector(-0.0021, -0.002, -0.0019).map(sure(_).falls) shouldBe Vector(true, true, false)
+    Vector(0.0021, 0.002, 0.0019).map(sure(_).rises) shouldBe Vector(true, true, false)
   }

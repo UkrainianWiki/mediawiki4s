@@ -123,6 +123,16 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     rejection(Verdict.of(follow, before, worse)) should include("the score falls")
   }
 
+  it should "not be judged by a change of the vote's numbers under 0.002" in {
+    def all(by: Double) = voted(better) { (v, _) =>
+      v.copy(right = v.right - by, score = v.score - by, wrongCertain = v.wrongCertain + by)
+    }
+    acceptance(Verdict.of(follow, before, all(0.0015))) shouldBe None
+    rejection(Verdict.of(follow, before, all(0.0025))) should startWith("the score falls")
+    val wrong = voted(better)((v, _) => v.copy(wrongCertain = v.wrongCertain + 0.0025))
+    left(Verdict.of(follow, before, wrong)) should startWith("more of the certain")
+  }
+
   /** The score changed by `even` for every other general topic from the first, by `odd` for the
     * others.
     */

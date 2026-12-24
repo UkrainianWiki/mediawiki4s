@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 
 /** The file a [[Vote]] is kept in: a header that says what it was made of, then for each topic its
   * voices, the bits of its three sets, the two counts of every category, a byte each, and the
-  * references that have drifted, and an end mark. A file whose header is not the one that is asked
+  * outliers among the references, and an end mark. A file whose header is not the one that is asked
   * for, or that is cut or longer than its header says, is not the vote.
   */
 private[measure] object VoteFile:
@@ -28,6 +28,8 @@ private[measure] object VoteFile:
     *   the references' graphs
     * @param items
     *   the topics' items, in the topics' order
+    * @param local
+    *   whether each of them is local
     * @param cut
     *   [[Vote.Cut]]
     * @param articles
@@ -40,6 +42,7 @@ private[measure] object VoteFile:
   final case class Header(
       references: Vector[ReferenceFile],
       items: Vector[Option[ItemId]],
+      local: Vector[Boolean],
       cut: Double,
       articles: Int,
       categories: Int,
@@ -47,7 +50,7 @@ private[measure] object VoteFile:
   )
 
   /** Raised when the layout changes, or how the vote is counted. */
-  private val Format = "mediawiki4s topics vote 4"
+  private val Format = "mediawiki4s topics vote 5"
 
   /** `mw4sVote` in ASCII. */
   private val EndMark = 0x6d773473566f7465L
@@ -65,11 +68,12 @@ private[measure] object VoteFile:
           Vector(topic.judged, topic.belonging, topic.wrong).foreach(written(_, out))
           out.write(IArray.genericWrapArray(topic.categories.voices).toArray)
           out.write(IArray.genericWrapArray(topic.categories.under).toArray)
-          out.writeInt(topic.drifted.size)
-          topic.drifted.foreach { reference =>
+          out.writeInt(topic.outliers.size)
+          topic.outliers.foreach { reference =>
             out.writeUTF(reference.wiki)
             out.writeDouble(reference.share)
             out.writeDouble(reference.usual)
+            out.writeBoolean(reference.voice)
           }
         }
         out.writeLong(EndMark)
@@ -92,12 +96,13 @@ private[measure] object VoteFile:
               val wrong = read(in, header.articles)
               val having = counts(in, header.categories)
               val categories = Vote.CategoryCounts(having, counts(in, header.categories))
-              val drifted = Vector.fill(in.readInt()) {
+              val outliers = Vector.fill(in.readInt()) {
                 val wiki = in.readUTF()
                 val share = in.readDouble()
-                Vote.Drifted(wiki, share, in.readDouble())
+                val usual = in.readDouble()
+                Vote.Outlier(wiki, share, usual, in.readBoolean())
               }
-              Vote.OfTopic(voices, judged, belonging, wrong, categories, drifted)
+              Vote.OfTopic(voices, judged, belonging, wrong, categories, outliers)
             }
             Option.when(in.readLong() == EndMark && in.read() < 0)(Vote(topics))
           catch case _: EOFException => None
@@ -121,6 +126,7 @@ private[measure] object VoteFile:
     }
     out.writeInt(header.items.size)
     header.items.foreach(item => out.writeLong(item.fold(NoItem)(_.value)))
+    header.local.foreach(out.writeBoolean)
     out.flush()
     held.toByteArray
 

@@ -21,9 +21,10 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   * category of it has a chance of [[Vote.Cut]] or more to climb to it ([[Climb]]); one without the
   * topic has no voice for it. Of two pages of a wiki with one item the first by page id counts.
   *
-  * A reference whose tree has drifted has no voice for a topic either: one where the topic holds
-  * more than [[Vote.Drift]] times the median share of a reference's articles, as a physics that
-  * holds poets and kings does.
+  * A reference whose tree has drifted has no voice for a general topic either: one where the topic
+  * holds more than [[Vote.Drift]] times the median share of a reference's articles, as a physics
+  * that holds poets and kings does. For a local topic it keeps its voice, since it may only cover
+  * the country more than the others do.
   *
   * A topic is one of those the vote was made for, by its number among them. An article is judged
   * when two references that have a voice have it, and belongs when more than half of those that
@@ -67,8 +68,8 @@ object Vote:
   /** The fewest references that judge: of a topic, and of an article. */
   private[measure] val Needed = 2
 
-  /** A reference has no voice for a topic that holds more than so many times the median share of
-    * the references' articles.
+  /** A topic that holds more than so many times the median share of the references' articles is an
+    * outlier in that reference.
     */
   private[measure] val Drift = 3
 
@@ -79,17 +80,24 @@ object Vote:
       belonging: ArticleSet,
       wrong: ArticleSet,
       categories: CategoryCounts,
-      drifted: Vector[Drifted]
+      outliers: Vector[Outlier]
   )
 
-  /** A reference that has a topic and no voice for it, since the topic's tree has drifted there.
+  /** A reference in which a topic holds far more than in the others.
     *
     * @param share
     *   the share of its articles that it has under the topic
     * @param usual
     *   the median share of the references that have the topic
+    * @param voice
+    *   whether it has a voice for the topic all the same, the topic being local
     */
-  private[measure] final case class Drifted(wiki: String, share: Double, usual: Double)
+  private[measure] final case class Outlier(
+      wiki: String,
+      share: Double,
+      usual: Double,
+      voice: Boolean
+  )
 
   /** For one topic, two counts for each of the wiki's categories, by its number: the references
     * with a voice that have it, and those of them that put it under the topic. A byte each, for
@@ -125,10 +133,14 @@ object Vote:
   /** The vote of `references` on the articles of `main` for `topics`, its categories, with a note
     * for each topic that is not judged. The references are asked for one after another, each when
     * the one before is done with, so only one is held.
+    *
+    * @param local
+    *   those of `topics` that are local
     */
   def of(
       main: CategoryGraph,
       topics: Vector[CategoryNode],
+      local: Set[CategoryNode],
       references: Iterator[CategoryGraph]
   ): (Vote, Vector[Note]) =
     val items = topics.map(main.item)
@@ -137,14 +149,14 @@ object Vote:
     // For each reference, what it says of each topic, `None` for one it lacks.
     val polls =
       references.map(poll(_, items, first, categoryItems, main.articles)).toVector
-    val counted = atOnce(items.indices.toVector) { topic =>
-      count(main.articles, main.categories, polls.flatMap(ballots => ballots(topic)))
+    val counted = atOnce(topics.zipWithIndex) { (topic, at) =>
+      count(main, local(topic), polls.flatMap(ballots => ballots(at)))
     }
     val vote = Vote(counted)
     (vote, notes(main, topics, vote))
 
-  /** Which references have no voice for a topic since they have drifted, and why each topic with
-    * fewer than [[Needed]] voices is not judged.
+  /** Which references are outliers for a topic, and why each topic with fewer than [[Needed]]
+    * voices is not judged.
     */
   private[measure] def notes(
       main: CategoryGraph,
@@ -153,17 +165,21 @@ object Vote:
   ): Vector[Note] =
     def note(topic: CategoryNode, message: String): Note =
       Note(s"topic ${Titles.spaced(main.title(topic))}", None, message)
-    val drifted =
+    val outliers =
       for
         (topic, of) <- topics.zip(vote.topics)
-        reference <- of.drifted
-      yield note(
-        topic,
-        s"${reference.wiki} has no voice: the topic holds ${Shares.percent(reference.share)} of its " +
-          s"articles, over ${Drift.toString} times the median of the reference wikis, " +
-          Shares.percent(reference.usual)
-      )
-    // Fewer than half can have drifted, so a topic with too few voices is one that few have.
+        reference <- of.outliers
+      yield
+        val voice =
+          if reference.voice then "differs much and keeps its voice, the topic being local"
+          else "has no voice"
+        note(
+          topic,
+          s"${reference.wiki} $voice: the topic holds ${Shares.percent(reference.share)} of its " +
+            s"articles, over ${Drift.toString} times the median of the reference wikis, " +
+            Shares.percent(reference.usual)
+        )
+    // Fewer than half can be outliers, so a topic with too few voices is one that few have.
     val without = topics.zip(vote.voices).filter((_, held) => held < Needed).map { (topic, held) =>
       val why =
         if main.item(topic).isEmpty then "the category has no Wikidata item"
@@ -172,7 +188,7 @@ object Vote:
           s"${held.toString} of the reference wikis $have a category of its item, and two are needed"
       note(topic, s"no vote: $why")
     }
-    drifted ++ without
+    outliers ++ without
 
   /** The first article of each item, by page id. */
   private def firstByItem(main: CategoryGraph): collection.Map[Long, Int] =
@@ -268,24 +284,27 @@ object Vote:
     }
     IArray.unsafeFromArray(under)
 
-  /** The references that have the topic, those with a voice first, then those that have drifted. */
-  private def voiced(ballots: Vector[Ballot]): (Vector[Ballot], Vector[Drifted]) =
+  /** The ballots of the references with a voice, and the outliers. */
+  private def voiced(ballots: Vector[Ballot], local: Boolean): (Vector[Ballot], Vector[Outlier]) =
     if ballots.isEmpty then (ballots, Vector.empty)
     else
       val shares = ballots.map(_.share).sorted
       val usual = Median.of(shares.size, shares(_))
-      val (drifted, steady) = ballots.partition(_.share > Drift * usual)
-      (steady, drifted.map(ballot => Drifted(ballot.wiki, ballot.share, usual)))
+      val (apart, steady) = ballots.partition(_.share > Drift * usual)
+      val outliers = apart.map(ballot => Outlier(ballot.wiki, ballot.share, usual, local))
+      (if local then ballots else steady, outliers)
 
-  private def count(articles: Int, categories: Int, all: Vector[Ballot]): OfTopic =
-    val (ballots, drifted) = voiced(all)
+  private def count(main: CategoryGraph, local: Boolean, all: Vector[Ballot]): OfTopic =
+    val articles = main.articles
+    val categories = main.categories
+    val (ballots, outliers) = voiced(all, local)
     val counts = CategoryCounts(
       IArray.tabulate(categories)(at => ballots.count(_.hasCategory(at)).toByte),
       IArray.tabulate(categories)(at => ballots.count(_.underCategory(at)).toByte)
     )
     if ballots.size < Needed then
       val none = ArticleSet.where(articles)(_ => false)
-      OfTopic(ballots.size, none, none, none, counts, drifted)
+      OfTopic(ballots.size, none, none, none, counts, outliers)
     else
       def having(article: ArticleNode): Int = ballots.count(_.has.contains(article))
       def under(article: ArticleNode): Int = ballots.count(_.under.contains(article))
@@ -296,7 +315,7 @@ object Vote:
       }
       val wrong =
         ArticleSet.where(articles)(article => judged.contains(article) && under(article) == 0)
-      OfTopic(ballots.size, judged, belonging, wrong, counts, drifted)
+      OfTopic(ballots.size, judged, belonging, wrong, counts, outliers)
 
   /** `run` of every item, as many at a time as there are processors, in the items' order. */
   private def atOnce[A, B](items: Vector[A])(run: A => B): Vector[B] =
