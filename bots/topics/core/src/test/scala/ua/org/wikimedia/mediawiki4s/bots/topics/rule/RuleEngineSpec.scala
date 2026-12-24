@@ -265,6 +265,19 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually:
       |FILTER NOT EXISTS { ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213 }
       |""".stripMargin
 
+  "An engine" should "close a tree of classes once for all the runs of its rules" in {
+    val facts = wiki.facts
+    val engine = RuleEngine(facts)
+    val tree = s"?child schema:about/wdt:P31/wdt:P279* wd:Q${Place.toString} ."
+    val first = selected(engine.run(rule(tree), None), facts)
+    val kept = engine.closed
+    kept should be > 0
+    selected(engine.run(rule(tree), None), facts) shouldBe first
+    selected(engine.run(rule(s"$tree ?child rdfs:label ?c ."), None), facts) shouldBe first
+    engine.closed shouldBe kept
+    first shouldBe selected(RuleEngine(facts).run(rule(tree), None), facts)
+  }
+
   "The topic" should "be a place for the place rule, or stop places" in {
     val city = Set("Exampleland" -> "Example_City")
     run(places) shouldBe city

@@ -120,7 +120,30 @@ final case class Rulebook(
     */
   def resolve(graph: CategoryGraph): (ResolvedBook, Vector[Note]) = Resolution(this, graph)()
 
+  /** The rulebook with `entry` in it, in the place of the rule of its name, or of the mark that
+    * speaks of the same links or categories. An entry that is there already gives an equal
+    * rulebook. `version` and `places` stay those of the files.
+    */
+  def withEntry(entry: Entry): Rulebook = entry match
+    case Entry.OfRule(rule) =>
+      if rules.exists(_.name == rule.name) then
+        copy(rules = rules.map(held => if held.name == rule.name then rule else held))
+      else copy(rules = rules :+ rule)
+    case Entry.OfMark(mark) =>
+      if marks.contains(mark) then this
+      else copy(marks = marks.filterNot(Rulebook.subject(_) == Rulebook.subject(mark)) :+ mark)
+
+  /** The rulebook without `entry`, equal to this one when it is not there. */
+  def without(entry: Entry): Rulebook = entry match
+    case Entry.OfRule(rule) => copy(rules = rules.filterNot(_ == rule))
+    case Entry.OfMark(mark) => copy(marks = marks.filterNot(_ == mark))
+
 object Rulebook:
+
+  /** What a mark speaks of: a link whatever its direction, else what its name says. */
+  private def subject(mark: Mark): Either[(String, String), String] = mark match
+    case Mark.Link(_, parent, child, _) => Left(parent -> child)
+    case other                          => Right(other.name)
 
   /** The rulebook in `folder`, or every error of every file of it, each naming its file as a path
     * inside the folder. Only `wiki.tsv` must be there; `log.tsv`, files whose names start with a

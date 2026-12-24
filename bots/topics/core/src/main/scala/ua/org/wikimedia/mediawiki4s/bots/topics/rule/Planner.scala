@@ -15,15 +15,17 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.Facts
   *   the place of each variable in [[Search.values]]
   * @param search
   *   the search of the thread that plans, which walks once what a constant leads to
+  * @param paths
+  *   the paths over `facts`
   */
 private[rule] final class Planner(
     facts: Facts,
+    paths: Paths,
     where: Vector[Clause],
     places: Map[String, Int],
     search: Search
 ):
 
-  private val paths = Paths(facts)
   private val texts = Clause.texts(where)
 
   /** Whether the link whose ends and topic a search holds is one that the rule selects. */
@@ -91,7 +93,7 @@ private[rule] final class Planner(
       case Term.Variable(name) if !bound.contains(name) =>
         Planner.lookups(triple.path, forward = false)
       case Term.Variable(_) => Planner.lookups(triple.path, forward = true)
-      // What a constant leads to is walked once for the whole run.
+      // What a constant leads to is walked once for all the runs.
       case _ => 1
 
   private enum End:
@@ -111,9 +113,9 @@ private[rule] final class Planner(
     val path = triple.path
     (end(triple.s, bound), end(triple.o, bound)) match
       case (End.Constant(from), to) =>
-        known(paths.ends(paths.forwards(path), from, search), to, rest)
+        known(paths.ends(path, forward = true, from, search), to, rest)
       case (End.Free(place), End.Constant(to)) =>
-        known(paths.ends(paths.backwards(path), to, search), End.Free(place), rest)
+        known(paths.ends(path, forward = false, to, search), End.Free(place), rest)
       case (End.Bound(place), End.Constant(to)) =>
         val reached = paths.reaching(path, to, search)
         searching => reached.holds(searching.values(place), searching) && rest.holds(searching)

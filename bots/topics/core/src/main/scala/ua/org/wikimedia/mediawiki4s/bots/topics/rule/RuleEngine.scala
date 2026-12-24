@@ -7,7 +7,7 @@ import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Facts, LinkSet}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{Facts, LinkSet, Once}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 
 /** The rule named `rule` took longer than a rule may, 30 seconds. */
@@ -20,6 +20,9 @@ final case class RuleTimeout(rule: String)
   * For each link the clauses are searched depth first until one solution is found, in an order that
   * is fixed once for the rule ([[Planner]]). The links are cut into as many ranges as there are
   * processors, each a thread's of its own for the time of the run.
+  *
+  * What a path leads to from a constant, such as a tree of classes, is walked by the first run that
+  * asks and kept for all the others. Several threads may run rules at once.
   */
 final class RuleEngine private[topics] (facts: Facts, limit: FiniteDuration):
 
@@ -27,6 +30,11 @@ final class RuleEngine private[topics] (facts: Facts, limit: FiniteDuration):
   def this(facts: Facts) = this(facts, RuleEngine.Limit)
 
   private val graph = facts.graph
+  private val closures: Closures = Once()
+  private val paths = Paths(facts, closures)
+
+  /** How many walks from a constant are kept. */
+  private[rule] def closed: Int = closures.size
 
   /** The links that `rule` selects for `topic`. Without a topic, `?topic` is a category that no
     * fact is about and that equals only itself: `EXISTS` over it is false, `NOT EXISTS` true. A
@@ -39,7 +47,7 @@ final class RuleEngine private[topics] (facts: Facts, limit: FiniteDuration):
     val watch = Watch(rule.name, limit)
     watch.check()
     val places = (Planner.Given ++ Clause.variables(rule.where)).zipWithIndex.toMap
-    val selects = Planner(facts, rule.where, places, Search(watch, places.size)).whole
+    val selects = Planner(facts, paths, rule.where, places, Search(watch, places.size)).whole
     val words = new Array[Long](LinkSet.words(graph.links))
 
     def search(range: Range): Unit =

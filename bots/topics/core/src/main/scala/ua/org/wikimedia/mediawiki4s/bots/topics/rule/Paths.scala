@@ -4,7 +4,7 @@ import java.util.function.LongPredicate
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{CategoriesByNumber, Facts}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{CategoriesByNumber, Facts, Once}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, ItemId, LinkId}
 
 /** A path in one direction. */
@@ -19,8 +19,17 @@ private[rule] trait Walk:
 private[rule] trait Reached:
   def holds(value: Long, search: Search): Boolean
 
-/** The paths of rules over `facts`, whose values are those of a [[Search]]. */
-private[rule] final class Paths(facts: Facts):
+/** All that a path leads to from a constant: by the path, whether from its subject, and the
+  * constant.
+  */
+private[rule] type Closures = Once[(Path, Boolean, Long), LongSet]
+
+/** The paths of rules over `facts`, whose values are those of a [[Search]].
+  *
+  * @param closures
+  *   what constants lead to, walked once for all who share them
+  */
+private[rule] final class Paths(facts: Facts, closures: Closures):
 
   private val graph = facts.graph
   private val statements = facts.statements
@@ -63,17 +72,21 @@ private[rule] final class Paths(facts: Facts):
     val first = if least == 0 then visit.test(start) else step.exists(start, search, visit)
     first || from(0)
 
-  /** All that `path` leads to from `start`, each once. */
-  def ends(path: Walk, start: Long, search: Search): LongSet =
-    val found = LongSet()
-    path.exists(
-      start,
-      search,
-      end =>
-        found.add(end): Unit
-        false
-    ): Unit
-    found
+  /** All that `path` leads to from `constant`, each once, from its subject when `forward`. Nothing
+    * may be added to the set, which others read too.
+    */
+  def ends(path: Path, forward: Boolean, constant: Long, search: Search): LongSet =
+    closures((path, forward, constant)) {
+      val found = LongSet()
+      walk(path, forward).exists(
+        constant,
+        search,
+        end =>
+          found.add(end): Unit
+          false
+      ): Unit
+      found
+    }
 
   /** Whether `path` leads from a value to `end`. What a path ends with when it is repeated is
     * walked once, backwards from `end`, and then only looked up.
@@ -90,10 +103,8 @@ private[rule] final class Paths(facts: Facts):
       val one = reaching(a, end, search)
       val other = reaching(b, end, search)
       (value, searching) => one.holds(value, searching) || other.holds(value, searching)
-    case Path.Repeat(step, least) =>
-      val starts = LongSet()
-      val once = backwards(Path.Step(step))
-      repeated(once, least, end, starts, search, _ => false): Unit
+    case Path.Repeat(_, _) =>
+      val starts = ends(path, forward = false, end, search)
       (value, _) => starts.contains(value)
 
   private def objects(predicate: Predicate): Walk = predicate match
