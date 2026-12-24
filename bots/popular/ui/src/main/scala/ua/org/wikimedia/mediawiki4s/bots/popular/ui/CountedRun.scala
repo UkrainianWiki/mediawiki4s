@@ -22,11 +22,12 @@ final case class CountedRun(
   def reviewed: Reviewed = Review(report.ranking.rows, decisions, options.selection)
 
   /** The review table's articles with a row by page id and one by title alone, as the page tells
-    * them.
+    * them: the engine's line, and that a count must read the file again before a decision, whose
+    * save would write both rows back.
     */
   def conflicts: Vector[String] =
     val file = reviewPath.toString
-    reviewed.conflicts.map(Engine.conflict(file, _))
+    reviewed.conflicts.map(title => Engine.conflict(file, title) + CountedRun.CountAgain)
 
   /** The table the review path holds after a decision: every counted article with its decision and
     * suggested name, then the decisions on articles this count lacks.
@@ -34,6 +35,11 @@ final case class CountedRun(
   def table: Vector[TableRow] =
     val suggested = names.getOrElse(Map.empty).view.mapValues(_.name).toMap
     Review.table(report.ranking.rows, decisions, suggested, options.flag)
+
+object CountedRun:
+
+  /** What the page adds to the engine's line of an article the table names twice. */
+  private val CountAgain = ", then count again; a decision saved before that writes both back"
 
 /** Where the run is. */
 enum Stage:

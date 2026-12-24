@@ -16,11 +16,13 @@ import org.scalatest.matchers.should.Matchers
 class ServerSpec extends AnyFlatSpec with Matchers:
 
   private val routes: Int => Routes = port =>
-    request =>
-      request.path match
-        case Vector("fail") => throw IllegalStateException("a secret detail")
-        case Vector("form") => Response.refused(200, request.field("a").getOrElse(""))
-        case _              => Response.page(200, html"<p>port ${port}</p>")
+    new Routes:
+      def apply(request: Request): Response =
+        request.path match
+          case Vector("fail") => throw IllegalStateException("a secret detail")
+          case Vector("form") => Response.refused(200, request.field("a").getOrElse(""))
+          case _              => Response.page(200, html"<p>port ${port}</p>")
+      def allowed(path: Vector[String]): Vector[Method] = Method.values.toVector
 
   private val answerMillis = 10000
   private val statusLine = "HTTP/1.1 404"

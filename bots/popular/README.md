@@ -195,8 +195,8 @@ java -jar "$JAR" --wiki uk.wikipedia --year 2026 --review review-2026.tsv \
 - A row of the table read in is matched to an article by `page_id` when it has one, else by `title`
   (`_` read as a space, letter case as written). A row without `page_id` for an article that has
   its own row by `page_id` stops the run before anything is written: delete one of the two from
-  the table and run again (in the UI, count again before the next decision, which would write both
-  rows back). The numbers always come from the count: one changed in the table is rewritten by the
+  the table and run again. The UI's line adds that a count must come before the next decision,
+  whose save would write both rows back. The numbers always come from the count: one changed in the table is rewritten by the
   next run.
 - Columns are found by their header, so they may be reordered; the bot writes only its own columns
   back. `title` and `leave_out` must be there; blank lines and lines that start with `#` are skipped,

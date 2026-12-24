@@ -22,8 +22,19 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
   *   the engine of a count, given where it tells its events
   * @param start
   *   runs a count's body: on a thread of its own in the UI, at once in the specs
+  * @param readTable
+  *   reads a review table that exists and is not empty: `ReviewFiles.read` in the UI, a held read
+  *   in the specs
   */
-final class Workspace(engineFor: (Event => Unit) => Engine, start: (() => Unit) => Unit):
+final class Workspace(
+    engineFor: (Event => Unit) => Engine,
+    start: (() => Unit) => Unit,
+    readTable: Path => Either[String, Vector[Decision]]
+):
+
+  /** A workspace that reads its review tables with `ReviewFiles.read`. */
+  def this(engineFor: (Event => Unit) => Engine, start: (() => Unit) => Unit) =
+    this(engineFor, start, ReviewFiles.read)
 
   private val state = AtomicReference(Snapshot(Stage.Idle, Vector.empty, None))
 
@@ -281,7 +292,7 @@ final class Workspace(engineFor: (Event => Unit) => Engine, start: (() => Unit) 
     val empty =
       try Files.isRegularFile(path) && Files.size(path) == 0
       catch case _: IOException => false // ReviewFiles tells why it cannot be read
-    val read = if Files.notExists(path) || empty then None else Some(ReviewFiles.read(path))
+    val read = if Files.notExists(path) || empty then None else Some(readTable(path))
     read match
       case None =>
         tell(Event.Line(s"a new review table: ${path.toString}"))

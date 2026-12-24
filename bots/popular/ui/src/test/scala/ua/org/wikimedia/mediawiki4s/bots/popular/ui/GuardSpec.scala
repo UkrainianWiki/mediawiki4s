@@ -12,15 +12,20 @@ class GuardSpec extends AnyFlatSpec with Matchers:
   private val port = 4321
   private val own = Some("127.0.0.1:4321")
 
-  /** Routes that answer with what reached them, and only a POST under `count`. */
-  private val echo: Routes = request =>
-    if request.path == Vector("count") && request.method == Method.Get then
-      Response.refused(405, "post only")
-    else
-      Response.refused(
-        200,
-        s"${request.method.toString} ${request.path.mkString("|")} ${request.fields.toString}"
-      )
+  /** Routes that answer with what reached them, and only a POST under `count`; every path takes
+    * both methods but `count`.
+    */
+  private val echo: Routes = new Routes:
+    def apply(request: Request): Response =
+      if request.path == Vector("count") && request.method == Method.Get then
+        Response.refused(405, "post only")
+      else
+        Response.refused(
+          200,
+          s"${request.method.toString} ${request.path.mkString("|")} ${request.fields.toString}"
+        )
+    def allowed(path: Vector[String]): Vector[Method] =
+      if path == Vector("count") then Vector(Method.Post) else Method.values.toVector
 
   private val checks = Guard(token, port, echo)
 
@@ -68,6 +73,18 @@ class GuardSpec extends AnyFlatSpec with Matchers:
       val refused = guard(method, s"/$token/", own, "")
       refused.status shouldBe 405
       refused.headers shouldBe Vector("Allow" -> "GET, POST")
+  }
+
+  it should "answer another method with the methods the routes give for the path, else 404" in {
+    val posted = new Routes:
+      def apply(request: Request): Response = echo(request)
+      def allowed(path: Vector[String]): Vector[Method] =
+        if path == Vector("count") then Vector(Method.Post) else Vector.empty
+    val guard = Guard(token, port, posted)
+    val refused = guard("PUT", s"/$token/count", own, Right(""))
+    refused.status shouldBe 405
+    refused.headers shouldBe Vector("Allow" -> "POST")
+    guard("PUT", s"/$token/nothing", own, Right("")).status shouldBe 404
   }
 
   it should "pass on the routes' 405 for a GET of a route that is only posted" in {

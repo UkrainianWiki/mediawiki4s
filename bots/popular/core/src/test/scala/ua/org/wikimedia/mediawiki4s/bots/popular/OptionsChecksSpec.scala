@@ -97,7 +97,8 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
   it should "read the cut-offs' order only when both are percents" in {
     problems(valid.copy(flag = MobileFlag(101, 50))) shouldBe
       one(Field.FlagBelow)("FlagBelow is a whole percent, 0 to 100")
-    problems(valid.copy(flag = MobileFlag(60, 150))) shouldBe
+    // Out of order too: only the guard on the upper cut-off keeps the order's refusal out.
+    problems(valid.copy(flag = MobileFlag(5, -1))) shouldBe
       one(Field.FlagAbove)("FlagAbove is a whole percent, 0 to 100")
   }
 

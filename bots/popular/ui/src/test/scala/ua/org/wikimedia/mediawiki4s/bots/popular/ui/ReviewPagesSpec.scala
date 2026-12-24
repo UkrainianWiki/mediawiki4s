@@ -313,7 +313,9 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     val review = freshReview
     Files.writeString(review, "page_id\ttitle\tleave_out\n1\tOne\t\n\tOne\told\n", UTF_8)
     val fixture = counted(FakeSources(suggested), review)
-    val conflict = Engine.conflict(review.toString, "One")
+    // The engine's line, and the UI's clause about the decisions it saves.
+    val conflict = Engine.conflict(review.toString, "One") +
+      ", then count again; a decision saved before that writes both back"
     element(text(get(fixture.routes)), "summary").getTextContent should include(conflict)
     element(text(decide(fixture, "2", "", "")), "summary").getTextContent should include(conflict)
   }

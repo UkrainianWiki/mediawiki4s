@@ -253,6 +253,47 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
     Workspace.unclaimed(full, claimed).lines.size shouldBe Workspace.LineLimit
   }
 
+  it should "keep a line told while a review table it cannot read was being read" in {
+    val entered = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    val reading = CountDownLatch(1)
+    val refuse = CountDownLatch(1)
+    val inner = FakeSources(names)
+    val sources = new Sources:
+      def count(options: Options, tell: Event => Unit): Report = inner.count(options, tell)
+      def names(wiki: String, rows: Vector[Ranked], tell: Event => Unit): Map[PageId, DisplayName] =
+        inner.names(wiki, rows, tell)
+      // The previews' first load of the fonts, held, then telling a line.
+      def cardAssets(cache: Path, tell: Event => Unit): CardAssets =
+        entered.countDown()
+        release.await()
+        tell(Event.Line("logo not found on Commons: x.png"))
+        inner.cardAssets(cache, tell)
+    // The read of the table, held between the claim and its refusal.
+    val read = (path: Path) =>
+      reading.countDown()
+      refuse.await()
+      Left(s"${path.toString}: not a review table")
+    val workspace = Workspace(tell => Engine(sources, tell), body => body(), read)
+    workspace.count(options, absent) shouldBe Right(())
+    val previews = Thread.ofPlatform().start(() => workspace.previews: Unit)
+    entered.await()
+    val table = Files.createTempFile(folder, "notes", ".tsv")
+    Files.writeString(table, "these are notes\n", UTF_8)
+    val refused = AtomicReference(Option.empty[Either[String, Unit]])
+    val counting = Thread.ofPlatform().start { () =>
+      refused.set(Some(workspace.count(options, table)))
+    }
+    reading.await()
+    release.countDown()
+    previews.join()
+    refuse.countDown()
+    counting.join()
+    refused.get shouldBe Some(Left(s"${table.toString}: not a review table"))
+    workspace.stage shouldBe a[Stage.Counted]
+    workspace.lines.last shouldBe "logo not found on Commons: x.png"
+  }
+
   "lines" should "keep the last 500 texts" in {
     val workspace = Workspace(
       tell =>

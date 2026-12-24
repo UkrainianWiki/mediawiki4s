@@ -232,9 +232,9 @@ final class Engine(sources: Sources, tell: Event => Unit):
 object Engine:
 
   /** The line of an article that the review table at `file` names twice, by page id and by title
-    * alone: which to keep is the person's, in the file, and a count reads it again. A decision
-    * saved in the UI before that rewrites both rows, so the line says to count first.
+    * alone: which to keep is the person's, in the file. A front end that saves decisions into the
+    * file appends what applies to it.
     */
   def conflict(file: String, title: String): String =
     s"$file: two rows for $title, one by page_id and one by title alone: delete one of them " +
-      "from the file, then count again; a decision saved before that writes both back"
+      "from the file"
