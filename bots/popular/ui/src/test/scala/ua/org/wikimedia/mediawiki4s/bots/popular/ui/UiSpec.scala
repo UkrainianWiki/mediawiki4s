@@ -11,18 +11,25 @@ import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.jdk.CollectionConverters.*
+import scala.util.Using
 
+import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.DisplayName
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
-class UiSpec extends AnyFlatSpec with Matchers:
+class UiSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   private val today = LocalDate.of(2026, 12, 21)
   private val folder: Path = Files.createTempDirectory("ui")
   private val waitSeconds = 30L
+
+  /** The folder and what the runs left in it, deepest first. */
+  override def afterAll(): Unit =
+    val all = Using.resource(Files.walk(folder))(_.iterator.asScala.toVector)
+    all.sortBy(_.getNameCount)(using Ordering.Int.reverse).foreach(Files.delete)
 
   private final case class Started(server: Server, lines: Vector[String], opened: Vector[URI])
 
@@ -61,7 +68,18 @@ class UiSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  it should "answer the printed address with the page" in {
+  "Ui.guardedBrowse" should "tell a browser that cannot be opened, a linkage error too" in {
+    val failures: Vector[Throwable] =
+      Vector(UnsatisfiedLinkError("no awt"), IllegalStateException("headless"))
+    for failure <- failures do
+      val lines = Vector.newBuilder[String]
+      Ui.guardedBrowse(_ => throw failure, line => (lines += line): Unit)(URI.create("http://x/"))
+      lines.result() shouldBe Vector(
+        s"the browser could not be opened (${failure.getClass.getSimpleName}): open the address"
+      )
+  }
+
+  "Ui.start" should "answer the printed address with the page" in {
     serving(FakeSources(Map.empty)) { (ui, client) =>
       val printed = URI.create(ui.lines.head.stripPrefix("popular ui: "))
       val response =

@@ -6,6 +6,7 @@ import java.time.LocalDate
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.Cards
 
 class RunFormSpec extends AnyFlatSpec with Matchers:
 
@@ -73,16 +74,16 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
       "all-traffic" -> "on",
       "bar-width" -> "600"
     )
-    val taken = RunForm.options(fields, today, cache).toOption.get
-    val options = taken.head
-    val review = taken.last
-    options.from shouldBe LocalDate.of(2026, 1, 1)
-    options.to shouldBe LocalDate.of(2026, 2, 1)
-    options.selection shouldBe Selection.AtLeast(1000)
-    options.spare shouldBe 0
-    options.allTraffic shouldBe true
-    options.cards shouldBe Some(CardOptions(Path.of(""), Some(600), 5))
-    review shouldBe Path.of("t.tsv")
+    RunForm.options(fields, today, cache) match
+      case Left(refused)            => fail(s"refused: ${refused.toString}")
+      case Right((options, review)) =>
+        options.from shouldBe LocalDate.of(2026, 1, 1)
+        options.to shouldBe LocalDate.of(2026, 2, 1)
+        options.selection shouldBe Selection.AtLeast(1000)
+        options.spare shouldBe 0
+        options.allTraffic shouldBe true
+        options.cards shouldBe Some(CardOptions(Path.of(""), Some(600), 5))
+        review shouldBe Path.of("t.tsv")
   }
 
   it should "refuse a rule's breach under the page's labels" in {
@@ -128,6 +129,18 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
     refusals(form("review" -> "review\u0000.tsv")) shouldBe Vector(
       Field.ReviewIn -> "review\u0000.tsv is not a path"
     )
+  }
+
+  it should "trim the review path" in {
+    RunForm.options(form("review" -> " t.tsv\t"), today, cache).map((_, review) => review) shouldBe
+      Right(Path.of("t.tsv"))
+  }
+
+  it should "take a review path that a card would have in the working directory" in {
+    // The cards' folder is chosen at Write, where the files' rule is read with it.
+    val card = Cards.files(Path.of("")).head.toString
+    RunForm.options(form("review" -> card), today, cache).map((_, review) => review) shouldBe
+      Right(Path.of(card))
   }
 
   it should "ignore fields it does not know" in {

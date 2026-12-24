@@ -162,7 +162,7 @@ $status
     val rows = table.filter(_.place.isDefined).map(row)
     html"""<section id="review"${outOfBand(oob)}><h2>3 Review</h2>
 $summary
-<div id="review-message"></div>
+${reviewMessage(false)}
 <div class="cdx-table"><div class="cdx-table__table-wrapper"><table class="cdx-table__table">
 <thead><tr><th scope="col">Place</th><th scope="col">Title</th><th scope="col">Readers</th><th scope="col">Mobile</th><th scope="col">Flag</th><th scope="col">Leave out</th><th scope="col">Card name</th></tr></thead>
 <tbody>
@@ -238,6 +238,11 @@ $rows
 
   /** A refused decision's message, for the Review step's message place. */
   def refusal(text: String): Html = alert(text)
+
+  /** The Review step's place for a refused decision's message, empty. With `oob` it replaces the
+    * page's place out of band, clearing a refusal a later decision has made good.
+    */
+  def reviewMessage(oob: Boolean): Html = html"""<div id="review-message"${outOfBand(oob)}></div>"""
 
   private[ui] def outOfBand(oob: Boolean): Html =
     if oob then html""" hx-swap-oob="true"""" else html""

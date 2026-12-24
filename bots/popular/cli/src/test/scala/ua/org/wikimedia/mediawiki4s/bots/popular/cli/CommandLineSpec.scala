@@ -339,6 +339,6 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
 
   it should "be named in the bot's help" in {
     val stop = CommandLine.parse(Vector("--help"), today, cache).left.toOption.get
-    stop.text should include("ui")
+    stop.text.linesIterator.map(_.trim).toVector should contain("popular ui")
     stop.text should include("the local UI")
   }
