@@ -11,29 +11,43 @@ import ua.org.wikimedia.mediawiki4s.title.Namespace
 /** A wiki's `page` and `redirect` tables in its database dumps. */
 trait DumpTables:
 
-  /** The day of the newest run that has both tables; `None` when there is none. */
+  /** The day of the newest run that has both tables; `None` when there is none. A newer run that
+    * does not list one of them at all fails as [[DumpError.NoTable]].
+    */
   def latestRun(): Option[LocalDate]
 
   /** Gives `use` every row of the `redirect` table of the run of `run`, and gives their count. */
-  def redirects(run: LocalDate)(use: RedirectRow => Unit): Int
+  def redirects(run: LocalDate)(use: RedirectRow => Unit): Long
 
   /** Gives `use` every row of the `page` table of the run of `run`, and gives their count. */
-  def pages(run: LocalDate)(use: PageRow => Unit): Int
+  def pages(run: LocalDate)(use: PageRow => Unit): Long
 
 object DumpTables:
 
-  /** The tables of `wiki` in Wikimedia's dumps, read through `dumps`. */
+  /** The tables of `wiki` in Wikimedia's dumps, read through `dumps`. The run `latestRun` found is
+    * kept, so that its tables are read without asking for its status again.
+    */
   def apply(dumps: DatabaseDumps, wiki: String): DumpTables = new DumpTables:
-    def latestRun(): Option[LocalDate] = PageIndex.latestRun(dumps, wiki)
-    def redirects(run: LocalDate)(use: RedirectRow => Unit): Int =
-      RedirectDump(dumps).rows(wiki, run)(use)
-    def pages(run: LocalDate)(use: PageRow => Unit): Int = PageDump(dumps).rows(wiki, run)(use)
+    private val found = AtomicReference(Option.empty[DumpRun])
+
+    def latestRun(): Option[LocalDate] =
+      val latest = PageIndex.latest(dumps, wiki)
+      found.set(latest)
+      latest.map(_.date)
+
+    def redirects(run: LocalDate)(use: RedirectRow => Unit): Long =
+      PageIndex.redirects(of(run))(use)
+
+    def pages(run: LocalDate)(use: PageRow => Unit): Long = PageIndex.pages(of(run))(use)
+
+    private def of(date: LocalDate): DumpRun =
+      found.get.filter(_.date == date).getOrElse(dumps.run(wiki, date))
 
 /** How the redirects were read, for the operator. */
 enum RedirectStep:
 
   /** The run of `run` held `redirects` rows of its redirect table and `pages` of its page table. */
-  case FromDump(run: LocalDate, redirects: Int, pages: Int)
+  case FromDump(run: LocalDate, redirects: Long, pages: Long)
 
   /** The changes since `since`: `removed` pages may no longer be redirects, `redirects` are. */
   case ChangedSince(since: Instant, removed: Int, redirects: Int)

@@ -488,7 +488,7 @@ lazy val botsPopular = project
   .in(file("bots/popular/core"))
   .dependsOn(
     botsCommon % "compile->compile;test->test",
-    dumps,
+    dumps % "compile->compile;test->test",
     pageviews,
     extWikibase,
     tablesCore,

@@ -1,20 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-import java.io.ByteArrayOutputStream
-import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDate
-import java.util.zip.GZIPOutputStream
+
+import scala.compiletime.testing.typeCheckErrors
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import sttp.client4.*
-import sttp.client4.testing.{BackendStub, ResponseStub}
-import sttp.model.StatusCode
-import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.title.Namespace
-import scala.compiletime.testing.typeCheckErrors
 
 class PageIndexSpec extends AnyFlatSpec with Matchers:
 
@@ -95,53 +88,61 @@ class PageIndexSpec extends AnyFlatSpec with Matchers:
     typeCheckErrors("special.page(0, \"До_спеціальної\")") should not be empty
   }
 
-  it should "read both tables of one run" in {
-    val pages =
-      "INSERT INTO `page` VALUES (1,0,'Стаття',0,0,0.5,'20261130120000',NULL,101,20,'wikitext',NULL)," +
-        "(2,0,'Інше_ім\\'я',1,0,0.5,'20261130120000',NULL,102,20,'wikitext',NULL);\n"
-    val redirects = "INSERT INTO `redirect` VALUES (2,0,'Стаття','','');\n"
-    val files = Map(
-      "https://dumps.wikimedia.org/xxwiki/20261201/xxwiki-20261201-page.sql.gz" -> gzip(pages),
-      "https://dumps.wikimedia.org/xxwiki/20261201/xxwiki-20261201-redirect.sql.gz" ->
-        gzip(redirects)
-    )
-    val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
-      .thenRespondF { (request: GenericRequest[?, ?]) =>
-        val address = request.uri.toString
-        ResponseStub.adjust(files.getOrElse(address, fail(s"unexpected: $address")))
-      }
-    val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
-    val read = PageIndex.read(DatabaseDumps(http), "xx.wikipedia", LocalDate.of(2026, 12, 1))
-    read.size shouldBe 2
+  private val December = "20261201"
+  private val November = "20261101"
+
+  private val pageRows =
+    "(1,0,'Стаття',0,0,0.5,'20261130120000',NULL,101,20,'wikitext',NULL)," +
+      "(2,0,'Інше_ім\\'я',1,0,0.5,'20261130120000',NULL,102,20,'wikitext',NULL)," +
+      "(3,4,'Правила',1,0,0.5,'20261130120000',NULL,103,20,'wikitext',NULL)"
+
+  private val redirectRows =
+    "(2,0,'Стаття','',''),(3,0,'Стаття',NULL,NULL),(4,0,'Elsewhere','de','Part')"
+
+  private val both =
+    Vector(DumpSite.done("page", pageRows), DumpSite.done("redirect", redirectRows))
+
+  "PageIndex.read" should "read both tables of the run" in {
+    val site = DumpSite(Map(December -> both))
+    val read = PageIndex.read(site.dumps.run("xx.wikipedia", LocalDate.of(2026, 12, 1)))
+    read.size shouldBe 3
+    read.page(PageId(3)) shouldBe Some(page(3, Project, "Правила", true))
     read.path(Main, "Інше_ім'я").map(_.id) shouldBe Vector(PageId(2), PageId(1))
+    site.requests shouldBe Vector(
+      DumpSite.status(December),
+      DumpSite.file(December, "page"),
+      DumpSite.file(December, "redirect")
+    )
   }
 
-  it should "take the newest run in which both tables are done" in {
-    def feed(day: String) =
-      s"""<rss><channel><link>http://download.wikimedia.org/xxwiki/$day</link></channel></rss>"""
-    def latest(page: Option[String], redirect: Option[String]) =
-      val feeds = Map(
-        "https://dumps.wikimedia.org/xxwiki/latest/xxwiki-latest-page.sql.gz-rss.xml" -> page,
-        "https://dumps.wikimedia.org/xxwiki/latest/xxwiki-latest-redirect.sql.gz-rss.xml" ->
-          redirect
-      )
-      val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
-        .thenRespondF { (request: GenericRequest[?, ?]) =>
-          feeds.get(request.uri.toString) match
-            case Some(Some(day)) => ResponseStub.adjust(feed(day).getBytes(UTF_8))
-            case Some(None)      => ResponseStub.adjust(Array.emptyByteArray, StatusCode.NotFound)
-            case None            => fail(s"unexpected: ${request.uri}")
-        }
-      val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
-      PageIndex.latestRun(DatabaseDumps(http), "xx.wikipedia")
-    latest(Some("20261201"), Some("20261220")) shouldBe Some(LocalDate.of(2026, 12, 1))
-    latest(Some("20261220"), Some("20261201")) shouldBe Some(LocalDate.of(2026, 12, 1))
-    latest(Some("20261220"), None) shouldBe None
+  it should "take an empty interwiki or fragment for none, as it takes NULL" in {
+    val site = DumpSite(Map(December -> both))
+    val read = PageIndex.read(site.dumps.run("xx.wikipedia", LocalDate.of(2026, 12, 1)))
+    read.target(PageId(2)) shouldBe Some(redirect(2, Main, "Стаття"))
+    read.target(PageId(3)) shouldBe Some(redirect(3, Main, "Стаття"))
+    read.target(PageId(4)) shouldBe
+      Some(RedirectRow(PageId(4), Main, "Elsewhere", Some("de"), Some("Part")))
   }
 
-  private def gzip(text: String): Array[Byte] =
-    val bytes = ByteArrayOutputStream()
-    val out = GZIPOutputStream(bytes)
-    out.write(text.getBytes(UTF_8))
-    out.close()
-    bytes.toByteArray
+  private def latest(runs: Map[String, Vector[DumpSite.Job]]): Option[LocalDate] =
+    PageIndex.latest(DumpSite(runs).dumps, "xx.wikipedia").map(_.date)
+
+  "PageIndex.latest" should "give the newest run in which both tables are done" in {
+    latest(Map(November -> both, December -> both)) shouldBe Some(LocalDate.of(2026, 12, 1))
+    both.map(_.table).foreach { unfinished =>
+      withClue(unfinished) {
+        val jobs = both.filterNot(_.table == unfinished) :+ DumpSite.waiting(unfinished)
+        latest(Map(November -> both, December -> jobs)) shouldBe Some(LocalDate.of(2026, 11, 1))
+        latest(Map(December -> jobs)) shouldBe None
+      }
+    }
+    latest(Map.empty) shouldBe None
+  }
+
+  it should "tell a run that has no such table, not give an older one" in {
+    both.map(_.table).foreach { missing =>
+      val jobs = both.filterNot(_.table == missing)
+      the[DumpError.NoTable] thrownBy latest(Map(November -> both, December -> jobs)) shouldBe
+        DumpError.NoTable(missing, "xxwiki 20261201")
+    }
+  }
