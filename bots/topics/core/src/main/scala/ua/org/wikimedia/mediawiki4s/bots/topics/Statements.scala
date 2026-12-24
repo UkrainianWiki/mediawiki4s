@@ -70,7 +70,7 @@ object Statements:
   private final case class Index(byItem: Array[Long], byValue: Array[Long])
 
   /** Whether statements can hold `item`. */
-  private[topics] def holds(item: ItemId): Boolean = item.value >= 0 && item.value <= MaxItem
+  private[topics] def holds(item: ItemId): Boolean = item.value > 0 && item.value <= MaxItem
 
   private def pair(upper: Long, lower: Long): Long = (upper << HalfBits) | lower
 

@@ -130,6 +130,12 @@ class StatementsSpec extends AnyFlatSpec with Matchers:
       statements((Property.InstanceOf, 101, largest + 1))
   }
 
+  it should "refuse the item number 0, since items are numbered from 1" in {
+    an[IllegalArgumentException] should be thrownBy statements((Property.InstanceOf, 0, 101))
+    an[IllegalArgumentException] should be thrownBy statements((Property.InstanceOf, 101, 0))
+    statements((Property.InstanceOf, 1, 1)).size(Property.InstanceOf) shouldBe 1
+  }
+
   it should "keep a result as it was when the builder is added to afterwards" in {
     val builder = Statements.builder(Date)
     builder.add(Property.InstanceOf, q(102), q(101))
