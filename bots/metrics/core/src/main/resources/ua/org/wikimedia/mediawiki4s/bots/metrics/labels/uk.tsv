@@ -73,6 +73,7 @@ metric.partnerships	Партнерства
 metric.files	Файли
 metric.objects	Сфотографовані об’єкти
 metric.objects-first	Об’єкти, сфотографовані вперше
+metric.edits	Редагування з гештегом
 metric.pages-created	Створені сторінки, {project}
 metric.pages-improved	Поліпшені сторінки, {project}
 project.wikipedia	Вікіпедія

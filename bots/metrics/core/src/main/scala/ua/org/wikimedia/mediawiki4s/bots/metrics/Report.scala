@@ -213,7 +213,7 @@ object Report:
         s"for, left out of the people: ${n.toString}"
     case Note.Hidden(n) =>
       s"Works by a name the wiki hides, which make nobody an editor: ${n.toString}"
-    case Note.Redirects(n)  => s"Redirects listed, not counted as pages: ${n.toString}"
+    case Note.Redirects(n)  => s"Redirects listed or tagged, not counted as pages: ${n.toString}"
     case Note.Missing(n)    => s"Listed articles that do not exist, not counted: ${n.toString}"
     case Note.OtherPages(n) =>
       s"Listed pages that are no article, file or person, not counted: ${n.toString}"
@@ -239,7 +239,18 @@ object Report:
       "Accounts the activity's wikis do not know (a misspelt name, perhaps), none counted as " +
         s"new: ${n.toString}"
     case Note.SignedUpOnly(n) =>
-      s"Accounts that signed up and made no article or file that counts: ${n.toString}"
+      "Accounts that signed up and made no article, file or tagged edit that counts: " +
+        n.toString
+    case Note.ToolLacks(line, n) =>
+      s"Line ${line.toString} of the register: edits with the hashtag that the wiki has and the " +
+        "hashtag tool lacks, at least (they count; somebody who made only such edits and did not " +
+        s"sign up is not found): ${n.toString}"
+    case Note.TaggersUnknown(line, n) =>
+      s"Line ${line.toString} of the register: accounts that the hashtag tool names and the wiki " +
+        s"does not have (renamed since, perhaps), whose edits are not read: ${n.toString}"
+    case Note.TaggedUndone(n) =>
+      "Edits with a hashtag that were reverted or restore an earlier text, among the edits but " +
+        s"making nobody an editor and no article: ${n.toString}"
 
   /** The metrics that have a column: the counted ones, pages for each project that has any, and the
     * others only when an activity types them.
@@ -261,7 +272,7 @@ object Report:
       Metric.ReturningEditors,
       Metric.NonEditors
     ) ++ pages ++ Vector(Metric.Files) ++
-      Vector(Metric.Objects, Metric.ObjectsFirst).filter(typed.contains) ++
+      Vector(Metric.Objects, Metric.ObjectsFirst, Metric.Edits).filter(sought.contains) ++
       Vector(Metric.Organisers, Metric.Partnerships) ++ others
 
   private def typedPart(count: ActivityCount): Option[String] =

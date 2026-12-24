@@ -273,7 +273,7 @@ object Affiliate:
       .left
       .map(_ => refused("metric is not a metric's id, as in files or pages_created:wikipedia"))
       .flatMap {
-        case Metric.Other(_) =>
+        case Metric.Other(_) | Metric.Edits =>
           Left(refused("a year does not add this metric up: it has no target"))
         case of => Right(of)
       }

@@ -76,6 +76,7 @@ enum Label(val key: String):
   case Files extends Label("metric.files")
   case Objects extends Label("metric.objects")
   case ObjectsFirst extends Label("metric.objects-first")
+  case HashtagEdits extends Label("metric.edits")
   case PagesCreated extends Label("metric.pages-created")
   case PagesImproved extends Label("metric.pages-improved")
   case Wikipedia extends Label("project.wikipedia")

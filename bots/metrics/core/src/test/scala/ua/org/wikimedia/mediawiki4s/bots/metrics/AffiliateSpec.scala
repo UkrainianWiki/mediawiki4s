@@ -162,6 +162,12 @@ class AffiliateSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     places(problems) shouldBe Vector(2L, 3L, 4L).map(at("directions", _, "partnerships_to"))
   }
 
+  it should "refuse a target of the edits with a hashtag, which no year adds up" in {
+    val problems = read(targets = targets(tsv("edits", "", "5", ""))).left.value
+    places(problems) shouldBe Vector(at("targets", 2, "metric"))
+    problems.head.message should include("does not add this metric up")
+  }
+
   it should "refuse a target that is not a whole number, or of a metric never added up" in {
     val problems = read(targets =
       targets(

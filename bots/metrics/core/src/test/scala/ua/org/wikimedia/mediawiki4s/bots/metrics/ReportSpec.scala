@@ -109,6 +109,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     Set.empty,
     Set.empty,
     Set.empty,
+    0,
     typed,
     Vector.empty,
     Vector.empty,
@@ -356,6 +357,22 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     val (header, _) = table(text, "People, counted in three ways")
     header should not contain "Remarks"
     Report.totals(yearOf(counted(OfContest), Made)) should startWith("programme\tmetric")
+  }
+
+  it should "show the edits with a hashtag for its activity alone, never added up" in {
+    val tag = Wikipedia -> Reading.Hashtag(Hashtag.of("#ExampleWeek").get)
+    val week = activity("week", "Example week", "community", "2025-02-01", "2025-02-07")(tag)
+    val of = counted(count(week, accounts(1 to 3*)).copy(taggedEdits = 12), OfContest)
+    val text = wiki(of)
+    val (header, rows) = table(text, "Activities")
+    rows.map(_(header.indexOf("Edits with the hashtag"))) shouldBe Vector("12", "")
+    text should include("never added up: Edits with the hashtag.")
+    table(text, "Totals against targets") match
+      case (_, totals) => totals.map(_.head) should not contain "Edits with the hashtag"
+    val lines = Report.activities(of).linesIterator.map(_.split("\t", -1).toVector).toVector
+    lines.tail.map(_(lines.head.indexOf("edits"))) shouldBe Vector("12", "")
+    Report.totals(yearOf(of, Made)) should not include "edits"
+    Report.activities(counted(OfContest)) should not include "edits"
   }
 
   it should "give the totals alone where there are no targets" in {

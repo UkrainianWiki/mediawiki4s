@@ -83,6 +83,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
     created,
     improved,
     files,
+    0,
     typed,
     Vector.empty,
     Vector.empty,
@@ -749,6 +750,17 @@ class YearSpec extends AnyFlatSpec with Matchers:
     counted.unplaced.map(_.id) shouldBe Vector("a")
     counted.programmes.head.figures.people shouldBe People(10, 0, 0)
     counted.method shouldBe Figures.Nothing
+  }
+
+  "The edits with a hashtag" should "be in no figure of the year" in {
+    val tag = Reading.Hashtag(Hashtag.of("#ExampleWeek").get)
+    val week = named("week").copy(sources = Vector(Source(2, "xx.wikipedia", tag)))
+    val of = count(week, Set(One)).copy(taggedEdits = 7)
+    of.value(Metric.Edits) shouldBe Some(7)
+    val counted = year(Usual, of)
+    counted.content.keySet shouldBe
+      Set(Metric.PagesCreated("wikipedia"), Metric.PagesImproved("wikipedia"))
+    counted.sum.people shouldBe People(1, 0, 0)
   }
 
   "What the year lacks" should "be kept by activity, each kind apart, for a programme too" in {

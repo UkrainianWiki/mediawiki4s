@@ -78,6 +78,17 @@ final case class FileFacts(
 final case class AccountFacts(name: String, registered: Option[Instant], bot: Boolean)
     derives ReadWriter
 
+/** An edit whose summary has a hashtag: its page and time, and `reverted` and `restores` as in
+  * [[Edit]].
+  */
+final case class TaggedEdit(page: PageRef, at: Instant, reverted: Boolean, restores: Boolean)
+    derives ReadWriter
+
+/** What the hashtag tool has for a tag: the accounts, each once, as it writes their names, and how
+  * many edits.
+  */
+final case class ToolRead(accounts: Vector[String], edits: Int) derives ReadWriter
+
 /** What the bot reads from one wiki. A page given by its title may be written with or without the
   * prefix of the namespace the method expects. A category, a template, a page or an account the
   * wiki does not have gives an empty answer. A [[Period]]'s end is not in it. A read that fails
@@ -129,7 +140,12 @@ trait WikiReads:
   /** Whether the account `name` made at least one edit on this wiki in `period`. */
   def editedIn(name: String, period: Period): Boolean
 
-/** What the bot reads from the wikis. */
+  /** The edits of `account` in `period` whose summary has `tag`, oldest first, by its own
+    * contributions on this wiki. A summary that the wiki hides has no tag.
+    */
+  def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit]
+
+/** What the bot reads from the wikis, and from the hashtag tool. */
 trait Wikis:
 
   /** The reads of one wiki, by its id as the register writes it. It may be asked for the same wiki
@@ -146,3 +162,8 @@ trait Wikis:
     * cannot be known, since there is no unified account that this reader may see.
     */
   def editedAnywhereBefore(name: String, at: Instant): Option[Boolean]
+
+  /** What the hashtag tool has for `tag` on `wiki` in `period`. It misses edits, whole days of them
+    * too, so it tells only whose edits to read. A tool that is down throws.
+    */
+  def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead

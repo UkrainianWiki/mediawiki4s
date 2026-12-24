@@ -13,6 +13,7 @@ class MetricSpec extends AnyFlatSpec with Matchers with EitherValues:
     Metric.ReturningEditors -> "returning_editors",
     Metric.NonEditors -> "non_editors",
     Metric.Files -> "files",
+    Metric.Edits -> "edits",
     Metric.Objects -> "objects",
     Metric.ObjectsFirst -> "objects_first",
     Metric.Organisers -> "organisers",
@@ -43,7 +44,7 @@ class MetricSpec extends AnyFlatSpec with Matchers with EitherValues:
       Metric.of(id).left.value should include("not a metric's id")
   }
 
-  it should "be typed in the register unless it is a sum" in {
-    val sums = Set[Metric](Metric.Participants, Metric.ReturningEditors)
-    for (metric, _) <- ids do metric.mayBeTyped shouldBe !sums.contains(metric)
+  it should "be typed in the register unless it is a sum or the edits with a hashtag" in {
+    val not = Set[Metric](Metric.Participants, Metric.ReturningEditors, Metric.Edits)
+    for (metric, _) <- ids do metric.mayBeTyped shouldBe !not.contains(metric)
   }

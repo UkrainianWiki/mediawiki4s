@@ -41,7 +41,16 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       activity: Activity = Example.activity(Photos, Pages),
       notes: Vector[Note] = Vector.empty
   ): Facts =
-    Facts(activity, Zone, articles, photos.map(Photo(Commons, _)), signedUp, evidence, notes)
+    Facts(
+      activity,
+      Zone,
+      articles,
+      photos.map(Photo(Commons, _)),
+      ByHashtag.Nothing,
+      signedUp,
+      evidence,
+      notes
+    )
 
   private def count(
       of: Facts,

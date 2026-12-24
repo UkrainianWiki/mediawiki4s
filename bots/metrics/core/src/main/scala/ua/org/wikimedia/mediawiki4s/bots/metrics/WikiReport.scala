@@ -397,7 +397,7 @@ private[metrics] final class WikiReport(
         "whole" -> quoted(number.activity.name)
       )
     )
-    val own = metrics.collect { case own: Metric.Other => written(own) }
+    val own = metrics.collect { case own @ (Metric.Other(_) | Metric.Edits) => written(own) }
     val measures = Option.when(own.nonEmpty)(
       labels(Label.OwnMeasures, "names" -> own.mkString(ListSeparator))
     )
@@ -511,6 +511,7 @@ private[metrics] final class WikiReport(
     case Metric.ObjectsFirst           => labels(Label.ObjectsFirst)
     case Metric.Organisers             => labels(Label.Organisers)
     case Metric.Partnerships           => labels(Label.Partnerships)
+    case Metric.Edits                  => labels(Label.HashtagEdits)
     case Metric.PagesCreated(project)  => labels(Label.PagesCreated, "project" -> named(project))
     case Metric.PagesImproved(project) => labels(Label.PagesImproved, "project" -> named(project))
     case Metric.Other(id)              => id

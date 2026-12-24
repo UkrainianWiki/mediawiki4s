@@ -233,8 +233,10 @@ Printed in the report beside the numbers.
   not sign up and edited only while the tool was down is not found.
   An account with a tagged edit that was not reverted and restores nothing is an editor, without the rule
   `improved`: the tag is its own word that it took part. The articles of such edits are created or
-  improved as for `auto`; a tagged edit outside the main namespace counts as an edit and makes an
-  editor, but no article.
+  improved as for `auto`, whoever began them, unless another row lists them; a tagged edit outside the main
+  namespace counts as an edit and makes an editor, but no article. `edits` has every tagged edit of
+  people, the reverted and restoring ones too, whose number the notes tell. The row's `counts` is `auto` or
+  empty. An activity whose tool does not answer is not counted, as any other that fails.
 - **Files.** The files in the category now; whose they are is the rule `photo-person`.
 - **Retained at N months.** An editor of the cohort's activity (not one who only signed up) with at
   least one edit, on any wiki named in the register, in the 30 days that start N months after the

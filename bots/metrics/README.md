@@ -99,6 +99,7 @@ first row.
 | `template` | a template | the articles that carry it, or whose talk pages do |
 | `people-category` | a category of user pages | accounts that signed up |
 | `people-page` | a page | accounts whose user or talk page it links to: signed up |
+| `hashtag` | a hashtag, as in `#ExampleWeek2026` | the edits whose summary has it, the accounts that made them and the articles, [below](#a-campaign-with-a-hashtag) |
 | `accounts` | a file beside the register, one name a line | accounts that signed up |
 | `typed` | a whole number | a count you enter by hand, for what `counts` names |
 | `wlx` | `{folder}:{campaign}` | not counted yet |
@@ -106,9 +107,33 @@ first row.
 `auto` means: an article begun during the activity's days is created, one begun before is improved.
 A typed number may count `editors`, `new_editors`, `non_editors`, `pages_created:wikipedia`,
 `pages_improved:wikipedia` (or another project), `files`, `objects`, `organisers`, `partnerships`,
-or a measure of your own such as `course_completed`. When you type `editors`, type `new_editors` too,
+or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only. When you type `editors`, type `new_editors` too,
 `0` when there were none: without it the activity's new and returning editors are not known, and their
 cells are empty.
+
+### A campaign with a hashtag
+
+Some campaigns ask for a hashtag in the edit summary and use no category or template. Give a `hashtag`
+row the wiki and the tag, `counts` empty, and **add a row with whoever signed up** (`people-page`,
+`people-category` or `accounts`) if there is a list:
+
+- The edits are read from the wiki, from the contributions of each account that signed up and of each that
+  the [hashtag tool](https://hashtags.wmcloud.org/) names. The tool misses edits, whole days of them
+  too, so nothing but the names is taken from it. Somebody who did not sign up and edited only while the
+  tool was down is not found. The bot sends the tool the tag, the wiki and the days, nothing else.
+- The tag is found whole and in any case: `#ExampleWeek` is not found in `#ExampleWeek2026`. It is `#`, then
+  letters, digits or `_`, and not digits alone.
+- Whoever made a tagged edit is an editor, however small the edit: the rule `improved` is not asked. An
+  edit that was reverted, or that undoes another, makes nobody an editor.
+- An article with such an edit counts as `auto` says: created if it was begun during the activity's days,
+  by whomever, else improved. One that another row lists counts as that row says. An edit of another
+  page, a talk page too, is an edit and no article.
+- The number of the edits is the figure `edits`, of this activity only: the year does not add it up. It has
+  every edit of a person with the tag, the reverted ones too; `notes.txt` says how many those are, and
+  how many edits the tool lacked.
+- On Commons a file uploaded with the tag is an edit, not a file of the activity: list the files by a
+  category.
+- When the tool is down the activity is not counted, and the others are.
 
 The accounts file of the marathon above:
 

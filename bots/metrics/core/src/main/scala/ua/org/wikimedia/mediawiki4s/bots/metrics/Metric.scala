@@ -7,6 +7,9 @@ enum Metric:
   case Participants, Editors, NewEditors, ReturningEditors, NonEditors, Files, Objects,
     ObjectsFirst,
     Organisers, Partnerships
+
+  /** The edits with a hashtag, shown for their activity and never added up. */
+  case Edits
   case PagesCreated(project: String)
   case PagesImproved(project: String)
 
@@ -24,14 +27,17 @@ enum Metric:
     case ObjectsFirst           => "objects_first"
     case Organisers             => "organisers"
     case Partnerships           => "partnerships"
+    case Edits                  => "edits"
     case PagesCreated(project)  => s"${Metric.PagesCreatedName}:$project"
     case PagesImproved(project) => s"${Metric.PagesImprovedName}:$project"
     case Other(name)            => name
 
-  /** Whether a register may type a value for it: not for a sum of other metrics. */
+  /** Whether a register may type a value for it: not for a sum of other metrics, nor for the edits,
+    * which only a hashtag gives.
+    */
   def mayBeTyped: Boolean = this match
-    case Participants | ReturningEditors => false
-    case _                               => true
+    case Participants | ReturningEditors | Edits => false
+    case _                                       => true
 
 object Metric:
 
@@ -46,9 +52,10 @@ object Metric:
       Partnerships
     )
 
-  private val OfFiles = Vector(Files, Objects, ObjectsFirst)
+  private val OfFiles = Vector(Files, Objects, ObjectsFirst, Edits)
 
-  /** The metrics as a reader looks for them: people, pages, files, then those of a register's own.
+  /** The metrics as a reader looks for them: people, pages, files, edits, then those of a
+    * register's own.
     */
   def inOrder(metrics: Set[Metric]): Vector[Metric] =
     val byId = metrics.toVector.sortBy(_.id)
@@ -74,7 +81,8 @@ object Metric:
     Objects,
     ObjectsFirst,
     Organisers,
-    Partnerships
+    Partnerships,
+    Edits
   ).map(metric => metric.id -> metric).toMap
 
   private val OfProject: Map[String, String => Metric] =

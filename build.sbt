@@ -557,13 +557,15 @@ lazy val botsPopularCli = project
   )
 
 // The metrics bot: an affiliate's year counted from a register of its activities. It only reads. The
-// engine, without a `main`, argument reading or console.
+// engine, without a `main`, argument reading or console; dumpsCore for the client of the hashtag tool.
 lazy val botsMetrics = project
   .in(file("bots/metrics/core"))
   .dependsOn(
     botsCommon % "compile->compile;test->test",
+    dumpsCore,
     extWikimedia,
-    tablesCore
+    tablesCore,
+    tablesCsv
   )
   .settings(
     compatNotPublished,

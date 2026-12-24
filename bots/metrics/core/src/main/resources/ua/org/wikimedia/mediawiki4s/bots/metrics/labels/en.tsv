@@ -73,6 +73,7 @@ metric.partnerships	Partnerships
 metric.files	Files
 metric.objects	Objects pictured
 metric.objects-first	Objects pictured for the first time
+metric.edits	Edits with the hashtag
 metric.pages-created	Pages created, {project}
 metric.pages-improved	Pages improved, {project}
 project.wikipedia	Wikipedia

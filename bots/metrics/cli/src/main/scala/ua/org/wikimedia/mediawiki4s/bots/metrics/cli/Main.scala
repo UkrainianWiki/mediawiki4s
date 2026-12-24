@@ -7,10 +7,10 @@ import scala.util.control.NonFatal
 import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, LiveReads, Options, Outcome}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, HashtagTool, LiveReads, Options, Outcome}
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, ReadingSite, SafeError, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
-import ua.org.wikimedia.mediawiki4s.dumps.CacheFolder
+import ua.org.wikimedia.mediawiki4s.dumps.{CacheFolder, Http}
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
 /** The entry point. Everything it says goes to the standard error; the report goes to `--out`. It
@@ -58,7 +58,8 @@ object Main:
       val credentials = Credentials.from(env)
       val connected = backend()
       try
-        val reads = LiveReads(opening(credentials, userAgent, connected, tell))
+        val tool = HashtagTool(Http(connected, userAgent, wait => Thread.sleep(wait.toMillis)))
+        val reads = LiveReads(opening(credentials, userAgent, connected, tell), tool)
         try status(Engine(reads, tell, () => Instant.now()).run(options))
         finally reads.close()
       finally connected.close()
