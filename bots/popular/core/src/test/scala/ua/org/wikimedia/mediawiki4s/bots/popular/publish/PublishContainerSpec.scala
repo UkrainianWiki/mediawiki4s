@@ -117,7 +117,7 @@ class PublishContainerSpec extends AnyFlatSpec with Matchers:
   private def fileSha1(name: String): Option[String] =
     onWiki(
       _.query
-        .titles(Seq(s"File:$name"))
+        .titles(Seq(PageTitle(s"File:$name")))
         .prop(ImageInfo(ImageInfo.sha1))
         .pages
         .all

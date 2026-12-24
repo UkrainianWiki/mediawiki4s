@@ -32,7 +32,7 @@ class EmbeddedInSpec extends AnyFlatSpec with Matchers:
 
   "EmbeddedInParams" should "yield prefixed wire names" in {
     EmbeddedInParams()
-      .title("Template:Example")
+      .title(PageTitle("Template:Example"))
       .namespace(Namespace.Main, Namespace.File)
       .limit(10)
       .filterredir(EmbeddedInParams.Filterredir.Nonredirects)

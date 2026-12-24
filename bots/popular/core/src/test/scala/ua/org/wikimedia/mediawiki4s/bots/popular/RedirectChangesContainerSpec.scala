@@ -53,7 +53,7 @@ class RedirectChangesContainerSpec extends AnyFlatSpec with Matchers:
     admin.call(Move(moved, page("moved to"), "r"))
     admin.call(
       Move(
-        MoveParams(page("quietly moved to").value).from(movedQuietly.value).reason("r").noredirect()
+        MoveParams(page("quietly moved to")).from(movedQuietly).reason("r").noredirect()
       )
     )
     admin.call(Delete(deleted, "r"))

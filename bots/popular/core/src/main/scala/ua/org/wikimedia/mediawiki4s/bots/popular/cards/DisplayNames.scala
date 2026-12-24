@@ -4,6 +4,7 @@ import java.util.Locale
 
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikibase.model.EntityLookup
 import ua.org.wikimedia.mediawiki4s.wikibase.{WbGetEntities, WbGetEntitiesParams}
 
@@ -21,7 +22,7 @@ final class WikidataNames(wikidata: Wiki[Identity], site: String, language: Stri
       .flatMap { chunk =>
         val params = WbGetEntitiesParams()
           .sites(site)
-          .titles(chunk*)
+          .titles(chunk.map(PageTitle(_))*)
           .languages(language)
           .sitefilter(site)
         wikidata

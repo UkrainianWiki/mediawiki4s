@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.apidocs
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.net.URLDecoder
 import java.nio.charset.Charset
 import java.util.Locale
@@ -58,7 +59,7 @@ object BindingRuns:
         case Place.Prop =>
           // The name of a prop module is a singleton type; the row is not read.
           val module = value.asInstanceOf[PropModule["example", Any, Any]]
-          wiki.query.titles(Seq(Example)).prop(module).pages.all
+          wiki.query.titles(Seq(PageTitle(Example))).prop(module).pages.all
         case Place.Generator =>
           wiki.query.generator(value.asInstanceOf[GeneratorModule]).pages.all
         case Place.List               => wiki.pager(value.asInstanceOf[PagedCall[Any]]).all

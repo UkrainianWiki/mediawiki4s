@@ -183,10 +183,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Backlinks(PageTitle("Example")).generatorParams
     ),
     form("Backlinks.apply(BacklinksParams)", BacklinksParams.meta)(
-      Backlinks(BacklinksParams().title("Example")).request.params
+      Backlinks(BacklinksParams().title(PageTitle("Example"))).request.params
     ),
     generatorForm("Backlinks.apply(BacklinksParams)", BacklinksParams.meta)(
-      Backlinks(BacklinksParams().title("Example")).generatorParams
+      Backlinks(BacklinksParams().title(PageTitle("Example"))).generatorParams
     ),
     form("Backlinks.throughRedirects(String)", BacklinksParams.meta)(
       Backlinks.throughRedirects(PageTitle("Example")).request.params
@@ -195,10 +195,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Backlinks.throughRedirects(PageTitle("Example")).generatorParams
     ),
     form("Backlinks.throughRedirects(BacklinksParams)", BacklinksParams.meta)(
-      Backlinks.throughRedirects(BacklinksParams().title("Example")).request.params
+      Backlinks.throughRedirects(BacklinksParams().title(PageTitle("Example"))).request.params
     ),
     generatorForm("Backlinks.throughRedirects(BacklinksParams)", BacklinksParams.meta)(
-      Backlinks.throughRedirects(BacklinksParams().title("Example")).generatorParams
+      Backlinks.throughRedirects(BacklinksParams().title(PageTitle("Example"))).generatorParams
     ),
     form("Categories.apply()", CategoriesParams.meta)(Categories().params),
     form("Categories.apply(Fields)", CategoriesParams.meta)(Categories(Categories.hidden).params),
@@ -229,10 +229,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       CategoryMembers(Category("Example")).generatorParams
     ),
     form("CategoryMembers.apply(CategoryMembersParams)", CategoryMembersParams.meta)(
-      CategoryMembers(CategoryMembersParams().title("Category:Example")).request.params
+      CategoryMembers(CategoryMembersParams().title(Category("Example"))).request.params
     ),
     generatorForm("CategoryMembers.apply(CategoryMembersParams)", CategoryMembersParams.meta)(
-      CategoryMembers(CategoryMembersParams().title("Category:Example")).generatorParams
+      CategoryMembers(CategoryMembersParams().title(Category("Example"))).generatorParams
     ),
     form("EmbeddedIn.apply(String)", EmbeddedInParams.meta)(
       EmbeddedIn(PageTitle("Template:Example")).request.params
@@ -241,10 +241,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       EmbeddedIn(PageTitle("Template:Example")).generatorParams
     ),
     form("EmbeddedIn.apply(EmbeddedInParams)", EmbeddedInParams.meta)(
-      EmbeddedIn(EmbeddedInParams().title("Template:Example")).request.params
+      EmbeddedIn(EmbeddedInParams().title(PageTitle("Template:Example"))).request.params
     ),
     generatorForm("EmbeddedIn.apply(EmbeddedInParams)", EmbeddedInParams.meta)(
-      EmbeddedIn(EmbeddedInParams().title("Template:Example")).generatorParams
+      EmbeddedIn(EmbeddedInParams().title(PageTitle("Template:Example"))).generatorParams
     ),
     form("ImageInfo.apply(Fields)", ImageInfoParams.meta)(ImageInfo(files).params),
     form("ImageInfo.apply(Fields, ImageInfoParams)", ImageInfoParams.meta)(

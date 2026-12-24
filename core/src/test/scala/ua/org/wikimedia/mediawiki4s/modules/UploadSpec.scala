@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.{Fixtures, ScriptedBackend, TestWiki
 
 class UploadSpec extends AnyFlatSpec with Matchers:
 
-  private val p = UploadParams().filename("Example.png")
+  private val p = UploadParams().filename(FileName("Example.png"))
   private val bytes = Array.tabulate[Byte](600)(_.toByte)
 
   private def response(body: String) = ApiResponse(ujson.read(body), Nil, None, false)
@@ -37,7 +37,7 @@ class UploadSpec extends AnyFlatSpec with Matchers:
 
   "UploadParams" should "yield wire names in call order" in {
     UploadParams()
-      .filename("Example.png")
+      .filename(FileName("Example.png"))
       .comment("c")
       .text("t")
       .tags("a")
@@ -61,7 +61,7 @@ class UploadSpec extends AnyFlatSpec with Matchers:
 
   it should "replace a parameter in place and remove a flag that is turned off" in {
     UploadParams()
-      .filename("Example.png")
+      .filename(FileName("Example.png"))
       .ignorewarnings()
       .offset(0)
       .stash()

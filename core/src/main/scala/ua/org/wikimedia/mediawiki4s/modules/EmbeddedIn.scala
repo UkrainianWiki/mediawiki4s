@@ -26,4 +26,4 @@ object EmbeddedIn:
 
   /** The pages that transclude `title`, `eilimit=max`. */
   def apply(title: PageTitle): ListModule[EmbeddedInPage] & GeneratorModule =
-    apply(EmbeddedInParams().title(title.value))
+    apply(EmbeddedInParams().title(title))

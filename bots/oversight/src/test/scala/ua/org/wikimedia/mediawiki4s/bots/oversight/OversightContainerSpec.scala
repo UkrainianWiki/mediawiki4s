@@ -23,7 +23,7 @@ import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.testkit.TestWiki
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The bot end to end on the three container wikis (`MEDIAWIKI4S_CONTAINER_WIKIS=3`): an attack is
@@ -98,13 +98,13 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
       saved(vandals(1).pages.save(b, s"$SectionOne\n$Street\n\n$SectionTwo", "update"))
     val sectionEdit = saved(
       patrollers(1).call(
-        Edit(EditParams().title(b.value).section("2").text(Expanded).summary("expand"))
+        Edit(EditParams().title(b).section("2").text(Expanded).summary("expand"))
       )
     )
     admins(1).call(
       RevisionDelete(
         RevisionDeleteParams(Type.Revision, Seq(vandalB.newRevId.toString))
-          .target(b.value)
+          .target(b)
           .hide(Hide.Content)
           .suppress(Suppress.No)
           .reason("Vandalism")
@@ -114,7 +114,7 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
     // Wiki 3.
     val c = PageTitle(s"Oversight C $stamp")
     val vandalC = saved(vandals(2).pages.save(c, Street, "new page"))
-    patrollers(2).call(Delete(DeleteParams().title(c.value)))
+    patrollers(2).call(Delete(DeleteParams().title(c)))
     val deletion = deletionLog(admins(2), c)
     withClue("the default deletion reason quotes the content: ") {
       deletion.comment.exists(_.contains(Street)) shouldBe true
@@ -214,8 +214,8 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
             Revisions.ids ++ Revisions.texthidden ++ Revisions.userhidden ++ Revisions.suppressed,
             AllDeletedRevisionsParams()
               .namespace(Namespace.Main)
-              .from(c.value)
-              .to(c.value)
+              .from(TitleText(c.value))
+              .to(TitleText(c.value))
           )
         )
         .all
@@ -339,7 +339,7 @@ object OversightContainerSpec:
       .pager(
         LogEvents(
           LogEvents.default,
-          LogEventsParams().title(title.value).`type`(LogEventsParams.Type.Delete)
+          LogEventsParams().title(title).`type`(LogEventsParams.Type.Delete)
         )
       )
       .all

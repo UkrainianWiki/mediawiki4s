@@ -115,7 +115,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    val params = WbGetEntitiesParams().sites("examplewiki").titles("Missing page")
+    val params = WbGetEntitiesParams().sites("examplewiki").titles(PageTitle("Missing page"))
     val result =
       wiki(backend).call(WbGetEntities(WbGetEntities.identity ++ WbGetEntities.info, params))
     result shouldBe Vector(EntityLookup.MissingTitle("examplewiki", PageTitle("Missing page")))
@@ -384,7 +384,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
       "wbgetentities",
       WbGetEntities(
         WbGetEntities.identity ++ WbGetEntities.sitelinks,
-        WbGetEntitiesParams().sites("examplewiki").titles("Example page").normalize()
+        WbGetEntitiesParams().sites("examplewiki").titles(PageTitle("Example page")).normalize()
       ).request.params
     )
     check(

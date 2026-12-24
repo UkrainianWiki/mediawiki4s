@@ -295,7 +295,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       )(Reply.fixture("/wikimedia", "pageprops"))
     )
     val results = wiki(backend).query
-      .titles(propTitles)
+      .titles(propTitles.map(PageTitle(_)))
       .prop(PageImages(everyImage, PageImagesParams().thumbsize(100L)))
       .prop(Extracts(ExtractsParams().intro().plaintext()))
       .prop(GlobalUsage(everyUse))
@@ -384,7 +384,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         "gulimit" -> "max"
       )(Reply.json(unrecognized.format("globalusage")))
     )
-    val pages = wiki(backend).query.titles(propTitles).prop(GlobalUsage()).pages
+    val pages = wiki(backend).query.titles(propTitles.map(PageTitle(_))).prop(GlobalUsage()).pages
     the[ModuleUnavailable] thrownBy pages.all shouldBe ModuleUnavailable("query+globalusage")
     backend.assertExhausted()
   }
@@ -427,7 +427,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         )
       )
       wiki(backend).query
-        .titles(Seq("File:Example.jpg"))
+        .titles(Seq(PageTitle("File:Example.jpg")))
         .prop(GlobalUsage(GlobalUsage.page ++ GlobalUsage.pageid))
         .pages
         .all
@@ -488,7 +488,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         Reply.json(ujson.write(completed))
       )
     )
-    val pages = wiki(backend).query.titles(Seq(JoinTitle)).prop(module).pages.all
+    val pages = wiki(backend).query.titles(Seq(PageTitle(JoinTitle))).prop(module).pages.all
     backend.assertExhausted()
     pages
 
@@ -839,7 +839,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       "query+abuselog",
       AbuseLog(
         AbuseLog.default ++ AbuseLog.filter ++ AbuseLog.details,
-        AbuseLogParams().user("ExampleVandal").title("Example").limit(10)
+        AbuseLogParams().user("ExampleVandal").title(PageTitle("Example")).limit(10)
       ).params
     )
     withClue("sitematrix")(
@@ -917,7 +917,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     "AbuseLog.apply()" -> (() => AbuseLog().params),
     "AbuseLog.apply(Fields)" -> (() => AbuseLog(AbuseLog.ids).params),
     "AbuseLog.apply(Fields, AbuseLogParams)" ->
-      (() => AbuseLog(AbuseLog.ids, AbuseLogParams().title("Example")).params),
+      (() => AbuseLog(AbuseLog.ids, AbuseLogParams().title(PageTitle("Example"))).params),
     "AbuseLog.byUser(Serializable)" -> (() => AbuseLog.byUser(UserName("ExampleUser")).params),
     "AbuseLog.byUser(Serializable, Fields)" -> (() =>
       AbuseLog.byUser(UserName("ExampleUser"), AbuseLog.ids).params

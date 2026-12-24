@@ -271,7 +271,11 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
       )
     )
     val wiki = Wiki(TestWiki.config, backend)
-    val r = wiki.query.titles(Seq("Help:Example", "Missing page")).prop(Links()).pages.all
+    val r = wiki.query
+      .titles(Seq(PageTitle("Help:Example"), PageTitle("Missing page")))
+      .prop(Links())
+      .pages
+      .all
     r.collect { case PageResult.Found(id, _, title, p, _) => (id, title, p.links) } shouldBe
       Vector((101L, "Help:Example", Vector(PageLink(Namespace.Main, PageTitle("Example one")))))
     r should contain(PageResult.Missing(Some(PageTitle("Missing page")), None))
@@ -292,7 +296,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, backend)
     def failure[R, P](module: PropModule[?, R, P]): String =
       (the[IllegalArgumentException] thrownBy
-        wiki.query.titles(Seq("A")).prop(module).pages.all).getMessage
+        wiki.query.titles(Seq(PageTitle("A"))).prop(module).pages.all).getMessage
     failure(Links(LinksParams().continue("1|0|A"))) should
       startWith("plcontinue is set: the query engine continues prop=links itself")
     failure(Templates(TemplatesParams().continue("1|10|A"))) should

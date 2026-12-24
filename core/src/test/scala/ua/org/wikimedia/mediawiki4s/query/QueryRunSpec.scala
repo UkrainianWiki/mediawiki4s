@@ -30,7 +30,10 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
   private val abTitles = ab :+ ("titles" -> "Example A|Example B")
 
   private def two(w: Wiki[Identity]) =
-    w.query.titles(Seq("Example A", "Example B")).prop(counter("alpha")).prop(counter("beta"))
+    w.query
+      .titles(Seq(PageTitle("Example A"), PageTitle("Example B")))
+      .prop(counter("alpha"))
+      .prop(counter("beta"))
 
   private val three = Seq(
     q(abTitles*)(fixture("three_part1")),
@@ -80,7 +83,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
         answer(Seq(obj((page.value.toSeq :+ ("b" -> ujson.Num(2)))*)), None)
       )
     )
-    (backend, wiki.query.titles(Seq("A")).prop(module))
+    (backend, wiki.query.titles(Seq(PageTitle("A"))).prop(module))
 
   "pages" should "decode a found page once, from all the answers of its batch" in {
     val module = Recording()
@@ -109,7 +112,12 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    wiki.query.titles(Seq("A", "B", "C", "Special:D")).prop(module).pages.all.map(_.title) shouldBe
+    wiki.query
+      .titles(Seq(PageTitle("A"), PageTitle("B"), PageTitle("C"), PageTitle("Special:D")))
+      .prop(module)
+      .pages
+      .all
+      .map(_.title) shouldBe
       Vector(Some("A"), Some("B"), Some("C"), Some("Special:D"))
     module.decoded.map(_("title").str) shouldBe Vector("A")
     backend.assertExhausted()
@@ -121,7 +129,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) = setup(
       q(recordingTitles :+ ("titles" -> "File:Shared.png")*)(answer(Seq(raw), None))
     )
-    wiki.query.titles(Seq("File:Shared.png")).prop(module).pages.all shouldBe
+    wiki.query.titles(Seq(PageTitle("File:Shared.png"))).prop(module).pages.all shouldBe
       Vector(
         PageResult.Known(Namespace.File, PageTitle("File:Shared.png"), Tuple1(Ran.Sliced), raw)
       )
@@ -136,7 +144,8 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
         answer(Seq(obj("pageid" -> 1, "ns" -> 0, "title" -> "A")), None)
       )
     )
-    val error = intercept[DecodeError](wiki.query.titles(Seq("A")).prop(module).pages.all)
+    val error =
+      intercept[DecodeError](wiki.query.titles(Seq(PageTitle("A"))).prop(module).pages.all)
     error.getMessage shouldBe "prop recording could not decode page \"A\", pageid 1: x is absent"
     backend.assertExhausted()
   }
@@ -170,7 +179,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     // carry the field.
     val errors = typeCheckErrors(
       """def touched(w: Wiki[Identity]): Vector[Instant] =
-        |  w.query.titles(Seq("A")).prop(Info()).fragments.all.collect {
+        |  w.query.titles(Seq(PageTitle("A"))).prop(Info()).fragments.all.collect {
         |    case PageFragment(Found(_, _, _, props, _)) => props.info.touched
         |  }""".stripMargin
     )
@@ -180,7 +189,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     message should include("Required: java.time.Instant")
     typeCheckErrors(
       """def touched(w: Wiki[Identity]): Vector[Option[Instant]] =
-        |  w.query.titles(Seq("A")).prop(Info()).fragments.all.collect {
+        |  w.query.titles(Seq(PageTitle("A"))).prop(Info()).fragments.all.collect {
         |    case PageFragment(Found(_, _, _, props, _)) => props.info.touched
         |  }""".stripMargin
     ) shouldBe empty
@@ -214,19 +223,19 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
 
   "batches" should "answer once for two spellings of one title" in {
     val (backend, wiki) = setup(
-      q("prop" -> "alpha", "alphax" -> "1", "titles" -> "Main_Page|Main Page", "redirects" -> "")(
+      q("prop" -> "alpha", "alphax" -> "1", "titles" -> "main Page|Main Page", "redirects" -> "")(
         fixture("normalized")
       )
     )
     val b = wiki.query
-      .titles(Seq("Main_Page", "Main Page"))
+      .titles(Seq(PageTitle("main Page"), PageTitle("Main Page")))
       .redirects()
       .prop(counter("alpha"))
       .batches
       .all
     b should have size 1
     b.head.pages.map(_.title) shouldBe Vector(Some(PageTitle("Example Home")))
-    b.head.titles.resolve(PageTitle("Main_Page")) shouldBe PageTitle("Example Home")
+    b.head.titles.resolve(PageTitle("main Page")) shouldBe PageTitle("Example Home")
     b.head.titles.resolve(PageTitle("Main Page")) shouldBe PageTitle("Example Home")
     backend.assertExhausted()
   }
@@ -249,7 +258,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       ),
       q("titles" -> "T50")(Reply.json(pagesJson(Seq("T50"))))
     )
-    val r = wiki.query.titles(input).pages.all
+    val r = wiki.query.titles(input.map(PageTitle(_))).pages.all
     r should have size 51
     r.count(_.isInstanceOf[Found[?]]) shouldBe 50
     r.collect { case i: Invalid => i } shouldBe Vector(
@@ -267,7 +276,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    val r = wiki.query.titles(Seq("Example A", "Bad<Title")).pages.all
+    val r = wiki.query.titles(Seq(PageTitle("Example A"), PageTitle("Bad<Title"))).pages.all
     r.map(_.title) shouldBe Vector(Some("Example A"), Some("Bad<Title"))
     r(1) shouldBe Invalid(PageTitle("Bad<Title"), None)
     backend.assertExhausted()
@@ -309,7 +318,9 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       )(fixture("mixed"))
     )
     val r = wiki.query
-      .titles(Seq("Special:Version", "File:Shared.jpg", "w:Example"))
+      .titles(
+        Seq(PageTitle("Special:Version"), PageTitle("File:Shared.jpg"), PageTitle("w:Example"))
+      )
       .prop(counter("alpha"))
       .pages
       .all
@@ -331,7 +342,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       Missing(None, Some(PageId(999999998L))),
       Missing(None, Some(PageId(999999999L)))
     )
-    wiki.query.titles(Seq("A")).pages.all shouldBe empty
+    wiki.query.titles(Seq(PageTitle("A"))).pages.all shouldBe empty
     backend.assertExhausted()
   }
 
@@ -339,7 +350,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) = setup()
     val p = wiki.query.prop(counter("alpha")).pages
     an[IllegalArgumentException] should be thrownBy p.all
-    wiki.query.titles(Nil).pages.all shouldBe empty
+    wiki.query.titles(Seq.empty[PageTitle]).pages.all shouldBe empty
     backend.sent shouldBe empty
     val future = Wiki(TestWiki.config, ScriptedBackend.future())
     val result = future.query.pages.all
@@ -356,8 +367,10 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       q("prop" -> "boom", "titles" -> "A")(Reply.json(pagesJson(Seq("A")))),
       q("titles" -> "A|B")(Reply.fixture("/errors", "invalidparammix"))
     )
-    a[DecodeError] should be thrownBy wiki.query.titles(Seq("A")).prop(boom).pages.all
-    intercept[ApiError](wiki.query.titles(Seq("A", "B")).pages.all).code shouldBe
+    a[DecodeError] should be thrownBy wiki.query.titles(Seq(PageTitle("A"))).prop(boom).pages.all
+    intercept[ApiError](
+      wiki.query.titles(Seq(PageTitle("A"), PageTitle("B"))).pages.all
+    ).code shouldBe
       "invalidparammix"
     backend.assertExhausted()
   }
@@ -366,26 +379,27 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) = setup(
       q("titles" -> "A")(Reply.fixture("/warnings", "unrecognizedvalues"))
     )
-    wiki.query.titles(Seq("A")).batches.step(None).warnings.map(_.code) shouldBe
+    wiki.query.titles(Seq(PageTitle("A"))).batches.step(None).warnings.map(_.code) shouldBe
       List("unrecognizedvalues")
     backend.assertExhausted()
   }
 
   "titleMap" should "send the page set without props" in {
     val (backend, wiki) = setup(
-      q("titles" -> "Main_Page|Main Page", "redirects" -> "")(fixture("normalized"))
+      q("titles" -> "main Page|Main Page", "redirects" -> "")(fixture("normalized"))
     )
     wiki.query
-      .titles(Seq("Main_Page", "Main Page"))
+      .titles(Seq(PageTitle("main Page"), PageTitle("Main Page")))
       .redirects()
       .prop(counter("alpha"))
       .titleMap
-      .resolve(PageTitle("Main_Page")) shouldBe PageTitle("Example Home")
+      .resolve(PageTitle("main Page")) shouldBe PageTitle("Example Home")
     backend.assertExhausted()
   }
 
   private val Key = QueryRun.ChunkKey
   private val numbered = (1 to 120).map(i => s"T$i")
+  private val numberedTitles = numbered.map(PageTitle(_))
 
   /** A response with the pages `titles` (page id = the number in the title) and `extra`. */
   private def numberedJson(
@@ -407,7 +421,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
   "A continuation" should "hold the offset of the next chunk at a chunk boundary" in {
     val (backend, wiki) =
       setup(q("titles" -> numbered.take(50).mkString("|"))(numberedJson(numbered.take(50))))
-    wiki.query.titles(numbered.take(51)).batches.step(None).next.map(_.params) shouldBe
+    wiki.query.titles(numberedTitles.take(51)).batches.step(None).next.map(_.params) shouldBe
       Some(Map(Key -> "50"))
     backend.assertExhausted()
   }
@@ -420,7 +434,8 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
         numberedJson(numbered.take(20))
       )
     )
-    val first = wiki1.query.titles(numbered).prop(counter("alpha", Some(20))).batches.step(None)
+    val first =
+      wiki1.query.titles(numberedTitles).prop(counter("alpha", Some(20))).batches.step(None)
     val saved = first.next.get.params
     saved shouldBe Map(Key -> "20")
     backend1.assertExhausted()
@@ -430,8 +445,12 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       )
     )
     val second =
-      wiki2.query.titles(numbered).prop(counter("alpha")).batches.step(Some(Continuation(saved)))
-    second.items.head.pages.flatMap(_.title) shouldBe numbered.slice(20, 70)
+      wiki2.query
+        .titles(numberedTitles)
+        .prop(counter("alpha"))
+        .batches
+        .step(Some(Continuation(saved)))
+    second.items.head.pages.flatMap(_.title) shouldBe numberedTitles.slice(20, 70)
     second.next.map(_.params) shouldBe Some(Map(Key -> "70"))
     backend2.assertExhausted()
   }
@@ -448,7 +467,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     )
     val token = Continuation(Map(Key -> "0:50", "alphacontinue" -> "a1", "continue" -> "||"))
     val step =
-      wiki.query.titles(numbered).prop(counter("alpha", Some(20))).batches.step(Some(token))
+      wiki.query.titles(numberedTitles).prop(counter("alpha", Some(20))).batches.step(Some(token))
     step.items.head.pages should have size 50
     step.next.map(_.params) shouldBe Some(Map(Key -> "50"))
     backend.assertExhausted()
@@ -457,11 +476,11 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
   it should "fail inside F for a malformed position and send nothing" in {
     val (backend, wiki) = setup()
     for value <- Seq("x", "-1", "9999", "0:0", "40:50", "0/bogus", "/partial") do
-      val pager = wiki.query.titles(numbered.take(51)).batches
+      val pager = wiki.query.titles(numberedTitles.take(51)).batches
       val e = intercept[IllegalArgumentException](pager.step(Some(Continuation(Map(Key -> value)))))
       e.getMessage should (include(Key) and include(value))
     for value <- Seq("0/bogus", "/partial", "0:0/partial", "0/partial/partial") do
-      val pager = wiki.query.titles(numbered.take(51)).fragments
+      val pager = wiki.query.titles(numberedTitles.take(51)).fragments
       val e = intercept[IllegalArgumentException](pager.step(Some(Continuation(Map(Key -> value)))))
       e.getMessage should (include(Key) and include(value))
     backend.sent shouldBe empty
@@ -515,11 +534,16 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
   "A continuation that fragments takes at a batch boundary" should "resume pages" in {
     val (backend1, wiki1) =
       setup(q("titles" -> numbered.take(50).mkString("|"))(numberedJson(numbered.take(50))))
-    val explicit = wiki1.query.titles(numbered.take(51)).fragments.step(None).next.get
+    val explicit = wiki1.query.titles(numberedTitles.take(51)).fragments.step(None).next.get
     explicit.params shouldBe Map(Key -> "50")
     backend1.assertExhausted()
     val (backend2, wiki2) = setup(q("titles" -> "T51")(numberedJson(Seq("T51"))))
-    wiki2.query.titles(numbered.take(51)).pages.step(Some(explicit)).items.flatMap(_.title) shouldBe
+    wiki2.query
+      .titles(numberedTitles.take(51))
+      .pages
+      .step(Some(explicit))
+      .items
+      .flatMap(_.title) shouldBe
       Vector("T51")
     backend2.assertExhausted()
 
@@ -533,7 +557,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
 
   "batches" should "give no batch for an empty explicit page set, sending nothing" in {
     val (backend, wiki) = setup()
-    wiki.query.titles(Nil).batches.all shouldBe empty
+    wiki.query.titles(Seq.empty[PageTitle]).batches.all shouldBe empty
     wiki.query.pageIds(Nil).prop(counter("alpha")).batches.step(None).items shouldBe empty
     backend.sent shouldBe empty
     backend.assertExhausted()
@@ -542,7 +566,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
   it should "reject a chunk size that overflows the page set, sending nothing" in {
     val (backend, wiki) = setup()
     val value = "1:2147483647"
-    val pager = wiki.query.titles(numbered.take(51)).batches
+    val pager = wiki.query.titles(numberedTitles.take(51)).batches
     val e = intercept[IllegalArgumentException](pager.step(Some(Continuation(Map(Key -> value)))))
     e.getMessage should (include(Key) and include(value))
     backend.sent shouldBe empty
@@ -550,7 +574,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
 
   "A chunk size below 1" should "fail inside F on every pager and in requests, sending nothing" in {
     val (backend, wiki) = setup()
-    val query = wiki.query.titles(numbered.take(3)).prop(counter("alpha", Some(0)))
+    val query = wiki.query.titles(numberedTitles.take(3)).prop(counter("alpha", Some(0)))
     for pager <- Seq(query.batches, query.pages, query.fragments) do
       intercept[IllegalArgumentException](pager.step(None)).getMessage should include(
         "chunk size 0"
@@ -559,7 +583,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       "chunk size 0"
     )
     intercept[IllegalArgumentException](
-      wiki.query.titles(numbered.take(3)).requests(-1)
+      wiki.query.titles(numberedTitles.take(3)).requests(-1)
     ).getMessage should include("chunk size -1")
     backend.sent shouldBe empty
   }
@@ -574,7 +598,8 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val titles = Seq("Example A", "Example B", "Example C")
     val (backend, wiki) =
       setup(q("prop" -> "picky", "titles" -> titles.mkString("|"))(Reply.json(pagesJson(titles))))
-    val e = intercept[DecodeError](wiki.query.titles(titles).prop(picky).pages.all)
+    val e =
+      intercept[DecodeError](wiki.query.titles(titles.map(PageTitle(_))).prop(picky).pages.all)
     e.getMessage should (include("picky") and include("Example B") and not include "Example A")
     backend.assertExhausted()
   }
@@ -588,7 +613,10 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       def decodeSlice(page: ujson.Obj): Vector[Int] = throw new IllegalStateException("no slice")
     val (backend, wiki) = setup(three.take(1)*)
     val query =
-      wiki.query.titles(Seq("Example A", "Example B")).prop(counter("alpha")).prop(failing)
+      wiki.query
+        .titles(Seq(PageTitle("Example A"), PageTitle("Example B")))
+        .prop(counter("alpha"))
+        .prop(failing)
     intercept[DecodeError](query.fragments.step(None)).getMessage should
       (include("prop beta could not decode") and include("no slice"))
     backend.assertExhausted()
@@ -603,7 +631,10 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       def decodeSlice(page: ujson.Obj): Vector[Int] = throw new IllegalStateException("no slice")
     val (backend, wiki) = setup(three*)
     val query =
-      wiki.query.titles(Seq("Example A", "Example B")).prop(counter("alpha")).prop(failing)
+      wiki.query
+        .titles(Seq(PageTitle("Example A"), PageTitle("Example B")))
+        .prop(counter("alpha"))
+        .prop(failing)
     query.pages.all.map(_.title) shouldBe Vector(Some("Example A"), Some("Example B"))
     backend.assertExhausted()
   }
@@ -624,8 +655,8 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       ),
       q(alphaParams :+ ("titles" -> "T51")*)(numberedJson(Seq("T51"), alpha = Map("T51" -> 51)))
     )
-    val r = wiki.query.titles(numbered.take(51)).prop(counter("alpha")).pages.all
-    r.flatMap(_.title) shouldBe numbered.take(51)
+    val r = wiki.query.titles(numberedTitles.take(51)).prop(counter("alpha")).pages.all
+    r.flatMap(_.title) shouldBe numberedTitles.take(51)
     val alphas = r.collect { case Found(_, _, t, p, _) if p.alpha.nonEmpty => t -> p.alpha }
     alphas shouldBe Vector("T1" -> Vector(1, 2), "T50" -> Vector(50), "T51" -> Vector(51))
     backend.assertExhausted()
@@ -665,7 +696,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
         reply(declinedHead, page(1, "Example A", Some(1)))
       )
     )
-    wiki.query.titles(Seq("Example A")).prop(alphaDecliner).pages.all match
+    wiki.query.titles(Seq(PageTitle("Example A"))).prop(alphaDecliner).pages.all match
       case Vector(Found(PageId(1L), Namespace.Main, PageTitle("Example A"), p, _)) =>
         p.alpha shouldBe Vector(1)
       case other => fail(s"not one found page: $other")
@@ -685,8 +716,8 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    val r = wiki.query.titles(numbered.take(51)).prop(alphaDecliner).pages.all
-    r.flatMap(_.title) shouldBe numbered.take(51)
+    val r = wiki.query.titles(numberedTitles.take(51)).prop(alphaDecliner).pages.all
+    r.flatMap(_.title) shouldBe numberedTitles.take(51)
     backend.sent should have size 2
     backend.assertExhausted()
   }
@@ -745,7 +776,12 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    wiki.query.titles(Seq("Example A")).prop(alphaDecliner).prop(counter("beta")).pages.all match
+    wiki.query
+      .titles(Seq(PageTitle("Example A")))
+      .prop(alphaDecliner)
+      .prop(counter("beta"))
+      .pages
+      .all match
       case Vector(Found(PageId(1L), Namespace.Main, PageTitle("Example A"), p, _)) =>
         (p.alpha, p.beta) shouldBe (Vector(1), Vector(10, 11))
       case other => fail(s"not one found page: $other")
@@ -761,7 +797,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
         reply(""""continue":{"alphastart":"x"},""", page(1, "Example A"))
       )
     )
-    def run = wiki.query.titles(Seq("Example A")).prop(alphaDecliner).pages.all
+    def run = wiki.query.titles(Seq(PageTitle("Example A"))).prop(alphaDecliner).pages.all
     intercept[DecodeError](run).getMessage should (include("alpha") and include("odd"))
     intercept[DecodeError](run).getMessage should (include("alpha") and include("no continue"))
     backend.assertExhausted()
@@ -798,7 +834,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       q("prop" -> "extracts", "titles" -> "A", "extractsx" -> "1")(unrecognized("extracts"))
     )
     the[ModuleUnavailable] thrownBy wiki.query
-      .titles(Seq("A"))
+      .titles(Seq(PageTitle("A")))
       .prop(counter("extracts"))
       .pages
       .all shouldBe ModuleUnavailable("query+extracts")
@@ -837,7 +873,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       )
     )
     the[ModuleUnavailable] thrownBy wiki.query
-      .titles(Seq("A"))
+      .titles(Seq(PageTitle("A")))
       .prop(counter("alpha"))
       .prop(counter("beta"))
       .pages
@@ -875,7 +911,10 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
         )*
       )(answer(Seq(obj((page :+ revisions(5002))*)), None))
     )
-    (backend, wiki.query.titles(Seq("Example page")).prop(Info()).prop(Revisions(Revisions.ids)))
+    (
+      backend,
+      wiki.query.titles(Seq(PageTitle("Example page"))).prop(Info()).prop(Revisions(Revisions.ids))
+    )
 
   "Info in pages" should "read info plain when a later answer lacks it" in {
     val (backend, query) = infoThenRevisions
@@ -921,7 +960,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       )(answer(Seq(raw), None))
     )
     wiki.query
-      .titles(Seq("File:Shared.png"))
+      .titles(Seq(PageTitle("File:Shared.png")))
       .prop(Info())
       .prop(ImageInfo(ImageInfo.size))
       .pages

@@ -54,7 +54,8 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     val backend = ScriptedBackend.sync(steps*)
     (backend, Wiki(TestWiki.config, backend))
 
-  private def revs(w: Wiki[Identity]) = w.query.titles(Seq("Main Page")).prop(Revisions(meta))
+  private def revs(w: Wiki[Identity]) =
+    w.query.titles(Seq(PageTitle("Main Page"))).prop(Revisions(meta))
 
   "Revisions" should "merge a page's revisions across the continuation" in {
     val script = Seq(
@@ -91,7 +92,12 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
 
   it should "ask for content with rvslots=main and read the main slot" in {
     val (backend, wiki) = setup(withContent("titles" -> "A")(fixture("page2")))
-    wiki.query.titles(Seq("A")).prop(Revisions(meta ++ Revisions.content)).pages.all.head match
+    wiki.query
+      .titles(Seq(PageTitle("A")))
+      .prop(Revisions(meta ++ Revisions.content))
+      .pages
+      .all
+      .head match
       case Found(_, _, _, p, _) =>
         p.revisions.head.content shouldBe Some("This is the previous content...")
       case other => fail(s"not a found page: $other")
@@ -100,7 +106,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
 
   it should "send no rvslots without content, and give the row no content field" in {
     val (backend, wiki) = setup(base("titles" -> "A")(fixture("page2_no_content")))
-    wiki.query.titles(Seq("A")).prop(Revisions(meta)).pages.all should have size 1
+    wiki.query.titles(Seq(PageTitle("A"))).prop(Revisions(meta)).pages.all should have size 1
     backend.assertExhausted()
     val errors = typeCheckErrors(
       "revs(wiki).pages.all.collect { case Found(_, _, _, p, _) => p.revisions.head.content }"
@@ -123,7 +129,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       )(fixture("page2"))
     )
     val module = Revisions(Revisions.ids ++ Revisions.slots, RevisionsParams().slots("*"))
-    wiki.query.titles(Seq("A")).prop(module).pages.all.head match
+    wiki.query.titles(Seq(PageTitle("A"))).prop(module).pages.all.head match
       case Found(_, _, _, p, _) =>
         p.revisions.head.slots("main").content shouldBe Some("This is the previous content...")
         p.revisions.head.slots("main") shouldBe
@@ -134,9 +140,9 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
 
   it should "give None and a true flag for a suppressed user and comment" in {
     val (backend, wiki) =
-      setup(base("titles" -> "Main_Page|NoSuchPageXyz123|Bad<Title")(fixture("missing")))
+      setup(base("titles" -> "main Page|NoSuchPageXyz123|Bad<Title")(fixture("missing")))
     val result = wiki.query
-      .titles(Seq("Main_Page", "NoSuchPageXyz123", "Bad<Title"))
+      .titles(Seq(PageTitle("main Page"), PageTitle("NoSuchPageXyz123"), PageTitle("Bad<Title")))
       .prop(Revisions(meta ++ Revisions.userhidden ++ Revisions.commenthidden))
       .pages
       .all
@@ -177,7 +183,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
 
   it should "read a parentid or userid of 0 as None" in {
     val (backend, wiki) = setup(base("titles" -> "A")(fixture("first_and_anonymous")))
-    wiki.query.titles(Seq("A")).prop(Revisions(meta)).pages.all match
+    wiki.query.titles(Seq(PageTitle("A"))).prop(Revisions(meta)).pages.all match
       case Vector(Found(_, _, _, p, _)) =>
         val (anonymous, first) = p.revisions match
           case Vector(anonymous, first) => (anonymous, first)
@@ -252,7 +258,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       )(fixture("text_hidden"))
     )
     val module = Revisions(Revisions.ids ++ Revisions.content ++ Revisions.slots)
-    wiki.query.titles(Seq("A")).prop(module).pages.all match
+    wiki.query.titles(Seq(PageTitle("A"))).prop(module).pages.all match
       case Vector(Found(_, _, _, p, _)) =>
         p.revisions.head.content shouldBe None
         p.revisions.head.slots shouldBe
@@ -277,7 +283,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
 
   private def sizeAndTagsOf(revision: String) =
     val (backend, wiki) = setup(sizeAndTagsStep(revision))
-    val pages = wiki.query.titles(Seq("A")).prop(Revisions(sizeAndTags)).pages.all
+    val pages = wiki.query.titles(Seq(PageTitle("A"))).prop(Revisions(sizeAndTags)).pages.all
     backend.assertExhausted()
     pages
 
@@ -312,7 +318,8 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse a limit on a prop inside F" in {
     val (backend, wiki) = setup()
-    val pager = wiki.query.titles(Seq("A")).prop(Revisions(meta, RevisionsParams().limit(5))).pages
+    val pager =
+      wiki.query.titles(Seq(PageTitle("A"))).prop(Revisions(meta, RevisionsParams().limit(5))).pages
     intercept[IllegalArgumentException](pager.all).getMessage should include("Revisions.history")
     backend.sent shouldBe empty
     backend.assertExhausted()
@@ -322,7 +329,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) = setup()
     val pager =
       wiki.query
-        .titles(Seq("A"))
+        .titles(Seq(PageTitle("A")))
         .prop(Revisions(meta, RevisionsParams().dir(RevisionsParams.Dir.Newer)))
         .pages
     val error = intercept[IllegalArgumentException](pager.all)
@@ -345,7 +352,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     )
     val (backend, wiki) = setup()
     singlePage.foreach { (name, params) =>
-      val pager = wiki.query.titles(Seq("A")).prop(Revisions(meta, params)).pages
+      val pager = wiki.query.titles(Seq(PageTitle("A"))).prop(Revisions(meta, params)).pages
       val error = intercept[IllegalArgumentException](pager.all)
       error.getMessage should include(name)
       error.getMessage should include("Revisions.history")
@@ -358,7 +365,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       )
     )
     val withTag = Revisions(meta, RevisionsParams().tag("example"))
-    tagWiki.query.titles(Seq("A", "B")).prop(withTag).pages.all shouldBe empty
+    tagWiki.query.titles(Seq(PageTitle("A"), PageTitle("B"))).prop(withTag).pages.all shouldBe empty
     tagged.assertExhausted()
   }
 
@@ -367,9 +374,13 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     Revisions(meta).pageLimit shouldBe None
     Revisions(meta ++ Revisions.content).pageLimit shouldBe Some(50)
     val titles = (1 to 120).map(_.toString)
-    val withContent = wiki.query.titles(titles).prop(Revisions(meta ++ Revisions.content))
+    val withContent =
+      wiki.query.titles(titles.map(PageTitle(_))).prop(Revisions(meta ++ Revisions.content))
     withContent.requests(500) should have size 3
-    wiki.query.titles(titles).prop(Revisions(meta)).requests(500) should have size 1
+    wiki.query
+      .titles(titles.map(PageTitle(_)))
+      .prop(Revisions(meta))
+      .requests(500) should have size 1
     backend.sent shouldBe empty
     backend.assertExhausted()
   }
@@ -378,7 +389,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) =
       setup(base("titles" -> "A|B")(Reply.fixture("/errors", "invalidparammix")))
     val error = intercept[ApiError](
-      wiki.query.titles(Seq("A", "B")).prop(Revisions(meta)).pages.all
+      wiki.query.titles(Seq(PageTitle("A"), PageTitle("B"))).prop(Revisions(meta)).pages.all
     )
     error.code shouldBe "invalidparammix"
     error.info should include("rvlimit")
@@ -478,7 +489,10 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
   it should "refuse a caller's rvcontinue in the prop form inside F, sending nothing" in {
     val (backend, wiki) = setup()
     val pager =
-      wiki.query.titles(Seq("A")).prop(Revisions(meta, RevisionsParams().continue("1|2"))).pages
+      wiki.query
+        .titles(Seq(PageTitle("A")))
+        .prop(Revisions(meta, RevisionsParams().continue("1|2")))
+        .pages
     intercept[IllegalArgumentException](pager.all).getMessage shouldBe
       "rvcontinue is set: the query engine continues prop=revisions itself; resume a query from " +
       "its pager's continuation instead"

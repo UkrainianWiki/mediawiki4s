@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.tags.Slow
@@ -31,7 +32,7 @@ class WikimediaIntegrationSpec extends AnyFlatSpec with Matchers:
 
   "Extracts" should "give the extract of the main page" taggedAs Integration in {
     val pages = commons.query
-      .titles(Seq("Main Page"))
+      .titles(Seq(PageTitle("Main Page")))
       .prop(Extracts(ExtractsParams().intro().plaintext()))
       .pages
       .take(1)

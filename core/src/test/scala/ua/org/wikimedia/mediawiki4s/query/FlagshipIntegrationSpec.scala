@@ -6,13 +6,13 @@ import org.scalatest.tags.Slow
 import ua.org.wikimedia.mediawiki4s.{Integration, Wiki}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import PageResult.*
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Category, Namespace}
 
 @Slow
 class FlagshipIntegrationSpec extends AnyFlatSpec with Matchers:
 
   private val host = "commons.wikimedia.org"
-  private val category = "Category:Images from Wiki Loves Earth 2025 in Peru"
+  private val category = Category("Images from Wiki Loves Earth 2025 in Peru")
 
   "the flagship read" should "stream complete file pages from a live wiki" taggedAs Integration in {
     val result = Wiki(host).query

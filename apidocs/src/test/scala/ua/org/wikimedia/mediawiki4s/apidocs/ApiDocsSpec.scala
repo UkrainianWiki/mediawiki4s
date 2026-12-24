@@ -245,6 +245,44 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
     error.getMessage should include("cmweight")
   }
 
+  it should "read a parameter's title form, absent as none, and refuse an unknown one naming it" in {
+    val text = Source.fromResource(s"$Package/$Bare/docs.json", getClass.getClassLoader).mkString
+    def withTitleForm(value: Option[ujson.Value]): ujson.Value =
+      val json = ujson.read(text)
+      val module = json("modules").arr.find(_("path").str == CategoryMembers).get
+      val param = module("parameters").arr.find(_("wireName").str == "cmweight").get.obj
+      value.fold(param.remove("titleForm"))(v => param.put("titleForm", v))
+      json
+    def titleFormOf(json: ujson.Value): Option[TitleForm] =
+      DocsReader
+        .resource(Bare, json)
+        .find(_.path == CategoryMembers)
+        .flatMap(_.parameters.find(_.wireName == "cmweight"))
+        .flatMap(_.titleForm)
+    titleFormOf(withTitleForm(Some(ujson.Str("file-name")))) shouldBe Some(TitleForm.FileName)
+    titleFormOf(withTitleForm(Some(ujson.Null))) shouldBe None
+    titleFormOf(withTitleForm(None)) shouldBe None
+    val error = the[IllegalArgumentException] thrownBy DocsReader.resource(
+      Bare,
+      withTitleForm(Some(ujson.Str("pages")))
+    )
+    error.getMessage should include("pages")
+    error.getMessage should include("cmweight")
+  }
+
+  it should "read the title forms the generator gives the core set" in {
+    docs
+      .module("query+categorymembers")
+      .flatMap(_.parameter("cmtitle"))
+      .flatMap(_.titleForm) shouldBe
+      Some(TitleForm.CategoryTitle)
+    docs.module("query").flatMap(_.parameter("titles")).flatMap(_.titleForm) shouldBe
+      Some(TitleForm.Page)
+    docs.module("query+allpages").flatMap(_.parameter("apfrom")).flatMap(_.titleForm) shouldBe
+      Some(TitleForm.Text)
+    docs.module("query").flatMap(_.parameter("pageids")).flatMap(_.titleForm) shouldBe None
+  }
+
   it should "read the user types the generator gives the core set" in {
     docs.module("query+blocks").flatMap(_.parameter("bkusers")).map(_.userTypes) shouldBe
       Some(Vector(UserType.Name, UserType.Ip, UserType.Temp, UserType.Cidr))

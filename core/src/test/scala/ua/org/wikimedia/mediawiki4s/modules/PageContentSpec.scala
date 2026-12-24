@@ -135,7 +135,10 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       "title" -> Single("Example page"),
       "contentmodel" -> Single("wikitext")
     )
-    Parse(Parse.links, ParseParams().page("A").prop(ParseParams.Prop.Text)).request.params shouldBe
+    Parse(
+      Parse.links,
+      ParseParams().page(PageTitle("A")).prop(ParseParams.Prop.Text)
+    ).request.params shouldBe
       Vector("prop" -> Multi(Seq("links")), "page" -> Single("A"))
   }
 
@@ -196,7 +199,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     val r = run(
       ExpandTemplates(
         everyExpandField,
-        ExpandTemplatesParams("{{PAGENAME}} {{#expr:1+1}}").title("Example page")
+        ExpandTemplatesParams("{{PAGENAME}} {{#expr:1+1}}").title(PageTitle("Example page"))
       ),
       "action" -> "expandtemplates",
       "prop" -> "ttl|volatile|wikitext",

@@ -68,4 +68,4 @@ object AllDeletedRevisions:
       title: TitleText,
       fields: Fields[N, V]
   ): ListModule[DeletedPage[RowOf[N, V]]] =
-    apply(fields, AllDeletedRevisionsParams().namespace(ns).from(title.value).to(title.value))
+    apply(fields, AllDeletedRevisionsParams().namespace(ns).from(title).to(title))

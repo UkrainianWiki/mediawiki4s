@@ -1,5 +1,6 @@
 package ua.org.wikimedia.caller
 
+import ua.org.wikimedia.mediawiki4s.title.FileName
 import scala.annotation.tailrec
 import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
@@ -34,7 +35,8 @@ class HandDrivenUploadSpec extends AnyFlatSpec with Matchers:
       up("filekey" -> "k1", "comment" -> "c")(Reply.fixture("/upload", "success"))
     )
     val bytes = Array.fill[Byte](2500)(1)
-    val stashing = UploadParams().filename("Example.png").stash().filesize(bytes.length.toLong)
+    val stashing =
+      UploadParams().filename(FileName("Example.png")).stash().filesize(bytes.length.toLong)
 
     @tailrec def send(offset: Int, key: Option[String]): String =
       val params = key.fold(stashing.offset(offset.toLong))(stashing.offset(offset.toLong).filekey)
@@ -45,7 +47,7 @@ class HandDrivenUploadSpec extends AnyFlatSpec with Matchers:
         case other                                      => fail(s"not a chunk answer: $other")
 
     val key = send(0, None)
-    val publish = UploadParams().filename("Example.png").comment("c").filekey(key)
+    val publish = UploadParams().filename(FileName("Example.png")).comment("c").filekey(key)
     fx.wiki.call(Upload.publish(publish)) shouldBe a[UploadResult.Uploaded]
     // Through `wiki.call` every chunk is a paced write: one interval after the one before.
     fx.time.slept shouldBe Vector.fill(3)(10.seconds)

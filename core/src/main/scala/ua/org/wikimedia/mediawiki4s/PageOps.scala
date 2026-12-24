@@ -73,7 +73,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     */
   def texts(titles: Seq[PageTitle]): Pager[F, PageResult[PageText, Nothing]] =
     val fields = Revisions.ids ++ Revisions.timestamp ++ Revisions.content
-    mapped(wiki.query.titles(titles.map(_.value)).prop(Revisions(fields)).pages) {
+    mapped(wiki.query.titles(titles).prop(Revisions(fields)).pages) {
       _.map {
         case Found(id, ns, title, props, raw) =>
           val rev = props.revisions.headOption.getOrElse(malformed(title, "it has no revision"))
@@ -94,7 +94,9 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
   def exists(titles: Seq[PageTitle]): F[Map[PageTitle, Boolean]] =
     val inputs = titles.distinct
     val sent =
-      inputs.map(input => input -> Normalizer.normalize(input.value, Normalizer.Form.NFC)).toMap
+      inputs
+        .map(input => input -> PageTitle(Normalizer.normalize(input.value, Normalizer.Form.NFC)))
+        .toMap
     val start = inputs.map(_ -> false).toMap
     wiki.query.titles(inputs.map(sent)).batches.foldLeft(start) { (answers, batch) =>
       val existing = batch.pages.collect {
@@ -102,7 +104,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
         case Known(_, title, _, _)    => title
       }.toSet
       inputs.foldLeft(answers) { (acc, input) =>
-        if existing(batch.titles.resolve(PageTitle(sent(input)))) then acc.updated(input, true)
+        if existing(batch.titles.resolve(sent(input))) then acc.updated(input, true)
         else acc
       }
     }
@@ -141,7 +143,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
       monad.flatMap(this.text(title)) {
         case Some(page) => wiki.callWith(Edit(guarded(title, page, text, summary)), pacing)
         case None       =>
-          val created = EditParams().title(title.value).text(text).summary(summary).createonly()
+          val created = EditParams().title(title).text(text).summary(summary).createonly()
           wiki.callWith(Edit(created), pacing)
       }
     }
@@ -196,7 +198,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     wiki.call(
       Edit(
         EditParams()
-          .title(title.value)
+          .title(title)
           .section("new")
           .sectiontitle(heading)
           .text(text)
@@ -252,7 +254,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
       options: UploadOptions
   )(using form: FileForm[A]): F[UploadResult] =
     val fileName = form.name(file).value
-    val base = UploadParams().filename(fileName).ignorewarnings(options.ignoreWarnings)
+    val base = UploadParams().filename(file).ignorewarnings(options.ignoreWarnings)
     val commented = if comment.isEmpty then base else base.comment(comment)
     val described = if text.isEmpty then commented else commented.text(text)
     if bytes.length <= options.chunkSize then
@@ -299,7 +301,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     */
   private def guarded(title: PageTitle, page: PageText, text: String, summary: String): EditParams =
     EditParams()
-      .title(title.value)
+      .title(title)
       .text(text)
       .summary(summary)
       .baserevid(page.revId)

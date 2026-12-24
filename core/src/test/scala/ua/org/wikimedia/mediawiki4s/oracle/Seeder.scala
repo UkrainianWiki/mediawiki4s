@@ -309,7 +309,7 @@ final class Seeder(
     val first = save(editor, title, "The revision whose parts are hidden.")
     val current = save(editor, title, "The current revision.")
     val params = RevisionDeleteParams(Type.Revision, Seq(first.toString))
-      .target(title)
+      .target(PageTitle(title))
       .hide(hide*)
       .suppress(suppress)
       .reason(Reason)
@@ -328,7 +328,7 @@ final class Seeder(
     */
   private def deleted(title: String, revisions: Vector[Long]): Long =
     val params = RecentChangesParams()
-      .title(title)
+      .title(PageTitle(title))
       .`type`(RecentChangesParams.Type.Edit, RecentChangesParams.Type.New)
     def unwritten(): Vector[Long] =
       val written =
@@ -375,7 +375,7 @@ final class Seeder(
     val current = save(editor, title, "The current revision.")
     if hide.nonEmpty then
       val params = RevisionDeleteParams(Type.Revision, Seq(first.toString))
-        .target(title)
+        .target(PageTitle(title))
         .hide(hide*)
         .suppress(suppress)
         .reason(Reason)
@@ -436,7 +436,9 @@ final class Seeder(
     val title = FilePrefix + fileName
     val archiveName = oldVersion(File(fileName))
     val log =
-      admin.call(Delete(DeleteParams().title(title).oldimage(archiveName).reason(Reason))) match
+      admin.call(
+        Delete(DeleteParams().title(PageTitle(title)).oldimage(archiveName).reason(Reason))
+      ) match
         case DeleteResult.Deleted(_, logId) => logId.value
         case other => throw IllegalStateException(s"$archiveName was not deleted: $other")
     two ++ Made.log(log, OldVersionDeleted)
@@ -457,7 +459,7 @@ final class Seeder(
     val title = FilePrefix + fileName
     val timestamp = oldVersion(File(fileName)).takeWhile(_ != ArchiveNameSeparator)
     val params = RevisionDeleteParams(Type.Oldimage, Seq(timestamp))
-      .target(title)
+      .target(PageTitle(title))
       .hide(Hide.Content, Hide.User, Hide.Comment)
       .suppress(suppress)
       .reason(Reason)
@@ -525,7 +527,7 @@ final class Seeder(
     * oracle reads them (an edit updates them after its answer is sent).
     */
   private def purgeLinks(titles: Vector[String]): Unit =
-    admin.call(Purge(PurgeParams().titles(titles*).forcelinkupdate())) match
+    admin.call(Purge(PurgeParams().titles(titles.map(PageTitle(_))*).forcelinkupdate())) match
       case PurgeResult.Purged(_) => ()
       case other                 => throw IllegalStateException(s"not purged: $other")
 
@@ -539,7 +541,7 @@ final class Seeder(
     val state = titles(title) match
       case hiding if HidingStates(hiding) => OrdinaryPage
       case other                          => other
-    val ids = admin.pager(LogEvents(LogEvents.ids, LogEventsParams().title(title))).all
+    val ids = admin.pager(LogEvents(LogEvents.ids, LogEventsParams().title(PageTitle(title)))).all
     Made(Map.empty, Map.empty, ids.map(_.logid.value -> state).toMap, Map.empty)
 
   /** The run's rows of recentchanges, as the admin sees them, each `rcid` in the state of its
@@ -637,7 +639,10 @@ final class Seeder(
   private def latestBlock(state: StateId, name: String): Made =
     val newest = admin
       .pager(
-        LogEvents(LogEvents.ids ++ LogEvents.`type`, LogEventsParams().title(s"$UserPrefix$name"))
+        LogEvents(
+          LogEvents.ids ++ LogEvents.`type`,
+          LogEventsParams().title(PageTitle(s"$UserPrefix$name"))
+        )
       )
       .take(1)
     newest match

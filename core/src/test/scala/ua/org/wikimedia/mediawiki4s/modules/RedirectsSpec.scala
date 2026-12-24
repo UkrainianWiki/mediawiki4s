@@ -8,7 +8,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 class RedirectsSpec extends AnyFlatSpec with Matchers:
 
@@ -117,9 +117,14 @@ class RedirectsSpec extends AnyFlatSpec with Matchers:
       Step.api((asked :+ ("rdcontinue" -> "101|202") :+ ("continue" -> "||"))*)(second)
     )
     val wiki = Wiki(TestWiki.config, backend)
-    val found = wiki.query.titles(Seq("Example", "Other")).prop(Redirects()).pages.all.collect {
-      case PageResult.Found(_, _, title, props, _) => title -> props.redirects.map(_.title)
-    }
+    val found = wiki.query
+      .titles(Seq(PageTitle("Example"), PageTitle("Other")))
+      .prop(Redirects())
+      .pages
+      .all
+      .collect { case PageResult.Found(_, _, title, props, _) =>
+        title -> props.redirects.map(_.title)
+      }
     found shouldBe Vector("Example" -> Vector("A", "B"), "Other" -> Vector.empty)
     backend.assertExhausted()
   }

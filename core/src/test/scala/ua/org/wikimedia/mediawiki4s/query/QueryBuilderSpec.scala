@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.query
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.compiletime.testing.typeCheckErrors
@@ -20,7 +21,7 @@ class QueryBuilderSpec extends AnyFlatSpec with Matchers:
 
   "requests" should "name props in call order and carry their parameters" in {
     wiki.query
-      .titles(Seq("A", "B"))
+      .titles(Seq(PageTitle("A"), PageTitle("B")))
       .prop(counter("alpha"))
       .prop(counter("beta"))
       .redirects()
@@ -37,7 +38,7 @@ class QueryBuilderSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "split titles, page ids and revision ids by the limit" in {
-    sizes(wiki.query.titles((1 to 120).map(i => s"T$i")).requests(50), "titles") shouldBe
+    sizes(wiki.query.titles((1 to 120).map(i => PageTitle(s"T$i"))).requests(50), "titles") shouldBe
       Vector(50, 50, 20)
     wiki.query
       .pageIds((1L to 51L).map(PageId(_)))
@@ -65,13 +66,20 @@ class QueryBuilderSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send a repeated value once" in {
-    wiki.query.titles(Seq("A", "B", "A")).requests(50).head.params shouldBe
+    wiki.query
+      .titles(Seq(PageTitle("A"), PageTitle("B"), PageTitle("A")))
+      .requests(50)
+      .head
+      .params shouldBe
       Vector("titles" -> Multi(Seq("A", "B")))
   }
 
   it should "take the smallest page limit of the modules" in {
     sizes(
-      wiki.query.titles((1 to 45).map(_.toString)).prop(counter("alpha", Some(20))).requests(500),
+      wiki.query
+        .titles((1 to 45).map(i => PageTitle(i.toString)))
+        .prop(counter("alpha", Some(20)))
+        .requests(500),
       "titles"
     ) shouldBe Vector(20, 20, 5)
   }
@@ -82,7 +90,7 @@ class QueryBuilderSpec extends AnyFlatSpec with Matchers:
 
   it should "keep only the last page set" in {
     wiki.query
-      .titles(Seq("A"))
+      .titles(Seq(PageTitle("A")))
       .pageIds(Seq(PageId(1)))
       .requests(50)
       .head
@@ -93,7 +101,7 @@ class QueryBuilderSpec extends AnyFlatSpec with Matchers:
 
   it should "fail without a page set and send nothing for an empty one" in {
     an[IllegalArgumentException] should be thrownBy wiki.query.requests(50)
-    wiki.query.titles(Nil).requests(50) shouldBe empty
+    wiki.query.titles(Seq.empty[PageTitle]).requests(50) shouldBe empty
   }
 
   "prop" should "append the module's name and result to the row type" in {

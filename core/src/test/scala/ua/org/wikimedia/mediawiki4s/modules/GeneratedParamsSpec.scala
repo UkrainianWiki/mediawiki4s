@@ -15,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.id.{
   RevisionId
 }
 import ua.org.wikimedia.mediawiki4s.modules.generated.{ModuleRegistry, ModuleRegistryExamples}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** Every generated class of the core set, checked against the snapshot it was generated from: the
   * cases every set shares (`GeneratedSetBehaviours`), and those that name a core module or its
@@ -58,7 +58,10 @@ class GeneratedParamsSpec
     generated.BlocksParams().ids(BlockId(1), BlockId(2)).toParams shouldBe
       Vector("bkids" -> ParamValue.Multi(Vector("1", "2")))
     generated.UnblockParams().id(BlockId(3)).toParams shouldBe Vector("id" -> Single("3"))
-    generated.UndeleteParams("Example").fileids(FileArchiveId(4)).toParams should contain(
+    generated
+      .UndeleteParams(PageTitle("Example"))
+      .fileids(FileArchiveId(4))
+      .toParams should contain(
       "fileids" -> ParamValue.Multi(Vector("4"))
     )
     typeCheckErrors("generated.TagParams().rcid(AbuseLogId(1))") should not be empty

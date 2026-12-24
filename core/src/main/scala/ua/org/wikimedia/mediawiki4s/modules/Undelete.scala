@@ -35,7 +35,7 @@ object Undelete:
 
   /** Restores every deleted revision of `title`: `UndeleteParams(title).reason(reason)`. */
   def apply(title: PageTitle, reason: String): ApiCall[UndeleteResult] =
-    apply(UndeleteParams(title.value).reason(reason))
+    apply(UndeleteParams(title).reason(reason))
 
   private def read(undelete: ujson.Obj): UndeleteResult =
     UndeleteResult.Restored(

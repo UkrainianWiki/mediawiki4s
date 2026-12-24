@@ -24,7 +24,7 @@ export generated.PurgeParams
   * One answer is read: the `continue` of a generator whose pages do not fit in one request is not
   * followed (send the request again with `wiki.request`, or purge by `titles`).
   * {{{
-  * wiki.call(Purge.titles(Seq("Example page", "Another page")))
+  * wiki.call(Purge.titles(Seq(PageTitle("Example page"), PageTitle("Another page"))))
   * }}}
   */
 object Purge:
@@ -44,7 +44,7 @@ object Purge:
 
   /** Purges the pages `titles`: `PurgeParams().titles(titles*)`. */
   def titles(titles: Seq[PageTitle]): ApiCall[PurgeResult] =
-    apply(PurgeParams().titles(titles.map(_.value)*))
+    apply(PurgeParams().titles(titles*))
 
   /** One page as `ApiPurge::execute` reports it: an invalid title with its reason, a special page,
     * a missing id, revision or title, an interwiki title, or an existing page.

@@ -196,7 +196,9 @@ class FieldsSpec extends AnyFlatSpec with Matchers:
     def both[N <: Tuple, V <: Tuple, S <: Tuple](q: QueryBuilder[Identity, N, V, S])(using
         Fields.Distinct[N, "info" *: EmptyTuple]
     ) = q.prop(Info())
-    typeCheckErrors("""both(wiki.query.titles(Seq("A")))""") shouldBe empty
+    typeCheckErrors(
+      """both(wiki.query.titles(Seq(ua.org.wikimedia.mediawiki4s.title.PageTitle("A"))))"""
+    ) shouldBe empty
     typeCheckErrors("""both(wiki.query.prop(CategoryInfo()))""") shouldBe empty
     typeCheckErrors("""both(wiki.query.prop(CategoryInfo()).prop(Info()))""")
       .map(_.message) shouldBe List("selected twice: info. A field or prop may be selected once.")

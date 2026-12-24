@@ -30,7 +30,7 @@ export generated.ImageInfoParams
   * A row holds exactly the fields that were selected, combined with `++`:
   * {{{
   * val file = ImageInfo.url ++ ImageInfo.user ++ ImageInfo.timestamp
-  * wiki.query.titles(Seq("File:Example.jpg")).prop(ImageInfo(file)).pages
+  * wiki.query.titles(Seq(File("Example.jpg"))).prop(ImageInfo(file)).pages
   * }}}
   * A page's row is `(imageinfo: Vector[row])`, the latest version first, empty for a page without
   * `imageinfo`. It holds at most `iilimit` versions (the latest only when no limit is set),

@@ -43,7 +43,7 @@ object Delete:
 
   /** Deletes the page `title`: `DeleteParams().title(title).reason(reason)`. */
   def apply(title: PageTitle, reason: String): ApiCall[DeleteResult] =
-    apply(DeleteParams().title(title.value).reason(reason))
+    apply(DeleteParams().title(title).reason(reason))
 
   private def read(delete: ujson.Obj): DeleteResult =
     val title = requiredKey[PageTitle](delete, "delete", "title")

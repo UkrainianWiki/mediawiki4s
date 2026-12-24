@@ -35,7 +35,7 @@ export generated.ParseParams
   * `nosuchsection`, `permissiondenied` (a revision whose text is hidden from this reader, asked by
   * `oldid`), `missingcontent-revid` and `missingcontent-pageid` (the content cannot be loaded).
   * {{{
-  * wiki.call(Parse.page("Example page", Parse.text ++ Parse.links)).text
+  * wiki.call(Parse.page(PageTitle("Example page"), Parse.text ++ Parse.links)).text
   * }}}
   */
 object Parse:
@@ -110,7 +110,7 @@ object Parse:
     * `apply` to follow it).
     */
   def page[N <: Tuple, V <: Tuple](title: PageTitle, fields: Fields[N, V]): ApiCall[RowOf[N, V]] =
-    apply(fields, ParseParams().page(title.value))
+    apply(fields, ParseParams().page(title))
 
   /** The wikitext `text` parsed as it would render at `title`, as wikitext whatever the title's
     * content model.
@@ -122,7 +122,7 @@ object Parse:
   ): ApiCall[RowOf[N, V]] =
     apply(
       fields,
-      ParseParams().text(text).title(title.value).contentmodel(ParseParams.Contentmodel.Wikitext)
+      ParseParams().text(text).title(title).contentmodel(ParseParams.Contentmodel.Wikitext)
     )
 
   /** `params` must name what to parse (`page`, `pageid`, `oldid`, or `text` with a `title`). */

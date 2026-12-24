@@ -56,7 +56,7 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
   def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
     if titles.isEmpty then Map.empty
     else
-      val batches = wiki.query.titles(titles.map(_.value)).redirects().prop(Info()).batches.all
+      val batches = wiki.query.titles(titles).redirects().prop(Info()).batches.all
       val resolved = batches.flatMap { batch =>
         resolvedIn(
           batch.titles,
@@ -140,7 +140,7 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
   private def pagesAt(titles: Vector[PageTitle]): Vector[Now] =
     if titles.isEmpty then Vector.empty
     else
-      wiki.query.titles(titles.map(_.value)).prop(Info()).pages.all.collect {
+      wiki.query.titles(titles).prop(Info()).pages.all.collect {
         case PageResult.Found(id, _, title, props, _) => Now(id, title, props.info.redirect)
       }
 
