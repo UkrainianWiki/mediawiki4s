@@ -69,13 +69,45 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
     CardFiles.nameProblem("A & B; C&D, ;&") shouldBe None
   }
 
+  it should "refuse an entity of MediaWiki's class, a character beyond ASCII among its letters" in {
+    problem("a&€;b") should include("'&€;'")
+    problem("a&café;b") should include("'&café;'")
+  }
+
+  it should "refuse a Unicode space the wiki reads as a space, naming it" in {
+    val spaces =
+      Vector(0x00a0, 0x1680, 0x2000, 0x2005, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000)
+    for space <- spaces do
+      val shown = f"U+$space%04X"
+      withClue(s"$shown: ") {
+        problem(s"a${Character.toString(space)}b") should
+          (include(s"the space $shown") and include("reads it as a space"))
+      }
+  }
+
+  it should "refuse a bidi mark the wiki drops, naming it" in {
+    for mark <- Vector(0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e) do
+      val shown = f"U+$mark%04X"
+      withClue(s"$shown: ") {
+        problem(s"a${Character.toString(mark)}b") should
+          (include(s"the bidi mark $shown") and include("drops it"))
+      }
+  }
+
+  it should "refuse a lower-case first letter, which Commons makes a capital" in {
+    problem("example cards") should include("capital")
+    problem("її") should include("capital")
+    CardFiles.nameProblem("Example cards") shouldBe None
+    CardFiles.nameProblem("2026 cards") shouldBe None
+  }
+
   it should "refuse three tildes, naming them" in {
     problem("a~~~b") should include("'~~~'")
-    CardFiles.nameProblem("a~~b") shouldBe None
+    CardFiles.nameProblem("A~~b") shouldBe None
   }
 
   it should "refuse spaces or underscores the wiki would fold or trim" in {
-    for prefix <- Vector("a  b", "a__b", "a _b", "a_ b") do
+    for prefix <- Vector("A  b", "A__b", "A _b", "A_ b") do
       withClue(s"'$prefix': ") {
         problem(prefix) should include("two or more spaces or underscores")
       }
@@ -83,12 +115,12 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
       withClue(s"'$prefix': ") {
         problem(prefix) should include("start with a space or an underscore")
       }
-    for prefix <- Vector("a ", "a_") do
+    for prefix <- Vector("A ", "A_") do
       withClue(s"'$prefix': ") {
         problem(prefix) should include("end with a space or an underscore")
       }
     problem("") should include("empty")
-    CardFiles.nameProblem("a b_c d") shouldBe None
+    CardFiles.nameProblem("A b_c d") shouldBe None
   }
 
   it should "refuse a prefix whose longest file name is over 240 bytes, naming the length" in {
@@ -101,7 +133,7 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
     )
     val room = 240 - longest.getBytes(UTF_8).length
     // Two bytes a letter: the limit counts bytes, not characters.
-    val fits = "я" * (room / 2) + "a" * (room % 2)
+    val fits = "Я" * (room / 2) + "a" * (room % 2)
     CardFiles.nameProblem(fits) shouldBe None
     CardFiles.nameProblem(fits + "a").fold("")(identity) should (include("241") and include("240"))
   }
@@ -184,4 +216,9 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
     templated shouldBe named
     CardFiles.description(description.copy(licence = " {{Cc-zero}} \n")) shouldBe named
     named should include("\n{{Cc-zero}}\n")
+  }
+
+  "licenceTemplate" should "be the licence's name, without the braces of a template" in {
+    CardFiles.licenceTemplate("Cc-zero") shouldBe "Cc-zero"
+    CardFiles.licenceTemplate(" {{Cc-zero}} \n") shouldBe "Cc-zero"
   }

@@ -167,6 +167,8 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
       "Cards folder",
       "List page",
       "Publish cards",
-      "Card file prefix"
+      "Card file prefix",
+      "Card licence",
+      "Card category"
     )
   }

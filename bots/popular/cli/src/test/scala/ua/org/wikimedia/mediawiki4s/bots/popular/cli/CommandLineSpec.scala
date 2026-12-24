@@ -235,6 +235,18 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "take the canonical prefix off a category" in {
+    published(
+      "--cards",
+      "d",
+      "--publish-cards",
+      "--card-category",
+      "Category:A",
+      "--card-category",
+      "category: B"
+    ).map(_.flatMap(_.cards).map(_.categories)) shouldBe Right(Some(Vector("A", "B")))
+  }
+
   it should "read every option of a publication" in {
     published(
       "--cards",
@@ -294,6 +306,13 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       "--card-prefix",
       "a/b"
     ) should include("--card-prefix: a file name cannot have the character '/'")
+    val cards = Vector("--year", "2025", "--cards", "d", "--publish-cards")
+    refused(cards ++ Vector("--card-licence", " ")*) should
+      include("--card-licence is a licence template's name, not a blank")
+    refused(cards ++ Vector("--card-category", "Category:")*) should
+      include("--card-category is a category's name, not a blank")
+    refused(cards ++ Vector("--card-category", "a|b")*) should
+      include("--card-category: a category's name cannot have the character '|'")
   }
 
   it should "ask for the wiki" in {
@@ -327,8 +346,8 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     refused("--from", "soon", "--to", "2026-02-01") should include("--from is a date")
   }
 
-  /** What the bot printed for a line without arguments before the `ui` command existed: the count's
-    * errors and its usage, word for word.
+  /** What the bot prints for a line without arguments: the count's errors and its usage, word for
+    * word.
     */
   private val bareLine: String =
     """Missing expected flag --wiki!
@@ -390,26 +409,26 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       |    --card-licence <template>
       |        the licence template on Commons (Cc-by-sa-4.0)
       |    --card-category <name>
-      |        a category on Commons for the cards (repeatable)
+      |        a category on Commons for the cards, named without Category: (repeatable)
       |    --replace-cards
       |        upload over files that are there already
       |    --confirm
       |        publish: without it, only show what would be published""".stripMargin
 
-  "a count's line" should "be refused, without arguments, with the text it had before ui" in {
+  "a count's line" should "be refused, without arguments, with the count's errors and its usage" in {
     CommandLine.parse(Vector.empty, today, cache) shouldBe
       Left(CommandLine.Stop(bareLine, helpWanted = false))
     CommandLine.parse(Vector("--top", "5"), today, cache) shouldBe
       Left(CommandLine.Stop(bareLine, helpWanted = false))
   }
 
-  /** The text the bot printed before the `ui` command for a line whose one error is `error`: the
-    * error, then the count's usage and options word for word.
+  /** The text the bot prints for a count's line whose one error is `error`: the error, then the
+    * count's usage and options word for word.
     */
   private def before(error: String): String =
     s"$error\n\n" + bareLine.substring(bareLine.indexOf("Usage:"))
 
-  it should "keep its errors beside a request for help, with the text it had before ui" in {
+  it should "keep its errors beside a request for help, with the count's usage" in {
     val unexpected = before("Unexpected option: --bogus")
     CommandLine.parse(Vector("--bogus", "-h"), today, cache) shouldBe
       Left(CommandLine.Stop(unexpected, helpWanted = true))

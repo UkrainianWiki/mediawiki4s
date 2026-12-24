@@ -53,6 +53,8 @@ object CommandLine:
     case Field.PublishList  => "--publish-list"
     case Field.PublishCards => "--publish-cards"
     case Field.CardPrefix   => "--card-prefix"
+    case Field.CardLicence  => "--card-licence"
+    case Field.CardCategory => "--card-category"
 
   /** The options when they break no rule, else every refusal with the command line's names. */
   private def checked(options: Options, today: LocalDate): ValidatedNel[String, Options] =
@@ -191,7 +193,7 @@ object CommandLine:
       Opts
         .options[String](
           "card-category",
-          "a category on Commons for the cards (repeatable)",
+          "a category on Commons for the cards, named without Category: (repeatable)",
           metavar = "name"
         )
         .orEmpty,
@@ -199,7 +201,8 @@ object CommandLine:
     ).tupled.mapValidated {
       case (true, prefix, licence, categories, replace) =>
         val template = licence.getOrElse(CardPublish.DefaultLicence)
-        Some(CardPublish(prefix, template, categories.toVector, replace)).validNel
+        val named = categories.toVector.map(CardPublish.category)
+        Some(CardPublish(prefix, template, named, replace)).validNel
       case (false, None, None, Nil, false) => None.validNel
       case _                               =>
         ("--card-prefix, --card-licence, --card-category and --replace-cards need " +

@@ -59,6 +59,8 @@ object RunForm:
     case Field.PublishList  => "List page"
     case Field.PublishCards => "Publish cards"
     case Field.CardPrefix   => "Card file prefix"
+    case Field.CardLicence  => "Card licence"
+    case Field.CardCategory => "Card category"
 
   /** The values a new form starts with: last year, the command line's defaults, no review path. */
   def defaults(today: LocalDate): Vector[(String, String)] =
@@ -98,7 +100,7 @@ object RunForm:
       case Field.CardRows    => "card-rows"
       case Field.BarWidth    => "bar-width"
       case Field.ReviewIn | Field.ReviewOut | Field.Out | Field.Cards | Field.PublishList |
-          Field.PublishCards | Field.CardPrefix =>
+          Field.PublishCards | Field.CardPrefix | Field.CardLicence | Field.CardCategory =>
         "review"
 
   /** The first value of the field `name`, `""` when the form lacks it. */

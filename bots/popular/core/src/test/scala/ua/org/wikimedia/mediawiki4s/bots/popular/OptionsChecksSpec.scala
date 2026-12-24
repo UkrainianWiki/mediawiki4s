@@ -168,7 +168,57 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
     for forbidden <- Vector("#", "<", ">", "[", "]", "|", "{", "}") do
       withClue(s"$forbidden: ") {
         problems(publishing(Some(s"a${forbidden}b"))) shouldBe one(Field.PublishList)(
-          "PublishList is a page's title, which cannot have # < > [ ] | { }"
+          s"PublishList: a page's title cannot have the character '$forbidden'"
+        )
+      }
+  }
+
+  it should "refuse a list page that MediaWiki refuses or reads as another title" in {
+    val refusals = Vector(
+      "a%41b" -> "a page's title cannot have a percent escape, such as '%41'",
+      "a&amp;b" -> "a page's title cannot have an HTML entity, such as '&amp;'",
+      "a&\u20ac;b" -> "a page's title cannot have an HTML entity, such as '&\u20ac;'",
+      "a~~~b" -> "a page's title cannot have '~~~'",
+      "a\tb" -> "a page's title cannot have the character U+0009"
+    )
+    for (page, reason) <- refusals do
+      withClue(s"$page: ") {
+        problems(publishing(Some(page))) shouldBe one(Field.PublishList)(s"PublishList: $reason")
+      }
+  }
+
+  private def cards(licence: String, categories: String*): Options =
+    publishing(None, Some(cardPublish.copy(licence = licence, categories = categories.toVector)))
+
+  it should "take a licence by its name or as a template, and categories by their names" in {
+    problems(cards("Cc-zero", "Example cards", "Example statistics")) shouldBe Vector.empty
+    problems(cards("{{Cc-zero}}")) shouldBe Vector.empty
+  }
+
+  it should "refuse a blank licence, or one that would break the description" in {
+    for blank <- Vector("", " ", "{{}}", " {{ }} ") do
+      withClue(s"'$blank': ") {
+        problems(cards(blank)) shouldBe
+          one(Field.CardLicence)("CardLicence is a licence template's name, not a blank")
+      }
+    for forbidden <- Vector("[", "]", "{", "}", "|") do
+      withClue(s"$forbidden: ") {
+        problems(cards(s"Cc${forbidden}zero")) shouldBe one(Field.CardLicence)(
+          s"CardLicence: a template's name cannot have the character '$forbidden'"
+        )
+      }
+  }
+
+  it should "refuse a blank category, or one that would break the description" in {
+    for blank <- Vector("", " ") do
+      withClue(s"'$blank': ") {
+        problems(cards("Cc-zero", "Example", blank)) shouldBe
+          one(Field.CardCategory)("CardCategory is a category's name, not a blank")
+      }
+    for forbidden <- Vector("[", "]", "{", "}", "|") do
+      withClue(s"$forbidden: ") {
+        problems(cards("Cc-zero", s"a${forbidden}b")) shouldBe one(Field.CardCategory)(
+          s"CardCategory: a category's name cannot have the character '$forbidden'"
         )
       }
   }
@@ -199,4 +249,13 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
   it should "give every broken rule, in order" in {
     problems(valid.copy(wiki = "x", connections = 4)).map((fields, _) => fields) shouldBe
       Vector(Vector(Field.Wiki), Vector(Field.Connections))
+  }
+
+  "CardPublish.category" should "take off the canonical prefix, in any case" in {
+    CardPublish.category("Example cards") shouldBe "Example cards"
+    CardPublish.category("Category:Example cards") shouldBe "Example cards"
+    CardPublish.category(" category: Example cards ") shouldBe "Example cards"
+    CardPublish.category("CATEGORY:Example") shouldBe "Example"
+    CardPublish.category("Category:") shouldBe ""
+    CardPublish.category("Kategorie:Example") shouldBe "Kategorie:Example"
   }

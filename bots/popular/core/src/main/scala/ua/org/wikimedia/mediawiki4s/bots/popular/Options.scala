@@ -5,7 +5,7 @@ import java.nio.file.{Files, Path}
 import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{CardSvg, Cards}
-import ua.org.wikimedia.mediawiki4s.bots.popular.publish.CardFiles
+import ua.org.wikimedia.mediawiki4s.bots.popular.publish.{CardFiles, Titles}
 import ua.org.wikimedia.mediawiki4s.pageviews.{DumpFile, Dumps}
 
 /** How the list is written. */
@@ -42,7 +42,8 @@ final case class Publish(listPage: Option[String], cards: Option[CardPublish], c
   * @param licence
   *   the licence's template on Commons, by its name or as `{{name}}`
   * @param categories
-  *   the categories on Commons the files are put in
+  *   the categories on Commons the files are put in, by their names without `Category:`
+  *   ([[CardPublish.category]] takes it off a name given with it)
   * @param replace
   *   whether a file that is there already is uploaded over
   */
@@ -57,10 +58,23 @@ object CardPublish:
   /** The licence of the cards unless another is asked for. */
   val DefaultLicence: String = "Cc-by-sa-4.0"
 
+  /** The namespace's canonical English name, which a category may be given with. */
+  private val CategoryPrefix = "category:"
+
+  /** A category's `name` as given, without white space at either end and without the canonical
+    * `Category:` (in any case) it may start with; a localised prefix is left as it is.
+    */
+  def category(name: String): String =
+    val trimmed = name.trim
+    if trimmed.regionMatches(true, 0, CategoryPrefix, 0, CategoryPrefix.length) then
+      trimmed.drop(CategoryPrefix.length).trim
+    else trimmed
+
 /** A setting a rule is about; each front end names it its own way. */
 enum Field:
   case Wiki, From, To, Top, MinViews, Spare, FlagBelow, FlagAbove, Connections, CardRows,
-    BarWidth, ReviewIn, ReviewOut, Out, Cards, PublishList, PublishCards, CardPrefix
+    BarWidth, ReviewIn, ReviewOut, Out, Cards, PublishList, PublishCards, CardPrefix, CardLicence,
+    CardCategory
 
 /** A rule a value of [[Options]] breaks.
   *
@@ -125,8 +139,9 @@ object Options:
   val DefaultSpare: Int = 50
   private val WikiName = "[a-z][a-z-]*\\.wik[a-z]+".r
 
-  /** What a page's title cannot have. */
-  private val NotInTitle = "#<>[]|{}"
+  private val PageTitle = "a page's title"
+  private val TemplateName = "a template's name"
+  private val CategoryName = "a category's name"
 
   /** The rules `options` breaks, in the order below; none when it may run. `today` is the current
     * day in UTC.
@@ -144,6 +159,9 @@ object Options:
     val above = options.flag.above
     val most = Dumps.SiteConnections
     val listPage = options.publish.flatMap(_.listPage)
+    val cardPublish = options.publish.flatMap(_.cards)
+    val licence = cardPublish.map(cards => CardFiles.licenceTemplate(cards.licence))
+    val categories = cardPublish.fold(Vector.empty[String])(_.categories)
     Vector(
       rule(!WikiName.matches(options.wiki), Field.Wiki)(name =>
         s"${name(Field.Wiki)} is a language code and a project, {language}.{project}"
@@ -198,12 +216,27 @@ object Options:
       rule(listPage.exists(_.isBlank), Field.PublishList)(name =>
         s"${name(Field.PublishList)} is a page's title, not a blank"
       ),
-      rule(listPage.exists(_.exists(NotInTitle.contains(_))), Field.PublishList)(name =>
-        s"${name(Field.PublishList)} is a page's title, which cannot have " +
-          NotInTitle.mkString(" ")
+      titleProblem(listPage.toVector, PageTitle, Field.PublishList),
+      cardPrefixProblem(options),
+      rule(licence.exists(_.isBlank), Field.CardLicence)(name =>
+        s"${name(Field.CardLicence)} is a licence template's name, not a blank"
       ),
-      cardPrefixProblem(options)
+      titleProblem(licence.toVector, TemplateName, Field.CardLicence),
+      rule(categories.exists(_.isBlank), Field.CardCategory)(name =>
+        s"${name(Field.CardCategory)} is a category's name, not a blank"
+      ),
+      titleProblem(categories, CategoryName, Field.CardCategory)
     ).flatten
+
+  /** Why the first of `titles` that cannot be `what` cannot, named by `field`; a blank one is the
+    * blank rule's.
+    */
+  private def titleProblem(titles: Vector[String], what: String, field: Field): Option[Problem] =
+    titles
+      .filterNot(_.isBlank)
+      .flatMap(Titles.problem(_, what))
+      .headOption
+      .map(reason => Problem(Vector(field), name => s"${name(field)}: $reason"))
 
   /** Why the cards' files cannot be named: by the prefix given, or else by the default one of the
     * wiki and period, which is read only for a wiki's name that is one.

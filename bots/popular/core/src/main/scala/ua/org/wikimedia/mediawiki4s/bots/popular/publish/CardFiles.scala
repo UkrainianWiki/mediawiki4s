@@ -48,13 +48,24 @@ object CardFiles:
   /** The most bytes of a file's name, in UTF-8, that MediaWiki takes. */
   private val MaxNameBytes = 240
 
-  /** What a title cannot hold, and what a file name cannot (`/`, `:` and `\`). */
-  private val Forbidden = "#<>[]|{}/:\\"
+  /** What a file name cannot hold beyond what a title cannot ([[Titles]]). */
+  private val FileOnly = "/:\\"
 
-  /** What MediaWiki refuses in a title, or reads as another character. */
-  private val PercentEscape = "%[0-9A-Fa-f]{2}".r
-  private val HtmlEntity = "&(?:[\\p{L}\\p{N}]+|#[0-9]+|#[xX][0-9A-Fa-f]+);".r
-  private val Signature = "~~~"
+  private val FileName = "a file name"
+
+  /** The spaces MediaWiki reads as a space (`MediaWikiTitleCodec`'s white space). */
+  private val UnicodeSpaces: Vector[Range] = Vector(
+    0x00a0 to 0x00a0,
+    0x1680 to 0x1680,
+    0x2000 to 0x200a,
+    0x2028 to 0x2029,
+    0x202f to 0x202f,
+    0x205f to 0x205f,
+    0x3000 to 0x3000
+  )
+
+  /** The bidi marks MediaWiki drops from a title. */
+  private val BidiMarks: Vector[Range] = Vector(0x200e to 0x200f, 0x202a to 0x202e)
 
   /** MediaWiki reads an underscore as a space, folds a run of them and trims the ends. */
   private val SpaceRun = "[ _]{2}".r
@@ -93,39 +104,36 @@ object CardFiles:
       else s"${from.toString}\u2013${to.toString}"
     s"$prefix ${look.name} ${shape.fileName} $period.svg"
 
-  /** Why files cannot be named with this prefix: what a name cannot have (a character, a percent
-    * escape, an HTML entity or `~~~`), what the wiki would change (a run of spaces or underscores,
-    * or one at either end, an empty prefix among them), or a longest name (of any card and period)
-    * over 240 bytes; `None` when they can.
+  /** Why files cannot be named with this prefix: what a title cannot have ([[Titles.problem]]) or a
+    * file name (`/`, `:` and `\`), what the wiki would change (a Unicode space, which it reads as a
+    * space; a bidi mark, which it drops; a run of spaces or underscores, or one at either end, an
+    * empty prefix among them; a lower-case first letter, which Commons makes a capital), or a
+    * longest name (of any card and period) over 240 bytes; `None` when they can.
     */
   def nameProblem(prefix: String): Option[String] =
-    // The entity first: `&#123;` would else be refused for its `#` alone.
-    entity(prefix)
-      .orElse(forbidden(prefix))
-      .orElse(sequence(prefix))
+    Titles
+      .problem(prefix, FileName, FileOnly)
+      .orElse(changed(prefix))
       .orElse(spacing(prefix))
+      .orElse(capital(prefix))
       .orElse(tooLong(prefix))
 
-  private def entity(prefix: String): Option[String] =
-    HtmlEntity
-      .findFirstIn(prefix)
-      .map(found => s"a file name cannot have an HTML entity, such as '$found'")
-
-  private def forbidden(prefix: String): Option[String] =
-    prefix
-      .find(c => Forbidden.indexOf(c.toInt) >= 0 || c.isControl)
-      .map { c =>
-        val shown = if c.isControl then f"U+${c.toInt}%04X" else s"'${c.toString}'"
-        s"a file name cannot have the character $shown"
-      }
-
-  private def sequence(prefix: String): Option[String] =
-    PercentEscape
-      .findFirstIn(prefix)
-      .map(found => s"a file name cannot have a percent escape, such as '$found'")
+  private def changed(prefix: String): Option[String] =
+    def within(ranges: Vector[Range])(codePoint: Int) = ranges.exists(_.contains(codePoint))
+    val codePoints = prefix.codePoints.toArray.toVector
+    codePoints
+      .find(within(UnicodeSpaces))
+      .map(space => f"$FileName cannot have the space U+$space%04X: the wiki reads it as a space")
       .orElse(
-        Option.when(prefix.contains(Signature))(s"a file name cannot have '$Signature'")
+        codePoints
+          .find(within(BidiMarks))
+          .map(mark => f"$FileName cannot have the bidi mark U+$mark%04X: the wiki drops it")
       )
+
+  private def capital(prefix: String): Option[String] =
+    Option.when(Character.isLowerCase(prefix.codePointAt(0)))(
+      "Commons makes a file name's first letter a capital: give the prefix with one"
+    )
 
   private def spacing(prefix: String): Option[String] =
     def spaceAt(index: Int): Boolean =
@@ -160,6 +168,12 @@ object CardFiles:
       .get(PrefixKey)
       .fold(CardText.forWiki(wiki, from, to).title)(_.replace("{wiki}", wiki))
 
+  /** The licence's template by its name: `licence` without white space at either end and without
+    * the braces of a template it is given as.
+    */
+  def licenceTemplate(licence: String): String =
+    licence.trim.stripPrefix("{{").stripSuffix("}}").trim
+
   /** The link from Commons to a page of the counted wiki; `None` for a wiki that is not one of
     * [[InterwikiPrefixes]]' projects, where no link is better than a wrong one.
     */
@@ -183,7 +197,7 @@ object CardFiles:
     val own = Labels.texts(in.wiki).get(DescriptionKey).filter(_ => language != English)
     val descriptions = said(English, EnglishDescription) + own.fold("")(said(language, _))
     val source = (Project +: in.listPage.flatMap(interwiki(in.wiki, _)).toVector).mkString(", ")
-    val licence = in.licence.trim.stripPrefix("{{").stripSuffix("}}")
+    val licence = licenceTemplate(in.licence)
     val derived = Option.when(in.logos.nonEmpty)(in.logos.mkString("{{Derived from|", "|", "}}"))
     val information = Vector(
       "=={{int:filedesc}}==",
