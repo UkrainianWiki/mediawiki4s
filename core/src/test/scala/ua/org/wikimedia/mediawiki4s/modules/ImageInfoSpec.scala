@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.query.{Fields, PropModule, QueryTestKit, Row
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.record.Contributor
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, TitleText}
 import upickle.default.read
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
@@ -148,7 +148,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     val row = ImageInfo.recordFields.decode(
       ujson.read("""{"user":"ImportedName","userid":0}""").obj
     )
-    ImageInfo.toRecord(Title(Namespace.File, "Example.png"), row).contributor shouldBe
+    ImageInfo.toRecord(Title(Namespace.File, TitleText("Example.png")), row).contributor shouldBe
       Some(Contributor.Unregistered("ImportedName"))
   }
 

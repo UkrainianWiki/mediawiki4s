@@ -448,7 +448,7 @@ object WikiSiteReader:
 
   /** A prefixed title without its namespace's prefix. */
   private[oversight] def unprefixed(ns: Namespace, title: String): String =
-    Title.fromPrefixed(ns, title).text
+    Title.fromPrefixed(ns, title).text.value
 
   /** Every string in a log entry's parameters, depth first. */
   private[oversight] def strings(value: ujson.Value): Vector[String] =

@@ -179,7 +179,7 @@ final class Collector(
 
   private def read(source: Source, withAuthors: Boolean): Row =
     def wiki = wikis(source.wiki)
-    def page(ref: PageRef) = Title.fromPrefixed(ref.ns, ref.title).text
+    def page(ref: PageRef) = Title.fromPrefixed(ref.ns, ref.title).text.value
     def listings(pages: Vector[PageRef], listed: Listed) =
       pages.filter(ref => Articles(ref.ns)).map(ref => Listing(source.wiki, page(ref), listed))
     def outside(pages: Vector[PageRef], expected: Set[Namespace]) =
@@ -301,7 +301,7 @@ private object Collector:
     * one from a list of files are in one form.
     */
   private def bareKey(wiki: String, title: String): FileKey =
-    FileKey(wiki, Title.fromPrefixed(Namespace.File, title).text)
+    FileKey(wiki, Title.fromPrefixed(Namespace.File, title).text.value)
 
   /** How many pages of files the rows list that are the page of no file they give. */
   private def withoutFile(rows: Vector[Row]): Int =

@@ -57,7 +57,7 @@ private[oversight] final case class AccountPages(name: UserName):
     * namespace's local name.
     */
   def contains(ns: Namespace, title: String): Boolean =
-    AccountPages.Namespaces.contains(ns) && UserName(Title.fromPrefixed(ns, title).text) == name
+    AccountPages.Namespaces.contains(ns) && UserName(Title.fromPrefixed(ns, title).text.value) == name
 
 private[oversight] object AccountPages:
   val Namespaces: Vector[Namespace] = Vector(Namespace.User, Namespace.UserTalk)

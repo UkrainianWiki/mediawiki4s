@@ -81,3 +81,32 @@ class TitlesSpec extends AnyFlatSpec with Matchers:
     upickle.default.read[TitleText](""""A_b"""") shouldBe TitleText("A b")
     upickle.default.read[CategoryName](""""A_b"""") shouldBe CategoryName("A b")
   }
+
+  "Title" should "name the user of a user page and its subpages" in {
+    import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
+    Title(Namespace.UserTalk, TitleText("192.0.2.5/Archive")).user shouldBe
+      Some(UserTarget.Ip("192.0.2.5"))
+    Title(Namespace.User, TitleText("Example_User/Sandbox")).user shouldBe
+      Some(UserTarget.Name(UserName("Example User")))
+    Title(Namespace.Main, TitleText("Example")).user shouldBe None
+  }
+
+  it should "give a page's talk page and a talk page's subject" in {
+    Title(Namespace.User, TitleText("Example")).talk shouldBe
+      Some(Title(Namespace.UserTalk, TitleText("Example")))
+    Title(Namespace.Main, TitleText("Example")).talk shouldBe
+      Some(Title(Namespace.Talk, TitleText("Example")))
+    Title(Namespace.Talk, TitleText("Example")).talk shouldBe None
+    Title(Namespace.Special, TitleText("Log")).talk shouldBe None
+    Title(Namespace.Main, TitleText("Example"), None, Some("w")).talk shouldBe None
+    Title(Namespace.UserTalk, TitleText("Example")).subject shouldBe
+      Title(Namespace.User, TitleText("Example"))
+    Title(Namespace.File, TitleText("Example.jpg"), Some("x")).subject shouldBe
+      Title(Namespace.File, TitleText("Example.jpg"))
+  }
+
+  "UserName" should "give its user page and talk page" in {
+    import ua.org.wikimedia.mediawiki4s.user.UserName
+    UserName("Example_User").page shouldBe PageTitle("User:Example User")
+    UserName("Example_User").talkPage shouldBe PageTitle("User talk:Example User")
+  }

@@ -172,7 +172,7 @@ private object LiveReads:
         .all
         .collect { case PageResult.Found(_, _, _, props, _) => props.links }
         .flatten
-        .map(link => Title.fromPrefixed(link.ns, link.title).text.takeWhile(_ != '/'))
+        .map(link => Title.fromPrefixed(link.ns, link.title).text.value.takeWhile(_ != '/'))
         .distinct
 
     def articles(titles: Vector[String], period: Period): ArticlesRead =

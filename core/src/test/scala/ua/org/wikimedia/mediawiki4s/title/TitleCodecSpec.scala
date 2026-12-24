@@ -51,24 +51,24 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
   private val codec = TitleCodec(site)
 
   private val vectors: Seq[(String, Title, String)] = Seq(
-    ("main_Page", Title(Namespace.Main, "Main Page"), "Main Page"),
-    ("  talk :  main   page ", Title(Namespace.Talk, "Main page"), "Talk:Main page"),
-    ("файл:приклад.jpg", Title(Namespace.File, "Приклад.jpg"), "Файл:Приклад.jpg"),
-    ("FILE:example.jpg", Title(Namespace.File, "Example.jpg"), "Файл:Example.jpg"),
-    ("Image:Example.jpg", Title(Namespace.File, "Example.jpg"), "Файл:Example.jpg"),
-    ("ew:about", Title(Namespace.Project, "About"), "Example Wiki:About"),
-    ("project:About", Title(Namespace.Project, "About"), "Example Wiki:About"),
-    ("Lexeme:lowercase", Title(Namespace(100), "lowercase"), "Lexeme:lowercase"),
-    ("Шаблон:Foo#Section_1", Title(Namespace.Template, "Foo", Some("Section 1")), "Шаблон:Foo"),
-    (":Категорія:Foo", Title(Namespace.Category, "Foo"), "Категорія:Foo"),
-    ("w:foo bar", Title(Namespace.Main, "foo bar", None, Some("w")), "w:foo bar"),
-    ("W:Foo", Title(Namespace.Main, "Foo", None, Some("w")), "w:Foo"),
-    ("Foo:Bar", Title(Namespace.Main, "Foo:Bar"), "Foo:Bar"),
-    ("Talk:File:X", Title(Namespace.Talk, "File:X"), "Talk:File:X"),
-    ("éclair", Title(Namespace.Main, "Éclair"), "Éclair"),
-    ("ßtest", Title(Namespace.Main, "ßtest"), "ßtest"),
-    ("Main Page", Title(Namespace.Main, "Main Page"), "Main Page"),
-    ("A" * 255, Title(Namespace.Main, "A" * 255), "A" * 255)
+    ("main_Page", Title(Namespace.Main, TitleText("Main Page")), "Main Page"),
+    ("  talk :  main   page ", Title(Namespace.Talk, TitleText("Main page")), "Talk:Main page"),
+    ("файл:приклад.jpg", Title(Namespace.File, TitleText("Приклад.jpg")), "Файл:Приклад.jpg"),
+    ("FILE:example.jpg", Title(Namespace.File, TitleText("Example.jpg")), "Файл:Example.jpg"),
+    ("Image:Example.jpg", Title(Namespace.File, TitleText("Example.jpg")), "Файл:Example.jpg"),
+    ("ew:about", Title(Namespace.Project, TitleText("About")), "Example Wiki:About"),
+    ("project:About", Title(Namespace.Project, TitleText("About")), "Example Wiki:About"),
+    ("Lexeme:lowercase", Title(Namespace(100), TitleText("lowercase")), "Lexeme:lowercase"),
+    ("Шаблон:Foo#Section_1", Title(Namespace.Template, TitleText("Foo"), Some("Section 1")), "Шаблон:Foo"),
+    (":Категорія:Foo", Title(Namespace.Category, TitleText("Foo")), "Категорія:Foo"),
+    ("w:foo bar", Title(Namespace.Main, TitleText("foo bar"), None, Some("w")), "w:foo bar"),
+    ("W:Foo", Title(Namespace.Main, TitleText("Foo"), None, Some("w")), "w:Foo"),
+    ("Foo:Bar", Title(Namespace.Main, TitleText("Foo:Bar")), "Foo:Bar"),
+    ("Talk:File:X", Title(Namespace.Talk, TitleText("File:X")), "Talk:File:X"),
+    ("éclair", Title(Namespace.Main, TitleText("Éclair")), "Éclair"),
+    ("ßtest", Title(Namespace.Main, TitleText("ßtest")), "ßtest"),
+    ("Main Page", Title(Namespace.Main, TitleText("Main Page")), "Main Page"),
+    ("A" * 255, Title(Namespace.Main, TitleText("A" * 255)), "A" * 255)
   )
 
   "parse" should "normalise each vector" in {
@@ -104,33 +104,33 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
     chars should have size 20
     for ch <- chars do
       withClue(f"U+${ch.toInt}%04X: ") {
-        codec.parse(s"Main${ch}Page") shouldBe Right(Title(Namespace.Main, "Main Page"))
+        codec.parse(s"Main${ch}Page") shouldBe Right(Title(Namespace.Main, TitleText("Main Page")))
       }
   }
 
   it should "ignore case and underscores in a namespace name" in {
-    codec.parse("example_wiki:About") shouldBe Right(Title(Namespace.Project, "About"))
-    codec.parse("EXAMPLE WIKI : about") shouldBe Right(Title(Namespace.Project, "About"))
+    codec.parse("example_wiki:About") shouldBe Right(Title(Namespace.Project, TitleText("About")))
+    codec.parse("EXAMPLE WIKI : about") shouldBe Right(Title(Namespace.Project, TitleText("About")))
   }
 
   it should "keep an interwiki title with an empty text, and only examine the first prefix" in {
-    codec.parse("w:") shouldBe Right(Title(Namespace.Main, "", None, Some("w")))
+    codec.parse("w:") shouldBe Right(Title(Namespace.Main, TitleText(""), None, Some("w")))
     codec.normalize("w:") shouldBe Right("w:")
-    codec.parse("w:Talk:foo") shouldBe Right(Title(Namespace.Main, "Talk:foo", None, Some("w")))
-    codec.parse("Foo:w:bar") shouldBe Right(Title(Namespace.Main, "Foo:w:bar"))
-    codec.parse("Talk:w:bar") shouldBe Right(Title(Namespace.Talk, "W:bar"))
+    codec.parse("w:Talk:foo") shouldBe Right(Title(Namespace.Main, TitleText("Talk:foo"), None, Some("w")))
+    codec.parse("Foo:w:bar") shouldBe Right(Title(Namespace.Main, TitleText("Foo:w:bar")))
+    codec.parse("Talk:w:bar") shouldBe Right(Title(Namespace.Talk, TitleText("W:bar")))
     codec.parse("w:Bad<") shouldBe Left(TitleError.IllegalCharacter('<'))
   }
 
   it should "work on code points" in {
     val deseretSmall = new String(Character.toChars(0x10428))
     val deseretCapital = new String(Character.toChars(0x10400))
-    codec.parse(deseretSmall + "x") shouldBe Right(Title(Namespace.Main, deseretCapital + "x"))
-    codec.parse("\u0301a") shouldBe Right(Title(Namespace.Main, "\u0301a"))
+    codec.parse(deseretSmall + "x") shouldBe Right(Title(Namespace.Main, TitleText(deseretCapital + "x")))
+    codec.parse("\u0301a") shouldBe Right(Title(Namespace.Main, TitleText("\u0301a")))
   }
 
   it should "allow 512 bytes in the Special namespace and 255 elsewhere" in {
-    codec.parse("Special:" + "a" * 300) shouldBe Right(Title(Namespace.Special, "A" + "a" * 299))
+    codec.parse("Special:" + "a" * 300) shouldBe Right(Title(Namespace.Special, TitleText("A" + "a" * 299)))
     codec.parse("Special:" + "a" * 512).isRight shouldBe true
     codec.parse("Special:" + "a" * 513) shouldBe Left(TitleError.TooLong(513))
     codec.parse("Talk:" + "a" * 256) shouldBe Left(TitleError.TooLong(256))
@@ -154,7 +154,7 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
     codec.parse("::Foo") shouldBe colon
     codec.parse("::::") shouldBe colon
     codec.parse("Talk::Foo") shouldBe colon
-    codec.parse("w::Foo") shouldBe Right(Title(Namespace.Main, ":Foo", None, Some("w")))
+    codec.parse("w::Foo") shouldBe Right(Title(Namespace.Main, TitleText(":Foo"), None, Some("w")))
     codec.normalize("w::Foo") shouldBe Right("w::Foo")
     codec.normalize("w::Foo").flatMap(codec.normalize) shouldBe Right("w::Foo")
     val extra = Seq("w:", "w:Talk:foo", "Foo:w:bar", "Talk:w:bar", "example_wiki:About", "Foo#x")
@@ -179,7 +179,7 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
   }
 
   "format" should "never emit the fragment" in {
-    codec.format(Title(Namespace.Talk, "Foo", Some("x"))) shouldBe "Talk:Foo"
+    codec.format(Title(Namespace.Talk, TitleText("Foo"), Some("x"))) shouldBe "Talk:Foo"
   }
 
   "same" should "compare normalised titles and ignore the fragment" in {
@@ -206,29 +206,29 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
     // Alias "Image" -> namespace 6, local name "Файл"; case-sensitive, so the lower case stays.
     c.normalize("image:example.jpg") shouldBe Right("Файл:example.jpg")
     // Canonical "Project" -> namespace 4 (local "Вікісловник"), case-sensitive: "about" stays.
-    c.parse("project:about") shouldBe Right(Title(Namespace.Project, "about"))
+    c.parse("project:about") shouldBe Right(Title(Namespace.Project, TitleText("about")))
     c.parse("вікісловник:about").map(_.ns) shouldBe Right(Namespace.Project)
     // "w" is an interwiki prefix of the recorded site; the text is kept as written.
-    c.parse("w:Example") shouldBe Right(Title(Namespace.Main, "Example", None, Some("w")))
-    c.parse("w:example").map(_.text) shouldBe Right("example")
+    c.parse("w:Example") shouldBe Right(Title(Namespace.Main, TitleText("Example"), None, Some("w")))
+    c.parse("w:example").map(_.text.value) shouldBe Right("example")
   }
 
   "Title.fromPrefixed" should "cut the namespace prefix of an API title" in {
     Title.fromPrefixed(Namespace.Project, "Project:Example page") shouldBe Title(
       Namespace.Project,
-      "Example page"
+      TitleText("Example page")
     )
     Title.fromPrefixed(Namespace.Main, "Example: with a colon") shouldBe Title(
       Namespace.Main,
-      "Example: with a colon"
+      TitleText("Example: with a colon")
     )
     Title.fromPrefixed(Namespace.File, "File:Example_image.png") shouldBe Title(
       Namespace.File,
-      "Example image.png"
+      TitleText("Example image.png")
     )
     Title.fromPrefixed(Namespace.Project, "No_prefix") shouldBe Title(
       Namespace.Project,
-      "No prefix"
+      TitleText("No prefix")
     )
   }
 
@@ -246,5 +246,36 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "upper-case the first letter in a namespace the parts do not list" in {
-    TitleCodec(Vector.empty).parse("example") shouldBe Right(Title(Namespace.Main, "Example"))
+    TitleCodec(Vector.empty).parse("example") shouldBe Right(Title(Namespace.Main, TitleText("Example")))
+  }
+
+  private val localised = TitleCodec(
+    Vector(
+      ns(Namespace.Main, "", None, FirstLetter),
+      ns(Namespace.File, "Файл", Some("File"), FirstLetter),
+      ns(Namespace.Category, "Категорія", Some("Category"), FirstLetter),
+      ns(Namespace(100), "Портал", Some("Портал"), FirstLetter)
+    ),
+    Vector(SiteInfo.NamespaceAlias(Namespace.File, "Зображення"))
+  )
+
+  "title" should "write a namespace's text with the wiki's local prefix" in {
+    localised.title(Namespace.File, TitleText("Приклад.jpg")) shouldBe PageTitle("Файл:Приклад.jpg")
+    localised.title(Namespace(100), TitleText("Приклад")) shouldBe PageTitle("Портал:Приклад")
+    localised.title(Namespace.Main, TitleText("A:B")) shouldBe PageTitle("A:B")
+    localised.title(Namespace.Main, TitleText("A_B")) shouldBe PageTitle("A B")
+  }
+
+  "asFile and asCategory" should "read a local, canonical or alias prefix" in {
+    localised.asFile(PageTitle("Зображення:Приклад.jpg")) shouldBe Some(File("Приклад.jpg"))
+    localised.asFile(PageTitle("Файл:Приклад.jpg")) shouldBe Some(File("Приклад.jpg"))
+    localised.asFile(PageTitle("File:Приклад.jpg")) shouldBe Some(File("Приклад.jpg"))
+    localised.asFile(PageTitle("Портал:Приклад")) shouldBe None
+    localised.asFile(PageTitle("Star Wars: X")) shouldBe None
+    localised.asCategory(PageTitle("Категорія:Приклад")) shouldBe Some(Category("Приклад"))
+    localised.asCategory(PageTitle("Файл:Приклад.jpg")) shouldBe None
+  }
+
+  "read" should "parse as parse does" in {
+    localised.read("Файл:Приклад.jpg") shouldBe localised.parse("Файл:Приклад.jpg")
   }
