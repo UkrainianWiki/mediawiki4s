@@ -482,12 +482,12 @@ lazy val pageviews = project
     )
   )
 
-// The popular-articles bot: the most read articles of a wiki over a period. It only reads.
+// The popular-articles bot: the most read articles of a wiki over a period. It only reads. The
+// engine, without a `main`, argument reading or console.
 lazy val botsPopular = project
-  .in(file("bots/popular"))
+  .in(file("bots/popular/core"))
   .dependsOn(
     botsCommon % "compile->compile;test->test",
-    cli,
     dumps,
     pageviews,
     extWikibase,
@@ -501,12 +501,40 @@ lazy val botsPopular = project
     botsChecks,
     name := "mediawiki4s-bots-popular",
     publish / skip := true,
-    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.popular.Main"),
-    run / fork := true,
     // The cards' text widths from the fonts' own tables, without AWT (FontMeasure).
     libraryDependencies += "org.apache.pdfbox" % "fontbox" % "3.0.8",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+// The popular bot's local web UI, on the engine.
+lazy val botsPopularUi = project
+  .in(file("bots/popular/ui"))
+  .dependsOn(botsPopular % "compile->compile;test->test")
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-popular-ui",
+    publish / skip := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+// The popular bot's command line: decline, `Main` and the one jar.
+lazy val botsPopularCli = project
+  .in(file("bots/popular/cli"))
+  .dependsOn(botsPopular % "compile->compile;test->test", botsPopularUi, cli)
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-popular-cli",
+    publish / skip := true,
+    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.popular.cli.Main"),
+    run / fork := true,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
-    // One jar to run the bot with `java -jar` (sbt botsPopular/assembly); CI's test runs the tests.
+    // One jar to run the bot with `java -jar` (sbt botsPopularCli/assembly); CI's test runs the tests.
     assembly / assemblyJarName := "mediawiki4s-popular.jar",
     assembly / assemblyOutputPath := target.value / (assembly / assemblyJarName).value,
     assembly / mainClass := (Compile / mainClass).value,
@@ -548,7 +576,7 @@ lazy val benchmarks = project
 
 lazy val bots = project
   .in(file("bots"))
-  .aggregate(botsCommon, botsOversight, botsPopular)
+  .aggregate(botsCommon, botsOversight, botsPopular, botsPopularUi, botsPopularCli)
   .settings(compatNotPublished, publish / skip := true)
 
 // The effect-library adapters live under integrations/; the aggregate itself is not published.

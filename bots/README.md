@@ -1,6 +1,7 @@
 # The oversight bot
 
-(The other bot, the most read articles of a wiki, has [its own page](popular/README.md).)
+(The other bot, the most read articles of a wiki, has [its own page](popular/README.md); besides its
+command line it has a local UI in the browser, `popular ui` ([The local UI](popular/README.md#the-local-ui)).)
 
 `bots/oversight` (the sbt project `botsOversight`) is a command-line program for one job: an
 account has posted someone's personal data (an address, a real name, an insult) on one wiki or on

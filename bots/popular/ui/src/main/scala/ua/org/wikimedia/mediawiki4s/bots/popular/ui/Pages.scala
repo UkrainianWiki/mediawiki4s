@@ -1,0 +1,302 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular.ui
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.util.Base64
+
+import ua.org.wikimedia.mediawiki4s.bots.popular.Field
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.Rendered
+import ua.org.wikimedia.mediawiki4s.bots.popular.review.{ReviewTable, TableRow}
+
+/** The page and its fragments, in Codex's classes. Every address is relative: the page is served at
+  * `/{token}/`, so `count` and `assets/…` stay under the token without the markup knowing it. htmx
+  * 4 does not pass attributes down, so each element that sends a request carries its own.
+  */
+object Pages:
+
+  /** The whole page: the five steps, the Run step's `form`, the Progress step's `progress`, the
+    * Review and Cards steps' sections ([[review]] and [[drawing]], or [[noReview]] and [[noCards]])
+    * and the Write step's ([[WritePage.section]], or [[WritePage.waiting]]).
+    */
+  def page(form: Html, progress: Html, review: Html, cards: Html, write: Html): Html =
+    html"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Popular articles</title>
+<link rel="stylesheet" href="assets/codex.style.css" />
+<link rel="stylesheet" href="assets/page.css" />
+<script src="assets/htmx.min.js"></script>
+</head>
+<body>
+<h1>Popular articles</h1>
+<section id="run"><h2>1 Run</h2>$form</section>
+<section id="progress"><h2>2 Progress</h2>$progress</section>
+$review
+$cards
+$write
+</body>
+</html>
+"""
+
+  /** The Run step's form with the values `fields` hold, each refusal in its field's validation
+    * message and `message` above the button. It posts to `count`: a started count's progress
+    * replaces the progress fragment, a refused form (a 4xx answer) replaces the form, and the bot's
+    * failure (a 5xx answer) goes to the message's place, never over the Progress step.
+    */
+  def form(
+      fields: Vector[(String, String)],
+      refusals: Vector[(Field, String)],
+      message: Option[String]
+  ): Html = formWith(fields, refusals, message, html"")
+
+  /** The form with the values `fields` hold and nothing refused, marked to replace the page's form
+    * out of band (htmx's `hx-swap-oob`, outerHTML of the element with its id): sent beside the
+    * progress of a count it started, so no earlier refusal stays on the page.
+    */
+  def taken(fields: Vector[(String, String)]): Html =
+    formWith(fields, Vector.empty, None, html""" hx-swap-oob="true"""")
+
+  private def formWith(
+      fields: Vector[(String, String)],
+      refusals: Vector[(Field, String)],
+      message: Option[String],
+      extra: Html
+  ): Html =
+    val byName =
+      refusals.groupMap((field, _) => RunForm.fieldName(field, fields))((_, text) => text)
+    def value(name: String): String = RunForm.value(fields, name)
+    def input(name: String, label: String, kind: String): Html =
+      textField(name, label, kind, value(name), byName.getOrElse(name, Vector.empty))
+    def choice(name: String, label: String, options: Vector[(String, String)]): Html =
+      select(name, label, value(name), options, byName.getOrElse(name, Vector.empty))
+    val articles = choice(
+      "selection",
+      "Articles",
+      Vector("top" -> "The most read", RunForm.MinViews -> "Every article above a number of views")
+    )
+    val allTraffic =
+      checkbox(
+        "all-traffic",
+        "Also count views by crawlers and scripts",
+        value("all-traffic").nonEmpty
+      )
+    val note = html"""<div id="run-message">${message.toVector.map(alert)}</div>"""
+    html"""<form id="run-form" class="run-form" method="post" action="count" hx-post="count" hx-target="#progress-fragment" hx-swap="outerHTML" hx-status:4xx="target:#run-form swap:outerHTML" hx-status:5xx="target:#run-message swap:innerHTML"$extra>
+${input("wiki", RunForm.label(Field.Wiki), "text")}
+${choice("period", "Period", Vector("year" -> "A year", RunForm.Dates -> "From a day to a day"))}
+${input("year", "Year", "number")}
+${input("from", RunForm.label(Field.From), "date")}
+${input("to", RunForm.label(Field.To), "date")}
+$articles
+${input("top", RunForm.label(Field.Top), "number")}
+${input("spare", RunForm.label(Field.Spare), "number")}
+${input("min-views", RunForm.label(Field.MinViews), "number")}
+$allTraffic
+${input("card-rows", RunForm.label(Field.CardRows), "number")}
+${input("bar-width", RunForm.label(Field.BarWidth), "number")}
+${input("flag-below", RunForm.label(Field.FlagBelow), "number")}
+${input("flag-above", RunForm.label(Field.FlagAbove), "number")}
+${input("connections", RunForm.label(Field.Connections), "number")}
+${input("review", RunForm.label(Field.ReviewIn), "text")}
+$note
+<button type="submit" class="cdx-button cdx-button--action-progressive cdx-button--weight-primary">Count</button>
+</form>
+"""
+
+  /** Where the run is and its lines. While a count runs it asks for itself again every second, and
+    * a poll the bot fails to answer (a 5xx answer) leaves it as it is, to ask again; otherwise it
+    * stays as it is.
+    */
+  def progress(stage: Stage, lines: Vector[String]): Html =
+    val polling = stage match
+      case Stage.Counting(_, _) =>
+        html""" hx-get="progress" hx-trigger="every 1s" hx-swap="outerHTML" hx-status:5xx="swap:none""""
+      case _ => html""
+    val status = stage match
+      case Stage.Idle                  => html"<p>No count yet.</p>"
+      case Stage.Counting(done, total) =>
+        val counted =
+          if total == 0 then html"<p>Counting: reading the dumps' files.</p>"
+          else html"<p>Counting: $done of $total files.</p>"
+        html"""$counted<div class="cdx-progress-bar cdx-progress-bar--inline" role="progressbar" aria-label="Counting"><div class="cdx-progress-bar__bar"></div></div>"""
+      case Stage.Failed(why)  => alert(why)
+      case Stage.Counted(run) =>
+        val options = run.options
+        val counted = run.report.ranking.rows.size
+        message(
+          "success",
+          "status",
+          s"Counted ${counted.toString} articles of ${options.wiki}, " +
+            s"${options.from.toString} to ${options.to.toString}."
+        )
+    html"""<div id="progress-fragment"$polling>
+$status
+<pre id="progress-lines">${lines.mkString("\n")}</pre>
+</div>
+"""
+
+  /** The Review step before a count has ended. */
+  val noReview: Html =
+    html"""<section id="review"><h2>3 Review</h2><p>The table of the counted articles, once a count has ended.</p></section>"""
+
+  /** The Cards step before a count has ended. */
+  val noCards: Html =
+    html"""<section id="cards"><h2>4 Cards</h2><p>The cards' previews, once a count has ended.</p></section>"""
+
+  /** The Cards step of an ended count before its previews are drawn: it asks for them (`GET cards`)
+    * as soon as it is on the page, so the page and the progress do not wait for the cards' fonts
+    * and logos. The bot's failure to answer (a 5xx answer) is told in the step, which stays for the
+    * previews a decision brings. With `oob` it replaces the page's section out of band.
+    */
+  def drawing(oob: Boolean): Html =
+    html"""<section id="cards"${outOfBand(
+        oob
+      )} hx-get="cards" hx-trigger="load" hx-swap="outerHTML" hx-status:5xx="target:#cards-message swap:innerHTML"><h2>4 Cards</h2><p id="cards-message">Drawing the cards.</p></section>"""
+
+  /** The Review step of an ended count: the summary ([[summary]]), the place for a refused
+    * decision's message, and a row per counted article of `table` ([[row]]; the rows kept from an
+    * earlier table are not shown). With `oob` it replaces the page's section out of band.
+    */
+  def review(table: Vector[TableRow], summary: Html, oob: Boolean): Html =
+    val rows = table.filter(_.place.isDefined).map(row)
+    html"""<section id="review"${outOfBand(oob)}><h2>3 Review</h2>
+$summary
+<div id="review-message"></div>
+<div class="cdx-table"><div class="cdx-table__table-wrapper"><table class="cdx-table__table">
+<thead><tr><th scope="col">Place</th><th scope="col">Title</th><th scope="col">Readers</th><th scope="col">Mobile</th><th scope="col">Flag</th><th scope="col">Leave out</th><th scope="col">Card name</th></tr></thead>
+<tbody>
+$rows
+</tbody>
+</table></div></div>
+</section>
+"""
+
+  /** One counted article's row: its place, title, readers, mobile share and flag, and its two
+    * decisions as inputs that post both on a change. The answer swaps nothing into the row, where
+    * the person may be typing in its other input: the summary and the cards come out of band, and a
+    * refusal (a 4xx answer) or the bot's failure (a 5xx answer) goes to the review's message.
+    */
+  def row(row: TableRow): Html =
+    val id = row.pageId.fold("")(_.value.toString)
+    def cell(name: String, label: String, value: Option[String], hint: Option[String]): Html =
+      val placeholder = hint.fold(html"")(text => html""" placeholder="$text"""")
+      val typed = value.getOrElse("")
+      html"""<td><div class="cdx-text-input"><input id="input-$name-$id" class="cdx-text-input__input" type="text" name="$name" value="$typed" aria-label="$label: ${row.title}"$placeholder hx-post="review/$id" hx-trigger="change" hx-swap="none" hx-include="closest tr" hx-status:4xx="target:#review-message swap:innerHTML" hx-status:5xx="target:#review-message swap:innerHTML" /></div></td>"""
+    val flag =
+      if row.flagged then
+        html"""<span class="cdx-icon cdx-icon--medium" title="${ReviewTable.Flag}"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="${Icons.ViewBox}" role="img" aria-label="${ReviewTable.Flag}"><title>${ReviewTable.Flag}</title><path fill="currentColor" d="${Icons.Alert}" /></svg></span>"""
+      else html""
+    val place = row.place.fold("")(_.toString)
+    val readers = row.readers.fold("")(_.toString)
+    val mobile = row.mobile.fold("")(share => s"${share.toString}%")
+    html"""<tr id="row-$id"><td>$place</td><td>${row.title}</td><td>$readers</td><td>$mobile</td><td>$flag</td>${cell(
+        "leave_out",
+        "Leave out, why",
+        row.leaveOut,
+        None
+      )}${cell("card_name", "Card name", row.cardName, row.suggestedName)}</tr>"""
+
+  /** What the review makes of the list: the lines of `Review.notes`, how short the list is,
+    * `conflicts` (rows of the table for one article twice) and why the table on disk lacks a
+    * decision. With `oob` it replaces the page's summary out of band.
+    */
+  def summary(
+      notes: Vector[String],
+      shortBy: Int,
+      conflicts: Vector[String],
+      unsaved: Option[String],
+      oob: Boolean
+  ): Html =
+    val lines = notes.map(line => html"<p>$line</p>")
+    val short =
+      if shortBy > 0 then
+        Vector(message("warning", "status", s"list short by ${shortBy.toString}: raise spare"))
+      else Vector.empty
+    val twice = conflicts.map(alert)
+    val failed = unsaved.toVector.map(alert)
+    html"""<div id="summary"${outOfBand(oob)}>$lines$short$twice$failed</div>"""
+
+  /** The Cards step: the four cards as images of their SVGs (each SVG carries element ids, which
+    * four inline copies would repeat in one page), the names a card had to cut, or why there are
+    * none. With `oob` it replaces the page's section out of band.
+    */
+  def cards(previews: Either[String, Rendered], oob: Boolean): Html =
+    val shown = previews match
+      case Left(why)       => message("notice", "status", why)
+      case Right(rendered) =>
+        val images = rendered.svgs.map { svg =>
+          val data = Base64.getEncoder.encodeToString(svg.svg.getBytes(UTF_8))
+          val alt = s"${svg.look.name.capitalize} ${svg.shape.fileName} card"
+          html"""<img src="data:image/svg+xml;base64,$data" alt="$alt" />"""
+        }
+        val cut = rendered.cut.map(name =>
+          html"<p>name cut on a card: $name; give a shorter one in card_name</p>"
+        )
+        html"""<div class="card-previews">$images</div>$cut"""
+    html"""<section id="cards"${outOfBand(oob)}><h2>4 Cards</h2>$shown</section>"""
+
+  /** A refused decision's message, for the Review step's message place. */
+  def refusal(text: String): Html = alert(text)
+
+  private[ui] def outOfBand(oob: Boolean): Html =
+    if oob then html""" hx-swap-oob="true"""" else html""
+
+  private[ui] def alert(text: String): Html = message("error", "alert", text)
+
+  private[ui] def message(kind: String, role: String, text: String): Html =
+    html"""<div class="cdx-message cdx-message--block cdx-message--$kind" role="$role"><span class="cdx-message__icon"></span><div class="cdx-message__content">$text</div></div>"""
+
+  private def label(name: String, text: String): Html =
+    html"""<div class="cdx-label"><label class="cdx-label__label" for="input-$name"><span class="cdx-label__label__text">$text</span></label></div>"""
+
+  /** A field: its label, its control, and its refusals as the validation message. */
+  private def field(name: String, text: String, control: Html, refusals: Vector[String]): Html =
+    val status = if refusals.isEmpty then "" else " cdx-field--status-error"
+    val validation =
+      if refusals.isEmpty then html""
+      else
+        html"""<div class="cdx-field__validation-message">${refusals.map(refusal =>
+            html"""<div class="cdx-message cdx-message--inline cdx-message--error"><span class="cdx-message__icon"></span><div class="cdx-message__content">$refusal</div></div>"""
+          )}</div>"""
+    html"""<div id="field-$name" class="cdx-field$status">${label(
+        name,
+        text
+      )}<div class="cdx-field__control">$control</div>$validation</div>"""
+
+  private[ui] def textField(
+      name: String,
+      text: String,
+      kind: String,
+      value: String,
+      refusals: Vector[String]
+  ): Html =
+    val status = if refusals.isEmpty then "" else " cdx-text-input--status-error"
+    field(
+      name,
+      text,
+      html"""<div class="cdx-text-input$status"><input id="input-$name" class="cdx-text-input__input" type="$kind" name="$name" value="$value" /></div>""",
+      refusals
+    )
+
+  private[ui] def select(
+      name: String,
+      text: String,
+      chosen: String,
+      options: Vector[(String, String)],
+      refusals: Vector[String]
+  ): Html =
+    val items = options.map { (option, shown) =>
+      val selected = if option == chosen then html""" selected="selected"""" else html""
+      html"""<option value="$option"$selected>$shown</option>"""
+    }
+    field(
+      name,
+      text,
+      html"""<select id="input-$name" class="cdx-select" name="$name">$items</select>""",
+      refusals
+    )
+
+  private def checkbox(name: String, text: String, checked: Boolean): Html =
+    val on = if checked then html""" checked="checked"""" else html""
+    html"""<div id="field-$name" class="cdx-field"><div class="cdx-checkbox"><div class="cdx-checkbox__wrapper"><input id="input-$name" class="cdx-checkbox__input" type="checkbox" name="$name" value="on"$on /><span class="cdx-checkbox__icon"></span><div class="cdx-checkbox__label cdx-label"><label class="cdx-label__label" for="input-$name"><span class="cdx-label__label__text">$text</span></label></div></div></div></div>"""
