@@ -173,7 +173,7 @@ In `RecordsSpec`, the `Contributor.from` cases move to the new signature, plus: 
 - [ ] **Step 1: Run** `scalafmtAll scalafmtSbt`, then `scalafmtCheckAll scalafmtSbtCheck Test/compile "scalafixAll --check" test compatCheck` — Expected: 7 `[success]`, 0 failed tests.
 - [ ] **Step 2: Run** `generateModules` and `git status --porcelain` — Expected: nothing changed (Part A touches nothing generated).
 - [ ] **Step 3: Commit** the docs; `python3 -I scripts/check-private-strings.py --range origin/main..HEAD` exits 0.
-- [ ] **Step 4:** Final whole-branch review of Part A, its fix pass, push `user-names`, open pull request 1 ("User names and the user target, 1 of 2: the types and the answers"), reply to and resolve every thread, merge with `gh pr merge --squash --match-head-commit` once CLEAN and green (the owner's standing approval for the roadmap pull requests).
+- [ ] **Step 4:** Final whole-branch review of Part A, its fix pass, push `user-names`, open pull request 1 ("User names and the user target, 1 of 2: the types and the answers"), reply to and resolve every thread, report it CLEAN and green, and merge with `gh pr merge --squash --match-head-commit` only once the owner has approved merging this pull request in the conversation (CLAUDE.md: an approval covers one pull request).
 
 ---
 
@@ -221,4 +221,4 @@ Start from `origin/main` after pull request 1 is squashed: `git worktree add .wo
 - [ ] **Step 2: Run** `Test/compile` and fix each forced call site, mechanically.
 - [ ] **Step 3: Run** `scalafmtCheckAll scalafmtSbtCheck Test/compile "scalafixAll --check" test compatCheck` — Expected: 7 `[success]`, 0 failed; `ExamplesSpec`, `TypedExamplesSpec` and `GeneratedParamsSpec` among them.
 - [ ] **Step 4: Commit** the regenerated files and the call sites in separate commits; private strings clean over the range.
-- [ ] **Step 5:** Final whole-branch review, its fix pass, push `user-setters`, open pull request 2 ("User names and the user target, 2 of 2: the typed setters"), threads answered and resolved, squash-merge when CLEAN and green.
+- [ ] **Step 5:** Final whole-branch review, its fix pass, push `user-setters`, open pull request 2 ("User names and the user target, 2 of 2: the typed setters"), threads answered and resolved, report it CLEAN and green, and squash-merge only once the owner has approved merging this pull request in the conversation.
