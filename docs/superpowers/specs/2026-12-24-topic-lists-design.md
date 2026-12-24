@@ -278,6 +278,11 @@ in the log, which `test` looks into before it tries one again.
 5. **Apply and measure.** The state is written down: links followed, stopped, contested and undecided, and each
    topic's certain and undecided articles. Then again from 1.
 
+**A change is traced to its links** (decided). A number says that something changed, not what to do. So `test` names the links
+that caused the change, ranked by what each brings, with the way that leads to them; and `diff` compares two rules or two
+rulebooks as one query without the other. When `event-stop` was narrowed, overlap over possible links rose from 72% to 84%:
+of 6,424 links it freed, nine brought 68% of that, "Відчуття > Зір" and "Регіонознавство > Європеїстика" first.
+
 **The judged links hold the ground gained.** A rule's error is the share of `link` entries it would decide
 otherwise. `test` and `status` show it for every rule, with the number it rests on.
 

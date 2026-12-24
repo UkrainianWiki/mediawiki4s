@@ -583,7 +583,7 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 
 ### Task 15: What to look at next
 
-**Files:** Create `cycle/Leaks.scala`, `cycle/Gaps.scala`, `cycle/Overlaps.scala`, `cycle/Cuts.scala`; Test one spec each
+**Files:** Create `cycle/Leaks.scala`, `cycle/Gaps.scala`, `cycle/Overlaps.scala`, `cycle/Cuts.scala`, `cycle/Blame.scala`; Test one spec each
 
 **Interfaces:**
 - Produces: `Leaks.of(…): Vector[Leak]` (a category, the ways through it, one example way), `Gaps.of(…): Vector[Gap]`
@@ -594,6 +594,11 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 - `Cuts.of(…): Vector[Cut]` (added): **stopped** links that cut the most articles off a topic, that is, articles in neither part of
   its list, grouped by the entry that stops them, those first that the vote puts under the topic. A wrong stop is seen by nobody
   otherwise: `event-stop` had taken optics out of physics and zoology out of biology.
+- `Blame.of(graph, before: Decisions, after: Decisions, subjects): Blame` (the owner's wish): every change is traced to the links that
+  caused it. The links whose state differs, each with its entry before and after; those that open (or close) ways are ranked by what
+  each alone brings, the best is kept and the rest ranked again, until one brings less than 1% of the change or ten are named: the
+  link, the categories and articles it opens, the subjects, the shortest way from a subject to it, the share of the whole change so
+  far. Measured by hand: narrowing `event-stop` freed 6,424 links, and nine of them bring 68% of what it opened.
 - A gap's group is a word that both names of its links share or, without one, a fact they share.
 
 - [ ] **Step 1: Failing tests:** on a graph where three topics reach a foreign category through one vague category, that one
@@ -607,6 +612,8 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 `CommandLineSpec.scala`
 
 **Interfaces:**
+- Command added: `diff A B [--blame]`: A and B are a rule file, a rulebook's folder, or `now`; the links only in A and only in B
+  (for two rules this is `A MINUS { B }`), then the links to blame. `test` ends with its blame, and the log keeps an entry's first three.
 - Commands added: `leaks`, `gaps`, `overlaps`, `cuts`, `test ENTRY`, `accept ENTRY`, `reject ENTRY --reason TEXT`. `ENTRY` is a
   `.rq` file or a line of `marks.tsv` in quotes.
 - `log.tsv`: `date`, `run`, `rulebook`, `verdict`, `entry`, `sha256`, `right`, `found`, `score`, `reach`, `overlap`,
