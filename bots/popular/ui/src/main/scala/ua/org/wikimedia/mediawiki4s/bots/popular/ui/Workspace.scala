@@ -22,8 +22,19 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
   *   the engine of a count, given where it tells its events
   * @param start
   *   runs a count's body: on a thread of its own in the UI, at once in the specs
+  * @param readTable
+  *   reads a review table that exists and is not empty: `ReviewFiles.read` in the UI, a held read
+  *   in the specs
   */
-final class Workspace(engineFor: (Event => Unit) => Engine, start: (() => Unit) => Unit):
+final class Workspace(
+    engineFor: (Event => Unit) => Engine,
+    start: (() => Unit) => Unit,
+    readTable: Path => Either[String, Vector[Decision]]
+):
+
+  /** A workspace that reads its review tables with `ReviewFiles.read`. */
+  def this(engineFor: (Event => Unit) => Engine, start: (() => Unit) => Unit) =
+    this(engineFor, start, ReviewFiles.read)
 
   private val state = AtomicReference(Snapshot(Stage.Idle, Vector.empty, None))
 
@@ -220,10 +231,11 @@ final class Workspace(engineFor: (Event => Unit) => Engine, start: (() => Unit) 
         finally loading.unlock()
 
   /** Starts a count of `options` with the review table at `reviewPath`, which is read first: a path
-    * that names nothing, or an empty file, is a new table. Refused with a message while a count
-    * runs ([[Workspace.Running]]), while a decision or a write is being saved
-    * ([[Workspace.Saving]]: the count would read the table without it), or with `ReviewFiles`' text
-    * when the table cannot be read, and then nothing is counted.
+    * that names nothing, or an empty file, is a new table, and the first line says which it is or
+    * how many decisions it read. Refused with a message while a count runs ([[Workspace.Running]]),
+    * while a decision or a write is being saved ([[Workspace.Saving]]: the count would read the
+    * table without it), or with `ReviewFiles`' text when the table cannot be read, and then nothing
+    * is counted.
     */
   def count(options: Options, reviewPath: Path): Either[String, Unit] =
     // Not waited for: a write may hold the lock through a first fetch of the fonts.
@@ -249,7 +261,7 @@ final class Workspace(engineFor: (Event => Unit) => Engine, start: (() => Unit) 
         try
           decisionsAt(reviewPath) match
             case Left(why) =>
-              state.set(before)
+              state.updateAndGet(Workspace.unclaimed(before, _)): Unit
               Left(why)
             case found => found
         catch
@@ -273,11 +285,22 @@ final class Workspace(engineFor: (Event => Unit) => Engine, start: (() => Unit) 
         failed(fatal): Unit
         throw fatal
 
+  /** The decisions of the review table at `path`, telling whether the table is new or how many it
+    * read.
+    */
   private def decisionsAt(path: Path): Either[String, Vector[Decision]] =
     val empty =
       try Files.isRegularFile(path) && Files.size(path) == 0
       catch case _: IOException => false // ReviewFiles tells why it cannot be read
-    if Files.notExists(path) || empty then Right(Vector.empty) else ReviewFiles.read(path)
+    val read = if Files.notExists(path) || empty then None else Some(readTable(path))
+    read match
+      case None =>
+        tell(Event.Line(s"a new review table: ${path.toString}"))
+        Right(Vector.empty)
+      case Some(Right(decisions)) =>
+        tell(Event.Line(Workspace.decisionsRead(decisions.size, path)))
+        Right(decisions)
+      case Some(refused) => refused
 
   private def run(options: Options, reviewPath: Path, decisions: Vector[Decision]): Unit =
     val ended =
@@ -365,6 +388,17 @@ object Workspace:
     at.fold(decisions :+ decision)(decisions.updated(_, decision))
 
   private def notDrawn(error: Throwable): String = s"cards not drawn: ${Cards.describe(error)}"
+
+  /** The line of a review table read with `count` decisions. */
+  private def decisionsRead(count: Int, path: Path): String =
+    val decisions = if count == 1 then "decision" else "decisions"
+    s"read ${count.toString} $decisions from ${path.toString}"
+
+  /** The run as it was `before` a claim given back, with the lines told since the claim (a font's
+    * line of previews loading meanwhile) after its own: nothing told is dropped.
+    */
+  private[ui] def unclaimed(before: Snapshot, now: Snapshot): Snapshot =
+    before.copy(lines = (before.lines ++ now.lines).takeRight(LineLimit))
 
   /** Why `what` was not written to `path`: the path and the kind of failure, no stack trace. */
   private def notWritten(what: String, path: Path, error: IOException): String =

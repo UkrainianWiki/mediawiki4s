@@ -28,6 +28,14 @@ class HtmlSpec extends AnyFlatSpec with Matchers:
     html"<p>${1234567} ${-9000000000L}</p>".text shouldBe "<p>1234567 -9000000000</p>"
   }
 
+  it should "keep text beyond ASCII as it is, a supplementary character whole" in {
+    val text = "Київ — 東京 \uD83D\uDE00 \uD835\uDC00 <é>"
+    html"<p>$text</p>".text shouldBe
+      "<p>Київ — 東京 \uD83D\uDE00 \uD835\uDC00 &lt;é&gt;</p>"
+    html"<p>$text</p>".text.codePoints.toArray should contain(0x1f600)
+    html"<p>Київ \uD83D\uDE00</p>".text shouldBe "<p>Київ \uD83D\uDE00</p>"
+  }
+
   it should "keep a TAB and a newline of a text" in {
     html"<pre>${"a\tb\nc"}</pre>".text shouldBe "<pre>a\tb\nc</pre>"
   }
