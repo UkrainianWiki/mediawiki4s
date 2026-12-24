@@ -36,7 +36,7 @@ import ua.org.wikimedia.mediawiki4s.id.{
   RevisionId,
   UserId
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The response sides of the Wikimedia pack, scripted on hand-built answers whose keys follow the
@@ -317,14 +317,14 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       )
     file.globalusage.map(u => (u.title, u.wiki, u.url, u.pageid, u.ns)) shouldBe Vector(
       (
-        "Example_page",
+        PageTitle("Example_page"),
         "en.example.org",
         Some("https://en.example.org/wiki/Example_page"),
         PageId(201),
         Namespace.Main
       ),
       (
-        "Project:Example_two",
+        PageTitle("Project:Example_two"),
         "uk.example.org",
         Some("https://uk.example.org/wiki/Project:Example_two"),
         PageId(202),
@@ -337,7 +337,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     (page.pageimages.pageimage, page.pageimages.thumbnail, page.pageimages.original) shouldBe
       (None, None, None)
     page.globalusage shouldBe Vector.empty
-    results should contain(PageResult.Missing(Some("Missing page"), None))
+    results should contain(PageResult.Missing(Some(PageTitle("Missing page")), None))
     backend.assertExhausted()
   }
 
@@ -544,7 +544,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       PageResult.Found(
         PageId(101),
         Namespace.File,
-        JoinTitle,
+        PageTitle(JoinTitle),
         (extracts = Some("Example extract.")),
         joinPage("extract" -> "Example extract.")
       )

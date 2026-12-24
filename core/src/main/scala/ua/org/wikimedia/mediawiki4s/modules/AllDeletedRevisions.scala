@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.DeletedPage
 import ua.org.wikimedia.mediawiki4s.query.{Fields, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 import BindingSupport.{mainSlot, objectOf, propParameter, requiredKey, sized}
@@ -47,7 +47,7 @@ object AllDeletedRevisions:
         pageId =
           page.value.get("pageid").flatMap(_.numOpt).map(_.toLong).filter(_ != 0L).map(PageId(_)),
         ns = requiredKey[Namespace](page, meta.name, "ns"),
-        title = requiredKey[String](page, meta.name, "title"),
+        title = requiredKey[PageTitle](page, meta.name, "title"),
         revisions = fields.decodeArray(page, "revisions")
       )
     }
@@ -59,14 +59,13 @@ object AllDeletedRevisions:
   ): ListModule[DeletedPage[RowOf[N, V]]] =
     apply(fields, AllDeletedRevisionsParams().user(user))
 
-  /** The deleted revisions of the page `title` in namespace `ns`: `title` is the prefixed title
-    * (`User:ExampleUser`), and the namespace prefix is cut off for `adrfrom` and `adrto`, which the
-    * API reads without it. In the main namespace the title is sent as it is.
+  /** The deleted revisions of the page `title` in namespace `ns`: `title` is the page's text
+    * without its namespace (`ExampleUser` for `User:ExampleUser`), as `adrfrom` and `adrto` take
+    * it.
     */
   def ofPage[N <: Tuple, V <: Tuple](
       ns: Namespace,
-      title: String,
+      title: TitleText,
       fields: Fields[N, V]
   ): ListModule[DeletedPage[RowOf[N, V]]] =
-    val bare = if ns == Namespace.Main then title else title.substring(title.indexOf(':') + 1)
-    apply(fields, AllDeletedRevisionsParams().namespace(ns).from(bare).to(bare))
+    apply(fields, AllDeletedRevisionsParams().namespace(ns).from(title.value).to(title.value))

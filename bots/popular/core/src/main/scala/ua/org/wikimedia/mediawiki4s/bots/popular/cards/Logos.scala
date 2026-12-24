@@ -34,7 +34,7 @@ object Logos:
             h <- info.thumbheight
             uri <- Uri.parse(address).toOption
             png <- fetched(fetch, uri)
-          yield title.stripPrefix(FilePrefix) -> Logo(png, w, h)
+          yield title.value.stripPrefix(FilePrefix) -> Logo(png, w, h)
         }
       }
       .flatten

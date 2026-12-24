@@ -7,6 +7,7 @@ import java.util.Arrays
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The redirects of a wiki into its article namespace, each redirect's own id with the title it
   * names, as read at `readAt` from `source`: read whole at `firstReadAt` and brought up to date
@@ -29,12 +30,12 @@ final class RedirectTargets private (
   def size: Int = ids.length
 
   /** The title the redirect `id` names, `None` when `id` is not one of the redirects. */
-  def targetOf(id: PageId): Option[String] =
+  def targetOf(id: PageId): Option[PageTitle] =
     val at = Arrays.binarySearch(ids, id.value)
     Option.when(at >= 0)(title(targets(at)))
 
   /** Every redirect with its target, in the order of the ids. */
-  def foreach(use: (PageId, String) => Unit): Unit =
+  def foreach(use: (PageId, PageTitle) => Unit): Unit =
     ids.indices.foreach(at => use(PageId(ids(at)), title(targets(at))))
 
   /** This list with `changes` applied, read at `readAt`: the ids `changes.removed` taken out, then
@@ -49,8 +50,8 @@ final class RedirectTargets private (
   /** The bytes of the distinct titles, which a spec reads to see a title kept once. */
   private[popular] def titleByteCount: Int = bytes.length
 
-  private def title(index: Int): String =
-    String(bytes, starts(index), starts(index + 1) - starts(index), UTF_8)
+  private def title(index: Int): PageTitle =
+    PageTitle(String(bytes, starts(index), starts(index + 1) - starts(index), UTF_8))
 
 object RedirectTargets:
 
@@ -75,9 +76,9 @@ object RedirectTargets:
     private val indexOf = mutable.HashMap.empty[String, Int]
     private val titles = mutable.ArrayBuffer.empty[String]
 
-    def add(id: PageId, target: String): Unit =
+    def add(id: PageId, target: PageTitle): Unit =
       ids += id.value
-      targets += indexOf.getOrElseUpdate(target, { titles += target; titles.size - 1 })
+      targets += indexOf.getOrElseUpdate(target.value, { titles += target.value; titles.size - 1 })
 
     def result(): RedirectTargets =
       val allIds = ids.result()

@@ -14,7 +14,7 @@ import sttp.shared.Identity
 import PageResult.*
 import QueryTestKit.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 class QueryRunSpec extends AnyFlatSpec with Matchers:
 
@@ -122,7 +122,9 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       q(recordingTitles :+ ("titles" -> "File:Shared.png")*)(answer(Seq(raw), None))
     )
     wiki.query.titles(Seq("File:Shared.png")).prop(module).pages.all shouldBe
-      Vector(PageResult.Known(Namespace.File, "File:Shared.png", Tuple1(Ran.Sliced), raw))
+      Vector(
+        PageResult.Known(Namespace.File, PageTitle("File:Shared.png"), Tuple1(Ran.Sliced), raw)
+      )
     module.decoded shouldBe empty
     backend.assertExhausted()
   }
@@ -189,12 +191,12 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val result = two(wiki).pages.all
     result.map(_.title) shouldBe Vector(Some("Example A"), Some("Example B"))
     result(0) match
-      case Found(PageId(1L), Namespace.Main, "Example A", p, raw) =>
+      case Found(PageId(1L), Namespace.Main, PageTitle("Example A"), p, raw) =>
         (p.alpha, p.beta) shouldBe (Vector(1), Vector(10, 11))
         raw("beta").arr.map(_.num.toInt) shouldBe Seq(10, 11)
       case other => fail(s"not the found page A: $other")
     result(1) match
-      case Found(PageId(2L), Namespace.Main, "Example B", p, _) =>
+      case Found(PageId(2L), Namespace.Main, PageTitle("Example B"), p, _) =>
         (p.alpha, p.beta) shouldBe (Vector(2), Vector(20))
       case other => fail(s"not the found page B: $other")
     backend.assertExhausted()
@@ -205,7 +207,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val f = two(wiki).fragments.all
     f should have size 6
     f(2) match
-      case PageFragment(Found(PageId(1L), _, "Example A", p, _)) => p.beta shouldBe empty
+      case PageFragment(Found(PageId(1L), _, PageTitle("Example A"), p, _)) => p.beta shouldBe empty
       case other => fail(s"not page A of the second response: $other")
     backend.assertExhausted()
   }
@@ -223,18 +225,18 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       .batches
       .all
     b should have size 1
-    b.head.pages.map(_.title) shouldBe Vector(Some("Example Home"))
-    b.head.titles.resolve("Main_Page") shouldBe "Example Home"
-    b.head.titles.resolve("Main Page") shouldBe "Example Home"
+    b.head.pages.map(_.title) shouldBe Vector(Some(PageTitle("Example Home")))
+    b.head.titles.resolve(PageTitle("Main_Page")) shouldBe PageTitle("Example Home")
+    b.head.titles.resolve(PageTitle("Main Page")) shouldBe PageTitle("Example Home")
     backend.assertExhausted()
   }
 
   "pages" should "report every page of an all-missing generator batch and go on" in {
     val (backend, wiki) = setup(allMissing*)
     wiki.query.generator(links).prop(counter("alpha")).pages.all shouldBe Vector(
-      Missing(Some("Example A"), None),
-      Missing(Some("Example B"), None),
-      Missing(Some("Example C"), None)
+      Missing(Some(PageTitle("Example A")), None),
+      Missing(Some(PageTitle("Example B")), None),
+      Missing(Some(PageTitle("Example C")), None)
     )
     backend.assertExhausted()
   }
@@ -250,7 +252,9 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val r = wiki.query.titles(input).pages.all
     r should have size 51
     r.count(_.isInstanceOf[Found[?]]) shouldBe 50
-    r.collect { case i: Invalid => i } shouldBe Vector(Invalid("Bad<Title", Some("bad title")))
+    r.collect { case i: Invalid => i } shouldBe Vector(
+      Invalid(PageTitle("Bad<Title"), Some("bad title"))
+    )
     backend.assertExhausted()
   }
 
@@ -265,7 +269,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     )
     val r = wiki.query.titles(Seq("Example A", "Bad<Title")).pages.all
     r.map(_.title) shouldBe Vector(Some("Example A"), Some("Bad<Title"))
-    r(1) shouldBe Invalid("Bad<Title", None)
+    r(1) shouldBe Invalid(PageTitle("Bad<Title"), None)
     backend.assertExhausted()
   }
 
@@ -310,11 +314,11 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       .pages
       .all
     r should have size 3
-    r(0) shouldBe Special("Special:Version")
+    r(0) shouldBe Special(PageTitle("Special:Version"))
     r(1) match
-      case Known(Namespace.File, "File:Shared.jpg", p, _) => p.alpha shouldBe Vector(5)
-      case other                                          => fail(s"not the shared file: $other")
-    r(2) shouldBe Interwiki("w:Example", "w")
+      case Known(Namespace.File, PageTitle("File:Shared.jpg"), p, _) => p.alpha shouldBe Vector(5)
+      case other => fail(s"not the shared file: $other")
+    r(2) shouldBe Interwiki(PageTitle("w:Example"), "w")
     backend.assertExhausted()
   }
 
@@ -376,7 +380,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       .redirects()
       .prop(counter("alpha"))
       .titleMap
-      .resolve("Main_Page") shouldBe "Example Home"
+      .resolve(PageTitle("Main_Page")) shouldBe PageTitle("Example Home")
     backend.assertExhausted()
   }
 
@@ -523,7 +527,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val generated = wiki3.query.generator(links).prop(counter("alpha")).fragments.step(None).next
     generated.map(_.params.get(Key)) shouldBe Some(Some("0"))
     wiki3.query.generator(links).prop(counter("alpha")).pages.step(generated).items shouldBe
-      Vector(Missing(Some("Example C"), None))
+      Vector(Missing(Some(PageTitle("Example C")), None))
     backend3.assertExhausted()
   }
 
@@ -637,7 +641,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       allMissing(1)
     )
     wiki.query.generator(links).prop(counter("alpha")).pages.all shouldBe
-      Vector(Missing(Some("Example C"), None))
+      Vector(Missing(Some(PageTitle("Example C")), None))
     backend.assertExhausted()
   }
 
@@ -662,7 +666,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.query.titles(Seq("Example A")).prop(alphaDecliner).pages.all match
-      case Vector(Found(PageId(1L), Namespace.Main, "Example A", p, _)) =>
+      case Vector(Found(PageId(1L), Namespace.Main, PageTitle("Example A"), p, _)) =>
         p.alpha shouldBe Vector(1)
       case other => fail(s"not one found page: $other")
     backend.assertExhausted()
@@ -742,7 +746,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.query.titles(Seq("Example A")).prop(alphaDecliner).prop(counter("beta")).pages.all match
-      case Vector(Found(PageId(1L), Namespace.Main, "Example A", p, _)) =>
+      case Vector(Found(PageId(1L), Namespace.Main, PageTitle("Example A"), p, _)) =>
         (p.alpha, p.beta) shouldBe (Vector(1), Vector(10, 11))
       case other => fail(s"not one found page: $other")
     backend.assertExhausted()

@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.publish
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDate
 
@@ -39,8 +40,8 @@ class PublishContainerSpec extends AnyFlatSpec with Matchers:
   /** `use` of a confirmed publication of the list on `page`, logged in with the container's bot
     * password once the endpoint has answered as the container's wiki, and logged out after.
     */
-  private def published[A](page: String)(use: LivePublishing => A): A =
-    publishedAs(Publish(Some(page), None, confirm = true))(use)
+  private def published[A](page: PageTitle)(use: LivePublishing => A): A =
+    publishedAs(Publish(Some(page.value), None, confirm = true))(use)
 
   /** `use` of a confirmed publication as `publish` asks, logged in with the container's bot
     * password once the endpoint has answered as the container's wiki, and logged out after.
@@ -89,12 +90,16 @@ class PublishContainerSpec extends AnyFlatSpec with Matchers:
   private def outlinedCard(rows: Int): Array[Byte] =
     val fonts = TestFonts.require()
     val list = Vector.tabulate(rows)(i =>
-      Ranked(Article(PageId(i + 1L), s"Article ${i + 1}"), Views(1000L - i, 2000L - i), None)
+      Ranked(
+        Article(PageId(i + 1L), PageTitle(s"Article ${i + 1}")),
+        Views(1000L - i, 2000L - i),
+        None
+      )
     )
     val logos = Look.Blue.logoFiles.map(file => file -> Logo(ContainerWiki.randomPng(), 64, 64))
     val rendered = Cards.render(
       list,
-      list.map(_.article.title),
+      list.map(_.article.title.value),
       CardText.forWiki("xx.wikipedia", from, to),
       logos.toMap,
       fonts,
@@ -123,12 +128,12 @@ class PublishContainerSpec extends AnyFlatSpec with Matchers:
     )
 
   /** The page as an anonymous reader reads it now. */
-  private def read(page: String): PageText =
+  private def read(page: PageTitle): PageText =
     onWiki(_.pages.text(page).getOrElse(fail(s"$page was not found")))
 
   "LivePublishing" should "create the list's page and keep a person's text around the list" taggedAs Container in {
     val page = ContainerWiki.uniqueTitle("Popular list")
-    published(page)(_.saveList(page, firstList, summary)) shouldBe ListSaved.Saved
+    published(page)(_.saveList(page.value, firstList, summary)) shouldBe ListSaved.Saved
     // MediaWiki drops the whitespace a page's text ends with.
     read(page).content shouldBe ListPage.created(firstList).stripTrailing
 
@@ -140,7 +145,7 @@ class PublishContainerSpec extends AnyFlatSpec with Matchers:
     val around = read(page).content
     around should (startWith("A person's introduction.") and endWith("closing words."))
 
-    published(page)(_.saveList(page, secondList, summary)) shouldBe ListSaved.Saved
+    published(page)(_.saveList(page.value, secondList, summary)) shouldBe ListSaved.Saved
     read(page).content shouldBe ListPage.replaced(around, secondList).toOption.get.stripTrailing
   }
 
@@ -151,7 +156,7 @@ class PublishContainerSpec extends AnyFlatSpec with Matchers:
     ) shouldBe a[EditResult.Saved]
     val before = read(page)
     val refusal = ListPage.replaced(before.content, firstList).swap.toOption.get
-    published(page)(_.saveList(page, firstList, summary)) shouldBe ListSaved.Refused(refusal)
+    published(page)(_.saveList(page.value, firstList, summary)) shouldBe ListSaved.Refused(refusal)
     read(page).revId shouldBe before.revId
   }
 

@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.FileName
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.*
@@ -18,10 +19,10 @@ class UploadSpec extends AnyFlatSpec with Matchers:
   private def fixture(name: String) = response(Fixtures.load("upload", name))
 
   private val six: List[UploadWarning] = List(
-    Exists("Example.png"),
-    Duplicate(List("Other.png", "Third.png")),
-    WasDeleted("Example.png"),
-    BadFilename("Example_file.png"),
+    Exists(FileName("Example.png")),
+    Duplicate(List(FileName("Other.png"), FileName("Third.png"))),
+    WasDeleted(FileName("Example.png")),
+    BadFilename(FileName("Example_file.png")),
     NoChange,
     Other("large-file", "[100,200]")
   )
@@ -169,7 +170,7 @@ class UploadSpec extends AnyFlatSpec with Matchers:
 
   it should "decode success, with the file's addresses" in {
     Upload.file(p, bytes, "image/png").decode(fixture("success")) shouldBe UploadResult.Uploaded(
-      "Example.png",
+      FileName("Example.png"),
       Some("https://example.org/images/a/a9/Example.png"),
       Some("https://example.org/wiki/File:Example.png"),
       Some("0000000000000000000000000000000000000001"),
@@ -181,7 +182,13 @@ class UploadSpec extends AnyFlatSpec with Matchers:
     val body =
       """{"upload":{"result":"Success","filename":"Example.png","warnings":{"exists":"Example.png"}}}"""
     Upload.publish(p).decode(response(body)) shouldBe
-      UploadResult.Uploaded("Example.png", None, None, None, List(Exists("Example.png")))
+      UploadResult.Uploaded(
+        FileName("Example.png"),
+        None,
+        None,
+        None,
+        List(Exists(FileName("Example.png")))
+      )
   }
 
   it should "decode warnings as values, in order, keeping the file key" in {

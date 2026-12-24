@@ -6,6 +6,7 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Views on the desktop site, and on the mobile site and in the apps. */
 final case class Views(desktop: Long, mobile: Long):
@@ -18,8 +19,10 @@ final case class Views(desktop: Long, mobile: Long):
 object Views:
   val Zero: Views = Views(0, 0)
 
-/** A page's views, under every title it was read by; `title` is the one with the most views. */
-final case class PageViews(pageId: PageId, title: String, views: Views)
+/** A page's views, under every title it was read by; `title` is the one with the most views (the
+  * dump's form, with underscores, read as a page's title).
+  */
+final case class PageViews(pageId: PageId, title: PageTitle, views: Views)
 
 /** One wiki's part of one dump file, summed by page.
   *
@@ -118,6 +121,9 @@ object SliceCounts:
 
   private final case class Named(pageId: PageId, title: String)
 
+  /** A page's views under one title as the dump spells it, compared by that spelling. */
+  private final case class Candidate(pageId: PageId, title: String, views: Views)
+
   /** Sums rows by page id. */
   private[pageviews] final class Collector:
     private val named = mutable.HashMap.empty[Named, Views]
@@ -132,9 +138,9 @@ object SliceCounts:
       sums.update(key, sums.getOrElse(key, Views.Zero) + views)
 
     def result(wiki: String, file: DumpFile, version: String): SliceCounts =
-      val owners = mutable.HashMap.empty[String, PageViews]
+      val owners = mutable.HashMap.empty[String, Candidate]
       named.foreach { case (Named(id, title), views) =>
-        val one = PageViews(id, title, views)
+        val one = Candidate(id, title, views)
         if title != NoTitle && owners.get(title).forall(better(one, _)) then
           owners.update(title, one)
       }
@@ -146,9 +152,9 @@ object SliceCounts:
           case None => views.total
       }.sum
       val sums = mutable.LongMap.empty[Views]
-      val best = mutable.LongMap.empty[PageViews]
+      val best = mutable.LongMap.empty[Candidate]
       named.foreach { case (Named(id, title), views) =>
-        val one = PageViews(id, title, views)
+        val one = Candidate(id, title, views)
         sums.update(id.value, sums.getOrElse(id.value, Views.Zero) + views)
         if best.get(id.value).forall(better(one, _)) then best.update(id.value, one)
       }
@@ -160,7 +166,7 @@ object SliceCounts:
       * (by title, then the lower id). The fields are compared one after another, building nothing:
       * it runs a few times for each of millions of pages.
       */
-    private def better(one: PageViews, other: PageViews): Boolean =
+    private def better(one: Candidate, other: Candidate): Boolean =
       val untitled = one.title == NoTitle
       if untitled != (other.title == NoTitle) then !untitled
       else if one.views.total != other.views.total then one.views.total > other.views.total

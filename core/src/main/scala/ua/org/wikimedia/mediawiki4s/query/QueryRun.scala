@@ -6,6 +6,7 @@ import sttp.monad.MonadError
 import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.{ApiError, ApiMessage, DecodeError, Wiki, WikiError}
 
 /** The requests of one query, as [[QueryBuilder.plan]] gives them for one limit. */
@@ -340,7 +341,7 @@ private[mediawiki4s] final class QueryRun[F[_], R, P](
     val interwiki = query
       .flatMap(_.value.get("interwiki"))
       .fold(Vector.empty[PageResult.Interwiki])(
-        _.arr.toVector.map(e => PageResult.Interwiki(e("title").str, e("iw").str))
+        _.arr.toVector.map(e => PageResult.Interwiki(PageTitle(e("title").str), e("iw").str))
       )
     val withPages = pages.foldLeft(acc)((a, page) => addPage(a, asObj("page", page)))
     withPages.copy(

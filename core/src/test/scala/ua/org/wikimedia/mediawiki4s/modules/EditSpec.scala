@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -94,15 +95,18 @@ class EditSpec extends AnyFlatSpec with Matchers:
     run(Reply.fixture("/edit", "saved")) shouldBe
       EditResult.Saved(
         PageId(7L),
-        "Sandbox",
+        PageTitle("Sandbox"),
         Some(RevisionId(10)),
         RevisionId(11),
         at,
         created = false
       )
     run(Reply.fixture("/edit", "created")) shouldBe
-      EditResult.Saved(PageId(8L), "New page", None, RevisionId(12), at, created = true)
-    run(Reply.fixture("/edit", "nochange")) shouldBe EditResult.Unchanged(PageId(7L), "Sandbox")
+      EditResult.Saved(PageId(8L), PageTitle("New page"), None, RevisionId(12), at, created = true)
+    run(Reply.fixture("/edit", "nochange")) shouldBe EditResult.Unchanged(
+      PageId(7L),
+      PageTitle("Sandbox")
+    )
   }
 
   it should "turn a result other than Success into EditError.Other" in {

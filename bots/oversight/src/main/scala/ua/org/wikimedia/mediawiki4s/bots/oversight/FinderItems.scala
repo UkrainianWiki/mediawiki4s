@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 /** The finder's pure rules: which parts of a revision, a deleted revision or a log entry carry a
@@ -24,7 +24,7 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive):
   private val accountPages = AccountPages(sensitive.name)
 
   /** `User:{name}` or `User talk:{name}`, whatever the namespace's local name. */
-  def isAccountPage(ns: Namespace, title: String): Boolean = accountPages.contains(ns, title)
+  def isAccountPage(ns: Namespace, title: PageTitle): Boolean = accountPages.contains(ns, title)
 
   def revRef(r: Rev): ItemRef[RevisionId] =
     ItemRef(site, Kind.Revision, r.revId, Some(r.pageId), Some(r.title))
@@ -81,7 +81,7 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive):
   def logCarries(l: Log): Boolean = l.comment.exists(meta.matches) || targetCarries(l)
 
   private def targetCarries(l: Log): Boolean =
-    l.title.exists(meta.matches) || l.params.exists(meta.matches)
+    l.title.exists(title => meta.matches(title.value)) || l.params.exists(meta.matches)
 
   def log(l: Log): Option[Finding] =
     val parts = Set.empty[Part] ++

@@ -8,7 +8,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 import BindingSupport.{actorById, answerObjectOf, propParameter, wireName}
@@ -75,13 +75,13 @@ object Compare:
   /** `prop=title`: each side's namespace and prefixed title, `None` for a side given as a text. */
   val title: Fields[
     "fromns" *: "fromtitle" *: "tons" *: "totitle" *: EmptyTuple,
-    Option[Namespace] *: Option[String] *: Option[Namespace] *: Option[String] *: EmptyTuple
+    Option[Namespace] *: Option[PageTitle] *: Option[Namespace] *: Option[PageTitle] *: EmptyTuple
   ] =
     val gate = Gate.anyOf("title")
     optional[Namespace]("fromns", gate) ++
-      optional[String]("fromtitle", gate) ++
+      optional[PageTitle]("fromtitle", gate) ++
       optional[Namespace]("tons", gate) ++
-      optional[String]("totitle", gate)
+      optional[PageTitle]("totitle", gate)
 
   /** `prop=diff`: the diff as HTML table rows (`difftype` changes the form), `""` when the two
     * sides do not differ; sent whenever asked for, unless `slots` is set (refused here).
@@ -193,7 +193,7 @@ object Compare:
       "fromsuppressed" *: "totexthidden" *: "touserhidden" *: "tocommenthidden" *: "tosuppressed" *:
       "fromarchive" *: "toarchive" *: EmptyTuple,
     String *: Option[PageId] *: Option[RevisionId] *: Option[PageId] *: Option[RevisionId] *:
-      Option[Namespace] *: Option[String] *: Option[Namespace] *: Option[String] *: Boolean *:
+      Option[Namespace] *: Option[PageTitle] *: Option[Namespace] *: Option[PageTitle] *: Boolean *:
       Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *:
       Boolean *: EmptyTuple
   ] = diff ++ ids ++ title ++ visibility ++ archive

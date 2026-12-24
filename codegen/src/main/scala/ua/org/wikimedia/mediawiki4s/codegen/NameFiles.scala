@@ -235,8 +235,12 @@ object IdKeys:
   /** The kind of a namespace key, beside the id types' names. */
   val NamespaceKind: String = "Namespace"
 
+  /** The kinds of a title key: the title types of the shared model. */
+  val TitleKinds: Set[String] =
+    Set("PageTitle", "FileTitle", "CategoryTitle", "FileName", "CategoryName", "TitleText")
+
   /** Every kind a line may name. */
-  val Kinds: Set[String] = IdKind.values.map(_.modelName).toSet + NamespaceKind
+  val Kinds: Set[String] = IdKind.values.map(_.modelName).toSet + NamespaceKind ++ TitleKinds
 
   final case class Rule(module: String, path: String, kind: String):
     /** The line as the file writes it. */

@@ -1,23 +1,26 @@
 package ua.org.wikimedia.mediawiki4s.query
 
 import ua.org.wikimedia.mediawiki4s.id.*
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.*
 
 /** What a field's value is, when it names a thing of the shared model: the name of an id type
   * (`PageId`, `RevisionId`, `UserId`, `GlobalUserId`, `LogId`, `RecentChangeId`, `BlockId`,
-  * `AbuseLogId`, `AbuseFilterId`, `FileArchiveId`) or `Namespace`, else `None`.
+  * `AbuseLogId`, `AbuseFilterId`, `FileArchiveId`), `Namespace`, or the name of a title type
+  * (`PageTitle`, `FileTitle`, `CategoryTitle`, `FileName`, `CategoryName`, `TitleText`), else
+  * `None`.
   *
   * A field records it where it is built ([[Fields.Define]], `BindingSupport.optionalBy`), because
-  * an opaque id is a `Long` at run time and its type cannot be told afterwards. The names are the
-  * ones `id-keys.tsv` and `id-params.tsv` use, so a test can compare the key a binding reads with
-  * the kind the table gives that key.
+  * an opaque id is a `Long` (and a title a `String`) at run time and its type cannot be told
+  * afterwards. The names are the ones `id-keys.tsv` and `id-params.tsv` use, so a test can compare
+  * the key a binding reads with the kind the table gives that key.
   */
 trait ValueKind[A]:
   def name: Option[String]
 
 object ValueKind extends ValueKind.Fallback:
 
-  /** The names a kind may have: the id types of the shared model and `Namespace`. */
+  /** The names a kind may have: the id types of the shared model, `Namespace` and the title types.
+    */
   val Names: Set[String] = Set(
     "PageId",
     "RevisionId",
@@ -29,7 +32,13 @@ object ValueKind extends ValueKind.Fallback:
     "AbuseLogId",
     "AbuseFilterId",
     "FileArchiveId",
-    "Namespace"
+    "Namespace",
+    "PageTitle",
+    "FileTitle",
+    "CategoryTitle",
+    "FileName",
+    "CategoryName",
+    "TitleText"
   )
 
   private def named[A](kind: String): ValueKind[A] =
@@ -57,6 +66,18 @@ object ValueKind extends ValueKind.Fallback:
   given ValueKind[FileArchiveId] = named("FileArchiveId")
 
   given ValueKind[Namespace] = named("Namespace")
+
+  given ValueKind[PageTitle] = named("PageTitle")
+
+  given ValueKind[FileTitle] = named("FileTitle")
+
+  given ValueKind[CategoryTitle] = named("CategoryTitle")
+
+  given ValueKind[FileName] = named("FileName")
+
+  given ValueKind[CategoryName] = named("CategoryName")
+
+  given ValueKind[TitleText] = named("TitleText")
 
   /** Every other value: no kind. */
   trait Fallback:

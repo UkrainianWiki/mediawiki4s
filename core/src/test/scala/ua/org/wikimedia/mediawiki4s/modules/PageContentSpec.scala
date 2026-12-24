@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The page-content actions, each a selection: `parse`, `expandtemplates` and `compare`. */
@@ -53,33 +53,45 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
 
   "Parse" should "decode every selected prop of a parsed text" in {
     val r = run(
-      Parse.fromWikitext(text, "Example page", everyParseField),
+      Parse.fromWikitext(text, PageTitle("Example page"), everyParseField),
       "action" -> "parse",
       "prop" -> everyParseProp,
       "text" -> text,
       "title" -> "Example page",
       "contentmodel" -> "wikitext"
     )(fixture("parse"))
-    (r.title, r.pageid, r.revid) shouldBe (("Example page", None, None))
+    (r.title, r.pageid, r.revid) shouldBe ((PageTitle("Example page"), None, None))
     r.text should include("mw-parser-output")
     (r.wikitext, r.displaytitle) shouldBe ((text, "Example page"))
     r.categories shouldBe Vector(
-      ParsedCategory("Example_category", None, hidden = false, missing = true, known = false),
       ParsedCategory(
-        "Example_hidden_category",
+        CategoryName("Example category"),
+        None,
+        hidden = false,
+        missing = true,
+        known = false
+      ),
+      ParsedCategory(
+        CategoryName("Example hidden category"),
         Some("Example"),
         hidden = true,
         missing = false,
         known = false
       ),
-      ParsedCategory("Example_known_category", None, hidden = false, missing = true, known = true)
+      ParsedCategory(
+        CategoryName("Example known category"),
+        None,
+        hidden = false,
+        missing = true,
+        known = true
+      )
     )
     r.links shouldBe Vector(
-      ParsedLink(Namespace.Main, "Example one", exists = false),
-      ParsedLink(Namespace.Main, "Example two", exists = true)
+      ParsedLink(Namespace.Main, PageTitle("Example one"), exists = false),
+      ParsedLink(Namespace.Main, PageTitle("Example two"), exists = true)
     )
     r.templates shouldBe Vector(
-      ParsedLink(Namespace.Template, "Template:Example template", exists = false)
+      ParsedLink(Namespace.Template, PageTitle("Template:Example template"), exists = false)
     )
     (r.images, r.externallinks, r.parsewarnings) shouldBe
       ((Vector.empty, Vector("https://example.org"), Vector.empty))
@@ -88,7 +100,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
 
   it should "read a page's id and revision, and a deleted revision's flags" in {
     val page = run(
-      Parse.page("Example page", Parse.title ++ Parse.revid ++ Parse.text),
+      Parse.page(PageTitle("Example page"), Parse.title ++ Parse.revid ++ Parse.text),
       "action" -> "parse",
       "prop" -> "revid|text",
       "page" -> "Example page"
@@ -98,7 +110,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       )
     )
     (page.title, page.pageid, page.revid, page.text) shouldBe
-      (("Example page", Some(PageId(101)), Some(RevisionId(5001)), "<p>x</p>"))
+      ((PageTitle("Example page"), Some(PageId(101)), Some(RevisionId(5001)), "<p>x</p>"))
     val deleted = run(
       Parse(Parse.revid ++ Parse.text ++ Parse.visibility, ParseParams().oldid(RevisionId(5001))),
       "action" -> "parse",
@@ -115,9 +127,9 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send the selection's props first, and ignore a prop set in the params" in {
-    Parse.page("Example page", Parse.text).request shouldBe
+    Parse.page(PageTitle("Example page"), Parse.text).request shouldBe
       ApiRequest("parse", Vector("prop" -> Multi(Seq("text")), "page" -> Single("Example page")))
-    Parse.fromWikitext("x", "Example page", Parse.text).request.params shouldBe Vector(
+    Parse.fromWikitext("x", PageTitle("Example page"), Parse.text).request.params shouldBe Vector(
       "prop" -> Multi(Seq("text")),
       "text" -> Single("x"),
       "title" -> Single("Example page"),
@@ -130,7 +142,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   it should "leave a missing page and a missing revision to ApiError" in {
     intercept[ApiError](
       run(
-        Parse.page("Example page", Parse.text),
+        Parse.page(PageTitle("Example page"), Parse.text),
         "action" -> "parse",
         "prop" -> "text",
         "page" -> "Example page"
@@ -152,7 +164,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "fail loudly, naming the field, for an answer without a selected field or without parse" in {
-    val call = Parse.page("Example page", Parse.text)
+    val call = Parse.page(PageTitle("Example page"), Parse.text)
     val params = Seq("action" -> "parse", "prop" -> "text", "page" -> "Example page")
     val missing = intercept[DecodeError](
       run(call, params*)(Reply.json("""{"parse":{"title":"Example page","pageid":101}}"""))
@@ -162,13 +174,15 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       run(call, params*)(Reply.json("""{"batchcomplete":true}"""))
     ).getMessage should include("parse")
     the[NoSuchElementException] thrownBy
-      Parse.page("Example page", Parse.title).decode(response("""{"parse":{"pageid":0}}""")) should
+      Parse
+        .page(PageTitle("Example page"), Parse.title)
+        .decode(response("""{"parse":{"pageid":0}}""")) should
       have message "field title: key title is absent"
   }
 
   it should "not compile a read of a field that was not selected or a duplicate selection" in {
     typeCheckErrors(
-      """Parse.page("A", Parse.text).decode(response("{}")).wikitext"""
+      """Parse.page(PageTitle("A"), Parse.text).decode(response("{}")).wikitext"""
     ).head.message should include("value wikitext is not a member of")
     typeCheckErrors("Parse.text ++ Parse.text").head.message should include("selected twice")
     typeCheckErrors("Parse.title ++ Parse.visibility ++ Parse.title").head.message should

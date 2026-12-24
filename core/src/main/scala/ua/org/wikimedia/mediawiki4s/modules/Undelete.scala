@@ -2,7 +2,9 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.UndeleteResult
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 import BindingSupport.*
 
@@ -32,12 +34,12 @@ object Undelete:
       override def mapError(error: WikiError): WikiError = UndeleteError.from(error)
 
   /** Restores every deleted revision of `title`: `UndeleteParams(title).reason(reason)`. */
-  def apply(title: String, reason: String): ApiCall[UndeleteResult] =
-    apply(UndeleteParams(title).reason(reason))
+  def apply(title: PageTitle, reason: String): ApiCall[UndeleteResult] =
+    apply(UndeleteParams(title.value).reason(reason))
 
   private def read(undelete: ujson.Obj): UndeleteResult =
     UndeleteResult.Restored(
-      requiredKey[String](undelete, "undelete", "title"),
+      requiredKey[PageTitle](undelete, "undelete", "title"),
       requiredKey[Int](undelete, "undelete", "revisions"),
       requiredKey[Int](undelete, "undelete", "fileversions")
     )

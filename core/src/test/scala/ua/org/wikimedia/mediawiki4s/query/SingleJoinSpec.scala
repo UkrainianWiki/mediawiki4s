@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.model.PageLink
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import PageResult.Found
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{File, Namespace, PageTitle}
 
 /** The one join of a page's answers (`mergeRaw`, then one `decode`) is exact for every core prop
   * module: a page whose module data comes in two answers of one batch reads as one row, the rows of
@@ -73,7 +73,7 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
       page("revisions" -> Seq(obj("revid" -> 12, "parentid" -> 11)))
     )
     pages match
-      case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
+      case Vector(Found(PageId(1L), Namespace.Main, PageTitle(Title), p, _)) =>
         p.revisions shouldBe Vector(
           (revid = RevisionId(11), parentid = None),
           (revid = RevisionId(12), parentid = Some(RevisionId(11)))
@@ -87,7 +87,7 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
       page("categories" -> Seq(link(14, "Category:B")))
     )
     pages match
-      case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
+      case Vector(Found(PageId(1L), Namespace.Main, PageTitle(Title), p, _)) =>
         p.categories shouldBe Vector(
           (ns = Namespace.Category, title = "Category:A"),
           (ns = Namespace.Category, title = "Category:B")
@@ -101,11 +101,11 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
       page("links" -> Seq(link(0, "C"), link(0, "D")))
     )
     pages match
-      case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
+      case Vector(Found(PageId(1L), Namespace.Main, PageTitle(Title), p, _)) =>
         p.links shouldBe Vector(
-          PageLink(Namespace.Main, "B"),
-          PageLink(Namespace.Main, "C"),
-          PageLink(Namespace.Main, "D")
+          PageLink(Namespace.Main, PageTitle("B")),
+          PageLink(Namespace.Main, PageTitle("C")),
+          PageLink(Namespace.Main, PageTitle("D"))
         )
       case other => fail(s"not one found page: $other")
   }
@@ -116,10 +116,10 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
       page("templates" -> Seq(link(10, "Template:B")))
     )
     pages match
-      case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
+      case Vector(Found(PageId(1L), Namespace.Main, PageTitle(Title), p, _)) =>
         p.templates shouldBe Vector(
-          PageLink(Namespace.Template, "Template:A"),
-          PageLink(Namespace.Template, "Template:B")
+          PageLink(Namespace.Template, PageTitle("Template:A")),
+          PageLink(Namespace.Template, PageTitle("Template:B"))
         )
       case other => fail(s"not one found page: $other")
   }
@@ -130,11 +130,8 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
       page("images" -> Seq(link(6, "File:B.png")))
     )
     pages match
-      case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
-        p.images shouldBe Vector(
-          PageLink(Namespace.File, "File:A.png"),
-          PageLink(Namespace.File, "File:B.png")
-        )
+      case Vector(Found(PageId(1L), Namespace.Main, PageTitle(Title), p, _)) =>
+        p.images shouldBe Vector(File("A.png"), File("B.png"))
       case other => fail(s"not one found page: $other")
   }
 
@@ -144,7 +141,7 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
       page("langlinks" -> Seq(obj("lang" -> "fr", "title" -> "Exemple")))
     )
     pages match
-      case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
+      case Vector(Found(PageId(1L), Namespace.Main, PageTitle(Title), p, _)) =>
         p.langlinks shouldBe Vector(
           (lang = "de", title = "Beispiel"),
           (lang = "fr", title = "Exemple")
@@ -158,7 +155,7 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
       page("redirects" -> Seq(obj("pageid" -> 3, "ns" -> 0, "title" -> "Example C")))
     )
     pages match
-      case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
+      case Vector(Found(PageId(1L), Namespace.Main, PageTitle(Title), p, _)) =>
         p.redirects shouldBe Vector(
           (pageid = PageId(2), ns = Namespace.Main, title = "Example B"),
           (pageid = PageId(3), ns = Namespace.Main, title = "Example C")
@@ -174,7 +171,7 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
       page("imageinfo" -> Seq(obj("timestamp" -> older)))
     )
     pages match
-      case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
+      case Vector(Found(PageId(1L), Namespace.Main, PageTitle(Title), p, _)) =>
         p.imageinfo shouldBe Vector(
           Tuple1(Some(Instant.parse(newer))),
           Tuple1(Some(Instant.parse(older)))
@@ -186,7 +183,7 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
     val counts = obj("size" -> 3, "pages" -> 1, "files" -> 1, "subcats" -> 1)
     val pages = joined(CategoryInfo(), "cicontinue")(page("categoryinfo" -> counts), page())
     pages match
-      case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
+      case Vector(Found(PageId(1L), Namespace.Main, PageTitle(Title), p, _)) =>
         p.categoryinfo shouldBe Some(model.CategoryInfo(3, 1, 1, 1))
       case other => fail(s"not one found page: $other")
   }
@@ -204,7 +201,7 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
       page()
     )
     pages match
-      case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
+      case Vector(Found(PageId(1L), Namespace.Main, PageTitle(Title), p, _)) =>
         val expected: Info.default.Row = (
           contentmodel = "wikitext",
           pagelanguage = "en",

@@ -11,6 +11,7 @@ object Migration:
   import ua.org.wikimedia.mediawiki4s.id.PageId
   import ua.org.wikimedia.mediawiki4s.modules.*
   import ua.org.wikimedia.mediawiki4s.session.Credentials
+  import ua.org.wikimedia.mediawiki4s.title.{Category, FileName, PageTitle}
 
   private val wiki: Wiki[Identity] = Wiki("commons.wikimedia.org")
 
@@ -21,7 +22,7 @@ object Migration:
 
   def generatorWithProps(): Unit =
     val rows = wiki.query
-      .generator(CategoryMembers("Category:Example files"))
+      .generator(CategoryMembers(Category("Example files")))
       .prop(Info())
       .prop(Revisions(Revisions.ids ++ Revisions.timestamp))
       .prop(ImageInfo(ImageInfo.timestamp ++ ImageInfo.url))
@@ -37,33 +38,35 @@ object Migration:
     println(rows.all)
 
   def cheapListing(): Unit =
-    val changes = wiki.pages.revisionIds(CategoryMembers("Category:Example files"))
+    val changes = wiki.pages.revisionIds(CategoryMembers(Category("Example files")))
     println(changes.all)
 
-  def deleted(titles: Seq[String], ids: Seq[PageId]): Unit =
+  def deleted(titles: Seq[PageTitle], ids: Seq[PageId]): Unit =
     println(wiki.pages.exists(titles))
     println(wiki.query.pageIds(ids).pages.all)
 
   def text(): Unit =
-    println(wiki.pages.text("Commons:Sandbox"))
-    println(wiki.pages.texts(Seq("Commons:Sandbox", "Commons:Village pump")).all)
+    println(wiki.pages.text(PageTitle("Commons:Sandbox")))
+    println(
+      wiki.pages.texts(Seq(PageTitle("Commons:Sandbox"), PageTitle("Commons:Village pump"))).all
+    )
 
   def history(): Unit =
     val fields = Revisions.ids ++ Revisions.timestamp ++ Revisions.user
-    println(wiki.pager(Revisions.history("Commons:Sandbox", fields)).take(50))
+    println(wiki.pager(Revisions.history(PageTitle("Commons:Sandbox"), fields)).take(50))
 
   def save(): Unit =
-    println(wiki.pages.save("User:ExampleUser/Sandbox", "Text", "Summary"))
+    println(wiki.pages.save(PageTitle("User:ExampleUser/Sandbox"), "Text", "Summary"))
 
   def edit(): Unit =
-    println(wiki.pages.edit("User:ExampleUser/Sandbox", "Summary")(_ + "\nA line."))
+    println(wiki.pages.edit(PageTitle("User:ExampleUser/Sandbox"), "Summary")(_ + "\nA line."))
 
   def section(): Unit =
-    println(wiki.pages.addSection("User talk:ExampleUser", "Heading", "Text", "Summary"))
+    println(wiki.pages.addSection(PageTitle("User talk:ExampleUser"), "Heading", "Text", "Summary"))
 
   def upload(bytes: Array[Byte]): Unit =
     val options = UploadOptions(ignoreWarnings = true)
-    println(wiki.pages.upload("Example.png", bytes, "Description", "Comment", options))
+    println(wiki.pages.upload(FileName("Example.png"), bytes, "Description", "Comment", options))
 
   def users(): Unit =
     import ua.org.wikimedia.mediawiki4s.user.UserName
@@ -83,7 +86,7 @@ object Migration:
     println(wiki.pager(CategoryMembers(params)).all)
 
   def transclusions(): Unit =
-    println(wiki.pager(EmbeddedIn("Template:Example")).all)
+    println(wiki.pager(EmbeddedIn(PageTitle("Template:Example"))).all)
 
   def links(): Unit =
     val rows = wiki.query

@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.model.EmbeddedInPage
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import upickle.default.reader
 
 import BindingSupport.sized
@@ -24,5 +25,5 @@ object EmbeddedIn:
     ListModule.generator(meta.name, sized(meta, params.toParams))(_.transform(pages))
 
   /** The pages that transclude `title`, `eilimit=max`. */
-  def apply(title: String): ListModule[EmbeddedInPage] & GeneratorModule =
-    apply(EmbeddedInParams().title(title))
+  def apply(title: PageTitle): ListModule[EmbeddedInPage] & GeneratorModule =
+    apply(EmbeddedInParams().title(title.value))

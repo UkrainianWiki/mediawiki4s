@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 import ujson.Obj
 
@@ -57,9 +57,13 @@ object LogEvents:
   /** `leprop=title`: the target's namespace and prefixed title, `None` when the action is hidden
     * from this reader.
     */
-  val title
-      : Fields["ns" *: "title" *: EmptyTuple, Option[Namespace] *: Option[String] *: EmptyTuple] =
-    optional[Namespace]("ns", Gate.anyOf("title")) ++ optional[String]("title", Gate.anyOf("title"))
+  val title: Fields["ns" *: "title" *: EmptyTuple, Option[
+    Namespace
+  ] *: Option[PageTitle] *: EmptyTuple] =
+    optional[Namespace]("ns", Gate.anyOf("title")) ++ optional[PageTitle](
+      "title",
+      Gate.anyOf("title")
+    )
 
   /** `leprop=type`: the log (`logtype`, the key `type`) and the action, sent for every entry. */
   val `type`: Fields["logtype" *: "action" *: EmptyTuple, String *: String *: EmptyTuple] =
@@ -159,7 +163,7 @@ object LogEvents:
         Option[PageId],
         Option[RevisionId],
         Option[Namespace],
-        Option[String],
+        Option[PageTitle],
         String,
         String,
         Option[UserTarget.Actor],

@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.model.imageinfo.{ExtMetadataValue, MetadataI
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId}
 import ua.org.wikimedia.mediawiki4s.query.{FieldReader, Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, FileVersionRecord, Sha1, Visibility}
-import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.title.{FileForm, FileTitle, Title}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 import BindingSupport.{SelectedRows, actorByFlags, optionalText, propParameter, sized}
@@ -68,8 +68,8 @@ object ImageInfo:
   val parsedcomment: Fields["parsedcomment" *: EmptyTuple, Option[String] *: EmptyTuple] =
     optional[String]("parsedcomment")
 
-  val canonicaltitle: Fields["canonicaltitle" *: EmptyTuple, Option[String] *: EmptyTuple] =
-    optional[String]("canonicaltitle")
+  val canonicaltitle: Fields["canonicaltitle" *: EmptyTuple, Option[FileTitle] *: EmptyTuple] =
+    optional[FileTitle]("canonicaltitle")
 
   /** The file's address and the addresses of its description page. */
   val url: Fields[
@@ -207,7 +207,7 @@ object ImageInfo:
         Option[UserId],
         Option[String],
         Option[String],
-        Option[String],
+        Option[FileTitle],
         Option[String],
         Option[String],
         Option[String],
@@ -292,19 +292,21 @@ object ImageInfo:
         */
       override def declinedContinuation: Set[String] = Set("iistart")
 
-  /** The versions of one file, latest first; a missing file, or a page without `imageinfo`, gives
-    * no items.
+  /** The versions of one file, given by its name or its title and sent as its title, latest first;
+    * a missing file, or a page without `imageinfo`, gives no items.
     */
-  def history[N <: Tuple, V <: Tuple](title: String, fields: Fields[N, V]): PagedCall[RowOf[N, V]] =
-    history(title, fields, ImageInfoParams())
+  def history[A, N <: Tuple, V <: Tuple](file: A, fields: Fields[N, V])(using
+      FileForm[A]
+  ): PagedCall[RowOf[N, V]] =
+    history(file, fields, ImageInfoParams())
 
   /** Without a limit in `params`, `iilimit=max` is sent. */
-  def history[N <: Tuple, V <: Tuple](
-      title: String,
+  def history[A, N <: Tuple, V <: Tuple](
+      file: A,
       fields: Fields[N, V],
       params: ImageInfoParams
-  ): PagedCall[RowOf[N, V]] =
-    val target = "titles" -> Multi(Seq(title))
+  )(using form: FileForm[A]): PagedCall[RowOf[N, V]] =
+    val target = "titles" -> Multi(Seq(form.title(file).value))
     PagedCall {
       val own = sized(ImageInfoParams.meta, params.toParams)
       ApiRequest("query", Vector("prop" -> Single("imageinfo"), target) ++ wire(fields, own))

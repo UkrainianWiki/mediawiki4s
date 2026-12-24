@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, UserLookup}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PageResult}
 import ua.org.wikimedia.mediawiki4s.session.{UserGroup, UserInfo}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikimedia.AbuseLog
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
@@ -71,13 +71,13 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
     deleted(AllDeletedRevisionsParams().user(name))
 
   /** `title` is prefixed; the namespace's name is cut off for `adrfrom` and `adrto`. */
-  def deletedOf(ns: Namespace, title: String): Vector[ArchivedRev] =
-    val bare = unprefixed(ns, title)
+  def deletedOf(ns: Namespace, title: PageTitle): Vector[ArchivedRev] =
+    val bare = unprefixed(ns, title).value
     deleted(AllDeletedRevisionsParams().namespace(ns).from(bare).to(bare))
 
   def logsBy(name: UserName): Vector[Log] = logs(LogEventsParams().user(name))
 
-  def logsAbout(title: String): Vector[Log] = logs(LogEventsParams().title(title))
+  def logsAbout(title: PageTitle): Vector[Log] = logs(LogEventsParams().title(title.value))
 
   /** Every change since `since`, folded one answer at a time; a log entry's action hidden from this
     * reader reads with no title, page, log id, type, action or parameters. Recent changes keep only
@@ -149,7 +149,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
           Change(
             ChangeKinds.Log,
             l.ns.getOrElse(Namespace.Main),
-            l.title.getOrElse(""),
+            l.title.getOrElse(HiddenTitle),
             l.pageid,
             None,
             None,
@@ -176,7 +176,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
           Change(
             c.changetype,
             c.ns.getOrElse(Namespace.Main),
-            c.title.getOrElse(""),
+            c.title.getOrElse(HiddenTitle),
             c.pageid,
             c.revid,
             c.old_revid,
@@ -241,12 +241,12 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
       case ApiError(code, _, _, _, _) if Unseen(code) => None
       case _: CompareError.IncompleteDiff             => None
 
-  def backlinks(title: String): Vector[PageRef] =
+  def backlinks(title: PageTitle): Vector[PageRef] =
     wiki.pager(Backlinks(title)).all.map(b => PageRef(b.pageId, b.ns, b.title))
 
   /** The subpages of `prefix`, a prefixed title in namespace `ns`. */
-  def subpages(ns: Namespace, prefix: String): Vector[PageRef] =
-    val params = AllPagesParams().namespace(ns).prefix(unprefixed(ns, prefix) + "/")
+  def subpages(ns: Namespace, prefix: PageTitle): Vector[PageRef] =
+    val params = AllPagesParams().namespace(ns).prefix(unprefixed(ns, prefix).value + "/")
     wiki.pager(AllPages(params)).all.map(p => PageRef(p.pageId, p.ns, p.title))
 
   /** The pages that hold `query` as a phrase (quoted, its own quotes escaped), in every namespace.
@@ -291,11 +291,11 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
     names.filter(named).toSet
 
   /** The query engine's page set of `titles`, without a prop: the pages it finds. */
-  def pages(titles: Seq[String]): Vector[PageRef] =
+  def pages(titles: Seq[PageTitle]): Vector[PageRef] =
     if titles.isEmpty then Vector.empty
     else
       wiki.query
-        .titles(titles.distinct)
+        .titles(titles.distinct.map(_.value))
         .pages
         .all
         .collect { case PageResult.Found(id, ns, title, _, _) =>
@@ -422,7 +422,7 @@ object WikiSiteReader:
   private def rev(
       pageId: PageId,
       ns: Namespace,
-      title: String,
+      title: PageTitle,
       r: RevFields.Row,
       current: Boolean
   ): Rev =
@@ -439,16 +439,19 @@ object WikiSiteReader:
       current
     )
 
+  /** The title of a row whose target is hidden from the reader. */
+  private val HiddenTitle = PageTitle("")
+
   /** A history's row with the namespace and title of the page it belongs to. */
-  private final case class OnPage[A](ns: Namespace, title: String, row: A)
+  private final case class OnPage[A](ns: Namespace, title: PageTitle, row: A)
 
   /** A history's rows with the namespace and title of the page they belong to. */
   private def onPage[A](page: PageRevisions[A]): Vector[OnPage[A]] =
     page.revisions.map(OnPage(page.ns, page.title, _))
 
   /** A prefixed title without its namespace's prefix. */
-  private[oversight] def unprefixed(ns: Namespace, title: String): String =
-    Title.fromPrefixed(ns, title).text
+  private[oversight] def unprefixed(ns: Namespace, title: PageTitle): TitleText =
+    Title.fromPrefixed(ns, title.value).text
 
   /** Every string in a log entry's parameters, depth first. */
   private[oversight] def strings(value: ujson.Value): Vector[String] =
