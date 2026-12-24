@@ -91,6 +91,12 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     out should include("ParamValue.Multi(values.map(UserTarget.wire))")
   }
 
+  it should "refuse a template variable named as the target its body refers to" in {
+    val templated = param(1, "user-{UserTarget}", "user").copy(subtypes = Vector("name", "ip"))
+    failure(listModule("x", templated)) should
+      (include("query+x") and include("`UserTarget` is a name the setter uses"))
+  }
+
   it should "import only the target for subtypes without a name, and stay a String without any" in {
     val ip = render(listModule("x", userParam("ip", "cidr")))
     flat(ip.source) should include("def user(value: UserTarget.Ip | UserTarget.Range): XParams")

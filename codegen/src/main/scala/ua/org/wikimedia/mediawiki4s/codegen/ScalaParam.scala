@@ -461,5 +461,6 @@ private[codegen] object ScalaParam:
     "ParamValue",
     "ParamsSupport",
     "FilePart",
+    "UserTarget",
     cls
   )
