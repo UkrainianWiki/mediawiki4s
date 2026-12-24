@@ -16,6 +16,36 @@ private[rule] final class RuleSource(val text: String):
       "|\"\"\"(?:\"{0,2}(?:[^\"\\\\]|\\\\.))*+\"\"\"|'''(?:'{0,2}(?:[^'\\\\]|\\\\.))*+'''" +
       "|\"(?:[^\"\\\\\\n]|\\\\.)*+\"|'(?:[^'\\\\\\n]|\\\\.)*+'").r
 
+  private val Comment = "#"
+  private val Iri = "<"
+  private val LongQuotes = Vector("\"\"\"", "'''")
+
+  /** The strings of the file, each as written between its quotes, with its line. */
+  private val strings: Vector[(String, Int)] =
+    tokens
+      .filterNot(token => token.matched.startsWith(Comment) || token.matched.startsWith(Iri))
+      .map { token =>
+        val found = token.matched
+        val quotes = LongQuotes.find(found.startsWith).fold(1)(_.length)
+        found.drop(quotes).dropRight(quotes) -> line(token.start)
+      }
+
+  /** The IRIs of the file as written, without their brackets, with their lines. */
+  val iris: Vector[(String, Int)] =
+    tokens
+      .filter(_.matched.startsWith(Iri))
+      .map(token => token.matched.drop(1).dropRight(1) -> line(token.start))
+
+  private def tokens: Vector[Regex.Match] = Token.findAllMatchIn(text).toVector
+
+  private def line(at: Int): Int = text.take(at).count(_ == '\n') + 1
+
+  /** The line of the string `value` when one line has it as it is written. */
+  def textLine(value: String): Option[Int] =
+    strings.collect { case (`value`, line) => line }.distinct match
+      case Vector(line) => Some(line)
+      case _            => None
+
   private val code: Vector[String] =
     Token
       .replaceAllIn(
@@ -60,4 +90,5 @@ private[rule] final class RuleSource(val text: String):
     val flags =
       if exact then Pattern.UNICODE_CHARACTER_CLASS
       else Pattern.UNICODE_CHARACTER_CLASS | Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
-    Pattern.compile(before + Pattern.quote(word) + after, flags)
+    val written = word.split(" ").map(Pattern.quote).mkString("\\s+")
+    Pattern.compile(before + written + after, flags)

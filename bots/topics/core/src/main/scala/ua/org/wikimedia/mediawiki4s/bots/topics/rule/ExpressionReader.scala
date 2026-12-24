@@ -74,8 +74,12 @@ private[rule] final class ExpressionReader(source: RuleSource, patterns: Pattern
       Left(Fault(source.first("EXISTS"), s"`EXISTS` stands at most $DeepestExists deep"))
     else
       body match
-        case group: ElementGroup => patterns.group(group, depth + 1).map(Test.Exists(_))
-        case other               => Left(patterns.refused(other))
+        case group: ElementGroup =>
+          patterns.group(group, depth + 1).flatMap { clauses =>
+            if clauses.isEmpty then Left(Fault(source.only("EXISTS"), "`EXISTS` has nothing in it"))
+            else Right(Test.Exists(clauses))
+          }
+        case other => Left(patterns.refused(other))
 
   private def regex(f: E_Regex): Either[Fault, Test] =
     f.getArgs.asScala.toList match
@@ -124,8 +128,8 @@ private[rule] final class ExpressionReader(source: RuleSource, patterns: Pattern
       case f: E_StrBefore      => two(f.getArg1, f.getArg2)(Expr.Before(_, _))
       case f: E_StrSubstring   =>
         each(f.getArgs.asScala.toVector)(value).flatMap {
-          case Vector(text, from)         => Right(Expr.Sub(text, from, None))
-          case Vector(text, from, length) => Right(Expr.Sub(text, from, Some(length)))
+          case Vector(text, from)         => substring(text, from, None)
+          case Vector(text, from, length) => substring(text, from, Some(length))
           case _ => Left(Fault(source.only("SUBSTR"), "`SUBSTR` takes two or three arguments"))
         }
       case f: E_StrConcat =>
@@ -136,6 +140,26 @@ private[rule] final class ExpressionReader(source: RuleSource, patterns: Pattern
         }
       case f: E_StrReplace => replace(f)
       case other           => Left(misplaced(other, "is not a value of a rule"))
+
+  // Below 1, Jena's substring differs from the standard's.
+  private def substring(text: Expr, from: Expr, length: Option[Expr]): Either[Fault, Expr] =
+    Either.cond(
+      constantNumber(from).forall(_ >= 1),
+      Expr.Sub(text, from, length),
+      Fault(source.only("SUBSTR"), "a constant start of `SUBSTR` is at least 1")
+    )
+
+  private def constantNumber(expr: Expr): Option[Long] =
+    def both(a: Expr, b: Expr)(join: (Long, Long) => Long): Option[Long] =
+      for
+        first <- constantNumber(a)
+        second <- constantNumber(b)
+      yield join(first, second)
+    expr match
+      case Expr.Of(Term.Number(value)) => Some(value)
+      case Expr.Plus(a, b)             => both(a, b)(_ + _)
+      case Expr.Minus(a, b)            => both(a, b)(_ - _)
+      case _                           => None
 
   private def replace(f: E_StrReplace): Either[Fault, Expr] =
     def fault(why: String): Fault = Fault(source.only("REPLACE"), why)
@@ -149,6 +173,13 @@ private[rule] final class ExpressionReader(source: RuleSource, patterns: Pattern
             (),
             fault("the pattern of `REPLACE` matches the empty text")
           )
+          _ <- ReplacePattern
+            .refused(constant)
+            .map { found =>
+              val why = "which can match nothing inside a text or changes what the rest means"
+              fault(s"the pattern of `REPLACE` has `$found`, $why")
+            }
+            .toLeft(())
           replacement <- constantText(by)
             .filterNot(found => found.contains('$') || found.contains('\\'))
             .toRight(
@@ -167,6 +198,7 @@ private[rule] final class ExpressionReader(source: RuleSource, patterns: Pattern
       // A text is not shown: it may be long.
       case constant: NodeValue => if constant.isString then "a text" else constant.asUnquotedString
       case custom: E_Function  => RuleVocabulary.shortened(custom.getFunctionIRI)
+      case _: E_NotOneOf       => "NOT IN"
       case f: ExprFunction     =>
         Option(f.getOpName).getOrElse {
           f.getFunctionPrintName(SerializationContext()).toUpperCase(Locale.ROOT)
@@ -175,5 +207,8 @@ private[rule] final class ExpressionReader(source: RuleSource, patterns: Pattern
     val unlisted = expr match
       case _: ExprFunction => word.headOption.exists(_.isLetter) && !Listed.contains(word)
       case _               => false
-    val line = if unlisted then source.first(word) else source.only(word)
-    Fault(line, s"`$word` $why")
+    val line = expr match
+      case text: NodeValue if text.isString => source.textLine(text.getString)
+      case _ if unlisted                    => source.first(word)
+      case _                                => source.only(word)
+    Fault(line, s"`${cut(word)}` $why")

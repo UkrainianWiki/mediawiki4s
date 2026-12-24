@@ -7,6 +7,7 @@ import scala.jdk.CollectionConverters.*
 import org.apache.jena.datatypes.xsd.XSDDatatype
 import org.apache.jena.graph.Node
 import org.apache.jena.sparql.core.{TriplePath, Var}
+import org.apache.jena.sparql.expr.{Expr as JenaExpr, ExprFunction}
 import org.apache.jena.sparql.path.{Path as JenaPath, *}
 import org.apache.jena.sparql.syntax.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.Property
@@ -19,8 +20,11 @@ private[rule] final class PatternReader(source: RuleSource):
 
   private val expressions = ExpressionReader(source, this)
 
-  /** The longest part of a literal that a message holds. */
-  private val LongestWord = 40
+  /** A whole number as it is written when nothing is left out of it or added. */
+  private val Canonical = "0|-?[1-9][0-9]*"
+
+  /** The most digits of a constant, so that nothing a rule computes can overflow. */
+  private val MostDigits = 9
 
   /** A `?` after the step of a path, which no variable begins with. */
   private val Optionally = Pattern.compile("[\\w)]\\?(?!\\w)")
@@ -36,8 +40,28 @@ private[rule] final class PatternReader(source: RuleSource):
     element match
       case block: ElementPathBlock => each(block.getPattern.getList.asScala.toVector)(triple)
       case filter: ElementFilter   =>
-        expressions.test(filter.getExpr, depth).map(test => Vector(Clause.Filter(test)))
+        val expression = filter.getExpr
+        for
+          _ <- bounded(shallow(expression)(arguments))
+          test <- expressions.test(expression, depth)
+        yield Vector(Clause.Filter(test))
       case other => Left(refused(other))
+
+  private def arguments(expr: JenaExpr): Vector[JenaExpr] = expr match
+    case function: ExprFunction => function.getArgs.asScala.toVector
+    case _                      => Vector.empty
+
+  private def steps(path: JenaPath): Vector[JenaPath] = path match
+    case both: P_Path2 => Vector(both.getLeft, both.getRight)
+    case one: P_Path1  => Vector(one.getSubPath)
+    case _             => Vector.empty
+
+  private def bounded(shallow: Boolean): Either[Fault, Unit] =
+    Either.cond(
+      shallow,
+      (),
+      Fault(None, s"an expression or a path is more than $DeepestNesting operators deep")
+    )
 
   /** Why `element` is not part of the language, by its class. */
   def refused(element: Element): Fault =
@@ -59,7 +83,11 @@ private[rule] final class PatternReader(source: RuleSource):
   private def triple(found: TriplePath): Either[Fault, Clause] =
     for
       subject <- term(found.getSubject)
-      path <- if found.isTriple then predicate(found.getPredicate) else this.path(found.getPath)
+      path <-
+        if found.isTriple then predicate(found.getPredicate)
+        else
+          val long = found.getPath
+          bounded(shallow(long)(steps)).flatMap(_ => this.path(long))
       value <- term(found.getObject)
     yield Clause.Triple(subject, path, value)
 
@@ -80,7 +108,7 @@ private[rule] final class PatternReader(source: RuleSource):
       else None
     id.map(Term.Item(_)).toRight {
       val word = RuleVocabulary.shortened(iri)
-      Fault(source.first(word), s"`$word` is not a `wd:` item")
+      Fault(source.first(word), s"`${cut(word)}` is not a `wd:` item")
     }
 
   private def literal(node: Node): Either[Fault, Term] =
@@ -89,19 +117,18 @@ private[rule] final class PatternReader(source: RuleSource):
     if node.getLiteralLanguage.nonEmpty then
       Left(Fault(source.first("@" + node.getLiteralLanguage), "a text has no language"))
     else if datatype == XSDDatatype.XSDstring.getURI then Right(Term.Text(value))
+    else if datatype == XSDDatatype.XSDinteger.getURI && value.matches(Canonical) then number(value)
     else
-      val number =
-        if datatype == XSDDatatype.XSDinteger.getURI then
-          value.toLongOption.filter(_.toString == value)
-        else None
-      number
-        .map(Term.Number(_))
-        .toRight(
-          {
-            val word = value.take(LongestWord)
-            Fault(source.only(word), s"`$word` is neither a plain text nor a whole number")
-          }
-        )
+      Left(
+        Fault(source.only(value), s"`${cut(value)}` is neither a plain text nor a whole number")
+      )
+
+  private def number(value: String): Either[Fault, Term] =
+    Either.cond(
+      value.stripPrefix("-").length <= MostDigits,
+      Term.Number(value.toLong),
+      Fault(source.only(value), s"`${cut(value)}` has more than nine digits")
+    )
 
   private def predicate(node: Node): Either[Fault, Path] =
     if node.isVariable then
@@ -111,7 +138,7 @@ private[rule] final class PatternReader(source: RuleSource):
 
   private def known(iri: String): Either[Fault, Predicate] =
     val word = RuleVocabulary.shortened(iri)
-    def unknown(why: String): Fault = Fault(source.first(word), s"`$word` $why")
+    def unknown(why: String): Fault = Fault(source.first(word), s"`${cut(word)}` $why")
     if iri == RuleVocabulary.MediaWiki + "isInCategory" then Right(Predicate.InCategory)
     else if iri == RuleVocabulary.MediaWiki + "pages" then Right(Predicate.Pages)
     else if iri == RuleVocabulary.MediaWiki + "subcategories" then Right(Predicate.Subcategories)

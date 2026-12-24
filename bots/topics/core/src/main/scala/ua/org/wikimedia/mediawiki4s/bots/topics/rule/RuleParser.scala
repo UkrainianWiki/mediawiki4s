@@ -17,6 +17,9 @@ import org.apache.jena.sparql.syntax.ElementGroup
   * `STRENDS`, `REGEX`, `LCASE`, `SUBSTR`, `STRLEN`, `REPLACE`, `STRBEFORE`, `CONCAT`, `EXISTS` and
   * `NOT EXISTS`. Everything else is refused, and so is whatever could fail when the rule runs
   * ([[KindChecker]]).
+  *
+  * The file has at most 10,000 characters and no `\u` escape, an expression or a path is at most
+  * 100 operators deep, a constant has at most nine digits, and every IRI is absolute.
   */
 object RuleParser:
 
@@ -26,8 +29,21 @@ object RuleParser:
   /** The lines of the query before the rule's file: the prefixes and the opening brace. */
   private val WrapperLines = 1
 
-  /** The longest word of a file that a message holds. */
-  private val LongestWord = 40
+  /** The most characters of a rule's file, which also bounds how deep a pattern can be. */
+  private val LongestFile = 10000
+
+  /** What a relative IRI resolves against, so that nothing of the machine does. It is refused, and
+    * no message shows it.
+    */
+  private val Base = "http://rule.invalid/"
+
+  private val Scheme = Pattern.compile("[A-Za-z][A-Za-z0-9+.\\-]*:")
+
+  // Jena reads these escapes before anything else, so that one can end a comment or a string.
+  private val CodepointEscape = Pattern.compile("\\\\[uU][0-9A-Fa-f]{4}")
+
+  /** What a typed literal is written with. */
+  private val Typed = "^^"
 
   private val Word = Pattern.compile("[\\p{L}\\p{N}_:?$.\\-]+|\\S")
   // Jena's lexer names the word it read as a prefix; only a plain word is taken from it.
@@ -42,9 +58,17 @@ object RuleParser:
     val source = RuleSource(text.stripPrefix("﻿"))
     val rule =
       for
+        _ <- Either.cond(
+          text.codePointCount(0, text.length) <= LongestFile,
+          (),
+          Fault(None, "the file has more than 10,000 characters")
+        )
+        _ <- unescaped(source)
         header <- header(source.text)
         (direction, reason) = header
         query <- parsed(source)
+        _ <- absolute(source)
+        _ <- untyped(source)
         where <- pattern(source, query)
         _ <- KindChecker(source).check(where)
       yield Rule(name, direction, reason, where, text)
@@ -86,11 +110,38 @@ object RuleParser:
       RuleVocabulary.Prefixes.map((prefix, iri) => s"PREFIX $prefix: <$iri>").mkString(" ")
     s"$prefixes SELECT DISTINCT ?parent ?child WHERE {\n$text\n}"
 
+  private def unescaped(source: RuleSource): Either[Fault, Unit] =
+    source.text
+      .split("\n", -1)
+      .zipWithIndex
+      .collectFirst {
+        case (line, at) if CodepointEscape.matcher(line).find() => at + 1
+      }
+      .map(line => Fault(Some(line), "`\\u`: write the character itself, not its code"))
+      .toLeft(())
+
+  private def absolute(source: RuleSource): Either[Fault, Unit] =
+    source.iris
+      .find((iri, _) => !Scheme.matcher(iri).lookingAt())
+      .map((iri, line) => Fault(Some(line), s"`<${cut(iri)}>` is a relative IRI"))
+      .toLeft(())
+
+  // Once parsed, a typed literal cannot be told from a plain one.
+  private def untyped(source: RuleSource): Either[Fault, Unit] =
+    source
+      .first(Typed)
+      .map(line => Fault(Some(line), s"`$Typed`: a literal has no type of its own"))
+      .toLeft(())
+
   private def parsed(source: RuleSource): Either[Fault, Query] =
-    Try(QueryFactory.create(wrapped(source.text), Syntax.syntaxSPARQL_11)) match
-      case Success(query)                      => Right(query)
-      case Failure(error: QueryParseException) => Left(notSparql(source, error))
-      case Failure(error)                      => Left(failed(source, message(error)))
+    // Jena's parser goes down the text: what nests too deep for it overflows the stack, which is
+    // no `NonFatal` error.
+    try
+      Try(QueryFactory.create(wrapped(source.text), Base, Syntax.syntaxSPARQL_11)) match
+        case Success(query)                      => Right(query)
+        case Failure(error: QueryParseException) => Left(notSparql(source, error))
+        case Failure(error)                      => Left(failed(source, message(error)))
+    catch case _: StackOverflowError => Left(Fault(None, "not SPARQL: nested too deeply"))
 
   private def message(error: Throwable): String = Option(error.getMessage).getOrElse("")
 
@@ -117,7 +168,7 @@ object RuleParser:
     else
       val prefix = Prefix.matcher(why)
       val word =
-        if prefix.find() then Some(prefix.group(1).take(LongestWord))
+        if prefix.find() then Some(cut(prefix.group(1)))
         else
           line
             .filter(_ == error.getLine - WrapperLines)
@@ -126,7 +177,7 @@ object RuleParser:
 
   private def found(pattern: Pattern, line: String, from: Int): Option[String] =
     val matcher = pattern.matcher(line)
-    Option.when(from < line.length && matcher.find(from))(matcher.group().take(LongestWord))
+    Option.when(from < line.length && matcher.find(from))(cut(matcher.group()))
 
   private def pattern(source: RuleSource, query: Query): Either[Fault, Vector[Clause]] =
     // What may follow the closing brace of the pattern.

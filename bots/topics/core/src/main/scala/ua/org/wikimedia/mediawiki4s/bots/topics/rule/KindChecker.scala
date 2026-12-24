@@ -64,12 +64,18 @@ private[rule] final class KindChecker(source: RuleSource):
       known: Map[String, Kind]
   ): Either[Fault, Map[String, Kind]] =
     // A constant as a message names it. A text is not shown: it may be long.
-    def constant(found: Kind, word: String): Either[Fault, Map[String, Kind]] =
+    def constant(
+        found: Kind,
+        word: String,
+        line: => Option[Int]
+    ): Either[Fault, Map[String, Kind]] =
       Either.cond(
         found == kind,
         known,
-        Fault(source.only(word), s"`$word` is ${found.article} where ${kind.article} stands")
+        Fault(line, s"`$word` is ${found.article} where ${kind.article} stands")
       )
+    def written(found: Kind, word: String): Either[Fault, Map[String, Kind]] =
+      constant(found, word, source.only(word))
     term match
       case Term.Variable(name) =>
         known.get(name) match
@@ -78,9 +84,9 @@ private[rule] final class KindChecker(source: RuleSource):
             val message = s"`$word` is used as ${other.article} and as ${kind.article}"
             Left(Fault(source.only(word), message))
           case _ => Right(known.updated(name, kind))
-      case Term.Item(id)      => constant(Kind.Item, s"wd:${id.text}")
-      case Term.Text(_)       => constant(Kind.Text, "a text")
-      case Term.Number(value) => constant(Kind.Number, value.toString)
+      case Term.Item(id)      => written(Kind.Item, s"wd:${id.text}")
+      case Term.Text(value)   => constant(Kind.Text, "a text", source.textLine(value))
+      case Term.Number(value) => written(Kind.Number, value.toString)
 
   /** The kinds a path goes from and to. */
   private def ends(path: Path): Either[Fault, (Kind, Kind)] =

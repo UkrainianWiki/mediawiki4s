@@ -268,7 +268,7 @@ class RuleParserSpec extends AnyFlatSpec with Matchers:
     at(about + "?i !wdt:P279 wd:Q5 .", Some(Third + 1), "!")
     at(about + "?i wdt:P47 wd:Q5 .", Some(Third + 1), "wdt:P47")
     at(about + "?i wdt:P31/wdt:P47 wd:Q5 .", Some(Third + 1), "wdt:P47")
-    at("?child a ?i .", None, "rdf-syntax-ns#type")
+    at("?child a ?i .", None, "rdf-syntax")
     at("?child ?p ?parent .", Some(Third), "?p")
     at("?child rdfs:comment ?c .", Some(Third), "rdfs:comment")
   }
@@ -354,7 +354,7 @@ class RuleParserSpec extends AnyFlatSpec with Matchers:
     at("?child rdfs:label ?l .\n?l wdt:P31 wd:Q5 .", None, "?l")
     at("?topic wdt:P31 wd:Q5 .", Some(Third), "?topic")
     at("?child rdfs:label wd:Q5 .", Some(Third), "item")
-    at("?child mediawiki:pages \"1\" .", None, "text")
+    at("?child mediawiki:pages \"1\" .", Some(Third), "text")
     at("wd:Q5 mediawiki:isInCategory ?parent .", Some(Third), "item")
     at("?child rdfs:label/wdt:P31 wd:Q5 .", Some(Third), "wdt:P31")
     at("?child (rdfs:label|schema:about) ?x .", Some(Third), "|")
@@ -402,6 +402,195 @@ class RuleParserSpec extends AnyFlatSpec with Matchers:
     val error = refusedPattern("?child rdfs:label \"a long text that does not end .")
     error.line shouldBe Some(Third)
     error.message should not include "does not end"
+  }
+
+  it should "be refused when only the guard stops what follows its closing brace" in {
+    Vector(
+      "} VALUES ?child {" -> "VALUES",
+      "} ORDER BY NOT EXISTS { ?child mediawiki:pages 1" -> "ORDER",
+      "} LIMIT 5 VALUES ?x { 1" -> "LIMIT"
+    ).foreach { (pattern, word) =>
+      at(pattern, Some(Third), s"`$word` after a closing brace")
+    }
+  }
+
+  private val Labelled = "?child rdfs:label ?c .\n"
+
+  private def replacing(pattern: String): String =
+    Labelled + s"""FILTER(REPLACE(?c, "$pattern", "") = ?c)"""
+
+  it should "be refused for a REPLACE pattern that can match nothing inside a text" in {
+    // Each as it stands in the rule's file, a `\\` of SPARQL being one backslash of the pattern.
+    Vector(
+      "(?=a)",
+      "n|(?=a)",
+      "n(?!a)",
+      "(?<=a)n",
+      "(?<!a)n",
+      "\\\\b",
+      "a|\\\\B",
+      "\\\\Ga",
+      "(?m)^a",
+      "(?i)a",
+      "(?-i)a",
+      "(?m:^a)",
+      "[a](?=b)",
+      "\\\\[(?=a)"
+    ).foreach(pattern => at(replacing(pattern), Some(Third + 1), "REPLACE"))
+  }
+
+  it should "take in REPLACE what only looks like such a construct, and in REGEX all of them" in {
+    Vector(
+      "a\\\\\\\\b",
+      "[(?=]",
+      "[\\\\](?=]",
+      "[a[(?!]]",
+      "\\\\Q(?=\\\\E",
+      "\\\\(\\\\?=",
+      "(?:a)",
+      "(?<name>a)",
+      "(?>a)"
+    ).foreach(pattern => parsed(replacing(pattern)))
+    Vector("(?=a)", "\\\\ba", "(?i)a").foreach { pattern =>
+      parsed(Labelled + s"""FILTER(REGEX(?c, "$pattern"))""")
+    }
+  }
+
+  it should "be refused for a typed literal" in {
+    val xsd = "http://www.w3.org/2001/XMLSchema#"
+    at(s"""?child mediawiki:pages "5"^^<${xsd}integer> .""", Some(Third), "^^")
+    at(Labelled + s"""FILTER(?c = "a"^^<${xsd}string>)""", Some(Third + 1), "^^")
+    at("?child mediawiki:pages \"5\"\\u005E\\u005E<" + xsd + "integer> .", Some(Third), "\\u")
+    parsed(Labelled + "# ^^\nFILTER(?c = \"^^\")")
+    // An escape would end a comment or a string for Jena.
+    at("# \\u000A OPTIONAL { ?child mediawiki:pages 1 }", Some(Third), "\\u")
+    at(Labelled + "FILTER(?c = \"\\u0022\")", Some(Third + 1), "\\u")
+  }
+
+  it should "be refused for an empty EXISTS" in {
+    at("FILTER EXISTS { }", Some(Third), "EXISTS")
+    at("FILTER NOT EXISTS {\n}", Some(Third), "EXISTS")
+  }
+
+  it should "name a relative IRI as it is written, never as it resolves" in {
+    Vector("?child schema:about <Q5> .", "?child <about> ?i .", "?child schema:about <> .")
+      .foreach { pattern =>
+        val error = refusedPattern(pattern)
+        error.line shouldBe Some(Third)
+        error.message should include("relative")
+        error.message should not include "file:"
+        error.message should not include "rule.invalid"
+        error.message should not include System.getProperty("user.dir")
+      }
+    at("?child schema:about <Q5> .", Some(Third), "`<Q5>`")
+    at(Labelled + "FILTER(<f>(?c))", Some(Third + 1), "`<f>`")
+  }
+
+  it should "cut a long IRI in a message" in {
+    val long = "http://example.org/" + "a" * 100
+    val error = refusedPattern(s"?child schema:about <$long> .")
+    error.line shouldBe Some(Third)
+    error.message should include("example.org")
+    error.message should not include long
+    refusedPattern(s"?child <$long> ?i .").message should not include long
+    refusedPattern(Labelled + s"FILTER(<$long>(?c))").message should not include long
+  }
+
+  it should "be refused for a number of more than nine digits" in {
+    at("?child mediawiki:pages 1234567890 .", Some(Third), "nine digits")
+    at("?child mediawiki:pages 99999999999999999999 .", Some(Third), "nine digits")
+    at("?child mediawiki:pages ?n . FILTER(?n < -1000000000)", Some(Third), "nine digits")
+    parsed("?child mediawiki:pages ?n . FILTER(?n < -999999999 || ?n = 999999999)")
+  }
+
+  it should "be refused for a constant start of SUBSTR below 1" in {
+    at(Labelled + "FILTER(SUBSTR(?c, 0) = ?c)", Some(Third + 1), "SUBSTR")
+    at(Labelled + "FILTER(SUBSTR(?c, -1, 2) = ?c)", Some(Third + 1), "SUBSTR")
+    at(Labelled + "FILTER(SUBSTR(?c, 1 - 2) = ?c)", Some(Third + 1), "SUBSTR")
+    parsed(Labelled + "FILTER(SUBSTR(?c, 1, 0) = SUBSTR(?c, STRLEN(?c) - 2))")
+  }
+
+  it should "be refused when the file is over 10,000 characters" in {
+    val start = Header + Link + "#"
+    val longest = start + "a" * (10000 - start.length)
+    RuleParser.parse("a-rule", longest).isRight shouldBe true
+    val error = refused(longest + "a")
+    error.line shouldBe None
+    error.message should include("10,000")
+  }
+
+  it should "be refused when an expression or a path is over 100 operators deep" in {
+    def chain(part: String, joiner: String, parts: Int): String =
+      Vector.fill(parts)(part).mkString(joiner)
+    parsed(s"FILTER(${chain("1=1", "&&", 99)})")
+    at(s"FILTER(${chain("1=1", "&&", 101)})", None, "100 operators deep")
+    val path = "?child schema:about ?i . ?i "
+    parsed(path + chain("wdt:P31", "/", 100) + " ?j .")
+    at(path + chain("wdt:P31", "/", 101) + " ?j .", None, "100 operators deep")
+  }
+
+  it should "read or refuse, without crashing, the deepest that 10,000 characters hold" in {
+    def filled(start: String, part: String, end: String): String =
+      val room = 10000 - (Header + Link + start + end).length
+      Header + Link + start + part * (room / part.length) + end
+    Vector(
+      filled("FILTER(1=1", "&&1=1", ")"),
+      filled("FILTER(1=1", "||1=1", ")"),
+      filled("?child mediawiki:pages ?n . FILTER(?n=1", "+1", ")"),
+      filled("FILTER(", "!", "(1=1))"),
+      filled("?child schema:about ?i . ?i wdt:P31", "/wdt:P31", " ?j ."),
+      filled("?child schema:about ?i . ?i wdt:P31", "|wdt:P31", " ?j ."),
+      filled("FILTER(", "(", "1=1"),
+      filled("?child schema:about ?i . ?i ", "(", "wdt:P31")
+    ).zipWithIndex.foreach { (text, at) =>
+      withClue(s"case $at: ") {
+        noException should be thrownBy RuleParser.parse("a-rule", text)
+      }
+    }
+  }
+
+  it should "name NOT IN as it is written" in {
+    at(Labelled + "FILTER(?c NOT IN (\"a\"))", Some(Third + 1), "`NOT IN`")
+  }
+
+  it should "give a text of a wrong kind its line" in {
+    at("?child mediawiki:pages 1 .\n?child schema:about \"a\" .", Some(Third + 1), "a text")
+    at(Labelled + "FILTER(\"some words\")", Some(Third + 1), "a text")
+  }
+
+  it should "read a file with CRLF line ends" in {
+    val source = "# stop\r\n# reason: a test\r\n?child mediawiki:isInCategory ?parent .\r\n"
+    val found = RuleParser.parse("a-rule", source)
+    found.map(r => (r.direction, r.reason, r.where)) shouldBe
+      Right((Direction.Stop, "a test", Vector(link)))
+    refused(source + "OPTIONAL { ?child mediawiki:pages 1 }\r\n").line shouldBe Some(Third)
+  }
+
+  it should "take a long string with a # in it for a string" in {
+    val found = parsed("?child rdfs:label '''#\n# ^^''' .")
+    found.where.last shouldBe Clause.Triple(v("child"), step(Predicate.Label), Term.Text("#\n# ^^"))
+  }
+
+  it should "read lists with ; and ," in {
+    parsed("?child schema:about ?i ; mediawiki:pages 1 . ?i wdt:P31 wd:Q5 , wd:Q6 .").where
+      .drop(1) shouldBe Vector(
+      Clause.Triple(v("child"), step(Predicate.About), v("i")),
+      Clause.Triple(v("child"), step(Predicate.Pages), Term.Number(1)),
+      Clause.Triple(v("i"), step(direct("P31")), q(5)),
+      Clause.Triple(v("i"), step(direct("P31")), q(6))
+    )
+  }
+
+  it should "read || with EXISTS and a number written against its sign" in {
+    val found = parsed(
+      "?child mediawiki:pages ?n . FILTER(?n -1 > 0 || EXISTS { ?child schema:about wd:Q5 })"
+    )
+    found.where.last shouldBe Clause.Filter(
+      Test.Or(
+        Test.Compare(Comparison.Greater, Expr.Minus(of("n"), number(1)), number(0)),
+        Test.Exists(Vector(Clause.Triple(v("child"), step(Predicate.About), q(5))))
+      )
+    )
   }
 
   it should "be refused without crashing when a brace is left open" in {

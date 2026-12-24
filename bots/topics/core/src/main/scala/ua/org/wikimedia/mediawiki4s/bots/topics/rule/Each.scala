@@ -12,5 +12,12 @@ private[rule] def each[A, E, B](items: Vector[A])(read: A => Either[E, B]): Eith
         case Left(error)  => Left(error)
   from(0, Vector.empty)
 
+/** The longest word of a file that a message holds. */
+private val LongestWord = 40
+
+/** `word` as a message holds it. */
+private[rule] def cut(word: String): String =
+  if word.length <= LongestWord then word else s"${word.take(LongestWord)}..."
+
 /** Why a part of a rule is refused, before the rule's name is put to it. */
 private[rule] final case class Fault(line: Option[Int], message: String)
