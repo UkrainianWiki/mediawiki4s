@@ -141,12 +141,12 @@ private[rule] final class ExpressionReader(source: RuleSource, patterns: Pattern
       case f: E_StrReplace => replace(f)
       case other           => Left(misplaced(other, "is not a value of a rule"))
 
-  // Below 1, Jena's substring differs from the standard's.
+  // Below 1, Jena's substring differs from the standard's, and only a constant is known not to be.
   private def substring(text: Expr, from: Expr, length: Option[Expr]): Either[Fault, Expr] =
     Either.cond(
-      constantNumber(from).forall(_ >= 1),
+      constantNumber(from).exists(_ >= 1),
       Expr.Sub(text, from, length),
-      Fault(source.only("SUBSTR"), "a constant start of `SUBSTR` is at least 1")
+      Fault(source.only("SUBSTR"), "the start of `SUBSTR` is a constant of at least 1")
     )
 
   private def constantNumber(expr: Expr): Option[Long] =

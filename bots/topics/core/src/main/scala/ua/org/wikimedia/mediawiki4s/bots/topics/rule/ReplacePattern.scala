@@ -3,13 +3,18 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 import scala.annotation.tailrec
 
 /** What a pattern of `REPLACE` may not hold: whatever can match nothing inside a text, where Jena
-  * and `java.util.regex` replace differently, and inline flags, which change what the rest means.
+  * and `java.util.regex` replace differently, and inline flags, which change what the rest means. A
+  * back-reference is among the first: with an atomic group or a possessive quantifier, `(?>$|())\1`
+  * does not match the empty text and matches nothing inside another.
   */
 private[rule] object ReplacePattern:
 
   /** Lookarounds, and the escapes of the boundaries and of the last match's end. */
   private val Lookarounds = Vector("(?=", "(?!", "(?<=", "(?<!")
   private val Boundaries = Set('b', 'B', 'G')
+
+  /** The escapes of what a group matched before: `\1` to `\9` and `\k<name>`. */
+  private val BackReferences = ('1' to '9').toSet + 'k'
 
   private val FlagStart = "(?"
   private val Flags = "idmsuxU-"
@@ -33,8 +38,9 @@ private[rule] object ReplacePattern:
           case '\\' =>
             val next = pattern.lift(at + 1)
             next match
-              case Some(c) if classes == 0 && Boundaries.contains(c) => Some(s"\\$c")
-              case Some(QuoteStart)                                  =>
+              case Some(c) if classes == 0 && (Boundaries ++ BackReferences).contains(c) =>
+                Some(s"\\$c")
+              case Some(QuoteStart) =>
                 val end = pattern.indexOf(QuoteEnd, at + EscapeLength)
                 if end < 0 then None else from(end + QuoteEnd.length, classes)
               case Some(Control) => from(at + ControlLength, classes)

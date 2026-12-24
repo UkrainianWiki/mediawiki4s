@@ -435,7 +435,12 @@ class RuleParserSpec extends AnyFlatSpec with Matchers:
       "(?-i)a",
       "(?m:^a)",
       "[a](?=b)",
-      "\\\\[(?=a)"
+      "\\\\[(?=a)",
+      "(?>$|())\\\\1",
+      "(?>^|())\\\\1",
+      "(?:$|())?+\\\\1",
+      "(a)\\\\1",
+      "(?<name>a)\\\\k<name>"
     ).foreach(pattern => at(replacing(pattern), Some(Third + 1), "REPLACE"))
   }
 
@@ -449,9 +454,11 @@ class RuleParserSpec extends AnyFlatSpec with Matchers:
       "\\\\(\\\\?=",
       "(?:a)",
       "(?<name>a)",
-      "(?>a)"
+      "(?>a)",
+      "(a)\\\\\\\\1",
+      "\\\\Q\\\\1\\\\E"
     ).foreach(pattern => parsed(replacing(pattern)))
-    Vector("(?=a)", "\\\\ba", "(?i)a").foreach { pattern =>
+    Vector("(?=a)", "\\\\ba", "(?i)a", "(a)\\\\1").foreach { pattern =>
       parsed(Labelled + s"""FILTER(REGEX(?c, "$pattern"))""")
     }
   }
@@ -473,7 +480,15 @@ class RuleParserSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "name a relative IRI as it is written, never as it resolves" in {
-    Vector("?child schema:about <Q5> .", "?child <about> ?i .", "?child schema:about <> .")
+    Vector(
+      "?child schema:about <Q5> .",
+      "?child <about> ?i .",
+      "?child schema:about <> .",
+      "?child schema:about <http:Q5> .",
+      "?child schema:about <http:/Q5> .",
+      "?child <https:Q5> ?i .",
+      "?child schema:about <HTTP:Q5> ."
+    )
       .foreach { pattern =>
         val error = refusedPattern(pattern)
         error.line shouldBe Some(Third)
@@ -503,11 +518,13 @@ class RuleParserSpec extends AnyFlatSpec with Matchers:
     parsed("?child mediawiki:pages ?n . FILTER(?n < -999999999 || ?n = 999999999)")
   }
 
-  it should "be refused for a constant start of SUBSTR below 1" in {
+  it should "be refused for a start of SUBSTR below 1 or computed" in {
     at(Labelled + "FILTER(SUBSTR(?c, 0) = ?c)", Some(Third + 1), "SUBSTR")
     at(Labelled + "FILTER(SUBSTR(?c, -1, 2) = ?c)", Some(Third + 1), "SUBSTR")
     at(Labelled + "FILTER(SUBSTR(?c, 1 - 2) = ?c)", Some(Third + 1), "SUBSTR")
-    parsed(Labelled + "FILTER(SUBSTR(?c, 1, 0) = SUBSTR(?c, STRLEN(?c) - 2))")
+    at(Labelled + "FILTER(SUBSTR(?c, STRLEN(?c) - 2) = ?c)", Some(Third + 1), "SUBSTR")
+    at(Labelled + "FILTER(SUBSTR(?c, STRLEN(?c), 1) = ?c)", Some(Third + 1), "SUBSTR")
+    parsed(Labelled + "FILTER(SUBSTR(?c, 1, 0) = SUBSTR(?c, 1 + 2, STRLEN(?c) - 2))")
   }
 
   it should "be refused when the file is over 10,000 characters" in {

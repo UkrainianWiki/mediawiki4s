@@ -37,7 +37,9 @@ object RuleParser:
     */
   private val Base = "http://rule.invalid/"
 
-  private val Scheme = Pattern.compile("[A-Za-z][A-Za-z0-9+.\\-]*:")
+  // Jena resolves `http:x` against the base too, as older standards of IRIs allowed.
+  private val Scheme =
+    Pattern.compile("(?i)(?!https?:(?!//))[A-Z][A-Z0-9+.\\-]*:")
 
   // Jena reads these escapes before anything else, so that one can end a comment or a string.
   private val CodepointEscape = Pattern.compile("\\\\[uU][0-9A-Fa-f]{4}")

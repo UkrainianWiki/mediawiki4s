@@ -168,7 +168,9 @@ enum Expr:
   /** `STRLEN`, in code points. */
   case Length(text: Expr)
 
-  /** `SUBSTR`: from the 1-based code point `from`, `length` of them or all that follow. */
+  /** `SUBSTR`: from the 1-based code point `from`, `length` of them or all that follow. `from` is
+    * made of constants and at least 1.
+    */
   case Sub(text: Expr, from: Expr, length: Option[Expr])
 
   /** `REPLACE` of every match of `pattern` by `by`, which is taken as it is. */
