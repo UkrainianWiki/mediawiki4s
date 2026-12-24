@@ -33,8 +33,14 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   *
   * The vote says of the wiki's categories too in how many of the references with a voice each one
   * is, by its item, and in how many it is under the topic, its chance being [[Vote.Cut]] or more.
+  *
+  * @param subjects
+  *   the topics that the vote was made for, in the order in which they are numbered
   */
-final class Vote private[measure] (private[measure] val topics: Vector[Vote.OfTopic]):
+final class Vote private[measure] (
+    val subjects: Vector[CategoryNode],
+    private[measure] val topics: Vector[Vote.OfTopic]
+):
 
   /** For each topic, how many references have a voice; one with fewer than two judges nothing. */
   val voices: Vector[Int] = topics.map(_.voices)
@@ -152,7 +158,7 @@ object Vote:
     val counted = atOnce(topics.zipWithIndex) { (topic, at) =>
       count(main, local(topic), polls.flatMap(ballots => ballots(at)))
     }
-    val vote = Vote(counted)
+    val vote = Vote(topics, counted)
     (vote, notes(main, topics, vote))
 
   /** Which references are outliers for a topic, and why each topic with fewer than [[Needed]]

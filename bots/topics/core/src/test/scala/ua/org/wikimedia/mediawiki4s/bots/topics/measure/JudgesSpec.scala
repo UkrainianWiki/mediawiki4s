@@ -30,7 +30,9 @@ class JudgesSpec extends AnyFlatSpec with Matchers:
 
   // For chemistry: 0 belongs, 1 is clearly wrong and of 2 the trees differ; of the physicists' 3
   // belongs and 4 is wrong; 5 has no vote; 6 belongs, 7 is wrong, 8 differs and 9 has no vote.
+  private val subjects = Vector(wiki.node("Chemistry"), wiki.node("Physics"))
   private val vote = Vote(
+    subjects,
     Vector(
       ofTopic(of(0, 1, 2, 3, 4, 6, 7, 8), of(0, 3, 6), of(1, 4, 7)),
       ofTopic(of(), of(), of())
@@ -88,7 +90,8 @@ class JudgesSpec extends AnyFlatSpec with Matchers:
     Judges.of(Some(vote), Some(typed)).of(Judge.Joined, chemistry) shouldBe None
     Judges.of(Some(vote), Some(typed), 9).of(Judge.Joined, chemistry) should not be None
     Judges.of(Some(vote), Some(typed), 10).of(Judge.Joined, chemistry) shouldBe None
-    val none = Vote(Vector(ofTopic(of(0, 1), of(), of(0, 1)), ofTopic(of(), of(), of())))
+    val none =
+      Vote(subjects, Vector(ofTopic(of(0, 1), of(), of(0, 1)), ofTopic(of(), of(), of())))
     Judges.of(Some(none), None, 1).of(Judge.Joined, chemistry) shouldBe None
   }
 
@@ -101,4 +104,11 @@ class JudgesSpec extends AnyFlatSpec with Matchers:
     Judges.of(None, Some(typed), 1).of(Judge.Joined, chemistry) shouldBe
       judges.of(Judge.Wikidata, chemistry)
     Judges.of(None, None).of(Judge.Joined, chemistry) shouldBe None
+  }
+
+  they should "be refused when they are of other topics, or of the same in another order" in {
+    val turned = Vote(subjects.reverse, vote.topics.reverse)
+    an[IllegalArgumentException] should be thrownBy Judges.of(Some(turned), Some(typed), 1)
+    val fewer = Vote(subjects.take(1), vote.topics.take(1))
+    an[IllegalArgumentException] should be thrownBy Judges.of(Some(fewer), Some(typed), 1)
   }

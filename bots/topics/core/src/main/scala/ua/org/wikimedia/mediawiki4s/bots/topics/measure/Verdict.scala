@@ -8,27 +8,29 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
   *
   * @param why
   *   the reason in plain words, with the numbers it rests on
+  * @param note
+  *   what stands beside the verdict and did not decide it: a warning of one topic that falls, and
+  *   of an accepted entry what the verdict could not take into account
   */
-enum Verdict(val why: String):
+enum Verdict(val why: String, val note: Option[String]):
 
-  /** It improves its own metric and harms no other.
-    *
-    * @param note
-    *   what the verdict could not take into account
-    */
-  case Accept(override val why: String, note: Option[String]) extends Verdict(why)
+  /** It improves its own metric and harms no other. */
+  case Accept(override val why: String, override val note: Option[String])
+      extends Verdict(why, note)
 
   /** It breaks a rule that has no exceptions. */
-  case Refuse(override val why: String) extends Verdict(why)
+  case Refuse(override val why: String) extends Verdict(why, None)
 
   /** It makes its own metric, or the score, worse. */
-  case Reject(override val why: String) extends Verdict(why)
+  case Reject(override val why: String, override val note: Option[String])
+      extends Verdict(why, note)
 
   /** It cannot be shown to help, and so is only something to maintain. */
-  case LeaveOut(override val why: String) extends Verdict(why)
+  case LeaveOut(override val why: String, override val note: Option[String])
+      extends Verdict(why, note)
 
   /** It decides no link, so there is nothing to judge: what it changes is told. */
-  case Unjudged(override val why: String) extends Verdict(why)
+  case Unjudged(override val why: String) extends Verdict(why, None)
 
 object Verdict:
 
@@ -49,8 +51,8 @@ object Verdict:
     * takes too much of what belongs from, or that a follow entry brings too much to that is clearly
     * wrong; more of the certain clearly wrong; one half of the topics helped and the other harmed;
     * and no gain. An entry that gains nothing but settled links, and harms nothing, is accepted
-    * with a note. That `right` or the score of one topic falls only warns, in the note: the trees
-    * may differ, but not bring what is clearly wrong.
+    * with a note. That `right` or the score of one topic falls only warns, in the note of whatever
+    * verdict but a refusal: the trees may differ, but not bring what is clearly wrong.
     *
     * A `share`, `nested` or `avoid` line has no verdict; whether the rulebook takes it is
     * [[ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook.refusals]]'s to say.
@@ -79,7 +81,7 @@ object Verdict:
       val falls = compared.reachCertain.exists(_ < -Comparison.Step)
       def because(reason: String): String = s"$reason: ${text.certain}"
       if broken.nonEmpty then Refuse(because(broken.mkString("; ")))
-      else if falls && !rises then Reject(because("certain reach falls"))
+      else if falls && !rises then Reject(because("certain reach falls"), warning)
       else
         weighed(because, spoils) {
           if falls then Left("certain reach rises from one side and falls from the other")
@@ -92,7 +94,7 @@ object Verdict:
       val gained = -compared.overlapPossible
       val most = gained * Cost
       def because(reason: String): String = s"$reason: ${text.possible}"
-      if gained < -Comparison.Step then Reject(because("possible overlap rises"))
+      if gained < -Comparison.Step then Reject(because("possible overlap rises"), warning)
       else
         weighed(because, cuts) {
           if gained <= Comparison.Step then
@@ -138,13 +140,13 @@ object Verdict:
     private def weighed(because: String => String, one: Option[String])(
         own: => Either[String, Gain]
     ): Verdict =
-      if compared.score.exists(_.falls) then Reject(because("the score falls"))
-      else if one.isDefined then LeaveOut(because(one.mkString))
+      if compared.score.exists(_.falls) then Reject(because("the score falls"), warning)
+      else if one.isDefined then LeaveOut(because(one.mkString), warning)
       else if compared.helpsOneHalf then
-        LeaveOut(because("it helps one half of the topics only and harms the other"))
+        LeaveOut(because("it helps one half of the topics only and harms the other"), warning)
       else
         own match
-          case Left(reason) => LeaveOut(because(reason))
+          case Left(reason) => LeaveOut(because(reason), warning)
           case Right(gain)  =>
             val notes = gain.note ++ warning ++ judgesNote
             Accept(because(gain.reason), Option.when(notes.nonEmpty)(notes.mkString("; ")))

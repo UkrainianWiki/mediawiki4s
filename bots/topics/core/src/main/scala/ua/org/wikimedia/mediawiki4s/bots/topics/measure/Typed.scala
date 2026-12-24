@@ -1,13 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, ResolvedBook, TopicConcepts}
-import ua.org.wikimedia.mediawiki4s.bots.topics.{
-  ArticleStatements,
-  Facts,
-  Property,
-  Statements,
-  Titles
-}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleNode,
   CategoryGraph,
@@ -159,7 +153,9 @@ final class Typed private (
     val itself =
       values.of(Concepts.alone(statements, subject.about)) | values.about(subject.studied)
     val brought = subject.concepts.oneStep.map { start =>
-      start -> values.of(Concepts.through(start, statements, subject.about, subject.own, locked))
+      val through = Concepts.through(start, statements, subject.about, subject.own, locked)
+      // Not the article about a concept taken from the topic.
+      start -> (values.of(through) & subject.in)
     }
     val nothing = itself - itself
     val (_, twice) = brought.foldLeft((itself, nothing)) { case ((once, twice), (_, held)) =>
@@ -189,12 +185,19 @@ object Typed:
 
   /** Every property that the judge reads: those of the articles, and what joins concepts. */
   private val Needed =
-    (Read ++ Vector(Property.StudiedBy, Property.FieldOfOccupation, Property.MainTopic)).sorted
+    (Read ++ Vector(Property.StudiedBy, Property.FieldOfOccupation, Property.MainTopic)).toSet
+
+  /** The sets that the judge reads for `wiki`: chains go through items without a page there. */
+  private def needed(wiki: String): Vector[Wanted] =
+    (StatementSource.forRules(wiki) ++ StatementSource.forJudging(wiki))
+      // Only the rules ask what the topics of the categories are.
+      .filter(set => Needed(set.property) && set.scope != Scope.TopicsOf(wiki))
+      .sortBy(_.property)
 
   /** One topic.
     *
     * @param about
-    *   the items it is about
+    *   the items it is about, without those that `own` takes from it
     * @param studied
     *   the items studied by one of them
     * @param rivals
@@ -212,22 +215,28 @@ object Typed:
   )
 
   /** What the statements of `facts` say of the subjects of `book`, with a note for each of them of
-    * which they can say nothing; or no judge, and a note for each property that was not fetched.
+    * which they can say nothing; or no judge, and a note for each set of statements that was not
+    * fetched.
     */
   def of(facts: Facts, book: ResolvedBook): (Option[Typed], Vector[Note]) =
-    val lacking = Needed.filterNot(facts.statements.isFetched)
+    val lacking = needed(facts.statements.wiki).filterNot(facts.statements.isFetched(_))
     if lacking.nonEmpty then
-      (None, lacking.map(p => Note("wikidata", None, ArticleStatements.fetchMore(p))))
+      (None, lacking.map(set => Note("wikidata", None, ArticleStatements.fetchMore(set))))
     else
       val typed = Making(facts, book).typed
       val notes = typed.subjects.filter(_.concepts.size == 0).map { subject =>
         val why =
           if facts.graph.item(subject.topic).isEmpty then "its category has no item"
+          else if mainTopics(facts, subject.topic).nonEmpty then
+            "concepts.tsv takes its main topic from it"
           else "its category's item has no main topic (P301)"
         val name = Titles.spaced(facts.graph.title(subject.topic))
         Note(s"topic $name", None, s"Wikidata says nothing of it: $why")
       }
       (Some(typed), notes)
+
+  private def mainTopics(facts: Facts, topic: CategoryNode): Vector[ItemId] =
+    facts.graph.item(topic).toVector.flatMap(facts.statements.values(Property.MainTopic, _))
 
   private final class Making(facts: Facts, book: ResolvedBook):
 
@@ -251,8 +260,8 @@ object Typed:
 
     /** The topic with nothing out of it. */
     private def subject(values: ArticleValues, topic: CategoryNode): Subject =
-      val about = graph.item(topic).toVector.flatMap(statements.values(Property.MainTopic, _))
       val own = book.concepts.topics.getOrElse(topic, TopicConcepts.none)
+      val about = mainTopics(facts, topic).filterNot(own.out)
       val studied = about.flatMap(statements.subjects(Property.StudiedBy, _)).toSet
       val concepts = Concepts.of(statements, about, own, book.concepts.locked)
       // A concept taken from the topic takes its own article along, whose statement may name it.

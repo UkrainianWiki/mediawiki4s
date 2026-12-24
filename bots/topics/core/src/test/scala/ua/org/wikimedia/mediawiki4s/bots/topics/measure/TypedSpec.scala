@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.topics.Property.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Concept, Mark, Percent}
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, StatementSource}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, Scope, StatementSource, Wanted}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 
 class TypedSpec extends AnyFlatSpec with Matchers:
@@ -222,11 +222,55 @@ class TypedSpec extends AnyFlatSpec with Matchers:
       widest.updated(0, widest.head.copy(articles = 5))
   }
 
-  "The judge" should "say which statements it lacks, and which topics have no main topic" in {
+  they should "count only the articles that are in the topic" in {
+    // The article about a concept taken from the topic names organic chemistry.
+    val taken = wiki.typed(Vector.empty, Vector(Concept.Out("Chemistry", ItemId(107), "made up")))
+    val organic = taken.widest(ofChemistry, 3).find(_.concept == ItemId(Organic))
+    organic.map(wide => (wide.articles, wide.alone)) shouldBe Some((3, 2))
+  }
+
+  "The judge" should "need each set for the items it reads, and take one of every item" in {
+    val wanted = StatementSource.forRules("uk.example") ++ StatementSource.forJudging("uk.example")
+    val pages = Scope.PagesOf("uk.example")
+    def scoped(property: Property, scope: Scope) =
+      wanted.map(set => if set.property == property then Wanted(property, scope) else set)
+    val book = wiki.book(Vector.empty, Vector.empty)
+    // As a topic's file that names "part of" had it fetched.
+    val (none, notes) = Typed.of(wiki.facts(scoped(PartOf, pages)), book)
+    none shouldBe None
+    notes.map(_.text) shouldBe Vector("wikidata: no P361 statements of every item: fetch them")
+    val (more, nothing) = Typed.of(wiki.facts(scoped(Occupation, Scope.Whole)), book)
+    nothing shouldBe empty
+    more.map(_.in(ofChemistry)) shouldBe Some(typed.in(ofChemistry))
+    // What the categories' topics are is asked by rules only.
+    val articles = wanted.filterNot(_.scope == Scope.TopicsOf("uk.example"))
+    val (enough, _) = Typed.of(wiki.facts(articles), book)
+    enough should not be None
+  }
+
+  it should "say so when a line takes from a topic what it is about" in {
+    val out = Concept.Out("Chemistry", ItemId(Chemistry), "made up")
+    val (some, notes) = Typed.of(wiki.facts, wiki.book(Vector.empty, Vector(out)))
+    val judge = some.getOrElse(fail("nothing is judged"))
+    notes.map(_.text) shouldBe Vector(
+      "topic Chemistry: Wikidata says nothing of it: concepts.tsv takes its main topic from it"
+    )
+    // Neither what chemistry studies nor what names it.
+    wiki.items(judge.in(ofChemistry)) shouldBe empty
+    val chemists = Concept.In("Chemistry", ItemId(Chemist), "made up")
+    val (both, silent) = Typed.of(wiki.facts, wiki.book(Vector.empty, Vector(out, chemists)))
+    silent shouldBe empty
+    both.map(judging => wiki.items(judging.in(ofChemistry))) shouldBe Some(Vector(100L, 106L, 114L))
+  }
+
+  it should "say which statements it lacks, and which topics have no main topic" in {
     val book = wiki.book(Vector.empty, Vector.empty)
     val (none, notes) = Typed.of(wiki.facts(StatementSource.forRules("uk.example")), book)
     none shouldBe None
-    notes.map(_.text) should contain("wikidata: no P361 statements: fetch them")
+    notes.map(_.text) should contain("wikidata: no P361 statements of every item: fetch them")
+    notes.map(_.text) should contain(
+      "wikidata: no P106 statements of the wiki's pages: fetch them"
+    )
     notes should have size Property.Judging.size
     val nameless = MadeSubjects(Vector("Chemistry" -> None), Vector(100L), statements, Set.empty)
     val (some, few) = Typed.of(nameless.facts, nameless.book(Vector.empty, Vector.empty))

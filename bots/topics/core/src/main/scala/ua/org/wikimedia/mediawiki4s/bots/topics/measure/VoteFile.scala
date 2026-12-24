@@ -8,7 +8,7 @@ import java.util.Arrays
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.Replacement
-import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, ItemId}
 
 /** The file a [[Vote]] is kept in: a header that says what it was made of, then for each topic its
   * voices, the bits of its three sets, the two counts of every category, a byte each, and the
@@ -80,8 +80,10 @@ private[measure] object VoteFile:
       }
     }
 
-  /** The vote kept in `file`; `None` when there is none there that was made of `header`. */
-  def load(file: Path, header: Header): Option[Vote] =
+  /** The vote kept in `file`, for `subjects`, the topics whose items `header` has; `None` when
+    * there is none there that was made of `header`.
+    */
+  def load(file: Path, header: Header, subjects: Vector[CategoryNode]): Option[Vote] =
     if !Files.isRegularFile(file) then None
     else
       Using.resource(DataInputStream(BufferedInputStream(Files.newInputStream(file)))) { in =>
@@ -104,7 +106,7 @@ private[measure] object VoteFile:
               }
               Vote.OfTopic(voices, judged, belonging, wrong, categories, outliers)
             }
-            Option.when(in.readLong() == EndMark && in.read() < 0)(Vote(topics))
+            Option.when(in.readLong() == EndMark && in.read() < 0)(Vote(subjects, topics))
           catch case _: EOFException => None
       }
 

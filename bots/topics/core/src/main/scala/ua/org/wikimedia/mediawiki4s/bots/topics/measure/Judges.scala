@@ -79,13 +79,15 @@ object Judges:
   /** A judge that judges fewer articles for a topic does not judge the topic. */
   val Fewest: Int = 100
 
-  /** The judges there are, both of the same topics in the same order: those of one rulebook. */
+  /** The judges there are, both of the same topics in the same order, those of one rulebook; of
+    * others is an `IllegalArgumentException`.
+    */
   def of(vote: Option[Vote], typed: Option[Typed]): Judges = of(vote, typed, Fewest)
 
   private[measure] def of(vote: Option[Vote], typed: Option[Typed], fewest: Int): Judges =
-    val counts = vote.map(_.voices.size) ++ typed.map(_.topics.size)
-    require(counts.toSet.sizeIs <= 1, "the judges are of other topics")
-    val topics = (0 until counts.headOption.getOrElse(0)).toVector
+    val subjects = vote.map(_.subjects).toVector ++ typed.map(_.topics)
+    require(subjects.distinct.sizeIs <= 1, "the judges are of other topics, or in another order")
+    val topics = subjects.headOption.toVector.flatMap(_.indices)
     val wikidata = typed.map(judge => topics.map(at => spoken(judge.in(at), judge.out(at))))
     val wikis = vote.map { judge =>
       topics.map(at => Judgement(judge.judgedOf(at), judge.belongingOf(at), judge.wrongOf(at)))

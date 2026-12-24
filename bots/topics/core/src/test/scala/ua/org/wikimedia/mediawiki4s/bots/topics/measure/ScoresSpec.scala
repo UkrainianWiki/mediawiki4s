@@ -92,8 +92,11 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     val categories = Vote.CategoryCounts(IArray.empty[Byte], IArray.empty[Byte])
     Vote.OfTopic(voices, judged, belonging, wrong, categories, Vector.empty)
 
+  private val voting = Vector("Physics", "Biology", "Kyiv").map(wiki.node)
+
   // 6 neither belongs to Physics nor is clearly wrong for it.
   private val vote = Vote(
+    voting,
     Vector(
       topicVote(2, of(0, 1, 2, 5, 6, 7), of(0, 2, 5), of(1, 7)),
       topicVote(2, of(0, 5, 7, 8, 9, 10), of(0, 7, 8), of(5)),
@@ -177,6 +180,7 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
 
   it should "judge no topic that nothing belongs to, and give 0 for one with nothing judged" in {
     val nothing = Vote(
+      voting,
       Vector(
         topicVote(2, of(0), of(), of(0)),
         topicVote(2, of(12), of(12), of()),
@@ -232,6 +236,7 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     def set(numbers: Int*) = ArticleSet.where(4)(article => numbers.contains(article.value))
     // The wikis have the second under physics too, of which Wikidata says biology, and the fourth.
     val vote = Vote(
+      Vector(wiki.node("Physics"), wiki.node("Biology")),
       Vector(
         topicVote(2, set(0, 1, 3), set(0, 1, 3), set()),
         topicVote(2, set(0, 1, 3), set(1), set(0, 3))

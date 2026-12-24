@@ -90,7 +90,7 @@ object References:
         main.categories,
         fingerprint(main)
       )
-      val vote = VoteFile.load(file, header).getOrElse {
+      val vote = VoteFile.load(file, header, topics).getOrElse {
         val (made, _) = Vote.of(main, topics, local, graphs(runs, kept))
         VoteFile.save(made, header, file)
         made

@@ -61,12 +61,12 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     case other               => fail(s"not refused: ${other.toString}")
 
   private def left(verdict: Verdict): String = verdict match
-    case Verdict.LeaveOut(why) => why
-    case other                 => fail(s"not left out: ${other.toString}")
+    case Verdict.LeaveOut(why, _) => why
+    case other                    => fail(s"not left out: ${other.toString}")
 
   private def rejection(verdict: Verdict): String = verdict match
-    case Verdict.Reject(why) => why
-    case other               => fail(s"not rejected: ${other.toString}")
+    case Verdict.Reject(why, _) => why
+    case other                  => fail(s"not rejected: ${other.toString}")
 
   private def acceptance(verdict: Verdict): Option[String] = verdict match
     case Verdict.Accept(_, note) => note
@@ -196,6 +196,35 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
       voted(better)((v, at) => v.copy(score = v.score + (if at == 2 then -0.06 else 0.05)))
     acceptance(Verdict.of(follow, before, score)) shouldBe
       Some("warning: Biology: right 0.0000, score -0.0600")
+  }
+
+  it should "be warned of beside the other verdicts too" in {
+    // Biology's right falls by over 0.05 in each, and the mean's does not.
+    def harmed(scores: Scores) =
+      voted(scores)((v, at) => v.copy(right = v.right + (if at == 2 then -0.06 else 0.02)))
+    def falling(scores: Scores) = voted(scores)((v, _) => v.copy(score = v.score - 0.01))
+    val warned = Some("warning: Biology: right -0.0600, score 0.0000")
+    val out = Verdict.of(follow, before, harmed(before))
+    left(out) should include("does not rise")
+    out.note shouldBe warned
+    val half = Verdict.of(follow, before, harmed(halves(better, 0.02, -0.003)))
+    left(half) should include("one half")
+    half.note shouldBe Some("warning: Biology: right -0.0600, score +0.0200")
+    val cost = Verdict.of(stop, before, harmed(cut(0.011, 0.0)))
+    left(cost) should include("reach loses")
+    cost.note shouldBe warned
+    val score = Verdict.of(follow, before, harmed(falling(better)))
+    rejection(score) should include("the score falls")
+    score.note shouldBe Some("warning: Biology: right -0.0600, score -0.0100")
+    val reach = Verdict.of(follow, before, harmed(risen(-0.02)))
+    rejection(reach) should include("certain reach falls")
+    reach.note shouldBe warned
+    val overlaps = before.copy(overlapPossible = overlap(0.81, 0.61))
+    val rises = Verdict.of(stop, before, harmed(overlaps))
+    rejection(rises) should include("possible overlap rises")
+    rises.note shouldBe warned
+    // Without a fall there is nothing to warn of.
+    Verdict.of(follow, before, before).note shouldBe None
   }
 
   it should "count the change of right only where certain articles are judged on both sides" in {
