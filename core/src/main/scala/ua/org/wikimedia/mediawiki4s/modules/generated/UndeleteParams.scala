@@ -7,6 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.FileArchiveId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -64,11 +65,12 @@ final class UndeleteParams private (private val underlying: Vector[(String, Para
   /** IDs of the file revisions to restore. If both `timestamps` and `fileids` are empty, all will
     * be restored.
     *
-    * `fileids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `fileids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `FileArchiveId`.
     */
   @varargs
-  def fileids(values: Long*): UndeleteParams =
-    withParam("fileids", ParamValue.Multi(values.map(_.toString)))
+  def fileids(values: FileArchiveId*): UndeleteParams =
+    withParam("fileids", ParamValue.Multi(values.map(_.value.toString)))
 
   /** Undelete all revisions of the associated talk page, if any.
     *

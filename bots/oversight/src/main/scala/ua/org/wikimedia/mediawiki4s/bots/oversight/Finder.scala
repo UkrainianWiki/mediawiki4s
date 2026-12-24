@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId}
 
 /** How far the finder reads. The window starts at the account's first action on the wiki; `since`
   * moves it earlier (never later), or starts it on a wiki where the account did not act (a
@@ -44,7 +44,7 @@ final case class SiteFindings(
     /** Pages whose current text carries a string (pre-attack pages left out). */
     dirtyPages: Vector[PageState],
     titleHits: Vector[PageRef],
-    abuseLog: Vector[Long],
+    abuseLog: Vector[AbuseLogId],
     unreadable: Vector[ItemRef[?]],
     windowStart: Option[Instant],
     startedAt: Instant,

@@ -6,7 +6,7 @@ import java.time.Instant
 
 import scala.annotation.nowarn
 
-import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.*
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -28,7 +28,7 @@ object ModuleRegistryExamples:
       "block",
       () =>
         (BlockParams()
-          .id(7L)
+          .id(BlockId(7))
           .user("x")
           .userid(UserId(7))
           .expiry("x")
@@ -58,7 +58,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (BlockParams()
-            .id(7L)
+            .id(BlockId(7))
             .user("x")
             .userid(UserId(7))
             .expiry("x")
@@ -979,10 +979,10 @@ object ModuleRegistryExamples:
     ),
     ParamsExample(
       "patrol",
-      () => (PatrolParams().rcid(7L).revid(RevisionId(7)).token("x")).toParams,
+      () => (PatrolParams().rcid(RecentChangeId(7)).revid(RevisionId(7)).token("x")).toParams,
       () => Vector.empty,
       () => Vector("tags" -> PatrolParams.Tags.known.map(_.wire)),
-      () => Some((PatrolParams().rcid(7L).revid(RevisionId(7)).token("x")).toRequest)
+      () => Some((PatrolParams().rcid(RecentChangeId(7)).revid(RevisionId(7)).token("x")).toRequest)
     ),
     ParamsExample(
       "protect",
@@ -1452,7 +1452,7 @@ object ModuleRegistryExamples:
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(BlocksParams.Dir.Newer)
-          .ids(7L)
+          .ids(BlockId(7))
           .users("x")
           .ip("x")
           .limit(7)
@@ -2523,7 +2523,7 @@ object ModuleRegistryExamples:
       "tag",
       () =>
         (TagParams()
-          .rcid(7L)
+          .rcid(RecentChangeId(7))
           .revid(RevisionId(7))
           .logid(LogId(7))
           .remove("x")
@@ -2539,7 +2539,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (TagParams()
-            .rcid(7L)
+            .rcid(RecentChangeId(7))
             .revid(RevisionId(7))
             .logid(LogId(7))
             .remove("x")
@@ -2552,7 +2552,7 @@ object ModuleRegistryExamples:
       "unblock",
       () =>
         (UnblockParams()
-          .id(7L)
+          .id(BlockId(7))
           .user("x")
           .userid(UserId(7))
           .reason("x")
@@ -2564,7 +2564,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (UnblockParams()
-            .id(7L)
+            .id(BlockId(7))
             .user("x")
             .userid(UserId(7))
             .reason("x")
@@ -2579,7 +2579,7 @@ object ModuleRegistryExamples:
         (UndeleteParams("x")
           .reason("x")
           .timestamps(Instant.parse("2026-01-02T03:04:05Z"))
-          .fileids(7L)
+          .fileids(FileArchiveId(7))
           .undeletetalk()
           .watchlist(UndeleteParams.Watchlist.Nochange)
           .token("x"))
@@ -2595,7 +2595,7 @@ object ModuleRegistryExamples:
           (UndeleteParams("x")
             .reason("x")
             .timestamps(Instant.parse("2026-01-02T03:04:05Z"))
-            .fileids(7L)
+            .fileids(FileArchiveId(7))
             .undeletetalk()
             .watchlist(UndeleteParams.Watchlist.Nochange)
             .token("x"))

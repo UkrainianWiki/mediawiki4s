@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -46,7 +46,7 @@ trait SiteReader:
   def search(query: String): Vector[PageRef]
 
   /** Empty without AbuseFilter. */
-  def abuseLog(name: String): Vector[Long]
+  def abuseLog(name: String): Vector[AbuseLogId]
 
   /** Those of `names` that are in the group `bot`. */
   def bots(names: Seq[String]): Set[String]

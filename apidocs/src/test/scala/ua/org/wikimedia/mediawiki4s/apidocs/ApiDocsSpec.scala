@@ -210,6 +210,7 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
         .flatMap(_.parameters.find(_.wireName == "cmweight"))
         .flatMap(_.idType)
     idTypeOf(withIdType(ujson.Str("RevisionId"))) shouldBe Some(IdType.RevisionId)
+    idTypeOf(withIdType(ujson.Str("BlockId"))) shouldBe Some(IdType.BlockId)
     idTypeOf(withIdType(ujson.Null)) shouldBe None
     val error = the[IllegalArgumentException] thrownBy DocsReader.resource(
       Bare,

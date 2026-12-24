@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RecentChangeId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
@@ -56,9 +56,12 @@ object RecentChanges:
     */
   val ids: Fields[
     "rcid" *: "pageid" *: "revid" *: "old_revid" *: EmptyTuple,
-    Long *: Option[PageId] *: Option[RevisionId] *: Option[RevisionId] *: EmptyTuple
+    RecentChangeId *: Option[PageId] *: Option[RevisionId] *: Option[RevisionId] *: EmptyTuple
   ] =
-    required[Long]("rcid", Gate.anyOf("ids")) ++ optionalId[PageId]("pageid", Gate.anyOf("ids")) ++
+    required[RecentChangeId]("rcid", Gate.anyOf("ids")) ++ optionalId[PageId](
+      "pageid",
+      Gate.anyOf("ids")
+    ) ++
       optionalId[RevisionId]("revid", Gate.anyOf("ids")) ++ optionalId[RevisionId](
         "old_revid",
         Gate.anyOf("ids")
@@ -200,7 +203,7 @@ object RecentChanges:
         Option[Namespace],
         Option[String],
         Instant,
-        Long,
+        RecentChangeId,
         Option[PageId],
         Option[RevisionId],
         Option[RevisionId],
