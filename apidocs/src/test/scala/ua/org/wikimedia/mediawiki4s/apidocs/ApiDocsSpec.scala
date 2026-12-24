@@ -220,6 +220,38 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
     error.getMessage should include("cmweight")
   }
 
+  it should "read a parameter's user types, absent as none, and refuse an unknown one naming it" in {
+    val text = Source.fromResource(s"$Package/$Bare/docs.json", getClass.getClassLoader).mkString
+    def withUserTypes(value: Option[ujson.Value]): ujson.Value =
+      val json = ujson.read(text)
+      val module = json("modules").arr.find(_("path").str == CategoryMembers).get
+      val param = module("parameters").arr.find(_("wireName").str == "cmweight").get.obj
+      value.fold(param.remove("userTypes"))(v => param.put("userTypes", v))
+      json
+    def userTypesOf(json: ujson.Value): Option[Vector[UserType]] =
+      DocsReader
+        .resource(Bare, json)
+        .find(_.path == CategoryMembers)
+        .flatMap(_.parameters.find(_.wireName == "cmweight"))
+        .map(_.userTypes)
+    userTypesOf(withUserTypes(Some(ujson.Arr("name", "cidr", "id")))) shouldBe
+      Some(Vector(UserType.Name, UserType.Cidr, UserType.Id))
+    userTypesOf(withUserTypes(None)) shouldBe Some(Vector.empty)
+    val error = the[IllegalArgumentException] thrownBy DocsReader.resource(
+      Bare,
+      withUserTypes(Some(ujson.Arr("name", "robot")))
+    )
+    error.getMessage should include("robot")
+    error.getMessage should include("cmweight")
+  }
+
+  it should "read the user types the generator gives the core set" in {
+    docs.module("query+blocks").flatMap(_.parameter("bkusers")).map(_.userTypes) shouldBe
+      Some(Vector(UserType.Name, UserType.Ip, UserType.Temp, UserType.Cidr))
+    docs.module("query").flatMap(_.parameter("titles")).map(_.userTypes) shouldBe
+      Some(Vector.empty)
+  }
+
   it should "read the id types the generator gives the core set" in {
     docs.module("query").flatMap(_.parameter("pageids")).flatMap(_.idType) shouldBe
       Some(IdType.PageId)

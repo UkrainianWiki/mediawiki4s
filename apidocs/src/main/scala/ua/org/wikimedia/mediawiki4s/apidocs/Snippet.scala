@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.generated.QueryParams
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 /** How a snippet is written.
   *
@@ -462,8 +463,9 @@ object Snippet:
   private def one(cls: String, doc: ParamDoc, wire: String): Option[Value] =
     def plain(text: String) = Value(text, Set.empty)
     doc.kind match
-      case ParamKind.Text(_) | ParamKind.Expiry => Some(plain(literal(wire)))
-      case ParamKind.Integer                    =>
+      case ParamKind.Text(_) if doc.userTypes.nonEmpty => userValue(doc.userTypes, wire)
+      case ParamKind.Text(_) | ParamKind.Expiry        => Some(plain(literal(wire)))
+      case ParamKind.Integer                           =>
         wire.toLongOption
           .filter(_.toString == wire)
           .map(n => doc.idType.fold(plain(s"${n}L"))(t => Value(idText(t, n), Set(idImport(t)))))
@@ -485,6 +487,33 @@ object Snippet:
             .orElse(Option.when(e.open && !e.internalValues.contains(wire))(plain(literal(wire))))
         }
       case ParamKind.Bool | ParamKind.Upload | ParamKind.Unknown(_) => None
+
+  /** A user value as the case of `user.UserTarget` its form is ([[UserTarget.parse]]), a name as a
+    * bare `UserName`; `None` when the parameter does not take that form, or when the case would
+    * send another text (a name with `_`, which `UserName` reads as a space; an id with leading
+    * zeros), so the value is kept as it is.
+    */
+  private def userValue(types: Vector[UserType], wire: String): Option[Value] =
+    def target(text: String, imports: String*) =
+      Value(s"UserTarget.$text", (UserTargetImport +: imports).toSet)
+    val parsed = UserTarget.parse(wire)
+    val made = parsed match
+      case UserTarget.Name(name) if types.contains(UserType.Name) =>
+        Some(Value(s"UserName(${literal(name.value)})", Set(UserNameImport)))
+      case UserTarget.Ip(address) if types.contains(UserType.Ip) =>
+        Some(target(s"Ip(${literal(address)})"))
+      case UserTarget.Interwiki(name) if types.contains(UserType.Interwiki) =>
+        Some(target(s"Interwiki(${literal(name)})"))
+      case UserTarget.Range(cidr) if types.contains(UserType.Cidr) =>
+        Some(target(s"Range(${literal(cidr)})"))
+      case UserTarget.Id(id) if types.contains(UserType.Id) =>
+        Some(target(s"Id(${idText(IdType.UserId, id.value)})", idImport(IdType.UserId)))
+      case _ => None
+    made.filter(_ => parsed.wire == wire)
+
+  /** The imports of the types a user setter takes. */
+  private val UserNameImport: String = s"${UserTarget.getClass.getPackageName}.UserName"
+  private val UserTargetImport: String = s"${UserTarget.getClass.getPackageName}.UserTarget"
 
   // Imports
 
