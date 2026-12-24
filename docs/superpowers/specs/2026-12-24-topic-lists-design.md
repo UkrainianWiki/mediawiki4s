@@ -33,7 +33,9 @@ categories (decided). A person corrects; a person never has to finish.
 
 - The report, page views and article properties (step 3); proposals to the community (step 4).
 - Editing categories on a wiki. Nothing here writes to one.
-- Judging single articles: the unit is a category.
+- Judging single articles: the judge's unit is a category.
+- Wikidata's descriptions of categories (P971, P4224) in the judge's question: measured, no gain.
+  Showing where they contradict the judge is a possible later step.
 - A model trained by us on the tree's shape and other wikis' shares. It was measured (below) and
   can be added later; it needs a learning library and gains less than the ready-made model.
 
@@ -85,6 +87,39 @@ The limits of these numbers:
 - The judges' agreement was compared with always answering "yes" (59% for physics, 75% for Ukrainian
   literature, 85% for the Cossacks), since a high agreement can mean nothing.
 
+### Wikidata
+
+Wikidata was tried as the source of fixed rules, with no model: a topic is a set of concepts under
+its item, and an article belongs when its item or its occupation, field, genre, sport or main subject
+is among them; a category when a topic it combines (P971, set for 239,493 of ukwiki's categories) is.
+F against the same key, the best of the rule sets tried:
+
+| Football | Chess | Sport in Ukraine | Birds | Biology | Physics | Literature | Cossacks |
+|---|---|---|---|---|---|---|---|
+| **0.99** | **0.97** | 0.87 | 0.75 | 0.60 | 0.57 | 0.35 | 0.12 |
+
+- It is exact where a direct statement says the topic: a sport, an occupation.
+- Its class tree drifts as the category tree does: with "studied by" and "field of this occupation"
+  physics reaches 4.2 million concepts. With strict links it finds half of the articles.
+- **Its description of a category, added to the judge's question, did not help**: physics 0.72 at best
+  against 0.73 without, less agreement at 0.9 on all three topics, and "Доктори філософії" kept its
+  chance of 0.98.
+
+### Borders
+
+One or two sentences of borders did help, on 9 categories of philosophy and 39 of physics (a trial, not
+a score):
+
+| | Without | With borders |
+|---|---|---|
+| Одиниці довжини (units of length) | 0.91 | 0.05 |
+| Телескопи (telescopes) | 0.75 | 0.01 |
+| Оптичні ілюзії (optical illusions) | 0.92 | 0.04 |
+| Доктори філософії (holders of a PhD) | 0.98 | 0.74 |
+| Українські фізики, Термодинаміка (wanted) | 1.00, 0.97 | 1.00, 0.97 |
+
+So one sentence from a person does what many marks would.
+
 ## Approaches
 
 | | What it is | Trade-off |
@@ -92,10 +127,12 @@ The limits of these numbers:
 | A. Marks by hand | a person cuts the tree, the cuts are kept | exact where done; tried for decades, never finished |
 | B. By example | a category belongs when a sound wiki puts its articles under the topic | best score for general topics (0.86 against the wiki it copies); weak for local topics; needs a sound wiki |
 | C. A judge over candidates | the walk finds candidates, a local model judges each by name, parents and sample articles | works for any topic; needs a graphics card for a good speed |
+| D. Fixed rules over Wikidata | an article belongs by its item's statements | repeatable and exact for sports and occupations; misses most of a field of knowledge |
 
 The owner picked A and B together, then ruled out hand cuts as the method (decided). The proposal is
-**C, helped by B, with A only for corrections**: other wikis suggest candidates and contradict the
-judge, and a person's marks overrule both.
+**C, helped by B and D, with A only for corrections**: other wikis suggest candidates and contradict
+the judge, a topic that Wikidata states directly can say so in a rule, and a person's marks overrule
+everything.
 
 ## How a list is made
 
@@ -175,8 +212,15 @@ run while they stay in the category.
 An article is in the topic when at least one accepted category holds it directly. Accepting a
 category says nothing about its subcategories, which are judged themselves.
 
+**Rules from Wikidata.** A topic file may name a statement, such as "sport: association football". An
+article whose item has it, or has a value that is a subclass of it, is in the topic without asking
+the judge. Rules only add articles; an accepted category still adds its own. The SQL dumps hold no
+statements, so they are asked of a Wikidata query service, once per rule, and kept as a file with
+its date. With `--folder` only a kept file is used. The service gives today's statements, never
+those of an old period, and the output says so.
+
 The list is a TSV with one row per article: page id, title, Wikidata item (empty without one), and
-the accepted category that brought it (of several, the one with the highest chance; a person's `yes`
+the accepted category or the rule that brought it (of several, the one with the highest chance; a person's `yes`
 first), with that chance. Beside it `{name}.about.txt` holds what made it: each wiki's run, the
 references used and left out, the model and its version, the rules' version, the topic file's
 SHA-256, and the counts.
@@ -223,11 +267,12 @@ One UTF-8 text file per topic, kept by the person, readable without the tool:
 topic	uk	Категорія:Філософія
 borders	A doctorate alone (доктор філософії) does not make a philosopher. Religion belongs only as philosophy of religion.
 root	fr	Catégorie:Philosophie
+rule	P106	Q4964182	occupation: philosopher
 no	uk	Категорія:Доктори філософії	people with a PhD
 yes	uk	Категорія:Логіка
 ```
 
-Tab-separated: a word, then its fields; the last field of `yes` and `no` is an optional reason. `keep` names a
+Tab-separated: a word, then its fields; the last field of `yes`, `no` and `rule` is an optional reason. `keep` names a
 reference that the size rule must not leave out. An unknown word or two marks for one category is an
 error; a category that does not exist in the run is a note, since it may be created or renamed
 between runs. The tool only ever adds
