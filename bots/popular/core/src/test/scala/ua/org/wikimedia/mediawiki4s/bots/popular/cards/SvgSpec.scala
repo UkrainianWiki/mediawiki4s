@@ -7,6 +7,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import org.w3c.dom.Element
 
 class SvgSpec extends AnyFlatSpec with Matchers:
 
@@ -33,6 +34,15 @@ class SvgSpec extends AnyFlatSpec with Matchers:
     val parsed = parses(Svg.document(1080, 1080, body))
     parsed.getDocumentElement.getAttribute("width") shouldBe "1080"
     parsed.getElementsByTagName("text").item(0).getTextContent shouldBe "AT&T <x>"
+  }
+
+  "outlined" should "keep the drawn text as the path's label" in {
+    val parsed = parses(
+      Svg.document(10, 10, Vector(Svg.outlined("#name.1", "M0 0Z", "AT&T \"x\"", "#000", 1)))
+    )
+    val path = parsed.getElementsByTagName("path").item(0).asInstanceOf[Element]
+    path.getAttribute("aria-label") shouldBe "AT&T \"x\""
+    path.getAttribute("d") shouldBe "M0 0Z"
   }
 
   "image" should "give its address in both the SVG 2 and the XLink attribute" in {

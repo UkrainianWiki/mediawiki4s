@@ -41,7 +41,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
     out = None,
     folder.resolve("cache"),
     connections = 3,
-    cards = Some(CardOptions(Path.of(""), None, CardSvg.DefaultRows))
+    cards = Some(CardOptions(Path.of(""), None, CardSvg.DefaultRows)),
+    publish = None
   )
 
   /** A path that names nothing. */

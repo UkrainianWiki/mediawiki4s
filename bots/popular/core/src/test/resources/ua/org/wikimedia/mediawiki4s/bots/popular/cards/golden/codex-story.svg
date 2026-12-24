@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1920" viewBox="0 0 1080 1920">
+<rect x="0" y="0" width="1080" height="1920" rx="0" fill="#fff" fill-opacity="1"/>
+<text id="#title" font-family="Noto Sans" font-weight="700" font-size="56" fill="#202122" fill-opacity="1">
+<tspan x="72" y="128">Найпопулярніші статті</tspan>
+<tspan x="72" y="195.2">української Вікіпедії</tspan>
+</text>
+<text id="#period" x="72" y="305.2" font-family="Noto Sans" font-weight="700" font-size="96" fill="#36c" text-anchor="start">2025</text>
+<rect id="#bar.1" x="72" y="421.58" width="936" height="49.5" rx="2" fill="#36c" fill-opacity="1"/>
+<text id="#rank.1" x="96.75" y="453.61" font-family="Noto Sans" font-weight="700" font-size="20.79" fill="#fff" text-anchor="start">1</text>
+<text id="#name.1" x="72" y="410.8" font-family="Noto Sans" font-weight="400" font-size="30.8" fill="#202122" text-anchor="start">Назва 1</text>
+<text id="#views.1" x="983.25" y="453.61" font-family="Noto Sans" font-weight="400" font-size="20.79" fill="#fff" text-anchor="end">3 000</text>
+<rect id="#bar.2" x="72" y="531.58" width="935.38" height="49.5" rx="2" fill="#36c" fill-opacity="1"/>
+<text id="#rank.2" x="96.75" y="563.61" font-family="Noto Sans" font-weight="700" font-size="20.79" fill="#fff" text-anchor="start">2</text>
+<text id="#name.2" x="72" y="520.8" font-family="Noto Sans" font-weight="400" font-size="30.8" fill="#202122" text-anchor="start">Назва 2</text>
+<text id="#views.2" x="982.63" y="563.61" font-family="Noto Sans" font-weight="400" font-size="20.79" fill="#fff" text-anchor="end">2 998</text>
+<rect id="#bar.3" x="72" y="641.58" width="934.75" height="49.5" rx="2" fill="#36c" fill-opacity="1"/>
+<text id="#rank.3" x="96.75" y="673.61" font-family="Noto Sans" font-weight="700" font-size="20.79" fill="#fff" text-anchor="start">3</text>
+<text id="#name.3" x="72" y="630.8" font-family="Noto Sans" font-weight="400" font-size="30.8" fill="#202122" text-anchor="start">Назва 3</text>
+<text id="#views.3" x="982" y="673.61" font-family="Noto Sans" font-weight="400" font-size="20.79" fill="#fff" text-anchor="end">2 996</text>
+<text id="#footer" font-family="Noto Sans" font-weight="400" font-style="italic" font-size="26" fill="#54595d" fill-opacity="1">
+<tspan x="72" y="1776">Перегляди читачів з 1 січня 2025 до 31 грудня 2025, разом із</tspan>
+<tspan x="72" y="1807.2">перенаправленнями, без ботів і краулерів. Джерело: дампи переглядів</tspan>
+<tspan x="72" y="1838.4">Вікімедіа (dumps.wikimedia.org).</tspan>
+</text>
+</svg>

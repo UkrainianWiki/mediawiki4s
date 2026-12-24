@@ -14,5 +14,10 @@ object Site:
   def wikimedia(id: String, url: String): Site =
     Site(id, uri"${url.stripSuffix("/") + "/w/api.php"}")
 
+  /** The Wikimedia wiki of `id`, `{language}.{project}` (such as `xx.wikipedia`) or a project's own
+    * (`commons.wikimedia`, `www.wikidata`), at `https://{id}.org`.
+    */
+  def wikimediaWiki(id: String): Site = wikimedia(id, s"https://$id.org")
+
   /** Whether the host is a Wikimedia domain or a subdomain of one. */
   def isWikimediaHost(host: String): Boolean = WikiConfig.isWikimediaHost(host)

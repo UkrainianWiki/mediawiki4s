@@ -1,6 +1,7 @@
 # The response side's metadata: which key is which id
 
-Date: 2026-12-24. Status: the owner took the recommendations (2026-12-24). The investigation the opaque-ids design asks for
+Date: 2026-12-24. Status: the owner took the recommendations (2026-12-24); (a) is built
+(`id-keys.tsv`, `Fields.Spec.kind`, `IdKeyCheck`; plan `docs/superpowers/plans/2026-12-24-response-id-keys.md`). The investigation the opaque-ids design asks for
 (`2026-12-22-opaque-ids-design.md`, "Follow-up: the response side's metadata").
 
 ## Intent

@@ -136,8 +136,9 @@ closes, so the app's window ends it.
   name and description page and sends nothing (`WikiConfig.dryRun`, as `mwx` does). With it the
   writes go out paced as the library paces writes.
 - The login is a bot password from `MEDIAWIKI4S_BOT_USER` and `MEDIAWIKI4S_BOT_PASSWORD`
-  (`Credentials.fromEnv`, `Sites.open`), with the grants to edit and create pages and to upload and
-  replace files; one login for the wiki and one for Commons (`commons.wikimedia.org`).
+  (`Credentials.fromEnv`, `Sites.paced`: one session, paced whatever the account's rights), with
+  the grants to edit and create pages and to upload and replace files; one login for the wiki and
+  one for Commons (`commons.wikimedia.org`).
 - The bot is read-only no more: CLAUDE.md's entry and the bot's README say what it writes and when.
 
 ### 4. The native executable
@@ -286,8 +287,9 @@ one part that may come near the limit. The library's retries are checked to wait
 - Unsigned installers warn on Windows and macOS.
 - The chart (the list as a `Data:` table on Commons drawn by the Chart extension) is not published;
   the owner chose the list and the cards.
-- A bot password's grants are the operator's to choose; a password without upload grants fails the
-  cards' upload at the wiki, after the list was saved.
+- A bot password's grants are the operator's to choose; a password without the grants a publication
+  needs is refused after the login and before the count, naming the right and its grant (amended
+  in PR 3: the rights are checked first, and the cards wait for the list).
 - Reachability metadata that a code path never taken by the tracing run needs shows up only at run
   time: the CI run of the executable is what guards it.
 - No tablet or phone app: Tauri runs a sidecar only on the desktop, and a count of a year's dumps is

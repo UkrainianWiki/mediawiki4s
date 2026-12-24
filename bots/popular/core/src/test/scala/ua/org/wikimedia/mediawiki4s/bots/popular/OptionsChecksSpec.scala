@@ -5,6 +5,7 @@ import java.time.LocalDate
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.popular.publish.CardFiles
 
 class OptionsChecksSpec extends AnyFlatSpec with Matchers:
 
@@ -24,7 +25,8 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
     out = None,
     Path.of("cache"),
     connections = 3,
-    cards = None
+    cards = None,
+    publish = None
   )
 
   private val card = CardOptions(Path.of("cards"), None, 10)
@@ -32,6 +34,19 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
   /** Each problem as its fields and its text under the fields' own names. */
   private def problems(options: Options): Vector[(Vector[Field], String)] =
     Options.problems(options, today).map(p => (p.fields, p.text(_.toString)))
+
+  private val cardPublish =
+    CardPublish(None, CardPublish.DefaultLicence, Vector.empty, replace = false)
+
+  /** [[cardPublish]] with the files named after `prefix`. */
+  private def prefixed(prefix: String): CardPublish =
+    CardPublish(Some(prefix), CardPublish.DefaultLicence, Vector.empty, replace = false)
+
+  private def publishing(listPage: Option[String], cards: Option[CardPublish] = None): Options =
+    valid.copy(publish = Some(Publish(listPage, cards, confirm = false)))
+
+  /** A wiki whose default card prefix is too long for a file name. */
+  private val longWiki = "x" * 300 + ".wikipedia"
 
   private def one(fields: Field*)(text: String): Vector[(Vector[Field], String)] =
     Vector((fields.toVector, text))
@@ -140,7 +155,127 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
       )
   }
 
+  it should "find none in a publication with a page's title and a file prefix" in {
+    problems(publishing(Some("Project:Popular (2025)/list"))) shouldBe Vector.empty
+    problems(publishing(None, Some(cardPublish))) shouldBe Vector.empty
+    problems(publishing(None, Some(prefixed("Example cards")))) shouldBe
+      Vector.empty
+  }
+
+  it should "refuse a blank list page" in {
+    for blank <- Vector("", "  ") do
+      problems(publishing(Some(blank))) shouldBe
+        one(Field.PublishList)("PublishList is a page's title, not a blank")
+  }
+
+  it should "refuse a list page with a character a title cannot have" in {
+    for forbidden <- Vector("#", "<", ">", "[", "]", "|", "{", "}") do
+      withClue(s"$forbidden: ") {
+        problems(publishing(Some(s"a${forbidden}b"))) shouldBe one(Field.PublishList)(
+          s"PublishList: a page's title cannot have the character '$forbidden'"
+        )
+      }
+  }
+
+  it should "refuse a list page that MediaWiki refuses or reads as another title" in {
+    val refusals = Vector(
+      "a%41b" -> "a page's title cannot have a percent escape, such as '%41'",
+      "a&amp;b" -> "a page's title cannot have an HTML entity, such as '&amp;'",
+      "a&\u20ac;b" -> "a page's title cannot have an HTML entity, such as '&\u20ac;'",
+      "a~~~b" -> "a page's title cannot have '~~~'",
+      "a\tb" -> "a page's title cannot have the character U+0009"
+    )
+    for (page, reason) <- refusals do
+      withClue(s"$page: ") {
+        problems(publishing(Some(page))) shouldBe one(Field.PublishList)(s"PublishList: $reason")
+      }
+  }
+
+  private def cards(licence: String, categories: String*): Options =
+    publishing(None, Some(CardPublish(None, licence, categories.toVector, replace = false)))
+
+  it should "take a licence by its name or as a template, and categories by their names" in {
+    problems(cards("Cc-zero", "Example cards", "Example statistics")) shouldBe Vector.empty
+    problems(cards("{{Cc-zero}}")) shouldBe Vector.empty
+  }
+
+  it should "refuse a blank licence, or one that would break the description" in {
+    for blank <- Vector("", " ", "{{}}", " {{ }} ") do
+      withClue(s"'$blank': ") {
+        problems(cards(blank)) shouldBe
+          one(Field.CardLicence)("CardLicence is a licence template's name, not a blank")
+      }
+    for forbidden <- Vector("[", "]", "{", "}", "|") do
+      withClue(s"$forbidden: ") {
+        problems(cards(s"Cc${forbidden}zero")) shouldBe one(Field.CardLicence)(
+          s"CardLicence: a template's name cannot have the character '$forbidden'"
+        )
+      }
+  }
+
+  it should "refuse a blank category, or one that would break the description" in {
+    for blank <- Vector("", " ") do
+      withClue(s"'$blank': ") {
+        problems(cards("Cc-zero", "Example", blank)) shouldBe
+          one(Field.CardCategory)("CardCategory is a category's name, not a blank")
+      }
+    for forbidden <- Vector("[", "]", "{", "}", "|") do
+      withClue(s"$forbidden: ") {
+        problems(cards("Cc-zero", s"a${forbidden}b")) shouldBe one(Field.CardCategory)(
+          s"CardCategory: a category's name cannot have the character '$forbidden'"
+        )
+      }
+  }
+
+  it should "keep a category by its name, and refuse one with a leading colon" in {
+    CardPublish(
+      None,
+      "Cc-zero",
+      Vector(" Category:Example cards "),
+      replace = false
+    ).categories shouldBe
+      Vector("Example cards")
+    for colon <- Vector(":Example", "Category::Example") do
+      withClue(s"$colon: ") {
+        problems(cards("Cc-zero", colon)) shouldBe one(Field.CardCategory)(
+          "CardCategory is a category's name, without a leading ':'"
+        )
+      }
+  }
+
+  it should "refuse a card prefix that cannot name files, with the reason" in {
+    problems(publishing(None, Some(prefixed("a/b")))) shouldBe
+      one(Field.CardPrefix)("CardPrefix: a file name cannot have the character '/'")
+  }
+
+  it should "check the default card prefix of the wiki and period when none is given" in {
+    val long = publishing(None, Some(cardPublish)).copy(wiki = longWiki)
+    val reason =
+      CardFiles.nameProblem(CardFiles.defaultPrefix(longWiki, long.from, long.to)).getOrElse("")
+    reason should include("bytes long")
+    problems(long) shouldBe one(Field.PublishCards, Field.CardPrefix)(
+      s"PublishCards names the files after the wiki: $reason; give CardPrefix"
+    )
+    val short = prefixed("Short")
+    problems(long.copy(publish = Some(Publish(None, Some(short), confirm = false)))) shouldBe
+      Vector.empty
+  }
+
+  it should "check no publication's rule without one" in {
+    problems(valid.copy(wiki = longWiki)) shouldBe Vector.empty
+    problems(publishing(Some("Page")).copy(wiki = longWiki)) shouldBe Vector.empty
+  }
+
   it should "give every broken rule, in order" in {
     problems(valid.copy(wiki = "x", connections = 4)).map((fields, _) => fields) shouldBe
       Vector(Vector(Field.Wiki), Vector(Field.Connections))
+  }
+
+  "CardPublish.category" should "take off the canonical prefix, in any case" in {
+    CardPublish.category("Example cards") shouldBe "Example cards"
+    CardPublish.category("Category:Example cards") shouldBe "Example cards"
+    CardPublish.category(" category: Example cards ") shouldBe "Example cards"
+    CardPublish.category("CATEGORY:Example") shouldBe "Example"
+    CardPublish.category("Category:") shouldBe ""
+    CardPublish.category("Kategorie:Example") shouldBe "Kategorie:Example"
   }

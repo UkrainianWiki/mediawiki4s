@@ -7,9 +7,11 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.{
   CardOptions,
+  CardPublish,
   Format,
   MobileFlag,
   Options,
+  Publish,
   Selection
 }
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.CardSvg
@@ -50,7 +52,8 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
           out = None,
           cache,
           connections = 3,
-          cards = None
+          cards = None,
+          publish = None
         )
       )
     )
@@ -76,7 +79,8 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
           Some(Path.of("list.txt")),
           Path.of("here"),
           connections = 2,
-          cards = None
+          cards = None,
+          publish = None
         )
       )
     )
@@ -197,6 +201,120 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       include("--bar-width is at least 1")
   }
 
+  private def published(args: String*) =
+    options(Vector("--year", "2025") ++ args*).map(_.publish)
+
+  it should "publish nothing unless asked" in {
+    published("--cards", "d") shouldBe Right(None)
+  }
+
+  it should "read the list's page, a dry run unless confirmed" in {
+    published("--publish-list", "Page", "--confirm") shouldBe
+      Right(Some(Publish(Some("Page"), None, confirm = true)))
+    published("--publish-list", "Page") shouldBe
+      Right(Some(Publish(Some("Page"), None, confirm = false)))
+  }
+
+  it should "read the cards' publication with its defaults" in {
+    published(
+      "--cards",
+      "d",
+      "--publish-cards",
+      "--card-category",
+      "A",
+      "--card-category",
+      "B"
+    ) shouldBe Right(
+      Some(
+        Publish(
+          None,
+          Some(CardPublish(None, "Cc-by-sa-4.0", Vector("A", "B"), replace = false)),
+          confirm = false
+        )
+      )
+    )
+  }
+
+  it should "take the canonical prefix off a category" in {
+    published(
+      "--cards",
+      "d",
+      "--publish-cards",
+      "--card-category",
+      "Category:A",
+      "--card-category",
+      "category: B"
+    ).map(_.flatMap(_.cards).map(_.categories)) shouldBe Right(Some(Vector("A", "B")))
+  }
+
+  it should "read every option of a publication" in {
+    published(
+      "--cards",
+      "d",
+      "--publish-list",
+      "Page",
+      "--publish-cards",
+      "--card-prefix",
+      "Example cards",
+      "--card-licence",
+      "Cc-zero",
+      "--replace-cards",
+      "--confirm"
+    ) shouldBe Right(
+      Some(
+        Publish(
+          Some("Page"),
+          Some(CardPublish(Some("Example cards"), "Cc-zero", Vector.empty, replace = true)),
+          confirm = true
+        )
+      )
+    )
+  }
+
+  it should "refuse --confirm with nothing to publish" in {
+    refused("--year", "2025", "--confirm") should
+      include("--confirm needs --publish-list or --publish-cards")
+  }
+
+  it should "refuse the cards' publication options without --publish-cards" in {
+    val need = "--card-prefix, --card-licence, --card-category and --replace-cards need " +
+      "--publish-cards"
+    val lines = Vector(
+      Vector("--replace-cards"),
+      Vector("--card-prefix", "p"),
+      Vector("--card-licence", "Cc-zero"),
+      Vector("--card-category", "A")
+    )
+    for line <- lines do
+      withClue(s"${line.mkString(" ")}: ") {
+        refused(Vector("--year", "2025", "--cards", "d") ++ line*) should include(need)
+      }
+  }
+
+  it should "refuse --publish-cards without --cards" in {
+    refused("--year", "2025", "--publish-cards") should include("--publish-cards needs --cards")
+  }
+
+  it should "name a publication's refused values by their flags" in {
+    refused("--year", "2025", "--publish-list", " ") should include("--publish-list is a page's")
+    refused(
+      "--year",
+      "2025",
+      "--cards",
+      "d",
+      "--publish-cards",
+      "--card-prefix",
+      "a/b"
+    ) should include("--card-prefix: a file name cannot have the character '/'")
+    val cards = Vector("--year", "2025", "--cards", "d", "--publish-cards")
+    refused(cards ++ Vector("--card-licence", " ")*) should
+      include("--card-licence is a licence template's name, not a blank")
+    refused(cards ++ Vector("--card-category", "Category:")*) should
+      include("--card-category is a category's name, not a blank")
+    refused(cards ++ Vector("--card-category", "a|b")*) should
+      include("--card-category: a category's name cannot have the character '|'")
+  }
+
   it should "ask for the wiki" in {
     CommandLine.parse(Vector("--year", "2025"), today, cache).left.toOption.get.text should
       include("--wiki")
@@ -228,16 +346,16 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     refused("--from", "soon", "--to", "2026-02-01") should include("--from is a date")
   }
 
-  /** What the bot printed for a line without arguments before the `ui` command existed: the count's
-    * errors and its usage, word for word.
+  /** What the bot prints for a line without arguments: the count's errors and its usage, word for
+    * word.
     */
   private val bareLine: String =
     """Missing expected flag --wiki!
       |Missing expected flag (--year or --to)!
       |
       |Usage:
-      |    popular --wiki <name> --year <yyyy> [--top <n> | --min-views <n>] [--spare <n>] [--all-traffic] [--review <path>] [--review-out <path>] [--flag-mobile-below <percent>] [--flag-mobile-above <percent>] [--format <string>] [--out <path>] [--cache <path>] [--connections <integer>] [--cards <path>] [--bar-width <px>] [--card-rows <n>]
-      |    popular --wiki <name> --from <yyyy-mm-dd> --to <yyyy-mm-dd> [--top <n> | --min-views <n>] [--spare <n>] [--all-traffic] [--review <path>] [--review-out <path>] [--flag-mobile-below <percent>] [--flag-mobile-above <percent>] [--format <string>] [--out <path>] [--cache <path>] [--connections <integer>] [--cards <path>] [--bar-width <px>] [--card-rows <n>]
+      |    popular --wiki <name> --year <yyyy> [--top <n> | --min-views <n>] [--spare <n>] [--all-traffic] [--review <path>] [--review-out <path>] [--flag-mobile-below <percent>] [--flag-mobile-above <percent>] [--format <string>] [--out <path>] [--cache <path>] [--connections <integer>] [--cards <path>] [--bar-width <px>] [--card-rows <n>] [--publish-list <page>] [--publish-cards] [--card-prefix <text>] [--card-licence <template>] [--card-category <name>]... [--replace-cards] [--confirm]
+      |    popular --wiki <name> --from <yyyy-mm-dd> --to <yyyy-mm-dd> [--top <n> | --min-views <n>] [--spare <n>] [--all-traffic] [--review <path>] [--review-out <path>] [--flag-mobile-below <percent>] [--flag-mobile-above <percent>] [--format <string>] [--out <path>] [--cache <path>] [--connections <integer>] [--cards <path>] [--bar-width <px>] [--card-rows <n>] [--publish-list <page>] [--publish-cards] [--card-prefix <text>] [--card-licence <template>] [--card-category <name>]... [--replace-cards] [--confirm]
       |
       |The most read articles of a Wikimedia wiki over a period.
       |
@@ -281,22 +399,36 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       |    --bar-width <px>
       |        the longest bar of the Figma template, in pixels
       |    --card-rows <n>
-      |        the rows of a card (10)""".stripMargin
+      |        the rows of a card (10)
+      |    --publish-list <page>
+      |        publish the list on this page of the wiki
+      |    --publish-cards
+      |        upload the cards to Wikimedia Commons
+      |    --card-prefix <text>
+      |        what the cards' file names start with
+      |    --card-licence <template>
+      |        the licence template on Commons (Cc-by-sa-4.0)
+      |    --card-category <name>
+      |        a category on Commons for the cards, with or without Category: (repeatable)
+      |    --replace-cards
+      |        upload over files that are there already
+      |    --confirm
+      |        publish: without it, only show what would be published""".stripMargin
 
-  "a count's line" should "be refused, without arguments, with the text it had before ui" in {
+  "a count's line" should "be refused, without arguments, with the count's errors and its usage" in {
     CommandLine.parse(Vector.empty, today, cache) shouldBe
       Left(CommandLine.Stop(bareLine, helpWanted = false))
     CommandLine.parse(Vector("--top", "5"), today, cache) shouldBe
       Left(CommandLine.Stop(bareLine, helpWanted = false))
   }
 
-  /** The text the bot printed before the `ui` command for a line whose one error is `error`: the
-    * error, then the count's usage and options word for word.
+  /** The text the bot prints for a count's line whose one error is `error`: the error, then the
+    * count's usage and options word for word.
     */
   private def before(error: String): String =
     s"$error\n\n" + bareLine.substring(bareLine.indexOf("Usage:"))
 
-  it should "keep its errors beside a request for help, with the text it had before ui" in {
+  it should "keep its errors beside a request for help, with the count's usage" in {
     val unexpected = before("Unexpected option: --bogus")
     CommandLine.parse(Vector("--bogus", "-h"), today, cache) shouldBe
       Left(CommandLine.Stop(unexpected, helpWanted = true))

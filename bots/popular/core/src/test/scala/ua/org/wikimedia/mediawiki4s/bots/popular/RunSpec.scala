@@ -25,7 +25,8 @@ class RunSpec extends AnyFlatSpec with Matchers:
     out = None,
     Path.of("cache"),
     connections = 3,
-    cards = None
+    cards = None,
+    publish = None
   )
 
   private def report(total: Long) =

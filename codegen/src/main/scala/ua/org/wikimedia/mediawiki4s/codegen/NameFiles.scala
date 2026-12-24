@@ -215,3 +215,61 @@ object IdParams:
     })
 
   def load(): IdParams = parse(TsvFile.read("/id-params.tsv"))
+
+/** The response keys that hold an id of the shared model or a namespace, by module path (or `*`,
+  * every module) and key path in the answer object a selection reads (`merged[].id` for a key of
+  * the objects of an array): `id-keys.tsv`. Its kinds are `id-params.tsv`'s type names and
+  * `Namespace`. The generator does not read it; core's test `IdKeyCheck` compares it with the
+  * bindings' fields, and this loader is what refuses a malformed line.
+  */
+final class IdKeys(val rules: Vector[IdKeys.Rule])
+
+object IdKeys:
+
+  /** A line of id-keys.tsv: the module path or `*`, the key path and the kind. */
+  private val Fields = 3
+
+  /** The module field of a line that applies to every module. */
+  val AnyModule: String = "*"
+
+  /** The kind of a namespace key, beside the id types' names. */
+  val NamespaceKind: String = "Namespace"
+
+  /** Every kind a line may name. */
+  val Kinds: Set[String] = IdKind.values.map(_.modelName).toSet + NamespaceKind
+
+  final case class Rule(module: String, path: String, kind: String):
+    /** The line as the file writes it. */
+    def line: String = s"$module\t$path\t$kind"
+
+  def parse(text: String): IdKeys =
+    val numbered = TsvFile.entries(text, Fields).map {
+      case TsvFile.Entry(number, line, Vector(module, path, kind)) =>
+        if module != AnyModule && module.exists(c => c == '*' || c == '?') then
+          throw TsvFile.bad(number, s"a module is a path or `*` alone, not a pattern: $line")
+        if path.exists(_.isWhitespace) then
+          throw TsvFile.bad(number, s"a key path has no space: $line")
+        if !Kinds(kind) then
+          throw TsvFile.bad(
+            number,
+            s"unknown kind $kind (one of ${Kinds.toVector.sorted.mkString(", ")})"
+          )
+        (number, Rule(module, path, kind))
+      // entries has checked the count; never reached.
+      case TsvFile.Entry(number, line, _) =>
+        throw TsvFile.bad(number, s"expected $Fields fields: $line")
+    }
+    // Two lines for one key path decide its kind by their order unless they are told apart.
+    for
+      (firstNumber, first) <- numbered
+      (number, rule) <- numbered
+      if firstNumber < number && first.path == rule.path &&
+        (first.module == rule.module || first.module == AnyModule || rule.module == AnyModule)
+    do
+      throw TsvFile.bad(
+        number,
+        s"${rule.path} is given a kind by line $firstNumber too: ${first.line}; ${rule.line}"
+      )
+    IdKeys(numbered.map((_, rule) => rule))
+
+  def load(): IdKeys = parse(TsvFile.read("/id-keys.tsv"))

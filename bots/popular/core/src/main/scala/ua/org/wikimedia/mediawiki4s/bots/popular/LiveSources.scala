@@ -26,12 +26,7 @@ final class LiveSources(
 
   def count(options: Options, tell: Event => Unit): Report =
     val line = (text: String) => tell(Event.Line(text))
-    val config =
-      BotConfig.forSite(
-        Site.wikimedia(options.wiki, s"https://${options.wiki}.org"),
-        userAgent,
-        line
-      )
+    val config = BotConfig.forSite(Site.wikimediaWiki(options.wiki), userAgent, line)
     // Logged in before anything is counted, so a wrong password costs no download.
     val reading = Sites.reader(credentials, config, backend)
     try ranked(options, reading, tell)
@@ -76,7 +71,7 @@ final class LiveSources(
   private def wikimedia(id: String, tell: Event => Unit): Wiki[Identity] =
     Wiki(
       BotConfig.forSite(
-        Site.wikimedia(id, s"https://$id.org"),
+        Site.wikimediaWiki(id),
         userAgent,
         text => tell(Event.Line(text))
       ),
