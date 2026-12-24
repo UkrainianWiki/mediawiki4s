@@ -90,6 +90,13 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
       DumpError.NoFile(Name.fileName)
   }
 
+  it should "refuse a span that ends before it starts, without opening the file" in
+    withPart(bzip2(text(inside(1, 0)))) { (path, part) =>
+      Files.delete(path)
+      val error = the[IllegalArgumentException] thrownBy part.revisions(Until, From)(_ => ())
+      error.getMessage shouldBe s"a span from $Until to $From ends before it starts"
+    }
+
   it should "count the deleted revisions of the span only, and give none of them" in {
     val deleted = "pageDeleted" -> "true"
     readLines(
@@ -244,6 +251,21 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
     })
     thrown should be theSameInstanceAs failure
     seen.result() shouldBe Vector(RevisionId(1))
+    file.closed.get should be > 0
+  }
+
+  it should "be closed when the thread is interrupted, which ends the read" in {
+    val rows = (1L to 3000L).map(id => inside(id, id))
+    val file = Closing(bzip2(text(rows*)))
+    val seen = AtomicInteger()
+    try
+      an[InterruptedException] should be thrownBy HistoryPart.read(Name, file, From, Until) { _ =>
+        seen.incrementAndGet(): Unit
+        Thread.currentThread.interrupt()
+      }
+      Thread.currentThread.isInterrupted shouldBe false
+    finally Thread.interrupted(): Unit
+    seen.get should (be > 0 and be < rows.length)
     file.closed.get should be > 0
   }
 

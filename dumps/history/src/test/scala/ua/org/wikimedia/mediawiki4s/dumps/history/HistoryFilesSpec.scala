@@ -1,12 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.dumps.history
 
 import java.io.{ByteArrayInputStream, IOException, InputStream}
+import java.nio.file.attribute.PosixFilePermission.{OWNER_READ, OWNER_WRITE}
 import java.nio.file.{Files, Path}
 import java.time.YearMonth
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 
 import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 
 import org.scalatest.concurrent.Eventually.{eventually, timeout}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -125,6 +127,7 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
       part.name shouldBe Name
       Files.readAllBytes(part.path) shouldBe Content
       names(kept) shouldBe Vector(Name.fileName)
+      Files.getPosixFilePermissions(part.path).asScala shouldBe Set(OWNER_READ, OWNER_WRITE)
       files(site, kept).file(Part).path shouldBe part.path
       site.requests shouldBe Vector(Address)
     }
@@ -158,9 +161,24 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
   it should "check a body by the one length there is, and refuse it without any" in
     temporary { kept =>
       val unannounced = body(ByteArrayInputStream(Content), None)
-      refused(unannounced, PartFile(Name, None), kept)
+      unchecked(unannounced, kept)
       Files.readAllBytes(files(serving(unannounced), kept).file(Part).path) shouldBe Content
     }
+
+  /** A body that `answer` announces no length for, of a file without a listed size. */
+  private def unchecked(answer: () => Response[StubBody], kept: Path): Unit =
+    val error = the[DumpError.Damaged] thrownBy
+      files(serving(answer), kept).file(PartFile(Name, None))
+    error.getMessage should include(s"${Name.fileName}: neither the listing nor the answer")
+    names(kept) shouldBe empty
+
+  it should "not check an unpacked body by the length of the packed one" in temporary { kept =>
+    val headers = Vector(Header.contentLength(Length / 2), Header.contentEncoding("gzip"))
+    val packed = () => ResponseStub.adjust(Content, StatusCode.Ok, headers)
+    unchecked(packed, kept)
+    refused(packed, PartFile(Name, Some(Length / 2)), kept)
+    Files.readAllBytes(files(serving(packed), kept).file(Part).path) shouldBe Content
+  }
 
   it should "take a file without a listed size by the answer's length" in temporary { kept =>
     Files.readAllBytes(files(whole(), kept).file(PartFile(Name, None)).path) shouldBe Content
@@ -201,32 +219,40 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
       site.requests shouldBe empty
     }
 
-  it should "ask the site one thing at a time" in temporary { kept =>
-    val open = AtomicInteger()
-    val most = AtomicInteger()
-    val started = CountDownLatch(1)
-    val release = CountDownLatch(1)
-    val site = serving { () =>
-      val now = open.incrementAndGet()
-      most.updateAndGet(_.max(now))
+  /** The content as a body whose download has started, and is held until `release` opens. */
+  private final class Held extends ByteArrayInputStream(Content):
+    val started: CountDownLatch = CountDownLatch(1)
+    val release: CountDownLatch = CountDownLatch(1)
+    override def read(into: Array[Byte], from: Int, length: Int): Int =
       started.countDown()
-      release.await(10, TimeUnit.SECONDS)
-      open.decrementAndGet()
-      body(ByteArrayInputStream(Content), Some(Length))()
-    }
+      release.await(10, TimeUnit.SECONDS): Unit
+      super.read(into, from, length)
+
+  /** What the site was asked when `second` was called in the middle of a download. */
+  private def besideDownload(kept: Path)(second: HistoryFiles => Unit): Vector[String] =
+    val held = Held()
+    val site =
+      HistorySite(Map(Address -> body(held, Some(Length)), Root -> page("""<a href="2026-11/">""")))
     val shared = files(site, kept)
-    val first = Thread(() => shared.file(Part): Unit)
-    val second = Thread(() => shared.file(Part): Unit)
-    first.start()
-    started.await(10, TimeUnit.SECONDS) shouldBe true
-    second.start()
-    // The second waits for its turn, or it has reached the site beside the first.
+    val downloading = Thread(() => shared.file(Part): Unit)
+    val other = Thread(() => second(shared))
+    downloading.start()
+    held.started.await(10, TimeUnit.SECONDS) shouldBe true
+    other.start()
+    // The other waits for its turn, or it has reached the site beside the download.
     eventually(timeout(10.seconds)) {
-      (second.getState == Thread.State.WAITING || open.get > 1) shouldBe true
+      (other.getState == Thread.State.WAITING || site.requests.length > 1) shouldBe true
     }
-    release.countDown()
-    Vector(first, second).foreach(_.join(10000))
-    most.get shouldBe 1
     site.requests shouldBe Vector(Address)
+    held.release.countDown()
+    Vector(downloading, other).foreach(_.join(10000))
     names(kept) shouldBe Vector(Name.fileName)
+    site.requests
+
+  it should "keep the site to itself until the download has ended" in temporary { kept =>
+    besideDownload(kept)(_.versions: Unit) shouldBe Vector(Address, Root)
+  }
+
+  it should "download a file once for two threads that ask for it" in temporary { kept =>
+    besideDownload(kept)(_.file(Part): Unit) shouldBe Vector(Address)
   }

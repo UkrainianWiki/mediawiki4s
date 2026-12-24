@@ -13,11 +13,13 @@ import ua.org.wikimedia.mediawiki4s.dumps.{CacheFolder, DatabaseDumps, DumpError
   * downloads into it; files put there by hand are read as well.
   *
   * A download goes to a temporary file of its own in the folder (`.mediawiki4s-*.part`), is checked
-  * by its length and only then renamed, so a file under its name is whole and is not checked again.
-  * One that fails is removed and starts over the next time. Nothing else is ever removed, so the
-  * folder grows with every file until its owner clears it: the site keeps only the newest versions,
-  * and an older one cannot be downloaded again. A process that is killed can leave its `.part`
-  * file, which is never read and is safe to delete.
+  * by its length and only then renamed, so a file downloaded here is whole and is not checked
+  * again; the size of one put here by hand is not checked. One that fails is removed and starts
+  * over the next time. Nothing else is ever removed, so the folder grows with every file until its
+  * owner clears it: the site keeps only the newest versions, and an older one cannot be downloaded
+  * again. A downloaded file is readable by its owner only (it is made with `Files.createTempFile`),
+  * so a folder is not shared between accounts. A process that is killed can leave its `.part` file,
+  * which is never read and is safe to delete.
   */
 final class HistoryStore(folder: Path):
 
@@ -53,8 +55,11 @@ final class HistoryStore(folder: Path):
           ()
         )
       val expected = part.size ++ downloaded.announced
-      if expected.isEmpty || expected.exists(_ != downloaded.length) then
-        throw DumpError.Mismatch(name)
+      if expected.isEmpty then
+        throw DumpError.Damaged(
+          s"$name: neither the listing nor the answer gives its length, so it may be cut short"
+        )
+      if expected.exists(_ != downloaded.length) then throw DumpError.Mismatch(name)
     }
     HistoryPart(part.name, path)
 

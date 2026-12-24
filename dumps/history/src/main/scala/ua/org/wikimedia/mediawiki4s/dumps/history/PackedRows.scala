@@ -11,7 +11,8 @@ import ua.org.wikimedia.mediawiki4s.dumps.DumpError
 /** The rows of `file`, the text of an edit history file packed with bzip2, one at a time: each is
   * the stretch of [[bytes]] from [[start]] to [[end]], without its line end, until the next one.
   * Text that does not unpack, one cut short too, is [[DumpError.Damaged]] and never taken for the
-  * end; a failure of `file` itself stays what it is.
+  * end; a failure of `file` itself stays what it is, and an interrupt of the thread is an
+  * `InterruptedException`.
   */
 private[history] final class PackedRows(file: InputStream, name: PartName):
   import PackedRows.*
@@ -64,9 +65,10 @@ private[history] final class PackedRows(file: InputStream, name: PartName):
     if at >= filled || buffer(at) == '\n' then at else lineBreak(at + 1)
 
   /** Unpacks more of the text after what the buffer holds of the row, which moves to its start;
-    * `false` at the end.
+    * `false` at the end. An interrupt of the thread ends it.
     */
   private def fill(): Boolean =
+    if Thread.interrupted() then throw InterruptedException()
     if from > 0 then
       System.arraycopy(buffer, from, buffer, 0, filled - from)
       filled -= from

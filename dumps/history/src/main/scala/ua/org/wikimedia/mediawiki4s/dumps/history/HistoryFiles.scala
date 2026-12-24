@@ -55,8 +55,9 @@ final class HistoryFiles(http: Http, root: Uri, store: HistoryStore):
 
   /** The file of `part`, downloaded unless the store has it, and then the site is asked nothing.
     * [[DumpError.NoFile]] when the site does not have it, [[DumpError.Damaged]] when the body
-    * breaks off and [[DumpError.Mismatch]] when its length is not the listed or the announced one;
-    * the store then keeps nothing of it.
+    * breaks off, or when neither the listing nor the answer gives a length to check it by, and
+    * [[DumpError.Mismatch]] when its length is not the listed or the announced one; the store then
+    * keeps nothing of it.
     */
   def file(part: PartFile): HistoryPart =
     if store.has(part.name) then store.file(part.name)

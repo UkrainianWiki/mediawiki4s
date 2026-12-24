@@ -7,7 +7,7 @@ import java.nio.file.{Files, Path}
 import scala.annotation.tailrec
 import scala.util.Using
 
-import sttp.model.Uri
+import sttp.model.{HeaderNames, Uri}
 
 /** Files that get their names only once they are whole: each is written as a temporary file of its
   * own (`.mediawiki4s-*.part`) in the folder it is for, and then renamed.
@@ -32,7 +32,10 @@ private[dumps] object PartialFile:
       Files.move(partial, folder.resolve(name), ATOMIC_MOVE, REPLACE_EXISTING): Unit
     finally Files.deleteIfExists(partial): Unit
 
-  /** What a download brought: its `length`, and the one the answer `announced`, if it did. */
+  /** What a download brought: its `length`, and the one the answer `announced`, if it did. An
+    * answer sent packed (with a `Content-Encoding`) announces the length of what was sent, not of
+    * the file, so it counts as announcing none.
+    */
   final case class Downloaded(length: Long, announced: Option[Long])
 
   /** Streams the file at `address` into `partial`, giving each piece (a buffer and how much of it
@@ -46,8 +49,10 @@ private[dumps] object PartialFile:
   ): Downloaded =
     val response = http.stream(address)(receive(_, partial, limit, seen))
     DatabaseDumps.streamed(response, address) match
-      case Received.Ended(length) => Downloaded(length, response.contentLength)
-      case Received.TooLong       =>
+      case Received.Ended(length) =>
+        val asSent = response.header(HeaderNames.ContentEncoding).isEmpty
+        Downloaded(length, response.contentLength.filter(_ => asSent))
+      case Received.TooLong =>
         throw DumpError.Mismatch(address.path.lastOption.getOrElse(address.toString))
       case Received.Broken(error) if !Http.interrupted(error) =>
         throw DumpError.Damaged(s"$address: cut short (${error.getClass.getSimpleName})")

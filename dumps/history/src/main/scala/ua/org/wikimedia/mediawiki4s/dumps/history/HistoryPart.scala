@@ -90,17 +90,26 @@ final class HistoryPart private[history] (val name: PartName, private[history] v
     * another layout and one earlier than a row before it are [[DumpError.Damaged]]; `use` may have
     * been given rows from before the damage, which are then not all there are. A file that is gone
     * is [[DumpError.NoFile]]. A failure to read the file and one of `use` stay what they are.
+    * `from` after `until` is an `IllegalArgumentException`, before the file is opened.
+    *
+    * When the thread is interrupted the read ends with an `InterruptedException`, and the thread's
+    * interrupt is then cleared. It looks for one each time it unpacks more of the file, so `use`
+    * may still be given the rows unpacked before.
     */
   def revisions(from: Instant, until: Instant)(use: RevisionRow => Unit): HistoryRead =
+    if from.isAfter(until) then
+      throw IllegalArgumentException(
+        s"a span from ${from.toString} to ${until.toString} ends before it starts"
+      )
     val file =
       try Files.newInputStream(path)
       catch case _: NoSuchFileException => throw DumpError.NoFile(name.fileName)
     HistoryPart.read(name, file, from, until)(use)
 
-object HistoryPart:
+private[history] object HistoryPart:
 
   /** [[HistoryPart.revisions]] of the part `name` whose file is `file`, which is closed. */
-  private[history] def read(name: PartName, file: InputStream, from: Instant, until: Instant)(
+  def read(name: PartName, file: InputStream, from: Instant, until: Instant)(
       use: RevisionRow => Unit
   ): HistoryRead =
     Using.resource(file) { in =>
