@@ -67,7 +67,7 @@ Engine, `bots/metrics/core/src/main/scala/ua/org/wikimedia/mediawiki4s/bots/metr
 | `Report.scala`, `Labels.scala`, `ReportFiles.scala` | the texts; the languages; the folder |
 | `Options.scala`, `Engine.scala` | a run's settings; the run |
 
-Labels in `core/src/main/resources/…/bots/metrics/labels/{en,uk}.tsv`. Command line,
+Labels in `core/src/main/resources/…/bots/metrics/i18n/{en,uk,qqq}.json` (Task 11b). Command line,
 `bots/metrics/cli/…/bots/metrics/cli/`: `CommandLine.scala`, `Main.scala`. Specs mirror the names. Test support in
 core's tests: `FakeReads.scala`.
 
@@ -458,7 +458,8 @@ object Year:
 Rounding is half up. A programme's editors are the sum × `overlap` to a whole number, its returning that less its
 new; a direction's returning, new and non-editors are each × `people` to ten, organisers × `organisers` to ten,
 partnerships × `partnerships` to `partnershipsTo`. An activity `within` another is left out of these sums and its typed
-numbers too; its accounts and pages are in the exact figures and the content.
+numbers too; its accounts and pages are in the exact figures and the content, but for the metrics that the other
+types, whose number has them already.
 
 - [ ] **Step 1: Write `YearSpec`.** Made-up subtotals, their totals worked out by hand:
 
@@ -503,6 +504,65 @@ through `WikiTable`.
   activity; no account of the fake is in the text.
 - [ ] **Step 2:** fails. **Step 3: Implement.** **Step 4:** `sbt test` passes.
 - [ ] **Step 5: Commit** `Metrics bot: the year's report as wikitext and data`.
+
+### Task 11a: Hashtags
+
+**Files:** Create `HashtagTool.scala`, `HashtagToolSpec.scala`. Modify `Register.scala`, `Metric.scala`, `Reads.scala`,
+`CachedReads.scala` (its format goes up by one), `LiveReads.scala`, `Collector.scala`, `Rules.scala`, `Report.scala`, their
+specs, `FakeReads`, `build.sbt` (`botsMetrics` on `dumpsCore` for `Http` and on `tablesCsv`), the README, `CLAUDE.md`.
+
+**Interfaces:**
+- Produces:
+
+```scala
+final case class TaggedEdit(page: PageRef, at: Instant, reverted: Boolean, restores: Boolean)
+// WikiReads: the account's edits in the period whose summary has the tag, by its own contributions
+def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit]
+// Wikis: what the hashtag tool has for the tag on that wiki in the period
+def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead
+final case class ToolRead(accounts: Vector[String], edits: Int)
+```
+
+`Hashtag` is an opaque type or a small class that checks the value (`#`, then letters, digits or `_`, not digits alone)
+and matches a summary: the whole tag, any case, so `#ExampleWeek` is not found in `#ExampleWeek2026`. The tool's address is
+`https://hashtags.wmcloud.org/csv/?query={tag without #}&project={host}&startdate={day}&enddate={day}`; its columns are
+`Domain,Timestamp,Username,Page_title,Edit_summary,Revision_id`. It counts days in UTC: ask from the day before to the day
+after, and keep the rows inside the period.
+
+- [ ] **Step 1: Write the specs**: the tag's check and match; the CSV read by header, with a byte order mark, quoted
+  summaries and no rows; an answer that is not that CSV fails the activity; the request holds nothing but the tag, the wiki
+  and the days. On made-up activities: an account that signed up and whose edits the tool lacks is an editor, and the
+  notes tell the lacking edits; one that only the tool names is read from the wiki; a reverted tagged edit makes nobody an
+  editor; a small tagged edit does, whatever `improved` says; an article begun inside the days by a tagged account is
+  created, an older one improved; a page of another namespace is an edit and no article; a hidden summary is no match.
+- [ ] **Step 2:** fails. **Step 3: Implement.** **Step 4:** passes.
+- [ ] **Step 5: Check by hand** on one campaign of 2026 with a hashtag whose organisers published its edits, people and
+  pages; each difference explained. No name in the repository.
+- [ ] **Step 6: Commit** `Metrics bot: campaigns followed by a hashtag`.
+
+### Task 11b: The bots' texts in MediaWiki's i18n format
+
+**Files:** Create in `bots/common` `Messages.scala`, `MessageText.scala`, `PluralForms.scala`, `MessagesSpec.scala`,
+`MessagesBehaviours.scala`; in both bots `i18n/{en,uk,qqq}.json`, and the popular bot's `TextsSpec.scala`. Modify both
+`Labels.scala`, their users and specs, `build.sbt` (`botsCommon` on `net.xyzsd.plurals:cldr-plural-rules`), both READMEs,
+the design, `CLAUDE.md`. Delete `labels/*.tsv`.
+
+**Interfaces:**
+- Produces:
+
+```scala
+enum MessageValue { case Text, Number } // a plural goes by a Number only
+trait MessageKey { def key: String; def values: Seq[MessageValue] }
+type Value = String | Int | Long // of Messages
+def load(anchor: Class[?], language: String): Messages
+def apply(key: MessageKey, values: Messages.Value*): String // of a Messages
+```
+
+- [ ] **Step 1: Write the specs**: first the popular bot's whole output for three wikis, which passes on the old code;
+  then the plural of 1, 2, 5, 11, 21, 22, 25 and 111 in Ukrainian and of 1 and 2 in English, a single number's own form,
+  a value with markup, the fallback, texts that cannot be read; and what holds of every bot's files.
+- [ ] **Step 2:** fails. **Step 3: Implement**; texts that wrote around a number get its plural. **Step 4:** passes.
+- [ ] **Step 5: Commit** `Bots: texts in MediaWiki's i18n format, with plurals`.
 
 ### Task 12: A whole reported year, then the next
 

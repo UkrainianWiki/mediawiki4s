@@ -188,7 +188,8 @@ object RuleBook:
   private val Required = Vector(RuleColumn, ValueColumn)
   private val Optional = Vector(ScopeColumn, CompareColumn)
 
-  private val Everything = ""
+  /** The scope of a row for all activities. */
+  private[metrics] val Everything = ""
   private val CompareSeparator = ','
 
   /** The rules without a rules file. */

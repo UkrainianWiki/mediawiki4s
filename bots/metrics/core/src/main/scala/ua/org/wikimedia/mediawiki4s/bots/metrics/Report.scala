@@ -1,17 +1,19 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.temporal.ChronoUnit.SECONDS
-import java.time.{Instant, ZoneId}
+import java.time.{Instant, LocalDate, ZoneId}
 
+import ua.org.wikimedia.mediawiki4s.bots.Messages
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
 
 /** What a run of `year` counted, the register's days in `zone` or, without one, in UTC: the
   * activities' counts in the register's order, the activities that failed, each with why, and those
   * that had not begun. `notFinal` has, by id, the activities that had not ended when they were
   * counted or when an answer used for them was read, each with when the oldest was.
-  * `unknownDecisions` is how many decisions are on no activity of the register. `rules` are the
-  * settings used, as [[RuleBook.used]] gives them, and `oldestAnswer` is when the oldest answer of
-  * a wiki that was used was read.
+  * `unknownDecisions` is how many decisions are on no activity of the register, and
+  * `uncountedDecisions` how many on one of it that was not counted. `rules` are the settings used,
+  * as [[RuleBook.used]] gives them, and `oldestAnswer` is when the oldest answer of a wiki that was
+  * used was read.
   */
 final case class Counted(
     year: Int,
@@ -21,6 +23,7 @@ final case class Counted(
     notBegun: Vector[Activity],
     notFinal: Map[String, Option[Instant]],
     unknownDecisions: Int,
+    uncountedDecisions: Int,
     rules: Vector[(String, String, String, Boolean)],
     countedOn: Instant,
     oldestAnswer: Option[Instant]
@@ -29,14 +32,38 @@ final case class Counted(
   /** The line that each of the report's files begins with when an activity failed: a comment, which
     * the bot skips when it reads the file again.
     */
-  def mark: String =
-    if failed.isEmpty then ""
-    else
-      val ids = failed.map((activity, _) => activity.id).mkString(", ")
-      s"# incomplete: not counted: $ids\n"
+  def mark: String = Report.mark(incomplete.failed)
+
+  /** The activities that the year's totals lack or may still change by. */
+  def incomplete: Incomplete = Incomplete(
+    failed.map((activity, _) => activity),
+    notBegun,
+    counts.map(_.activity).filter(activity => notFinal.contains(activity.id)),
+    counts.map(_.activity).filter(_.isCountedInPart)
+  )
 
 /** The report's texts. Only [[people]] names accounts. */
 object Report:
+
+  private[metrics] def mark(failed: Vector[Activity]): String =
+    if failed.isEmpty then ""
+    else s"# incomplete: not counted: ${failed.map(_.id).mkString(", ")}\n"
+
+  /** The year as wikitext, in the language of `labels`: its totals against the targets, its people
+    * in three figures, the programmes, the activities, what other rules would give, the rules, the
+    * number of decisions and the date. `today` tells whether the year is still going on.
+    */
+  def wiki(
+      year: YearCount,
+      counted: Counted,
+      rules: RuleBook,
+      labels: Messages,
+      today: LocalDate
+  ): String = WikiReport(year, counted, rules, labels, today).text
+
+  /** The totals of the year and of its programmes as data. */
+  def totals(year: YearCount): String =
+    mark(year.incomplete.failed) + Tsv.text(Totals.columns(year), Totals.of(year))
 
   private val ActivityColumn = "activity"
   private val NameColumn = "name"
@@ -63,8 +90,9 @@ object Report:
     CountsAsColumn
   ) ++ Decisions.ColumnNames
 
-  /** One row for each activity counted: what was counted and what was typed, together. The column
-    * `final` says whether the activity was over when it was read, and `typed` which part was typed.
+  /** One row for each activity counted: what was counted and what was typed, together, and an empty
+    * cell where a figure is not known. The column `final` says whether the activity was over when
+    * it was read, and `typed` which part was typed.
     */
   def activities(counted: Counted): String =
     val columns = Vector(
@@ -77,7 +105,9 @@ object Report:
       Column.text[ActivityCount](FinalColumn)(count =>
         if counted.notFinal.contains(count.activity.id) then InputFile.No else InputFile.Yes
       )
-    ) ++ metrics(counted.counts).map(metricColumn) :+
+    ) ++ metrics(counted.counts).map(metric =>
+      Column.optionalLong[ActivityCount](metric.id)(_.value(metric))
+    ) :+
       Column.optionalText[ActivityCount](TypedColumn)(typedPart)
     counted.mark + Tsv.text(Columns(columns*), counted.counts)
 
@@ -113,6 +143,10 @@ object Report:
       Option.when(counted.unknownDecisions > 0)(
         "Decisions for an activity that the register does not have: " +
           counted.unknownDecisions.toString
+      ) ++
+      Option.when(counted.uncountedDecisions > 0)(
+        "Decisions for an activity of the register that this run did not count (it failed, has " +
+          s"not begun or is of another year): ${counted.uncountedDecisions.toString}"
       ) ++
       keptEarlier.map(name =>
         "The earlier local/differences.tsv held decisions or notes that this run does not " +
@@ -154,12 +188,18 @@ object Report:
       Option.when(count.decisionsIdle > 0)(
         s"- Decisions that changed nothing: ${count.decisionsIdle.toString}"
       )
+    val newUnknown = Option.when(count.newUnknown > 0)(
+      "- Editors typed without new_editors, so it is not known how many of the activity's " +
+        s"editors are new or returning: ${count.newUnknown.toString}"
+    )
     val compared = count.comparisons.map { comparison =>
       val whom = if comparison.rule == RuleName.New then "new editors" else "editors"
       s"- Compared, ${comparison.rule.id}: $whom ${comparison.byValue.toString} by " +
         s"${comparison.value}, ${comparison.byCompare.toString} by ${comparison.compare}"
     }
-    decisions ++ compared ++ count.notes.map(note => s"- ${words(note, count.activity)}")
+    decisions ++ newUnknown ++ compared ++ count.notes.map(note =>
+      s"- ${words(note, count.activity)}"
+    )
 
   /** What `note` means for the activity's figures. */
   private def words(note: Note, activity: Activity): String = note match
@@ -180,7 +220,7 @@ object Report:
         s"for, left out of the people: ${n.toString}"
     case Note.Hidden(n) =>
       s"Works by a name the wiki hides, which make nobody an editor: ${n.toString}"
-    case Note.Redirects(n)  => s"Redirects listed, not counted as pages: ${n.toString}"
+    case Note.Redirects(n)  => s"Redirects listed or tagged, not counted as pages: ${n.toString}"
     case Note.Missing(n)    => s"Listed articles that do not exist, not counted: ${n.toString}"
     case Note.OtherPages(n) =>
       s"Listed pages that are no article, file or person, not counted: ${n.toString}"
@@ -206,39 +246,26 @@ object Report:
       "Accounts the activity's wikis do not know (a misspelt name, perhaps), none counted as " +
         s"new: ${n.toString}"
     case Note.SignedUpOnly(n) =>
-      s"Accounts that signed up and made no article or file that counts: ${n.toString}"
+      "Accounts that signed up and made no article, file or tagged edit that counts: " +
+        n.toString
+    case Note.ToolLacks(line, n) =>
+      s"Line ${line.toString} of the register: edits with the hashtag that the wiki has and the " +
+        "hashtag tool lacks or has under an earlier name, at least (they count; somebody who made " +
+        s"only edits that it lacks and did not sign up is not found): ${n.toString}"
+    case Note.TaggersUnknown(line, n) =>
+      s"Line ${line.toString} of the register: accounts that the hashtag tool names and the wiki " +
+        "does not have (renamed since, perhaps; the tool's names are also of the day before and " +
+        s"the day after), whose edits are not read: ${n.toString}"
+    case Note.TaggedUndone(n) =>
+      "Edits with a hashtag that were reverted or restore an earlier text, among the edits but " +
+        s"making nobody an editor and no article: ${n.toString}"
 
-  /** The metrics that have a column: the counted ones, pages for each project that has any, and the
-    * others only when an activity types them.
+  /** The metrics that have a column: the usual ones, and what an activity types or counts beside
+    * them.
     */
   private def metrics(counts: Vector[ActivityCount]): Vector[Metric] =
-    val typed = counts.flatMap(_.typed.keys).distinct
-    val created = counts.flatMap(_.created.map(_.project)) ++
-      typed.collect { case Metric.PagesCreated(project) => project }
-    val improved = counts.flatMap(_.improved.map(_.project)) ++
-      typed.collect { case Metric.PagesImproved(project) => project }
-    val pages = created.distinct.sorted.map(Metric.PagesCreated(_)) ++
-      improved.distinct.sorted.map(Metric.PagesImproved(_))
-    val others = typed.collect { case other: Metric.Other => other }.sortBy(_.id)
-    Vector(
-      Metric.Participants,
-      Metric.Editors,
-      Metric.NewEditors,
-      Metric.ReturningEditors,
-      Metric.NonEditors
-    ) ++ pages ++ Vector(Metric.Files) ++
-      Vector(Metric.Objects, Metric.ObjectsFirst).filter(typed.contains) ++
-      Vector(Metric.Organisers, Metric.Partnerships) ++ others
-
-  /** A metric that is only ever typed has an empty cell where it is not: the bot does not know that
-    * it is 0.
-    */
-  private def metricColumn(metric: Metric): Column[ActivityCount] =
-    metric match
-      case Metric.Objects | Metric.ObjectsFirst | Metric.Organisers | Metric.Partnerships |
-          Metric.Other(_) =>
-        Column.optionalLong(metric.id)(_.typed.get(metric))
-      case _ => Column.long(metric.id)(_.value(metric))
+    val usual = People.Metrics ++ Set(Metric.Organisers, Metric.Partnerships, Metric.Files)
+    Metric.inOrder(usual ++ counts.flatMap(_.metrics))
 
   private def typedPart(count: ActivityCount): Option[String] =
     val parts = count.typed.toVector

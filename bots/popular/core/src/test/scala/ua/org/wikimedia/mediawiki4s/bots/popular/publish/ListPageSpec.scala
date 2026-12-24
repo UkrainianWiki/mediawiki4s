@@ -55,6 +55,6 @@ class ListPageSpec extends AnyFlatSpec with Matchers with EitherValues:
   }
 
   it should "be English for a language the bot has no text for" in {
-    ListPage.summary("de.wikipedia", from, to) shouldBe
+    ListPage.summary("xx.wikipedia", from, to) shouldBe
       "Most read articles, 2026-01-01 to 2026-12-19 (mediawiki4s popular bot)"
   }

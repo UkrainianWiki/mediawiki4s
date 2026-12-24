@@ -105,7 +105,7 @@ One row per **source**; an activity with several sources has several rows with t
 | `source`, `value` | what to read, below |
 | `counts` | `created`, `improved` or `auto` for pages; the metric's id (below) for a typed number |
 | `cohort` | `yes` to follow this activity's editors for retention |
-| `within` | the activity this one is a part of (a contest's national part): shown, but not added to the sums again |
+| `within` | the activity this one is a part of (a contest's national part): shown, but not added to the sums again. When no activity that it is within is among the year's counts, it is added, and told |
 
 `name`, `programme`, `start`, `end`, `cohort` and `within` may be left empty after an activity's
 first row; two rows that disagree are an error naming both lines. A register may hold several years:
@@ -117,6 +117,7 @@ an activity belongs to the year of its `start`, and `--year` picks the year coun
 | `template` | a template | the articles that carry it, or whose talk pages do |
 | `people-category` | a category of user pages | accounts that signed up |
 | `people-page` | a page | accounts whose user or talk page it links to: signed up |
+| `hashtag` | a hashtag, `#ExampleWeek2026` | the edits whose summary has it, their accounts and articles |
 | `accounts` | a file beside the register, one name a line | accounts that signed up |
 | `typed` | a whole number | a count entered by hand, for the metric in `counts` |
 | `wlx` | a wlx cache folder and campaign, `{folder}:{campaign}`; the year is the activity's | objects pictured, and for the first time |
@@ -134,6 +135,9 @@ pages; the affiliate's staff check them and supply the typed numbers.
 | `programmes.tsv` | `programme`, `name`, `direction`, `overlap`: the affiliate's coefficient for the sum of the programme's editors (default 1; less for a programme of many small campaigns) |
 | `directions.tsv` | `direction`, `name`, `people`, `organisers`, `partnerships`: its coefficients (default 1); `partnerships_to`: what partnerships are rounded to (default 10) |
 | `targets.tsv` | `metric`, `programme` (empty for the whole affiliate), `target`, `basis`: `method` (default) or `exact` |
+
+Each file's header has every column listed for it, so that a misspelt one is not read as empty; a
+cell may be empty where there is a default, and columns of one's own are not read.
 
 A target of a programme is compared with the programme's row, before the direction's coefficients.
 The basis matters only for people.
@@ -170,7 +174,8 @@ new           marathon-2025   wiki:2
 - **Acting on them.** A person fills `decision` (`count` or `leave-out`) and `reason`, and passes the file to the
   next run with `--decisions`. A decision wins over the rule for that account, activity and rule; an empty one
   leaves the rule, and a `reason` alone is a note. The report gives the number of decisions applied, and
-  of those that changed nothing, without names. The run writes the file again with the decisions kept,
+  of those that moved no figure of the activity, compared ones included, without names; the notes also
+  tell how many are on an activity that was not counted. The run writes the file again with the decisions kept,
   those that no longer match a difference included, so that work is never lost. To act on all the differences at once, change the rule instead.
 - A `compare` value may cost requests (`no-edits-before` asks for each person's global account and edits), so
   none is on unless asked for.
@@ -187,6 +192,7 @@ new           marathon-2025   wiki:2
 | `non_editors` | accounts that signed up and did not edit | yes, the usual case |
 | `pages_created`, `pages_improved`, each with a project (`pages_created:wikipedia`) | counted for Wikipedia, Wikiquote and Wikivoyage | yes |
 | `files` | counted | yes |
+| `edits` | counted for a `hashtag` only; shown for its activity, never added up | no |
 | `objects`, `objects_first` | wlx | yes |
 | `organisers`, `partnerships` | – | only typed |
 
@@ -218,6 +224,28 @@ Printed in the report beside the numbers.
   out and told. A redirect is left out and told. A page deleted since is simply no longer listed, so
   the bot can tell of it only when an earlier run's cache has it. For the year a page counts once;
   created wins over improved.
+- **Tagged edits.** Some campaigns ask for a hashtag in the edit summary and use no category. The tag is
+  matched whole, whatever its case, in the summaries as the wiki shows them, between `start` and `end`.
+  It must be typed as a tag: the heading of the edited section, which the wiki writes into the summary by
+  itself (`/* … */`), the target of a link and an address are left out before matching. One glued to a
+  word (`sources#ExampleWeek`) is not matched, and nothing tells of it; the README says so.
+  Whose edits are read: the accounts that signed up by the activity's other rows, and those the hashtag
+  tool (<https://hashtags.wmcloud.org/>) names for the tag, the wiki and the days. **The tool gives only
+  names; every edit is read from the wiki.** It listens to a live stream and so loses what is made while
+  it is down: in October 2026 it held 104 edits of one campaign whose participants' own contributions
+  hold 160, all those missing from its last five days. Its list of users is read (`https://hashtags.wmcloud.org/users_csv/`, the columns `User` and
+  `Edits`), since it refuses a list of more than 3,000 edits. That list has no times and goes by days of
+  UTC, so it is asked for a day more at each end; whoever has no tagged edit on the wiki between `start`
+  and `end` is in no figure and no list. The notes tell how many edits the tool lacked, or has under an
+  earlier name of the account, at least, added up account by account. Somebody who did not sign up and
+  edited only while the tool was down is not found.
+  An account with a tagged edit that was not reverted and restores nothing is an editor, without the rule
+  `improved`: the tag is its own word that it took part. `report.wiki` says so below its rules. The articles of such edits are created or
+  improved as for `auto`, whoever began them, unless another row lists them; a tagged edit outside the main
+  namespace, or on Commons, which has galleries there, counts as an edit and makes an editor, but no article. `edits` has every tagged edit of
+  people, the reverted and restoring ones too, whose number the notes tell. The row's `counts` is `auto` or
+  empty. An activity whose tool does not answer is not counted, as any other that fails; the reason names the
+  tool and the HTTP status or the kind of failure.
 - **Files.** The files in the category now; whose they are is the rule `photo-person`.
 - **Retained at N months.** An editor of the cohort's activity (not one who only signed up) with at
   least one edit, on any wiki named in the register, in the 30 days that start N months after the
@@ -239,6 +267,24 @@ Typed people are inside the first two, as in such spreadsheets, and beside the t
 method is compared with that method; the exact figure is shown next to it. The report does not say
 that one replaces the other: that is the affiliate's decision with its funder.
 
+Editors typed without `new_editors` may be new or not: the activity's new and returning editors are "not
+known" in `report.wiki` and empty in the data files, and the year keeps these editors among the returning, as the method has it, telling how many: the
+year's new are then at least, and its returning at most, so many.
+
+The accounts, pages and files of an activity `within` another are joined into the exact figure and the
+content, but not for a metric that the other types: that number has them already. What a third activity
+has too stays in through that one. A typed number of the other that cannot hold what was counted for its
+part is told, and so is a number typed for the part of which the other has none, or fewer, since no
+total has it. The sum and the method take the other's own people alone, so people counted for the part
+whom the other lacks, where it does not type how many it has, are only in the exact figure: they are told
+with their number, and the figures are marked.
+
+A programme's returning editors are never fewer than 0: where its `overlap` leaves fewer editors than are
+new, its editors are the new ones, and the report names it as one whose coefficient is too low.
+
+A total or a target for which nothing was counted or typed is not known, and shown so, not as 0. A typed 0
+is a 0, and so is a count that found nothing.
+
 ## The run
 
 ```
@@ -246,6 +292,9 @@ metrics --year 2025 --register activities.tsv --programmes programmes.tsv \
         --directions directions.tsv --targets targets.tsv --rules rules.tsv \
         --decisions differences-2025.tsv --zone Europe/Paris --out report-2025/
 ```
+
+A run without `--programmes` and `--directions` counts the activities alone: it has no totals of the year
+and writes neither `report.wiki` nor `totals.tsv`.
 
 1. Read and check the input files; every problem is told at once, by file and line, before any request.
    A run whose report would be written over one of its inputs is refused, whatever path or link leads to
@@ -259,7 +308,7 @@ metrics --year 2025 --register activities.tsv --programmes programmes.tsv \
 
 | file | holds | names |
 |---|---|---|
-| `report.wiki` | totals against targets, programmes, activities, retention, rules, date | none |
+| `report.wiki` | totals against targets, programmes, directions with their coefficients (so that the method can be worked out by hand), activities, retention, rules, date | none |
 | `totals.tsv`, `activity-figures.tsv`, `retention.tsv` | the same as data (`activity-figures.tsv` is not called `activities.tsv`, so that it and the register may be in one folder) | none |
 | `notes.txt` | what was left out or needs a look and why, as counts, by the chosen rules only | none |
 | `local/people.tsv` | account, activities, new or not: to check a number | **yes, keep local** |
@@ -274,7 +323,12 @@ metrics --year 2025 --register activities.tsv --programmes programmes.tsv \
 - A run without `--decisions` is refused over a folder whose `local/differences.tsv` holds a decision or
   a note. With it, a file there that says what the given one lacks is kept beside, and one changed during
   the run is kept, the new table written beside it.
-- Labels come from a file per language, as the popular bot's do.
+- Labels come from a file per language in MediaWiki's i18n format, as the popular bot's do:
+  `i18n/{language}.json`, with `qqq.json` for translators
+  (<https://www.mediawiki.org/wiki/Help:System_message>). `botsCommon`'s `Messages` reads them, English for a
+  text that a language lacks, with `$1` and `{{PLURAL:$1|…}}` by CLDR's rules
+  (<https://github.com/xyzsd/cldr-plural-rules>). A specification that each bot runs on its files finds a
+  missing key, a value the bot does not give and a plural that cannot be read.
 - A run during the year counts the activities begun so far and prints each target's share reached,
   and the day of the year. It does not project: most of the people come with two contests.
 
@@ -302,6 +356,8 @@ that contest is not a default cohort.
 - `Collector`: an activity's facts and notes, through the port.
 - `Rules`: the facts, the activity's settings and the decisions to its counts and differences; pure. `Year`: the joins and the three figures;
   pure.
+- `HashtagTool`: the accounts the hashtag tool has for a tag, with their numbers of edits, from its CSV of users; it is sent the tag, the wiki and
+  the days, nothing else.
 - `Retention`: cohorts and windows over the same port.
 - `WlxCache`: wlx's cached CSV files by column name. When wlx moves here, only this part changes.
 - `Report` and `ReportFiles`: the files, through `tables`; `Engine`: the run.
@@ -316,7 +372,7 @@ Each step is a pull request and useful alone.
    activities' counts. **Check: 2025's
    Wikimarathon and three photo contests against the table above; CEE Spring and Asian Month 2025 to set
    the built-in value of `improved`.** Done.
-2. The year: programmes, three figures, targets, `report.wiki`. **Check: a whole reported year against
+2. The year: programmes, three figures, targets, `report.wiki`, and the source `hashtag`. **Check: a whole reported year against
    its published totals, each difference explained; then the next one.** This is what a yearly report
    needs.
 3. Retention. **Check: Wikimarathon 2025.** In the trial, of 45 newcomers who created an article, 3

@@ -1,0 +1,7 @@
+{
+	"@metadata": {
+		"authors": []
+	},
+	"example-both": "$1 {{PLURAL:$1|article|articles}}",
+	"example-english-only": "English only"
+}

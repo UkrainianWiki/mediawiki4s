@@ -3,9 +3,15 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 import java.nio.file.Path
 import java.time.{ZoneId, ZoneOffset}
 
+import ua.org.wikimedia.mediawiki4s.bots.Messages
+
+/** The affiliate's files: its programmes, its directions and, where it has any, its targets. */
+final case class AffiliateFiles(programmes: Path, directions: Path, targets: Option[Path])
+
 /** What a run counts and where it writes. `year` picks the activities that start in it, `zone` is
   * the one their days are in, when it was given, and `out` is the report's folder. Answers are kept
-  * in `cache`, for a day or, with `keep`, for good.
+  * in `cache`, for a day or, with `keep`, for good. The year as a whole is reported, in the
+  * language of `labels`, only when the affiliate's files are given.
   */
 final case class Options(
     year: Int,
@@ -16,7 +22,9 @@ final case class Options(
     zone: Option[ZoneId],
     out: Path,
     cache: Path,
-    keep: Boolean
+    keep: Boolean,
+    affiliate: Option[AffiliateFiles],
+    labels: Messages
 ):
 
   /** The time zone of the register's days: the one given, else UTC. */

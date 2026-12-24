@@ -10,7 +10,7 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.bots.metrics.Options
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Labels, Options}
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.session.Credentials
@@ -39,7 +39,9 @@ class MainSpec extends AnyFlatSpec with Matchers:
       Some(ZoneOffset.UTC),
       dir.resolve("report"),
       dir.resolve("cache"),
-      keep = false
+      keep = false,
+      None,
+      Labels.English
     )
 
   private def run(of: Options, env: Map[String, String]): (ExitStatus, Vector[String]) =

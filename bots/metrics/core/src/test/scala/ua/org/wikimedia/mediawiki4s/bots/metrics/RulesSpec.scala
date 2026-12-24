@@ -41,7 +41,16 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       activity: Activity = Example.activity(Photos, Pages),
       notes: Vector[Note] = Vector.empty
   ): Facts =
-    Facts(activity, Zone, articles, photos.map(Photo(Commons, _)), signedUp, evidence, notes)
+    Facts(
+      activity,
+      Zone,
+      articles,
+      photos.map(Photo(Commons, _)),
+      ByHashtag.Nothing,
+      signedUp,
+      evidence,
+      notes
+    )
 
   private def count(
       of: Facts,
@@ -90,7 +99,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
     counted.editors shouldBe Set("ExampleUser")
     counted.files shouldBe
       Set("File:A.jpg", "File:B.jpg", "File:C.jpg").map(FileKey(Commons, _))
-    counted.value(Metric.Files) shouldBe 3
+    counted.value(Metric.Files) shouldBe Some(3)
   }
 
   "Two files" should "be two when one title is on two wikis" in {
@@ -98,7 +107,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
     val both = twice.copy(photos = twice.photos :+ Photo(Wikipedia, file("A", "ExampleUser")))
     count(both).files shouldBe
       Set(FileKey(Commons, "File:A.jpg"), FileKey(Wikipedia, "File:A.jpg"))
-    count(both).value(Metric.Files) shouldBe 2
+    count(both).value(Metric.Files) shouldBe Some(2)
   }
 
   "An uploader of a contest" should "not be an editor by a file without a date, which still counts" in {
@@ -118,7 +127,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       )
     )
     counted.editors shouldBe Set("Example User")
-    counted.value(Metric.NonEditors) shouldBe 0
+    counted.signedUp -- counted.editors shouldBe empty
   }
 
   "A created article" should "make its creator an editor, and nobody else" in {
@@ -141,7 +150,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       )
     )
     counted.editors shouldBe Set("ExampleUser")
-    counted.value(Metric.PagesCreated("wikipedia")) shouldBe 3
+    counted.value(Metric.PagesCreated("wikipedia")) shouldBe Some(3)
   }
 
   "The rule improved" should "add up a person's edits to one article, not to several" in {
@@ -155,7 +164,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       improving(ImprovedRule.Added(100))
     )
     counted.editors shouldBe Set("ExampleUser")
-    counted.value(Metric.PagesImproved("wikipedia")) shouldBe 2
+    counted.value(Metric.PagesImproved("wikipedia")) shouldBe Some(2)
   }
 
   it should "add what was added, or all the changes" in {
@@ -443,7 +452,59 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       )
     )
     counted.editors shouldBe Set("ExampleUser")
-    counted.decisionsApplied shouldBe 2
+    // ExampleUser stays an editor by the article, so only the other decision moved a figure.
+    counted.decisionsApplied shouldBe 1
+    counted.decisionsIdle shouldBe 1
+  }
+
+  /** How many of the decisions on ExampleUser moved a figure, and how many did not. */
+  private def moved(
+      articles: Vector[Article],
+      photos: Vector[FileFacts],
+      rules: RuleSet,
+      decided: (RuleName, Verdict)*
+  ): (Int, Int) =
+    val decisions = decided.toVector.map((rule, says) => decision(rule, "ExampleUser", says))
+    val counted = count(collected(articles, photos), rules, decisions)
+    (counted.decisionsApplied, counted.decisionsIdle)
+
+  it should "change nothing where the account is an editor by another work all the same" in {
+    val improves = improved(1, edit("ExampleUser", 5000))
+    val leftOut = RuleName.Improved -> Verdict.LeaveOut
+    val none = Vector.empty[FileFacts]
+    moved(Vector(improves, created(2, "ExampleUser")), none, RuleSet.BuiltIn, leftOut) shouldBe
+      (0, 1)
+    moved(Vector(improves), Vector(file("A", "ExampleUser")), RuleSet.BuiltIn, leftOut) shouldBe
+      (0, 1)
+    moved(Vector(improves), none, RuleSet.BuiltIn, leftOut) shouldBe (1, 0)
+  }
+
+  it should "be applied where two of them move a figure together" in {
+    val articles = Vector(improved(1, edit("ExampleUser", 5000)))
+    val photos = Vector(file("A", "ExampleUser"))
+    val rules = Vector(RuleName.Improved, RuleName.PhotoPerson)
+    moved(articles, photos, RuleSet.BuiltIn, rules.map(_ -> Verdict.LeaveOut)*) shouldBe (2, 0)
+    moved(Vector.empty, Vector.empty, RuleSet.BuiltIn, rules.map(_ -> Verdict.Count)*) shouldBe
+      (2, 0)
+    // One brings back whom the other took out, who would be an editor without that other too.
+    moved(
+      articles,
+      Vector.empty,
+      RuleSet.BuiltIn,
+      RuleName.Improved -> Verdict.LeaveOut,
+      RuleName.PhotoPerson -> Verdict.Count
+    ) shouldBe (1, 1)
+  }
+
+  it should "be applied where it moves a compared figure of another rule alone" in {
+    val articles = Vector(improved(1, edit("ExampleUser", 5000)))
+    val photos = Vector(file("A", "ExampleUser", Some("OtherUser")))
+    val leftOut = RuleName.Improved -> Verdict.LeaveOut
+    // By the uploader the account is an editor still; by the author it was one by the article only.
+    val byAuthor = photosBy(PhotoPerson.Uploader, PhotoPerson.Author)
+    moved(articles, photos, byAuthor, leftOut) shouldBe (1, 0)
+    moved(articles, photos, RuleSet.BuiltIn, leftOut) shouldBe (0, 1)
+    moved(articles :+ created(2, "ExampleUser"), photos, byAuthor, leftOut) shouldBe (0, 1)
   }
 
   it should "count an account that no value finds" in {
@@ -513,14 +574,53 @@ class RulesSpec extends AnyFlatSpec with Matchers:
     )
     val counted = count(OneNew.copy(activity = typed, signedUp = Set("ExampleUser", "ThirdUser")))
     counted.signedUp shouldBe Set("ExampleUser", "ThirdUser")
-    counted.value(Metric.Editors) shouldBe 6
-    counted.value(Metric.NewEditors) shouldBe 2
-    counted.value(Metric.ReturningEditors) shouldBe 4
-    counted.value(Metric.NonEditors) shouldBe 36
-    counted.value(Metric.Participants) shouldBe 42
-    counted.value(Metric.Files) shouldBe 9
-    counted.value(Metric.Organisers) shouldBe 2
-    counted.value(Metric.Objects) shouldBe 0
+    counted.value(Metric.Editors) shouldBe Some(6)
+    counted.value(Metric.NewEditors) shouldBe Some(2)
+    counted.value(Metric.ReturningEditors) shouldBe Some(4)
+    counted.value(Metric.NonEditors) shouldBe Some(36)
+    counted.value(Metric.Participants) shouldBe Some(42)
+    counted.value(Metric.Files) shouldBe Some(9)
+    counted.value(Metric.Organisers) shouldBe Some(2)
+    counted.value(Metric.Objects) shouldBe None
+  }
+
+  it should "not know what nothing of the activity could give, and tell a 0 that was found" in {
+    def valued(readings: (String, Reading)*)(metric: Metric) =
+      count(collected().copy(activity = Example.activity(readings*))).value(metric)
+    val articles = Metric.PagesCreated("wikipedia")
+    val signUp = valued(Example.Wikipedia -> Reading.PeoplePage("Example sign-up"))
+    signUp(Metric.NonEditors) shouldBe Some(0)
+    signUp(Metric.Participants) shouldBe Some(0)
+    for metric <- Vector(Metric.Editors, Metric.NewEditors, Metric.ReturningEditors) do
+      signUp(metric) shouldBe None
+    signUp(Metric.Files) shouldBe None
+    signUp(articles) shouldBe None
+    val listed = valued(Example.Wikipedia -> Reading.Category("Example articles", Listed.Created))
+    listed(articles) shouldBe Some(0)
+    listed(Metric.Editors) shouldBe Some(0)
+    listed(Metric.NewEditors) shouldBe Some(0)
+    listed(Metric.NonEditors) shouldBe None
+    listed(Metric.PagesImproved("wikipedia")) shouldBe None
+  }
+
+  it should "not know the new of the editors typed without them, also beside counted ones" in {
+    def typing(readings: Reading*) =
+      count(OneNew.copy(activity = Example.activity(Photos +: readings.map("" -> _)*)))
+    val counted = typing(Reading.Typed(Metric.Editors, 4), Reading.Typed(Metric.Editors, 1))
+    counted.newEditors should have size 1
+    counted.value(Metric.Editors) shouldBe Some(7)
+    counted.value(Metric.NewEditors) shouldBe None
+    counted.value(Metric.ReturningEditors) shouldBe None
+    counted.value(Metric.Participants) shouldBe Some(7)
+    counted.newUnknown shouldBe 5
+
+    val none = typing(Reading.Typed(Metric.Editors, 0))
+    none.value(Metric.NewEditors) shouldBe Some(1)
+    none.newUnknown shouldBe 0
+    val said = typing(Reading.Typed(Metric.Editors, 4), Reading.Typed(Metric.NewEditors, 0))
+    said.value(Metric.NewEditors) shouldBe Some(1)
+    said.value(Metric.ReturningEditors) shouldBe Some(5)
+    said.newUnknown shouldBe 0
   }
 
   it should "count pages for each project" in {
@@ -537,9 +637,9 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       )
     )
     counted.created should have size 2
-    counted.value(Metric.PagesCreated("wikipedia")) shouldBe 1
-    counted.value(Metric.PagesCreated("wikiquote")) shouldBe 1
-    counted.value(Metric.PagesImproved("wikipedia")) shouldBe 1
+    counted.value(Metric.PagesCreated("wikipedia")) shouldBe Some(1)
+    counted.value(Metric.PagesCreated("wikiquote")) shouldBe Some(1)
+    counted.value(Metric.PagesImproved("wikipedia")) shouldBe Some(1)
   }
 
   "A page's project" should "be the wiki's, by its own name for a wiki of all languages" in {

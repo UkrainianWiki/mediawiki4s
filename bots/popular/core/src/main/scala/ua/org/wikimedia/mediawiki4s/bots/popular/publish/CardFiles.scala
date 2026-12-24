@@ -3,8 +3,9 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.publish
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDate
 
-import ua.org.wikimedia.mediawiki4s.bots.popular.Labels
+import ua.org.wikimedia.mediawiki4s.bots.Messages
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{CardText, Look, Shape}
+import ua.org.wikimedia.mediawiki4s.bots.popular.{Label, Labels}
 
 /** A card as a file to upload: its name, which card it is and the text of its description page. */
 final case class CardFile(name: String, look: Look, shape: Shape, description: String)
@@ -71,11 +72,6 @@ object CardFiles:
   private val SpaceRun = "[ _]{2}".r
   private val Spaces = " _"
 
-  private val PrefixKey = "card.file.prefix"
-  private val DescriptionKey = "card.description"
-  private val EnglishDescription =
-    "Most read articles of {wiki} from {from} to {to}, by readers' views."
-  private val English = "en"
   private val Project = "[https://github.com/UkrainianWiki/mediawiki4s mediawiki4s]"
   private val Trademark = "{{Wikimedia trademark}}"
 
@@ -161,12 +157,10 @@ object CardFiles:
       shape <- Shape.values.toVector
     yield name(prefix, look, shape, LongestFrom, LongestTo)).maxBy(_.getBytes(UTF_8).length)
 
-  /** The labels' `card.file.prefix` with the wiki's name, else the card's title. */
-  def defaultPrefix(wiki: String, from: LocalDate, to: LocalDate): String =
-    Labels
-      .texts(wiki)
-      .get(PrefixKey)
-      .fold(CardText.forWiki(wiki, from, to).title)(_.replace("{wiki}", wiki))
+  /** What the files' names start with when no prefix is given, in the wiki's language where the bot
+    * has it.
+    */
+  def defaultPrefix(wiki: String): String = Labels.texts(wiki)(Label.CardFilePrefix, wiki)
 
   /** The licence's template by its name: `licence` without white space at either end and without
     * the braces of a template it is given as.
@@ -187,15 +181,13 @@ object CardFiles:
     * logos it is derived from (both only when the card holds a logo) and the categories.
     */
   def description(in: CardDescription): String =
-    val language = in.wiki.takeWhile(_ != '.')
-    def said(language: String, text: String) =
-      val filled = text
-        .replace("{wiki}", in.wiki)
-        .replace("{from}", in.from.toString)
-        .replace("{to}", in.to.toString)
-      s"{{$language|1=$filled}}"
-    val own = Labels.texts(in.wiki).get(DescriptionKey).filter(_ => language != English)
-    val descriptions = said(English, EnglishDescription) + own.fold("")(said(language, _))
+    val descriptions = Vector(Labels.texts(Messages.English), Labels.texts(in.wiki))
+      .map(texts =>
+        val said = texts(Label.CardDescription, in.wiki, in.from.toString, in.to.toString)
+        s"{{${texts.languageOf(Label.CardDescription)}|1=$said}}"
+      )
+      .distinct
+      .mkString
     val source = (Project +: in.listPage.flatMap(interwiki(in.wiki, _)).toVector).mkString(", ")
     val licence = licenceTemplate(in.licence)
     val derived = Option.when(in.logos.nonEmpty)(in.logos.mkString("{{Derived from|", "|", "}}"))

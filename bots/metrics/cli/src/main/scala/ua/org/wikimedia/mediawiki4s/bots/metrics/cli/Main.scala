@@ -7,10 +7,10 @@ import scala.util.control.NonFatal
 import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, LiveReads, Options, Outcome}
-import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, ReadingSite, SafeError, Site, Sites}
+import ua.org.wikimedia.mediawiki4s.bots.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, HashtagTool, LiveReads, Options, Outcome}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
-import ua.org.wikimedia.mediawiki4s.dumps.CacheFolder
+import ua.org.wikimedia.mediawiki4s.dumps.{CacheFolder, Http}
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
 /** The entry point. Everything it says goes to the standard error; the report goes to `--out`. It
@@ -32,7 +32,14 @@ object Main:
   private val CacheName = "metrics"
 
   def main(args: Array[String]): Unit =
-    CommandLine.parse(args.toVector, CacheFolder.of(CacheName, sys.env)) match
+    // The texts of the report are read here, before anything is counted.
+    val parsed =
+      try CommandLine.parse(args.toVector, CacheFolder.of(CacheName, sys.env))
+      catch
+        case e: MessagesNotRead =>
+          tell(e.getMessage)
+          sys.exit(ExitStatus.Failed.code)
+    parsed match
       case Left(stop) =>
         tell(stop.text)
         sys.exit((if stop.helpWanted then ExitStatus.Ok else ExitStatus.Usage).code)
@@ -58,7 +65,8 @@ object Main:
       val credentials = Credentials.from(env)
       val connected = backend()
       try
-        val reads = LiveReads(opening(credentials, userAgent, connected, tell))
+        val tool = HashtagTool(Http(connected, userAgent, wait => Thread.sleep(wait.toMillis)))
+        val reads = LiveReads(opening(credentials, userAgent, connected, tell), tool)
         try status(Engine(reads, tell, () => Instant.now()).run(options))
         finally reads.close()
       finally connected.close()
