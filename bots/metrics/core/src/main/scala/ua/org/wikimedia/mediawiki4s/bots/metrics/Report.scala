@@ -35,7 +35,8 @@ final case class Counted(
   def incomplete: Incomplete = Incomplete(
     failed.map((activity, _) => activity),
     notBegun,
-    counts.map(_.activity).filter(activity => notFinal.contains(activity.id))
+    counts.map(_.activity).filter(activity => notFinal.contains(activity.id)),
+    counts.map(_.activity).filter(_.isCountedInPart)
   )
 
 /** The report's texts. Only [[people]] names accounts. */

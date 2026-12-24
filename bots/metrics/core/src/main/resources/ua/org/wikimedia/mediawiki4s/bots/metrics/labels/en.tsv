@@ -16,6 +16,7 @@ intro.during	The year is not over: this count was made on day {day} of {days}.
 intro.year-not-begun	The year has not begun, so none of its activities was counted.
 intro.not-known	“{mark}”: nothing was counted or typed in for this figure, or it could not be found out. It does not mean 0.
 intro.incomplete	“{mark}”: the total lacks one or more activities that could not be counted: {names}.
+intro.partly	“{mark}” stands also beside people and files that lack the photos of contests, and those who took them, as the bot cannot count these yet: {names}.
 intro.unplaced	“{mark}” stands also where the affiliate’s method lacks activities, as their programmes are in none of its directions: {names}.
 intro.not-final	“{mark}”: the total may still change, since these activities were not over when they were counted: {names}.
 intro.not-begun	“{mark}”: the total lacks activities that have not begun yet: {names}.
@@ -85,7 +86,7 @@ totals.by-count	count
 totals.by-count-typed	count and numbers typed in
 totals.by-typed	numbers typed in
 totals.programme-targets	A target of a programme is compared with the programme’s own row below, before the coefficients of its direction.
-totals.shares	Shares are rounded down, and those that are “at most” so much up.
+totals.shares	Shares are rounded down; those marked “at most” are rounded up.
 totals.rounded	The affiliate’s method rounds the figures of each direction, most of them to tens, so a small number can become 0 in the totals of the whole affiliate.
 # The people.
 people.participants	Participants are the editors and those who signed up or came and did not edit. Where one of the two is not known, the participants are the other alone.
@@ -102,11 +103,12 @@ programmes.not-added	The rows do not add up to the totals of the year: the coeff
 programmes.overlap-too-low	The coefficient is too low, as it leaves fewer editors than the new ones alone: {names}. The new editors are shown there as all the editors.
 programmes.part-elsewhere	{part} is a part of {whole}, which is in the programme {programme}. So the row of its own programme has neither its people nor the numbers typed in for it, though an exact count for its own programme has its accounts.
 # The directions.
-directions.rows	These are the figures after the coefficients. To work them out from the programmes above, add up the returning editors of the direction’s programmes, multiply them by the coefficient for people and round to tens, a half up; then do the same for the new editors, and for the participants who did not edit. Editors and participants are the sums of these rounded numbers. Organisers and partnerships are worked out in the same way, each by its own coefficient.
+directions.rows	These are the figures after the coefficients. To work them out from the programmes above, add up the returning editors of the direction’s programmes, multiply them by the coefficient for people and round to tens, a half up; then do the same for the new editors, and for the participants who did not edit. Editors and participants are the sums of these rounded numbers. Organisers and partnerships are worked out in the same way, each by its own coefficient; partnerships are rounded to the number given in the table.
 directions.add	The directions added up are the totals of the whole affiliate by its method. A figure that is not known adds nothing.
 # The activities.
 activities.parts	An activity that is a part of another is shown, but its figures are not added to the totals again.
 activities.empty	An empty cell under a figure: it was not counted for that activity, and nothing was typed in. It does not mean 0.
+activities.no-figures	An activity that was not counted or has not begun shows no figures, not even those typed in.
 activities.part-added	{part} is a part of {whole}, which is not among the activities counted. So its own figures are in the totals.
 activities.part-not-added	{figure}: the number typed in for {part} is in no total, as the activity it is a part of has no such figure.
 activities.typed-too-low	{figure}: the number typed in for {whole} is lower than what was counted for its parts. One of the two is wrong, and so may be the totals with it.

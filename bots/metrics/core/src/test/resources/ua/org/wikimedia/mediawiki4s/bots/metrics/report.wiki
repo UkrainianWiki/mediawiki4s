@@ -38,7 +38,7 @@
 | Files || whole affiliate || – || 400 || – || count || – || incomplete, so far
 |}
 * A target of a programme is compared with the programme’s own row below, before the coefficients of its direction.
-* Shares are rounded down, and those that are “at most” so much up.
+* Shares are rounded down; those marked “at most” are rounded up.
 * The affiliate’s method rounds the figures of each direction, most of them to tens, so a small number can become 0 in the totals of the whole affiliate.
 
 == People, counted in three ways ==
@@ -87,7 +87,7 @@
 |-
 | Learning || Education, Talks || 1 || 1 || 1 || 10 || 220 || 20 || not known || at most 20 || 200 || 10 || 10 ||
 |}
-* These are the figures after the coefficients. To work them out from the programmes above, add up the returning editors of the direction’s programmes, multiply them by the coefficient for people and round to tens, a half up; then do the same for the new editors, and for the participants who did not edit. Editors and participants are the sums of these rounded numbers. Organisers and partnerships are worked out in the same way, each by its own coefficient.
+* These are the figures after the coefficients. To work them out from the programmes above, add up the returning editors of the direction’s programmes, multiply them by the coefficient for people and round to tens, a half up; then do the same for the new editors, and for the participants who did not edit. Editors and participants are the sums of these rounded numbers. Organisers and partnerships are worked out in the same way, each by its own coefficient; partnerships are rounded to the number given in the table.
 * The directions added up are the totals of the whole affiliate by its method. A figure that is not known adds nothing.
 
 == Activities ==
@@ -109,6 +109,7 @@
 | Example autumn contest || Contests || 2025-09-01 – 2025-09-30 ||  || not known || not known || not known || not known ||  ||  ||  ||  ||  || not known ||  ||  || not begun
 |}
 * An empty cell under a figure: it was not counted for that activity, and nothing was typed in. It does not mean 0.
+* An activity that was not counted or has not begun shows no figures, not even those typed in.
 * An activity that is a part of another is shown, but its figures are not added to the totals again.
 * Measures of single activities, never added up: course_completed.
 

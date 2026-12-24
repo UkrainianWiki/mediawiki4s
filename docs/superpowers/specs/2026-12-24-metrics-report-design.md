@@ -256,8 +256,8 @@ Typed people are inside the first two, as in such spreadsheets, and beside the t
 method is compared with that method; the exact figure is shown next to it. The report does not say
 that one replaces the other: that is the affiliate's decision with its funder.
 
-Editors typed without `new_editors` may be new or not: the activity's new and returning editors are shown
-empty, and the year keeps these editors among the returning, as the method has it, telling how many: the
+Editors typed without `new_editors` may be new or not: the activity's new and returning editors are "not
+known" in `report.wiki` and empty in the data files, and the year keeps these editors among the returning, as the method has it, telling how many: the
 year's new are then at least, and its returning at most, so many.
 
 The accounts, pages and files of an activity `within` another are joined into the exact figure and the

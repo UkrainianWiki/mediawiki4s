@@ -48,7 +48,7 @@ private[metrics] object Totals:
 
   /** The year's rows, each programme's, and those that only a target asks for. */
   def of(year: YearCount): Vector[Total] =
-    val own = whole(year) ++ year.programmes.flatMap(programme)
+    val own = whole(year) ++ year.programmes.flatMap(programme(year, _))
     val targets = year.targets.map(row => key(row, figureOf(row.target)) -> row.target.target).toMap
     val asked = year.targets.flatMap(ofTarget)
     val known = own.map(key).toSet
@@ -71,18 +71,22 @@ private[metrics] object Totals:
         .map(n => row(metric, Figure.ExactAccounts, Some(n.toLong)))
       added ++ exact ++ accounts
     }
-    people ++ content(None, year.content)
+    people ++ content(None, year.contentMetrics(None), year.content)
 
-  private def programme(row: ProgrammeRow): Vector[Total] =
+  private def programme(year: YearCount, row: ProgrammeRow): Vector[Total] =
     val id = Some(row.programme.id)
     ByMethod.map(metric =>
       val bound = Bound.of(metric, row.newUnknown)
       total(id, metric, Figure.Method, row.figures.of(metric), bound)
-    ) ++ content(id, row.content)
+    ) ++ content(id, year.contentMetrics(id), row.content)
 
-  private def content(programme: Option[String], found: Map[Metric, Long]): Vector[Total] =
+  private def content(
+      programme: Option[String],
+      metrics: Set[Metric],
+      found: Map[Metric, Long]
+  ): Vector[Total] =
     Metric
-      .inOrder(found.keySet)
+      .inOrder(metrics)
       .map(metric => total(programme, metric, Figure.Count, found.get(metric), None))
 
   private def ofTarget(row: TargetRow): Vector[Total] =
@@ -109,6 +113,7 @@ private[metrics] object Totals:
   def columns(year: YearCount): Columns[Total] =
     def said(is: Boolean): String = if is then InputFile.Yes else InputFile.No
     def among(row: Total): Option[Set[String]] = row.programme.map(Set(_))
+    def isIncomplete(row: Total) = year.isIncomplete(among(row), Set(row.metric))
     Columns[Total](
       Column.optionalText("programme")(_.programme),
       Column.text("metric")(_.metric.id),
@@ -121,7 +126,7 @@ private[metrics] object Totals:
         }
       ),
       Column.optionalLong("target")(_.target),
-      Column.text("incomplete")(row => said(year.isIncomplete(among(row)))),
-      Column.text("final")(row => said(!year.isIncomplete(among(row)) && !year.isOpen(among(row)))),
+      Column.text("incomplete")(row => said(isIncomplete(row))),
+      Column.text("final")(row => said(!isIncomplete(row) && !year.isOpen(among(row)))),
       Column.text("see_notes")(row => said(year.doubtful(among(row))(row.metric)))
     )

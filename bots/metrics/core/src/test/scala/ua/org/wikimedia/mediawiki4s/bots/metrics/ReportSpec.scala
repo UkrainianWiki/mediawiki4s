@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.Path
 import java.time.{Instant, LocalDate}
 
 import scala.util.Using
@@ -269,7 +270,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     // 40 × 0.9 = 36 -> 40 and 15 -> 20: 60 of 90 are 66.7%.
     rows.head(header.indexOf("Reached")) shouldBe "at most 60"
     rows.head(header.indexOf("Share of the target")) shouldBe "at most 67%"
-    text should include("* Shares are rounded down, and those that are “at most” so much up.")
+    text should include("* Shares are rounded down; those marked “at most” are rounded up.")
   }
 
   it should "say of a year that has not begun that it has not" in {
@@ -294,6 +295,58 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     val totals = Report.totals(yearOf(of, Made)).linesIterator.toVector
     totals.head shouldBe "# incomplete: not counted: lost"
     totals.filter(_.startsWith("\t")).foreach(_ should include("\tyes\t"))
+  }
+
+  it should "say incomplete beside the people and files that lack a contest's own photos" in {
+    val wlx = Contest.copy(sources =
+      Vector("" -> Reading.Wlx(Path.of("wlx"), "example")).map(Source(2, _, _))
+    )
+    val of = counted(count(wlx), OfMarathon, OfTraining)
+    val text = wiki(of)
+    text should include("beside people and files that lack the photos of contests")
+    text should include("cannot count these yet: “Example photo contest”.")
+    val Lacking = Vector(
+      "Participants",
+      "Editors",
+      "New editors",
+      "Returning editors",
+      "Participants who did not edit",
+      "Files"
+    )
+    val (header, totals) = table(text, "Totals against targets")
+    val whole = totals.filter(row => row(1) == "whole affiliate")
+    whole.filter(_.last == "incomplete").map(_.head) should contain theSameElementsAs Lacking
+    whole.filter(_.head == "Files").head(header.indexOf("Reached")) shouldBe "not known"
+    table(text, "People, counted in three ways") match
+      case (_, rows) => rows.map(_.last).distinct shouldBe Vector("incomplete")
+    for (heading, marked) <- Vector(
+        "Programmes" -> Vector("Contests"),
+        "Directions" -> Vector("Content"),
+        "Activities" -> Vector("Example photo contest")
+      )
+    do
+      val (_, rows) = table(text, heading)
+      rows.filter(_.last.contains("incomplete")).map(_.head) shouldBe marked
+    val data =
+      Report.totals(yearOf(of, Made)).linesIterator.map(_.split("\t", -1).toVector).toVector
+    data.head(6) shouldBe "incomplete"
+    data.filter(row => row.head.isEmpty && row(6) == "yes").map(_(1)).distinct shouldBe Vector(
+      "participants",
+      "editors",
+      "new_editors",
+      "returning_editors",
+      "non_editors",
+      "files"
+    )
+    data.filter(row => row.head == "contests" && row(1) == "partnerships").map(_(6)) shouldBe
+      Vector("no")
+  }
+
+  it should "say that an activity not counted shows no typed number either, only where one is" in {
+    val said = "* An activity that was not counted or has not begun shows no figures"
+    wiki(counted(OfContest)) should not include said
+    wiki(counted(OfContest).copy(failed = Vector(Lost -> "IOException"))) should include(said)
+    wiki(counted(OfContest).copy(notBegun = Vector(Autumn))) should include(said)
   }
 
   it should "have no mark, nor the words for one, where nothing is wrong" in {

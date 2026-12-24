@@ -755,13 +755,17 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val incomplete = Incomplete(
       failed = Vector(named("failed"), named("other", "courses")),
       notBegun = Vector(named("later")),
-      notFinal = Vector(named("a"))
+      notFinal = Vector(named("a")),
+      inPart = Vector(named("photos", "courses"))
     )
     val counted = yearOf(Usual, incomplete, count(named("a"), Set(One)))
     counted.incomplete shouldBe incomplete
     counted.sum.people shouldBe People(1, 0, 0)
     counted.incomplete.of("contests") shouldBe
-      incomplete.copy(failed = Vector(named("failed")))
+      incomplete.copy(failed = Vector(named("failed")), inPart = Vector.empty)
     counted.incomplete.of("courses") shouldBe
-      Incomplete.Nothing.copy(failed = Vector(named("other", "courses")))
+      Incomplete.Nothing.copy(
+        failed = Vector(named("other", "courses")),
+        inPart = Vector(named("photos", "courses"))
+      )
   }

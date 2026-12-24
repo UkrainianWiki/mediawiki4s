@@ -279,7 +279,7 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 | in `report.wiki` | in the data | means |
 |---|---|---|
 | not known | an empty cell | nothing was counted or typed for it, or it could not be found out; it is not 0. A 0 is a count that found nothing, or a 0 you typed |
-| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again |
+| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. People and files are so too where an activity has a `wlx` row, which is not counted yet: another run does not help |
 | so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
 | at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new |
 | see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, or a coefficient that leaves fewer editors than are new |

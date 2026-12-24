@@ -61,6 +61,15 @@ final case class Activity(
     )
     (if content.isEmpty then sources else content).map(_.wiki).filter(_.nonEmpty).distinct
 
+  /** Whether it has a source that is not counted yet, so that its files, and the people who made
+    * them, are not known or lack some.
+    */
+  private[metrics] def isCountedInPart: Boolean = sources.exists(source =>
+    source.reading match
+      case Reading.Wlx(_, _) => true
+      case _                 => false
+  )
+
 /** The instants of an activity's days: `until` is not in it. */
 final case class Period(from: Instant, until: Instant):
 

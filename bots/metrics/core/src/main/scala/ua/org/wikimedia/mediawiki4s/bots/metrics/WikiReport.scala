@@ -55,6 +55,7 @@ private[metrics] final class WikiReport(
       Option.when(before)(labels(Label.YearNotBegun)),
       Some(meaning(Label.NotKnownMeans, Label.NotKnown)),
       about(Label.IncompleteMeans, Label.IncompleteMark, lacks.failed),
+      about(Label.PartlyMeans, Label.IncompleteMark, lacks.inPart),
       about(Label.UnplacedMeans, Label.IncompleteMark, year.unplaced),
       about(Label.NotFinalMeans, Label.SoFar, lacks.notFinal),
       about(Label.NotBegunMeans, Label.SoFar, lacks.notBegun),
@@ -97,7 +98,7 @@ private[metrics] final class WikiReport(
     )
     val withTarget = aimed.filter(_.programme.isEmpty).map(_.metric).toSet
     val others = Metric
-      .inOrder(OfEveryYear ++ year.content.keySet)
+      .inOrder(OfEveryYear ++ year.contentMetrics(None))
       .filterNot(withTarget)
       .map(metric =>
         val reached = year.method.of(metric).orElse(year.content.get(metric))
@@ -226,7 +227,9 @@ private[metrics] final class WikiReport(
 
   private def programmes: String =
     val rows = year.programmes
-    val others = Metric.inOrder(typedOnly.toSet ++ rows.flatMap(_.content.keySet))
+    val others = Metric.inOrder(
+      typedOnly.toSet ++ rows.flatMap(row => year.contentMetrics(Some(row.programme.id)))
+    )
     val columns = Vector(
       Column.text[ProgrammeRow](labels(Label.ProgrammeColumn))(_.programme.name),
       Column.text[ProgrammeRow](labels(Label.OverlapColumn))(row => plain(row.programme.overlap))
@@ -313,8 +316,9 @@ private[metrics] final class WikiReport(
 
   private def held: String =
     val rows = counted.counts.map(count =>
+      val partly = Option.when(count.activity.isCountedInPart)(Label.IncompleteMark)
       val open = Option.when(counted.notFinal.contains(count.activity.id))(Label.SoFar)
-      Held(count.activity, Some(count), open.toVector)
+      Held(count.activity, Some(count), partly.toVector ++ open)
     ) ++ year.incomplete.failed.map(Held(_, None, Vector(Label.NotCounted))) ++
       year.incomplete.notBegun.map(Held(_, None, Vector(Label.NotBegun)))
     val found = counted.counts.flatMap(count =>
@@ -341,12 +345,14 @@ private[metrics] final class WikiReport(
       .when(counted.counts.exists(_.typed.nonEmpty))(
         Column.optionalText[Held](labels(Label.TypedColumn))(_.count.map(typedPart))
       )
+    val empty = Option.when(rows.exists(row => metrics.exists(figure(row, _).isEmpty)))(
+      labels(Label.EmptyCell)
+    )
+    val none = Option.when(rows.exists(_.count.isEmpty))(labels(Label.NoFigures))
     section(
       Label.ActivitiesHeading,
       table(rows, columns)(_.mark.map(labels(_))),
-      Option
-        .when(rows.exists(row => metrics.exists(figure(row, _).isEmpty)))(labels(Label.EmptyCell))
-        .toVector ++ heldNotes(metrics)
+      empty.toVector ++ none ++ heldNotes(metrics)
     )
 
   /** Nothing for a figure that the activity's rows do not give. */
@@ -478,7 +484,7 @@ private[metrics] final class WikiReport(
     */
   private def remarks(of: Option[Set[String]], metrics: Set[Metric]): Vector[String] =
     Vector(
-      Option.when(year.isIncomplete(of))(Label.IncompleteMark),
+      Option.when(year.isIncomplete(of, metrics))(Label.IncompleteMark),
       Option.when(year.isOpen(of))(Label.SoFar),
       Option.when(year.doubtful(of).exists(metrics))(Label.SeeNotes)
     ).flatten.map(labels(_))
