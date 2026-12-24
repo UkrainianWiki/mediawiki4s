@@ -190,9 +190,9 @@ class TableRendererSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll
   it should "refuse the tables' folder below a symbolic link, but take a linked root" in {
     val root = repository()
     val outside = temp.create("tables-outside")
-    Files.createDirectory(root.resolve("dumps"))
-    linkTo(root.resolve("dumps/src"), outside)
-    refusal(Main.generate(root)) should (include("dumps/src") and include("symbolic link"))
+    Files.createDirectories(root.resolve("dumps/core"))
+    linkTo(root.resolve("dumps/core/src"), outside)
+    refusal(Main.generate(root)) should (include("dumps/core/src") and include("symbolic link"))
     listing(outside) shouldBe empty
 
     val linked = temp.create("tables-linked").resolve("root")

@@ -5,7 +5,7 @@
 **Goal:** A tool that decides every link of a wiki's category tree by a written rulebook, lists a topic's
 articles with the reason for each, and measures every new rule before it is accepted.
 
-**Architecture:** `dumps` reads one run into a `CategoryGraph` of plain arrays, whose links are numbered.
+**Architecture:** `dumps/categories`, on `dumps`, reads one run into a `CategoryGraph` of plain arrays, whose links are numbered.
 `bots/topics/core` joins it with a dated file of Wikidata statements, runs each SPARQL rule to the set of
 links it selects, and lets marks, locks and rules decide each link. Lists, metrics and suggestions are walks
 over the decided links. Jena parses the rules and is the reference our evaluator is compared with.
@@ -53,8 +53,9 @@ Wikidata's truthy dump, the calm-list check over months, anything on the wiki.
 ## File Structure
 
 ```
-dumps/src/main/scala/…/dumps/
+dumps/core/src/main/scala/…/dumps/
   DumpFolder.scala       runs kept in a folder, opened without the site
+dumps/categories/src/main/scala/…/dumps/categories/
   ItemId.scala           a Wikidata item's number, opaque
   CategoryGraph.scala    categories, links, articles, items of one run; reading and keeping it
 bots/topics/core/src/main/scala/…/bots/topics/
@@ -81,10 +82,10 @@ bots/topics/README.md
 ### Task 1: Runs opened from a folder
 
 **Files:**
-- Create: `dumps/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/DumpFolder.scala`
+- Create: `dumps/core/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/DumpFolder.scala`
 - Modify: `DumpRun.scala` (what a table is opened from becomes a private trait with two cases, the site and a
   folder), `DumpStore.scala`, `DatabaseDumps.scala` (`statusOf` hands the bytes to the store)
-- Test: `dumps/src/test/scala/ua/org/wikimedia/mediawiki4s/dumps/DumpFolderSpec.scala`
+- Test: `dumps/core/src/test/scala/ua/org/wikimedia/mediawiki4s/dumps/DumpFolderSpec.scala`
 
 **Interfaces:**
 - Produces:
@@ -119,7 +120,7 @@ bots/topics/README.md
 ### Task 2: The graph
 
 **Files:**
-- Create: `ItemId.scala`, `CategoryGraph.scala` in `dumps`
+- Create: `ItemId.scala`, `CategoryGraph.scala` in `dumps/categories`
 - Test: `CategoryGraphSpec.scala`
 
 **Interfaces:**
@@ -215,7 +216,7 @@ bots/topics/README.md
 ### Task 4: The projects and the statements file
 
 **Files:**
-- Modify: `build.sbt` (`botsTopics` in `bots/topics/core` on `botsCommon`, `dumps`, `tablesCore`, each
+- Modify: `build.sbt` (`botsTopics` in `bots/topics/core` on `botsCommon`, `dumpsCategories`, `tablesCore`, each
   `compile->compile;test->test` where it has tests to share; `botsTopicsCli` in `bots/topics/cli` on it and `cli`, main
   class `ua.org.wikimedia.mediawiki4s.bots.topics.cli.Main`; both in the aggregate `bots`)
 - Create: `Statements.scala`; Test: `StatementsSpec.scala`

@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.dumps
+package ua.org.wikimedia.mediawiki4s.dumps.categories
 
 import java.nio.charset.StandardCharsets.UTF_8
 
@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.tables.{
   LinkTargetTable,
   PagePropsTable
 }
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpRun, PageIndex, RawRow}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 

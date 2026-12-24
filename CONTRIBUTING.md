@@ -411,7 +411,7 @@ pull request as its first `docs.json`:
 ### The dump tables
 
 `sbt generateModules` also writes the objects in
-`dumps/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/tables`, one for each table of the wikis'
+`dumps/core/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/tables`, one for each table of the wikis'
 database dumps, from `snapshots/tables/` and the `table-*.tsv` files. `snapshots/tables/` is no set
 (it has no `set.json`). It holds:
 

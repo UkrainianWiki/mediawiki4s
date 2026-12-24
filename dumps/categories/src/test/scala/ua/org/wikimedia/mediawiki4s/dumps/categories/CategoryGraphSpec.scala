@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.dumps
+package ua.org.wikimedia.mediawiki4s.dumps.categories
 
 import java.nio.ByteBuffer
 import java.nio.file.{Files, NoSuchFileException, Path}
@@ -11,6 +11,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSite}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class CategoryGraphSpec extends AnyFlatSpec with Matchers:

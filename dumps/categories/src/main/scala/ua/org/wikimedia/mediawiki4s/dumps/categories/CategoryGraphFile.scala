@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.dumps
+package ua.org.wikimedia.mediawiki4s.dumps.categories
 
 import java.lang.Long as JLong
 import java.nio.ByteBuffer

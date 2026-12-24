@@ -333,6 +333,7 @@ lazy val examples = project
     extWikibase,
     extWikimedia,
     pageviews,
+    dumpsCategories,
     apidocs,
     // MwxReadmeSpec runs the tool on cli's recording streams
     cli % "compile->compile;test->test"
@@ -453,9 +454,10 @@ lazy val botsOversight = project
   )
 
 // The wikis' database dumps: a table's rows as they stream, the dumps' runs, and the HTTP client of
-// Wikimedia's dump and analytics services, in direct style.
-lazy val dumps = project
-  .in(file("dumps"))
+// Wikimedia's dump and analytics services, in direct style. What is built on the tables is a module
+// of its own, so a tool takes it only when it uses it.
+lazy val dumpsCore = project
+  .in(file("dumps/core"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -465,10 +467,26 @@ lazy val dumps = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+lazy val dumpsCategories = project
+  .in(file("dumps/categories"))
+  .dependsOn(dumpsCore % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-dumps-categories",
+    description := "The category graph of a wiki, read from a run of its database dumps, for mediawiki4s",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+lazy val dumps = project
+  .in(file("dumps"))
+  .aggregate(dumpsCore, dumpsCategories)
+  .settings(compatNotPublished, publish / skip := true)
+
 // Page views: Wikimedia's analytics API and one wiki's part of the pageview dumps, in direct style.
 lazy val pageviews = project
   .in(file("pageviews"))
-  .dependsOn(core % "compile->compile;test->test", dumps)
+  .dependsOn(core % "compile->compile;test->test", dumpsCore)
   .settings(
     compatSettings,
     integrationSettings,
@@ -488,7 +506,7 @@ lazy val botsPopular = project
   .in(file("bots/popular/core"))
   .dependsOn(
     botsCommon % "compile->compile;test->test",
-    dumps % "compile->compile;test->test",
+    dumpsCore % "compile->compile;test->test",
     pageviews,
     extWikibase,
     tablesCore,
@@ -561,7 +579,7 @@ lazy val botsTopics = project
   .in(file("bots/topics/core"))
   .dependsOn(
     botsCommon % "compile->compile;test->test",
-    dumps % "compile->compile;test->test",
+    dumpsCategories % "compile->compile;test->test",
     tablesCore
   )
   .settings(

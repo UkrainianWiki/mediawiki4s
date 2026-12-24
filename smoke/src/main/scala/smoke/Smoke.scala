@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRuntime.given
 import ua.org.wikimedia.mediawiki4s.modules.{Info, Move}
 import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
 import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, TableFile}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpFile, DumpSpan}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
@@ -93,6 +94,16 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
     .foreach(PageTable)(PageTable.id)(page => ids += page.id)
   require(ids.result() == Vector(PageId(101)), "dumps: the page's id")
   require(count == 1 && DatabaseDumps.database("uk.wikipedia") == "ukwiki", s"dumps: $count")
+
+  // mediawiki4s-dumps-categories: a graph of rows told by hand, offline
+  val builder = CategoryGraph.Builder("uk.wikipedia", java.time.LocalDate.of(2026, 12, 1))
+  builder.category(PageId(10), "Science")
+  builder.article(PageId(101), "Atom")
+  builder.member(PageId(101), "Science")
+  builder.item(PageId(101), ItemId(101))
+  val graph = builder.result()
+  require(graph.categories == 1 && graph.articles == 1, "dumps-categories: the graph")
+  require(ItemId.parse("Q101") == Some(ItemId(101)), "dumps-categories: an item's id")
 
   // the effect adapters compile against the published artifacts
   locally:

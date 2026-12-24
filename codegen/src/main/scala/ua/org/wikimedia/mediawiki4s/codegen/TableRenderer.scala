@@ -18,7 +18,7 @@ final case class RenderedTable(className: String, source: String, warnings: Vect
 object TableRenderer:
 
   /** Where the objects go, below the repository's root. */
-  val Folder: String = "dumps/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/tables"
+  val Folder: String = "dumps/core/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/tables"
 
   private val Root = "ua.org.wikimedia.mediawiki4s"
   private val DumpsPackage = s"$Root.dumps"

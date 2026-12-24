@@ -10,7 +10,7 @@ import java.util.zip.{GZIPInputStream, GZIPOutputStream, ZipException}
 import scala.annotation.tailrec
 import scala.util.{Try, Using}
 
-import ua.org.wikimedia.mediawiki4s.dumps.ItemId
+import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 /** The file [[Statements]] are kept in, gzip TSV:

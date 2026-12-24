@@ -6,7 +6,7 @@ ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** l
 ext-wikibase/src/test/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** linguist-generated
 ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
 ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
-dumps/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/tables/** linguist-generated
+dumps/core/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/tables/** linguist-generated
 apidocs/src/main/resources/**/docs.json linguist-generated
 apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/** linguist-generated
 

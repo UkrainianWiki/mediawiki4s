@@ -6,7 +6,7 @@ import java.util.Arrays
 
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.dumps.ItemId
+import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 /** Wikidata statements between two items (item, property, value), as they were on one day, each

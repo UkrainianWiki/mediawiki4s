@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Sixteen artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Seventeen artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -20,6 +20,7 @@ Sixteen artifacts, all under the organization `ua.org.wikimedia` and all at one 
 | `mediawiki4s-apidocs` | the API's own help for every generated module, requests written as code, and checks of a request |
 | `mediawiki4s-cli` | `mwx`, a command-line explorer of the API, and the command-line layer it is built on |
 | `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read by typed columns |
+| `mediawiki4s-dumps-categories` | the category graph of a wiki, read from a run of its database dumps |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
@@ -234,7 +235,7 @@ The example downloads one file of about 180 MB, ukwiki's `page` table (182,967,2
 
 `DumpStore.default` keeps every downloaded file in `$XDG_CACHE_HOME/mediawiki4s/dumps` (else `~/.cache/mediawiki4s/dumps`), checked against the size and SHA-1 its run gives, so the second read above downloads nothing; the files stay until you delete them, and without a store a table is read as it streams. `fold` cuts the table into blocks, folds them on two threads (or as many as you say) and joins the results in the file's order, so the function that adds a row must not touch shared state.
 
-`DumpFolder` opens the runs kept in such a folder again without the site, or runs you put there by hand, and `CategoryGraph` reads from a run its categories with their subcategories, articles and Wikidata items, and keeps them in a file.
+`DumpFolder` opens the runs kept in such a folder again without the site, or runs you put there by hand. `CategoryGraph`, of `mediawiki4s-dumps-categories` (package `dumps.categories`), reads from a run its categories with their subcategories, articles and Wikidata items, and keeps them in a file.
 
 `run.raw("page")` gives every row by the names of its columns, also of a table the library has no object for; `TableFile` reads a file or a stream of your own in the same ways; and `PageIndex` holds a run's `page` and `redirect` tables in memory and follows a title through its redirects, offline.
 

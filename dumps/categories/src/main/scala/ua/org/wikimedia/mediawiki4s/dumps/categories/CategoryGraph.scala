@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.dumps
+package ua.org.wikimedia.mediawiki4s.dumps.categories
 
 import java.nio.file.Path
 import java.time.LocalDate
@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.tables.{
   PagePropsTable,
   PageTable
 }
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpRun, DumpTable}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A category of one [[CategoryGraph]], by its number there: `0 until graph.categories`, in the
