@@ -4,7 +4,7 @@ This page is the policy for the published artifacts: `mediawiki4s-model`, `-core
 
 ## Versions
 
-Every artifact of a release has the same version, and a classpath holds them at one version. `private[mediawiki4s]` members are the interface between the artifacts and are not covered by anything below.
+Every artifact of a release has the same version, and a classpath holds them at one version. `private[mediawiki4s]` members are the interface between the artifacts, and the `private[dumps]` members the one between the two `dumps` artifacts (`mediawiki4s-dumps` and `mediawiki4s-dumps-categories`); neither is covered by anything below.
 
 ## Scheme
 

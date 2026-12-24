@@ -84,8 +84,8 @@ object WikiTable:
   private def linkable(title: String): Boolean =
     title.nonEmpty && !title.exists(c => NotInTitles(c) || c.isControl)
 
-  /** A plain text written so that it cannot change the table. */
-  private def plain(text: String): String =
+  /** A plain text written so that it cannot change the table, nor the wikitext around it. */
+  private[mediawiki4s] def plain(text: String): String =
     val single = Plain.oneLine(text)
     val wrapped = Markup.exists(single.contains)
     val escaped = single.replace("|", "&#124;")

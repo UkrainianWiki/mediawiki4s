@@ -60,7 +60,7 @@ logs out at the end.
 | `--bar-width PX` | the longest bar of the Figma template the sheet fills (with `--cards`; the square card's, 952) |
 | `--publish-list PAGE` | publish the list on this page of the wiki ([Publishing](#publishing)) |
 | `--publish-cards` | upload the cards to Wikimedia Commons (with `--cards`) |
-| `--card-prefix TEXT` | what the cards' file names start with (from the wiki's language file, else the card's title) |
+| `--card-prefix TEXT` | what the cards' file names start with (in the wiki's language where the bot has it) |
 | `--card-licence TEMPLATE` | the licence template on Commons, by its name or as `{{name}}` (`Cc-by-sa-4.0`) |
 | `--card-category NAME` | a category on Commons for the cards, with or without `Category:` (repeatable) |
 | `--replace-cards` | upload a new version over a file that is there already |
@@ -100,7 +100,7 @@ capitalised words of which exactly one of the last two ends as a patronymic does
 `Шевченко Тарас Григорович` and `Юлія Анатоліївна Свириденко` read `Тарас Шевченко` and
 `Юлія Свириденко`; each shortened name is named on the standard error, and a `card_name` is
 kept as it is. The title and the footer come from the wiki's language file
-(`labels/{language}.tsv`), English otherwise. The fonts are fetched once from commits pinned with
+([Texts and languages](#texts-and-languages)), English otherwise. The fonts are fetched once from commits pinned with
 their SHA-256 and kept under `{cache}/fonts` (both are under the SIL Open Font Licence). The logos
 are fetched from Commons as PNG at each run; a logo that cannot be fetched leaves its place empty
 and is named on the standard error. When the cards fail, the list is already written: the bot
@@ -208,7 +208,7 @@ A person's notes after the list.
 - The save is guarded by the revision the bot read, so an edit made in between is never
   overwritten: the wiki merges it, or the bot reads the page again (at most three times).
 - The edit summary names the period and the bot, in the wiki's language where the bot has it
-  (`publish.summary` in `labels/{language}.tsv`).
+  (`popular-publish-summary`, [Texts and languages](#texts-and-languages)).
 - A list with no articles (a `--min-views` that nothing reaches) is not saved, so that it does not
   replace the page's previous list with an empty table: `{page} not saved: the list has no
   articles`.
@@ -224,8 +224,8 @@ running again. A stop asked for during that write still ends with 130 (143 for S
 
 The four cards written to `--cards` are uploaded, each under the name
 `{prefix} {look} {shape} {period}.svg`: the period is the year, or the first and last day joined by
-an en dash (`2026-01-01–2026-11-30`), and the prefix is `--card-prefix`, else the wiki's language
-file's (`card.file.prefix`; for Ukrainian `Найпопулярніші статті {wiki}`), else the card's title.
+an en dash (`2026-01-01–2026-11-30`), and the prefix is `--card-prefix`, else the text
+`popular-card-file-prefix` (for Ukrainian `Найпопулярніші статті {wiki}`), English for a language without it.
 A year of `uk.wikipedia` gives `Найпопулярніші статті uk.wikipedia blue square 2025.svg`,
 `… blue story 2025.svg`, `… codex square 2025.svg` and `… codex story 2025.svg`. A prefix is
 refused before anything is counted when the wiki would change or refuse the names: a character a
@@ -253,7 +253,7 @@ Figma. Each card's description page:
 ```
 
 The description is in English, and in the wiki's language where the bot has it
-(`card.description`); the date is the day of the upload; the source links the list's page with
+(`popular-card-description`); the date is the day of the upload; the source links the list's page with
 `--publish-list` (by the project's interwiki prefix: none for Wikipedia, `wikt:`, `s:`, `q:`, `b:`,
 `n:`, `voy:` or `v:`; no link for another project); the author is the account; `{{Derived from}}`
 names the logos the card holds, and `{{Wikimedia trademark}}` marks them; both are left out when it
@@ -420,7 +420,23 @@ IMGSRC.RU	technical traffic: left out of the 2025 list
 ```
 
 The wikitable's column headers are in the wiki's language where the bot has them
-(`labels/{language}.tsv` in its resources, English otherwise).
+([Texts and languages](#texts-and-languages)), English otherwise.
+
+## Texts and languages
+
+What the bot writes on a wiki or a card, the list's headers, the cards' words, the edit summary and the
+files' descriptions, is kept in the format of MediaWiki's own texts: a JSON file a language in
+`bots/popular/core/src/main/resources/ua/org/wikimedia/mediawiki4s/bots/popular/i18n/`. The wiki's language picks
+the file. A language without a file, and a text that a file lacks, is written in English.
+
+To add a language:
+
+1. Copy `en.json` to `{language}.json` and translate the texts; `qqq.json` says where each one stands and what
+   `$1`, `$2` and `$3` are. A text you leave out stays English. Without the cards' footer their dates and
+   numbers are English too.
+2. Use no `{{…}}`: this bot fills in names and dates only, so a plural has no number to go by.
+3. Add the language to `Labels.Languages` and run `sbt "botsPopular/testOnly *LabelsSpec"`, which names a
+   text that cannot be used.
 
 ## The local UI
 

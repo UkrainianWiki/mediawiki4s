@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.publish
 
 import java.time.LocalDate
 
-import ua.org.wikimedia.mediawiki4s.bots.popular.Labels
+import ua.org.wikimedia.mediawiki4s.bots.popular.{Label, Labels}
 
 /** The wiki page the list is published on: the list stands between two HTML comments, and what a
   * person writes around them is theirs, kept as it is.
@@ -14,9 +14,6 @@ object ListPage:
 
   /** The comment after the list. */
   val Close: String = "<!-- /mediawiki4s-popular -->"
-
-  private val SummaryKey = "publish.summary"
-  private val EnglishSummary = "Most read articles, {from} to {to} (mediawiki4s popular bot)"
 
   /** The text of a new page: the list, which ends with a newline, between the markers. */
   def created(list: String): String = s"$Open\n$list$Close\n"
@@ -36,8 +33,4 @@ object ListPage:
 
   /** The edit summary, in the wiki's language where the bot has it. */
   def summary(wiki: String, from: LocalDate, to: LocalDate): String =
-    Labels
-      .texts(wiki)
-      .getOrElse(SummaryKey, EnglishSummary)
-      .replace("{from}", from.toString)
-      .replace("{to}", to.toString)
+    Labels.texts(wiki)(Label.Summary, from.toString, to.toString)

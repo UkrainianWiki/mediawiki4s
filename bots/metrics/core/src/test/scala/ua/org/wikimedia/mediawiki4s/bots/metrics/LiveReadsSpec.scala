@@ -8,12 +8,13 @@ import java.util.concurrent.{CyclicBarrier, TimeUnit}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.ApiError
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site, Sites}
+import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent}
 
 /** The port over the library, scripted with the exact parameters it sends. */
 class LiveReadsSpec extends AnyFlatSpec with Matchers:
@@ -31,10 +32,13 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
   private def anonymous(backend: ScriptedBackend[Identity])(site: Site): ReadingSite =
     Sites.reader(None, TestWiki.config.copy(endpoint = site.endpoint), backend)
 
+  private def tool(backend: ScriptedBackend[Identity]): HashtagTool =
+    HashtagTool(Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ()))
+
   /** What `use` reads over the script, and the host each request went to. */
   private def over[A](steps: Step*)(use: LiveReads => A): (A, Vector[String]) =
     val backend = ScriptedBackend.sync(steps*)
-    val result = use(LiveReads(anonymous(backend)))
+    val result = use(LiveReads(anonymous(backend), tool(backend)))
     backend.assertExhausted()
     (result, backend.sent.map(_.uri.stripPrefix("https://").takeWhile(_ != '/')))
 
@@ -617,6 +621,48 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     wiki(none)(_.editedIn("ExampleUser", March)) shouldBe false
   }
 
+  // tagged
+
+  "tagged" should "give the edits whose shown summary has the whole tag, of every answer" in {
+    val request = Seq(
+      "list" -> "usercontribs",
+      "ucuser" -> "ExampleUser",
+      "ucstart" -> MarchStart,
+      "ucend" -> MarchEnd,
+      "ucdir" -> "newer",
+      "uclimit" -> "max",
+      "ucprop" -> "comment|tags|timestamp|title"
+    )
+    def row(ns: Int, title: String, summary: String, tags: String*) =
+      s"""{"userid":1,"user":"ExampleUser","ns":$ns,"title":"$title",
+         |"timestamp":"2025-03-05T10:00:00Z",$summary,
+         |"tags":[${tags.map(tag => s""""$tag"""").mkString(",")}]}"""
+    def comment(text: String) = s""""comment":"$text""""
+    val first = Vector(
+      row(0, "One", comment("#exampleweek")),
+      row(0, "Longer", comment("#ExampleWeek2026")),
+      row(0, "Hidden", """"commenthidden":true"""),
+      row(0, "Shown to few", s"""${comment("#ExampleWeek")},"commenthidden":true""")
+    )
+    val second = Vector(
+      row(1, "Talk:Two", comment("a, #ExampleWeek"), "mw-reverted"),
+      row(0, "Three", comment("#ExampleWeek"), "mw-undo")
+    )
+    wiki(
+      query(request*)(
+        s"""{"continue":{"uccontinue":"x","continue":"-||"},
+           |"query":{"usercontribs":[${first.mkString(",")}]}}"""
+      ),
+      query((request ++ Seq("uccontinue" -> "x", "continue" -> "-||"))*)(
+        s"""{"batchcomplete":true,"query":{"usercontribs":[${second.mkString(",")}]}}"""
+      )
+    )(_.tagged("ExampleUser", Hashtag.of("#ExampleWeek").get, March)) shouldBe Vector(
+      TaggedEdit(PageRef(Namespace.Main, PageTitle("One")), Created, false, false),
+      TaggedEdit(PageRef(Namespace.Talk, PageTitle("Talk:Two")), Created, true, false),
+      TaggedEdit(PageRef(Namespace.Main, PageTitle("Three")), Created, false, true)
+    )
+  }
+
   // registeredGlobally
 
   private def global(answer: String, prop: (String, String)*): Step =
@@ -711,10 +757,10 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
         pages(linksRequest*)("""{"ns":4,"title":"Project:Example","missing":true}""")
       )*
     )
-    val reads = LiveReads { site =>
+    def open(site: Site) =
       opened.updateAndGet(_ :+ site.id)
       anonymous(backend)(site)
-    }
+    val reads = LiveReads(open, tool(backend))
     reads(Wiki)
     opened.get shouldBe empty
     val together = CyclicBarrier(threads)
@@ -735,10 +781,10 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       merged(attached("enwiki", "en.wikipedia.org", 3)),
       olderEdit("")
     )
-    val reads = LiveReads { site =>
+    def open(site: Site) =
       opened.updateAndGet(_ :+ site.endpoint.toString)
       anonymous(backend)(site)
-    }
+    val reads = LiveReads(open, tool(backend))
     reads(Wiki).linkedUsers("Project:Example")
     reads.editedAnywhereBefore("ExampleUser", From)
     backend.assertExhausted()
@@ -752,10 +798,10 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       ScriptedBackend.sync(
         pages(linksRequest*)("""{"ns":4,"title":"Project:Example","missing":true}""")
       )
-    val reads = LiveReads { site =>
+    def open(site: Site) =
       if attempts.updateAndGet(_ + 1) == 1 then throw IllegalStateException("no login")
       anonymous(backend)(site)
-    }
+    val reads = LiveReads(open, tool(backend))
     an[IllegalStateException] should be thrownBy reads(Wiki).linkedUsers("Project:Example")
     reads(Wiki).linkedUsers("Project:Example") shouldBe empty
     backend.assertExhausted()
@@ -772,13 +818,12 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     val backend = ScriptedBackend.sync(
       (TestSession.login() :+ read) ++ (TestSession.login() :+ read) ++ logout ++ logout*
     )
-    val reads = LiveReads(site =>
-      Sites.reader(
-        Some(TestSession.credentials),
-        TestWiki.config.copy(endpoint = site.endpoint),
-        backend
-      )
+    def open(site: Site) = Sites.reader(
+      Some(TestSession.credentials),
+      TestWiki.config.copy(endpoint = site.endpoint),
+      backend
     )
+    val reads = LiveReads(open, tool(backend))
     reads(Wiki).linkedUsers("Project:Example")
     reads("de.wikipedia").linkedUsers("Project:Example")
     reads.close()

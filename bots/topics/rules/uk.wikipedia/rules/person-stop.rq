@@ -1,0 +1,7 @@
+# stop
+# reason: a category about one person holds their whole life and not only what its parent is about, as "Іван Мазепа" in "Мазепинська доба"
+?child mediawiki:isInCategory ?parent .
+?child schema:about/wdt:P301/wdt:P31 wd:Q5 .
+FILTER NOT EXISTS {
+  ?topic schema:about/wdt:P301/wdt:P31 wd:Q5
+}

@@ -1,0 +1,6 @@
+{
+	"@metadata": {
+		"authors": []
+	},
+	"example-both": "$1 {{PLURAL:$1|стаття|статті|статей}}"
+}

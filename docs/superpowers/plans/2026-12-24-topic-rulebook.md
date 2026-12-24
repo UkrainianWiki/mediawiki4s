@@ -5,7 +5,7 @@
 **Goal:** A tool that decides every link of a wiki's category tree by a written rulebook, lists a topic's
 articles with the reason for each, and measures every new rule before it is accepted.
 
-**Architecture:** `dumps/categories`, on `dumps`, reads one run into a `CategoryGraph` of plain arrays, whose links are numbered.
+**Architecture:** `dumps/categories`, on `dumps/core`, reads one run into a `CategoryGraph` of plain arrays, whose links are numbered.
 `bots/topics/core` joins it with a dated file of Wikidata statements, runs each SPARQL rule to the set of
 links it selects, and lets marks, locks and rules decide each link. Lists, metrics and suggestions are walks
 over the decided links. Jena parses the rules and is the reference our evaluator is compared with.
@@ -253,28 +253,47 @@ bots/topics/README.md
 **Interfaces:**
 - Produces:
   ```scala
-  final class StatementSource(http: Backend[Identity], endpoint: Uri, userAgent: UserAgent):
-    def fetch(properties: Set[Property], kept: (Property, ItemId) => Boolean, today: LocalDate): Statements
+  enum Scope:
+    case Whole                       // every item
+    case PagesOf(wiki: String)       // items with a page (an article, a category) on the wiki
+    case TopicsOf(wiki: String)      // items that a category of the wiki names by P301, P971 or P4224
+  final case class Wanted(property: Property, scope: Scope)
+  final case class Progress(wanted: Wanted, attempt: Int, rows: Option[Int])   // rows when the set is whole
+  final class StatementSource(http: dumps.Http, endpoint: Uri):   // and one with `pause` for tests
+    def fetch(wanted: Vector[Wanted], today: LocalDate): Statements
+    def fetch(wanted: Vector[Wanted], today: LocalDate, report: Progress => Unit): Statements
   object StatementSource:
     val Wikidata: Uri = uri"https://query-next.wikidata.org/sparql"     // the service's new engine
+    def wikidata: StatementSource                                       // what the CLI uses
+    def forRules(wiki: String): Vector[Wanted]
+    def forTopics(wiki: String, properties: Set[Property]): Vector[Wanted]   // PagesOf, for `inside` and `outside`
   final case class StatementsError(property: Property, reason: String) extends RuntimeException(…)
+  private[topics] final class FreshConnections extends Backend[Identity]   // a connection of its own per request
   ```
-- For each property two requests, one after another: `SELECT (COUNT(*) AS ?n) WHERE { ?i wdt:P279 ?v }`, then
-  `SELECT ?i ?v WHERE { ?i wdt:P279 ?v }`, as form POSTs with `Accept: text/tab-separated-values` and gzip.
-- `kept` is asked with the property and the subject; it thins what is stored, never what is counted: P301, P971 and P4224 only for the graph's categories, P31 for
-  values of those, for the graph's articles and for the categories' own items (a rule may ask
-  `?child schema:about/wdt:P31`), P279 and P425 whole, and any other property (one that a topic's
-  `inside` or `outside` names, such as P106 or P641) for the graph's articles.
+- `forRules`: P279 and P425 `Whole`; P301, P971, P4224 and P31 `PagesOf`; P31 also `TopicsOf`.
+- For each wanted set two requests, one after another: a count, `SELECT (COUNT(*) AS ?n) WHERE { pattern }`, then
+  `SELECT ?i ?v WHERE { pattern }`, as GETs with `Accept: text/tab-separated-values` and gzip, every reserved
+  character of the query encoded. Wikidata's service is asked over `FreshConnections`: the answer to a second request
+  on a connection was often cut. A set whose answer is not whole is asked again, three times in all. The patterns, run on 24 December 2026 for `uk.wikipedia`:
+
+  | Scope | Pattern | P31 |
+  |---|---|---|
+  | `Whole` | `?i wdt:P279 ?v` | (P279: 5,277,715 rows, 17 s) |
+  | `PagesOf` | `?page schema:about ?i ; schema:isPartOf <https://uk.wikipedia.org/> . ?i wdt:P31 ?v` | 2,056,972 rows, 10 s |
+  | `TopicsOf` | `SELECT DISTINCT` over `{ SELECT DISTINCT ?i WHERE { ?page schema:about ?c ; schema:isPartOf <https://uk.wikipedia.org/> . ?c wdt:P301\|wdt:P971\|wdt:P4224 ?i } } ?i wdt:P31 ?v`, the count over the same as a sub-query | 143,774 rows, 3 s |
 
 - [ ] **Step 1: Failing tests:**
-  - rows become statements; a subject or value that is no item (`L12-S1`, a blank node) is counted and not stored.
+  - rows become statements; a subject or value that is no item (`L12-S1`, a blank node) is counted and not stored; the same
+    statement from two scopes is stored once.
   - `it should "refuse an answer with fewer rows than counted, though it says 200"`; the same for a last line cut in
     half and for a text such as `java.util.concurrent.TimeoutException` after the rows.
-  - more rows than counted by at most 0.1% are taken (the data changes between the two requests).
-  - 429 and 5xx are tried again as `dumps.Http` does, then `StatementsError`; nothing is written on any failure.
+  - more rows than counted, and fewer by at most 0.1%, are taken only when the answer ends whole (the data changes between
+    the two requests); further off is refused.
+  - 429 and 5xx are tried again as `dumps.Http` does, then `StatementsError`; nothing is returned on any failure.
 - [ ] **Step 2: Run.** Expected: FAIL. **Step 3: Implement**, reading the body as a stream.
 - [ ] **Step 4: Run.** Expected: PASS.
-- [ ] **Step 5: Live check, once, by hand:** P279 gave 5,277,715 rows in 17 s (21 MB packed) on 24 December 2026.
+- [ ] **Step 5: Live check, once, by hand:** `fetch(forRules("uk.wikipedia"), today)`, written and read back; the counts near
+  the table's; time and memory of the fetch, of `Statements.write` and `read`.
 - [ ] **Step 6: Commit** `Topics: statements from the query service, checked by their count`
 
 ### Task 6: Reading a rule

@@ -81,7 +81,6 @@ class RunSpec extends AnyFlatSpec with Matchers:
   "Labels" should "be the wiki's language's, English for what it lacks" in {
     Labels.forWiki("uk.wikisource").article shouldBe "Стаття"
     Labels.forWiki("xx.wiki") shouldBe Labels.English
-    Labels.read(Seq("# a comment", "", "rank\tNo.", "no tab")) shouldBe Map("rank" -> "No.")
   }
 
   private def notes(total: Long, flag: MobileFlag) =

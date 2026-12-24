@@ -1,0 +1,279 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import java.nio.file.Path
+
+import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Record}
+
+/** A programme of the affiliate, in one of its directions. `overlap` is the affiliate's coefficient
+  * for the sum of the programme's editors.
+  */
+final case class Programme(id: String, name: String, direction: String, overlap: BigDecimal)
+
+/** A direction, with the affiliate's coefficients for the sums of its programmes. Partnerships are
+  * rounded to `partnershipsTo`.
+  */
+final case class Direction(
+    id: String,
+    name: String,
+    people: BigDecimal,
+    organisers: BigDecimal,
+    partnerships: BigDecimal,
+    partnershipsTo: Int
+)
+
+/** Which figure a target is compared with: the affiliate's own method, or the exact count. */
+enum Basis:
+  case Method, Exact
+
+/** A target for the year, of one programme or, without one, of the whole affiliate. */
+final case class Target(metric: Metric, programme: Option[String], target: Long, basis: Basis)
+
+/** The affiliate's programmes, directions and targets. */
+final case class Affiliate(
+    programmes: Vector[Programme],
+    directions: Vector[Direction],
+    targets: Vector[Target]
+)
+
+/** The three files of an affiliate, TSV files that staff edit, the columns found by their header. A
+  * header must have every column of its file, so that a misspelt one is not read as empty; a cell
+  * may be empty where there is a default. Other columns are not read.
+  */
+object Affiliate:
+
+  import InputFile.{cell, filled, problem}
+
+  private val ProgrammeColumn = "programme"
+  private val NameColumn = "name"
+  private val DirectionColumn = "direction"
+  private val OverlapColumn = "overlap"
+  private val PeopleColumn = "people"
+  private val OrganisersColumn = "organisers"
+  private val PartnershipsColumn = "partnerships"
+  private val PartnershipsToColumn = "partnerships_to"
+  private val MetricColumn = "metric"
+  private val TargetColumn = "target"
+  private val BasisColumn = "basis"
+
+  private val MethodBasis = "method"
+  private val ExactBasis = "exact"
+
+  private val ProgrammeColumns =
+    Vector(ProgrammeColumn, NameColumn, DirectionColumn, OverlapColumn)
+
+  private val DirectionColumns = Vector(
+    DirectionColumn,
+    NameColumn,
+    PeopleColumn,
+    OrganisersColumn,
+    PartnershipsColumn,
+    PartnershipsToColumn
+  )
+
+  private val TargetColumns = Vector(MetricColumn, ProgrammeColumn, TargetColumn, BasisColumn)
+
+  private val UnknownProgramme = "programme is not a programme of the programmes file"
+
+  /** The coefficient where a file gives none: nothing is taken off. */
+  private val Whole = BigDecimal(1)
+
+  /** What partnerships are rounded to where a direction gives nothing. */
+  private val RoundedTo = 10
+
+  private val Decimal = "[0-9]+(\\.[0-9]+)?".r
+
+  /** The programmes, directions and targets of the files, or every problem of all of them. A file
+    * without targets sets none.
+    */
+  def read(programmes: Path, directions: Path, targets: Option[Path]): Checked[Affiliate] =
+    val programmeRows =
+      InputFile.records(programmes, ProgrammeColumns, Vector.empty, "the programmes cannot be read")
+    val directionRows =
+      InputFile.records(directions, DirectionColumns, Vector.empty, "the directions cannot be read")
+    val targetRows = targets.fold[Checked[Vector[Record]]](Right(Vector.empty))(
+      InputFile.records(_, TargetColumns, Vector.empty, "the targets cannot be read")
+    )
+    val readProgrammes = programmeRows.flatMap(rows =>
+      checked(
+        rows,
+        programme,
+        givenAgain(rows, ProgrammeColumn, "the programme")(cell(_, ProgrammeColumn)) ++
+          unknown(
+            rows,
+            DirectionColumn,
+            directionRows,
+            "direction is not a direction of the directions file"
+          )
+      )
+    )
+    val readDirections = directionRows.flatMap(rows =>
+      checked(
+        rows,
+        direction,
+        givenAgain(rows, DirectionColumn, "the direction")(cell(_, DirectionColumn))
+      )
+    )
+    val readTargets = targetRows.flatMap(rows =>
+      checked(
+        rows,
+        target,
+        givenAgain(rows, MetricColumn, "the target")(row =>
+          (cell(row, MetricColumn), cell(row, ProgrammeColumn))
+        ) ++ unknown(rows, ProgrammeColumn, programmeRows, UnknownProgramme)
+      )
+    )
+    (readProgrammes, readDirections, readTargets) match
+      case (Right(of), Right(in), Right(set)) => Right(Affiliate(of, in, set))
+      case _                                  =>
+        Left(
+          Vector(readProgrammes, readDirections, readTargets)
+            .flatMap(_.left.getOrElse(Vector.empty))
+        )
+
+  /** The ids that the file of programmes gives, whatever is wrong with its other cells; `None` when
+    * its rows cannot be read.
+    */
+  private[metrics] def programmeIds(programmes: Path): Option[Set[String]] =
+    InputFile
+      .records(programmes, ProgrammeColumns, Vector.empty, "the programmes cannot be read")
+      .toOption
+      .map(_.map(cell(_, ProgrammeColumn)).toSet)
+
+  /** The activities of the register `file` whose programme is not a `known` one, each by the line
+    * of its first row.
+    */
+  def unknownProgrammes(
+      known: Set[String],
+      file: Path,
+      activities: Vector[Activity]
+  ): Vector[ReadError] =
+    activities
+      .filterNot(activity => known(activity.programme))
+      .map(activity =>
+        ReadError(
+          file.toString,
+          activity.sources.headOption.map(_.line),
+          Some(ProgrammeColumn),
+          UnknownProgramme
+        )
+      )
+
+  /** What the rows of one file hold, or their problems and those found `across` rows, in line
+    * order.
+    */
+  private def checked[A](
+      rows: Vector[Record],
+      one: Record => Checked[A],
+      across: Vector[ReadError]
+  ): Checked[Vector[A]] =
+    val read = rows.map(one)
+    val problems = read.flatMap(_.left.getOrElse(Vector.empty)) ++ across
+    Either.cond(problems.isEmpty, read.flatMap(_.toOption), problems.sortBy(_.line))
+
+  /** The rows whose `key` an earlier row has. A row with nothing in `column` is left to its own
+    * problem.
+    */
+  private def givenAgain[K](rows: Vector[Record], column: String, what: String)(
+      key: Record => K
+  ): Vector[ReadError] =
+    for
+      same <- rows.filter(cell(_, column).nonEmpty).groupBy(key).values.toVector
+      later <- same.tail
+    yield problem(later, column, s"$what is given on line ${same.head.line.toString} too")
+
+  /** The rows whose `column` names what the `other` file, which keeps its ids in a column of that
+    * name, lacks; none when that file could not be read. An empty cell names nothing.
+    */
+  private def unknown(
+      rows: Vector[Record],
+      column: String,
+      other: Checked[Vector[Record]],
+      message: String
+  ): Vector[ReadError] =
+    other.toOption.toVector.flatMap { named =>
+      val ids = named.map(cell(_, column)).toSet
+      rows
+        .filter(row => cell(row, column).nonEmpty && !ids(cell(row, column)))
+        .map(problem(_, column, message))
+    }
+
+  private def programme(record: Record): Checked[Programme] =
+    val id = filled(record, ProgrammeColumn)
+    val name = filled(record, NameColumn)
+    val in = filled(record, DirectionColumn)
+    val overlap = coefficient(record, OverlapColumn)
+    (id, name, in, overlap) match
+      case (Right(of), Right(shown), Right(direction), Right(times)) =>
+        Right(Programme(of, shown, direction, times))
+      case _ => Left(Vector(id, name, in, overlap).flatMap(_.left.toOption))
+
+  private def direction(record: Record): Checked[Direction] =
+    val id = filled(record, DirectionColumn)
+    val name = filled(record, NameColumn)
+    val people = coefficient(record, PeopleColumn)
+    val organisers = coefficient(record, OrganisersColumn)
+    val partnerships = coefficient(record, PartnershipsColumn)
+    val to = roundedTo(record)
+    (id, name, people, organisers, partnerships, to) match
+      case (Right(of), Right(shown), Right(p), Right(o), Right(s), Right(rounded)) =>
+        Right(Direction(of, shown, p, o, s, rounded))
+      case _ =>
+        val read = Vector(id, name, people, organisers, partnerships, to)
+        Left(read.flatMap(_.left.toOption))
+
+  /** A number from 0 to 1, written with a point; [[Whole]] for an empty cell. */
+  private def coefficient(record: Record, column: String): Either[ReadError, BigDecimal] =
+    cell(record, column) match
+      case ""                         => Right(Whole)
+      case text if text.contains(',') =>
+        Left(problem(record, column, s"$column has a comma: use a point, as in 0.75"))
+      case text =>
+        Some(text)
+          .filter(Decimal.matches)
+          .map(BigDecimal.exact)
+          .filter(_ <= Whole)
+          .toRight(problem(record, column, s"$column is a number from 0 to 1, as in 0.75"))
+
+  private def roundedTo(record: Record): Either[ReadError, Int] =
+    cell(record, PartnershipsToColumn) match
+      case ""   => Right(RoundedTo)
+      case text =>
+        text.toIntOption
+          .filter(_ >= 1)
+          .toRight(
+            problem(
+              record,
+              PartnershipsToColumn,
+              s"$PartnershipsToColumn is a whole number, at least 1"
+            )
+          )
+
+  private def target(record: Record): Checked[Target] =
+    val metric = added(record)
+    val count = cell(record, TargetColumn).toLongOption
+      .filter(_ >= 0)
+      .toRight(problem(record, TargetColumn, s"$TargetColumn is a whole number, at least 0"))
+    val basis = cell(record, BasisColumn) match
+      case "" | MethodBasis => Right(Basis.Method)
+      case ExactBasis       => Right(Basis.Exact)
+      case _                =>
+        val words = s"$MethodBasis, $ExactBasis"
+        Left(problem(record, BasisColumn, s"$BasisColumn is $words or empty"))
+    (metric, count, basis) match
+      case (Right(of), Right(number), Right(on)) =>
+        val programme = Some(cell(record, ProgrammeColumn)).filter(_.nonEmpty)
+        Right(Target(of, programme, number, on))
+      case _ => Left(Vector(metric, count, basis).flatMap(_.left.toOption))
+
+  /** The target's metric, which must be one that a year adds up. */
+  private def added(record: Record): Either[ReadError, Metric] =
+    def refused(message: String) = problem(record, MetricColumn, message)
+    Metric
+      .of(cell(record, MetricColumn))
+      .left
+      .map(_ => refused("metric is not a metric's id, as in files or pages_created:wikipedia"))
+      .flatMap {
+        case Metric.Other(_) | Metric.Edits =>
+          Left(refused("a year does not add this metric up: it has no target"))
+        case of => Right(of)
+      }

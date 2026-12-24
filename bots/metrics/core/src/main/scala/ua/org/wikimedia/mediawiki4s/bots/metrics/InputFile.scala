@@ -64,3 +64,9 @@ private[metrics] object InputFile:
 
   def problem(record: Record, column: String, message: String): ReadError =
     ReadError(record.file, Some(record.line), Some(column), message)
+
+  /** A cell that must not be empty. */
+  def filled(record: Record, column: String): Either[ReadError, String] =
+    Some(cell(record, column))
+      .filter(_.nonEmpty)
+      .toRight(problem(record, column, s"no $column"))

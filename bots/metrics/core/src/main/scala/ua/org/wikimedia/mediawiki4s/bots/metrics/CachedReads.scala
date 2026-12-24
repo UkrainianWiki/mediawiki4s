@@ -65,12 +65,20 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     def editedIn(name: String, period: Period): Boolean =
       of("editedIn", between(period) :+ name*)(_.editedIn(name, period))
 
+    def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit] =
+      of("tagged", between(period) ++ Seq(tag.text, account)*)(_.tagged(account, tag, period))
+
   def registeredGlobally(name: String): Option[Instant] =
     cached(None, "registeredGlobally", Seq(name))(under.registeredGlobally(name))
 
   def editedAnywhereBefore(name: String, at: Instant): Option[Boolean] =
     cached(None, "editedAnywhereBefore", Seq(name, at.toString))(
       under.editedAnywhereBefore(name, at)
+    )
+
+  def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead =
+    cached(Some(wiki), "hashtagTool", between(period) :+ tag.text)(
+      under.hashtagTool(wiki, tag, period)
     )
 
   /** The kept answer of this read while it may be used, else the answer of `ask`, then kept. */
@@ -122,7 +130,7 @@ object CachedReads:
   /** The number of the stored form. A change of the form, or of what an answer means, takes a new
     * one, so that no file of an earlier form is read.
     */
-  private val Format = 5
+  private val Format = 7
 
   private val Digest = "SHA-256"
   private val Extension = ".json.gz"

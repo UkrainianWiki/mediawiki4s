@@ -16,14 +16,14 @@ import ua.org.wikimedia.mediawiki4s.title.{Category, FileTitle, Namespace, PageT
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 
-/** The Wikimedia wikis, read through the library's bindings. A wiki's id is `{language}.{project}`
-  * or a project's own (`Site.wikimediaWiki`).
+/** The Wikimedia wikis, read through the library's bindings, and the hashtag tool. A wiki's id is
+  * `{language}.{project}` or a project's own (`Site.wikimediaWiki`).
   *
   * Each wiki is opened with `open` on its first read, once, also when several threads ask at the
   * same time; a wiki that fails to open is tried again by the next read. [[close]] closes those
   * that were opened, once no read is running.
   */
-final class LiveReads(open: Site => ReadingSite) extends Wikis, AutoCloseable:
+final class LiveReads(open: Site => ReadingSite, tool: HashtagTool) extends Wikis, AutoCloseable:
   import LiveReads.*
 
   private val wikis = ConcurrentHashMap[Uri, OnFirstRead]()
@@ -61,6 +61,9 @@ final class LiveReads(open: Site => ReadingSite) extends Wikis, AutoCloseable:
           UserContribsParams().user(UserName(name)).start(lastSecondBefore(at))
         )
       }
+
+  def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead =
+    tool.read(wiki, tag, period)
 
   def close(): Unit =
     Iterator.continually(Option(opened.poll())).takeWhile(_.nonEmpty).flatten.foreach(_.close())
@@ -101,6 +104,8 @@ private object LiveReads:
   private val CreationFields = LogEvents.ids ++ LogEvents.timestamp ++ LogEvents.user ++
     LogEvents.userhidden
   private val VersionFields = ImageInfo.timestamp ++ ImageInfo.user ++ ImageInfo.userhidden
+  private val SummaryFields =
+    UserContribs.title ++ UserContribs.timestamp ++ UserContribs.comment ++ UserContribs.tags
   private val AccountFields = Users.identity ++ Users.registration ++ Users.groups
 
   /** Who made a page, and when. */
@@ -116,6 +121,14 @@ private object LiveReads:
   /** The API takes a bound as part of the span it asks for, and a wiki's times are whole seconds.
     */
   private def lastSecondBefore(at: Instant): Instant = at.minusNanos(1).truncatedTo(SECONDS)
+
+  /** The contributions of `name` in `period`, oldest first. */
+  private def contributions(name: String, period: Period): UserContribsParams =
+    UserContribsParams()
+      .user(UserName(name))
+      .start(period.from)
+      .end(lastSecondBefore(period.until))
+      .dir(UserContribsParams.Dir.Newer)
 
   /** Whether the contributions `params` ask for have at least one edit. */
   private def hasEdit(wiki: Wiki[Identity], params: UserContribsParams): Boolean =
@@ -324,11 +337,15 @@ private object LiveReads:
       answered.toMap
 
     def editedIn(name: String, period: Period): Boolean =
-      hasEdit(
-        wiki,
-        UserContribsParams()
-          .user(UserName(name))
-          .start(period.from)
-          .end(lastSecondBefore(period.until))
-          .dir(UserContribsParams.Dir.Newer)
+      hasEdit(wiki, contributions(name, period))
+
+    def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit] =
+      for
+        edit <- wiki.pager(UserContribs(SummaryFields, contributions(account, period))).all
+        if !edit.commenthidden && edit.comment.exists(tag.isIn)
+      yield TaggedEdit(
+        PageRef(edit.ns, edit.title),
+        edit.timestamp,
+        edit.tags.contains(RevertedTag),
+        edit.tags.exists(RestoringTags)
       )

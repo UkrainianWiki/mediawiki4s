@@ -12,8 +12,10 @@ final case class Comparison(
 )
 
 /** An activity's counts: each account and each page once. `typed` holds what the register types,
-  * added up for each metric, and is in none of the sets. `decisionsApplied` is how many decisions
-  * changed what their rule gives, and `decisionsIdle` how many changed nothing.
+  * added up for each metric, and is in none of the sets. `taggedEdits` are the edits with a hashtag
+  * by people, reverted ones too. `decisionsApplied` is how many decisions moved a figure of the
+  * activity, alone or together with another, those of a [[Comparison]] among them, and
+  * `decisionsIdle` how many moved none.
   */
 final case class ActivityCount(
     activity: Activity,
@@ -23,6 +25,7 @@ final case class ActivityCount(
     created: Set[PageKey],
     improved: Set[PageKey],
     files: Set[FileKey],
+    taggedEdits: Int,
     typed: Map[Metric, Long],
     comparisons: Vector[Comparison],
     differences: Vector[Difference],
@@ -31,20 +34,115 @@ final case class ActivityCount(
     notes: Vector[Note]
 ):
 
-  /** What was counted and what was typed, together. */
-  def value(metric: Metric): Long = metric match
-    case Metric.Participants     => value(Metric.Editors) + value(Metric.NonEditors)
-    case Metric.ReturningEditors => value(Metric.Editors) - value(Metric.NewEditors)
-    case _                       => counted(metric) + typed.getOrElse(metric, 0L)
+  /** What was counted and what was typed, together; `None` where it is not known: for a metric that
+    * nothing of the activity could give, and for the new and the returning editors when
+    * [[newUnknown]] of the editors may be either.
+    */
+  def value(metric: Metric): Option[Long] = metric match
+    case Metric.NewEditors | Metric.ReturningEditors if newUnknown > 0 => None
+    case _ if !has(metric)                                             => None
+    case Metric.Files                                     => Some(files.size + typedOf(metric))
+    case Metric.PagesCreated(_) | Metric.PagesImproved(_) =>
+      Some(found(metric).size + typedOf(metric))
+    case Metric.Edits => Some(taggedEdits.toLong)
+    case _            => people.of(metric).orElse(typed.get(metric))
 
-  private def counted(metric: Metric): Int = metric match
-    case Metric.Editors                => editors.size
-    case Metric.NewEditors             => newEditors.size
-    case Metric.NonEditors             => (signedUp -- editors).size
-    case Metric.Files                  => files.size
-    case Metric.PagesCreated(project)  => created.count(_.project == project)
-    case Metric.PagesImproved(project) => improved.count(_.project == project)
-    case _                             => 0
+  /** How many editors were typed without how many of them are new. */
+  def newUnknown: Long = if typed.contains(Metric.NewEditors) then 0 else typedOf(Metric.Editors)
+
+  /** The accounts and the typed people added, the [[newUnknown]] among the returning. */
+  def people: People = typedPeople + People.of(
+    editors.size.toLong,
+    newEditors.size.toLong,
+    (signedUp -- editors).size.toLong
+  )
+
+  def typedPeople: People =
+    People.of(typedOf(Metric.Editors), typedOf(Metric.NewEditors), typedOf(Metric.NonEditors))
+
+  private def typedOf(metric: Metric): Long = typed.getOrElse(metric, 0L)
+
+  /** The accounts, pages or files counted for `metric`; none for one that is a sum or only typed.
+    */
+  private[metrics] def found(metric: Metric): Set[ActivityCount.Found] = metric match
+    case Metric.Editors                => editors.toSet
+    case Metric.NewEditors             => newEditors.toSet
+    case Metric.NonEditors             => (signedUp -- editors).toSet
+    case Metric.Files                  => files.toSet
+    case Metric.PagesCreated(project)  => created.filter(_.project == project).toSet
+    case Metric.PagesImproved(project) => improved.filter(_.project == project).toSet
+    case _                             => Set.empty
+
+  /** Whether the wikis were read for `metric`, so that nothing found is a 0. */
+  private[metrics] def counted(metric: Metric): Boolean = metric match
+    case Metric.Participants     => counted(Metric.Editors) || counted(Metric.NonEditors)
+    case Metric.ReturningEditors => counted(Metric.Editors)
+    case Metric.NewEditors       => counted(Metric.Editors)
+    case _                       => lookedFor(metric) || found(metric).nonEmpty
+
+  /** Whether `metric` was counted or typed: the figure of one that was not is not known. */
+  private[metrics] def has(metric: Metric): Boolean = metric match
+    case Metric.Participants     => has(Metric.Editors) || has(Metric.NonEditors)
+    case Metric.ReturningEditors => has(Metric.Editors)
+    case _                       => typed.contains(metric) || counted(metric)
+
+  /** What the activity's rows look for on a wiki, so that finding nothing is a count of 0: on
+    * Commons files, which only a category gives, on another wiki articles, and with either their
+    * editors; for a hashtag its edits, their editors and, but on Commons, the articles.
+    */
+  def lookedFor: Set[Metric] = ActivityCount.lookedFor(activity)
+
+  /** What the activity's rows type or look for, and the pages that were found. */
+  private[metrics] def metrics: Set[Metric] =
+    typed.keySet ++ lookedFor ++
+      created.map(page => Metric.PagesCreated(page.project)) ++
+      improved.map(page => Metric.PagesImproved(page.project))
+
+private object ActivityCount:
+
+  /** What an activity counts, each once. */
+  type Found = String | PageKey | FileKey
+
+  private def lookedFor(activity: Activity): Set[Metric] =
+    def articles(wiki: String, listed: Listed): Vector[Metric] =
+      val project = PageKey.projectOf(wiki)
+      val pages = listed match
+        case Listed.Created  => Vector(Metric.PagesCreated(project))
+        case Listed.Improved => Vector(Metric.PagesImproved(project))
+        case Listed.Auto     => Vector(Metric.PagesCreated(project), Metric.PagesImproved(project))
+      Metric.Editors +: pages
+    activity.sources
+      .flatMap(source =>
+        source.reading match
+          case Reading.Category(_, _) if PageKey.isCommons(source.wiki) =>
+            Vector(Metric.Editors, Metric.Files)
+          case Reading.Template(_, _) if PageKey.isCommons(source.wiki) => Vector.empty
+          case Reading.Category(_, listed)                          => articles(source.wiki, listed)
+          case Reading.Template(_, listed)                          => articles(source.wiki, listed)
+          case Reading.Hashtag(_) if PageKey.isCommons(source.wiki) =>
+            Vector(Metric.Editors, Metric.Edits)
+          case Reading.Hashtag(_) => Metric.Edits +: articles(source.wiki, Listed.Auto)
+          case Reading.PeopleCategory(_) | Reading.PeoplePage(_) | Reading.Accounts(_, _) =>
+            Vector(Metric.NonEditors)
+          case Reading.Typed(_, _) | Reading.Wlx(_, _) => Vector.empty
+      )
+      .toSet
+
+  /** Whether the activity's rows are to give `metric`, counted or typed: where they are and it has
+    * no figure, the figure is not known, and elsewhere it does not apply. The files and editors of
+    * a `wlx` row are among them, though such a row is not counted yet.
+    */
+  private[metrics] def isAsked(activity: Activity, metric: Metric): Boolean =
+    val rows = lookedFor(activity) ++ activity.sources.map(_.reading).flatMap {
+      case Reading.Typed(typed, _) => Vector(typed)
+      case Reading.Wlx(_, _)       => Vector(Metric.Editors, Metric.Files)
+      case _                       => Vector.empty
+    }
+    metric match
+      case Metric.Participants     => rows(Metric.Editors) || rows(Metric.NonEditors)
+      case Metric.NewEditors       => rows(metric) || rows(Metric.Editors)
+      case Metric.ReturningEditors => rows(Metric.Editors)
+      case _                       => rows(metric)
 
 /** Counts an activity from its facts, its rules and what people decided; it reads nothing. */
 object Rules:
@@ -83,7 +181,9 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
   private val photographers = settled(RuleName.PhotoPerson, foundPhotographers)
   private val foundImprovers = credited(credits.improvers(rules.improved.value))
   private val improvers = settled(RuleName.Improved, foundImprovers)
-  private val editors = photographers ++ creators ++ improvers
+  private val taggers = credited(collected.byHashtag.credits)
+  private val byWorks = creators ++ taggers
+  private val editors = photographers ++ improvers ++ byWorks
   private val foundNew = newcomers.among(editors, rules.newEditor.value)
   private val newEditors = settled(RuleName.New, foundNew).intersect(editors)
 
@@ -125,7 +225,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
 
   private def comparisons: Vector[(Comparison, Vector[Difference])] =
     compared(RuleName.PhotoPerson, rules.photoPerson, _.text)(
-      value => credited(credits.photographers(value)) ++ creators ++ improvers,
+      value => credited(credits.photographers(value)) ++ improvers ++ byWorks,
       works(credits.photographers)(_, _)
     ) ++ compared(RuleName.New, rules.newEditor, _.text)(
       newcomers.among(editors, _),
@@ -133,7 +233,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
         name => Vector(value, compare).map(newcomers.reason(name, _)).distinct.mkString(Separator)
     ) ++
       compared(RuleName.Improved, rules.improved, _.text)(
-        value => credited(credits.improvers(value)) ++ creators ++ photographers,
+        value => credited(credits.improvers(value)) ++ photographers ++ byWorks,
         works(credits.improvers)(_, _)
       )
 
@@ -143,21 +243,46 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
     val unknown =
       if newcomers.askedWikis.isEmpty then 0
       else (editors ++ signedUp).count(name => !newcomers.isKnown(name))
-    val onlySignedUp =
-      if collected.articles.isEmpty && collected.photos.isEmpty then 0
-      else (signedUp -- editors).size
+    val hasWorks = collected.articles.nonEmpty || collected.photos.nonEmpty ||
+      collected.byHashtag.edits.nonEmpty
+    val onlySignedUp = if hasWorks then (signedUp -- editors).size else 0
     collected.notes ++ Vector(
       Note.told(undated)(Note.NewnessUnknown(_)),
       Note.told(unknown)(Note.UnknownAccounts(_)),
       Note.told(onlySignedUp)(Note.SignedUpOnly(_))
     ).flatten
 
+  /** How many of the decisions that turned `found` into `settled` moved a figure: the editors, for
+    * which an account needs only one reason, or the people of the other rule's comparison. `beside`
+    * are the editors by anything else, and `compared` those by each value of that other rule.
+    */
+  private def moving(found: Set[String], settled: Set[String], beside: Set[String])(
+      compared: => Vector[Set[String]]
+  ): Int =
+    val before = foundPhotographers ++ foundImprovers ++ byWorks
+    differing(found, settled).count(name =>
+      before(name) != editors(name) || !beside(name) ||
+        compared.exists(by => !by(name) && !byWorks(name))
+    )
+
+  /** The people by each value of a rule that has another to compare. */
+  private def sides[A](setting: Setting[A])(by: A => Vector[Credit]): Vector[Set[String]] =
+    if setting.compare.isEmpty then Vector.empty
+    else setting.all.map(value => credited(by(value)))
+
+  private def decisionsApplied: Int =
+    lazy val byImproved = sides(rules.improved)(credits.improvers)
+    lazy val byPhoto = sides(rules.photoPerson)(credits.photographers)
+    moving(foundPhotographers, photographers, improvers ++ byWorks)(byImproved) +
+      moving(foundImprovers, improvers, photographers ++ byWorks)(byPhoto) +
+      differing(foundNew, newEditors).size
+
   def result: ActivityCount =
-    val (created, improved) = collected.articles.partition(_.created)
+    val (created, improved) =
+      (collected.articles ++ collected.byHashtag.articles).partition(_.created)
     val createdPages = created.map(key).toSet
     val beside = comparisons
-    val applied = changed(foundPhotographers, photographers) + changed(foundImprovers, improvers) +
-      changed(foundNew, newEditors)
+    val applied = decisionsApplied
     ActivityCount(
       activity,
       editors,
@@ -166,6 +291,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
       createdPages,
       improved.map(key).toSet -- createdPages,
       collected.photos.map(photo => FileKey(photo.wiki, photo.facts.title.value)).toSet,
+      collected.byHashtag.edits.count(of => !evidence.notPeople(of.account)),
       typed(activity),
       beside.map((comparison, _) => comparison),
       beside.flatMap((_, differences) => differences),
@@ -187,9 +313,9 @@ private object Counting:
 
   private def key(article: Article): PageKey = PageKey(article.wiki, article.facts.id)
 
-  /** How many accounts are in one of the sets alone: each is one decision. */
-  private def changed(before: Set[String], after: Set[String]): Int =
-    (before -- after).size + (after -- before).size
+  /** The accounts that are in one of the sets alone: each is one decision. */
+  private def differing(before: Set[String], after: Set[String]): Set[String] =
+    (before -- after) ++ (after -- before)
 
   private def typed(activity: Activity): Map[Metric, Long] =
     activity.sources

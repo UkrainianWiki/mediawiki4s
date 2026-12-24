@@ -1,0 +1,11 @@
+# follow
+# reason: a category that names its one-word parent in another grammatical case is about it, as "Збройні сили Швеції" in "Швеція"
+?child mediawiki:isInCategory ?parent .
+?parent rdfs:label ?p .
+?child rdfs:label ?c .
+FILTER(STRLEN(?p) > 4)
+FILTER(!CONTAINS(?p, " "))
+FILTER(CONTAINS(
+  CONCAT(" ", LCASE(?c)),
+  CONCAT(" ", SUBSTR(LCASE(?p), 1, STRLEN(?p) - 2))
+))

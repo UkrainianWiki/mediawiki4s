@@ -1,0 +1,6 @@
+# follow
+# reason: a category whose name has the whole name of its parent in it is about the same subject, as "Барокові сади Італії" in "Барокові сади"
+?child mediawiki:isInCategory ?parent .
+?parent rdfs:label ?p .
+?child rdfs:label ?c .
+FILTER(CONTAINS(LCASE(?c), LCASE(?p)))

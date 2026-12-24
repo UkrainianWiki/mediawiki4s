@@ -1,0 +1,15 @@
+{
+	"@metadata": {
+		"authors": []
+	},
+	"popular-column-rank": "A column header of the list: the place of an article.",
+	"popular-column-article": "A column header of the list.",
+	"popular-column-readers": "A column header of the list: how many times people read an article, without bots.",
+	"popular-column-all": "A column header of the list, beside {{msg-mw|popular-column-readers}}.",
+	"popular-card-title": "The title of a picture that shows the list, for a project without a text of its own, such as {{msg-mw|popular-card-title-wikipedia}}. $1 is the wiki, such as uk.wikisource.",
+	"popular-card-title-wikipedia": "The title of a picture that shows the list, for the Wikipedia in your language. You may name that Wikipedia in words in place of $1, which is the wiki as an address has it, such as uk.wikipedia.",
+	"popular-card-footer": "The small text at the bottom of a picture that shows the list. $1 and $2 are the first and the last day counted, written out in your language, such as January 1, 2026. When this text is translated, the dates and the numbers of the picture are in your language too.",
+	"popular-publish-summary": "The edit summary of the page with the list. $1 and $2 are the first and the last day counted, such as 2026-01-01.",
+	"popular-card-description": "The description of a picture on Wikimedia Commons. $1 is the wiki, such as uk.wikipedia, $2 and $3 are the first and the last day counted, such as 2026-01-01.",
+	"popular-card-file-prefix": "How the name of a picture on Wikimedia Commons begins: a capital letter first, and none of # < > [ ] { } / : and the like. $1 is the wiki, such as uk.wikipedia."
+}
