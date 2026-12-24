@@ -16,9 +16,9 @@ import sttp.client4.*
 import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{sha1, temporary}
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{SiteInfo, sha1, temporary}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.{CategoryTable, PageTable}
-import ua.org.wikimedia.mediawiki4s.title.CategoryName
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, PageTitle, TitleText}
 
 class DumpFolderSpec extends AnyFlatSpec with Matchers:
 
@@ -39,6 +39,14 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
     val file = s"""{"xxwiki-20261201-$table.sql.gz": {"size": ${bytes.length},
                   | "sha1": "${sha1(bytes)}"}}""".stripMargin
     s""""${table}table": {"status": "done", "files": $file}"""
+
+  private val SiteInfoName = "xxwiki-20261201-siteinfo-namespaces.json.gz"
+  private val Portal = Namespace(100)
+  private val Example = TitleText("Приклад")
+
+  private def siteInfoEntry(bytes: Array[Byte]): String =
+    s""""namespaces": {"status": "done", "files": {"$SiteInfoName":
+       | {"size": ${bytes.length}, "sha1": "${sha1(bytes)}"}}}""".stripMargin
 
   private def status(entries: String*): Array[Byte] =
     entries.mkString("""{"version": "0.8", "jobs": {""", ",", "}}").getBytes(UTF_8)
@@ -70,6 +78,44 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
     val titles = Vector.newBuilder[CategoryName]
     run.foreach(CategoryTable)(CategoryTable.title)(row => titles += row.title)
     titles.result() shouldBe Vector(CategoryName("Beta"))
+  }
+
+  "A folder's run" should "read its tables without the site info, and tell the file missing when asked" in
+    temporary { folder =>
+      put(folder, "xxwiki-20261201-page.sql.gz", PageFile)
+      val run = DumpFolder(folder).run(Wiki, December)
+      ids(run) shouldBe Vector(101L, 102L)
+      val missing = the[DumpError.NoFile] thrownBy run.titleCodec
+      missing shouldBe DumpError.NoFile(SiteInfoName)
+    }
+
+  it should "give the codec of the site info, named plainly or by its SHA-1" in temporary {
+    folder =>
+      put(folder, "xxwiki-20261201-page.sql.gz", PageFile)
+      put(folder, SiteInfoName, SiteInfo)
+      DumpFolder(folder).run(Wiki, December).titleCodec.title(Portal, Example) shouldBe
+        Some(PageTitle("Портал:Приклад"))
+      Files.delete(folder.resolve(SiteInfoName))
+      put(folder, s"xxwiki-20261201-siteinfo-namespaces.${sha1(SiteInfo)}.json.gz", SiteInfo)
+      DumpFolder(folder).run(Wiki, December).titleCodec.title(Portal, Example) shouldBe
+        Some(PageTitle("Портал:Приклад"))
+  }
+
+  it should "check the site info against the status, which must list it" in temporary { folder =>
+    put(folder, "xxwiki-20261201-page.sql.gz", PageFile)
+    put(folder, SiteInfoName, SiteInfo)
+    describe(folder, entry("page", PageFile), siteInfoEntry(SiteInfo))
+    DumpFolder(folder).run(Wiki, December).titleCodec.title(Portal, Example) shouldBe
+      Some(PageTitle("Портал:Приклад"))
+
+    val other = SiteInfo.updated(SiteInfo.length - 1, (SiteInfo.last ^ 1).toByte)
+    describe(folder, entry("page", PageFile), siteInfoEntry(other))
+    (the[DumpError.Mismatch] thrownBy DumpFolder(folder).run(Wiki, December).titleCodec) shouldBe
+      DumpError.Mismatch(SiteInfoName)
+
+    describe(folder, entry("page", PageFile))
+    (the[DumpError.NoFile] thrownBy DumpFolder(folder).run(Wiki, December).titleCodec) shouldBe
+      DumpError.NoFile(SiteInfoName)
   }
 
   it should "find both ways of naming a table" in temporary { folder =>

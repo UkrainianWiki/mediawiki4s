@@ -10,14 +10,17 @@ import java.util.regex.Pattern
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
+import scala.util.matching.Regex
 
 import sttp.model.Uri
 
 /** The runs whose files are in `folder`, that of a [[DumpStore]] or one filled by hand, opened
   * without the site: nothing is asked of the network and nothing is written. A folder holds any
   * number of wikis and runs. A table of a run is a file `{db}-{date}-{table}.sql.gz` or
-  * `{db}-{date}-{table}.{sha1}.sql.gz`, and the run's status, when it is there,
-  * `{db}-{date}-dumpstatus.json`.
+  * `{db}-{date}-{table}.{sha1}.sql.gz`, its site info ([[DumpRun.titleCodec]])
+  * `{db}-{date}-siteinfo-namespaces.json.gz` or `{db}-{date}-siteinfo-namespaces.{sha1}.json.gz`,
+  * found, chosen and checked by the same rules as a table's file (with a status, only when the
+  * status lists it), and the run's status, when it is there, `{db}-{date}-dumpstatus.json`.
   *
   * With the status, a run has only the tables it lists as finished, and each file is checked
   * against it before its first row: the size at every read, the SHA-1 at the first read of the
@@ -46,24 +49,32 @@ final class DumpFolder(folder: Path):
     val prefix = DatabaseDumps.filePrefix(wiki, date)
     val found = tableFiles(wiki).filter(_.date == date)
     if found.isEmpty then throw DumpError.NoFile(s"$prefix*.sql.gz")
+    val siteInfo = siteInfoFiles(wiki).filter(_.date == date)
     DumpRun(
       wiki,
       date,
-      FolderFiles(DatabaseDumps.runName(wiki, date), prefix, status(prefix), found)
+      FolderFiles(DatabaseDumps.runName(wiki, date), prefix, status(prefix), found, siteInfo)
     )
 
-  private def status(prefix: String): Option[Map[String, TableDump]] =
+  private def status(prefix: String): Option[RunStatus] =
     val name = DatabaseDumps.statusName(prefix)
     val file = folder.resolve(name)
     Option.when(Files.isRegularFile(file)) {
-      RunStatus
-        .read(Files.readAllBytes(file), name, prefix, part => Uri.relative(Seq(part)))
-        .finished
+      RunStatus.read(Files.readAllBytes(file), name, prefix, part => Uri.relative(Seq(part)))
     }
 
   private def tableFiles(wiki: String): Vector[FolderTable] =
     val database = Pattern.quote(DatabaseDumps.database(wiki))
-    val name = raw"$database-(\d{8})-([^.]+)(?:\.([0-9a-fA-F]{40}))?\.sql\.gz".r
+    files(raw"$database-(\d{8})-([^.]+)(?:\.([0-9a-fA-F]{40}))?\.sql\.gz".r)
+
+  private def siteInfoFiles(wiki: String): Vector[FolderTable] =
+    val database = Pattern.quote(DatabaseDumps.database(wiki))
+    val stem = Pattern.quote(SiteInfoFile.Name)
+    val suffix = Pattern.quote(SiteInfoFile.Suffix)
+    files(raw"$database-(\d{8})-($stem)(?:\.([0-9a-fA-F]{40}))?$suffix".r)
+
+  /** The files of the folder whose names `name` matches: a date, a table and maybe a SHA-1. */
+  private def files(name: Regex): Vector[FolderTable] =
     if !Files.isDirectory(folder) then Vector.empty
     else
       Using.resource(Files.list(folder))(_.iterator.asScala.toVector).flatMap { path =>
@@ -82,13 +93,18 @@ private[dumps] final case class FolderTable(
 ):
   def name: String = path.getFileName.toString
 
-/** The files of one run in a folder: `found`, and what its `status` lists as finished. */
+/** The files of one run in a folder: `found` and `siteInfoFound`, and what its `status` lists as
+  * finished.
+  */
 private[dumps] final class FolderFiles(
     run: String,
     prefix: String,
-    status: Option[Map[String, TableDump]],
-    found: Vector[FolderTable]
+    runStatus: Option[RunStatus],
+    found: Vector[FolderTable],
+    siteInfoFound: Vector[FolderTable]
 ) extends RunFiles:
+
+  private val status: Option[Map[String, TableDump]] = runStatus.map(_.finished)
 
   private val chosen: Map[String, FolderTable] =
     val byTable = found.groupBy(_.table)
@@ -114,14 +130,30 @@ private[dumps] final class FolderFiles(
 
   def open[A](table: String, source: String)(use: InputStream => A): A =
     val file = fileOf(table)
-    Using.resource(opened(file, table))(TableReader.unpacked(_, source)(use))
+    Using.resource(opened(file, finished.get(table)))(TableReader.unpacked(_, source)(use))
 
-  /** `file`, checked against the status. One removed since the run was opened is
-    * [[DumpError.NoFile]].
+  /** The site info's file: with a status the one it lists, chosen as a table's file is. */
+  private val chosenSiteInfo: Option[FolderTable] =
+    Option.when(siteInfoFound.nonEmpty)(runStatus).flatMap {
+      case None         => Some(changedLast(siteInfoFound))
+      case Some(listed) => listed.siteInfo.map(announced(siteInfoFound, _))
+    }
+
+  private def siteInfoName: String = RunStatus.siteInfoName(prefix)
+
+  def siteInfoPlace: String = chosenSiteInfo.fold(siteInfoName)(_.name)
+
+  def siteInfo[A](source: String)(use: InputStream => A): A =
+    val file = chosenSiteInfo.getOrElse(throw DumpError.NoFile(siteInfoName))
+    val dump = runStatus.flatMap(_.siteInfo)
+    Using.resource(opened(file, dump))(TableReader.unpacked(_, source)(use))
+
+  /** `file`, checked against `dump`, its entry in the status. One removed since the run was opened
+    * is [[DumpError.NoFile]].
     */
-  private def opened(file: FolderTable, table: String): InputStream =
+  private def opened(file: FolderTable, dump: Option[TableDump]): InputStream =
     try
-      finished.get(table).foreach(check(file, _))
+      dump.foreach(check(file, _))
       Files.newInputStream(file.path)
     catch case _: NoSuchFileException => throw DumpError.NoFile(file.name)
 

@@ -1,7 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
+import java.io.ByteArrayOutputStream
 import java.nio.file.{Files, Path}
 import java.security.MessageDigest
+import java.util.zip.GZIPOutputStream
 import java.util.{Comparator, HexFormat}
 
 import scala.util.Using
@@ -12,6 +14,15 @@ object DumpTesting:
   /** The SHA-1 of `bytes`, as a run's status writes it. */
   def sha1(bytes: Array[Byte]): String =
     HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(bytes))
+
+  /** The made-up `siteinfo-namespaces` file of the namespaces job, packed as the site has it. */
+  lazy val SiteInfo: Array[Byte] =
+    val text = Using.resource(getClass.getResourceAsStream("/siteinfo/siteinfo-namespaces.json")) {
+      in => in.readAllBytes()
+    }
+    val bytes = ByteArrayOutputStream()
+    Using.resource(GZIPOutputStream(bytes))(_.write(text))
+    bytes.toByteArray
 
   /** Runs `test` in a new folder, removed with all it holds afterwards. */
   def temporary(test: Path => Unit): Unit =

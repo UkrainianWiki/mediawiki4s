@@ -87,7 +87,8 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     def run(file: Array[Byte], store: Option[DumpStore]): DumpRun =
       val hash = sha1(file)
       val dump = TableDump("page", Address, file.length.toLong, hash)
-      DumpRun("xx.wikipedia", LocalDate.of(2026, 12, 1), http, store, Map("page" -> dump))
+      val status = RunStatus(Map("pagetable" -> Map("page" -> dump)), None)
+      DumpRun("xx.wikipedia", LocalDate.of(2026, 12, 1), http, store, status)
 
     def run: DumpRun = run(Array.emptyByteArray, None)
 
@@ -413,7 +414,13 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse a run without the table before any request" in {
     val site = serving(gzip(Small))
-    val run = DumpRun("xx.wikipedia", LocalDate.of(2026, 12, 1), site.http, None, Map.empty)
+    val run = DumpRun(
+      "xx.wikipedia",
+      LocalDate.of(2026, 12, 1),
+      site.http,
+      None,
+      RunStatus(Map.empty, None)
+    )
     a[DumpError.NoTable] should be thrownBy run.foreach(PageTable)(PageTable.id)(_ => ())
     site.requests shouldBe empty
   }
