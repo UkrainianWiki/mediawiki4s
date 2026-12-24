@@ -541,7 +541,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   it should "take the people of a category, a page and a file as editors when told" in {
     val wikis = FakeReads(
-      categories = category("People", PageRef(Namespace.User, "User:ExampleUser")),
+      categories = category("People", PageRef(Namespace.User, PageTitle("User:ExampleUser"))),
       links = Map((Wikipedia, SignUp) -> Vector("ExampleUser", "OtherUser")),
       users = Map(
         account(Wikipedia, "ExampleUser"),
