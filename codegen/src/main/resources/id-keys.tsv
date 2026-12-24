@@ -22,3 +22,4 @@ query+globaluserinfo	merged[].id	UserId
 query+info	talkid	PageId
 query+logevents	logpage	PageId
 query+recentchanges	old_revid	RevisionId
+query+recentchanges	rcid	RecentChangeId
