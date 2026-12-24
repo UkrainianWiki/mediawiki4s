@@ -23,6 +23,10 @@ concurrency:
   # a newer push to a pull request replaces its run; every push to main is verified
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# sbt's own default heap (1 GB) is too small to compile the whole build.
+env:
+  SBT_OPTS: -Xmx4g
+
 jobs:
   build:
     name: build
