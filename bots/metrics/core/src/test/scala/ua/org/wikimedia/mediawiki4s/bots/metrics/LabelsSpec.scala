@@ -73,6 +73,23 @@ class LabelsSpec extends AnyFlatSpec with MessagesBehaviours:
       "«неповні дані»: у сумі бракує 21 заходу, які не вдалося підрахувати: «A»."
   }
 
+  "The people of a part" should "agree with their number" in {
+    def begins(labels: Messages, n: Int) =
+      labels(Label.PeopleNotAdded, "E", n, "«M»", "«W»").split("[.] ").toVector
+    begins(Labels.English, 1).head shouldBe
+      "E: 1 person was counted for the parts of «M» («W»), but not for «M» itself"
+    begins(Labels.English, 2).head shouldBe
+      "E: 2 people were counted for the parts of «M» («W»), but not for «M» itself"
+    Vector(1, 3, 5, 21).map(begins(ukrainian, _).head) shouldBe
+      Vector("1 людину", "3 людини", "5 людей", "21 людину").map(people =>
+        s"E: $people пораховано для частин заходу «M» («W»), але не для самого заходу"
+      )
+    begins(ukrainian, 1).last should startWith(
+      "Тому сума за заходами й методика організації її за цей захід не враховують"
+    )
+    begins(ukrainian, 21).last should include(" їх за цей захід не враховують")
+  }
+
   "The decisions" should "agree with their numbers, 0 among them" in {
     Labels.English(Label.DecisionsApplied, 1, 0) shouldBe
       "1 decision made by a person about a single account was applied in place of a rule. " +

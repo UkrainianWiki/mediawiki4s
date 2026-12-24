@@ -71,6 +71,9 @@ final class Engine(wikis: Wikis, tell: String => Unit, now: () => Instant):
       until.isAfter(started) || one.oldest.exists(until.isAfter)
     )
     val registered = inputs.register.activities.map(_.id).toSet
+    val uncounted = registered -- answered.map(_.count.activity.id)
+    def decisionsOn(is: String => Boolean): Int =
+      inputs.decisions.count(decision => decision.verdict.nonEmpty && is(decision.activity))
     val report = Counted(
       options.year,
       options.zone,
@@ -78,9 +81,8 @@ final class Engine(wikis: Wikis, tell: String => Unit, now: () => Instant):
       ordered.flatMap(_.left.toOption),
       later,
       notFinal.map(one => one.count.activity.id -> one.oldest).toMap,
-      inputs.decisions.count(decision =>
-        decision.verdict.nonEmpty && !registered(decision.activity)
-      ),
+      decisionsOn(!registered(_)),
+      decisionsOn(uncounted),
       inputs.rules.used,
       started,
       answered.flatMap(_.oldest).minOption

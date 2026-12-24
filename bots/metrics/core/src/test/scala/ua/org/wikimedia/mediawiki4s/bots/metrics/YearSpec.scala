@@ -326,6 +326,14 @@ class YearSpec extends AnyFlatSpec with Matchers:
     counted.content shouldBe Map(Articles -> 2L)
     counted.newUnknown shouldBe 0
     counted.partsAdded shouldBe empty
+    // Other, who is new, and Third are not the whole's; nor can its 1 editor and page hold the 5
+    // and the 50 typed, and it has nobody who signed up, no organisers and no partnerships.
+    counted.peopleNotAdded.map(of => of.metric -> of.n) shouldBe
+      Vector(Metric.Editors -> 1, Metric.NewEditors -> 1, Metric.NonEditors -> 1)
+    counted.partsNotAdded.map(of => of.metric -> of.n) should contain theSameElementsAs
+      Part.typed.toVector
+    counted.doubtful(None) should contain theSameElementsAs
+      OfPeople ++ Vector(Metric.Organisers, Metric.Partnerships, Articles)
   }
 
   it should "be added to the sums, and told, when the other was not counted" in {
@@ -357,7 +365,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
 
   it should "make what is typed for it doubtful in its own programme, which lacks it" in {
     val affiliate = Usual.copy(programmes = Vector(Contests, programme("courses")))
-    val whole = count(named("whole"), files = photos(3))
+    val whole = count(named("whole"), files = photos(5))
     def part(metric: Metric) =
       count(named("part", "courses", within = "whole"), typed = Map(metric -> 5))
     def doubtful(counted: YearCount, of: String) = counted.doubtful(Some(Set(of)))
@@ -495,12 +503,12 @@ class YearSpec extends AnyFlatSpec with Matchers:
       Metric.Other("volunteer_hours") -> 9
     )
     val part = count(named("part", within = "whole"), typed = typed)
-    val whole = count(named("whole"), files = photos(2))
+    val whole = count(named("whole"), files = photos(7))
     val counted = year(Usual, whole, part)
-    // The whole counts files, and a typed 0 adds nothing.
+    // The whole counts as many files, and a typed 0 adds nothing.
     counted.sum.organisers shouldBe None
     counted.partsNotAdded shouldBe Vector(
-      PartNumber(part.activity, whole.activity, Metric.Organisers)
+      PartNumber(part.activity, whole.activity, Metric.Organisers, 40)
     )
     year(
       Usual,
@@ -508,6 +516,32 @@ class YearSpec extends AnyFlatSpec with Matchers:
       part
     ).partsNotAdded shouldBe empty
     year(Usual, part).partsNotAdded shouldBe empty
+  }
+
+  it should "have a number it types told where the other has fewer, counted and typed" in {
+    def told(whole: ActivityCount, typed: (Metric, Long)) =
+      val part = count(named("part", within = "whole"), typed = Map(typed))
+      year(Usual, whole, part).partsNotAdded.map(of => of.metric -> of.n)
+    val whole = count(
+      named("whole"),
+      accounts(3),
+      signedUp = Set("ExampleSigner"),
+      created = Set(page(1)),
+      improved = Set(page(2)),
+      typed = Map(Metric.Editors -> 2)
+    )
+    // 3 and 2 editors, any of the 2 perhaps new; whoever only signed up for the part may be any of
+    // the 6, and a page improved in it may be one created in the whole.
+    for (metric, held) <- Vector(
+        Metric.Editors -> 5L,
+        Metric.NewEditors -> 2L,
+        Metric.NonEditors -> 6L,
+        Articles -> 1L,
+        Improved -> 2L
+      )
+    do
+      told(whole, metric -> held) shouldBe empty
+      told(whole, metric -> (held + 1)) shouldBe Vector(metric -> (held + 1))
   }
 
   it should "be in what the other types also as a part of a part, counted or not" in {
@@ -528,6 +562,61 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val counted = year(affiliate, typedWhole(Articles -> 1528), part)
     counted.programmes.map(_.content(Articles)) shouldBe Vector(1528L, 6L)
     counted.content(Articles) shouldBe 1528
+  }
+
+  "The people of a part whom its whole lacks" should "be told, as many as they are" in {
+    val month = count(named("month"), signedUp = Set("ExampleSigner"))
+    val week = count(named("week", within = "month"), accounts(3))
+    val counted = year(Usual, month, week)
+    counted.sum.of(Metric.Participants) shouldBe Some(1)
+    counted.method.of(Metric.Participants) shouldBe Some(0)
+    counted.exact.of(Metric.Participants) shouldBe Some(4)
+    counted.peopleNotAdded shouldBe
+      Vector(PartPeople(month.activity, Vector(week.activity), Metric.Editors, 3))
+    counted.doubtful(None) shouldBe
+      Set(Metric.Editors, Metric.Participants, Metric.ReturningEditors)
+    counted.incomplete shouldBe Incomplete.Nothing
+  }
+
+  it should "be told where the whole has only pages typed, and no people" in {
+    val counted = year(Usual, typedWhole(Articles -> 1528), National)
+    counted.sum.of(Metric.Editors) shouldBe None
+    counted.exact.of(Metric.Editors) shouldBe Some(2)
+    counted.peopleNotAdded.map(of => of.metric -> of.n) shouldBe
+      Vector(Metric.Editors -> 2, Metric.NewEditors -> 1, Metric.NonEditors -> 1)
+  }
+
+  it should "not be told of a metric that the whole types, nor when it has them all" in {
+    val people = Vector(Metric.Editors -> 330L, Metric.NewEditors -> 30L, Metric.NonEditors -> 20L)
+    year(Usual, typedWhole(people*), National).peopleNotAdded shouldBe empty
+    year(Usual, typedWhole(people.take(2)*), National).peopleNotAdded.map(_.metric) shouldBe
+      Vector(Metric.NonEditors)
+    val whole = count(named("whole"), Set(One, Other, Third), Set(Other))
+    // Third signed up for the part and edited in the whole.
+    year(Usual, whole, National).peopleNotAdded shouldBe empty
+    year(Usual, National).peopleNotAdded shouldBe empty
+  }
+
+  it should "be each one person over several parts, and no signer who edited in one" in {
+    val middle = count(named("middle", within = "whole"), Set(One, Other))
+    val inner = count(named("inner", within = "middle"), Set(Other), signedUp = Set(One, Third))
+    val none = count(named("none", within = "whole"), Set(One))
+    val whole = count(named("whole"), Set(One))
+    year(Usual, whole, middle, inner, none).peopleNotAdded shouldBe Vector(
+      PartPeople(whole.activity, Vector(middle.activity, inner.activity), Metric.Editors, 1),
+      PartPeople(whole.activity, Vector(inner.activity), Metric.NonEditors, 1)
+    )
+  }
+
+  it should "make the figures of both programmes doubtful, and of no third" in {
+    val affiliate =
+      Usual.copy(programmes = Vector(Contests, programme("courses"), programme("talks")))
+    val part = count(named("part", "courses", within = "whole"), Set(One, Other))
+    val counted =
+      year(affiliate, count(named("whole"), Set(One)), part, count(named("c", "talks"), Set(One)))
+    for id <- Vector("contests", "courses") do
+      counted.doubtful(Some(Set(id))) should contain(Metric.Editors)
+    counted.doubtful(Some(Set("talks"))) shouldBe empty
   }
 
   "A number of the content" should "be known by what is in it, counted or typed" in {
@@ -732,24 +821,6 @@ class YearSpec extends AnyFlatSpec with Matchers:
   it should "be so for the new of editors typed without them" in {
     val typed = count(named("a"), typed = Map(Metric.Editors -> 5))
     reached(typed, Metric.Editors, Metric.NewEditors) shouldBe Vector(Some(5L), None)
-  }
-
-  "An activity of no programme of the affiliate" should "be told, in every total but the method's" in {
-    val lost = named("lost", "misspelt")
-    val counted = year(Usual, count(named("a"), accounts(10)), count(lost, Set(One)))
-    counted.unplaced shouldBe Vector(lost)
-    counted.sum.people shouldBe People(11, 0, 0)
-    counted.exact.editors shouldBe 11
-    // 10 × 0.9 = 9 -> 10.
-    counted.method.people shouldBe People(10, 0, 0)
-  }
-
-  it should "be told so too when the programme's direction is not one" in {
-    val affiliate = Usual.copy(programmes = Vector(programme("contests", direction = "misspelt")))
-    val counted = year(affiliate, count(named("a"), accounts(10)))
-    counted.unplaced.map(_.id) shouldBe Vector("a")
-    counted.programmes.head.figures.people shouldBe People(10, 0, 0)
-    counted.method shouldBe Figures.Nothing
   }
 
   "The edits with a hashtag" should "be in no figure of the year" in {

@@ -131,9 +131,9 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run() shouldBe Outcome.Done
     fixture.text(Figures).linesIterator.toVector shouldBe Vector(
       "activity\tname\tprogramme\tstart\tend\twithin\tfinal\tparticipants\teditors\tnew_editors" +
-        "\treturning_editors\tnon_editors\tfiles\torganisers\tpartnerships\ttyped",
-      "photos\tphotos name\tcontests\t2025-03-10\t2025-03-20\t\tyes\t2\t1\t1\t0\t1\t1\t3\t" +
-        "\torganisers=3"
+        "\treturning_editors\tnon_editors\torganisers\tpartnerships\tfiles\ttyped",
+      "photos\tphotos name\tcontests\t2025-03-10\t2025-03-20\t\tyes\t2\t1\t1\t0\t1\t3\t" +
+        "\t1\torganisers=3"
     )
     fixture.text("local/people.tsv").linesIterator.toVector shouldBe Vector(
       "activity\taccount\tcounts_as",
@@ -750,7 +750,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   it should "count the decisions that changed nothing, without names" in {
     val earlier = "old\told name\tcontests\t2024-03-10\t2024-03-20\t\ttyped\t1\tfiles\t\t"
-    val fixture = Fixture(Seq(Photos, earlier))
+    val later = "later\tLater\tcontests\t2025-07-01\t2025-07-31\t\ttyped\t1\tfiles\t\t"
+    val fixture = Fixture(Seq(Photos, earlier, Lost, later))
     val decisions = fixture.file(
       "decisions.tsv",
       Kept,
@@ -759,12 +760,19 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
       "photos\tnew\tExampleNobody\tleave-out\t",
       "photos\tnew\tExampleNoted\t\ta note only",
       "old\tnew\tExampleUploader\tcount\t",
+      "lost\tnew\tExampleUploader\tcount\t",
+      "later\tnew\tExampleUploader\tcount\t",
+      "later\tnew\tExampleNoted\t\ta note only",
       "photo\tnew\tExampleUploader\tcount\t"
     )
-    fixture.run(fixture.options.copy(decisions = Some(decisions))) shouldBe Outcome.Done
+    fixture.run(fixture.options.copy(decisions = Some(decisions))) shouldBe Outcome.Incomplete
     val notes = fixture.text("notes.txt")
     notes should include("- Decisions applied: 1\n- Decisions that changed nothing: 2")
     notes should include("Decisions for an activity that the register does not have: 1")
+    notes should include(
+      "Decisions for an activity of the register that this run did not count (it failed, has not " +
+        "begun or is of another year): 3"
+    )
     for account <- Vector("ExampleNobody", "ExampleAuthor", "ExampleUploader") do
       notes should not include account
   }

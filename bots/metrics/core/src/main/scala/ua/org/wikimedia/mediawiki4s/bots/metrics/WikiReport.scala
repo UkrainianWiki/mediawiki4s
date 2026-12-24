@@ -65,7 +65,6 @@ private[metrics] final class WikiReport(
       Some(meaning(Label.NotKnownMeans, Label.NotKnown)),
       failed,
       about(Label.PartlyMeans, Label.IncompleteMark, lacks.inPart),
-      about(Label.UnplacedMeans, Label.IncompleteMark, year.unplaced),
       about(Label.NotFinalMeans, Label.SoFar, lacks.notFinal),
       about(Label.NotBegunMeans, Label.SoFar, lacks.notBegun),
       Option.when(doubts)(meaning(Label.SeeNotesMeans, Label.SeeNotes)),
@@ -331,8 +330,7 @@ private[metrics] final class WikiReport(
     ) ++ year.incomplete.failed.map(Held(_, None, Vector(Label.NotCounted))) ++
       year.incomplete.notBegun.map(Held(_, None, Vector(Label.NotBegun)))
     val found = counted.counts.flatMap(count =>
-      (count.typed.keySet ++ count.lookedFor ++ pagesOf(count) + Metric.Files)
-        .filter(count.value(_).nonEmpty)
+      (count.metrics + Metric.Files).filter(count.value(_).nonEmpty)
     )
     val metrics = Metric.inOrder(People.Metrics ++ found)
     val columns = Vector(
@@ -370,10 +368,6 @@ private[metrics] final class WikiReport(
     if value.isEmpty && !ActivityCount.isAsked(row.activity, metric) then ""
     else number(value, None)
 
-  private def pagesOf(count: ActivityCount): Set[Metric] =
-    count.created.map(page => Metric.PagesCreated(page.project)) ++
-      count.improved.map(page => Metric.PagesImproved(page.project))
-
   private def typedPart(count: ActivityCount): String =
     Metric
       .inOrder(count.typed.keySet)
@@ -396,7 +390,17 @@ private[metrics] final class WikiReport(
       labels(
         Label.PartNotAdded,
         written(number.metric),
-        quoted(number.part.name)
+        quoted(number.part.name),
+        number.n
+      )
+    )
+    val people = year.peopleNotAdded.map(of =>
+      labels(
+        Label.PeopleNotAdded,
+        written(of.metric),
+        of.n,
+        quoted(of.whole.name),
+        quoted(of.parts.map(_.name))
       )
     )
     val tooLow = year.typedTooLow.map(number =>
@@ -410,7 +414,7 @@ private[metrics] final class WikiReport(
     val measures = Option.when(own.nonEmpty)(
       labels(Label.OwnMeasures, own.mkString(ListSeparator))
     )
-    parts.toVector ++ added ++ notAdded ++ tooLow ++ measures
+    parts.toVector ++ added ++ notAdded ++ people ++ tooLow ++ measures
 
   // The rules.
 
@@ -458,10 +462,12 @@ private[metrics] final class WikiReport(
       Column.text[SettingRow](labels(Label.RuleColumn))(_.rule),
       Column.text[SettingRow](labels(Label.SettingColumn))(_.means)
     )
+    val tagged = counted.counts.map(_.activity).filter(_.hasHashtag)
     section(
       Label.RulesHeading,
       table(rows, columns)(row => Option.when(!row.builtIn)(labels(Label.Changed)).toVector),
-      Vector(labels(Label.NotPeople))
+      Vector(labels(Label.NotPeople)) ++
+        Option.when(tagged.nonEmpty)(labels(Label.ByHashtag, quoted(tagged.map(_.name))))
     )
 
   private def end: String =

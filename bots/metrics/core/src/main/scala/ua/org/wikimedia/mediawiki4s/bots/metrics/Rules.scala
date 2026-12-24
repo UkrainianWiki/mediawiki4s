@@ -13,8 +13,9 @@ final case class Comparison(
 
 /** An activity's counts: each account and each page once. `typed` holds what the register types,
   * added up for each metric, and is in none of the sets. `taggedEdits` are the edits with a hashtag
-  * by people, reverted ones too. `decisionsApplied` is how many decisions changed what their rule
-  * gives, and `decisionsIdle` how many changed nothing.
+  * by people, reverted ones too. `decisionsApplied` is how many decisions moved a figure of the
+  * activity, alone or together with another, those of a [[Comparison]] among them, and
+  * `decisionsIdle` how many moved none.
   */
 final case class ActivityCount(
     activity: Activity,
@@ -90,6 +91,12 @@ final case class ActivityCount(
     * editors; for a hashtag its edits, their editors and, but on Commons, the articles.
     */
   def lookedFor: Set[Metric] = ActivityCount.lookedFor(activity)
+
+  /** What the activity's rows type or look for, and the pages that were found. */
+  private[metrics] def metrics: Set[Metric] =
+    typed.keySet ++ lookedFor ++
+      created.map(page => Metric.PagesCreated(page.project)) ++
+      improved.map(page => Metric.PagesImproved(page.project))
 
 private object ActivityCount:
 
@@ -175,7 +182,8 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
   private val foundImprovers = credited(credits.improvers(rules.improved.value))
   private val improvers = settled(RuleName.Improved, foundImprovers)
   private val taggers = credited(collected.byHashtag.credits)
-  private val editors = photographers ++ creators ++ improvers ++ taggers
+  private val byWorks = creators ++ taggers
+  private val editors = photographers ++ improvers ++ byWorks
   private val foundNew = newcomers.among(editors, rules.newEditor.value)
   private val newEditors = settled(RuleName.New, foundNew).intersect(editors)
 
@@ -217,7 +225,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
 
   private def comparisons: Vector[(Comparison, Vector[Difference])] =
     compared(RuleName.PhotoPerson, rules.photoPerson, _.text)(
-      value => credited(credits.photographers(value)) ++ creators ++ improvers ++ taggers,
+      value => credited(credits.photographers(value)) ++ improvers ++ byWorks,
       works(credits.photographers)(_, _)
     ) ++ compared(RuleName.New, rules.newEditor, _.text)(
       newcomers.among(editors, _),
@@ -225,7 +233,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
         name => Vector(value, compare).map(newcomers.reason(name, _)).distinct.mkString(Separator)
     ) ++
       compared(RuleName.Improved, rules.improved, _.text)(
-        value => credited(credits.improvers(value)) ++ creators ++ photographers ++ taggers,
+        value => credited(credits.improvers(value)) ++ photographers ++ byWorks,
         works(credits.improvers)(_, _)
       )
 
@@ -244,13 +252,37 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
       Note.told(onlySignedUp)(Note.SignedUpOnly(_))
     ).flatten
 
+  /** How many of the decisions that turned `found` into `settled` moved a figure: the editors, for
+    * which an account needs only one reason, or the people of the other rule's comparison. `beside`
+    * are the editors by anything else, and `compared` those by each value of that other rule.
+    */
+  private def moving(found: Set[String], settled: Set[String], beside: Set[String])(
+      compared: => Vector[Set[String]]
+  ): Int =
+    val before = foundPhotographers ++ foundImprovers ++ byWorks
+    differing(found, settled).count(name =>
+      before(name) != editors(name) || !beside(name) ||
+        compared.exists(by => !by(name) && !byWorks(name))
+    )
+
+  /** The people by each value of a rule that has another to compare. */
+  private def sides[A](setting: Setting[A])(by: A => Vector[Credit]): Vector[Set[String]] =
+    if setting.compare.isEmpty then Vector.empty
+    else setting.all.map(value => credited(by(value)))
+
+  private def decisionsApplied: Int =
+    lazy val byImproved = sides(rules.improved)(credits.improvers)
+    lazy val byPhoto = sides(rules.photoPerson)(credits.photographers)
+    moving(foundPhotographers, photographers, improvers ++ byWorks)(byImproved) +
+      moving(foundImprovers, improvers, photographers ++ byWorks)(byPhoto) +
+      differing(foundNew, newEditors).size
+
   def result: ActivityCount =
     val (created, improved) =
       (collected.articles ++ collected.byHashtag.articles).partition(_.created)
     val createdPages = created.map(key).toSet
     val beside = comparisons
-    val applied = changed(foundPhotographers, photographers) + changed(foundImprovers, improvers) +
-      changed(foundNew, newEditors)
+    val applied = decisionsApplied
     ActivityCount(
       activity,
       editors,
@@ -281,9 +313,9 @@ private object Counting:
 
   private def key(article: Article): PageKey = PageKey(article.wiki, article.facts.id)
 
-  /** How many accounts are in one of the sets alone: each is one decision. */
-  private def changed(before: Set[String], after: Set[String]): Int =
-    (before -- after).size + (after -- before).size
+  /** The accounts that are in one of the sets alone: each is one decision. */
+  private def differing(before: Set[String], after: Set[String]): Set[String] =
+    (before -- after) ++ (after -- before)
 
   private def typed(activity: Activity): Map[Metric, Long] =
     activity.sources

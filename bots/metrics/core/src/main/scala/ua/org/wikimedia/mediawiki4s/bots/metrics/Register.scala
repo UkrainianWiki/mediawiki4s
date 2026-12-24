@@ -74,6 +74,12 @@ final case class Activity(
       case _                 => false
   )
 
+  private[metrics] def hasHashtag: Boolean = sources.exists(source =>
+    source.reading match
+      case Reading.Hashtag(_) => true
+      case _                  => false
+  )
+
 /** The instants of an activity's days: `until` is not in it. */
 final case class Period(from: Instant, until: Instant):
 

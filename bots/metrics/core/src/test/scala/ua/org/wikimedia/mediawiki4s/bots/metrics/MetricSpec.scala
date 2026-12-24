@@ -1,5 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import scala.compiletime.constValueTuple
+import scala.deriving.Mirror
+
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -29,7 +32,15 @@ class MetricSpec extends AnyFlatSpec with Matchers with EitherValues:
       Metric.of(id) shouldBe Right(metric)
   }
 
-  it should "need a project for pages" in {
+  "The metrics of this spec" should "be all there are, each with its place in the order" in {
+    val mirror = summon[Mirror.SumOf[Metric]]
+    val cases = constValueTuple[mirror.MirroredElemLabels].toList.map(_.toString)
+    val metrics = ids.map((metric, _) => metric)
+    metrics.map(_.productPrefix) should contain theSameElementsAs cases
+    Metric.inOrder(metrics.toSet) should contain theSameElementsAs metrics
+  }
+
+  "An id" should "need a project for pages" in {
     for id <- Vector("pages_created", "pages_improved") do
       Metric.of(id).left.value should include("needs a project")
   }

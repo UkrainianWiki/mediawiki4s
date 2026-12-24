@@ -43,8 +43,6 @@ final class HashtagTool(http: Http):
       catch
         case e: SttpClientException if !Http.interrupted(e) =>
           throw HashtagToolNotAnswering(SafeError.describe(e), Some(e))
-    // What the tool cannot list, it answers with a redirect to its page.
-    if answer.code.isRedirect then throw HashtagToolAnswerNotRead("it is a redirect")
     answer.body.fold(
       _ => throw HashtagToolNotAnswering(answer.code.code.toString, None),
       identity
@@ -64,7 +62,9 @@ private object HashtagTool:
 
   private def dayOf(at: Instant): LocalDate = LocalDate.ofInstant(at, ZoneOffset.UTC)
 
-  /** The users of the answer with their edits. */
+  /** The users of the answer with their edits. What the tool cannot list, it answers with a
+    * redirect to its page, which the client follows: that page lacks the columns, so it is refused.
+    */
   private def users(in: InputStream): ToolRead =
     val text = String(in.readAllBytes(), UTF_8)
     // An answer without users still has the header, which `Csv` does not ask of an empty file.

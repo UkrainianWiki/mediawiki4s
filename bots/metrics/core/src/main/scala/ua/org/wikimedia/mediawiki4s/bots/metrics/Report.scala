@@ -10,9 +10,10 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
   * activities' counts in the register's order, the activities that failed, each with why, and those
   * that had not begun. `notFinal` has, by id, the activities that had not ended when they were
   * counted or when an answer used for them was read, each with when the oldest was.
-  * `unknownDecisions` is how many decisions are on no activity of the register. `rules` are the
-  * settings used, as [[RuleBook.used]] gives them, and `oldestAnswer` is when the oldest answer of
-  * a wiki that was used was read.
+  * `unknownDecisions` is how many decisions are on no activity of the register, and
+  * `uncountedDecisions` how many on one of it that was not counted. `rules` are the settings used,
+  * as [[RuleBook.used]] gives them, and `oldestAnswer` is when the oldest answer of a wiki that was
+  * used was read.
   */
 final case class Counted(
     year: Int,
@@ -22,6 +23,7 @@ final case class Counted(
     notBegun: Vector[Activity],
     notFinal: Map[String, Option[Instant]],
     unknownDecisions: Int,
+    uncountedDecisions: Int,
     rules: Vector[(String, String, String, Boolean)],
     countedOn: Instant,
     oldestAnswer: Option[Instant]
@@ -142,6 +144,10 @@ object Report:
         "Decisions for an activity that the register does not have: " +
           counted.unknownDecisions.toString
       ) ++
+      Option.when(counted.uncountedDecisions > 0)(
+        "Decisions for an activity of the register that this run did not count (it failed, has " +
+          s"not begun or is of another year): ${counted.uncountedDecisions.toString}"
+      ) ++
       keptEarlier.map(name =>
         "The earlier local/differences.tsv held decisions or notes that this run does not " +
           s"have as they were. It is kept as $name."
@@ -254,28 +260,12 @@ object Report:
       "Edits with a hashtag that were reverted or restore an earlier text, among the edits but " +
         s"making nobody an editor and no article: ${n.toString}"
 
-  /** The metrics that have a column: the counted ones, pages for each project that has any, and the
-    * others only when an activity types them.
+  /** The metrics that have a column: the usual ones, and what an activity types or counts beside
+    * them.
     */
   private def metrics(counts: Vector[ActivityCount]): Vector[Metric] =
-    val typed = counts.flatMap(_.typed.keys).distinct
-    val sought = typed ++ counts.flatMap(_.lookedFor)
-    val created = counts.flatMap(_.created.map(_.project)) ++
-      sought.collect { case Metric.PagesCreated(project) => project }
-    val improved = counts.flatMap(_.improved.map(_.project)) ++
-      sought.collect { case Metric.PagesImproved(project) => project }
-    val pages = created.distinct.sorted.map(Metric.PagesCreated(_)) ++
-      improved.distinct.sorted.map(Metric.PagesImproved(_))
-    val others = typed.collect { case other: Metric.Other => other }.sortBy(_.id)
-    Vector(
-      Metric.Participants,
-      Metric.Editors,
-      Metric.NewEditors,
-      Metric.ReturningEditors,
-      Metric.NonEditors
-    ) ++ pages ++ Vector(Metric.Files) ++
-      Vector(Metric.Objects, Metric.ObjectsFirst, Metric.Edits).filter(sought.contains) ++
-      Vector(Metric.Organisers, Metric.Partnerships) ++ others
+    val usual = People.Metrics ++ Set(Metric.Organisers, Metric.Partnerships, Metric.Files)
+    Metric.inOrder(usual ++ counts.flatMap(_.metrics))
 
   private def typedPart(count: ActivityCount): Option[String] =
     val parts = count.typed.toVector

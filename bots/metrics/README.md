@@ -35,8 +35,9 @@ Without `--programmes`, `--directions` and `--targets` the bot counts the activi
 writes no report of the year.
 
 The bot says which activities it has counted and writes the report into `report-2025`. If your files
-have mistakes it lists all of them, with the file and the line, asks the wikis nothing and writes
-nothing. It does the same when the report would be written over one of the files you gave it.
+have mistakes it lists them, with the file and the line, asks the wikis nothing and writes nothing. Of
+a file that lacks columns, or has their names misspelt, it names only the first: correct it and run
+again. It does the same when the report would be written over one of the files you gave it.
 
 | option | meaning |
 |---|---|
@@ -208,8 +209,12 @@ People are counted in three ways, side by side:
 | method | an estimate, as many organisations make it: each programme's editors multiplied by `overlap`, then each direction's people by its coefficient and rounded to tens |
 | exact | each account once in the whole year, and beside the accounts the people you typed in |
 
-An activity `within` another is not added again: the figures of the other have its people, also when
-the two are in different programmes. What you type in is matched to no account or page.
+An activity `within` another is not added again, also when the two are in different programmes: the
+figures of the other should have its people already. Those whom the other lacks, such as the editors of a
+hashtag week within a month that has only a list of who signed up, are in the exact count but not in the
+sum or the method, so the exact count can be the higher one. The report says how many they are. A number
+typed for the part is in no total. When the other has no such number, or a smaller one, the report says
+that too. What you type in is matched to no account or page.
 
 ## Who counts: rules, compared values and decisions
 
@@ -292,8 +297,9 @@ A run that was stopped while it wrote the report may leave your `differences.tsv
 `differences-before-{time}.tsv`. When that file holds a decision or a note, the next run without
 `--decisions` refuses to start and names it: give it with `--decisions`.
 
-`notes.txt` says how many of your decisions changed nothing, for example because the account counts
-already or its name is misspelt.
+`notes.txt` says how many of your decisions changed no figure, for example because the account counts
+already, is an editor by another article or file all the same, or has its name misspelt. It also says how
+many are on an activity that this run did not count, or that the register does not have.
 
 ## What the bot writes
 
@@ -319,7 +325,7 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 | incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. People, files and objects are so too where an activity has a `wlx` row, which is not counted yet: another run does not help |
 | so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
 | at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new |
-| see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, or a coefficient that leaves fewer editors than are new |
+| see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, people of a part whom the whole activity lacks, or a coefficient that leaves fewer editors than are new |
 
 In the report's table of activities an empty cell is a figure that the activity's rows do not give, such as
 the files of a training.

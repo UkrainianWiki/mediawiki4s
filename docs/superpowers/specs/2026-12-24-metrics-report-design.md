@@ -174,7 +174,8 @@ new           marathon-2025   wiki:2
 - **Acting on them.** A person fills `decision` (`count` or `leave-out`) and `reason`, and passes the file to the
   next run with `--decisions`. A decision wins over the rule for that account, activity and rule; an empty one
   leaves the rule, and a `reason` alone is a note. The report gives the number of decisions applied, and
-  of those that changed nothing, without names. The run writes the file again with the decisions kept,
+  of those that moved no figure of the activity, compared ones included, without names; the notes also
+  tell how many are on an activity that was not counted. The run writes the file again with the decisions kept,
   those that no longer match a difference included, so that work is never lost. To act on all the differences at once, change the rule instead.
 - A `compare` value may cost requests (`no-edits-before` asks for each person's global account and edits), so
   none is on unless asked for.
@@ -239,7 +240,7 @@ Printed in the report beside the numbers.
   earlier name of the account, at least, added up account by account. Somebody who did not sign up and
   edited only while the tool was down is not found.
   An account with a tagged edit that was not reverted and restores nothing is an editor, without the rule
-  `improved`: the tag is its own word that it took part. The articles of such edits are created or
+  `improved`: the tag is its own word that it took part. `report.wiki` says so below its rules. The articles of such edits are created or
   improved as for `auto`, whoever began them, unless another row lists them; a tagged edit outside the main
   namespace, or on Commons, which has galleries there, counts as an edit and makes an editor, but no article. `edits` has every tagged edit of
   people, the reverted and restoring ones too, whose number the notes tell. The row's `counts` is `auto` or
@@ -273,8 +274,10 @@ year's new are then at least, and its returning at most, so many.
 The accounts, pages and files of an activity `within` another are joined into the exact figure and the
 content, but not for a metric that the other types: that number has them already. What a third activity
 has too stays in through that one. A typed number of the other that cannot hold what was counted for its
-part is told, and so is a number typed for the part that the other neither types nor counts, since no
-total has it.
+part is told, and so is a number typed for the part of which the other has none, or fewer, since no
+total has it. The sum and the method take the other's own people alone, so people counted for the part
+whom the other lacks, where it does not type how many it has, are only in the exact figure: they are told
+with their number, and the figures are marked.
 
 A programme's returning editors are never fewer than 0: where its `overlap` leaves fewer editors than are
 new, its editors are the new ones, and the report names it as one whose coefficient is too low.

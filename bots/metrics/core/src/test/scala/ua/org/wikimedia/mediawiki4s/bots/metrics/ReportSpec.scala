@@ -178,6 +178,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     Vector.empty,
     Map.empty,
     0,
+    0,
     Rules.used,
     Instant.parse("2025-07-01T09:00:00Z"),
     Some(Instant.parse("2025-06-30T09:00:00Z"))
@@ -400,6 +401,46 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     lines.tail.map(_(lines.head.indexOf("edits"))) shouldBe Vector("12", "")
     Report.totals(yearOf(of, Made)) should not include "edits"
     Report.activities(counted(OfContest)) should not include "edits"
+    // Its editors are not those of the rule `improved`, which the table of the rules has.
+    text should include(
+      "* Activities with a hashtag (“Example week”): whoever made an edit with the hashtag is an " +
+        "editor, however small the edit, unless it was reverted or undoes another. Whether they " +
+        "improved an article is not asked. Some participants may be missing"
+    )
+    wiki(of, labels = Labels.of("uk").value) should include("* Заходи з гештегом («Example week»)")
+    wiki(counted(OfContest)) should not include "with a hashtag"
+  }
+
+  it should "have the metrics in one order, in the table of the activities and in the data" in {
+    val typed = Map[Metric, Long](
+      Metric.Organisers -> 1,
+      Metric.Partnerships -> 1,
+      Metric.Files -> 1,
+      Metric.Objects -> 1,
+      Metric.Other("course_completed") -> 1
+    )
+    val of = counted(OfMarathon, count(Training, typed = typed))
+    val (header, _) = table(wiki(of), "Activities")
+    val shown = header.dropWhile(_ != "Participants").takeWhile(!_.startsWith("Of these"))
+    val data = Report.activities(of).linesIterator.next().split("\t").toVector
+    val ids = data.dropWhile(_ != "participants").takeWhile(_ != "typed")
+    ids shouldBe Vector(
+      "participants",
+      "editors",
+      "new_editors",
+      "returning_editors",
+      "non_editors",
+      "organisers",
+      "partnerships",
+      "pages_created:wikipedia",
+      "pages_improved:wikipedia",
+      "files",
+      "objects",
+      "course_completed"
+    )
+    shown should have size ids.size
+    Vector("organisers", "pages_created:wikipedia", "files").map(ids.indexOf(_)) shouldBe
+      Vector("Organisers", "Pages created, Wikipedia", "Files").map(shown.indexOf(_))
   }
 
   it should "give the totals alone where there are no targets" in {
@@ -533,8 +574,8 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     val part = OfNational.copy(typed = Map(Metric.Organisers -> 4))
     val text = wiki(counted(OfContest, part, OfTraining))
     text should include(
-      "* Organisers: the number typed in for “National part” is in no total, as the activity it " +
-        "is a part of has no such figure."
+      "* Organisers: the number typed in for “National part” (4) is in no total, as the activity " +
+        "it is a part of has no such figure, or a smaller one."
     )
     val (_, rows) = table(text, "Totals against targets")
     rows.filter(_.last == "see the notes").map(_.head) shouldBe Vector("Organisers")
@@ -543,6 +584,29 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     val (_, programmes) = table(text, "Programmes")
     programmes.map(row => row.head -> row.last).toMap.get("Contests") shouldBe
       Some("see the notes")
+  }
+
+  it should "tell the people of a part whom its whole lacks, and mark the figures" in {
+    val month = Contest.copy(sources = Vector.empty)
+    val whole = count(month).copy(signedUp = accounts(1))
+    val of = counted(whole, OfNational)
+    val text = wiki(of)
+    text should include(
+      "* Editors: 30 people were counted for the parts of “Example photo contest” (“National " +
+        "part”), but not for “Example photo contest” itself. So the sum of the activities and the " +
+        "affiliate’s method do not count them for this activity, while the exact count does."
+    )
+    text should include("* New editors: 10 people were counted for the parts")
+    text should include("* “see the notes”:")
+    // Account 1 signed up for the whole and edited in the part.
+    val (_, rows) = table(text, "People, counted in three ways")
+    rows.filter(_.last == "see the notes").map(_.head) shouldBe
+      Vector("Participants", "Editors", "New editors", "Returning editors")
+    val totals = Report.totals(yearOf(of, Made)).linesIterator.map(_.split("\t", -1).toVector)
+    totals.filter(row => row.take(2) == Vector("", "participants")).map(_.last).toSet shouldBe
+      Set("yes")
+    text should not include "ExampleUser"
+    wiki(counted(OfContest, OfNational)) should not include "were counted for the parts"
   }
 
   it should "mark the content that a programme lacks of its part's typed numbers" in {
@@ -579,15 +643,6 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     val (_, rows) = table(text, "Programmes")
     rows.map(_.last) shouldBe Vector("see the notes")
     rows.head.take(6) shouldBe Vector("Contests", "0.3", "40", "40", "40", "0")
-  }
-
-  it should "say incomplete where the method lacks an activity without a direction" in {
-    val placeless = OfTraining.copy(activity = Training.copy(programme = "gone"))
-    val text = wiki(counted(OfContest, placeless))
-    text should include("the affiliate’s method lacks activities")
-    text should include("“Example training”.")
-    val (_, rows) = table(text, "People, counted in three ways")
-    rows.foreach(_.last should include("incomplete"))
   }
 
   it should "write a name so that it cannot change the page" in {

@@ -132,7 +132,7 @@ class HashtagToolSpec extends AnyFlatSpec with Matchers:
     empty shouldBe a[HashtagToolAnswerNotRead]
   }
 
-  it should "fail on a redirect to its page, followed or not, never read it as no users" in {
+  it should "fail on a redirect to its page, never read it as no users" in {
     val redirecting = BackendStub.synchronous
       .whenRequestMatches(_.uri.path.contains("users_csv"))
       .thenRespond(
@@ -144,8 +144,10 @@ class HashtagToolSpec extends AnyFlatSpec with Matchers:
       )
       .whenAnyRequest
       .thenRespond(ResponseStub.adjust("<!DOCTYPE html>\n<html></html>".getBytes(UTF_8)))
-    for backend <- Vector(redirecting, FollowRedirectsBackend(redirecting)) do
-      read(backend).left.toOption.get shouldBe a[HashtagToolAnswerNotRead]
+    read(FollowRedirectsBackend(redirecting)).left.toOption.get shouldBe
+      a[HashtagToolAnswerNotRead]
+    // One that the client does not follow is an answer without success, as any other.
+    SafeError.describe(read(redirecting).left.toOption.get) shouldBe "HashtagToolNotAnswering(302)"
   }
 
   it should "fail when the tool is down, naming the tool and the status" in {

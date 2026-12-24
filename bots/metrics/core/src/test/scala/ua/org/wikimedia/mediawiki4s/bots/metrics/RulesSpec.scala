@@ -452,7 +452,59 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       )
     )
     counted.editors shouldBe Set("ExampleUser")
-    counted.decisionsApplied shouldBe 2
+    // ExampleUser stays an editor by the article, so only the other decision moved a figure.
+    counted.decisionsApplied shouldBe 1
+    counted.decisionsIdle shouldBe 1
+  }
+
+  /** How many of the decisions on ExampleUser moved a figure, and how many did not. */
+  private def moved(
+      articles: Vector[Article],
+      photos: Vector[FileFacts],
+      rules: RuleSet,
+      decided: (RuleName, Verdict)*
+  ): (Int, Int) =
+    val decisions = decided.toVector.map((rule, says) => decision(rule, "ExampleUser", says))
+    val counted = count(collected(articles, photos), rules, decisions)
+    (counted.decisionsApplied, counted.decisionsIdle)
+
+  it should "change nothing where the account is an editor by another work all the same" in {
+    val improves = improved(1, edit("ExampleUser", 5000))
+    val leftOut = RuleName.Improved -> Verdict.LeaveOut
+    val none = Vector.empty[FileFacts]
+    moved(Vector(improves, created(2, "ExampleUser")), none, RuleSet.BuiltIn, leftOut) shouldBe
+      (0, 1)
+    moved(Vector(improves), Vector(file("A", "ExampleUser")), RuleSet.BuiltIn, leftOut) shouldBe
+      (0, 1)
+    moved(Vector(improves), none, RuleSet.BuiltIn, leftOut) shouldBe (1, 0)
+  }
+
+  it should "be applied where two of them move a figure together" in {
+    val articles = Vector(improved(1, edit("ExampleUser", 5000)))
+    val photos = Vector(file("A", "ExampleUser"))
+    val rules = Vector(RuleName.Improved, RuleName.PhotoPerson)
+    moved(articles, photos, RuleSet.BuiltIn, rules.map(_ -> Verdict.LeaveOut)*) shouldBe (2, 0)
+    moved(Vector.empty, Vector.empty, RuleSet.BuiltIn, rules.map(_ -> Verdict.Count)*) shouldBe
+      (2, 0)
+    // One brings back whom the other took out, who would be an editor without that other too.
+    moved(
+      articles,
+      Vector.empty,
+      RuleSet.BuiltIn,
+      RuleName.Improved -> Verdict.LeaveOut,
+      RuleName.PhotoPerson -> Verdict.Count
+    ) shouldBe (1, 1)
+  }
+
+  it should "be applied where it moves a compared figure of another rule alone" in {
+    val articles = Vector(improved(1, edit("ExampleUser", 5000)))
+    val photos = Vector(file("A", "ExampleUser", Some("OtherUser")))
+    val leftOut = RuleName.Improved -> Verdict.LeaveOut
+    // By the uploader the account is an editor still; by the author it was one by the article only.
+    val byAuthor = photosBy(PhotoPerson.Uploader, PhotoPerson.Author)
+    moved(articles, photos, byAuthor, leftOut) shouldBe (1, 0)
+    moved(articles, photos, RuleSet.BuiltIn, leftOut) shouldBe (0, 1)
+    moved(articles :+ created(2, "ExampleUser"), photos, byAuthor, leftOut) shouldBe (0, 1)
   }
 
   it should "count an account that no value finds" in {
