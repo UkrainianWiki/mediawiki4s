@@ -15,7 +15,8 @@ New: `org.apache.jena % jena-arq % 6.4.0`, in the unpublished bot only.
 
 **Spec:** `docs/superpowers/specs/2026-12-24-topic-lists-design.md`
 
-**Not in this plan** (a second plan, once this one is in use): `--guess`, models' suggestions, the reader of
+**Not in this plan** (a second plan, once this one is in use): categories defined by their members' statements (P971 with P106, P27,
+P31 …), curated classifications as facts (Dewey, UDC, MeSH, UNESCO, by Wikidata's ids and by name), `--guess`, models' suggestions, the reader of
 Wikidata's truthy dump, the calm-list check over months, anything on the wiki.
 
 ## Global Constraints
@@ -501,6 +502,21 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 
 # Pull request 3: the metrics and the cycle
 
+### Task 11b: Ready for measuring (added after pull request 2)
+
+**Files:** `rule/RuleEngine.scala`, `rule/Planner.scala`, `rule/Repetitions.scala`, `Decider.scala`, `TopicList.scala`, `Prepared.scala`, `book/MarkLines.scala`, `book/Rulebook.scala`, the cli's `prepare`; `CLAUDE.md`
+
+- [ ] **Topic rules in a moment.** A top-level clause of a rule that is linked to neither `?parent` nor `?child` but only to `?topic`
+  (the stop rules' `FILTER NOT EXISTS { ?topic … }`) is judged once for a topic; the rest runs once for all topics. The
+  decisions of 24 topics, the first time in a process: under 5 s on an idle machine (22 to 30 s before, under load).
+  Tests: the same links as before for every rule and topic, JenaAgreesSpec and RandomRulesSpec included; the rest is run once.
+- [ ] **A list without its settling links** when nobody asks for them (`Settling` lazy): 24 lists under 3 s.
+- [ ] **A graph alone.** `prepare --graph-only --wiki W` and `Prepared.graph`: a reference wiki needs neither statements nor a rulebook.
+- [ ] **One mark from one line**, public: `Mark.read(line, wiki): Either[…, Mark]`, checked as the file's reader does; a rule or
+  mark with an avoided property is refused by the same check; `Rulebook.without` knows a rule by its name.
+- [ ] The regex flag `x` is refused (a blank before a quantifier hides it from `Repetitions`). CLAUDE.md's `botsPopular` entry says `dumpsCore`.
+- [ ] Commit `Topics: rules of a topic judged once, and what measuring needs`
+
 ### Task 12: The tree against itself
 
 **Files:** Create `measure/Reach.scala`, `measure/Overlap.scala`, `measure/Checks.scala`; Test one spec each
@@ -567,7 +583,7 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 
 ### Task 15: What to look at next
 
-**Files:** Create `cycle/Leaks.scala`, `cycle/Gaps.scala`, `cycle/Overlaps.scala`; Test one spec each
+**Files:** Create `cycle/Leaks.scala`, `cycle/Gaps.scala`, `cycle/Overlaps.scala`, `cycle/Cuts.scala`; Test one spec each
 
 **Interfaces:**
 - Produces: `Leaks.of(…): Vector[Leak]` (a category, the ways through it, one example way), `Gaps.of(…): Vector[Gap]`
@@ -575,6 +591,9 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
   ceiling, the shared articles, the links that bring most of them).
 - A leak's ways are the shortest ones over all but stopped links from each subject to each category declared foreign to it,
   counted for the categories at least one link below the subject; longest example first among equals.
+- `Cuts.of(…): Vector[Cut]` (added): **stopped** links that cut the most articles off a topic, that is, articles in neither part of
+  its list, grouped by the entry that stops them, those first that the vote puts under the topic. A wrong stop is seen by nobody
+  otherwise: `event-stop` had taken optics out of physics and zoology out of biology.
 - A gap's group is a word that both names of its links share or, without one, a fact they share.
 
 - [ ] **Step 1: Failing tests:** on a graph where three topics reach a foreign category through one vague category, that one
@@ -588,7 +607,7 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 `CommandLineSpec.scala`
 
 **Interfaces:**
-- Commands added: `leaks`, `gaps`, `overlaps`, `test ENTRY`, `accept ENTRY`, `reject ENTRY --reason TEXT`. `ENTRY` is a
+- Commands added: `leaks`, `gaps`, `overlaps`, `cuts`, `test ENTRY`, `accept ENTRY`, `reject ENTRY --reason TEXT`. `ENTRY` is a
   `.rq` file or a line of `marks.tsv` in quotes.
 - `log.tsv`: `date`, `run`, `rulebook`, `verdict`, `entry`, `sha256`, `right`, `found`, `score`, `reach`, `overlap`,
   `settled`, `reason`; written only by `accept` and `reject`, a line added, none changed.
@@ -609,6 +628,10 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 topics of the spec, `foreign.tsv`: its 16 foreign categories, `share` and `nested` lines, `log.tsv`),
 `bots/topics/README.md`, `bots/README.md`, `CLAUDE.md`, the spec (its numbers, where they changed)
 
+- [ ] **Step 0:** `contents-follow` joins any two categories of people (P4224 human), so a science's people take in other people. Measure
+  narrower forms before its verdict: without Q5; with Q5 only when the child also combines a topic of the parent (P971); and as it
+  is. `work-stop`'s doubtful stops too (Твори для хору, Жінки в музиці, Астрономія в Естонії). The design's stop-rule numbers are
+  replaced by the new ones.
 - [ ] **Step 1:** Run `test` for each of the 23 entries (eleven follow rules, seven stop rules, five locks) against the
   rulebook of all the others. Put the table of verdicts in the pull request's text.
 - [ ] **Step 2: Stop for the owner.** They confirm the verdicts, all at once if they like, or overrule some with a reason.
