@@ -555,6 +555,41 @@ lazy val botsPopularCli = project
 lazy val LicenceFiles =
   Set("LICENSE", "LICENSE.TXT", "LICENSE.MD", "NOTICE", "NOTICE.TXT", "NOTICE.MD", "COPYING")
 
+// The topics tool: every link of a wiki's category tree decided by a written rulebook. It only
+// reads. The engine, without a `main` or console.
+lazy val botsTopics = project
+  .in(file("bots/topics/core"))
+  .dependsOn(
+    botsCommon % "compile->compile;test->test",
+    dumps % "compile->compile;test->test",
+    tablesCore
+  )
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-topics",
+    publish / skip := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+// The topics tool's command line.
+lazy val botsTopicsCli = project
+  .in(file("bots/topics/cli"))
+  .dependsOn(botsTopics % "compile->compile;test->test", cli)
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-topics-cli",
+    publish / skip := true,
+    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.topics.cli.Main"),
+    run / fork := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 // Benchmarks of the hot paths of the page views and the dumps with JMH (sbt-jmh):
 // `sbt "benchmarks/Jmh/run"`. Not published; the root aggregates it, so it compiles with the code
 // it times.
@@ -577,7 +612,15 @@ lazy val benchmarks = project
 
 lazy val bots = project
   .in(file("bots"))
-  .aggregate(botsCommon, botsOversight, botsPopular, botsPopularUi, botsPopularCli)
+  .aggregate(
+    botsCommon,
+    botsOversight,
+    botsPopular,
+    botsPopularUi,
+    botsPopularCli,
+    botsTopics,
+    botsTopicsCli
+  )
   .settings(compatNotPublished, publish / skip := true)
 
 // The effect-library adapters live under integrations/; the aggregate itself is not published.

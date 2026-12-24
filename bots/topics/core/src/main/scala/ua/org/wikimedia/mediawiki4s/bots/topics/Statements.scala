@@ -1,0 +1,119 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics
+
+import java.nio.file.Path
+import java.time.LocalDate
+import java.util.Arrays
+
+import scala.collection.mutable
+
+import ua.org.wikimedia.mediawiki4s.dumps.ItemId
+import ua.org.wikimedia.mediawiki4s.tables.ReadError
+
+/** Wikidata statements between two items (item, property, value), as they were on one day, each
+  * once. Built by [[Statements.builder]] or read from a file, and then never changed.
+  *
+  * For each property the statements are held twice, sorted by item and by value, each statement one
+  * `Long` with the number it is sorted by in the upper half and the other in the lower, and found
+  * by binary search. So an item's number must fit in 31 bits, as Wikibase's item ids do
+  * ([[Statements.MaxItem]]).
+  */
+final class Statements private (
+    val date: LocalDate,
+    private val properties: Map[Property, Statements.Index]
+):
+
+  /** The values of `item`'s statements with `property`, ascending; empty when there are none. */
+  def values(property: Property, item: ItemId): IArray[ItemId] =
+    properties.get(property).fold(IArray.empty[ItemId])(index => others(index.byItem, item))
+
+  /** The items that have a statement with `property` and `value`, ascending; empty when none. */
+  def subjects(property: Property, value: ItemId): IArray[ItemId] =
+    properties.get(property).fold(IArray.empty[ItemId])(index => others(index.byValue, value))
+
+  /** The number of statements with `property`. */
+  def size(property: Property): Int = properties.get(property).fold(0)(_.byItem.length)
+
+  /** The other halves of the pairs in `sorted` whose upper half is `key`. */
+  private def others(sorted: Array[Long], key: ItemId): IArray[ItemId] =
+    if !Statements.holds(key) then IArray.empty[ItemId]
+    else
+      val from = position(sorted, Statements.pair(key.value, 0))
+      val until = position(sorted, Statements.pair(key.value, Statements.LowerHalf))
+      IArray.tabulate(until - from)(at => ItemId(sorted(from + at) & Statements.LowerHalf))
+
+  /** Where `pair` is in `sorted`, or where it would be. */
+  private def position(sorted: Array[Long], pair: Long): Int =
+    val found = Arrays.binarySearch(sorted, pair)
+    if found >= 0 then found else -(found + 1)
+
+  /** Every statement, sorted by property, item and value. */
+  private[topics] def rows: Iterator[(Property, ItemId, ItemId)] =
+    properties.keys.toVector.sorted.iterator.flatMap { property =>
+      properties(property).byItem.iterator.map { pair =>
+        (
+          property,
+          ItemId(pair >>> Statements.HalfBits),
+          ItemId(pair & Statements.LowerHalf)
+        )
+      }
+    }
+
+object Statements:
+
+  /** The largest number of an item that statements can hold: Wikibase's own limit of an item id. */
+  val MaxItem: Long = Int.MaxValue.toLong
+
+  private val HalfBits = Integer.SIZE
+  private val LowerHalf = (1L << HalfBits) - 1
+
+  /** One property's statements: (item, value) pairs and (value, item) pairs, each sorted. */
+  private final case class Index(byItem: Array[Long], byValue: Array[Long])
+
+  /** Whether statements can hold `item`. */
+  private[topics] def holds(item: ItemId): Boolean = item.value >= 0 && item.value <= MaxItem
+
+  private def pair(upper: Long, lower: Long): Long = (upper << HalfBits) | lower
+
+  /** A builder of the statements as they were on `date`. */
+  def builder(date: LocalDate): Builder = Builder(date)
+
+  /** Writes `statements` to `file` as gzip TSV ([[StatementsFile]]), whole or not at all. */
+  def write(statements: Statements, file: Path): Unit = StatementsFile.write(statements, file)
+
+  /** The statements of `file`, or why it does not hold them; a file that cannot be read fails with
+    * its `IOException`.
+    */
+  def read(file: Path): Either[ReadError, Statements] = StatementsFile.read(file)
+
+  /** Gathers statements in any order, repeated ones too. */
+  final class Builder private[Statements] (date: LocalDate):
+
+    // Each property's (item, value) pairs, as they were added.
+    private val added = mutable.Map.empty[Property, mutable.ArrayBuilder.ofLong]
+
+    /** Adds the statement; an item's number must be within [[MaxItem]]. */
+    def add(property: Property, item: ItemId, value: ItemId): Unit =
+      require(holds(item) && holds(value), "an item's number is out of range")
+      added.getOrElseUpdate(property, mutable.ArrayBuilder.ofLong()) +=
+        pair(item.value, value.value)
+
+    /** The statements added so far. */
+    def result(): Statements =
+      val indexes = added.map { (property, pairs) =>
+        val byItem = distinct(pairs.result())
+        val byValue = byItem.map(p => pair(p & LowerHalf, p >>> HalfBits))
+        Arrays.sort(byValue)
+        property -> Index(byItem, byValue)
+      }
+      Statements(date, indexes.toMap)
+
+    /** `pairs` sorted, each once, in an array of its own; `pairs` is sorted in place. */
+    private def distinct(pairs: Array[Long]): Array[Long] =
+      Arrays.sort(pairs)
+      val kept = pairs.indices.foldLeft(0) { (count, at) =>
+        if count > 0 && pairs(count - 1) == pairs(at) then count
+        else
+          pairs(count) = pairs(at)
+          count + 1
+      }
+      Arrays.copyOf(pairs, kept)
