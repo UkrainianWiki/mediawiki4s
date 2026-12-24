@@ -531,6 +531,8 @@ it, once the tool reads them.
 | **right** | of the certain articles, the share that belongs by the vote | up |
 | **found** | of the articles that belong by the vote, the share that is certain | up |
 | **score** | F0.5 of the two: a wrong article costs more than a missing one | up |
+| **kept** | of the articles that belong by the vote, the share still reached over all but stopped links: what a wrong stop takes away | up |
+| **wrong** | of the judged articles, the share that is clearly wrong (below), for the certain and for the possible ones | down |
 | **settled** | the share of links that are followed or stopped | up |
 | **leaks** | how many of the foreign pairs can still be reached, over undecided links too | down |
 | **error** | of the links a person has judged, the share an entry decides otherwise | down |
@@ -551,18 +553,30 @@ of them has it under the topic. Where only some have it the trees differ, which 
 `test` scores the rulebook with and without the entry. Reach and overlap are counted twice: over followed
 links (what is certain) and over all but stopped ones (what is possible).
 
+**The overlap that judges a stop** is the articles in two or more general topics as a share of **all the wiki's
+articles**. As a share of the articles in any topic (the tables above) it can rise when links are cut: a lock
+that took 180,000 articles out of every topic "raised" it by 8 points. Of all articles it never does, and it
+is in reach's unit, so the tenth below compares like with like.
+
+**The general topics judge.** `right`, `score`, `kept`, `wrong` and the halves are taken over the general topics that
+the vote judges; the local ones are printed beside. Without a judged general topic reach and overlap alone
+decide, and with fewer than five there is no interval; the verdict says so.
+
 | Result | Verdict proposed |
 |---|---|
 | a follow entry that adds a loop, or puts a subject inside another that is not `nested` | refuse |
-| a follow entry: certain reach (from the root or from a main subject) rises, no undeclared pair goes above its ceiling, `right` does not fall | accept |
-| a stop or a lock: possible overlap falls, and possible reach loses less than a tenth of what overlap loses | accept |
+| a follow entry: certain reach (from the root or from a main subject) rises, no undeclared pair goes above its ceiling, `right` does not fall, no more of the certain is clearly wrong | accept |
+| a stop or a lock: possible overlap falls, and possible reach and `kept` each lose less than a tenth of what overlap loses | accept |
+| `right` or `score` of one general topic falls by more than 0.05; a stop: `kept` of one by more than 5 points; a follow entry: `wrong` of one rises by more than 5 points | leave out, the topic named, whatever the mean says |
+| nothing is harmed and nothing gained but `settled`, by 0.1 point or more | accept, "settles links only" |
 | either makes its own metric worse, or `score` falls with a 90% interval below 0 | reject |
 | anything else, no change at all among it | leave out, with the numbers: what cannot be shown to help is only something to maintain |
 
 The tenth is a first value, as the ceilings are; both are looked at again after the first rulebook.
 
-- **Halves.** Entries are chosen on one half of the topics and checked on the other. An entry that helps only the
-  half it was chosen on is not accepted. The interval is drawn again and again over the topics.
+- **Halves.** Entries are chosen on one half of the topics and checked on the other. An entry whose score rises
+  by more than 0.002 on one half (the even or the odd general topics) and falls by more than 0.002 on the
+  other is not accepted; one that leaves the other half as it is does no harm. The interval is drawn again and again over the topics.
 - A person confirms the verdicts, all at once if they like, and may overrule any with a reason.
 
 ### What the vote says of the first rules

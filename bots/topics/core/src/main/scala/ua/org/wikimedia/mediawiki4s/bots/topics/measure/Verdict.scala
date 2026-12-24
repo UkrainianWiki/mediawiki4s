@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.Decider
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 
@@ -34,71 +35,140 @@ object Verdict:
   /** A stop may cost this part of what the overlap loses, not more. */
   private val Cost = 0.1
 
-  private val NoVote = "there is no vote: this rests on reach and overlap alone"
+  private val NoVote =
+    "no general topic is judged by a vote: this rests on reach and overlap alone"
+  private val SettlesOnly = "settles links only"
 
-  /** The verdict on `entry` by the numbers of the rulebook without it and with it.
+  /** The verdict on `entry` by the numbers of the rulebook without it and with it, which are of the
+    * same topics and vote ([[Trial.of]] makes both).
     *
     * An entry that follows is judged by the certain reach, one that stops, a lock among them, by
-    * the possible overlap. A `share`, `nested` or `avoid` line has no verdict; whether the rulebook
-    * takes it is [[ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook.refusals]]'s to say.
+    * the possible overlap, and both by the vote on the general topics. The checks come in this
+    * order, and the first that applies gives the verdict: a broken rule (refused), its own metric
+    * or the score made worse (rejected), then, each left out, harm to one general topic, more that
+    * is clearly wrong, one half of the topics helped and the other harmed, and no gain. An entry
+    * that gains nothing but settled links, and harms nothing, is accepted with a note.
     *
-    * @param before
-    *   the numbers of the rulebook without the entry
-    * @param after
-    *   those of the rulebook with it
+    * A `share`, `nested` or `avoid` line has no verdict; whether the rulebook takes it is
+    * [[ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook.refusals]]'s to say.
     */
   def of(entry: Entry, before: Scores, after: Scores): Verdict =
-    val compared = Comparison(before, after)
+    val judging = Judging(Comparison(before, after))
     entry match
-      case Entry.OfRule(rule)                          => directed(rule.direction, compared)
-      case Entry.OfMark(Mark.Link(direction, _, _, _)) => directed(direction, compared)
-      case Entry.OfMark(Mark.Lock(_, _))               => stop(compared)
-      case Entry.OfMark(_)                             => Unjudged(compared.declared)
+      case Entry.OfRule(rule)                          => judging.directed(rule.direction)
+      case Entry.OfMark(Mark.Link(direction, _, _, _)) => judging.directed(direction)
+      case Entry.OfMark(Mark.Lock(_, _))               => judging.stop
+      case Entry.OfMark(_)                             => judging.unjudged
 
-  private def directed(direction: Direction, compared: Comparison): Verdict = direction match
-    case Direction.Follow => follow(compared)
-    case Direction.Stop   => stop(compared)
+  private final class Judging(compared: Comparison):
 
-  private def follow(compared: Comparison): Verdict =
-    val broken = compared.newLoops ++ compared.newInside ++ compared.newPairs
-    val rises = compared.reachCertain.exists(_ > Comparison.Step)
-    val falls = compared.reachCertain.exists(_ < -Comparison.Step)
-    def because(reason: String): String = s"$reason: ${compared.certain}"
-    if broken.nonEmpty then Refuse(because(broken.mkString("; ")))
-    else if falls && !rises then Reject(because("certain reach falls"))
-    else
-      weighed(compared, because) {
-        if !rises then Left("certain reach does not rise")
-        else if falls then Left("certain reach rises from one side and falls from the other")
-        else if compared.right.exists(_.falls) then Left("right falls")
-        else Right("certain reach rises and right does not fall")
-      }
+    private val text = ComparisonText(compared)
 
-  private def stop(compared: Comparison): Verdict =
-    val gained = -compared.overlapPossible
-    def because(reason: String): String = s"$reason: ${compared.possible}"
-    if gained < -Comparison.Step then Reject(because("possible overlap rises"))
-    else
-      weighed(compared, because) {
-        if gained <= Comparison.Step then Left("possible overlap does not fall")
-        else if compared.reachLost >= gained * Cost then
-          Left("possible reach loses a tenth or more of what the overlap loses")
-        else if compared.keptLost >= gained * Cost then
-          Left("kept loses a tenth or more of what the overlap loses")
-        else Right("possible overlap falls and hardly anything is lost")
-      }
+    def unjudged: Verdict = Unjudged(text.declared)
 
-  /** What holds for every entry that decides links, then its `own` reason to be left out or
-    * accepted.
+    def directed(direction: Direction): Verdict = direction match
+      case Direction.Follow => follow
+      case Direction.Stop   => stop
+
+    private def follow: Verdict =
+      val broken = text.broken
+      val rises = compared.reachCertain.exists(_ > Comparison.Step)
+      val falls = compared.reachCertain.exists(_ < -Comparison.Step)
+      def because(reason: String): String = s"$reason: ${text.certain}"
+      if broken.nonEmpty then Refuse(because(broken.mkString("; ")))
+      else if falls && !rises then Reject(because("certain reach falls"))
+      else
+        weighed(because, harm.orElse(spoils)) {
+          if falls then Left("certain reach rises from one side and falls from the other")
+          else if rightFalls then Left("right falls")
+          else if rises then Right(Gain("certain reach rises and right does not fall", None))
+          else settles(true, "certain reach does not rise")
+        }
+
+    def stop: Verdict =
+      val gained = -compared.overlapPossible
+      val most = gained * Cost
+      def because(reason: String): String = s"$reason: ${text.possible}"
+      if gained < -Comparison.Step then Reject(because("possible overlap rises"))
+      else
+        weighed(because, harm.orElse(cuts)) {
+          if gained <= Comparison.Step then
+            val harmless = compared.reachLost <= 0 && compared.keptLost <= 0 && !rightFalls
+            settles(harmless, "possible overlap does not fall")
+          else if compared.reachLost >= most then
+            Left("possible reach loses a tenth or more of what the overlap loses")
+          else if compared.keptLost >= most then
+            Left("kept loses a tenth or more of what the overlap loses")
+          else Right(Gain("possible overlap falls and hardly anything is lost", None))
+        }
+
+    private def rightFalls: Boolean = compared.right.exists(_.falls)
+
+    private def harm: Option[String] =
+      compared.harmed.map(topic => s"harms ${text.fall(topic)}")
+
+    private def cuts: Option[String] =
+      compared.cut.map(topic => s"cuts ${text.moved(topic, "kept", _.kept)}")
+
+    private def spoils: Option[String] =
+      compared.spoiled
+        .map { topic =>
+          s"brings clearly wrong articles to ${text.moved(topic, "their share", _.wrongCertain)}"
+        }
+        .orElse {
+          Option.when(compared.wrongCertain.exists(_.rises)) {
+            "more of the certain is clearly wrong"
+          }
+        }
+
+    /** What an entry without a gain of its own is: accepted when it is `harmless` and settles
+      * enough links, else left out for the reason `why`.
+      */
+    private def settles(harmless: Boolean, why: String): Either[String, Gain] =
+      if harmless && compared.settled >= Comparison.SettledStep then
+        Right(Gain("more links are settled and nothing is harmed", Some(SettlesOnly)))
+      else Left(why)
+
+    /** What holds for every entry that decides links, then the harm to `one` topic, then its `own`
+      * reason to be left out or accepted.
+      */
+    private def weighed(because: String => String, one: Option[String])(
+        own: => Either[String, Gain]
+    ): Verdict =
+      if compared.score.exists(_.falls) then Reject(because("the score falls"))
+      else if one.isDefined then LeaveOut(because(one.mkString))
+      else if compared.helpsOneHalf then
+        LeaveOut(because("it helps one half of the topics only and harms the other"))
+      else
+        own match
+          case Left(reason) => LeaveOut(because(reason))
+          case Right(gain)  =>
+            val notes = gain.note ++ voteNote
+            Accept(because(gain.reason), Option.when(notes.nonEmpty)(notes.mkString("; ")))
+
+    private def voteNote: Option[String] =
+      val topics = compared.general.size
+      if topics == 0 then Some(NoVote)
+      else
+        val word = if topics == 1 then "topic is" else "topics are"
+        Option.when(topics < Change.Fewest) {
+          s"only ${topics.toString} general $word judged: too few for an interval"
+        }
+
+  /** Why an entry is accepted, and a note on it. */
+  private final case class Gain(reason: String, note: Option[String])
+
+/** An entry tried: the numbers of the rulebook without it and with it, and the verdict. */
+final case class Trial(before: Scores, after: Scores, verdict: Verdict)
+
+object Trial:
+
+  /** Tries `entry` on the rulebook of `decider`, whether that has it already or not.
+    *
+    * @param vote
+    *   as [[Scores.of]] takes it
     */
-  private def weighed(compared: Comparison, because: String => String)(
-      own: => Either[String, String]
-  ): Verdict =
-    if compared.score.exists(_.falls) then Reject(because("the score falls"))
-    else if compared.helpsOneHalf then
-      LeaveOut(because("it helps one half of the topics only and harms the other"))
-    else
-      own match
-        case Left(reason)  => LeaveOut(because(reason))
-        case Right(reason) =>
-          Accept(because(reason), Option.unless(compared.hasVote)(NoVote))
+  def of(decider: Decider, entry: Entry, vote: Option[Vote]): Trial =
+    val before = Scores.of(decider.without(entry), vote)
+    val after = Scores.of(decider.withEntry(entry), vote)
+    Trial(before, after, Verdict.of(entry, before, after))

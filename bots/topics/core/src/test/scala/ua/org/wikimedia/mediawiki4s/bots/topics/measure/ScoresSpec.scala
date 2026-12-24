@@ -138,12 +138,18 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     right.found shouldBe (2.0 / 3 +- Precision)
     right.score shouldBe (2.0 / 3 +- Precision)
     right.kept shouldBe 1.0
+    // Clearly wrong: 1 of the three, and of 0, 1, 2, 5 and 6, judged and possible.
+    right.wrongCertain shouldBe (1.0 / 3 +- Precision)
+    right.wrongPossible shouldBe (0.2 +- Precision)
+    (physics.judged, physics.wrong) shouldBe ((3, 1))
     // Of 5 and 7 to 10 two belong; 0 belongs and is not reached.
     val filed = biology.voted.get
     filed.right shouldBe (0.4 +- Precision)
     filed.found shouldBe (2.0 / 3 +- Precision)
     filed.score shouldBe (10.0 / 23 +- Precision)
     filed.kept shouldBe (2.0 / 3 +- Precision)
+    filed.wrongCertain shouldBe (0.2 +- Precision)
+    (biology.judged, biology.wrong) shouldBe ((5, 1))
     (kyiv.title, kyiv.local, kyiv.certain, kyiv.possible, kyiv.voted) shouldBe
       (("Kyiv", true, 1, 1, None))
   }
@@ -175,7 +181,11 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     )
     val found = Scores.of(Decider(facts, book(marks, Vector.empty)), Some(nothing)).perTopic
     found.map(_.voted) shouldBe
-      Vector(None, Some(Voted(0.0, 0.0, 0.0, 0.0)), Some(Voted(1.0, 1.0, 1.0, 1.0)))
+      Vector(
+        None,
+        Some(Voted(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)),
+        Some(Voted(1.0, 1.0, 1.0, 1.0, 0.0, 0.0))
+      )
   }
 
   it should "name the loops of followed links, but no category that is in itself" in {
@@ -204,7 +214,23 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     inside(follow :+ Mark.Nested("Biology", "Physics", "made up")) shouldBe empty
   }
 
-  it should "count a topic's lists as its list does, its inside and outside lines among them" in {
+  "A trial" should "score the rulebook without the entry and with it, there already or not" in {
+    val entry = Entry.OfMark(link(Direction.Follow, "Root", "Physics"))
+    val without = Decider(facts, book(marks, Vector.empty))
+    val withEntry = without.withEntry(entry)
+    val expected = Trial(
+      Scores.of(without, Some(vote)),
+      Scores.of(withEntry, Some(vote)),
+      Verdict.of(entry, Scores.of(without, Some(vote)), Scores.of(withEntry, Some(vote)))
+    )
+    Trial.of(without, entry, Some(vote)) shouldBe expected
+    Trial.of(withEntry, entry, Some(vote)) shouldBe expected
+    // The root comes to Physics and Optics too: 6 and 5 of 14.
+    expected.before.reachCertain.root shouldBe 6.0 / 14
+    expected.after.reachCertain.root shouldBe 11.0 / 14
+  }
+
+  "The scores" should "count a topic's lists as its list does, its inside and outside lines among them" in {
     val sport = Property.parse("P641").get
     val made = FiledGraph(
       "en.example",

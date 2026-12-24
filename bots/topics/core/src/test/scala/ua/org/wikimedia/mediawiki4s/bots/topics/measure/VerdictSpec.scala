@@ -17,9 +17,14 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
   private val Physics = CategoryNode(1)
   private val Mathematics = CategoryNode(2)
 
-  private val topics = Vector("Physics", "Mathematics", "Biology", "Music").zipWithIndex.map {
-    (title, at) =>
-      TopicScore(CategoryNode(at + 1), title, false, 10, 20, Some(Voted(0.8, 0.5, 0.6, 0.9)))
+  // Kyiv, the last, is the only local one.
+  private val names =
+    Vector("Physics", "Mathematics", "Biology", "Music", "Football", "Chess", "Kyiv")
+  private val Kyiv = 6
+
+  private val topics = names.zipWithIndex.map { (title, at) =>
+    val voted = Voted(0.8, 0.5, 0.6, 0.9, 0.02, 0.4)
+    TopicScore(CategoryNode(at + 1), title, at == Kyiv, 10, 20, 8, 100, Some(voted))
   }
 
   private def pair(share: Double) = PairOverlap(Physics, Mathematics, 1, share, 0.01)
@@ -40,10 +45,11 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     perTopic = topics
   )
 
-  /** `scores` with the vote's numbers of each topic changed by `change`, given its place. */
+  /** `scores` with the vote's numbers of each general topic changed by `change`, given its place.
+    */
   private def voted(scores: Scores)(change: (Voted, Int) => Voted): Scores =
     scores.copy(perTopic = scores.perTopic.zipWithIndex.map { (topic, at) =>
-      topic.copy(voted = topic.voted.map(change(_, at)))
+      if topic.local then topic else topic.copy(voted = topic.voted.map(change(_, at)))
     })
 
   private def risen(by: Double): Scores = before.copy(reachCertain = Reach(0.10, Some(0.50 + by)))
@@ -117,7 +123,9 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     rejection(Verdict.of(follow, before, worse)) should include("the score falls")
   }
 
-  /** The score changed by `even` for the first and the third topic, by `odd` for the others. */
+  /** The score changed by `even` for every other general topic from the first, by `odd` for the
+    * others.
+    */
   private def halves(scores: Scores, even: Double, odd: Double): Scores =
     voted(scores)((v, at) => v.copy(score = v.score + (if at % 2 == 0 then even else odd)))
 
@@ -132,13 +140,121 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     val why = left(Verdict.of(follow, before, before))
     why should include("certain reach from the root 10.00% (0.00)")
     why should include("score 0.600 (0.0000, 0.0000 to 0.0000)")
+    why should include("judged by 6 general topics")
+    why should include("no general topic falls")
+    why should include("0 of 7 topics changed")
   }
 
   it should "rest on reach and overlap without a vote, and say so" in {
     val unvoted = before.copy(perTopic = topics.map(_.copy(voted = None)))
     acceptance(
       Verdict.of(follow, unvoted, unvoted.copy(reachCertain = better.reachCertain))
-    ) shouldBe Some("there is no vote: this rests on reach and overlap alone")
+    ) shouldBe Some("no general topic is judged by a vote: this rests on reach and overlap alone")
+  }
+
+  it should "rest on reach and overlap when only local topics are judged" in {
+    def unvoted(scores: Scores) = scores.copy(perTopic =
+      scores.perTopic.map(topic => if topic.local then topic else topic.copy(voted = None))
+    )
+    acceptance(Verdict.of(follow, unvoted(before), unvoted(better))).get should
+      startWith("no general topic is judged")
+  }
+
+  it should "be judged by the general topics, the local ones only told" in {
+    val local = better.copy(perTopic = topics.map { topic =>
+      if topic.local then topic.copy(voted = topic.voted.map(_.copy(score = 0.3))) else topic
+    })
+    val verdict = Verdict.of(follow, before, local)
+    acceptance(verdict) shouldBe None
+    verdict.why should include(
+      "local topics, not judging: right 0.800 (0.0000), score 0.300 (-0.3000)"
+    )
+    verdict.why should include("worst local topic Kyiv: right 0.0000, score -0.3000")
+    verdict.why should include("1 of 7 topics changed")
+  }
+
+  it should "be left out when right or score of one general topic falls by over 0.05" in {
+    def one(by: Double, rest: Double) = voted(better) { (v, at) =>
+      v.copy(right = v.right + (if at == 2 then -by else rest))
+    }
+    left(Verdict.of(follow, before, one(0.06, 0.02))) should startWith("harms Biology")
+    acceptance(Verdict.of(follow, before, one(0.04, 0.02))) shouldBe None
+    Verdict.of(follow, before, one(0.04, 0.02)).why should
+      include("worst general topic Biology: right -0.0400, score 0.0000")
+    val score =
+      voted(better)((v, at) => v.copy(score = v.score + (if at == 2 then -0.06 else 0.02)))
+    left(Verdict.of(follow, before, score)) should startWith("harms Biology")
+  }
+
+  it should "count the change of right only where certain articles are judged on both sides" in {
+    // Physics had none judged, and so right 0, before.
+    val none = voted(before)((v, at) => if at == 0 then v.copy(right = 0.0) else v)
+    val start = none.copy(perTopic = none.perTopic.updated(0, none.perTopic.head.copy(judged = 0)))
+    val after = voted(better)((v, at) => if at == 0 then v else v.copy(right = v.right - 0.01))
+    val why = left(Verdict.of(follow, start, after))
+    why should startWith("right falls")
+    why should include(
+      "right 0.790 (-0.0100, -0.0100 to -0.0100; 1 topic without judged articles left out)"
+    )
+  }
+
+  it should "be left out when it brings what is clearly wrong" in {
+    val all = voted(better)((v, _) => v.copy(wrongCertain = v.wrongCertain + 0.01))
+    left(Verdict.of(follow, before, all)) should startWith("more of the certain is clearly wrong")
+    def one(by: Double) = voted(better) { (v, at) =>
+      if at == 3 then v.copy(wrongCertain = v.wrongCertain + by) else v
+    }
+    left(Verdict.of(follow, before, one(0.06))) should startWith(
+      "brings clearly wrong articles to Music"
+    )
+    acceptance(Verdict.of(follow, before, one(0.04))) shouldBe None
+  }
+
+  private def settling(scores: Scores, by: Double) = scores.copy(settled = scores.settled + by)
+
+  it should "be accepted when it only settles links, a tenth of a point or more" in {
+    acceptance(Verdict.of(follow, before, settling(before, 0.0011))) shouldBe
+      Some("settles links only")
+    left(Verdict.of(follow, before, settling(before, 0.0009))) should include("does not rise")
+    val harms = voted(settling(before, 0.02))((v, _) => v.copy(right = v.right - 0.01))
+    left(Verdict.of(follow, before, harms)) should startWith("right falls")
+  }
+
+  it should "have no interval with fewer than five judged topics, and say so" in {
+    def four(scores: Scores) = scores.copy(perTopic = scores.perTopic.take(4))
+    val verdict = Verdict.of(follow, four(before), four(better))
+    acceptance(verdict) shouldBe Some("only 4 general topics are judged: too few for an interval")
+    verdict.why should include("score 0.600 (0.0000)")
+  }
+
+  it should "tell what else changes: leaks and possible overlap" in {
+    val after = better.copy(leaks = 5, overlapPossible = overlap(0.82, 0.62))
+    val why = Verdict.of(follow, before, after).why
+    why should include("leaks 5 (+2)")
+    why should include("possible overlap, of all articles 82.00% (+2.00)")
+    Verdict.of(follow, before, better).why should not include "leaks"
+  }
+
+  "The checks" should "come in their order when two apply" in {
+    val loop = Vector("Optics", "Vision")
+    def falling(scores: Scores, by: Double) = voted(scores)((v, _) => v.copy(score = v.score - by))
+    // A new loop before a fall of reach; a fall of reach or of the score before one topic's harm.
+    refusal(risen(-0.02).copy(loops = before.loops :+ loop)) should startWith("a new loop")
+    rejection(Verdict.of(follow, before, falling(risen(-0.02), 0.06))) should
+      startWith("certain reach falls")
+    rejection(Verdict.of(follow, before, falling(better, 0.06))) should startWith("the score falls")
+    // One topic's harm before one half's, and that before what the entry does not bring.
+    left(Verdict.of(follow, before, halves(better, 0.02, -0.06))) should startWith(
+      "harms Mathematics"
+    )
+    left(Verdict.of(stop, before, halves(before, 0.02, -0.003))) should startWith(
+      "it helps one half"
+    )
+  }
+
+  it should "be refused between scores that do not judge the same topics" in {
+    val other = before.copy(perTopic = topics.updated(1, topics(1).copy(voted = None)))
+    an[IllegalArgumentException] should be thrownBy Verdict.of(follow, before, other)
   }
 
   /** Possible overlap 10 points lower, and reach by `root` and `subjects`. */
@@ -163,6 +279,42 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     def losing(by: Double) = voted(cut(0.0, 0.0))((v, _) => v.copy(kept = v.kept - by))
     acceptance(Verdict.of(stop, before, losing(0.009))) shouldBe None
     left(Verdict.of(stop, before, losing(0.011))) should include("kept loses")
+  }
+
+  it should "be left out when over 5 points of one general topic's articles are lost" in {
+    def cutting(by: Double) = voted(cut(0.0, 0.0).copy(overlapPossible = overlap(0.60, 0.40))) {
+      (v, at) => if at == 1 then v.copy(kept = v.kept - by) else v
+    }
+    // A sixth of it is the mean's loss, a point, and the tenth is 2 points.
+    left(Verdict.of(stop, before, cutting(0.06))) should startWith("cuts Mathematics")
+    acceptance(Verdict.of(stop, before, cutting(0.04))) shouldBe None
+  }
+
+  it should "weigh every loss against the tenth, however small" in {
+    val slight = before.copy(
+      reachPossible = Reach(0.90 - 0.00005, Some(0.95)),
+      overlapPossible = overlap(0.7996, 0.60)
+    )
+    left(Verdict.of(stop, before, slight)) should include("reach loses")
+  }
+
+  it should "be accepted when it only settles links, and loses nothing" in {
+    acceptance(Verdict.of(stop, before, settling(before, 0.002))) shouldBe
+      Some("settles links only")
+    val losing = settling(before, 0.002).copy(reachPossible = Reach(0.90, Some(0.94999)))
+    left(Verdict.of(stop, before, losing)) should include("does not fall")
+  }
+
+  it should "tell what it takes of the clearly wrong, of leaks and of certain reach" in {
+    val base = cut(0.0, 0.0).copy(leaks = 1, reachCertain = Reach(0.09, Some(0.50)))
+    val fewer = voted(base)((v, _) => v.copy(wrongPossible = v.wrongPossible - 0.1))
+    // Ten of each of the six general topics; Kyiv's are not counted.
+    val after = fewer.copy(perTopic = fewer.perTopic.map(_.copy(wrong = 90)))
+    val why = Verdict.of(stop, before, after).why
+    why should include("clearly wrong of the possible 0.300 (-0.1000, -0.1000 to -0.1000)")
+    why should include("540 such articles in the general topics' lists (-60)")
+    why should include("leaks 1 (-2)")
+    why should include("certain reach from the root 9.00% (-1.00)")
   }
 
   it should "be left out when overlap does not fall, and rejected when it rises" in {
@@ -202,7 +354,10 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     val nested = Mark.Nested("Mathematics", "Physics", "made up")
     val inside = before.copy(overlapPossible = OverlapResult(0.0, 0.0, 0.0, Vector.empty))
     Verdict.of(Entry.OfMark(nested), before, inside).why should include("Physics and Mathematics")
+    val birds = Mark.Nested("Birds", "Biology", "made up")
+    Verdict.of(Entry.OfMark(birds), before, before.copy(inside = Vector.empty)).why shouldBe
+      "Birds lies inside Biology, which is no finding any more"
     val avoid = Entry.OfMark(Mark.Avoid("P47", "made up"))
     Verdict.of(avoid, before, before) shouldBe
-      Verdict.Unjudged("no pair of subjects comes under its ceiling")
+      Verdict.Unjudged("no finding of the subjects changes")
   }

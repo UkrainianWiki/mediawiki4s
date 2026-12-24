@@ -2,19 +2,28 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import java.util.SplittableRandom
 
+/** The ends of a 90% interval. */
+final case class Interval(low: Double, high: Double)
+
 /** How much a number of the topics changes.
   *
   * @param mean
   *   the mean over the topics
-  * @param low
-  *   the lower end of its 90% interval, and `high` the upper one
+  * @param interval
+  *   where the mean lies in 90% of the draws, `None` when too few topics are there to draw from
   */
-final case class Change(mean: Double, low: Double, high: Double):
+final case class Change(mean: Double, interval: Option[Interval]):
 
   /** Whether the whole interval lies below 0. */
-  def falls: Boolean = high < 0
+  def falls: Boolean = interval.exists(_.high < 0)
+
+  /** Whether the whole interval lies above 0. */
+  def rises: Boolean = interval.exists(_.low > 0)
 
 object Change:
+
+  /** The fewest topics that have an interval. */
+  private[measure] val Fewest = 5
 
   /** How often as many topics as there are are drawn, one of them more than once or not at all. */
   private val Draws = 4000
@@ -28,10 +37,14 @@ object Change:
   /** The change of which each topic has one of `changes`, `None` without topics. */
   def of(changes: Vector[Double]): Option[Change] =
     Option.when(changes.nonEmpty) {
-      val random = SplittableRandom(Seed)
-      def mean(values: IterableOnce[Double]): Double = values.iterator.sum / changes.size
-      val means = Vector
-        .fill(Draws)(mean(Iterator.fill(changes.size)(changes(random.nextInt(changes.size)))))
-        .sorted
-      Change(mean(changes), means(Tail), means(Draws - 1 - Tail))
+      Change(mean(changes), Option.when(changes.sizeIs >= Fewest)(interval(changes)))
     }
+
+  private def mean(values: Vector[Double]): Double = values.sum / values.size
+
+  private def interval(changes: Vector[Double]): Interval =
+    val random = SplittableRandom(Seed)
+    val means = Vector
+      .fill(Draws)(mean(changes.map(_ => changes(random.nextInt(changes.size)))))
+      .sorted
+    Interval(means(Tail), means(Draws - 1 - Tail))

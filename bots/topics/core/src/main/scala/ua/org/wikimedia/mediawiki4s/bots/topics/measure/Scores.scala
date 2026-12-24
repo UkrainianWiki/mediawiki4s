@@ -15,8 +15,19 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
   * @param kept
   *   of the articles that belong, the share that is still in the list, certain or not: what a wrong
   *   stop takes away
+  * @param wrongCertain
+  *   of the certain articles that are judged, the share that is clearly wrong ([[Vote.wrongOf]])
+  * @param wrongPossible
+  *   the same of all in the list, certain or not
   */
-final case class Voted(right: Double, found: Double, score: Double, kept: Double)
+final case class Voted(
+    right: Double,
+    found: Double,
+    score: Double,
+    kept: Double,
+    wrongCertain: Double,
+    wrongPossible: Double
+)
 
 object Voted:
 
@@ -25,24 +36,44 @@ object Voted:
   private val Whole = 1 + RightWeight
 
   /** What the vote says of the list whose articles are `certain`, and `possible` with the undecided
-    * ones too; `belonging` holds one article at least.
+    * ones too; one article at least belongs to `topic`.
     */
   private[measure] def of(
       certain: ArticleSet,
       possible: ArticleSet,
-      judged: ArticleSet,
-      belonging: ArticleSet
+      vote: Vote,
+      topic: Int
   ): Voted =
+    val judged = vote.judgedOf(topic)
+    val belonging = vote.belongingOf(topic)
+    def wrong(list: ArticleSet): Double =
+      Shares.of(list.shared(vote.wrongOf(topic)), list.shared(judged))
     val both = certain.shared(belonging)
     val right = Shares.of(both, certain.shared(judged))
     val found = Shares.of(both, belonging.size)
     val score = if both == 0 then 0.0 else Whole * right * found / (RightWeight * right + found)
-    Voted(right, found, score, Shares.of(possible.shared(belonging), belonging.size))
+    Voted(
+      right = right,
+      found = found,
+      score = score,
+      kept = Shares.of(possible.shared(belonging), belonging.size),
+      wrongCertain = wrong(certain),
+      wrongPossible = wrong(possible)
+    )
 
   /** The means of `topics`, `None` without one. */
   private[measure] def mean(topics: Vector[Voted]): Option[Voted] =
     def of(number: Voted => Double): Double = topics.map(number).sum / topics.size
-    Option.when(topics.nonEmpty)(Voted(of(_.right), of(_.found), of(_.score), of(_.kept)))
+    Option.when(topics.nonEmpty) {
+      Voted(
+        right = of(_.right),
+        found = of(_.found),
+        score = of(_.score),
+        kept = of(_.kept),
+        wrongCertain = of(_.wrongCertain),
+        wrongPossible = of(_.wrongPossible)
+      )
+    }
 
 /** The numbers of one topic.
   *
@@ -52,6 +83,10 @@ object Voted:
   *   how many articles its list has for certain
   * @param possible
   *   those and the undecided ones
+  * @param judged
+  *   how many of the certain ones the vote judges
+  * @param wrong
+  *   how many of the possible ones are clearly wrong
   * @param voted
   *   `None` when the vote does not judge it: fewer than two of the reference wikis have it, or they
   *   put nothing under it
@@ -62,6 +97,8 @@ final case class TopicScore(
     local: Boolean,
     certain: Int,
     possible: Int,
+    judged: Int,
+    wrong: Int,
     voted: Option[Voted]
 )
 
@@ -155,18 +192,19 @@ object Scores:
       val subjects = book.subjects.map(subject)
       val general = subjects.filterNot(subject => book.local(subject.topic))
       Scores(
-        Shares.of(wiki.followed.size + wiki.stopped.size, graph.links),
-        Shares.of(wiki.contested.size, graph.links),
-        Reach.of(walks, book.root, book.main, wiki.followed),
-        Reach.of(walks, book.root, book.main, notStopped),
-        overlap(general)(_.certain),
-        overlap(general)(_.possible),
-        Checks.loops(graph, wiki.followed).filter(_.sizeIs > 1).map(_.map(title)),
-        Checks.subjectInside(general.map(_.certainWalk), book.nested).map { (outer, inner) =>
-          Inside(title(inner), title(outer))
-        },
-        leaks(subjects),
-        subjects.zipWithIndex.map(score)
+        settled = Shares.of(wiki.followed.size + wiki.stopped.size, graph.links),
+        contested = Shares.of(wiki.contested.size, graph.links),
+        reachCertain = Reach.of(walks, book.root, book.main, wiki.followed),
+        reachPossible = Reach.of(walks, book.root, book.main, notStopped),
+        overlapCertain = overlap(general)(_.certain),
+        overlapPossible = overlap(general)(_.possible),
+        loops = Checks.loops(graph, wiki.followed).filter(_.sizeIs > 1).map(_.map(title)),
+        inside =
+          Checks.subjectInside(general.map(_.certainWalk), book.nested).map { (outer, inner) =>
+            Inside(title(inner), title(outer))
+          },
+        leaks = leaks(subjects),
+        perTopic = subjects.zipWithIndex.map(score)
       )
 
     private def title(node: CategoryNode): String = Titles.spaced(graph.title(node))
@@ -212,14 +250,14 @@ object Scores:
     private def score(subject: Subject, at: Int): TopicScore =
       val voted = vote
         .filter(held => held.voices(at) >= Vote.Needed && held.belongingOf(at).size > 0)
-        .map { held =>
-          Voted.of(subject.certain, subject.possible, held.judgedOf(at), held.belongingOf(at))
-        }
+        .map(Voted.of(subject.certain, subject.possible, _, at))
       TopicScore(
-        subject.topic,
-        title(subject.topic),
-        book.local(subject.topic),
-        subject.certain.size,
-        subject.possible.size,
-        voted
+        topic = subject.topic,
+        title = title(subject.topic),
+        local = book.local(subject.topic),
+        certain = subject.certain.size,
+        possible = subject.possible.size,
+        judged = vote.fold(0)(held => subject.certain.shared(held.judgedOf(at))),
+        wrong = vote.fold(0)(held => subject.possible.shared(held.wrongOf(at))),
+        voted = voted
       )
