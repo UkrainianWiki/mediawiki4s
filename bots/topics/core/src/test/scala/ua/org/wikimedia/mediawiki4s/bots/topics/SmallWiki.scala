@@ -48,7 +48,7 @@ final case class SmallWiki(
     builder.result()
 
   def facts: Facts =
-    val builder = Statements.builder(Day)
+    val builder = Statements.builder("en.example", Day, StatementSource.forRules("en.example"))
     statements.foreach { statement =>
       builder.add(statement.property, ItemId(statement.item), ItemId(statement.value))
     }

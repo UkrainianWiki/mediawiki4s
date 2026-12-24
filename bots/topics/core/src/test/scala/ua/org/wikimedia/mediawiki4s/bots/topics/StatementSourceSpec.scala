@@ -77,7 +77,7 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
 
   private def counted(count: Long): Reply = Text(s"?n\n${count.toString}\n")
 
-  private def fetched(service: Service): Statements = service.source.fetch(One, Date)
+  private def fetched(service: Service): Statements = service.source.fetch(Wiki, One, Date)
 
   /** The reason of a set whose answer is not whole at any of its three attempts. */
   private def cut(count: Long, answer: String): String =
@@ -127,8 +127,10 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
     )
     val empty = Vector(counted(0), Text(table()))
     val service = Service((empty ++ Vector(counted(1), Text(rows(1))) ++ empty)*)
-    val statements = service.source.fetch(wanted, Date)
+    val statements = service.source.fetch(Wiki, wanted, Date)
     statements.date shouldBe Date
+    statements.wiki shouldBe Wiki
+    statements.fetched shouldBe wanted
     statements.size(Property.InstanceOf) shouldBe 1
     val whole = "?i wdt:P279 ?v"
     val pages =
@@ -171,6 +173,7 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
       Text(table(item(102) -> item(101), item(105) -> item(101)))
     )
     val statements = service.source.fetch(
+      Wiki,
       Vector(
         Wanted(Property.InstanceOf, Scope.PagesOf(Wiki)),
         Wanted(Property.InstanceOf, Scope.TopicsOf(Wiki))
@@ -244,7 +247,7 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
     val service =
       Service(counted(0), Text(table()), counted(2), Text(rows(1)), counted(2), Text(rows(2)))
     val told = ConcurrentLinkedQueue[Progress]()
-    service.source.fetch(wanted, Date, told.add(_): Unit).size(Property.InstanceOf) shouldBe 2
+    service.source.fetch(Wiki, wanted, Date, told.add(_): Unit).size(Property.InstanceOf) shouldBe 2
     val whole = wanted.head
     val pages = wanted.last
     told.asScala.toVector shouldBe Vector(
@@ -270,7 +273,7 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
       Wanted(Property.InstanceOf, Scope.TopicsOf(Wiki))
     )
     val service = Service(counted(0), Text(table()), counted(0), Text(table()))
-    service.source.fetch(wanted, Date).size(Property.InstanceOf) shouldBe 0
+    service.source.fetch(Wiki, wanted, Date).size(Property.InstanceOf) shouldBe 0
   }
 
   it should "refuse a wiki's name that is not {language}.{project}" in {
@@ -324,7 +327,7 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
       Wanted(Property.SubclassOf, Scope.Whole),
       Wanted(Property.InstanceOf, Scope.PagesOf(Wiki))
     )
-    (the[StatementsError] thrownBy service.source.fetch(wanted, Date)).property shouldBe
+    (the[StatementsError] thrownBy service.source.fetch(Wiki, wanted, Date)).property shouldBe
       Property.InstanceOf
   }
 
@@ -444,7 +447,7 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
   it should "ask for gzip and have it unpacked by the HTTP client" in {
     served(packed("?n\n2\n"), packed(rows(2))) { (endpoint, seen) =>
       asking(DefaultSyncBackend(), endpoint) { source =>
-        source.fetch(One, Date).size(Property.InstanceOf) shouldBe 2
+        source.fetch(Wiki, One, Date).size(Property.InstanceOf) shouldBe 2
         seen().map(_.encoding) shouldBe Vector("gzip, deflate", "gzip, deflate")
       }
     }
@@ -453,7 +456,7 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
   it should "encode every reserved character of a query, which the service would else split at" in {
     served(packed("?n\n2\n"), packed(rows(2))) { (endpoint, seen) =>
       asking(DefaultSyncBackend(), endpoint) { source =>
-        source.fetch(One, Date)
+        source.fetch(Wiki, One, Date)
         val sent = seen().map(_.query)
         sent.foreach(_ should fullyMatch.regex("query=[A-Za-z0-9*._+%-]+"))
         sent.map(URLDecoder.decode(_, UTF_8)).drop(1) shouldBe Vector(
@@ -468,7 +471,7 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
     val attempt = Vector(packed("?n\n2\n"), packed(rows(2)).dropRight(1))
     served(Vector.fill(3)(attempt).flatten*) { (endpoint, _) =>
       asking(DefaultSyncBackend(), endpoint) { source =>
-        (the[StatementsError] thrownBy source.fetch(One, Date)).reason should
+        (the[StatementsError] thrownBy source.fetch(Wiki, One, Date)).reason should
           startWith("the connection failed")
       }
     }
@@ -477,7 +480,7 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
   "FreshConnections" should "send each request over a connection of its own" in {
     served(packed("?n\n2\n"), packed(rows(2))) { (endpoint, seen) =>
       asking(FreshConnections(), endpoint) { source =>
-        source.fetch(One, Date).size(Property.InstanceOf) shouldBe 2
+        source.fetch(Wiki, One, Date).size(Property.InstanceOf) shouldBe 2
         seen().map(_.port).distinct.size shouldBe 2
       }
     }

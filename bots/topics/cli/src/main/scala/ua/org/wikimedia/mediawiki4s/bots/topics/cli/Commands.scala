@@ -137,7 +137,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
           Prepared.open(common.wiki, common.run, common.folder.map(existing), file, kept)
         }
       catch
-        case error: (PrepareError.NoGraph | PrepareError.NoStatements) =>
+        case error: (PrepareError.NoGraph | PrepareError.NoStatements | PrepareError.Unreadable) =>
           // Statements alone are asked for beside a folder, whose run the site may not have.
           val run = common.run.filter(_ => common.folder.isEmpty)
           throw UsageError(s"${error.getMessage}; run: ${command(common, run)}")

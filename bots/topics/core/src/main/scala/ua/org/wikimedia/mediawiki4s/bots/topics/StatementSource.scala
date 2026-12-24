@@ -65,18 +65,24 @@ final class StatementSource(http: Http, endpoint: Uri, pause: FiniteDuration => 
   def this(http: Http, endpoint: Uri) =
     this(http, endpoint, wait => Thread.sleep(wait.toMillis))
 
-  /** The statements of `wanted`, as they are `today`; a statement of two sets is held once.
+  /** The statements of `wanted`, sets for `wiki`, as they are `today`; a statement of two sets is
+    * held once.
     *
     * Fails with a [[StatementsError]] at the first set that cannot be fetched whole, and then gives
     * nothing. A statement whose subject or value is no item is counted, not held. A wiki's pages
     * without a single P31 are refused too, since a wiki's name that is mistyped gives that.
     */
-  def fetch(wanted: Vector[Wanted], today: LocalDate): Statements =
-    fetch(wanted, today, _ => ())
+  def fetch(wiki: String, wanted: Vector[Wanted], today: LocalDate): Statements =
+    fetch(wiki, wanted, today, _ => ())
 
   /** [[fetch]], telling `report` of each attempt of each set. */
-  def fetch(wanted: Vector[Wanted], today: LocalDate, report: Progress => Unit): Statements =
-    val builder = Statements.builder(today)
+  def fetch(
+      wiki: String,
+      wanted: Vector[Wanted],
+      today: LocalDate,
+      report: Progress => Unit
+  ): Statements =
+    val builder = Statements.builder(wiki, today, wanted)
     wanted.foreach(set => whole(set, 1, report).addTo(builder, set.property))
     builder.result()
 

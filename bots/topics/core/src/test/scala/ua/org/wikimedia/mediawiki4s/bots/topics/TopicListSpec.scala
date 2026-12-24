@@ -60,7 +60,8 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
       builder.result()
 
     val facts: Statements =
-      val builder = Statements.builder(Day)
+      val fetched = statements.map(_.property).distinct
+      val builder = Statements.builder("en.example", Day, fetched.map(Wanted(_, Scope.Whole)))
       statements.foreach { s =>
         builder.add(s.property, ItemId(s.item), ItemId(s.value))
       }

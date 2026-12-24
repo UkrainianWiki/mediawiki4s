@@ -19,12 +19,21 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
 class StatementsSpec extends AnyFlatSpec with Matchers:
 
   private val Date = LocalDate.of(2026, 1, 2)
-  private val Header = "mediawiki4s-statements\t1\t2026-01-02"
+  private val Header = "mediawiki4s-statements\t2\txx.wikipedia\t2026-01-02"
+  private val Wiki = "xx.wikipedia"
+
+  /** One of each scope. */
+  private val Sets = Vector(
+    Wanted(Property.SubclassOf, Scope.Whole),
+    Wanted(Property.InstanceOf, Scope.PagesOf(Wiki)),
+    Wanted(Property.InstanceOf, Scope.TopicsOf(Wiki))
+  )
+  private val Written = s"$Header\tP279 whole\tP31 pages\tP31 topics"
 
   private def q(number: Long): ItemId = ItemId(number)
 
   private def statements(rows: (Property, Long, Long)*): Statements =
-    val builder = Statements.builder(Date)
+    val builder = Statements.builder(Wiki, Date, Sets)
     rows.foreach((property, item, value) => builder.add(property, q(item), q(value)))
     builder.result()
 
@@ -137,7 +146,7 @@ class StatementsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep a result as it was when the builder is added to afterwards" in {
-    val builder = Statements.builder(Date)
+    val builder = Statements.builder(Wiki, Date, Sets)
     builder.add(Property.InstanceOf, q(102), q(101))
     val first = builder.result()
     builder.add(Property.InstanceOf, q(101), q(101))
@@ -148,7 +157,7 @@ class StatementsSpec extends AnyFlatSpec with Matchers:
 
   it should "keep its builder usable after a result, however many statements it was given" in {
     // Sixteen fills an array builder exactly, which then hands out its own array.
-    val builder = Statements.builder(Date)
+    val builder = Statements.builder(Wiki, Date, Sets)
     (101L to 116L).foreach(item => builder.add(Property.InstanceOf, q(item), q(101)))
     val first = builder.result()
     val second = builder.result()
@@ -160,12 +169,12 @@ class StatementsSpec extends AnyFlatSpec with Matchers:
     items(third) shouldBe (101L to 117L).toVector
   }
 
-  "A statements file" should "be written sorted, with its date and its number of rows" in {
+  "A statements file" should "be written sorted, with its wiki, its date, its sets and its number of rows" in {
     temporary { folder =>
       val file = folder.resolve("made").resolve("statements.tsv.gz")
       Statements.write(sample, file)
       lines(file) shouldBe Vector(
-        Header,
+        Written,
         "P31\tQ104\tQ101",
         "P279\tQ102\tQ101",
         "P279\tQ102\tQ105",
@@ -182,7 +191,9 @@ class StatementsSpec extends AnyFlatSpec with Matchers:
       Statements.write(sample, file)
       val first = Files.readAllBytes(file)
       val read = Statements.read(file).fold(error => fail(error.text), identity)
+      read.wiki shouldBe Wiki
       read.date shouldBe Date
+      read.fetched shouldBe Sets
       read.values(Property.SubclassOf, q(102)).toVector shouldBe Vector(q(101), q(105))
       read.subjects(Property.InstanceOf, q(101)).toVector shouldBe Vector(q(104))
       Statements.write(read, file)
@@ -196,13 +207,38 @@ class StatementsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be refused with a wrong first line, version or date" in {
-    val notStatements = (Some(1L), None, "not a statements file of version 1")
+    val notStatements = (Some(1L), None, "not a statements file of version 2")
     refused() shouldBe notStatements
     refused("something else", "end\t0") shouldBe notStatements
-    refused("mediawiki4s-statements\t2\t2026-01-02", "end\t0") shouldBe notStatements
-    refused("mediawiki4s-statements\t1", "end\t0") shouldBe notStatements
-    refused("mediawiki4s-statements\t1\tJanuary", "end\t0") shouldBe
+    refused("mediawiki4s-statements\t3\txx.wikipedia\t2026-01-02", "end\t0") shouldBe notStatements
+    refused("mediawiki4s-statements\t2\txx.wikipedia", "end\t0") shouldBe notStatements
+    refused("mediawiki4s-statements\t2\txx.wikipedia\tJanuary", "end\t0") shouldBe
       ((Some(1L), None, "not a date"))
+    refused("mediawiki4s-statements\t2\txx\t2026-01-02", "end\t0") shouldBe
+      ((Some(1L), None, "not a wiki"))
+    Vector("P31", "P31 all", "Q31 pages", "P31 pages topics", "").foreach { set =>
+      withClue(set) {
+        refused(s"$Header\t$set", "end\t0") shouldBe
+          ((Some(1L), None, "not a property and its scope"))
+      }
+    }
+  }
+
+  it should "be refused in the first version, which does not name its wiki" in {
+    refused("mediawiki4s-statements\t1\t2026-01-02", "end\t0") shouldBe
+      ((Some(1L), None, "a statements file of version 1, which does not name its wiki"))
+  }
+
+  "What was fetched" should "be of the statements' wiki, and known without a row" in {
+    an[IllegalArgumentException] should be thrownBy
+      Statements.builder(
+        Wiki,
+        Date,
+        Vector(Wanted(Property.InstanceOf, Scope.PagesOf("yy.wikipedia")))
+      )
+    val none = Statements.builder(Wiki, Date, Sets).result()
+    none.isFetched(Property.InstanceOf) shouldBe true
+    none.isFetched(Property.MainTopic) shouldBe false
   }
 
   it should "be refused with a line that is not a statement, naming the line" in {

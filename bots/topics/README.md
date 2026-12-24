@@ -74,8 +74,9 @@ the run 20261115 of uk.wikipedia cannot be used: it is not there; complete runs 
 Then it fetches from [Wikidata's query service](https://query-next.wikidata.org/) what the rules may
 ask, and the statements with every other property that a topic's file names. The service sometimes
 cuts a long answer, so each set is counted first and asked again, three times in all, when it did not
-come whole. A graph or a statements' file of today that is kept already is not made again. When you
-add a property to a topic's file on the same day, delete the file of today first; `prepare` says so.
+come whole. A graph or a statements' file of today that is kept already is not made again. The file
+says which wiki it is for and what was fetched: when the rulebook has come to need more on the same
+day, `prepare` says so and fetches all of it again. Another wiki's file is refused by every command.
 
 ### status
 

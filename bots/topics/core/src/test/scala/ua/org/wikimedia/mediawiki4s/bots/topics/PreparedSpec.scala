@@ -56,12 +56,16 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     val told: ArrayBuffer[Preparing] = ArrayBuffer.empty
     val preparation: Preparation = Preparation(kept, step => told += step)
 
-    def keepStatements(date: LocalDate, property: Property): Path =
-      val builder = Statements.builder(date)
-      builder.add(property, ItemId(1), ItemId(2))
+    /** Keeps statements of `date` that hold a P31 of `sets`. */
+    def keepSets(date: LocalDate, wiki: String, sets: Vector[Wanted]): Path =
+      val builder = Statements.builder(wiki, date, sets)
+      builder.add(Property.InstanceOf, ItemId(1), ItemId(2))
       val file = kept.statementsFile(Wiki, date)
       Statements.write(builder.result(), file)
       file
+
+    def keepStatements(date: LocalDate): Path =
+      keepSets(date, Wiki, StatementSource.forRules(Wiki))
 
   private def prepared(test: Fixture => Unit): Unit = temporary(folder => test(Fixture(folder)))
 
@@ -179,15 +183,35 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not be fetched again on the same day" in prepared { fx =>
-    val file = fx.keepStatements(Today, Property.InstanceOf)
+    val file = fx.keepStatements(Today)
     val service = Service()
-    fx.preparation.statements(Wiki, Set(Sport, Property.InstanceOf), service.source, Today)
+    fx.preparation.statements(Wiki, Set(Property.InstanceOf), service.source, Today)
     service.asked shouldBe empty
-    fx.told.toVector shouldBe Vector(Preparing.StatementsKept(file, Vector(Sport)))
+    fx.told.toVector shouldBe Vector(Preparing.StatementsKept(file))
+  }
+
+  it should "be fetched again when today's file lacks a set, with what it has beside" in prepared {
+    fx =>
+      val rules = StatementSource.forRules(Wiki)
+      val other = Wanted(Property.parse("P106").get, Scope.PagesOf(Wiki))
+      val file = fx.keepSets(Today, Wiki, rules :+ other)
+      val service = Service()
+      fx.preparation.statements(Wiki, Set(Sport), service.source, Today)
+      val sport = Wanted(Sport, Scope.PagesOf(Wiki))
+      fx.told.head shouldBe Preparing.StatementsLack(file, Vector(sport))
+      Statements.read(file).toOption.get.fetched shouldBe rules :+ sport :+ other
+      service.asked should have size 18
+  }
+
+  it should "be fetched again when today's file is another wiki's" in prepared { fx =>
+    val other = "yy.wikipedia"
+    val file = fx.keepSets(Today, other, StatementSource.forRules(other))
+    fx.preparation.statements(Wiki, Set.empty, Service().source, Today)
+    Statements.read(file).toOption.get.wiki shouldBe Wiki
   }
 
   it should "be fetched again when the kept file is of another day, or damaged" in prepared { fx =>
-    fx.keepStatements(Day, Property.InstanceOf)
+    fx.keepStatements(Day)
     Files.write(fx.kept.statementsFile(Wiki, Today), Array[Byte](1, 2))
     val service = Service()
     fx.preparation.statements(Wiki, Set.empty, service.source, Today)
@@ -202,8 +226,8 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       MadeRun.write(folder, "20261201", MadeRun.whole)
       val older = LocalDate.of(2026, 11, 1)
       Vector(older, Day).foreach(day => fx.preparation.graph(Wiki, Some(day), Runs.in(folder)))
-      val first = fx.keepStatements(older, Property.InstanceOf)
-      fx.keepStatements(Today, Property.InstanceOf)
+      val first = fx.keepStatements(older)
+      fx.keepStatements(Today)
       val newest = Prepared.open(Wiki, None, None, None, fx.kept)
       newest.graph.date shouldBe Day
       newest.statements.date shouldBe Today
@@ -223,7 +247,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     val fx = Fixture(folder)
     def open(run: Option[LocalDate]) = Prepared.open(Wiki, run, None, None, fx.kept)
     a[PrepareError.NoStatements] should be thrownBy open(None)
-    val file = fx.keepStatements(Today, Property.InstanceOf)
+    val file = fx.keepStatements(Today)
     the[PrepareError.NoGraph] thrownBy open(None) should have message
       "no graph of xx.wikipedia is kept"
     the[PrepareError.NoGraph] thrownBy open(Some(Day)) should have message
@@ -237,7 +261,14 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     the[PrepareError.Unreadable] thrownBy
       Prepared.open(Wiki, None, None, Some(file), fx.kept) should have message
       s"$file: the file is cut or corrupt"
-    the[PrepareError.Unreadable] thrownBy
+    the[PrepareError.NoFile] thrownBy
       Prepared.open(Wiki, None, None, Some(folder.resolve("no")), fx.kept) should have message
       s"no such file: ${folder.resolve("no")}"
+    val other = "yy.wikipedia"
+    fx.keepSets(Today, other, StatementSource.forRules(other))
+    the[PrepareError.OtherWiki] thrownBy
+      Prepared.open(Wiki, None, None, Some(file), fx.kept) should have message
+      s"$file holds the statements for yy.wikipedia, not for xx.wikipedia"
+    the[PrepareError.NoStatements] thrownBy open(None) should have message
+      "the kept statements of 20261224 are for yy.wikipedia, not for xx.wikipedia"
   }

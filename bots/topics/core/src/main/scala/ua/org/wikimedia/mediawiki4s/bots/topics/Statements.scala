@@ -11,15 +11,23 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 /** Wikidata statements between two items (item, property, value), as they were on one day, each
-  * once. Built by [[Statements.builder]] or read from a file, and then never changed.
+  * once, with the wiki they are for and the sets that were fetched. Built by [[Statements.builder]]
+  * or read from a file, and then never changed.
   *
   * For each property the statements are held twice, sorted by item and by value, each statement one
   * `Long` with the number it is sorted by in the upper half and the other in the lower, and found
   * by binary search. So an item's number must fit in 31 bits, as Wikibase's item ids do
   * ([[Statements.MaxItem]]).
+  *
+  * @param wiki
+  *   the wiki whose pages the statements are about, `{language}.{project}`
+  * @param fetched
+  *   the sets that were asked for, whether they had statements or not
   */
 final class Statements private (
+    val wiki: String,
     val date: LocalDate,
+    val fetched: Vector[Wanted],
     private val properties: Map[Property, Statements.Index]
 ):
 
@@ -33,6 +41,11 @@ final class Statements private (
 
   /** The number of statements with `property`. */
   def size(property: Property): Int = properties.get(property).fold(0)(_.byItem.length)
+
+  /** Whether statements with `property` were asked for, so that having none means that there are
+    * none.
+    */
+  def isFetched(property: Property): Boolean = fetched.exists(_.property == property)
 
   /** The other halves of the pairs in `sorted` whose upper half is `key`. */
   private def others(sorted: Array[Long], key: ItemId): IArray[ItemId] =
@@ -80,8 +93,17 @@ object Statements:
 
   private def pair(upper: Long, lower: Long): Long = (upper << HalfBits) | lower
 
-  /** A builder of the statements as they were on `date`. */
-  def builder(date: LocalDate): Builder = Builder(date)
+  /** A builder of the statements for `wiki` as they were on `date`, of the sets `fetched`, none of
+    * which may be of another wiki.
+    */
+  def builder(wiki: String, date: LocalDate, fetched: Vector[Wanted]): Builder =
+    val ofWiki = fetched.map(_.scope).forall {
+      case Scope.Whole          => true
+      case Scope.PagesOf(name)  => name == wiki
+      case Scope.TopicsOf(name) => name == wiki
+    }
+    require(ofWiki, "a set of another wiki")
+    Builder(wiki, date, fetched)
 
   /** Writes `statements` to `file` as gzip TSV ([[StatementsFile]]), which is replaced whole or not
     * at all: it is written beside it first, in a folder that is made when it is not there. The file
@@ -95,7 +117,7 @@ object Statements:
   def read(file: Path): Either[ReadError, Statements] = StatementsFile.read(file)
 
   /** Gathers statements in any order, repeated ones too. */
-  final class Builder private[Statements] (date: LocalDate):
+  final class Builder private[Statements] (wiki: String, date: LocalDate, fetched: Vector[Wanted]):
 
     // Each property's (item, value) pairs, as they were added.
     private val added = mutable.Map.empty[Property, mutable.ArrayBuilder.ofLong]
@@ -118,7 +140,7 @@ object Statements:
         Arrays.sort(byValue)
         property -> Index(byItem, byValue)
       }
-      Statements(date, indexes.toMap)
+      Statements(wiki, date, fetched, indexes.toMap)
 
     /** `pairs` sorted, each once, in an array of its own; `pairs` is sorted in place. */
     private def distinct(pairs: Array[Long]): Array[Long] =

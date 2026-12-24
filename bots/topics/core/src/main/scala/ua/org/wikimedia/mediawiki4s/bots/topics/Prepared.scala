@@ -48,9 +48,18 @@ object PrepareError:
       if damaged then s"the kept graph$of of $wiki cannot be read"
       else s"no graph$of of $wiki is kept"
 
-  /** No statements are kept for the wiki, or, `why`, the newest ones cannot be read. */
+  /** No statements are kept for the wiki, or, `why`, the newest ones cannot be used. */
   final case class NoStatements(wiki: String, why: Option[String])
       extends PrepareError(why.getOrElse(s"no statements are kept for $wiki"))
+
+  /** The statements' file that was asked for is not there. */
+  final case class NoFile(file: Path) extends PrepareError(s"no such file: ${file.toString}")
+
+  /** The statements' file that was asked for holds those for the wiki `found`. */
+  final case class OtherWiki(file: Path, found: String, wiki: String)
+      extends PrepareError(
+        s"${file.toString} holds the statements for $found, not for $wiki"
+      )
 
   /** The statements' file that was asked for cannot be read. */
   final case class Unreadable(text: String) extends PrepareError(text)
@@ -65,10 +74,13 @@ enum Preparing:
   case GraphKept(run: LocalDate, file: Path)
   case GraphMade(file: Path, categories: Int, articles: Int, links: Int)
 
-  /** The statements of this day are kept already; they have none with `lacking`, which topics'
-    * files name.
+  /** The statements of this day are kept already. */
+  case StatementsKept(file: Path)
+
+  /** The statements of this day that are kept are without the sets `lacking`, so all are fetched
+    * again.
     */
-  case StatementsKept(file: Path, lacking: Vector[Property])
+  case StatementsLack(file: Path, lacking: Vector[Wanted])
   case Fetching(progress: Progress)
   case StatementsMade(file: Path)
 
@@ -105,7 +117,8 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
     whole
 
   /** Fetches what the rules may ask of `wiki` and the statements with `properties`, which the
-    * topics' files name, unless a file of `today` is kept.
+    * topics' files name, unless a file of `today` that has them all is kept. One that lacks some is
+    * fetched again whole, with what it has beside, which another rulebook may need.
     */
   def statements(
       wiki: String,
@@ -114,18 +127,25 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
       today: LocalDate
   ): Unit =
     val file = kept.statementsFile(wiki, today)
-    val held = Option.when(Files.isRegularFile(file))(Statements.read(file)).flatMap(_.toOption)
+    val wanted = StatementSource.forRules(wiki) ++ StatementSource.forTopics(wiki, properties)
+    def fetch(sets: Vector[Wanted]): Unit =
+      val fetched =
+        source.fetch(wiki, sets, today, progress => tell(Preparing.Fetching(progress)))
+      Statements.write(fetched, file)
+      tell(Preparing.StatementsMade(file))
+    val held = Option
+      .when(Files.isRegularFile(file))(Statements.read(file))
+      .flatMap(_.toOption)
+      .filter(_.wiki == wiki)
+      .map(_.fetched)
     held match
-      case Some(statements) =>
-        val lacking = properties.toVector.sorted.filter(statements.size(_) == 0)
-        tell(Preparing.StatementsKept(file, lacking))
-      case None =>
-        val wanted =
-          StatementSource.forRules(wiki) ++ StatementSource.forTopics(wiki, properties)
-        val fetched =
-          source.fetch(wanted, today, progress => tell(Preparing.Fetching(progress)))
-        Statements.write(fetched, file)
-        tell(Preparing.StatementsMade(file))
+      case None       => fetch(wanted)
+      case Some(sets) =>
+        val lacking = wanted.diff(sets)
+        if lacking.isEmpty then tell(Preparing.StatementsKept(file))
+        else
+          tell(Preparing.StatementsLack(file, lacking))
+          fetch(wanted ++ sets.diff(wanted))
 
 /** The graph and the statements that a command works on.
   *
@@ -163,7 +183,7 @@ object Prepared:
       kept: Kept
   ): Prepared =
     // The statements first: a folder's run takes long to read.
-    val facts = statements.fold(newest(wiki, kept))(asked)
+    val facts = statements.fold(newest(wiki, kept))(asked(wiki, _))
     folder.map(Runs.in) match
       case Some(runs) =>
         val found = run match
@@ -172,17 +192,24 @@ object Prepared:
         Prepared(read(runs, found), facts, found.described)
       case None => Prepared(keptGraph(wiki, run, kept), facts, true)
 
-  private def asked(file: Path): Statements =
-    if !Files.isRegularFile(file) then
-      throw PrepareError.Unreadable(s"no such file: ${file.toString}")
-    Statements.read(file).fold(error => throw PrepareError.Unreadable(error.text), identity)
+  private def asked(wiki: String, file: Path): Statements =
+    if !Files.isRegularFile(file) then throw PrepareError.NoFile(file)
+    val statements =
+      Statements.read(file).fold(error => throw PrepareError.Unreadable(error.text), identity)
+    if statements.wiki != wiki then throw PrepareError.OtherWiki(file, statements.wiki, wiki)
+    statements
 
   private def newest(wiki: String, kept: Kept): Statements =
     val day = kept.statements(wiki).headOption
     val read = day.map(at => at -> Statements.read(kept.statementsFile(wiki, at)))
     read match
-      case Some((_, Right(statements))) => statements
-      case Some((at, Left(error)))      =>
+      case Some((at, Right(statements))) =>
+        if statements.wiki != wiki then
+          val why =
+            s"the kept statements of ${Kept.stamp(at)} are for ${statements.wiki}, not for $wiki"
+          throw PrepareError.NoStatements(wiki, Some(why))
+        statements
+      case Some((at, Left(error))) =>
         val why = s"the kept statements of ${Kept.stamp(at)} cannot be read: ${error.message}"
         throw PrepareError.NoStatements(wiki, Some(why))
       case None => throw PrepareError.NoStatements(wiki, None)

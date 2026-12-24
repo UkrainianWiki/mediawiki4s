@@ -28,17 +28,17 @@ private[topics] object ArticleStatements:
       }
     found
 
-  /** A note for each property that `wanted` asks about and `statements` have nothing of. */
+  /** A note for each property that `wanted` asks about and that was not fetched. */
   def missing(topic: String, statements: Statements, wanted: Vector[Statement]): Vector[Note] =
     val asked = wanted.map(_.property) ++
       Option.when(wanted.exists(_.subclasses))(Property.SubclassOf)
     asked.distinct.sorted
-      .filter(statements.size(_) == 0)
+      .filterNot(statements.isFetched)
       .map { property =>
         Note(s"topic $topic", None, fetchMore(property))
       }
 
-  /** What a note says of a property that the statements have nothing of. */
+  /** What a note says of a property that was not fetched. */
   def fetchMore(property: Property): String = s"no ${property.text} statements: fetch them"
 
   // The line's item and, with subclasses, every item below it.

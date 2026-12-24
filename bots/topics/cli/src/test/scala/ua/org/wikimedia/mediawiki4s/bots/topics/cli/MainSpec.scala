@@ -6,9 +6,11 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
+import java.util.zip.GZIPOutputStream
 
 import scala.collection.mutable.ArrayBuffer
 import scala.jdk.CollectionConverters.*
+import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -83,9 +85,11 @@ class MainSpec extends AnyFlatSpec with Matchers:
   )
 
   private val Sport = Property.parse("P641").get
+  private val Fetched =
+    StatementSource.forRules(Wiki) ++ StatementSource.forTopics(Wiki, Set(Sport))
 
   private def statements(date: LocalDate): Statements =
-    val builder = Statements.builder(date)
+    val builder = Statements.builder(Wiki, date, Fetched)
     builder.add(Sport, ItemId(6), ItemId(1))
     builder.add(Sport, ItemId(7), ItemId(2))
     builder.result()
@@ -187,6 +191,13 @@ class MainSpec extends AnyFlatSpec with Matchers:
       online.asked should have size asked
       fx.told(1) should startWith("graph of the run 20261201 kept already: ")
       fx.told.last should startWith("statements of today kept already: ")
+      // A property that a topic's file names from now on.
+      fx.write(Map("topics/science.tsv" -> "topic\tCategory:Science\ninside\tP106\tQ1\ta job\n"))
+      fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+      fx.told should contain(
+        "the statements of today lack P106, the wiki's pages: fetching all of them again"
+      )
+      online.asked.count(_.contains("wdt:P106 ")) shouldBe 2
   }
 
   it should "ask for nothing with a folder, and leave the statements as they are" in fresh { fx =>
@@ -389,11 +400,38 @@ class MainSpec extends AnyFlatSpec with Matchers:
 
   it should "note what the topics' files ask for and the statements lack" in fixture { fx =>
     val bare = fx.folder.resolve("bare.tsv.gz")
-    Statements.write(Statements.builder(Today).result(), bare)
+    def write(sets: Vector[Wanted]) =
+      Statements.write(Statements.builder(Wiki, Today, sets).result(), bare)
+    write(StatementSource.forRules(Wiki))
     fx.offline("status", "--statements", bare.toString) shouldBe ExitStatus.Ok
     fx.stdout.toString should include("  topic Physics: no P641 statements: fetch them\n")
+    write(Fetched)
+    fx.offline("status", "--statements", bare.toString) shouldBe ExitStatus.Ok
+    fx.stdout.toString should not include "fetch them"
     fx.offline("status", "--statements", fx.path("none")) shouldBe ExitStatus.Usage
     fx.told.toVector shouldBe Vector(s"no such file: ${fx.path("none")}")
+  }
+
+  it should "refuse another wiki's statements, and those that do not name their wiki" in fixture {
+    fx =>
+      val file = fx.folder.resolve("s.tsv.gz")
+      val other = Statements.builder("yy.wikipedia", Today, Vector.empty).result()
+      Statements.write(other, file)
+      fx.offline("status", "--statements", file.toString) shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe
+        Vector(s"$file holds the statements for yy.wikipedia, not for $Wiki")
+      Vector(file, fx.kept.statementsFile(Wiki, Today)).foreach { old =>
+        Using.resource(GZIPOutputStream(Files.newOutputStream(old))) { out =>
+          out.write("mediawiki4s-statements\t1\t2026-12-24\nend\t0\n".getBytes(UTF_8))
+        }
+      }
+      val why = "a statements file of version 1, which does not name its wiki; " +
+        s"run: topics prepare --wiki $Wiki"
+      fx.offline("status", "--statements", file.toString) shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector(s"$file:1: $why")
+      fx.offline("status") shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe
+        Vector(s"the kept statements of 20261224 cannot be read: $why")
   }
 
   // list

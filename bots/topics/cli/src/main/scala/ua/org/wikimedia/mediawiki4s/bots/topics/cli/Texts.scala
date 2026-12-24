@@ -81,19 +81,19 @@ private[cli] object PrepareText:
     case Preparing.GraphMade(file, categories, articles, links) =>
       s"graph of ${Words.number(categories)} categories, ${Words.number(articles)} articles and " +
         s"${Words.number(links)} links kept in ${file.toString}"
-    case Preparing.StatementsKept(file, lacking) =>
-      val none = lacking.map(_.text).mkString(", ")
-      val more =
-        if lacking.isEmpty then ""
-        else s"; it has no $none statements, which a topic's file names: delete it to fetch again"
-      s"statements of today kept already: ${file.toString}$more"
+    case Preparing.StatementsKept(file) =>
+      s"statements of today kept already: ${file.toString}"
+    case Preparing.StatementsLack(_, lacking) =>
+      s"the statements of today lack ${lacking.map(set).mkString("; ")}: fetching all of them again"
     case Preparing.Fetching(Progress(wanted, attempt, rows)) =>
-      val set = s"${wanted.property.text}, ${scope(wanted.scope)}"
+      val asked = set(wanted)
       rows match
-        case Some(count)          => s"$set: ${Words.counted(count, "statement")}"
-        case None if attempt == 1 => s"$set: fetching"
-        case None                 => s"$set: fetching again (attempt ${attempt.toString})"
+        case Some(count)          => s"$asked: ${Words.counted(count, "statement")}"
+        case None if attempt == 1 => s"$asked: fetching"
+        case None                 => s"$asked: fetching again (attempt ${attempt.toString})"
     case Preparing.StatementsMade(file) => s"statements kept in ${file.toString}"
+
+  private def set(wanted: Wanted): String = s"${wanted.property.text}, ${scope(wanted.scope)}"
 
   private def scope(scope: Scope): String = scope match
     case Scope.Whole       => "every item"

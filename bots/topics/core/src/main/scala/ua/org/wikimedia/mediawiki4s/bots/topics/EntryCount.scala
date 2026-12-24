@@ -33,11 +33,11 @@ object EntryCount:
     val links = book.links.values.toVector.map(link => count(link.name, link.direction, 1))
     Vector(rules, locks, links).flatMap(_.sortBy(_.name))
 
-/** What a rulebook asks of the statements that they have nothing of. */
+/** What a rulebook asks of the statements that was not fetched. */
 object Lacking:
 
-  /** A note for each property of which `statements` have none and that a rule or a topic's file
-    * names.
+  /** A note for each property that a rule or a topic's file names and that was not fetched for
+    * `statements`.
     */
   def notes(statements: Statements, book: Rulebook): Vector[Note] =
     rules(statements, book.rules) ++ book.topics.flatMap { file =>
@@ -49,5 +49,5 @@ object Lacking:
     for
       rule <- rules
       property <- rule.properties.toVector.flatMap(Property.parse).sorted
-      if statements.size(property) == 0
+      if !statements.isFetched(property)
     yield Note(s"rules/${rule.name}.rq", None, ArticleStatements.fetchMore(property))
