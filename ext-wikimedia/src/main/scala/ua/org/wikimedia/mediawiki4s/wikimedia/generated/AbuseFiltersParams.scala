@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.wikimedia.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.AbuseFilterId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -19,13 +20,13 @@ final class AbuseFiltersParams private (private val underlying: Vector[(String, 
   private def withParam(name: String, value: ParamValue): AbuseFiltersParams =
     new AbuseFiltersParams(ParamsSupport.put(underlying, name, value))
 
-  /** `abfstartid`: integer. */
-  def startid(value: Long): AbuseFiltersParams =
-    withParam("abfstartid", ParamValue.Single(value.toString))
+  /** `abfstartid`: integer; a `AbuseFilterId`. */
+  def startid(value: AbuseFilterId): AbuseFiltersParams =
+    withParam("abfstartid", ParamValue.Single(value.value.toString))
 
-  /** `abfendid`: integer. */
-  def endid(value: Long): AbuseFiltersParams =
-    withParam("abfendid", ParamValue.Single(value.toString))
+  /** `abfendid`: integer; a `AbuseFilterId`. */
+  def endid(value: AbuseFilterId): AbuseFiltersParams =
+    withParam("abfendid", ParamValue.Single(value.value.toString))
 
   /** `abfdir`: enum; default `ascending`. */
   def dir(value: AbuseFiltersParams.Dir): AbuseFiltersParams =

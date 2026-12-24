@@ -35,6 +35,11 @@ enum IdKind(val modelName: String):
   case User extends IdKind("UserId")
   case GlobalUser extends IdKind("GlobalUserId")
   case Log extends IdKind("LogId")
+  case RecentChange extends IdKind("RecentChangeId")
+  case Block extends IdKind("BlockId")
+  case AbuseLog extends IdKind("AbuseLogId")
+  case AbuseFilter extends IdKind("AbuseFilterId")
+  case FileArchive extends IdKind("FileArchiveId")
 
 object IdKind:
 

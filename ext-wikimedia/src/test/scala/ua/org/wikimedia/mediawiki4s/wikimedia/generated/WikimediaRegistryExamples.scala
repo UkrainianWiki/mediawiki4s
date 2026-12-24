@@ -6,7 +6,7 @@ import java.time.Instant
 
 import scala.annotation.nowarn
 
-import ua.org.wikimedia.mediawiki4s.id.GlobalUserId
+import ua.org.wikimedia.mediawiki4s.id.{AbuseFilterId, AbuseLogId, GlobalUserId, RecentChangeId}
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -19,10 +19,22 @@ object WikimediaRegistryExamples:
   val all: Vector[ParamsExample] = Vector(
     ParamsExample(
       "abusefiltercheckmatch",
-      () => (AbuseFilterCheckMatchParams("x").vars("x").rcid(7L).logid(7L)).toParams,
+      () =>
+        (AbuseFilterCheckMatchParams("x")
+          .vars("x")
+          .rcid(RecentChangeId(7))
+          .logid(AbuseLogId(7)))
+          .toParams,
       () => Vector.empty,
       () => Vector.empty,
-      () => Some((AbuseFilterCheckMatchParams("x").vars("x").rcid(7L).logid(7L)).toRequest)
+      () =>
+        Some(
+          (AbuseFilterCheckMatchParams("x")
+            .vars("x")
+            .rcid(RecentChangeId(7))
+            .logid(AbuseLogId(7)))
+            .toRequest
+        )
     ),
     ParamsExample(
       "abusefilterchecksyntax",
@@ -47,10 +59,11 @@ object WikimediaRegistryExamples:
     ),
     ParamsExample(
       "abuselogprivatedetails",
-      () => (AbuseLogPrivateDetailsParams().logid(7L).reason("x").token("x")).toParams,
+      () => (AbuseLogPrivateDetailsParams().logid(AbuseLogId(7)).reason("x").token("x")).toParams,
       () => Vector.empty,
       () => Vector.empty,
-      () => Some((AbuseLogPrivateDetailsParams().logid(7L).reason("x").token("x")).toRequest)
+      () =>
+        Some((AbuseLogPrivateDetailsParams().logid(AbuseLogId(7)).reason("x").token("x")).toRequest)
     ),
     ParamsExample(
       "centralauthtoken",
@@ -106,8 +119,8 @@ object WikimediaRegistryExamples:
       "query+abusefilters",
       () =>
         (AbuseFiltersParams()
-          .startid(7L)
-          .endid(7L)
+          .startid(AbuseFilterId(7))
+          .endid(AbuseFilterId(7))
           .dir(AbuseFiltersParams.Dir.Ascending)
           .show(AbuseFiltersParams.Show.NotDeleted)
           .limit(7)
@@ -126,7 +139,7 @@ object WikimediaRegistryExamples:
       "query+abuselog",
       () =>
         (AbuseLogParams()
-          .logid(7L)
+          .logid(AbuseLogId(7))
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(AbuseLogParams.Dir.Newer)

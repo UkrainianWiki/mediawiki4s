@@ -8,8 +8,10 @@ import scala.annotation.nowarn
 
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.BlockId
 import ua.org.wikimedia.mediawiki4s.id.LogId
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.RecentChangeId
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
@@ -476,7 +478,7 @@ object CoreExamples:
       "patrol",
       0,
       "action=patrol&token=123ABC&rcid=230672766",
-      () => PatrolParams().token("123ABC").rcid(230672766L).toRequest
+      () => PatrolParams().token("123ABC").rcid(RecentChangeId(230672766)).toRequest
     ),
     (
       "patrol",
@@ -2179,7 +2181,7 @@ object CoreExamples:
       "unblock",
       0,
       "action=unblock&id=105",
-      () => UnblockParams().id(105L).toRequest
+      () => UnblockParams().id(BlockId(105)).toRequest
     ),
     (
       "unblock",

@@ -3,6 +3,7 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia.generated
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, RecentChangeId}
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
 
 /** Parameters of `abusefiltercheckmatch`. */
@@ -16,13 +17,13 @@ final class AbuseFilterCheckMatchParams private (
   /** `vars`: string. */
   def vars(value: String): AbuseFilterCheckMatchParams = withParam("vars", ParamValue.Single(value))
 
-  /** `rcid`: integer. */
-  def rcid(value: Long): AbuseFilterCheckMatchParams =
-    withParam("rcid", ParamValue.Single(value.toString))
+  /** `rcid`: integer; a `RecentChangeId`. */
+  def rcid(value: RecentChangeId): AbuseFilterCheckMatchParams =
+    withParam("rcid", ParamValue.Single(value.value.toString))
 
-  /** `logid`: integer. */
-  def logid(value: Long): AbuseFilterCheckMatchParams =
-    withParam("logid", ParamValue.Single(value.toString))
+  /** `logid`: integer; a `AbuseLogId`. */
+  def logid(value: AbuseLogId): AbuseFilterCheckMatchParams =
+    withParam("logid", ParamValue.Single(value.value.toString))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
   def param(wireName: String, value: ParamValue): AbuseFilterCheckMatchParams =
