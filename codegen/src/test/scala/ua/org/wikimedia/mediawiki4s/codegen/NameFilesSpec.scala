@@ -96,6 +96,31 @@ class NameFilesSpec extends AnyFlatSpec with Matchers:
     OpenEnums.load().unmatched(allSets) shouldBe empty
   }
 
+  "IdKeys" should "read the repository's id-keys.tsv" in {
+    val keys = IdKeys.load()
+    keys.rules should contain(IdKeys.Rule("*", "pageid", "PageId"))
+    keys.rules should contain(IdKeys.Rule("query+globaluserinfo", "merged[].id", "UserId"))
+    keys.rules.map(_.kind).filterNot(IdKeys.Kinds) shouldBe empty
+  }
+
+  it should "refuse an unknown kind, a pattern, a short line and an overlap, naming the line" in {
+    def refused(text: String): String =
+      (the[IllegalArgumentException] thrownBy IdKeys.parse(text)).getMessage
+    refused("*\tpageid\tPageID") should (include("line 1") and include("PageID"))
+    refused("query+*\tpageid\tPageId") should (include("line 1") and include("pattern"))
+    refused("*\tpageid") should include("line 1")
+    refused("*\tm ns\tNamespace") should include("line 1")
+    refused("*\tns\tNamespace\nquery+info\tns\tNamespace") should
+      (include("line 1") and include("line 2"))
+    refused("compare\tprev\tRevisionId\ncompare\tprev\tUserId") should
+      (include("line 1") and include("line 2"))
+  }
+
+  it should "skip comments and blank lines" in {
+    IdKeys.parse("# header\n\n*\tns\tNamespace\n").rules shouldBe
+      Vector(IdKeys.Rule("*", "ns", "Namespace"))
+  }
+
   "IdParams" should "read a module line and a `*` line" in {
     val ids = IdParams.parse("*\tpageids\tPageId\nquery+revisions\tstartid\tRevisionId\n")
     ids.kindOf("query", "pageids") shouldBe Some(IdKind.Page)
