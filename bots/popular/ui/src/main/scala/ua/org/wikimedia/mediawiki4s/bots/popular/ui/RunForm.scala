@@ -25,7 +25,9 @@ object RunForm:
 
   private val FourDigits = 1000 to 9999
 
-  /** The cards' folder is chosen at Write: the count writes nothing. */
+  /** The cards' folder is chosen at Write: the count writes nothing, and the rules about the folder
+    * are read at Write with it.
+    */
   private val NoFolder = Path.of("")
 
   /** The review table's path while its field is refused: only the rules about other settings are
@@ -108,7 +110,7 @@ object RunForm:
     * `min-views` the spare articles are none and the spare field is not read. The refusals are
     * given at once: what does not parse, then the rules' refusals, read with a stand-in for each
     * value that does not parse (its default, or a placeholder path) and leaving out every rule
-    * about a setting already refused.
+    * about a setting already refused and every rule about the cards' folder, which Write chooses.
     */
   def options(
       fields: Vector[(String, String)],
@@ -127,7 +129,7 @@ object RunForm:
     val connections = whole(text("connections"), Field.Connections, Some(Dumps.SiteConnections))
     val cardRows = whole(text("card-rows"), Field.CardRows, Some(CardSvg.DefaultRows))
     val barWidth = optionalWhole(text("bar-width"), Field.BarWidth)
-    val review = reviewPath(value(fields, "review"))
+    val review = reviewPath(text("review"))
     val selection =
       if atLeast then refusalsOf(minViews) else refusalsOf(top) ++ refusalsOf(spare)
     val read = refusalsOf(period.refused) ++ selection ++ refusalsOf(below) ++
@@ -164,6 +166,8 @@ object RunForm:
     val problems = Options
       .problems(taken, today)
       .filterNot(_.fields.exists(refused.contains))
+      // The folder is a stand-in: a card's file would be in the working directory.
+      .filterNot(_.fields.contains(Field.Cards))
       .map(problem => problem.fields.headOption.getOrElse(Field.Wiki) -> problem.text(label))
     val refusals = read ++ problems
     if refusals.isEmpty then Right(taken -> path) else Left(refusals)
@@ -171,7 +175,7 @@ object RunForm:
   private def refusalsOf[A](read: Either[Vector[Refusal], A]): Vector[Refusal] =
     read.left.getOrElse(Vector.empty)
 
-  /** The review table's path as typed, or why it is none. */
+  /** The review table's path as typed, trimmed, or why it is none. */
   private def reviewPath(typed: String): Either[Vector[Refusal], Path] =
     if typed.isBlank then Left(Vector(Field.ReviewIn -> "give the review table's path"))
     else

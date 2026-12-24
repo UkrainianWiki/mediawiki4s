@@ -1,0 +1,19 @@
+# The members of every named tuple, sorted: a column with such a name needs another in table-columns.tsv. The same names as
+# `Fields.Reserved` of core, on which the generator does not depend; a test of dumps compares them.
+apply
+drop
+head
+init
+last
+map
+reverse
+size
+splitAt
+tail
+take
+toArray
+toIArray
+toList
+toSeqMap
+toTuple
+zip

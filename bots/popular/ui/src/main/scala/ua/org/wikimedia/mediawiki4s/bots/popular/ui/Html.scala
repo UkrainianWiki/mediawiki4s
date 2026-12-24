@@ -41,6 +41,10 @@ extension (context: StringContext)
   /** Markup written in the source, with every interpolated value escaped unless it is already
     * [[Html]]; several parts of markup are joined. The source's own text takes the escapes `s"…"`
     * takes.
+    *
+    * For literal interpolation only: the parts of the `StringContext` are put in as markup,
+    * unescaped, so a `StringContext` built from a value (`StringContext(text).html()`) would put
+    * that value in as it is. Text from anywhere else goes in as an interpolated value.
     */
   def html(parts: HtmlPart*): Html =
     StringContext.checkLengths(parts, context.parts)

@@ -218,9 +218,26 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
 
   it should "answer 405 for the other method of a route and 404 for no route" in {
     val routes = handlers(FakeSources(suggested))
-    get(routes, "count").status shouldBe 405
-    post(routes, Vector.empty, "progress").status shouldBe 405
-    post(routes, Vector.empty).status shouldBe 405
+    // Each 405 names the one method its route takes.
+    val posted = Vector(Vector("count"), Vector("review", "1"), Vector("write"))
+    val fetched = Vector(Vector.empty, Vector("progress"), Vector("cards"), Vector("assets", "x"))
+    for path <- posted do
+      val refused = get(routes, path*)
+      refused.status shouldBe 405
+      refused.headers shouldBe Vector("Allow" -> "POST")
+    for path <- fetched do
+      val refused = post(routes, Vector.empty, path*)
+      refused.status shouldBe 405
+      refused.headers shouldBe Vector("Allow" -> "GET")
+    // A method the server never answers gets the same Allow from the guard, and 404 off the routes.
+    val token = "0123456789abcdef0123456789abcdef"
+    val guard = Guard(token, 4321, routes)
+    for (path, allowed) <- posted.map(_ -> "POST") ++ fetched.map(_ -> "GET") do
+      val refused =
+        guard("PUT", s"/$token/${path.mkString("/")}", Some("127.0.0.1:4321"), Right(""))
+      refused.status shouldBe 405
+      refused.headers shouldBe Vector("Allow" -> allowed)
+    guard("PUT", s"/$token/nothing", Some("127.0.0.1:4321"), Right("")).status shouldBe 404
     get(routes, "assets", "other.js").status shouldBe 404
     get(routes, "nothing").status shouldBe 404
   }

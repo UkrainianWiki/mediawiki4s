@@ -383,7 +383,7 @@ private[codegen] object ScalaParam:
   val NamespaceType: String = "ua.org.wikimedia.mediawiki4s.title.Namespace"
 
   /** The package of the shared model's ids. */
-  private val IdPackage = "ua.org.wikimedia.mediawiki4s.id"
+  val IdPackage: String = "ua.org.wikimedia.mediawiki4s.id"
 
   /** The qualified name of the type of an id. */
   def idType(kind: IdKind): String = s"$IdPackage.${kind.modelName}"

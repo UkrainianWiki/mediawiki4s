@@ -56,7 +56,9 @@ object Naming:
     "yield"
   )
 
-  /** Members of a generated params class: a parameter of this name gets the suffix `Param`. */
+  /** Members of a generated params class, those of every object included: a parameter of this name
+    * gets the suffix `Param`.
+    */
   val ReservedMembers: Set[String] = Set(
     "param",
     "toParams",

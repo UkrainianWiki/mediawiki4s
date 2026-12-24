@@ -8,15 +8,16 @@ private[codegen] final case class EnumCase(name: String, value: ApiValue)
 /** Values of an open enumeration that would all be the case `name`, so none is a case. */
 private[codegen] final case class LeftOut(name: String, values: Vector[ApiValue])
 
-/** The Scala enum of one enumeration parameter, nested in the companion of its class: simple cases
-  * with a wire-value array, and for an open enumeration a last case `Other(value)`, `known` and
-  * `of`. Scala imports the cases into the enum's own body and defines them in its companion, so in
-  * both a case shadows an outside name: the outside names the enum's text uses (`String`, `Array`,
-  * `Vector`) are written plainly unless one of this enum's own cases has that name, and only then
-  * from `_root_`. Nothing else shadows them there: a sibling enum's type that would is renamed
-  * (`Naming.ReservedTypes`) and the companion's own members are `apply` and `meta`. A case may also
-  * have the enum's name, so the body reaches the companion through the class
-  * (`SamplesParams.Format.wires`), and no case may have the class's name.
+/** The Scala enum of one enumeration parameter, nested in the companion of its class, or of one
+  * column of a dump table, nested in the table's object: simple cases with a wire-value array, and
+  * for an open enumeration a last case `Other(value)`, `known` and `of`. Scala imports the cases
+  * into the enum's own body and defines them in its companion, so in both a case shadows an outside
+  * name: the outside names the enum's text uses (`String`, `Array`, `Vector`) are written plainly
+  * unless one of this enum's own cases has that name, and only then from `_root_`. Nothing else
+  * shadows them there: a sibling enum's type that would is renamed (`Naming.ReservedTypes`) and the
+  * companion's own members are `apply` and `meta`. A case may also have the enum's name, so the
+  * body reaches the companion through the class (`SamplesParams.Format.wires`), and no case may
+  * have the class's name.
   *
   * @param cases
   *   case identifiers with their values, in the server's order
@@ -125,10 +126,54 @@ private[codegen] object ScalaEnum:
       open: Boolean,
       classOf: String => Option[String]
   ): ScalaEnum =
+    build(
+      Owner(module.path, s"parameter ${Naming.stringLiteral(param.name)}"),
+      cls,
+      param.wireName,
+      typeName,
+      values,
+      open,
+      param.valueText.map((wire, text) => wire -> HelpText.scaladoc(text, classOf))
+    )
+
+  /** The enumeration of the column `column` of a dump table, nested in the table's object `cls`:
+    * always open, since a wiki may be ahead of the recorded schema.
+    */
+  def ofColumn(
+      table: String,
+      column: String,
+      cls: String,
+      typeName: String,
+      values: Vector[String]
+  ): ScalaEnum =
+    build(
+      Owner(table, s"column ${Naming.stringLiteral(column)}"),
+      cls,
+      column,
+      typeName,
+      values.map(ApiValue(_, deprecated = false)),
+      open = true,
+      Map.empty
+    )
+
+  /** What an enumeration belongs to, as an error names it: a module and its parameter, or a table
+    * and its column.
+    */
+  private final case class Owner(path: String, member: String)
+
+  private def build(
+      owner: Owner,
+      cls: String,
+      wireName: String,
+      typeName: String,
+      values: Vector[ApiValue],
+      open: Boolean,
+      caseDocs: Map[String, String]
+  ): ScalaEnum =
     val named = values.map { v =>
       val name = Renderer.guarded(
-        module.path,
-        s"parameter ${Naming.stringLiteral(param.name)}, value ${Naming.stringLiteral(v.wire)}"
+        owner.path,
+        s"${owner.member}, value ${Naming.stringLiteral(v.wire)}"
       )(Naming.identifier(Naming.enumCase(v.wire)))
       EnumCase(name, v)
     }
@@ -138,12 +183,12 @@ private[codegen] object ScalaEnum:
       named.map(_.name).distinct.filter(byName(_).size > 1).map(n => LeftOut(n, byName(n)))
     val clashing = ordered.map(_.name).toSet
     def describe(out: LeftOut) =
-      s"${module.path}: parameter ${Naming.stringLiteral(param.name)}: the values " +
+      s"${owner.path}: ${owner.member}: the values " +
         s"${out.values.map(v => Naming.stringLiteral(v.wire)).mkString(" and ")} would all be " +
         s"the case ${out.name}"
     named.find(_.name == cls).foreach { c =>
       throw GenerationError(
-        s"${module.path}: parameter ${Naming.stringLiteral(param.name)}: the value " +
+        s"${owner.path}: ${owner.member}: the value " +
           s"${Naming.stringLiteral(c.value.wire)} would be the case ${c.name}, the name of the class"
       )
     }
@@ -156,10 +201,10 @@ private[codegen] object ScalaEnum:
     ScalaEnum(
       cls = cls,
       typeName = typeName,
-      wireName = param.wireName,
+      wireName = wireName,
       open = open,
       cases = named.filterNot(c => clashing.contains(c.name)),
       leftOut = ordered,
       warnings = ordered.map(out => describe(out) + "; they are left out"),
-      caseDocs = param.valueText.map((wire, text) => wire -> HelpText.scaladoc(text, classOf))
+      caseDocs = caseDocs
     )

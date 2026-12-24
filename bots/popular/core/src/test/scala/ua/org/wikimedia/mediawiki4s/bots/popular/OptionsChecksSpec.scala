@@ -105,6 +105,14 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
       one(Field.FlagBelow, Field.FlagAbove)("FlagBelow is less than FlagAbove")
   }
 
+  it should "read the cut-offs' order only when both are percents" in {
+    problems(valid.copy(flag = MobileFlag(101, 50))) shouldBe
+      one(Field.FlagBelow)("FlagBelow is a whole percent, 0 to 100")
+    // Out of order too: only the guard on the upper cut-off keeps the order's refusal out.
+    problems(valid.copy(flag = MobileFlag(5, -1))) shouldBe
+      one(Field.FlagAbove)("FlagAbove is a whole percent, 0 to 100")
+  }
+
   it should "refuse connections beyond the site's cap" in {
     val text = "Connections is 1 to 3: the dumps' site blocks more"
     problems(valid.copy(connections = 0)) shouldBe one(Field.Connections)(text)
@@ -120,6 +128,13 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
   it should "refuse a card with more rows than the list" in {
     problems(valid.copy(selection = Selection.Top(4), cards = Some(card))) shouldBe
       one(Field.CardRows, Field.Top)("CardRows is at most Top")
+  }
+
+  it should "compare a card's rows with the top only when both are in range" in {
+    problems(valid.copy(selection = Selection.Top(4), cards = Some(card.copy(rows = 14)))) shouldBe
+      one(Field.CardRows)("CardRows is 1 to 13: more would set the names too small")
+    problems(valid.copy(selection = Selection.Top(0), cards = Some(card))) shouldBe
+      one(Field.Top)("Top is at least 1")
   }
 
   it should "refuse a bar width below 1" in {

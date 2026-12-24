@@ -365,7 +365,8 @@ object Snapshot:
 
   private def bytes(text: String): Array[Byte] = text.getBytes(StandardCharsets.UTF_8)
 
-  private def writeIfChanged(file: Path, text: String): Boolean =
+  /** Writes `text` unless the file already holds it; true when it was written. */
+  private[codegen] def writeIfChanged(file: Path, text: String): Boolean =
     val content = bytes(text)
     if Files.exists(file) && Arrays.equals(Files.readAllBytes(file), content) then false
     else
@@ -439,25 +440,34 @@ object Snapshot:
         s"not a whole number in range: ${printable(ujson.write(value))}"
     )
 
-  /** Writes the files of a folder, `{name}.json` each, and removes its other `.json` files (not
-    * those in a folder of it, nor files of another kind); true when a file was written or removed.
+  /** Writes the files of a folder, `{name}{extension}` each, and removes its other files with that
+    * extension (not those in a folder of it, nor files of another kind); true when a file was
+    * written or removed.
     */
-  private def replaceFiles(folder: Path, files: Vector[(String, String)]): Boolean =
+  private[codegen] def replaceFiles(
+      folder: Path,
+      extension: String,
+      files: Vector[(String, String)]
+  ): Boolean =
     Files.createDirectories(folder)
     // Every file is written, then whether any changed: counting reads the whole sequence, which
     // `exists` or a lazy `map` would not.
-    val written = files.count((name, text) => writeIfChanged(folder.resolve(s"$name.json"), text))
-    val wanted = files.map((name, _) => s"$name.json").toSet
+    val written =
+      files.count((name, text) => writeIfChanged(folder.resolve(s"$name$extension"), text))
+    val wanted = files.map((name, _) => s"$name$extension").toSet
     val present =
       val stream = Files.list(folder)
       try stream.iterator().asScala.toList
       finally stream.close()
     val stale = present.filter { file =>
       val name = file.getFileName.toString
-      Files.isRegularFile(file) && name.endsWith(".json") && !wanted.contains(name)
+      Files.isRegularFile(file) && name.endsWith(extension) && !wanted.contains(name)
     }
     stale.foreach(Files.delete)
     written > 0 || stale.nonEmpty
+
+  /** The extension of a set's module and help files. */
+  private val Json = ".json"
 
   private val NoHelp = "a recording needs help for every module"
 
@@ -592,8 +602,8 @@ object Snapshot:
     val droppedExamples = helps.flatMap((_, _, d) => d)
     val dropped = TreeSet.from(normalised.flatMap(_.reported)).toVector
 
-    val modulesChanged = replaceFiles(directory.resolve("modules"), files)
-    val helpChanged = replaceFiles(directory.resolve("help"), helpFiles)
+    val modulesChanged = replaceFiles(directory.resolve("modules"), Json, files)
+    val helpChanged = replaceFiles(directory.resolve("help"), Json, helpFiles)
     val changed = modulesChanged || helpChanged
 
     val manifestFile = directory.resolve("manifest.json")

@@ -36,7 +36,7 @@ class UiRunSpec extends AnyFlatSpec with Matchers:
     val workspace = Workspace(tell => Engine(FakeSources(suggested), tell), run => run())
     val guard = Guard(token, port, Handlers(workspace, () => today, cache))
     def post(path: String, fields: (String, String)*): Response =
-      guard("POST", s"/$token/$path", own, body(fields.toVector))
+      guard("POST", s"/$token/$path", own, Right(body(fields.toVector)))
 
     val form = Vector(
       "wiki" -> "xx.wiki",

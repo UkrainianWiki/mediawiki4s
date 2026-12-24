@@ -1,0 +1,36 @@
+# {table}<TAB>{class name}, sorted, a line for each published dump table. The class name is the table's name and Table,
+# in any case.
+babel	BabelTable
+category	CategoryTable
+categorylinks	CategoryLinksTable
+change_tag	ChangeTagTable
+change_tag_def	ChangeTagDefTable
+externallinks	ExternalLinksTable
+flaggedpage_config	FlaggedPageConfigTable
+flaggedpages	FlaggedPagesTable
+flaggedrevs	FlaggedRevsTable
+flaggedrevs_promote	FlaggedRevsPromoteTable
+flaggedrevs_statistics	FlaggedRevsStatisticsTable
+geo_tags	GeoTagsTable
+globalimagelinks	GlobalImageLinksTable
+image	ImageTable
+imagelinks	ImageLinksTable
+iwlinks	IwLinksTable
+langlinks	LangLinksTable
+linktarget	LinkTargetTable
+page	PageTable
+page_props	PagePropsTable
+page_restrictions	PageRestrictionsTable
+pagelinks	PageLinksTable
+protected_titles	ProtectedTitlesTable
+redirect	RedirectTable
+site_stats	SiteStatsTable
+sites	SitesTable
+templatelinks	TemplateLinksTable
+user_former_groups	UserFormerGroupsTable
+user_groups	UserGroupsTable
+wb_changes_subscription	WbChangesSubscriptionTable
+wb_items_per_site	WbItemsPerSiteTable
+wb_property_info	WbPropertyInfoTable
+wbc_entity_usage	WbcEntityUsageTable
+wbs_propertypairs	WbsPropertyPairsTable

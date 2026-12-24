@@ -139,15 +139,20 @@ val sizes = run.fold(PageTable)(PageTable.length)(Stats.empty)((s, p) => s.add(p
 ### 3. The schema, recorded
 
 `snapshots/tables/` holds, unedited, MediaWiki's `sql/tables.json` and the extensions' schema files
-(FlaggedRevs, GeoData, Babel, Wikibase, PropertySuggester, GlobalUsage), each with its repository
-and commit, and the list of published tables. They come from the extensions' and MediaWiki's master
-branch, the closest there is to what production runs. Refreshing them is done by hand, by a
-`codegen` command.
+(FlaggedRevs, GeoData, Babel, Wikibase, PropertySuggester, GlobalUsage), each with its repository,
+commit and licence (GlobalUsage's MIT notice is kept beside them), and the list of published tables,
+each with its wiki, its run, the name of its job in that run's status and whether the newest runs
+still have it (`current`) or it is kept from an earlier one (`kept`). The schema files come from the
+extensions' and MediaWiki's master branch, the closest there is to what production runs.
+Refreshing them is done by hand, by a `codegen` command.
 
 "Published" means listed in a recent run of `ukwiki`, `wikidatawiki` or `commonswiki`, which
 together have every table known today. Beside the schemas, the folder keeps each such table's
 `CREATE TABLE` (no rows) from the newest run that has it: for `globalimagelinks` that is Commons'
-of 1 October 2026. A table that stops being published stays generated until a breaking version.
+of 1 October 2026. A table that stops being published stays generated until a breaking version, and
+its documentation names the run it was recorded from. That holds while MediaWiki's or an extension's
+master still describes it: `sbt snapshotTables` only records, and the `sbt generateModules` after it
+stops at a published table that no schema file describes; what to do with it is decided then.
 
 Caution for the Commons link tables of that run:
 [the issue on their move](https://github.com/hatnote/montage/issues/625) says that since 8 September
@@ -156,8 +161,12 @@ if the run was made from the same old tables, its links stop there. This is not 
 
 Master and production can differ for a while. The schema files decide what is generated, and the
 hand-kept file lists each accepted difference with its reason: a column production lacks (selecting
-it gives `NoColumn`) or one only production has (reachable through the raw form). An unlisted
-difference fails the check, so a refresh needs a decision but is never blocked.
+it gives `NoColumn`) or one only production has (reachable through the raw form). A third kind is a
+column that production lets be null and the schema does not: its type stays plain, as the schema
+says, and the reason tells why no null is expected. The first and the third are also told in the
+column's documentation. An unlisted difference fails the check, so a refresh needs a decision, which
+one line in the file records; only a table that no schema file describes any more needs more than a
+line.
 
 A hand-kept file beside the generator's other name files says what the schema does not. It has one
 line per column that needs one:
@@ -169,6 +178,7 @@ line per column that needs one:
 | a boolean | `page_is_redirect` |
 | which column an id refers to | `cl_from -> page.page_id`, `cl_target_id -> linktarget.lt_id` |
 | that a value means none | `rd_interwiki` `''`, `rd_fragment` `''` |
+| a remark for the column's documentation | `gil_page` is a page of the wiki in `gil_wiki` |
 
 A binary column that is listed neither as text nor as bytes fails the generation, so a refresh
 cannot guess. So does a line for a column that no longer exists.
