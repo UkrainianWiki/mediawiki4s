@@ -4,13 +4,15 @@ import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+
 /** One read asked of [[FakeReads]]. */
 enum Call:
   case Category(wiki: String, title: String)
   case Template(wiki: String, title: String)
   case LinkedUsers(wiki: String, page: String)
-  case Articles(wiki: String, titles: Vector[String], period: Period)
-  case Edits(wiki: String, article: String, period: Period)
+  case Articles(wiki: String, titles: Vector[PageTitle], period: Period)
+  case Edits(wiki: String, article: PageTitle, period: Period)
   case Files(wiki: String, category: String, withAuthor: Boolean)
   case Accounts(wiki: String, names: Vector[String])
   case EditedIn(wiki: String, name: String, period: Period)
@@ -29,8 +31,8 @@ final class FakeReads(
     categories: Map[(String, String), CategoryRead] = Map.empty,
     templates: Map[(String, String), Vector[PageRef]] = Map.empty,
     links: Map[(String, String), Vector[String]] = Map.empty,
-    pages: Map[(String, String), ArticleFacts] = Map.empty,
-    history: Map[(String, String), Vector[Edit]] = Map.empty,
+    pages: Map[(String, PageTitle), ArticleFacts] = Map.empty,
+    history: Map[(String, PageTitle), Vector[Edit]] = Map.empty,
     uploads: Map[(String, String), Vector[FileFacts]] = Map.empty,
     users: Map[(String, String), AccountFacts] = Map.empty,
     activity: Map[(String, String), Vector[Instant]] = Map.empty,
@@ -64,14 +66,14 @@ final class FakeReads(
     def linkedUsers(page: String): Vector[String] =
       read(Call.LinkedUsers(wiki, page))(links.getOrElse((wiki, page), Vector.empty))
 
-    def articles(titles: Vector[String], period: Period): ArticlesRead =
+    def articles(titles: Vector[PageTitle], period: Period): ArticlesRead =
       read(Call.Articles(wiki, titles, period)) {
         val asked = titles.distinct
         val found = asked.flatMap(title => pages.get((wiki, title)))
         ArticlesRead(found, asked.size - found.size)
       }
 
-    def edits(article: String, period: Period): Vector[Edit] =
+    def edits(article: PageTitle, period: Period): Vector[Edit] =
       read(Call.Edits(wiki, article, period))(
         history.getOrElse((wiki, article), Vector.empty).filter(edit => period.contains(edit.at))
       )

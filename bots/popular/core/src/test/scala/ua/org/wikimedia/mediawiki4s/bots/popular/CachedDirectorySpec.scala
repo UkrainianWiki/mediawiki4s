@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.nio.file.Files
 import java.time.{Duration, Instant}
 import java.util.concurrent.atomic.AtomicReference
@@ -25,11 +26,11 @@ class CachedDirectorySpec extends AnyFlatSpec with Matchers:
     def redirectTargets(): RedirectTargets =
       lists.updateAndGet(_ + 1)
       val builder = RedirectTargets.builder(clock.get, RedirectSource.Api)
-      builder.add(PageId(5), "A")
+      builder.add(PageId(5), PageTitle("A"))
       builder.result()
-    def resolve(titles: Vector[String]): Map[String, Resolution] =
-      titlesAsked.updateAndGet(_ ++ titles)
-      titles.map(title => title -> resolution(title)).toMap
+    def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
+      titlesAsked.updateAndGet(_ ++ titles.map(_.value))
+      titles.map(title => title -> resolution(title.value)).toMap
     def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
       idsAsked.updateAndGet(_ ++ ids)
       ids.map(id => id -> PageNow.Gone).toMap
@@ -40,7 +41,10 @@ class CachedDirectorySpec extends AnyFlatSpec with Matchers:
 
   /** "C" leads nowhere; any other title through "{title} via" to the article "{title} now". */
   private def resolution(title: String): Resolution =
-    Resolution(Option.when(title != "C")(Article(PageId(1), s"$title now")), Vector(s"$title via"))
+    Resolution(
+      Option.when(title != "C")(Article(PageId(1), PageTitle(s"$title now"))),
+      Vector(PageTitle(s"$title via"))
+    )
 
   private final class Setup:
     val clock = AtomicReference(At)
@@ -50,7 +54,7 @@ class CachedDirectorySpec extends AnyFlatSpec with Matchers:
 
   private def listed(redirects: RedirectTargets): Vector[(PageId, String)] =
     val rows = Vector.newBuilder[(PageId, String)]
-    redirects.foreach((id, target) => rows += (id -> target))
+    redirects.foreach((id, target) => rows += (id -> target.value))
     rows.result()
 
   "redirectTargets" should "read the wiki once, then the store with the changes since, within a day" in {
@@ -59,13 +63,18 @@ class CachedDirectorySpec extends AnyFlatSpec with Matchers:
     setup.wiki.changesAsked.get shouldBe empty
     setup.clock.set(At.plus(Duration.ofHours(1)))
     setup.wiki.changes.set(
-      RedirectChanges(Set.empty, Vector(RedirectPage(PageId(6), "B")), Set("B"), 0)
+      RedirectChanges(
+        Set.empty,
+        Vector(RedirectPage(PageId(6), PageTitle("B"))),
+        Set(PageTitle("B")),
+        0
+      )
     )
     val second = setup.cached().redirectTargets()
     listed(second) shouldBe Vector(PageId(5) -> "A", PageId(6) -> "B")
     second.readAt shouldBe At.plus(Duration.ofHours(1))
     setup.clock.set(At.plus(Duration.ofHours(2)))
-    setup.wiki.changes.set(RedirectChanges(Set(PageId(5)), Vector.empty, Set("A"), 0))
+    setup.wiki.changes.set(RedirectChanges(Set(PageId(5)), Vector.empty, Set(PageTitle("A")), 0))
     listed(setup.cached().redirectTargets()) shouldBe Vector(PageId(6) -> "B")
     setup.wiki.lists.get shouldBe 1
     setup.wiki.changesAsked.get shouldBe
@@ -92,12 +101,12 @@ class CachedDirectorySpec extends AnyFlatSpec with Matchers:
 
   it should "keep the stored list and its resolutions when a change since is hidden from the reader" in {
     val setup = Setup()
-    setup.cached().resolve(Vector("A"))
+    setup.cached().resolve(Vector(PageTitle("A")))
     setup.clock.set(At.plus(Duration.ofHours(1)))
     setup.wiki.changes.set(RedirectChanges(Set.empty, Vector.empty, Set.empty, 1))
     val directory = setup.cached()
     directory.redirectTargets().readAt shouldBe At.plus(Duration.ofHours(1))
-    directory.resolve(Vector("A"))
+    directory.resolve(Vector(PageTitle("A")))
     setup.wiki.lists.get shouldBe 1
     setup.wiki.titlesAsked.get shouldBe Vector("A")
   }
@@ -112,9 +121,9 @@ class CachedDirectorySpec extends AnyFlatSpec with Matchers:
 
   "resolve" should "ask the wiki only for titles not yet resolved for this redirect list" in {
     val setup = Setup()
-    setup.cached().resolve(Vector("A", "B"))
+    setup.cached().resolve(Vector(PageTitle("A"), PageTitle("B")))
     setup.clock.set(At.plus(Duration.ofHours(1)))
-    setup.cached().resolve(Vector("A", "B", "C")) shouldBe Map(
+    setup.cached().resolve(Vector(PageTitle("A"), PageTitle("B"), PageTitle("C"))) shouldBe Map(
       "A" -> resolution("A"),
       "B" -> resolution("B"),
       "C" -> resolution("C")
@@ -124,18 +133,25 @@ class CachedDirectorySpec extends AnyFlatSpec with Matchers:
 
   it should "ask again for a title when a change since touched it, a title it passed or its article" in {
     val setup = Setup()
-    setup.cached().resolve(Vector("A", "B", "C", "D"))
+    setup.cached().resolve(Vector(PageTitle("A"), PageTitle("B"), PageTitle("C"), PageTitle("D")))
     setup.clock.set(At.plus(Duration.ofHours(1)))
-    setup.wiki.changes.set(RedirectChanges(Set.empty, Vector.empty, Set("A now", "B via", "C"), 0))
-    setup.cached().resolve(Vector("A", "B", "C", "D"))
+    setup.wiki.changes.set(
+      RedirectChanges(
+        Set.empty,
+        Vector.empty,
+        Set(PageTitle("A now"), PageTitle("B via"), PageTitle("C")),
+        0
+      )
+    )
+    setup.cached().resolve(Vector(PageTitle("A"), PageTitle("B"), PageTitle("C"), PageTitle("D")))
     setup.wiki.titlesAsked.get shouldBe Vector("A", "B", "C", "D", "A", "B", "C")
   }
 
   it should "not reuse titles resolved for an older redirect list" in {
     val setup = Setup()
-    setup.cached().resolve(Vector("A"))
+    setup.cached().resolve(Vector(PageTitle("A")))
     setup.clock.set(At.plus(RedirectStore.MaxAge))
-    setup.cached().resolve(Vector("A"))
+    setup.cached().resolve(Vector(PageTitle("A")))
     setup.wiki.titlesAsked.get shouldBe Vector("A", "A")
     setup.wiki.lists.get shouldBe 2
   }

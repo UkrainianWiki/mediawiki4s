@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.util.Locale
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -114,7 +115,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
   "planFile" should "write one action per line, with ids and part names only" in {
     val a = Site("a", uri"http://localhost/a/api.php")
     val b = Site("b", uri"http://localhost/b/api.php")
-    val ref = ItemRef(a, Kind.Revision, RevisionId(12), Some(PageId(3)), Some("Title"))
+    val ref = ItemRef(a, Kind.Revision, RevisionId(12), Some(PageId(3)), Some(PageTitle("Title")))
     val plan = Plan(
       Some(Stop.GlobalLock(true)),
       Vector(
@@ -126,7 +127,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
             CleanEdit(
               a,
               PageId(3),
-              "Title",
+              PageTitle("Title"),
               RevisionId(12),
               CleanKind.Restore(RevisionId(11)),
               "pre █"
@@ -134,12 +135,12 @@ class ReportSpec extends AnyFlatSpec with Matchers:
             CleanEdit(
               a,
               PageId(4),
-              "Title",
+              PageTitle("Title"),
               RevisionId(14),
               CleanKind.Undo(Vector(RevisionId(14), RevisionId(13))),
               "pre"
             ),
-            CleanEdit(a, PageId(5), "Title", RevisionId(15), CleanKind.Redact, "pre")
+            CleanEdit(a, PageId(5), PageTitle("Title"), RevisionId(15), CleanKind.Redact, "pre")
           ),
           Vector(
             Suppression(
@@ -149,7 +150,13 @@ class ReportSpec extends AnyFlatSpec with Matchers:
               Vector(RevisionId(10), RevisionId(12)),
               Set(Part.Summary, Part.Text)
             ),
-            Suppression(a, Kind.Archive, Some("Title"), Vector(RevisionId(20)), Set(Part.Author)),
+            Suppression(
+              a,
+              Kind.Archive,
+              Some(PageTitle("Title")),
+              Vector(RevisionId(20)),
+              Set(Part.Author)
+            ),
             Suppression(a, Kind.Logging, None, Vector(LogId(30)), Set(Part.Target))
           ),
           Vector(

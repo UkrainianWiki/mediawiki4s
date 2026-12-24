@@ -13,7 +13,7 @@ import scala.util.{Try, Using}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
 
@@ -23,10 +23,11 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   private val Day = Duration.ofDays(1)
   private val March =
     Period(Instant.parse("2025-03-01T00:00:00Z"), Instant.parse("2025-04-01T00:00:00Z"))
-  private val Title = "Example article"
+  private val Title = PageTitle("Example article")
   private val User = "ExampleUser"
 
-  private val category = CategoryRead(Vector(PageRef(Namespace.Talk, "Talk:Example article")), 2)
+  private val category =
+    CategoryRead(Vector(PageRef(Namespace.Talk, PageTitle("Talk:Example article"))), 2)
   private val facts =
     ArticleFacts(PageId(101), Title, false, Actor.Account(User), Start)
   private val edits = Vector(
@@ -36,8 +37,13 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     Edit(Actor.Hidden, Start.plusSeconds(3), 5_000_000_000L, false, false)
   )
   private val file =
-    FileFacts("File:Example.jpg", Actor.Account("ExampleUploader"), Some(Start), Some(User))
-  private val undatedFile = FileFacts("File:Undated.jpg", Actor.Hidden, None, None)
+    FileFacts(
+      PageTitle("File:Example.jpg"),
+      Actor.Account("ExampleUploader"),
+      Some(Start),
+      Some(User)
+    )
+  private val undatedFile = FileFacts(PageTitle("File:Undated.jpg"), Actor.Hidden, None, None)
   private val account = AccountFacts(User, Some(Start), false)
   private val undated = AccountFacts("ExampleBot", None, true)
 
@@ -73,7 +79,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       wiki.category("Example category"),
       wiki.template("Example template"),
       wiki.linkedUsers("Project:Example"),
-      wiki.articles(Vector(Title, "Missing page"), March),
+      wiki.articles(Vector(Title, PageTitle("Missing page")), March),
       wiki.edits(Title, March),
       wiki.files("Example files", true),
       wiki.files("Example files", false),
@@ -88,7 +94,8 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     )
 
   "FakeReads" should "count a missing title once" in {
-    fake()(Wiki).articles(Vector("Missing page", Title, "Missing page"), March) shouldBe
+    fake()(Wiki)
+      .articles(Vector(PageTitle("Missing page"), Title, PageTitle("Missing page")), March) shouldBe
       ArticlesRead(Vector(facts), 1)
   }
 
@@ -136,13 +143,13 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "take the order and the repeats of titles and names as one read" in {
     val under = fake()
     val reads = cached(under, folder(), Clock())
-    val articles = reads(Wiki).articles(Vector("Missing page", Title, Title), March)
+    val articles = reads(Wiki).articles(Vector(PageTitle("Missing page"), Title, Title), March)
     articles shouldBe ArticlesRead(Vector(facts), 1)
-    reads(Wiki).articles(Vector(Title, "Missing page"), March) shouldBe articles
+    reads(Wiki).articles(Vector(Title, PageTitle("Missing page")), March) shouldBe articles
     reads(Wiki).accounts(Vector(User, "ExampleBot", User))
     reads(Wiki).accounts(Vector("ExampleBot", User))
     under.calls shouldBe Vector(
-      Call.Articles(Wiki, Vector(Title, "Missing page"), March),
+      Call.Articles(Wiki, Vector(Title, PageTitle("Missing page")), March),
       Call.Accounts(Wiki, Vector("ExampleBot", User))
     )
   }

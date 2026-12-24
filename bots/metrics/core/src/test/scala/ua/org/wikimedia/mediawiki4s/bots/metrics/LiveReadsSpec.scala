@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** The port over the library, scripted with the exact parameters it sends. */
 class LiveReadsSpec extends AnyFlatSpec with Matchers:
@@ -75,7 +75,10 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
           |{"pageid":3,"ns":1,"title":"Talk:Three"},{"pageid":4,"ns":14,"title":"Category:Four"}]}}"""
       )
     )(_.category("Example")) shouldBe CategoryRead(
-      Vector(PageRef(Namespace.Main, "One"), PageRef(Namespace.Talk, "Talk:Three")),
+      Vector(
+        PageRef(Namespace.Main, PageTitle("One")),
+        PageRef(Namespace.Talk, PageTitle("Talk:Three"))
+      ),
       2
     )
   }
@@ -114,9 +117,9 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       Vector("Example", "Template:Example", "Шаблон:Example").map(reads.template)
     } shouldBe Vector.fill(3)(
       Vector(
-        PageRef(Namespace.Main, "One"),
-        PageRef(Namespace.Talk, "Talk:Two"),
-        PageRef(Namespace.Main, "Old")
+        PageRef(Namespace.Main, PageTitle("One")),
+        PageRef(Namespace.Talk, PageTitle("Talk:Two")),
+        PageRef(Namespace.Main, PageTitle("Old"))
       )
     )
   }
@@ -221,11 +224,28 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       ),
       firstRevision(2)("""{"timestamp":"2010-01-01T00:00:00Z","user":"192.0.2.1","anon":true}"""),
       firstRevision(3)("""{"timestamp":"2025-03-07T10:00:00Z","userhidden":true}""")
-    )(_.articles(Vector("New", "Old", "Gone", "Bare"), March)) shouldBe ArticlesRead(
+    )(
+      _.articles(
+        Vector(PageTitle("New"), PageTitle("Old"), PageTitle("Gone"), PageTitle("Bare")),
+        March
+      )
+    ) shouldBe ArticlesRead(
       Vector(
-        ArticleFacts(PageId(1), "New", false, User, Created),
-        ArticleFacts(PageId(2), "Old", true, Actor.Ip, Instant.parse("2010-01-01T00:00:00Z")),
-        ArticleFacts(PageId(3), "Bare", false, Actor.Hidden, Instant.parse("2025-03-07T10:00:00Z"))
+        ArticleFacts(PageId(1), PageTitle("New"), false, User, Created),
+        ArticleFacts(
+          PageId(2),
+          PageTitle("Old"),
+          true,
+          Actor.Ip,
+          Instant.parse("2010-01-01T00:00:00Z")
+        ),
+        ArticleFacts(
+          PageId(3),
+          PageTitle("Bare"),
+          false,
+          Actor.Hidden,
+          Instant.parse("2025-03-07T10:00:00Z")
+        )
       ),
       1
     )
@@ -235,7 +255,9 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     wiki(
       pages("prop" -> "info", "titles" -> "New")(info(1, "New")),
       creationLog(entry(1, """"userhidden":true""", "2025-03-05T10:00:00Z"))
-    )(_.articles(Vector("New"), March)).found.map(_.creator) shouldBe Vector(Actor.Hidden)
+    )(_.articles(Vector(PageTitle("New")), March)).found.map(_.creator) shouldBe Vector(
+      Actor.Hidden
+    )
   }
 
   it should "read the first revisions alone for a period longer than a month" in {
@@ -243,8 +265,8 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     wiki(
       pages("prop" -> "info", "titles" -> "New")(info(1, "New")),
       firstRevision(1)("""{"timestamp":"2025-03-05T10:00:00Z","user":"ExampleUser"}""")
-    )(_.articles(Vector("New"), long)).found shouldBe
-      Vector(ArticleFacts(PageId(1), "New", false, User, Created))
+    )(_.articles(Vector(PageTitle("New")), long)).found shouldBe
+      Vector(ArticleFacts(PageId(1), PageTitle("New"), false, User, Created))
   }
 
   it should "take 31 days with the hour of a clock change as a month" in {
@@ -253,7 +275,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     wiki(
       pages("prop" -> "info", "titles" -> "New")(info(1, "New")),
       log.copy(expected = log.expected + ("leend" -> "2025-04-01T00:59:59Z"))
-    )(_.articles(Vector("New"), october)).found should have size 1
+    )(_.articles(Vector(PageTitle("New")), october)).found should have size 1
   }
 
   it should "count one page asked by two titles once, found or missing" in {
@@ -265,8 +287,19 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
            |${info(1, "New")}]}}"""
       ),
       creationLog(entry(1, """"user":"ExampleUser"""", "2025-03-05T10:00:00Z"))
-    )(_.articles(Vector("New", "new", "Gone", "gone", "Bad["), March)) shouldBe
-      ArticlesRead(Vector(ArticleFacts(PageId(1), "New", false, User, Created)), 2)
+    )(
+      _.articles(
+        Vector(
+          PageTitle("New"),
+          PageTitle("new"),
+          PageTitle("Gone"),
+          PageTitle("gone"),
+          PageTitle("Bad[")
+        ),
+        March
+      )
+    ) shouldBe
+      ArticlesRead(Vector(ArticleFacts(PageId(1), PageTitle("New"), false, User, Created)), 2)
   }
 
   it should "count a page deleted between the two reads as missing" in {
@@ -280,13 +313,13 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
         "rvdir" -> "newer",
         "rvlimit" -> "1"
       )("""{"pageid":1,"missing":true}""")
-    )(_.articles(Vector("New"), long)) shouldBe ArticlesRead(Vector.empty, 1)
+    )(_.articles(Vector(PageTitle("New")), long)) shouldBe ArticlesRead(Vector.empty, 1)
   }
 
   it should "ask nothing for no titles, and no log when no page exists" in {
     wiki()(_.articles(Vector.empty, March)) shouldBe ArticlesRead(Vector.empty, 0)
     wiki(pages("prop" -> "info", "titles" -> "Gone")(missing("Gone")))(
-      _.articles(Vector("Gone"), March)
+      _.articles(Vector(PageTitle("Gone")), March)
     ) shouldBe ArticlesRead(Vector.empty, 1)
   }
 
@@ -334,7 +367,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
           )}]}}"""
       ),
       parents(100)(size(100, 1000))
-    )(_.edits("Example article", March)) shouldBe Vector(
+    )(_.edits(PageTitle("Example article"), March)) shouldBe Vector(
       Edit(User, Created.plusSeconds(1), 500, false, false),
       Edit(Actor.Ip, Created.plusSeconds(2), -100, true, false),
       Edit(Actor.Temporary, Created.plusSeconds(3), 50, false, true),
@@ -349,14 +382,14 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     }
     val edits = wiki(
       pages(historyRequest*)(history(revision(101, 0, 1000, ByUser) +: rows*))
-    )(_.edits("Example article", March))
+    )(_.edits(PageTitle("Example article"), March))
     edits.map(_.restores) shouldBe Vector(false, true, true, true, false, false)
     edits.map(_.reverted) shouldBe Vector(false, false, false, false, true, false)
   }
 
   it should "give the edit that made the page its whole size" in {
     wiki(pages(historyRequest*)(history(revision(101, 0, 1500, ByUser))))(
-      _.edits("Example article", March)
+      _.edits(PageTitle("Example article"), March)
     ).map(_.delta) shouldBe Vector(1500)
   }
 
@@ -373,7 +406,8 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
         )
       ),
       parents(100, 90)(size(90, 8000), size(100, 1000))
-    )(_.edits("Example article", March)).map(_.delta) shouldBe Vector(500, 1000, 100, 50, 70)
+    )(_.edits(PageTitle("Example article"), March)).map(_.delta) shouldBe Vector(500, 1000, 100, 50,
+      70)
   }
 
   it should "leave a change 0 when its parent is deleted, also in the middle" in {
@@ -390,15 +424,15 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
         """{"batchcomplete":true,"query":{"badrevids":{"100":{"revid":100,"missing":true},
           |"103":{"revid":103,"missing":true}}}}"""
       )
-    )(_.edits("Example article", March)).map(_.delta) shouldBe Vector(0, 100, 0, 10)
+    )(_.edits(PageTitle("Example article"), March)).map(_.delta) shouldBe Vector(0, 100, 0, 10)
   }
 
   it should "be empty for no edits in the period, and for a missing page" in {
     wiki(pages(historyRequest*)("""{"pageid":1,"ns":0,"title":"Example article"}"""))(
-      _.edits("Example article", March)
+      _.edits(PageTitle("Example article"), March)
     ) shouldBe empty
     wiki(pages(historyRequest*)(missing("Example article")))(
-      _.edits("Example article", March)
+      _.edits(PageTitle("Example article"), March)
     ) shouldBe empty
   }
 
@@ -412,11 +446,11 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     for (name, actor) <- anon do
       wiki(
         pages(historyRequest*)(history(revision(101, 0, 1, s""""user":"$name","anon":true""")))
-      )(_.edits("Example article", March)).map(_.actor) shouldBe Vector(actor)
+      )(_.edits(PageTitle("Example article"), March)).map(_.actor) shouldBe Vector(actor)
     // A reader with the right to see a hidden name is sent it beside the flag.
     wiki(
       pages(historyRequest*)(history(revision(101, 0, 1, s"""$ByUser,"userhidden":true""")))
-    )(_.edits("Example article", March)).map(_.actor) shouldBe Vector(Actor.Hidden)
+    )(_.edits(PageTitle("Example article"), March)).map(_.actor) shouldBe Vector(Actor.Hidden)
   }
 
   // files
@@ -465,9 +499,9 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       ),
       fileHistory(2)(s"$Third,$Second,$First")
     )(_.files("Example", false)) shouldBe Vector(
-      FileFacts("File:Example 1.jpg", User, Some(Created), None),
-      FileFacts("File:Example 2.jpg", User, Some(Created), None),
-      FileFacts("File:Example 3.jpg", Actor.Hidden, Some(Created), None)
+      FileFacts(PageTitle("File:Example 1.jpg"), User, Some(Created), None),
+      FileFacts(PageTitle("File:Example 2.jpg"), User, Some(Created), None),
+      FileFacts(PageTitle("File:Example 3.jpg"), Actor.Hidden, Some(Created), None)
     )
   }
 
@@ -484,14 +518,14 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       fileHistory(2)(s"$Third,$Second,$undated"),
       fileHistory(3)(s"$hidden,$undated")
     )(_.files("Example", false)) shouldBe Vector(
-      FileFacts("File:Example 1.jpg", User, None, None),
+      FileFacts(PageTitle("File:Example 1.jpg"), User, None, None),
       FileFacts(
-        "File:Example 2.jpg",
+        PageTitle("File:Example 2.jpg"),
         Actor.Account("OtherUser"),
         Some(Instant.parse("2025-03-08T10:00:00Z")),
         None
       ),
-      FileFacts("File:Example 3.jpg", User, None, None)
+      FileFacts(PageTitle("File:Example 3.jpg"), User, None, None)
     )
   }
 

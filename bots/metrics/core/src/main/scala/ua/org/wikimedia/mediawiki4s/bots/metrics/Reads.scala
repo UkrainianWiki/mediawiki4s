@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import upickle.default.{ReadWriter, readwriter}
 
 /** How the values of the port, and what is kept of them, write an instant: as ISO-8601 text. */
@@ -23,7 +23,7 @@ enum Actor derives ReadWriter:
   case Hidden
 
 /** A page's namespace and its title as the wiki writes it, the namespace's prefix included. */
-final case class PageRef(ns: Namespace, title: String) derives ReadWriter
+final case class PageRef(ns: Namespace, title: PageTitle) derives ReadWriter
 
 /** A category's members now: its pages, and how many subcategories it has. The subcategories are
   * not among `pages`, and their own members are not read.
@@ -35,7 +35,7 @@ final case class CategoryRead(pages: Vector[PageRef], subcategories: Int) derive
   */
 final case class ArticleFacts(
     id: PageId,
-    title: String,
+    title: PageTitle,
     redirect: Boolean,
     creator: Actor,
     created: Instant
@@ -66,7 +66,7 @@ final case class Edit(
   * the oldest version's.
   */
 final case class FileFacts(
-    title: String,
+    title: PageTitle,
     uploader: Actor,
     uploaded: Option[Instant],
     author: Option[String]
@@ -106,14 +106,14 @@ trait WikiReads:
     * for a page that was given older revisions after it was made, by a merge of histories or a
     * partial restore.
     */
-  def articles(titles: Vector[String], period: Period): ArticlesRead
+  def articles(titles: Vector[PageTitle], period: Period): ArticlesRead
 
   /** The revisions of `article` made in `period`, oldest first. Each one's `delta` is against its
     * own parent, which may be older than the period or, where histories were merged, not the
     * revision listed before it. An edit that restores an earlier text is among them, its `delta`
     * the size it brought back.
     */
-  def edits(article: String, period: Period): Vector[Edit]
+  def edits(article: PageTitle, period: Period): Vector[Edit]
 
   /** The files in the category `category` now, whenever they were uploaded; a redirect to a file is
     * none. Each has the uploader and the time of its first version. Its `author` is read only

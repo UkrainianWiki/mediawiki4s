@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, ReadingSite, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, Http}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.*
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki}
 
@@ -39,7 +40,7 @@ final class LiveSources(
     val dumps = Dumps(http, SliceStore(options.cache), options.connections)
     val api = PageviewsApi(http)
     val views = new ViewSource:
-      def allTraffic(title: String): Long =
+      def allTraffic(title: PageTitle): Long =
         api.article(options.wiki, title, Agent.All, options.from, options.to)
       def wikiTotal: Long =
         api.total(options.wiki, Agent.User, options.from, options.to)
@@ -55,7 +56,7 @@ final class LiveSources(
   def names(wiki: String, rows: Vector[Ranked], tell: Event => Unit): Map[PageId, DisplayName] =
     val language = wiki.takeWhile(_ != '.')
     val source = WikidataNames(wikimedia(Wikidata, tell), SiteId(wiki), language)
-    val names = DisplayNames.names(rows.map(_.article.title), source, language)
+    val names = DisplayNames.names(rows.map(_.article.title.value), source, language)
     rows.map(_.article.pageId).zip(names).toMap
 
   def cardAssets(cache: Path, tell: Event => Unit): CardAssets =
@@ -118,11 +119,11 @@ object LiveSources:
       def redirectChangesSince(since: Instant): RedirectChanges =
         tell(s"reading the changes to redirects since ${since.toString}")
         directory.redirectChangesSince(since)
-      def resolve(titles: Vector[String]): Map[String, Resolution] =
+      def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
         tell(s"resolving ${titles.size.toString} redirect targets")
         directory.resolve(titles)
     val tables = DumpTables(DatabaseDumps(http), options.wiki)
-    val mainPage = () => wiki.site.info.general.mainpage
+    val mainPage = () => PageTitle(wiki.site.info.general.mainpage)
     CachedDirectory(
       DumpedRedirects(read, tables, mainPage, now, step => tell(told(step))),
       store,

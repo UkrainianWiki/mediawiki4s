@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cli
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.io.{ByteArrayOutputStream, IOException, OutputStream, PrintStream}
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
@@ -57,7 +58,7 @@ class MainSpec extends AnyFlatSpec with Matchers with TableDrivenPropertyChecks:
         Vector("t.tsv: the review table cannot be read")
       ),
       // The engine has told the conflicts and how short the list is as it ran.
-      (Outcome.Conflicts(Vector("One")), ExitStatus.Usage, Vector.empty[String]),
+      (Outcome.Conflicts(Vector(PageTitle("One"))), ExitStatus.Usage, Vector.empty[String]),
       (Outcome.Short(2), ExitStatus.Failed, Vector.empty[String]),
       (Outcome.Incomplete, ExitStatus.Failed, Vector.empty[String])
     )

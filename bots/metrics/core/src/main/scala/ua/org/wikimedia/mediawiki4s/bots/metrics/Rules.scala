@@ -165,7 +165,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
       signedUp,
       createdPages,
       improved.map(key).toSet -- createdPages,
-      collected.photos.map(photo => FileKey(photo.wiki, photo.facts.title)).toSet,
+      collected.photos.map(photo => FileKey(photo.wiki, photo.facts.title.value)).toSet,
       typed(activity),
       beside.map((comparison, _) => comparison),
       beside.flatMap((_, differences) => differences),

@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -38,7 +39,9 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
       site,
       1,
       Some(new Stop.LocalBlock(site, hideName = false, reblock = false, hideEntry = hideEntry)),
-      Vector(CleanEdit(site, fake.pageId("Page"), "Page", rev1, CleanKind.Redact, "preview")),
+      Vector(
+        CleanEdit(site, fake.pageId("Page"), PageTitle("Page"), rev1, CleanKind.Redact, "preview")
+      ),
       Vector(Suppression(site, Kind.Revision, None, Vector(rev1, rev2), Set(Part.Text))),
       Vector.empty
     )
@@ -112,14 +115,14 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
       1,
       None,
       Vector(
-        CleanEdit(site, page, "Page", cur, CleanKind.Undo(Vector(rev2, rev1)), "p"),
-        CleanEdit(site, fake.pageId("Other"), "Other", other, CleanKind.Redact, "p")
+        CleanEdit(site, page, PageTitle("Page"), cur, CleanKind.Undo(Vector(rev2, rev1)), "p"),
+        CleanEdit(site, fake.pageId("Other"), PageTitle("Other"), other, CleanKind.Redact, "p")
       ),
       Vector(
         Suppression(
           site,
           Kind.Revision,
-          Some("Page"),
+          Some(PageTitle("Page")),
           Vector(rev1, rev2, cur),
           Set(Part.Text),
           Some(page)

@@ -4,6 +4,7 @@ import java.time.{Duration, Instant, LocalDate}
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.Views
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Which articles the list takes. */
 enum Selection:
@@ -14,20 +15,20 @@ enum Selection:
   case AtLeast(views: Long)
 
 /** An article of the wiki as it is now. */
-final case class Article(pageId: PageId, title: String)
+final case class Article(pageId: PageId, title: PageTitle)
 
 /** A redirect page of the wiki as it is now. */
-final case class RedirectPage(pageId: PageId, title: String)
+final case class RedirectPage(pageId: PageId, title: PageTitle)
 
 /** Where a title leads now: its article, `None` when it leads to none (no page, the main page, a
   * page outside the article namespace), and the titles passed on the way (its normalized form and
   * each redirect's target, the title itself left out); a change to any of them, to the title or to
   * the article can change where it leads.
   */
-final case class Resolution(article: Option[Article], via: Vector[String]):
+final case class Resolution(article: Option[Article], via: Vector[PageTitle]):
 
   /** Whether a change to one of `titles` can change where `title`, which this resolves, leads. */
-  def touchedBy(titles: Set[String], title: String): Boolean =
+  def touchedBy(titles: Set[PageTitle], title: PageTitle): Boolean =
     titles.contains(title) || via.exists(titles.contains) ||
       article.exists(found => titles.contains(found.title))
 
@@ -42,7 +43,7 @@ final case class Resolution(article: Option[Article], via: Vector[String]):
 final case class RedirectChanges(
     removed: Set[PageId],
     redirects: Vector[RedirectPage],
-    touched: Set[String],
+    touched: Set[PageTitle],
     hidden: Int
 )
 
@@ -88,7 +89,7 @@ trait PageDirectory:
   def redirectTargets(): RedirectTargets
 
   /** Where each of `titles` leads now, following redirects to the end. Every title is a key. */
-  def resolve(titles: Vector[String]): Map[String, Resolution]
+  def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution]
 
   /** What changed since `since` that can make a page a redirect or stop it being one, as the wiki
     * has it now.
@@ -99,7 +100,7 @@ trait PageDirectory:
 trait ViewSource:
 
   /** Every view of one title in the period, crawlers included; a redirect's are its own. */
-  def allTraffic(title: String): Long
+  def allTraffic(title: PageTitle): Long
 
   /** People's views of the whole wiki in the period, as the REST API gives them. */
   def wikiTotal: Long
@@ -114,7 +115,7 @@ enum Reason:
   case Excluded(why: String)
   case Deleted
 
-final case class LeftOut(title: String, views: Long, reason: Reason)
+final case class LeftOut(title: PageTitle, views: Long, reason: Reason)
 
 /** Where a list of redirects ([[RedirectTargets]]) came from. */
 enum RedirectSource:
@@ -130,7 +131,7 @@ enum RedirectSource:
 /** One of the page ids whose views an article of the list took: the title and views the dumps give
   * it.
   */
-final case class Part(pageId: PageId, title: String, views: Long)
+final case class Part(pageId: PageId, title: PageTitle, views: Long)
 
 /** The ids an article's views came from when they are more than one: its own first, then the others
   * by views, at most a few, and how many more there were.

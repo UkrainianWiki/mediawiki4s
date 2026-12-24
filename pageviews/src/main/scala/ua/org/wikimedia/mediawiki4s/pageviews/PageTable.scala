@@ -90,14 +90,23 @@ final class PageTable private (
   private def titleStart(row: Int): Int = if row == 0 then 0 else titleEnds(row - 1)
 
   private def page(row: Int): PageViews =
-    val start = titleStart(row)
-    PageViews(
-      PageId(ids(row)),
-      PageTitle(String(titleBytes, start, titleEnds(row) - start, UTF_8)),
-      Views(desktop(row), mobile(row))
+    PageViews(PageId(ids(row)), titleOf(row), Views(desktop(row), mobile(row)))
+
+  /** The row's title, its underscores made spaces in a copy of its bytes, so that decoding them
+    * makes the one string the title costs.
+    */
+  private def titleOf(row: Int): PageTitle =
+    val bytes = Arrays.copyOfRange(titleBytes, titleStart(row), titleEnds(row))
+    bytes.indices.foreach(at =>
+      if bytes(at) == PageTable.Underscore then bytes(at) = PageTable.Space
     )
+    PageTitle(String(bytes, UTF_8))
 
 object PageTable:
+
+  /** An underscore and a space in UTF-8, each one byte that no longer character contains. */
+  private val Underscore: Byte = '_'.toByte
+  private val Space: Byte = ' '.toByte
 
   val Empty: PageTable = Builder().result()
 

@@ -40,13 +40,13 @@ object Render:
         Column.text[Numbered]("mobile")(numbered =>
           share(numbered.row) + (if flag.flags(numbered.row.views) then " ?" else "")
         ),
-        Column.text[Numbered]("article")(_.row.article.title)
+        Column.text[Numbered]("article")(_.row.article.title.value)
       ))*
     )
 
   private val tsv: Columns[Numbered] = Columns(
     Column.int("rank")(_.rank),
-    Column.text("title")(_.row.article.title),
+    Column.text("title")(_.row.article.title.value),
     Column.long("page_id")(_.row.article.pageId.value),
     Column.long("readers")(_.row.views.total),
     Column.long("desktop")(_.row.views.desktop),

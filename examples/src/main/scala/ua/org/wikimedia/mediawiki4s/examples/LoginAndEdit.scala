@@ -7,6 +7,7 @@ object LoginAndEdit:
     import ua.org.wikimedia.mediawiki4s.Wiki
     import ua.org.wikimedia.mediawiki4s.modules.EditError
     import ua.org.wikimedia.mediawiki4s.session.Credentials
+    import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
     val wiki = Wiki("test.wikipedia.org")
     Credentials.fromEnv match
@@ -14,13 +15,14 @@ object LoginAndEdit:
       case Some(credentials) =>
         val me = wiki.session.login(credentials)
         println(s"Logged in as ${me.user.wire}")
-        try println(wiki.pages.edit("Sandbox", "Add a line")(_ + "\nA line."))
+        try println(wiki.pages.edit(PageTitle("Sandbox"), "Add a line")(_ + "\nA line."))
         catch case EditError.Conflict(info) => println(s"Edit conflict: $info")
 
   def dryRun(): Unit =
     import sttp.client4.DefaultSyncBackend
     import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
+    import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
     val config = WikiConfig.forHost("test.wikipedia.org").copy(dryRun = true)
     val wiki = Wiki(config, DefaultSyncBackend())
-    println(wiki.pages.save("Sandbox", "Text", "Summary"))
+    println(wiki.pages.save(PageTitle("Sandbox"), "Text", "Summary"))

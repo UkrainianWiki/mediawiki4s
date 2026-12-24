@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.cats
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration.*
 import _root_.cats.effect.{Deferred, IO}
@@ -44,8 +45,8 @@ class CatsSessionSpec extends SessionEffectBehaviours[IO] with CatsEffectTestHel
       reached <- Deferred[IO, Unit]
       wiki = Wiki(TestWiki.config, HoldsOne(scripted, CancelledRead, reached))(using time)
       _ <- wiki.session.login(TestSession.credentials)
-      _ <- wiki.pages.save("Sandbox", "a", "s")
-      edit <- wiki.pages.edit("Sandbox", "s")(_ + "!").start
+      _ <- wiki.pages.save(PageTitle("Sandbox"), "a", "s")
+      edit <- wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!").start
       _ <- reached.get
       _ <- edit.cancel
       outcome <- edit.join

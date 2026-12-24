@@ -13,6 +13,7 @@ import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 import scala.util.Using
 import scala.util.control.NonFatal
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import upickle.default.{ReadWriter, read, write}
 
 import InstantCodec.given
@@ -47,12 +48,12 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
 
     def linkedUsers(page: String): Vector[String] = of("linkedUsers", page)(_.linkedUsers(page))
 
-    def articles(titles: Vector[String], period: Period): ArticlesRead =
-      val asked = titles.distinct.sorted
-      of("articles", between(period) ++ asked*)(_.articles(asked, period))
+    def articles(titles: Vector[PageTitle], period: Period): ArticlesRead =
+      val asked = titles.distinct.sortBy(_.value)
+      of("articles", between(period) ++ asked.map(_.value)*)(_.articles(asked, period))
 
-    def edits(article: String, period: Period): Vector[Edit] =
-      of("edits", between(period) :+ article*)(_.edits(article, period))
+    def edits(article: PageTitle, period: Period): Vector[Edit] =
+      of("edits", between(period) :+ article.value*)(_.edits(article, period))
 
     def files(category: String, withAuthor: Boolean): Vector[FileFacts] =
       of("files", category, withAuthor.toString)(_.files(category, withAuthor))

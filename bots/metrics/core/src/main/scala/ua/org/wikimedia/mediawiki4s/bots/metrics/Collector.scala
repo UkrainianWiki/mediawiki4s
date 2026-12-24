@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 import java.time.{Instant, ZoneId}
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 
 /** A page of a wiki, the wiki by its id as the register writes it. */
 final case class PageKey(wiki: String, id: PageId):
@@ -179,9 +179,11 @@ final class Collector(
 
   private def read(source: Source, withAuthors: Boolean): Row =
     def wiki = wikis(source.wiki)
-    def page(ref: PageRef) = Title.fromPrefixed(ref.ns, ref.title).text.value
+    def page(ref: PageRef) = Title.fromPrefixed(ref.ns, ref.title.value).text.value
     def listings(pages: Vector[PageRef], listed: Listed) =
-      pages.filter(ref => Articles(ref.ns)).map(ref => Listing(source.wiki, page(ref), listed))
+      pages
+        .filter(ref => Articles(ref.ns))
+        .map(ref => Listing(source.wiki, PageTitle(page(ref)), listed))
     def outside(pages: Vector[PageRef], expected: Set[Namespace]) =
       pages.filterNot(ref => expected(ref.ns)).map(source.wiki -> _)
     def nested(category: CategoryRead) =
@@ -295,13 +297,13 @@ private object Collector:
   private val Users = Set(Namespace.User, Namespace.UserTalk)
 
   /** An article that a row lists, by its own title. */
-  private final case class Listing(wiki: String, title: String, listed: Listed)
+  private final case class Listing(wiki: String, title: PageTitle, listed: Listed)
 
   /** A file by its title without the namespace's prefix, so that a title from a list of pages and
     * one from a list of files are in one form.
     */
-  private def bareKey(wiki: String, title: String): FileKey =
-    FileKey(wiki, Title.fromPrefixed(Namespace.File, title).text.value)
+  private def bareKey(wiki: String, title: PageTitle): FileKey =
+    FileKey(wiki, Title.fromPrefixed(Namespace.File, title.value).text.value)
 
   /** How many pages of files the rows list that are the page of no file they give. */
   private def withoutFile(rows: Vector[Row]): Int =

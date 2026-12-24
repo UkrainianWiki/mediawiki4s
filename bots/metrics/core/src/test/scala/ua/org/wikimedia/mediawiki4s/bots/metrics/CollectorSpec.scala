@@ -6,7 +6,7 @@ import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.Collected as Facts
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
 
@@ -18,8 +18,8 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
   private val SignUp = "Example sign-up"
   private val Guests = Path.of("guests.txt")
 
-  private def article(title: String): PageRef = PageRef(Namespace.Main, title)
-  private def talk(title: String): PageRef = PageRef(Namespace.Talk, s"Talk:$title")
+  private def article(title: String): PageRef = PageRef(Namespace.Main, PageTitle(title))
+  private def talk(title: String): PageRef = PageRef(Namespace.Talk, PageTitle(s"Talk:$title"))
 
   private def category(name: String, pages: PageRef*) =
     Map((Wikipedia, name) -> CategoryRead(pages.toVector, 0))
@@ -64,7 +64,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
   private val PhotoRow = Commons -> Reading.Category(Photos, Listed.Auto)
 
   private def titles(of: Facts): Vector[(String, Boolean)] =
-    of.articles.map(article => article.facts.title -> article.created)
+    of.articles.map(article => article.facts.title.value -> article.created)
 
   "A collector" should "take a talk page for its article, once" in {
     val wikis = FakeReads(
@@ -90,8 +90,11 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       facts(3, "Late", "ThirdUser", After)
     ),
     history = Map(
-      (Wikipedia, "Old") -> Vector(edit("OtherUser", 5000), edit("OtherUser", 9000, After)),
-      (Wikipedia, "Late") -> Vector(edit("ThirdUser", 5000, After))
+      (Wikipedia, PageTitle("Old")) -> Vector(
+        edit("OtherUser", 5000),
+        edit("OtherUser", 9000, After)
+      ),
+      (Wikipedia, PageTitle("Late")) -> Vector(edit("ThirdUser", 5000, After))
     ),
     users =
       Vector("Founder", "ExampleUser", "OtherUser", "ThirdUser").map(account(Wikipedia, _)).toMap
@@ -120,7 +123,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     val wikis = FakeReads(
       categories = category(Articles, article("Old"), article("New")),
       pages = existing(facts(1, "Old", "Founder", Before), facts(2, "New", "ExampleUser", Inside)),
-      history = Map((Wikipedia, "Old") -> Vector(edit("Founder", 5))),
+      history = Map((Wikipedia, PageTitle("Old")) -> Vector(edit("Founder", 5))),
       users = Map(account(Wikipedia, "Founder"), account(Wikipedia, "ExampleUser"))
     )
     val found = collect(wikis, Seq(pages(Listed.Created)))
@@ -156,8 +159,11 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     val wikis = FakeReads(
       categories = category(Articles, article("Old title")),
       templates = Map((Wikipedia, Marked) -> Vector(article("New title"))),
-      pages = Map((Wikipedia, "Old title") -> moved, (Wikipedia, "New title") -> moved),
-      history = Map((Wikipedia, "New title") -> Vector(edit("ExampleUser", 5000))),
+      pages = Map(
+        (Wikipedia, PageTitle("Old title")) -> moved,
+        (Wikipedia, PageTitle("New title")) -> moved
+      ),
+      history = Map((Wikipedia, PageTitle("New title")) -> Vector(edit("ExampleUser", 5000))),
       users = Map(account(Wikipedia, "ExampleUser"))
     )
     def of(inCategory: Listed, byTemplate: Listed) =
@@ -178,10 +184,10 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       ),
       history = Map(
         // One byte is an edit all the same, though it makes nobody an editor.
-        (Wikipedia, "Edited") -> Vector(edit("ExampleUser", 1)),
-        (Wikipedia, "Late") -> Vector(edit("ExampleUser", 5000, After)),
-        (Wikipedia, "Undone") -> Vector(edit("ExampleUser", 5000, reverted = true)),
-        (Wikipedia, "Restored") -> Vector(edit("ExampleUser", 5000, restores = true))
+        (Wikipedia, PageTitle("Edited")) -> Vector(edit("ExampleUser", 1)),
+        (Wikipedia, PageTitle("Late")) -> Vector(edit("ExampleUser", 5000, After)),
+        (Wikipedia, PageTitle("Undone")) -> Vector(edit("ExampleUser", 5000, reverted = true)),
+        (Wikipedia, PageTitle("Restored")) -> Vector(edit("ExampleUser", 5000, restores = true))
       )
     )
     val found = collect(wikis, Seq(pages(Listed.Improved)))
@@ -195,7 +201,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
         Articles,
         article("Redirect"),
         talk("Deleted"),
-        PageRef(Namespace.User, "User:ExampleUser/Draft")
+        PageRef(Namespace.User, PageTitle("User:ExampleUser/Draft"))
       ),
       pages = existing(facts(1, "Redirect", "ExampleUser", Inside).copy(redirect = true))
     )
@@ -261,7 +267,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       Set(FileKey(Commons, "File:A.jpg"), FileKey(Wikipedia, "File:A.jpg"))
   }
 
-  private def filePage(title: String) = PageRef(Namespace.File, title)
+  private def filePage(title: String) = PageRef(Namespace.File, PageTitle(title))
 
   it should "tell the pages of files that give no file, each once, however titles are written" in {
     val members = Vector("File:A_b.jpg", "File:Redirect.jpg", "File:Empty.jpg").map(filePage)
@@ -322,8 +328,8 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     val wikis = FakeReads(
       categories = category(
         "People",
-        PageRef(Namespace.User, "User:ExampleUser/Contest"),
-        PageRef(Namespace.UserTalk, "User talk:Other User"),
+        PageRef(Namespace.User, PageTitle("User:ExampleUser/Contest")),
+        PageRef(Namespace.UserTalk, PageTitle("User talk:Other User")),
         article("Example")
       ),
       links = Map((Wikipedia, SignUp) -> Vector("ExampleUser", "ThirdUser")),
@@ -384,7 +390,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       categories = category(Articles, article("Old")),
       pages = existing(facts(1, "Old", "Founder", Before)),
       history = Map(
-        (Wikipedia, "Old") -> Vector(
+        (Wikipedia, PageTitle("Old")) -> Vector(
           edit("ExampleBot", 9000),
           edit("SmallBot", 1),
           Edit(Actor.Ip, Inside, 1, reverted = false, restores = false),
@@ -407,7 +413,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       uploads = uploads,
       pages = existing(facts(1, "Old", "Founder", Before)),
       history = Map(
-        (Wikipedia, "Old") -> Vector(
+        (Wikipedia, PageTitle("Old")) -> Vector(
           edit("SmallBot", 60),
           Edit(Actor.Hidden, Inside, 60, reverted = false, restores = false)
         )
@@ -432,7 +438,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
         categories = category(Articles, article("Old")),
         pages = existing(facts(1, "Old", "", Before).copy(creator = nameless)),
         history = Map(
-          (Wikipedia, "Old") -> Vector(
+          (Wikipedia, PageTitle("Old")) -> Vector(
             Edit(nameless, Inside, 5000, reverted = false, restores = false)
           )
         )
@@ -448,7 +454,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       val wikis = FakeReads(
         categories = category(Articles, article("Old")),
         pages = existing(facts(1, "Old", "Founder", Before)),
-        history = Map((Wikipedia, "Old") -> edits)
+        history = Map((Wikipedia, PageTitle("Old")) -> edits)
       )
       collect(wikis, Seq(pages(Listed.Auto)), rules(s"improved\t$value\t")).notes
     for (by, note) <- Vector(

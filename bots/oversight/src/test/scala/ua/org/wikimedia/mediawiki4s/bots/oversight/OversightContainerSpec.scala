@@ -23,7 +23,7 @@ import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.testkit.TestWiki
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The bot end to end on the three container wikis (`MEDIAWIKI4S_CONTAINER_WIKIS=3`): an attack is
@@ -78,12 +78,12 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
     val stamp = System.nanoTime
 
     // Wiki 1.
-    val a = s"Oversight A $stamp"
+    val a = PageTitle(s"Oversight A $stamp")
     saved(patrollers(0).pages.save(a, IntroA, "new page"))
     val vandalA = saved(vandals(0).pages.save(a, s"$IntroA\n$Street", "update"))
     val revert = saved(patrollers(0).pages.save(a, IntroA, s"Reverted edits by $Vandal"))
     val talk = saved(
-      patrollers(0).pages.save(s"User talk:$Vandal", s"Please stop. ($stamp)", "warning")
+      patrollers(0).pages.save(PageTitle(s"User talk:$Vandal"), s"Please stop. ($stamp)", "warning")
     )
     val report = saved(
       patrollers(0).pages
@@ -92,17 +92,19 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
     val removal = saved(patrollers(0).pages.save(Board, BoardHead, "report handled"))
 
     // Wiki 2.
-    val b = s"Oversight B $stamp"
+    val b = PageTitle(s"Oversight B $stamp")
     saved(patrollers(1).pages.save(b, s"$SectionOne\n\n$SectionTwo", "new page"))
     val vandalB =
       saved(vandals(1).pages.save(b, s"$SectionOne\n$Street\n\n$SectionTwo", "update"))
     val sectionEdit = saved(
-      patrollers(1).call(Edit(EditParams().title(b).section("2").text(Expanded).summary("expand")))
+      patrollers(1).call(
+        Edit(EditParams().title(b.value).section("2").text(Expanded).summary("expand"))
+      )
     )
     admins(1).call(
       RevisionDelete(
         RevisionDeleteParams(Type.Revision, Seq(vandalB.newRevId.toString))
-          .target(b)
+          .target(b.value)
           .hide(Hide.Content)
           .suppress(Suppress.No)
           .reason("Vandalism")
@@ -110,9 +112,9 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
     ) should matchPattern { case RevisionDeleteResult.Done(Vector(item)) if item.ok => }
 
     // Wiki 3.
-    val c = s"Oversight C $stamp"
+    val c = PageTitle(s"Oversight C $stamp")
     val vandalC = saved(vandals(2).pages.save(c, Street, "new page"))
-    patrollers(2).call(Delete(DeleteParams().title(c)))
+    patrollers(2).call(Delete(DeleteParams().title(c.value)))
     val deletion = deletionLog(admins(2), c)
     withClue("the default deletion reason quotes the content: ") {
       deletion.comment.exists(_.contains(Street)) shouldBe true
@@ -158,7 +160,7 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
         }
       }
       val talkRevisions = anon1
-        .pager(Revisions.history(s"User talk:$Vandal", Revisions.ids))
+        .pager(Revisions.history(PageTitle(s"User talk:$Vandal"), Revisions.ids))
         .all
         .map(r => s"Revision ${r.revid}")
         .toSet
@@ -212,8 +214,8 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
             Revisions.ids ++ Revisions.texthidden ++ Revisions.userhidden ++ Revisions.suppressed,
             AllDeletedRevisionsParams()
               .namespace(Namespace.Main)
-              .from(c)
-              .to(c)
+              .from(c.value)
+              .to(c.value)
           )
         )
         .all
@@ -279,7 +281,7 @@ object OversightContainerSpec:
   val Vandal = "ExampleVandal"
   val Street = "1 Example Street"
   val IntroA = "Intro of page A."
-  val Board = "Project:Noticeboard"
+  val Board = PageTitle("Project:Noticeboard")
   val BoardHead = "Reports go here."
   val SectionOne = "== One ==\nFirst section."
   val SectionTwo = "== Two ==\nSecond section."
@@ -332,12 +334,12 @@ object OversightContainerSpec:
       .toMap
 
   /** The one deletion log entry of `title`, as `wiki` reads it. */
-  def deletionLog(wiki: Wiki[Identity], title: String) =
+  def deletionLog(wiki: Wiki[Identity], title: PageTitle) =
     val rows = wiki
       .pager(
         LogEvents(
           LogEvents.default,
-          LogEventsParams().title(title).`type`(LogEventsParams.Type.Delete)
+          LogEventsParams().title(title.value).`type`(LogEventsParams.Type.Delete)
         )
       )
       .all

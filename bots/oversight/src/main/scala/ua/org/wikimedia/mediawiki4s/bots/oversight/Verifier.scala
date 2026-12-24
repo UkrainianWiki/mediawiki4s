@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The planned global lock as it bears on one wiki: `covers`, the global account is attached there;
@@ -95,7 +95,7 @@ object Verifier:
       if w.isBefore(findings.startedAt) then w else findings.startedAt
     )
     def matched(c: Change): Boolean =
-      meta.matches(c.title) || c.comment.exists(meta.matches) || c.user.exists(u =>
+      meta.matches(c.title.value) || c.comment.exists(meta.matches) || c.user.exists(u =>
         meta.matches(u.wire)
       ) ||
         c.logParams.exists(meta.matches)
@@ -125,7 +125,7 @@ object Verifier:
         if anon then Vector.empty
         else
           batch.flatMap { c =>
-            c.logId.filter(id => c.title.nonEmpty && logIds(id)).map(LogRow(_, c.title))
+            c.logId.filter(id => c.title.value.nonEmpty && logIds(id)).map(LogRow(_, c.title))
           }
       Seen(
         acc.ns ++ titles.map(c => c.title -> c.ns),
@@ -191,7 +191,7 @@ object Verifier:
       reader: SiteReader,
       name: UserName,
       items: Vector[PlannedItem],
-      ns: Map[String, Namespace],
+      ns: Map[PageTitle, Namespace],
       logRows: Vector[LogRow]
   ): Map[ItemKey[?], Hidden] =
     def of[Id](kind: Kind[Id]) = items.map(_.ref).flatMap(Kind.refine(kind, _))
@@ -212,7 +212,7 @@ object Verifier:
       reader: SiteReader,
       name: UserName,
       archives: Vector[ItemRef[RevisionId]],
-      rowNs: Map[String, Namespace]
+      rowNs: Map[PageTitle, Namespace]
   ): Map[ItemKey[?], Hidden] =
     val titles = archives.flatMap(_.target).distinct
     if titles.isEmpty then Map.empty
@@ -281,7 +281,7 @@ object Verifier:
   * matched, not the operator's), each once.
   */
 private final case class Seen(
-    ns: Map[String, Namespace],
+    ns: Map[PageTitle, Namespace],
     logRows: Vector[LogRow],
     visible: Vector[ItemRef[?]],
     acts: Vector[Activity]
@@ -291,7 +291,7 @@ private final case class Seen(
 private final case class PlannedItem(ref: ItemRef[?], parts: Set[Part])
 
 /** The window row of the log entry `logId`, with its title. */
-private final case class LogRow(logId: LogId, title: String)
+private final case class LogRow(logId: LogId, title: PageTitle)
 
 /** One act seen since the search started: a revision, a log entry, or (a row with neither) the time
   * of the row.

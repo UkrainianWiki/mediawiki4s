@@ -10,11 +10,12 @@ object Streaming:
     import ua.org.wikimedia.mediawiki4s.Wiki
     import ua.org.wikimedia.mediawiki4s.cats.syntax.{*, given}
     import ua.org.wikimedia.mediawiki4s.modules.CategoryMembers
+    import ua.org.wikimedia.mediawiki4s.title.Category
 
     val titles = HttpClientCatsBackend.resource[IO]().use { backend =>
       val wiki = Wiki("commons.wikimedia.org", backend)
       wiki
-        .pager(CategoryMembers("Category:Example files"))
+        .pager(CategoryMembers(Category("Example files")))
         .stream
         .map(_.title)
         .take(100)

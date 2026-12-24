@@ -7,13 +7,13 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.{PageResult, TitleMap}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** [[PageDirectory]] over the wiki's API, read as `wiki` reads: logged in when it is. */
 final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends PageDirectory:
   import WikiPageDirectory.*
 
-  private lazy val mainPage: String = wiki.site.info.general.mainpage
+  private lazy val mainPage: PageTitle = PageTitle(wiki.site.info.general.mainpage)
 
   def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
     val pages = wiki.query.pageIds(ids).prop(Info()).pages.all
@@ -28,12 +28,12 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
     }.toMap
     ids.map(id => id -> found.getOrElse(id, PageNow.Gone)).toMap
 
-  private def current(id: PageId, ns: Namespace, title: String): PageNow =
+  private def current(id: PageId, ns: Namespace, title: PageTitle): PageNow =
     if ns == Namespace.Main && title != mainPage then PageNow.Current(Article(id, title))
     else PageNow.NotArticle
 
   /** The articles that redirects lead to, by the redirect's title. */
-  private def targetsOf(titles: Vector[String]): Map[String, Article] =
+  private def targetsOf(titles: Vector[PageTitle]): Map[PageTitle, Article] =
     resolve(titles).collect { case (title, Resolution(Some(article), _)) => title -> article }
 
   /** Where the titles one batch was asked lead: those it normalized, converted or followed, and the
@@ -42,8 +42,8 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
     */
   private def resolvedIn(
       map: TitleMap,
-      found: Vector[(String, PageNow)]
-  ): Vector[(String, Resolution)] =
+      found: Vector[(PageTitle, PageNow)]
+  ): Vector[(PageTitle, Resolution)] =
     val articles = found.toMap
     val asked =
       map.normalized.keySet ++ map.converted.keySet ++ map.redirects.keySet ++ articles.keySet
@@ -53,10 +53,10 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
       title -> Resolution(article, path.drop(1))
     }
 
-  def resolve(titles: Vector[String]): Map[String, Resolution] =
+  def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
     if titles.isEmpty then Map.empty
     else
-      val batches = wiki.query.titles(titles).redirects().prop(Info()).batches.all
+      val batches = wiki.query.titles(titles.map(_.value)).redirects().prop(Info()).batches.all
       val resolved = batches.flatMap { batch =>
         resolvedIn(
           batch.titles,
@@ -89,7 +89,7 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
           recent.`type`(Type.New).namespace(Namespace.Main).show(Show.NotRedirect)
         )
       )
-      .foldLeft(Vector.empty[String])((seen, change) => seen ++ change.title)
+      .foldLeft(Vector.empty[PageTitle])((seen, change) => seen ++ change.title)
     val logged = LoggedKinds.flatMap(kind => entries(kind, since))
     val now = pagesAt(logged.flatMap(_.ask).distinct)
     val redirectsThere = now.collect { case Now(id, title, true) => RedirectPage(id, title) }
@@ -119,7 +119,8 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
     if kind == LogEventsParams.Type.Move then
       wiki.pager(LogEvents(fields ++ LogEvents.details, params)).foldLeft(Vector.empty[Logged]) {
         (seen, entry) =>
-          val target = entry.params.flatMap(_.value.get(MoveTarget)).flatMap(_.strOpt)
+          val target =
+            entry.params.flatMap(_.value.get(MoveTarget)).flatMap(_.strOpt).map(PageTitle(_))
           seen :+ entry.title.fold(Logged.Hidden)(title => Logged.asked(title +: target.toVector))
       }
     else
@@ -136,10 +137,10 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
       }
 
   /** The pages at `titles` now, without following redirects; a title without a page is left out. */
-  private def pagesAt(titles: Vector[String]): Vector[Now] =
+  private def pagesAt(titles: Vector[PageTitle]): Vector[Now] =
     if titles.isEmpty then Vector.empty
     else
-      wiki.query.titles(titles).prop(Info()).pages.all.collect {
+      wiki.query.titles(titles.map(_.value)).prop(Info()).pages.all.collect {
         case PageResult.Found(id, _, title, props, _) => Now(id, title, props.info.redirect)
       }
 
@@ -201,19 +202,20 @@ private object WikiPageDirectory:
     * touched; `hidden` when the reader may not see its page.
     */
   private final case class Logged(
-      ask: Vector[String],
+      ask: Vector[PageTitle],
       removed: Vector[PageId],
-      touched: Vector[String],
+      touched: Vector[PageTitle],
       hidden: Boolean
   )
 
   private object Logged:
     val Unchanged: Logged = Logged(Vector.empty, Vector.empty, Vector.empty, hidden = false)
     val Hidden: Logged = Logged(Vector.empty, Vector.empty, Vector.empty, hidden = true)
-    def asked(titles: Vector[String]): Logged = Logged(titles, Vector.empty, titles, hidden = false)
+    def asked(titles: Vector[PageTitle]): Logged =
+      Logged(titles, Vector.empty, titles, hidden = false)
 
   /** A page as it is now: its id, its title and whether it is a redirect. */
-  private final case class Now(id: PageId, title: String, redirect: Boolean)
+  private final case class Now(id: PageId, title: PageTitle, redirect: Boolean)
 
   /** Each page once, with the title of its last appearance, in the order of its first. */
   private def newestOf(pages: Vector[RedirectPage]): Vector[RedirectPage] =

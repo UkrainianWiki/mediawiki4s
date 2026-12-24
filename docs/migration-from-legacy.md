@@ -18,7 +18,7 @@ The old code accumulated a generator's pages (`categorymembers`, `embeddedin`) w
 
 ```scala
 val rows = wiki.query
-  .generator(CategoryMembers("Category:Example files"))
+  .generator(CategoryMembers(Category("Example files")))
   .prop(Info())
   .prop(Revisions(Revisions.ids ++ Revisions.timestamp))
   .prop(ImageInfo(ImageInfo.timestamp ++ ImageInfo.url))
@@ -44,7 +44,7 @@ println(rows.all)
 The page id, revision id and timestamp of every page of a generator:
 
 ```scala
-val changes = wiki.pages.revisionIds(CategoryMembers("Category:Example files"))
+val changes = wiki.pages.revisionIds(CategoryMembers(Category("Example files")))
 println(changes.all)
 ```
 
@@ -60,15 +60,15 @@ println(wiki.query.pageIds(ids).pages.all)
 ## The text of one page, or of a batch
 
 ```scala
-println(wiki.pages.text("Commons:Sandbox"))
-println(wiki.pages.texts(Seq("Commons:Sandbox", "Commons:Village pump")).all)
+println(wiki.pages.text(PageTitle("Commons:Sandbox")))
+println(wiki.pages.texts(Seq(PageTitle("Commons:Sandbox"), PageTitle("Commons:Village pump"))).all)
 ```
 
 ## The whole history of a page
 
 ```scala
 val fields = Revisions.ids ++ Revisions.timestamp ++ Revisions.user
-println(wiki.pager(Revisions.history("Commons:Sandbox", fields)).take(50))
+println(wiki.pager(Revisions.history(PageTitle("Commons:Sandbox"), fields)).take(50))
 ```
 
 ## Whole-page replacement
@@ -76,7 +76,7 @@ println(wiki.pager(Revisions.history("Commons:Sandbox", fields)).take(50))
 `save` replaces a page and is guarded by the revision it read (or creates the page only if it is absent).
 
 ```scala
-println(wiki.pages.save("User:ExampleUser/Sandbox", "Text", "Summary"))
+println(wiki.pages.save(PageTitle("User:ExampleUser/Sandbox"), "Text", "Summary"))
 ```
 
 ## Read, modify, write
@@ -84,13 +84,13 @@ println(wiki.pages.save("User:ExampleUser/Sandbox", "Text", "Summary"))
 `edit` reads the page, applies the function and saves guarded by that read; a conflict is read again and retried.
 
 ```scala
-println(wiki.pages.edit("User:ExampleUser/Sandbox", "Summary")(_ + "\nA line."))
+println(wiki.pages.edit(PageTitle("User:ExampleUser/Sandbox"), "Summary")(_ + "\nA line."))
 ```
 
 ## A new section on a talk page
 
 ```scala
-println(wiki.pages.addSection("User talk:ExampleUser", "Heading", "Text", "Summary"))
+println(wiki.pages.addSection(PageTitle("User talk:ExampleUser"), "Heading", "Text", "Summary"))
 ```
 
 ## Upload of a local file, with a hard-coded media type
@@ -99,7 +99,7 @@ The content type comes from the file name's extension unless `UploadOptions` giv
 
 ```scala
 val options = UploadOptions(ignoreWarnings = true)
-println(wiki.pages.upload("Example.png", bytes, "Description", "Comment", options))
+println(wiki.pages.upload(FileName("Example.png"), bytes, "Description", "Comment", options))
 ```
 
 ## User lookups and contributions
@@ -133,7 +133,7 @@ println(wiki.pager(CategoryMembers(params)).all)
 ## Pages that transclude a template
 
 ```scala
-println(wiki.pager(EmbeddedIn("Template:Example")).all)
+println(wiki.pager(EmbeddedIn(PageTitle("Template:Example"))).all)
 ```
 
 ## Links and language links
