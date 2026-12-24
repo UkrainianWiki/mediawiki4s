@@ -11,18 +11,25 @@ import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.jdk.CollectionConverters.*
+import scala.util.Using
 
+import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.DisplayName
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
-class UiSpec extends AnyFlatSpec with Matchers:
+class UiSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   private val today = LocalDate.of(2026, 12, 21)
   private val folder: Path = Files.createTempDirectory("ui")
   private val waitSeconds = 30L
+
+  /** The folder and what the runs left in it, deepest first. */
+  override def afterAll(): Unit =
+    val all = Using.resource(Files.walk(folder))(_.iterator.asScala.toVector)
+    all.sortBy(_.getNameCount)(using Ordering.Int.reverse).foreach(Files.delete)
 
   private final case class Started(server: Server, lines: Vector[String], opened: Vector[URI])
 

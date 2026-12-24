@@ -40,9 +40,22 @@ class GuardSpec extends AnyFlatSpec with Matchers:
     for other <- wrong do guard("GET", s"/$other/", own, "").status shouldBe 404
   }
 
+  it should "answer 404 for an empty first segment or the token percent-encoded" in {
+    val encoded = token.map(c => f"%%${c.toInt}%02X").mkString
+    // The token starts with 0, which is %30.
+    for path <- Vector(s"//$token/", s"/$encoded/", s"/%30${token.drop(1)}/") do
+      guard("GET", path, own, "").status shouldBe 404
+  }
+
   it should "answer 421 for another Host" in {
-    val others =
-      Vector(Some("evil.example:4321"), Some("localhost:4321"), Some("127.0.0.1"), None)
+    val others = Vector(
+      Some("evil.example:4321"),
+      Some("localhost:4321"),
+      Some("127.0.0.1"),
+      Some("127.0.0.1:4322"),
+      Some("127.0.0.1:80"),
+      None
+    )
     for host <- others do guard("GET", s"/$token/", host, "").status shouldBe 421
   }
 

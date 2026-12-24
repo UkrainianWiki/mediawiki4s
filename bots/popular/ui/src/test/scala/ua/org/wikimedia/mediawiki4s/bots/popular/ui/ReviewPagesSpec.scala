@@ -229,6 +229,34 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "tell in the summary how short the list is" in {
+    val fixture = counted(FakeSources(suggested))
+    decide(fixture, "1", "a duplicate", "").status shouldBe 200
+    val short = text(decide(fixture, "2", "a list", ""))
+    element(short, "summary").getTextContent should include("list short by 1: raise spare")
+    element(text(get(fixture.routes)), "summary").getTextContent should include(
+      "list short by 1: raise spare"
+    )
+    element(text(decide(fixture, "2", "", "")), "summary").getTextContent should not include
+      "list short"
+  }
+
+  it should "keep a row for an article this count lacks when it writes a decision" in {
+    val review = freshReview
+    Files.writeString(review, "page_id\ttitle\tleave_out\tcard_name\n9\tNine\tgone\t\n", UTF_8)
+    val fixture = counted(FakeSources(suggested), review)
+    decide(fixture, "1", "", "Uno").status shouldBe 200
+    val decisions = Vector(
+      Decision(Some(PageId(9)), "Nine", None, Some("gone")),
+      Decision(Some(PageId(1)), "One", Some("Uno"), None)
+    )
+    run(fixture.workspace).decisions shouldBe decisions
+    val written = Files.readString(review, UTF_8)
+    written shouldBe table(fixture, decisions)
+    written.linesIterator.toVector.last.split("\t", -1).toVector shouldBe
+      Vector("", "9", "Nine", "", "", "", "", "", "gone")
+  }
+
   it should "answer 404 for a page id the count does not hold" in {
     val fixture = counted(FakeSources(suggested))
     Vector("3", "0", "-1", "+1", "one", "99999999999999999999").foreach { id =>

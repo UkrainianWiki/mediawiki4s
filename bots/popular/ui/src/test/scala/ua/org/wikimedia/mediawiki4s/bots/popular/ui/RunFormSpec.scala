@@ -74,16 +74,16 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
       "all-traffic" -> "on",
       "bar-width" -> "600"
     )
-    val taken = RunForm.options(fields, today, cache).toOption.get
-    val options = taken.head
-    val review = taken.last
-    options.from shouldBe LocalDate.of(2026, 1, 1)
-    options.to shouldBe LocalDate.of(2026, 2, 1)
-    options.selection shouldBe Selection.AtLeast(1000)
-    options.spare shouldBe 0
-    options.allTraffic shouldBe true
-    options.cards shouldBe Some(CardOptions(Path.of(""), Some(600), 5))
-    review shouldBe Path.of("t.tsv")
+    RunForm.options(fields, today, cache) match
+      case Left(refused)            => fail(s"refused: ${refused.toString}")
+      case Right((options, review)) =>
+        options.from shouldBe LocalDate.of(2026, 1, 1)
+        options.to shouldBe LocalDate.of(2026, 2, 1)
+        options.selection shouldBe Selection.AtLeast(1000)
+        options.spare shouldBe 0
+        options.allTraffic shouldBe true
+        options.cards shouldBe Some(CardOptions(Path.of(""), Some(600), 5))
+        review shouldBe Path.of("t.tsv")
   }
 
   it should "refuse a rule's breach under the page's labels" in {
