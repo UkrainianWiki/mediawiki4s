@@ -227,6 +227,32 @@ linking and for a pipeline whose next request is built from the previous answer.
   none does. A pipeline API (a stage starting while the previous one pages, a resume token across
   stages, per-stage errors and limits) is a design of its own.
 
+
+## Follow-ups: which wiki a value belongs to (owner, 2026-12-24)
+
+Today an id or a title holds no wiki: values stay on theirs by structure (the oversight bot's plan
+and writer per wiki, a merged account's `wiki` beside its `localId`, the popular bot's one wiki),
+and the one check is `mwx`'s resume token, which records the endpoint and the account.
+
+- **No compile-time scope.** Ids typed by their `Wiki` (path-dependent types) would name the wrong
+  thing: a `Wiki` is a connection, and one wiki has several (`Sites.open`'s writers, a resume token
+  taken up by a fresh `Wiki`); the wiki is known only at run time (`--wiki`); and `model` and
+  `record` are read from dumps and files, where there is no `Wiki`.
+- **A run-time tag where values cross wikis:** `OnWiki[A](site: SiteId, value: A)`, the site being
+  the wiki's database name from siteinfo (`ukwiki`). A call that takes one compares its site with
+  the wiki it is sent to and fails with a typed error when they differ; single-wiki code keeps
+  plain values. Designed with the pipeline API and `mwx`'s chaining, where values flow from one
+  request into the next without a person looking, and used by bots that work across wikis.
+- **Answers that hold another wiki's values carry that wiki:** `MergedAccount` does; a language
+  link is `lang` with `title`; a new binding of such an answer follows the same rule.
+- **The query engine's resume token names its wiki:** beside `mediawiki4s-batch` a reserved key
+  holds the wiki's database name, checked on resume, so a token taken up by another connection to
+  the same wiki resumes and one taken to another wiki fails instead of continuing the wrong list.
+  A small fix of its own.
+- **Kinds that are not per wiki:** `GlobalUserId` (a farm), Wikidata's entity ids (the
+  repository), a Commons file seen from another wiki (the engine's `Known` page); they need no tag,
+  or only their farm or repository.
+
 ## Calls for the owner
 
 - One table or two: `id-keys.tsv` beside `id-params.tsv` (recommended), or a side column in one
