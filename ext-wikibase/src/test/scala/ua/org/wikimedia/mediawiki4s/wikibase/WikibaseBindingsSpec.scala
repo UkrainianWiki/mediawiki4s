@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.modules.{
   BindingStyle,
   BindingSupport,
+  IdKeyCheck,
   ModuleMeta,
   ModuleUnavailable,
   SetSnapshot
@@ -459,4 +460,13 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
       "WbGetEntities.byIds(Seq)",
       "WbGetEntities.byIds(Seq, Fields)"
     )
+  }
+
+  it should "read every id key as the kind id-keys.tsv gives it" in {
+    val fields = IdKeyCheck.fields(objects)
+    val modules = snapshot.paths.toSet
+    fields.map(_.module).toSet should not be empty
+    IdKeyCheck.mismatches(fields, IdKeyCheck.lines, IdKeyCheck.LeftOut) shouldBe empty
+    IdKeyCheck.unused(fields, IdKeyCheck.lines, modules, wildcards = false) shouldBe empty
+    IdKeyCheck.staleLeftOut(fields, IdKeyCheck.LeftOut, modules) shouldBe empty
   }

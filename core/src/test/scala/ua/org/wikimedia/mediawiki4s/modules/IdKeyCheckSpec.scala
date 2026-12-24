@@ -1,0 +1,93 @@
+package ua.org.wikimedia.mediawiki4s.modules
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
+
+  private val table = Vector(
+    IdKeyCheck.Line("*", "parentid", "RevisionId"),
+    IdKeyCheck.Line("compare", "prev", "RevisionId")
+  )
+
+  "IdKeyCheck" should "find a key read as another kind or as a plain number" in {
+    val fields = Vector(
+      IdKeyCheck.Keyed("query+revisions", "parentid", "parentid", None),
+      IdKeyCheck.Keyed("compare", "prev", "prev", Some("UserId"))
+    )
+    IdKeyCheck.mismatches(fields, table, Vector.empty) should have size 2
+  }
+
+  it should "check a field by its key, not its label" in {
+    val fields =
+      Vector(IdKeyCheck.Keyed("query+revisions", "parent", "parentid", Some("RevisionId")))
+    IdKeyCheck.mismatches(fields, table, Vector.empty) shouldBe empty
+  }
+
+  it should "find an id kind on a key the table does not give, and an id-like key left unlisted" in {
+    val fields = Vector(
+      IdKeyCheck.Keyed("query+info", "touched", "touched", Some("PageId")),
+      IdKeyCheck.Keyed("query+blocks", "id", "id", None)
+    )
+    IdKeyCheck.mismatches(fields, table, Vector.empty) should have size 2
+    IdKeyCheck.mismatches(fields.take(1), table, Vector.empty) should have size 1
+    IdKeyCheck.mismatches(
+      fields.drop(1),
+      table,
+      Vector(("query+blocks", "id", "a block id"))
+    ) shouldBe empty
+  }
+
+  it should "find an unused line of the project's modules and an unused * line only where asked" in {
+    val fields =
+      Vector(IdKeyCheck.Keyed("query+revisions", "parentid", "parentid", Some("RevisionId")))
+    IdKeyCheck.unused(fields, table, Set("compare"), wildcards = true) should have size 1
+    IdKeyCheck.unused(fields, table, Set("query+revisions"), wildcards = true) shouldBe empty
+    IdKeyCheck.unused(Vector.empty, table, Set.empty, wildcards = false) shouldBe empty
+    IdKeyCheck.unused(Vector.empty, table, Set.empty, wildcards = true) should have size 1
+  }
+
+  it should "find a stale entry of the left-out table and a nested line without its reader" in {
+    val leftOut = Vector(("query+blocks", "id", "a block id"))
+    IdKeyCheck.staleLeftOut(Vector.empty, leftOut, Set("query+blocks")) should have size 1
+    IdKeyCheck.staleLeftOut(Vector.empty, leftOut, Set("query+info")) shouldBe empty
+    val nested = Vector(IdKeyCheck.Line("query+globaluserinfo", "merged[].id", "UserId"))
+    IdKeyCheck.nestedProblems(nested, Vector.empty) should have size 1
+    IdKeyCheck.nestedProblems(
+      Vector.empty,
+      Vector(("query+globaluserinfo", "merged[].id", "a reader"))
+    ) should have size 1
+  }
+
+  it should "read a line of two fields as an error naming it" in {
+    (the[IllegalArgumentException] thrownBy IdKeyCheck.read("# c\n*\tns\n")).getMessage should
+      include("line 2")
+    IdKeyCheck.read("# c\r\n\r\n*\tns\tNamespace\r\n") shouldBe
+      Vector(IdKeyCheck.Line("*", "ns", "Namespace"))
+  }
+
+  private val objects: Vector[Class[?]] = BindingStyle.bindingObjects(
+    BindingStyle.bindingFiles(
+      BindingStyle.sourceDir("core", "src/main/scala/ua/org/wikimedia/mediawiki4s/modules")
+    ),
+    "ua.org.wikimedia.mediawiki4s.modules"
+  )
+
+  "The core bindings" should "read every id key as the kind id-keys.tsv gives it" in {
+    val fields = IdKeyCheck.fields(objects)
+    val modules = CoreSnapshot.paths.toSet
+    fields should contain(
+      IdKeyCheck.Keyed("query+revisions", "parentid", "parentid", Some("RevisionId"))
+    )
+    fields should contain(IdKeyCheck.Keyed("compare", "prev", "prev", Some("RevisionId")))
+    IdKeyCheck.mismatches(fields, IdKeyCheck.lines, IdKeyCheck.LeftOut) shouldBe empty
+    IdKeyCheck.unused(fields, IdKeyCheck.lines, modules, wildcards = true) shouldBe empty
+    IdKeyCheck.staleLeftOut(fields, IdKeyCheck.LeftOut, modules) shouldBe empty
+    IdKeyCheck.nestedProblems(IdKeyCheck.lines, IdKeyCheck.Nested) shouldBe empty
+  }
+
+  it should "name only modules of the recorded sets" in {
+    val known =
+      Vector("core", "wikibase", "wikimedia").flatMap(SetSnapshot(_).paths).toSet + "*"
+    IdKeyCheck.lines.map(_.module).filterNot(known) shouldBe empty
+  }

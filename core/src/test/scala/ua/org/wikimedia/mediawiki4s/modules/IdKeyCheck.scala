@@ -1,0 +1,165 @@
+package ua.org.wikimedia.mediawiki4s.modules
+
+import java.nio.charset.StandardCharsets
+import ua.org.wikimedia.mediawiki4s.oracle.Claims
+
+/** The response side's id check: every binding's selection fields against `id-keys.tsv`
+  * (`codegen/src/main/resources/id-keys.tsv`, on the test classpath), both ways.
+  *
+  * A field records the kind of value it reads where it is built (`Fields.Spec.kind`: an id type's
+  * name or `Namespace`); the table gives the kind each key holds, per module path or for every
+  * module (`*`). A field whose kind differs from its key's, a field that reads an id-like key
+  * (`id`, or a name ending in `id` or `ids`) as no kind without a line or an entry of [[LeftOut]],
+  * and a line no field reads all fail. Core and the two packs each run it on their own binding
+  * objects, through [[BindingStyle]]; the `*` lines are checked by core's run. Computed fields and
+  * the hand-written decoders are outside it (their keys are no field's), and so are the nested keys
+  * a model's own reader reads inside one selection, which [[Nested]] lists with that reader.
+  */
+object IdKeyCheck:
+
+  /** A line of id-keys.tsv. */
+  final case class Line(module: String, path: String, kind: String)
+
+  /** A selection field of a binding: the binding's module path, the field's label, the key it reads
+    * and the kind it records.
+    */
+  final case class Keyed(module: String, label: String, key: String, kind: Option[String])
+
+  private val AnyModule = "*"
+  private val FieldCount = 3
+
+  /** The lines of a table, comments and blank lines skipped; a line that is not three tab-separated
+    * fields fails naming its number.
+    */
+  def read(text: String): Vector[Line] =
+    text.split("\n", -1).toVector.map(_.stripSuffix("\r")).zipWithIndex.collect {
+      case (line, index) if line.nonEmpty && !line.startsWith("#") && !line.isBlank =>
+        line.split("\t", -1).toVector match
+          case Vector(module, path, kind) => Line(module, path, kind)
+          case parts                      =>
+            throw IllegalArgumentException(
+              s"id-keys.tsv line ${index + 1}: expected $FieldCount tab-separated fields, " +
+                s"found ${parts.size}: $line"
+            )
+    }
+
+  private val Resource = "/id-keys.tsv"
+
+  /** The repository's table. */
+  lazy val lines: Vector[Line] =
+    val found = Option(getClass.getResourceAsStream(Resource))
+    require(found.isDefined, s"$Resource is not on the test classpath")
+    val stream = found.get
+    try read(new String(stream.readAllBytes(), StandardCharsets.UTF_8))
+    finally stream.close()
+
+  /** The selection fields of the binding objects that read one key; a computed field, which reads
+    * none, is left out.
+    */
+  def fields(objects: Seq[Class[?]]): Vector[Keyed] =
+    for
+      cls <- objects.toVector
+      meta <- BindingStyle.metaOf(cls).toVector
+      binding = cls.getField("MODULE$").get(null) // scalafix:ok DisableSyntax.null
+      single <- Claims.selections(binding, Set.empty)
+      spec <- single.specs
+      key <- spec.keys.headOption.filter(_ => spec.keys.size == 1).toVector
+    yield Keyed(meta.path, spec.label, key, spec.kind)
+
+  /** The kind the table gives `key` of `module`: the module's own line, else the `*` line. */
+  def kindOf(lines: Seq[Line], module: String, key: String): Option[String] =
+    lines
+      .find(l => l.module == module && l.path == key)
+      .orElse(lines.find(l => l.module == AnyModule && l.path == key))
+      .map(_.kind)
+
+  private def idLike(key: String): Boolean =
+    key.endsWith("id") || key.endsWith("ids")
+
+  /** Each field whose kind is not its key's, and each id-like key read as no kind that no line
+    * gives a kind and `leftOut` (module, key, reason) does not hold.
+    */
+  def mismatches(
+      fields: Seq[Keyed],
+      lines: Seq[Line],
+      leftOut: Seq[(String, String, String)]
+  ): Vector[String] =
+    val held = leftOut.map((module, key, _) => (module, key)).toSet
+    fields.toVector.flatMap { f =>
+      val expected = kindOf(lines, f.module, f.key)
+      def shown(kind: Option[String], none: String) = kind.getOrElse(none)
+      if f.kind != expected then
+        Some(
+          s"${f.module}: ${f.label} reads ${f.key} as ${shown(f.kind, "no id")}, " +
+            s"id-keys.tsv says ${shown(expected, "nothing")}"
+        )
+      else if f.kind.isEmpty && idLike(f.key) && !held((f.module, f.key)) then
+        Some(
+          s"${f.module}: ${f.label} reads ${f.key}, which looks like an id, as a plain value; " +
+            "give it a line of id-keys.tsv or an entry of IdKeyCheck.LeftOut with its reason"
+        )
+      else None
+    }.distinct
+
+  private def nested(path: String): Boolean = path.contains('.') || path.contains("[]")
+
+  /** The lines of `modules`, and with `wildcards` the `*` lines, that no field reads; nested lines
+    * are [[nestedProblems]]'.
+    */
+  def unused(
+      fields: Seq[Keyed],
+      lines: Seq[Line],
+      modules: Set[String],
+      wildcards: Boolean
+  ): Vector[String] =
+    lines.toVector
+      .filter(l => modules(l.module) || (wildcards && l.module == AnyModule))
+      .filterNot(l => nested(l.path))
+      .filterNot { l =>
+        fields.exists(f =>
+          f.key == l.path && (l.module == AnyModule || f.module == l.module) &&
+            kindOf(lines, f.module, f.key).contains(l.kind)
+        )
+      }
+      .map(l => s"${l.module}\t${l.path}\t${l.kind}: no field reads it")
+
+  /** The entries of `leftOut` of a module in `modules` that no field reads as no kind. */
+  def staleLeftOut(
+      fields: Seq[Keyed],
+      leftOut: Seq[(String, String, String)],
+      modules: Set[String]
+  ): Vector[String] =
+    leftOut.toVector.collect {
+      case (module, key, reason)
+          if modules(module) &&
+            !fields.exists(f => f.module == module && f.key == key && f.kind.isEmpty) =>
+        s"$module $key ($reason): no field reads it"
+    }
+
+  /** A nested line without an entry of `nested` (module, path, reader), and an entry without its
+    * line.
+    */
+  def nestedProblems(lines: Seq[Line], nested: Seq[(String, String, String)]): Vector[String] =
+    val listed = nested.map((module, path, _) => (module, path)).toSet
+    val nestedLines = lines.filter(l => this.nested(l.path)).map(l => (l.module, l.path)).toSet
+    (nestedLines -- listed).toVector.sorted.map((m, p) =>
+      s"$m $p: no entry of IdKeyCheck.Nested"
+    ) ++
+      (listed -- nestedLines).toVector.sorted.map((m, p) => s"$m $p: no line of id-keys.tsv")
+
+  /** The id-like keys read as plain values, with the reason (the kinds the opaque ids leave out, as
+    * `NameFilesSpec`'s `LeftOut` does on the request side).
+    */
+  val LeftOut: Vector[(String, String, String)] =
+    Vector(
+      ("query+recentchanges", "rcid", "a recent-change id (rcid)"),
+      ("query+abuselog", "id", "an AbuseFilter log id, not a logging id"),
+      ("wbgetentities", "id", "a Wikibase entity id, a string")
+    )
+
+  /** The nested key paths of id-keys.tsv, each read by a model's own reader inside one selection,
+    * where the selection's reflection cannot see it: (module, path, the reader).
+    */
+  val Nested: Vector[(String, String, String)] = Vector(
+    ("query+globaluserinfo", "merged[].id", "wikimedia.model.MergedAccount's reader")
+  )
