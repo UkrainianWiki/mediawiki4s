@@ -358,6 +358,36 @@ class OutputSpec extends AnyFlatSpec with Matchers:
     Files.exists(root.resolve("out-test")) shouldBe false
   }
 
+  it should "leave the sets' files for a bad table, and the tables' for a bad set" in {
+    val root = sampleRoot()
+    val tables = root.resolve("snapshots/tables")
+    copyTree(Path.of(getClass.getResource("/tables/published.tsv").toURI).getParent, tables)
+    Main.generate(root)
+    // a file missing from each output, which a generation that got so far would write again
+    Files.delete(root.resolve("out-main/SamplesParams.scala"))
+    Files.delete(root.resolve(TableRenderer.Folder).resolve("PageTable.scala"))
+    val set = root.resolve("snapshots/sample/modules/query+samples.json")
+    // a column that the schema lacks, and a module that is not the one its file names
+    val breaks = Seq(
+      (tables.resolve("created/page.sql"), "`page_id` ", "`page_other` ", "page.page_other"),
+      (set, "\"path\": \"query+samples\"", "\"path\": \"query+other\"", "query+other")
+    )
+    for (broken, right, wrong, mentioned) <- breaks do
+      withClue(broken) {
+        val original = text(broken)
+        Files.writeString(broken, original.replace(right, wrong))
+        val before = state(root)
+        // a bad table is a GenerationError, a bad module file an IllegalArgumentException
+        val refusal = the[Exception] thrownBy Main.generate(root)
+        refusal.getMessage should include(mentioned)
+        state(root) shouldBe before
+        Files.writeString(broken, original)
+      }
+    Main.generate(root)
+    listing(root.resolve("out-main")) should contain("SamplesParams.scala")
+    listing(root.resolve(TableRenderer.Folder)) should contain("PageTable.scala")
+  }
+
   it should "refuse an output below a symbolic link, writing nothing" in {
     val root = sampleRoot(output = "link/out")
     val outside = Files.createDirectory(root.getParent.resolve("outside"))

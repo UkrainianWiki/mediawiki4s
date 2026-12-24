@@ -1,0 +1,36 @@
+# The tables of the wikis' database dumps, each with the wiki and the run its CREATE TABLE in created/ is from and the name of its job in the run's dumpstatus.json: table, wiki, run, job, and `current`, or `kept` when the newest runs lack the table.
+# Written by `sbt snapshotTables`, which keeps the line of a table no wiki publishes any more.
+babel	ukwiki	20261201	babeltable	current
+category	ukwiki	20261201	categorytable	current
+categorylinks	ukwiki	20261201	categorylinkstable	current
+change_tag	ukwiki	20261201	changetagstable	current
+change_tag_def	ukwiki	20261201	changetagdeftable	current
+externallinks	ukwiki	20261201	externallinkstable	current
+flaggedpage_config	ukwiki	20261201	flaggedpageconfigtable	current
+flaggedpages	ukwiki	20261201	flaggedpagestable	current
+flaggedrevs	ukwiki	20261201	flaggedrevstable	current
+flaggedrevs_promote	ukwiki	20261201	flaggedrevspromotetable	current
+flaggedrevs_statistics	ukwiki	20261201	flaggedrevsstatisticstable	current
+geo_tags	ukwiki	20261201	geotagstable	current
+globalimagelinks	commonswiki	20261001	globalimagelinkstable	kept
+image	ukwiki	20261201	imagetable	current
+imagelinks	ukwiki	20261201	imagelinkstable	current
+iwlinks	ukwiki	20261201	iwlinkstable	current
+langlinks	ukwiki	20261201	langlinkstable	current
+linktarget	ukwiki	20261201	linktargettable	current
+page	ukwiki	20261201	pagetable	current
+page_props	ukwiki	20261201	pagepropstable	current
+page_restrictions	ukwiki	20261201	pagerestrictionstable	current
+pagelinks	ukwiki	20261201	pagelinkstable	current
+protected_titles	ukwiki	20261201	protectedtitlestable	current
+redirect	ukwiki	20261201	redirecttable	current
+site_stats	ukwiki	20261201	sitestatstable	current
+sites	ukwiki	20261201	sitestable	current
+templatelinks	ukwiki	20261201	templatelinkstable	current
+user_former_groups	ukwiki	20261201	userformergroupstable	current
+user_groups	ukwiki	20261201	usergroupstable	current
+wb_changes_subscription	wikidatawiki	20261201	wbchangessubscriptiontable	current
+wb_items_per_site	wikidatawiki	20261201	wbitemspersitetable	current
+wb_property_info	wikidatawiki	20261201	wbpropertyinfotable	current
+wbc_entity_usage	ukwiki	20261201	wbcentityusagetable	current
+wbs_propertypairs	wikidatawiki	20261201	wbspropertypairstable	current
