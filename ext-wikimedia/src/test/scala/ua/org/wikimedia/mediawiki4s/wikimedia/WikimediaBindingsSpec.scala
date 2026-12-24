@@ -37,6 +37,7 @@ import ua.org.wikimedia.mediawiki4s.id.{
   UserId
 }
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The response sides of the Wikimedia pack, scripted on hand-built answers whose keys follow the
   * extensions' PHP source (CentralAuth `ApiQueryGlobalUserInfo`, GlobalUsage `ApiQueryGlobalUsage`,
@@ -628,6 +629,24 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     FilterRef.Global(AbuseFilterId(3)).wire shouldBe "global-3"
     Seq("", "global-", "global-x", "-3", "x", "3x", "global--3", "+3", "99999999999999999999")
       .foreach(text => FilterRef.of(text) shouldBe None)
+  }
+
+  "AbuseLog" should "read its user as an account, an address or an imported author" in {
+    def users(names: String*) =
+      AbuseLog(AbuseLog.user)
+        .decodeBatch(
+          response(
+            s"""{"query":{"abuselog":[${names.map(n => s"""{"user":"$n"}""").mkString(",")}]}}"""
+          )
+        )
+        .map(_.user)
+        .toVector
+    users("Example_Vandal", "192.0.2.5", "2001:db8::5", "imported>Example") shouldBe Vector(
+      UserTarget.Name(UserName("Example Vandal")),
+      UserTarget.Ip("192.0.2.5"),
+      UserTarget.Ip("2001:db8::5"),
+      UserTarget.Interwiki("imported>Example")
+    )
   }
 
   "AbuseLog" should "read details as an object, an empty array as an empty object" in {

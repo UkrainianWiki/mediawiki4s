@@ -70,11 +70,13 @@ object IdKeyCheck:
 
   /** Every field of the public zero-argument methods of `binding` that return a `Fields` (its
     * selections; one taking arguments or a private one is not walked), each once: a computed field,
-    * which names no key, is left out, and a field that reads several keys fails, naming it, since
-    * its kind cannot be given to one of them.
+    * which names no key, is left out. A field that reads several keys (a user read from its name
+    * and flags or id, `BindingSupport.actorByFlags`) gives none of them its kind: one of no kind is
+    * left out when each id-like key among them is read by a field of one key of the same module,
+    * which the table then checks, and fails naming it otherwise; one with a kind fails, naming it.
     */
   def keyed(module: String, binding: AnyRef): Vector[Keyed] =
-    binding.getClass.getMethods.toVector
+    val specs = binding.getClass.getMethods.toVector
       .filter(m =>
         m.getParameterCount == 0 && !Modifier.isStatic(m.getModifiers) && !m.isBridge &&
           !m.isSynthetic && classOf[Fields[?, ?]].isAssignableFrom(m.getReturnType)
@@ -85,16 +87,28 @@ object IdKeyCheck:
           case fields: Fields[?, ?] => fields.specs
           case _                    => Vector.empty
       }
-      .flatMap { spec =>
-        spec.keys match
-          case Vector()    => None
-          case Vector(key) => Some(Keyed(module, spec.label, key, spec.kind))
-          case keys        =>
-            throw IllegalStateException(
-              s"$module: ${spec.label} reads several keys (${keys.mkString(", ")})"
-            )
+    severalKeys(module, specs)
+    specs.flatMap { spec =>
+      spec.keys match
+        case Vector(key) => Some(Keyed(module, spec.label, key, spec.kind))
+        case _           => None
+    }.distinct
+
+  /** Fails for a field of several keys that has a kind, or one of whose id-like keys no field of
+    * one key among `specs` reads.
+    */
+  def severalKeys(module: String, specs: Seq[Fields.Spec]): Unit =
+    val single = specs.collect { case spec if spec.keys.size == 1 => spec.keys.head }.toSet
+    specs.filter(_.keys.size > 1).foreach { spec =>
+      val keys = spec.keys.mkString(", ")
+      if spec.kind.isDefined then
+        throw IllegalStateException(s"$module: ${spec.label} reads several keys ($keys)")
+      spec.keys.filter(key => idLike(key) && !single(key)).foreach { key =>
+        throw IllegalStateException(
+          s"$module: ${spec.label} reads several keys ($keys), and no field of one key reads $key"
+        )
       }
-      .distinct
+    }
 
   /** The kind the table gives `key` of `module`: the module's own line, else the `*` line. */
   def kindOf(lines: Seq[Line], module: String, key: String): Option[String] =

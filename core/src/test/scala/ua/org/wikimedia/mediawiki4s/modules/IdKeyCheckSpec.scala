@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate}
 
@@ -18,6 +18,23 @@ object IdKeyCheckSamples:
   object TwoKeys:
     val both: Fields[Tuple, Tuple] =
       new Fields(Vector(Fields.Spec("both", Gate.Always, _ => 0, Vector("a", "b"), None)))
+
+  /** A field that reads two keys and has a kind. */
+  object TwoKeysWithKind:
+    val both: Fields[Tuple, Tuple] =
+      new Fields(Vector(Fields.Spec("both", Gate.Always, _ => 0, Vector("a", "b"), Some("PageId"))))
+
+  /** A user read from its name and its id, beside a field that reads the id alone. */
+  object ActorWithId:
+    val user: Fields[Tuple, Tuple] =
+      new Fields(Vector(Fields.Spec("user", Gate.Always, _ => 0, Vector("user", "userid"), None)))
+    val userid: Fields["userid" *: EmptyTuple, Option[UserId] *: EmptyTuple] =
+      Fields.optionalId[UserId]("userid")
+
+  /** A user read from its name and its id, with no field that reads the id alone. */
+  object ActorAlone:
+    val user: Fields[Tuple, Tuple] =
+      new Fields(Vector(Fields.Spec("user", Gate.Always, _ => 0, Vector("user", "userid"), None)))
 
   /** Two selections whose fields share a label and a gate but read different keys. */
   object SameLabel:
@@ -88,11 +105,21 @@ class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
     )).getMessage should include("NoParams")
   }
 
-  it should "refuse a field that reads several keys, naming it" in {
+  it should "leave out a field of several keys and no kind whose id-like keys another field reads" in {
+    IdKeyCheck.keyed("compare", IdKeyCheckSamples.TwoKeys) shouldBe empty
+    IdKeyCheck.keyed("query+usercontribs", IdKeyCheckSamples.ActorWithId) shouldBe
+      Vector(IdKeyCheck.Keyed("query+usercontribs", "userid", "userid", Some("UserId")))
+  }
+
+  it should "refuse a field of several keys with a kind, or with an id-like key no field reads" in {
     (the[IllegalStateException] thrownBy IdKeyCheck.keyed(
       "compare",
-      IdKeyCheckSamples.TwoKeys
+      IdKeyCheckSamples.TwoKeysWithKind
     )).getMessage should (include("compare") and include("both"))
+    (the[IllegalStateException] thrownBy IdKeyCheck.keyed(
+      "query+usercontribs",
+      IdKeyCheckSamples.ActorAlone
+    )).getMessage should (include("user") and include("userid"))
   }
 
   it should "keep every field of a label and gate that reads another key" in {

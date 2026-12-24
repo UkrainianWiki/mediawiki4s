@@ -7,6 +7,7 @@ import scala.util.control.NonFatal
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
 import ua.org.wikimedia.mediawiki4s.query.*
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, RetriesExhausted, WikiError}
 import upickle.default.Reader
 
@@ -311,6 +312,100 @@ private[mediawiki4s] object BindingSupport:
     obj.value.get(key) match
       case None | Some(ujson.Null) => None
       case Some(_)                 => Some(requiredKey[A](obj, where, key))
+
+  /** The user of a revision, an upload, a log entry or a recent change, read from the server's
+    * flags (`user`, `anon`, `temp`): `None` without a `user` (hidden from this reader, or not sent);
+    * with `temp` a [[UserTarget.Temp]]; with `anon` (no account: `ApiQueryRevisionsBase`,
+    * `ApiQueryImageInfo`, `ApiQueryLogEvents`, and for recent changes `VocabFields::userType`) a
+    * [[UserTarget.Interwiki]] when the name holds `>` (`ExternalUserNames::isExternal`, an imported
+    * author), else a [[UserTarget.Ip]]; otherwise a [[UserTarget.Name]]. A slice reads it when any
+    * of the three keys is present.
+    */
+  def actorByFlags(
+      label: String & Singleton,
+      gate: Gate
+  ): Fields[label.type *: EmptyTuple, Option[UserTarget.Actor] *: EmptyTuple] =
+    Fields.keyed(label, gate, Vector(UserKey, AnonKey, TempKey)) { obj =>
+      userName(label, UserKey, obj).map { name =>
+        if flagSet(obj, TempKey) then UserTarget.Temp(UserName(name))
+        else if flagSet(obj, AnonKey) then withoutAccount(name)
+        else UserTarget.Name(UserName(name))
+      }
+    }
+
+  /** The user of an answer that sends no flags but the account's id beside the name (`compare`'s
+    * `fromuser` and `fromuserid`): `None` without the name; an id of 0, or none, is no account (an
+    * imported author when the name holds `>`, else an IP address), any other id a
+    * [[UserTarget.Name]]. A temporary account reads as a name: the answer does not tell it apart.
+    */
+  def actorById(
+      label: String & Singleton,
+      gate: Gate,
+      idKey: String
+  ): Fields[label.type *: EmptyTuple, Option[UserTarget.Actor] *: EmptyTuple] =
+    Fields.keyed(label, gate, Vector(label, idKey))(obj =>
+      userName(label, label, obj).map(byId(label, idKey, obj))
+    )
+
+  /** [[actorById]] for an answer that always sends the name (`usercontribs`' `user`); a row without
+    * it fails naming the field.
+    */
+  def requiredActorById(
+      label: String & Singleton,
+      gate: Gate,
+      idKey: String
+  ): Fields[label.type *: EmptyTuple, UserTarget.Actor *: EmptyTuple] =
+    Fields.keyed(label, gate, Vector(label, idKey))(obj =>
+      byId(label, idKey, obj)(requiredName(label, obj))
+    )
+
+  /** The user of an answer that sends the name alone (AbuseFilter's log): an IP address
+    * ([[UserTarget.Ip.parse]]) is a [[UserTarget.Ip]], a name holding `>` an imported author, any
+    * other a [[UserTarget.Name]] (a temporary account among them). A row without it fails naming
+    * the field.
+    */
+  def actorByAddress(
+      label: String & Singleton,
+      gate: Gate
+  ): Fields[label.type *: EmptyTuple, UserTarget.Actor *: EmptyTuple] =
+    Fields.keyed(label, gate, Vector(label)) { obj =>
+      val name = requiredName(label, obj)
+      UserTarget.Ip
+        .parse(name)
+        .getOrElse(
+          if name.contains(ExternalMark) then UserTarget.Interwiki(name)
+          else UserTarget.Name(UserName(name))
+        )
+    }
+
+  private val UserKey = "user"
+  private val AnonKey = "anon"
+  private val TempKey = "temp"
+  private val ExternalMark = '>'
+
+  private def withoutAccount(name: String): UserTarget.Actor =
+    if name.contains(ExternalMark) then UserTarget.Interwiki(name) else UserTarget.Ip(name)
+
+  private def byId(label: String, idKey: String, obj: ujson.Obj)(name: String): UserTarget.Actor =
+    val id = optionalKey[Long](obj, s"field $label", idKey)(using wholeNumber)
+    if id.forall(_ == 0L) then withoutAccount(name) else UserTarget.Name(UserName(name))
+
+  private def userName(label: String, key: String, obj: ujson.Obj): Option[String] =
+    obj.value.get(key) match
+      case None | Some(ujson.Null) => None
+      case Some(ujson.Str(name))   => Some(name)
+      case Some(other)             =>
+        throw IllegalArgumentException(s"field $label: key $key: not a string: ${show(other)}")
+
+  private def requiredName(label: String, obj: ujson.Obj): String =
+    userName(label, label, obj).getOrElse(
+      throw new NoSuchElementException(s"field $label: key $label is absent")
+    )
+
+  private def flagSet(obj: ujson.Obj, key: String): Boolean =
+    obj.value.get(key) match
+      case None | Some(ujson.Null) | Some(ujson.False) => false
+      case Some(_)                                     => true
 
   /** A field the server may omit, or send with a value that stands for none: `None` for an absent
     * or `null` key, else what `read` makes of the value (`None` for a value that means none, such

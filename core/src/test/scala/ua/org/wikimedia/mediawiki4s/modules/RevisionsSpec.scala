@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.record.Contributor
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class RevisionsSpec extends AnyFlatSpec with Matchers:
 
@@ -66,7 +67,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
         p.revisions.map(_.revid) shouldBe Vector(RevisionId(1182154321L), RevisionId(1182154000L))
         p.revisions.head.timestamp shouldBe Instant.parse("2023-10-27T14:55:10Z")
         (p.revisions.head.user, p.revisions.head.parentid) shouldBe
-          (Some("ExampleUser"), Some(RevisionId(1182154000L)))
+          (Some(UserTarget.Name(UserName("ExampleUser"))), Some(RevisionId(1182154000L)))
         (p.revisions.head.userid, p.revisions.head.comment) shouldBe
           (Some(UserId(12345)), Some("Fixed a typo"))
       case other => fail(s"not one found page: $other")
@@ -176,23 +177,50 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
 
   it should "read a parentid or userid of 0 as None" in {
     val (backend, wiki) = setup(base("titles" -> "A")(fixture("first_and_anonymous")))
-    wiki.query.titles(Seq("A")).prop(Revisions(meta ++ Revisions.anon)).pages.all match
+    wiki.query.titles(Seq("A")).prop(Revisions(meta)).pages.all match
       case Vector(Found(_, _, _, p, _)) =>
         val (anonymous, first) = p.revisions match
           case Vector(anonymous, first) => (anonymous, first)
           case other                    => fail(s"not two revisions: $other")
-        (first.revid, first.parentid, first.userid, first.user, first.anon) shouldBe
-          (RevisionId(2000), None, Some(UserId(12345)), Some("ExampleUser"), false)
-        (
-          anonymous.revid,
-          anonymous.parentid,
-          anonymous.userid,
-          anonymous.user,
-          anonymous.anon
-        ) shouldBe
-          (RevisionId(2001), Some(RevisionId(2000)), None, Some("192.0.2.1"), true)
+        (first.revid, first.parentid, first.userid, first.user) shouldBe
+          (RevisionId(2000), None, Some(UserId(12345)), Some(UserTarget.Name(UserName("ExampleUser"))))
+        (anonymous.revid, anonymous.parentid, anonymous.userid, anonymous.user) shouldBe
+          (RevisionId(2001), Some(RevisionId(2000)), None, Some(UserTarget.Ip("192.0.2.1")))
       case other => fail(s"not one found page: $other")
     backend.assertExhausted()
+  }
+
+  it should "read the user as the actor the server's flags say, and a hidden one as None" in {
+    def user(json: String) = Revisions.user.decode(ujson.read(json).obj).user
+    user("""{"user":"Example_User"}""") shouldBe Some(UserTarget.Name(UserName("Example User")))
+    user("""{"user":"192.0.2.1","anon":true}""") shouldBe Some(UserTarget.Ip("192.0.2.1"))
+    user("""{"user":"2001:db8::1","anon":true}""") shouldBe Some(UserTarget.Ip("2001:db8::1"))
+    user("""{"user":"imported>Example","anon":true}""") shouldBe
+      Some(UserTarget.Interwiki("imported>Example"))
+    user("""{"user":"~2026-12345-6","temp":true}""") shouldBe
+      Some(UserTarget.Temp(UserName("~2026-12345-6")))
+    user("""{"userhidden":true}""") shouldBe None
+    user("""{"anon":true}""") shouldBe None
+    (the[IllegalArgumentException] thrownBy user("""{"user":5}""")).getMessage should
+      startWith("field user: key user:")
+    def slice(json: String) = Revisions.user.decodeSlice(ujson.read(json).obj).user
+    slice("""{"revid":5}""") shouldBe None
+    slice("""{"anon":true}""") shouldBe Some(None)
+    slice("""{"user":"ExampleUser"}""") shouldBe Some(Some(UserTarget.Name(UserName("ExampleUser"))))
+    typeCheckErrors("Revisions.anon") should not be empty
+    typeCheckErrors("Revisions.temp") should not be empty
+  }
+
+  it should "record an imported author as unregistered" in {
+    val row = Revisions.recordFields.decode(
+      ujson
+        .read(
+          """{"revid":508,"timestamp":"2026-01-02T03:04:05Z","size":42,"user":"imported>Example","userid":0,"anon":true}"""
+        )
+        .obj
+    )
+    row.user shouldBe Some(UserTarget.Interwiki("imported>Example"))
+    Revisions.toRecord(row).contributor shouldBe Some(Contributor.Unregistered("imported>Example"))
   }
 
   it should "still record a userid of 0 as an unregistered name" in {
@@ -352,20 +380,19 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
 
   it should "give each selection exactly its row type" in {
     val all = meta ++ Revisions.parsedcomment ++ Revisions.sha1 ++ Revisions.userhidden ++
-      Revisions.anon ++ Revisions.commenthidden ++ Revisions.size ++ Revisions.flags ++
+      Revisions.commenthidden ++ Revisions.size ++ Revisions.flags ++
       Revisions.tags ++ Revisions.content ++ Revisions.slots
     summon[
       all.Row =:= (
           revid: RevisionId,
           parentid: Option[RevisionId],
           timestamp: Instant,
-          user: Option[String],
+          user: Option[UserTarget.Actor],
           userid: Option[UserId],
           comment: Option[String],
           parsedcomment: Option[String],
           sha1: Option[String],
           userhidden: Boolean,
-          anon: Boolean,
           commenthidden: Boolean,
           bytes: Long,
           minor: Boolean,

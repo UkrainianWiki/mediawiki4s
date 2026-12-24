@@ -12,6 +12,7 @@ import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The page-content actions, each a selection: `parse`, `expandtemplates` and `compare`. */
 class PageContentSpec extends AnyFlatSpec with Matchers:
@@ -302,7 +303,12 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     (r.fromsize, r.tosize, r.fromtimestamp, r.totimestamp) shouldBe
       ((Some(120L), Some(139L), Some(at(5)), Some(at(6))))
     (r.fromuser, r.fromuserid, r.touser, r.touserid) shouldBe
-      ((Some("192.0.2.1"), None, None, None))
+      ((Some(UserTarget.Ip("192.0.2.1")), None, None, None))
+    val named = Compare.user.decode(
+      ujson.read("""{"fromuser":"imported>Example","fromuserid":0,"touser":"ExampleUser","touserid":1001}""").obj
+    )
+    (named.fromuser, named.touser) shouldBe
+      (Some(UserTarget.Interwiki("imported>Example")), Some(UserTarget.Name(UserName("ExampleUser"))))
     (r.fromcomment, r.fromparsedcomment, r.tocomment, r.toparsedcomment) shouldBe
       ((Some("Example edit"), Some("Example edit"), None, None))
     val neighbours: (Option[RevisionId], Option[RevisionId]) = (r.prev, r.next)

@@ -7,8 +7,9 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
-import BindingSupport.{selectedList, sized}
+import BindingSupport.{requiredActorById, selectedList, sized}
 
 /** The parameters of `list=usercontribs`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Usercontribs
@@ -33,11 +34,16 @@ export generated.UserContribsParams
   */
 object UserContribs:
 
-  /** Always sent: the user's id and name; `userid` is `None` for an unregistered (IP) contributor,
-    * for whom MediaWiki sends 0.
+  /** Always sent: the user's id and the user; `userid` is `None` for an unregistered (IP)
+    * contributor, for whom MediaWiki sends 0. The answer has no `anon` or `temp`, so the user is
+    * read by its id ([[BindingSupport.requiredActorById]]): 0 is an IP address (or an imported
+    * author, `>` in the name), any other id a [[UserTarget.Name]], a temporary account among them.
     */
-  val user: Fields["userid" *: "user" *: EmptyTuple, Option[UserId] *: String *: EmptyTuple] =
-    optionalId[UserId]("userid", Gate.Always) ++ required[String]("user", Gate.Always)
+  val user: Fields[
+    "userid" *: "user" *: EmptyTuple,
+    Option[UserId] *: UserTarget.Actor *: EmptyTuple
+  ] =
+    optionalId[UserId]("userid", Gate.Always) ++ requiredActorById("user", Gate.Always, "userid")
 
   /** `ucprop=ids`: the page and revision ids; `parentid` is `None` for a page creation (0). */
   val ids: Fields[
@@ -107,7 +113,7 @@ object UserContribs:
     ),
     (
         Option[UserId],
-        String,
+        UserTarget.Actor,
         PageId,
         RevisionId,
         Option[RevisionId],

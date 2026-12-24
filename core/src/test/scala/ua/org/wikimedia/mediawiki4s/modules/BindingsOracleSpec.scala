@@ -54,7 +54,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, ScriptedBackend.sync())
     val everyProp = meta ++ Revisions.content ++ Revisions.size ++ Revisions.sha1 ++
       Revisions.flags ++ Revisions.tags ++ Revisions.parsedcomment ++ Revisions.userhidden ++
-      Revisions.anon ++ Revisions.commenthidden ++ Revisions.slots
+      Revisions.commenthidden ++ Revisions.slots
     val revisions = Seq(
       wiki.query
         .titles(Seq("A"))

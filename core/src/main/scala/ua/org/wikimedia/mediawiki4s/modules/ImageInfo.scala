@@ -9,10 +9,11 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.imageinfo.{ExtMetadataValue, MetadataItem}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId}
 import ua.org.wikimedia.mediawiki4s.query.{FieldReader, Fields, Gate, PropModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.record.{FileVersionRecord, Sha1, Visibility}
+import ua.org.wikimedia.mediawiki4s.record.{Contributor, FileVersionRecord, Sha1, Visibility}
 import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
-import BindingSupport.{SelectedRows, optionalText, propParameter, sized}
+import BindingSupport.{SelectedRows, actorByFlags, optionalText, propParameter, sized}
 
 /** The parameters of `prop=imageinfo`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Imageinfo
@@ -47,7 +48,12 @@ object ImageInfo:
   val timestamp: Fields["timestamp" *: EmptyTuple, Option[Instant] *: EmptyTuple] =
     optional[Instant]("timestamp")
 
-  val user: Fields["user" *: EmptyTuple, Option[String] *: EmptyTuple] = optional[String]("user")
+  /** The uploader, read from the flags `ApiQueryImageInfo::getInfo` sets (`anon` for no account,
+    * `temp` for a temporary one; [[BindingSupport.actorByFlags]]); `None` when it is hidden from
+    * this reader.
+    */
+  val user: Fields["user" *: EmptyTuple, Option[UserTarget.Actor] *: EmptyTuple] =
+    actorByFlags("user", Gate.anyOf("user"))
 
   val userid: Fields["userid" *: EmptyTuple, Option[UserId] *: EmptyTuple] =
     optionalId[UserId]("userid")
@@ -157,14 +163,6 @@ object ImageInfo:
   val userhidden: Fields["userhidden" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag("userhidden", Gate.anyOf("user", "userid"))
 
-  /** The uploader was not logged in: `user` is an IP address. Not part of [[all]]. */
-  val anon: Fields["anon" *: EmptyTuple, Boolean *: EmptyTuple] =
-    flag("anon", Gate.anyOf("user", "userid"))
-
-  /** The uploader is a temporary account. Not part of [[all]]. */
-  val temp: Fields["temp" *: EmptyTuple, Boolean *: EmptyTuple] =
-    flag("temp", Gate.anyOf("user", "userid"))
-
   /** The comment is hidden (revision deletion, suppressed or not): `comment` and `parsedcomment`
     * are then `None` to a reader who may not see it.
     */
@@ -205,7 +203,7 @@ object ImageInfo:
     ),
     (
         Option[Instant],
-        Option[String],
+        Option[UserTarget.Actor],
         Option[UserId],
         Option[String],
         Option[String],
@@ -233,15 +231,15 @@ object ImageInfo:
 
   /** What a [[FileVersionRecord]] needs; convert a row with [[toRecord]]. */
   val recordFields: Fields[
-    "timestamp" *: "user" *: "userid" *: "unregistered" *: "userhidden" *: "anon" *: "temp" *:
-      "comment" *: "commenthidden" *: "bytes" *: "width" *: "height" *: "sha1" *: "mime" *: "url" *:
+    "timestamp" *: "user" *: "userid" *: "unregistered" *: "userhidden" *: "comment" *:
+      "commenthidden" *: "bytes" *: "width" *: "height" *: "sha1" *: "mime" *: "url" *:
       "descriptionurl" *: "descriptionshorturl" *: "archivename" *: "filehidden" *: EmptyTuple,
-    Option[Instant] *: Option[String] *: Option[UserId] *: Boolean *: Boolean *: Boolean *:
-      Boolean *: Option[String] *: Boolean *: Option[Long] *: Option[Int] *: Option[Int] *:
+    Option[Instant] *: Option[UserTarget.Actor] *: Option[UserId] *: Boolean *: Boolean *:
+      Option[String] *: Boolean *: Option[Long] *: Option[Int] *: Option[Int] *:
       Option[String] *: Option[String] *: Option[String] *: Option[String] *: Option[String] *:
       Option[String] *: Boolean *: EmptyTuple
   ] =
-    timestamp ++ user ++ userid ++ unregistered ++ userhidden ++ anon ++ temp ++ comment ++
+    timestamp ++ user ++ userid ++ unregistered ++ userhidden ++ comment ++
       commenthidden ++ size ++ sha1 ++ mime ++ url ++ archivename ++ filehidden
 
   /** The record of one version of `file`. */
@@ -249,13 +247,11 @@ object ImageInfo:
     FileVersionRecord(
       file = file,
       timestamp = row.timestamp,
-      contributor = Revisions.contributorOf(
+      contributor = Contributor.from(
         row.user,
         row.userid,
-        row.unregistered,
-        row.userhidden,
-        row.anon,
-        row.temp
+        unregistered = row.unregistered,
+        hidden = row.userhidden
       ),
       comment = row.comment,
       bytes = row.bytes,

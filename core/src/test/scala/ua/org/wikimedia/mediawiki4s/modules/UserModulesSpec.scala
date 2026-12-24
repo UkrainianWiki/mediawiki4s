@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.model.{ActiveUser, UserBlock, UserLookup}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{BlockId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class UserModulesSpec extends AnyFlatSpec with Matchers:
 
@@ -463,7 +464,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Vector(
       (
         Some(UserId(1001)),
-        "ExampleUser",
+        UserTarget.Name(UserName("ExampleUser")),
         PageId(101),
         RevisionId(5002),
         Some(RevisionId(5000)),
@@ -473,7 +474,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       ),
       (
         Some(UserId(1001)),
-        "ExampleUser",
+        UserTarget.Name(UserName("ExampleUser")),
         PageId(102),
         RevisionId(5001),
         None,
@@ -525,16 +526,29 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       )
   }
 
-  it should "read the userid 0 of an unregistered (IP) contributor as None" in {
+  it should "read the userid 0 of an unregistered (IP) contributor as None and its user as an address" in {
     UserContribs
       .byUser("192.0.2.1", UserContribs.user)
       .decodeBatch(
         response(
-          """{"query":{"usercontribs":[{"userid":0,"user":"192.0.2.1"},{"userid":1001,"user":"ExampleUser"}]}}"""
+          """{"query":{"usercontribs":[{"userid":0,"user":"192.0.2.1"},{"userid":1001,"user":"Example_User"},{"userid":0,"user":"imported>Example"}]}}"""
         )
       )
       .map(r => (r.userid, r.user)) shouldBe
-      Vector((None, "192.0.2.1"), (Some(UserId(1001)), "ExampleUser"))
+      Vector(
+        (None, UserTarget.Ip("192.0.2.1")),
+        (Some(UserId(1001)), UserTarget.Name(UserName("Example User"))),
+        (None, UserTarget.Interwiki("imported>Example"))
+      )
+  }
+
+  it should "read a temporary account as a name, since the answer has no flag for it" in {
+    UserContribs
+      .byUser("~2026-12345-6", UserContribs.user)
+      .decodeBatch(
+        response("""{"query":{"usercontribs":[{"userid":2002,"user":"~2026-12345-6"}]}}""")
+      )
+      .map(_.user) shouldBe Vector(UserTarget.Name(UserName("~2026-12345-6")))
   }
 
   it should "read a hidden comment as None and keep the rest" in {
@@ -546,7 +560,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         )
       )
       .map(r => (r.userid, r.user, r.comment, r.commenthidden)) shouldBe
-      Vector((Some(UserId(1001)), "ExampleUser", None, true))
+      Vector((Some(UserId(1001)), UserTarget.Name(UserName("ExampleUser")), None, true))
   }
 
   it should "read a size the wiki does not have as None, and a flag it leaves out as false" in {

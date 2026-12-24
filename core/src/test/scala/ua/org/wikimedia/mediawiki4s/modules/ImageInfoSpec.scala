@@ -16,6 +16,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 import upickle.default.read
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class ImageInfoSpec extends AnyFlatSpec with Matchers:
 
@@ -90,7 +91,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       .all
       .match
         case Vector(Known(Namespace.File, "File:Shared.jpg", p, _)) =>
-          p.imageinfo.map(_.user) shouldBe Vector(Some("ExampleUploader"))
+          p.imageinfo.map(_.user) shouldBe Vector(Some(UserTarget.Name(UserName("ExampleUploader"))))
         case other => fail(s"not one known file: $other")
     backend.assertExhausted()
   }
@@ -127,8 +128,9 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
 
   "ImageInfo" should "type the selected fields" in {
     val i = first(ImageInfo.url ++ ImageInfo.user ++ ImageInfo.timestamp, "timestamp|url|user")
-    val u: Option[String] = i.user
-    (u, i.timestamp) shouldBe (Some("ExampleUploader"), at("2014-06-17T00:42:23Z"))
+    val u: Option[UserTarget.Actor] = i.user
+    (u, i.timestamp) shouldBe
+      (Some(UserTarget.Name(UserName("ExampleUploader"))), at("2014-06-17T00:42:23Z"))
     i.url.get should include("Albert_Einstein_Head.jpg")
     i.descriptionshorturl.get should endWith("curid=289")
     i.descriptionurl.get should startWith("https://")
@@ -156,7 +158,10 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     wiki(backend).query.titles(Seq("File:Anon.jpg")).prop(module).pages.all match
       case Vector(Found(_, _, _, p, _)) =>
         p.imageinfo.map(i => (i.user, i.userid)) shouldBe
-          Vector((Some("192.0.2.1"), None), (Some("ExampleUploader"), Some(UserId(54321))))
+          Vector(
+            (Some(UserTarget.Ip("192.0.2.1")), None),
+            (Some(UserTarget.Name(UserName("ExampleUploader"))), Some(UserId(54321)))
+          )
       case other => fail(s"not one found file: $other")
     backend.assertExhausted()
   }
@@ -267,7 +272,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     summon[
       every.Row =:= (
           timestamp: Option[Instant],
-          user: Option[String],
+          user: Option[UserTarget.Actor],
           userid: Option[UserId],
           comment: Option[String],
           parsedcomment: Option[String],
