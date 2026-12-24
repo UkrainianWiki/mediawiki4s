@@ -30,29 +30,46 @@ object People:
 
   val Zero: People = People(0, 0, 0)
 
+  /** The metrics of people. */
+  val Metrics: Set[Metric] = Set(
+    Metric.Participants,
+    Metric.Editors,
+    Metric.NewEditors,
+    Metric.ReturningEditors,
+    Metric.NonEditors
+  )
+
   /** The people of so many editors, of whom so many are new, and so many others. */
   private[metrics] def of(editors: Long, newEditors: Long, nonEditors: Long): People =
     People(editors - newEditors, newEditors, nonEditors)
 
-/** What an affiliate adds up over its activities. The organisers and the partnerships are only ever
-  * typed: `None` where no activity types them.
+/** What an affiliate adds up over its activities. `known` are the metrics of `people` that some
+  * activity counted or typed: the number of another is 0 only for the arithmetic, so a figure to be
+  * shown is taken with [[of]]. The organisers and the partnerships are only ever typed: `None`
+  * where no activity types them.
   */
-final case class Figures(people: People, organisers: Option[Long], partnerships: Option[Long]):
+final case class Figures(
+    people: People,
+    organisers: Option[Long],
+    partnerships: Option[Long],
+    known: Set[Metric]
+):
 
   private[metrics] def +(other: Figures): Figures = Figures(
     people + other.people,
     Figures.added(organisers, other.organisers),
-    Figures.added(partnerships, other.partnerships)
+    Figures.added(partnerships, other.partnerships),
+    known ++ other.known
   )
 
   /** The figure of a metric; `None` for one of the content, and for one that is not known. */
   def of(metric: Metric): Option[Long] = metric match
     case Metric.Organisers   => organisers
     case Metric.Partnerships => partnerships
-    case _                   => people.of(metric)
+    case _                   => people.of(metric).filter(_ => known(metric))
 
 object Figures:
-  val Nothing: Figures = Figures(People.Zero, None, None)
+  val Nothing: Figures = Figures(People.Zero, None, None, Set.empty)
 
   private def added(one: Option[Long], other: Option[Long]): Option[Long] =
     (one ++ other).reduceOption(_ + _)
@@ -61,12 +78,38 @@ object Figures:
   * account. Whoever is new in one activity is new, and whoever edited in one is an editor. The
   * accounts of a part are left out of each of the numbers that the whole types, which holds them:
   * so where the editors are typed without the new, there may be new accounts and no editors.
+  *
+  * `known` are the metrics that some activity counted or typed, and `counted` those of the accounts
+  * alone. A number of another is 0 only for the arithmetic, so a figure to be shown is taken with
+  * [[of]] or [[accounts]].
   */
-final case class Exact(editors: Int, newEditors: Int, nonEditors: Int, typed: People):
+final case class Exact(
+    editors: Int,
+    newEditors: Int,
+    nonEditors: Int,
+    typed: People,
+    known: Set[Metric],
+    counted: Set[Metric]
+):
 
-  /** The accounts and the typed people together: what a target is compared with. */
-  def withTyped: People =
-    People.of(editors.toLong, newEditors.toLong, nonEditors.toLong) + typed
+  /** The accounts and the typed people together, what a target is compared with; `None` for a
+    * figure that is not known. So is a returning below 0, which comes only of a typed number that
+    * its part contradicts ([[YearCount.typedTooLow]]).
+    */
+  def of(metric: Metric): Option[Long] =
+    val both = People.of(editors.toLong, newEditors.toLong, nonEditors.toLong) + typed
+    both.of(metric).filter(_ >= 0 && known(metric))
+
+  /** The distinct accounts alone, of the editors, the new ones or the non-editors: `None` where
+    * none were counted, or all are in a typed number.
+    */
+  def accounts(metric: Metric): Option[Int] =
+    val number = metric match
+      case Metric.Editors    => Some(editors)
+      case Metric.NewEditors => Some(newEditors)
+      case Metric.NonEditors => Some(nonEditors)
+      case _                 => None
+    number.filter(_ => counted(metric))
 
 /** The activities that a year's totals lack or may still change by: those that failed, those that
   * had not begun, and those counted before they were over.
@@ -95,19 +138,38 @@ final case class ProgrammeRow(
     newUnknown: Long
 )
 
+/** How a figure may differ from the true one, where the new of some editors are not known. */
+enum Bound:
+  case AtLeast, AtMost
+
 /** What was reached of a target, by its basis, `None` where nothing was counted or typed for it;
-  * and for a metric of people the exact count.
+  * and for a metric of people the exact count. With a `bound` the report has to say that both are
+  * at least, or at most, so many.
   */
-final case class TargetRow(target: Target, reached: Option[Long], exact: Option[Long])
+final case class TargetRow(
+    target: Target,
+    reached: Option[Long],
+    exact: Option[Long],
+    bound: Option[Bound]
+)
+
+/** A number that the register types for an activity. */
+final case class TypedNumber(activity: Activity, metric: Metric)
 
 /** A year: the activities' counts added (`sum`), added by the affiliate's `method`, and `exact`.
   *
   *   - `content` has a metric when an activity counted or typed it, a 0 too: one it lacks is not
   *     known.
   *   - `newUnknown` is how many of the editors were typed without how many of them are new. They
-  *     are among the returning; it is a number of the sum, before any coefficient.
+  *     are among the returning; it is a number of the sum, before any coefficient. Where it is over
+  *     0, the report has to say beside every figure of the new editors that they are at least so
+  *     many, and beside every one of the returning that they are at most so many.
   *   - `partsAdded` are the activities within another that is not counted this year: the sums have
   *     them, since nothing else brings them in.
+  *   - `partsNotAdded` are the numbers typed for a part that the whole neither types nor counts:
+  *     they are in no total, and the report has to say so.
+  *   - `typedTooLow` are the typed numbers of a whole that cannot hold what was counted for its
+  *     parts: one of the two is wrong, and so may be the totals with it.
   *   - `overlapTooLow` are the programmes whose `overlap` leaves fewer editors than the new ones
   *     alone are: they have no returning editors, and as many editors as new ones.
   *   - `unplaced` are the activities whose programme, or its direction, the affiliate does not
@@ -123,6 +185,8 @@ final case class YearCount(
     incomplete: Incomplete,
     newUnknown: Long,
     partsAdded: Vector[Activity],
+    partsNotAdded: Vector[TypedNumber],
+    typedTooLow: Vector[TypedNumber],
     overlapTooLow: Vector[Programme],
     unplaced: Vector[Activity]
 )
@@ -146,22 +210,25 @@ object Year:
           people(figures.people.nonEditors)
         ),
         figures.organisers.map(times(_, direction.organisers, RoundedTo)),
-        figures.partnerships.map(times(_, direction.partnerships, direction.partnershipsTo))
+        figures.partnerships.map(times(_, direction.partnerships, direction.partnershipsTo)),
+        figures.known
       )
     }
     rounded.foldLeft(Figures.Nothing)(_ + _)
 
   /** The year of `counts`, for an affiliate whose targets name programmes of its own, as
     * [[Affiliate.read]] gives it. `incomplete` has the activities that `counts` lacks or that were
-    * not over.
+    * not over. `register` is the whole register, other years too, as what an activity is within may
+    * be of another year.
     */
   def count(
       counts: Vector[ActivityCount],
       affiliate: Affiliate,
-      incomplete: Incomplete
+      incomplete: Incomplete,
+      register: Register
   ): YearCount =
     val activities = counts.map(_.activity)
-    val wholes = Wholes(activities, incomplete)
+    val wholes = Wholes(activities, register)
     val year = Group(counts, wholes)
     val groups = affiliate.programmes.map(programme =>
       programme -> Group(counts.filter(_.activity.programme == programme.id), wholes)
@@ -202,6 +269,8 @@ object Year:
       incomplete,
       year.newUnknown,
       activities.filter(activity => activity.within.nonEmpty && !wholes.isPart(activity.id)),
+      year.partsNotAdded,
+      year.typedTooLow,
       groups.collect { case (programme, group) if isTooLow(programme, group.sum) => programme },
       activities.filterNot(activity => placed(activity.programme))
     )
@@ -219,22 +288,25 @@ object Year:
 
   private def reached(target: Target, group: Group, figures: Figures): TargetRow =
     val metric = target.metric
-    val exactly = group.exact.withTyped.of(metric).filter(_ != 0 || group.isKnownExactly(metric))
-    val byMethod = figures.of(metric).filter(_ != 0 || group.isKnown(metric))
-    val of = target.basis match
-      case Basis.Method => byMethod
-      case Basis.Exact  => exactly.orElse(byMethod)
-    TargetRow(target, of.orElse(group.content.get(metric)), exactly)
+    val exactly = group.exact.of(metric)
+    val people = target.basis match
+      case Basis.Exact if People.Metrics(metric) => exactly
+      case _                                     => figures.of(metric)
+    val bound = metric match
+      case Metric.NewEditors if group.newUnknown > 0       => Some(Bound.AtLeast)
+      case Metric.ReturningEditors if group.newUnknown > 0 => Some(Bound.AtMost)
+      case _                                               => None
+    TargetRow(target, people.orElse(group.content.get(metric)), exactly, bound)
 
   /** `n` by a coefficient, rounded to a multiple of `to`, a half up. */
   private def times(n: Long, coefficient: BigDecimal, to: Int): Long =
     ((BigDecimal(n) * coefficient / to).setScale(0, RoundingMode.HALF_UP) * to).toLong
 
-  /** What each activity of the year is within, followed through those that were not counted. */
-  private final class Wholes(counted: Vector[Activity], incomplete: Incomplete):
+  /** What each activity is within, followed through those that were not counted. */
+  private final class Wholes(counted: Vector[Activity], register: Register):
 
     private val ids = counted.map(_.id).toSet
-    private val within = (counted ++ incomplete.failed ++ incomplete.notBegun)
+    private val within = register.activities
       .flatMap(activity => activity.within.map(activity.id -> _))
       .toMap
 
@@ -282,16 +354,28 @@ object Year:
     val sum: Figures = Figures(
       added.map(_.people).foldLeft(People.Zero)(_ + _),
       typed(Metric.Organisers),
-      typed(Metric.Partnerships)
+      typed(Metric.Partnerships),
+      People.Metrics.filter(metric => added.exists(_.has(metric)))
     )
 
-    /** Whoever edited in any activity is no non-editor, also where the editors are held. */
-    val exact: Exact = Exact(
-      joined(Metric.Editors)(_.editors).size,
-      joined(Metric.NewEditors)(_.newEditors).size,
-      (joined(Metric.NonEditors)(_.signedUp) -- counts.flatMap(_.editors)).size,
-      added.map(_.typedPeople).foldLeft(People.Zero)(_ + _)
-    )
+    /** Whoever edited in any activity is no non-editor, and an editor who is new in any is new,
+      * also where the accounts of that one are held.
+      */
+    val exact: Exact =
+      val editors = joined(Metric.Editors)(_.editors)
+      val newAnywhere = counts.flatMap(_.newEditors).toSet
+      Exact(
+        editors.size,
+        (joined(Metric.NewEditors)(_.newEditors) ++ editors.intersect(newAnywhere)).size,
+        (joined(Metric.NonEditors)(_.signedUp) -- counts.flatMap(_.editors)).size,
+        added.map(_.typedPeople).foldLeft(People.Zero)(_ + _),
+        People.Metrics.filter(metric =>
+          added.exists(_.has(metric)) || counts.exists(_.counted(metric))
+        ),
+        People.Metrics.filter(metric =>
+          counts.exists(count => count.counted(metric) && !held(count.activity.id)(metric))
+        )
+      )
 
     /** A page created in one activity and improved in another is created, also where the created
       * are held. What the activities looked for and did not find is 0.
@@ -310,20 +394,45 @@ object Year:
         .filter((metric, _) => isContent(metric))
         .groupMapReduce((metric, _) => metric)((_, n) => n)(_ + _)
 
-    /** Whether the sum's figure of people is known, so that its 0 is one. */
-    def isKnown(metric: Metric): Boolean = isKnown(metric, added)
+    /** Each added activity with its parts, those that have any. */
+    private def withParts: Vector[(ActivityCount, Vector[ActivityCount])] =
+      added
+        .map(whole =>
+          whole -> counts.filter(part => wholes.of(part.activity.id).contains(whole.activity.id))
+        )
+        .filter((_, parts) => parts.nonEmpty)
 
-    /** The same of the exact count. */
-    def isKnownExactly(metric: Metric): Boolean = isKnown(metric, counts)
+    def partsNotAdded: Vector[TypedNumber] =
+      for
+        (whole, parts) <- withParts
+        part <- parts
+        (metric, n) <- part.typed.toVector.sortBy((metric, _) => metric.id)
+        if n > 0 && isAdded(metric) && !whole.has(metric)
+      yield TypedNumber(part.activity, metric)
 
-    private def isKnown(metric: Metric, among: Vector[ActivityCount]): Boolean =
-      def counted(of: Metric) = among.exists(_.lookedFor(of))
-      metric match
-        case Metric.Participants =>
-          isKnown(Metric.Editors, among) || isKnown(Metric.NonEditors, among)
-        case Metric.ReturningEditors => isKnown(Metric.Editors, among)
-        case Metric.NewEditors       => counted(Metric.Editors) || typed(metric).nonEmpty
-        case _                       => counted(metric) || typed(metric).nonEmpty
+    /** Only for a metric by which whoever or whatever counts in a part counts in the whole. */
+    def typedTooLow: Vector[TypedNumber] =
+      for
+        (whole, parts) <- withParts
+        (metric, n) <- whole.typed.toVector.sortBy((metric, _) => metric.id)
+        own <- ownOf(whole, metric)
+        if (parts.flatMap(_.found(metric)).toSet -- own).size > n
+      yield TypedNumber(whole.activity, metric)
+
+  /** What the whole counted itself, which its typed number of `metric` need not hold; `None` for a
+    * metric that a part may have more of: who only signed up for the part may have edited in the
+    * whole, and a page improved in the part may be one created in the whole.
+    */
+  private def ownOf(whole: ActivityCount, metric: Metric): Option[Set[ActivityCount.Found]] =
+    metric match
+      case Metric.NewEditors => Some(whole.found(Metric.Editors))
+      case Metric.Editors | Metric.Files | Metric.PagesCreated(_) => Some(whole.found(metric))
+      case _                                                      => None
+
+  /** Whether a year adds the metric up. */
+  private def isAdded(metric: Metric): Boolean = metric match
+    case Metric.Other(_) => false
+    case _               => true
 
   private def isContent(metric: Metric): Boolean = metric match
     case Metric.PagesCreated(_) | Metric.PagesImproved(_) | Metric.Files | Metric.Objects |

@@ -15,6 +15,28 @@ class YearSpec extends AnyFlatSpec with Matchers:
   private val Articles = Metric.PagesCreated("wikipedia")
   private val Improved = Metric.PagesImproved("wikipedia")
 
+  private val OfPeople = Vector(
+    Metric.Participants,
+    Metric.Editors,
+    Metric.NewEditors,
+    Metric.ReturningEditors,
+    Metric.NonEditors
+  )
+
+  /** Figures whose people are all known; `numbers` looks at the numbers alone. */
+  private def figures(
+      people: People,
+      organisers: Option[Long],
+      partnerships: Option[Long]
+  ): Figures = Figures(people, organisers, partnerships, OfPeople.toSet)
+
+  private def distinct(editors: Int, newEditors: Int, nonEditors: Int, typed: People): Exact =
+    Exact(editors, newEditors, nonEditors, typed, Set.empty, Set.empty)
+
+  extension (of: Figures) private def numbers: Figures = of.copy(known = OfPeople.toSet)
+
+  extension (of: Exact) private def numbers: Exact = of.copy(known = Set.empty, counted = Set.empty)
+
   private def direction(
       people: BigDecimal,
       organisers: BigDecimal,
@@ -71,21 +93,45 @@ class YearSpec extends AnyFlatSpec with Matchers:
 
   private def accounts(n: Int): Set[String] = (1 to n).map(at => s"ExampleUser$at").toSet
 
+  private def photos(n: Int): Set[FileKey] =
+    (1 to n).map(at => FileKey(Commons, s"File:$at.jpg")).toSet
+
   private def page(id: Int, wiki: String = Wikipedia): PageKey = PageKey(wiki, PageId(id))
 
   private def year(affiliate: Affiliate, counts: ActivityCount*): YearCount =
-    Year.count(counts.toVector, affiliate, Incomplete.Nothing)
+    yearOf(affiliate, Incomplete.Nothing, counts*)
+
+  /** The year of a register that has the activities counted, those `incomplete` names and those of
+    * another year.
+    */
+  private def yearOf(
+      affiliate: Affiliate,
+      incomplete: Incomplete,
+      counts: ActivityCount*
+  ): YearCount = yearBeside(Vector.empty, affiliate, incomplete, counts*)
+
+  private def yearBeside(
+      others: Vector[Activity],
+      affiliate: Affiliate,
+      incomplete: Incomplete,
+      counts: ActivityCount*
+  ): YearCount =
+    val register =
+      Register(
+        counts.toVector.map(_.activity) ++ incomplete.failed ++ incomplete.notBegun ++ others
+      )
+    Year.count(counts.toVector, affiliate, incomplete, register)
 
   "The affiliate's method" should "multiply each direction, round it and add the directions" in {
     val subtotals = Vector(
       direction(people = 0.9, organisers = 0.5, partnerships = 0.9, to = 10) ->
-        Figures(People(1004, 306, 52), Some(33), Some(48)),
-      direction(0.8, 0.5, 0.8, 1) -> Figures(People(110, 0, 404), Some(30), Some(4))
+        figures(People(1004, 306, 52), Some(33), Some(48)),
+      direction(0.8, 0.5, 0.8, 1) -> figures(People(110, 0, 404), Some(30), Some(4))
     )
     val method = Year.method(subtotals)
     // Returning: 903.6 -> 900 and 88 -> 90. New: 275.4 -> 280 and 0. Non-editors: 46.8 -> 50 and
     // 323.2 -> 320. Organisers: 16.5 -> 20 and 15 -> 20. Partnerships: 43.2 -> 40 and 3.2 -> 3.
-    method shouldBe Figures(People(990, 280, 370), Some(40), Some(43))
+    method shouldBe figures(People(990, 280, 370), Some(40), Some(43))
     method.people.participants shouldBe 1640
   }
 
@@ -93,9 +139,9 @@ class YearSpec extends AnyFlatSpec with Matchers:
     // 50 × 0.5 = 25 -> 30, where to the even ten it would be 20; 100 × 0.145 = 14.5 -> 15, where
     // binary fractions give 14.499999999999998.
     Year.method(
-      Vector(direction(0.5, 0.5, 0.145, 1) -> Figures(People(50, 0, 0), None, Some(100)))
+      Vector(direction(0.5, 0.5, 0.145, 1) -> figures(People(50, 0, 0), None, Some(100)))
     ) shouldBe
-      Figures(People(30, 0, 0), None, Some(15))
+      figures(People(30, 0, 0), None, Some(15))
   }
 
   "A programme" should "have its editors multiplied by the overlap, its returning those less the new" in {
@@ -107,10 +153,10 @@ class YearSpec extends AnyFlatSpec with Matchers:
     )
     // 120 + 80 = 200 editors, × 0.5 = 100, less 4 + 6 = 10 new.
     val row = counted.programmes.head
-    row.figures shouldBe Figures(People(90, 10, 1), Some(3), None)
-    counted.sum shouldBe Figures(People(190, 10, 1), Some(3), None)
+    row.figures.numbers shouldBe figures(People(90, 10, 1), Some(3), None)
+    counted.sum.numbers shouldBe figures(People(190, 10, 1), Some(3), None)
     // The direction: 81 -> 80, 9 -> 10, 0.9 -> 0, 1.5 -> 0.
-    counted.method shouldBe Figures(People(80, 10, 0), Some(0), None)
+    counted.method.numbers shouldBe figures(People(80, 10, 0), Some(0), None)
   }
 
   it should "round its editors to a whole number, a half up" in {
@@ -162,14 +208,14 @@ class YearSpec extends AnyFlatSpec with Matchers:
   "A person in two activities" should "be one in the exact count and two in the sum" in {
     val counted =
       year(Usual, count(named("a"), Set(One, Other)), count(named("b"), Set(One)))
-    counted.exact shouldBe Exact(2, 0, 0, People.Zero)
+    counted.exact.numbers shouldBe distinct(2, 0, 0, People.Zero)
     counted.sum.people shouldBe People(3, 0, 0)
   }
 
   it should "be new when new in one of them" in {
     val counted =
       year(Usual, count(named("a"), Set(One), Set(One)), count(named("b"), Set(One, Other)))
-    counted.exact shouldBe Exact(2, 1, 0, People.Zero)
+    counted.exact.numbers shouldBe distinct(2, 1, 0, People.Zero)
     counted.sum.people shouldBe People(2, 1, 0)
   }
 
@@ -179,7 +225,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
       count(named("a"), signedUp = Set(One, Other)),
       count(named("b"), Set(One), signedUp = Set(One, Other))
     )
-    counted.exact shouldBe Exact(1, 0, 1, People.Zero)
+    counted.exact.numbers shouldBe distinct(1, 0, 1, People.Zero)
     // One and Other of the first, Other of the second.
     counted.sum.people shouldBe People(1, 0, 3)
   }
@@ -189,8 +235,8 @@ class YearSpec extends AnyFlatSpec with Matchers:
       Map[Metric, Long](Metric.Editors -> 7, Metric.NewEditors -> 2, Metric.NonEditors -> 30)
     val counted = year(Usual, count(named("a"), Set(One), Set(One), Set(Other), typed = typed))
     counted.sum.people shouldBe People(5, 3, 31)
-    counted.exact shouldBe Exact(1, 1, 1, People(5, 2, 30))
-    counted.exact.withTyped shouldBe People(5, 3, 31)
+    counted.exact.numbers shouldBe distinct(1, 1, 1, People(5, 2, 30))
+    OfPeople.map(counted.exact.of(_)) shouldBe Vector(39, 8, 3, 5, 31).map(n => Some(n.toLong))
     counted.newUnknown shouldBe 0
   }
 
@@ -202,7 +248,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
     )
     // Returning: Other, the 7 and 4 - 1; new: One and 1.
     counted.sum.people shouldBe People(11, 2, 0)
-    counted.exact shouldBe Exact(2, 1, 0, People(10, 1, 0))
+    counted.exact.numbers shouldBe distinct(2, 1, 0, People(10, 1, 0))
     counted.newUnknown shouldBe 7
     counted.programmes.head.newUnknown shouldBe 7
   }
@@ -265,10 +311,11 @@ class YearSpec extends AnyFlatSpec with Matchers:
 
   "An activity within another" should "add its accounts and pages alone, and no number to a sum" in {
     val counted = year(Usual, Whole, Part)
-    counted.sum shouldBe Figures(People(1, 0, 0), None, None)
+    counted.sum.numbers shouldBe figures(People(1, 0, 0), None, None)
     counted.programmes.head.figures shouldBe counted.sum
-    counted.method shouldBe Figures.Nothing
-    counted.exact shouldBe Exact(2, 1, 1, People.Zero)
+    // 1 × 0.9 = 0.9 -> 0.
+    counted.method.numbers shouldBe figures(People.Zero, None, None)
+    counted.exact.numbers shouldBe distinct(2, 1, 1, People.Zero)
     counted.content shouldBe Map(Articles -> 2L)
     counted.newUnknown shouldBe 0
     counted.partsAdded shouldBe empty
@@ -276,10 +323,10 @@ class YearSpec extends AnyFlatSpec with Matchers:
 
   it should "be added to the sums, and told, when the other was not counted" in {
     val failed = Incomplete.Nothing.copy(failed = Vector(Whole.activity))
-    val elsewhere = Year.count(Vector(Part), Usual, Incomplete.Nothing)
-    for counted <- Vector(Year.count(Vector(Part), Usual, failed), elsewhere) do
+    val elsewhere = year(Usual, Part)
+    for counted <- Vector(yearOf(Usual, failed, Part), elsewhere) do
       // Editors: 2 and the 5 typed, of whom Other is new; non-editors: Third and the 6 typed.
-      counted.sum shouldBe Figures(People(6, 1, 7), Some(40), Some(40))
+      counted.sum.numbers shouldBe figures(People(6, 1, 7), Some(40), Some(40))
       counted.exact.typed shouldBe People(5, 0, 6)
       counted.content shouldBe Map(Articles -> 51L)
       counted.newUnknown shouldBe 5
@@ -294,10 +341,20 @@ class YearSpec extends AnyFlatSpec with Matchers:
       Incomplete.Nothing.copy(notBegun = Vector(middle))
     )
     for gap <- gaps do
-      val counted = Year.count(Vector(Whole, inner), Usual, gap)
+      val counted = yearOf(Usual, gap, Whole, inner)
       counted.sum.people shouldBe People(1, 0, 0)
       counted.exact.editors shouldBe 2
       counted.partsAdded shouldBe empty
+  }
+
+  it should "stay out through one of another year, by the register" in {
+    val middle = named("middle", within = "top")
+    val top = count(named("top"), accounts(10))
+    val inner = count(named("inner", within = "middle"), Set(One, Other, Third, "FourthUser"))
+    val counted = yearBeside(Vector(middle), Usual, Incomplete.Nothing, top, inner)
+    // The 4 are in the 10 already: not 14.
+    counted.sum.people shouldBe People(10, 0, 0)
+    counted.partsAdded shouldBe empty
   }
 
   /** A whole of typed numbers alone, and the national part of it, which was counted. */
@@ -320,7 +377,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val content = Map[Metric, Long](Articles -> 1528, Improved -> 1, Metric.Files -> 1)
     counted.content shouldBe content
     counted.programmes.head.content shouldBe content
-    counted.exact shouldBe Exact(2, 1, 1, People.Zero)
+    counted.exact.numbers shouldBe distinct(2, 1, 1, People.Zero)
 
     val files = year(Usual, typedWhole(Metric.Files -> 40, Improved -> 3), National)
     files.content shouldBe Map(Articles -> 6L, Improved -> 3L, Metric.Files -> 40L)
@@ -330,17 +387,17 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val editors = Metric.Editors -> 330L
     val all = typedWhole(editors, Metric.NewEditors -> 30, Metric.NonEditors -> 20)
     val counted = year(Usual, all, National)
-    counted.exact shouldBe Exact(0, 0, 0, People(300, 30, 20))
-    counted.exact.withTyped.participants shouldBe 350
+    counted.exact.numbers shouldBe distinct(0, 0, 0, People(300, 30, 20))
+    counted.exact.of(Metric.Participants) shouldBe Some(350)
 
     // The new are not typed: Other is known to be one of the 330, and Third signed up beside them.
     val some = year(Usual, typedWhole(editors), National).exact
-    some shouldBe Exact(0, 1, 1, People(330, 0, 0))
-    some.withTyped shouldBe People(329, 1, 1)
+    some.numbers shouldBe distinct(0, 1, 1, People(330, 0, 0))
+    OfPeople.map(some.of(_)) shouldBe Vector(331, 330, 1, 329, 1).map(n => Some(n.toLong))
 
     // Only who signed up is typed: the editors are joined.
-    year(Usual, typedWhole(Metric.NonEditors -> 20), National).exact shouldBe
-      Exact(2, 1, 0, People(0, 0, 20))
+    year(Usual, typedWhole(Metric.NonEditors -> 20), National).exact.numbers shouldBe
+      distinct(2, 1, 0, People(0, 0, 20))
   }
 
   it should "leave in what a third activity has too" in {
@@ -357,7 +414,56 @@ class YearSpec extends AnyFlatSpec with Matchers:
     // pages 7 and 8 were improved.
     counted.content shouldBe Map(Articles -> 1529L, Improved -> 2L, Metric.Files -> 1L)
     // One by the third; Other edited in the part, so is no non-editor; Third signed up there.
-    counted.exact shouldBe Exact(1, 0, 1, People(300, 30, 0))
+    counted.exact.numbers shouldBe distinct(1, 0, 1, People(300, 30, 0))
+  }
+
+  it should "leave a person new who edited in a third activity, not new there" in {
+    val whole = typedWhole(Metric.Editors -> 330, Metric.NewEditors -> 30)
+    val counted = year(Usual, whole, National, count(named("third"), Set(Other)))
+    // Other is an editor by the third, and new by the part, though the part's own are in the 330.
+    counted.exact.numbers shouldBe distinct(1, 1, 1, People(300, 30, 0))
+  }
+
+  it should "contradict too small a typed number, which is told, and give no negative" in {
+    val part = count(named("part", within = "whole"), accounts(5), accounts(5), files = photos(4))
+    val targets = Vector(target(Metric.ReturningEditors, None, Basis.Exact))
+    val whole = typedWhole(Metric.Editors -> 3, Metric.Files -> 4)
+    val counted = year(Usual.copy(targets = targets), whole, part)
+    // 3 editors less the 5 new of the part would be -2 returning; 4 files are 4.
+    counted.exact.of(Metric.ReturningEditors) shouldBe None
+    counted.exact.of(Metric.Editors) shouldBe Some(3)
+    counted.targets.map(row => row.reached -> row.exact) shouldBe Vector(None -> None)
+    counted.typedTooLow shouldBe Vector(TypedNumber(whole.activity, Metric.Editors))
+  }
+
+  it should "not contradict a number typed beside the other's own count" in {
+    val part = count(named("part", within = "whole"), accounts(5))
+    def whole(typed: Long) =
+      count(named("whole"), accounts(3), typed = Map(Metric.Editors -> typed))
+    // Of the part's 5, 3 are the whole's own; the other 2 are among the typed.
+    year(Usual, whole(2), part).typedTooLow shouldBe empty
+    year(Usual, whole(1), part).typedTooLow.map(_.metric) shouldBe Vector(Metric.Editors)
+  }
+
+  it should "have the numbers it types told where the other has none of their kind" in {
+    val typed = Map[Metric, Long](
+      Metric.Organisers -> 40,
+      Metric.Partnerships -> 0,
+      Metric.Files -> 7,
+      Metric.Other("volunteer_hours") -> 9
+    )
+    val part = count(named("part", within = "whole"), typed = typed)
+    val whole = count(named("whole"), files = photos(2))
+    val counted = year(Usual, whole, part)
+    // The whole counts files, and a typed 0 adds nothing.
+    counted.sum.organisers shouldBe None
+    counted.partsNotAdded shouldBe Vector(TypedNumber(part.activity, Metric.Organisers))
+    year(
+      Usual,
+      typedWhole(Metric.Organisers -> 50, Metric.Files -> 9),
+      part
+    ).partsNotAdded shouldBe empty
+    year(Usual, part).partsNotAdded shouldBe empty
   }
 
   it should "be in what the other types also as a part of a part, counted or not" in {
@@ -369,7 +475,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
     year(Usual, whole, counted, inner).content shouldBe
       Map(Articles -> 1528L, Improved -> 1L, Metric.Files -> 1L)
     val failed = Incomplete.Nothing.copy(failed = Vector(middle))
-    Year.count(Vector(whole, inner), Usual, failed).content(Articles) shouldBe 1528
+    yearOf(Usual, failed, whole, inner).content(Articles) shouldBe 1528
   }
 
   it should "be joined in the row of a programme that does not have the other's numbers" in {
@@ -412,7 +518,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
           (Some(3), None)
         )
       )
-      .map { case (of, (reached, exact)) => TargetRow(of, reached, exact) }
+      .map { case (of, (reached, exact)) => TargetRow(of, reached, exact, None) }
   }
 
   it should "be compared with the distinct accounts and the typed people when it is exact" in {
@@ -444,7 +550,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
     counted.targets.init.map(row => row.reached -> row.exact) shouldBe
       people.map((_, n) => Some(n) -> Some(n))
     // The basis matters only for people: 20 × 0.5 = 10 by the method.
-    counted.targets.last shouldBe TargetRow(affiliate.targets.last, Some(10), None)
+    counted.targets.last shouldBe TargetRow(affiliate.targets.last, Some(10), None, None)
   }
 
   private def reading(id: String, readings: (String, Reading)*): Activity =
@@ -453,14 +559,6 @@ class YearSpec extends AnyFlatSpec with Matchers:
   private def reached(count: ActivityCount, metrics: Metric*): Vector[Option[Long]] =
     val targets = metrics.toVector.map(target(_, Some("contests")))
     year(Usual.copy(targets = targets), count).targets.map(_.reached)
-
-  private val OfPeople = Vector(
-    Metric.Participants,
-    Metric.Editors,
-    Metric.NewEditors,
-    Metric.ReturningEditors,
-    Metric.NonEditors
-  )
 
   "What nothing counted or typed" should "be not known, for a target and for a total" in {
     val metrics = OfPeople ++
@@ -476,12 +574,63 @@ class YearSpec extends AnyFlatSpec with Matchers:
     counted.content shouldBe empty
   }
 
+  it should "be not known in each figure of the people" in {
+    val counted = year(Usual, count(named("a"), typed = Map(Metric.Organisers -> 3)))
+    val all = Vector(counted.sum, counted.method, counted.programmes.head.figures)
+    for figures <- all; metric <- OfPeople do figures.of(metric) shouldBe None
+    for metric <- OfPeople do
+      counted.exact.of(metric) shouldBe None
+      counted.exact.accounts(metric) shouldBe None
+    counted.sum.of(Metric.Organisers) shouldBe Some(3)
+  }
+
+  it should "be not known in the row of a part's programme, whose pages are" in {
+    val affiliate = Usual.copy(programmes = Vector(Contests, programme("courses")))
+    val part = National.copy(activity = named("national", "courses", "whole"))
+    val rows = year(affiliate, count(named("whole"), accounts(9)), part).programmes
+    OfPeople.flatMap(rows.last.figures.of(_)) shouldBe empty
+    rows.last.content(Articles) shouldBe 6
+    rows.head.figures.of(Metric.Editors) shouldBe Some(9)
+  }
+
+  it should "be not known by the method alone, for people whom it lacks" in {
+    val counted = year(Usual, count(named("lost", "misspelt"), Set(One)))
+    counted.sum.of(Metric.Editors) shouldBe Some(1)
+    counted.method.of(Metric.Editors) shouldBe None
+  }
+
+  it should "be not known for the accounts alone where people were only typed" in {
+    val counted = year(Usual, count(named("a"), typed = Map(Metric.Editors -> 5)))
+    counted.sum.of(Metric.Editors) shouldBe Some(5)
+    counted.sum.of(Metric.NewEditors) shouldBe None
+    counted.exact.of(Metric.Editors) shouldBe Some(5)
+    counted.exact.of(Metric.NewEditors) shouldBe None
+    counted.exact.accounts(Metric.Editors) shouldBe None
+
+    val beside = year(Usual, typedWhole(Metric.Editors -> 330), National).exact
+    // The part's 2 editors are in the 330, its new one and the one who signed up are known.
+    beside.accounts(Metric.Editors) shouldBe None
+    beside.accounts(Metric.NewEditors) shouldBe Some(1)
+    beside.accounts(Metric.NonEditors) shouldBe Some(1)
+  }
+
+  "Targets" should "be bounds for the new and the returning where some were typed without the new" in {
+    val affiliate = Usual.copy(targets = OfPeople.map(target(_)))
+    def bounds(typed: (Metric, Long)*) =
+      year(affiliate, count(named("a"), Set(One), Set(One), typed = typed.toMap)).targets
+        .map(_.bound)
+    bounds(Metric.Editors -> 5) shouldBe
+      Vector(None, None, Some(Bound.AtLeast), Some(Bound.AtMost), None)
+    bounds(Metric.Editors -> 5, Metric.NewEditors -> 0).flatten shouldBe empty
+  }
+
   it should "be a 0 where it was typed" in {
     val metrics = Vector(Metric.Organisers, Metric.Partnerships, Articles, Metric.NonEditors)
     val zeros = count(named("a"), typed = metrics.map(_ -> 0L).toMap)
     reached(zeros, metrics*) shouldBe metrics.map(_ => Some(0L))
     val counted = year(Usual, zeros)
-    counted.method shouldBe Figures(People.Zero, Some(0), Some(0))
+    counted.method shouldBe
+      Figures(People.Zero, Some(0), Some(0), Set(Metric.Participants, Metric.NonEditors))
     counted.content shouldBe Map(Articles -> 0L)
   }
 
@@ -495,8 +644,11 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val improved = count(reading("a", Wikipedia -> Reading.Template("Example", Listed.Improved)))
     year(Usual, improved).content shouldBe Map(Improved -> 0L)
 
-    val photos = count(reading("a", Commons -> Reading.Category("Example", Listed.Auto)))
-    year(Usual, photos).content shouldBe Map(Metric.Files -> 0L)
+    val gallery = count(reading("a", Commons -> Reading.Template("Example", Listed.Auto)))
+    year(Usual, gallery).content shouldBe empty
+
+    val pictures = count(reading("a", Commons -> Reading.Category("Example", Listed.Auto)))
+    year(Usual, pictures).content shouldBe Map(Metric.Files -> 0L)
 
     val signUp = count(reading("a", Wikipedia -> Reading.PeoplePage("Example")))
     reached(signUp, OfPeople*) shouldBe Vector(Some(0L), None, None, None, Some(0L))
@@ -531,7 +683,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
       notBegun = Vector(named("later")),
       notFinal = Vector(named("a"))
     )
-    val counted = Year.count(Vector(count(named("a"), Set(One))), Usual, incomplete)
+    val counted = yearOf(Usual, incomplete, count(named("a"), Set(One)))
     counted.incomplete shouldBe incomplete
     counted.sum.people shouldBe People(1, 0, 0)
     counted.incomplete.of("contests") shouldBe

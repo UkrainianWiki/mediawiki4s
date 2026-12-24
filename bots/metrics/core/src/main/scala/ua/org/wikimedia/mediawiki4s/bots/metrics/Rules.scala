@@ -37,10 +37,9 @@ final case class ActivityCount(
     */
   def value(metric: Metric): Option[Long] = metric match
     case Metric.NewEditors | Metric.ReturningEditors if newUnknown > 0 => None
-    case Metric.Files                 => Some(files.size + typedOf(metric))
-    case Metric.PagesCreated(project) => Some(created.count(_.project == project) + typedOf(metric))
-    case Metric.PagesImproved(project) =>
-      Some(improved.count(_.project == project) + typedOf(metric))
+    case Metric.Files                                     => Some(files.size + typedOf(metric))
+    case Metric.PagesCreated(_) | Metric.PagesImproved(_) =>
+      Some(found(metric).size + typedOf(metric))
     case _ => people.of(metric).orElse(typed.get(metric))
 
   /** How many editors were typed without how many of them are new. */
@@ -58,8 +57,33 @@ final case class ActivityCount(
 
   private def typedOf(metric: Metric): Long = typed.getOrElse(metric, 0L)
 
+  /** The accounts, pages or files counted for `metric`; none for one that is a sum or only typed.
+    */
+  private[metrics] def found(metric: Metric): Set[ActivityCount.Found] = metric match
+    case Metric.Editors                => editors.toSet
+    case Metric.NewEditors             => newEditors.toSet
+    case Metric.NonEditors             => (signedUp -- editors).toSet
+    case Metric.Files                  => files.toSet
+    case Metric.PagesCreated(project)  => created.filter(_.project == project).toSet
+    case Metric.PagesImproved(project) => improved.filter(_.project == project).toSet
+    case _                             => Set.empty
+
+  /** Whether the wikis were read for `metric`, so that nothing found is a 0. */
+  private[metrics] def counted(metric: Metric): Boolean = metric match
+    case Metric.Participants     => counted(Metric.Editors) || counted(Metric.NonEditors)
+    case Metric.ReturningEditors => counted(Metric.Editors)
+    case Metric.NewEditors       => counted(Metric.Editors)
+    case _                       => lookedFor(metric) || found(metric).nonEmpty
+
+  /** Whether `metric` was counted or typed: the figure of one that was not is not known. */
+  private[metrics] def has(metric: Metric): Boolean = metric match
+    case Metric.Participants     => has(Metric.Editors) || has(Metric.NonEditors)
+    case Metric.ReturningEditors => has(Metric.Editors)
+    case _                       => typed.contains(metric) || counted(metric)
+
   /** What the activity's rows look for on a wiki, so that finding nothing is a count of 0: on
-    * Commons files, on another wiki articles, and with either their editors.
+    * Commons files, which only a category gives, on another wiki articles, and with either their
+    * editors.
     */
   def lookedFor: Set[Metric] =
     def articles(wiki: String, listed: Listed): Vector[Metric] =
@@ -72,8 +96,9 @@ final case class ActivityCount(
     activity.sources
       .flatMap(source =>
         source.reading match
-          case Reading.Category(_, _) if PageKey.projectOf(source.wiki) == ActivityCount.Commons =>
+          case Reading.Category(_, _) if ActivityCount.isCommons(source.wiki) =>
             Vector(Metric.Editors, Metric.Files)
+          case Reading.Template(_, _) if ActivityCount.isCommons(source.wiki) => Vector.empty
           case Reading.Category(_, listed) => articles(source.wiki, listed)
           case Reading.Template(_, listed) => articles(source.wiki, listed)
           case Reading.PeopleCategory(_) | Reading.PeoplePage(_) | Reading.Accounts(_, _) =>
@@ -83,7 +108,13 @@ final case class ActivityCount(
       .toSet
 
 private object ActivityCount:
+
+  /** What an activity counts, each once. */
+  type Found = String | PageKey | FileKey
+
   private val Commons = "commons"
+
+  private def isCommons(wiki: String): Boolean = PageKey.projectOf(wiki) == Commons
 
 /** Counts an activity from its facts, its rules and what people decided; it reads nothing. */
 object Rules:

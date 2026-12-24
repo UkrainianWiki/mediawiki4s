@@ -257,11 +257,14 @@ method is compared with that method; the exact figure is shown next to it. The r
 that one replaces the other: that is the affiliate's decision with its funder.
 
 Editors typed without `new_editors` may be new or not: the activity's new and returning editors are shown
-empty, and the year keeps these editors among the returning, as the method has it, telling how many.
+empty, and the year keeps these editors among the returning, as the method has it, telling how many: the year's new are then at least, and its returning at
+most, so many.
 
 The accounts, pages and files of an activity `within` another are joined into the exact figure and the
 content, but not for a metric that the other types: that number has them already. What a third activity
-has too stays in through that one.
+has too stays in through that one. A typed number of the other that cannot hold what was counted for its
+part is told, and so is a number typed for the part that the other neither types nor counts, since no
+total has it.
 
 A programme's returning editors are never fewer than 0: where its `overlap` leaves fewer editors than are
 new, its editors are the new ones, and the report names it as one whose coefficient is too low.
