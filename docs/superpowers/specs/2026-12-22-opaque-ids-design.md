@@ -264,10 +264,11 @@ request with a short design of its own.
   `Interwiki`. `paraminfo` gives each `user` parameter the forms it takes (its `subtypes`, 37
   parameters), so the generator types every such setter exactly, with no hand-kept table:
   `block`'s `user` takes a name, an address, a range or an id, `globaluserinfo`'s a name.
-  In progress (2026-12-24, [the users design](2026-12-24-user-names-design.md)): its first pull
+  Done (2026-12-24, [the users design](2026-12-24-user-names-design.md)): its first pull
   request holds the types (in `mediawiki4s-model`'s package `user`, with `UserTarget.parse`), the
   answers' users as `UserTarget.Actor`, the account names as `UserName`, the hand-written entry
-  points and the bots; its second the typed setters.
+  points and the bots; its second the typed setters (each `user` setter takes the forms of its
+  `subtypes`), the docs resource's `userTypes` and `Snippet`'s user values.
 - **Titles:** `PageTitle` (the prefixed title as the wiki writes it), `FileTitle` and
   `CategoryTitle` as its subtypes (`opaque type FileTitle <: PageTitle`), and the unprefixed
   `FileName` and `CategoryName`. A parameter's form comes from a hand-kept `title-params.tsv`
