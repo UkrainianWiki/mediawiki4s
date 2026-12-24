@@ -58,12 +58,10 @@ final class LiveSources(
     Run(options, counts, views, directory(options, reading.wiki, http, line)).report()
 
   def names(wiki: String, rows: Vector[Ranked], tell: Event => Unit): Map[PageId, DisplayName] =
-    if rows.isEmpty then Map.empty
-    else
-      val language = wiki.takeWhile(_ != '.')
-      val source = WikidataNames(wikimedia(Wikidata, tell), SiteId(wiki), language)
-      val names = DisplayNames.names(rows.map(_.article.title), source, language)
-      rows.map(_.article.pageId).zip(names).toMap
+    val language = wiki.takeWhile(_ != '.')
+    val source = WikidataNames(wikimedia(Wikidata, tell), SiteId(wiki), language)
+    val names = DisplayNames.names(rows.map(_.article.title), source, language)
+    rows.map(_.article.pageId).zip(names).toMap
 
   def cardAssets(cache: Path, tell: Event => Unit): CardAssets =
     val fetch = HttpFetch(backend, userAgent)

@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.{PageResult, TitleMap}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
-/** [[PageDirectory]] over the wiki's API, without a login. */
+/** [[PageDirectory]] over the wiki's API, read as `wiki` reads: logged in when it is. */
 final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends PageDirectory:
   import WikiPageDirectory.*
 

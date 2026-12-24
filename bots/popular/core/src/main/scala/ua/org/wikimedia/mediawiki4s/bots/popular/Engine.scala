@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** What a run tells as it goes: a line, or a dump file counted (`done` of `total`). */
 enum Event:
-  case Line(override val text: String)
+  case Line(line: String)
   case Counted(file: String, done: Int, total: Int)
 
   /** The line the command line prints: the text, or `counted {file}`. */
@@ -68,7 +68,6 @@ final class Engine(sources: Sources, tell: Event => Unit):
       decisions: Either[String, Vector[Decision]],
       stdout: String => Unit
   ): Outcome =
-    // The review is read before anything is counted, so a wrong table costs no download.
     decisions match
       case Left(why)    => Outcome.Unreadable(why)
       case Right(found) => counted(options, found, stdout)
@@ -82,9 +81,7 @@ final class Engine(sources: Sources, tell: Event => Unit):
     val reviewed = Review(report.ranking.rows, decisions, options.selection)
     if reviewed.conflicts.nonEmpty then
       val file = options.review.fold("the review")(_.toString)
-      reviewed.conflicts.foreach(title =>
-        line(s"$file: two rows for $title, one by page_id and one by title alone: keep one")
-      )
+      reviewed.conflicts.foreach(title => line(Engine.conflict(file, title)))
       Outcome.Conflicts(reviewed.conflicts)
     else if reviewed.shortBy > 0 then
       line(s"list short by ${reviewed.shortBy.toString}: raise --spare")
@@ -231,3 +228,13 @@ final class Engine(sources: Sources, tell: Event => Unit):
     val table = Review.table(report.ranking.rows, decisions, suggested, options.flag)
     ReviewFiles.write(path, Iterator(ReviewTable.write(table, options.allTraffic)))
     line(s"review table: ${path.toString}")
+
+object Engine:
+
+  /** The line of an article that the review table at `file` names twice, by page id and by title
+    * alone: which to keep is the person's, in the file, and a count reads it again. A decision
+    * saved in the UI before that rewrites both rows, so the line says to count first.
+    */
+  def conflict(file: String, title: String): String =
+    s"$file: two rows for $title, one by page_id and one by title alone: delete one of them " +
+      "from the file, then count again; a decision saved before that writes both back"

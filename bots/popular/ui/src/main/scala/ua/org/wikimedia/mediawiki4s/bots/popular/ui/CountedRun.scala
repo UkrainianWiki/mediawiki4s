@@ -4,7 +4,7 @@ import java.nio.file.Path
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.DisplayName
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Review, Reviewed, TableRow}
-import ua.org.wikimedia.mediawiki4s.bots.popular.{Field, Options, Report}
+import ua.org.wikimedia.mediawiki4s.bots.popular.{Engine, Field, Options, Report}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A count that has ended: what was asked, the review table it was read with and its decisions, the
@@ -26,9 +26,7 @@ final case class CountedRun(
     */
   def conflicts: Vector[String] =
     val file = reviewPath.toString
-    reviewed.conflicts.map(title =>
-      s"$file: two rows for $title, one by page_id and one by title alone: keep one"
-    )
+    reviewed.conflicts.map(Engine.conflict(file, _))
 
   /** The table the review path holds after a decision: every counted article with its decision and
     * suggested name, then the decisions on articles this count lacks.
