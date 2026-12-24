@@ -118,6 +118,15 @@ class InfoSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  it should "read a cascading protection's source as the page it comes from" in {
+    val text =
+      """{"type": "edit", "level": "sysop", "expiry": "infinity", "cascade": true, "source": "Main_Page"}"""
+    val protection = upickle.default.read[Protection](text)
+    val source: Option[PageTitle] = protection.source
+    source shouldBe Some(PageTitle("Main Page"))
+    protection.cascade shouldBe true
+  }
+
   it should "read nothing for the missing pages of a generator" in {
     val generated = Seq("generator" -> "links", "gpllimit" -> "max")
     val base = Seq("action" -> "query", "prop" -> "info")

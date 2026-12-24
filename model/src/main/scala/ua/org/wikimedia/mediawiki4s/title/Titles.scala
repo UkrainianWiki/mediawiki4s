@@ -16,7 +16,10 @@ object PageTitle:
   /** `title` with every underscore a space. */
   def apply(title: String): PageTitle = Titles.spaced(title)
 
-  /** The text, so that a pattern can match a title: `case PageTitle("Example page") =>`. */
+  /** The text, so that a pattern can match a title: `case PageTitle("Example page") =>`. The
+    * pattern's literal is compared as written, not read as a title: write it with spaces, as the
+    * title holds it (`case PageTitle("Example_page")` never matches).
+    */
   def unapply(title: PageTitle): Some[String] = Some(title)
 
   extension (title: PageTitle)

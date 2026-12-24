@@ -15,7 +15,7 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
   private val site = SiteInfo(
     SiteInfo.General(
       sitename = "Example Wiki",
-      mainpage = "Main Page",
+      mainpage = PageTitle("Main Page"),
       base = "https://example.org/wiki/Main_Page",
       generator = "MediaWiki 1.43.0",
       caseRule = FirstLetter,

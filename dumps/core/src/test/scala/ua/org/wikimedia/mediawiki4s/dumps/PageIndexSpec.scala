@@ -103,7 +103,7 @@ class PageIndexSpec extends AnyFlatSpec with Matchers:
       SiteInfo(
         SiteInfo.General(
           sitename = "Example Wiki",
-          mainpage = "Main Page",
+          mainpage = PageTitle("Main Page"),
           base = "https://example.org/wiki/Main_Page",
           generator = "MediaWiki 1.47.0",
           caseRule = NamespaceInfo.Case.FirstLetter,

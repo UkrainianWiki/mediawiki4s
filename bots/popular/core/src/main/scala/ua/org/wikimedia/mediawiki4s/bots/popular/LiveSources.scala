@@ -123,7 +123,7 @@ object LiveSources:
         tell(s"resolving ${titles.size.toString} redirect targets")
         directory.resolve(titles)
     val tables = DumpTables(DatabaseDumps(http), options.wiki)
-    val mainPage = () => PageTitle(wiki.site.info.general.mainpage)
+    val mainPage = () => wiki.site.info.general.mainpage
     CachedDirectory(
       DumpedRedirects(read, tables, mainPage, now, step => tell(told(step))),
       store,

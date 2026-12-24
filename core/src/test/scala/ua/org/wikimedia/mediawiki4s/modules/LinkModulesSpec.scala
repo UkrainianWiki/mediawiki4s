@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.PageLink
 import ua.org.wikimedia.mediawiki4s.query.{PageResult, PropModule}
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.{File, Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Category, File, Namespace, PageTitle}
 
 class LinkModulesSpec extends AnyFlatSpec with Matchers:
 
@@ -114,7 +114,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
       Vector(
         (
           Namespace.Category,
-          "Category:Example one",
+          Category("Example one"),
           "4558414d504c45",
           "",
           Instant.parse("2026-01-02T03:04:05Z"),
@@ -122,7 +122,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
         ),
         (
           Namespace.Category,
-          "Category:Example two",
+          Category("Example two"),
           "4558414d504c45",
           "",
           Instant.parse("2026-01-02T03:04:05Z"),
@@ -131,10 +131,22 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
       )
     Categories().decode(page("plain")).map(r => (r.ns, r.title)) shouldBe
       Vector(
-        (Namespace.Category, "Category:Example one"),
-        (Namespace.Category, "Category:Example two")
+        (Namespace.Category, Category("Example one")),
+        (Namespace.Category, Category("Example two"))
       )
     Categories().decode(missing("full")) shouldBe empty
+  }
+
+  it should "read a localised category's title into the canonical prefix, the same map key" in {
+    val localised = ujson.Obj(
+      "pageid" -> 101,
+      "ns" -> 0,
+      "title" -> "Приклад",
+      "categories" -> ujson.Arr(ujson.Obj("ns" -> 14, "title" -> "Категорія:Приклад_один"))
+    )
+    val rows = Categories().decode(localised)
+    rows.map(_.title) shouldBe Vector(Category("Приклад один"))
+    Map(rows.head.title -> 1).get(Category("Приклад один")) shouldBe Some(1)
   }
 
   it should "ask for the props its selection needs and no other" in {

@@ -27,13 +27,17 @@ export generated.GlobalUsageParams
   * The fields are decided from GlobalUsage's `ApiQueryGlobalUsage::execute` on its master branch
   * (what the Wikimedia wikis run).
   * {{{
-  * wiki.query.titles(Seq("File:Example.jpg")).prop(GlobalUsage(GlobalUsage.page ++ GlobalUsage.url)).pages
+  * wiki.query
+  *   .titles(Seq(File("Example.jpg")))
+  *   .prop(GlobalUsage(GlobalUsage.page ++ GlobalUsage.url))
+  *   .pages
   * }}}
   */
 object GlobalUsage:
 
-  /** Always sent: the using page's prefixed title (with underscores, as the other wiki stores it)
-    * and the wiki's name (`WikiMap::getWikiName`: its host, such as `en.example.org`).
+  /** Always sent: the using page's prefixed title (which the other wiki sends with underscores,
+    * read as spaces) and the wiki's name (`WikiMap::getWikiName`: its host, such as
+    * `en.example.org`).
     */
   val page: Fields["title" *: "wiki" *: EmptyTuple, PageTitle *: String *: EmptyTuple] =
     required[PageTitle]("title", Gate.Always) ++ required[String]("wiki", Gate.Always)

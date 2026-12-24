@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends PageDirectory:
   import WikiPageDirectory.*
 
-  private lazy val mainPage: PageTitle = PageTitle(wiki.site.info.general.mainpage)
+  private lazy val mainPage: PageTitle = wiki.site.info.general.mainpage
 
   def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
     val pages = wiki.query.pageIds(ids).prop(Info()).pages.all

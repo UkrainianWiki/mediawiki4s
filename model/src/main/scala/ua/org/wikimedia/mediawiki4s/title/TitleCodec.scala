@@ -61,12 +61,17 @@ final class TitleCodec private (
     Option.when(ns == Namespace.Main || byId.contains(ns))(PageTitle(format(Title(ns, text))))
 
   /** `title` as a file's when its prefix is a name of the file namespace this codec knows (local,
-    * canonical or an alias); `None` otherwise or when it is no title.
+    * canonical or an alias); `None` otherwise or when it is no title. The name is the one the wiki
+    * would write: its namespace's case rule applied (`File:a.jpg` is `File("A.jpg")` on a
+    * `first-letter` wiki) and a fragment left out, where [[PageTitle.asFile]] keeps the text as
+    * given.
     */
   def asFile(title: PageTitle): Option[FileTitle] =
     in(title, Namespace.File).map(text => File(text.value))
 
-  /** `title` as a category's, as [[asFile]] does for the category namespace. */
+  /** `title` as a category's, as [[asFile]] does for the category namespace (the case rule applied,
+    * a fragment left out).
+    */
   def asCategory(title: PageTitle): Option[CategoryTitle] =
     in(title, Namespace.Category).map(text => Category(text.value))
 
