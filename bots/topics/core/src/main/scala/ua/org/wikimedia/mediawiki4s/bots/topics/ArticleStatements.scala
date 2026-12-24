@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics
 
+import java.util.Arrays
+
 import scala.annotation.tailrec
 import scala.collection.mutable
 
@@ -16,7 +18,8 @@ private[topics] object ArticleStatements:
     * item has a statement for, or [[NoLine]].
     */
   def apply(graph: CategoryGraph, statements: Statements, wanted: Vector[Statement]): Array[Int] =
-    val found = Array.fill(graph.articles)(NoLine)
+    val found = new Array[Int](graph.articles)
+    Arrays.fill(found, NoLine)
     if wanted.nonEmpty then
       val values = wanted.map(line => accepted(statements, line))
       graph.allArticles.foreach { article =>

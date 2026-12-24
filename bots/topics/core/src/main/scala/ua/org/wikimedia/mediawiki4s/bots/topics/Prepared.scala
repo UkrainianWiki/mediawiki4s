@@ -199,8 +199,20 @@ object Prepared:
           case Some(day) => finished(runs, wiki, day)
         Prepared(read(runs, found), facts, found.described)
       case None =>
-        val graph = keptGraph(wiki, run, kept)
-        Prepared(graph, facts, kept.isChecked(wiki, graph.date))
+        val found = graph(wiki, run, kept)
+        Prepared(found, facts, kept.isChecked(wiki, found.date))
+
+  /** The kept graph of `wiki` alone, of the run of the day `run`, else of the newest one: for a
+    * wiki without statements or a rulebook. [[Kept.isChecked]] tells whether its run's files were
+    * checked.
+    */
+  def graph(wiki: String, run: Option[LocalDate], kept: Kept): CategoryGraph =
+    val day = run.orElse(kept.graphs(wiki).headOption)
+    val file = day.map(kept.graphFile(wiki, _)).filter(Files.isRegularFile(_))
+    file match
+      case None        => throw PrepareError.NoGraph(wiki, run, false)
+      case Some(found) =>
+        CategoryGraph.load(found).getOrElse(throw PrepareError.NoGraph(wiki, day, true))
 
   private def asked(wiki: String, file: Path): Statements =
     if !Files.isRegularFile(file) then throw PrepareError.NoFile(file)
@@ -223,14 +235,6 @@ object Prepared:
         val why = s"the kept statements of ${Kept.stamp(at)} cannot be read: ${error.message}"
         throw PrepareError.NoStatements(wiki, Some(why))
       case None => throw PrepareError.NoStatements(wiki, None)
-
-  private def keptGraph(wiki: String, run: Option[LocalDate], kept: Kept): CategoryGraph =
-    val day = run.orElse(kept.graphs(wiki).headOption)
-    val file = day.map(kept.graphFile(wiki, _)).filter(Files.isRegularFile(_))
-    file match
-      case None        => throw PrepareError.NoGraph(wiki, run, false)
-      case Some(found) =>
-        CategoryGraph.load(found).getOrElse(throw PrepareError.NoGraph(wiki, day, true))
 
   /** The run of `day` when it has the tables that every graph is read from. */
   private[topics] def finished(runs: Runs, wiki: String, day: LocalDate): DumpRun =

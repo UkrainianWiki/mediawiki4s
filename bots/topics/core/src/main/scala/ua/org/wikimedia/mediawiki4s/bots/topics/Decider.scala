@@ -17,26 +17,13 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
   * has all its conditions and more ([[rule.Specificity]]). What is left decides: follow, stop, or,
   * when rules of both directions are left, stop, and the link is contested.
   *
-  * A rule is run once, however often it is asked for, and a rule that uses `?topic` once for each
-  * topic; a decider made by [[withEntry]] or [[without]] shares the runs. Several threads may ask
-  * at once.
+  * A rule is run once, however often it is asked for, and what it says of the topic alone is judged
+  * once for each topic; only a rule that joins `?topic` to the link is run again for each. A
+  * decider made by [[withEntry]] or [[without]] shares the runs. Several threads may ask at once.
   */
-final class Decider private (
-    facts: Facts,
-    rulebook: Rulebook,
-    run: (Rule, Option[CategoryNode]) => LinkSet,
-    runs: Once[(Vector[Clause], Option[CategoryNode]), LinkSet]
-):
+final class Decider private[topics] (facts: Facts, rulebook: Rulebook, selected: Selections):
 
-  def this(facts: Facts, book: Rulebook) =
-    this(facts, book, RuleEngine(facts).run, Once())
-
-  /** A decider whose rules `run` runs. */
-  private[topics] def this(
-      facts: Facts,
-      book: Rulebook,
-      run: (Rule, Option[CategoryNode]) => LinkSet
-  ) = this(facts, book, run, Once())
+  def this(facts: Facts, book: Rulebook) = this(facts, book, Selections.of(facts))
 
   private val graph = facts.graph
   private val (resolved, unresolved) = rulebook.resolve(graph)
@@ -57,10 +44,10 @@ final class Decider private (
   def selects(rule: Rule): LinkSet = selected(rule, None)
 
   /** A decider of the rulebook with `entry` in it ([[book.Rulebook.withEntry]]). */
-  def withEntry(entry: Entry): Decider = Decider(facts, rulebook.withEntry(entry), run, runs)
+  def withEntry(entry: Entry): Decider = Decider(facts, rulebook.withEntry(entry), selected)
 
   /** A decider of the rulebook without `entry` ([[book.Rulebook.without]]). */
-  def without(entry: Entry): Decider = Decider(facts, rulebook.without(entry), run, runs)
+  def without(entry: Entry): Decider = Decider(facts, rulebook.without(entry), selected)
 
   // For each rule, the rules that have all its conditions and more, by their names.
   private lazy val narrower: Map[String, Set[String]] =
@@ -68,10 +55,6 @@ final class Decider private (
       val names = resolved.rules.filter(Specificity.stricter(_, rule)).map(_.name)
       rule.name -> names.toSet
     }.toMap
-
-  private def selected(rule: Rule, topic: Option[CategoryNode]): LinkSet =
-    val own = topic.filter(_ => rule.usesTopic)
-    runs(rule.where -> own)(run(rule, own))
 
   private def decisions(topic: Option[CategoryNode]): Decisions =
     val file = topic.flatMap(resolved.topics.get)

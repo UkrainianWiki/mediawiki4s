@@ -5,6 +5,17 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
+private[book] object Line:
+
+  private val Comment = "#"
+
+  /** The lines of `text`, the content of `file`, that say something, with their cells trimmed. */
+  def all(file: String, text: String): Vector[Line] =
+    text.split("\n", -1).toVector.zipWithIndex.collect {
+      case (line, at) if line.trim.nonEmpty && !line.trim.startsWith(Comment) =>
+        Line(file, at + 1L, line.split("\t", -1).toVector.map(_.trim))
+    }
+
 /** A line of a file of a rulebook, and the readings of its cells. */
 private[book] final case class Line(file: String, number: Long, cells: Vector[String]):
 

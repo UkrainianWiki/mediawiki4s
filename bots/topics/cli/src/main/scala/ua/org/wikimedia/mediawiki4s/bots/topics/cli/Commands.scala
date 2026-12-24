@@ -29,7 +29,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
   private val kept = Kept(Kept.folder(wiring.env))
 
   def run(invocation: Invocation): Unit = invocation match
-    case Invocation.Prepare(common)            => prepare(common)
+    case Invocation.Prepare(common, graphOnly) => prepare(common, graphOnly)
     case Invocation.Status(common, statements) => status(opened(common, statements))
     case asked: Invocation.ListOf              => list(asked)
     case asked: Invocation.Explain             => explain(asked)
@@ -52,23 +52,18 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   // prepare
 
-  private def prepare(common: Common): Unit =
-    val book = rulebook(common)
+  private def prepare(common: Common, graphOnly: Boolean): Unit =
+    // The properties that the topics' files name; none are asked for beside a graph alone.
+    val properties = Option.when(!graphOnly)(named(rulebook(common)))
     Files.createDirectories(kept.folder): Unit
     Outputs.writable(kept.folder)
     val preparation = Preparation(kept, step => PrepareText(step).foreach(wiring.tell))
     common.folder match
       case Some(folder) =>
         val runs = Runs.in(existing(folder))
-        val run = inFolder(common)(preparation.graph(common.wiki, common.run, runs))
-        val held = kept.statements(common.wiki).headOption
-        val those = held.fold(s"none are kept, so run: ${command(common, None)}") { day =>
-          s"those of ${Kept.stamp(day)}"
-        }
-        wiring.tell(
-          s"statements left as they are, since --folder asks nothing of the network: $those"
-        )
-        held.flatMap(Warnings.apart(run, _)).foreach(wiring.tell)
+        val run =
+          inFolder(common, graphOnly)(preparation.graph(common.wiki, common.run, runs))
+        if !graphOnly then statementsLeft(common, run)
       case None =>
         val userAgent = UserAgent.from(wiring.env)
         // As the other bots do for a Wikimedia host.
@@ -78,9 +73,22 @@ private[cli] final class Commands(wiring: Main.Wiring):
         Using.resource(wiring.network(userAgent)) { network =>
           wiring.tell("looking for the run; a table that is not kept yet is downloaded")
           val run = preparation.graph(common.wiki, common.run, network.runs)
-          preparation.statements(common.wiki, named(book), network.statements, today)
-          Warnings.apart(run, today).foreach(wiring.tell)
+          properties.foreach { named =>
+            preparation.statements(common.wiki, named, network.statements, today)
+            Warnings.apart(run, today).foreach(wiring.tell)
+          }
         }
+
+  /** Tells which statements stay beside the graph of `run`, which was made of a folder. */
+  private def statementsLeft(common: Common, run: LocalDate): Unit =
+    val held = kept.statements(common.wiki).headOption
+    val those = held.fold(s"none are kept, so run: ${command(common, None, false)}") { day =>
+      s"those of ${Kept.stamp(day)}"
+    }
+    wiring.tell(
+      s"statements left as they are, since --folder asks nothing of the network: $those"
+    )
+    held.flatMap(Warnings.apart(run, _)).foreach(wiring.tell)
 
   /** The properties that the topics' files name. */
   private def named(book: Rulebook): Set[Property] =
@@ -92,13 +100,13 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   /** What `read` gives; a folder without a run that it could use is told with the files it needs.
     */
-  private def inFolder[A](common: Common)(read: => A): A =
+  private def inFolder[A](common: Common, graphOnly: Boolean)(read: => A): A =
     def needs: String =
       val start = s"${DatabaseDumps.database(common.wiki)}-{yyyymmdd}-"
       val always = Vector(PageTable, CategoryLinksTable, PagePropsTable, LinkTargetTable)
       val files = always.map(table => s"$start${table.tableName}.sql.gz").mkString(", ")
       s"$files (the last one not for an older run, which --run names); to download them, run: " +
-        command(common, common.run)
+        command(common, common.run, graphOnly)
     try read
     catch
       case error: (PrepareError.NoRuns | PrepareError.NoRun) =>
@@ -114,13 +122,14 @@ private[cli] final class Commands(wiring: Main.Wiring):
             )
           case _ => throw error
 
-  /** The command that prepares the graph of `run`, else of the newest one, and the statements, over
-    * the network.
+  /** The command that prepares the graph of `run`, else of the newest one, and, but with
+    * `graphOnly`, the statements, over the network.
     */
-  private def command(common: Common, run: Option[LocalDate]): String =
+  private def command(common: Common, run: Option[LocalDate], graphOnly: Boolean): String =
     val options = Vector("--wiki", common.wiki) ++
       run.toVector.flatMap(day => Vector("--run", Kept.stamp(day))) ++
-      common.rules.toVector.flatMap(rules => Vector("--rules", rules.toString))
+      common.rules.toVector.flatMap(rules => Vector("--rules", rules.toString)) ++
+      Option.when(graphOnly)("--graph-only")
     s"${wiring.program} prepare ${options.map(Shell.quoted).mkString(" ")}"
 
   // What the other commands work on
@@ -134,14 +143,14 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val prepared: Prepared =
       common.folder.foreach(folder => wiring.tell(s"reading the run in ${folder.toString}"))
       try
-        inFolder(common) {
+        inFolder(common, false) {
           Prepared.open(common.wiki, common.run, common.folder.map(existing), file, kept)
         }
       catch
         case error: (PrepareError.NoGraph | PrepareError.NoStatements | PrepareError.Unreadable) =>
           // Statements alone are asked for beside a folder, whose run the site may not have.
           val run = common.run.filter(_ => common.folder.isEmpty)
-          throw UsageError(s"${error.getMessage}; run: ${command(common, run)}")
+          throw UsageError(s"${error.getMessage}; run: ${command(common, run, false)}")
 
     val graph: CategoryGraph = prepared.graph
     val statements: Statements = prepared.statements

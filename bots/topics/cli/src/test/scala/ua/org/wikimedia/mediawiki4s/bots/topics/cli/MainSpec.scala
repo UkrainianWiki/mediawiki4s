@@ -218,6 +218,36 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.told.last should include("the statements are 334 days from the run")
   }
 
+  it should "make a graph alone, without a rulebook or statements" in temporary { folder =>
+    val fx = Fixture(folder, Contact)
+    val online = Online("20261101", "20261201")
+    val command = Vector("prepare", "--graph-only", "--wiki", Wiki)
+    fx.run(online.network, command*) shouldBe ExitStatus.Ok
+    fx.kept.graphs(Wiki) shouldBe Vector(Day)
+    fx.told.last should startWith("graph of ")
+    fx.run(online.network, (command ++ Vector("--run", "20261101"))*) shouldBe ExitStatus.Ok
+    fx.kept.graphs(Wiki) shouldBe Vector(Day, LocalDate.of(2026, 11, 1))
+    online.asked shouldBe empty
+    fx.kept.statements(Wiki) shouldBe empty
+    // Without the option the rulebook is needed.
+    fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Usage
+    fx.told.last should startWith("no rulebook in ")
+  }
+
+  it should "make a graph alone of a folder, and need a contact for the network" in temporary {
+    folder =>
+      val fx = Fixture(folder, Map.empty)
+      fx.offline("prepare", "--graph-only") shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector("set MEDIAWIKI4S_USER_AGENT with an operator contact")
+      fx.offline("prepare", "--graph-only", "--folder", folder.toString) shouldBe
+        ExitStatus.Usage
+      fx.told.last should endWith(s"run: topics prepare --wiki $Wiki --graph-only")
+      MadeRun.write(folder, "20261201", MadeRun.whole)
+      fx.offline("prepare", "--graph-only", "--folder", folder.toString) shouldBe ExitStatus.Ok
+      fx.kept.graphs(Wiki) shouldBe Vector(Day)
+      fx.told.last should startWith("graph of ")
+  }
+
   it should "make a graph again that was not checked, when it uses the network" in fixture { fx =>
     fx.kept.keep(graph, false)
     val online = Online("20261201")

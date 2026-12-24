@@ -17,6 +17,16 @@ private[book] object MarkLines:
       case Word.Avoid  => avoid(line)
       case other       => Left(line.error(s"unknown word $other"))
 
+  /** The mark of `text`, which is one line and of no file: its error has no line's number. */
+  def alone(wiki: WikiFile, text: String): Either[ReadError, Mark] =
+    def error(message: String): ReadError =
+      BookFiles.error(BookReader.MarksName, None, message)
+    // The file's CRs are dropped too.
+    Line.all(BookReader.MarksName, text.replace("\r", "")) match
+      case Vector()     => Left(error("the line says nothing"))
+      case Vector(line) => mark(wiki, line).left.map(found => error(found.message))
+      case _            => Left(error("more than one line"))
+
   def link(wiki: WikiFile, line: Line): Either[ReadError, Mark.Link] =
     line.cells match
       case Vector(_, way, from, to, why) =>

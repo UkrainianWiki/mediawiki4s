@@ -140,9 +140,31 @@ final case class Rulebook(
       if marks.contains(mark) then this
       else copy(marks = marks.filterNot(Rulebook.subject(_) == Rulebook.subject(mark)) :+ mark)
 
-  /** The rulebook without `entry`, equal to this one when it is not there. */
+  /** Where `entered` stands; what no file has stands in the rulebook. */
+  private[book] def placed(entered: Entered): Place =
+    places.getOrElse(entered, Place("the rulebook", None))
+
+  /** What the reader of the files would refuse in the rulebook with `entry` in it: the rule's
+    * properties that an `avoid` line names, or, for an `avoid` line, the rules and the topics'
+    * `inside` lines that use its property. Empty when it would take it.
+    */
+  def refusals(entry: Entry): Vector[ReadError] = entry match
+    case Entry.OfRule(rule) => Avoided.of(marks).errors(Vector(rule))
+    case Entry.OfMark(mark) =>
+      val avoided = Avoided.of(Vector(mark))
+      val lines =
+        for
+          topic <- topics
+          property <- topic.inside.map(_.property).distinct
+          message <- avoided.message(property.text)
+        yield BookFiles.error(placed(Entered.OfTopic(topic.topic)).file, None, message)
+      avoided.errors(rules) ++ lines
+
+  /** The rulebook without `entry`, equal to this one when it is not there: without the rule of its
+    * name, whatever that says, or without that very mark.
+    */
   def without(entry: Entry): Rulebook = entry match
-    case Entry.OfRule(rule) => copy(rules = rules.filterNot(_ == rule))
+    case Entry.OfRule(rule) => copy(rules = rules.filterNot(_.name == rule.name))
     case Entry.OfMark(mark) => copy(marks = marks.filterNot(_ == mark))
 
 object Rulebook:

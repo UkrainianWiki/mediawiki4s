@@ -10,7 +10,7 @@ import scala.util.Using
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, RuleParser}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, SmallCategory, SmallLink, SmallWiki}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ItemId, LinkId}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
@@ -348,7 +348,54 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     Entry.OfRule(read.rules.head).name shouldBe "place-stop"
   }
 
-  it should "give every error of every file, with its file and line" in {
+  "One line" should "read as the mark that marks.tsv would have" in {
+    val read = book(Full)
+    read.marks.foreach(mark => Mark.read(mark.line, read.wiki) shouldBe Right(mark))
+    Mark.read(" lock \tкатегорія:час\t a reason \r\n", read.wiki) shouldBe
+      Right(Mark.Lock("Час", "a reason"))
+  }
+
+  it should "be refused as in marks.tsv, without a line" in {
+    val wiki = book(Full).wiki
+    def error(line: String): String =
+      Mark.read(line, wiki).fold(_.text, mark => fail(s"read as ${mark.name}"))
+    val wrong = Vector(
+      "lock\tЧас",
+      "lock\tЧас\t",
+      "guess\tЧас\tx",
+      "link\tsideways\tЧас\tФізика\tx",
+      "link\tstop\tЧас\tCategory:Час\titself",
+      "share\tПтахи\tФізика\t101%\tx",
+      "nested\tПтахи\tПтахи\titself",
+      "avoid\tQ47\tx"
+    )
+    wrong.map(error) shouldBe wrong.map { line =>
+      errors(Map("wiki.tsv" -> Wiki, "marks.tsv" -> Vector(line))).head
+        .replace("marks.tsv:1: ", "marks.tsv: ")
+    }
+    error("lock\tЧас\tx\nlock\tФізика\tx") shouldBe "marks.tsv: more than one line"
+    Vector("", " \t", "# lock\tЧас\tx").map(error).distinct shouldBe
+      Vector("marks.tsv: the line says nothing")
+  }
+
+  "An entry" should "be refused for an avoided property as the files are" in {
+    val made = book(Full)
+    def rule(where: String): Entry =
+      val text = (PlaceRule.take(3) :+ where).mkString("\n")
+      Entry.OfRule(RuleParser.parse("new-stop", text).fold(e => fail(e.message), identity))
+    val poor = rule("?child schema:about/wdt:P31 ?x .")
+    val avoid = Mark.Avoid("P31", "poor data")
+    made.refusals(poor) shouldBe empty
+    made.refusals(Entry.OfMark(made.marks.head)) shouldBe empty
+    made.withEntry(Entry.OfMark(avoid)).refusals(poor).map(_.text) shouldBe
+      Vector("rules/new-stop.rq:4: P31 is avoided: poor data")
+    made.refusals(Entry.OfMark(avoid)).map(_.text) shouldBe
+      Vector("rules/place-stop.rq:4: P31 is avoided: poor data")
+    made.refusals(Entry.OfMark(Mark.Avoid("P641", "x"))).map(_.text) shouldBe
+      Vector("topics/kozatstvo.tsv: P641 is avoided: x")
+  }
+
+  "The reader" should "give every error of every file, with its file and line" in {
     val found = errors(
       Full ++ Map(
         "wiki.tsv" -> (Wiki :+ "root\tФізика" :+ "colour\tred"),

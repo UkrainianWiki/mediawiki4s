@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import java.time.LocalDate
 
+import scala.collection.mutable.ArrayBuffer
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -290,6 +292,19 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
       Settling(small.link("A", "U"), 3),
       Settling(small.link("A", "W"), 1)
     )
+  }
+
+  it should "work the links out when they are asked for, once" in {
+    val asked = ArrayBuffer.empty[Unit]
+    val summary = TopicSummary(1, 0, 0, 0, 1, 1, 0, 0, 0) {
+      asked += ()
+      Vector(Settling(LinkId(1), 2))
+    }
+    summary.certain shouldBe 1
+    asked shouldBe empty
+    summary.settle shouldBe Vector(Settling(LinkId(1), 2))
+    summary.settle should have size 1
+    asked should have size 1
   }
 
   it should "name at most ten links" in {

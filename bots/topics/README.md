@@ -48,6 +48,7 @@ Only `prepare` uses the network. Wikimedia asks for a contact in the User-Agent;
 | `--topic CATEGORY` | `list`, `explain` | any category of the wiki, with or without `Категорія:`, with spaces or underscores |
 | `--out FILE` | `list` | where the certain articles go; `FILE.about.txt` is written beside it |
 | `--undecided FILE` | `list` | write the undecided and contradictory articles too, to a file of their own |
+| `--graph-only` | `prepare` | make the graph alone: no statements, and no rulebook is needed |
 | `--article TITLE` | `explain` | the article |
 | `--most N` | `explain` | at most so many ways (10) |
 
@@ -88,6 +89,13 @@ cuts a long answer, so each set is counted first and asked again, three times in
 come whole. A graph or a statements' file of today that is kept already is not made again. The file
 says which wiki it is for and what was fetched: when the rulebook has come to need more on the same
 day, `prepare` says so and fetches all of it again. Another wiki's file is refused by every command.
+
+With `--graph-only` it stops after the graph. A wiki whose tree is only compared with needs no more,
+and it needs no rulebook of its own:
+
+```bash
+java -Xmx4g -jar "$JAR" prepare --graph-only --wiki pl.wikipedia
+```
 
 ### status
 
@@ -351,8 +359,9 @@ files. The newest run of a folder is the newest with all four tables; an older r
 - `IN` is refused, and one filter takes at most about 100 alternatives joined by `||`.
 - A rule that takes over 30 seconds is stopped, and the command with it. A pattern of `REGEX` or
   `REPLACE` is refused with a count over 1,000 (`{1001}`) or with counts inside each other that come to
-  more than 100,000, and so is one with more than 20 parts that may match nothing, such as `()?`. A
-  rule whose `REPLACE` or `CONCAT` makes a text of more than 10,000 characters fails.
+  more than 100,000, and so is one with more than 20 parts that may match nothing, such as `()?`, or
+  with the flag `x`. A rule whose `REPLACE` or `CONCAT` makes a text of more than 10,000 characters
+  fails.
 - A title's first letter is raised as MediaWiki does it, but for Georgian, whose Mkhedruli letters
   Java raises and MediaWiki does not, and for Turkish and Azerbaijani wikis, where MediaWiki raises `i`
   to `İ` and the tool to `I`.

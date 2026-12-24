@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, Rule}
+import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 /** A whole percentage from 0 to 100, the ceiling of what two subjects may share. An opaque type
   * over `Int`.
@@ -87,6 +88,14 @@ enum Mark(val reason: String):
     (cells :+ reason.replaceAll("[\t\r\n]", " ")).mkString("\t")
 
 object Mark:
+
+  /** The mark that `line`, a line of `marks.tsv` without its break, writes in the rulebook of
+    * `wiki`, or the error that the reader of the file has for it, without a line's number. What
+    * other lines say is not looked at: [[Rulebook.withEntry]] puts the mark in the place of one
+    * that speaks of the same, and [[Rulebook.refusals]] tells what an `avoid` line refuses.
+    */
+  def read(line: String, wiki: WikiFile): Either[ReadError, Mark] =
+    MarkLines.alone(wiki, line)
 
   /** The word a file writes for a direction. */
   private def word(direction: Direction): String =

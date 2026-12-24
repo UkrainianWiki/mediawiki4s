@@ -31,7 +31,7 @@ private[book] object TopicLines:
     * @param locks
     *   the categories of the locks
     * @param avoided
-    *   why each avoided property is, by the property
+    *   the properties that no `inside` line may use
     */
   def apply(
       wiki: WikiFile,
@@ -39,7 +39,7 @@ private[book] object TopicLines:
       lines: Vector[Line],
       rules: Set[String],
       locks: Set[String],
-      avoided: Map[String, String]
+      avoided: Avoided
   ): TopicRead =
     val first = lines.headOption.filter(_.word == TopicWord)
     val topic: Either[ReadError, (Line, String)] = first match
@@ -86,7 +86,7 @@ private[book] object TopicLines:
       line: Line,
       rules: Set[String],
       locks: Set[String],
-      avoided: Map[String, String]
+      avoided: Avoided
   ): Either[ReadError, Own] =
     line.word match
       case "except"  => except(wiki, line, rules, locks).map(Own.Excepting(_))
@@ -94,8 +94,8 @@ private[book] object TopicLines:
       case "inside"  =>
         statement(line).flatMap { found =>
           avoided
-            .get(found.property.text)
-            .map(why => line.error(s"${found.property.text} is avoided: $why"))
+            .message(found.property.text)
+            .map(line.error)
             .toLeft(Own.Inside(found))
         }
       case "outside" => statement(line).map(Own.Outside(_))

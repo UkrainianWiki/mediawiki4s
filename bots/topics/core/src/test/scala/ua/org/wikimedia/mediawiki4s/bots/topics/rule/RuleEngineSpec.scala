@@ -304,6 +304,18 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
     run("?topic mediawiki:isInCategory ?parent .", physics) shouldBe Set("Optics" -> "Physics")
   }
 
+  it should "be judged by what a rule says of it alone" in {
+    val engine = RuleEngine(wiki.facts)
+    def holds(clauses: String, topic: Option[CategoryNode]): Boolean =
+      val whole = rule(clauses)
+      engine.holds(whole.copy(where = Parts(whole).topic), topic)
+    val physics = Some(wiki.node("Physics"))
+    holds("?topic schema:about/wdt:P301 ?t .", physics) shouldBe true
+    holds("?topic schema:about/wdt:P301 ?t . ?t wdt:P31 ?k .", physics) shouldBe false
+    holds("?topic schema:about ?t .", None) shouldBe false
+    holds("FILTER NOT EXISTS { ?topic schema:about ?t }", None) shouldBe true
+  }
+
   /** One parent with more links than one thread is given. */
   private def broad(size: Int): SmallWiki =
     val children = Vector.tabulate(size)(at => SmallCategory(s"Child_${at.toString}", None, 0))

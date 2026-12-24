@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
 private[book] object BookReader:
 
   private val WikiName = "wiki.tsv"
-  private val MarksName = "marks.tsv"
+  val MarksName: String = "marks.tsv"
   private val SubjectsName = "subjects.tsv"
   private val ForeignName = "foreign.tsv"
   val RulesFolder: String = "rules"
@@ -43,7 +43,7 @@ private[book] object BookReader:
     val rules = ruleFiles(folder)
     val marks = table(folder, MarksName)(MarkLines.mark(settings, _))
     val marked = marks.value.map((_, mark) => mark)
-    val avoided = marked.collect { case Mark.Avoid(property, why) => property -> why }.toMap
+    val avoided = Avoided.of(marked)
     // The names that other lines speak of are those of the cells, also of a line that is wrong
     // otherwise: one mistake, one error.
     val locks = named(settings, marks.lines.filter(_.word == Word.Lock))
@@ -54,7 +54,7 @@ private[book] object BookReader:
       table(folder, ForeignName)(pair(settings, named(settings, subjects.lines), _))
 
     val errors = wiki.errors ++ rules.part.errors ++ marks.errors ++
-      MarkLines.clashes(marks.value) ++ avoidedRules(rules.part.value, avoided) ++ topics.errors ++
+      MarkLines.clashes(marks.value) ++ avoided.errors(rules.part.value) ++ topics.errors ++
       twoFiles(topics.value) ++ subjects.errors ++ secondSubjects(subjects.value) ++ foreign.errors
     NonEmptyList.fromList(errors.sortBy(e => (e.file, e.line.getOrElse(0L))).toList) match
       case Some(all) => Left(all)
@@ -166,6 +166,9 @@ private[book] object BookReader:
   /** The rules, and the names of the rules' files, those that were not read too. */
   private final case class Rules(part: Part[Vector[Rule]], names: Set[String])
 
+  /** The file of the rule `name`, as a path inside the folder. */
+  def ruleFile(name: String): String = s"$RulesFolder/$name$RuleEnding"
+
   private def ruleName(path: String): String =
     path.substring(path.lastIndexOf('/') + 1).stripSuffix(RuleEnding)
 
@@ -187,25 +190,12 @@ private[book] object BookReader:
     )
     Rules(part, found.map(_.fold(_.file, _.path)).map(ruleName).toSet)
 
-  private def avoidedRules(
-      rules: Vector[Rule],
-      avoided: Map[String, String]
-  ): Vector[ReadError] =
-    for
-      rule <- rules
-      property <- rule.properties.toVector.sorted
-      why <- avoided.get(property)
-    yield
-      val path = s"$RulesFolder/${rule.name}$RuleEnding"
-      val line = rule.line(property).map(_.toLong)
-      BookFiles.error(path, line, s"$property is avoided: $why")
-
   private def topicFiles(
       folder: Path,
       wiki: WikiFile,
       rules: Set[String],
       locks: Set[String],
-      avoided: Map[String, String]
+      avoided: Avoided
   ): Part[Vector[TopicRead]] =
     val found = BookFiles.all(folder, TopicsFolder, TableEnding)
     val files = found.collect { case Right(file) => file }

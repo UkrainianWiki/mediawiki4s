@@ -293,6 +293,18 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       own.checked shouldBe false
     }
 
+  it should "be a graph alone for a wiki without statements" in temporary { folder =>
+    val fx = Fixture(folder)
+    MadeRun.write(folder, "20261201", MadeRun.whole)
+    the[PrepareError.NoGraph] thrownBy Prepared.graph(Wiki, None, fx.kept) should have message
+      "no graph of xx.wikipedia is kept"
+    fx.preparation.graph(Wiki, None, Runs.in(folder)): Unit
+    Prepared.graph(Wiki, None, fx.kept).date shouldBe Day
+    Prepared.graph(Wiki, Some(Day), fx.kept).wiki shouldBe Wiki
+    val other = Some(LocalDate.of(2026, 11, 1))
+    a[PrepareError.NoGraph] should be thrownBy Prepared.graph(Wiki, other, fx.kept)
+  }
+
   it should "tell what is not kept" in temporary { folder =>
     val fx = Fixture(folder)
     def open(run: Option[LocalDate]) = Prepared.open(Wiki, run, None, None, fx.kept)

@@ -138,7 +138,7 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
     )
 
   private def note(key: Entered, message: String): Note =
-    val place = book.places.getOrElse(key, Place("the rulebook", None))
+    val place = book.placed(key)
     Note(place.file, place.line, message)
 
   private def node(category: String, key: Entered): Either[Note, CategoryNode] =

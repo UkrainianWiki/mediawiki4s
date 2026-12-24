@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.{Callable, Executors}
 
 import scala.annotation.tailrec
@@ -57,15 +58,13 @@ final class RuleEngine private[topics] (facts: Facts, limit: FiniteDuration):
     * another reason; no thread of the run is left behind.
     */
   def run(rule: Rule, topic: Option[CategoryNode]): LinkSet =
-    val watch = Watch(rule.name, limit)
-    watch.check()
-    val places = (Planner.Given ++ Clause.variables(rule.where)).zipWithIndex.toMap
-    val selects = Planner(facts, paths, rule.where, places, Search(watch, places.size)).whole
+    val watch = started(rule)
+    val places = placesOf(rule)
+    val selects = planned(rule, places, watch)
     val words = new Array[Long](LinkSet.words(graph.links))
 
     def search(range: Range): Unit =
-      val search = Search(watch, places.size)
-      search.values(places(RuleVocabulary.Topic)) = topic.fold(Search.NoCategory)(_.value)
+      val search = searching(places, watch, topic)
       val parent = places(RuleVocabulary.Parent)
       val child = places(RuleVocabulary.Child)
 
@@ -86,6 +85,41 @@ final class RuleEngine private[topics] (facts: Facts, limit: FiniteDuration):
 
     inThreads(rule.name, RuleEngine.ranges(words.length), watch)(search)
     LinkSet.ofWords(graph.links, words)
+
+  /** Whether the clauses of `rule`, which say nothing of a link ([[Parts.topic]]), have a solution
+    * for `topic`. It fails as [[run]] does.
+    */
+  def holds(rule: Rule, topic: Option[CategoryNode]): Boolean =
+    val watch = started(rule)
+    val places = placesOf(rule)
+    val condition = planned(rule, places, watch)
+    val held = AtomicBoolean()
+    inThreads(rule.name, RuleEngine.Alone, watch) { _ =>
+      held.set(condition.holds(searching(places, watch, topic)))
+    }
+    held.get
+
+  private def started(rule: Rule): Watch =
+    val watch = Watch(rule.name, limit)
+    watch.check()
+    watch
+
+  /** The place of each variable in [[Search.values]]. */
+  private def placesOf(rule: Rule): Map[String, Int] =
+    (Planner.Given ++ Clause.variables(rule.where)).zipWithIndex.toMap
+
+  private def planned(rule: Rule, places: Map[String, Int], watch: Watch): Condition =
+    Planner(facts, paths, rule.where, places, Search(watch, places.size)).whole
+
+  /** A search of one thread, which knows the topic and no link yet. */
+  private def searching(
+      places: Map[String, Int],
+      watch: Watch,
+      topic: Option[CategoryNode]
+  ): Search =
+    val search = Search(watch, places.size)
+    search.values(places(RuleVocabulary.Topic)) = topic.fold(Search.NoCategory)(_.value)
+    search
 
   /** Runs `search` on every range at once; the first failure ends all of them and is thrown when no
     * thread is left.
@@ -122,6 +156,9 @@ object RuleEngine:
 
   /** For the search, which goes a few calls down for each clause, and for `java.util.regex`. */
   private val StackSize = 16L * 1024 * 1024
+
+  /** One range, for one thread. */
+  private val Alone = Vector(Range(0, 1))
 
   /** The fewest words of links worth a thread. */
   private val FewestWords = 64

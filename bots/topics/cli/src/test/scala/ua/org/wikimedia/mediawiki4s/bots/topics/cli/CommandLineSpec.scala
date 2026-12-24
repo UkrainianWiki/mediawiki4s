@@ -30,8 +30,9 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
   "The command line" should "read each command with its options" in {
     val statements = Vector("--statements", "s.tsv.gz")
     val file = Some(Path.of("s.tsv.gz"))
-    read("prepare" +: Wiki*) shouldBe Right(Invocation.Prepare(bare))
-    read("prepare" +: (Wiki ++ whole)*) shouldBe Right(Invocation.Prepare(full))
+    read("prepare" +: Wiki*) shouldBe Right(Invocation.Prepare(bare, false))
+    read("prepare" +: (Wiki ++ whole)*) shouldBe Right(Invocation.Prepare(full, false))
+    read("prepare" +: "--graph-only" +: Wiki*) shouldBe Right(Invocation.Prepare(bare, true))
     read("status" +: Wiki*) shouldBe Right(Invocation.Status(bare, None))
     read("status" +: (Wiki ++ whole ++ statements)*) shouldBe Right(Invocation.Status(full, file))
     val list = "list" +: (Wiki ++ Vector("--topic", "Фізика", "--out", "f.tsv"))
@@ -55,6 +56,7 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     refusal("status" +: (Wiki ++ Vector("--topic", "Фізика"))*) should include("--topic")
     // prepare makes the statements' file itself.
     refusal("prepare" +: (Wiki ++ Vector("--statements", "s"))*) should include("--statements")
+    refusal("status" +: "--graph-only" +: Wiki*) should include("--graph-only")
     refusal("list" +: (Wiki ++ Vector("--topic", "Фізика"))*) should include("--out")
     val explain = Wiki ++ Vector("--topic", "Фізика", "--article", "Атом", "--most", "0")
     refusal("explain" +: explain*) should include("--most is at least 1")
