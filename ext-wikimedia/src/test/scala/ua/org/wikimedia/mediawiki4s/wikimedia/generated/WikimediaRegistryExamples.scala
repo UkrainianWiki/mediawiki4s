@@ -9,6 +9,7 @@ import scala.annotation.nowarn
 import ua.org.wikimedia.mediawiki4s.id.{AbuseFilterId, AbuseLogId, GlobalUserId, RecentChangeId}
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** One example per module of the set wikimedia, in path order: its class built with every setter
   * called once, the wire values of its enums and its request.
@@ -52,10 +53,10 @@ object WikimediaRegistryExamples:
     ),
     ParamsExample(
       "abusefilterunblockautopromote",
-      () => (AbuseFilterUnblockAutopromoteParams("x").token("x")).toParams,
+      () => (AbuseFilterUnblockAutopromoteParams(UserName("x")).token("x")).toParams,
       () => Vector.empty,
       () => Vector.empty,
-      () => Some((AbuseFilterUnblockAutopromoteParams("x").token("x")).toRequest)
+      () => Some((AbuseFilterUnblockAutopromoteParams(UserName("x")).token("x")).toRequest)
     ),
     ParamsExample(
       "abuselogprivatedetails",
@@ -90,7 +91,7 @@ object WikimediaRegistryExamples:
       "globaluserrights",
       () =>
         (GlobalUserRightsParams()
-          .user("x")
+          .user(UserName("x"))
           .userid(GlobalUserId(7))
           .add("x")
           .expiry("x")
@@ -104,7 +105,7 @@ object WikimediaRegistryExamples:
       () =>
         Some(
           (GlobalUserRightsParams()
-            .user("x")
+            .user(UserName("x"))
             .userid(GlobalUserId(7))
             .add("x")
             .expiry("x")
@@ -256,9 +257,9 @@ object WikimediaRegistryExamples:
         (GlobalRenameQueueParams(GlobalRenameQueueParams.Queue.Closed)
           .status(GlobalRenameQueueParams.Status.All)
           .`type`(GlobalRenameQueueParams.Type.All)
-          .user("x")
-          .newname("x")
-          .performer("x")
+          .user(UserName("x"))
+          .newname(UserName("x"))
+          .performer(UserName("x"))
           .limit(7)
           .continue("x"))
           .toParams,
@@ -273,7 +274,7 @@ object WikimediaRegistryExamples:
     ),
     ParamsExample(
       "query+globalrenamestatus",
-      () => (GlobalRenameStatusParams().user("x")).toParams,
+      () => (GlobalRenameStatusParams().user(UserName("x"))).toParams,
       () => Vector.empty,
       () => Vector.empty,
       () => None
@@ -297,7 +298,7 @@ object WikimediaRegistryExamples:
       "query+globaluserinfo",
       () =>
         (GlobalUserInfoParams()
-          .user("x")
+          .user(UserName("x"))
           .id(GlobalUserId(7))
           .prop(GlobalUserInfoParams.Prop.Editcount))
           .toParams,

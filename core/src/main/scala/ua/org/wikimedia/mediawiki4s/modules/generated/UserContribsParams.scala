@@ -16,6 +16,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   WireValue
 }
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Get all edits by a user.
   *
@@ -75,7 +76,8 @@ final class UserContribsParams private (private val underlying: Vector[(String, 
     * `ip`, `temp`, `interwiki`.
     */
   @varargs
-  def user(values: String*): UserContribsParams = withParam("ucuser", ParamValue.Multi(values))
+  def user(values: (UserName | UserTarget.Actor)*): UserContribsParams =
+    withParam("ucuser", ParamValue.Multi(values.map(UserTarget.wire)))
 
   /** The user IDs to retrieve contributions for. Cannot be used with `ucuser`, `ucuserprefix`, or
     * `uciprange`.

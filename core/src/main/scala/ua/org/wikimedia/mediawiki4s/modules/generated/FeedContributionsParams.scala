@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   WireValue
 }
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Returns a user's contributions feed.
   *
@@ -142,10 +143,10 @@ object FeedContributionsParams:
     * @param user
     *   What users to get the contributions for.
     */
-  def apply(user: String): FeedContributionsParams =
+  def apply(user: UserName | UserTarget): FeedContributionsParams =
     new FeedContributionsParams(
       Vector(
-        "user" -> ParamValue.Single(user)
+        "user" -> ParamValue.Single(UserTarget.wire(user))
       )
     )
 

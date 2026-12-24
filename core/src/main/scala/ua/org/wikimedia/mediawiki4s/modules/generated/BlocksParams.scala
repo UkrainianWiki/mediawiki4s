@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** List all blocked users and IP addresses.
   *
@@ -66,7 +67,10 @@ final class BlocksParams private (private val underlying: Vector[(String, ParamV
     * `ip`, `temp`, `cidr`.
     */
   @varargs
-  def users(values: String*): BlocksParams = withParam("bkusers", ParamValue.Multi(values))
+  def users(
+      values: (UserName | UserTarget.Name | UserTarget.Ip | UserTarget.Temp | UserTarget.Range)*
+  ): BlocksParams =
+    withParam("bkusers", ParamValue.Multi(values.map(UserTarget.wire)))
 
   /** Get all blocks applying to this IP address or CIDR range, including range blocks. Cannot be
     * used together with `bkusers`. CIDR ranges broader than IPv4/16 or IPv6/19 are not accepted.

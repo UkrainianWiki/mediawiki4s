@@ -4,6 +4,7 @@ package ua.org.wikimedia.mediawiki4s.wikimedia.generated
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Parameters of `abusefilterunblockautopromote`. */
 final class AbuseFilterUnblockAutopromoteParams private (
@@ -37,10 +38,10 @@ final class AbuseFilterUnblockAutopromoteParams private (
 object AbuseFilterUnblockAutopromoteParams:
 
   /** The required parameters; the others are set by the methods of the class. */
-  def apply(user: String): AbuseFilterUnblockAutopromoteParams =
+  def apply(user: UserName | UserTarget.Name): AbuseFilterUnblockAutopromoteParams =
     new AbuseFilterUnblockAutopromoteParams(
       Vector(
-        "user" -> ParamValue.Single(user)
+        "user" -> ParamValue.Single(UserTarget.wire(user))
       )
     )
 

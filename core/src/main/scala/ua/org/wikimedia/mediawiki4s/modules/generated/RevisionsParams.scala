@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Get revision information.
   *
@@ -221,7 +222,8 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
     *
     * May only be used with a single page (mode #2).
     */
-  def user(value: String): RevisionsParams = withParam("rvuser", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Actor | UserTarget.Id): RevisionsParams =
+    withParam("rvuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Exclude revisions made by user.
     *
@@ -229,8 +231,8 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
     *
     * May only be used with a single page (mode #2).
     */
-  def excludeuser(value: String): RevisionsParams =
-    withParam("rvexcludeuser", ParamValue.Single(value))
+  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): RevisionsParams =
+    withParam("rvexcludeuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Only list revisions tagged with this tag.
     *

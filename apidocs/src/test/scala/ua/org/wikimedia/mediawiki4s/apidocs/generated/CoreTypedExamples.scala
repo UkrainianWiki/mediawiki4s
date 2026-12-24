@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** MediaWiki's examples of the set core that a typed binding writes, in path order: each as its
   * module's path, its index among the module's examples, its query and the typed snippet as a
@@ -22,7 +23,11 @@ object CoreTypedExamples:
       0,
       "action=block&user=192.0.2.5&expiry=3%20days&reason=First%20strike&token=123ABC",
       wiki =>
-        wiki.call(Block(BlockParams().user("192.0.2.5").expiry("3 days").reason("First strike")))
+        wiki.call(
+          Block(
+            BlockParams().user(UserTarget.Ip("192.0.2.5")).expiry("3 days").reason("First strike")
+          )
+        )
     ),
     (
       "compare",
@@ -461,7 +466,9 @@ object CoreTypedExamples:
       0,
       "action=query&list=usercontribs&ucuser=Example",
       wiki =>
-        wiki.pager(UserContribs(UserContribs.default, UserContribsParams().user("Example"))).all
+        wiki
+          .pager(UserContribs(UserContribs.default, UserContribsParams().user(UserName("Example"))))
+          .all
     ),
     (
       "query+usercontribs",

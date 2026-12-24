@@ -7,6 +7,7 @@ import scala.annotation.varargs
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.id.GlobalUserId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Parameters of `globaluserrights`. */
 final class GlobalUserRightsParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -15,7 +16,8 @@ final class GlobalUserRightsParams private (private val underlying: Vector[(Stri
     new GlobalUserRightsParams(ParamsSupport.put(underlying, name, value))
 
   /** `user`: user; subtypes `name`, `id`. */
-  def user(value: String): GlobalUserRightsParams = withParam("user", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Name | UserTarget.Id): GlobalUserRightsParams =
+    withParam("user", ParamValue.Single(UserTarget.wire(value)))
 
   /** `userid`: integer; a `GlobalUserId`. */
   @deprecated("Deprecated in the MediaWiki API.", "")

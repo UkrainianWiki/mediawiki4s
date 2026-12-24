@@ -16,6 +16,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   WireValue
 }
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Get events from logs.
   *
@@ -90,7 +91,8 @@ final class LogEventsParams private (private val underlying: Vector[(String, Par
     *
     * `leuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def user(value: String): LogEventsParams = withParam("leuser", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Actor | UserTarget.Id): LogEventsParams =
+    withParam("leuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Filter entries to those related to a page.
     *
