@@ -170,6 +170,10 @@ object Prepared:
   /** The most days between a run and the statements that need no warning. */
   val Near: Long = 45
 
+  /** What is told of a graph of the run of `run` that has no mark of its files being checked. */
+  def unchecked(run: LocalDate): String =
+    s"the run ${Kept.stamp(run)}: its files are not known to have been checked"
+
   def apart(run: LocalDate, statements: LocalDate): Option[Long] =
     Some(math.abs(DAYS.between(run, statements))).filter(_ > Near)
 

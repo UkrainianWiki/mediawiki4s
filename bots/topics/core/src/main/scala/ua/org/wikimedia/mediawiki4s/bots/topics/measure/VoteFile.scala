@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import java.io.*
 import java.nio.file.{Files, Path}
+import java.time.Instant
 import java.util.Arrays
 
 import scala.util.Using
@@ -14,6 +15,11 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
   * asked for, or that is cut or longer than its header says, is not the vote.
   */
 private[measure] object VoteFile:
+
+  /** A reference's graph as a vote was made of it: its run, and the size and last change of its
+    * file, which tell a graph of the same day that was made again.
+    */
+  final case class ReferenceFile(reference: ReferenceRun, size: Long, modified: Instant)
 
   /** What a vote is made of.
     *
@@ -29,7 +35,7 @@ private[measure] object VoteFile:
     *   a number made of their page ids and items, in their order
     */
   final case class Header(
-      references: Vector[ReferenceRun],
+      references: Vector[ReferenceFile],
       items: Vector[Option[ItemId]],
       cut: Double,
       articles: Int,
@@ -37,7 +43,7 @@ private[measure] object VoteFile:
   )
 
   /** Raised when the layout changes, or how the vote is counted. */
-  private val Format = "mediawiki4s topics vote 1"
+  private val Format = "mediawiki4s topics vote 2"
 
   /** `mw4sVote` in ASCII. */
   private val EndMark = 0x6d773473566f7465L
@@ -91,9 +97,12 @@ private[measure] object VoteFile:
     out.writeInt(header.articles)
     out.writeLong(header.fingerprint)
     out.writeInt(header.references.size)
-    header.references.foreach { reference =>
-      out.writeUTF(reference.wiki)
-      out.writeLong(reference.run.toEpochDay)
+    header.references.foreach { file =>
+      out.writeUTF(file.reference.wiki)
+      out.writeLong(file.reference.run.toEpochDay)
+      out.writeLong(file.size)
+      out.writeLong(file.modified.getEpochSecond)
+      out.writeInt(file.modified.getNano)
     }
     out.writeInt(header.items.size)
     header.items.foreach(item => out.writeLong(item.fold(NoItem)(_.value)))

@@ -20,14 +20,21 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     val kept: Kept = Kept(folder)
 
     def keep(name: String, day: LocalDate): Unit =
-      kept.keep(reference(name, day, Vector(101), Vector(102)).graph, false): Unit
+      keep(reference(name, day, Vector(101), Vector(102)), true)
+
+    def keep(made: FiledGraph, checked: Boolean): Unit =
+      kept.keep(made.graph, checked): Unit
 
     def vote(): (Option[Vote], Vector[String]) =
       val (vote, notes) = References.vote(wiki.graph, topics, Wikis, kept)
       (vote, notes.map(_.text))
 
+    /** Makes the graph unreadable, its file's size and time as they were. */
     def spoil(name: String, day: LocalDate): Unit =
-      Files.write(kept.graphFile(name, day), Array[Byte](1)): Unit
+      val file = kept.graphFile(name, day)
+      val modified = Files.getLastModifiedTime(file)
+      Files.write(file, new Array[Byte](Files.size(file).toInt))
+      Files.setLastModifiedTime(file, modified): Unit
 
   private def fixture(test: Fixture => Unit): Unit = temporary(folder => test(Fixture(folder)))
 
@@ -78,6 +85,16 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     Files.exists(fx.kept.folder.resolve(voteFile)) shouldBe false
   }
 
+  it should "be noted when nothing says that their files were checked" in fixture { fx =>
+    fx.keep("de.example", Day)
+    fx.keep("ru.example", Day)
+    fx.keep(reference("pl.example", Day, Vector(101), Vector(102)), false)
+    val (_, notes) = fx.vote()
+    notes shouldBe Vector(
+      "reference pl.example: the run 20261201: its files are not known to have been checked"
+    )
+  }
+
   "A kept vote" should "be used again without the references' graphs" in fixture { fx =>
     Wikis.foreach(fx.keep(_, Day))
     val (first, _) = fx.vote()
@@ -97,6 +114,18 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     Files.delete(fx.kept.graphFile("pl.example", Day))
     fx.keep("pl.example", Day.minusDays(1))
     a[PrepareError.NoGraph] should be thrownBy fx.vote()
+  }
+
+  it should "be made again when a reference's graph of the same day is made again" in fixture {
+    fx =>
+      Wikis.foreach(fx.keep(_, Day))
+      def verdict(): Option[Boolean] =
+        val (vote, _) = fx.vote()
+        vote.map(_.belongs(0, ArticleNode(0)))
+      verdict() shouldBe Some(true)
+      for name <- Vector("de.example", "ru.example") do
+        fx.keep(reference(name, Day, Vector.empty, Vector(101, 102, 103)), true)
+      verdict() shouldBe Some(false)
   }
 
   it should "be made again when the main wiki's articles are others" in fixture { fx =>

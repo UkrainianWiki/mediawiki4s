@@ -38,6 +38,28 @@ class VoteSpec extends AnyFlatSpec with Matchers:
     chances(made.node("B").value) shouldBe (1.0 / 3 +- Precision)
   }
 
+  it should "keep the topic's own chance when the topic is in a loop" in {
+    // Topic is in A and A in Topic; A is in Root too.
+    val made = MadeGraph(
+      Vector("Topic", "A", "Root"),
+      Vector("Topic" -> "A", "A" -> "Topic", "Root" -> "A"),
+      Vector.empty
+    )
+    val chances = Climb.chances(made.graph, made.node("Topic"))
+    made.nodes("Topic", "A", "Root").map(n => chances(n.value)) shouldBe Vector(1.0, 0.5, 0.0)
+  }
+
+  it should "count a category that is its own parent among its parents" in {
+    // A is in Topic, in Root and in itself: a = (1 + 0 + a) / 3.
+    val made = MadeGraph(
+      Vector("Topic", "A", "Root"),
+      Vector("Topic" -> "A", "A" -> "A", "Root" -> "A"),
+      Vector.empty
+    )
+    val chances = Climb.chances(made.graph, made.node("Topic"))
+    chances(made.node("A").value) shouldBe (0.5 +- Precision)
+  }
+
   private val wiki = main(101, 102, 103, 104, 101)
   private val de = reference("de.example", Day, Vector(101, 102, 103, 104), Vector.empty)
   private val ru = reference("ru.example", Day, Vector(101, 104), Vector(102))
