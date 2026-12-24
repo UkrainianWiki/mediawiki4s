@@ -30,3 +30,10 @@ private[topics] object RuleVocabulary:
         case (prefix, start) if iri.startsWith(start) => s"$prefix:${iri.stripPrefix(start)}"
       }
       .getOrElse(s"<$iri>")
+
+  /** The prefixed name `word` as a whole IRI in angle brackets. */
+  def whole(word: String): Option[String] =
+    Prefixes.collectFirst {
+      case (prefix, start) if word.startsWith(s"$prefix:") =>
+        s"<$start${word.stripPrefix(s"$prefix:")}>"
+    }

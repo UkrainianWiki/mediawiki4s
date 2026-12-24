@@ -342,6 +342,41 @@ class RuleParserSpec extends AnyFlatSpec with Matchers:
     at(replacing("a{1001}"), Some(Third + 1), "REPLACE")
   }
 
+  it should "be refused for a pattern with many parts that may match nothing" in {
+    // They are tried in every combination, which reads no character.
+    Vector(
+      "()?" * 22,
+      "(|)" * 24,
+      "(?:$|^|)" * 22,
+      "\\\\b?" * 22,
+      "\\\\b{g}?" * 22,
+      "(?:a?)?" * 22,
+      "(?<n>)" + "\\\\1?" * 22,
+      "(?:(?i)|)" * 21,
+      "(?:(?=a)|)" * 19,
+      "(||||||||||)" * 8,
+      "(?:(?:){100}){1000}"
+    ).foreach { pattern =>
+      withClue(pattern) {
+        at(Labelled + s"""FILTER(REGEX(?c, "${pattern}a"))""", Some(Third + 1), "REGEX")
+      }
+    }
+    at(replacing("()?" * 22 + "a"), Some(Third + 1), "REPLACE")
+    at(replacing("(){200000000}" * 12 + "a"), Some(Third + 1), "REPLACE")
+  }
+
+  it should "take one with a few of them, and any number that read a character" in {
+    Vector(
+      "(?:a?)?(|b)()?c",
+      "(a|b)?" * 22,
+      "(?:[0-9]?){4}",
+      "a?" * 40,
+      "\\\\ba\\\\b|" * 15 + "b"
+    ).foreach { pattern =>
+      withClue(pattern)(parsed(Labelled + s"""FILTER(REGEX(?c, "$pattern"))"""))
+    }
+  }
+
   it should "take a pattern that repeats less, and what only looks like a count" in {
     Vector(
       "a{1000}b{1000}",
@@ -503,6 +538,29 @@ class RuleParserSpec extends AnyFlatSpec with Matchers:
     Vector("(?=a)", "\\\\ba", "(?i)a", "(a)\\\\1").foreach { pattern =>
       parsed(Labelled + s"""FILTER(REGEX(?c, "$pattern"))""")
     }
+  }
+
+  it should "read a `]` that stands first in a class as one of its characters" in {
+    Vector("[](?=]", "[^](?=]", "[a[](?=]]", "[\\\\Q\\\\E](?=]").foreach { pattern =>
+      withClue(pattern)(parsed(replacing(pattern)))
+    }
+    Vector("[]](?=a)", "[^]](?=a)", "[a](?=]a)").foreach { pattern =>
+      at(replacing(pattern), Some(Third + 1), "REPLACE")
+    }
+  }
+
+  it should "be refused at its line also for a whole IRI and a text with escapes" in {
+    val rdfs = "http://www.w3.org/2000/01/rdf-schema#"
+    at(s"?child <${rdfs}comment> ?c .", Some(Third), "rdfs:comment")
+    at(s"?child <${rdfs}label> wd:Q5 .", Some(Third), "item")
+    at("?child schema:about <http://www.wikidata.org/entity/L5> .", Some(Third), "wd:L5")
+    at(
+      "?child schema:about ?i .\n?i <http://www.wikidata.org/prop/direct/P47> wd:Q5 .",
+      Some(Third + 1),
+      "wdt:P47"
+    )
+    at("?child mediawiki:pages \"a\\tb\\\"c\\\\\" .", Some(Third), "text")
+    at(s"?child <${rdfs}comment> ?a .\n?child rdfs:comment ?b .", Some(Third), "rdfs:comment")
   }
 
   it should "be refused for a typed literal" in {

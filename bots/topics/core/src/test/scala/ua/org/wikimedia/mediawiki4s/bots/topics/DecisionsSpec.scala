@@ -2,7 +2,9 @@ package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
 
+import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.duration.*
+import scala.concurrent.{Await, Future}
 import scala.jdk.CollectionConverters.*
 
 import org.scalatest.concurrent.Eventually
@@ -282,6 +284,19 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     told.await(10, TimeUnit.SECONDS) shouldBe true
     asking.join()
     found.asScala.toVector shouldBe Vector(false, false)
+  }
+
+  it should "be told at once when two filters ask for other variables" in {
+    def asking(name: String, direction: String, second: String): Rule =
+      val alike = Vector.tabulate(14)(at => s"?child mediawiki:isInCategory ?x${at.toString} .")
+      val filters = Vector("FILTER(?x0 = ?parent)", s"FILTER($second = ?child)")
+      rule(name, direction, ((Link +: alike) ++ filters)*)
+    val general = asking("general", "follow", "?x0")
+    val specific = asking("specific", "stop", "?x1")
+    val asked = Future {
+      Specificity.stricter(specific, general) || Specificity.stricter(general, specific)
+    }
+    Await.result(asked, 10.seconds) shouldBe false
   }
 
   private val narrowStop = rule("old-split-stop", "stop", Link, ParentName, ChildName, Split, Old)

@@ -95,8 +95,10 @@ private[book] object BookReader:
         case _                                  =>
           Left(line.wrongCells(s"${line.word}, its value"))
     val wikiId = one("wiki").map(single)
+    // Whether a title's first letter is raised depends on the wiki.
+    val named = wikiId.flatMap(_.toOption).getOrElse("")
     val prefix = one("prefix").map(single)
-    val prefixed = WikiFile("", prefix.flatMap(_.toOption).getOrElse(""), "", Vector.empty)
+    val prefixed = WikiFile(named, prefix.flatMap(_.toOption).getOrElse(""), "", Vector.empty)
     val root = one("root").map(line => single(line).flatMap(line.category(prefixed, _)))
     val references = one("references").map { line =>
       val wikis = line.cells.drop(1)
@@ -120,7 +122,7 @@ private[book] object BookReader:
       .map(line => line.error(s"unknown word ${line.word}"))
     val bad = Vector(wikiId, prefix, root, references).flatten.collect { case Left(error) => error }
     val wiki = WikiFile(
-      wikiId.flatMap(_.toOption).getOrElse(""),
+      named,
       prefixed.prefix,
       root.flatMap(_.toOption).getOrElse(""),
       references.flatMap(_.toOption).getOrElse(Vector.empty)

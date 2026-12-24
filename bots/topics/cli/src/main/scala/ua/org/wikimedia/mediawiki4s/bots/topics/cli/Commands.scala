@@ -97,7 +97,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
       val start = s"${DatabaseDumps.database(common.wiki)}-{yyyymmdd}-"
       val always = Vector(PageTable, CategoryLinksTable, PagePropsTable, LinkTargetTable)
       val files = always.map(table => s"$start${table.tableName}.sql.gz").mkString(", ")
-      s"$files (the last one not for an older run); to download them, run: " +
+      s"$files (the last one not for an older run, which --run names); to download them, run: " +
         command(common, common.run)
     try read
     catch

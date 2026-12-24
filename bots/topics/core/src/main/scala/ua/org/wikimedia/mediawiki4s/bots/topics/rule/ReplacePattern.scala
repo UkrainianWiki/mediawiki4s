@@ -19,39 +19,25 @@ private[rule] object ReplacePattern:
   private val FlagStart = "(?"
   private val Flags = "idmsuxU-"
 
-  private val QuoteStart = 'Q'
-  private val QuoteEnd = "\\E"
-
-  /** `\c` takes the character after it too. */
-  private val Control = 'c'
-  private val EscapeLength = 2
-  private val ControlLength = 3
-
   /** The first such construct of `pattern`, which `java.util.regex` compiles; escapes, quoted parts
     * and character classes are stepped over.
     */
   def refused(pattern: String): Option[String] =
-    @tailrec def from(at: Int, classes: Int): Option[String] =
+    val text = RegexText(pattern)
+    @tailrec def from(at: Int): Option[String] =
       if at >= pattern.length then None
       else
         pattern.charAt(at) match
           case '\\' =>
-            val next = pattern.lift(at + 1)
-            next match
-              case Some(c) if classes == 0 && (Boundaries ++ BackReferences).contains(c) =>
-                Some(s"\\$c")
-              case Some(QuoteStart) =>
-                val end = pattern.indexOf(QuoteEnd, at + EscapeLength)
-                if end < 0 then None else from(end + QuoteEnd.length, classes)
-              case Some(Control) => from(at + ControlLength, classes)
-              case _             => from(at + EscapeLength, classes)
-          case '['                 => from(at + 1, classes + 1)
-          case ']' if classes > 0  => from(at + 1, classes - 1)
-          case '(' if classes == 0 =>
+            pattern.lift(at + 1).filter((Boundaries ++ BackReferences).contains) match
+              case Some(c) => Some(s"\\$c")
+              case None    => from(text.afterEscape(at))
+          case '[' => from(text.afterClass(at))
+          case '(' =>
             group(at) match
-              case None  => from(at + 1, classes)
+              case None  => from(at + 1)
               case found => found
-          case _ => from(at + 1, classes)
+          case _ => from(at + 1)
 
     def group(at: Int): Option[String] =
       Lookarounds
@@ -63,4 +49,4 @@ private[rule] object ReplacePattern:
             .map(c => s"$FlagStart$c")
         }
 
-    from(0, 0)
+    from(0)

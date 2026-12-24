@@ -101,6 +101,35 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
   private def errors(files: Map[String, Vector[String]]): Vector[String] =
     read(files).fold(_.map(_.text), _ => fail("the rulebook was read"))
 
+  "The root" should "keep its first letter on a Wiktionary, as every category does" in {
+    def root(wiki: String): String =
+      val lines = Vector(s"root\tКатегорія:час", "prefix\tКатегорія", "references\tde.wikipedia")
+      book(Map("wiki.tsv" -> (lines :+ s"wiki\t$wiki"))).wiki.root
+    root("uk.wiktionary") shouldBe "час"
+    root("uk.wikipedia") shouldBe "Час"
+  }
+
+  "A book with another entry" should "hold one mark of a pair of categories, in any order" in {
+    val percent = Percent.parse("30%").get
+    val pairs = Vector(
+      Mark.Share("Фізика", "Хімія", percent, "made up"),
+      Mark.Share("Хімія", "Фізика", percent, "made up"),
+      Mark.Nested("Фізика", "Хімія", "made up"),
+      Mark.Nested("Хімія", "Фізика", "made up")
+    )
+    val made = book(Full - "topics/kozatstvo.tsv" - "subjects.tsv" - "foreign.tsv")
+    for
+      first <- pairs
+      second <- pairs
+    do
+      val both = made.withEntry(Entry.OfMark(first)).withEntry(Entry.OfMark(second))
+      both.marks.filter(pairs.contains) shouldBe Vector(second)
+      both.marks should have size made.marks.size
+      // The reader takes it.
+      val lines = both.marks.map(_.line)
+      book(Map("wiki.tsv" -> Wiki, "marks.tsv" -> lines)).marks shouldBe both.marks
+  }
+
   private def version(prepare: Path => Unit): String =
     inFolder { folder =>
       write(folder, Full)

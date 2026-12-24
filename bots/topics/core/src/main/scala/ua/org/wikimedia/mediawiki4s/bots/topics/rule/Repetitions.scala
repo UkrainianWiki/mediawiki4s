@@ -3,8 +3,9 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 import scala.annotation.tailrec
 import scala.util.matching.Regex
 
-/** How often a pattern of `java.util.regex` may repeat. One that repeats the empty text a great
-  * many times reads no character while it does, so the limit of a rule's time never stops it.
+/** How much a pattern of `java.util.regex` may try without reading a character. The limit of a
+  * rule's time counts what is read, so it never stops a pattern that repeats the empty text a great
+  * many times, or that tries many parts that may match nothing in every combination.
   */
 private[rule] object Repetitions:
 
@@ -14,100 +15,135 @@ private[rule] object Repetitions:
   /** The largest product of a count and the counts inside what it repeats. */
   val MostNested: Int = 100000
 
+  /** The most ways of matching nothing that may stand in a pattern: one for each alternative of a
+    * group that may match nothing, one more when that group, a boundary or a back-reference has a
+    * quantifier, all of them as often as a count around them says.
+    */
+  val MostEmpty: Int = 20
+
   private val Count: Regex = """\{([0-9]+)(?:,([0-9]*))?\}""".r
 
-  /** Turns on the flag under which blanks and comments may stand inside a count. */
-  private val Commented: Regex = """\(\?[a-zA-Z]*x""".r
+  /** What a group starts with: flags alone, whose group is no part of the pattern; or `(` and what
+    * says of which kind it is.
+    */
+  private val FlagsAlone: Regex = """\(\?([a-zA-Z-]*)\)""".r
+  private val Start: Regex = """\((?:\?(?:<?[=!]|>|<[a-zA-Z][a-zA-Z0-9]*>|([a-zA-Z-]*):))?""".r
 
-  private val CountStart = '{'
-  private val CountEnd = '}'
+  private val Lookarounds = Set("(?=", "(?!", "(?<=", "(?<!")
 
-  private val QuoteStart = 'Q'
-  private val QuoteEnd = "\\E"
+  /** The flag under which blanks and comments may stand inside a count. */
+  private val Comments = 'x'
 
-  /** `\c` takes the character after it too. */
-  private val Control = 'c'
+  /** The escapes that read no character: boundaries, and what a group matched, maybe nothing. */
+  private val Empty = "bBAGzZk".toSet ++ ('1' to '9')
 
-  /** How a class of all but its characters starts. */
-  private val Negated = "[^"
+  /** The part of a pattern that a quantifier would repeat.
+    *
+    * @param times
+    *   how often its innermost part is repeated by counts
+    * @param ways
+    *   its ways of matching nothing, as [[MostEmpty]] counts them
+    * @param empty
+    *   whether it may match nothing
+    */
+  private final case class Part(times: Long, ways: Long, empty: Boolean):
 
-  /** The escapes that may name something in braces, as `\x{61}` does. */
-  private val Braced = Set('x', 'p', 'P', 'N')
+    /** The part with a quantifier of at most `most` times, 1 for one that is no count. */
+    def repeated(most: Long, optional: Boolean): Part =
+      Part(times * most, (ways + (if empty then 1 else 0)) * most, empty || optional)
 
-  private val EscapeLength = 2
-  private val ControlLength = 3
+  private val Character = Part(1, 0, false)
+  private val Nothing = Part(1, 0, true)
 
-  /** Why `pattern`, which `java.util.regex` compiles, repeats too often. `*` and `+` are no counts,
-    * nor is what stands in a character class, in a quoted part or as an escape.
+  /** A group that is open.
+    *
+    * @param empties
+    *   how many of its alternatives before this one may match nothing
+    * @param empty
+    *   whether what this alternative has so far may match nothing
+    */
+  private final case class Open(
+      times: Long,
+      ways: Long,
+      empties: Int,
+      empty: Boolean,
+      lookaround: Boolean
+  ):
+    def and(part: Part): Open =
+      copy(
+        times = math.max(times, part.times),
+        ways = ways + part.ways,
+        empty = empty && part.empty
+      )
+
+    def alternative: Open = copy(empties = empties + (if empty then 1 else 0), empty = true)
+
+    def closed: Part =
+      val all = alternative
+      Part(times, ways + all.empties, lookaround || all.empties > 0)
+
+  private def open(lookaround: Boolean): Open = Open(1, 0, 0, true, lookaround)
+
+  /** Why `pattern`, which `java.util.regex` compiles, may try too much. What stands in a character
+    * class, in a quoted part or as an escape is no count and no group.
     */
   def refused(pattern: String): Option[String] =
-    // The place after `mark`, looked for from `at`.
-    def after(mark: String, at: Int): Int =
-      val found = pattern.indexOf(mark, at)
-      if found < 0 then pattern.length else found + mark.length
+    val text = RegexText(pattern)
 
-    def afterEscape(at: Int): Int =
-      pattern.lift(at + 1) match
-        case Some(QuoteStart) => after(QuoteEnd, at + EscapeLength)
-        case Some(Control)    => at + ControlLength
-        case Some(c) if Braced(c) && pattern.lift(at + EscapeLength).contains(CountStart) =>
-          after(CountEnd.toString, at)
-        case _ => at + EscapeLength
-
-    // A `]` that stands first in a class is one of its characters.
-    def insideClass(at: Int): Int =
-      val first = if pattern.startsWith(Negated, at) then at + Negated.length else at + 1
-      if pattern.lift(first).contains(']') then first + 1 else first
-
-    @tailrec def afterClass(at: Int, depth: Int): Int =
-      if depth == 0 || at >= pattern.length then at
+    // `last` is the part right before `at`, which the group it is in does not have yet.
+    @tailrec def from(at: Int, last: Part, group: Open, around: List[Open]): Option[String] =
+      if last.times > MostNested then
+        Some(s"has counts inside each other that come to more than ${MostNested.toString} times")
+      else if group.and(last).ways > MostEmpty then
+        Some(s"has more than ${MostEmpty.toString} ways of matching nothing")
+      else if at >= pattern.length then None
       else
         pattern.charAt(at) match
-          case '\\' => afterClass(afterEscape(at), depth)
-          case '['  => afterClass(insideClass(at), depth + 1)
-          case ']'  => afterClass(at + 1, depth - 1)
-          case _    => afterClass(at + 1, depth)
-
-    // `last` is how often the innermost part of what stands before `at` is repeated, `most` the
-    // same for the whole open group, `outer` for the groups around it.
-    @tailrec def from(at: Int, last: Long, most: Long, outer: List[Long]): Option[String] =
-      if at >= pattern.length then None
-      else
-        pattern.charAt(at) match
-          case '\\' => from(afterEscape(at), 1, most, outer)
-          case '['  => from(afterClass(insideClass(at), 1), 1, most, outer)
-          case '('  =>
+          case '\\' =>
+            val end = text.afterEscape(at)
+            val nothing = pattern.lift(at + 1).exists(Empty) ||
+              pattern.startsWith(RegexText.EmptyQuote, at)
+            from(end, if nothing then Nothing else Character, group.and(last), around)
+          case '['       => from(text.afterClass(at), Character, group.and(last), around)
+          case '^' | '$' => from(at + 1, Nothing, group.and(last), around)
+          case '|'       => from(at + 1, Nothing, group.and(last).alternative, around)
+          case '('       =>
             val rest = pattern.substring(at)
-            if Commented.findPrefixOf(rest).isDefined && rest.contains(CountStart) then
+            val alone = FlagsAlone.findPrefixMatchOf(rest)
+            val start = alone.orElse(Start.findPrefixMatchOf(rest))
+            val head = start.fold("(")(_.matched)
+            val flags = start.flatMap(found => Option(found.group(1))).getOrElse("")
+            if flags.takeWhile(_ != '-').contains(Comments) && rest.contains('{') then
               Some("has a `{` under the flag `x`, where a count cannot be told")
-            else from(at + 1, 1, 1, most :: outer)
+            else if alone.isDefined then from(at + head.length, Nothing, group.and(last), around)
+            else
+              from(
+                at + head.length,
+                Nothing,
+                open(Lookarounds(head)),
+                group.and(last) :: around
+              )
           case ')' =>
-            outer match
-              case around :: others => from(at + 1, most, math.max(most, around), others)
-              case Nil              => from(at + 1, 1, most, Nil)
-          case '*' | '+' | '?' => from(at + 1, last, most, outer)
-          case CountStart      =>
+            around match
+              case outer :: others => from(at + 1, group.and(last).closed, outer, others)
+              case Nil             => from(at + 1, Character, group.and(last), Nil)
+          case '*' | '?' => from(modified(pattern, at + 1), last.repeated(1, true), group, around)
+          case '+'       => from(modified(pattern, at + 1), last.repeated(1, false), group, around)
+          case '{'       =>
             Count.findPrefixMatchOf(pattern.substring(at)) match
-              case None        => from(at + 1, 1, most, outer)
+              case None        => from(at + 1, Character, group.and(last), around)
               case Some(count) =>
-                val times = largest(count)
-                val nested = last * times.min(MostTimes).toLong
-                if times > MostTimes then
+                val numbers = count.subgroups.flatMap(Option(_)).filter(_.nonEmpty).map(BigInt(_))
+                if numbers.exists(_ > MostTimes) then
                   Some(s"repeats something more than ${MostTimes.toString} times")
-                else if nested > MostNested then
-                  Some(
-                    "has counts inside each other that come to more than " +
-                      s"${MostNested.toString} times"
-                  )
-                else from(at + count.end, nested, math.max(most, nested), outer)
-          case _ => from(at + 1, 1, most, outer)
+                else
+                  val most = math.max(numbers.max.toLong, 1)
+                  val end = modified(pattern, at + count.end)
+                  from(end, last.repeated(most, numbers.contains(BigInt(0))), group, around)
+          case _ => from(at + 1, Character, group.and(last), around)
 
-    from(0, 1, 1, Nil)
+    from(0, Nothing, open(false), Nil)
 
-  /** The larger number of a count, at least 1. */
-  private def largest(count: Regex.Match): BigInt =
-    count.subgroups
-      .flatMap(Option(_))
-      .filter(_.nonEmpty)
-      .map(BigInt(_))
-      .foldLeft(BigInt(1))(_ max _)
+  /** The place after the `?` or `+` that may say how a quantifier before `at` goes on. */
+  private def modified(pattern: String, at: Int): Int =
+    if pattern.lift(at).exists(c => c == '?' || c == '+') then at + 1 else at

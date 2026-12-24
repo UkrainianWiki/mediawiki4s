@@ -15,7 +15,9 @@ trait Runs:
   /** The run of `date`; `None` when it is not there. */
   def open(wiki: String, date: LocalDate): Option[DumpRun]
 
-  /** The newest run that has the tables a graph is read from. */
+  /** The newest run that has the tables a graph is read from today. A run without one of them is
+    * passed over, an older one that needs no `linktarget` too: that is opened by its date.
+    */
   def newest(wiki: String): Option[DumpRun]
 
   /** Whether a graph is made again though one of the same day is kept: the files of a folder are
@@ -39,7 +41,7 @@ object Runs:
     def dates(wiki: String): Vector[LocalDate] = folder.runs(wiki)
     def open(wiki: String, date: LocalDate): Option[DumpRun] = opened(folder.run(wiki, date))
     def newest(wiki: String): Option[DumpRun] =
-      dates(wiki).iterator.flatMap(open(wiki, _)).find(has(_, CategoryGraph.OlderTables))
+      dates(wiki).iterator.flatMap(open(wiki, _)).find(has(_, CategoryGraph.Tables))
 
   private def opened(run: => DumpRun): Option[DumpRun] =
     try Some(run)

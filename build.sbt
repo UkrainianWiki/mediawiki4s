@@ -636,6 +636,13 @@ lazy val botsTopics = project
     botsChecks,
     name := "mediawiki4s-bots-topics",
     publish / skip := true,
+    // The comparison with Jena sets the JVM's default locale: the specs run in a JVM of their own,
+    // one suite after another, started in the locale of sbt's JVM.
+    Test / fork := true,
+    // They read the rules of bots/topics/rules from the repository's root.
+    Test / baseDirectory := (ThisBuild / baseDirectory).value,
+    Test / javaOptions ++= Seq("user.language", "user.country")
+      .flatMap(key => sys.props.get(key).map(value => s"-D$key=$value")),
     libraryDependencies ++= Seq(
       // Parses the rules, which are SPARQL patterns.
       "org.apache.jena" % "jena-arq" % JenaVersion,

@@ -127,8 +127,9 @@ final case class Rulebook(
   def resolve(graph: CategoryGraph): (ResolvedBook, Vector[Note]) = Resolution(this, graph)()
 
   /** The rulebook with `entry` in it, in the place of the rule of its name, or of the mark that
-    * speaks of the same links or categories. An entry that is there already gives an equal
-    * rulebook. `version` and `places` stay those of the files.
+    * speaks of the same link or categories; a pair of categories has one `share` or `nested`, in
+    * whichever order they are named, as the files may have. An entry that is there already gives an
+    * equal rulebook. `version` and `places` stay those of the files.
     */
   def withEntry(entry: Entry): Rulebook = entry match
     case Entry.OfRule(rule) =>
@@ -150,10 +151,16 @@ object Rulebook:
   private[topics] val Folders: Vector[String] =
     Vector(BookReader.RulesFolder, BookReader.TopicsFolder)
 
-  /** What a mark speaks of: a link whatever its direction, else what its name says. */
-  private def subject(mark: Mark): Either[(String, String), String] = mark match
-    case Mark.Link(_, parent, child, _) => Left(parent -> child)
-    case other                          => Right(other.name)
+  /** What a mark speaks of, of which a book has one mark: a link whatever its direction, a pair of
+    * categories whatever is said of it, else what the mark's name says.
+    */
+  private def subject(mark: Mark): Vector[String] = mark match
+    case Mark.Link(_, parent, child, _) => Vector(Word.Link, parent, child)
+    case Mark.Share(a, b, _, _)         => pair(a, b)
+    case Mark.Nested(inner, outer, _)   => pair(inner, outer)
+    case other                          => Vector(other.name)
+
+  private def pair(a: String, b: String): Vector[String] = Word.Share +: Vector(a, b).sorted
 
   /** The rulebook in `folder`, or every error of every file of it, each naming its file as a path
     * inside the folder. Only `wiki.tsv` must be there; `log.tsv`, files whose names start with a

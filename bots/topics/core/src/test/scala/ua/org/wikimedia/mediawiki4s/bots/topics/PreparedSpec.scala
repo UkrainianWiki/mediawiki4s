@@ -110,7 +110,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       fx.preparation.graph(Wiki, None, runs) shouldBe Day
       // A run asked for that is kept needs no look at the site.
       fx.preparation.graph(Wiki, Some(Day), noRuns) shouldBe Day
-      fx.told.toVector shouldBe Vector.fill(2)(Preparing.GraphKept(Day, file))
+      fx.told.toVector shouldBe Vector.fill(2)(Preparing.GraphKept(Day, file, true))
       Files.write(file, Array[Byte](1, 2, 3))
       fx.preparation.graph(Wiki, None, runs)
       CategoryGraph.load(file).get.links shouldBe 1
@@ -141,6 +141,31 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
   it should "stop at a run that lacks a table only its reading asks for" in prepared { fx =>
     val runs = siteOf("20261101" -> MadeRun.whole, "20261201" -> MadeRun.withoutTargets)
     val refused = the[PrepareError.NoRun] thrownBy fx.preparation.graph(Wiki, Some(Day), runs)
+    refused.getMessage should include("no table linktarget")
+    refused.getMessage should include("20261101 before, none after")
+  }
+
+  it should "be the kept one when the site no longer has the run" in prepared { fx =>
+    val old = LocalDate.of(2026, 6, 1)
+    val gone = siteOf("20261201" -> MadeRun.whole)
+    val file = fx.kept.keep(CategoryGraph.Builder(Wiki, old).result(), false)
+    fx.preparation.graph(Wiki, Some(old), gone) shouldBe old
+    fx.told.toVector shouldBe Vector(Preparing.GraphKept(old, file, false))
+    fx.kept.isChecked(Wiki, old) shouldBe false
+    // One that cannot be read is of no use, nor is one whose run the site has and has not finished.
+    val started = siteOf("20260601" -> MadeRun.started)
+    a[PrepareError.NoRun] should be thrownBy fx.preparation.graph(Wiki, Some(old), started)
+    Files.write(file, Array[Byte](1, 2, 3))
+    a[PrepareError.NoRun] should be thrownBy fx.preparation.graph(Wiki, Some(old), gone)
+  }
+
+  it should "pass over a folder's newest run without the link targets" in temporary { folder =>
+    val fx = Fixture(folder)
+    MadeRun.write(folder, "20261101", MadeRun.whole)
+    MadeRun.write(folder, "20261201", MadeRun.withoutTargets)
+    fx.preparation.graph(Wiki, None, Runs.in(folder)) shouldBe LocalDate.of(2026, 11, 1)
+    val refused = the[PrepareError.NoRun] thrownBy
+      fx.preparation.graph(Wiki, Some(Day), Runs.in(folder))
     refused.getMessage should include("no table linktarget")
     refused.getMessage should include("20261101 before, none after")
   }
@@ -176,7 +201,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       fx.told.head shouldBe Preparing.Reading(Day, true)
       checked shouldBe true
       fx.preparation.graph(Wiki, None, runs)
-      fx.told.last shouldBe Preparing.GraphKept(Day, fx.kept.graphFile(Wiki, Day))
+      fx.told.last shouldBe Preparing.GraphKept(Day, fx.kept.graphFile(Wiki, Day), true)
       // A graph of a folder in the place of a checked one is not checked, also once it was removed.
       fx.preparation.graph(Wiki, None, Runs.in(folder))
       checked shouldBe false

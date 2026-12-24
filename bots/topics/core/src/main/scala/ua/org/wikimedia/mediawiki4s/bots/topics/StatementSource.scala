@@ -134,7 +134,8 @@ final class StatementSource(http: Http, endpoint: Uri, pause: FiniteDuration => 
   private def count(property: Property, query: String): Long =
     val answer = ask(property, query)(in => String(in.readNBytes(LongestCount), UTF_8))
     answer match
-      case CountAnswer(plain, typed) => Option(plain).getOrElse(typed).toLong
+      case CountAnswer(plain, typed)               => Option(plain).getOrElse(typed).toLong
+      case start if StatementSource.isStart(start) => throw NotWhole("the count is cut")
       case _ => throw StatementsError(property, "the count's answer is not a number", false)
 
   /** What `read` makes of the answer to `query`, given its body as it arrives. */
@@ -244,6 +245,11 @@ object StatementSource:
   /** The header and the number, plain or as a typed literal. */
   private val CountAnswer = """\?n\n(?:([0-9]{1,18})|"([0-9]{1,18})"\^\^<[^<>\s]*>)\n""".r
 
+  /** Whether `answer`, which is no count, is the beginning of one. */
+  private def isStart(answer: String): Boolean =
+    val matcher = CountAnswer.pattern.matcher(answer)
+    !matcher.matches() && matcher.hitEnd()
+
   private val EntityStart = "<http://www.wikidata.org/entity/"
   private val IriStart = "<"
   private val IriEnd = ">"
@@ -292,7 +298,10 @@ object StatementSource:
   private def table(property: Property, in: InputStream)(row: (String, String) => Unit): Long =
     val ending = LineEnding(in)
     val lines = BufferedReader(InputStreamReader(ending, UTF_8))
-    if !Option(lines.readLine()).contains(RowsHeader) then
+    val header = Option(lines.readLine()).getOrElse("")
+    if header != RowsHeader then
+      // Only the end of the answer cuts a line without ending it.
+      if RowsHeader.startsWith(header) && !ending.ended then throw NotWhole("the header is cut")
       throw StatementsError(property, "not the header of the answer", false)
 
     @tailrec

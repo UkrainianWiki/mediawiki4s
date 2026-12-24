@@ -227,6 +227,14 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.told shouldBe empty
   }
 
+  it should "go on with the kept graph of a run that the site no longer has" in fresh { fx =>
+    fx.kept.keep(graph, false)
+    val online = Online("20270101")
+    fx.run(online.network, "prepare", "--wiki", Wiki, "--run", "20261201") shouldBe ExitStatus.Ok
+    fx.told should contain(Unchecked)
+    fx.kept.statements(Wiki) shouldBe Vector(Today)
+  }
+
   it should "end with 2 when the wiki has no complete run" in fresh { fx =>
     fx.run(Online().network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Usage
     fx.told.last shouldBe s"$Wiki has no complete run"
@@ -259,8 +267,9 @@ class MainSpec extends AnyFlatSpec with Matchers:
     val files = Vector("page", "categorylinks", "page_props", "linktarget")
       .map(table => s"xxwiki-{yyyymmdd}-$table.sql.gz")
       .mkString(", ")
-    val needs = s"$files (the last one not for an older run); to download them, run: " +
-      s"topics prepare --wiki $Wiki"
+    val needs =
+      s"$files (the last one not for an older run, which --run names); to download them, run: " +
+        s"topics prepare --wiki $Wiki"
     val none = s"no run of $Wiki in $folder has the files a graph is made of: $needs"
     Vector("prepare", "status").foreach { command =>
       fx.offline(command, "--folder", folder.toString) shouldBe ExitStatus.Usage
@@ -370,11 +379,11 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.stdout.toString should include("run         20261101")
     fx.told.take(2).toVector shouldBe Vector(
       s"reading the run in ${fx.folder}",
-      "the run 20261101 was read without its status: its files were not checked"
+      "the run 20261101: its files are not known to have been checked"
     )
   }
 
-  private val Unchecked = "the run 20261201 was read without its status: its files were not checked"
+  private val Unchecked = "the run 20261201: its files are not known to have been checked"
 
   it should "tell of a kept graph that its run was not checked" in fixture { fx =>
     fx.kept.keep(graph, false)
@@ -630,6 +639,21 @@ class MainSpec extends AnyFlatSpec with Matchers:
       }
     }
     Files.readAllBytes(statements) shouldBe before
+  }
+
+  it should "refuse to write over the rulebook's files in folders that are links" in fixture { fx =>
+    val rules = fx.rules.resolve(Wiki)
+    Vector("rules", "topics").foreach { name =>
+      val shared = fx.folder.resolve(s"shared-$name")
+      Files.move(rules.resolve(name), shared)
+      Files.createSymbolicLink(rules.resolve(name), shared)
+      Vector("physics.tsv", "new.tsv").foreach { file =>
+        val out = shared.resolve(file).toString
+        fx.offline("list", "--topic", "Physics", "--out", out) shouldBe ExitStatus.Usage
+        fx.told.toVector shouldBe Vector(s"the tool reads from there, so it is not written: $out")
+      }
+    }
+    fx.offline("status") shouldBe ExitStatus.Ok
   }
 
   it should "refuse one file for both outputs, links followed" in fixture { fx =>

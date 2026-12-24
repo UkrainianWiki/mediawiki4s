@@ -53,7 +53,7 @@ private[cli] final class LinkText(graph: CategoryGraph, decisions: Decisions):
 private[cli] object Warnings:
 
   def unchecked(run: LocalDate): String =
-    s"the run ${Kept.stamp(run)} was read without its status: its files were not checked"
+    s"the run ${Kept.stamp(run)}: its files are not known to have been checked"
 
   def apart(run: LocalDate, statements: LocalDate): Option[String] =
     Prepared.apart(run, statements).map { days =>
@@ -71,12 +71,13 @@ private[cli] object PrepareText:
 
   /** The lines of `step`. */
   def apply(step: Preparing): Vector[String] = step match
-    case Preparing.Reading(run, false) => Vector(line(step), Warnings.unchecked(run))
-    case _                             => Vector(line(step))
+    case Preparing.Reading(run, false)      => Vector(line(step), Warnings.unchecked(run))
+    case Preparing.GraphKept(run, _, false) => Vector(line(step), Warnings.unchecked(run))
+    case _                                  => Vector(line(step))
 
   private def line(step: Preparing): String = step match
-    case Preparing.Reading(run, _)      => s"reading the run ${Kept.stamp(run)}"
-    case Preparing.GraphKept(run, file) =>
+    case Preparing.Reading(run, _)         => s"reading the run ${Kept.stamp(run)}"
+    case Preparing.GraphKept(run, file, _) =>
       s"graph of the run ${Kept.stamp(run)} kept already: ${file.toString}"
     case Preparing.GraphMade(file, categories, articles, links) =>
       s"graph of ${Words.number(categories)} categories, ${Words.number(articles)} articles and " +

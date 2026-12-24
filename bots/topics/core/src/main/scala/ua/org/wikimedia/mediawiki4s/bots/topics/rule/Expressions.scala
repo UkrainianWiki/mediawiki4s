@@ -1,7 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 
+import java.lang.StringBuilder
 import java.util.Locale
 import java.util.regex.{Matcher, Pattern}
+
+import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.Facts
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
@@ -104,7 +107,18 @@ private[rule] final class Expressions(
       val replaced = text(whole)
       val compiled = Pattern.compile(pattern)
       val written = Matcher.quoteReplacement(by)
-      search => compiled.matcher(Watched(replaced(search), search)).replaceAll(written)
+      search =>
+        val matcher = compiled.matcher(Watched(replaced(search), search))
+        val out = StringBuilder()
+        @tailrec def rest(): String =
+          if matcher.find() then
+            matcher.appendReplacement(out, written)
+            bounded(out): Unit
+            rest()
+          else
+            matcher.appendTail(out)
+            bounded(out).toString
+        rest()
     case Expr.Before(whole, mark) =>
       val cut = text(whole)
       val end = text(mark)
@@ -114,10 +128,17 @@ private[rule] final class Expressions(
     case Expr.Concat(parts) =>
       val each = parts.map(text)
       search =>
-        val joined = each.map(_(search)).mkString
+        val joined = each.foldLeft(StringBuilder()) { (out, part) =>
+          bounded(out.append(part(search)))
+        }
         search.spend(joined.length)
-        joined
+        joined.toString
     case other => notOfKind(other)
+
+  /** `made`, a text in the making; the rule fails when it is too long. */
+  private def bounded(made: StringBuilder): StringBuilder =
+    if made.length > Expressions.LongestText then throw TextTooLong()
+    made
 
   /** `length` code points of `text` from the 1-based `from`, or those of them that are there. */
   private def part(text: String, from: Long, length: Long): String =
@@ -153,6 +174,17 @@ private[rule] final class Expressions(
   // The parser has refused such a rule.
   private def notOfKind(expr: Expr): Nothing =
     throw IllegalArgumentException(s"an expression of another kind: ${expr.toString}")
+
+private[rule] object Expressions:
+
+  /** The most characters of a text that `REPLACE` or `CONCAT` makes. A title has at most 255 bytes,
+    * so only a rule that makes texts of texts comes near.
+    */
+  val LongestText: Int = 10000
+
+/** A rule made a text longer than [[Expressions.LongestText]]. */
+private[rule] final case class TextTooLong()
+    extends RuntimeException("a text it makes has more than 10,000 characters")
 
 /** `text` for a pattern to read, whose every character counts as work: a pattern can go back over a
   * text more times than there is time for.

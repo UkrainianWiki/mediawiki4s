@@ -190,10 +190,28 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse a count that is not one whole number" in {
-    Vector("?n\n", "?n\n1", "?n\n1\n2\n", "?i\n1\n", "?n\nmany\n", "?n\n-1\n", "?n\n1\nerror\n")
+    Vector("?n\n1\n2\n", "?i\n1\n", "?n\nmany\n", "?n\n-1\n", "?n\n1\nerror\n")
       .foreach { answer =>
         withClue(answer)(refusal(Text(answer)) shouldBe "the count's answer is not a number")
       }
+  }
+
+  it should "ask again when the count or the header is cut" in {
+    val typed = "\"1\"^^<http://www.w3.org/2001/XMLSchema#int>"
+    Vector("", "?", "?n", "?n\n", "?n\n1", s"?n\n${typed.dropRight(9)}", s"?n\n$typed").foreach {
+      answer =>
+        withClue(answer) {
+          val service = Service(Text(answer), counted(1), Text(rows(1)))
+          fetched(service).size(Property.InstanceOf) shouldBe 1
+          service.waits shouldBe Vector(5.seconds)
+          val failing = Service(Vector.fill(3)(Text(answer))*)
+          (the[StatementsError] thrownBy fetched(failing)).reason shouldBe
+            "the count is cut, after 3 attempts"
+        }
+    }
+    Vector("", "?i", "?i\t?").foreach { answer =>
+      withClue(answer)(cut(1, answer) shouldBe "the header is cut")
+    }
   }
 
   it should "refuse an answer with fewer rows than counted, though it says 200" in {
@@ -215,8 +233,9 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse an answer without its header" in {
-    Vector("", "<html></html>\n", "?v\t?i\n", "?i\t?v\t?x\n").foreach { answer =>
-      withClue(answer)(refusal(counted(1), Text(answer)) shouldBe "not the header of the answer")
+    Vector("<html></html>\n", "<html></html>", "?i\t?\n", "?v\t?i\n", "?i\t?v\t?x\n").foreach {
+      answer =>
+        withClue(answer)(refusal(counted(1), Text(answer)) shouldBe "not the header of the answer")
     }
   }
 

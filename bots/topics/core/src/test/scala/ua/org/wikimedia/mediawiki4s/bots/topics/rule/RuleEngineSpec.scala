@@ -395,6 +395,19 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
     intercept[RuleTimeout](engine.run(rule(replacing), None)) shouldBe RuleTimeout("a-rule")
   }
 
+  it should "fail with a reason when a text grows too long" in {
+    val copies = "a" * 32
+    def nested(depth: Int)(grow: String => String): String =
+      Iterator.iterate("?c")(grow).drop(depth).next()
+    val replaced = nested(5)(inner => s"REPLACE($inner, \"a\", \"$copies\")")
+    val joined = nested(5)(inner => s"CONCAT($inner, $inner, $inner, $inner)")
+    Vector(replaced, joined).foreach { grown =>
+      val pattern = s"?child rdfs:label ?c . FILTER($grown = \"\")"
+      intercept[RuleFailed](RuleEngine(tangle.facts).run(rule(pattern), None)).getMessage shouldBe
+        "the rule a-rule failed: a text it makes has more than 10,000 characters"
+    }
+  }
+
   /** Many links, the first of them to a category whose name is too long for a pattern that Java
     * goes down the stack for, once for each repetition of a group.
     */

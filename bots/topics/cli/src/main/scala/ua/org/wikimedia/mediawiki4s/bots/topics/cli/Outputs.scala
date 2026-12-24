@@ -84,7 +84,7 @@ private[cli] object Inputs:
     * for itself; one that cannot be listed fails as the `IOException` that names it.
     *
     * @param rules
-    *   the rulebook's folder, the tool's own as a whole
+    *   the rulebook's folder, the tool's own as a whole, its folders of rules and topics too
     * @param kept
     *   the folder of the kept files, the tool's own as a whole
     * @param dumps
@@ -93,12 +93,12 @@ private[cli] object Inputs:
     *   the statements' file, when one was named
     */
   def of(rules: Path, kept: Path, dumps: Option[Path], statements: Option[Path]): Inputs =
-    val inside = Rulebook.Folders.map(rules.resolve)
-    // A file of these may be a link to one that stands elsewhere.
-    val own = (Vector(rules, kept) ++ inside).flatMap(listed)
-    val files = own ++ dumps.toVector.flatMap(listed).filter(isTable) ++ statements
+    // One of them may be a link to a folder that stands elsewhere, as a file of them may.
+    val folders = Vector(rules, kept) ++ Rulebook.Folders.map(rules.resolve)
+    val files =
+      folders.flatMap(listed) ++ dumps.toVector.flatMap(listed).filter(isTable) ++ statements
     Inputs(
-      Vector(rules, kept).filter(Files.isDirectory(_)).map(_.toRealPath()),
+      folders.filter(Files.isDirectory(_)).map(_.toRealPath()),
       files.filter(Files.exists(_)).map(_.toRealPath()).toSet
     )
 

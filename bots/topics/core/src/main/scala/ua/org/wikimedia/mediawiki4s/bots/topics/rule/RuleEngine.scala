@@ -15,10 +15,16 @@ final case class RuleTimeout(rule: String)
     extends RuntimeException(s"the rule $rule was stopped: it took longer than a rule may")
 
 /** Something else ended the run of the rule named `rule`: `cause`, which may be an `Error`, such as
-  * the `StackOverflowError` of a pattern that `java.util.regex` goes too deep for.
+  * the `StackOverflowError` of a pattern that `java.util.regex` goes too deep for. A text that a
+  * rule makes too long ends it so too.
   */
 final case class RuleFailed(rule: String, cause: Throwable)
-    extends RuntimeException(s"the rule $rule failed: ${cause.getClass.getSimpleName}", cause)
+    extends RuntimeException(s"the rule $rule failed: ${RuleFailed.reason(cause)}", cause)
+
+object RuleFailed:
+  private def reason(cause: Throwable): String = cause match
+    case long: TextTooLong => long.getMessage
+    case other             => other.getClass.getSimpleName
 
 /** Runs rules on `facts`. A rule selects a link when its pattern has at least one solution with the
   * link's ends as `?parent` and `?child`, as SPARQL has it.

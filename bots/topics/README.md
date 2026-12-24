@@ -79,6 +79,9 @@ finished stops it; another run is never taken in its place:
 the run 20261115 of uk.wikipedia cannot be used: it is not there; complete runs nearest to it: 20261101 before, 20261201 after
 ```
 
+The site removes its runs after some months. When it no longer has the run of `--run` but the graph of
+it is kept, that graph stays, and `prepare` goes on to the statements.
+
 Then it fetches from [Wikidata's query service](https://query-next.wikidata.org/) what the rules may
 ask, and the statements with every other property that a topic's file names. The service sometimes
 cuts a long answer, so each set is counted first and asked again, three times in all, when it did not
@@ -310,15 +313,16 @@ java -Xmx4g -jar "$JAR" prepare --wiki uk.wikipedia --folder DIR
 
 ```text
 reading the run 20261201
-the run 20261201 was read without its status: its files were not checked
+the run 20261201: its files are not known to have been checked
 graph of 425,493 categories, 1,445,165 articles and 1,062,849 links kept in {file}
 statements left as they are, since --folder asks nothing of the network: none are kept, so run: java -jar bots/topics/cli/target/mediawiki4s-topics.jar prepare --wiki uk.wikipedia
 ```
 
 With the run's `ukwiki-20261201-dumpstatus.json` beside them the files are checked by their size and
-SHA-1. Without it every command that uses the kept graph says that the files were not checked, and so
-does the file beside a list, until a `prepare` over the network makes that graph again from checked
-files. The other commands take `--folder` too, but then read the run's tables each time; after a
+SHA-1. Without it every command that uses the kept graph says that they are not known to have been, and
+so does the file beside a list, until a `prepare` over the network makes that graph again from checked
+files. The newest run of a folder is the newest with all four tables; an older run, whose
+`categorylinks` names a category by its title and needs no `linktarget`, is taken with `--run`. The other commands take `--folder` too, but then read the run's tables each time; after a
 `prepare` with it they need it no more.
 
 ## What is not there yet
@@ -347,7 +351,8 @@ files. The other commands take `--folder` too, but then read the run's tables ea
 - `IN` is refused, and one filter takes at most about 100 alternatives joined by `||`.
 - A rule that takes over 30 seconds is stopped, and the command with it. A pattern of `REGEX` or
   `REPLACE` is refused with a count over 1,000 (`{1001}`) or with counts inside each other that come to
-  more than 100,000.
+  more than 100,000, and so is one with more than 20 parts that may match nothing, such as `()?`. A
+  rule whose `REPLACE` or `CONCAT` makes a text of more than 10,000 characters fails.
 - A title's first letter is raised as MediaWiki does it, but for Georgian, whose Mkhedruli letters
   Java raises and MediaWiki does not, and for Turkish and Azerbaijani wikis, where MediaWiki raises `i`
   to `İ` and the tool to `I`.
