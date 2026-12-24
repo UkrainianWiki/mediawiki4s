@@ -1,0 +1,539 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import java.nio.file.Path
+import java.time.Instant
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.metrics.Collected as Facts
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+
+class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
+
+  import Example.*
+
+  private val Articles = "Example articles"
+  private val Marked = "Example contest"
+  private val Photos = "Example photos"
+  private val SignUp = "Example sign-up"
+  private val Guests = Path.of("guests.txt")
+
+  private def article(title: String): PageRef = PageRef(Namespace.Main, title)
+  private def talk(title: String): PageRef = PageRef(Namespace.Talk, s"Talk:$title")
+
+  private def category(name: String, pages: PageRef*) =
+    Map((Wikipedia, name) -> CategoryRead(pages.toVector, 0))
+
+  private def existing(all: ArticleFacts*) =
+    all.map(facts => (Wikipedia, facts.title) -> facts).toMap
+
+  private def account(wiki: String, name: String, at: Option[Instant] = Some(Before)) =
+    (wiki, name) -> AccountFacts(name, at, bot = false)
+
+  private def bot(wiki: String, name: String) =
+    (wiki, name) -> AccountFacts(name, Some(Before), bot = true)
+
+  /** The photo category of Commons, whose files are `files`. */
+  private def photos(files: FileFacts*) =
+    val members = files.toVector.map(file => PageRef(Namespace.File, file.title))
+    (
+      Map((Commons, Photos) -> CategoryRead(members, 0)),
+      Map((Commons, Photos) -> files.toVector)
+    )
+
+  private def withPhotos(
+      files: FileFacts*
+  )(users: ((String, String), AccountFacts)*): FakeReads =
+    val (categories, uploads) = photos(files*)
+    FakeReads(categories = categories, uploads = uploads, users = users.toMap)
+
+  private def rules(rows: String*): RuleBook =
+    val file = write(folder().resolve("rules.tsv"), "rule\tvalue\tcompare" +: rows)
+    RuleBook.read(file, Set("contest"), Set("contests")).toOption.get
+
+  private def collect(
+      wikis: Wikis,
+      readings: Seq[(String, Reading)],
+      rules: RuleBook = RuleBook.BuiltIn,
+      decisions: Vector[Decision] = Vector.empty,
+      notPeople: Set[String] = Set.empty
+  ): Facts =
+    Collector(wikis, rules, decisions, notPeople, Zone).collect(activity(readings*))
+
+  private def pages(listed: Listed) = Wikipedia -> Reading.Category(Articles, listed)
+  private val PhotoRow = Commons -> Reading.Category(Photos, Listed.Auto)
+
+  private def titles(of: Facts): Vector[(String, Boolean)] =
+    of.articles.map(article => article.facts.title -> article.created)
+
+  "A collector" should "take a talk page for its article, once" in {
+    val wikis = FakeReads(
+      categories = category(Articles, talk("Example"), article("Example"), talk("Foo: bar")),
+      pages = existing(
+        facts(1, "Example", "ExampleUser", Inside),
+        facts(2, "Foo: bar", "ExampleUser", Inside)
+      ),
+      users = Map(account(Wikipedia, "ExampleUser"))
+    )
+    val found = collect(wikis, Seq(pages(Listed.Auto)))
+    titles(found) shouldBe Vector("Example" -> true, "Foo: bar" -> true)
+    found.notes shouldBe empty
+    found.period shouldBe Dates
+  }
+
+  /** An article begun before, in and after the period. */
+  private val Three = FakeReads(
+    categories = category(Articles, article("Old"), article("New"), article("Late")),
+    pages = existing(
+      facts(1, "Old", "Founder", First.minusSeconds(1)),
+      facts(2, "New", "ExampleUser", First),
+      facts(3, "Late", "ThirdUser", After)
+    ),
+    history = Map(
+      (Wikipedia, "Old") -> Vector(edit("OtherUser", 5000), edit("OtherUser", 9000, After)),
+      (Wikipedia, "Late") -> Vector(edit("ThirdUser", 5000, After))
+    ),
+    users =
+      Vector("Founder", "ExampleUser", "OtherUser", "ThirdUser").map(account(Wikipedia, _)).toMap
+  )
+
+  it should "tell a created article from an improved one by its beginning" in {
+    val found = collect(Three, Seq(pages(Listed.Auto)))
+    titles(found).toMap shouldBe Map("Old" -> false, "New" -> true)
+    found.articles.find(!_.created).map(_.edits) shouldBe Some(Vector(edit("OtherUser", 5000)))
+    found.notes shouldBe Vector(Note.CreatedAfter(1))
+    Rules.count(found, RuleSet.BuiltIn, Vector.empty).editors shouldBe
+      Set("ExampleUser", "OtherUser")
+  }
+
+  it should "take the organisers' word where they give it" in {
+    val created = collect(Three, Seq(pages(Listed.Created)))
+    titles(created).toMap shouldBe Map("Old" -> true, "New" -> true, "Late" -> true)
+    created.notes shouldBe Vector(Note.CreatedOutsidePeriod(2))
+    Rules.count(created, RuleSet.BuiltIn, Vector.empty).editors shouldBe Set("ExampleUser")
+
+    titles(collect(Three, Seq(pages(Listed.Improved)))).toMap shouldBe
+      Map("Old" -> false, "New" -> false, "Late" -> false)
+  }
+
+  it should "read the edits of a created article only when it began outside the period" in {
+    val wikis = FakeReads(
+      categories = category(Articles, article("Old"), article("New")),
+      pages = existing(facts(1, "Old", "Founder", Before), facts(2, "New", "ExampleUser", Inside)),
+      history = Map((Wikipedia, "Old") -> Vector(edit("Founder", 5))),
+      users = Map(account(Wikipedia, "Founder"), account(Wikipedia, "ExampleUser"))
+    )
+    val found = collect(wikis, Seq(pages(Listed.Created)))
+    wikis.calls.collect { case Call.Edits(_, title, _) => title } shouldBe Vector("Old")
+    Rules.count(found, RuleSet.BuiltIn, Vector.empty).editors shouldBe
+      Set("Founder", "ExampleUser")
+  }
+
+  it should "join an article of a category and a template, created when either says so" in {
+    val wikis = FakeReads(
+      categories = category(Articles, article("Both"), article("Late")),
+      templates = Map((Wikipedia, Marked) -> Vector(talk("Both"), talk("Late"))),
+      pages = existing(
+        facts(1, "Both", "ExampleUser", Before),
+        facts(2, "Late", "ExampleUser", After)
+      ),
+      users = Map(account(Wikipedia, "ExampleUser"))
+    )
+    def of(inCategory: Listed, byTemplate: Listed) =
+      collect(
+        wikis,
+        Seq(pages(inCategory), Wikipedia -> Reading.Template(Marked, byTemplate))
+      )
+    titles(of(Listed.Improved, Listed.Created)).toMap shouldBe Map("Both" -> true, "Late" -> true)
+    titles(of(Listed.Created, Listed.Improved)).toMap shouldBe Map("Both" -> true, "Late" -> true)
+    val word = of(Listed.Auto, Listed.Improved)
+    titles(word).toMap shouldBe Map("Both" -> false, "Late" -> false)
+    word.notes shouldBe Vector(Note.ImprovedUnedited(2))
+  }
+
+  it should "count a page moved between two reads once, as created when either says so" in {
+    val moved = facts(1, "New title", "Founder", Before)
+    val wikis = FakeReads(
+      categories = category(Articles, article("Old title")),
+      templates = Map((Wikipedia, Marked) -> Vector(article("New title"))),
+      pages = Map((Wikipedia, "Old title") -> moved, (Wikipedia, "New title") -> moved),
+      history = Map((Wikipedia, "New title") -> Vector(edit("ExampleUser", 5000))),
+      users = Map(account(Wikipedia, "ExampleUser"))
+    )
+    def of(inCategory: Listed, byTemplate: Listed) =
+      collect(wikis, Seq(pages(inCategory), Wikipedia -> Reading.Template(Marked, byTemplate)))
+    for found <- Vector(of(Listed.Improved, Listed.Created), of(Listed.Created, Listed.Improved)) do
+      titles(found) shouldBe Vector("New title" -> true)
+      Rules.count(found, RuleSet.BuiltIn, Vector.empty).editors shouldBe empty
+    titles(of(Listed.Auto, Listed.Improved)) shouldBe Vector("New title" -> false)
+  }
+
+  it should "tell the improved articles that nobody edited in the period, which count" in {
+    val wikis = FakeReads(
+      categories =
+        category(Articles, Vector("Edited", "Late", "Undone", "Restored", "None").map(article)*),
+      pages = existing(
+        Vector("Edited", "Late", "Undone", "Restored", "None").zipWithIndex
+          .map((title, at) => facts(at + 1, title, "Founder", Before))*
+      ),
+      history = Map(
+        // One byte is an edit all the same, though it makes nobody an editor.
+        (Wikipedia, "Edited") -> Vector(edit("ExampleUser", 1)),
+        (Wikipedia, "Late") -> Vector(edit("ExampleUser", 5000, After)),
+        (Wikipedia, "Undone") -> Vector(edit("ExampleUser", 5000, reverted = true)),
+        (Wikipedia, "Restored") -> Vector(edit("ExampleUser", 5000, restores = true))
+      )
+    )
+    val found = collect(wikis, Seq(pages(Listed.Improved)))
+    found.notes shouldBe Vector(Note.ImprovedUnedited(4))
+    Rules.count(found, RuleSet.BuiltIn, Vector.empty).improved should have size 5
+  }
+
+  it should "leave out redirects, missing articles and other pages, and tell them" in {
+    val wikis = FakeReads(
+      categories = category(
+        Articles,
+        article("Redirect"),
+        talk("Deleted"),
+        PageRef(Namespace.User, "User:ExampleUser/Draft")
+      ),
+      pages = existing(facts(1, "Redirect", "ExampleUser", Inside).copy(redirect = true))
+    )
+    val found = collect(wikis, Seq(pages(Listed.Created)))
+    found.articles shouldBe empty
+    found.notes shouldBe Vector(Note.Redirects(1), Note.Missing(1), Note.OtherPages(1))
+  }
+
+  it should "tell each row that gives nothing, and subcategories" in {
+    val wikis = FakeReads(categories = Map((Wikipedia, Articles) -> CategoryRead(Vector.empty, 3)))
+    val found = collect(
+      wikis,
+      Seq(
+        pages(Listed.Auto),
+        Wikipedia -> Reading.Template(Marked, Listed.Auto),
+        Wikipedia -> Reading.PeopleCategory("People"),
+        Wikipedia -> Reading.PeoplePage(SignUp),
+        "" -> Reading.Accounts(Guests, Vector.empty),
+        "" -> Reading.Wlx(Path.of("wlx"), "example"),
+        "" -> Reading.Typed(Metric.Organisers, 0)
+      )
+    )
+    found.notes shouldBe Note.Subcategories(2, 3) +: Vector(2L, 3L, 4L, 5L, 6L, 7L).map(
+      Note.NothingFound(_)
+    )
+  }
+
+  it should "read a category's files, with their authors only when a rule needs them" in {
+    val wikis = withPhotos(file("A", "ExampleUser", Some("OtherUser")))(
+      account(Commons, "ExampleUser"),
+      account(Commons, "OtherUser")
+    )
+    collect(wikis, Seq(PhotoRow)).photos.flatMap(_.facts.author) shouldBe empty
+
+    val author = rules("photo-person\tuploader\tauthor")
+    val found = collect(wikis, Seq(PhotoRow), author)
+    found.photos shouldBe Vector(Photo(Commons, file("A", "ExampleUser", Some("OtherUser"))))
+    found.evidence.accounts.keySet shouldBe
+      Set((Commons, "ExampleUser"), (Commons, "OtherUser"))
+  }
+
+  it should "take a file of two categories once" in {
+    val file = Example.file("A", "ExampleUser")
+    val (categories, uploads) = photos(file)
+    val wikis = FakeReads(
+      categories = categories ++ categories.map((_, read) => (Commons, "More photos") -> read),
+      uploads = uploads ++ uploads.map((_, files) => (Commons, "More photos") -> files)
+    )
+    val more = Commons -> Reading.Category("More photos", Listed.Auto)
+    collect(wikis, Seq(PhotoRow, more)).photos should have size 1
+  }
+
+  it should "keep files of one title on two wikis apart" in {
+    val file = Example.file("A", "ExampleUser")
+    val (categories, uploads) = photos(file)
+    val wikis = FakeReads(
+      categories = categories ++ categories.map((_, read) => (Wikipedia, Photos) -> read),
+      uploads = uploads ++ uploads.map((_, files) => (Wikipedia, Photos) -> files)
+    )
+    val local = Wikipedia -> Reading.Category(Photos, Listed.Auto)
+    val found = collect(wikis, Seq(PhotoRow, local, PhotoRow))
+    Rules.count(found, RuleSet.BuiltIn, Vector.empty).files shouldBe
+      Set(FileKey(Commons, "File:A.jpg"), FileKey(Wikipedia, "File:A.jpg"))
+  }
+
+  private def filePage(title: String) = PageRef(Namespace.File, title)
+
+  it should "tell the pages of files that give no file, each once, however titles are written" in {
+    val members = Vector("File:A_b.jpg", "File:Redirect.jpg", "File:Empty.jpg").map(filePage)
+    val found = collect(
+      FakeReads(
+        categories = Map((Commons, Photos) -> CategoryRead(members, 0)),
+        uploads = Map((Commons, Photos) -> Vector(file("A b", "ExampleUser")))
+      ),
+      Seq(PhotoRow, PhotoRow)
+    )
+    found.photos should have size 1
+    found.notes shouldBe Vector(Note.NoFile(2))
+  }
+
+  it should "tell them by their titles, also when as many files came since" in {
+    val found = collect(
+      FakeReads(
+        categories =
+          Map((Commons, Photos) -> CategoryRead(Vector(filePage("File:Redirect.jpg")), 0)),
+        uploads = Map((Commons, Photos) -> Vector(file("Later", "ExampleUser")))
+      ),
+      Seq(PhotoRow)
+    )
+    found.notes shouldBe Vector(Note.NoFile(1))
+  }
+
+  it should "tell them beside a category that gives nothing else" in {
+    val found = collect(
+      FakeReads(categories =
+        Map((Commons, Photos) -> CategoryRead(Vector(filePage("File:Redirect.jpg")), 0))
+      ),
+      Seq(PhotoRow)
+    )
+    found.notes shouldBe Vector(Note.NothingFound(2), Note.NoFile(1))
+  }
+
+  it should "tell the files uploaded outside the period, which count" in {
+    val found = collect(
+      withPhotos(
+        file("A", "ExampleUser", at = First.minusSeconds(1)),
+        file("B", "ExampleUser", at = First),
+        file("C", "ExampleUser", at = After)
+      )(account(Commons, "ExampleUser")),
+      Seq(PhotoRow)
+    )
+    found.photos should have size 3
+    found.notes shouldBe Vector(Note.FilesOutsidePeriod(2))
+  }
+
+  it should "tell the files without a date" in {
+    val undated = file("A", "ExampleUser").copy(uploaded = None)
+    val found = collect(withPhotos(undated)(), Seq(PhotoRow))
+    found.photos should have size 1
+    found.notes shouldBe Vector(Note.UndatedFiles(1))
+  }
+
+  it should "take the people of a category, a page and a file as signed up" in {
+    val wikis = FakeReads(
+      categories = category(
+        "People",
+        PageRef(Namespace.User, "User:ExampleUser/Contest"),
+        PageRef(Namespace.UserTalk, "User talk:Other User"),
+        article("Example")
+      ),
+      links = Map((Wikipedia, SignUp) -> Vector("ExampleUser", "ThirdUser")),
+      users = Vector("ExampleUser", "Other User", "ThirdUser").map(account(Wikipedia, _)).toMap
+    )
+    val found = collect(
+      wikis,
+      Seq(
+        Wikipedia -> Reading.PeopleCategory("People"),
+        Wikipedia -> Reading.PeoplePage(SignUp),
+        "" -> Reading.Accounts(Guests, Vector("Користувач:third_User", "ThirdUser"))
+      )
+    )
+    found.signedUp shouldBe Set("ExampleUser", "Other User", "ThirdUser", "Third User")
+    found.notes shouldBe Vector(Note.OtherPages(1))
+  }
+
+  it should "leave out bots, addresses and temporary accounts, each told once" in {
+    val byAddress = file("B", "").copy(uploader = Actor.Ip)
+    val byTemporary = file("C", "").copy(uploader = Actor.Temporary)
+    val (categories, uploads) = photos(
+      file("A", "ExampleBot"),
+      file("D", "ExampleBot"),
+      file("E", "Script account"),
+      file("F", "ExampleUser", Some("192.0.2.1")),
+      byAddress,
+      byTemporary
+    )
+    val wikis = FakeReads(
+      categories = categories,
+      uploads = uploads,
+      links = Map(
+        (Wikipedia, SignUp) ->
+          Vector("ExampleBot", "192.0.2.1", "~2025-12345-6", "2001:DB8::1", "OtherUser")
+      ),
+      users = Map(
+        bot(Commons, "ExampleBot"),
+        account(Commons, "ExampleUser"),
+        account(Wikipedia, "OtherUser")
+      )
+    )
+    val found = collect(
+      wikis,
+      Seq(PhotoRow, Wikipedia -> Reading.PeoplePage(SignUp)),
+      rules("photo-person\tuploader\tauthor"),
+      notPeople = Set("user:script_account", "Elsewhere")
+    )
+    // Three names, and two files by nobody with a name.
+    found.notes shouldBe Vector(Note.Bots(2), Note.Unregistered(5))
+    val counted = Rules.count(found, RuleSet.BuiltIn, Vector.empty)
+    counted.editors shouldBe Set("ExampleUser")
+    counted.signedUp shouldBe Set("OtherUser")
+    counted.files should have size 6
+  }
+
+  it should "leave out a bot that edited an article, but tell only what would have counted" in {
+    val wikis = FakeReads(
+      categories = category(Articles, article("Old")),
+      pages = existing(facts(1, "Old", "Founder", Before)),
+      history = Map(
+        (Wikipedia, "Old") -> Vector(
+          edit("ExampleBot", 9000),
+          edit("SmallBot", 1),
+          Edit(Actor.Ip, Inside, 1, reverted = false, restores = false),
+          Edit(Actor.Hidden, Inside, 9000, reverted = false, restores = false)
+        )
+      ),
+      users = Map(bot(Wikipedia, "ExampleBot"), bot(Wikipedia, "SmallBot"))
+    )
+    collect(wikis, Seq(pages(Listed.Auto))).notes shouldBe Vector(Note.Bots(1), Note.Hidden(1))
+  }
+
+  it should "tell who was left out by the value chosen, whatever is compared with it" in {
+    val (categories, uploads) = photos(
+      file("A", "ExampleUser", Some("ExampleBot")),
+      file("B", "ExampleUser", Some("192.0.2.1")),
+      file("C", "", Some("ExampleUser")).copy(uploader = Actor.Ip)
+    )
+    val wikis = FakeReads(
+      categories = categories ++ category(Articles, article("Old")),
+      uploads = uploads,
+      pages = existing(facts(1, "Old", "Founder", Before)),
+      history = Map(
+        (Wikipedia, "Old") -> Vector(
+          edit("SmallBot", 60),
+          Edit(Actor.Hidden, Inside, 60, reverted = false, restores = false)
+        )
+      ),
+      users = Map(
+        account(Commons, "ExampleUser"),
+        bot(Commons, "ExampleBot"),
+        bot(Wikipedia, "SmallBot")
+      )
+    )
+    def notes(rows: String*) =
+      collect(wikis, Seq(PhotoRow, pages(Listed.Auto)), rules(rows*)).notes
+    notes("photo-person\tuploader\tauthor", "improved\tadded:1000\tadded:50") shouldBe
+      Vector(Note.Unregistered(1))
+    notes("photo-person\tauthor\tuploader", "improved\tadded:50\tadded:1000") shouldBe
+      Vector(Note.Bots(2), Note.Unregistered(1), Note.Hidden(1))
+  }
+
+  it should "not take two people without a name for one" in {
+    for nameless <- Vector(Actor.Ip, Actor.Temporary, Actor.Hidden) do
+      val wikis = FakeReads(
+        categories = category(Articles, article("Old")),
+        pages = existing(facts(1, "Old", "", Before).copy(creator = nameless)),
+        history = Map(
+          (Wikipedia, "Old") -> Vector(
+            Edit(nameless, Inside, 5000, reverted = false, restores = false)
+          )
+        )
+      )
+      collect(wikis, Seq(pages(Listed.Created))).notes shouldBe
+        Vector(Note.CreatedOutsidePeriod(1))
+  }
+
+  it should "not add up the edits of people without a name, who may be several" in {
+    def nameless(by: Actor, deltas: Long*) =
+      deltas.toVector.map(Edit(by, Inside, _, reverted = false, restores = false))
+    def notes(value: String, edits: Vector[Edit]) =
+      val wikis = FakeReads(
+        categories = category(Articles, article("Old")),
+        pages = existing(facts(1, "Old", "Founder", Before)),
+        history = Map((Wikipedia, "Old") -> edits)
+      )
+      collect(wikis, Seq(pages(Listed.Auto)), rules(s"improved\t$value\t")).notes
+    for (by, note) <- Vector(
+        Actor.Ip -> Note.Unregistered(1),
+        Actor.Temporary -> Note.Unregistered(1),
+        Actor.Hidden -> Note.Hidden(1)
+      )
+    do
+      for value <- Vector("added:100", "net:100", "edits:2") do
+        notes(value, nameless(by, 60, 60)) shouldBe empty
+      for value <- Vector("added:100", "net:100", "edits:1") do
+        notes(value, nameless(by, -50, 100, 100)) shouldBe Vector(note)
+  }
+
+  it should "keep an unknown account as an editor who is not new, and tell it" in {
+    val found = collect(withPhotos(file("A", "ExampleUser"))(), Seq(PhotoRow))
+    val counted = Rules.count(found, RuleSet.BuiltIn, Vector.empty)
+    counted.editors shouldBe Set("ExampleUser")
+    counted.newEditors shouldBe empty
+    counted.notes shouldBe Vector(Note.UnknownAccounts(1))
+  }
+
+  it should "ask for no unified account and no earlier edit with the built-in rules" in {
+    val wikis = withPhotos(file("A", "ExampleUser"))(account(Commons, "ExampleUser"))
+    collect(wikis, Seq(PhotoRow))
+    wikis.calls shouldBe Vector(
+      Call.Category(Commons, Photos),
+      Call.Files(Commons, Photos, withAuthor = false),
+      Call.Accounts(Commons, Vector("ExampleUser"))
+    )
+  }
+
+  it should "ask for them, of the people who may be editors, when a value needs it" in {
+    val (categories, uploads) = photos(file("A", "ExampleUser"), file("B", "ExampleBot"))
+    val wikis = FakeReads(
+      categories = categories,
+      uploads = uploads,
+      users = Map(account(Commons, "ExampleUser"), bot(Commons, "ExampleBot")),
+      registrations = Map("ExampleUser" -> Before),
+      firstEdits = Map("ExampleUser" -> Some(First.minusSeconds(1)))
+    )
+    val found = collect(
+      wikis,
+      Seq(PhotoRow, "" -> Reading.Accounts(Guests, Vector("OtherUser"))),
+      rules("new\twiki:0\tglobal:0,global:7,no-edits-before:0,no-edits-before:1")
+    )
+    found.evidence.global shouldBe Map("ExampleUser" -> Some(Before))
+    found.evidence.editedBefore shouldBe
+      Map(("ExampleUser", 0) -> Some(true), ("ExampleUser", 1) -> Some(false))
+    wikis.calls.drop(3) shouldBe Vector(
+      Call.RegisteredGlobally("ExampleUser"),
+      Call.EditedAnywhereBefore("ExampleUser", First),
+      Call.EditedAnywhereBefore("ExampleUser", Instant.parse("2025-03-08T22:00:00Z"))
+    )
+  }
+
+  it should "look up an account counted by hand, for this activity" in {
+    val wikis = withPhotos(file("A", "ExampleUser"))(
+      account(Commons, "ExampleUser"),
+      account(Commons, "OtherUser", Some(Inside)),
+      account(Commons, "ThirdUser")
+    )
+    val decisions = Vector(
+      decision(RuleName.PhotoPerson, "otherUser", Verdict.Count),
+      decision(RuleName.PhotoPerson, "ThirdUser", Verdict.Count).copy(activity = "marathon"),
+      decision(RuleName.Improved, "ThirdUser", Verdict.LeaveOut)
+    )
+    val found = collect(wikis, Seq(PhotoRow), decisions = decisions)
+    found.evidence.accounts.keySet shouldBe
+      Set((Commons, "ExampleUser"), (Commons, "OtherUser"))
+    Rules.count(found, RuleSet.BuiltIn, decisions).newEditors shouldBe Set("OtherUser")
+  }
+
+  it should "look everyone up on all the wikis of the pages and files" in {
+    val (categories, uploads) = photos(file("A", "ExampleUser"))
+    val wikis = FakeReads(
+      categories = categories ++ category(Articles, article("New")),
+      uploads = uploads,
+      pages = existing(facts(1, "New", "OtherUser", Inside)),
+      users = Map(
+        account(Commons, "ExampleUser", Some(Inside)),
+        account(Wikipedia, "ExampleUser"),
+        account(Wikipedia, "OtherUser", Some(Inside))
+      )
+    )
+    val found = collect(wikis, Seq(PhotoRow, pages(Listed.Auto)))
+    Rules.count(found, RuleSet.BuiltIn, Vector.empty).newEditors shouldBe Set("OtherUser")
+  }

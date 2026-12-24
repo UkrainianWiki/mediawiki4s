@@ -1,0 +1,755 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import java.time.Instant
+import java.time.temporal.ChronoUnit.{DAYS, HOURS, SECONDS}
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.{CyclicBarrier, TimeUnit}
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.ApiError
+import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
+import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site, Sites}
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+
+/** The port over the library, scripted with the exact parameters it sends. */
+class LiveReadsSpec extends AnyFlatSpec with Matchers:
+
+  private given ApiRuntime[Identity] = VirtualTime[Identity]
+
+  private val Wiki = "en.wikipedia"
+  private val From = Instant.parse("2025-03-01T00:00:00Z")
+  private val March = Period(From, Instant.parse("2025-04-01T00:00:00Z"))
+  private val MarchStart = "2025-03-01T00:00:00Z"
+  private val MarchEnd = "2025-03-31T23:59:59Z"
+  private val Created = Instant.parse("2025-03-05T10:00:00Z")
+  private val User = Actor.Account("ExampleUser")
+
+  private def anonymous(backend: ScriptedBackend[Identity])(site: Site): ReadingSite =
+    Sites.reader(None, TestWiki.config.copy(endpoint = site.endpoint), backend)
+
+  /** What `use` reads over the script, and the host each request went to. */
+  private def over[A](steps: Step*)(use: LiveReads => A): (A, Vector[String]) =
+    val backend = ScriptedBackend.sync(steps*)
+    val result = use(LiveReads(anonymous(backend)))
+    backend.assertExhausted()
+    (result, backend.sent.map(_.uri.stripPrefix("https://").takeWhile(_ != '/')))
+
+  private def wikis[A](steps: Step*)(use: LiveReads => A): A =
+    val (result, _) = over(steps*)(use)
+    result
+
+  private def wiki[A](steps: Step*)(use: WikiReads => A): A =
+    wikis(steps*)(reads => use(reads(Wiki)))
+
+  private def query(params: (String, String)*)(answer: String): Step =
+    Step.api(("action" -> "query") +: params*)(Reply.json(answer.stripMargin))
+
+  private def pages(params: (String, String)*)(all: String*): Step =
+    query(params*)(s"""{"batchcomplete":true,"query":{"pages":[${all.mkString(",")}]}}""")
+
+  // The fixture's local name of the template namespace is "Шаблон", of the category's "Категорія".
+  private val siteinfo = Step.api(
+    "action" -> "query",
+    "meta" -> "siteinfo",
+    "siprop" -> "general|namespaces|namespacealiases|interwikimap|extensions"
+  )(Reply.fixture("/siteinfo", "site"))
+
+  // category
+
+  private val categoryRequest =
+    Seq("list" -> "categorymembers", "cmtitle" -> "Category:Example", "cmlimit" -> "max")
+
+  "category" should "list every page of every answer, and count the subcategories" in {
+    wiki(
+      siteinfo,
+      query(categoryRequest*)(
+        """{"continue":{"cmcontinue":"page|1","continue":"-||"},"query":{"categorymembers":[
+          |{"pageid":1,"ns":0,"title":"One"},{"pageid":2,"ns":14,"title":"Category:Two"}]}}"""
+      ),
+      query((categoryRequest ++ Seq("cmcontinue" -> "page|1", "continue" -> "-||"))*)(
+        """{"batchcomplete":true,"query":{"categorymembers":[
+          |{"pageid":3,"ns":1,"title":"Talk:Three"},{"pageid":4,"ns":14,"title":"Category:Four"}]}}"""
+      )
+    )(_.category("Example")) shouldBe CategoryRead(
+      Vector(PageRef(Namespace.Main, "One"), PageRef(Namespace.Talk, "Talk:Three")),
+      2
+    )
+  }
+
+  it should "be empty for a category the wiki does not have" in {
+    wiki(
+      siteinfo,
+      query(categoryRequest*)("""{"batchcomplete":true,"query":{"categorymembers":[]}}""")
+    )(_.category("Категорія:Example")) shouldBe CategoryRead(Vector.empty, 0)
+  }
+
+  it should "pass on an error of the wiki" in {
+    an[ApiError] should be thrownBy wiki(
+      siteinfo,
+      query(categoryRequest*)(
+        """{"errors":[{"code":"readapidenied","text":"x","module":"query"}]}"""
+      )
+    )(_.category("Example"))
+  }
+
+  // template
+
+  private val embedded = query(
+    "list" -> "embeddedin",
+    "eititle" -> "Template:Example",
+    "einamespace" -> "0|1",
+    "eilimit" -> "max"
+  )(
+    """{"batchcomplete":true,"query":{"embeddedin":[
+      |{"pageid":1,"ns":0,"title":"One"},{"pageid":2,"ns":1,"title":"Talk:Two"},
+      |{"pageid":3,"ns":0,"title":"Old","redirect":true}]}}"""
+  )
+
+  "template" should "take the title with any prefix of the namespace or none" in {
+    wiki(siteinfo, embedded, embedded, embedded) { reads =>
+      Vector("Example", "Template:Example", "Шаблон:Example").map(reads.template)
+    } shouldBe Vector.fill(3)(
+      Vector(
+        PageRef(Namespace.Main, "One"),
+        PageRef(Namespace.Talk, "Talk:Two"),
+        PageRef(Namespace.Main, "Old")
+      )
+    )
+  }
+
+  it should "keep a prefix of another namespace as part of the name" in {
+    wiki(
+      siteinfo,
+      query(
+        "list" -> "embeddedin",
+        "eititle" -> "Template:User:Example",
+        "einamespace" -> "0|1",
+        "eilimit" -> "max"
+      )("""{"batchcomplete":true,"query":{"embeddedin":[]}}""")
+    )(_.template("User:Example")) shouldBe empty
+  }
+
+  // linkedUsers
+
+  private val linksRequest = Seq(
+    "prop" -> "links",
+    "titles" -> "Project:Example",
+    "redirects" -> "",
+    "plnamespace" -> "2|3",
+    "pllimit" -> "max"
+  )
+
+  "linkedUsers" should "give each account linked by its user or talk page once" in {
+    wiki(
+      query(linksRequest*)(
+        """{"continue":{"plcontinue":"1|2|B","continue":"||"},"query":{"pages":[
+          |{"pageid":1,"ns":4,"title":"Project:Example","links":[
+          |{"ns":2,"title":"User:ExampleUser"},{"ns":2,"title":"User:ExampleUser/Drafts/One"}]}]}}"""
+      ),
+      query((linksRequest ++ Seq("plcontinue" -> "1|2|B", "continue" -> "||"))*)(
+        """{"batchcomplete":true,"query":{"pages":[
+          |{"pageid":1,"ns":4,"title":"Project:Example","links":[
+          |{"ns":3,"title":"User talk:ExampleUser"},{"ns":3,"title":"User talk:Other User"}]}]}}"""
+      )
+    )(_.linkedUsers("Project:Example")) shouldBe Vector("ExampleUser", "Other User")
+  }
+
+  it should "read the page a redirect leads to" in {
+    wiki(
+      query(linksRequest*)(
+        """{"batchcomplete":true,"query":{
+          |"redirects":[{"from":"Project:Example","to":"Project:Moved"}],"pages":[
+          |{"pageid":2,"ns":4,"title":"Project:Moved","links":[{"ns":2,"title":"User:ExampleUser"}]}]}}"""
+      )
+    )(_.linkedUsers("Project:Example")) shouldBe Vector("ExampleUser")
+  }
+
+  it should "be empty for a missing page" in {
+    wiki(pages(linksRequest*)("""{"ns":4,"title":"Project:Example","missing":true}"""))(
+      _.linkedUsers("Project:Example")
+    ) shouldBe empty
+  }
+
+  // articles
+
+  private def info(id: Int, title: String, more: String = ""): String =
+    s"""{"pageid":$id,"ns":0,"title":"$title","contentmodel":"wikitext","pagelanguage":"en",
+       |"touched":"2026-01-01T00:00:00Z","lastrevid":1,"length":1$more}""".stripMargin
+
+  private def missing(title: String): String = s"""{"ns":0,"title":"$title","missing":true}"""
+
+  private def creationLog(entries: String*): Step = query(
+    "list" -> "logevents",
+    "letype" -> "create",
+    "lenamespace" -> "0",
+    "lestart" -> MarchStart,
+    "leend" -> MarchEnd,
+    "ledir" -> "newer",
+    "lelimit" -> "max",
+    "leprop" -> "ids|timestamp|user"
+  )(s"""{"batchcomplete":true,"query":{"logevents":[${entries.mkString(",")}]}}""")
+
+  private def entry(page: Int, by: String, at: String): String =
+    s"""{"logid":${900 + page},"pageid":$page,"logpage":$page,"timestamp":"$at",$by}"""
+
+  private def firstRevision(id: Int)(revision: String): Step = pages(
+    "prop" -> "revisions",
+    "pageids" -> id.toString,
+    "rvprop" -> "timestamp|user",
+    "rvdir" -> "newer",
+    "rvlimit" -> "1"
+  )(s"""{"pageid":$id,"ns":0,"title":"Page $id","revisions":[$revision]}""")
+
+  "articles" should "join the creation log by the page's id, and read the others' first revision" in {
+    wiki(
+      pages("prop" -> "info", "titles" -> "New|Old|Gone|Bare")(
+        info(1, "New"),
+        info(2, "Old", ""","redirect":true"""),
+        missing("Gone"),
+        info(3, "Bare")
+      ),
+      // The log names the page as it was called when it was made; the join does not need the name.
+      creationLog(
+        entry(1, """"user":"ExampleUser"""", "2025-03-05T10:00:00Z"),
+        entry(7, """"user":"OtherUser"""", "2025-03-06T10:00:00Z"),
+        // A page whose entry is hidden from the reader has no id in it.
+        """{"logid":950,"actionhidden":true,"timestamp":"2025-03-07T10:00:00Z","user":"OtherUser"}"""
+      ),
+      firstRevision(2)("""{"timestamp":"2010-01-01T00:00:00Z","user":"192.0.2.1","anon":true}"""),
+      firstRevision(3)("""{"timestamp":"2025-03-07T10:00:00Z","userhidden":true}""")
+    )(_.articles(Vector("New", "Old", "Gone", "Bare"), March)) shouldBe ArticlesRead(
+      Vector(
+        ArticleFacts(PageId(1), "New", false, User, Created),
+        ArticleFacts(PageId(2), "Old", true, Actor.Ip, Instant.parse("2010-01-01T00:00:00Z")),
+        ArticleFacts(PageId(3), "Bare", false, Actor.Hidden, Instant.parse("2025-03-07T10:00:00Z"))
+      ),
+      1
+    )
+  }
+
+  it should "read no first revision when the log has every page" in {
+    wiki(
+      pages("prop" -> "info", "titles" -> "New")(info(1, "New")),
+      creationLog(entry(1, """"userhidden":true""", "2025-03-05T10:00:00Z"))
+    )(_.articles(Vector("New"), March)).found.map(_.creator) shouldBe Vector(Actor.Hidden)
+  }
+
+  it should "read the first revisions alone for a period longer than a month" in {
+    val long = Period(From, From.plus(32, DAYS))
+    wiki(
+      pages("prop" -> "info", "titles" -> "New")(info(1, "New")),
+      firstRevision(1)("""{"timestamp":"2025-03-05T10:00:00Z","user":"ExampleUser"}""")
+    )(_.articles(Vector("New"), long)).found shouldBe
+      Vector(ArticleFacts(PageId(1), "New", false, User, Created))
+  }
+
+  it should "take 31 days with the hour of a clock change as a month" in {
+    val october = Period(From, March.until.plus(1, HOURS))
+    val log = creationLog(entry(1, """"user":"ExampleUser"""", "2025-03-05T10:00:00Z"))
+    wiki(
+      pages("prop" -> "info", "titles" -> "New")(info(1, "New")),
+      log.copy(expected = log.expected + ("leend" -> "2025-04-01T00:59:59Z"))
+    )(_.articles(Vector("New"), october)).found should have size 1
+  }
+
+  it should "count one page asked by two titles once, found or missing" in {
+    wiki(
+      query("prop" -> "info", "titles" -> "New|new|Gone|gone|Bad[")(
+        s"""{"batchcomplete":true,"query":{
+           |"normalized":[{"from":"new","to":"New"},{"from":"gone","to":"Gone"}],
+           |"pages":[${missing("Gone")},{"title":"Bad[","invalid":true,"invalidreason":"x"},
+           |${info(1, "New")}]}}"""
+      ),
+      creationLog(entry(1, """"user":"ExampleUser"""", "2025-03-05T10:00:00Z"))
+    )(_.articles(Vector("New", "new", "Gone", "gone", "Bad["), March)) shouldBe
+      ArticlesRead(Vector(ArticleFacts(PageId(1), "New", false, User, Created)), 2)
+  }
+
+  it should "count a page deleted between the two reads as missing" in {
+    val long = Period(From, From.plus(32, DAYS))
+    wiki(
+      pages("prop" -> "info", "titles" -> "New")(info(1, "New")),
+      pages(
+        "prop" -> "revisions",
+        "pageids" -> "1",
+        "rvprop" -> "timestamp|user",
+        "rvdir" -> "newer",
+        "rvlimit" -> "1"
+      )("""{"pageid":1,"missing":true}""")
+    )(_.articles(Vector("New"), long)) shouldBe ArticlesRead(Vector.empty, 1)
+  }
+
+  it should "ask nothing for no titles, and no log when no page exists" in {
+    wiki()(_.articles(Vector.empty, March)) shouldBe ArticlesRead(Vector.empty, 0)
+    wiki(pages("prop" -> "info", "titles" -> "Gone")(missing("Gone")))(
+      _.articles(Vector("Gone"), March)
+    ) shouldBe ArticlesRead(Vector.empty, 1)
+  }
+
+  // edits
+
+  private val historyRequest = Seq(
+    "prop" -> "revisions",
+    "titles" -> "Example article",
+    "rvprop" -> "ids|size|tags|timestamp|user",
+    "rvstart" -> MarchStart,
+    "rvend" -> MarchEnd,
+    "rvdir" -> "newer",
+    "rvlimit" -> "max"
+  )
+
+  private def revision(id: Int, parent: Int, size: Int, by: String, tags: String = ""): String =
+    s"""{"revid":$id,"parentid":$parent,"timestamp":"2025-03-05T10:00:0${id % 10}Z",
+       |"size":$size,"tags":[$tags],$by}""".stripMargin
+
+  private def history(revisions: String*): String =
+    s"""{"pageid":1,"ns":0,"title":"Example article","revisions":[${revisions.mkString(",")}]}"""
+
+  private val ByUser = """"user":"ExampleUser""""
+
+  private def parents(ids: Int*)(revisions: String*): Step =
+    query("prop" -> "revisions", "revids" -> ids.mkString("|"), "rvprop" -> "ids|size")(
+      s"""{"batchcomplete":true,"query":{"pages":[${history(revisions*)}]}}"""
+    )
+
+  private def size(id: Int, bytes: Int): String =
+    s"""{"revid":$id,"parentid":1,"size":$bytes}"""
+
+  "edits" should "give each edit's change of size, the first one's against its parent" in {
+    wiki(
+      query(historyRequest*)(
+        s"""{"continue":{"rvcontinue":"x|103","continue":"||"},"query":{"pages":[${history(
+            revision(101, 100, 1500, ByUser),
+            revision(102, 101, 1400, """"user":"192.0.2.1","anon":true""", """"mw-reverted"""")
+          )}]}}"""
+      ),
+      query((historyRequest ++ Seq("rvcontinue" -> "x|103", "continue" -> "||"))*)(
+        s"""{"batchcomplete":true,"query":{"pages":[${history(
+            revision(103, 102, 1450, """"user":"~2025-1","temp":true""", """"mw-undo""""),
+            revision(104, 103, 1450, """"userhidden":true""")
+          )}]}}"""
+      ),
+      parents(100)(size(100, 1000))
+    )(_.edits("Example article", March)) shouldBe Vector(
+      Edit(User, Created.plusSeconds(1), 500, false, false),
+      Edit(Actor.Ip, Created.plusSeconds(2), -100, true, false),
+      Edit(Actor.Temporary, Created.plusSeconds(3), 50, false, true),
+      Edit(Actor.Hidden, Created.plusSeconds(4), 0, false, false)
+    )
+  }
+
+  it should "tell the edits that restore an earlier text, by each of the wiki's tags" in {
+    val tags = Vector("mw-undo", "mw-rollback", "mw-manual-revert", "mw-reverted", "mobile edit")
+    val rows = tags.zipWithIndex.map { (tag, at) =>
+      revision(102 + at, 101 + at, 1000, ByUser, s""""visualeditor","$tag"""")
+    }
+    val edits = wiki(
+      pages(historyRequest*)(history(revision(101, 0, 1000, ByUser) +: rows*))
+    )(_.edits("Example article", March))
+    edits.map(_.restores) shouldBe Vector(false, true, true, true, false, false)
+    edits.map(_.reverted) shouldBe Vector(false, false, false, false, true, false)
+  }
+
+  it should "give the edit that made the page its whole size" in {
+    wiki(pages(historyRequest*)(history(revision(101, 0, 1500, ByUser))))(
+      _.edits("Example article", March)
+    ).map(_.delta) shouldBe Vector(1500)
+  }
+
+  it should "take each change against the edit's own parent, where two histories were merged" in {
+    // 102 and 104 are the other page's; by time each stands between edits of this one.
+    wiki(
+      pages(historyRequest*)(
+        history(
+          revision(101, 100, 1500, ByUser),
+          revision(102, 90, 9000, ByUser),
+          revision(103, 101, 1600, ByUser),
+          revision(104, 102, 9050, ByUser),
+          revision(105, 0, 70, ByUser)
+        )
+      ),
+      parents(100, 90)(size(90, 8000), size(100, 1000))
+    )(_.edits("Example article", March)).map(_.delta) shouldBe Vector(500, 1000, 100, 50, 70)
+  }
+
+  it should "leave a change 0 when its parent is deleted, also in the middle" in {
+    wiki(
+      pages(historyRequest*)(
+        history(
+          revision(101, 100, 1500, ByUser),
+          revision(102, 101, 1600, ByUser),
+          revision(104, 103, 5000, ByUser),
+          revision(105, 104, 5010, ByUser)
+        )
+      ),
+      query("prop" -> "revisions", "revids" -> "100|103", "rvprop" -> "ids|size")(
+        """{"batchcomplete":true,"query":{"badrevids":{"100":{"revid":100,"missing":true},
+          |"103":{"revid":103,"missing":true}}}}"""
+      )
+    )(_.edits("Example article", March)).map(_.delta) shouldBe Vector(0, 100, 0, 10)
+  }
+
+  it should "be empty for no edits in the period, and for a missing page" in {
+    wiki(pages(historyRequest*)("""{"pageid":1,"ns":0,"title":"Example article"}"""))(
+      _.edits("Example article", March)
+    ) shouldBe empty
+    wiki(pages(historyRequest*)(missing("Example article")))(
+      _.edits("Example article", March)
+    ) shouldBe empty
+  }
+
+  it should "take an imported name for an account and an address for none, and hide a hidden one" in {
+    val anon = Vector(
+      "en>ExampleUser" -> Actor.Account("en>ExampleUser"),
+      "Example script" -> Actor.Account("Example script"),
+      "192.0.2.xxx" -> Actor.Ip,
+      "2001:DB8:0:0:0:0:0:1" -> Actor.Ip
+    )
+    for (name, actor) <- anon do
+      wiki(
+        pages(historyRequest*)(history(revision(101, 0, 1, s""""user":"$name","anon":true""")))
+      )(_.edits("Example article", March)).map(_.actor) shouldBe Vector(actor)
+    // A reader with the right to see a hidden name is sent it beside the flag.
+    wiki(
+      pages(historyRequest*)(history(revision(101, 0, 1, s"""$ByUser,"userhidden":true""")))
+    )(_.edits("Example article", March)).map(_.actor) shouldBe Vector(Actor.Hidden)
+  }
+
+  // files
+
+  private val filesRequest = Seq(
+    "generator" -> "categorymembers",
+    "gcmtitle" -> "Category:Example",
+    "gcmtype" -> "file",
+    "gcmlimit" -> "max",
+    "iiprop" -> "timestamp|user",
+    "iilimit" -> "2"
+  )
+
+  private def filePage(id: Int, more: String): String =
+    info(id, s"File:Example $id.jpg", more).replace(""""ns":0""", """"ns":6""")
+
+  private def file(id: Int, versions: String, more: String = ""): String =
+    filePage(id, s""","imageinfo":[$versions]$more""")
+
+  private def fileHistory(id: Int)(versions: String): Step = pages(
+    "prop" -> "imageinfo",
+    "titles" -> s"File:Example $id.jpg",
+    "iiprop" -> "timestamp|user",
+    "iilimit" -> "max"
+  )(s"""{"pageid":$id,"ns":6,"title":"File:Example $id.jpg","imageinfo":[$versions]}""")
+
+  private val First = """{"timestamp":"2025-03-05T10:00:00Z","user":"ExampleUser"}"""
+  private val Second = """{"timestamp":"2025-03-08T10:00:00Z","user":"OtherUser"}"""
+  private val Third = """{"timestamp":"2025-03-09T10:00:00Z","user":"OtherUser"}"""
+
+  "files" should "give the uploader and the time of the first version" in {
+    wiki(
+      siteinfo,
+      query((("prop" -> "info|imageinfo") +: filesRequest)*)(
+        s"""{"continue":{"gcmcontinue":"file|2","continue":"gcmcontinue||"},"batchcomplete":true,
+           |"query":{"pages":[${file(1, First)},${file(2, s"$Third,$Second")}]}}"""
+      ),
+      query(
+        ("prop" -> "info|imageinfo") +: filesRequest ++:
+          Seq("gcmcontinue" -> "file|2", "continue" -> "gcmcontinue||")*
+      )(
+        // A page in the namespace without a file is none.
+        s"""{"batchcomplete":true,"query":{"pages":[
+           |${file(3, """{"timestamp":"2025-03-05T10:00:00Z","userhidden":true}""")},
+           |${filePage(4, "")}]}}"""
+      ),
+      fileHistory(2)(s"$Third,$Second,$First")
+    )(_.files("Example", false)) shouldBe Vector(
+      FileFacts("File:Example 1.jpg", User, Some(Created), None),
+      FileFacts("File:Example 2.jpg", User, Some(Created), None),
+      FileFacts("File:Example 3.jpg", Actor.Hidden, Some(Created), None)
+    )
+  }
+
+  it should "keep a file without a date, and date one from its oldest version with a date" in {
+    val undated = """{"user":"ExampleUser"}"""
+    val hidden = """{"userhidden":true}"""
+    wiki(
+      siteinfo,
+      pages((("prop" -> "info|imageinfo") +: filesRequest)*)(
+        file(1, undated),
+        file(2, s"$Third,$Second"),
+        file(3, s"$hidden,$undated")
+      ),
+      fileHistory(2)(s"$Third,$Second,$undated"),
+      fileHistory(3)(s"$hidden,$undated")
+    )(_.files("Example", false)) shouldBe Vector(
+      FileFacts("File:Example 1.jpg", User, None, None),
+      FileFacts(
+        "File:Example 2.jpg",
+        Actor.Account("OtherUser"),
+        Some(Instant.parse("2025-03-08T10:00:00Z")),
+        None
+      ),
+      FileFacts("File:Example 3.jpg", User, None, None)
+    )
+  }
+
+  it should "leave out a redirect to a file, which shows its target's versions" in {
+    wiki(
+      siteinfo,
+      pages((("prop" -> "info|imageinfo") +: filesRequest)*)(
+        file(1, First),
+        file(2, s"$Second,$First", ""","redirect":true""")
+      )
+    )(_.files("Example", false)).map(_.title) shouldBe Vector("File:Example 1.jpg")
+  }
+
+  it should "read the authors only when asked" in {
+    def content(text: String) =
+      s""","revisions":[{"slots":{"main":{"contentmodel":"wikitext","contentformat":"text/x-wiki",
+         |"content":"$text"}}}]""".stripMargin
+    wiki(
+      siteinfo,
+      pages(
+        (("prop" -> "info|imageinfo|revisions") +: filesRequest) ++
+          Seq("rvprop" -> "content", "rvslots" -> "main")*
+      )(
+        file(1, First, content("{{Information|author=[[User:Author]]}}")),
+        file(2, First, content("{{Information|author=Someone}}")),
+        file(3, First, ""","revisions":[{"slots":{"main":{"texthidden":true}}}]""")
+      )
+    )(_.files("Category:Example", true)).map(_.author) shouldBe Vector(Some("Author"), None, None)
+  }
+
+  it should "be empty for a category the wiki does not have" in {
+    wiki(
+      siteinfo,
+      query((("prop" -> "info|imageinfo") +: filesRequest)*)("""{"batchcomplete":true}""")
+    )(
+      _.files("Example", false)
+    ) shouldBe empty
+  }
+
+  // accounts
+
+  private def users(names: String)(rows: String*): Step = query(
+    "list" -> "users",
+    "ususers" -> names,
+    "usprop" -> "groups|registration"
+  )(s"""{"batchcomplete":true,"query":{"users":[${rows.mkString(",")}]}}""")
+
+  "accounts" should "give the accounts the wiki has, by the names they were asked by" in {
+    wiki(
+      users("example User|ExampleBot|Nobody|Bad#")(
+        """{"name":"Bad#","invalid":true}""",
+        """{"userid":1,"name":"Example User","registration":"2025-03-05T10:00:00Z",
+          |"groups":["*","user"]}""".stripMargin,
+        """{"userid":2,"name":"ExampleBot","registration":null,"groups":["bot","*","user"]}""",
+        """{"name":"Nobody","missing":true}"""
+      )
+    )(_.accounts(Vector("example_User", "ExampleBot", "Nobody", "Bad#"))) shouldBe Map(
+      "example_User" -> AccountFacts("Example User", Some(Created), false),
+      "ExampleBot" -> AccountFacts("ExampleBot", None, true)
+    )
+  }
+
+  it should "ask for fifty names at a time, and nothing for none" in {
+    val names = Vector.tabulate(51)(n => s"ExampleUser$n")
+    def row(name: String) = s"""{"userid":1,"name":"$name","registration":null,"groups":[]}"""
+    val (first, rest) = names.splitAt(50)
+    wiki(
+      users(first.mkString("|"))(first.map(row)*),
+      users(rest.mkString("|"))(rest.map(row)*)
+    )(_.accounts(names)).keySet shouldBe names.toSet
+    wiki()(_.accounts(Vector.empty)) shouldBe empty
+  }
+
+  // editedIn
+
+  "editedIn" should "ask for one edit between the period's bounds" in {
+    def contributions(rows: String) = query(
+      "list" -> "usercontribs",
+      "ucuser" -> "ExampleUser",
+      "ucstart" -> MarchStart,
+      "ucend" -> MarchEnd,
+      "ucdir" -> "newer",
+      "uclimit" -> "1",
+      "ucprop" -> "timestamp"
+    )(s"""{"continue":{"uccontinue":"x","continue":"-||"},"query":{"usercontribs":[$rows]}}""")
+    val row = """{"userid":1,"user":"ExampleUser","timestamp":"2025-03-05T10:00:00Z"}"""
+    wiki(contributions(row))(_.editedIn("ExampleUser", March)) shouldBe true
+    val none = contributions("").copy(reply = Reply.json("""{"query":{"usercontribs":[]}}"""))
+    wiki(none)(_.editedIn("ExampleUser", March)) shouldBe false
+  }
+
+  // registeredGlobally
+
+  private def global(answer: String, prop: (String, String)*): Step =
+    query(Seq("meta" -> "globaluserinfo", "guiuser" -> "ExampleUser") ++ prop*)(
+      s"""{"batchcomplete":true,"query":{"globaluserinfo":{$answer}}}"""
+    )
+
+  private def registered(at: Instant): Step =
+    global(s""""id":5001,"name":"ExampleUser","home":"enwiki","registration":"${at.toString}"""")
+
+  "registeredGlobally" should "ask Commons for the unified account" in {
+    over(registered(Created))(_.registeredGlobally("ExampleUser")) shouldBe
+      (Some(Created), Vector("commons.wikimedia.org"))
+  }
+
+  it should "give none for no account, and for the time of the read in place of a date" in {
+    wikis(global(""""missing":true"""))(_.registeredGlobally("ExampleUser")) shouldBe None
+    // CentralAuth writes whole seconds, so its stand-in may be before the read began.
+    val now = Instant.now().truncatedTo(SECONDS)
+    for standIn <- Vector(now, now.minusSeconds(5), now.plusSeconds(60)) do
+      wikis(registered(standIn))(_.registeredGlobally("ExampleUser")) shouldBe None
+  }
+
+  it should "keep a date just before the margin of the read's time" in {
+    val outside = Instant.now().truncatedTo(SECONDS).minusSeconds(301)
+    wikis(registered(outside))(_.registeredGlobally("ExampleUser")) shouldBe Some(outside)
+  }
+
+  // editedAnywhereBefore
+
+  private def attached(wiki: String, host: String, edits: Int): String =
+    s"""{"wiki":"$wiki","url":"https://$host","id":7,"timestamp":"2020-01-02T03:04:05Z",
+       |"method":"login","editcount":$edits,"registration":"2020-01-02T03:04:05Z"}""".stripMargin
+
+  private def merged(accounts: String*): Step =
+    global(
+      s""""id":5001,"name":"ExampleUser","merged":[${accounts.mkString(",")}]""",
+      "guiprop" -> "merged"
+    )
+
+  private def olderEdit(rows: String): Step = query(
+    "list" -> "usercontribs",
+    "ucuser" -> "ExampleUser",
+    "ucstart" -> "2025-02-28T23:59:59Z",
+    "uclimit" -> "1",
+    "ucprop" -> "timestamp"
+  )(s"""{"batchcomplete":true,"query":{"usercontribs":[$rows]}}""")
+
+  private val OldEdit = """{"userid":7,"user":"ExampleUser","timestamp":"2021-01-01T00:00:00Z"}"""
+
+  "editedAnywhereBefore" should "ask the wikis the account edited, the busiest first, to the first edit" in {
+    over(
+      merged(
+        attached("dewiki", "de.wikipedia.org", 3),
+        attached("frwiki", "fr.wikipedia.org", 0),
+        attached("wikidatawiki", "www.wikidata.org", 9),
+        attached("commonswiki", "commons.wikimedia.org", 5)
+      ),
+      olderEdit(""),
+      olderEdit(OldEdit)
+    )(_.editedAnywhereBefore("ExampleUser", From)) shouldBe
+      (Some(true), Vector("commons.wikimedia.org", "www.wikidata.org", "commons.wikimedia.org"))
+  }
+
+  it should "be false when no wiki has an earlier edit" in {
+    wikis(merged(attached("dewiki", "de.wikipedia.org", 3)), olderEdit(""))(
+      _.editedAnywhereBefore("ExampleUser", From)
+    ) shouldBe Some(false)
+  }
+
+  it should "not be known without a unified account, which a hidden one seems too" in {
+    wikis(global(""""missing":true""", "guiprop" -> "merged"))(
+      _.editedAnywhereBefore("ExampleUser", From)
+    ) shouldBe None
+  }
+
+  it should "ask for the last whole second before an instant inside one" in {
+    val step = olderEdit("")
+    wikis(
+      merged(attached("dewiki", "de.wikipedia.org", 3)),
+      step.copy(expected = step.expected + ("ucstart" -> "2025-03-01T00:00:00Z"))
+    )(_.editedAnywhereBefore("ExampleUser", From.plusMillis(500))) shouldBe Some(false)
+  }
+
+  // the wikis' sessions
+
+  "LiveReads" should "open each wiki once, on its first read, also with several threads" in {
+    val threads = 8
+    val opened = AtomicReference(Vector.empty[String])
+    val backend = ScriptedBackend.sync(
+      Vector.fill(threads)(
+        pages(linksRequest*)("""{"ns":4,"title":"Project:Example","missing":true}""")
+      )*
+    )
+    val reads = LiveReads { site =>
+      opened.updateAndGet(_ :+ site.id)
+      anonymous(backend)(site)
+    }
+    reads(Wiki)
+    opened.get shouldBe empty
+    val together = CyclicBarrier(threads)
+    val running = Vector.fill(threads)(Thread { () =>
+      together.await(10, TimeUnit.SECONDS)
+      reads(Wiki).linkedUsers("Project:Example"): Unit
+    })
+    running.foreach(_.start())
+    running.foreach(_.join())
+    backend.assertExhausted()
+    opened.get shouldBe Vector(Wiki)
+  }
+
+  it should "use one session for a wiki of the register and of a unified account" in {
+    val opened = AtomicReference(Vector.empty[String])
+    val backend = ScriptedBackend.sync(
+      pages(linksRequest*)("""{"ns":4,"title":"Project:Example","missing":true}"""),
+      merged(attached("enwiki", "en.wikipedia.org", 3)),
+      olderEdit("")
+    )
+    val reads = LiveReads { site =>
+      opened.updateAndGet(_ :+ site.endpoint.toString)
+      anonymous(backend)(site)
+    }
+    reads(Wiki).linkedUsers("Project:Example")
+    reads.editedAnywhereBefore("ExampleUser", From)
+    backend.assertExhausted()
+    opened.get shouldBe
+      Vector("https://en.wikipedia.org/w/api.php", "https://commons.wikimedia.org/w/api.php")
+  }
+
+  it should "try again to open a wiki that failed to open" in {
+    val attempts = AtomicReference(0)
+    val backend =
+      ScriptedBackend.sync(
+        pages(linksRequest*)("""{"ns":4,"title":"Project:Example","missing":true}""")
+      )
+    val reads = LiveReads { site =>
+      if attempts.updateAndGet(_ + 1) == 1 then throw IllegalStateException("no login")
+      anonymous(backend)(site)
+    }
+    an[IllegalStateException] should be thrownBy reads(Wiki).linkedUsers("Project:Example")
+    reads(Wiki).linkedUsers("Project:Example") shouldBe empty
+    backend.assertExhausted()
+  }
+
+  it should "log out of every wiki it opened when closed, once" in {
+    val logout = Vector(
+      TestSession.csrf(),
+      Step.api("action" -> "logout", "token" -> TestSession.CsrfToken)(Reply.json("{}"))
+    )
+    def read = Step.user(linksRequest :+ ("action" -> "query")*)(
+      Reply.json("""{"batchcomplete":true,"query":{"pages":[]}}""")
+    )
+    val backend = ScriptedBackend.sync(
+      (TestSession.login() :+ read) ++ (TestSession.login() :+ read) ++ logout ++ logout*
+    )
+    val reads = LiveReads(site =>
+      Sites.reader(
+        Some(TestSession.credentials),
+        TestWiki.config.copy(endpoint = site.endpoint),
+        backend
+      )
+    )
+    reads(Wiki).linkedUsers("Project:Example")
+    reads("de.wikipedia").linkedUsers("Project:Example")
+    reads.close()
+    reads.close()
+    backend.assertExhausted()
+    backend.sent.takeRight(4).map(_.uri.drop("https://".length).take(2)) shouldBe
+      Vector("en", "en", "de", "de")
+  }

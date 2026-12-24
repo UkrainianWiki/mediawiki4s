@@ -1,0 +1,49 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import org.scalatest.EitherValues
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+class MetricSpec extends AnyFlatSpec with Matchers with EitherValues:
+
+  private val ids = Vector(
+    Metric.Participants -> "participants",
+    Metric.Editors -> "editors",
+    Metric.NewEditors -> "new_editors",
+    Metric.ReturningEditors -> "returning_editors",
+    Metric.NonEditors -> "non_editors",
+    Metric.Files -> "files",
+    Metric.Objects -> "objects",
+    Metric.ObjectsFirst -> "objects_first",
+    Metric.Organisers -> "organisers",
+    Metric.Partnerships -> "partnerships",
+    Metric.PagesCreated("wikipedia") -> "pages_created:wikipedia",
+    Metric.PagesImproved("wikipedia") -> "pages_improved:wikipedia",
+    Metric.Other("course_completed") -> "course_completed"
+  )
+
+  "A metric" should "be written as its id and read back from it" in {
+    for (metric, id) <- ids do
+      metric.id shouldBe id
+      Metric.of(id) shouldBe Right(metric)
+  }
+
+  it should "need a project for pages" in {
+    for id <- Vector("pages_created", "pages_improved") do
+      Metric.of(id).left.value should include("needs a project")
+  }
+
+  it should "take a project only for pages" in {
+    for id <- Vector("files:wikipedia", "course_completed:wikipedia") do
+      Metric.of(id).left.value should include("takes no project")
+  }
+
+  it should "be refused when it is not an id" in {
+    for id <- Vector("Course completed", "1st", "", "pages_created:", "pages_created:Wikipedia") do
+      Metric.of(id).left.value should include("not a metric's id")
+  }
+
+  it should "be typed in the register unless it is a sum" in {
+    val sums = Set[Metric](Metric.Participants, Metric.ReturningEditors)
+    for (metric, _) <- ids do metric.mayBeTyped shouldBe !sums.contains(metric)
+  }

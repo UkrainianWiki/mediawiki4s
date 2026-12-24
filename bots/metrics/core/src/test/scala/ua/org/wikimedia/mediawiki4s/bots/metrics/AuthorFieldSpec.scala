@@ -1,0 +1,93 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+class AuthorFieldSpec extends AnyFlatSpec with Matchers:
+
+  private val Example = Some("ExampleUser")
+
+  /** A file page whose author parameter, the pipe and the name included, is `author`. */
+  private def page(author: String): String =
+    Vector(
+      "== {{int:filedesc}} ==",
+      "{{Information",
+      "|description={{en|1=An example, by [[User:DescribedUser]]}}",
+      author,
+      "|source={{own}} [[User:SourceUser|Source]]",
+      "}}",
+      "[[User:FooterUser]]",
+      "[[Category:Example files]]"
+    ).mkString("\n")
+
+  private def of(author: String): Option[String] = AuthorField.account(page(author))
+
+  "AuthorField" should "give the account of a user link" in {
+    of("|author=[[User:ExampleUser|Example]]") shouldBe Example
+    of("|author=[[User:ExampleUser]]") shouldBe Example
+    of("| Author = Photo by [[ user : exampleUser#Works | Example ]], 2025") shouldBe Example
+    of("|author=[[User:Example_User]]") shouldBe Some("Example User")
+  }
+
+  it should "give the account of a user template" in {
+    of("|Author = {{U|ExampleUser}}") shouldBe Example
+    of("|author={{user|1=ExampleUser}}") shouldBe Example
+    of("|author={{Template:U|ExampleUser}}") shouldBe Example
+    of("|author={{ template : User_at_project |ExampleUser|wikipedia|uk}}") shouldBe Example
+    of("|author={{user at project|ExampleUser|wikipedia|uk}}") shouldBe Example
+    of("|author={{User_at_project\n| ExampleUser\n| wikipedia | uk }}") shouldBe Example
+  }
+
+  it should "give the account whose user page is transcluded as a credit" in {
+    of("|author={{User:ExampleUser/author}}") shouldBe Example
+    of("|author={{User:ExampleUser/Credit}}") shouldBe Example
+    of("|author={{ user:exampleUser/Credit | year = 2025 }}") shouldBe Example
+    of("|author={{Користувач:ExampleUser/Credit}}") shouldBe Example
+    of("|author={{User}} {{U}} {{Template:User}}") shouldBe None
+  }
+
+  it should "give the account of a link to another wiki and to a subpage" in {
+    of("|author=[[:uk:Користувач:ExampleUser/Photos]]") shouldBe Example
+    of("|author=[[:w:de:Benutzerin:ExampleUser|Example]]") shouldBe Example
+    of("|author=[[commons:User:ExampleUser|Example]]") shouldBe Example
+  }
+
+  it should "give the first account, whatever is before it" in {
+    of(
+      "|author=[[Example article]] {{Unknown|author}} {{en|1=[[User:ExampleUser]]}} {{U|OtherUser}}"
+    ) shouldBe Example
+  }
+
+  it should "read the author's text up to the next pipe or the end, as the page shows it" in {
+    of("|author=Example | [[User:ExampleUser]]") shouldBe None
+    of("|author=[[User:ExampleUser|Example]] | [[User:OtherUser]]") shouldBe Example
+    AuthorField.account("{{Information|author={{U|ExampleUser}}}}") shouldBe Example
+    AuthorField.account("{{Information|author=Example}} {{U|ExampleUser}}") shouldBe None
+    AuthorField.account("{{information|author=[[User:ExampleUser") shouldBe Example
+  }
+
+  it should "find the template inside another one, and not another of a longer name" in {
+    AuthorField.account("{{Box|{{ Information <!-- x -->\n|author={{U|ExampleUser}}}}}}") shouldBe
+      Example
+    AuthorField.account("{{Information field|author={{U|ExampleUser}}}}") shouldBe None
+  }
+
+  it should "give none for an author who is no account" in {
+    of("|author=Example Author") shouldBe None
+    of("|author=") shouldBe None
+    of("|author={{Unknown|author}}") shouldBe None
+    of("|author=[[Example article|User:ExampleUser]]") shouldBe None
+    of("|author=[[Category:User:ExampleUser]]") shouldBe None
+    of("|author=[[User:]] {{U| }}") shouldBe None
+    of("|author=<!-- [[User:ExampleUser]] --> Example") shouldBe None
+  }
+
+  it should "give none without the template or the parameter" in {
+    AuthorField.account("") shouldBe None
+    AuthorField.account("author=[[User:ExampleUser]]") shouldBe None
+    AuthorField.account("{{Artwork|author=[[User:ExampleUser]]}}") shouldBe None
+    of("|other=[[User:ExampleUser]]") shouldBe None
+    AuthorField.account(
+      "{{Information|description={{Quote|author=[[User:ExampleUser]]}}|source=x}}"
+    ) shouldBe None
+  }

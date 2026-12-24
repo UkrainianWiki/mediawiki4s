@@ -1,0 +1,608 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import java.io.IOException
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
+import java.time.Instant
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
+
+import scala.jdk.CollectionConverters.*
+import scala.util.Using
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.tables.ReadError
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+
+class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
+
+  import Example.{Before, Commons, Inside, Wikipedia}
+
+  private val Broken = "yy.wikipedia"
+  private val Now = Instant.parse("2025-06-01T12:00:00Z")
+
+  private val Header =
+    "activity\tname\tprogramme\tstart\tend\twiki\tsource\tvalue\tcounts\tcohort\twithin"
+
+  private def row(id: String, wiki: String, source: String, value: String): String =
+    s"$id\t$id name\tcontests\t2025-03-10\t2025-03-20\t$wiki\t$source\t$value\t\t\t"
+
+  private val Photos = row("photos", Commons, "category", "Example photos")
+  private val SignUp = row("photos", Wikipedia, "people-page", "Example sign-up")
+  private val Typed = "photos\t\t\t\t\t\ttyped\t3\torganisers\t\t"
+  private val Lost = row("lost", Broken, "category", "Example articles")
+
+  private val Accounts = Vector("ExampleUploader", "ExampleAuthor", "ExampleSigner")
+
+  private def wikis(): FakeReads =
+    val photo = Example.file("A", "ExampleUploader", Some("ExampleAuthor"))
+    def account(wiki: String, name: String, at: Instant) =
+      (wiki, name) -> AccountFacts(name, Some(at), bot = false)
+    FakeReads(
+      categories = Map(
+        (Commons, "Example photos") ->
+          CategoryRead(Vector(PageRef(Namespace.File, photo.title)), 0)
+      ),
+      uploads = Map((Commons, "Example photos") -> Vector(photo)),
+      links = Map((Wikipedia, "Example sign-up") -> Vector("ExampleSigner")),
+      users = Map(
+        account(Commons, "ExampleUploader", Inside),
+        account(Commons, "ExampleAuthor", Before),
+        account(Wikipedia, "ExampleSigner", Before)
+      ),
+      broken = Some(Broken)
+    )
+
+  /** A folder of input files and what a run over them told. */
+  private final class Fixture(register: Seq[String], onTell: (Path, String) => Unit):
+    def this(register: Seq[String]) = this(register, (_, _) => ())
+    val dir: Path = folder()
+    val out: Path = dir.resolve("report")
+    private val lines = ConcurrentLinkedQueue[String]()
+    val reads: FakeReads = wikis()
+
+    def told: Vector[String] = lines.asScala.toVector
+
+    val options: Options = Options(
+      2025,
+      write(dir.resolve("activities.tsv"), Header +: register),
+      None,
+      None,
+      None,
+      Some(Example.Zone),
+      out,
+      dir.resolve("cache"),
+      keep = false
+    )
+
+    def file(name: String, content: String*): Path = write(dir.resolve(name), content)
+
+    private def told(line: String): Unit =
+      lines.add(line): Unit
+      onTell(out, line)
+
+    def run(of: Options = options, at: Instant = Now): Outcome =
+      Engine(reads, told, () => at).run(of)
+
+    def text(name: String): String = Files.readString(out.resolve(name), UTF_8)
+
+  private def refused(outcome: Outcome): Vector[ReadError] = outcome match
+    case Outcome.Refused(errors) => errors
+    case other                   => fail(s"not refused: $other")
+
+  private val Figures = "activity-figures.tsv"
+  private val Written =
+    Vector(Figures, "notes.txt", "local/people.tsv", "local/differences.tsv")
+
+  private def compareRules(fixture: Fixture): Options =
+    val rules = fixture.file(
+      "rules.tsv",
+      "rule\tvalue\tcompare",
+      "photo-person\tuploader\tauthor"
+    )
+    fixture.options.copy(rules = Some(rules))
+
+  private def differencesOf(dir: Path): Path = dir.resolve("local/differences.tsv")
+
+  private val Kept = "activity\trule\taccount\tdecision\treason"
+
+  "A run" should "write the four files" in {
+    val fixture = Fixture(Seq(Photos, SignUp, Typed))
+    fixture.run() shouldBe Outcome.Done
+    fixture.text(Figures).linesIterator.toVector shouldBe Vector(
+      "activity\tname\tprogramme\tstart\tend\twithin\tfinal\tparticipants\teditors\tnew_editors" +
+        "\treturning_editors\tnon_editors\tfiles\torganisers\tpartnerships\ttyped",
+      "photos\tphotos name\tcontests\t2025-03-10\t2025-03-20\t\tyes\t2\t1\t1\t0\t1\t1\t3\t" +
+        "\torganisers=3"
+    )
+    fixture.text("local/people.tsv").linesIterator.toVector shouldBe Vector(
+      "activity\taccount\tcounts_as",
+      "photos\tExampleSigner\tnon_editors",
+      "photos\tExampleUploader\tnew_editors"
+    )
+    val notes = fixture.text("notes.txt")
+    notes should include("Counted on 2025-06-01T12:00:00Z")
+    notes should include("The oldest answer used was read on 2025-06-01T12:00:00Z")
+    notes should include("photo-person = uploader")
+    notes should include("photos: photos name")
+    notes should include("Decisions applied: 0")
+    notes should include("Accounts that signed up and made no article or file that counts: 1")
+    notes should not include "incomplete"
+  }
+
+  it should "tell every problem of every input file, by its name, and ask no wiki" in {
+    val fixture = Fixture(Seq(row("photos", "", "category", "Example photos")))
+    val rules = fixture.file("rules.tsv", "rule\tvalue\tscope", "new\tnever\tphotos")
+    val decisions = fixture.file(
+      "decisions.tsv",
+      "activity\trule\taccount\tdecision",
+      "photos\tnew\tExampleUser\tmaybe"
+    )
+    val options = fixture.options.copy(
+      rules = Some(rules),
+      decisions = Some(decisions),
+      notPeople = Some(fixture.dir.resolve("missing.txt"))
+    )
+    val errors = refused(fixture.run(options))
+    errors.map(_.file) shouldBe
+      Vector("activities.tsv", "rules.tsv", "decisions.tsv", "missing.txt")
+    fixture.told shouldBe errors.map(_.text)
+    fixture.told.mkString should not include fixture.dir.toString
+    fixture.reads.calls shouldBe empty
+    Files.exists(fixture.out) shouldBe false
+    Files.exists(fixture.options.cache) shouldBe false
+  }
+
+  it should "check the rules' scopes against the register, when it reads" in {
+    val fixture = Fixture(Seq(Photos))
+    val rules = fixture.file("rules.tsv", "rule\tvalue\tscope", "new\twiki:1\tabsent")
+    val errors = refused(fixture.run(fixture.options.copy(rules = Some(rules))))
+    errors.map(_.column) shouldBe Vector(Some("scope"))
+  }
+
+  it should "refuse a year without activities" in {
+    val fixture = Fixture(Seq(Photos))
+    fixture.run(fixture.options.copy(year = 2024)) shouldBe a[Outcome.Refused]
+    Files.exists(fixture.out) shouldBe false
+  }
+
+  it should "refuse a report folder that is a file" in {
+    val fixture = Fixture(Seq(Photos))
+    val file = fixture.file("report", "kept")
+    fixture.run() shouldBe a[Outcome.Refused]
+    Files.readString(file) shouldBe "kept\n"
+    fixture.reads.calls shouldBe empty
+  }
+
+  /** A run is refused over the file `name` alone, asking no wiki, and `file` is as it was. */
+  private def keeps(fixture: Fixture, options: Options, file: Path, name: String): Unit =
+    val before = Files.readString(file)
+    refused(fixture.run(options)).map(error => error.file -> error.message) shouldBe Vector(
+      name -> "the run would write its report over this file: choose another --out"
+    )
+    fixture.reads.calls shouldBe empty
+    Files.readString(file) shouldBe before
+
+  it should "leave a register beside its report, both in one folder" in {
+    val fixture = Fixture(Seq(Photos))
+    val before = Files.readString(fixture.options.register)
+    fixture.run(fixture.options.copy(out = fixture.dir)) shouldBe Outcome.Done
+    Files.readString(fixture.options.register) shouldBe before
+    Files.exists(fixture.dir.resolve(Figures)) shouldBe true
+  }
+
+  it should "refuse to write its report over the register, by a link or another path too" in {
+    val fixture = Fixture(Seq(Photos))
+    val register = Files.copy(fixture.options.register, fixture.dir.resolve(Figures))
+    val there = fixture.options.copy(out = fixture.dir)
+    keeps(fixture, there.copy(register = register), register, Figures)
+
+    val link = Files.createSymbolicLink(fixture.dir.resolve("linked.tsv"), register)
+    keeps(fixture, there.copy(register = link), register, "linked.tsv")
+
+    val around = fixture.dir.resolve("around")
+    Files.createDirectory(around)
+    val out = around.resolve("..")
+    keeps(fixture, there.copy(register = register, out = out), register, Figures)
+    val folder = Files.createSymbolicLink(fixture.dir.resolve("folder"), fixture.dir)
+    keeps(fixture, there.copy(register = register, out = folder), register, Figures)
+  }
+
+  it should "refuse to write its report over any other input" in {
+    val fixture = Fixture(Seq(Photos))
+    val out = fixture.dir
+    val here = fixture.options.copy(out = out)
+    val notes = fixture.file("notes.txt", "rule\tvalue", "new\twiki:1")
+    keeps(fixture, here.copy(rules = Some(notes)), notes, "notes.txt")
+    keeps(fixture, here.copy(notPeople = Some(notes)), notes, "notes.txt")
+    write(notes, Seq(Kept))
+    keeps(fixture, here.copy(decisions = Some(notes)), notes, "notes.txt")
+
+    write(notes, Seq("ExampleUser"))
+    val guests = "guests\tGuests\tcontests\t2024-03-10\t2024-03-20\t\taccounts\tnotes.txt\t\t\t"
+    val register = fixture.file("guests.tsv", Header, Photos, guests)
+    keeps(fixture, here.copy(register = register), notes, "notes.txt")
+  }
+
+  it should "name an activity that fails, count the others and say incomplete everywhere" in {
+    val fixture = Fixture(Seq(Lost, Photos))
+    fixture.run() shouldBe Outcome.Incomplete
+    fixture.told should contain("lost: not counted: IOException")
+    fixture.told.mkString should not include "cannot be read"
+    for name <- Written do
+      fixture.text(name).linesIterator.next() shouldBe "# incomplete: not counted: lost"
+    fixture.text("notes.txt") should include("Not counted: IOException")
+    fixture.text(Figures) should include("\nphotos\t")
+  }
+
+  it should "not count an activity that has not begun, and say so" in {
+    val later = "later\tLater\tcontests\t2025-07-01\t2025-07-02\t" +
+      s"$Wikipedia\tpeople-page\tExample sign-up\t\t\t"
+    val fixture = Fixture(Seq(later, Photos))
+    fixture.run() shouldBe Outcome.Done
+    fixture.text(Figures) should not include "later"
+    fixture.text("notes.txt") should include("Not begun yet, so not counted: later")
+    fixture.reads.calls.collect { case call: Call.LinkedUsers => call } shouldBe empty
+  }
+
+  it should "keep a person's decisions and reasons when given its own differences" in {
+    val fixture = Fixture(Seq(Photos))
+    val options = compareRules(fixture)
+    fixture.run(options) shouldBe Outcome.Done
+    val differences = fixture.out.resolve("local/differences.tsv")
+    val first = fixture.text("local/differences.tsv").linesIterator.toVector
+    first should have size 3
+    val decided = first.map(line =>
+      if line.contains("\tExampleAuthor\t") then line.stripSuffix("\t\t") + "\tcount\twas there"
+      else line
+    )
+    write(differences, decided)
+
+    fixture.run(options.copy(decisions = Some(differences))) shouldBe Outcome.Done
+    fixture.text("local/differences.tsv") should include("\tcount\twas there")
+    fixture.text("notes.txt") should include("Decisions applied: 1")
+    fixture.text("notes.txt") should include("editors 1 by uploader, 1 by author")
+  }
+
+  it should "refuse to write over decisions that it was not given" in {
+    val fixture = Fixture(Seq(Photos))
+    fixture.run() shouldBe Outcome.Done
+    val differences = write(
+      fixture.out.resolve("local/differences.tsv"),
+      Seq("activity\trule\taccount\tdecision\treason", "photos\tnew\tExampleUploader\t\tmine")
+    )
+    val errors = refused(fixture.run())
+    errors.map(_.file) shouldBe Vector("differences.tsv")
+    fixture.text("local/differences.tsv") should include("mine")
+    fixture.run(fixture.options.copy(decisions = Some(differences))) shouldBe Outcome.Done
+    fixture.text("local/differences.tsv") should include("mine")
+  }
+
+  it should "name no account outside local/, nor in a told line" in {
+    val fixture = Fixture(Seq(Lost, Photos, SignUp))
+    fixture.run(compareRules(fixture)) shouldBe Outcome.Incomplete
+    val shared = Vector(Figures, "notes.txt").map(fixture.text) ++ fixture.told
+    for account <- Accounts; text <- shared do text should not include account
+    val local = fixture.text("local/people.tsv") + fixture.text("local/differences.tsv")
+    for account <- Accounts do local should include(account)
+  }
+
+  it should "take the names that are not people out of the count" in {
+    val fixture = Fixture(Seq(Photos, SignUp))
+    val notPeople = fixture.file("not-people.txt", "# a tool", "ExampleSigner")
+    fixture.run(fixture.options.copy(notPeople = Some(notPeople))) shouldBe Outcome.Done
+    fixture.text("local/people.tsv") should not include "ExampleSigner"
+  }
+
+  private val Counting = "photos\tnew\tExampleUploader\tcount\t"
+  private val Leaving = "photos\tnew\tExampleUploader\tleave-out\t"
+  private val Aside = "local/differences-before-20250601-120000.tsv"
+
+  private def localFiles(fixture: Fixture): Vector[String] =
+    Using.resource(Files.list(fixture.out.resolve("local")))(
+      _.iterator.asScala.map(_.getFileName.toString).toVector.sorted
+    )
+
+  private val Usual = Vector("differences.tsv", "people.tsv")
+
+  /** A run with a copy of the decisions that holds `rows`, apart from the report's folder. */
+  private def withCopy(fixture: Fixture, rows: String*): Outcome =
+    val copy = fixture.file("differences-2025.tsv", (Kept +: rows)*)
+    fixture.run(fixture.options.copy(decisions = Some(copy)))
+
+  it should "refuse when a stopped run left the decisions only in the file kept aside" in {
+    val fixture = Fixture(Seq(Photos))
+    withCopy(fixture, Counting) shouldBe Outcome.Done
+    // As a run leaves it that is killed after it moved the file aside: an older one is there too.
+    val aside = fixture.out.resolve(Aside)
+    Files.move(differencesOf(fixture.out), aside)
+    write(fixture.out.resolve("local/differences-before-20250501-120000-2.tsv"), Seq(Kept))
+    val before = Files.readString(aside)
+
+    val errors = refused(fixture.run())
+    errors.map(_.file) shouldBe Vector("differences-before-20250601-120000.tsv")
+    fixture.told.last should include("pass this file with --decisions")
+    Files.readString(aside) shouldBe before
+    Files.exists(differencesOf(fixture.out)) shouldBe false
+
+    fixture.run(fixture.options.copy(decisions = Some(aside))) shouldBe Outcome.Done
+    fixture.text("local/differences.tsv") should include("\tcount\t")
+    withClue("the file is back, so the one aside stops nothing: ") {
+      write(differencesOf(fixture.out), Seq(Kept))
+      fixture.run() shouldBe Outcome.Done
+    }
+  }
+
+  it should "look at the last file kept aside, and start when it holds no decision" in {
+    val fixture = Fixture(Seq(Photos))
+    fixture.run() shouldBe Outcome.Done
+    Files.delete(differencesOf(fixture.out))
+    def aside(name: String, rows: String*) =
+      write(fixture.out.resolve(s"local/differences-before-$name.tsv"), Kept +: rows)
+    aside("20250601-120000-9", Counting)
+    aside("20250601-120000-10")
+    fixture.run() shouldBe Outcome.Done
+    Files.delete(differencesOf(fixture.out))
+    aside("20250601-120000-11", Leaving)
+    refused(fixture.run()).map(_.file) shouldBe Vector("differences-before-20250601-120000-11.tsv")
+  }
+
+  it should "name the file kept aside when it could not be put back" in {
+    Engine.unwritten(IOException("a path")) shouldBe
+      Vector("the report cannot be written: IOException")
+    Engine.unwritten(NotPutBack(Aside, IOException("a path"))) shouldBe Vector(
+      "the report cannot be written: IOException",
+      s"local/differences.tsv could not be put back: it is kept as $Aside"
+    )
+  }
+
+  private def saysKept(fixture: Fixture, name: String): Unit =
+    fixture.told should contain(
+      "local/differences.tsv held decisions or notes that this run does not have as they " +
+        s"were: it is kept as $name"
+    )
+    fixture.text("notes.txt") should include(
+      s"The earlier local/differences.tsv held decisions or notes that this run does not have " +
+        s"as they were. It is kept as $name."
+    )
+    fixture.text("notes.txt") should not include "ExampleUploader"
+
+  it should "take a verdict changed in a separate copy, keeping the old file beside" in {
+    val fixture = Fixture(Seq(Photos))
+    withCopy(fixture, Counting) shouldBe Outcome.Done
+    localFiles(fixture) shouldBe Usual
+    val first = fixture.text("local/differences.tsv")
+
+    withCopy(fixture, Leaving) shouldBe Outcome.Done
+    fixture.text("local/differences.tsv") should include("leave-out")
+    fixture.text(Aside) shouldBe first
+    saysKept(fixture, Aside)
+  }
+
+  it should "take a decision withdrawn in the copy, never writing over a file kept before" in {
+    val fixture = Fixture(Seq(Photos))
+    withCopy(fixture, Counting) shouldBe Outcome.Done
+    val first = fixture.text("local/differences.tsv")
+
+    withCopy(fixture) shouldBe Outcome.Done
+    fixture.text("local/differences.tsv") should not include "ExampleUploader"
+    fixture.text(Aside) shouldBe first
+
+    withCopy(fixture, Leaving) shouldBe Outcome.Done
+    // Nothing was lost by that run: the folder's file held no decision.
+    localFiles(fixture) shouldBe (Aside.stripPrefix("local/") +: Usual)
+    withCopy(fixture, Counting) shouldBe Outcome.Done
+    val second = "local/differences-before-20250601-120000-2.tsv"
+    fixture.text(second) should include("leave-out")
+    fixture.text(Aside) shouldBe first
+    saysKept(fixture, second)
+  }
+
+  it should "keep the folder's file beside when an unrelated older file is given" in {
+    val fixture = Fixture(Seq(Photos))
+    fixture.run() shouldBe Outcome.Done
+    write(differencesOf(fixture.out), Seq(Kept, Counting))
+    withCopy(fixture, "photos\tnew\tExampleAuthor\t\tfrom last year") shouldBe Outcome.Done
+    fixture.text(Aside) shouldBe s"$Kept\n$Counting\n"
+    fixture.text("local/differences.tsv") should include("from last year")
+    saysKept(fixture, Aside)
+  }
+
+  it should "keep a folder's file that cannot be read beside, when decisions are given" in {
+    val fixture = Fixture(Seq(Photos))
+    fixture.run() shouldBe Outcome.Done
+    write(differencesOf(fixture.out), Seq("something else"))
+    withCopy(fixture, Counting) shouldBe Outcome.Done
+    fixture.text(Aside) shouldBe "something else\n"
+  }
+
+  it should "keep nothing beside when given the folder's own file" in {
+    val fixture = Fixture(Seq(Photos))
+    withCopy(fixture, Counting) shouldBe Outcome.Done
+    val own = write(differencesOf(fixture.out), Seq(Kept))
+    fixture.run(fixture.options.copy(decisions = Some(own))) shouldBe Outcome.Done
+    fixture.text("local/differences.tsv") should not include "ExampleUploader"
+    localFiles(fixture) shouldBe Usual
+    fixture.text("notes.txt") should not include "earlier local"
+  }
+
+  it should "keep a differences.tsv that changed during the run, and write beside it" in {
+    val edited = Vector(Kept, "photos\tnew\tExampleUploader\tcount\twritten meanwhile")
+    val edit = AtomicBoolean()
+    val fixture = Fixture(
+      Seq(Photos),
+      (out, line) =>
+        if edit.get && line == "photos: counted" then write(differencesOf(out), edited): Unit
+    )
+    fixture.run() shouldBe Outcome.Done
+    edit.set(true)
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("local/differences.tsv") shouldBe edited.map(_ + "\n").mkString
+    fixture.text("local/differences-new.tsv") should startWith("activity\trule\taccount\tvalue")
+    fixture.told should contain(
+      "local/differences.tsv changed during the run: it is kept as it is, " +
+        "and the new table is local/differences-new.tsv"
+    )
+
+    write(fixture.out.resolve("local/differences-new.tsv"), Seq("a person's own"))
+    write(differencesOf(fixture.out), Vector(Kept))
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("local/differences-new.tsv") shouldBe "a person's own\n"
+    fixture.text("local/differences-new-2.tsv") should startWith("activity\trule")
+  }
+
+  it should "keep beside what a person saves while the report is being written" in {
+    val saved = Vector(Kept, "photos\tnew\tExampleUploader\tcount\tsaved at the last moment")
+    val edit = AtomicBoolean()
+    val fixture = Fixture(
+      Seq(Photos),
+      (out, line) =>
+        if edit.get && line == Engine.Writing then write(differencesOf(out), saved): Unit
+    )
+    fixture.run() shouldBe Outcome.Done
+    edit.set(true)
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("local/differences.tsv") should startWith("activity\trule\taccount\tvalue")
+    fixture.text(Aside) shouldBe saved.map(_ + "\n").mkString
+    fixture.told should contain(
+      "local/differences.tsv was saved while the report was being written: what was saved is " +
+        s"kept as $Aside"
+    )
+    localFiles(fixture) shouldBe (Aside.stripPrefix("local/") +: Usual)
+  }
+
+  it should "keep a file changed during the run also when decisions are given" in {
+    val meanwhile = Vector(Kept, "photos\tnew\tExampleUploader\t\twritten meanwhile")
+    val edit = AtomicBoolean()
+    val fixture = Fixture(
+      Seq(Photos),
+      (out, line) =>
+        if edit.get && line == "photos: counted" then write(differencesOf(out), meanwhile): Unit
+    )
+    withCopy(fixture, Counting) shouldBe Outcome.Done
+    edit.set(true)
+    withCopy(fixture, Leaving) shouldBe Outcome.Done
+    fixture.text("local/differences.tsv") shouldBe meanwhile.map(_ + "\n").mkString
+    fixture.text("local/differences-new.tsv") should include("leave-out")
+    localFiles(fixture) shouldBe ("differences-new.tsv" +: Usual)
+  }
+
+  private def dated(id: String, start: String, end: String): String =
+    s"$id\t$id name\tcontests\t$start\t$end\t$Wikipedia\tpeople-page\tExample sign-up\t\t\t"
+
+  /** The column `final` of each activity. */
+  private def finals(fixture: Fixture): Vector[String] =
+    val rows = fixture.text(Figures).linesIterator.map(_.split("\t", -1).toVector).toVector
+    rows.tail.map(_(rows.head.indexOf("final")))
+
+  private def finalOf(fixture: Fixture): String = finals(fixture).head
+
+  it should "say that an activity still running is not final" in {
+    val fixture = Fixture(Seq(dated("running", "2025-05-30", "2025-06-05")))
+    fixture.run() shouldBe Outcome.Done
+    finalOf(fixture) shouldBe "no"
+    fixture.text("notes.txt") should include(
+      "- Not final: it ends on 2025-06-05, and the oldest answer used for it was read on " +
+        "2025-06-01T12:00:00Z."
+    )
+  }
+
+  it should "say so too of one counted from an answer read while it ran" in {
+    val fixture = Fixture(Seq(dated("ended", "2025-05-30", "2025-06-01")))
+    fixture.run(at = Now) shouldBe Outcome.Done
+    fixture.run(at = Instant.parse("2025-06-02T06:00:00Z")) shouldBe Outcome.Done
+    finalOf(fixture) shouldBe "no"
+    fixture.text("notes.txt") should include("Counted on 2025-06-02T06:00:00Z")
+    fixture.text("notes.txt") should include(
+      "- Not final: it ends on 2025-06-01, and the oldest answer used for it was read on " +
+        "2025-06-01T12:00:00Z."
+    )
+  }
+
+  it should "tell for each of two ended activities whether its own answers were read while it ran" in {
+    val signUp = dated("sign-up", "2025-05-30", "2025-06-01")
+    val photos = Photos.replace("2025-03-20", "2025-06-01")
+    val fixture = Fixture(Seq(signUp))
+    fixture.run(at = Now) shouldBe Outcome.Done
+    val both = fixture.options.copy(register = fixture.file("both.tsv", Header, signUp, photos))
+    fixture.run(both, Instant.parse("2025-06-02T06:00:00Z")) shouldBe Outcome.Done
+    finals(fixture) shouldBe Vector("no", "yes")
+    fixture.text("notes.txt").split("Not final") should have size 2
+  }
+
+  it should "call final an ended activity counted afresh, beside one that is not" in {
+    val fixture = Fixture(
+      Seq(
+        dated("ended", "2025-03-10", "2025-03-20"),
+        dated("running", "2025-05-30", "2025-06-05")
+      )
+    )
+    fixture.run() shouldBe Outcome.Done
+    finalOf(fixture) shouldBe "yes"
+    fixture.text("notes.txt").split("Not final") should have size 2
+  }
+
+  it should "leave the objects empty where they were not typed" in {
+    val typed =
+      Seq("objects", "objects_first").map(metric => s"typed\t\t\t\t\t\ttyped\t7\t$metric\t\t")
+    val fixture = Fixture(
+      (row("typed", "", "typed", "0").replace("\t0\t\t", "\t0\tfiles\t") +: typed) :+
+        row("wlx", "", "wlx", "cache:example")
+    )
+    fixture.run() shouldBe Outcome.Done
+    val rows = fixture.text(Figures).linesIterator.map(_.split("\t", -1).toVector).toVector
+    def of(column: String) = rows.tail.map(_(rows.head.indexOf(column)))
+    of("objects") shouldBe Vector("7", "")
+    of("objects_first") shouldBe Vector("7", "")
+    fixture.text("notes.txt") should include("wlx rows are not counted yet")
+  }
+
+  it should "give the year and the time zone, and say when UTC was taken" in {
+    val fixture = Fixture(Seq(Photos))
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("notes.txt") should include("Year 2025. Days are in the time zone +02:00.")
+    fixture.run(fixture.options.copy(zone = None)) shouldBe Outcome.Done
+    fixture.text("notes.txt") should include(
+      "Year 2025. Days are in UTC, as no time zone was given."
+    )
+  }
+
+  it should "count the decisions that changed nothing, without names" in {
+    val earlier = "old\told name\tcontests\t2024-03-10\t2024-03-20\t\ttyped\t1\tfiles\t\t"
+    val fixture = Fixture(Seq(Photos, earlier))
+    val decisions = fixture.file(
+      "decisions.tsv",
+      Kept,
+      "photos\tphoto-person\tExampleAuthor\tcount\t",
+      "photos\tphoto-person\tExampleUploader\tcount\t",
+      "photos\tnew\tExampleNobody\tleave-out\t",
+      "photos\tnew\tExampleNoted\t\ta note only",
+      "old\tnew\tExampleUploader\tcount\t",
+      "photo\tnew\tExampleUploader\tcount\t"
+    )
+    fixture.run(fixture.options.copy(decisions = Some(decisions))) shouldBe Outcome.Done
+    val notes = fixture.text("notes.txt")
+    notes should include("- Decisions applied: 1\n- Decisions that changed nothing: 2")
+    notes should include("Decisions for an activity that the register does not have: 1")
+    for account <- Vector("ExampleNobody", "ExampleAuthor", "ExampleUploader") do
+      notes should not include account
+  }
+
+  "Activities" should "be grouped by the wikis they share, also through a third" in {
+    def of(id: String, wikis: String*) =
+      Example
+        .activity(wikis.map(_ -> Reading.PeoplePage("Sign-up"))*)
+        .copy(id = id)
+    val all = Vector(
+      of("a", "xx.wikipedia"),
+      of("b", "yy.wikipedia"),
+      of("typed", ""),
+      of("c", "xx.wikipedia", "zz.wikipedia"),
+      of("d", "zz.wikipedia", "yy.wikipedia"),
+      of("e", "ww.wikipedia"),
+      of("other", "")
+    )
+    Engine.sharingWikis(all).map(_.map(_.id)) shouldBe
+      Vector(Vector("typed"), Vector("a", "b", "c", "d"), Vector("e"), Vector("other"))
+  }

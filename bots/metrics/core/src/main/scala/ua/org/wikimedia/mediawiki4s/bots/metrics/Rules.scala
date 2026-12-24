@@ -1,0 +1,198 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+/** How many people an activity has by the value of a rule and by one compared with it: its editors,
+  * or its new editors for the rule `new`. Decisions on the rule itself are left out of both.
+  */
+final case class Comparison(
+    rule: RuleName,
+    value: String,
+    compare: String,
+    byValue: Int,
+    byCompare: Int
+)
+
+/** An activity's counts: each account and each page once. `typed` holds what the register types,
+  * added up for each metric, and is in none of the sets. `decisionsApplied` is how many decisions
+  * changed what their rule gives, and `decisionsIdle` how many changed nothing.
+  */
+final case class ActivityCount(
+    activity: Activity,
+    editors: Set[String],
+    newEditors: Set[String],
+    signedUp: Set[String],
+    created: Set[PageKey],
+    improved: Set[PageKey],
+    files: Set[FileKey],
+    typed: Map[Metric, Long],
+    comparisons: Vector[Comparison],
+    differences: Vector[Difference],
+    decisionsApplied: Int,
+    decisionsIdle: Int,
+    notes: Vector[Note]
+):
+
+  /** What was counted and what was typed, together. */
+  def value(metric: Metric): Long = metric match
+    case Metric.Participants     => value(Metric.Editors) + value(Metric.NonEditors)
+    case Metric.ReturningEditors => value(Metric.Editors) - value(Metric.NewEditors)
+    case _                       => counted(metric) + typed.getOrElse(metric, 0L)
+
+  private def counted(metric: Metric): Int = metric match
+    case Metric.Editors                => editors.size
+    case Metric.NewEditors             => newEditors.size
+    case Metric.NonEditors             => (signedUp -- editors).size
+    case Metric.Files                  => files.size
+    case Metric.PagesCreated(project)  => created.count(_.project == project)
+    case Metric.PagesImproved(project) => improved.count(_.project == project)
+    case _                             => 0
+
+/** Counts an activity from its facts, its rules and what people decided; it reads nothing. */
+object Rules:
+
+  /** The counts of `collected`. Of `decisions`, those on its activity that have a verdict apply. */
+  def count(collected: Collected, rules: RuleSet, decisions: Vector[Decision]): ActivityCount =
+    val own = decisions.filter(_.activity == collected.activity.id)
+    Counting(collected, rules, own).result
+
+private final class Counting(collected: Collected, rules: RuleSet, decisions: Vector[Decision]):
+  import Counting.*
+  import collected.{activity, evidence}
+
+  private val credits = Credits(collected.articles, collected.photos, collected.period)
+  private val newcomers = Newcomers(collected)
+
+  private def people(names: Set[String]): Set[String] = names -- evidence.notPeople
+
+  private def credited(by: Vector[Credit]): Set[String] = people(Credits.accounts(by))
+
+  /** Those whom a person decided on for `rule`, whatever the rule says. */
+  private def decided(rule: RuleName, verdict: Verdict): Set[String] =
+    people(
+      decisions
+        .filter(decision => decision.rule == rule && decision.verdict.contains(verdict))
+        .flatMap(decision => AccountName.normal(decision.account))
+        .toSet
+    )
+
+  /** What the rule gives, once the decisions on it are applied. */
+  private def settled(rule: RuleName, found: Set[String]): Set[String] =
+    found ++ decided(rule, Verdict.Count) -- decided(rule, Verdict.LeaveOut)
+
+  private val creators = credited(credits.creators)
+  private val foundPhotographers = credited(credits.photographers(rules.photoPerson.value))
+  private val photographers = settled(RuleName.PhotoPerson, foundPhotographers)
+  private val foundImprovers = credited(credits.improvers(rules.improved.value))
+  private val improvers = settled(RuleName.Improved, foundImprovers)
+  private val editors = photographers ++ creators ++ improvers
+  private val foundNew = newcomers.among(editors, rules.newEditor.value)
+  private val newEditors = settled(RuleName.New, foundNew).intersect(editors)
+
+  private val signedUp = people(collected.signedUp)
+
+  /** The values compared with the one of a rule: `count` gives the people by a value, `detail` what
+    * to say of an account on which the two values disagree.
+    */
+  private def compared[A](rule: RuleName, setting: Setting[A], text: A => String)(
+      count: A => Set[String],
+      detail: (A, A) => String => String
+  ): Vector[(Comparison, Vector[Difference])] =
+    val value = text(setting.value)
+    val byValue = if setting.compare.isEmpty then Set.empty else count(setting.value)
+    setting.compare.map { other =>
+      val compare = text(other)
+      val byCompare = count(other)
+      val describe = detail(setting.value, other)
+      val differing = (byValue -- byCompare) ++ (byCompare -- byValue)
+      val differences = differing.toVector.sorted.map(name =>
+        Difference(
+          activity.id,
+          rule,
+          name,
+          value,
+          compare,
+          byValue(name),
+          byCompare(name),
+          describe(name)
+        )
+      )
+      Comparison(rule, value, compare, byValue.size, byCompare.size) -> differences
+    }
+
+  /** The works by which either value counts an account. */
+  private def works[A](by: A => Vector[Credit])(value: A, compare: A): String => String =
+    val titles = (by(value) ++ by(compare)).groupMap(_.by)(_.title)
+    name => shortened(titles.getOrElse(Actor.Account(name), Vector.empty))
+
+  private def comparisons: Vector[(Comparison, Vector[Difference])] =
+    compared(RuleName.PhotoPerson, rules.photoPerson, _.text)(
+      value => credited(credits.photographers(value)) ++ creators ++ improvers,
+      works(credits.photographers)(_, _)
+    ) ++ compared(RuleName.New, rules.newEditor, _.text)(
+      newcomers.among(editors, _),
+      (value, compare) =>
+        name => Vector(value, compare).map(newcomers.reason(name, _)).distinct.mkString(Separator)
+    ) ++
+      compared(RuleName.Improved, rules.improved, _.text)(
+        value => credited(credits.improvers(value)) ++ creators ++ photographers,
+        works(credits.improvers)(_, _)
+      )
+
+  private def notes: Vector[Note] =
+    val undated =
+      (editors -- newEditors).count(name => newcomers.isNew(name, rules.newEditor.value).isEmpty)
+    val unknown =
+      if newcomers.askedWikis.isEmpty then 0
+      else (editors ++ signedUp).count(name => !newcomers.isKnown(name))
+    val onlySignedUp =
+      if collected.articles.isEmpty && collected.photos.isEmpty then 0
+      else (signedUp -- editors).size
+    collected.notes ++ Vector(
+      Note.told(undated)(Note.NewnessUnknown(_)),
+      Note.told(unknown)(Note.UnknownAccounts(_)),
+      Note.told(onlySignedUp)(Note.SignedUpOnly(_))
+    ).flatten
+
+  def result: ActivityCount =
+    val (created, improved) = collected.articles.partition(_.created)
+    val createdPages = created.map(key).toSet
+    val beside = comparisons
+    val applied = changed(foundPhotographers, photographers) + changed(foundImprovers, improvers) +
+      changed(foundNew, newEditors)
+    ActivityCount(
+      activity,
+      editors,
+      newEditors,
+      signedUp,
+      createdPages,
+      improved.map(key).toSet -- createdPages,
+      collected.photos.map(photo => FileKey(photo.wiki, photo.facts.title)).toSet,
+      typed(activity),
+      beside.map((comparison, _) => comparison),
+      beside.flatMap((_, differences) => differences),
+      applied,
+      decisions.count(_.verdict.nonEmpty) - applied,
+      notes
+    )
+
+private object Counting:
+
+  /** How many files or articles a difference names. */
+  private val NamedWorks = 10
+  private val Separator = "; "
+
+  private def shortened(titles: Vector[String]): String =
+    val more = titles.size - NamedWorks
+    val rest = Option.when(more > 0)(s"and ${more.toString} more")
+    (titles.take(NamedWorks) ++ rest).mkString(Separator)
+
+  private def key(article: Article): PageKey = PageKey(article.wiki, article.facts.id)
+
+  /** How many accounts are in one of the sets alone: each is one decision. */
+  private def changed(before: Set[String], after: Set[String]): Int =
+    (before -- after).size + (after -- before).size
+
+  private def typed(activity: Activity): Map[Metric, Long] =
+    activity.sources
+      .map(_.reading)
+      .collect { case Reading.Typed(metric, value) => metric -> value }
+      .groupMapReduce((metric, _) => metric)((_, value) => value)(_ + _)
