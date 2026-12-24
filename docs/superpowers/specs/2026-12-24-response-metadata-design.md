@@ -255,10 +255,6 @@ and the one check is `mwx`'s resume token, which records the endpoint and the ac
 
 ## Calls for the owner
 
-- One table or two: `id-keys.tsv` beside `id-params.tsv` (recommended), or a side column in one
-  file.
-- Whether the hand-written reads should be covered now (a source rule, or moving them onto
-  `Fields`), or left to review with the CLAUDE.md sentence.
-- Whether the schema tie is wanted for response keys at all, or only for `record` fields once a
-  database reader exists, and whether it waits for #73's `table-columns.tsv`.
-- Whether `apidocs` should describe the response side (a promise to callers, docs/compatibility.md).
+All answered on 2026-12-24: see "Decisions" (two tables; hand-written reads left to review; the
+schema tie waits for a `record` mapping; no response side in `apidocs` for now) and the two
+follow-up sections.
