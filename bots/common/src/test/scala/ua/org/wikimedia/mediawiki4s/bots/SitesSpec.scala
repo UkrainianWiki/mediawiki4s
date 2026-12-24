@@ -9,6 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.testkit.{
   Reply,
   ScriptedBackend,
@@ -68,7 +69,7 @@ class SitesSpec extends AnyFlatSpec with Matchers:
   private val fast = TestSession.user.copy(rights = TestSession.user.rights + "noratelimit")
 
   /** The logout of a session logged in as `name`: its csrf token, then `action=logout`. */
-  private def logout(name: String = TestSession.user.name): Seq[Step] = Seq(
+  private def logout(name: String = TestSession.user.user.wire): Seq[Step] = Seq(
     Step.api(
       "action" -> "query",
       "meta" -> "tokens",
@@ -89,7 +90,7 @@ class SitesSpec extends AnyFlatSpec with Matchers:
   )
 
   it should "refuse a writer that logs in as another account and log out the sessions it opened" in {
-    val other = fast.copy(id = Some(UserId(7)), name = "ExampleOther")
+    val other = fast.copy(id = Some(UserId(7)), user = UserTarget.Name(UserName("ExampleOther")))
     val backend = ScriptedBackend.sync(
       (TestSession.login(fast) ++ TestSession.login(fast) ++ TestSession.login(other) ++
         logout("ExampleOther") ++ logout() ++ logout())*

@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.model.{ActiveUser, UserBlock, UserLookup}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{BlockId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class UserModulesSpec extends AnyFlatSpec with Matchers:
 
@@ -29,9 +30,11 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     UserContribs.timestamp ++ UserContribs.flags ++ UserContribs.comment ++ UserContribs.size ++
     UserContribs.sizediff ++ UserContribs.tags
 
-  private val lookupNames = Seq("ExampleUser", "ExampleBlocked", "NoSuchUser", "<bad>")
+  private val lookupNames =
+    Seq("ExampleUser", "ExampleBlocked", "NoSuchUser", "<bad>").map(UserName(_))
 
-  private val blockNames = Seq("ExampleUser", "ExampleBlocked", "ExampleHidden", "ExampleBot")
+  private val blockNames =
+    Seq("ExampleUser", "ExampleBlocked", "ExampleHidden", "ExampleBot").map(UserName(_))
 
   private val compositeReason = "There are multiple blocks against your account and/or IP address."
 
@@ -39,7 +42,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     */
   private def blockOf(
       id: Option[BlockId],
-      by: Option[String],
+      by: Option[UserName],
       autoblocking: Option[Boolean],
       hidden: Boolean
   ): UserBlock =
@@ -60,16 +63,16 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     val result = wiki.pager(Users.byNames(lookupNames, fields)).all
     val found = result.collect { case UserLookup.Found(row) => row }
     found.map(r => (r.userid, r.name, r.editcount, r.groups, r.block)) shouldBe Vector(
-      (UserId(1001), "ExampleUser", 42L, standard, None),
+      (UserId(1001), UserName("ExampleUser"), 42L, standard, None),
       (
         UserId(1003),
-        "ExampleBlocked",
+        UserName("ExampleBlocked"),
         3L,
         standard,
         Some(
           UserBlock(
             Some(BlockId(5)),
-            Some("ExampleAdmin"),
+            Some(UserName("ExampleAdmin")),
             "Example reason",
             timestamp,
             "infinite",
@@ -79,7 +82,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    result should contain(UserLookup.MissingName("NoSuchUser"))
+    result should contain(UserLookup.MissingName(UserName("NoSuchUser")))
     result should contain(UserLookup.Invalid("<bad>"))
     result should contain(UserLookup.MissingId(UserId(999999999)))
     result should have size 5
@@ -102,7 +105,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "read a registration the wiki does not have as None" in {
-    val list = Users.byNames(Seq("ExampleBot"), Users.identity ++ Users.registration)
+    val list = Users.byNames(Seq(UserName("ExampleBot")), Users.identity ++ Users.registration)
     val decoded = list.decodeBatch(
       response(
         """{"batchcomplete":true,"query":{"users":[{"userid":1002,"name":"ExampleBot","registration":null}]}}"""
@@ -113,10 +116,12 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send no usprop for the default selection" in {
-    Users.byNames(Seq("ExampleUser")).request.params shouldBe
+    Users.byNames(Seq(UserName("ExampleUser"))).request.params shouldBe
       Vector("list" -> Single("users"), "ususers" -> Multi(Seq("ExampleUser")))
+    Users.byNames(Seq(UserName("Example_User"))).request.params.toMap.apply("ususers") shouldBe
+      Multi(Seq("Example User"))
     Users
-      .byNames(Seq("A"), Users.identity ++ Users.gender ++ Users.editcount)
+      .byNames(Seq(UserName("A")), Users.identity ++ Users.gender ++ Users.editcount)
       .request
       .params shouldBe
       Vector(
@@ -132,17 +137,17 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     val backend = ScriptedBackend.sync()
     val wiki = Wiki(TestWiki.config, backend)
     val none = wiki.pager(Users.byNames(Nil))
-    val many = wiki.pager(Users.byNames((1 to 51).map(i => s"ExampleUser$i")))
+    val many = wiki.pager(Users.byNames((1 to 51).map(i => UserName(s"ExampleUser$i"))))
     (the[IllegalArgumentException] thrownBy none.all).getMessage shouldBe
       "ususers is empty: give Users.byNames at least one name"
     (the[IllegalArgumentException] thrownBy many.all).getMessage shouldBe
       "ususers has 51 names, at most 50 in one request: split them over several requests"
-    Users.byNames((1 to 50).map(i => s"ExampleUser$i")).params.size shouldBe 1
+    Users.byNames((1 to 50).map(i => UserName(s"ExampleUser$i"))).params.size shouldBe 1
     backend.sent shouldBe empty
   }
 
   it should "fail loudly, naming the field, for a found user without a selected field" in {
-    val list = Users.byNames(Seq("ExampleUser"), Users.identity ++ Users.editcount)
+    val list = Users.byNames(Seq(UserName("ExampleUser")), Users.identity ++ Users.editcount)
     val thrown = the[NoSuchElementException] thrownBy list.decodeBatch(
       response("""{"query":{"users":[{"userid":1001,"name":"ExampleUser"}]}}""")
     )
@@ -151,7 +156,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
 
   it should "not compile a read of a field that was not selected or a duplicate selection" in {
     typeCheckErrors(
-      """Users.byNames(Seq("A")).decodeBatch(response("{}")).collect { case UserLookup.Found(r) => r.editcount }"""
+      """Users.byNames(Seq(UserName("A"))).decodeBatch(response("{}")).collect { case UserLookup.Found(r) => r.editcount }"""
     ).head.message should include("value editcount is not a member of")
     typeCheckErrors("Users.identity ++ Users.identity").head.message should
       include("selected twice")
@@ -161,11 +166,11 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
 
   "Users.toRecord" should "carry the local id and leave the global id open" in {
     val decoded = Users
-      .byNames(Seq("ExampleUser"), Users.recordFields)
+      .byNames(Seq(UserName("ExampleUser")), Users.recordFields)
       .decodeBatch(response(Fixtures.load("/userlists", "lookup")))
     val rows = decoded.collect { case UserLookup.Found(row) => row }
     Users.toRecord(rows.head) shouldBe AccountRecord(
-      "ExampleUser",
+      UserName("ExampleUser"),
       Some(UserId(1001)),
       None,
       Some(Instant.parse("2020-01-02T03:04:05Z")),
@@ -175,7 +180,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
 
   it should "give no registration date for an account without one" in {
     val rows = Users
-      .byNames(Seq("ExampleBot"), Users.recordFields)
+      .byNames(Seq(UserName("ExampleBot")), Users.recordFields)
       .decodeBatch(
         response(
           """{"query":{"users":[{"userid":1002,"name":"ExampleBot","editcount":7,"registration":null}]}}"""
@@ -183,7 +188,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       )
       .collect { case UserLookup.Found(row) => row }
     Users.toRecord(rows.head) shouldBe
-      AccountRecord("ExampleBot", Some(UserId(1002)), None, None, Some(7L))
+      AccountRecord(UserName("ExampleBot"), Some(UserId(1002)), None, None, Some(7L))
   }
 
   it should "not accept a row of another selection" in {
@@ -273,7 +278,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "read a block by its expiry, with an absent id or blocker as None" in {
-    val list = Users.byNames(Seq("A"), Users.identity ++ Users.block)
+    val list = Users.byNames(Seq(UserName("A")), Users.identity ++ Users.block)
     val items = list
       .decodeBatch(
         response(
@@ -292,10 +297,18 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     items shouldBe Vector(
       None,
       Some(
-        UserBlock(None, Some("ExampleAdmin"), "Example reason", timestamp, "infinite", None, false)
+        UserBlock(
+          None,
+          Some(UserName("ExampleAdmin")),
+          "Example reason",
+          timestamp,
+          "infinite",
+          None,
+          false
+        )
       ),
       Some(UserBlock(Some(BlockId(6)), None, "", timestamp, "2027-01-02T03:04:05Z", None, false)),
-      Some(UserBlock(None, Some("ExampleAdmin"), "", timestamp, "infinite", None, false))
+      Some(UserBlock(None, Some(UserName("ExampleAdmin")), "", timestamp, "infinite", None, false))
     )
   }
 
@@ -314,8 +327,14 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       .collect { case UserLookup.Found(r) => (r.name, r.block) }
     found shouldBe Vector(
       ("ExampleUser", None),
-      ("ExampleBlocked", Some(blockOf(Some(BlockId(5)), Some("ExampleAdmin"), Some(true), false))),
-      ("ExampleHidden", Some(blockOf(Some(BlockId(7)), Some("ExampleAdmin"), Some(false), true))),
+      (
+        "ExampleBlocked",
+        Some(blockOf(Some(BlockId(5)), Some(UserName("ExampleAdmin")), Some(true), false))
+      ),
+      (
+        "ExampleHidden",
+        Some(blockOf(Some(BlockId(7)), Some(UserName("ExampleAdmin")), Some(false), true))
+      ),
       ("ExampleBot", Some(blockOf(None, None, None, false)))
     )
     backend.assertExhausted()
@@ -345,7 +364,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send tempexpired and read MediaWiki 1.47's expiry of a temporary account" in {
-    val names = Seq("ExampleUser", "~2026-1", "~2026-2")
+    val names = Seq("ExampleUser", "~2026-1", "~2026-2").map(UserName(_))
     val backend = ScriptedBackend.sync(
       Step.api(
         "action" -> "query",
@@ -383,7 +402,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "fail naming the list and the key for an invalid or missing item without it" in {
-    val list = Users.byNames(Seq("A"))
+    val list = Users.byNames(Seq(UserName("A")))
     val invalid = the[IllegalArgumentException] thrownBy
       list.decodeBatch(response("""{"query":{"users":[{"invalid":true}]}}"""))
     invalid.getMessage should (include("users") and include("name"))
@@ -455,7 +474,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       )(reply("contribs"))
     )
     val rows = Wiki(TestWiki.config, backend)
-      .pager(UserContribs.byUser("ExampleUser", everyContribution))
+      .pager(UserContribs.byUser(UserName("ExampleUser"), everyContribution))
       .step(None)
       .items
     rows.map(r =>
@@ -463,7 +482,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Vector(
       (
         Some(UserId(1001)),
-        "ExampleUser",
+        UserTarget.Name(UserName("ExampleUser")),
         PageId(101),
         RevisionId(5002),
         Some(RevisionId(5000)),
@@ -473,7 +492,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       ),
       (
         Some(UserId(1001)),
-        "ExampleUser",
+        UserTarget.Name(UserName("ExampleUser")),
         PageId(102),
         RevisionId(5001),
         None,
@@ -502,7 +521,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send the default selection's props explicitly" in {
-    UserContribs.byUser("ExampleUser").request.params shouldBe
+    UserContribs.byUser(UserName("ExampleUser")).request.params shouldBe
       Vector(
         "list" -> Single("usercontribs"),
         "ucprop" -> Multi(Seq("comment", "flags", "ids", "size", "timestamp", "title")),
@@ -510,12 +529,13 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         "uclimit" -> Single("max")
       )
     UserContribs
-      .byUser("ExampleUser", UserContribs.user)
+      .byUser(UserName("ExampleUser"), UserContribs.user)
       .request
       .params
       .map((name, _) => name) shouldBe
       Vector("list", "ucuser", "uclimit")
-    val ignored = UserContribsParams().user("A").limit(5).prop(UserContribsParams.Prop.Tags)
+    val ignored =
+      UserContribsParams().user(UserName("A")).limit(5).prop(UserContribsParams.Prop.Tags)
     UserContribs(UserContribs.user ++ UserContribs.ids, ignored).request.params shouldBe
       Vector(
         "list" -> Single("usercontribs"),
@@ -525,20 +545,34 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       )
   }
 
-  it should "read the userid 0 of an unregistered (IP) contributor as None" in {
+  it should "read the userid 0 of an unregistered (IP) contributor as None and its user as an address" in {
     UserContribs
-      .byUser("192.0.2.1", UserContribs.user)
+      .byUser(UserName("192.0.2.1"), UserContribs.user)
       .decodeBatch(
         response(
-          """{"query":{"usercontribs":[{"userid":0,"user":"192.0.2.1"},{"userid":1001,"user":"ExampleUser"}]}}"""
+          """{"query":{"usercontribs":[{"userid":0,"user":"192.0.2.1"},{"userid":1001,"user":"Example_User"},{"userid":0,"user":"imported>Example"}]}}"""
         )
       )
       .map(r => (r.userid, r.user)) shouldBe
-      Vector((None, "192.0.2.1"), (Some(UserId(1001)), "ExampleUser"))
+      Vector(
+        (None, UserTarget.Ip("192.0.2.1")),
+        (Some(UserId(1001)), UserTarget.Name(UserName("Example User"))),
+        (None, UserTarget.Interwiki("imported>Example"))
+      )
+  }
+
+  it should "read a temporary account as a name, since the answer has no flag for it" in {
+    UserContribs
+      .byUser(UserName("~2026-12345-6"), UserContribs.user)
+      .decodeBatch(
+        response("""{"query":{"usercontribs":[{"userid":2002,"user":"~2026-12345-6"}]}}""")
+      )
+      .map(_.user) shouldBe Vector(UserTarget.Name(UserName("~2026-12345-6")))
   }
 
   it should "read a hidden comment as None and keep the rest" in {
-    val list = UserContribs.byUser("ExampleUser", UserContribs.user ++ UserContribs.comment)
+    val list =
+      UserContribs.byUser(UserName("ExampleUser"), UserContribs.user ++ UserContribs.comment)
     list
       .decodeBatch(
         response(
@@ -546,12 +580,12 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         )
       )
       .map(r => (r.userid, r.user, r.comment, r.commenthidden)) shouldBe
-      Vector((Some(UserId(1001)), "ExampleUser", None, true))
+      Vector((Some(UserId(1001)), UserTarget.Name(UserName("ExampleUser")), None, true))
   }
 
   it should "read a size the wiki does not have as None, and a flag it leaves out as false" in {
     val list = UserContribs.byUser(
-      "ExampleUser",
+      UserName("ExampleUser"),
       UserContribs.user ++ UserContribs.size ++ UserContribs.flags
     )
     list
@@ -563,7 +597,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
 
   it should "fail loudly, naming the field, for a row without a selected field" in {
     val thrown = the[NoSuchElementException] thrownBy UserContribs
-      .byUser("ExampleUser", UserContribs.user ++ UserContribs.ids)
+      .byUser(UserName("ExampleUser"), UserContribs.user ++ UserContribs.ids)
       .decodeBatch(
         response("""{"query":{"usercontribs":[{"userid":1001,"user":"ExampleUser"}]}}""")
       )
@@ -572,10 +606,10 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
 
   it should "not compile a read of a field that was not selected or a duplicate selection" in {
     typeCheckErrors(
-      "UserContribs.byUser(\"A\", UserContribs.user).decodeBatch(response(\"{}\")).head.title"
+      "UserContribs.byUser(UserName(\"A\"), UserContribs.user).decodeBatch(response(\"{}\")).head.title"
     ).head.message should include("value title is not a member of")
     typeCheckErrors(
-      "UserContribs.byUser(\"A\").decodeBatch(response(\"{}\")).head.tags"
+      "UserContribs.byUser(UserName(\"A\")).decodeBatch(response(\"{}\")).head.tags"
     ).head.message should
       include("value tags is not a member of")
     typeCheckErrors("UserContribs.user ++ UserContribs.user").head.message should

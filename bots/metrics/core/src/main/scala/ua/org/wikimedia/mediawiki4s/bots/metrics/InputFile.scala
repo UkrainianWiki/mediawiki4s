@@ -1,0 +1,66 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import java.io.IOException
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
+
+import scala.jdk.CollectionConverters.*
+
+import ua.org.wikimedia.mediawiki4s.tables.{Field, ReadError, ReadOptions, Record, Tsv}
+
+/** What a file holds, or every problem of it, in line order. */
+type Checked[A] = Either[Vector[ReadError], A]
+
+/** What reading the bot's files shares: TSV files that staff edit, the columns found by their
+  * header, lines that start with `#` and blank lines skipped, cells trimmed.
+  */
+private[metrics] object InputFile:
+
+  val Yes: String = "yes"
+  val No: String = "no"
+
+  private val Comment = '#'
+  private val ByteOrderMark = "\uFEFF"
+  private val Options = ReadOptions(Some(Comment), true)
+
+  /** The lines of a file, `None` when it cannot be read. */
+  def lines(file: Path): Option[Vector[String]] =
+    try Some(Files.readAllLines(file, UTF_8).asScala.toVector)
+    catch case _: IOException => None
+
+  /** The accounts of a list, one a line, as [[AccountName.normal]] writes them; lines that start
+    * with `#` and blank ones name none. `None` when the file cannot be read.
+    */
+  def names(file: Path): Option[Vector[String]] =
+    lines(file).map(
+      _.map(_.stripPrefix(ByteOrderMark))
+        .filterNot(_.startsWith(Comment.toString))
+        .flatMap(AccountName.normal)
+    )
+
+  /** The rows of `file`, whose header must have the columns `required` and may have those of
+    * `optional`; `unread` says that the file cannot be read. No message quotes another column's
+    * name: an account may have been pasted there.
+    */
+  def records(
+      file: Path,
+      required: Vector[String],
+      optional: Vector[String],
+      unread: String
+  ): Checked[Vector[Record]] =
+    val name = file.toString
+    val columns = required.map(Field.optionalText(_).requireColumn)
+    lines(file)
+      .toRight(ReadError(name, None, None, unread))
+      .flatMap(all => Tsv.records(all.iterator, name, columns, Options).map(_.toVector))
+      .left
+      .map { error =>
+        if error.column.forall((required ++ optional).contains) then Vector(error)
+        else Vector(ReadError(name, error.line, None, "the header has two columns of one name"))
+      }
+
+  def cell(record: Record, column: String): String =
+    record.cells.getOrElse(column, "").trim
+
+  def problem(record: Record, column: String, message: String): ReadError =
+    ReadError(record.file, Some(record.line), Some(column), message)

@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.session
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The read lists of fixed rows (`allpages`, `backlinks`) and `meta=userinfo`. */
 class ReadListsSpec extends AnyFlatSpec with Matchers:
@@ -189,11 +190,10 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
       )
     )
     val info = Wiki(TestWiki.config, backend).call(UserInfo())
-    info.anonymous shouldBe true
+    info.user.account shouldBe None
     info shouldBe session.UserInfo(
       None,
-      "192.0.2.1",
-      true,
+      UserTarget.Ip("192.0.2.1"),
       Set("*"),
       Set("read", "edit"),
       Map.empty

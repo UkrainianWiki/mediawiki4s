@@ -5,6 +5,7 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.DeletedPage
 import ua.org.wikimedia.mediawiki4s.query.{Fields, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 import BindingSupport.{mainSlot, objectOf, propParameter, requiredKey, sized}
 
@@ -53,7 +54,7 @@ object AllDeletedRevisions:
 
   /** The deleted revisions of one user, `adrlimit=max`. */
   def byUser[N <: Tuple, V <: Tuple](
-      user: String,
+      user: UserName | UserTarget.Actor | UserTarget.Id,
       fields: Fields[N, V]
   ): ListModule[DeletedPage[RowOf[N, V]]] =
     apply(fields, AllDeletedRevisionsParams().user(user))

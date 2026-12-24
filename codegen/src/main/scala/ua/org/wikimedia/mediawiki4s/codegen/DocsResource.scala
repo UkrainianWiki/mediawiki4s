@@ -30,7 +30,9 @@ package ua.org.wikimedia.mediawiki4s.codegen
   *     leaves out of its cases has no entry either), `idType` (for an `integer` parameter that
   *     `id-params.tsv` names, the id type its setter takes, `PageId`, `RevisionId`, `UserId`,
   *     `GlobalUserId`, `LogId`, `RecentChangeId`, `BlockId`, `AbuseLogId`, `AbuseFilterId` or
-  *     `FileArchiveId`; `null` for any other), `description` and `info` (`name` and `text`).
+  *     `FileArchiveId`; `null` for any other), `userTypes` (for a `user` parameter, the forms its
+  *     `subtypes` name, `name`, `ip`, `temp`, `interwiki`, `cidr` or `id`, in their order; empty
+  *     for any other), `description` and `info` (`name` and `text`).
   *
   * The names of code (`className`, `setter`, `maxSetter`, `allSetter`, an enum's `type` and each
   * value's `case`) are written bare, never in backticks: a consumer that writes code from them puts
@@ -137,6 +139,7 @@ object DocsResource:
         "sensitive" -> ujson.Bool(api.sensitive),
         "setter" -> ujson.Str(p.name),
         "templateVars" -> ujson.Arr.from(api.templateVars.map(ujson.Str(_))),
+        "userTypes" -> ujson.Arr.from(api.userForms.map(f => ujson.Str(f.wire))),
         "wireName" -> ujson.Str(api.wireName),
         number("highLimit", api.highLimit.map(_.toLong)),
         number("highMax", api.highMax),

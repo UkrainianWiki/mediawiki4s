@@ -60,15 +60,12 @@ jobs:
           key: popular-fonts-${{ hashFiles('bots/popular/core/src/main/scala/**/cards/Fonts.scala') }}
       - name: Test
         run: sbt -Dsbt.color=false test
-      # The popular bot's one jar builds and starts (bots/popular/README.md)
+      # The popular and the metrics bots' and the topics tool's jars build and start (their READMEs)
       - name: Bot jar
         run: |
-          sbt -Dsbt.color=false botsPopularCli/assembly
+          sbt -Dsbt.color=false botsPopularCli/assembly botsMetricsCli/assembly botsTopicsCli/assembly
           java -jar bots/popular/cli/target/mediawiki4s-popular.jar --help > /dev/null
-      # The topics tool's, too (bots/topics/README.md)
-      - name: Topics jar
-        run: |
-          sbt -Dsbt.color=false botsTopicsCli/assembly
+          java -jar bots/metrics/cli/target/mediawiki4s-metrics.jar --help > /dev/null
           java -jar bots/topics/cli/target/mediawiki4s-topics.jar --help > /dev/null
 
   # The binary (MiMa) and TASTy (TASTy-MiMa) compatibility of every published artifact with the last

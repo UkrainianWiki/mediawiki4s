@@ -37,7 +37,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     val outcome = scene.apply(plan.sites.head, writer)
     if during then scene.fake.edit("Article", Vandal, s"$Street $Person", s"$Person", t(200))
     val global = plan.global.map(_ => lockOutcome)
-    val lock = LockResult.on(scene.site, plan.global, global, central.flatMap(_.account(Vandal)))
+    val lock = LockResult.on(scene.site, plan.global, global, central.flatMap(_.account(Account)))
     val check = scene.verify(plan.sites.head, found, lock)
     Texts3(
       Report.render(plan, global, Vector(outcome), Vector(check)),

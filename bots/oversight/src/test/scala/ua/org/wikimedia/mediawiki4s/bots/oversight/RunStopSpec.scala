@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.bots.{OpenSite, Site}
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestSession, TestWiki}
 import ua.org.wikimedia.mediawiki4s.id.LogId
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** A run the operator stops (Ctrl-C inside a write window, [[StopSignal]]): the writes started end,
   * nothing more is read, asked or written, and the run ends with what is left.
@@ -120,9 +121,9 @@ class RunStopSpec extends AnyFlatSpec with Matchers:
     // The block is done, but its own log entry is not found, so it is not hidden.
     val noEntry = new SiteWriter:
       def site: Site = siteA
-      def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
+      def block(n: UserName, h: Boolean, rb: Boolean, r: String): Outcome =
         a.fake.writer.block(n, h, rb, r)
-      def blockEntry(n: String): Option[LogId] = None
+      def blockEntry(n: UserName): Option[LogId] = None
       def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] = a.fake.writer.suppress(s, r)
       def clean(e: CleanEdit, s: String, m: Matcher): CleanResult = a.fake.writer.clean(e, s, m)
     val result = run(
@@ -141,9 +142,9 @@ class RunStopSpec extends AnyFlatSpec with Matchers:
     fakeCentral.register(Vandal, 5, attached = Vector(siteA, siteB))
     fakeCentral.grant("centralauth-lock")
     val central = new Central:
-      def account(name: String) = fakeCentral.account(name)
+      def account(name: UserName) = fakeCentral.account(name)
       def rights = fakeCentral.rights
-      def lock(name: String, hide: Boolean, reason: String) =
+      def lock(name: UserName, hide: Boolean, reason: String) =
         stop.requestStop()
         fakeCentral.lock(name, hide, reason)
     val a = RunScene(siteA)
@@ -280,10 +281,10 @@ object RunStopSpec:
         val _ = after.await(Patience, TimeUnit.SECONDS)
         stop.requestStop()
     def site: Site = inner.site
-    def block(name: String, hide: Boolean, reblock: Boolean, reason: String): Outcome =
+    def block(name: UserName, hide: Boolean, reblock: Boolean, reason: String): Outcome =
       write()
       inner.block(name, hide, reblock, reason)
-    def blockEntry(name: String): Option[LogId] = inner.blockEntry(name)
+    def blockEntry(name: UserName): Option[LogId] = inner.blockEntry(name)
     def suppress(s: Suppression[?], reason: String): Vector[ItemOutcome] =
       write()
       inner.suppress(s, reason)
@@ -294,11 +295,11 @@ object RunStopSpec:
   /** `inner`, opening `blocked` once its block has been sent. */
   final class Signalling(inner: SiteWriter, blocked: CountDownLatch) extends SiteWriter:
     def site: Site = inner.site
-    def block(name: String, hide: Boolean, reblock: Boolean, reason: String): Outcome =
+    def block(name: UserName, hide: Boolean, reblock: Boolean, reason: String): Outcome =
       val outcome = inner.block(name, hide, reblock, reason)
       blocked.countDown()
       outcome
-    def blockEntry(name: String): Option[LogId] = inner.blockEntry(name)
+    def blockEntry(name: UserName): Option[LogId] = inner.blockEntry(name)
     def suppress(s: Suppression[?], reason: String): Vector[ItemOutcome] = inner.suppress(s, reason)
     def clean(e: CleanEdit, summary: String, matcher: Matcher): CleanResult =
       inner.clean(e, summary, matcher)

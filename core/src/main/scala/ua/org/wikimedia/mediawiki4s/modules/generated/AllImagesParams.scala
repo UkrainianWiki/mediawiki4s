@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Enumerate all images sequentially.
   *
@@ -128,7 +129,8 @@ final class AllImagesParams private (private val underlying: Vector[(String, Par
     *
     * `aiuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def user(value: String): AllImagesParams = withParam("aiuser", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Actor | UserTarget.Id): AllImagesParams =
+    withParam("aiuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** How to filter files uploaded by bots. Can only be used with aisort=timestamp. Cannot be used
     * together with aiuser.

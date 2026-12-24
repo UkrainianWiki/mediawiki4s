@@ -24,6 +24,7 @@ import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.testkit.TestWiki
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The bot end to end on the three container wikis (`MEDIAWIKI4S_CONTAINER_WIKIS=3`): an attack is
   * staged with the vandal's, the patroller's and the oversighter's sessions, then [[Run]] runs as
@@ -346,7 +347,7 @@ object OversightContainerSpec:
 
   /** Lifts any block on `ExampleVandal` (an earlier run's), whatever state it was left in. */
   def unblockVandal(wiki: Wiki[Identity]): Unit =
-    try wiki.request(generated.UnblockParams().user(Vandal).reason("test").toRequest)
+    try wiki.request(generated.UnblockParams().user(UserName(Vandal)).reason("test").toRequest)
     catch case _: ApiError => () // not blocked
 
   def logOut(wiki: Wiki[Identity]): Unit =

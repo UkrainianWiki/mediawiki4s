@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The read lists of selections: `logevents`, `recentchanges` and `search`. */
 class SelectedListsSpec extends AnyFlatSpec with Matchers:
@@ -49,8 +50,8 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
       (LogId(7001), Some(PageId(101)), Some(PageId(101)), None)
     (first.ns, first.title, first.logtype, first.action) shouldBe
       (Some(Namespace.Main), Some("Example page"), "move", "move")
-    (first.user, first.userid, first.anon, first.temp) shouldBe
-      (Some("ExampleUser"), Some(UserId(1001)), false, false)
+    (first.user, first.userid) shouldBe
+      (Some(UserTarget.Name(UserName("ExampleUser"))), Some(UserId(1001)))
     (first.timestamp, first.comment, first.parsedcomment, first.tags) shouldBe
       (at(5), Some("Example move"), Some("Example move"), Vector.empty)
     first.params.map(_("target_title").str) shouldBe Some("Example page two")
@@ -75,14 +76,23 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
       (None, None, None, None, None)
     (third.actionhidden, third.suppressed, third.logid, third.logtype) shouldBe
       (true, false, LogId(7003), "block")
-    third.user shouldBe Some("ExampleAdmin")
+    third.user shouldBe Some(UserTarget.Name(UserName("ExampleAdmin")))
   }
 
   it should "read an unregistered performer and an associated revision" in {
     val fourth = logRows(3)
-    (fourth.user, fourth.userid, fourth.anon, fourth.revid) shouldBe
-      (Some("192.0.2.1"), None, true, Some(RevisionId(5002)))
+    (fourth.user, fourth.userid, fourth.revid) shouldBe
+      (Some(UserTarget.Ip("192.0.2.1")), None, Some(RevisionId(5002)))
     fourth.comment shouldBe Some("")
+  }
+
+  it should "read a temporary account's entry as a temporary user" in {
+    LogEvents.user
+      .decode(ujson.read("""{"user":"~2026-12345-6","temp":true}""").obj)
+      .user shouldBe Some(UserTarget.Temp(UserName("~2026-12345-6")))
+    RecentChanges.user
+      .decode(ujson.read("""{"user":"~2026-12345-6","temp":true}""").obj)
+      .user shouldBe Some(UserTarget.Temp(UserName("~2026-12345-6")))
   }
 
   it should "send the default selection and lelimit=max, filter by user or title, and not be a generator" in {
@@ -91,7 +101,10 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
       "leprop" -> Multi(Seq("comment", "details", "ids", "timestamp", "title", "type", "user")),
       "lelimit" -> Single("max")
     )
-    LogEvents(LogEvents.ids, LogEventsParams().user("ExampleUser").limit(5)).params shouldBe
+    LogEvents(
+      LogEvents.ids,
+      LogEventsParams().user(UserName("ExampleUser")).limit(5)
+    ).params shouldBe
       Vector(
         "leprop" -> Multi(Seq("ids")),
         "leuser" -> Single("ExampleUser"),
@@ -176,8 +189,8 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
       Some(RevisionId(5002)),
       Some(RevisionId(5001))
     )
-    (edit.user, edit.userid, edit.anon, edit.temp) shouldBe
-      (Some("ExampleUser"), Some(UserId(1001)), false, false)
+    (edit.user, edit.userid) shouldBe
+      (Some(UserTarget.Name(UserName("ExampleUser"))), Some(UserId(1001)))
     (edit.bot, edit.newpage, edit.minor, edit.oldlen, edit.newlen) shouldBe
       (false, false, true, 20L, 120L)
     (edit.timestamp, edit.comment, edit.parsedcomment, edit.redirect, edit.tags) shouldBe
@@ -219,8 +232,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
 
   it should "read an unregistered performer" in {
     val anonymous = changeRows(3)
-    (anonymous.user, anonymous.userid, anonymous.anon, anonymous.temp) shouldBe
-      (Some("192.0.2.1"), None, true, false)
+    (anonymous.user, anonymous.userid) shouldBe (Some(UserTarget.Ip("192.0.2.1")), None)
     (anonymous.changetype, anonymous.revid, anonymous.comment) shouldBe
       ("edit", Some(RevisionId(5003)), Some(""))
   }

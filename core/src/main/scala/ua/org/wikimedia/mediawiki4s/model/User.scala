@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.model
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.id.{BlockId, UserId}
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** A block as `blockinfo` reports it. `expiry` is a timestamp or `infinite`.
   *
@@ -32,7 +33,7 @@ import ua.org.wikimedia.mediawiki4s.id.{BlockId, UserId}
   */
 final case class UserBlock(
     id: Option[BlockId],
-    by: Option[String],
+    by: Option[UserName],
     reason: String,
     timestamp: Instant,
     expiry: String,
@@ -47,7 +48,7 @@ enum UserLookup[+R]:
   case Found(user: R)
 
   /** The name was asked for by name and no such user exists. */
-  case MissingName(name: String)
+  case MissingName(name: UserName)
 
   /** The id was asked for by id and no such user exists. It is the id as asked: a caller's
     * `ususerids` is a plain number, echoed back here, which may be one no user has.

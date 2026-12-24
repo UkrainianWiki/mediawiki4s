@@ -5,12 +5,14 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** A text is counted once however many reads return it. */
 class NearMissesSpec extends AnyFlatSpec with Matchers:
 
   private val site = Site("example", uri"http://localhost/api.php")
-  private val sensitive = Sensitive(Seq("1 Example Street"), "ExampleVandal", NameLevel.Metadata)
+  private val sensitive =
+    Sensitive(Seq("1 Example Street"), UserName("ExampleVandal"), NameLevel.Metadata)
 
   "NearMissReader" should "count a log entry read as itself and as a window row once" in {
     val fake = FakeSite(site)

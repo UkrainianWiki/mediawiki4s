@@ -4,6 +4,7 @@ package ua.org.wikimedia.mediawiki4s.wikimedia.generated
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Parameters of `query+globalrenamestatus` (prefix `grs`). */
 final class GlobalRenameStatusParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -12,7 +13,8 @@ final class GlobalRenameStatusParams private (private val underlying: Vector[(St
     new GlobalRenameStatusParams(ParamsSupport.put(underlying, name, value))
 
   /** `grsuser`: user; subtypes `name`, `ip`, `temp`, `cidr`, `interwiki`. */
-  def user(value: String): GlobalRenameStatusParams = withParam("grsuser", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Actor | UserTarget.Range): GlobalRenameStatusParams =
+    withParam("grsuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
   def param(wireName: String, value: ParamValue): GlobalRenameStatusParams =

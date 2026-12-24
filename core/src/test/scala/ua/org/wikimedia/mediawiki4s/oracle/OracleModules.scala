@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.generated.LoginParams
 import ua.org.wikimedia.mediawiki4s.modules.generated.ModuleRegistry
 import ua.org.wikimedia.mediawiki4s.query.Fields
 import ua.org.wikimedia.mediawiki4s.query.PropModule
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The 27 typed core read modules, each built from its binding's own entry point.
   *
@@ -580,7 +581,7 @@ object OracleModules:
       seeded =>
         Vector(BindingSupport.wireName(UsersParams.meta, "users") -> Multi(userNames(seeded))),
       wires(UsersParams.meta, "users", "userids")
-    )((seeded, single) => listForm(Users.byNames(userNames(seeded), single))),
+    )((seeded, single) => listForm(Users.byNames(userNames(seeded).map(UserName(_)), single))),
     selected(
       AllUsersParams.meta,
       AllUsers,
@@ -629,7 +630,7 @@ object OracleModules:
       wires(UserContribsParams.meta, "user", "userids", "userprefix", "iprange")
     )((seeded, fields) =>
       listForm(
-        UserContribs(fields, UserContribsParams().user(editor(seeded)).end(seeded.since))
+        UserContribs(fields, UserContribsParams().user(UserName(editor(seeded))).end(seeded.since))
       )
     ),
     selected(
@@ -644,7 +645,7 @@ object OracleModules:
       listForm(
         AllDeletedRevisions(
           fields,
-          AllDeletedRevisionsParams().user(editor(seeded)).end(seeded.since)
+          AllDeletedRevisionsParams().user(UserName(editor(seeded))).end(seeded.since)
         )
       )
     ).plus(

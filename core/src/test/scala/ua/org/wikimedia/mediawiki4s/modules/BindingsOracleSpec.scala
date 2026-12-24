@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.{FileArchiveId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
@@ -54,7 +55,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, ScriptedBackend.sync())
     val everyProp = meta ++ Revisions.content ++ Revisions.size ++ Revisions.sha1 ++
       Revisions.flags ++ Revisions.tags ++ Revisions.parsedcomment ++ Revisions.userhidden ++
-      Revisions.anon ++ Revisions.commenthidden ++ Revisions.slots
+      Revisions.commenthidden ++ Revisions.slots
     val revisions = Seq(
       wiki.query
         .titles(Seq("A"))
@@ -224,16 +225,19 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       UserContribs.timestamp ++ UserContribs.flags ++ UserContribs.comment ++ UserContribs.size ++
       UserContribs.sizediff ++ UserContribs.tags
     Seq(
-      (Users.byNames(Seq("ExampleUser"), allUserFields).request, "users"),
-      (Users.byNames(Seq("ExampleUser")).request, "users"),
+      (Users.byNames(Seq(UserName("ExampleUser")), allUserFields).request, "users"),
+      (Users.byNames(Seq(UserName("ExampleUser"))).request, "users"),
       (
         AllUsers(allAllUsersFields, AllUsersParams().limit(5).witheditsonly()).request,
         "allusers"
       ),
       (AllUsers.active(Users.identity).request, "allusers"),
       (AllUsers().request.continued(c("aufrom")), "allusers"),
-      (UserContribs.byUser("ExampleUser", allContribFields).request, "usercontribs"),
-      (UserContribs.byUser("ExampleUser").request.continued(c("uccontinue")), "usercontribs")
+      (UserContribs.byUser(UserName("ExampleUser"), allContribFields).request, "usercontribs"),
+      (
+        UserContribs.byUser(UserName("ExampleUser")).request.continued(c("uccontinue")),
+        "usercontribs"
+      )
     ).foreach((r, name) => check(r, "query", name) shouldBe empty)
 
     val everyAllPages = AllPagesParams()
@@ -320,7 +324,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
             .limit(2)
             .dir(LogEventsParams.Dir.Newer)
             .start(start)
-            .user("ExampleUser")
+            .user(UserName("ExampleUser"))
             .title("Example page")
             .`type`(LogEventsParams.Type.Move)
         ).request,
@@ -367,7 +371,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       (
         AllRevisions(
           Revisions.ids,
-          AllRevisionsParams().user("ExampleUser").generatetitles().limit(5)
+          AllRevisionsParams().user(UserName("ExampleUser")).generatetitles().limit(5)
         ).generatorParams,
         "allrevisions"
       )
@@ -431,10 +435,10 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     ).foreach(r => check(r, "compare") shouldBe empty)
 
     val deleted = Seq(
-      AllDeletedRevisions.byUser("ExampleUser", allRevisionFields).request,
+      AllDeletedRevisions.byUser(UserName("ExampleUser"), allRevisionFields).request,
       AllDeletedRevisions.ofPage(Namespace.User, "User:ExampleUser", Revisions.ids).request,
       AllDeletedRevisions
-        .byUser("ExampleUser", Revisions.ids)
+        .byUser(UserName("ExampleUser"), Revisions.ids)
         .request
         .continued(c("adrcontinue"))
     )
@@ -442,14 +446,14 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
     val all = Seq(
       AllRevisions(allRevisionFields).request,
-      AllRevisions.byUser("ExampleUser", Revisions.ids).request,
+      AllRevisions.byUser(UserName("ExampleUser"), Revisions.ids).request,
       AllRevisions(
         Revisions.ids,
         AllRevisionsParams()
           .namespace(Namespace.Main, Namespace.User)
           .start(start)
           .dir(AllRevisionsParams.Dir.Newer)
-          .excludeuser("ExampleBot")
+          .excludeuser(UserName("ExampleBot"))
       ).request,
       AllRevisions(Revisions.ids).request.continued(c("arvcontinue"))
     )
@@ -708,7 +712,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       asSent(
         Block(
           BlockParams()
-            .user("A")
+            .user(UserName("A"))
             .expiry("infinite")
             .hidename()
             .reblock()

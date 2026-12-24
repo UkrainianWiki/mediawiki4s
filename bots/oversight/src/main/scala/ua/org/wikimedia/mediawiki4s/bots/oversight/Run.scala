@@ -555,7 +555,7 @@ private final class RunSession(
   /** A wiki's plan as the operator reviews it, each clean edit's title masked ([[Display]]). */
   private def siteView(sp: SitePlan, sensitive: Sensitive, stopped: StopFirst): SiteView =
     val clean = sp.clean.map { e =>
-      val title = Display.whole(e.title, sensitive.textMatcher, options.level, name)
+      val title = Display.whole(e.title, sensitive.textMatcher, options.level, name.value)
       CleanView(e.pageId, title, e.kind, e.preview)
     }
     SiteView(sp, stopped.blockDone(sp.site.id), clean)

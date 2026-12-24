@@ -10,6 +10,9 @@ with `--publish-list` or `--publish-cards` and `--confirm`
 tree, has [its own page](topics/README.md) too. It reads the dumps and Wikidata's statements and
 writes to no wiki.)
 
+(The metrics bot, which counts the figures of an affiliate's yearly report from a register of its
+activities, has [its own page](metrics/README.md). It only reads.)
+
 `bots/oversight` (the sbt project `botsOversight`) is a command-line program for one job: an
 account has posted someone's personal data (an address, a real name, an insult) on one wiki or on
 many, and every copy has to go. Given the account and the sensitive strings, the bot finds every

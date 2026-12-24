@@ -9,11 +9,12 @@ import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.model.BlockResult
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{BlockId, UserId}
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 class BlockSpec extends AnyFlatSpec with Matchers:
 
   private val params = BlockParams()
-    .user("ExampleVandal")
+    .user(UserName("ExampleVandal"))
     .expiry("infinite")
     .hidename()
     .reblock()

@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.generated.QueryParams
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 /** How a snippet is written.
   *
@@ -57,17 +58,19 @@ object SnippetOptions:
   * Which module takes a parameter, and how a value is written, follow `Query`'s rules: a value of
   * its kind becomes the setter's argument (a string literal; `7L`; an id's type around its number,
   * `PageId(7)`, with an `L` only past an `Int`; a core namespace's constant, `Namespace.Main`, or
-  * `Namespace(100)`; `20`; `limitMax()`; `namespaceAll()`; `Instant.parse("…")`; a flag's `x()`;
-  * `{Class}.{Enum}.{Case}`, or a literal for an open enumeration's other value; a templated
-  * setter's variables first). Any other value (outside a closed enumeration, an internal value, a
-  * value that is not of its kind or that the setter would not send as it is), and a parameter the
-  * module does not know (also a dynamic one), is set with `.param("{wire}", ParamValue.…)`. A
-  * module that cannot be built with its class (a required argument missing or not of its kind) is
-  * written as its parameters, `Vector("{wire}" -> ParamValue.…, …)`, the action alone as
-  * `{Class}.meta.request(Vector(…))`; an action the docs do not know as
-  * `ApiRequest("{action}", "{wire}" -> ParamValue.…, …)`, which has none of the flags of
-  * `toRequest`. A parameter named `action` is left out (the action is the request's), as are the
-  * request's file parts.
+  * `Namespace(100)`; a user as the case of its form, `UserName("…")`, `UserTarget.Ip("…")`,
+  * `UserTarget.Interwiki("…")`, `UserTarget.Range("…")` or `UserTarget.Id(UserId(n))`, when the
+  * parameter takes that form and the case sends the same text; `20`; `limitMax()`;
+  * `namespaceAll()`; `Instant.parse("…")`; a flag's `x()`; `{Class}.{Enum}.{Case}`, or a literal
+  * for an open enumeration's other value; a templated setter's variables first). Any other value
+  * (outside a closed enumeration, an internal value, a value that is not of its kind or that the
+  * setter would not send as it is), and a parameter the module does not know (also a dynamic one),
+  * is set with `.param("{wire}", ParamValue.…)`. A module that cannot be built with its class (a
+  * required argument missing or not of its kind) is written as its parameters,
+  * `Vector("{wire}" -> ParamValue.…, …)`, the action alone as `{Class}.meta.request(Vector(…))`; an
+  * action the docs do not know as `ApiRequest("{action}", "{wire}" -> ParamValue.…, …)`, which has
+  * none of the flags of `toRequest`. A parameter named `action` is left out (the action is the
+  * request's), as are the request's file parts.
   *
   * With `SnippetOptions.redactSecrets` (the default), a secret parameter's value is written as
   * `"<redacted>"`, so a request that carries a password or a token can be shown; such a snippet
@@ -462,8 +465,9 @@ object Snippet:
   private def one(cls: String, doc: ParamDoc, wire: String): Option[Value] =
     def plain(text: String) = Value(text, Set.empty)
     doc.kind match
-      case ParamKind.Text(_) | ParamKind.Expiry => Some(plain(literal(wire)))
-      case ParamKind.Integer                    =>
+      case ParamKind.Text(_) if doc.userTypes.nonEmpty => userValue(doc.userTypes, wire)
+      case ParamKind.Text(_) | ParamKind.Expiry        => Some(plain(literal(wire)))
+      case ParamKind.Integer                           =>
         wire.toLongOption
           .filter(_.toString == wire)
           .map(n => doc.idType.fold(plain(s"${n}L"))(t => Value(idText(t, n), Set(idImport(t)))))
@@ -485,6 +489,33 @@ object Snippet:
             .orElse(Option.when(e.open && !e.internalValues.contains(wire))(plain(literal(wire))))
         }
       case ParamKind.Bool | ParamKind.Upload | ParamKind.Unknown(_) => None
+
+  /** A user value as the case of `user.UserTarget` its form is ([[UserTarget.parse]]), a name as a
+    * bare `UserName`; `None` when the parameter does not take that form, or when the case would
+    * send another text (a name with `_`, which `UserName` reads as a space; an id with leading
+    * zeros), so the value is kept as it is.
+    */
+  private def userValue(types: Vector[UserType], wire: String): Option[Value] =
+    def target(text: String, imports: String*) =
+      Value(s"UserTarget.$text", (UserTargetImport +: imports).toSet)
+    val parsed = UserTarget.parse(wire)
+    val made = parsed match
+      case UserTarget.Name(name) if types.contains(UserType.Name) =>
+        Some(Value(s"UserName(${literal(name.value)})", Set(UserNameImport)))
+      case UserTarget.Ip(address) if types.contains(UserType.Ip) =>
+        Some(target(s"Ip(${literal(address)})"))
+      case UserTarget.Interwiki(name) if types.contains(UserType.Interwiki) =>
+        Some(target(s"Interwiki(${literal(name)})"))
+      case UserTarget.Range(cidr) if types.contains(UserType.Cidr) =>
+        Some(target(s"Range(${literal(cidr)})"))
+      case UserTarget.Id(id) if types.contains(UserType.Id) =>
+        Some(target(s"Id(${idText(IdType.UserId, id.value)})", idImport(IdType.UserId)))
+      case _ => None
+    made.filter(_ => parsed.wire == wire)
+
+  /** The imports of the types a user setter takes. */
+  private val UserNameImport: String = s"${UserTarget.getClass.getPackageName}.UserName"
+  private val UserTargetImport: String = s"${UserTarget.getClass.getPackageName}.UserTarget"
 
   // Imports
 

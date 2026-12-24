@@ -506,7 +506,7 @@ private[mediawiki4s] object Run:
     ): ExitStatus =
       val loggedIn = for
         user <- attempt(None, Diagnose.hint)(credentials.map(wiki.session.login))
-        read = readAs(user.map(_.name))
+        read = readAs(user.map(_.user.wire))
         // The account is the one the wiki reported: checked after the login, before the read.
         resume <- asked.fold(Right(None))(owned(_, read).map(Some(_))).left.map(usage(io, _))
       yield (user, read, resume)

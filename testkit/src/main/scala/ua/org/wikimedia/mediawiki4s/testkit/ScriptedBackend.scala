@@ -160,7 +160,7 @@ object Step:
 
   /** The assertions of a wiki logged in as [[TestSession.user]]. */
   private val Asserted =
-    Map("assert" -> "user", "assertuser" -> TestSession.user.name)
+    Map("assert" -> "user", "assertuser" -> TestSession.user.user.wire)
 
   /** The parameters plus `format=json`, `formatversion=2` and `errorformat=plaintext`. */
   def api(params: (String, String)*)(reply: Reply): Step = Step(params.toMap ++ Fixed, reply)

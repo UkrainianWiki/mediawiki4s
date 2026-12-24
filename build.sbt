@@ -555,14 +555,51 @@ lazy val botsPopularCli = project
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.popular.cli.Main"),
     run / fork := true,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
-    oneJar("mediawiki4s-popular.jar")
+    botJar,
+    assembly / assemblyJarName := "mediawiki4s-popular.jar"
   )
 
-/** One jar named `name` to run a bot with `java -jar` (sbt {project}/assembly), written to the
-  * project's `target`; CI's test runs the tests.
+// The metrics bot: an affiliate's year counted from a register of its activities. It only reads. The
+// engine, without a `main`, argument reading or console.
+lazy val botsMetrics = project
+  .in(file("bots/metrics/core"))
+  .dependsOn(
+    botsCommon % "compile->compile;test->test",
+    extWikimedia,
+    tablesCore
+  )
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-metrics",
+    publish / skip := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+// The metrics bot's command line: decline, `Main` and the one jar; dumpsCore for the cache's folder.
+lazy val botsMetricsCli = project
+  .in(file("bots/metrics/cli"))
+  .dependsOn(botsMetrics % "compile->compile;test->test", cli, dumpsCore)
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-metrics-cli",
+    publish / skip := true,
+    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.metrics.cli.Main"),
+    run / fork := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+    botJar,
+    assembly / assemblyJarName := "mediawiki4s-metrics.jar"
+  )
+
+/** One jar to run a bot with `java -jar` (`sbt {project}/assembly`); the project names it. CI's
+  * test runs the tests.
   */
-def oneJar(name: String) = Seq(
-  assembly / assemblyJarName := name,
+lazy val botJar: Seq[Setting[?]] = Seq(
   assembly / assemblyOutputPath := target.value / (assembly / assemblyJarName).value,
   assembly / mainClass := (Compile / mainClass).value,
   assembly / test := {},
@@ -623,7 +660,8 @@ lazy val botsTopicsCli = project
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.topics.cli.Main"),
     run / fork := true,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
-    oneJar("mediawiki4s-topics.jar")
+    botJar,
+    assembly / assemblyJarName := "mediawiki4s-topics.jar"
   )
 
 // Benchmarks of the hot paths of the page views and the dumps with JMH (sbt-jmh):
@@ -654,6 +692,8 @@ lazy val bots = project
     botsPopular,
     botsPopularUi,
     botsPopularCli,
+    botsMetrics,
+    botsMetricsCli,
     botsTopics,
     botsTopicsCli
   )

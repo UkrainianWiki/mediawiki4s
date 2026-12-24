@@ -11,8 +11,9 @@ import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, opti
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Sha1, Visibility}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
-import BindingSupport.{SelectedRows, mainSlot, objectOf, propParameter, sized}
+import BindingSupport.*
 
 /** The parameters of `prop=revisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Revisions
@@ -54,7 +55,12 @@ object Revisions:
   val timestamp: Fields["timestamp" *: EmptyTuple, Instant *: EmptyTuple] =
     required[Instant]("timestamp")
 
-  val user: Fields["user" *: EmptyTuple, Option[String] *: EmptyTuple] = optional[String]("user")
+  /** The author, read from the flags `ApiQueryRevisionsBase::extractGenericRevisionInfo` sets
+    * (`anon` for no account, `temp` for a temporary one; [[BindingSupport.actorByFlags]]); `None`
+    * when it is hidden from this reader.
+    */
+  val user: Fields["user" *: EmptyTuple, Option[UserTarget.Actor] *: EmptyTuple] =
+    actorByFlags("user", Gate.anyOf("user"))
 
   val userid: Fields["userid" *: EmptyTuple, Option[UserId] *: EmptyTuple] =
     optionalId[UserId]("userid")
@@ -66,13 +72,6 @@ object Revisions:
   /** The user is suppressed: `user` and `userid` are then `None`. */
   val userhidden: Fields["userhidden" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag("userhidden", Gate.anyOf("user", "userid"))
-
-  val anon: Fields["anon" *: EmptyTuple, Boolean *: EmptyTuple] =
-    flag("anon", Gate.anyOf("user", "userid"))
-
-  /** The edit was made by a temporary account. */
-  val temp: Fields["temp" *: EmptyTuple, Boolean *: EmptyTuple] =
-    flag("temp", Gate.anyOf("user", "userid"))
 
   val comment: Fields["comment" *: EmptyTuple, Option[String] *: EmptyTuple] =
     optional[String]("comment")
@@ -145,23 +144,22 @@ object Revisions:
   /** What a [[RevisionRecord]] needs, without the content; convert a row with [[toRecord]]. */
   val recordFields: Fields[
     "revid" *: "parentid" *: "timestamp" *: "user" *: "userid" *: "unregistered" *: "userhidden" *:
-      "anon" *: "temp" *: "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *:
-      "minor" *: EmptyTuple,
-    RevisionId *: Option[RevisionId] *: Instant *: Option[String] *: Option[UserId] *: Boolean *:
-      Boolean *: Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *:
-      Boolean *: Boolean *: EmptyTuple
+      "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *: "minor" *: EmptyTuple,
+    RevisionId *: Option[RevisionId] *: Instant *: Option[UserTarget.Actor] *: Option[UserId] *:
+      Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *: Boolean *:
+      Boolean *: EmptyTuple
   ] =
-    ids ++ timestamp ++ user ++ userid ++ unregistered ++ userhidden ++ anon ++ temp ++ comment ++
+    ids ++ timestamp ++ user ++ userid ++ unregistered ++ userhidden ++ comment ++
       commenthidden ++ size ++ sha1 ++ sha1hidden ++ flags
 
   /** [[recordFields]] with the main slot's content; convert a row with [[toRecordWithContent]]. */
   val recordFieldsWithContent: Fields[
     "revid" *: "parentid" *: "timestamp" *: "user" *: "userid" *: "unregistered" *: "userhidden" *:
-      "anon" *: "temp" *: "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *:
-      "minor" *: "content" *: "slots" *: EmptyTuple,
-    RevisionId *: Option[RevisionId] *: Instant *: Option[String] *: Option[UserId] *: Boolean *:
-      Boolean *: Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *:
-      Boolean *: Boolean *: Option[String] *: Map[String, RevisionSlot] *: EmptyTuple
+      "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *: "minor" *: "content" *:
+      "slots" *: EmptyTuple,
+    RevisionId *: Option[RevisionId] *: Instant *: Option[UserTarget.Actor] *: Option[UserId] *:
+      Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *: Boolean *:
+      Boolean *: Option[String] *: Map[String, RevisionSlot] *: EmptyTuple
   ] =
     recordFields ++ content ++ slots
 
@@ -174,7 +172,7 @@ object Revisions:
       row.revid,
       row.parentid,
       row.timestamp,
-      contributorOf(row.user, row.userid, row.unregistered, row.userhidden, row.anon, row.temp),
+      Contributor.from(row.user, row.userid, row.unregistered, row.userhidden),
       row.userhidden,
       row.comment,
       row.commenthidden,
@@ -197,7 +195,7 @@ object Revisions:
       row.revid,
       row.parentid,
       row.timestamp,
-      contributorOf(row.user, row.userid, row.unregistered, row.userhidden, row.anon, row.temp),
+      Contributor.from(row.user, row.userid, row.unregistered, row.userhidden),
       row.userhidden,
       row.comment,
       row.commenthidden,
@@ -401,26 +399,6 @@ object Revisions:
         commentHidden = commenthidden,
         contributorHidden = userhidden
       )
-    )
-
-  /** The contributor of a revision or an upload (`ImageInfo` uses it too); `unregistered` tells the
-    * id 0, which `userid` reads as `None`, from an absent id.
-    */
-  private[modules] def contributorOf(
-      user: Option[String],
-      userid: Option[UserId],
-      unregistered: Boolean,
-      userhidden: Boolean,
-      anon: Boolean,
-      temp: Boolean
-  ): Option[Contributor] =
-    Contributor.from(
-      user,
-      userid,
-      unregistered = unregistered,
-      hidden = userhidden,
-      anonymous = anon,
-      temporary = temp
     )
 
   /** The object holds `"userid": 0`. */

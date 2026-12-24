@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.record.Contributor.from
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class RecordsSpec extends AnyFlatSpec with Matchers:
 
@@ -26,78 +27,43 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
     s"""{"revid":501,"parentid":500,"timestamp":"2026-01-02T03:04:05Z","user":"ExampleUser","userid":1001,"comment":"fix","size":42,"sha1":"$hex","minor":true"""
 
   "Contributor.from" should "tell the five kinds apart" in {
+    val named = UserTarget.Name(UserName("ExampleUser"))
+    from(Some(named), Some(UserId(1001)), unregistered = false, hidden = false) shouldBe
+      Some(Contributor.Named(UserId(1001), UserName("ExampleUser")))
     from(
-      Some("ExampleUser"),
-      Some(UserId(1001)),
-      unregistered = false,
-      hidden = false,
-      anonymous = false,
-      temporary = false
-    ) shouldBe
-      Some(Contributor.Named(UserId(1001), "ExampleUser"))
-    from(
-      Some("~2026-12345-6"),
+      Some(UserTarget.Temp(UserName("~2026-12345-6"))),
       Some(UserId(2002)),
       unregistered = false,
-      hidden = false,
-      anonymous = false,
-      temporary = true
-    ) shouldBe
-      Some(Contributor.Temporary(UserId(2002), "~2026-12345-6"))
-    from(
-      Some("192.0.2.1"),
-      None,
-      unregistered = true,
-      hidden = false,
-      anonymous = true,
-      temporary = false
-    ) shouldBe
+      hidden = false
+    ) shouldBe Some(Contributor.Temporary(UserId(2002), UserName("~2026-12345-6")))
+    from(Some(UserTarget.Ip("192.0.2.1")), None, unregistered = true, hidden = false) shouldBe
       Some(Contributor.Ip("192.0.2.1"))
+    from(Some(named), None, unregistered = true, hidden = false) shouldBe
+      Some(Contributor.Unregistered("ExampleUser"))
+    from(Some(named), Some(UserId(1001)), unregistered = false, hidden = true) shouldBe
+      Some(Contributor.Hidden)
+    from(None, None, unregistered = false, hidden = true) shouldBe Some(Contributor.Hidden)
+    from(Some(named), None, unregistered = false, hidden = false) shouldBe None
+    from(None, None, unregistered = false, hidden = false) shouldBe None
+  }
+
+  it should "read an imported author as unregistered, not as an address" in {
     from(
-      Some("ExampleUser"),
+      Some(UserTarget.Interwiki("imported>Example")),
       None,
       unregistered = true,
-      hidden = false,
-      anonymous = false,
-      temporary = false
-    ) shouldBe
-      Some(Contributor.Unregistered("ExampleUser"))
-    from(
-      Some("ExampleUser"),
-      Some(UserId(1001)),
-      unregistered = false,
-      hidden = true,
-      anonymous = false,
-      temporary = false
-    ) shouldBe
-      Some(Contributor.Hidden)
-    from(
-      Some("ExampleUser"),
-      None,
-      unregistered = false,
-      hidden = false,
-      anonymous = false,
-      temporary = false
-    ) shouldBe None
-    from(
-      None,
-      None,
-      unregistered = false,
-      hidden = false,
-      anonymous = false,
-      temporary = false
-    ) shouldBe None
+      hidden = false
+    ) shouldBe Some(Contributor.Unregistered("imported>Example"))
   }
 
   it should "keep the name of a temporary account the source reports as unregistered" in {
     from(
-      Some("~2025-1"),
+      Some(UserTarget.Temp(UserName("~2025-1"))),
       None,
       unregistered = true,
-      hidden = false,
-      anonymous = false,
-      temporary = true
-    ) shouldBe Some(Contributor.Unregistered("~2025-1"))
+      hidden = false
+    ) shouldBe
+      Some(Contributor.Unregistered("~2025-1"))
   }
 
   "AccountRecord" should "not take a global id as the local one" in {
@@ -113,7 +79,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
       None,
       Some(RevisionId(500)),
       ts,
-      Some(Contributor.Named(UserId(1001), "ExampleUser")),
+      Some(Contributor.Named(UserId(1001), UserName("ExampleUser"))),
       Some("fix"),
       Some(true),
       Some(42L),
@@ -147,10 +113,13 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Some(Contributor.Ip("192.0.2.1"))
     contributor(
       """{"revid":504,"timestamp":"2026-01-02T03:04:05Z","size":42,"user":"~2026-12345-6","userid":2002,"temp":true}"""
-    ) shouldBe Some(Contributor.Temporary(UserId(2002), "~2026-12345-6"))
+    ) shouldBe Some(Contributor.Temporary(UserId(2002), UserName("~2026-12345-6")))
     contributor(
       """{"revid":505,"timestamp":"2026-01-02T03:04:05Z","size":42,"user":"ImportedName","userid":0}"""
     ) shouldBe Some(Contributor.Unregistered("ImportedName"))
+    contributor(
+      """{"revid":507,"timestamp":"2026-01-02T03:04:05Z","size":42,"user":"imported>Example","userid":0,"anon":true}"""
+    ) shouldBe Some(Contributor.Unregistered("imported>Example"))
   }
 
   it should "read a first revision's parent id 0 as no parent" in {
@@ -211,7 +180,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
     ImageInfo.toRecord(Title(Namespace.File, "Example.png"), row) shouldBe FileVersionRecord(
       Title(Namespace.File, "Example.png"),
       Some(ts),
-      Some(Contributor.Named(UserId(1002), "ExampleUploader")),
+      Some(Contributor.Named(UserId(1002), UserName("ExampleUploader"))),
       Some("upload"),
       Some(2048L),
       Some(640),
@@ -370,7 +339,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
           Some(PageId(7)),
           Some(RevisionId(500)),
           ts,
-          Some(Contributor.Named(UserId(1001), "ExampleUser")),
+          Some(Contributor.Named(UserId(1001), UserName("ExampleUser"))),
           Some("fix"),
           Some(true),
           Some(42L),

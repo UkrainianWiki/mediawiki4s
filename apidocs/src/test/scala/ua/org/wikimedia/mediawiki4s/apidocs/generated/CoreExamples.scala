@@ -16,6 +16,8 @@ import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserName
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 /** MediaWiki's examples of the set core, in path order: each as its module's path, its index among
   * the module's examples, its query and the code that builds its request.
@@ -30,7 +32,7 @@ object CoreExamples:
       "action=block&user=192.0.2.5&expiry=3%20days&reason=First%20strike&token=123ABC",
       () =>
         BlockParams()
-          .user("192.0.2.5")
+          .user(UserTarget.Ip("192.0.2.5"))
           .expiry("3 days")
           .reason("First strike")
           .token("123ABC")
@@ -182,7 +184,7 @@ object CoreExamples:
       "feedcontributions",
       0,
       "action=feedcontributions&user=Example",
-      () => FeedContributionsParams("Example").toRequest
+      () => FeedContributionsParams(UserName("Example")).toRequest
     ),
     (
       "feedrecentchanges",
@@ -592,7 +594,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .list(QueryParams.List.Alldeletedrevisions)
-            .toParams ++ AllDeletedRevisionsParams().user("Example").limit(50).toParams
+            .toParams ++ AllDeletedRevisionsParams().user(UserName("Example")).limit(50).toParams
         )
     ),
     (
@@ -830,7 +832,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .list(QueryParams.List.Allrevisions)
-            .toParams ++ AllRevisionsParams().user("Example").limit(50).toParams
+            .toParams ++ AllRevisionsParams().user(UserName("Example")).limit(50).toParams
         )
     ),
     (
@@ -960,7 +962,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .list(QueryParams.List.Blocks)
-            .toParams ++ BlocksParams().users("Alice", "Bob").toParams
+            .toParams ++ BlocksParams().users(UserName("Alice"), UserName("Bob")).toParams
         )
     ),
     (
@@ -1082,7 +1084,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .list(QueryParams.List.Deletedrevs)
-            .toParams ++ DeletedRevsParams().user("Bob").limit(50).toParams
+            .toParams ++ DeletedRevsParams().user(UserName("Bob")).limit(50).toParams
         )
     ),
     (
@@ -1886,7 +1888,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .list(QueryParams.List.Usercontribs)
-            .toParams ++ UserContribsParams().user("Example").toParams
+            .toParams ++ UserContribsParams().user(UserName("Example")).toParams
         )
     ),
     (
@@ -2023,7 +2025,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .list(QueryParams.List.Watchlist)
-            .toParams ++ WatchlistParams().owner("Example").token("123ABC").toParams
+            .toParams ++ WatchlistParams().owner(UserName("Example")).token("123ABC").toParams
         )
     ),
     (
@@ -2053,7 +2055,7 @@ object CoreExamples:
       "resetpassword",
       0,
       "action=resetpassword&user=Example&token=123ABC",
-      () => ResetPasswordParams().user("Example").token("123ABC").toRequest
+      () => ResetPasswordParams().user(UserName("Example")).token("123ABC").toRequest
     ),
     (
       "revisiondelete",
@@ -2085,14 +2087,14 @@ object CoreExamples:
       "rollback",
       0,
       "action=rollback&title=Main%20Page&user=Example&token=123ABC",
-      () => RollbackParams("Example").title("Main Page").token("123ABC").toRequest
+      () => RollbackParams(UserName("Example")).title("Main Page").token("123ABC").toRequest
     ),
     (
       "rollback",
       1,
       "action=rollback&title=Main%20Page&user=192.0.2.5&token=123ABC&summary=Reverting%20vandalism&markbot=1",
       () =>
-        RollbackParams("192.0.2.5")
+        RollbackParams(UserTarget.Ip("192.0.2.5"))
           .title("Main Page")
           .token("123ABC")
           .summary("Reverting vandalism")
@@ -2187,7 +2189,7 @@ object CoreExamples:
       "unblock",
       1,
       "action=unblock&user=Bob&reason=Sorry%20Bob",
-      () => UnblockParams().user("Bob").reason("Sorry Bob").toRequest
+      () => UnblockParams().user(UserName("Bob")).reason("Sorry Bob").toRequest
     ),
     (
       "undelete",
@@ -2240,7 +2242,7 @@ object CoreExamples:
       "action=userrights&user=FooBot&add=bot&remove=sysop|bureaucrat&token=123ABC",
       () =>
         UserRightsParams()
-          .user("FooBot")
+          .user(UserName("FooBot"))
           .add(UserRightsParams.Add.Bot)
           .remove(UserRightsParams.Remove.Sysop, UserRightsParams.Remove.Bureaucrat)
           .token("123ABC")
@@ -2268,7 +2270,7 @@ object CoreExamples:
       "validatepassword",
       1,
       "action=validatepassword&password=querty&user=Example",
-      () => ValidatePasswordParams("querty").user("Example").toRequest
+      () => ValidatePasswordParams("querty").user(UserName("Example")).toRequest
     ),
     (
       "watch",

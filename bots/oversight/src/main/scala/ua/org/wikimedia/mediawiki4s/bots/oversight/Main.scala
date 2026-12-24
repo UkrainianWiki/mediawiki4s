@@ -11,6 +11,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, StopSignal, Terminal, UsageError}
 import ua.org.wikimedia.mediawiki4s.session.Credentials
+import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki, WikiConfig}
 
 /** The bot's entry point: the options, the credentials from the environment, the console, one
@@ -162,8 +163,8 @@ object Main:
       wiki.session.login(credentials): Unit
       WikiCentral(wiki)
 
-    def account(name: String): Option[GlobalAccount] = central.account(name)
+    def account(name: UserName): Option[GlobalAccount] = central.account(name)
     def rights: Set[String] = central.rights
-    def lock(name: String, hide: Boolean, reason: String): Outcome =
+    def lock(name: UserName, hide: Boolean, reason: String): Outcome =
       central.lock(name, hide, reason)
     def logOut(): Unit = Main.logOut(wiki)

@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import ua.org.wikimedia.mediawiki4s.cli.Masking
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.session.UserRight
-import ua.org.wikimedia.mediawiki4s.title.UserName
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The planner's rules for one wiki. `lock` is the global lock when it covers this wiki.
   *
@@ -36,7 +36,7 @@ import ua.org.wikimedia.mediawiki4s.title.UserName
   */
 private[oversight] final class PlannerSite(
     level: NameLevel,
-    accountName: String,
+    accountName: UserName,
     lock: Option[Stop.GlobalLock],
     input: SiteInput,
     textMatcher: Matcher,
@@ -176,7 +176,7 @@ private[oversight] final class PlannerSite(
       page.page.title,
       page.current.revId,
       cleanKind(page),
-      Display.masked(text, textMatcher, level, accountName, PreviewContext)
+      Display.masked(text, textMatcher, level, accountName.value, PreviewContext)
     )
 
   /** `Restore` when every revision since the last clean one is the account's, or a bot's that only
@@ -187,7 +187,7 @@ private[oversight] final class PlannerSite(
     */
   private def cleanKind(page: PageState): CleanKind =
     val since = page.sinceClean
-    def mine(r: Rev) = r.user.exists(UserName.same(_, accountName))
+    def mine(r: Rev) = r.user.flatMap(_.account).contains(accountName)
     def restorable(r: Rev) = mine(r) || page.taggedByBots(r.revId)
     page.lastClean match
       case Some(clean) if since.headOption.exists(mine) && since.forall(restorable) =>

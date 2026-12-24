@@ -4,6 +4,8 @@ import ua.org.wikimedia.mediawiki4s.DecodeError
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 /** At most `hits` actions in `seconds`. */
 final case class RateLimit(hits: Int, seconds: Int)
@@ -12,13 +14,16 @@ final case class RateLimit(hits: Int, seconds: Int)
   *
   * @param id
   *   the user's id; none for an anonymous session, whose id the wiki sends as 0
+  * @param user
+  *   who the session is, by the wiki's flags: an account ([[UserTarget.Name]], or
+  *   [[UserTarget.Temp]] for a temporary one), or for an anonymous session the client's address
+  *   ([[UserTarget.Ip]]); its `account` is `None` exactly for an anonymous session
   * @param rateLimits
   *   action -> limit group -> limit, as the wiki reports them for this user
   */
 final case class UserInfo(
     id: Option[UserId],
-    name: String,
-    anonymous: Boolean,
+    user: UserTarget.Actor,
     groups: Set[String],
     rights: Set[String],
     rateLimits: Map[String, Map[String, RateLimit]]
@@ -91,8 +96,11 @@ object UserInfo:
         .get("id")
         .flatMap(_.numOpt)
         .fold(missing("id"))(number => Some(number.toLong).filter(_ != NoUserId).map(UserId(_))),
-      name = info.get("name").flatMap(_.strOpt).getOrElse(missing("name")),
-      anonymous = info.get("anon").flatMap(_.boolOpt).contains(true),
+      user = BindingSupport.actorOf(
+        info.get("name").flatMap(_.strOpt).getOrElse(missing("name")),
+        anon = BindingSupport.flagSet(info.get("anon")),
+        temp = BindingSupport.flagSet(info.get("temp"))
+      ),
       groups = strings("groups"),
       rights = strings("rights"),
       rateLimits = rateLimits

@@ -12,6 +12,7 @@ import java.util.Arrays
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** What every hand-written binding file shares, so that the bindings read alike. */
 class BindingStyleSpec extends AnyFlatSpec with Matchers:
@@ -121,10 +122,13 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       "AllDeletedRevisions.apply(Fields, AllDeletedRevisionsParams)",
       AllDeletedRevisionsParams.meta
     )(
-      AllDeletedRevisions(revisions, AllDeletedRevisionsParams().user("ExampleUser")).request.params
+      AllDeletedRevisions(
+        revisions,
+        AllDeletedRevisionsParams().user(UserName("ExampleUser"))
+      ).request.params
     ),
-    form("AllDeletedRevisions.byUser(String, Fields)", AllDeletedRevisionsParams.meta)(
-      AllDeletedRevisions.byUser("ExampleUser", revisions).request.params
+    form("AllDeletedRevisions.byUser(Object, Fields)", AllDeletedRevisionsParams.meta)(
+      AllDeletedRevisions.byUser(UserName("ExampleUser"), revisions).request.params
     ),
     form("AllDeletedRevisions.ofPage(int, String, Fields)", AllDeletedRevisionsParams.meta)(
       AllDeletedRevisions.ofPage(Namespace.User, "User:ExampleUser", revisions).request.params
@@ -149,11 +153,11 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     generatorForm("AllRevisions.apply(Fields, AllRevisionsParams)", AllRevisionsParams.meta)(
       AllRevisions(revisions, AllRevisionsParams().namespace(Namespace.Main)).generatorParams
     ),
-    form("AllRevisions.byUser(String, Fields)", AllRevisionsParams.meta)(
-      AllRevisions.byUser("ExampleUser", revisions).request.params
+    form("AllRevisions.byUser(Object, Fields)", AllRevisionsParams.meta)(
+      AllRevisions.byUser(UserName("ExampleUser"), revisions).request.params
     ),
-    generatorForm("AllRevisions.byUser(String, Fields)", AllRevisionsParams.meta)(
-      AllRevisions.byUser("ExampleUser", revisions).generatorParams
+    generatorForm("AllRevisions.byUser(Object, Fields)", AllRevisionsParams.meta)(
+      AllRevisions.byUser(UserName("ExampleUser"), revisions).generatorParams
     ),
     form("AllUsers.apply()", AllUsersParams.meta)(AllUsers().request.params),
     form("AllUsers.apply(Fields)", AllUsersParams.meta)(AllUsers(users).request.params),
@@ -267,7 +271,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     form("LogEvents.apply()", LogEventsParams.meta)(LogEvents().request.params),
     form("LogEvents.apply(Fields)", LogEventsParams.meta)(LogEvents(LogEvents.ids).request.params),
     form("LogEvents.apply(Fields, LogEventsParams)", LogEventsParams.meta)(
-      LogEvents(LogEvents.ids, LogEventsParams().user("ExampleUser")).request.params
+      LogEvents(LogEvents.ids, LogEventsParams().user(UserName("ExampleUser"))).request.params
     ),
     form("AllRedirects.apply()", AllRedirectsParams.meta)(AllRedirects().request.params),
     generatorForm("AllRedirects.apply()", AllRedirectsParams.meta)(AllRedirects().generatorParams),
@@ -366,14 +370,14 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     generatorForm("Templates.generator(TemplatesParams)", TemplatesParams.meta)(
       Templates.generator(TemplatesParams().namespace(Namespace.Template)).generatorParams
     ),
-    form("UserContribs.byUser(String)", UserContribsParams.meta)(
-      UserContribs.byUser("ExampleUser").request.params
+    form("UserContribs.byUser(Object)", UserContribsParams.meta)(
+      UserContribs.byUser(UserName("ExampleUser")).request.params
     ),
-    form("UserContribs.byUser(String, Fields)", UserContribsParams.meta)(
-      UserContribs.byUser("ExampleUser", contribs).request.params
+    form("UserContribs.byUser(Object, Fields)", UserContribsParams.meta)(
+      UserContribs.byUser(UserName("ExampleUser"), contribs).request.params
     ),
     form("UserContribs.apply(Fields, UserContribsParams)", UserContribsParams.meta)(
-      UserContribs(contribs, UserContribsParams().user("ExampleUser")).request.params
+      UserContribs(contribs, UserContribsParams().user(UserName("ExampleUser"))).request.params
     )
   )
 
@@ -423,8 +427,9 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
 
   "The entry points" should "take the selection first and the params second" in {
     typeCheckErrors("Users(Users.identity, UsersParams().users(\"A\"))") shouldBe empty
-    typeCheckErrors("UserContribs(UserContribs.ids, UserContribsParams().user(\"A\"))") shouldBe
-      empty
+    typeCheckErrors(
+      "UserContribs(UserContribs.ids, UserContribsParams().user(UserName(\"A\")))"
+    ) shouldBe empty
     def wants(params: String) = include(s"Required: ua.org.wikimedia.mediawiki4s.modules.$params")
     typeCheckErrors("Users(UsersParams().users(\"A\"), Users.identity)").head.message should
       wants("UsersParams")
@@ -433,7 +438,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     typeCheckErrors("RecentChanges(RecentChangesParams(), RecentChanges.ids)").head.message should
       wants("RecentChangesParams")
     typeCheckErrors(
-      "UserContribs(UserContribsParams().user(\"A\"), UserContribs.ids)"
+      "UserContribs(UserContribsParams().user(UserName(\"A\")), UserContribs.ids)"
     ).head.message should wants("UserContribsParams")
     typeCheckErrors("Parse(ParseParams().page(\"A\"), Parse.text)").head.message should
       wants("ParseParams")
