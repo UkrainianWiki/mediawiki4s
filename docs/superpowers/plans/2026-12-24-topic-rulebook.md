@@ -181,7 +181,8 @@ bots/topics/README.md
 - Produces, in `object CategoryGraph`:
   ```scala
   def read(run: DumpRun): CategoryGraph        // tables page, categorylinks, page_props, and linktarget when needed
-  val Tables: Set[DumpTable]                   // the four, for DatabaseDumps.latest
+  val Tables: Set[DumpTable]                   // the four of today's runs, for DatabaseDumps.latest
+  val OlderTables: Set[DumpTable]              // without linktarget: what a run asked for by its date must have
   def save(graph: CategoryGraph, file: Path): Unit
   def load(file: Path): Option[CategoryGraph]  // None: another format version, or cut short
   ```
@@ -192,6 +193,8 @@ bots/topics/README.md
     `cl_to` and without `cl_target_id`; `linktarget` is not asked for (`requests`).
   - `it should "take the item and the hidden mark from page_props"` (`wikibase_item`, `hiddencat`); an item value that
     does not parse is no item.
+  - `it should "say that linktarget is missing"` when a run of today's form lacks it: `DumpError.NoTable`, before any
+    link is read; an older run without it is read.
   - `it should "leave out redirects"`.
   - `"A kept graph" should "come back the same"`; a file cut by one byte and one of format version 0 give `None`.
 - [ ] **Step 2: Run.** Expected: FAIL, `read` not found.
@@ -257,8 +260,9 @@ bots/topics/README.md
   ```
 - For each property two requests, one after another: `SELECT (COUNT(*) AS ?n) WHERE { ?i wdt:P279 ?v }`, then
   `SELECT ?i ?v WHERE { ?i wdt:P279 ?v }`, as form POSTs with `Accept: text/tab-separated-values` and gzip.
-- `kept` is asked with the property and the subject; it thins what is stored, never what is counted: P301, P971 and P4224 only for the graph's categories, P31 only for
-  values of those and for the graph's articles, P279 and P425 whole, and any other property (one that a topic's
+- `kept` is asked with the property and the subject; it thins what is stored, never what is counted: P301, P971 and P4224 only for the graph's categories, P31 for
+  values of those, for the graph's articles and for the categories' own items (a rule may ask
+  `?child schema:about/wdt:P31`), P279 and P425 whole, and any other property (one that a topic's
   `inside` or `outside` names, such as P106 or P641) for the graph's articles.
 
 - [ ] **Step 1: Failing tests:**
@@ -398,8 +402,9 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
   all the other's conditions and more; else stop, contested; `except` leaves the next entry to decide or the link undecided;
   a lock on the topic itself does not hold; the links above a locked category still count. The same rulebook with its
   lines shuffled gives the same decisions.
-- [ ] **Step 2 to 5:** run (FAIL), implement ("all the other's conditions" compares the clauses as sets after renaming
-  variables by the order of their first use), run (PASS), commit `Topics: followed, stopped or undecided`
+- [ ] **Step 2 to 5:** run (FAIL), implement (one rule has "all the other's conditions" when some renaming of the other's
+  variables, `?child`, `?parent` and `?topic` kept, makes its clauses a subset; found by search, so the order of the clauses
+  does not matter, which a test shows with two triples swapped), run (PASS), commit `Topics: followed, stopped or undecided`
 
 ### Task 10: A topic's list and its reasons
 
@@ -536,7 +541,7 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 - F0.5 is `1.25 * right * found / (0.25 * right + found)`, 0 when both are 0.
 
 - [ ] **Step 1: Failing tests:** one for each row of the spec's verdict table, with made-up scores on both sides of each
-  threshold; a follow entry that adds a loop is refused and the loop named; an entry that helps only the half of the topics
+  threshold, the last row (anything else: left out, with its numbers) among them; a follow entry that adds a loop is refused and the loop named; an entry that helps only the half of the topics
   it was chosen on is left out; the same input gives the same interval.
 - [ ] **Step 2 to 5:** run, implement, run, commit `Topics: scores and the proposed verdict`
 
@@ -570,7 +575,8 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 
 - [ ] **Step 1: Failing tests:** `test` writes nothing; `accept` adds the entry to its file and one log line, or neither
   when one of them cannot be written; it refuses an entry the verdict refuses, and one the verdict rejects unless `--reason`
-  is given; `reject` leaves the rulebook alone; `test` of an entry whose SHA-256 is in the log as rejected shows the old line
+  is given; `reject` takes the entry out of the rulebook when it is there, and
+  otherwise leaves the rulebook alone; `accept` of an entry that is there already only writes the log line; `test` of an entry whose SHA-256 is in the log as rejected shows the old line
   first; the 20 links shown are the same for the same entry and run.
 - [ ] **Step 2 to 4:** run, implement, run.
 - [ ] **Step 5: Measure** `test` of one rule on the real run: under 15 s after `prepare`. Above that, profile before
