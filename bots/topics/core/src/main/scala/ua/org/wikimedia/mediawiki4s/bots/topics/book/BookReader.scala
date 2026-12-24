@@ -1,0 +1,252 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.book
+
+import java.nio.file.Path
+import java.util.regex.Pattern
+
+import cats.data.NonEmptyList
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Rule, RuleParser}
+import ua.org.wikimedia.mediawiki4s.tables.ReadError
+
+/** Reads the files of a rulebook's folder, gathering every error. */
+private[book] object BookReader:
+
+  private val WikiName = "wiki.tsv"
+  private val MarksName = "marks.tsv"
+  private val SubjectsName = "subjects.tsv"
+  private val ForeignName = "foreign.tsv"
+  private val RulesFolder = "rules"
+  private val TopicsFolder = "topics"
+  private val RuleEnding = ".rq"
+  private val TableEnding = ".tsv"
+
+  private val WikiWords = Vector("wiki", "prefix", "root", "references")
+  private val Kinds = Set("general", "local")
+  private val LocalKind = "local"
+
+  /** What was read of a part of a rulebook, its errors and the files it was read from. */
+  private final case class Part[A](value: A, errors: Vector[ReadError], files: Vector[BookFile])
+
+  /** A line of `subjects.tsv`. */
+  private final case class Subject(line: Line, local: Boolean, category: String)
+
+  def read(folder: Path): Either[NonEmptyList[ReadError], Rulebook] =
+    val wiki = wikiFile(folder)
+    val settings = wiki.value.wiki
+    val rules = ruleFiles(folder)
+    val marks = table(folder, MarksName)(MarkLines.mark(settings, _))
+    val marked = marks.value.map((_, mark) => mark)
+    val avoided = marked.collect { case Mark.Avoid(property, why) => property -> why }.toMap
+    val locks = marked.collect { case Mark.Lock(category, _) => category }.toSet
+    val topics = topicFiles(folder, settings, rules.files.map(ruleName).toSet, locks, avoided)
+    val subjects = table(folder, SubjectsName)(subject(settings, _))
+    val names = subjects.value.map((_, subject) => subject.category)
+    val foreign = table(folder, ForeignName)(pair(settings, names.toSet, _))
+
+    val errors = wiki.errors ++ rules.errors ++ marks.errors ++
+      MarkLines.clashes(marks.value) ++ avoidedRules(rules, avoided) ++ topics.errors ++
+      twoFiles(topics.value) ++ subjects.errors ++ secondSubjects(subjects.value) ++ foreign.errors
+    NonEmptyList.fromList(errors.sortBy(e => (e.file, e.line.getOrElse(0L))).toList) match
+      case Some(all) => Left(all)
+      case None      =>
+        val files = wiki.files ++ rules.files ++ marks.files ++ topics.files ++ subjects.files ++
+          foreign.files
+        val places =
+          wiki.value.root.map(line => Entered.OfRoot -> line.place).toVector ++
+            marks.value.map((line, mark) => Entered.OfMark(mark) -> line.place) ++
+            topics.value.flatMap(_.places) ++
+            subjects.value.map((line, s) => Entered.OfSubject(s.category) -> line.place) ++
+            foreign.value.map((line, pair) => Entered.OfForeign(pair) -> line.place)
+        Right(
+          Rulebook(
+            settings,
+            rules.value,
+            marked,
+            topics.value.flatMap(_.file),
+            names,
+            foreign.value.map((_, pair) => pair),
+            subjects.value.collect { case (_, s) if s.local => s.category }.toSet,
+            BookFiles.version(files),
+            places.toMap
+          )
+        )
+
+  /** `wiki.tsv`, what is missing of it left empty, and the line of its root. */
+  private final case class WikiRead(wiki: WikiFile, root: Option[Line])
+
+  private def wikiFile(folder: Path): Part[WikiRead] =
+    val (lines, errors, files) = linesOf(folder, WikiName)
+    def linesFor(word: String) = lines.filter(_.word == word)
+    def one(word: String): Option[Line] = linesFor(word).headOption
+    def single(line: Line): Either[ReadError, String] =
+      line.cells match
+        case Vector(_, value) if value.nonEmpty => Right(value)
+        case _                                  =>
+          Left(line.wrongCells(s"${line.word}, its value"))
+    val wikiId = one("wiki").map(single)
+    val prefix = one("prefix").map(single)
+    val prefixed = WikiFile("", prefix.flatMap(_.toOption).getOrElse(""), "", Vector.empty)
+    val root = one("root").map(line => single(line).flatMap(line.category(prefixed, _)))
+    val references = one("references").map { line =>
+      val wikis = line.cells.drop(1)
+      Either.cond(
+        wikis.nonEmpty && wikis.forall(_.nonEmpty),
+        wikis,
+        line.wrongCells("references, wiki, …")
+      )
+    }
+    val missing = WikiWords
+      .filter(word => files.nonEmpty && errors.isEmpty && linesFor(word).isEmpty)
+      .map(word => BookFiles.error(WikiName, None, s"no $word line"))
+    val absent = Option.when(files.isEmpty && errors.isEmpty)(
+      BookFiles.error(WikiName, None, "no such file")
+    )
+    val repeated = WikiWords.flatMap { word =>
+      linesFor(word).drop(1).map(_.error(s"a second $word line"))
+    }
+    val unknown = lines
+      .filterNot(line => WikiWords.contains(line.word))
+      .map(line => line.error(s"unknown word ${line.word}"))
+    val bad = Vector(wikiId, prefix, root, references).flatten.collect { case Left(error) => error }
+    val wiki = WikiFile(
+      wikiId.flatMap(_.toOption).getOrElse(""),
+      prefixed.prefix,
+      root.flatMap(_.toOption).getOrElse(""),
+      references.flatMap(_.toOption).getOrElse(Vector.empty)
+    )
+    Part(
+      WikiRead(wiki, one("root")),
+      errors ++ absent ++ missing ++ repeated ++ unknown ++ bad,
+      files
+    )
+
+  /** The lines of the file `name`, none when there is no such file. */
+  private def linesOf(
+      folder: Path,
+      name: String
+  ): (Vector[Line], Vector[ReadError], Vector[BookFile]) =
+    BookFiles.file(folder, name) match
+      case Left(error)       => (Vector.empty, Vector(error), Vector.empty)
+      case Right(None)       => (Vector.empty, Vector.empty, Vector.empty)
+      case Right(Some(file)) =>
+        file.lines match
+          case Left(error)  => (Vector.empty, Vector(error), Vector(file))
+          case Right(lines) => (lines, Vector.empty, Vector(file))
+
+  /** The file `name`, each of its lines read by `entry`. */
+  private def table[A](folder: Path, name: String)(
+      entry: Line => Either[ReadError, A]
+  ): Part[Vector[(Line, A)]] =
+    val (lines, errors, files) = linesOf(folder, name)
+    val read = lines.map(line => entry(line).map(line -> _))
+    Part(
+      read.collect { case Right(found) => found },
+      errors ++ read.collect { case Left(error) => error },
+      files
+    )
+
+  private def ruleName(file: BookFile): String = file.name.stripSuffix(RuleEnding)
+
+  private def ruleFiles(folder: Path): Part[Vector[Rule]] =
+    val found = BookFiles.all(folder, RulesFolder, RuleEnding)
+    val files = found.collect { case Right(file) => file }
+    val read = files.map { file =>
+      file.text.flatMap { text =>
+        RuleParser
+          .parse(ruleName(file), text)
+          .left
+          .map(e => BookFiles.error(file.path, e.line.map(_.toLong), e.message))
+      }
+    }
+    Part(
+      read.collect { case Right(rule) => rule },
+      found.collect { case Left(error) => error } ++ read.collect { case Left(error) => error },
+      files
+    )
+
+  private def avoidedRules(
+      rules: Part[Vector[Rule]],
+      avoided: Map[String, String]
+  ): Vector[ReadError] =
+    for
+      rule <- rules.value
+      property <- rule.properties.toVector.sorted
+      why <- avoided.get(property)
+    yield
+      val path = s"$RulesFolder/${rule.name}$RuleEnding"
+      BookFiles.error(path, lineOf(rule.text, property), s"$property is avoided: $why")
+
+  /** The first line of `text`, comments left out, that names `property`. */
+  private def lineOf(text: String, property: String): Option[Long] =
+    val named = Pattern.compile(s":${Pattern.quote(property)}(?![0-9])")
+    text
+      .split("\n")
+      .toVector
+      .zipWithIndex
+      .collectFirst {
+        case (line, at) if !line.trim.startsWith(BookFiles.Comment) && named.matcher(line).find() =>
+          at + 1L
+      }
+
+  private def topicFiles(
+      folder: Path,
+      wiki: WikiFile,
+      rules: Set[String],
+      locks: Set[String],
+      avoided: Map[String, String]
+  ): Part[Vector[TopicRead]] =
+    val found = BookFiles.all(folder, TopicsFolder, TableEnding)
+    val files = found.collect { case Right(file) => file }
+    val read = files.map { file =>
+      file.lines.map(TopicLines(wiki, file.path, _, rules, locks, avoided))
+    }
+    val topics = read.collect { case Right(topic) => topic }
+    Part(
+      topics,
+      found.collect { case Left(error) => error } ++ read.collect { case Left(error) => error } ++
+        topics.flatMap(_.errors),
+      files
+    )
+
+  private def twoFiles(topics: Vector[TopicRead]): Vector[ReadError] =
+    val named = topics.flatMap(read => read.topicLine.zip(read.file.map(_.topic)))
+    val first = named.reverse.map((line, topic) => topic -> line.file).toMap
+    named.collect {
+      case (line, topic) if first(topic) != line.file =>
+        val name = Mark.spaced(topic)
+        line.error(s"a second file of the topic $name, the first is ${first(topic)}")
+    }
+
+  private def subject(wiki: WikiFile, line: Line): Either[ReadError, Subject] =
+    line.cells match
+      case Vector(kind, name) =>
+        for
+          _ <- Either.cond(Kinds(kind), (), line.error(s"$kind is not general or local"))
+          category <- line.category(wiki, name)
+        yield Subject(line, kind == LocalKind, category)
+      case _ => Left(line.wrongCells("general or local, category"))
+
+  private def secondSubjects(subjects: Vector[(Line, Subject)]): Vector[ReadError] =
+    val entries = subjects.map { (line, subject) =>
+      line -> Same(Vector(subject.category), s"subject ${Mark.spaced(subject.category)}")
+    }
+    Repeated(entries) { (line, what, first) =>
+      line.error(s"a second $what, the first at line ${first.toString}")
+    }
+
+  private def pair(
+      wiki: WikiFile,
+      subjects: Set[String],
+      line: Line
+  ): Either[ReadError, ForeignPair] =
+    line.cells match
+      case Vector(of, foreign) =>
+        for
+          subject <- line.category(wiki, of)
+          category <- line.category(wiki, foreign)
+          _ <- Either.cond(
+            subjects.contains(subject),
+            (),
+            line.error(s"${Mark.spaced(subject)} is not a subject")
+          )
+        yield ForeignPair(subject, category)
+      case _ => Left(line.wrongCells("subject, category"))
