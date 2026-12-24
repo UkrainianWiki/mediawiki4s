@@ -6,14 +6,14 @@ import scala.collection.mutable
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
-import org.scalatest.concurrent.Eventually
+import org.scalatest.concurrent.{Eventually, Signaler, ThreadSignaler, TimeLimits}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
-class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually:
+class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with TimeLimits:
 
   given PatienceConfig = PatienceConfig(10.seconds, 5.millis)
 
@@ -387,13 +387,52 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually:
     finally Thread.interrupted(): Unit
   }
 
-  it should "fail when one of its threads fails" in {
-    // Java's patterns go down the stack for each repetition of a group.
-    val long = broad(Broad)
-    val deep =
-      long.copy(categories = long.categories.updated(Broad, SmallCategory("ab" * 1000000, None, 0)))
+  it should "stop at its limit in a REPLACE that goes back over its text" in {
+    // Java remembers where a repeated group has failed, but not where a repeated character has.
+    val pattern = ".*" * 12 + "!"
+    val replacing = s"?child rdfs:label ?c . FILTER(REPLACE(?c, \"$pattern\", \"\") = \"\")"
+    val engine = RuleEngine(tangle.facts, 100.millis)
+    intercept[RuleTimeout](engine.run(rule(replacing), None)) shouldBe RuleTimeout("a-rule")
+  }
+
+  /** Many links, the first of them to a category whose name is too long for a pattern that Java
+    * goes down the stack for, once for each repetition of a group.
+    */
+  private val deep =
+    val many = broad(Broad)
+    many.copy(categories = many.categories.updated(1, SmallCategory("ab" * 1000000, None, 0)))
+
+  private val Overflowing = "REGEX(?c, \"^(a|b)*$\")"
+
+  it should "fail with the rule's name when one of its threads fails" in {
     val engine = RuleEngine(deep.facts)
-    val pattern = rule("?child rdfs:label ?c . FILTER(REGEX(?c, \"^(a|b)*$\"))")
-    intercept[StackOverflowError](engine.run(pattern, None))
+    val failure = intercept[RuleFailed] {
+      engine.run(rule(s"?child rdfs:label ?c . FILTER($Overflowing)"), None)
+    }
+    failure.rule shouldBe "a-rule"
+    failure.getMessage should include("a-rule")
+    failure.getMessage should include("StackOverflowError")
+    failure.getCause shouldBe a[StackOverflowError]
+    eventually(workers shouldBe empty)
+  }
+
+  it should "end all its threads soon after one fails" in {
+    // Every other link is searched for longer than anybody waits: its parent is in three
+    // categories, each of which is in all three.
+    val slow = endless.replace("?child", "?parent")
+    val pattern = s"?child rdfs:label ?c . FILTER($Overflowing || EXISTS { $slow })"
+    val round = Vector(2, 3, 4)
+    val above =
+      for
+        parent <- round
+        child <- 0 +: round
+      yield SmallLink(parent, child)
+    val tangled = deep.copy(links = deep.links ++ above)
+    val engine = RuleEngine(tangled.facts, 1.hour)
+    // It interrupts the run when the time is over, which then fails otherwise.
+    given Signaler = ThreadSignaler
+    failAfter(20.seconds) {
+      intercept[RuleFailed](engine.run(rule(pattern), None)).rule shouldBe "a-rule"
+    }
     eventually(workers shouldBe empty)
   }

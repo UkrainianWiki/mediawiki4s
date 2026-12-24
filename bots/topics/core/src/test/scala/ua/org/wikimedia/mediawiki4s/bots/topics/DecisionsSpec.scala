@@ -224,6 +224,71 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     Specificity.stricter(exists, one) shouldBe false
   }
 
+  it should "not count as more what is only written otherwise" in {
+    def named(filters: String*): Rule =
+      rule("a-rule", "follow", (Vector(Link, ParentName, ChildName) ++ filters)*)
+    val joined = named("""FILTER(CONTAINS(?p, "by") && CONTAINS(?c, "Old"))""")
+    val apart = named(Split, Old)
+    Specificity.stricter(joined, apart) shouldBe false
+    Specificity.stricter(apart, joined) shouldBe false
+    Specificity.stricter(joined, named(Split)) shouldBe false
+    val equal = named("FILTER(?c = ?p)")
+    val swapped = named("FILTER(?p = ?c)", Old)
+    Specificity.stricter(swapped, equal) shouldBe false
+    val any = rule("a-rule", "follow", Link, "?child schema:about ?i .")
+    val certain = rule("a-rule", "follow", Link, "?child schema:about wd:Q5 .")
+    Specificity.stricter(certain, any) shouldBe false
+  }
+
+  it should "be told at once from a rule that lacks one of many conditions" in {
+    // Each of the first could be any of the other rule's.
+    val alike = Vector.tabulate(14)(at => s"?child mediawiki:isInCategory ?x${at.toString} .")
+    val general = rule("general", "follow", ((Link +: alike) :+ "?child mediawiki:pages 1 .")*)
+    val specific = rule("specific", "stop", ((Link +: alike) :+ "?child mediawiki:pages 2 .")*)
+    val told = CountDownLatch(1)
+    val found = ConcurrentLinkedQueue[Boolean]()
+    val asking = Thread.ofPlatform().daemon().start { () =>
+      found.add(Specificity.stricter(specific, general)): Unit
+      told.countDown()
+    }
+    told.await(10, TimeUnit.SECONDS) shouldBe true
+    asking.join()
+    found.asScala.toVector shouldBe Vector(false)
+  }
+
+  private val narrowStop = rule("old-split-stop", "stop", Link, ParentName, ChildName, Split, Old)
+  private val narrowest = rule(
+    "old-science-follow",
+    "follow",
+    Link,
+    ParentName,
+    ChildName,
+    Split,
+    Old,
+    """FILTER(STRSTARTS(?p, "Science"))"""
+  )
+
+  it should "be decided by the last of three rules, each with more than the one before" in {
+    val decisions = decider(Vector(split, narrowStop, narrowest), Vector.empty, Vector.empty).wiki
+    decisions.state(link(OfScience, "Old_physics")) shouldBe State.Followed
+    decisions.by(link(OfScience, "Old_physics")) shouldBe Some(By("old-science-follow", false))
+    decisions.by(link(OfScience, "Physics")) shouldBe Some(By("split-follow", false))
+    decisions.contested.size shouldBe 0
+  }
+
+  it should "be left to the broader rule when the topic excepts the narrower one" in {
+    val except = Vector(Excepted.OfRule("old-split-stop"))
+    val excepting = decider(
+      Vector(split, narrowStop),
+      Vector.empty,
+      Vector(topicFile("Physics", except, Vector.empty))
+    )
+    val both = link(OfScience, "Old_physics")
+    excepting.wiki.by(both) shouldBe Some(By("old-split-stop", false))
+    excepting.topic(node("Physics")).by(both) shouldBe Some(By("split-follow", false))
+    excepting.topic(node("Optics")).by(both) shouldBe Some(By("old-split-stop", false))
+  }
+
   it should "be stopped and contested when two rules disagree" in {
     val decisions = decider(Vector(split, old), Vector.empty, Vector.empty).wiki
     val both = link(OfScience, "Old_physics")
@@ -276,12 +341,16 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     both.wiki.state(link(OfScience, "Physics")) shouldBe State.Stopped
   }
 
+  /** What is decided of every link, and by what. */
+  private def all(decisions: Decisions): Vector[(State, Option[By])] =
+    Vector
+      .range(0, facts.graph.links)
+      .map(at => (decisions.state(LinkId(at)), decisions.by(LinkId(at))))
+
   it should "be decided the same whatever the order of the lines" in {
     val narrow = rule("old-split-stop", "stop", Link, ParentName, ChildName, Split, Old)
     val swapped = rule("old-split-stop", "stop", ChildName, ParentName, Old, Split, Link)
     val marks = Vector(Lock, linkMark(Direction.Follow, "Vague", "Structure"))
-    def all(decisions: Decisions) =
-      (0 until facts.graph.links).map(LinkId(_)).map(l => (decisions.state(l), decisions.by(l)))
     val one = decider(Vector(split, old, narrow), marks, Vector.empty).wiki
     val other = decider(Vector(swapped, old, split), marks.reverse, Vector.empty).wiki
     all(other) shouldBe all(one)
@@ -340,7 +409,58 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     )
   }
 
-  it should "not keep a run that failed" in {
+  it should "decide with an entry more or less as one made of that rulebook" in {
+    val mark = linkMark(Direction.Follow, "Vague", "Structure")
+    val topics = Vector(topicFile("Physics", Vector(Excepted.OfLock("Vague")), Vector.empty))
+    val rules = Vector(split, narrowStop)
+    val made = decider(rules, Vector(Lock), topics)
+    made.wiki: Unit
+    def same(changed: Decider, fresh: Decider): Unit =
+      Vector(None, Some(node("Physics")), Some(node("Vague"))).foreach { topic =>
+        val one = topic.fold(changed.wiki)(changed.topic)
+        val other = topic.fold(fresh.wiki)(fresh.topic)
+        all(one) shouldBe all(other)
+        (one.followed, one.stopped, one.contested) shouldBe
+          (other.followed, other.stopped, other.contested)
+      }
+    same(
+      made.withEntry(Entry.OfRule(narrowest)),
+      decider(rules :+ narrowest, Vector(Lock), topics)
+    )
+    same(made.withEntry(Entry.OfMark(mark)), decider(rules, Vector(Lock, mark), topics))
+    same(made.without(Entry.OfRule(narrowStop)), decider(Vector(split), Vector(Lock), topics))
+    same(made.without(Entry.OfMark(Lock)), decider(rules, Vector.empty, topics))
+    same(made.withEntry(Entry.OfRule(old)).without(Entry.OfRule(old)), made)
+  }
+
+  "A value made once" should "be made again after a making that failed, also for who waited" in {
+    val once = Once[String, Int]()
+    an[IllegalStateException] shouldBe thrownBy(once("a")(throw IllegalStateException("no")))
+    once.size shouldBe 0
+    val started = CountDownLatch(1)
+    val finish = CountDownLatch(1)
+    val results = ConcurrentLinkedQueue[Int]()
+    val first = Thread.ofPlatform().start { () =>
+      try
+        once("a") {
+          started.countDown()
+          finish.await(10, TimeUnit.SECONDS): Unit
+          throw IllegalStateException("no")
+        }: Unit
+      catch case _: IllegalStateException => results.add(-1): Unit
+    }
+    started.await(10, TimeUnit.SECONDS) shouldBe true
+    val second = Thread.ofPlatform().start(() => results.add(once("a")(2)): Unit)
+    eventually(second.getState shouldBe Thread.State.WAITING)
+    finish.countDown()
+    first.join()
+    second.join()
+    results.asScala.toSet shouldBe Set(-1, 2)
+    once("a")(3) shouldBe 2
+    once.size shouldBe 1
+  }
+
+  "A decider" should "not keep a run that failed" in {
     val runs = Runs()
     val failures = ConcurrentLinkedQueue[String]()
     val decider = Decider(

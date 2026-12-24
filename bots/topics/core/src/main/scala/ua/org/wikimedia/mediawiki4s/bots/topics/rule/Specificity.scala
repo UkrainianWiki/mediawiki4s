@@ -2,6 +2,19 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 
 /** Which of two rules has all the other's conditions and more, however their variables are named
   * and in whatever order their clauses stand.
+  *
+  * A condition is a clause of the pattern, a triple or a `FILTER`, taken as it is written. A rule
+  * has more when, beside all the other's clauses, it has one that the other lacks, or one variable
+  * where the other has two. What a clause means is not looked into, so these are not more, but
+  * other conditions:
+  *
+  *   - `FILTER(a && b)` where the other has `FILTER(a)`, or `FILTER(a)` and `FILTER(b)`;
+  *   - operands the other way round: `?a = ?b` and `?b = ?a`;
+  *   - a constant in the place of a variable: `schema:about wd:Q5` and `schema:about ?i`;
+  *   - a stronger test, such as `?n > 5` where the other has `?n > 3`, a longer path or a longer
+  *     `EXISTS`.
+  *
+  * Two such rules of different directions leave a link they both select stopped and contested.
   */
 private[topics] object Specificity:
 
@@ -18,7 +31,11 @@ private[topics] object Specificity:
     */
   private def covers(general: Rule, specific: Rule): Boolean =
     val matching = Matching(outer(general), outer(specific))
-    general.where
+    // The search below tries every pairing of clauses that are alike, so many of them take for
+    // ever; a clause that nothing matches, the usual case, is found before it.
+    def matched(clause: Clause): Boolean =
+      specific.where.exists(matching.unify(clause, _, Map.empty).nonEmpty)
+    general.where.forall(matched) && general.where
       .foldLeft(LazyList(Map.empty[String, String])) { (renamings, clause) =>
         for
           renaming <- renamings

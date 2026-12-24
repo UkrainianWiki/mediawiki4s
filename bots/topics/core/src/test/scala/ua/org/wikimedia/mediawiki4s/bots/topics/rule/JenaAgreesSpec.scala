@@ -1,225 +1,41 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 
 import java.nio.file.{Files, Path as FilePath}
-import java.util.Locale
 
-import scala.annotation.tailrec
 import scala.collection.mutable
+import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.{Random, Using}
 
-import org.apache.jena.datatypes.xsd.XSDDatatype
-import org.apache.jena.graph.{Graph, Node, NodeFactory}
-import org.apache.jena.query.{Query, QueryFactory}
-import org.apache.jena.sparql.exec.QueryExec
-import org.apache.jena.sparql.graph.GraphFactory
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
-import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
-
-/** Runs rules on made-up wikis in this engine and in Jena's, which must select the same links. */
-class JenaAgreesSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
-
-  // The nodes below are made while other specs may be starting Jena.
-  JenaStart.done()
-
-  // Jena's LCASE is of the machine's locale, the engine's of none.
-  private val locale = Locale.getDefault
-  override def beforeAll(): Unit = Locale.setDefault(Locale.ROOT)
-  override def afterAll(): Unit = Locale.setDefault(locale)
+/** Runs each kind of rule there is on made-up wikis in this engine and in Jena's. */
+class JenaAgreesSpec extends AnyFlatSpec with Matchers with ComparedWithJena:
 
   private val Seed = 20261224L
   private val Graphs = 200
-  private val Categories = 30
-  private val Links = 60
 
-  /** The classes that the plan's stop rules name. */
-  private val Classes = Vector(5L, 16521L, 27096213L, 43229L, 1190554L, 17537576L, 186081L)
+  /** Longer than any of these rules takes. */
+  private val Enough = 60.seconds
 
-  /** The items of the categories, fewer than there are categories. */
-  private val Own = Vector.range(21L, 34L)
-
-  private val Bases = Vector(
-    "Фізика",
-    "Музика",
-    "фізика",
-    "Музиканти",
-    "Музей_ІМ",
-    "1990",
-    "1990_у_музиці",
-    "2001_у_музиці",
-    "10_в_музиці",
-    "Книги_1990-х",
-    "Книги_1980-ті",
-    "Music_\uD834\uDD1E",
-    "\uD834\uDD1E"
-  )
-  private val Tails = Vector(
-    "",
-    "_за_країною",
-    "_за_роком",
-    "_у_Польщі",
-    "_України",
-    "_(наука)",
-    "_12",
-    "_\uD834\uDD1E_ABC"
-  )
-
-  private def made(random: Random): SmallWiki =
-    def pick[A](from: Vector[A]): A = from(random.nextInt(from.length))
-    val titles =
-      for
-        base <- Bases
-        tail <- Tails
-      yield base + tail
-    val categories = random.shuffle(titles).take(Categories).map { title =>
-      val item = Option.when(random.nextInt(5) > 0)(pick(Own))
-      SmallCategory(title, item, random.nextInt(4))
-    }
-    val links =
-      Vector.fill(Links)(SmallLink(random.nextInt(Categories), random.nextInt(Categories)))
-    def some(count: Int, property: Property, items: Vector[Long], values: Vector[Long]) =
-      Vector.fill(count)(SmallStatement(property, pick(items), pick(values)))
-    // The items: classes, things that are of them, and the categories' own.
-    val classes = Vector.range(1L, 10L) ++ Classes
-    val things = Vector.range(10L, 21L)
-    val statements = Vector(
-      some(16, Property.SubclassOf, classes, classes),
-      some(6, Property.SubclassOf, things, things ++ classes),
-      some(3, Property.SubclassOf, Own, Own),
-      some(14, Property.InstanceOf, things, classes),
-      some(12, Property.MainTopic, Own, things),
-      some(16, Property.CombinesTopics, Own, things.take(5)),
-      some(10, Property.Contains, Own, classes),
-      some(8, Property.FieldOfOccupation, things, things)
-    ).flatten
-    SmallWiki(categories, links.distinct, statements.distinct)
-
-  // The words of the rules, as Jena is given them.
-
-  private def category(at: Int): Node =
-    NodeFactory.createURI(s"https://example.org/wiki/Category:${at.toString}")
-  private val noCategory: Node = NodeFactory.createURI("https://example.org/no-topic")
-  private def item(number: Long): Node =
-    NodeFactory.createURI(s"${RuleVocabulary.Wd}Q${number.toString}")
-  private def number(value: Int): Node =
-    NodeFactory.createLiteralDT(value.toString, XSDDatatype.XSDinteger)
-  private def word(name: String): Node =
-    NodeFactory.createURI(RuleVocabulary.MediaWiki + name)
-
-  private def jenaGraph(wiki: SmallWiki): Graph =
-    val graph = GraphFactory.createDefaultGraph()
-    val label = NodeFactory.createURI(RuleVocabulary.Rdfs + "label")
-    val about = NodeFactory.createURI(RuleVocabulary.Schema + "about")
-    wiki.categories.zipWithIndex.foreach { (found, at) =>
-      val node = category(at)
-      graph.add(node, label, NodeFactory.createLiteralString(found.title.replace('_', ' ')))
-      graph.add(node, word("pages"), number(found.articles))
-      graph.add(node, word("subcategories"), number(wiki.links.count(_.parent == at)))
-      found.item.foreach(own => graph.add(node, about, item(own)))
-    }
-    wiki.links.foreach { link =>
-      graph.add(category(link.child), word("isInCategory"), category(link.parent))
-    }
-    wiki.statements.foreach { statement =>
-      val property = NodeFactory.createURI(RuleVocabulary.Wdt + statement.property.text)
-      graph.add(item(statement.item), property, item(statement.value))
-    }
-    graph
-
-  private final case class Compared(rule: Rule, query: Query)
-
-  private def compared(name: String, text: String): Compared =
-    val rule = RuleParser.parse(name, text).fold(error => fail(error.toString), identity)
-    val prefixes = RuleVocabulary.Prefixes.map((prefix, iri) => s"PREFIX $prefix: <$iri>")
-    val select = s"${prefixes.mkString(" ")} SELECT DISTINCT ?parent ?child WHERE {\n$text\n}"
-    Compared(rule, QueryFactory.create(select))
-
-  private def patterned(name: String, pattern: String): Compared =
-    compared(name, s"# stop\n# reason: a test\n?child mediawiki:isInCategory ?parent .\n$pattern")
-
-  private def jena(graph: Graph, query: Query, topic: Option[Int]): Set[SmallLink] =
-    val bound = topic.fold(noCategory)(category)
-    val found = mutable.Set.empty[SmallLink]
-    def place(node: Node): Int = node.getURI.split(':').last.toInt
-    Using.resource(
-      QueryExec.graph(graph).query(query).substitution(RuleVocabulary.Topic, bound).build()
-    ) { running =>
-      running.select().forEachRemaining { row =>
-        found += SmallLink(
-          place(row.get(RuleVocabulary.Parent)),
-          place(row.get(RuleVocabulary.Child))
-        ): Unit
-      }
-    }
-    found.toSet
-
-  private def ours(facts: Facts, rule: Rule, topic: Option[Int]): Set[SmallLink] =
-    val found = mutable.Set.empty[SmallLink]
-    val graph = facts.graph
-    RuleEngine(facts).run(rule, topic.map(CategoryNode(_))).foreach { link =>
-      found += SmallLink(graph.parent(link).value, graph.child(link).value)
-    }
-    found.toSet
-
-  private def differ(wiki: SmallWiki, asked: Compared, topic: Option[Int]): Boolean =
-    ours(wiki.facts, asked.rule, topic) != jena(jenaGraph(wiki), asked.query, topic)
-
-  /** `wiki` without what can be left out while the two still differ. */
-  @tailrec
-  private def smallest(wiki: SmallWiki, differs: SmallWiki => Boolean): SmallWiki =
-    val links =
-      wiki.links.indices.iterator.map(at => wiki.copy(links = wiki.links.patch(at, Nil, 1)))
-    val statements = wiki.statements.indices.iterator.map { at =>
-      wiki.copy(statements = wiki.statements.patch(at, Nil, 1))
-    }
-    val categories = wiki.categories.zipWithIndex.iterator
-      .filter((found, _) => found.item.isDefined || found.articles > 0)
-      .map { (found, at) =>
-        val bare = SmallCategory(found.title, None, 0)
-        wiki.copy(categories = wiki.categories.updated(at, bare))
-      }
-    (links ++ statements ++ categories).find(differs) match
-      case Some(smaller) => smallest(smaller, differs)
-      case None          => wiki
-
-  private def shown(wiki: SmallWiki, asked: Compared, topic: Option[Int]): String =
-    val named = wiki.categories.zipWithIndex
-      .filter { (found, at) =>
-        found.item.isDefined || topic.contains(at) ||
-        wiki.links.exists(link => link.parent == at || link.child == at)
-      }
-      .map((found, at) => s"${at.toString}: ${found.toString}")
-    val here = ours(wiki.facts, asked.rule, topic)
-    val there = jena(jenaGraph(wiki), asked.query, topic)
-    s"""${asked.rule.name}, topic ${topic.toString}
-       |${asked.rule.text}
-       |${named.mkString("\n")}
-       |${wiki.links.mkString("\n")}
-       |${wiki.statements.mkString("\n")}
-       |only here: ${(here -- there).toString}
-       |only in Jena: ${(there -- here).toString}""".stripMargin
-
-  /** Compares each rule on every graph, and gives the names of those that never selected a link or
-    * never left one out: such a rule compares nothing.
+  /** Compares each rule on every graph, whose classes are also the items `named`, and gives the
+    * names of those that never selected a link or never left one out: such a rule compares nothing.
     */
-  private def idle(rules: Vector[Compared]): Vector[String] =
+  private def idle(rules: Vector[Compared], named: Vector[Long]): Vector[String] =
     val random = Random(Seed)
     val selected = mutable.Map.empty[String, Int].withDefaultValue(0)
     val left = mutable.Map.empty[String, Int].withDefaultValue(0)
-    Vector.fill(Graphs)(made(random)).foreach { wiki =>
+    Vector.fill(Graphs)(made(random, named)).foreach { wiki =>
       val facts = wiki.facts
+      val engine = RuleEngine(facts)
       val graph = jenaGraph(wiki)
       val topic = Some(random.nextInt(Categories))
       rules.foreach { asked =>
         val topics = if asked.rule.usesTopic then Vector(None, topic) else Vector(None)
         topics.foreach { topic =>
-          val here = ours(facts, asked.rule, topic)
-          if here != jena(graph, asked.query, topic) then
-            fail(shown(smallest(wiki, differ(_, asked, topic)), asked, topic))
+          val here = ours(engine, facts.graph, asked.rule, topic)
+          if !jena(graph, asked, topic, Enough).contains(here) then differs(wiki, asked, topic)
           selected(asked.rule.name) += here.size
           left(asked.rule.name) += wiki.links.length - here.size
         }
@@ -237,6 +53,8 @@ class JenaAgreesSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     "about-constant" -> "?child schema:about wd:Q21 .",
     "about-back" -> "?parent schema:about ?i . ?x schema:about ?i . FILTER(?x != ?parent)",
     "about-back-in" -> "?child schema:about ?i . ?x schema:about ?i ; mediawiki:isInCategory ?child .",
+    "known-item" -> "?child mediawiki:isInCategory ?x . ?x schema:about wd:Q21 .",
+    "known-bound" -> "?child schema:about ?x . wd:Q22 wdt:P279* ?x .",
     "same-item" -> "?parent schema:about ?i . ?child schema:about ?i .",
     "no-item" -> "FILTER NOT EXISTS { ?child schema:about ?i }",
     "pages-constant" -> "?child mediawiki:pages 2 .",
@@ -358,28 +176,32 @@ class JenaAgreesSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     "time-stop" -> stop("wdt:P31/wdt:P279*", "Q186081")
   ).map(patterned(_, _))
 
-  /** The rules of the repository, if there are any yet. */
+  private val Rules = FilePath.of("bots", "topics", "rules")
+
+  /** The rules of the repository. */
   private def kept: Vector[Compared] =
-    val folder = FilePath.of("bots", "topics", "rules")
-    if !Files.isDirectory(folder) then Vector.empty
-    else
-      Using.resource(Files.walk(folder)) { files =>
-        files.iterator.asScala
-          .filter(_.toString.endsWith(".rq"))
-          .toVector
-          .sorted
-          .map(file => compared(file.toString, Files.readString(file)))
-      }
+    Using.resource(Files.walk(Rules)) { files =>
+      files.iterator.asScala
+        .filter(_.toString.endsWith(".rq"))
+        .toVector
+        .sorted
+        .map(file => compared(file.toString, Files.readString(file)))
+    }
+
+  private val Named = "wd:Q([0-9]+)".r
 
   "The engine" should "select what Jena selects, for each part of the language" in {
-    idle(own) shouldBe Vector.empty
+    idle(own, Vector.empty) shouldBe Vector.empty
   }
 
   it should "select what Jena selects, for the first rules of the plan" in {
-    idle(planned) shouldBe Vector.empty
+    idle(planned, Vector.empty) shouldBe Vector.empty
   }
 
   it should "select what Jena selects, for the rules of the repository" in {
-    // A real rule may name items that no made-up wiki has, so that it selects nothing here.
-    idle(kept): Unit
+    assume(Files.isDirectory(Rules), "no rules yet")
+    val rules = kept
+    rules should not be empty
+    val named = rules.flatMap(asked => Named.findAllMatchIn(asked.rule.text).map(_.group(1).toLong))
+    idle(rules, named.distinct) shouldBe Vector.empty
   }

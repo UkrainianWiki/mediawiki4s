@@ -14,6 +14,12 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 final case class RuleTimeout(rule: String)
     extends RuntimeException(s"the rule $rule was stopped: it took longer than a rule may")
 
+/** Something else ended the run of the rule named `rule`: `cause`, which may be an `Error`, such as
+  * the `StackOverflowError` of a pattern that `java.util.regex` goes too deep for.
+  */
+final case class RuleFailed(rule: String, cause: Throwable)
+    extends RuntimeException(s"the rule $rule failed: ${cause.getClass.getSimpleName}", cause)
+
 /** Runs rules on `facts`. A rule selects a link when its pattern has at least one solution with the
   * link's ends as `?parent` and `?child`, as SPARQL has it.
   *
@@ -40,8 +46,9 @@ final class RuleEngine private[topics] (facts: Facts, limit: FiniteDuration):
     * fact is about and that equals only itself: `EXISTS` over it is false, `NOT EXISTS` true. A
     * rule that does not use it ([[Rule.usesTopic]]) selects the same links for every topic.
     *
-    * It fails with [[RuleTimeout]] after 30 seconds, and with an `InterruptedException` when the
-    * calling thread is interrupted; no thread of the run is left behind either way.
+    * It fails with [[RuleTimeout]] after 30 seconds, with an `InterruptedException` when the
+    * calling thread is interrupted, and with [[RuleFailed]] when one of its threads fails for
+    * another reason; no thread of the run is left behind.
     */
   def run(rule: Rule, topic: Option[CategoryNode]): LinkSet =
     val watch = Watch(rule.name, limit)
@@ -95,7 +102,10 @@ final class RuleEngine private[topics] (facts: Facts, limit: FiniteDuration):
         // When the caller is interrupted it interrupts the threads, and closing waits for them.
         pool.invokeAll(tasks.asJava): Unit
       }
-    watch.failure.foreach(throw _)
+    watch.failure.foreach {
+      case known: (RuleTimeout | InterruptedException) => throw known
+      case other                                       => throw RuleFailed(rule, other)
+    }
 
 object RuleEngine:
 
