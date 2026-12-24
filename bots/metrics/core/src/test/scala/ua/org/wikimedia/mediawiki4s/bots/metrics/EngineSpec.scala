@@ -405,6 +405,26 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.text("local/differences-new-2.tsv") should startWith("activity\trule")
   }
 
+  it should "keep beside what a person saves while the report is being written" in {
+    val saved = Vector(Kept, "photos\tnew\tExampleUploader\tcount\tsaved at the last moment")
+    val edit = AtomicBoolean()
+    val fixture = Fixture(
+      Seq(Photos),
+      (out, line) =>
+        if edit.get && line == Engine.Writing then write(differencesOf(out), saved): Unit
+    )
+    fixture.run() shouldBe Outcome.Done
+    edit.set(true)
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("local/differences.tsv") should startWith("activity\trule\taccount\tvalue")
+    fixture.text(Aside) shouldBe saved.map(_ + "\n").mkString
+    fixture.told should contain(
+      "local/differences.tsv was saved while the report was being written: what was saved is " +
+        s"kept as $Aside"
+    )
+    localFiles(fixture) shouldBe (Aside.stripPrefix("local/") +: Usual)
+  }
+
   it should "keep a file changed during the run also when decisions are given" in {
     val meanwhile = Vector(Kept, "photos\tnew\tExampleUploader\t\twritten meanwhile")
     val edit = AtomicBoolean()

@@ -49,6 +49,13 @@ class AccountNameSpec extends AnyFlatSpec with Matchers:
     AccountName.normal("Example:User") shouldBe Some("Example:User")
   }
 
+  it should "be told from an IP address of version 6 that ends as one of version 4" in {
+    for name <- Vector("0:0:0:0:0:ffff:192.0.2.1", "::ffff:192.0.2.1") do
+      AccountName.isAddress(name) shouldBe true
+    for name <- Vector("0:0:0:0:ffff:192.0.2.1", "0:0:0:0:0:0:ffff:192.0.2.1", "12:192.0.2.1") do
+      AccountName.isAddress(name) shouldBe false
+  }
+
   it should "be told from an IP address and a temporary account" in {
     for name <- Vector("192.0.2.1", "192.0.2.xxx", "2001:DB8:0:0:0:0:0:1", "2001:db8::1", "::1") do
       AccountName.isAddress(name) shouldBe true

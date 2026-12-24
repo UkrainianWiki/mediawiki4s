@@ -27,7 +27,8 @@ private[metrics] final class Credits(
       Credit(by, photo.wiki, photo.facts.title)
 
   /** The creators of the articles listed as created. One of an article begun outside the period is
-    * among them only by an edit to it in the period.
+    * among them only by an edit to it in the period, which only an account can be told by: two
+    * edits without a name may be of two people.
     */
   val creators: Vector[Credit] =
     for
@@ -35,6 +36,7 @@ private[metrics] final class Credits(
       if article.created
       creator = Credits.named(article.facts.creator)
       if period.contains(article.facts.created) ||
+        Credits.isAccount(creator) &&
         editsOf(article).exists(edit => Credits.named(edit.actor) == creator)
     yield Credit(creator, article.wiki, article.facts.title)
 
@@ -90,6 +92,10 @@ private[metrics] object Credits:
   private def named(actor: Actor): Actor = actor match
     case Actor.Account(name) => AccountName.normal(name).fold(Actor.Hidden)(Actor.Account(_))
     case nameless            => nameless
+
+  private def isAccount(actor: Actor): Boolean = actor match
+    case Actor.Account(_) => true
+    case _                => false
 
   private def passes(rule: ImprovedRule, edits: Vector[Edit]): Boolean = rule match
     case ImprovedRule.Added(bytes) => edits.map(_.delta.max(0)).sum >= bytes

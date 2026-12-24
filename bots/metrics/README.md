@@ -185,7 +185,8 @@ decision or a note. With `--decisions`, it goes by your file; when the folder's 
 says something that your file lacks or has otherwise, it is first kept in `local/` as
 `differences-before-{time}.tsv`, and the run tells you. If you save the folder's `differences.tsv`
 while a run is going, your file is kept and the new table is written beside it as
-`differences-new.tsv`.
+`differences-new.tsv`; one saved at the very moment the report is written is kept as
+`differences-before-{time}.tsv`, and the run tells you.
 
 `notes.txt` says how many of your decisions changed nothing, for example because the account counts
 already or its name is misspelt.
@@ -213,8 +214,9 @@ template.
 
 When an activity could not be counted, every file begins with a line `# incomplete: …`; run again.
 
-**Do not publish `local/` or the cache folder: they hold account names.** The cache is
-`~/.cache/mediawiki4s/metrics` unless `--cache` says otherwise.
+**Do not publish `local/` or the cache folder: they hold account names.** Unless
+`--cache` says otherwise, the cache is `$XDG_CACHE_HOME/mediawiki4s/metrics`, or
+`~/.cache/mediawiki4s/metrics` when `XDG_CACHE_HOME` is not set.
 
 ## The final count, and the same figures again
 

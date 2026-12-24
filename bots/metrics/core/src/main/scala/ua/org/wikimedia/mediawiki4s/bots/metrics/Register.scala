@@ -127,6 +127,8 @@ object Register:
     ValueColumn
   )
 
+  private val Optional = Vector(WikiColumn, CountsColumn, CohortColumn, WithinColumn)
+
   /** What a later row of an activity may say again, each with what an empty cell of the first row
     * means; `None` for a column the first row must fill.
     */
@@ -143,7 +145,9 @@ object Register:
     * messages quote no cell, since a name may be typed in any column by mistake.
     */
   def read(file: Path): Checked[Register] =
-    InputFile.records(file, Required, "the register cannot be read").flatMap(register(file, _))
+    InputFile
+      .records(file, Required, Optional, "the register cannot be read")
+      .flatMap(register(file, _))
 
   private def register(file: Path, records: Vector[Record]): Checked[Register] =
     val (unnamed, named) = records.partition(cell(_, ActivityColumn).isEmpty)

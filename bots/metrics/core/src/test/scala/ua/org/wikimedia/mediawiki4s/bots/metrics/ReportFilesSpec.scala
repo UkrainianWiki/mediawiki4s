@@ -1,8 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.IOException
-import java.nio.file.{Files, Path}
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{FileSystems, Files, Path}
+import java.util.UUID
 
+import scala.collection.immutable.ArraySeq
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
@@ -16,11 +19,24 @@ class ReportFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
       _.iterator.asScala.filter(Files.isRegularFile(_)).map(of.relativize(_).toString).toVector
     )
 
-  private val Texts = Map("a.tsv" -> "new a\n", "local/b.tsv" -> "new b\n")
+  private val Table =
+    SharedTable("local/b.tsv", "new b\n", None, "local/b-before", "local/b-new")
+
+  /** Writes a file, and the table over one that held `seen`. */
+  private def put(out: Path, seen: Option[String] = None): TableWritten =
+    val held = seen.map(text => Some(ArraySeq.unsafeWrapArray(text.getBytes(UTF_8))))
+    ReportFiles.write(out, Map("a.tsv" -> "new a\n"), Table.copy(seen = held))
+
+  /** A folder whose table holds `text`. */
+  private def holding(text: String): Path =
+    val out = folder()
+    Files.createDirectory(out.resolve("local"))
+    Files.writeString(out.resolve(Table.name), text)
+    out
 
   "Report files" should "be written under the folder, which is made" in {
     val out = folder().resolve("report")
-    ReportFiles.write(out, Texts)
+    put(out)
     all(out).sorted shouldBe Vector("a.tsv", "local/b.tsv")
     Files.readString(out.resolve("local/b.tsv")) shouldBe "new b\n"
   }
@@ -29,16 +45,91 @@ class ReportFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     val out = folder()
     write(out.resolve("a.tsv"), Seq("old a"))
     write(out.resolve("local"), Seq("a file, not a folder"))
-    an[IOException] should be thrownBy ReportFiles.write(out, Texts)
+    an[IOException] should be thrownBy put(out)
     Files.readString(out.resolve("a.tsv")) shouldBe "old a\n"
     all(out).sorted shouldBe Vector("a.tsv", "local")
+  }
+
+  it should "leave alone a file that has the name of a part" in {
+    val out = folder()
+    write(out.resolve(".a.tsv.part"), Seq("a register"))
+    put(out)
+    all(out).sorted shouldBe Vector(".a.tsv.part", "a.tsv", "local/b.tsv")
+    Files.readString(out.resolve(".a.tsv.part")) shouldBe "a register\n"
+  }
+
+  it should "be written in the current folder when the folder's path is empty" in {
+    val name = s"report-files-spec-${UUID.randomUUID.toString}.tsv"
+    try
+      ReportFiles.write(Path.of(""), Map.empty, Table.copy(name = name)): Unit
+      Files.readString(Path.of(name)) shouldBe "new b\n"
+    finally Files.deleteIfExists(Path.of(name)): Unit
   }
 
   it should "move nothing when a file's place is taken by a folder" in {
     val out = folder()
     write(out.resolve("a.tsv"), Seq("old a"))
     Files.createDirectories(out.resolve("local/b.tsv"))
-    an[IOException] should be thrownBy ReportFiles.write(out, Texts)
+    an[IOException] should be thrownBy put(out)
     Files.readString(out.resolve("a.tsv")) shouldBe "old a\n"
     all(out) shouldBe Vector("a.tsv")
+  }
+
+  it should "be readable by whom any new file is" in {
+    val out = folder()
+    put(out)
+    val plain = write(out.resolve("plain"), Seq("x"))
+    for name <- Vector("a.tsv", Table.name) do
+      Files.getPosixFilePermissions(out.resolve(name)) shouldBe
+        Files.getPosixFilePermissions(plain)
+  }
+
+  "The table" should "replace the file that was seen, leaving nothing beside" in {
+    val out = holding("old b")
+    put(out, Some("old b")) shouldBe TableWritten(Table.name, None)
+    all(out).sorted shouldBe Vector("a.tsv", Table.name)
+    Files.readString(out.resolve(Table.name)) shouldBe "new b\n"
+  }
+
+  it should "keep beside a file that is not as it was seen, or was not there" in {
+    for seen <- Vector(Some("old b"), None) do
+      val out = holding("a person's")
+      put(out, seen) shouldBe TableWritten(Table.name, Some("local/b-before.tsv"))
+      Files.readString(out.resolve(Table.name)) shouldBe "new b\n"
+      Files.readString(out.resolve("local/b-before.tsv")) shouldBe "a person's"
+  }
+
+  it should "keep each such file under a name of its own" in {
+    val out = holding("first")
+    put(out): Unit
+    Files.writeString(out.resolve(Table.name), "second")
+    put(out) shouldBe TableWritten(Table.name, Some("local/b-before-2.tsv"))
+    Files.readString(out.resolve("local/b-before.tsv")) shouldBe "first"
+    Files.readString(out.resolve("local/b-before-2.tsv")) shouldBe "second"
+  }
+
+  it should "take another name when a file has come into its place" in {
+    val out = holding("a person's")
+    val part = write(out.resolve("part"), Seq("new b"))
+    ReportFiles.place(out, part, Table) shouldBe "local/b-new.tsv"
+    Files.readString(out.resolve(Table.name)) shouldBe "a person's"
+    Files.readString(out.resolve("local/b-new.tsv")) shouldBe "new b\n"
+  }
+
+  it should "leave the present file in its place when it cannot be put there" in {
+    val out = holding("a person's")
+    an[IOException] should be thrownBy ReportFiles.replace(out, out.resolve("no part"), Table)
+    all(out) shouldBe Vector(Table.name)
+    Files.readString(out.resolve(Table.name)) shouldBe "a person's"
+  }
+
+  it should "be written, and a changed file kept, where files have no links" in {
+    // The file system of a zip file has none.
+    val zip = folder().resolve("report.zip")
+    Using.resource(FileSystems.newFileSystem(zip, Map("create" -> "true").asJava)) { files =>
+      val out = files.getPath("/report")
+      put(out) shouldBe TableWritten(Table.name, None)
+      put(out, Some("other")) shouldBe TableWritten(Table.name, Some("local/b-before.tsv"))
+      Files.readString(out.resolve(Table.name)) shouldBe "new b\n"
+    }
   }

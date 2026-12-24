@@ -9,8 +9,11 @@ import scala.jdk.CollectionConverters.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.metrics.Options
+import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
+import ua.org.wikimedia.mediawiki4s.session.Credentials
 import ua.org.wikimedia.mediawiki4s.testkit.ScriptedBackend
 
 class MainSpec extends AnyFlatSpec with Matchers:
@@ -50,6 +53,18 @@ class MainSpec extends AnyFlatSpec with Matchers:
     status shouldBe ExitStatus.Failed
     told should contain("a: not counted: NotAWikimediaWiki")
     Files.exists(asked.out.resolve("notes.txt")) shouldBe true
+  }
+
+  it should "log in to no address that is not https, whatever wiki it is" in {
+    val open = Main.opening(
+      Some(Credentials.BotPassword("ExampleBot@example", "example")),
+      UserAgent.from(Contact),
+      ScriptedBackend.sync(),
+      _ => ()
+    )
+    for url <- Vector("http://xx.wikipedia.org", "//xx.wikipedia.org") do
+      val refused = intercept[Exception](open(Site.wikimedia("xxwiki", url)))
+      SafeError.describe(refused) shouldBe "NotHttps"
   }
 
   it should "be refused without an operator contact, writing nothing" in {

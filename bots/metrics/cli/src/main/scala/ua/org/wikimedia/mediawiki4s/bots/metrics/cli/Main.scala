@@ -23,6 +23,12 @@ object Main:
     */
   private final class NotAWikimediaWiki extends IllegalArgumentException
 
+  /** An address, which the unified accounts give for each of their wikis, that would carry the
+    * credentials in the clear.
+    */
+  private final class NotHttps extends IllegalArgumentException
+
+  private val SecureScheme = "https"
   private val CacheName = "metrics"
 
   def main(args: Array[String]): Unit =
@@ -64,13 +70,17 @@ object Main:
         tell(SafeError.describe(e))
         ExitStatus.Failed
 
-  private def opening(
+  /** Opens a wiki to read, logged in when there are credentials; it refuses, before anything is
+    * sent, a host that is not Wikimedia's and an address that is not https.
+    */
+  private[cli] def opening(
       credentials: Option[Credentials],
       userAgent: UserAgent,
       backend: Backend[Identity],
       tell: String => Unit
   )(site: Site): ReadingSite =
     if !site.endpoint.host.exists(Site.isWikimediaHost) then throw NotAWikimediaWiki()
+    if !site.endpoint.scheme.contains(SecureScheme) then throw NotHttps()
     Sites.reader(credentials, BotConfig.forSite(site, userAgent, tell), backend)
 
   private def status(outcome: Outcome): ExitStatus = outcome match

@@ -91,13 +91,11 @@ final class Engine(wikis: Wikis, tell: String => Unit, now: () => Instant):
       // Looked at again, as late as can be: a person may have written in it meanwhile.
       val earlier = earlierDifferences(out)
       val changed = earlier.nonEmpty && earlier != inputs.earlier
-      val name =
-        if changed then besideDifferences(out, NewDifferences) else DifferencesFile
       val lost = !changed && earlier.nonEmpty &&
         !holdsOnly(out.resolve(DifferencesFile), inputs.decisions)
+      val before = s"$EarlierDifferences-${FileTime.format(report.countedOn)}"
       val kept = Option.when(lost) {
-        val before = s"$EarlierDifferences-${FileTime.format(report.countedOn)}"
-        val aside = besideDifferences(out, before)
+        val aside = ReportFiles.freeName(out, before)
         // Without REPLACE_EXISTING, so that no file is ever written over.
         Files.copy(out.resolve(DifferencesFile), out.resolve(aside)): Unit
         aside
@@ -105,15 +103,25 @@ final class Engine(wikis: Wikis, tell: String => Unit, now: () => Instant):
       val files = Map(
         ActivitiesFile -> Report.activities(report),
         NotesFile -> Report.notes(report, kept),
-        PeopleFile -> Report.people(report),
-        name -> table
+        PeopleFile -> Report.people(report)
       )
-      ReportFiles.write(out, files)
-      if changed then
+      val (name, seen) =
+        if changed then (ReportFiles.freeName(out, NewDifferences), None)
+        else (DifferencesFile, earlier)
+      tell(Writing)
+      val written =
+        ReportFiles.write(out, files, SharedTable(name, table, seen, before, NewDifferences))
+      if written.name != DifferencesFile then
         tell(
           s"$DifferencesFile changed during the run: it is kept as it is, " +
-            s"and the new table is $name"
+            s"and the new table is ${written.name}"
         )
+      written.kept.foreach(aside =>
+        tell(
+          s"$DifferencesFile was saved while the report was being written: what was saved is " +
+            s"kept as $aside"
+        )
+      )
       kept.foreach(aside =>
         tell(
           s"$DifferencesFile held decisions or notes that this run does not have as they " +
@@ -138,8 +146,9 @@ object Engine:
   private val EarlierDifferences = "local/differences-before"
   private val FileTime =
     DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC)
-  private val TableSuffix = ".tsv"
-  private val FirstNumber = 2
+
+  /** Told once the report is put together, before its files are replaced. */
+  private[metrics] val Writing = "writing the report"
 
   /** What the files of a run hold: the activities are the year's, and `registered` the ids of the
     * whole register. `earlier` is the report folder's differences as [[earlierDifferences]] found
@@ -151,27 +160,15 @@ object Engine:
       rules: RuleBook,
       decisions: Vector[Decision],
       notPeople: Set[String],
-      earlier: Option[Option[Vector[String]]]
+      earlier: Option[ReportFiles.Content]
   )
 
   /** An activity's counts, and when the oldest answer used for them was read. */
   private final case class Answered(count: ActivityCount, oldest: Option[Instant])
 
-  /** The lines of the differences in the report's folder: `None` when there is no such file, and
-    * `Some(None)` when it cannot be read.
-    */
-  private def earlierDifferences(out: Path): Option[Option[Vector[String]]] =
-    val file = out.resolve(DifferencesFile)
-    Option.when(Files.exists(file))(InputFile.lines(file))
-
-  /** A name for a table of differences, `stem` or `stem` with a number, that no file of the folder
-    * has.
-    */
-  private def besideDifferences(out: Path, stem: String): String =
-    val numbered = Iterator.from(FirstNumber).map(n => s"$stem-${n.toString}$TableSuffix")
-    (Iterator.single(s"$stem$TableSuffix") ++ numbered)
-      .dropWhile(name => Files.exists(out.resolve(name)))
-      .next()
+  /** What the differences in the report's folder hold; `None` when there is no such file. */
+  private def earlierDifferences(out: Path): Option[ReportFiles.Content] =
+    ReportFiles.content(out.resolve(DifferencesFile))
 
   /** The activities in groups that share no wiki with one another, directly or through a third, so
     * that the groups may be counted at once and each wiki is still asked by one activity at a time.

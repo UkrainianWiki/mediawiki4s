@@ -32,6 +32,8 @@ class AuthorFieldSpec extends AnyFlatSpec with Matchers:
   it should "give the account of a user template" in {
     of("|Author = {{U|ExampleUser}}") shouldBe Example
     of("|author={{user|1=ExampleUser}}") shouldBe Example
+    of("|author={{Template:U|ExampleUser}}") shouldBe Example
+    of("|author={{ template : User_at_project |ExampleUser|wikipedia|uk}}") shouldBe Example
     of("|author={{user at project|ExampleUser|wikipedia|uk}}") shouldBe Example
     of("|author={{User_at_project\n| ExampleUser\n| wikipedia | uk }}") shouldBe Example
   }
@@ -56,8 +58,9 @@ class AuthorFieldSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Example
   }
 
-  it should "read the author's text up to the next named parameter or the end" in {
-    of("|author=Example | [[User:ExampleUser]]") shouldBe Example
+  it should "read the author's text up to the next pipe or the end, as the page shows it" in {
+    of("|author=Example | [[User:ExampleUser]]") shouldBe None
+    of("|author=[[User:ExampleUser|Example]] | [[User:OtherUser]]") shouldBe Example
     AuthorField.account("{{Information|author={{U|ExampleUser}}}}") shouldBe Example
     AuthorField.account("{{Information|author=Example}} {{U|ExampleUser}}") shouldBe None
     AuthorField.account("{{information|author=[[User:ExampleUser") shouldBe Example

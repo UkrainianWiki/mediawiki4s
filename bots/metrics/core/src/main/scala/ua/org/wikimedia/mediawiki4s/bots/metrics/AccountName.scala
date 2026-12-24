@@ -13,10 +13,12 @@ object AccountName:
   private val Group = "[0-9a-fA-F]{0,4}"
 
   /** An IP address, an old one with its end hidden (`192.0.2.xxx`) included. One of version 6 has
-    * all its eight groups or a `::`, so that a time of day is none.
+    * all its eight groups, the last two maybe as an address of version 4, or a `::`, so that a time
+    * of day is none.
     */
   private val Address =
-    s"$Quad|$Group(?::$Group){7}|(?=.*::)$Group(?::$Group){2,8}(?::$Quad)?".r
+    (s"$Quad|$Group(?::$Group){7}|$Group(?::$Group){5}:$Quad|" +
+      s"(?=.*::)$Group(?::$Group){2,8}(?::$Quad)?").r
 
   /** A temporary account, `~{year}-{number}`. */
   private val Temporary = """~\d{4}-\d[\d-]*""".r

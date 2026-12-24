@@ -35,16 +35,13 @@ object AuthorField:
   private val End = "}}"
   private val Nesting = Map("{{" -> 1, "[[" -> 1, "}}" -> -1, "]]" -> -1)
 
-  /** The last value of the parameter `name` in `text`, which follows a template's name. A pipe
-    * before text without a name does not end the value.
+  /** The last value of the parameter `name` in `text`, which follows a template's name. Any pipe
+    * outside a link or a template ends it, as it does on the page.
     */
   private def parameter(text: String, name: String): Option[String] =
-    val parts = arguments(text)
-    val at = parts.lastIndexWhere(part => nameOf(part).exists(_.equalsIgnoreCase(name)))
-    Option.when(at >= 0) {
-      val value = parts(at).drop(parts(at).indexOf('=') + 1)
-      (value +: parts.drop(at + 1).takeWhile(nameOf(_).isEmpty)).mkString(Pipe)
-    }
+    arguments(text)
+      .findLast(nameOf(_).exists(_.equalsIgnoreCase(name)))
+      .map(part => part.drop(part.indexOf('=') + 1))
 
   /** The arguments up to the template's end, or to the text's when the template is not closed. */
   private def arguments(text: String): Vector[String] =
@@ -67,13 +64,14 @@ object AuthorField:
 
   private def mentioned(mention: Regex.Match): Option[String] =
     Option(mention.group("link")).orElse(Option(mention.group("template"))).flatMap { target =>
-      if UserTemplates(folded(target)) then
+      if UserTemplates(TemplatePrefix.replaceFirstIn(folded(target), "")) then
         Option(mention.group("argument"))
           .map(FirstArgument.replaceFirstIn(_, ""))
           .flatMap(AccountName.normal)
       else linked(target)
     }
 
+  private val TemplatePrefix = """^template\s*:\s*""".r
   private val FirstArgument = """^\s*1\s*=""".r
 
   /** The account whose page a link leads to, here or on another wiki, or a template is. */

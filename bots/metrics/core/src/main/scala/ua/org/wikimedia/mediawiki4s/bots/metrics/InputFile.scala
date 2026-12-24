@@ -38,17 +38,26 @@ private[metrics] object InputFile:
         .flatMap(AccountName.normal)
     )
 
-  /** The rows of `file`, whose header must have the columns `required`; `unread` says that the file
-    * cannot be read.
+  /** The rows of `file`, whose header must have the columns `required` and may have those of
+    * `optional`; `unread` says that the file cannot be read. No message quotes another column's
+    * name: an account may have been pasted there.
     */
-  def records(file: Path, required: Vector[String], unread: String): Checked[Vector[Record]] =
+  def records(
+      file: Path,
+      required: Vector[String],
+      optional: Vector[String],
+      unread: String
+  ): Checked[Vector[Record]] =
     val name = file.toString
     val columns = required.map(Field.optionalText(_).requireColumn)
     lines(file)
       .toRight(ReadError(name, None, None, unread))
       .flatMap(all => Tsv.records(all.iterator, name, columns, Options).map(_.toVector))
       .left
-      .map(Vector(_))
+      .map { error =>
+        if error.column.forall((required ++ optional).contains) then Vector(error)
+        else Vector(ReadError(name, error.line, None, "the header has two columns of one name"))
+      }
 
   def cell(record: Record, column: String): String =
     record.cells.getOrElse(column, "").trim

@@ -94,7 +94,10 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     */
   private def kept[A: ReadWriter](path: Path): Option[Kept[A]] =
     try
-      val json = Using.resource(GZIPInputStream(Files.newInputStream(path)))(_.readAllBytes())
+      // GZIPInputStream leaves the file open when its header is not gzip's.
+      val json = Using.resource(Files.newInputStream(path))(file =>
+        Using.resource(GZIPInputStream(file))(_.readAllBytes())
+      )
       Some(read[Kept[A]](json))
     catch
       case cancelled: ClosedByInterruptException => throw cancelled
@@ -118,7 +121,7 @@ object CachedReads:
   /** The number of the stored form. A change of the form, or of what an answer means, takes a new
     * one, so that no file of an earlier form is read.
     */
-  private val Format = 4
+  private val Format = 5
 
   private val Digest = "SHA-256"
   private val Extension = ".json.gz"
