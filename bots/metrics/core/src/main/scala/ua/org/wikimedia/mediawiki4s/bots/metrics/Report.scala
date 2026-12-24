@@ -243,8 +243,8 @@ object Report:
         n.toString
     case Note.ToolLacks(line, n) =>
       s"Line ${line.toString} of the register: edits with the hashtag that the wiki has and the " +
-        "hashtag tool lacks, at least (they count; somebody who made only such edits and did not " +
-        s"sign up is not found): ${n.toString}"
+        "hashtag tool lacks or has under an earlier name, at least (they count; somebody who made " +
+        s"only edits that it lacks and did not sign up is not found): ${n.toString}"
     case Note.TaggersUnknown(line, n) =>
       s"Line ${line.toString} of the register: accounts that the hashtag tool names and the wiki " +
         "does not have (renamed since, perhaps; the tool's names are also of the day before and " +

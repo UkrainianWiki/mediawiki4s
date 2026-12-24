@@ -141,8 +141,8 @@ enum Note:
   case SignedUpOnly(n: Int)
 
   /** The hashtag tool lacks at least `n` of the edits that were found on the wiki by the row of
-    * this line, account by account. Whoever it lacks altogether, and who did not sign up, is not
-    * found.
+    * this line, account by account, or has them under an account's earlier name. Whoever it lacks
+    * altogether, and who did not sign up, is not found.
     */
   case ToolLacks(line: Long, n: Int)
 

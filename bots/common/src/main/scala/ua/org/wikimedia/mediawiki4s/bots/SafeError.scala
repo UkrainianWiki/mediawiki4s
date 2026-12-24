@@ -8,7 +8,10 @@ import ua.org.wikimedia.mediawiki4s.*
   */
 object SafeError:
 
-  /** An error of a bot's own that has a code to print beside its class. */
+  /** An error of a bot's own that has a code to print beside its class. The code is never a name,
+    * an address or a text of an answer: whoever writes the class sees to that, since [[code]] takes
+    * any plain identifier, and an account's name can be one.
+    */
   trait Coded:
     def code: String
 

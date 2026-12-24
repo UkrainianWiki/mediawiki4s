@@ -235,9 +235,8 @@ Printed in the report beside the numbers.
   hold 160, all those missing from its last five days. Its list of users is read (`https://hashtags.wmcloud.org/users_csv/`, the columns `User` and
   `Edits`), since it refuses a list of more than 3,000 edits. That list has no times and goes by days of
   UTC, so it is asked for a day more at each end; whoever has no tagged edit on the wiki between `start`
-  and `end` is in no figure and no list. The notes tell how many edits the tool lacked at least, added up
-  account by account. Somebody who did
-  not sign up and edited only while the tool was down is not found.
+  and `end` is in no figure and no list. The notes tell how many edits the tool lacked, or has under an
+  earlier name of the account, at least, added up account by account. Somebody who did not sign up and edited only while the tool was down is not found.
   An account with a tagged edit that was not reverted and restores nothing is an editor, without the rule
   `improved`: the tag is its own word that it took part. The articles of such edits are created or
   improved as for `auto`, whoever began them, unless another row lists them; a tagged edit outside the main

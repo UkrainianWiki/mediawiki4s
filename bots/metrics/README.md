@@ -137,7 +137,8 @@ row the wiki and the tag, `counts` empty, and **add a row with whoever signed up
   page, a talk page too, is an edit and no article.
 - The number of the edits is the figure `edits`, of this activity only: the year does not add it up. It has
   every edit of a person with the tag, the reverted ones too; `notes.txt` says how many those are, and
-  how many edits the tool lacked at least, added up account by account.
+  how many edits the tool lacked, or has under an earlier name of the account, at least, added up account
+  by account.
 - On Commons a tagged upload is an edit, not a file of the activity: list the files by a category. A gallery
   is an edit too, and no article.
 - When the tool is down the activity is not counted, and the others are. The console and `notes.txt` then say

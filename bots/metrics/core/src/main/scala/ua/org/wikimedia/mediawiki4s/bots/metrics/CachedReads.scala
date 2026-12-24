@@ -129,7 +129,7 @@ object CachedReads:
   /** The number of the stored form. A change of the form, or of what an answer means, takes a new
     * one, so that no file of an earlier form is read.
     */
-  private val Format = 6
+  private val Format = 7
 
   private val Digest = "SHA-256"
   private val Extension = ".json.gz"
