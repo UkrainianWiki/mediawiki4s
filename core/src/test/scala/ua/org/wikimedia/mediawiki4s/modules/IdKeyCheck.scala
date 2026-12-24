@@ -1,19 +1,21 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import java.lang.reflect.Modifier
 import java.nio.charset.StandardCharsets
-import ua.org.wikimedia.mediawiki4s.oracle.Claims
+import ua.org.wikimedia.mediawiki4s.query.Fields
 
 /** The response side's id check: every binding's selection fields against `id-keys.tsv`
   * (`codegen/src/main/resources/id-keys.tsv`, on the test classpath), both ways.
   *
   * A field records the kind of value it reads where it is built (`Fields.Spec.kind`: an id type's
   * name or `Namespace`); the table gives the kind each key holds, per module path or for every
-  * module (`*`). A field whose kind differs from its key's, a field that reads an id-like key
-  * (`id`, or a name ending in `id` or `ids`) as no kind without a line or an entry of [[LeftOut]],
-  * and a line no field reads all fail. Core and the two packs each run it on their own binding
-  * objects, through [[BindingStyle]]; the `*` lines are checked by core's run. Computed fields and
-  * the hand-written decoders are outside it (their keys are no field's), and so are the nested keys
-  * a model's own reader reads inside one selection, which [[Nested]] lists with that reader.
+  * module (`*`); a binding's selections are its public zero-argument methods that return a
+  * `Fields`. A field whose kind differs from its key's, a field that reads an id-like key (`id`, or
+  * a name ending in `id` or `ids`) as no kind without a line or an entry of [[LeftOut]], and a line
+  * no field reads all fail. Core and the two packs each run it on their own binding objects,
+  * through [[BindingStyle]]; the `*` lines are checked by core's run. Computed fields and the
+  * hand-written decoders are outside it (their keys are no field's), and so are the nested keys a
+  * model's own reader reads inside one selection, which [[Nested]] lists with that reader.
   */
 object IdKeyCheck:
 
@@ -53,18 +55,46 @@ object IdKeyCheck:
     try read(new String(stream.readAllBytes(), StandardCharsets.UTF_8))
     finally stream.close()
 
-  /** The selection fields of the binding objects that read one key; a computed field, which reads
-    * none, is left out.
+  /** The selection fields of the binding objects, each object's module path from its params class
+    * (an object without one fails, naming it, rather than being passed over).
     */
   def fields(objects: Seq[Class[?]]): Vector[Keyed] =
-    for
-      cls <- objects.toVector
-      meta <- BindingStyle.metaOf(cls).toVector
-      binding = cls.getField("MODULE$").get(null) // scalafix:ok DisableSyntax.null
-      single <- Claims.selections(binding, Set.empty)
-      spec <- single.specs
-      key <- spec.keys.headOption.filter(_ => spec.keys.size == 1).toVector
-    yield Keyed(meta.path, spec.label, key, spec.kind)
+    objects.toVector.flatMap { cls =>
+      val meta = BindingStyle
+        .metaOf(cls)
+        .getOrElse(
+          throw IllegalStateException(s"${cls.getName}: a binding object without a params class")
+        )
+      keyed(meta.path, cls.getField("MODULE$").get(null)) // scalafix:ok DisableSyntax.null
+    }
+
+  /** Every field of the public zero-argument methods of `binding` that return a `Fields` (its
+    * selections; one taking arguments or a private one is not walked), each once: a computed field,
+    * which names no key, is left out, and a field that reads several keys fails, naming it, since
+    * its kind cannot be given to one of them.
+    */
+  def keyed(module: String, binding: AnyRef): Vector[Keyed] =
+    binding.getClass.getMethods.toVector
+      .filter(m =>
+        m.getParameterCount == 0 && !Modifier.isStatic(m.getModifiers) && !m.isBridge &&
+          !m.isSynthetic && classOf[Fields[?, ?]].isAssignableFrom(m.getReturnType)
+      )
+      .sortBy(_.getName)
+      .flatMap { method =>
+        method.invoke(binding) match
+          case fields: Fields[?, ?] => fields.specs
+          case _                    => Vector.empty
+      }
+      .flatMap { spec =>
+        spec.keys match
+          case Vector()    => None
+          case Vector(key) => Some(Keyed(module, spec.label, key, spec.kind))
+          case keys        =>
+            throw IllegalStateException(
+              s"$module: ${spec.label} reads several keys (${keys.mkString(", ")})"
+            )
+      }
+      .distinct
 
   /** The kind the table gives `key` of `module`: the module's own line, else the `*` line. */
   def kindOf(lines: Seq[Line], module: String, key: String): Option[String] =

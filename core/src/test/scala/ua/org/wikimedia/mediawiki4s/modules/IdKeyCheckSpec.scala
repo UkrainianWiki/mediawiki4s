@@ -2,6 +2,29 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate}
+
+/** Binding-like objects that the check must refuse or read in full. */
+object IdKeyCheckSamples:
+
+  /** A selection on an object that has no params class. */
+  object NoParams:
+    val ids: Fields["pageid" *: EmptyTuple, PageId *: EmptyTuple] =
+      Fields.required[PageId]("pageid")
+
+  /** A field that reads two keys. */
+  object TwoKeys:
+    val both: Fields[Tuple, Tuple] =
+      new Fields(Vector(Fields.Spec("both", Gate.Always, _ => 0, Vector("a", "b"), None)))
+
+  /** Two selections whose fields share a label and a gate but read different keys. */
+  object SameLabel:
+    val first: Fields["id" *: EmptyTuple, PageId *: EmptyTuple] =
+      Fields.required[PageId]("id", Gate.Always, "pageid")
+    val second: Fields["id" *: EmptyTuple, Long *: EmptyTuple] =
+      Fields.required[Long]("id", Gate.Always, "rcid")
 
 class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
 
@@ -57,6 +80,26 @@ class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
       Vector.empty,
       Vector(("query+globaluserinfo", "merged[].id", "a reader"))
     ) should have size 1
+  }
+
+  it should "refuse a binding object without a params class, naming it" in {
+    (the[IllegalStateException] thrownBy IdKeyCheck.fields(
+      Seq(IdKeyCheckSamples.NoParams.getClass)
+    )).getMessage should include("NoParams")
+  }
+
+  it should "refuse a field that reads several keys, naming it" in {
+    (the[IllegalStateException] thrownBy IdKeyCheck.keyed(
+      "compare",
+      IdKeyCheckSamples.TwoKeys
+    )).getMessage should (include("compare") and include("both"))
+  }
+
+  it should "keep every field of a label and gate that reads another key" in {
+    IdKeyCheck.keyed("compare", IdKeyCheckSamples.SameLabel).toSet shouldBe Set(
+      IdKeyCheck.Keyed("compare", "id", "pageid", Some("PageId")),
+      IdKeyCheck.Keyed("compare", "id", "rcid", None)
+    )
   }
 
   it should "read a line of two fields as an error naming it" in {
