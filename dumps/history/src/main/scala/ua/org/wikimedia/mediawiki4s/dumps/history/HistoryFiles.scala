@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpError, Http}
   * described at https://dumps.wikimedia.org/other/mediawiki_history/readme.html): every edit of a
   * wiki without its text. The whole set is made anew each month and the site keeps the newest
   * versions only. Which files a wiki has is read from the site's listing. A file is downloaded once
-  * into `store`; one can be hundreds of megabytes, and [[PartFile.size]] tells before.
+  * into `store`; one can be over a gigabyte, and [[PartFile.size]] tells before.
   *
   * One `HistoryFiles` asks the site one thing at a time, also when several threads use it: a call
   * waits for the one before it, a download included. A refusal is [[DumpError.Http]]; a connection

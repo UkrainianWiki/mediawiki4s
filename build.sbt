@@ -337,6 +337,7 @@ lazy val examples = project
     extWikimedia,
     pageviews,
     dumpsCategories,
+    dumpsHistory,
     apidocs,
     // MwxReadmeSpec runs the tool on cli's recording streams
     cli % "compile->compile;test->test"

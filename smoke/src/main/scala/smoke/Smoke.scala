@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{Info, Move}
 import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
 import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, TableFile}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpFile, DumpSpan}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
@@ -105,6 +106,11 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
   val graph = builder.result()
   require(graph.categories == 1 && graph.articles == 1, "dumps-categories: the graph")
   require(ItemId.parse("Q101") == Some(ItemId(101)), "dumps-categories: an item's id")
+
+  // mediawiki4s-dumps-history: a version of the edit history files by its name, offline
+  val version = HistoryVersion.parse("2026-11")
+  val end = java.time.Instant.parse("2026-12-01T00:00:00Z")
+  require(version.map(_.until) == Some(end), s"dumps-history: $version")
 
   // the effect adapters compile against the published artifacts
   locally:

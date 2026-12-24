@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Seventeen artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Eighteen artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -21,6 +21,7 @@ Seventeen artifacts, all under the organization `ua.org.wikimedia` and all at on
 | `mediawiki4s-cli` | `mwx`, a command-line explorer of the API, and the command-line layer it is built on |
 | `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read by typed columns |
 | `mediawiki4s-dumps-categories` | the category graph of a wiki, read from a run of its database dumps |
+| `mediawiki4s-dumps-history` | every edit of a wiki without its text, read from Wikimedia's monthly edit history files |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
@@ -239,6 +240,50 @@ The example downloads one file of about 180 MB, ukwiki's `page` table (182,967,2
 `DumpFolder` opens the runs kept in such a folder again without the site, or runs you put there by hand. `CategoryGraph`, of `mediawiki4s-dumps-categories` (package `dumps.categories`), reads from a run its categories with their subcategories, articles and Wikidata items, and keeps them in a file.
 
 `run.raw("page")` gives every row by the names of its columns, also of a table the library has no object for; `TableFile` reads a file or a stream of your own in the same ways; and `PageIndex` holds a run's `page` and `redirect` tables in memory and follows a title through its redirects, offline.
+
+### Edit history files
+
+`mediawiki4s-dumps-history` (package `dumps.history`) reads Wikimedia's [edit history files](https://dumps.wikimedia.org/other/mediawiki_history/readme.html): every edit of a wiki with its time, page, user, summary, size and tags, without the text ([the fields](https://wikitech.wikimedia.org/wiki/Data_Platform/Data_Lake/Edits/MediaWiki_history_dumps)). `HistoryFiles` lists the versions and a wiki's files and downloads one, and `HistoryPart.revisions` gives the edits of a span in the order of time. This counts the edits of one month by namespace:
+
+```scala
+import java.time.ZoneOffset
+import scala.collection.mutable
+import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.dumps.Http
+import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore, PartSpan}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+
+val store = HistoryStore(HistoryStore.defaultFolder(sys.env))
+val files = HistoryFiles(Http(DefaultSyncBackend()), store)
+files.versions.headOption.foreach { version =>
+  // the last month the newest version covers, and the file that holds it
+  val month = version.month
+  val part = files
+    .parts(version, "uk.wikiquote")
+    .find(_.name.span match
+      case PartSpan.AllTime     => true
+      case PartSpan.OfYear(of)  => of == month.getYear
+      case PartSpan.OfMonth(of) => of == month)
+  part.foreach { file =>
+    val size = file.size.fold("unknown")(_.toString)
+    println(s"${file.name.fileName}, size in bytes: $size")
+    val edits = mutable.Map.empty[Option[Namespace], Int].withDefaultValue(0)
+    val from = month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant
+    // the file is downloaded the first time only
+    val read = files.file(file).revisions(from, version.until)(row => edits(row.namespace) += 1)
+    println(s"$month: ${read.revisions} edits, and ${read.deleted} deleted ones not given")
+    edits.foreach {
+      case (Some(namespace), count) => println(s"namespace ${namespace.value}: $count")
+      case (None, count)            => println(s"pages the file gives no namespace for: $count")
+    }
+  }
+}
+```
+
+- **Versions.** The whole set, all years since 2001, is [made anew each month](https://dumps.wikimedia.org/other/mediawiki_history/readme.html) and named by the last month it covers; the site keeps [the newest two](https://dumps.wikimedia.org/other/mediawiki_history/readme.html). Names, titles and what is deleted or hidden are those of the version's time, not of the edit's. A version covers up to the end of its month (`HistoryVersion.until`). Its files also hold some edits of the first day after, not all of them, so read only up to `until`.
+- **Files.** The site splits the largest wikis by month, others by year, and gives the rest [one file for all years](https://dumps.wikimedia.org/other/mediawiki_history/readme.html); `parts` reads the split from the site's listing. A file can be large: in the version 2026-11 the year 2025 of [Ukrainian Wikipedia](https://dumps.wikimedia.org/other/mediawiki_history/2026-11/ukwiki/) has 240 MB, and the one month 2026-11 of [Wikimedia Commons](https://dumps.wikimedia.org/other/mediawiki_history/2026-11/commonswiki/) 1.3 GB. `PartFile.size` tells it before the download.
+- **The folder.** A file is downloaded once into the store's folder (`$XDG_CACHE_HOME/mediawiki4s/history`, else `~/.cache/mediawiki4s/history`) and stays there until you delete it. Keep it if you need the same figures later, since the site drops old versions. `HistoryStore` lists and opens the files of its folder without the site, also ones you put there by hand. A download is checked by its length; a file put there by hand is not checked for its size. The files hold account names.
+- **Rows.** `namespace` and `title` are `None` together for a few edits whose page the files give by its id only. A deleted revision is counted (`HistoryRead.deleted`) and not given. A file cut short, or a row of another layout, stops the read with `DumpError.Damaged`.
 
 ## API help and request checks
 
