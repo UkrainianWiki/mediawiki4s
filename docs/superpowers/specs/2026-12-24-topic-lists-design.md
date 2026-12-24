@@ -587,8 +587,8 @@ and the output says so.
 
 ## Where the code goes
 
-- `dumps` (published): opening a run kept in a folder; a `CategoryGraph` of one run beside `PageIndex`;
-  later the reader of Wikidata's truthy dump.
+- `dumps` (published): opening a run kept in a folder; later the reader of Wikidata's truthy dump.
+- `dumps/categories` (published, `mediawiki4s-dumps-categories`, on `dumps`): a `CategoryGraph` of one run.
 - `bots/topics/core` (unpublished): the facts, the rulebook, the engine that runs the rules and decides links,
   the leaks, the test of an entry, the lists.
 - `bots/topics/cli` (unpublished): `leaks`, `gaps`, `overlaps`, `test`, `accept`, `reject`, `list`, `explain`, `status`.

@@ -129,7 +129,8 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
       "thirteen",
       "fourteen",
       "fifteen",
-      "sixteen"
+      "sixteen",
+      "seventeen"
     )
     val rows = all.count(_.matches("""^\| `mediawiki4s-[a-z-]+` \|.*"""))
     stated.map(word => Words.indexOf(word) + 1) shouldBe Some(rows)

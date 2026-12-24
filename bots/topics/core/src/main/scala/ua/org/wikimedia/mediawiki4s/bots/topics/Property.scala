@@ -1,0 +1,51 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics
+
+/** A Wikidata property's id, by its number (`P31` is 31), which starts at 1. An opaque type over
+  * `Int`, which compares with a property only: `==` with an item id or a plain number does not
+  * compile.
+  */
+opaque type Property = Int
+
+object Property:
+
+  private val Letter = "P"
+
+  /** P31. */
+  val InstanceOf: Property = 31
+
+  /** P279. */
+  val SubclassOf: Property = 279
+
+  /** P301, a category's main topic. */
+  val MainTopic: Property = 301
+
+  /** P425. */
+  val FieldOfOccupation: Property = 425
+
+  /** P971, the topics a category combines. */
+  val CombinesTopics: Property = 971
+
+  /** P4224, what a category contains. */
+  val Contains: Property = 4224
+
+  /** What a rule may use. */
+  val Rules: Set[Property] =
+    Set(InstanceOf, SubclassOf, MainTopic, FieldOfOccupation, CombinesTopics, Contains)
+
+  /** The property `text` names: `P` and a number without a leading zero that fits an `Int`; `None`
+    * for anything else, another kind of entity (`Q42`) included.
+    */
+  def parse(text: String): Option[Property] =
+    val digits = text.stripPrefix(Letter)
+    val number =
+      text.startsWith(Letter) && !digits.startsWith("0") && digits.forall(c => c >= '0' && c <= '9')
+    if number then digits.toIntOption else None
+
+  extension (property: Property)
+    /** The id as Wikidata writes it: `P31`. */
+    def text: String = s"$Letter${property.toString}"
+
+  given Ordering[Property] = Ordering.Int
+
+  /** A property compares with a property. */
+  given CanEqual[Property, Property] = CanEqual.derived

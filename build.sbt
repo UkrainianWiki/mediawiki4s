@@ -333,6 +333,7 @@ lazy val examples = project
     extWikibase,
     extWikimedia,
     pageviews,
+    dumpsCategories,
     apidocs,
     // MwxReadmeSpec runs the tool on cli's recording streams
     cli % "compile->compile;test->test"
@@ -453,9 +454,10 @@ lazy val botsOversight = project
   )
 
 // The wikis' database dumps: a table's rows as they stream, the dumps' runs, and the HTTP client of
-// Wikimedia's dump and analytics services, in direct style.
-lazy val dumps = project
-  .in(file("dumps"))
+// Wikimedia's dump and analytics services, in direct style. What is built on the tables is a module
+// of its own, so a tool takes it only when it uses it.
+lazy val dumpsCore = project
+  .in(file("dumps/core"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -465,10 +467,26 @@ lazy val dumps = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+lazy val dumpsCategories = project
+  .in(file("dumps/categories"))
+  .dependsOn(dumpsCore % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-dumps-categories",
+    description := "The category graph of a wiki, read from a run of its database dumps, for mediawiki4s",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+lazy val dumps = project
+  .in(file("dumps"))
+  .aggregate(dumpsCore, dumpsCategories)
+  .settings(compatNotPublished, publish / skip := true)
+
 // Page views: Wikimedia's analytics API and one wiki's part of the pageview dumps, in direct style.
 lazy val pageviews = project
   .in(file("pageviews"))
-  .dependsOn(core % "compile->compile;test->test", dumps)
+  .dependsOn(core % "compile->compile;test->test", dumpsCore)
   .settings(
     compatSettings,
     integrationSettings,
@@ -488,7 +506,7 @@ lazy val botsPopular = project
   .in(file("bots/popular/core"))
   .dependsOn(
     botsCommon % "compile->compile;test->test",
-    dumps % "compile->compile;test->test",
+    dumpsCore % "compile->compile;test->test",
     pageviews,
     extWikibase,
     tablesCore,
@@ -555,6 +573,41 @@ lazy val botsPopularCli = project
 lazy val LicenceFiles =
   Set("LICENSE", "LICENSE.TXT", "LICENSE.MD", "NOTICE", "NOTICE.TXT", "NOTICE.MD", "COPYING")
 
+// The topics tool: every link of a wiki's category tree decided by a written rulebook. It only
+// reads. The engine, without a `main` or console.
+lazy val botsTopics = project
+  .in(file("bots/topics/core"))
+  .dependsOn(
+    botsCommon % "compile->compile;test->test",
+    dumpsCategories % "compile->compile;test->test",
+    tablesCore
+  )
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-topics",
+    publish / skip := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+// The topics tool's command line.
+lazy val botsTopicsCli = project
+  .in(file("bots/topics/cli"))
+  .dependsOn(botsTopics % "compile->compile;test->test", cli)
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-topics-cli",
+    publish / skip := true,
+    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.topics.cli.Main"),
+    run / fork := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 // Benchmarks of the hot paths of the page views and the dumps with JMH (sbt-jmh):
 // `sbt "benchmarks/Jmh/run"`. Not published; the root aggregates it, so it compiles with the code
 // it times.
@@ -577,7 +630,15 @@ lazy val benchmarks = project
 
 lazy val bots = project
   .in(file("bots"))
-  .aggregate(botsCommon, botsOversight, botsPopular, botsPopularUi, botsPopularCli)
+  .aggregate(
+    botsCommon,
+    botsOversight,
+    botsPopular,
+    botsPopularUi,
+    botsPopularCli,
+    botsTopics,
+    botsTopicsCli
+  )
   .settings(compatNotPublished, publish / skip := true)
 
 // The effect-library adapters live under integrations/; the aggregate itself is not published.
