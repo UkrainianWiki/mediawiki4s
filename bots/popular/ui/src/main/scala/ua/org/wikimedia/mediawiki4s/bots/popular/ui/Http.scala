@@ -3,9 +3,10 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
 
-/** The methods the UI answers. */
-enum Method:
-  case Get, Post
+/** The methods the UI answers, each with its name on the wire. */
+enum Method(val wire: String):
+  case Get extends Method("GET")
+  case Post extends Method("POST")
 
 /** A request the guard let through: its path without the token, each segment percent-decoded, and
   * the fields of a posted form (none for a GET).
@@ -33,6 +34,7 @@ object Response:
 
   private val Ok = 200
   private val SeeOther = 303
+  private val NotAllowed = 405
   private val HtmlType = "text/html; charset=utf-8"
   private val TextType = "text/plain; charset=utf-8"
 
@@ -52,10 +54,21 @@ object Response:
   def refused(status: Int, text: String): Response =
     Response(status, TextType, text.getBytes(UTF_8), Vector.empty)
 
+  /** 405 with a plain text naming the methods the address takes, as its `Allow` does. */
+  def notAllowed(allowed: Method*): Response =
+    val methods = allowed.map(_.wire)
+    val text = s"this address takes only ${methods.mkString(" and ")}"
+    Response(NotAllowed, TextType, text.getBytes(UTF_8), Vector("Allow" -> methods.mkString(", ")))
+
 /** What the UI answers once the guard has let a request through. */
 trait Routes:
   /** The answer to a request whose token and host are checked; `path` without the token. */
   def apply(request: Request): Response
+
+  /** The methods `path` takes, none when no route has it: the guard's 405 for a method it never
+    * answers names them, as a route's 405 does.
+    */
+  def allowed(path: Vector[String]): Vector[Method]
 
 /** The checks before any route: every address starts with the token, and the `Host` is the server's
   * own, so that neither another local user's browser nor a page of another site is answered.
@@ -64,15 +77,22 @@ final class Guard(token: String, port: Int, routes: Routes):
 
   private val BadRequest = 400
   private val NotFound = 404
-  private val NotAllowed = 405
   private val Misdirected = 421
   private val tokenBytes = token.getBytes(UTF_8)
   private val ownHost = s"127.0.0.1:${port.toString}"
 
-  /** 404 without the token, 421 for another `Host`, 405 for another method, a redirect from the
-    * token without its closing slash to the token with it, else the routes.
+  /** 404 without the token, 421 for another `Host`, 400 for a path that does not decode, 405 with
+    * the methods the routes give the path for a method other than GET and POST (404 when they give
+    * none), a redirect from the token without its closing slash to the token with it, else the
+    * routes. `body` is read only after those checks, and only for a POST to the routes: it gives
+    * the body's text, or the answer that refuses it (413 for a body too large).
     */
-  def apply(method: String, rawPath: String, host: Option[String], body: String): Response =
+  def apply(
+      method: String,
+      rawPath: String,
+      host: Option[String],
+      body: => Either[Response, String]
+  ): Response =
     val answer =
       for
         segments <- afterToken(rawPath)
@@ -81,9 +101,9 @@ final class Guard(token: String, port: Int, routes: Routes):
           (),
           Response.refused(Misdirected, "this address is not the bot's")
         )
-        known <- methodOf(method)
-        _ <- underToken(known, segments)
         path <- pathOf(segments)
+        known <- methodOf(method, path)
+        _ <- underToken(known, segments)
         fields <- fieldsOf(known, body)
       yield routes(Request(known, path, host, fields))
     answer.merge
@@ -105,11 +125,13 @@ final class Guard(token: String, port: Int, routes: Routes):
         Right(rest)
       case _ => Left(Response.refused(NotFound, "not found"))
 
-  private def methodOf(method: String): Either[Response, Method] =
-    method match
-      case "GET"  => Right(Method.Get)
-      case "POST" => Right(Method.Post)
-      case _      => Left(Response.refused(NotAllowed, "only GET and POST are answered"))
+  /** The method, or for one the guard never answers the routes' 405 of `path`, else 404. */
+  private def methodOf(method: String, path: Vector[String]): Either[Response, Method] =
+    Method.values.find(_.wire == method).toRight {
+      val allowed = routes.allowed(path)
+      if allowed.isEmpty then Response.refused(NotFound, "not found")
+      else Response.notAllowed(allowed*)
+    }
 
   /** The segments decoded; the one empty segment of a closing slash after the token is no path. */
   private def pathOf(segments: Vector[String]): Either[Response, Vector[String]] =
@@ -121,8 +143,8 @@ final class Guard(token: String, port: Int, routes: Routes):
 
   private def fieldsOf(
       method: Method,
-      body: String
+      body: => Either[Response, String]
   ): Either[Response, Vector[(String, String)]] =
     method match
       case Method.Get  => Right(Vector.empty)
-      case Method.Post => Form.read(body).left.map(Response.refused(BadRequest, _))
+      case Method.Post => body.flatMap(Form.read(_).left.map(Response.refused(BadRequest, _)))

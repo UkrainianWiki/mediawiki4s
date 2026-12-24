@@ -9,7 +9,8 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The routes of the five steps and the files the page loads: `GET` the page, `POST count`,
   * `GET progress`, `POST review/{pageId}`, `GET cards`, `POST write` and `GET assets/{file}`; the
-  * other method of a route is answered 405, any other path 404.
+  * other method of a route, and any method but GET and POST there (through the guard), is answered
+  * 405 with the method it takes in `Allow`; any other path 404.
   *
   * @param today
   *   the current day in UTC, whose views are not counted yet
@@ -20,7 +21,6 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
 
   private val Ok = 200
   private val NotFound = 404
-  private val NotAllowed = 405
   private val Conflict = 409
   private val Unprocessable = 422
   private val Script = "text/javascript; charset=utf-8"
@@ -43,13 +43,17 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
       case (Method.Post, Vector("write"))       => write(request.fields)
       case (Method.Get, Vector("assets", file)) =>
         files.getOrElse(file, Response.refused(NotFound, "not found"))
-      case (
-            _,
-            Vector() | Vector("count") | Vector("progress") | Vector("review", _) |
-            Vector("cards") | Vector("write") | Vector("assets", _)
-          ) =>
-        Response.refused(NotAllowed, "this address takes the other method")
-      case _ => Response.refused(NotFound, "not found")
+      case (_, path) =>
+        val methods = allowed(path)
+        if methods.isEmpty then Response.refused(NotFound, "not found")
+        else Response.notAllowed(methods*)
+
+  def allowed(path: Vector[String]): Vector[Method] =
+    path match
+      case Vector() | Vector("progress") | Vector("cards") | Vector("assets", _) =>
+        Vector(Method.Get)
+      case Vector("count") | Vector("review", _) | Vector("write") => Vector(Method.Post)
+      case _                                                       => Vector.empty
 
   private def progress(now: Snapshot): Html = Pages.progress(now.stage, now.lines)
 
@@ -103,8 +107,8 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
     Response.page(Ok, whole)
 
   /** The decision on the page `id` names, answered with its row as saved (which the page does not
-    * swap in: the person may be typing in it) and, out of band, the summary and the cards; a page
-    * id that is not a whole positive number, or not counted, is 404.
+    * swap in: the person may be typing in it) and, out of band, the review's message cleared, the
+    * summary and the cards; a page id that is not a whole positive number, or not counted, is 404.
     */
   private def decide(id: String, request: Request): Response =
     val pageId =
@@ -115,7 +119,11 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
         workspace.decide(chosen, request.field("leave_out"), request.field("card_name")) match
           case Right(run) =>
             val row = Html.join(run.table.filter(_.pageId.contains(chosen)).map(Pages.row))
-            Response.page(Ok, html"$row${summary(run, workspace.unsaved, true)}${cards(true)}")
+            val cleared = Pages.reviewMessage(true)
+            Response.page(
+              Ok,
+              html"$row$cleared${summary(run, workspace.unsaved, true)}${cards(true)}"
+            )
           case Left(Workspace.NotInCount) =>
             Response.page(NotFound, Pages.refusal(Workspace.NotInCount))
           case Left(why) => Response.page(Conflict, Pages.refusal(why))

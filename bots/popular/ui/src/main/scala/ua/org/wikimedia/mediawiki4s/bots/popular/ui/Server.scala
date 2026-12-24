@@ -73,17 +73,23 @@ object Server:
       send(exchange, response)
     finally exchange.close()
 
+  /** The guard's answer, which reads the body only once the token, the `Host` and the method are
+    * checked: a client without the token is answered without a byte of its body read.
+    */
   private def answer(guard: Guard, exchange: HttpExchange): Response =
+    guard(
+      exchange.getRequestMethod,
+      exchange.getRequestURI.getRawPath,
+      Option(exchange.getRequestHeaders.getFirst("Host")),
+      body(exchange)
+    )
+
+  /** The body's text, or 413 for one larger than [[MaxBody]]. */
+  private def body(exchange: HttpExchange): Either[Response, String] =
     // One byte more than allowed tells a larger body without reading it whole.
-    val body = exchange.getRequestBody.readNBytes(MaxBody + 1)
-    if body.length > MaxBody then Response.refused(TooLarge, "the form is too large")
-    else
-      guard(
-        exchange.getRequestMethod,
-        exchange.getRequestURI.getRawPath,
-        Option(exchange.getRequestHeaders.getFirst("Host")),
-        ascii(body)
-      )
+    val bytes = exchange.getRequestBody.readNBytes(MaxBody + 1)
+    if bytes.length > MaxBody then Left(Response.refused(TooLarge, "the form is too large"))
+    else Right(ascii(bytes))
 
   /** The body as text with every byte beyond ASCII percent-encoded, so that [[Form.read]] judges
     * whether the bytes are UTF-8, those a client left unescaped too.
