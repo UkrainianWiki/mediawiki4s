@@ -47,7 +47,7 @@ two (decided: not the method). A rule or a lock is made once and serves every to
 ## Anti-goals
 
 - A decision that no written rule or mark explains. A model never decides.
-- A rule accepted because it sounds right. Each is measured first.
+- A rule accepted because it sounds right, or a question put to a person that the data can answer.
 - A result that depends on the order of the rules.
 - A silent change: another dump, a rule that stopped fitting, a missing table is told.
 
@@ -202,8 +202,8 @@ a border with" is the model case of avoid: it gives every country its neighbours
 ### Who wins
 
 `link` wins over `lock`, `lock` over `rule`. Of two rules that disagree, one that has all the other's
-conditions and more wins; otherwise **stop wins**, so a list's certain part stays right and a closed leak
-stays closed, and the link is reported as contested. In the two turns about 1.6% of the links were. The order
+conditions and more wins; otherwise **stop wins**, the careful choice, and the link is reported as
+contested. The metrics show no difference to "follow wins" today. In the two turns about 1.6% of the links were. The order
 of lines never matters.
 
 An article that is both `inside` and `outside` is reported and counted as undecided.
@@ -243,9 +243,10 @@ comparison, `and`; no `or` (write two rules) and no code.
    rule from facts that a group shares, a model's suggestion with its reason. All in the same form.
 3. **Test.** `test` shows, before anything changes: how many links the entry decides, how many of these were
    undecided, which `link` entries it contradicts, which other rules it disagrees with, what each topic's
-   certain part gains and loses, and 20 of its links drawn at random for a person to look at.
-4. **Decide.** A person accepts it, or it becomes `rejected` with the reason. Nothing is accepted by itself. What
-   the person said of the 20 links is kept as `link` entries, so every review leaves something behind.
+   certain part gains and loses, the change of the metrics with its interval, and 20 of its links drawn at random for a person to look at.
+4. **Decide.** The metrics propose a verdict (see "Measuring and tuning") and a person confirms it; a refused
+   entry becomes `rejected` with its numbers. The 20 links are there for whoever wants to look: what a
+   person says of one is kept as a `link` entry.
 5. **Apply and measure.** The state is written down: links followed, stopped, contested and undecided, and each
    topic's certain and undecided articles. Then again from 1.
 
@@ -353,14 +354,74 @@ brings Jena, the Wikidata Toolkit, cats-effect and fs2.
 read N-Triples, as general RDF frameworks. The rules need only "item, property, item" from lines of
 one fixed form, so a small reader of our own is less to carry than any of them.
 
-## Measuring quality
+## Measuring and tuning
 
-- **Settled:** the share of links that are followed or stopped, and, since most links matter to few readers,
-  the share of the articles reached from a fixed list of topics (the 24 measured here) that are certain.
-- **Right:** a person's sample. 200 links drawn evenly from those followed, stopped and undecided, shown
-  without the answer; scored with an interval. Once for the first rulebook, again when the owner wants.
-- **Nothing lost:** for the general topics, what share of the reference wikis' articles is still reached. A drop
-  is shown in `test`; it is a warning and never a verdict, since those trees are wrong in places.
+The owner asked for metrics to decide by, not opinions (decided). Every entry and every choice of the engine
+is scored the same way, and the score proposes the verdict.
+
+### The metrics
+
+| Metric | What it is | Better |
+|---|---|---|
+| **right** | of the certain articles, the share that belongs | up |
+| **found** | of the articles that belong, the share that is certain | up |
+| **score** | F0.5 of the two: a wrong article costs more than a missing one | up |
+| **settled** | the share of links that are followed or stopped | up |
+| **leaks** | how many of the foreign pairs can still be reached, over undecided links too | down |
+| **error** | of the links a person has judged, the share an entry decides otherwise | down |
+
+`right`, `found` and `score` are means over the 24 topics, given apart for general and Ukrainian ones, with the
+worst topic named.
+
+**Who says what belongs: a vote.** An article counts when at least two of dewiki, ruwiki, plwiki and frwiki have
+it, and belongs when more than half of those put it under the topic, each tree cut by the walk at 0.1. One
+drifted tree is outvoted, which one reference alone could not offer.
+
+### How an entry is judged
+
+`test` scores the rulebook with and without the entry and gives the change with a 90% interval, drawn again and
+again over the topics:
+
+| Result | Verdict proposed |
+|---|---|
+| the interval lies above 0 | accept |
+| it lies below 0 | reject |
+| it holds 0, and `leaks` or `settled` improves with no fall in `right` | accept, marked "no measured gain in lists" |
+| otherwise | leave out: a rule that does nothing is only something to maintain |
+
+- **Halves.** Entries are chosen on one half of the topics and checked on the other. An entry that helps only the
+  half it was chosen on is not accepted.
+- A person confirms the verdicts, all at once if they like, and may overrule any with a reason.
+
+### What it says of the first rules
+
+Score 0.472 with everything on (general 0.648, Ukrainian 0.295). The change when one thing is taken away:
+
+| Taken away | General | Ukrainian | Verdict |
+|---|---|---|---|
+| the parent is a split | -0.100 | -0.068 | keep |
+| the child names the parent's word, inflected | -0.099 | +0.002 | keep |
+| the same contents (P4224) | 0.000 | -0.082 | keep |
+| the name holds the parent's name or head | -0.002 | -0.082 | keep |
+| the main topic is a class or part, one step | -0.019 | -0.017 | keep |
+| the child combines the parent's main topic, or its topics | -0.003, 0.000 | -0.004, -0.001 | not shown to matter |
+| another year or place; the field's occupation | 0.000 | 0.000 | no effect on these topics; the first settles links |
+| any one of the seven kind stops | -0.000 to +0.001 | -0.001 to +0.006 | not shown to matter for certain lists |
+| the five locks | 0.000 | 0.000 | none for certain lists; judged by `leaks` |
+| "stop wins" (follow wins instead) | +0.002 | +0.008 | not shown to matter |
+
+(The interval holds 0 wherever the verdict is not "keep".) So five rules carry the certain lists today.
+Locks and stops work on the undecided part and against leaks of later follow rules. "Stop wins" stays only
+because it is the careful choice; the setting is scored again when there are more rules.
+
+### What the vote cannot judge
+
+**Topics about Ukraine.** Other wikis have few of these articles and file them differently: by the vote 344
+articles belong to the culture of Ukraine, while the list holds 33,347. "Right" of 7% there says more of the vote than
+of the list. For these topics a person's judgement is the only sound measure: **about 100 articles**, drawn from the certain
+part and from the nearest undecided ones of five Ukrainian topics, shown without the tool's answer, "belongs"
+or "does not". Asked once, used for every later test. Until it exists, verdicts rest on the general topics
+and the output says so.
 
 ## Where the code goes
 
@@ -375,10 +436,9 @@ In order, each usable alone: the graph and the facts, with `explain`; the rulebo
 `list`; `leaks`, `gaps` and `test`, the reference wikis among what `test` shows; `--guess` and the models'
 suggestions.
 
-**The first rulebook** holds what was measured here: the nine follow rules, the seven kind rules and the five locks. The
-builder brings each through `test`; the owner looks at its 20 links and accepts or rejects it, some 350 links in
-all, in as many sittings as they like. The work is done when every one of the 21 is accepted or rejected; no
-share of settled links is promised.
+**The first rulebook** holds what the metrics keep of the 21 entries measured here (nine follow rules, seven kind
+rules, five locks). The builder runs each through `test`; the owner confirms the verdicts. The work is done when
+each of the 21 has a verdict with its numbers; no level of the metrics is promised.
 
 ## Later: on the wiki
 
