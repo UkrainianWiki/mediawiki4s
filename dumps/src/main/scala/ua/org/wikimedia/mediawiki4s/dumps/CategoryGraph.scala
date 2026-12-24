@@ -138,26 +138,38 @@ final class CategoryGraph private (
 
 object CategoryGraph:
 
-  /** The tables of a run of today's form: the ones to ask [[DatabaseDumps.latest]] for. */
+  /** The tables of a run of today's form, or of the schema's migration: the ones to ask
+    * [[DatabaseDumps.latest]] for.
+    */
   val Tables: Set[DumpTable] =
     Set(PageTable, CategoryLinksTable, LinkTargetTable, PagePropsTable)
 
   /** The tables an older run has, whose `categorylinks` names a category by its title: what a run
-    * asked for by its date must have.
+    * asked for by its date must have. A run that names a membership's category by a link target's
+    * id needs `linktarget` too, which [[read]] tells as [[DumpError.NoTable]].
     */
   val OlderTables: Set[DumpTable] = Set(PageTable, CategoryLinksTable, PagePropsTable)
 
   /** The graph of `run`, from its `page`, `categorylinks` and `page_props` tables, and from
-    * `linktarget` when `categorylinks` names a category by the id of a link target (today's form;
-    * an older run names it by its title, and is not asked for `linktarget`). Categories are the
-    * pages of the category namespace, articles the pages of the main namespace that are not
-    * redirects; a file's membership is left out. The items and the hidden categories are those of
-    * `page_props`.
+    * `linktarget` where a membership names its category by the id of a link target alone. The
+    * columns that the run's `categorylinks` has, read first from its `CREATE TABLE`, tell its form:
     *
-    * It fails as reading a table does ([[TableReader.foreach]]); a run of today's form without
-    * `linktarget` is [[DumpError.NoTable]]. That table is read while `categorylinks` is still open,
-    * so a run of the site without a [[DumpStore]] holds two connections, one of them idle for as
-    * long; with a store, or from a [[DumpFolder]], nothing waits on the network.
+    *   - today's has `cl_target_id` and no `cl_to`: every membership by the target's id;
+    *   - an older one has `cl_to` and no `cl_target_id`: every membership by the parent's title,
+    *     and `linktarget` is not asked for;
+    *   - one of the schema's migration has both: a membership by its title, and only one whose
+    *     `cl_to` is empty by its `cl_target_id`, `linktarget` being read at the first such. One
+    *     with neither is left out, as one in a category without a page is.
+    *
+    * Categories are the pages of the category namespace, articles the pages of the main namespace
+    * that are not redirects; a file's membership is left out. The items and the hidden categories
+    * are those of `page_props`.
+    *
+    * It fails as reading a table does ([[TableReader.foreach]]); a run that needs `linktarget` and
+    * lacks it is [[DumpError.NoTable]]. That table is read while `categorylinks` is still open, so
+    * a run of the site without a [[DumpStore]] then holds two connections, one of them idle for as
+    * long, and it asks for `categorylinks` twice, the first time for its columns alone; with a
+    * store, or from a [[DumpFolder]], no connection is held idle.
     */
   def read(run: DumpRun): CategoryGraph = CategoryGraphRun(run)
 

@@ -268,6 +268,21 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
       |  PRIMARY KEY (`cl_from`,`cl_to`)
       |) ENGINE=InnoDB DEFAULT CHARSET=binary;""".stripMargin
 
+  private val BothCreate = OlderCreate.replace(
+    "  PRIMARY KEY",
+    "  `cl_target_id` bigint(20) unsigned DEFAULT NULL,\n  PRIMARY KEY"
+  )
+
+  /** A run of the schema's migration: the title and the target's id of each membership, as
+    * `columns` gives them.
+    */
+  private def both(columns: (String, Int) => (String, String)): DumpSite.Job =
+    val rows = Memberships.map { (from, target, to, kind) =>
+      val (title, id) = columns(to, target)
+      s"($from,'$title','K','2026-01-01 00:00:00','','uca','$kind',$id)"
+    }
+    DumpSite.written("categorylinks", BothCreate, rows.mkString(","))
+
   private val Properties = "(10,'wikibase_item','Q101',NULL),(101,'wikibase_item','Q103',NULL)," +
     "(102,'wikibase_item','not an item',NULL),(104,'displaytitle','Q5',NULL)," +
     "(30,'hiddencat','',NULL)"
@@ -305,6 +320,48 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
     contents(read(site)) shouldBe contents(todays)
     site.requests.filter(_.contains("linktarget")) shouldBe empty
     contents(read(siteOf(PageJob, OlderJob, PropertiesJob))) shouldBe contents(todays)
+  }
+
+  it should "read a run with both columns whose ids are not filled in, by title" in {
+    val site =
+      siteOf(PageJob, both((title, _) => title -> "NULL"), PropertiesJob, TargetsJob)
+    contents(read(site)) shouldBe contents(todays)
+    site.requests.filter(_.contains("linktarget")) shouldBe empty
+  }
+
+  it should "read a run with both columns filled by title, without linktarget" in {
+    val site =
+      siteOf(PageJob, both((title, id) => title -> id.toString), PropertiesJob, TargetsJob)
+    contents(read(site)) shouldBe contents(todays)
+    site.requests.filter(_.contains("linktarget")) shouldBe empty
+  }
+
+  it should "read a membership with an empty title by its target's id" in {
+    val job = both((_, id) => "" -> id.toString)
+    contents(read(siteOf(PageJob, job, PropertiesJob, TargetsJob))) shouldBe contents(todays)
+    the[DumpError.NoTable] thrownBy read(siteOf(PageJob, job, PropertiesJob)) shouldBe
+      DumpError.NoTable("linktarget", s"xxwiki $Stamp")
+  }
+
+  it should "drop a membership with an empty title and no target's id" in {
+    val site = siteOf(PageJob, both((_, _) => "" -> "NULL"), PropertiesJob, TargetsJob)
+    val graph = read(site)
+    graph.links shouldBe 0
+    graph.allCategories.flatMap(articlesOf(graph, _)).toVector shouldBe empty
+    site.requests.filter(_.contains("linktarget")) shouldBe empty
+  }
+
+  it should "read an empty categorylinks of each form" in {
+    Vector(
+      DumpSite.done("categorylinks", ""),
+      DumpSite.written("categorylinks", OlderCreate, ""),
+      DumpSite.written("categorylinks", BothCreate, "")
+    ).foreach { job =>
+      val site = siteOf(PageJob, job, PropertiesJob, TargetsJob)
+      val graph = read(site)
+      (graph.categories, graph.links) shouldBe ((3, 0))
+      site.requests.filter(_.contains("linktarget")) shouldBe empty
+    }
   }
 
   it should "tell an older row without a page id as damaged" in {

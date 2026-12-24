@@ -18,12 +18,13 @@ private[dumps] object CategoryGraphRun:
   private val ItemProperty = "wikibase_item"
   private val HiddenProperty = "hiddencat"
 
-  /** The column by which today's `categorylinks` names a category. A run that lacks it is older,
-    * and names the category by its title.
+  /** The columns of `categorylinks` read by name: `cl_to`, the parent's title, is in the older form
+    * and in the schema's migration, `cl_target_id`, its link target's id, in the migration and in
+    * today's form.
     */
+  private val TitleColumn = "cl_to"
   private val TargetColumn = "cl_target_id"
   private val FromColumn = "cl_from"
-  private val TitleColumn = "cl_to"
   private val TypeColumn = "cl_type"
 
   def apply(run: DumpRun): CategoryGraph =
@@ -51,10 +52,8 @@ private[dumps] object CategoryGraphRun:
     }: Unit
 
   private def memberships(run: DumpRun, builder: CategoryGraph.Builder): Unit =
-    val withoutTargets = DumpError.NoColumn(CategoryLinksTable.tableName, TargetColumn)
-    // The column is missed before the first row, so nothing was told to the builder yet.
-    try byTargetId(run, builder)
-    catch case missing: DumpError.NoColumn if missing == withoutTargets => byTitle(run, builder)
+    if run.columns(CategoryLinksTable.tableName).contains(TitleColumn) then byTitle(run, builder)
+    else byTargetId(run, builder)
 
   private def byTargetId(run: DumpRun, builder: CategoryGraph.Builder): Unit =
     import CategoryLinksTable.*
@@ -74,16 +73,29 @@ private[dumps] object CategoryGraphRun:
     }: Unit
     titles
 
+  /** By the parent's title, and by its target's id where the title is empty. */
   private def byTitle(run: DumpRun, builder: CategoryGraph.Builder): Unit =
+    // Read at the first membership without a title: a run whose titles are all there needs none.
+    lazy val categories = categoryTargets(run)
     run.raw(CategoryLinksTable.tableName) { row =>
       val kind = CategoryLinksTable.Type.of(required(row, TypeColumn))
       if kind != CategoryLinksTable.Type.File then
-        val from = required(row, FromColumn).toLongOption.getOrElse(unreadable(FromColumn))
-        builder.member(PageId(from), required(row, TitleColumn))
+        val from = PageId(whole(required(row, FromColumn), FromColumn))
+        val title = required(row, TitleColumn)
+        if title.nonEmpty then builder.member(from, title)
+        else targetOf(row).flatMap(categories.get).foreach(builder.member(from, _))
     }: Unit
+
+  /** The link target of a membership, when the table has the column and the row a value in it. */
+  private def targetOf(row: RawRow): Option[Long] =
+    if row.columns.contains(TargetColumn) then row.text(TargetColumn).map(whole(_, TargetColumn))
+    else None
 
   private def required(row: RawRow, column: String): String =
     row.text(column).getOrElse(unreadable(column))
+
+  private def whole(value: String, column: String): Long =
+    value.toLongOption.getOrElse(unreadable(column))
 
   private def unreadable(column: String): Nothing =
     throw DumpError.Damaged(

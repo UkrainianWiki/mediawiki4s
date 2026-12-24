@@ -30,6 +30,11 @@ trait TableReader:
   /** How a [[DumpError.Damaged]] names the SQL of `table`. */
   private[dumps] def source(table: String): String
 
+  /** The names of `table`'s columns, from its `CREATE TABLE`; the source is closed right after it.
+    */
+  private[dumps] final def columns(table: String): Vector[String] =
+    open(table)(in => SqlScanner(in, table, source(table)).columns)
+
   /** Gives `use` every row of `table`, whether or not the library knows the table, in the order of
     * the dump, and gives their count once the whole table was read. The row is one object used
     * again for each: what is kept of it must be taken out during `use`.
