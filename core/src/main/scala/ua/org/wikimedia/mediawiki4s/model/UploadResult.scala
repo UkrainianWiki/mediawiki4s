@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.model
 
-import ua.org.wikimedia.mediawiki4s.title.FileName
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.title.FileName
 
 /** One warning of `action=upload`: a reason the wiki did not publish the file without being told to
   * ignore warnings.

@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.model
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** One restriction `action=protect` applied: the action (`edit`, `move`, `upload`, `create`), the
   * level a user needs for it (`sysop`, `autoconfirmed`), `None` when the action is now unrestricted

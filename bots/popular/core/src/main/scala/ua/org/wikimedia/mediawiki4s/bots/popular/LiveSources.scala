@@ -11,8 +11,8 @@ import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, ReadingSite, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, Http}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.*
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.session.Credentials
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki}
 
 /** A run's data from the network: the dumps, the REST API and the wikis on `backend`, asked with

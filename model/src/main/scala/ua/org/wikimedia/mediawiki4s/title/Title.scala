@@ -24,7 +24,7 @@ final case class Title(
     * title of another wiki. Without the fragment.
     */
   def talk: Option[Title] =
-    Option.when(interwiki.isEmpty && ns.value >= 0 && ns.value % 2 == 0)(
+    Option.when(interwiki.isEmpty && ns.value >= 0 && !Title.isTalk(ns))(
       Title(Namespace(ns.value + 1), text)
     )
 
@@ -32,10 +32,15 @@ final case class Title(
     * `NamespaceInfo::getSubject`); a subject page itself otherwise. Without the fragment.
     */
   def subject: Title =
-    val number = if ns.value > 0 && ns.value % 2 == 1 then ns.value - 1 else ns.value
+    val number = if ns.value > 0 && Title.isTalk(ns) then ns.value - 1 else ns.value
     Title(Namespace(number), text, None, interwiki)
 
 object Title:
+
+  /** Whether `ns` is a talk namespace: MediaWiki numbers a subject namespace even and its talk
+    * namespace the odd number after it.
+    */
+  private def isTalk(ns: Namespace): Boolean = (ns.value & 1) == 1
 
   /** For an API or XML title: when `ns` is not the main namespace the text after the first ':';
     * underscores become spaces. A title of the main namespace is kept whole, colons included, and

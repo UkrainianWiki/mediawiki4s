@@ -1,15 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.query
 
 import ua.org.wikimedia.mediawiki4s.id.*
-import ua.org.wikimedia.mediawiki4s.title.{
-  CategoryName,
-  CategoryTitle,
-  FileName,
-  FileTitle,
-  Namespace,
-  PageTitle,
-  TitleText
-}
+import ua.org.wikimedia.mediawiki4s.title.*
 
 /** What a field's value is, when it names a thing of the shared model: the name of an id type
   * (`PageId`, `RevisionId`, `UserId`, `GlobalUserId`, `LogId`, `RecentChangeId`, `BlockId`,

@@ -1,10 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Flag
 import ua.org.wikimedia.mediawiki4s.model.{Backlink, BacklinkWithVia}
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import upickle.default.Reader
 
 import BindingSupport.{readObject, sized, wireName}

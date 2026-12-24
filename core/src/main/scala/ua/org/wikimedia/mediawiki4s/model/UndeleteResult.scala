@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.model
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** What `action=undelete` answered. */
 enum UndeleteResult:

@@ -1,9 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PropModule}
 import ua.org.wikimedia.mediawiki4s.title.FileTitle
 import upickle.default.{Reader, reader}
-import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PropModule}
 
 import BindingSupport.{FixedRows, propGenerator, sized}
 

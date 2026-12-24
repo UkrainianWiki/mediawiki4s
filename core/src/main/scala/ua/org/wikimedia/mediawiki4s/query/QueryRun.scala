@@ -1,12 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.query
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import scala.util.control.NonFatal
 
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.{ApiError, ApiMessage, DecodeError, Wiki, WikiError}
 
 /** The requests of one query, as [[QueryBuilder.plan]] gives them for one limit. */
