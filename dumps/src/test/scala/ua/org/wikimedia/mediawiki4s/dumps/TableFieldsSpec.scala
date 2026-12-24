@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.ByteArrayInputStream
-import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.charset.StandardCharsets.{US_ASCII, UTF_8}
 import java.time.Instant
 
 import scala.compiletime.testing.typeCheckErrors
@@ -195,6 +195,34 @@ class TableFieldsSpec extends AnyFlatSpec with Matchers:
     cell(user, "0") shouldBe None
     cell(user, "10") shouldBe Some(UserId(10))
   }
+
+  it should "compare the value that means none as bytes, which it does not decode" in {
+    // The byte that is no UTF-8 reads as text like the value that means none, but is another.
+    val text = ascii("CREATE TABLE `values` (`v_cell` blob);INSERT INTO `values` VALUES ('") ++
+      Array(NotUtf8) ++ ascii("'),(''),('\\0\\'a'),(NULL);")
+    val scanner = SqlScanner(ByteArrayInputStream(text), "values", SqlScanner.BufferSize)
+    val undecoded = new RowView:
+      export scanner.{text as _, *}
+      def text(index: Int): String = fail("the value was read as text")
+    def values(none: String) =
+      scanner.next() shouldBe true
+      ColumnType.noneWhen(none, ColumnType.bytes).read(undecoded, 0).map(_.toVector)
+    values(String(Array(NotUtf8), UTF_8)) shouldBe Some(Vector(NotUtf8))
+    values("") shouldBe None
+    values("\u0000'") shouldBe Some(Vector[Byte](0, '\'', 'a'))
+    values("") shouldBe None
+  }
+
+  it should "find the value that means none also when it is written with escapes" in {
+    cell(ColumnType.noneWhen("a'b", ColumnType.text), "'a\\'b'") shouldBe None
+    cell(ColumnType.noneWhen("a'b", ColumnType.text), "'a\\'c'") shouldBe Some("a'c")
+    cell(ColumnType.noneWhen("a'b", ColumnType.text), "'a\\''") shouldBe Some("a'")
+    cell(ColumnType.noneWhen("a'b", ColumnType.text), "'a\\'bc'") shouldBe Some("a'bc")
+  }
+
+  private val NotUtf8: Byte = -1
+
+  private def ascii(text: String): Array[Byte] = text.getBytes(US_ASCII)
 
   private val Unread = "damaged dump: values table: a value of the column v_cell does not read"
 

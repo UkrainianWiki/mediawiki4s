@@ -31,6 +31,11 @@ private[mediawiki4s] trait RowView:
     */
   def bytes(index: Int): Array[Byte]
 
+  /** Whether the value's bytes, its escapes read, are those of `value`; the row's are not copied. A
+    * `NULL` has none: a `NoSuchElementException`.
+    */
+  def holds(index: Int, value: Array[Byte]): Boolean
+
 /** Reads the rows of one table from a MySQL or MariaDB dump (`mysqldump`) as bytes. It is itself
   * the view of its current row: it finds where each value starts and ends, and decodes a value only
   * when it is asked for, so a row makes no objects.
@@ -173,6 +178,21 @@ private[dumps] final class SqlScanner private (
     val until = row + ends(index)
     if forms(index) == Escaped then unescaped(from, until)
     else Arrays.copyOfRange(buffer, from, until)
+
+  def holds(index: Int, value: Array[Byte]): Boolean =
+    val from = present(index)
+    val until = row + ends(index)
+    if forms(index) == Escaped then holdsEscaped(from, until, value)
+    else Arrays.equals(buffer, from, until, value, 0, value.length)
+
+  private def holdsEscaped(from: Int, until: Int, value: Array[Byte]): Boolean =
+    @tailrec
+    def loop(at: Int, length: Int): Boolean =
+      if at == until || length == value.length then at == until && length == value.length
+      else if buffer(at) == '\\' then
+        escapeOf(buffer(at + 1)) == value(length) && loop(at + EscapeLength, length + 1)
+      else buffer(at) == value(length) && loop(at + 1, length + 1)
+    loop(from, 0)
 
   /** Where a value that is not `NULL` starts in the buffer. */
   private def present(index: Int): Int =
