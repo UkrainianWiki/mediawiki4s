@@ -1,0 +1,636 @@
+# Topic lists from a rulebook (design, 24 December 2026)
+
+**Status:** approved on 2026-12-24. The second of four steps towards reports on articles by topic; the first,
+[typed dump tables](2026-12-23-typed-dump-tables-design.md), has landed. Background:
+[the investigation of the dumps' schema](../../research/2026-12-23-dumps-schema-and-relations.md).
+
+In this document **decided** marks what the owner chose; everything else is the author's proposal,
+open to correction at review.
+
+## Intent
+
+A topic list is the set of a wiki's articles that belong to a topic, subcategories included. The
+report (step 3) will ask of it which articles are popular but short, unillustrated or unsourced, and
+how a topic compares between wikis.
+
+Taking every subcategory does not work: from "Фізика" (physics) 395,567 of ukwiki's 433,082
+categories can be reached. The way to military ranks, for example, is physical quantities, geometric
+measurement, dimension, time, future, planning, strategy, military strategy, defence, armed forces.
+
+The owner's direction (decided): **no guess per topic, no oracle, no single attempt, but a systematic
+process**. Rules say what is surely inside and surely outside; rules that work are kept and rules that
+do harm are named so that nobody tries them again; they are applied again and again, and the
+undecided territory shrinks. Extremely vague categories are locked. Established rules may later be
+enforced on the wiki.
+
+Cutting trees by hand, topic by topic, has been tried for decades and tires a person out in a day or
+two (decided: not the method). A rule or a lock is made once and serves every topic.
+
+## Goals
+
+- **One rulebook per wiki**, in text files a person can read, for all topics at once.
+- Every link of the category tree is **followed, stopped or undecided**, and the rule that decided it
+  can be shown.
+- A cycle that finds the worst leak and the largest gap, tries an entry on it, measures it and records the
+  outcome.
+- A topic's list with the reason for every article, and the undecided part counted apart.
+- Progress in two numbers a wiki: how many articles are reached from the root for certain, and how much subjects
+  overlap that should not (decided).
+- Any dump run, also an old one in a folder with no network (decided).
+
+## Non-goals
+
+- The report (step 3). Writing to a wiki: nothing here does. Enforcement and the proposal to the
+  community (step 4) get their own design; see "Later: on the wiki".
+- Judging single articles by a model.
+- A finished rulebook for ukwiki: this delivers the tool and a first rulebook that shows it working.
+
+## Anti-goals
+
+- A decision that no written rule or mark explains. A model never decides.
+- A rule accepted because it sounds right, or a question put to a person that the data can answer.
+- A result that depends on the order of the rules.
+- A silent change: another dump, a rule that stopped fitting, a missing table is told.
+
+## What was measured
+
+On ukwiki's run of 1 December 2026, over 12 general topics and 12 about Ukraine, with throwaway code
+kept outside the repository. "Found" is the share of dewiki's articles on the topic (its own tree cut by
+a walk) that the descent still reaches; F joins it with the share of reached articles that belong.
+
+### Two turns of the cycle, by hand
+
+ukwiki has 1,060,463 links between categories that are not hidden. Rules of the kind described below were
+tried, then more were read off a random sample of what was left undecided. "Certain" is what a topic
+holds over followed links only.
+
+| | Links settled | General topics: right, found, F | About Ukraine: right, found, F |
+|---|---|---|---|
+| stop rules only (the kinds below) | 7.9% | nothing is certain | nothing is certain |
+| **turn 1:** five follow rules | 51.4% | 82%, 22%, 0.28 | 52%, 13%, 0.13 |
+| **turn 2:** four more rules, five locks | 71.0% | 80%, 47%, 0.55 | 51%, 28%, 0.29 |
+
+| Follow rule | Links it decides |
+|---|---|
+| the parent is a split ("Скульптури за роком") | 28.2% |
+| the child's name holds the parent's whole name or its head ("Поети", "Поети США") | 27.2% |
+| both contain the same things (P4224: people, films) | 15.4% |
+| the same words with another year, country or place ("1979 в Африці", "1979 в Уганді") | 10.7% |
+| the child combines all topics of the parent (P971) | 6.0% |
+| the child combines the parent's main topic | 5.1% |
+| the child names the parent's word, inflected | 2.8% |
+| the main topic is a class or a part of the parent's, one step | 1.6% |
+| the child is the occupation of the parent's field (P425) | 0.1% |
+
+Astronomy went from 2% to 64% found with 97% right, music from 13% to 77% with 94%, physics from 2% to
+28% with 75%. What was undecided after turn 2 shows the next rules plainly: "Роки в Малайзії > 2019 у
+Малайзії", "Водойми Непалу > Озера Непалу", "Села воєводства > Села повіту".
+
+The limits: the rules were written while looking at this wiki and scored against dewiki's tree, which is
+wrong in places; no rule's links have been checked by a person yet; the certain part of topics about
+Ukraine looks half wrong, and it is not known how much of that is the key's fault.
+
+### A few places leak the most
+
+For 11 topics, the shortest ways to 16 plainly foreign categories (sedans, football, villages, fashion)
+were followed, with the kind rules on. **One link, "Абстрактні поняття > Структура", lies on 28 of the 45
+ways.** Cutting the ten links on most ways takes medicine from 336,169 reached categories to 71,779, biology
+from 347,221 to 83,106 and physics from 336,753 to 186,000.
+
+The machine's choice is a suggestion only. After the five vague categories it picked
+"Електротехніка", a sound category that leaks: locking it takes physics from 86,658 to 5,664, and would be
+wrong. It also picked "Поети" and the link "Література за країною > Письменники за країною".
+
+### Locks and kind rules on all 24 topics
+
+Five vague categories locked: Абстрактні поняття, Час, Антропогеографія, Класифікація, Процеси. A kind
+rule does not enter a category whose main topic is a person, place, organisation, time, event, work or
+taxon, unless the topic is of that kind.
+
+| Mean of 12 general topics | Categories reached | Found | F |
+|---|---|---|---|
+| no rule | 179,145 | 90% | 0.43 |
+| five locks | 110,865 | 89% | 0.43 |
+| kind rules | 147,909 | 87% | 0.47 |
+| both | 54,224 | 85% | 0.49 |
+| both, and a category of people leads only to people (and so on for each kind) | 49,812 | 83% | 0.50 |
+
+- The topics about Ukraine are not in the big tangle: the locks change nothing there, the kind rules
+  raise F from 0.28 to 0.36 and the inheritance rule to 0.39 (architecture 0.23 to 0.55).
+- **The kind rules can do harm**: the Cossacks fall from 81% found to 44%, since events and organisations are
+  what that topic is about. A general rule needs exceptions, and the measuring shows where.
+- With the five locks and the kind rules physics still reaches 86,658 categories, all but a few undecided.
+
+### Fixed rules over Wikidata
+
+Topics by statements alone (occupation, sport, field, class): football F 0.99, chess 0.97, sport in Ukraine
+0.87, but physics 0.57 and literature 0.35. Relations differ: "sport", "occupation" and "topics a category
+combines" (P971, set for 239,493 ukwiki categories) are exact; "studied by" (P2579) leads from physics to
+4.2 million concepts.
+
+### Models
+
+- They can **suggest**. [SenseNova-Decision-4B](https://huggingface.co/sensenova/SenseNova-Decision-4B), run
+  locally, agreed with a larger judge on 92% of 1,496 categories of physics from a chance of 0.9, a
+  cut-off chosen after seeing the results; always answering yes gives 59%. It gives a number and no reason.
+- A chat model (Qwen4-35B-A3B, local) judged 18 links with reasons, mostly soundly, and turned its
+  reasons into eight rules. Some are usable ("the child only adds a country or a language: follow"),
+  others contradict its own answers. **A reason a model gives need not be why it answered so**, so
+  its rule is a hypothesis like any other.
+
+## Approaches
+
+| | What it is | Trade-off |
+|---|---|---|
+| A. Marks by hand, per topic | a person cuts each tree | exact where done; never finished |
+| B. By example | what other wikis put under the topic | good for general topics; their trees drift too (dewiki's philosophy holds galaxies) |
+| C. A model judges each category for each topic | the previous version of this design | quick to a first list; every topic starts anew, and no answer teaches anything about the next |
+| **D. A rulebook over links (picked)** | rules, locks and marks shared by all topics, found and measured in a cycle | slower to the first good list of a tangled topic; each step stays and helps every topic; can be enforced on the wiki |
+
+The owner chose D (decided). B and C stay as suggestions and checks inside it.
+
+## The rulebook
+
+### What is decided
+
+The unit is a **link**: a category and one of its subcategories. Followed means that what belongs to
+the parent's subject includes the child's content. Stopped means the two are only associated. A link
+that nothing decides is undecided.
+
+### Kinds of entries
+
+| Entry | Says | Example |
+|---|---|---|
+| **rule** | every link with these facts is followed, or stopped | the parent is a split: follow |
+| **lock** | nothing below this category is followed, from any topic; the category itself, with its own articles, may still be reached | Абстрактні поняття |
+| **link** | this one link is followed or stopped, as a person judged it | Час > Майбутнє: stop |
+| **except** | a named rule or lock does not hold for this topic | the Cossacks: not the rule on events |
+| **inside** | an article with this statement belongs to this topic | chess: sport (P641) is chess |
+| **outside** | an article with this statement does not, whatever the links say | physics: a taxon |
+| **share**, **nested** | two subjects may hold the same articles, up to a ceiling; one lies inside the other | physics and chemistry, 15% |
+| **avoid** | a relation no rule may use, with the reason | "shares a border with" (P47) |
+
+- `except`, `inside` and `outside` speak of a topic and stand in its file; the others in the wiki's rulebook.
+- **A lock is for a vague category, one whose members have nothing in common.** A sound category that
+  leaks is not locked: the links below it are looked at, which `leaks` shows one step further on request.
+- `except` only takes an entry away; the next one that fits decides, or the link is undecided. To
+  follow, the topic's file has a rule or link of its own.
+- `inside` and `outside` take the statement's own value; `with subclasses` widens it, which is where
+  such rules begin to drift, so `test` shows how many classes it takes in.
+- `avoid` refuses every rule that uses the relation. An entry that was only refused stands in the log, and on another
+  dump it may be tried once more, with the old numbers shown.
+
+### Rules are SPARQL patterns
+
+A rule is written in the query language of the Wikidata query service (the owner's idea). It selects links: a
+`?child`, its `?parent` and, only where a rule depends on it, the `?topic`.
+
+```sparql
+# follow
+# reason: a split "X за Y" holds only parts of X
+?child mediawiki:isInCategory ?parent .
+?parent rdfs:label ?name .
+FILTER(CONTAINS(?name, " за "))
+```
+
+```sparql
+# stop
+# reason: a place has everything in it
+?child mediawiki:isInCategory ?parent .
+?child schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213 .
+FILTER NOT EXISTS { ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213 }
+```
+
+- **The words are Wikimedia's own.** The [weekly dumps of the category graph](https://dumps.wikimedia.org/other/categoriesrdf/)
+  use `mediawiki:isInCategory`, `rdfs:label`, `mediawiki:pages` and `mediawiki:subcategories`; `schema:about` leads to the
+  item and `wdt:` to its statements, as in Wikidata. Parts of a rule can be tried in a browser. The tool still builds its
+  graph from the wiki's SQL dumps, which have the runs of a period.
+- **A closed part of SPARQL 1.1**: triple patterns; paths with `/`, `|` and `*` or `+` on one property; `FILTER` with
+  comparisons, `&&`, `||`, `!`, `+`, `-`, `CONTAINS`, `STRSTARTS`, `STRENDS`, `REGEX`, `LCASE`, `SUBSTR`, `STRLEN`,
+  `REPLACE`, `STRBEFORE`, `CONCAT`; `FILTER EXISTS` and `NOT EXISTS`. Anything else (`OPTIONAL`, `UNION`, sub-queries, `SERVICE`, aggregates) is refused with its line. A second rule
+  is written instead of a union.
+- A property on the `avoid` list is refused in any rule. A rule without a direction or a reason is refused.
+- A rule sees one link, not the way that led to it. The measured rule "below a category of people only people" needs the way,
+  and gains little; its one-link form is a candidate like any other.
+
+### Who wins
+
+`link` wins over `lock`, `lock` over `rule`. Of two rules that disagree, one that has all the other's
+conditions and more wins; otherwise **stop wins**, the careful choice, and the link is reported as
+contested. The metrics show no difference to "follow wins" today. In the two turns about 1.6% of the links were. The order
+of lines never matters.
+
+An article that is both `inside` and `outside` is reported and counted as undecided.
+
+### The files
+
+In the repository beside the tool, so that every change has an author, a date and a reviewer:
+
+```
+bots/topics/rules/uk.wikipedia/
+  rules/split-follow.rq     one file per rule, named as `except` and the log name it
+  rules/place-stop.rq
+  marks.tsv                 locks, links, shares, nested, avoid: plain facts, one a line
+  topics/kozatstvo.tsv      what holds for one topic only
+  log.tsv                   written by the tool alone
+```
+
+`marks.tsv`, tab-separated, the last field always the reason:
+
+```
+lock	Категорія:Абстрактні поняття	holds structures of anything
+link	stop	Категорія:Час	Категорія:Майбутнє	planning and strategy hang under it
+avoid	P47	neighbouring countries share all their articles
+```
+
+A topic's file, here that of the Cossacks:
+
+```
+topic	Категорія:Козацтво
+except	event-stop	uprisings and wars are the topic itself
+except	organisation-stop	so are hosts and regiments
+```
+
+**The log** has a line for every entry accepted or rejected: the date, the dump, the entry with its text's SHA-256, the
+verdict, and the metrics before and after. The rulebook stays short and the evidence is not lost. A rejected rule is only
+in the log, which `test` looks into before it tries one again.
+
+## The cycle
+
+1. **Find.** Three lists, each ranked by what an answer would settle:
+   - `leaks`: undecided places on the ways from the topics to categories foreign to them; what to **stop**.
+     The foreign pairs are a list in the repository, which grows whenever a person sees something foreign.
+   - `gaps`: undecided links that would bring the most articles into the topics' certain part, grouped by what they
+     have in common (the words of the names, the facts); what to **follow**.
+   - `overlaps`: pairs of subjects above their ceiling, with the links that bring the shared articles; what to stop
+     or to **declare**.
+2. **Propose.** A person writes an entry, or the tool offers some: a lock for a category on many ways, a
+   rule from facts that a group shares, a model's suggestion with its reason. All in the same form.
+3. **Test.** `test` shows, before anything changes: how many links the entry decides, how many of these were
+   undecided, which `link` entries it contradicts, which other rules it disagrees with, what each topic's
+   certain part gains and loses, the change of the metrics with its interval, and 20 of its links drawn at random for a person to look at.
+4. **Decide.** The metrics propose a verdict (see "Measuring and tuning") and a person confirms it; every verdict
+   goes to the log with its numbers. The 20 links are there for whoever wants to look: what a
+   person says of one is kept as a `link` entry.
+5. **Apply and measure.** The state is written down: links followed, stopped, contested and undecided, and each
+   topic's certain and undecided articles. Then again from 1.
+
+**The judged links hold the ground gained.** A rule's error is the share of `link` entries it would decide
+otherwise. `test` and `status` show it for every rule, with the number it rests on.
+
+**A new dump tests everything again.** An entry that names a category that is gone, or a rule whose error or
+reach has changed much, is reported and stays as it is until a person changes it.
+
+## A topic's list
+
+A topic is a category and, optionally, a file with entries that hold only for it (`except`, `link`,
+`inside`, `outside`). Its articles come in two parts, never mixed:
+
+- **certain**: an article of the topic's own category or of one reached over followed links only, or one that is
+  `inside`; never one that is `outside`;
+- **undecided**: reached, but only with an undecided link on every way; given with the links that would settle
+  the most articles.
+
+A topic's first link matters most: while "Фізика > Розділи фізики" is undecided, nothing below it is
+certain. `gaps` for one topic shows such links first. Each row has the page id,
+the title, the Wikidata item and the shortest way that brought it, with the entry behind each link. A
+file beside it names the dump, the rulebook's version and the counts. `explain` prints all ways from a
+topic to one article.
+
+For a usable list before the rulebook is far enough, `--guess` adds a column to the undecided part: the
+share of random climbs from the category that reach the topic (measured: mean F 0.72 general, 0.50
+Ukrainian), other wikis' view and, when its service runs, the model's chance. The part stays named undecided.
+
+## What a person does
+
+```
+$ topics leaks --wiki uk.wikipedia
+ ways  undecided place                      e.g.
+   28  Абстрактні поняття                   Математика > … > Структура > Ієрархія > Владні посади
+    5  Час                                  Фізика > … > Розмірність > Час > Майбутнє > Планування
+
+$ topics test --wiki uk.wikipedia split-follow.rq
+decides 299,504 links, 134,016 of them undecided; contradicts no judged link; contested 4,587
+```
+
+(The numbers are the measured ones, with the other rules above in place.) An evening of ten entries helps every
+topic; stopping after it loses nothing.
+
+## Which engine runs the rules
+
+**What Wikimedia found.** It has just replaced the query service's engine, in public:
+
+- [The first survey](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/WDQS_backend_update/WDQS_backend_alternatives) (2022 to 2025),
+  [the benchmark report](https://upload.wikimedia.org/wikipedia/commons/4/47/WDQS_Triple_Store_Evaluation_-_Benchmark_Results_Report.pdf)
+  (January 2026) and [the decision](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/WDQS_backend_update/Backend_Replacement):
+  Blazegraph gives way to **QLever**. It loaded about 20 billion facts in 6 hours (Virtuoso 20, Blazegraph failed), and had no errors
+  or timeouts in either suite. Apache Jena and Oxigraph were left out because they could not load Wikidata.
+- [The new service](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/WDQS_backend_update) opened on 23 November 2026; the old one
+  begins to slow in February 2027. The pages read do not say what becomes of the old service's category graph, so nothing here depends on it.
+- [Another benchmark](https://ad-publications.informatik.uni-freiburg.de/ISWC_sparqloscope_BKTU_2025.pdf) by QLever's own
+  authors, so not independent, on 8 billion facts: 2% of queries failed on QLever, 14.7% on Virtuoso, and Jena
+  did not finish loading in a week.
+
+**Their question is not ours.** They serve the world from 20 billion facts. Here 8 million facts are read by one program on one
+computer, which would rather not start a server. So eight of our rules were run on ukwiki's 1,060,463 links, on a 6-core desktop, each
+twice, at most 12 s; the second time is given:
+
+| Rule | Jena 6.4 | RDF4J 5.3 | QLever 0.7 | Oxigraph 0.5 | Prototype of our own |
+|---|---|---|---|---|---|
+| the parent is a split | 9.2 s | 1.3 s | 1.3 s | over 12 s | 0.06 s |
+| the same contents | 7.7 s | over 12 s | 0.7 s | over 12 s | 0.06 s |
+| the parent's main topic combined | 3.0 s | 0.6 s | 0.3 s | over 12 s | 0.06 s |
+| all the parent's topics combined | 4.6 s | 1.4 s | **wrong count** | over 12 s | 0.12 s |
+| a class or part, one step | 1.3 s | 0.3 s | 0.1 s | not run | 0.08 s |
+| a place | over 12 s | 2.3 s | 0.2 s | not run | 0.16 s |
+| the field's occupation | 1.7 s | 0.1 s | 0.05 s | not run | 0.10 s |
+| the name holds the name | 10.2 s | 2.2 s | 0.4 s | not run | 1.1 s |
+| **loading, memory** | 24 s, 2.4 GB | 30 s, 3.5 GB | 17 s, 1.1 GB | 15 s, 0.4 GB | 10 s, 1.5 GB |
+| **runs inside the program** | yes | yes (6.x needs Java 25, this project has 21) | no, a server | no, a server | yes |
+
+- Wherever an engine finished, its count was the same as the others', with one exception: a `NOT EXISTS` inside a `NOT EXISTS`, where
+  QLever gave 658,829 links and the other three 63,565. Written with `MINUS` it agreed.
+- Two queries timed out because of the order the engine chose; written another way they ran (RDF4J 2.1 s, Jena 2.4 s). A person
+  who writes a rule should not have to know that.
+- Jena and RDF4J ran at the same time, so their times are somewhat too high. The prototype had the rules written in code, not
+  read from text, so a real one will be slower.
+
+**Decision (proposed): the rules are read by Jena's parser and run by a small engine of our own.** `test` scores an entry against 24
+topics and must answer in seconds, and only this one does. It is small because the language is closed: each rule is
+checked link by link, class trees are closed once, and the order is always the same. Being SPARQL, the rules stay
+usable in any other engine:
+
+- the specs run every rule of the rulebook and a set of made-up ones on small graphs in our engine and in Jena's, and the
+  answers must be equal;
+- if ours turns out to need more than the closed part, QLever is the engine to turn to.
+
+`jena-arq` is a dependency of the unpublished bot only.
+
+## Dumps
+
+- The main wiki's run is the newest by default, or one named by date. One asked for that is missing
+  or broken stops the command, naming the newest complete run before it and after it. The command
+  never goes on with another one by itself.
+- **A reference uses the same date when it can, else its nearest complete run**, and the output names
+  it, with a warning over 45 days apart. An old period can so still use today's references: their
+  part is to suggest and contradict, not to be counted. A reference with no run at all is left out,
+  and the output says so.
+- **`--folder` needs no network at all**, for the main wiki and the references alike.
+- A folder holds the files of any number of wikis and runs, named as the site names them
+  (`{db}-{date}-{table}.sql.gz`) or as `DumpStore` does (with the SHA-1 in the name), and each run's
+  status as `{db}-{date}-dumpstatus.json`. A table is checked against its status; without a status it
+  is read, and the output says it was not checked. `DumpStore` starts to keep the status, so that
+  every run it has downloaded can be opened later without the site.
+- There is no limit on a run's age.
+- **Older runs name a category link's parent by title**, in `categorylinks.cl_to`, and have no
+  `cl_target_id`. The graph is read from whichever of the two the run's own `CREATE TABLE` has: the
+  typed table for today's form, the raw reader of `dumps` for the older one, which needs no
+  `linktarget`. A spec reads the same small graph in both forms.
+- A table whose format changed in another way fails as `DumpError` already does, before any list is written.
+
+## Wikidata's statements
+
+The wikis' SQL dumps hold no statements, but Wikidata publishes
+[dumps of its entities](https://www.wikidata.org/wiki/Wikidata:Database_download). On 24 December
+2026 [the site](https://dumps.wikimedia.org/wikidatawiki/entities/) had:
+
+| File | Size, bzip2 | Holds |
+|---|---|---|
+| **truthy, N-Triples** | 43.9 GB | the direct value of every best statement, one a line |
+| all, JSON | 104.6 GB | everything, one entity a line |
+| all, Turtle | 127.2 GB | everything |
+
+The truthy file is enough for the rules. Three samples of 40 MB, from different places of one file:
+
+- 18 properties the rules may use come to about 2% of it, so **about 1 GB is kept** for all of
+  Wikidata, and the dump itself never has to be stored.
+- One connection gave 2.4 to 2.9 MB/s, so one pass takes about 5 hours, less if the site's three
+  connections add up; unpacking is of the same order (4 to 10 MB/s in a script on 6 threads).
+- The file is one bzip2 stream of blocks that start at any bit. `pageviews`' `Bzip2` reads such blocks
+  alone and in parallel already.
+
+A statements file is made in one of two ways:
+
+1. **From a query service**, whole properties at a time, today's statements only. This is the first version.
+   Wikidata's new service gave all 5,277,715 "subclass of" pairs in 17 seconds. The old one cut the same answer
+   after 67 seconds and still reported success, so every answer is checked against a separate count.
+2. **From the truthy dump**, for a whole set of properties at a known date, streamed and filtered. It is
+   a pull request of its own after the first version works, in `dumps`, with `Bzip2` moved where both
+   modules reach it. The site kept about six weeks of entity dumps, and the newest found at
+   [the Internet Archive](https://archive.org/details/wikimediadownloads) was of April 2022, so a
+   person who wants Wikidata as it was makes such a file every month.
+
+**The statements' date is always checked**, whichever way the file was made. The output names it, and warns when it
+is over 45 days from the main wiki's run: for an older period a rule may then admit an article by a statement
+made later. With `--folder` only a kept statements file is used, never the service.
+
+**Own reader or a tool.** [WDSub](https://github.com/weso/wdsub) (Scala, MIT) cuts subsets out of the
+JSON dump by shape expressions. Its last change is of February 2023, it builds on Scala 3.2, and it
+brings Jena, the Wikidata Toolkit, cats-effect and fs2.
+[Jena](https://github.com/apache/jena) and [RDF4J](https://github.com/eclipse-rdf4j/rdf4j) are alive and
+read N-Triples, as general RDF frameworks. The rules need only "item, property, item" from lines of
+one fixed form, so a small reader of our own is less to carry than any of them.
+
+## Measuring and tuning
+
+The owner asked for metrics to decide by, not opinions (decided). Every entry and every choice of the engine
+is scored the same way, and the score proposes the verdict.
+
+### The two main metrics: the tree against itself
+
+Both are the owner's (decided). They need no other wiki and no answer key, so they hold for topics about
+Ukraine as for any other.
+
+1. **Reach: every article is reached from the root** ("Категорія:Статті"), up.
+2. **Overlap: subjects do not share articles, except where sharing is declared**, down.
+
+Neither is enough alone: following everything gives full reach, stopping everything gives no overlap.
+Together they pull the rulebook towards the right tree. On ukwiki's run of 1 December 2026, the
+overlap over the 12 general topics:
+
+| Links taken | Articles reached from the root | Articles in two or more of the 12 topics | Mean overlap of a pair |
+|---|---|---|---|
+| every link | 99.8% | 98.0% | 72.6% |
+| all but the stopped and locked | 96.3% | 71.3% | 41.4% |
+| followed only (turn 2) | 1.1% | 4.5% | 3.3% |
+
+- Over every link philosophy holds all of football. Over followed links the pairs that share most are the ones a
+  person would name: physics and mathematics 25%, biology and medicine 23%, physics and astronomy 18%.
+- Stop rules and locks, which no list showed to matter, show here: reach loses 3.5 points, overlap 27.
+- **The first gap is at the top.** From the root almost nothing is certain, since the links below it ("Статті >
+  Природа") are of no measured kind. A few dozen links near the root come first.
+
+The overlap of a pair is the articles both hold, as a share of the smaller one's.
+
+**Declared sharing.** The rulebook has an entry for it, with a ceiling and a reason:
+
+```
+share	Категорія:Фізика	Категорія:Хімія	15%	physical chemistry, spectroscopy
+share	Категорія:Біологія	Категорія:Медицина	30%	anatomy, genetics, microbiology
+nested	Категорія:Птахи	Категорія:Біологія	birds are a part of biology
+```
+
+- A pair with no entry may share 1%. More is a finding: `overlaps` lists such pairs, the shared articles
+  and the links that bring them, and proposes a stop or a declaration.
+- `nested` says that one lies inside the other and is not counted as overlap.
+- **Only subjects are compared.** Countries, times and kinds of people cross every subject by design:
+  "Українські фізики" is rightly under physics, Ukraine and people. The list of subjects that must not
+  overlap is kept in the repository: the 12 general topics first, later the main subjects below the root.
+- **Inside one split the children should not share either**: an article directly under two countries of "X за
+  країною". Today 8.0% do by country, 4.3% by year, 11.6% by profession, 14.1% by century. Much of it is right (a battle has
+  several countries, a person two professions), so each kind of split has its own usual level and only a
+  split far above it is listed ("Паровози за країною", 83%).
+
+What they cannot see: an article that sits in one wrong subject and no other, and a wrong link inside one
+subject. The metrics below and a person's look are for that.
+
+### More of the same kind
+
+Six further checks of the tree against itself were measured; those that tell a good set of links from a bad one
+are kept.
+
+| Check | Every link | Not stopped, not locked | Followed only | Use |
+|---|---|---|---|---|
+| 3. **No loops:** no category lies below itself | 343 categories in 86 loops, the largest 91 | 115 in 49, the largest 4 | 21 in 10, the largest 3 | must be 0 over followed links |
+| 4. **No subject inside another,** unless `nested` (131 ordered pairs) | 25 | 0 | 0 | must be 0 over followed links |
+| 5. **Every article has a subject:** it is under a main subject below the root | 97.9% | 94.2% | 58.0% | up; `gaps` ranks by it |
+| 6. **Short ways:** steps from a subject to its categories, median and most | 10, 22 | 9, 17 | 4, 7 | no target; the longest ways are looked at first |
+| 7. **A category of people leads to people** (300 at random; share of something else) | 4.6% | 3.7% | 2.9% | finds wrong data, see below |
+
+- **3 and 4 are rules without exceptions**, so `test` refuses a follow entry that adds a loop or puts one subject
+  inside another. The entry names the loop.
+- **5 completes the reach from the root**: 1.1% of the articles are certain from "Статті", but 58.0% from some main
+  subject, so the missing part is mostly the few links between the root and the subjects.
+- **6 is a sign, not a fault**: the way from physics to military ranks has 13 steps. `leaks` and `overlaps` put the longest ways first.
+- **7 hardly differs between the sets of links**, so it does not judge rules. Where it is high something is
+  described wrongly: Wikidata says that "Винаходи США" (inventions) contains people. For living things it is 14% everywhere,
+  because breeds are no taxa to Wikidata. The outliers are printed as a list for whoever wants to mend them.
+
+**Left out:** an article both in a category and in its direct subcategory (5.9% of all memberships). It
+is a question of the wiki's habits and says nothing of the links; the count can go into the report.
+
+**Not measured yet: a calm list.** Between two monthly dumps a topic's certain part should change by about as much
+as the wiki itself did; a jump points at one edit that moved a branch. The nine monthly runs at hand allow
+it, once the tool reads them.
+
+### The other metrics
+
+| Metric | What it is | Better |
+|---|---|---|
+| **right** | of the certain articles, the share that belongs by the vote | up |
+| **found** | of the articles that belong by the vote, the share that is certain | up |
+| **score** | F0.5 of the two: a wrong article costs more than a missing one | up |
+| **settled** | the share of links that are followed or stopped | up |
+| **leaks** | how many of the foreign pairs can still be reached, over undecided links too | down |
+| **error** | of the links a person has judged, the share an entry decides otherwise | down |
+
+`right`, `found` and `score` are means over the 24 topics, given apart for general and Ukrainian ones, with the
+worst topic named.
+
+**Who says what belongs: a vote.** An article counts when at least two of dewiki, ruwiki, plwiki and frwiki have
+it, and belongs when more than half of those put it under the topic, each tree cut by the walk at 0.1. One
+drifted tree is outvoted, which one reference alone could not offer.
+
+### How an entry is judged
+
+`test` scores the rulebook with and without the entry. Reach and overlap are counted twice: over followed
+links (what is certain) and over all but stopped ones (what is possible).
+
+| Result | Verdict proposed |
+|---|---|
+| a follow entry that adds a loop, or puts a subject inside another that is not `nested` | refuse |
+| a follow entry: certain reach (from the root or from a main subject) rises, no undeclared pair goes above its ceiling, `right` does not fall | accept |
+| a stop or a lock: possible overlap falls, and possible reach loses less than a tenth of what overlap loses | accept |
+| either makes its own metric worse, or `score` falls with a 90% interval below 0 | reject |
+| anything else, no change at all among it | leave out, with the numbers: what cannot be shown to help is only something to maintain |
+
+The tenth is a first value, as the ceilings are; both are looked at again after the first rulebook.
+
+- **Halves.** Entries are chosen on one half of the topics and checked on the other. An entry that helps only the
+  half it was chosen on is not accepted. The interval is drawn again and again over the topics.
+- A person confirms the verdicts, all at once if they like, and may overrule any with a reason.
+
+### What the vote says of the first rules
+
+Score 0.472 with everything on (general 0.648, Ukrainian 0.295). The change when one thing is taken away:
+
+| Taken away | General | Ukrainian | Verdict |
+|---|---|---|---|
+| the parent is a split | -0.100 | -0.068 | keep |
+| the child names the parent's word, inflected | -0.099 | +0.002 | keep |
+| the same contents (P4224) | 0.000 | -0.082 | keep |
+| the name holds the parent's name or head | -0.002 | -0.082 | keep |
+| the main topic is a class or part, one step | -0.019 | -0.017 | keep |
+| the child combines the parent's main topic, or its topics | -0.003, 0.000 | -0.004, -0.001 | not shown to matter |
+| another year or place; the field's occupation | 0.000 | 0.000 | no effect on these topics; the first settles links |
+| any one of the seven kind stops | -0.000 to +0.001 | -0.001 to +0.006 | not shown to matter for certain lists |
+| the five locks | 0.000 | 0.000 | none for certain lists; judged by `leaks` |
+| "stop wins" (follow wins instead) | +0.002 | +0.008 | not shown to matter |
+
+(The interval holds 0 wherever the verdict is not "keep".) So five rules carry the certain lists today.
+Locks and stops work on the undecided part and against leaks of later follow rules. "Stop wins" stays only
+because it is the careful choice; the setting is scored again when there are more rules.
+
+### What the vote cannot judge
+
+**Topics about Ukraine.** Other wikis have few of these articles and file them differently: by the vote 344
+articles belong to the culture of Ukraine, while the list holds 33,347. "Right" of 7% there says more of the vote than
+of the list. Reach and overlap measure them as any other. Whether a certain article is right only a person can say, and
+**it is optional**: about 100 articles, drawn from the certain
+part and from the nearest undecided ones of five Ukrainian topics, shown without the tool's answer, "belongs"
+or "does not". Asked once, used for every later test. Until it exists, verdicts rest on the general topics
+and the output says so.
+
+## Where the code goes
+
+- `dumps` (published): opening a run kept in a folder; a `CategoryGraph` of one run beside `PageIndex`;
+  later the reader of Wikidata's truthy dump.
+- `bots/topics/core` (unpublished): the facts, the rulebook, the engine that runs the rules and decides links,
+  the leaks, the test of an entry, the lists.
+- `bots/topics/cli` (unpublished): `leaks`, `gaps`, `overlaps`, `test`, `accept`, `reject`, `list`, `explain`, `status`.
+- `bots/topics/rules/{wiki}/`: the rules, the marks, the topics' files, the foreign pairs and the log.
+
+In order, each usable alone: the graph and the facts, with `explain`; the rulebook with every kind of entry, and
+`list`; `leaks`, `gaps`, `overlaps` and `test`, the reference wikis among what `test` shows; `--guess` and the models'
+suggestions.
+
+**The first rulebook** holds what the metrics keep of the 21 entries measured here (nine follow rules, seven kind
+rules, five locks). Written in SPARQL two of the follow rules become two each, so there are 23. The builder runs each through
+`test`; the owner confirms the verdicts. The work is done when each has a verdict with its numbers; no level of the metrics is promised.
+
+## Later: on the wiki
+
+Not part of this work, but the rulebook is shaped for it: an entry names categories and statements and
+gives its reason, so it can be read outside the tool. Possible uses, each with the community's agreement
+and a design of its own:
+
+- a report page, kept by a bot, of new links that a rule stops;
+- a tracking category or a warning from the category's own template or module;
+- a site script that warns while a category is being added;
+- a proposal to dissolve or rename the vague categories, with the measured ways as evidence.
+
+## Constraints
+
+- Scala 3 in direct style, code style and checks as in `CLAUDE.md`; no test needs a network, a dump or a
+  model: the specs use small made-up graphs and rulebooks.
+- At most three connections to dumps.wikimedia.org.
+- `test` answers in seconds, or nobody will use it: the graph and the facts are prepared once per dump and
+  kept. The throwaway code did 24 topics and five rule sets in under half a minute.
+- The rulebook holds category names only, no account names.
+
+## Left to the builder
+
+The names of types, the layout of the prepared graph, how ways are counted
+in a graph with loops, and the wording of messages.
+
+## Risks and open points
+
+- **How far rules reach is not known.** Two turns settled 71% of the links and about half of what general
+  topics should hold. If a few further turns add little to the certain articles of the 24 topics, the
+  approach is looked at again.
+- **Vague is a judgement.** The machine shows that a category leaks; that it is vague, and not merely
+  large, a person decides.
+- **Facts are missing**: 27% of ukwiki's categories have none of the three statements used (P301, P4224,
+  P971), and half have neither a main topic nor contents. A rule says nothing of them, so they stay
+  undecided.
+- **Other wikis need rulebooks of their own.** Entries over Wikidata's facts carry over; locks and names do not.
