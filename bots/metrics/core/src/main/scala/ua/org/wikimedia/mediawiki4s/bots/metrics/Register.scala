@@ -1,0 +1,340 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import java.nio.file.Path
+import java.time.format.DateTimeParseException
+import java.time.{Instant, LocalDate, ZoneId}
+import java.util.Locale
+
+import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Record}
+
+/** How the pages of a category or a template count: as the organisers say, or by the first
+  * revision.
+  */
+enum Listed:
+  case Created, Improved, Auto
+
+/** What one row of the register reads. */
+enum Reading:
+  case Category(title: String, listed: Listed)
+  case Template(title: String, listed: Listed)
+
+  /** A category of user pages: its accounts signed up. */
+  case PeopleCategory(title: String)
+
+  /** A page whose links to user and talk pages name the accounts that signed up. */
+  case PeoplePage(title: String)
+
+  /** The accounts that signed up, named in `file`. */
+  case Accounts(file: Path, names: Vector[String])
+
+  /** A count entered by hand. */
+  case Typed(metric: Metric, value: Long)
+
+  /** A campaign in a wlx cache folder; its year is the activity's. */
+  case Wlx(folder: Path, campaign: String)
+
+/** One row's source: its line, its wiki (empty for a source that reads none) and what it reads. */
+final case class Source(line: Long, wiki: String, reading: Reading)
+
+/** One activity of the register, from all its rows. It is held from `start` to `end`, both
+  * included. An activity `within` another is shown, but not added to the sums again.
+  */
+final case class Activity(
+    id: String,
+    name: String,
+    programme: String,
+    start: LocalDate,
+    end: LocalDate,
+    cohort: Boolean,
+    within: Option[String],
+    sources: Vector[Source]
+):
+
+  /** The wikis whose accounts tell who is new: those of its pages and files, or those of its
+    * sign-ups when it has no pages or files.
+    */
+  def wikis: Vector[String] =
+    val content = sources.filter(source =>
+      source.reading match
+        case Reading.Category(_, _) | Reading.Template(_, _) => true
+        case _                                               => false
+    )
+    (if content.isEmpty then sources else content).map(_.wiki).filter(_.nonEmpty).distinct
+
+/** The instants of an activity's days: `until` is not in it. */
+final case class Period(from: Instant, until: Instant):
+
+  def contains(at: Instant): Boolean = !at.isBefore(from) && at.isBefore(until)
+
+object Period:
+
+  /** The activity's days as they begin and end in `zone`. */
+  def of(activity: Activity, zone: ZoneId): Period =
+    Period(daysBefore(activity, 0, zone), activity.end.plusDays(1).atStartOfDay(zone).toInstant)
+
+  /** When the day `days` before the activity's first one begins in `zone`. */
+  def daysBefore(activity: Activity, days: Int, zone: ZoneId): Instant =
+    activity.start.minusDays(days).atStartOfDay(zone).toInstant
+
+/** The register of activities, in the order of the file. */
+final case class Register(activities: Vector[Activity]):
+
+  /** The activities of a year: those that start in it. */
+  def of(year: Int): Vector[Activity] = activities.filter(_.start.getYear == year)
+
+/** The register as a TSV file that staff edit: one row per source, the columns found by their
+  * header. An activity with several sources has several rows with one id.
+  */
+object Register:
+
+  import InputFile.{No, Yes, cell, names, problem}
+
+  private val ActivityColumn = "activity"
+  private val NameColumn = "name"
+  private val ProgrammeColumn = "programme"
+  private val StartColumn = "start"
+  private val EndColumn = "end"
+  private val WikiColumn = "wiki"
+  private val SourceColumn = "source"
+  private val ValueColumn = "value"
+  private val CountsColumn = "counts"
+  private val CohortColumn = "cohort"
+  private val WithinColumn = "within"
+
+  private val CategorySource = "category"
+  private val TemplateSource = "template"
+  private val PeopleCategorySource = "people-category"
+  private val PeoplePageSource = "people-page"
+  private val AccountsSource = "accounts"
+  private val TypedSource = "typed"
+  private val WlxSource = "wlx"
+
+  private val OfAWiki =
+    Vector(CategorySource, TemplateSource, PeopleCategorySource, PeoplePageSource)
+  private val Sources = OfAWiki ++ Vector(AccountsSource, TypedSource, WlxSource)
+
+  private val AutoCounts = "auto"
+  private val CreatedCounts = "created"
+  private val ImprovedCounts = "improved"
+
+  private val Required = Vector(
+    ActivityColumn,
+    NameColumn,
+    ProgrammeColumn,
+    StartColumn,
+    EndColumn,
+    SourceColumn,
+    ValueColumn
+  )
+
+  /** What a later row of an activity may say again, each with what an empty cell of the first row
+    * means; `None` for a column the first row must fill.
+    */
+  private val Shared: Vector[(String, Option[String])] = Vector(
+    NameColumn -> None,
+    ProgrammeColumn -> None,
+    StartColumn -> None,
+    EndColumn -> None,
+    CohortColumn -> Some(No),
+    WithinColumn -> Some("")
+  )
+
+  /** The register of `file`, or why it cannot be read. The files a row names are beside it. The
+    * messages quote no cell, since a name may be typed in any column by mistake.
+    */
+  def read(file: Path): Checked[Register] =
+    InputFile.records(file, Required, "the register cannot be read").flatMap(register(file, _))
+
+  private def register(file: Path, records: Vector[Record]): Checked[Register] =
+    val (unnamed, named) = records.partition(cell(_, ActivityColumn).isEmpty)
+    val sources = records.map(record => record.line -> source(file, record)).toMap
+    val rows = named.groupBy(cell(_, ActivityColumn))
+    val ids = named.map(cell(_, ActivityColumn)).distinct
+    val activities =
+      ids.map(id => activity(rows(id), rows(id).flatMap(row => sources(row.line).toOption)))
+    val problems = Vector(
+      unnamed.map(problem(_, ActivityColumn, "a row without an activity")),
+      sources.values.flatMap(_.left.toOption).flatten,
+      records.flatMap(badCohort),
+      ids.flatMap(id => disagreements(rows(id))),
+      ids.flatMap(id => badNewEditors(rows(id))),
+      activities.flatMap(_.left.toOption).flatten,
+      badParts(ids.map(rows(_).head))
+    ).flatten
+    if problems.isEmpty then Right(Register(activities.flatMap(_.toOption)))
+    else Left(problems.sortBy(_.line))
+
+  private def filled(record: Record, column: String): Either[ReadError, String] =
+    Some(cell(record, column))
+      .filter(_.nonEmpty)
+      .toRight(problem(record, column, s"no $column"))
+
+  /** The activity of its rows, described by the first of them. */
+  private def activity(rows: Vector[Record], sources: Vector[Source]): Checked[Activity] =
+    val first = rows.head
+    val name = filled(first, NameColumn)
+    val programme = filled(first, ProgrammeColumn)
+    val start = date(first, StartColumn)
+    val end = date(first, EndColumn).flatMap(last =>
+      start.toOption
+        .filter(last.isBefore)
+        .map(begin =>
+          problem(first, EndColumn, s"end ${last.toString} is before start ${begin.toString}")
+        )
+        .toLeft(last)
+    )
+    (name, programme, start, end) match
+      case (Right(shown), Right(of), Right(from), Right(to)) =>
+        val cohort = cell(first, CohortColumn) == Yes
+        val within = Some(cell(first, WithinColumn)).filter(_.nonEmpty)
+        val id = cell(first, ActivityColumn)
+        Right(Activity(id, shown, of, from, to, cohort, within, sources))
+      case _ => Left(Vector(name, programme, start, end).flatMap(_.left.toOption))
+
+  private def date(record: Record, column: String): Either[ReadError, LocalDate] =
+    filled(record, column).flatMap(text =>
+      try Right(LocalDate.parse(text))
+      catch
+        case _: DateTimeParseException =>
+          Left(problem(record, column, s"$column is not a date, as in 2025-01-31"))
+    )
+
+  private def badCohort(record: Record): Option[ReadError] =
+    Option.unless(Set("", Yes, No).contains(cell(record, CohortColumn)))(
+      problem(record, CohortColumn, s"cohort is $Yes, $No or empty")
+    )
+
+  /** Where a later row of an activity says other than the first. */
+  private def disagreements(rows: Vector[Record]): Vector[ReadError] =
+    val first = rows.head
+    for
+      row <- rows.tail
+      (column, unsaid) <- Shared
+      here = cell(row, column)
+      there <- Some(cell(first, column)).filter(_.nonEmpty).orElse(unsaid)
+      if here.nonEmpty && here != there
+    yield problem(
+      row,
+      column,
+      s"$column differs from line ${first.line.toString}, the first of the activity"
+    )
+
+  /** New editors are some of the editors, so an activity types them only together, and no more of
+    * the first than of the second. A count that is no number is told by its own row alone.
+    */
+  private def badNewEditors(rows: Vector[Record]): Vector[ReadError] =
+    def typing(metric: Metric) =
+      rows.filter(row =>
+        cell(row, SourceColumn) == TypedSource && cell(row, CountsColumn) == metric.id
+      )
+    def total(of: Vector[Record]): Option[Long] =
+      val counts = of.map(cell(_, ValueColumn).toLongOption.filter(_ >= 0))
+      Option.when(counts.forall(_.nonEmpty))(counts.flatten.sum)
+    val (editors, newEditors) = (typing(Metric.Editors), typing(Metric.NewEditors))
+    if editors.isEmpty then
+      newEditors.map(
+        problem(_, CountsColumn, "new_editors needs the editors typed for the activity too")
+      )
+    else
+      val tooMany = for
+        all <- total(editors)
+        fresh <- total(newEditors)
+        last <- newEditors.lastOption
+        if fresh > all
+      yield problem(
+        last,
+        ValueColumn,
+        s"${fresh.toString} new_editors are more than the ${all.toString} editors typed"
+      )
+      tooMany.toVector
+
+  /** The first rows whose `within` names no activity, or leads back to their own. */
+  private def badParts(firsts: Vector[Record]): Vector[ReadError] =
+    val ids = firsts.map(cell(_, ActivityColumn)).toSet
+    val within = firsts
+      .map(first => cell(first, ActivityColumn) -> cell(first, WithinColumn))
+      .filter((_, whole) => whole.nonEmpty)
+      .toMap
+    def leadsTo(target: String, from: String, seen: Set[String]): Boolean =
+      from == target ||
+        !seen(from) && within.get(from).exists(leadsTo(target, _, seen + from))
+    def bad(first: Record): Option[String] =
+      val id = cell(first, ActivityColumn)
+      within.get(id) match
+        case Some(whole) if !ids(whole) => Some("within is not the id of an activity")
+        case Some(whole) if leadsTo(id, whole, Set.empty) => Some("the activity is within itself")
+        case _                                            => None
+    firsts.flatMap(first => bad(first).map(problem(first, WithinColumn, _)))
+
+  private def source(file: Path, record: Record): Checked[Source] =
+    val word = cell(record, SourceColumn)
+    val wiki = cell(record, WikiColumn).toLowerCase(Locale.ROOT)
+    val at =
+      if !OfAWiki.contains(word) then Right("")
+      else Some(wiki).filter(_.nonEmpty).toRight(problem(record, WikiColumn, s"$word needs a wiki"))
+    val read = one(filled(record, SourceColumn)).flatMap(_ => reading(file, record, word))
+    both(one(at), read).map((on, what) => Source(record.line, on, what))
+
+  private def one[A](read: Either[ReadError, A]): Checked[A] = read.left.map(Vector(_))
+
+  /** Both values, or the problems of each. */
+  private def both[A, B](first: Checked[A], second: Checked[B]): Checked[(A, B)] =
+    (first, second) match
+      case (Right(a), Right(b)) => Right((a, b))
+      case _ => Left(Vector(first, second).flatMap(_.left.getOrElse(Vector.empty)))
+
+  private def reading(file: Path, record: Record, word: String): Checked[Reading] =
+    def title = filled(record, ValueColumn)
+    def pages(of: (String, Listed) => Reading) =
+      both(one(title), one(listed(record))).map((name, as) => of(name, as))
+    word match
+      case CategorySource       => pages(Reading.Category(_, _))
+      case TemplateSource       => pages(Reading.Template(_, _))
+      case PeopleCategorySource => one(title.map(Reading.PeopleCategory(_)))
+      case PeoplePageSource     => one(title.map(Reading.PeoplePage(_)))
+      case AccountsSource       => one(title.flatMap(accounts(file, record, _)))
+      case TypedSource          => typed(record)
+      case WlxSource            => one(title.flatMap(wlx(file, record, _)))
+      case _                    =>
+        one(Left(problem(record, SourceColumn, s"source is one of ${Sources.mkString(", ")}")))
+
+  private def listed(record: Record): Either[ReadError, Listed] =
+    cell(record, CountsColumn) match
+      case "" | AutoCounts => Right(Listed.Auto)
+      case CreatedCounts   => Right(Listed.Created)
+      case ImprovedCounts  => Right(Listed.Improved)
+      case _               =>
+        val words = s"$CreatedCounts, $ImprovedCounts, $AutoCounts"
+        Left(problem(record, CountsColumn, s"counts is $words or empty here"))
+
+  private def typed(record: Record): Checked[Reading] =
+    def counts(message: String) = problem(record, CountsColumn, message)
+    val metric = Metric
+      .of(cell(record, CountsColumn))
+      .left
+      .map(_ => counts("counts is not a metric's id, as in files or pages_created:wikipedia"))
+      .flatMap(of => Either.cond(of.mayBeTyped, of, counts(s"${of.id} is a sum: it is not typed")))
+      .flatMap {
+        case Metric.Other(name) if Report.ColumnNames(name) =>
+          Left(counts("counts is the name of a column of the report: name the measure otherwise"))
+        case of => Right(of)
+      }
+    val value = cell(record, ValueColumn).toLongOption
+      .filter(_ >= 0)
+      .toRight(problem(record, ValueColumn, "value is not a whole number"))
+    both(one(metric), one(value)).map((of, count) => Reading.Typed(of, count))
+
+  private def accounts(file: Path, record: Record, name: String): Either[ReadError, Reading] =
+    val beside = file.resolveSibling(name)
+    names(beside)
+      .toRight(problem(record, ValueColumn, "the accounts file cannot be read"))
+      .map(Reading.Accounts(beside, _))
+
+  private def wlx(file: Path, record: Record, value: String): Either[ReadError, Reading] =
+    val colon = value.lastIndexOf(':')
+    val (folder, campaign) = (value.take(colon.max(0)), value.drop(colon + 1))
+    Either.cond(
+      folder.nonEmpty && campaign.nonEmpty,
+      Reading.Wlx(file.resolveSibling(folder), campaign),
+      problem(record, ValueColumn, "wlx needs {folder}:{campaign}")
+    )

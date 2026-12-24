@@ -1,0 +1,79 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.cli
+
+import java.time.Instant
+
+import scala.util.control.NonFatal
+
+import sttp.client4.{Backend, DefaultSyncBackend}
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, LiveReads, Options, Outcome}
+import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, ReadingSite, SafeError, Site, Sites}
+import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
+import ua.org.wikimedia.mediawiki4s.dumps.CacheFolder
+import ua.org.wikimedia.mediawiki4s.session.Credentials
+
+/** The entry point. Everything it says goes to the standard error; the report goes to `--out`. It
+  * only reads the wikis, logged in when credentials are set.
+  */
+object Main:
+
+  /** A wiki id of the register that leads elsewhere: a slip in it must not send the credentials to
+    * whoever has that address.
+    */
+  private final class NotAWikimediaWiki extends IllegalArgumentException
+
+  private val CacheName = "metrics"
+
+  def main(args: Array[String]): Unit =
+    CommandLine.parse(args.toVector, CacheFolder.of(CacheName, sys.env)) match
+      case Left(stop) =>
+        tell(stop.text)
+        sys.exit((if stop.helpWanted then ExitStatus.Ok else ExitStatus.Usage).code)
+      case Right(options) =>
+        sys.exit(run(options, sys.env, () => DefaultSyncBackend(), tell).code)
+
+  private def tell(line: String): Unit = System.err.print(line + "\n")
+
+  /** A run with the environment and the backend given, telling through `tell`, and its exit status:
+    * 0 when done, 1 when the report is incomplete or the run failed, 2 when it was refused.
+    */
+  private[cli] def run(
+      options: Options,
+      env: Map[String, String],
+      backend: () => Backend[Identity],
+      tell: String => Unit
+  ): ExitStatus =
+    try
+      val userAgent = UserAgent.from(env)
+      // Every wiki would refuse it, so it is said once and nothing is written.
+      if !userAgent.hasContact then
+        throw UsageError("set MEDIAWIKI4S_USER_AGENT with an operator contact")
+      val credentials = Credentials.from(env)
+      val connected = backend()
+      try
+        val reads = LiveReads(opening(credentials, userAgent, connected, tell))
+        try status(Engine(reads, tell, () => Instant.now()).run(options))
+        finally reads.close()
+      finally connected.close()
+    catch
+      case e: UsageError =>
+        tell(e.getMessage)
+        ExitStatus.Usage
+      case NonFatal(e) =>
+        tell(SafeError.describe(e))
+        ExitStatus.Failed
+
+  private def opening(
+      credentials: Option[Credentials],
+      userAgent: UserAgent,
+      backend: Backend[Identity],
+      tell: String => Unit
+  )(site: Site): ReadingSite =
+    if !site.endpoint.host.exists(Site.isWikimediaHost) then throw NotAWikimediaWiki()
+    Sites.reader(credentials, BotConfig.forSite(site, userAgent, tell), backend)
+
+  private def status(outcome: Outcome): ExitStatus = outcome match
+    case Outcome.Done       => ExitStatus.Ok
+    case Outcome.Incomplete => ExitStatus.Failed
+    case Outcome.Refused(_) => ExitStatus.Usage

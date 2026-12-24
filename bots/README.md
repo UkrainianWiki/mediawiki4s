@@ -6,6 +6,9 @@ It reads only, but for the list's page on the wiki and the cards on Commons, whi
 with `--publish-list` or `--publish-cards` and `--confirm`
 ([Publishing](popular/README.md#publishing)).)
 
+(The metrics bot, which counts the figures of an affiliate's yearly report from a register of its
+activities, has [its own page](metrics/README.md). It only reads.)
+
 `bots/oversight` (the sbt project `botsOversight`) is a command-line program for one job: an
 account has posted someone's personal data (an address, a real name, an insult) on one wiki or on
 many, and every copy has to go. Given the account and the sensitive strings, the bot finds every

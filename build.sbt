@@ -552,24 +552,67 @@ lazy val botsPopularCli = project
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.popular.cli.Main"),
     run / fork := true,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
-    // One jar to run the bot with `java -jar` (sbt botsPopularCli/assembly); CI's test runs the tests.
-    assembly / assemblyJarName := "mediawiki4s-popular.jar",
-    assembly / assemblyOutputPath := target.value / (assembly / assemblyJarName).value,
-    assembly / mainClass := (Compile / mainClass).value,
-    assembly / test := {},
-    assembly / assemblyMergeStrategy := {
-      case PathList("module-info.class")                            => MergeStrategy.discard
-      case PathList("META-INF", "versions", _, "module-info.class") => MergeStrategy.discard
-      case PathList("META-INF", "services", _*) => MergeStrategy.filterDistinctLines
-      case PathList(path @ _*) if LicenceFiles.contains(path.last.toUpperCase) =>
-        MergeStrategy.rename
-      case other =>
-        val default = (assembly / assemblyMergeStrategy).value
-        default(other)
-    }
+    botJar,
+    assembly / assemblyJarName := "mediawiki4s-popular.jar"
   )
 
-/** The libraries' licence files, kept apart in the bot's jar (each renamed after its library). */
+// The metrics bot: an affiliate's year counted from a register of its activities. It only reads. The
+// engine, without a `main`, argument reading or console.
+lazy val botsMetrics = project
+  .in(file("bots/metrics/core"))
+  .dependsOn(
+    botsCommon % "compile->compile;test->test",
+    extWikimedia,
+    tablesCore
+  )
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-metrics",
+    publish / skip := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+// The metrics bot's command line: decline, `Main` and the one jar; dumpsCore for the cache's folder.
+lazy val botsMetricsCli = project
+  .in(file("bots/metrics/cli"))
+  .dependsOn(botsMetrics % "compile->compile;test->test", cli, dumpsCore)
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-metrics-cli",
+    publish / skip := true,
+    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.metrics.cli.Main"),
+    run / fork := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+    botJar,
+    assembly / assemblyJarName := "mediawiki4s-metrics.jar"
+  )
+
+/** One jar to run a bot with `java -jar` (`sbt {project}/assembly`); the project names it. CI's
+  * test runs the tests.
+  */
+lazy val botJar: Seq[Setting[?]] = Seq(
+  assembly / assemblyOutputPath := target.value / (assembly / assemblyJarName).value,
+  assembly / mainClass := (Compile / mainClass).value,
+  assembly / test := {},
+  assembly / assemblyMergeStrategy := {
+    case PathList("module-info.class")                            => MergeStrategy.discard
+    case PathList("META-INF", "versions", _, "module-info.class") => MergeStrategy.discard
+    case PathList("META-INF", "services", _*) => MergeStrategy.filterDistinctLines
+    case PathList(path @ _*) if LicenceFiles.contains(path.last.toUpperCase) =>
+      MergeStrategy.rename
+    case other =>
+      val default = (assembly / assemblyMergeStrategy).value
+      default(other)
+  }
+)
+
+/** The libraries' licence files, kept apart in a bot's jar (each renamed after its library). */
 lazy val LicenceFiles =
   Set("LICENSE", "LICENSE.TXT", "LICENSE.MD", "NOTICE", "NOTICE.TXT", "NOTICE.MD", "COPYING")
 
@@ -636,6 +679,8 @@ lazy val bots = project
     botsPopular,
     botsPopularUi,
     botsPopularCli,
+    botsMetrics,
+    botsMetricsCli,
     botsTopics,
     botsTopicsCli
   )

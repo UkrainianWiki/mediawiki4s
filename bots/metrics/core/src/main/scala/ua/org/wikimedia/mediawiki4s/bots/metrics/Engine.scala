@@ -1,0 +1,284 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import java.io.IOException
+import java.nio.file.{Files, Path}
+import java.time.format.DateTimeFormatter
+import java.time.{Instant, ZoneOffset}
+
+import scala.util.control.NonFatal
+
+import ua.org.wikimedia.mediawiki4s.bots.{FanOut, SafeError}
+import ua.org.wikimedia.mediawiki4s.tables.ReadError
+
+/** How a run ended. */
+enum Outcome:
+  /** Every activity was counted and the report written. */
+  case Done
+
+  /** An activity could not be counted, or the report could not be written. */
+  case Incomplete
+
+  /** Nothing was asked or written: the errors, each with its file's name. */
+  case Refused(errors: Vector[ReadError])
+
+/** A run of the bot over `wikis`: reads the input files, counts each activity of the year and
+  * writes the report. It tells what happens through `tell`, from several threads at once, and no
+  * line of it names an account.
+  */
+final class Engine(wikis: Wikis, tell: String => Unit, now: () => Instant):
+  import Engine.*
+
+  def run(options: Options): Outcome =
+    inputs(options) match
+      case Left(errors) =>
+        val named = errors.map(error => error.copy(file = nameOf(Path.of(error.file))))
+        named.foreach(error => tell(error.text))
+        Outcome.Refused(named)
+      case Right(read) => counted(options, read)
+
+  private def counted(options: Options, inputs: Inputs): Outcome =
+    val started = now()
+    val (begun, later) = inputs.activities.partition(activity =>
+      !Period.of(activity, options.days).from.isAfter(started)
+    )
+
+    def one(activity: Activity): Either[(Activity, String), Answered] =
+      try
+        // Its own, so that it knows the oldest answer used for this activity alone.
+        val cached = CachedReads(wikis, options.cache, now, options.keep)
+        val collector =
+          Collector(cached, inputs.rules, inputs.decisions, inputs.notPeople, options.days)
+        val rules = inputs.rules.of(activity)
+        val count = Rules.count(collector.collect(activity), rules, inputs.decisions)
+        tell(s"${activity.id}: counted")
+        Right(Answered(count, cached.oldestRead))
+      catch
+        case NonFatal(e) =>
+          val why = SafeError.describe(e)
+          tell(s"${activity.id}: not counted: $why")
+          Left((activity, why))
+
+    val results = FanOut
+      .each(sharingWikis(begun), None)(_.map(activity => activity.id -> one(activity)))
+      .flatMap(_.fold(error => throw error, identity))
+      .toMap
+    val ordered = begun.map(activity => results(activity.id))
+    val answered = ordered.flatMap(_.toOption)
+    val notFinal = answered.filter(one =>
+      val until = Period.of(one.count.activity, options.days).until
+      until.isAfter(started) || one.oldest.exists(until.isAfter)
+    )
+    val report = Counted(
+      options.year,
+      options.zone,
+      answered.map(_.count),
+      ordered.flatMap(_.left.toOption),
+      later,
+      notFinal.map(one => one.count.activity.id -> one.oldest).toMap,
+      inputs.decisions.count(decision =>
+        decision.verdict.nonEmpty && !inputs.registered(decision.activity)
+      ),
+      inputs.rules.used,
+      started,
+      answered.flatMap(_.oldest).minOption
+    )
+    written(options.out, report, inputs)
+
+  private def written(out: Path, report: Counted, inputs: Inputs): Outcome =
+    val differences = report.counts.flatMap(_.differences)
+    val table = report.mark + Decisions.table(differences, inputs.decisions)
+    try
+      // Looked at again, as late as can be: a person may have written in it meanwhile.
+      val earlier = earlierDifferences(out)
+      val changed = earlier.nonEmpty && earlier != inputs.earlier
+      val name =
+        if changed then besideDifferences(out, NewDifferences) else DifferencesFile
+      val lost = !changed && earlier.nonEmpty &&
+        !holdsOnly(out.resolve(DifferencesFile), inputs.decisions)
+      val kept = Option.when(lost) {
+        val before = s"$EarlierDifferences-${FileTime.format(report.countedOn)}"
+        val aside = besideDifferences(out, before)
+        // Without REPLACE_EXISTING, so that no file is ever written over.
+        Files.copy(out.resolve(DifferencesFile), out.resolve(aside)): Unit
+        aside
+      }
+      val files = Map(
+        ActivitiesFile -> Report.activities(report),
+        NotesFile -> Report.notes(report, kept),
+        PeopleFile -> Report.people(report),
+        name -> table
+      )
+      ReportFiles.write(out, files)
+      if changed then
+        tell(
+          s"$DifferencesFile changed during the run: it is kept as it is, " +
+            s"and the new table is $name"
+        )
+      kept.foreach(aside =>
+        tell(
+          s"$DifferencesFile held decisions or notes that this run does not have as they " +
+            s"were: it is kept as $aside"
+        )
+      )
+      tell("the report is written")
+      if report.failed.isEmpty then Outcome.Done else Outcome.Incomplete
+    catch
+      case e: IOException =>
+        tell(s"the report cannot be written: ${SafeError.describe(e)}")
+        Outcome.Incomplete
+
+object Engine:
+
+  /** Not the register's usual name, so that both may be in one folder. */
+  private val ActivitiesFile = "activity-figures.tsv"
+  private val NotesFile = "notes.txt"
+  private val PeopleFile = "local/people.tsv"
+  private val DifferencesFile = "local/differences.tsv"
+  private val NewDifferences = "local/differences-new"
+  private val EarlierDifferences = "local/differences-before"
+  private val FileTime =
+    DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC)
+  private val TableSuffix = ".tsv"
+  private val FirstNumber = 2
+
+  /** What the files of a run hold: the activities are the year's, and `registered` the ids of the
+    * whole register. `earlier` is the report folder's differences as [[earlierDifferences]] found
+    * them.
+    */
+  private final case class Inputs(
+      activities: Vector[Activity],
+      registered: Set[String],
+      rules: RuleBook,
+      decisions: Vector[Decision],
+      notPeople: Set[String],
+      earlier: Option[Option[Vector[String]]]
+  )
+
+  /** An activity's counts, and when the oldest answer used for them was read. */
+  private final case class Answered(count: ActivityCount, oldest: Option[Instant])
+
+  /** The lines of the differences in the report's folder: `None` when there is no such file, and
+    * `Some(None)` when it cannot be read.
+    */
+  private def earlierDifferences(out: Path): Option[Option[Vector[String]]] =
+    val file = out.resolve(DifferencesFile)
+    Option.when(Files.exists(file))(InputFile.lines(file))
+
+  /** A name for a table of differences, `stem` or `stem` with a number, that no file of the folder
+    * has.
+    */
+  private def besideDifferences(out: Path, stem: String): String =
+    val numbered = Iterator.from(FirstNumber).map(n => s"$stem-${n.toString}$TableSuffix")
+    (Iterator.single(s"$stem$TableSuffix") ++ numbered)
+      .dropWhile(name => Files.exists(out.resolve(name)))
+      .next()
+
+  /** The activities in groups that share no wiki with one another, directly or through a third, so
+    * that the groups may be counted at once and each wiki is still asked by one activity at a time.
+    * Each group keeps the activities' order.
+    */
+  private[metrics] def sharingWikis(activities: Vector[Activity]): Vector[Vector[Activity]] =
+    val none = Vector.empty[(Set[String], Vector[Int])]
+    val groups = activities.zipWithIndex.foldLeft(none) { case (groups, (activity, at)) =>
+      val wikis = activity.sources.map(_.wiki).filter(_.nonEmpty).toSet
+      val (shared, apart) = groups.partition((of, _) => of.exists(wikis))
+      apart :+ (
+        shared.flatMap((of, _) => of).toSet ++ wikis,
+        shared.flatMap((_, members) => members) :+ at
+      )
+    }
+    groups.map((_, members) => members.sorted.map(activities))
+
+  /** Whether every decision and note of `file` is among `decisions`; not so for a file that cannot
+    * be read.
+    */
+  private def holdsOnly(file: Path, decisions: Vector[Decision]): Boolean =
+    val known = decisions.toSet
+    Decisions.read(file).exists(_.forall(known))
+
+  private def nameOf(file: Path): String = Option(file.getFileName).fold("")(_.toString)
+
+  private def problem(file: Path, message: String): ReadError =
+    ReadError(file.toString, None, None, message)
+
+  /** Every input of a run, or every problem of every file. */
+  private def inputs(options: Options): Checked[Inputs] =
+    // Taken before the files are read, so that no later change of it goes unseen.
+    val earlier = earlierDifferences(options.out)
+    val register = Register.read(options.register)
+    val all = register.fold(_ => Vector.empty, _.activities)
+    val year = register.flatMap { read =>
+      val of = read.of(options.year)
+      Either.cond(
+        of.nonEmpty,
+        of,
+        Vector(problem(options.register, s"no activity starts in ${options.year.toString}"))
+      )
+    }
+    val rules = options.rules.fold(Right(RuleBook.BuiltIn)) { file =>
+      val read = RuleBook.read(file, all.map(_.id).toSet, all.map(_.programme).toSet)
+      // Without the register's ids every scope would seem wrong.
+      if register.isRight then read
+      else read.left.map(_.filterNot(_.column.contains(RuleBook.ScopeColumn)))
+    }
+    val decisions = options.decisions.fold(Right(Vector.empty))(Decisions.read)
+    val notPeople = options.notPeople.fold(Right(Set.empty[String]))(names)
+    val accounts = all.flatMap(_.sources).map(_.reading).collect { case Reading.Accounts(file, _) =>
+      file
+    }
+    val problems = Vector(
+      year.left.getOrElse(Vector.empty),
+      rules.left.getOrElse(Vector.empty),
+      decisions.left.getOrElse(Vector.empty),
+      notPeople.left.getOrElse(Vector.empty),
+      outProblems(options),
+      overwritten(options, accounts)
+    ).flatten
+    (year, rules, decisions, notPeople) match
+      case (Right(activities), Right(book), Right(decided), Right(excluded)) if problems.isEmpty =>
+        Right(Inputs(activities, all.map(_.id).toSet, book, decided, excluded, earlier))
+      case _ => Left(problems)
+
+  private def names(file: Path): Checked[Set[String]] =
+    InputFile
+      .names(file)
+      .toRight(Vector(problem(file, "the list of names that are not people cannot be read")))
+      .map(_.toSet)
+
+  /** The input files that the report would be written over, by whatever path or link they are
+    * given; `accounts` are those that the register names. The report's own differences may be given
+    * as the decisions, since they are kept in what is written.
+    */
+  private def overwritten(options: Options, accounts: Vector[Path]): Vector[ReadError] =
+    def written(names: String*)(input: Path): Boolean =
+      names.map(options.out.resolve(_)).exists(isSame(input, _))
+    val others = options.register +: (options.rules.toVector ++ options.notPeople ++ accounts)
+    val lost =
+      others.filter(written(ActivitiesFile, NotesFile, PeopleFile, DifferencesFile)) ++
+        options.decisions.filter(written(ActivitiesFile, NotesFile, PeopleFile))
+    lost.distinct.map(
+      problem(_, "the run would write its report over this file: choose another --out")
+    )
+
+  private def isSame(one: Path, other: Path): Boolean =
+    Files.exists(one) && Files.exists(other) && Files.isSameFile(one, other)
+
+  /** Why the report could not or must not be written: the place is no folder, or, when no file of
+    * decisions is given, its differences hold a decision or a note, so writing would lose it.
+    */
+  private def outProblems(options: Options): Vector[ReadError] =
+    if Files.exists(options.out) && !Files.isDirectory(options.out) then
+      Vector(problem(options.out, "the report's folder is a file"))
+    else
+      val earlier = options.out.resolve(DifferencesFile)
+      val lost = options.decisions.isEmpty && Files.exists(earlier) &&
+        !holdsOnly(earlier, Vector.empty)
+      Option
+        .when(lost)(
+          problem(
+            earlier,
+            "the report's folder holds decisions or notes that this run was not given and " +
+              "would lose: pass this file with --decisions, or choose another --out"
+          )
+        )
+        .toVector

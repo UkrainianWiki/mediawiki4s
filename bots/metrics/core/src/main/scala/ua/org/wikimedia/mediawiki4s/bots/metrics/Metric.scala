@@ -1,0 +1,68 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+/** A metric the report counts or a register types, named by its [[id]]. Pages are counted for each
+  * project of their own (`pages_created:wikipedia`).
+  */
+enum Metric:
+  case Participants, Editors, NewEditors, ReturningEditors, NonEditors, Files, Objects,
+    ObjectsFirst,
+    Organisers, Partnerships
+  case PagesCreated(project: String)
+  case PagesImproved(project: String)
+
+  /** A metric of the register's own, shown for its activity and never added up. */
+  case Other(name: String)
+
+  def id: String = this match
+    case Participants           => "participants"
+    case Editors                => "editors"
+    case NewEditors             => "new_editors"
+    case ReturningEditors       => "returning_editors"
+    case NonEditors             => "non_editors"
+    case Files                  => "files"
+    case Objects                => "objects"
+    case ObjectsFirst           => "objects_first"
+    case Organisers             => "organisers"
+    case Partnerships           => "partnerships"
+    case PagesCreated(project)  => s"${Metric.PagesCreatedName}:$project"
+    case PagesImproved(project) => s"${Metric.PagesImprovedName}:$project"
+    case Other(name)            => name
+
+  /** Whether a register may type a value for it: not for a sum of other metrics. */
+  def mayBeTyped: Boolean = this match
+    case Participants | ReturningEditors => false
+    case _                               => true
+
+object Metric:
+
+  private val PagesCreatedName = "pages_created"
+  private val PagesImprovedName = "pages_improved"
+
+  /** A name, then for pages a colon and the project. */
+  private val Id = "([a-z][a-z0-9_]*)(?::([a-z][a-z0-9_]*))?".r
+
+  private val OfOneName: Map[String, Metric] = Vector(
+    Participants,
+    Editors,
+    NewEditors,
+    ReturningEditors,
+    NonEditors,
+    Files,
+    Objects,
+    ObjectsFirst,
+    Organisers,
+    Partnerships
+  ).map(metric => metric.id -> metric).toMap
+
+  private val OfProject: Map[String, String => Metric] =
+    Map(PagesCreatedName -> PagesCreated.apply, PagesImprovedName -> PagesImproved.apply)
+
+  /** The metric an id names, or why it names none. A name that is not known here is [[Other]]. */
+  def of(id: String): Either[String, Metric] = id match
+    case Id(name, project) =>
+      (OfProject.get(name), Option(project)) match
+        case (Some(pages), Some(of)) => Right(pages(of))
+        case (Some(_), None)         => Left(s"$name needs a project, as in $name:wikipedia")
+        case (None, Some(_))         => Left(s"$name takes no project")
+        case (None, None)            => Right(OfOneName.getOrElse(name, Other(name)))
+    case _ => Left(s"not a metric's id: $id")
