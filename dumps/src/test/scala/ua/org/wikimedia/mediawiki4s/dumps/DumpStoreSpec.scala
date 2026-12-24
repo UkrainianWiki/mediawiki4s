@@ -250,7 +250,8 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
       val stamped = "https://example.org/mirror/xxwiki/20261201"
       sent.asScala.toVector shouldBe
         Vector(s"$stamped/dumpstatus.json", s"$stamped/$Name")
-      names(folder) shouldBe Vector(keptName(table))
+      names(folder) should contain theSameElementsAs
+        Vector(keptName(table), "xxwiki-20261201-dumpstatus.json")
     }
 
   it should "hand its store on to the runs it reads" in temporary { folder =>

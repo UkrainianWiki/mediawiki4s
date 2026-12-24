@@ -8,10 +8,12 @@ import scala.util.Using
 
 import sttp.model.Uri
 
-/** One dated run of a wiki's database dumps, as its `dumpstatus.json` had it when it was read
-  * ([[DatabaseDumps.run]], [[DatabaseDumps.latest]]). Its tables are read from the store of its
-  * [[DatabaseDumps]], which downloads a file the first time, or without a store as they stream, one
-  * request for each read. A table the run lacks is [[DumpError.NoTable]], before any request.
+/** One dated run of a wiki's database dumps: as its `dumpstatus.json` had it when it was read
+  * ([[DatabaseDumps.run]], [[DatabaseDumps.latest]]), or as the files of a folder give it
+  * ([[DumpFolder.run]], which asks nothing of the site). A table of a run of the site is read from
+  * the store of its [[DatabaseDumps]], which downloads a file the first time, or without a store as
+  * it streams, one request for each read. A table the run lacks is [[DumpError.NoTable]], before
+  * any request.
   *
   * @param wiki
   *   the wiki as it was asked for (`{language}.{project}`)
@@ -21,29 +23,92 @@ import sttp.model.Uri
 final class DumpRun private[dumps] (
     val wiki: String,
     val date: LocalDate,
-    private[dumps] val http: Http,
-    private[dumps] val store: Option[DumpStore],
-    finished: Map[String, TableDump]
+    files: RunFiles
 ) extends TableReader:
 
-  /** The tables whose files are complete, by table name. */
-  def tables: Set[String] = finished.keySet
+  /** A run of the site, with the tables its status lists as `finished`. */
+  private[dumps] def this(
+      wiki: String,
+      date: LocalDate,
+      http: Http,
+      store: Option[DumpStore],
+      finished: Map[String, TableDump]
+  ) = this(wiki, date, SiteFiles(DatabaseDumps.runName(wiki, date), http, store, finished))
 
-  /** The file of the finished table `name`; [[DumpError.NoTable]] without one. */
+  /** The tables that can be opened, by table name: of the site those whose files are complete, of a
+    * folder those whose files are in it (and, with a status, are listed there as finished).
+    */
+  def tables: Set[String] = files.tables
+
+  /** Whether the run has its status, which gives the size and SHA-1 of each file; a run of the site
+    * always has. `false` for a folder without the run's status: nothing of its files is checked.
+    */
+  def described: Boolean = files.described
+
+  private[dumps] def store: Option[DumpStore] = files.store
+
+  /** What the run's status says of the file of the finished table `name`; [[DumpError.NoTable]]
+    * without one.
+    */
   private[dumps] def table(name: String): TableDump =
-    finished.getOrElse(name, throw DumpError.NoTable(name, DatabaseDumps.runName(wiki, date)))
+    files.finished.getOrElse(name, throw DumpError.NoTable(name, DatabaseDumps.runName(wiki, date)))
 
   private[dumps] def source(table: String): String =
-    s"${this.table(table).address}: ${TableReader.tableSource(table)}"
+    s"${files.place(table)}: ${TableReader.tableSource(table)}"
 
   private[dumps] def open[A](table: String)(use: InputStream => A): A =
-    val dump = this.table(table)
+    files.open(table, source(table))(use)
+
+/** Where the tables of a run are opened from: the site ([[SiteFiles]]) or a folder
+  * ([[FolderFiles]]).
+  */
+private[dumps] trait RunFiles:
+
+  /** The tables that can be opened. */
+  def tables: Set[String]
+
+  /** Whether there is a status. */
+  def described: Boolean
+
+  /** What the status says of the finished tables; empty without a status. */
+  def finished: Map[String, TableDump]
+
+  /** Where downloaded files are kept, when they are. */
+  def store: Option[DumpStore]
+
+  /** The address or name of the file of `table`, for a failure to name; a table that cannot be
+    * opened fails as [[DumpError.NoTable]] or [[DumpError.NoFile]].
+    */
+  def place(table: String): String
+
+  /** Gives `use` the unpacked SQL of `table`, whose breaking off is told of `source`. */
+  def open[A](table: String, source: String)(use: InputStream => A): A
+
+/** The files of a run at the site: downloaded into `store`, or without one read as they stream. */
+private[dumps] final class SiteFiles(
+    run: String,
+    http: Http,
+    val store: Option[DumpStore],
+    val finished: Map[String, TableDump]
+) extends RunFiles:
+
+  def tables: Set[String] = finished.keySet
+
+  def described: Boolean = true
+
+  def place(table: String): String = dumpOf(table).address.toString
+
+  def open[A](table: String, source: String)(use: InputStream => A): A =
+    val dump = dumpOf(table)
     store match
       case Some(kept) =>
         Using.resource(Files.newInputStream(kept.file(http, dump))) { in =>
-          TableReader.unpacked(in, source(table))(use)
+          TableReader.unpacked(in, source)(use)
         }
-      case None => streamed(dump, source(table))(use)
+      case None => streamed(dump, source)(use)
+
+  private def dumpOf(table: String): TableDump =
+    finished.getOrElse(table, throw DumpError.NoTable(table, run))
 
   /** What fails after the body has started is given back as a value, so that the HTTP client does
     * not take a failure of `use` for one of its own.
