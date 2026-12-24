@@ -1,0 +1,63 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.cli
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
+import java.time.Instant
+import java.util.concurrent.ConcurrentLinkedQueue
+
+import scala.jdk.CollectionConverters.*
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, FakeReads, Outcome}
+
+/** The guide's made-up year: the files parse, and the command line is one the bot takes. */
+class ReadmeSpec extends AnyFlatSpec with Matchers:
+
+  private val Readme = Path.of("bots/metrics/README.md")
+
+  /** A fenced block that is a file has the file's name after its language. */
+  private val FileBlock = """(?ms)^```[a-z]+ (\S+)\n(.*?)^```$""".r
+
+  private val Command = """(?m)^java -jar \S+ ((?:.*\\\n)*.*)$""".r
+
+  private def text: String = Files.readString(Readme, UTF_8)
+
+  /** An option at the start of a line of the table, and one of the help's list. */
+  private val TableOption = """(?m)^\| `(--[a-z-]+)` \|""".r
+  private val HelpOption = """(?m)^ {4}(--[a-z-]+)""".r
+
+  "The guide's table of options" should "have exactly those of --help" in {
+    val help = CommandLine.parse(Vector("--help"), Path.of("cache")).left.getOrElse(fail("no help"))
+    val listed = HelpOption.findAllMatchIn(help.text).map(_.group(1)).toVector
+    val table = TableOption.findAllMatchIn(text).map(_.group(1)).toVector
+    listed should contain("--keep")
+    table should contain theSameElementsAs listed
+  }
+
+  "The guide's year" should "be read and counted over wikis that have nothing" in {
+    val dir = Files.createTempDirectory("metrics")
+    val files = FileBlock.findAllMatchIn(text).map(found => found.group(1) -> found.group(2))
+    val names = files.map { (name, content) =>
+      Files.writeString(dir.resolve(name), content, UTF_8)
+      name
+    }.toVector
+    names should contain allOf ("activities.tsv", "rules.tsv", "signed-up.txt", "not-people.txt")
+
+    val command = Command.findFirstMatchIn(text).map(_.group(1)).get
+    val args = command.replace("\\\n", " ").trim.split("\\s+").toVector
+    val options = CommandLine
+      .parse(args, dir.resolve("cache"))
+      .fold(stop => fail(stop.text), identity)
+    def inDir(path: Path) = dir.resolve(path)
+    val moved = options.copy(
+      register = inDir(options.register),
+      rules = options.rules.map(inDir),
+      notPeople = options.notPeople.map(inDir),
+      out = inDir(options.out)
+    )
+    val told = ConcurrentLinkedQueue[String]()
+    val later = Instant.parse("2027-01-01T00:00:00Z")
+    val outcome = Engine(FakeReads(), told.add(_): Unit, () => later).run(moved)
+    withClue(told.asScala.mkString("\n"))(outcome shouldBe Outcome.Done)
+  }
