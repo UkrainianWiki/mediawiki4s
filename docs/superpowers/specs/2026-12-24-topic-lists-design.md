@@ -431,6 +431,20 @@ A statements file is made in one of two ways:
    [the Internet Archive](https://archive.org/details/wikimediadownloads) was of April 2022, so a
    person who wants Wikidata as it was makes such a file every month.
 
+**What is fetched** (24 December 2026, the first way, for ukwiki):
+
+| For | Whole | Of the wiki's pages |
+|---|---|---|
+| the rules | P279 5,277,813; P425 8,779 | P31, P301, P971, P4224 (P31 also of the categories' topics) |
+| judging articles by Wikidata ([below](#wikidata-the-first-judge)) | P361 5,514,213; P1269 291,818; P2579 12,908 | P106 627,477; P101 81,622; P136 150,621; P921 23,769; P641 162,082 |
+
+"Has part" (P527, 2,830,812) is left out: "part of" (P361) is mostly its mirror. What is lost is a part that only
+the whole names, which stays without that step. The judge's eight sets took 140 seconds, 100 of them for a first
+answer that was cut and asked again. They bring the file from 32 to 62 MB, its loading from 5.8 to 7.7
+seconds and its memory from 130 to 243 MB. Of P361 and P1269 the judge needs only the statements of the wiki's
+own articles and those that name a topic (one in eight): keeping these alone would save 78 MB and two seconds,
+which is not worth a file whose sets are not what its first line says.
+
 **The statements' date is always checked**, whichever way the file was made. The output names it, and warns when it
 is over 45 days from the main wiki's run: for an older period a rule may then admit an article by a statement
 made later. With `--folder` only a kept statements file is used, never the service.

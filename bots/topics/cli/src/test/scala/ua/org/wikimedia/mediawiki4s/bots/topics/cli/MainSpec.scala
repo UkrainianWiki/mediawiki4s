@@ -86,7 +86,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
 
   private val Sport = Property.parse("P641").get
   private val Fetched =
-    StatementSource.forRules(Wiki) ++ StatementSource.forTopics(Wiki, Set(Sport))
+    StatementSource.forRules(Wiki) ++ StatementSource.forJudging(Wiki)
 
   private def statements(date: LocalDate): Statements =
     val builder = Statements.builder(Wiki, date, Fetched)
@@ -192,12 +192,12 @@ class MainSpec extends AnyFlatSpec with Matchers:
       fx.told(1) should startWith("graph of the run 20261201 kept already: ")
       fx.told.last should startWith("statements of today kept already: ")
       // A property that a topic's file names from now on.
-      fx.write(Map("topics/science.tsv" -> "topic\tCategory:Science\ninside\tP106\tQ1\ta job\n"))
+      fx.write(Map("topics/science.tsv" -> "topic\tCategory:Science\ninside\tP17\tQ1\ta country\n"))
       fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
       fx.told should contain(
-        "the statements of today lack P106, the wiki's pages: fetching all of them again"
+        "the statements of today lack P17, the wiki's pages: fetching all of them again"
       )
-      online.asked.count(_.contains("wdt:P106 ")) shouldBe 2
+      online.asked.count(_.contains("wdt:P17 ")) shouldBe 2
   }
 
   it should "ask for nothing with a folder, and leave the statements as they are" in fresh { fx =>

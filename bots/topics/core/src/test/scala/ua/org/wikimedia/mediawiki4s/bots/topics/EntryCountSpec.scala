@@ -58,7 +58,7 @@ class EntryCountSpec extends AnyFlatSpec with Matchers:
   }
 
   "The notes" should "name what the rules and the topics' files ask for and the statements lack" in {
-    val sport = Statement(Property.parse("P641").get, ItemId(1), false, "made up")
+    val sport = Statement(Property.parse("P17").get, ItemId(1), false, "made up")
     val topic = TopicFile("A", Vector.empty, Vector(sport), Vector.empty, Vector.empty)
     val asking = book.copy(topics = Vector(topic))
     def notes(fetched: Vector[Wanted]) =
@@ -66,11 +66,11 @@ class EntryCountSpec extends AnyFlatSpec with Matchers:
       Lacking.notes(none, asking).map(_.text)
     notes(Vector.empty) shouldBe Vector(
       "rules/instance.rq: no P31 statements: fetch them",
-      "topic A: no P641 statements: fetch them"
+      "topic A: no P17 statements: fetch them"
     )
     // What was fetched and has no rows is told of no more.
     notes(StatementSource.forRules("en.example")) shouldBe
-      Vector("topic A: no P641 statements: fetch them")
+      Vector("topic A: no P17 statements: fetch them")
     notes(StatementSource.forTopics("en.example", Set(sport.property))) shouldBe
       Vector("rules/instance.rq: no P31 statements: fetch them")
   }

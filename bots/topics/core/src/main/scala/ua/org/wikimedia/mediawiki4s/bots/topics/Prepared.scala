@@ -123,9 +123,10 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
     if whole then tell(Preparing.GraphKept(day, file, checked))
     whole
 
-  /** Fetches what the rules may ask of `wiki` and the statements with `properties`, which the
-    * topics' files name, unless a file of `today` that has them all is kept. One that lacks some is
-    * fetched again whole, with what it has beside, which another rulebook may need.
+  /** Fetches what the rules and the judging of articles may ask of `wiki` and the statements with
+    * `properties`, which the topics' files name, unless a file of `today` that has them all is
+    * kept. One that lacks some is fetched again whole, with what it has beside, which another
+    * rulebook may need.
     */
   def statements(
       wiki: String,
@@ -134,7 +135,8 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
       today: LocalDate
   ): Unit =
     val file = kept.statementsFile(wiki, today)
-    val wanted = StatementSource.forRules(wiki) ++ StatementSource.forTopics(wiki, properties)
+    val wanted = StatementSource.forRules(wiki) ++ StatementSource.forJudging(wiki) ++
+      StatementSource.forTopics(wiki, properties)
     def fetch(sets: Vector[Wanted]): Unit =
       val fetched =
         source.fetch(wiki, sets, today, progress => tell(Preparing.Fetching(progress)))

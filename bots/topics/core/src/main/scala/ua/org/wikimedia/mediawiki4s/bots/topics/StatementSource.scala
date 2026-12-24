@@ -192,12 +192,30 @@ object StatementSource:
       Wanted(Property.InstanceOf, Scope.TopicsOf(wiki))
     )
 
-  /** The statements of `wiki`'s pages with those of `properties` that [[forRules]] does not give; a
-    * `wiki` as [[forRules]] takes it.
+  /** What [[measure.Typed]] asks beside what [[forRules]] gives ([[Property.Judging]]): the chains
+    * that lead to a topic of every item, and of `wiki`'s pages what their own statements say. "Has
+    * part" (P527) is not among them: "part of" is mostly its mirror. A `wiki` as [[forRules]] takes
+    * it.
+    */
+  def forJudging(wiki: String): Vector[Wanted] =
+    requireWiki(wiki)
+    val chains = Vector(Property.PartOf, Property.FacetOf, Property.StudiedBy)
+    val own = Vector(
+      Property.Occupation,
+      Property.FieldOfWork,
+      Property.Genre,
+      Property.MainSubject,
+      Property.Sport
+    )
+    chains.map(Wanted(_, Scope.Whole)) ++ own.map(Wanted(_, Scope.PagesOf(wiki)))
+
+  /** The statements of `wiki`'s pages with those of `properties` that neither [[forRules]] nor
+    * [[forJudging]] gives; a `wiki` as [[forRules]] takes it.
     */
   def forTopics(wiki: String, properties: Set[Property]): Vector[Wanted] =
     requireWiki(wiki)
-    (properties -- Property.Rules).toVector.sorted.map(Wanted(_, Scope.PagesOf(wiki)))
+    (properties -- Property.Rules -- Property.Judging).toVector.sorted
+      .map(Wanted(_, Scope.PagesOf(wiki)))
 
   /** A language code and a project; the name goes into the queries as it is. */
   private val WikiShape = """[A-Za-z0-9-]+\.[A-Za-z]+"""

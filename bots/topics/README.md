@@ -84,7 +84,9 @@ The site removes its runs after some months. When it no longer has the run of `-
 it is kept, that graph stays, and `prepare` goes on to the statements.
 
 Then it fetches from [Wikidata's query service](https://query-next.wikidata.org/) what the rules may
-ask, and the statements with every other property that a topic's file names. The service sometimes
+ask, what articles are judged by (occupation, field of work, genre, main subject and sport of the wiki's pages;
+every "part of", "facet of" and "studied by"), and the statements with every other property that a topic's file
+names. The service sometimes
 cuts a long answer, so each set is counted first and asked again, three times in all, when it did not
 come whole. A graph or a statements' file of today that is kept already is not made again. The file
 says which wiki it is for and what was fetched: when the rulebook has come to need more on the same
@@ -293,7 +295,7 @@ selects and decides.
 |---|---|---|
 | `~/.cache/mediawiki4s/topics` | `graph-{wiki}-{yyyyMMdd}.bin`, one for each run prepared | 147 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.checked`, beside a graph whose run's files were checked | empty |
-| the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day fetched | 32 MB |
+| the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day fetched | 62 MB |
 | `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded | the sizes that the dumps' site gives |
 
 `$XDG_CACHE_HOME` takes the place of `~/.cache` when it is set. Nothing is removed by itself. Any of
@@ -352,7 +354,7 @@ files. The newest run of a folder is the newest with all four tables; an older r
   "Фізика" reaches more than half of all articles, much of it through "Оптика".
 - A rule sees one link, not the way that led to it: "below people only people" cannot be written.
 - Statements can only be fetched as they are today, not as they were at an older run.
-- P361 (part of) is not fetched, so no rule can use it.
+- A rule cannot use the properties that only the judging of articles asks for, P361 (part of) among them.
 - Without `--folder`, `prepare` always takes a run too: statements alone cannot be fetched.
 - A connection that stalls without breaking, while the statements are fetched, is waited for without
   a limit: stop `prepare` with Ctrl-C and run it again.
