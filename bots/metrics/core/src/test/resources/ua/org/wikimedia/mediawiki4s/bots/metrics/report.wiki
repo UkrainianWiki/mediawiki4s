@@ -1,0 +1,142 @@
+* This report counts the activities that began in 2025.
+* The year is not over: this count was made on day 182 of 365.
+* “not known”: nothing was counted or typed in for this figure, or it could not be found out. It does not mean 0.
+* “incomplete”: the total lacks 1 activity that could not be counted: “Example lost contest”.
+* “so far”: the total may still change, since these activities were not over when they were counted: “Example summer week”.
+* “so far”: the total lacks activities that have not begun yet: “Example autumn contest”.
+* “see the notes”: something below the tables of this report changes how the figure is to be read.
+* Some numbers were typed in by hand, as the organisers gave them. They are not matched to accounts or pages, so wherever they are included the same person or page may be counted more than once.
+
+== Totals against targets ==
+{| class="wikitable"
+! Figure !! Programme !! Target !! Reached !! Share of the target !! How it is counted !! Exact count of accounts, and people typed in !! Remarks
+|-
+| Participants || whole affiliate || 1000 || 400 || 40% || affiliate’s method || 410 || incomplete, so far
+|-
+| New editors || whole affiliate || 200 || at least 65 || at least 32% || exact count || at least 65 || incomplete, so far
+|-
+| Pages created, Wikipedia || Community || 100 || 50 || 50% || count || – || so far
+|-
+| Editors || Contests || 150 || 80 || 53% || affiliate’s method || 100 || incomplete, so far
+|-
+| Partnerships || Contests || 5 || not known || not known || affiliate’s method || – || incomplete, so far
+|-
+| Organisers || whole affiliate || 20 || 10 || 50% || affiliate’s method || – || incomplete, so far
+|-
+| Editors || whole affiliate || – || 170 || – || affiliate’s method || 180 || incomplete, so far
+|-
+| Returning editors || whole affiliate || – || at most 110 || – || affiliate’s method || at most 115 || incomplete, so far
+|-
+| Participants who did not edit || whole affiliate || – || 230 || – || affiliate’s method || 230 || incomplete, so far
+|-
+| Partnerships || whole affiliate || – || 10 || – || affiliate’s method || – || incomplete, so far
+|-
+| Pages created, Wikipedia || whole affiliate || – || 50 || – || count || – || incomplete, so far
+|-
+| Pages improved, Wikipedia || whole affiliate || – || 39 || – || count || – || incomplete, so far
+|-
+| Files || whole affiliate || – || 400 || – || count || – || incomplete, so far
+|}
+* A target of a programme is compared with the programme’s own row below, before the coefficients of its direction.
+* Shares are rounded down; those marked “at most” are rounded up.
+* The affiliate’s method rounds the figures of each direction, most of them to tens, so a small number can become 0 in the totals of the whole affiliate.
+
+== People, counted in three ways ==
+{| class="wikitable"
+! Figure !! Sum of the activities !! Affiliate’s method (estimate) !! Exact count of accounts, and people typed in !! Remarks
+|-
+| Participants || 425 || 400 || 410 || incomplete, so far
+|-
+| Editors || 195 || 170 || 180 || incomplete, so far
+|-
+| New editors || at least 65 || at least 60 || at least 65 || incomplete, so far
+|-
+| Returning editors || at most 130 || at most 110 || at most 115 || incomplete, so far
+|-
+| Participants who did not edit || 230 || 230 || 230 || incomplete, so far
+|}
+* Participants are the editors and those who signed up or came and did not edit. Where one of the two is not known, the participants are the other alone.
+* Returning editors are all the editors less the new ones. This is not retention: it does not say that they came back.
+* Sum of the activities: whoever took part in several activities is counted in each of them.
+* Affiliate’s method: an estimate. The editors of each programme are multiplied by the programme’s coefficient, then the people of each direction by the direction’s, and rounded to tens. Organisers and partnerships have coefficients of their own and are rounded too.
+* Exact count: each account once for the whole year.
+* The exact count includes these people typed in by hand, who are not matched to accounts: Editors: 15; Participants who did not edit: 200 (incomplete, so far).
+* 15 editors were typed in without saying how many of them are new. They are among the returning editors. So the new editors are at least as many as shown, and the returning ones at most.
+
+== Programmes ==
+{| class="wikitable"
+! Programme !! Coefficient !! Participants !! Editors !! New editors !! Returning editors !! Participants who did not edit !! Organisers !! Partnerships !! Pages created, Wikipedia !! Pages improved, Wikipedia !! Files !! Remarks
+|-
+| Contests || 0.8 || 80 || 80 || 40 || 40 || not known || not known || not known || not known || not known || 400 || incomplete, so far
+|-
+| Community || 1 || 110 || 80 || 25 || 55 || 30 || not known || not known || 50 || 39 || 120 || so far, see the notes
+|-
+| Education || 1 || 215 || 15 || not known || at most 15 || 200 || 13 || 12 || not known || not known || not known ||
+|-
+| Talks || 1 || not known || not known || not known || not known || not known || not known || not known || not known || not known || not known || no activity counted
+|}
+* Editors are the sum of the programme’s activities multiplied by its coefficient, the affiliate’s estimate for people who took part in several of them. Returning editors are what is left of these without the new ones.
+* The rows do not add up to the totals of the year: the coefficients of the directions are applied after them, and a page or file of several programmes counts once for the year.
+* “National part” is a part of “Example photo contest”, which is in the programme “Contests”. So the row of its own programme has neither its people nor the numbers typed in for it, though an exact count for its own programme has its accounts.
+
+== Directions ==
+{| class="wikitable"
+! Direction !! Programmes !! Coefficient for people !! Coefficient for organisers !! Coefficient for partnerships !! Partnerships rounded to !! Participants !! Editors !! New editors !! Returning editors !! Participants who did not edit !! Organisers !! Partnerships !! Remarks
+|-
+| Content || Contests, Community || 0.9 || 0.5 || 0.5 || 10 || 180 || 150 || 60 || 90 || 30 || not known || not known || incomplete, so far
+|-
+| Learning || Education, Talks || 1 || 1 || 1 || 10 || 220 || 20 || not known || at most 20 || 200 || 10 || 10 ||
+|}
+* These are the figures after the coefficients. To work them out from the programmes above, add up the returning editors of the direction’s programmes, multiply them by the coefficient for people and round to tens, a half up; then do the same for the new editors, and for the participants who did not edit. Editors and participants are the sums of these rounded numbers. Organisers and partnerships are worked out in the same way, each by its own coefficient; partnerships are rounded to the number given in the table.
+* The directions added up are the totals of the whole affiliate by its method. A figure that is not known adds nothing.
+
+== Activities ==
+{| class="wikitable"
+! Activity !! Programme !! Days !! Part of !! Participants !! Editors !! New editors !! Returning editors !! Participants who did not edit !! Organisers !! Partnerships !! Pages created, Wikipedia !! Pages improved, Wikipedia !! Files !! course_completed !! Of these, typed in by hand !! Remarks
+|-
+| Example photo contest || Contests || 2025-03-01 – 2025-03-31 ||  || 100 || 100 || 40 || 60 ||  ||  ||  ||  ||  || 400 ||  ||  ||
+|-
+| National part || Community || 2025-03-01 – 2025-03-31 || Example photo contest || 30 || 30 || 10 || 20 ||  ||  ||  ||  ||  || 120 ||  ||  ||
+|-
+| Example marathon || Community || 2025-01-25 – 2025-01-31 ||  || 100 || 70 || 20 || 50 || 30 ||  ||  || 50 || 30 ||  ||  ||  ||
+|-
+| Example training || Education || 2025-04-12 – 2025-04-12 ||  || 215 || 15 || not known || not known || 200 || 13 || 12 ||  ||  ||  || 18 || Editors: 15; Participants who did not edit: 200; Organisers: 13; Partnerships: 12; course_completed: 18 ||
+|-
+| Example summer week || Community || 2025-06-28 – 2025-07-05 ||  || 10 || 10 || 5 || 5 ||  ||  ||  ||  || 10 ||  ||  ||  || so far
+|-
+| Example lost contest || Contests || 2025-05-01 – 2025-05-31 ||  || not known || not known || not known || not known ||  ||  ||  ||  ||  || not known ||  ||  || not counted
+|-
+| Example autumn contest || Contests || 2025-09-01 – 2025-09-30 ||  || not known || not known || not known || not known ||  ||  ||  ||  ||  || not known ||  ||  || not begun
+|}
+* An empty cell under a figure: it was not counted for that activity, and nothing was typed in. It does not mean 0.
+* An activity that was not counted or has not begun shows no figures, not even those typed in.
+* An activity that is a part of another is shown, but its figures are not added to the totals again.
+* Measures of single activities, never added up: course_completed.
+
+== What another rule would give ==
+{| class="wikitable"
+! Activity !! Rule !! What is counted !! By the rule used !! By another rule
+|-
+| Example photo contest || Whose a photo is || Editors || 101: the account that uploaded it first || 99: the account named as the author on the file’s page, or else the one that uploaded it
+|}
+* Only accounts are compared, without the numbers typed in and before what people decided on the rule compared. The totals follow the rule used and all the decisions.
+
+== Rules of the count ==
+{| class="wikitable"
+! Applies to !! Rule !! Setting !! Remarks
+|-
+| all activities || Whose a photo is || the account that uploaded it first ||
+|-
+| all activities || Who is a new editor || registered on the activity’s wiki on its first day or later ||
+|-
+| all activities || Who improved an article || whoever added at least 1000 bytes of text to it ||
+|-
+| Example marathon || Who is a new editor || registered on the activity’s wiki no earlier than 2 days before its first day || not the usual setting of the bot
+|}
+* Bots, IP addresses and temporary accounts are not counted as people. Edits that were reverted make nobody an editor.
+
+== Decisions and date ==
+* 3 decisions made by a person about single accounts were applied in place of a rule. 1 decision had no effect.
+* Counted on 2025-07-01. Days are those of the time zone +02:00.
+* The oldest data used was read from a wiki on 2025-06-30.
+* Pages are deleted and accounts renamed later, so another count may differ.

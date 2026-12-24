@@ -39,6 +39,8 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     FileFacts("File:Example.jpg", Actor.Account("ExampleUploader"), Some(Start), Some(User))
   private val undatedFile = FileFacts("File:Undated.jpg", Actor.Hidden, None, None)
   private val account = AccountFacts(User, Some(Start), false)
+  private val Tag = Hashtag.of("#ExampleWeek").get
+  private val tagged = TaggedEdit(PageRef(Namespace.Main, Title), Start, false, true)
   private val undated = AccountFacts("ExampleBot", None, true)
 
   private def fake(broken: Option[String] = None): FakeReads = FakeReads(
@@ -52,6 +54,8 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     activity = Map((Wiki, User) -> Vector(Start)),
     registrations = Map(User -> Start),
     firstEdits = Map(User -> Some(Start)),
+    hashtagged = Map((Wiki, User) -> Vector(tagged)),
+    tool = Map(Wiki -> ToolRead(Map(User -> 3))),
     broken = broken
   )
 
@@ -80,6 +84,8 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       wiki.accounts(Vector("ExampleBot", User, "Nobody")),
       wiki.editedIn(User, March),
       wiki.editedIn("Nobody", March),
+      wiki.tagged(User, Tag, March),
+      reads.hashtagTool(Wiki, Tag, March),
       reads.registeredGlobally(User),
       reads.registeredGlobally("Nobody"),
       reads.editedAnywhereBefore(User, March.until),
@@ -283,6 +289,8 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
         under.registeredGlobally(name)
       def editedAnywhereBefore(name: String, at: Instant): Option[Boolean] =
         under.editedAnywhereBefore(name, at)
+      def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead =
+        under.hashtagTool(wiki, tag, period)
     val ticks = AtomicReference(Start)
     val reads = CachedReads(gated, in, () => ticks.getAndUpdate(_.plusSeconds(1)), false)
     val answers = AtomicReference(Vector.empty[Option[Instant]])

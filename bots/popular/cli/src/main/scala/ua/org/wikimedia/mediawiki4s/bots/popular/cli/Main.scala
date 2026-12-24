@@ -11,6 +11,7 @@ import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
+import ua.org.wikimedia.mediawiki4s.bots.MessagesNotRead
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.publish.{ListPage, LivePublishing}
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.ReviewFiles
@@ -28,7 +29,10 @@ object Main:
   def main(args: Array[String]): Unit =
     val today = LocalDate.now(ZoneOffset.UTC)
     val cache = SliceStore.defaultFolder(sys.env)
-    CommandLine.parse(args.toVector, today, cache) match
+    val parsed =
+      try CommandLine.parse(args.toVector, today, cache)
+      catch case e: MessagesNotRead => sys.exit(failed(e, tell).code)
+    parsed match
       case Left(stop) =>
         tell(stop.text)
         sys.exit((if stop.helpWanted then ExitStatus.Ok else ExitStatus.Usage).code)

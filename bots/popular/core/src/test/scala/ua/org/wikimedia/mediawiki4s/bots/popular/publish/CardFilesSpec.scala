@@ -5,7 +5,7 @@ import java.time.LocalDate
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{CardText, Look, Shape}
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Look, Shape}
 
 class CardFilesSpec extends AnyFlatSpec with Matchers:
 
@@ -139,13 +139,13 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
   }
 
   "defaultPrefix" should "be the labels' file prefix, with the wiki" in {
-    CardFiles.defaultPrefix("uk.wikipedia", from, to) shouldBe
+    CardFiles.defaultPrefix("uk.wikipedia") shouldBe
       "Найпопулярніші статті uk.wikipedia"
   }
 
-  it should "be the card's title where the labels have none" in {
-    CardFiles.defaultPrefix("de.wikipedia", from, to) shouldBe
-      CardText.forWiki("de.wikipedia", from, to).title
+  it should "be English for a language without a file" in {
+    CardFiles.defaultPrefix("xx.wikipedia") shouldBe
+      "Most read articles of xx.wikipedia"
   }
 
   "description" should "hold the information, the licences and the categories" in {
@@ -170,7 +170,7 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
   it should "leave out what there is none of, and describe in English alone" in {
     val bare = CardFiles.description(
       description.copy(
-        wiki = "de.wikipedia",
+        wiki = "xx.wikipedia",
         listPage = None,
         categories = Vector.empty,
         logos = Vector.empty
@@ -178,7 +178,7 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
     )
     bare should include("|source=[https://github.com/UkrainianWiki/mediawiki4s mediawiki4s]\n")
     bare should include("{{en|1=")
-    bare should (not include "{{de|" and not include "Derived from" and not include "Category:")
+    bare should (not include "{{xx|" and not include "Derived from" and not include "Category:")
     // Without a logo on the card there is no Wikimedia trademark to mark.
     bare should not include "Wikimedia trademark"
     bare should endWith("{{Cc-by-sa-4.0}}\n")

@@ -229,6 +229,36 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     errors(row("marathon", cohort = "maybe")).map(_.column) shouldBe Vector(Some("cohort"))
   }
 
+  it should "read a hashtag on a wiki, which is then one of the activity's wikis" in {
+    val read = activities(
+      row("week", "hashtag", "#ExampleWeek"),
+      later("week", "hashtag", "#ExampleWeek", counts = "auto"),
+      later("week", "people-page", "Project:Example", counts = "")
+        .updated(Header.indexOf("wiki"), "en.wikipedia")
+    )
+    val tag = Hashtag.of("#ExampleWeek").get
+    read.flatMap(_.sources).map(_.reading).take(2) shouldBe
+      Vector.fill(2)(Reading.Hashtag(tag))
+    read.map(_.wikis) shouldBe Vector(Vector(Wiki))
+  }
+
+  it should "refuse a value that is no hashtag, one without a wiki, and counts for it" in {
+    val problems = errors(
+      row("one", "hashtag", "ExampleUser"),
+      row("two", "hashtag", "#2026"),
+      row("three", "hashtag", "#ExampleWeek", wiki = ""),
+      row("four", "hashtag", "#ExampleWeek", counts = "created")
+    )
+    problems.map(_.column) shouldBe Vector("value", "value", "wiki", "counts").map(Some(_))
+    problems.map(_.message).mkString should not include "ExampleUser"
+  }
+
+  it should "refuse a typed number of edits, saying why" in {
+    val problems = errors(row("one", "typed", "3", counts = "edits"))
+    problems.map(_.column) shouldBe Vector(Some("counts"))
+    problems.head.message should include("only counted, for a hashtag")
+  }
+
   it should "take a typed count of a metric that may be typed" in {
     readings(
       row("one", "typed", "0", counts = "pages_created:wikipedia"),

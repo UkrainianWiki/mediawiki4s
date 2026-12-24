@@ -251,7 +251,7 @@ class OptionsChecksSpec extends AnyFlatSpec with Matchers:
   it should "check the default card prefix of the wiki and period when none is given" in {
     val long = publishing(None, Some(cardPublish)).copy(wiki = longWiki)
     val reason =
-      CardFiles.nameProblem(CardFiles.defaultPrefix(longWiki, long.from, long.to)).getOrElse("")
+      CardFiles.nameProblem(CardFiles.defaultPrefix(longWiki)).getOrElse("")
     reason should include("bytes long")
     problems(long) shouldBe one(Field.PublishCards, Field.CardPrefix)(
       s"PublishCards names the files after the wiki: $reason; give CardPrefix"

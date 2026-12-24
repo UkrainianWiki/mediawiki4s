@@ -5,6 +5,7 @@ import java.time.format.DateTimeParseException
 import java.time.{Instant, LocalDate, ZoneId}
 import java.util.Locale
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.Hashtag as SummaryTag
 import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Record}
 
 /** How the pages of a category or a template count: as the organisers say, or by the first
@@ -23,6 +24,9 @@ enum Reading:
 
   /** A page whose links to user and talk pages name the accounts that signed up. */
   case PeoplePage(title: String)
+
+  /** The edits whose summary has the tag. */
+  case Hashtag(tag: SummaryTag)
 
   /** The accounts that signed up, named in `file`. */
   case Accounts(file: Path, names: Vector[String])
@@ -50,16 +54,31 @@ final case class Activity(
     sources: Vector[Source]
 ):
 
-  /** The wikis whose accounts tell who is new: those of its pages and files, or those of its
-    * sign-ups when it has no pages or files.
+  /** The wikis whose accounts tell who is new: those of its pages, files and hashtags, or those of
+    * its sign-ups when it has none of these.
     */
   def wikis: Vector[String] =
     val content = sources.filter(source =>
       source.reading match
-        case Reading.Category(_, _) | Reading.Template(_, _) => true
-        case _                                               => false
+        case Reading.Category(_, _) | Reading.Template(_, _) | Reading.Hashtag(_) => true
+        case _                                                                    => false
     )
     (if content.isEmpty then sources else content).map(_.wiki).filter(_.nonEmpty).distinct
+
+  /** Whether it has a source that is not counted yet, so that its files, and the people who made
+    * them, are not known or lack some.
+    */
+  private[metrics] def isCountedInPart: Boolean = sources.exists(source =>
+    source.reading match
+      case Reading.Wlx(_, _) => true
+      case _                 => false
+  )
+
+  private[metrics] def hasHashtag: Boolean = sources.exists(source =>
+    source.reading match
+      case Reading.Hashtag(_) => true
+      case _                  => false
+  )
 
 /** The instants of an activity's days: `until` is not in it. */
 final case class Period(from: Instant, until: Instant):
@@ -87,7 +106,7 @@ final case class Register(activities: Vector[Activity]):
   */
 object Register:
 
-  import InputFile.{No, Yes, cell, names, problem}
+  import InputFile.{No, Yes, cell, filled, names, problem}
 
   private val ActivityColumn = "activity"
   private val NameColumn = "name"
@@ -105,12 +124,13 @@ object Register:
   private val TemplateSource = "template"
   private val PeopleCategorySource = "people-category"
   private val PeoplePageSource = "people-page"
+  private val HashtagSource = "hashtag"
   private val AccountsSource = "accounts"
   private val TypedSource = "typed"
   private val WlxSource = "wlx"
 
   private val OfAWiki =
-    Vector(CategorySource, TemplateSource, PeopleCategorySource, PeoplePageSource)
+    Vector(CategorySource, TemplateSource, PeopleCategorySource, PeoplePageSource, HashtagSource)
   private val Sources = OfAWiki ++ Vector(AccountsSource, TypedSource, WlxSource)
 
   private val AutoCounts = "auto"
@@ -167,11 +187,6 @@ object Register:
     ).flatten
     if problems.isEmpty then Right(Register(activities.flatMap(_.toOption)))
     else Left(problems.sortBy(_.line))
-
-  private def filled(record: Record, column: String): Either[ReadError, String] =
-    Some(cell(record, column))
-      .filter(_.nonEmpty)
-      .toRight(problem(record, column, s"no $column"))
 
   /** The activity of its rows, described by the first of them. */
   private def activity(rows: Vector[Record], sources: Vector[Source]): Checked[Activity] =
@@ -296,6 +311,7 @@ object Register:
       case TemplateSource       => pages(Reading.Template(_, _))
       case PeopleCategorySource => one(title.map(Reading.PeopleCategory(_)))
       case PeoplePageSource     => one(title.map(Reading.PeoplePage(_)))
+      case HashtagSource        => hashtag(record)
       case AccountsSource       => one(title.flatMap(accounts(file, record, _)))
       case TypedSource          => typed(record)
       case WlxSource            => one(title.flatMap(wlx(file, record, _)))
@@ -311,13 +327,32 @@ object Register:
         val words = s"$CreatedCounts, $ImprovedCounts, $AutoCounts"
         Left(problem(record, CountsColumn, s"counts is $words or empty here"))
 
+  private def hashtag(record: Record): Checked[Reading] =
+    val tag = filled(record, ValueColumn).flatMap(value =>
+      Hashtag
+        .of(value)
+        .toRight(problem(record, ValueColumn, "value is not a hashtag, as in #ExampleWeek2026"))
+    )
+    val counts = Either.cond(
+      Set("", AutoCounts).contains(cell(record, CountsColumn)),
+      (),
+      problem(record, CountsColumn, s"counts is $AutoCounts or empty for a hashtag")
+    )
+    both(one(tag), one(counts)).map((of, _) => Reading.Hashtag(of))
+
   private def typed(record: Record): Checked[Reading] =
     def counts(message: String) = problem(record, CountsColumn, message)
     val metric = Metric
       .of(cell(record, CountsColumn))
       .left
       .map(_ => counts("counts is not a metric's id, as in files or pages_created:wikipedia"))
-      .flatMap(of => Either.cond(of.mayBeTyped, of, counts(s"${of.id} is a sum: it is not typed")))
+      .flatMap {
+        case Metric.Edits =>
+          Left(
+            counts("edits are only counted, for a hashtag: name a measure of your own otherwise")
+          )
+        case of => Either.cond(of.mayBeTyped, of, counts(s"${of.id} is a sum: it is not typed"))
+      }
       .flatMap {
         case Metric.Other(name) if Report.ColumnNames(name) =>
           Left(counts("counts is the name of a column of the report: name the measure otherwise"))

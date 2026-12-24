@@ -437,7 +437,11 @@ lazy val botsCommon = project
     botsChecks,
     name := "mediawiki4s-bots-common",
     publish / skip := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies ++= Seq(
+      // The plural rules of CLDR for the bots' texts (`Messages`); no dependencies of its own.
+      "net.xyzsd.plurals" % "cldr-plural-rules" % "48.2",
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 lazy val botsOversight = project
@@ -560,13 +564,15 @@ lazy val botsPopularCli = project
   )
 
 // The metrics bot: an affiliate's year counted from a register of its activities. It only reads. The
-// engine, without a `main`, argument reading or console.
+// engine, without a `main`, argument reading or console; dumpsCore for the client of the hashtag tool.
 lazy val botsMetrics = project
   .in(file("bots/metrics/core"))
   .dependsOn(
     botsCommon % "compile->compile;test->test",
+    dumpsCore,
     extWikimedia,
-    tablesCore
+    tablesCore,
+    tablesCsv
   )
   .settings(
     compatNotPublished,
@@ -743,7 +749,8 @@ extractDepSources := {
     (cats / Test / updateClassifiers).value,
     (zio / Test / updateClassifiers).value,
     (pekko / Test / updateClassifiers).value,
-    (ox / Test / updateClassifiers).value
+    (ox / Test / updateClassifiers).value,
+    (botsCommon / Test / updateClassifiers).value
   )
   val outDir = target.value / "dep-sources"
   val log = streams.value.log

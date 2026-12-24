@@ -14,6 +14,8 @@ enum Call:
   case Files(wiki: String, category: String, withAuthor: Boolean)
   case Accounts(wiki: String, names: Vector[String])
   case EditedIn(wiki: String, name: String, period: Period)
+  case Tagged(wiki: String, account: String, tag: Hashtag, period: Period)
+  case HashtagTool(wiki: String, tag: Hashtag, period: Period)
   case RegisteredGlobally(name: String)
   case EditedAnywhereBefore(name: String, at: Instant)
 
@@ -23,7 +25,10 @@ enum Call:
   * `pages` are the articles that exist. `history` is each article's revisions, oldest first, and
   * `uploads` each category's files with their authors. `activity` is when an account edited a wiki,
   * `registrations` the unified accounts' dates and `firstEdits` each account's earliest edit
-  * anywhere, `None` for one that never edited. Every read of the wiki `broken` throws.
+  * anywhere, `None` for one that never edited. `hashtagged` has each account's edits whose summary
+  * has the one tag that a spec uses, and `tool` what the hashtag tool has of each wiki, with all
+  * its edits inside the period. Every read of the wiki `broken` throws, and so does the tool when
+  * `toolDown`.
   */
 final class FakeReads(
     categories: Map[(String, String), CategoryRead] = Map.empty,
@@ -36,6 +41,9 @@ final class FakeReads(
     activity: Map[(String, String), Vector[Instant]] = Map.empty,
     registrations: Map[String, Instant] = Map.empty,
     firstEdits: Map[String, Option[Instant]] = Map.empty,
+    hashtagged: Map[(String, String), Vector[TaggedEdit]] = Map.empty,
+    tool: Map[String, ToolRead] = Map.empty,
+    toolDown: Boolean = false,
     broken: Option[String] = None
 ) extends Wikis:
 
@@ -91,6 +99,16 @@ final class FakeReads(
       read(Call.EditedIn(wiki, name, period))(
         activity.getOrElse((wiki, name), Vector.empty).exists(period.contains)
       )
+
+    def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit] =
+      read(Call.Tagged(wiki, account, tag, period))(
+        hashtagged.getOrElse((wiki, account), Vector.empty).filter(edit => period.contains(edit.at))
+      )
+
+  def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead =
+    record(Call.HashtagTool(wiki, tag, period))
+    if toolDown then throw HashtagToolNotAnswering("502", None)
+    tool.getOrElse(wiki, ToolRead(Map.empty))
 
   def registeredGlobally(name: String): Option[Instant] =
     record(Call.RegisteredGlobally(name))

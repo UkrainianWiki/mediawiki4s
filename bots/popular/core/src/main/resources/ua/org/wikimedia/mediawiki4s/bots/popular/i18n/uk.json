@@ -1,0 +1,14 @@
+{
+	"@metadata": {
+		"authors": []
+	},
+	"popular-column-rank": "№",
+	"popular-column-article": "Стаття",
+	"popular-column-readers": "Перегляди читачів",
+	"popular-column-all": "Усі перегляди, з ботами",
+	"popular-card-title-wikipedia": "Найпопулярніші статті української Вікіпедії",
+	"popular-card-footer": "Перегляди читачів з $1 до $2, разом із перенаправленнями, без ботів і краулерів. Джерело: дампи переглядів Вікімедіа (dumps.wikimedia.org).",
+	"popular-publish-summary": "Найпопулярніші статті з $1 до $2 (бот popular, mediawiki4s)",
+	"popular-card-description": "Найпопулярніші статті $1 за переглядами читачів з $2 до $3.",
+	"popular-card-file-prefix": "Найпопулярніші статті $1"
+}

@@ -6,8 +6,10 @@ counts from the wikis, each account and each page once for each activity. You ke
 year's activities, the **register**, and the bot does the rest. It only reads the wikis; it never
 writes to them.
 
-It does not count the year as a whole yet (programmes, the whole year's totals, targets, retention
-and the wikitable come later), and it does not count contest objects (`wlx` rows) yet.
+Given also your programmes and their directions, it adds the year up, compares it with your targets
+and writes a report ready to paste into a wiki page.
+
+It does not count retention yet, nor contest objects (`wlx` rows).
 
 ## Running it
 
@@ -25,12 +27,17 @@ Put your files in one folder, open a terminal there and run:
 
 ```bash
 java -jar mediawiki4s-metrics.jar --year 2025 --register activities.tsv \
+  --programmes programmes.tsv --directions directions.tsv --targets targets.tsv \
   --rules rules.tsv --not-people not-people.txt --zone Europe/Paris --out report-2025
 ```
 
+Without `--programmes`, `--directions` and `--targets` the bot counts the activities alone and
+writes no report of the year.
+
 The bot says which activities it has counted and writes the report into `report-2025`. If your files
-have mistakes it lists all of them, with the file and the line, asks the wikis nothing and writes
-nothing. It does the same when the report would be written over one of the files you gave it.
+have mistakes it lists them, with the file and the line, asks the wikis nothing and writes nothing. Of
+a file that lacks columns, or has their names misspelt, it names only the first: correct it and run
+again. It does the same when the report would be written over one of the files you gave it.
 
 | option | meaning |
 |---|---|
@@ -38,6 +45,10 @@ nothing. It does the same when the report would be written over one of the files
 | `--year` | required: count the activities that start in this year |
 | `--register` | required: the register of activities |
 | `--out` | required: the folder the report is written to |
+| `--programmes` | your programmes; with `--directions`, for the report of the year |
+| `--directions` | the directions of your programmes |
+| `--targets` | your targets for the year, if you have any |
+| `--language` | the language of `report.wiki`: `en` (without it) or `uk` ([another one](#adding-a-language)) |
 | `--rules` | the rules file, where you want other rules than the built-in ones |
 | `--decisions` | a `differences.tsv` in which you wrote decisions |
 | `--not-people` | a file of names that are not people, one a line |
@@ -89,6 +100,7 @@ first row.
 | `template` | a template | the articles that carry it, or whose talk pages do |
 | `people-category` | a category of user pages | accounts that signed up |
 | `people-page` | a page | accounts whose user or talk page it links to: signed up |
+| `hashtag` | a hashtag, as in `#ExampleWeek2026` | the edits whose summary has it, the accounts that made them and the articles, [below](#a-campaign-with-a-hashtag) |
 | `accounts` | a file beside the register, one name a line | accounts that signed up |
 | `typed` | a whole number | a count you enter by hand, for what `counts` names |
 | `wlx` | `{folder}:{campaign}` | not counted yet |
@@ -96,7 +108,45 @@ first row.
 `auto` means: an article begun during the activity's days is created, one begun before is improved.
 A typed number may count `editors`, `new_editors`, `non_editors`, `pages_created:wikipedia`,
 `pages_improved:wikipedia` (or another project), `files`, `objects`, `organisers`, `partnerships`,
-or a measure of your own such as `course_completed`.
+or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only. When you type `editors`, type `new_editors` too,
+`0` when there were none: without it the activity's new and returning editors are not known, and their
+cells are empty.
+
+### A campaign with a hashtag
+
+Some campaigns ask for a hashtag in the edit summary and use no category or template. Give a `hashtag`
+row the wiki and the tag, `counts` empty, and **add a row with whoever signed up** (`people-page`,
+`people-category` or `accounts`) if there is a list:
+
+- The edits are read from the wiki, from the contributions of each account that signed up and of each that
+  the [hashtag tool](https://hashtags.wmcloud.org/) names. The tool misses edits, whole days of them
+  too, so it tells only whose edits to read. Somebody who did not sign up and edited only while the
+  tool was down is not found. The bot sends the tool the tag, the wiki and the days, nothing else.
+- The tag is found whole and in any case: `#ExampleWeek` is not found in `#ExampleWeek2026`. It is `#`, then
+  letters, digits or `_`, and not digits alone. Tell participants to **put a space before it**: a tag glued
+  to a word (`sources#ExampleWeek`) is not found, and nothing tells you of it.
+- A tag that nobody typed as one does not count: in the heading of the edited section, which the wiki
+  writes into the summary by itself (`/* #ExampleWeek */ reply`), in the target of a link
+  (`[[Page#ExampleWeek]]`, `[[#ExampleWeek]]`) or in an address (`https://example.org/#ExampleWeek`). One
+  typed beside these does, and so does a link's label (`[[Page|#ExampleWeek]]`).
+- Whoever made a tagged edit is an editor, however small the edit: the rule `improved` is not asked. An
+  edit that was reverted, or that undoes another, makes nobody an editor.
+- An editor by a hashtag cannot be left out of one activity: no row of the decisions does it. `--not-people`
+  leaves an account out of all activities.
+- An article with such an edit counts as `auto` says: created if it was begun during the activity's days,
+  by whomever, else improved. One that another row lists counts as that row says. An edit of another
+  page, a talk page too, is an edit and no article.
+- The number of the edits is the figure `edits`, of this activity only: the year does not add it up. It has
+  every edit of a person with the tag, the reverted ones too; `notes.txt` says how many were reverted.
+- `notes.txt` also says how many of these edits the tool does not have under the account's name. The true
+  number can be higher. Such an edit was made while the tool was down, or the account was renamed since
+  and the tool has it under the earlier name.
+- On Commons a tagged upload is an edit, not a file of the activity: list the files by a category. A gallery
+  is an edit too, and no article.
+- When the tool is down the activity is not counted, and the others are. The console and `notes.txt` then say
+  `HashtagToolNotAnswering` with the HTTP status or the kind of failure, as in
+  `HashtagToolNotAnswering(502)`, or `HashtagToolAnswerNotRead` when it answered with something else than
+  its list. Run again later.
 
 The accounts file of the marathon above:
 
@@ -112,6 +162,59 @@ And the names that are not people, for `--not-people` (bots with a bot flag are 
 # accounts of a tool
 ExampleTool
 ```
+
+## Programmes, directions and targets
+
+For the report of the year the bot needs to know how your programmes are grouped, and the
+coefficients by which your organisation takes off people counted twice. If you use none, leave the
+cells empty: nothing is taken off then. Write a coefficient with a point, from 0 to 1. Each file
+needs all its columns; you may add your own.
+
+```tsv programmes.tsv
+programme	name	direction	overlap
+contests	Photo contests	content	
+community	Community	content	0.8
+education	Education	learning	
+```
+
+`programme` is the id that the register uses, and `overlap` the coefficient for the sum of the
+programme's editors.
+
+```tsv directions.tsv
+direction	name	people	organisers	partnerships	partnerships_to
+content	Content	0.9	0.5	0.5	10
+learning	Learning				
+```
+
+`people`, `organisers` and `partnerships` are the direction's coefficients, and `partnerships_to`
+what partnerships are rounded to (10 when empty).
+
+```tsv targets.tsv
+metric	programme	target	basis
+participants		1000	
+new_editors		200	exact
+pages_created:wikipedia	community	100	
+```
+
+`metric` is one of those a typed number may count (not a measure of your own), or `participants` or
+`returning_editors`. An empty
+`programme` stands for the whole organisation. `basis` says which figure of people the target is
+compared with: `method` (also when empty), your organisation's method, or `exact`, the exact count.
+
+People are counted in three ways, side by side:
+
+| figure | how |
+|---|---|
+| sum | the figures of the activities added: whoever took part in two is counted twice |
+| method | an estimate, as many organisations make it: each programme's editors multiplied by `overlap`, then each direction's people by its coefficient and rounded to tens |
+| exact | each account once in the whole year, and beside the accounts the people you typed in |
+
+An activity `within` another is not added again, also when the two are in different programmes: the
+figures of the other should have its people already. Those whom the other lacks, such as the editors of a
+hashtag week within a month that has only a list of who signed up, are in the exact count but not in the
+sum or the method, so the exact count can be the higher one. The report says how many they are. A number
+typed for the part is in no total. When the other has no such number, or a smaller one, the report says
+that too. What you type in is matched to no account or page.
 
 ## Who counts: rules, compared values and decisions
 
@@ -194,17 +297,73 @@ A run that was stopped while it wrote the report may leave your `differences.tsv
 `differences-before-{time}.tsv`. When that file holds a decision or a note, the next run without
 `--decisions` refuses to start and names it: give it with `--decisions`.
 
-`notes.txt` says how many of your decisions changed nothing, for example because the account counts
-already or its name is misspelt.
+`notes.txt` says how many of your decisions changed no figure, for example because the account counts
+already, is an editor by another article or file all the same, or has its name misspelt. It also says how
+many are on an activity that this run did not count, or that the register does not have.
 
 ## What the bot writes
 
 | file | holds | account names |
 |---|---|---|
 | `activity-figures.tsv` | one row for each activity with its figures; the column `final` says whether it was over when it was read, and `typed` which part you typed | none |
+| `report.wiki` | the report of the year, wikitext to paste into a page: the totals against the targets, the people in three figures, the programmes, the directions with their coefficients, the activities, what other rules would give, the rules, the number of decisions and the date | none |
+| `totals.tsv` | the totals of the year and of each programme as data | none |
 | `notes.txt` | the year and the time zone, when it was counted, the rules used, and for each activity what was left out and why, the decisions applied and the compared figures | none |
 | `local/people.tsv` | each account of each activity and what it counts as (`new_editors`, `returning_editors`, `non_editors`), to check a figure | **yes** |
 | `local/differences.tsv` | the accounts on which two values of a rule disagree, for your decisions | **yes** |
+
+`report.wiki` and `totals.tsv` are written only with `--programmes` and `--directions`. A run without
+them leaves those of an earlier run in the folder as they are, and tells you.
+
+### The marks in the report
+
+A figure that is not a plain count says so beside it. `report.wiki` explains each mark that it uses:
+
+| in `report.wiki` | in the data | means |
+|---|---|---|
+| not known | an empty cell | nothing was counted or typed for it, or it could not be found out; it is not 0. A 0 is a count that found nothing, or a 0 you typed |
+| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. People, files and objects are so too where an activity has a `wlx` row, which is not counted yet: another run does not help |
+| so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
+| at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new |
+| see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, people of a part whom the whole activity lacks, or a coefficient that leaves fewer editors than are new |
+
+In the report's table of activities an empty cell is a figure that the activity's rows do not give, such as
+the files of a training.
+
+Before the year is over the report also shows the day of the year and the share reached of each target,
+rounded down (one of a figure that is "at most" so much is rounded up). Do not publish a report that says
+incomplete.
+
+The table of the directions has their coefficients and what they give, so a reader can work out the
+totals of your own method from the table of the programmes. The comparison of the rules is made before
+your decisions on the rule compared; the totals follow them.
+
+In `totals.tsv` one row is one figure. `programme` is empty for the whole organisation, and `figure` is
+one of these:
+
+- `sum`, `method` and `exact`, as above. The `method` of a programme is its row in the report, before
+  the coefficients of its direction, so the programmes do not add up to the year.
+- `exact_accounts`: the accounts of `exact` alone, without the people you typed in.
+- `count`: pages and files, each once, and the ones you typed.
+
+In `activity-figures.tsv` a cell is empty when nothing in the activity's rows could give the figure,
+such as the files of a training.
+
+### Adding a language
+
+The texts of `report.wiki` are kept in the format of MediaWiki's own: a JSON file a language in
+`bots/metrics/core/src/main/resources/ua/org/wikimedia/mediawiki4s/bots/metrics/i18n/`.
+
+1. Copy `en.json` to `{language}.json` and translate the texts; `qqq.json` says where each one stands and what
+   `$1`, `$2` and `$3` are.
+2. A text with a number has plural forms, `{{PLURAL:$1|day|days}}`, in the order of your language's
+   [plural categories](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)
+   for whole numbers: Ukrainian has three, `{{PLURAL:$1|день|дні|днів}}`. The last form serves for those you
+   leave out, and `1=…` is the form of that number alone. No other `{{…}}` is supported.
+3. Add the language to `Labels.Languages` and run `sbt "botsMetrics/testOnly *LabelsSpec"`, which names a
+   text that is missing or cannot be used.
+
+### What to look at first
 
 Read `notes.txt` before you use a figure. A wrong date shows there, as many of these:
 
@@ -218,7 +377,8 @@ So do a row that gave nothing, and accounts that the wikis do not know. What no 
 show: the bot cannot know of an article that somebody forgot to put into the category or to give the
 template.
 
-When an activity could not be counted, every file begins with a line `# incomplete: …`; run again.
+When an activity could not be counted, every file but `report.wiki` begins with a line
+`# incomplete: …`, and `report.wiki` names the activity at its top; run again.
 
 **Do not publish `local/` or the cache folder: they hold account names.** Unless
 `--cache` says otherwise, the cache is `$XDG_CACHE_HOME/mediawiki4s/metrics`, or

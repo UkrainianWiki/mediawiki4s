@@ -266,7 +266,7 @@ object Options:
         case None =>
           Option
             .when(WikiName.matches(options.wiki))(
-              CardFiles.defaultPrefix(options.wiki, options.from, options.to)
+              CardFiles.defaultPrefix(options.wiki)
             )
             .flatMap(CardFiles.nameProblem)
             .map(reason =>
