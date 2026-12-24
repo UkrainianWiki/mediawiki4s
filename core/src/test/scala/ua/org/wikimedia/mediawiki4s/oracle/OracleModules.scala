@@ -630,7 +630,7 @@ object OracleModules:
       wires(UserContribsParams.meta, "user", "userids", "userprefix", "iprange")
     )((seeded, fields) =>
       listForm(
-        UserContribs(fields, UserContribsParams().user(editor(seeded)).end(seeded.since))
+        UserContribs(fields, UserContribsParams().user(UserName(editor(seeded))).end(seeded.since))
       )
     ),
     selected(
@@ -645,7 +645,7 @@ object OracleModules:
       listForm(
         AllDeletedRevisions(
           fields,
-          AllDeletedRevisionsParams().user(editor(seeded)).end(seeded.since)
+          AllDeletedRevisionsParams().user(UserName(editor(seeded))).end(seeded.since)
         )
       )
     ).plus(

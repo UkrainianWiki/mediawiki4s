@@ -58,7 +58,7 @@ final class LiveReads(open: Site => ReadingSite) extends Wikis, AutoCloseable:
       unified.merged.filter(_.editCount > 0).sortBy(-_.editCount).exists { account =>
         hasEdit(
           wikiOf(Site.wikimedia(account.wiki, account.url)),
-          UserContribsParams().user(name).start(lastSecondBefore(at))
+          UserContribsParams().user(UserName(name)).start(lastSecondBefore(at))
         )
       }
 
@@ -326,7 +326,7 @@ private object LiveReads:
       hasEdit(
         wiki,
         UserContribsParams()
-          .user(name)
+          .user(UserName(name))
           .start(period.from)
           .end(lastSecondBefore(period.until))
           .dir(UserContribsParams.Dir.Newer)

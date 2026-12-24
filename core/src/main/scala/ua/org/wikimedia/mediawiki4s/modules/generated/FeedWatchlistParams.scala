@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Returns a watchlist feed.
   *
@@ -70,7 +71,8 @@ final class FeedWatchlistParams private (private val underlying: Vector[(String,
     *
     * `wlowner`: user; subtypes `name`.
     */
-  def wlowner(value: String): FeedWatchlistParams = withParam("wlowner", ParamValue.Single(value))
+  def wlowner(value: UserName | UserTarget.Name): FeedWatchlistParams =
+    withParam("wlowner", ParamValue.Single(UserTarget.wire(value)))
 
   /** A security token (available in the user's preferences) to allow access to another user's
     * watchlist.
@@ -101,8 +103,8 @@ final class FeedWatchlistParams private (private val underlying: Vector[(String,
     *
     * `wlexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def wlexcludeuser(value: String): FeedWatchlistParams =
-    withParam("wlexcludeuser", ParamValue.Single(value))
+  def wlexcludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): FeedWatchlistParams =
+    withParam("wlexcludeuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
   def param(wireName: String, value: ParamValue): FeedWatchlistParams = withParam(wireName, value)

@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   WireValue
 }
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** List deleted revisions.
   *
@@ -129,14 +130,15 @@ final class DeletedRevsParams private (private val underlying: Vector[(String, P
     *
     * `druser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def user(value: String): DeletedRevsParams = withParam("druser", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Actor | UserTarget.Id): DeletedRevsParams =
+    withParam("druser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Don't list revisions by this user.
     *
     * `drexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def excludeuser(value: String): DeletedRevsParams =
-    withParam("drexcludeuser", ParamValue.Single(value))
+  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): DeletedRevsParams =
+    withParam("drexcludeuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Which properties to get.
     *

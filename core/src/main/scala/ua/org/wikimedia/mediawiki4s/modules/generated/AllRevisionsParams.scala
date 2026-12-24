@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   WireValue
 }
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** List all revisions.
   *
@@ -163,7 +164,8 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
     *
     * `arvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def user(value: String): AllRevisionsParams = withParam("arvuser", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Actor | UserTarget.Id): AllRevisionsParams =
+    withParam("arvuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Only list pages in this namespace.
     *
@@ -201,8 +203,8 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
     *
     * `arvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def excludeuser(value: String): AllRevisionsParams =
-    withParam("arvexcludeuser", ParamValue.Single(value))
+  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): AllRevisionsParams =
+    withParam("arvexcludeuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on

@@ -324,7 +324,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
             .limit(2)
             .dir(LogEventsParams.Dir.Newer)
             .start(start)
-            .user("ExampleUser")
+            .user(UserName("ExampleUser"))
             .title("Example page")
             .`type`(LogEventsParams.Type.Move)
         ).request,
@@ -371,7 +371,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       (
         AllRevisions(
           Revisions.ids,
-          AllRevisionsParams().user("ExampleUser").generatetitles().limit(5)
+          AllRevisionsParams().user(UserName("ExampleUser")).generatetitles().limit(5)
         ).generatorParams,
         "allrevisions"
       )
@@ -453,7 +453,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           .namespace(Namespace.Main, Namespace.User)
           .start(start)
           .dir(AllRevisionsParams.Dir.Newer)
-          .excludeuser("ExampleBot")
+          .excludeuser(UserName("ExampleBot"))
       ).request,
       AllRevisions(Revisions.ids).request.continued(c("arvcontinue"))
     )
@@ -712,7 +712,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       asSent(
         Block(
           BlockParams()
-            .user("A")
+            .user(UserName("A"))
             .expiry("infinite")
             .hidename()
             .reblock()

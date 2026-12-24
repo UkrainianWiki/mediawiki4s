@@ -4,6 +4,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Send a password reset email to a user.
   *
@@ -24,7 +25,8 @@ final class ResetPasswordParams private (private val underlying: Vector[(String,
     *
     * `user`: user; subtypes `name`.
     */
-  def user(value: String): ResetPasswordParams = withParam("user", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Name): ResetPasswordParams =
+    withParam("user", ParamValue.Single(UserTarget.wire(value)))
 
   /** Email address of the user being reset.
     *

@@ -48,7 +48,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
       }
 
   def contributions(name: UserName): Vector[Rev] =
-    val params = UserContribsParams().user(name.value).dir(UserContribsParams.Dir.Newer)
+    val params = UserContribsParams().user(name).dir(UserContribsParams.Dir.Newer)
     wiki
       .pager(UserContribs(ContribFields, params))
       .all
@@ -68,14 +68,14 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
       }
 
   def deletedContributions(name: UserName): Vector[ArchivedRev] =
-    deleted(AllDeletedRevisionsParams().user(name.value))
+    deleted(AllDeletedRevisionsParams().user(name))
 
   /** `title` is prefixed; the namespace's name is cut off for `adrfrom` and `adrto`. */
   def deletedOf(ns: Namespace, title: String): Vector[ArchivedRev] =
     val bare = unprefixed(ns, title)
     deleted(AllDeletedRevisionsParams().namespace(ns).from(bare).to(bare))
 
-  def logsBy(name: UserName): Vector[Log] = logs(LogEventsParams().user(name.value))
+  def logsBy(name: UserName): Vector[Log] = logs(LogEventsParams().user(name))
 
   def logsAbout(title: String): Vector[Log] = logs(LogEventsParams().title(title))
 

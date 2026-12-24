@@ -57,7 +57,7 @@ object AllDeletedRevisions:
       user: UserName | UserTarget.Actor | UserTarget.Id,
       fields: Fields[N, V]
   ): ListModule[DeletedPage[RowOf[N, V]]] =
-    apply(fields, AllDeletedRevisionsParams().user(UserTarget.wire(user)))
+    apply(fields, AllDeletedRevisionsParams().user(user))
 
   /** The deleted revisions of the page `title` in namespace `ns`: `title` is the prefixed title
     * (`User:ExampleUser`), and the namespace prefix is cut off for `adrfrom` and `adrto`, which the

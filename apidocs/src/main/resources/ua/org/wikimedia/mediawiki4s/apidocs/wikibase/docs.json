@@ -41,6 +41,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbetcontinue"
     },
     {
@@ -71,6 +72,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbetlanguage"
     },
     {
@@ -125,6 +127,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbetterms"
     }
    ],
@@ -171,6 +174,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbptcontinue"
     },
     {
@@ -201,6 +205,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbptlanguage"
     },
     {
@@ -255,6 +260,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbptterms"
     }
    ],
@@ -325,6 +331,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbclcontext"
     },
     {
@@ -379,6 +386,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbclprop"
     }
    ],
@@ -437,6 +445,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbeuprop"
     },
     {
@@ -515,6 +524,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbeuaspect"
     },
     {
@@ -545,6 +555,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbeuentities"
     },
     {
@@ -575,6 +586,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbeulimit"
     },
     {
@@ -605,6 +617,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbeucontinue"
     }
    ],
@@ -663,6 +676,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbleuprop"
     },
     {
@@ -741,6 +755,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbleuaspect"
     },
     {
@@ -771,6 +786,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbleuentities"
     },
     {
@@ -801,6 +817,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbleulimit"
     },
     {
@@ -831,6 +848,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbleucontinue"
     }
    ],
@@ -877,6 +895,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wblsentities"
     },
     {
@@ -919,6 +938,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wblsprop"
     },
     {
@@ -949,6 +969,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wblslimit"
     },
     {
@@ -979,6 +1000,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wblscontinue"
     }
    ],
@@ -1043,6 +1065,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "wbprop"
     }
    ],
@@ -1104,6 +1127,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "propertyid"
     },
     {
@@ -1134,6 +1158,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "constraintid"
     }
    ],
@@ -1180,6 +1205,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "id"
     },
     {
@@ -1210,6 +1236,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "claimid"
     },
     {
@@ -1240,6 +1267,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "constraintid"
     },
     {
@@ -1330,6 +1358,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "status"
     }
    ],
@@ -1376,6 +1405,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "entity"
     },
     {
@@ -1430,6 +1460,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "snaktype"
     },
     {
@@ -1460,6 +1491,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "property"
     },
     {
@@ -1490,6 +1522,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "value"
     },
     {
@@ -1520,6 +1553,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -1550,6 +1584,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -1580,6 +1615,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -1610,6 +1646,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "baserevid"
     },
     {
@@ -1640,6 +1677,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -1670,6 +1708,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -1700,6 +1739,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -1730,6 +1770,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     }
    ],
@@ -1776,6 +1817,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "from"
     },
     {
@@ -1806,6 +1848,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "to"
     },
     {
@@ -1836,6 +1879,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -1866,6 +1910,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -1896,6 +1941,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -1926,6 +1972,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -1956,6 +2003,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     }
    ],
@@ -2002,6 +2050,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "id"
     },
     {
@@ -2068,6 +2117,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "new"
     },
     {
@@ -2098,6 +2148,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "site"
     },
     {
@@ -2128,6 +2179,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "title"
     },
     {
@@ -2158,6 +2210,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "baserevid"
     },
     {
@@ -2188,6 +2241,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -2218,6 +2272,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -2248,6 +2303,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -2278,6 +2334,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -2308,6 +2365,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -2338,6 +2396,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -2368,6 +2427,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     },
     {
@@ -2398,6 +2458,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "data"
     },
     {
@@ -2428,6 +2489,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "clear"
     }
    ],
@@ -2474,6 +2536,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "ids"
     },
     {
@@ -2522,6 +2585,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "generate"
     }
    ],
@@ -2604,6 +2668,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "generate"
     },
     {
@@ -2634,6 +2699,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "datavalue"
     },
     {
@@ -2778,6 +2844,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "datatype"
     },
     {
@@ -2808,6 +2875,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "property"
     },
     {
@@ -2838,6 +2906,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "options"
     }
    ],
@@ -2884,6 +2953,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "entity"
     },
     {
@@ -2914,6 +2984,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "property"
     },
     {
@@ -2944,6 +3015,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "claim"
     },
     {
@@ -2998,6 +3070,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "rank"
     },
     {
@@ -3040,6 +3113,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "props"
     }
    ],
@@ -3086,6 +3160,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "ids"
     },
     {
@@ -3116,6 +3191,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "sites"
     },
     {
@@ -3146,6 +3222,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "titles"
     },
     {
@@ -3194,6 +3271,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "redirects"
     },
     {
@@ -3278,6 +3356,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "props"
     },
     {
@@ -3308,6 +3387,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "languages"
     },
     {
@@ -3338,6 +3418,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "languagefallback"
     },
     {
@@ -3368,6 +3449,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "normalize"
     },
     {
@@ -3398,6 +3480,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "sitefilter"
     }
    ],
@@ -3459,6 +3542,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -3489,6 +3573,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -3519,6 +3604,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     },
     {
@@ -3549,6 +3635,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tosite"
     },
     {
@@ -3579,6 +3666,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "totitle"
     },
     {
@@ -3609,6 +3697,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "fromsite"
     },
     {
@@ -3639,6 +3728,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "fromtitle"
     },
     {
@@ -3669,6 +3759,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -3699,6 +3790,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     }
    ],
@@ -3745,6 +3837,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "source"
     },
     {
@@ -3775,6 +3868,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "target"
     },
     {
@@ -3805,6 +3899,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -3835,6 +3930,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -3865,6 +3961,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -3895,6 +3992,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -3925,6 +4023,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -3955,6 +4054,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     },
     {
@@ -3985,6 +4085,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     }
    ],
@@ -4031,6 +4132,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "fromid"
     },
     {
@@ -4061,6 +4163,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "toid"
     },
     {
@@ -4115,6 +4218,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "ignoreconflicts"
     },
     {
@@ -4145,6 +4249,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -4175,6 +4280,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -4205,6 +4311,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -4235,6 +4342,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -4265,6 +4373,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -4295,6 +4404,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -4325,6 +4435,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     }
    ],
@@ -4485,6 +4596,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "datatype"
     },
     {
@@ -4515,6 +4627,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "property"
     },
     {
@@ -4677,6 +4790,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "parser"
     },
     {
@@ -4707,6 +4821,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "values"
     },
     {
@@ -4737,6 +4852,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "options"
     },
     {
@@ -4767,6 +4883,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "validate"
     }
    ],
@@ -4813,6 +4930,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "claim"
     },
     {
@@ -4843,6 +4961,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -4873,6 +4992,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -4903,6 +5023,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -4933,6 +5054,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "baserevid"
     },
     {
@@ -4963,6 +5085,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -4993,6 +5116,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -5023,6 +5147,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -5053,6 +5178,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     }
    ],
@@ -5099,6 +5225,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "claim"
     },
     {
@@ -5129,6 +5256,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "qualifiers"
     },
     {
@@ -5159,6 +5287,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -5189,6 +5318,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -5219,6 +5349,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -5249,6 +5380,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "baserevid"
     },
     {
@@ -5279,6 +5411,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -5309,6 +5442,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -5339,6 +5473,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -5369,6 +5504,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     }
    ],
@@ -5415,6 +5551,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "statement"
     },
     {
@@ -5445,6 +5582,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "references"
     },
     {
@@ -5475,6 +5613,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -5505,6 +5644,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -5535,6 +5675,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -5565,6 +5706,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "baserevid"
     },
     {
@@ -5595,6 +5737,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -5625,6 +5768,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -5655,6 +5799,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -5685,6 +5830,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     }
    ],
@@ -5731,6 +5877,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "search"
     },
     {
@@ -5761,6 +5908,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "language"
     },
     {
@@ -5791,6 +5939,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "strictlanguage"
     },
     {
@@ -5863,6 +6012,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "type"
     },
     {
@@ -5893,6 +6043,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "limit"
     },
     {
@@ -5923,6 +6074,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "continue"
     },
     {
@@ -5965,6 +6117,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "props"
     },
     {
@@ -6013,6 +6166,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "profile"
     }
    ],
@@ -6059,6 +6213,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "id"
     },
     {
@@ -6107,6 +6262,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "new"
     },
     {
@@ -6137,6 +6293,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "site"
     },
     {
@@ -6167,6 +6324,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "title"
     },
     {
@@ -6197,6 +6355,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "baserevid"
     },
     {
@@ -6227,6 +6386,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -6257,6 +6417,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -6287,6 +6448,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -6317,6 +6479,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -6347,6 +6510,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -6377,6 +6541,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -6407,6 +6572,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     },
     {
@@ -6437,6 +6603,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "add"
     },
     {
@@ -6467,6 +6634,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "remove"
     },
     {
@@ -6497,6 +6665,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "set"
     },
     {
@@ -6527,6 +6696,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "language"
     }
    ],
@@ -6573,6 +6743,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "claim"
     },
     {
@@ -6603,6 +6774,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "index"
     },
     {
@@ -6633,6 +6805,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -6663,6 +6836,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -6693,6 +6867,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -6723,6 +6898,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "baserevid"
     },
     {
@@ -6753,6 +6929,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -6783,6 +6960,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "ignoreduplicatemainsnak"
     },
     {
@@ -6813,6 +6991,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -6843,6 +7022,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -6873,6 +7053,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     }
    ],
@@ -6919,6 +7100,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "claim"
     },
     {
@@ -6949,6 +7131,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "value"
     },
     {
@@ -7003,6 +7186,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "snaktype"
     },
     {
@@ -7033,6 +7217,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -7063,6 +7248,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -7093,6 +7279,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -7123,6 +7310,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "baserevid"
     },
     {
@@ -7153,6 +7341,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -7183,6 +7372,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -7213,6 +7403,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -7243,6 +7434,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     }
    ],
@@ -7289,6 +7481,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "id"
     },
     {
@@ -7337,6 +7530,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "new"
     },
     {
@@ -7367,6 +7561,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "site"
     },
     {
@@ -7397,6 +7592,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "title"
     },
     {
@@ -7427,6 +7623,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "baserevid"
     },
     {
@@ -7457,6 +7654,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -7487,6 +7685,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -7517,6 +7716,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -7547,6 +7747,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -7577,6 +7778,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -7607,6 +7809,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -7637,6 +7840,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     },
     {
@@ -7667,6 +7871,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "language"
     },
     {
@@ -7697,6 +7902,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "value"
     }
    ],
@@ -7743,6 +7949,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "id"
     },
     {
@@ -7791,6 +7998,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "new"
     },
     {
@@ -7821,6 +8029,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "site"
     },
     {
@@ -7851,6 +8060,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "title"
     },
     {
@@ -7881,6 +8091,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "baserevid"
     },
     {
@@ -7911,6 +8122,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -7941,6 +8153,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -7971,6 +8184,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -8001,6 +8215,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -8031,6 +8246,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -8061,6 +8277,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -8091,6 +8308,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     },
     {
@@ -8121,6 +8339,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "language"
     },
     {
@@ -8151,6 +8370,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "value"
     }
    ],
@@ -8197,6 +8417,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "claim"
     },
     {
@@ -8227,6 +8448,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "property"
     },
     {
@@ -8257,6 +8479,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "value"
     },
     {
@@ -8311,6 +8534,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "snaktype"
     },
     {
@@ -8341,6 +8565,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "snakhash"
     },
     {
@@ -8371,6 +8596,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -8401,6 +8627,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -8431,6 +8658,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -8461,6 +8689,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "baserevid"
     },
     {
@@ -8491,6 +8720,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -8521,6 +8751,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -8551,6 +8782,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -8581,6 +8813,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     }
    ],
@@ -8627,6 +8860,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "statement"
     },
     {
@@ -8657,6 +8891,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "snaks"
     },
     {
@@ -8687,6 +8922,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "snaks-order"
     },
     {
@@ -8717,6 +8953,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "reference"
     },
     {
@@ -8747,6 +8984,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "index"
     },
     {
@@ -8777,6 +9015,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -8807,6 +9046,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -8837,6 +9077,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -8867,6 +9108,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "baserevid"
     },
     {
@@ -8897,6 +9139,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -8927,6 +9170,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -8957,6 +9201,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -8987,6 +9232,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     }
    ],
@@ -9033,6 +9279,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "id"
     },
     {
@@ -9099,6 +9346,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "new"
     },
     {
@@ -9129,6 +9377,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "site"
     },
     {
@@ -9159,6 +9408,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "title"
     },
     {
@@ -9189,6 +9439,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "baserevid"
     },
     {
@@ -9219,6 +9470,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "summary"
     },
     {
@@ -9249,6 +9501,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "tags"
     },
     {
@@ -9279,6 +9532,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "token"
     },
     {
@@ -9309,6 +9563,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "bot"
     },
     {
@@ -9339,6 +9594,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returnto"
     },
     {
@@ -9369,6 +9625,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoquery"
     },
     {
@@ -9399,6 +9656,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "returntoanchor"
     },
     {
@@ -9429,6 +9687,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "linksite"
     },
     {
@@ -9459,6 +9718,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "linktitle"
     },
     {
@@ -9489,6 +9749,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "badges"
     }
    ],
@@ -9535,6 +9796,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "entity"
     },
     {
@@ -9565,6 +9827,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "properties"
     },
     {
@@ -9595,6 +9858,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "types"
     },
     {
@@ -9625,6 +9889,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "limit"
     },
     {
@@ -9655,6 +9920,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "continue"
     },
     {
@@ -9685,6 +9951,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "language"
     },
     {
@@ -9739,6 +10006,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "context"
     },
     {
@@ -9787,6 +10055,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "include"
     },
     {
@@ -9817,6 +10086,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "search"
     },
     {
@@ -9847,6 +10117,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "userTypes": [],
      "wireName": "event"
     }
    ],

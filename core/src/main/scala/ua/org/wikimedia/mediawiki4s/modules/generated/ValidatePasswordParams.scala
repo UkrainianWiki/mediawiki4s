@@ -4,6 +4,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Validate a password against the wiki's password policies.
   *
@@ -28,7 +29,8 @@ final class ValidatePasswordParams private (private val underlying: Vector[(Stri
     *
     * `user`: user; subtypes `name`, `id`.
     */
-  def user(value: String): ValidatePasswordParams = withParam("user", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Name | UserTarget.Id): ValidatePasswordParams =
+    withParam("user", ParamValue.Single(UserTarget.wire(value)))
 
   /** Email address, for use when testing account creation.
     *

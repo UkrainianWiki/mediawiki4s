@@ -79,6 +79,29 @@ object IdType:
         throw IllegalArgumentException(s"an id type of unknown name: ${Snippet.literal(name)}")
       )
 
+/** A form a `user` parameter takes, as its `subtypes` in `paraminfo` name it (`wire`): the case of
+  * `user.UserTarget` its setter takes for it (`Cidr` is `UserTarget.Range`).
+  */
+enum UserType(val wire: String):
+  case Name extends UserType("name")
+  case Ip extends UserType("ip")
+  case Temp extends UserType("temp")
+  case Interwiki extends UserType("interwiki")
+  case Cidr extends UserType("cidr")
+  case Id extends UserType("id")
+
+object UserType:
+
+  /** The user type of a name as the docs resource writes it (`name`, `ip`, …); throws
+    * `IllegalArgumentException` for another.
+    */
+  private[apidocs] def of(wire: String): UserType =
+    values
+      .find(_.wire == wire)
+      .getOrElse(
+        throw IllegalArgumentException(s"a user type of unknown name: ${Snippet.literal(wire)}")
+      )
+
 /** One value of an enumeration: its wire form, the name of its case in the generated enum, and its
   * help text, `None` when the help gives none.
   */
@@ -133,6 +156,9 @@ final case class InfoDoc(name: String, text: DocText)
   *   the help text, `None` when the help gives none
   * @param idType
   *   for an `integer` parameter that holds an id, the type its setter takes; `None` for any other
+  * @param userTypes
+  *   for a `user` parameter, the forms it takes, in the order of its `subtypes`; empty for any
+  *   other
   */
 final case class ParamDoc(
     name: String,
@@ -162,7 +188,8 @@ final case class ParamDoc(
     enumeration: Option[EnumDoc],
     description: Option[DocText],
     info: Vector[InfoDoc],
-    idType: Option[IdType]
+    idType: Option[IdType],
+    userTypes: Vector[UserType]
 )
 
 /** An example of the help: its query string and its text, `None` when the help gives none. */

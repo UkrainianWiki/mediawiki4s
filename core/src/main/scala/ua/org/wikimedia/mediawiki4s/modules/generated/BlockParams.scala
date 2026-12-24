@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   WireValue
 }
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Block a user.
   *
@@ -44,7 +45,11 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
     *
     * `user`: user; subtypes `name`, `ip`, `temp`, `cidr`, `id`.
     */
-  def user(value: String): BlockParams = withParam("user", ParamValue.Single(value))
+  def user(
+      value: UserName | UserTarget.Name | UserTarget.Ip | UserTarget.Temp | UserTarget.Range |
+        UserTarget.Id
+  ): BlockParams =
+    withParam("user", ParamValue.Single(UserTarget.wire(value)))
 
   /** Specify `user=#ID` instead.
     *

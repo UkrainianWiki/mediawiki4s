@@ -101,7 +101,10 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
       "leprop" -> Multi(Seq("comment", "details", "ids", "timestamp", "title", "type", "user")),
       "lelimit" -> Single("max")
     )
-    LogEvents(LogEvents.ids, LogEventsParams().user("ExampleUser").limit(5)).params shouldBe
+    LogEvents(
+      LogEvents.ids,
+      LogEventsParams().user(UserName("ExampleUser")).limit(5)
+    ).params shouldBe
       Vector(
         "leprop" -> Multi(Seq("ids")),
         "leuser" -> Single("ExampleUser"),

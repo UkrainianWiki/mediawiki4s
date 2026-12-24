@@ -76,4 +76,4 @@ object AllRevisions:
       user: UserName | UserTarget.Actor | UserTarget.Id,
       fields: Fields[N, V]
   ): ListModule[PageRevisions[RowOf[N, V]]] & GeneratorModule =
-    apply(fields, AllRevisionsParams().user(UserTarget.wire(user)))
+    apply(fields, AllRevisionsParams().user(user))

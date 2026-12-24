@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Parameters of `query+globalrenamequeue` (prefix `grq`). */
 final class GlobalRenameQueueParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -26,15 +27,16 @@ final class GlobalRenameQueueParams private (private val underlying: Vector[(Str
     withParam("grqtype", ParamValue.Single(value.wire))
 
   /** `grquser`: user; subtypes `name`, `ip`, `temp`, `cidr`, `interwiki`. */
-  def user(value: String): GlobalRenameQueueParams = withParam("grquser", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Actor | UserTarget.Range): GlobalRenameQueueParams =
+    withParam("grquser", ParamValue.Single(UserTarget.wire(value)))
 
   /** `grqnewname`: user; subtypes `name`, `ip`, `temp`, `cidr`, `interwiki`. */
-  def newname(value: String): GlobalRenameQueueParams =
-    withParam("grqnewname", ParamValue.Single(value))
+  def newname(value: UserName | UserTarget.Actor | UserTarget.Range): GlobalRenameQueueParams =
+    withParam("grqnewname", ParamValue.Single(UserTarget.wire(value)))
 
   /** `grqperformer`: user; subtypes `name`, `ip`, `temp`, `cidr`, `interwiki`. */
-  def performer(value: String): GlobalRenameQueueParams =
-    withParam("grqperformer", ParamValue.Single(value))
+  def performer(value: UserName | UserTarget.Actor | UserTarget.Range): GlobalRenameQueueParams =
+    withParam("grqperformer", ParamValue.Single(UserTarget.wire(value)))
 
   /** `grqlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
   def limit(n: Int): GlobalRenameQueueParams = withParam("grqlimit", ParamValue.Single(n.toString))

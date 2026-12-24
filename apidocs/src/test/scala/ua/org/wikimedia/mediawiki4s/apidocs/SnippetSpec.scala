@@ -296,6 +296,33 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     text should not include ImportNamespace
   }
 
+  it should "write a user value as the case of its form, a form the parameter lacks as a pair" in {
+    val ImportUserName = "// import ua.org.wikimedia.mediawiki4s.user.UserName"
+    val ImportUserTarget = "// import ua.org.wikimedia.mediawiki4s.user.UserTarget"
+    val blocks = query("action=query&list=blocks&bkusers=192.0.2.5|ExampleUser")
+    blocks should include(".users(UserTarget.Ip(\"192.0.2.5\"), UserName(\"ExampleUser\"))")
+    importsOf(blocks, ImportUserName) shouldBe 1
+    importsOf(blocks, ImportUserTarget) shouldBe 1
+    query("action=block&user=192.0.2.0/24") should include(
+      ".user(UserTarget.Range(\"192.0.2.0/24\"))"
+    )
+    val byId = query("action=query&prop=revisions&titles=Example&rvuser=%231001")
+    byId should include("RevisionsParams().user(UserTarget.Id(UserId(1001)))")
+    importsOf(byId, "// import ua.org.wikimedia.mediawiki4s.id.UserId") shouldBe 1
+    query("action=query&list=usercontribs&ucuser=ExampleImport%3EExampleUser") should include(
+      ".user(UserTarget.Interwiki(\"ExampleImport>ExampleUser\"))"
+    )
+    val spaced = query("action=query&prop=revisions&titles=Example&rvuser=Example_User")
+    spaced should include(".param(\"rvuser\", ParamValue.Single(\"Example_User\"))")
+    spaced should not include ImportUserName
+    query("action=query&list=usercontribs&ucuser=%231001") should include(
+      ".param(\"ucuser\", ParamValue.Multi(Seq(\"#1001\")))"
+    )
+    query("action=query&prop=revisions&titles=Example&rvuser=%230001") should include(
+      ".param(\"rvuser\", ParamValue.Single(\"#0001\"))"
+    )
+  }
+
   it should "write an id as its type, each type imported once" in {
     val two = query("action=query&pageids=1|2")
     two should include("QueryParams().pageids(PageId(1), PageId(2))")

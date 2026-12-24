@@ -117,7 +117,7 @@ object GlobalUserInfo:
       user: UserName,
       fields: Fields[N, V]
   ): ApiCall[Option[RowOf[N, V]]] =
-    apply(fields, GlobalUserInfoParams().user(user.value))
+    apply(fields, GlobalUserInfoParams().user(user))
 
   /** The global account `params` name (`user` or `id`; without either, the session's own). */
   def apply[N <: Tuple, V <: Tuple](
