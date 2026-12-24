@@ -47,12 +47,6 @@ final class DumpRun private[dumps] (
 
   private[dumps] def store: Option[DumpStore] = files.store
 
-  /** What the run's status says of the file of the finished table `name`; [[DumpError.NoTable]]
-    * without one.
-    */
-  private[dumps] def table(name: String): TableDump =
-    files.finished.getOrElse(name, throw DumpError.NoTable(name, DatabaseDumps.runName(wiki, date)))
-
   private[dumps] def source(table: String): String =
     s"${files.place(table)}: ${TableReader.tableSource(table)}"
 
@@ -70,9 +64,6 @@ private[dumps] trait RunFiles:
   /** Whether there is a status. */
   def described: Boolean
 
-  /** What the status says of the finished tables; empty without a status. */
-  def finished: Map[String, TableDump]
-
   /** Where downloaded files are kept, when they are. */
   def store: Option[DumpStore]
 
@@ -89,7 +80,7 @@ private[dumps] final class SiteFiles(
     run: String,
     http: Http,
     val store: Option[DumpStore],
-    val finished: Map[String, TableDump]
+    finished: Map[String, TableDump]
 ) extends RunFiles:
 
   def tables: Set[String] = finished.keySet

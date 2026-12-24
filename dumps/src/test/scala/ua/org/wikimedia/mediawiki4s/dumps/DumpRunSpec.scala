@@ -118,15 +118,11 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
     run.wiki shouldBe "xx.wikipedia"
     run.date shouldBe December
     run.tables shouldBe Set("change_tag")
-    run.table("change_tag") shouldBe TableDump(
-      "change_tag",
-      uri"https://dumps.wikimedia.org/xxwiki/20261201/xxwiki-20261201-change_tag.sql.gz",
-      101,
-      Sum
-    )
-    the[DumpError.NoTable] thrownBy run.table("page") shouldBe
+    val file = s"${Listing}20261201/xxwiki-20261201-change_tag.sql.gz"
+    the[DumpError.NoFile] thrownBy run.raw("change_tag")(_ => ()) shouldBe DumpError.NoFile(file)
+    the[DumpError.NoTable] thrownBy run.raw("page")(_ => ()) shouldBe
       DumpError.NoTable("page", "xxwiki 20261201")
-    site.requests shouldBe Vector(DecemberStatus)
+    site.requests shouldBe Vector(DecemberStatus, file)
   }
 
   it should "tell a run without a status file" in {

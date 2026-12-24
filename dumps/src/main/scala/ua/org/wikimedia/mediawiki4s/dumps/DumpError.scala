@@ -11,7 +11,7 @@ object DumpError:
   final case class Http(status: Int, address: String)
       extends DumpError(s"HTTP $status from $address")
 
-  /** The file is not published (yet). */
+  /** The file is not published (yet), or is not in the folder a run is read from. */
   final case class NoFile(path: String) extends DumpError(s"no such dump file: $path")
 
   /** The file does not read as the table's dump. */
@@ -27,6 +27,8 @@ object DumpError:
   final case class NoColumn(table: String, column: String)
       extends DumpError(s"the $table table has no column $column")
 
-  /** A downloaded file is not the one its run describes: it has another size or checksum. */
+  /** A file, downloaded or found in a folder, is not the one its run describes: it has another size
+    * or checksum.
+    */
   final case class Mismatch(file: String)
       extends DumpError(s"$file is not the file its run describes: another size or checksum")

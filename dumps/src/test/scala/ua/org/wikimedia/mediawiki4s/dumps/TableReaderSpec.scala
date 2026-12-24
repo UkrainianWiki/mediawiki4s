@@ -10,12 +10,10 @@ import java.io.{
 }
 import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
 import java.nio.file.{Files, NoSuchFileException, Path}
-import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
-import java.util.{Comparator, HexFormat}
 
 import scala.collection.mutable.ArrayBuffer
 import scala.compiletime.testing.typeCheckErrors
@@ -29,6 +27,7 @@ import sttp.client4.testing.{BackendStub, ResponseStub, StubBody}
 import sttp.model.StatusCode
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{sha1, temporary}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.{PageTable, RedirectTable}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
@@ -73,14 +72,6 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
 
   private def firstHalf(bytes: Array[Byte]): Array[Byte] = bytes.take(bytes.length / 2)
 
-  private def temporary(test: Path => Unit): Unit =
-    val root = Files.createTempDirectory("table-reader-spec")
-    try test(root)
-    finally
-      Using.resource(Files.walk(root)) { paths =>
-        paths.sorted(Comparator.reverseOrder[Path]).forEach(Files.delete(_))
-      }
-
   /** A site that answers every request with `answer`, and the run it has. */
   private final class Site(answer: () => Response[StubBody]):
     val sent = ConcurrentLinkedQueue[String]()
@@ -93,8 +84,8 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     def requests: Vector[String] = sent.asScala.toVector
 
     def run(file: Array[Byte], store: Option[DumpStore]): DumpRun =
-      val sha1 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(file))
-      val dump = TableDump("page", Address, file.length.toLong, sha1)
+      val hash = sha1(file)
+      val dump = TableDump("page", Address, file.length.toLong, hash)
       DumpRun("xx.wikipedia", LocalDate.of(2026, 12, 1), http, store, Map("page" -> dump))
 
     def run: DumpRun = run(Array.emptyByteArray, None)
@@ -468,8 +459,10 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     read(run) shouldBe SmallRead
     read(run) shouldBe SmallRead
     site.requests shouldBe Vector(Address.toString)
-    val sha1 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(file))
-    Files.readAllBytes(folder.resolve(Name.replace(".sql.gz", s".$sha1.sql.gz"))) shouldBe file
+    val hash = sha1(file)
+    Files.readAllBytes(
+      folder.resolve(Name.replace(".sql.gz", s".${sha1(file)}.sql.gz"))
+    ) shouldBe file
   }
 
   it should "refuse a table it does not have before any request" in {

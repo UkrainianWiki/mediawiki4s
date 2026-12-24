@@ -4,10 +4,8 @@ import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.attribute.FileTime
 import java.nio.file.{Files, Path}
-import java.security.MessageDigest
 import java.time.{Instant, LocalDate}
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.{Comparator, HexFormat}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -18,6 +16,7 @@ import sttp.client4.*
 import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{sha1, temporary}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.{CategoryTable, PageTable}
 
 class DumpFolderSpec extends AnyFlatSpec with Matchers:
@@ -35,9 +34,6 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
 
   private val PageFile = packed("page", Pages)
 
-  private def sha1(bytes: Array[Byte]): String =
-    HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(bytes))
-
   private def entry(table: String, bytes: Array[Byte]): String =
     val file = s"""{"xxwiki-20261201-$table.sql.gz": {"size": ${bytes.length},
                   | "sha1": "${sha1(bytes)}"}}""".stripMargin
@@ -45,14 +41,6 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
 
   private def status(entries: String*): Array[Byte] =
     entries.mkString("""{"version": "0.8", "jobs": {""", ",", "}}").getBytes(UTF_8)
-
-  private def temporary(test: Path => Unit): Unit =
-    val root = Files.createTempDirectory("dump-folder-spec")
-    try test(root)
-    finally
-      Using.resource(Files.walk(root)) { paths =>
-        paths.sorted(Comparator.reverseOrder[Path]).forEach(Files.delete(_))
-      }
 
   private def put(folder: Path, name: String, bytes: Array[Byte]): Path =
     Files.write(folder.resolve(name), bytes)
@@ -99,6 +87,16 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
     val plain = put(folder, "xxwiki-20261201-page.sql.gz", other)
     Files.setLastModifiedTime(named, FileTime.from(Instant.parse("2026-12-02T00:00:00Z")))
     Files.setLastModifiedTime(plain, FileTime.from(Instant.parse("2026-12-03T00:00:00Z")))
+    describe(folder, entry("page", PageFile))
+    ids(DumpFolder(folder).run(Wiki, December)) shouldBe Vector(101L, 102L)
+  }
+
+  it should "prefer a plainly named file to one named by another SHA-1" in temporary { folder =>
+    val other = packed("page", "(103,0,'Gamma',0,0,0.5,'20261101000000',NULL,1,1,NULL,NULL)")
+    val named = put(folder, s"xxwiki-20261201-page.${sha1(other)}.sql.gz", other)
+    val plain = put(folder, "xxwiki-20261201-page.sql.gz", PageFile)
+    Files.setLastModifiedTime(plain, FileTime.from(Instant.parse("2026-12-02T00:00:00Z")))
+    Files.setLastModifiedTime(named, FileTime.from(Instant.parse("2026-12-03T00:00:00Z")))
     describe(folder, entry("page", PageFile))
     ids(DumpFolder(folder).run(Wiki, December)) shouldBe Vector(101L, 102L)
   }
@@ -231,4 +229,34 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
     dumps.run(Wiki, December): Unit
     Files.readAllBytes(folder.resolve("xxwiki-20261201-dumpstatus.json")) shouldBe published
     Using.resource(Files.list(folder))(_.count()) shouldBe 2L
+  }
+
+  it should "not keep a status that does not read" in temporary { folder =>
+    val backend: Backend[Identity] =
+      BackendStub.synchronous.whenAnyRequest.thenRespond(
+        ResponseStub.adjust("not JSON".getBytes(UTF_8))
+      )
+    val dumps = DatabaseDumps(
+      Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ()),
+      DumpStore(folder)
+    )
+    a[DumpError.Damaged] should be thrownBy dumps.run(Wiki, December)
+    folder.toFile.list() shouldBe empty
+  }
+
+  it should "give a run when its status cannot be written" in temporary { root =>
+    val notAFolder = put(root, "taken", Array.emptyByteArray)
+    val listing = """<a href="20261201/">20261201/</a>"""
+    val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
+      .thenRespondF { (request: GenericRequest[?, ?]) =>
+        val address = request.uri.toString
+        val body =
+          if address.endsWith("dumpstatus.json") then status(entry("page", PageFile))
+          else listing.getBytes(UTF_8)
+        ResponseStub.adjust(body)
+      }
+    val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
+    val dumps = DatabaseDumps(http, DumpStore(notAFolder))
+    dumps.run(Wiki, December).tables shouldBe Set("page")
+    dumps.latest(Wiki, Set(PageTable)).map(_.date) shouldBe Some(December)
   }

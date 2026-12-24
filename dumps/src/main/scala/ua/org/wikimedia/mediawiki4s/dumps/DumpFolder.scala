@@ -100,7 +100,7 @@ private[dumps] final class FolderFiles(
 
   def described: Boolean = status.isDefined
 
-  def finished: Map[String, TableDump] = status.getOrElse(Map.empty)
+  private def finished: Map[String, TableDump] = status.getOrElse(Map.empty)
 
   def store: Option[DumpStore] = None
 

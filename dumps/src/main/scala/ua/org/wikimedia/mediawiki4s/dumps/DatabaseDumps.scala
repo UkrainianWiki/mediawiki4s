@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
+import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter.BASIC_ISO_DATE
@@ -14,7 +15,9 @@ import sttp.model.{StatusCode, Uri}
   * wiki's runs, one of them by its date, and the newest that has finished the tables asked for. The
   * rows of its tables are read from the [[DumpRun]]. A file is one request, through `http`. `store`
   * is where the files of the runs' tables are kept, when they are, and with them the status of each
-  * run read, so that [[DumpFolder]] opens the run from the store's folder without the site.
+  * run read, so that [[DumpFolder]] opens the run from the store's folder without the site. A
+  * status that cannot be written there is not kept, and [[run]] and [[latest]] give the run all the
+  * same.
   *
   * A connection that never opens is not a [[DumpError]]: after its attempts `http` throws sttp's
   * `SttpClientException`.
@@ -96,9 +99,16 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
     val address = statusAddress(wiki, date)
     body(address).map { bytes =>
       val status = RunStatus.read(bytes, address.toString, prefix, root.addPath(db, stamp, _))
-      store.foreach(_.keepStatus(statusName(prefix), bytes))
+      store.foreach(keep(_, statusName(prefix), bytes))
       status
     }
+
+  /** Keeps the status for [[DumpFolder]]. A folder that cannot be written to (full, read-only) is
+    * no reason to fail: the status was read, and reading it never needed the folder.
+    */
+  private def keep(kept: DumpStore, name: String, bytes: Array[Byte]): Unit =
+    try kept.keepStatus(name, bytes)
+    catch case _: IOException => ()
 
   private def statusAddress(wiki: String, date: LocalDate): Uri =
     root.addPath(database(wiki), date.format(BASIC_ISO_DATE), "dumpstatus.json")

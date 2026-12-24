@@ -1,9 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-/** A Wikidata item's id, by its number (`Q42` is 42). An opaque type over `Long`: the compiler
-  * tells it from any other number (a page's id above all) and refuses one for the other, while the
-  * program holds it as a plain `long`. It compares with an item id only: `==` with a page id or a
-  * plain number does not compile.
+/** A Wikidata item's id, by its number (`Q42` is 42), which starts at 1. An opaque type over
+  * `Long`: the compiler tells it from any other number (a page's id above all) and refuses one for
+  * the other, while the program holds it as a plain `long`. It compares with an item id only: `==`
+  * with a page id or a plain number does not compile.
   */
 opaque type ItemId = Long
 

@@ -24,7 +24,8 @@ import scala.util.Using
   *
   * The status of each run that its [[DatabaseDumps]] reads is kept too, as
   * `{db}-{date}-dumpstatus.json`, replaced when it is read again: [[DumpFolder]] opens the runs of
-  * the folder from these files alone.
+  * the folder from these files alone. A status that cannot be written is left out, without a
+  * failure; a table's file that cannot be written fails its read.
   */
 final class DumpStore(folder: Path):
   import DumpStore.*

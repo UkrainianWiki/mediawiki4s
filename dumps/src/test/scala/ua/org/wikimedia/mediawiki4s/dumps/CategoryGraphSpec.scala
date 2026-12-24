@@ -192,6 +192,14 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
     contents(build(memberships ++ facts ++ articles ++ categories)) shouldBe contents(graph)
   }
 
+  it should "keep the last title of a page declared twice" in {
+    val renamed = build(rows :+ category(20, "Natural_physics") :+ article(101, "Atoms"))
+    renamed.category("Natural_physics").map(renamed.pageId) shouldBe Some(PageId(20))
+    renamed.category("Physics") shouldBe None
+    renamed.allArticles.map(renamed.articleTitle).toVector should contain("Atoms")
+    renamed.allArticles.map(renamed.articleTitle).toVector should not contain "Atom"
+  }
+
   it should "build an empty graph from no rows" in {
     val empty = build(Vector.empty)
     (empty.categories, empty.articles, empty.links) shouldBe ((0, 0, 0))

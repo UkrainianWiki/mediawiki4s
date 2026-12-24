@@ -83,15 +83,19 @@ final class CategoryGraph private (
   /** The category of `title`. */
   def category(title: String): Option[CategoryNode] = byTitle.get(title).map(CategoryNode(_))
 
+  /** The title of the category's page. */
   def title(node: CategoryNode): String = categoryPages.titles(node.value)
 
+  /** The id of the category's page. */
   def pageId(node: CategoryNode): PageId = PageId(categoryPages.ids(node.value))
 
   /** The item of the category's page. */
   def item(node: CategoryNode): Option[ItemId] = categoryPages.item(node.value)
 
+  /** The title of the article. */
   def articleTitle(node: ArticleNode): String = articlePages.titles(node.value)
 
+  /** The page id of the article. */
   def articleId(node: ArticleNode): PageId = PageId(articlePages.ids(node.value))
 
   /** The item of the article. */
@@ -114,9 +118,11 @@ final class CategoryGraph private (
   def foreachArticle(node: CategoryNode)(use: ArticleNode => Unit): Unit =
     members.range(node.value).foreach(at => use(ArticleNode(members.targets(at))))
 
+  /** Every category, in the order of their numbers. */
   def allCategories: Iterator[CategoryNode] =
     Iterator.range(0, categories).map(CategoryNode(_))
 
+  /** Every article, in the order of their numbers. */
   def allArticles: Iterator[ArticleNode] = Iterator.range(0, articles).map(ArticleNode(_))
 
 object CategoryGraph:
@@ -136,7 +142,8 @@ object CategoryGraph:
     def number(id: Long): Int = Arrays.binarySearch(ids, id)
 
     def item(number: Int): Option[ItemId] =
-      Some(items(number)).filter(_ != 0).map(ItemId(_))
+      val item = items(number)
+      if item == 0 then None else Some(ItemId(item))
 
   /** The targets of each of a number of sources, those of one source next to each other: the ones
     * of source `n` are at `offsets(n) until offsets(n + 1)` of `targets`.
@@ -207,6 +214,7 @@ object CategoryGraph:
     /** A category that has a page. */
     def category(id: PageId, title: String): Unit = declaredCategories.add(id, title)
 
+    /** An article: a page of the main namespace that is not a redirect. */
     def article(id: PageId, title: String): Unit = declaredArticles.add(id, title)
 
     /** The item of a page of either kind. */
@@ -252,8 +260,9 @@ object CategoryGraph:
     private def setItems(categories: Pages, articles: Pages): Unit =
       val pages = itemPages.result()
       val numbers = itemNumbers.result()
+      val kinds = Vector(categories, articles)
       pages.indices.foreach { at =>
-        Vector(categories, articles).foreach { kind =>
+        kinds.foreach { kind =>
           val number = kind.number(pages(at))
           if number >= 0 then kind.items(number) = numbers(at)
         }

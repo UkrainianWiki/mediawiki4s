@@ -3,11 +3,9 @@ package ua.org.wikimedia.mediawiki4s.dumps
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream, IOException, InputStream}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.concurrent.{ConcurrentLinkedQueue, CyclicBarrier, TimeUnit}
 import java.util.zip.GZIPOutputStream
-import java.util.{Comparator, HexFormat}
 
 import scala.concurrent.duration.*
 import scala.concurrent.{Await, ExecutionContext, Future, blocking}
@@ -21,15 +19,13 @@ import sttp.client4.testing.{BackendStub, ResponseStub, StubBody}
 import sttp.model.StatusCode
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{sha1, temporary}
 
 class DumpStoreSpec extends AnyFlatSpec with Matchers:
 
   private val Name = "xxwiki-20261201-page.sql.gz"
   private val Address = uri"https://dumps.wikimedia.org/xxwiki/20261201/xxwiki-20261201-page.sql.gz"
   private val Content: Array[Byte] = Array.tabulate(300000)(n => (n * 31 % 251).toByte)
-
-  private def sha1(bytes: Array[Byte]): String =
-    HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(bytes))
 
   private val Dump = TableDump("page", Address, Content.length.toLong, sha1(Content))
 
@@ -53,14 +49,6 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
 
   private def answering(code: StatusCode): Server =
     Server(() => ResponseStub.adjust(Array.emptyByteArray, code))
-
-  private def temporary(test: Path => Unit): Unit =
-    val root = Files.createTempDirectory("dump-store-spec")
-    try test(root)
-    finally
-      Using.resource(Files.walk(root)) { paths =>
-        paths.sorted(Comparator.reverseOrder[Path]).forEach(Files.delete(_))
-      }
 
   private def names(folder: Path): Vector[String] =
     Using.resource(Files.list(folder))(_.iterator.asScala.map(_.getFileName.toString).toVector)
