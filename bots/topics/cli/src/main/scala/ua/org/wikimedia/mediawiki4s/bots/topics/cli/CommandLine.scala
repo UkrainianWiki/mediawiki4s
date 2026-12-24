@@ -1,0 +1,153 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.cli
+
+import java.nio.file.Path
+import java.time.LocalDate
+
+import cats.data.Validated
+import cats.syntax.all.*
+import com.monovore.decline.{Command, Opts}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{Kept, StatementSource}
+
+/** What every command is told.
+  *
+  * @param wiki
+  *   `{language}.{project}`
+  * @param run
+  *   the day of the dumps' run, else the newest
+  * @param folder
+  *   where the run's files are, when they are not to be asked of the network
+  * @param rules
+  *   the rulebook's folder, else the wiki's own in the repository
+  */
+final case class Common(
+    wiki: String,
+    run: Option[LocalDate],
+    folder: Option[Path],
+    rules: Option[Path]
+)
+
+/** What a command line asks for. */
+enum Invocation:
+
+  /** Make the graph and fetch the statements. */
+  case Prepare(common: Common)
+
+  /** Count the links by state and by entry. */
+  case Status(common: Common, statements: Option[Path])
+
+  /** Write a topic's articles to `out`, the undecided ones to `undecided` when it is given. */
+  case ListOf(
+      common: Common,
+      statements: Option[Path],
+      topic: String,
+      out: Path,
+      undecided: Option[Path]
+  )
+
+  /** Give at most `most` ways from the topic to the article. */
+  case Explain(
+      common: Common,
+      statements: Option[Path],
+      topic: String,
+      article: String,
+      most: Int
+  )
+
+/** The command line: the arguments read into an [[Invocation]]. */
+object CommandLine:
+
+  private val HelpFlags = Set("--help", "-h")
+
+  /** How many ways `explain` gives without `--most`. */
+  private val DefaultMost = 10
+
+  /** Why there is no invocation: the help was asked for, or the command line is wrong. */
+  final case class Stop(text: String, helpWanted: Boolean)
+
+  /** What `args` ask for, or what to show instead. */
+  def parse(args: Vector[String]): Either[Stop, Invocation] =
+    Command("topics", "Which articles of a wiki belong to a topic, by a written rulebook.")(
+      commands
+    )
+      .parse(args, Map.empty)
+      .left
+      .map(help => Stop(help.toString, help.errors.isEmpty || args.exists(HelpFlags.contains)))
+
+  private val wiki: Opts[String] =
+    Opts
+      .option[String]("wiki", "the wiki: {language}.{project}", metavar = "name")
+      .validate("--wiki is {language}.{project}, such as uk.wikipedia")(StatementSource.isWiki)
+
+  private val run: Opts[Option[LocalDate]] =
+    Opts
+      .option[String]("run", "the day of the dumps' run (the newest)", metavar = "yyyymmdd")
+      .mapValidated(text =>
+        Validated
+          .fromOption(Kept.day(text), "--run is a day, such as 20261201")
+          .toValidatedNel
+      )
+      .orNone
+
+  private val folder: Opts[Option[Path]] =
+    Opts
+      .option[Path]("folder", "read the run's files from this folder, without the network")
+      .orNone
+
+  private val rules: Opts[Option[Path]] =
+    Opts
+      .option[Path]("rules", "the rulebook's folder (bots/topics/rules/{wiki})")
+      .orNone
+
+  private val common: Opts[Common] = (wiki, run, folder, rules).mapN(Common(_, _, _, _))
+
+  private val statements: Opts[Option[Path]] =
+    Opts.option[Path]("statements", "the statements' file (the newest that is kept)").orNone
+
+  private val topic: Opts[String] =
+    Opts.option[String]("topic", "the topic: any category of the wiki", metavar = "category")
+
+  private val prepare: Opts[Invocation] =
+    Opts.subcommand(
+      "prepare",
+      "read the category graph of a run of the dumps and fetch Wikidata's statements, once; the " +
+        "other commands use what it keeps"
+    )(common.map(Invocation.Prepare(_)))
+
+  private val status: Opts[Invocation] =
+    Opts.subcommand("status", "how many links are followed, stopped and undecided, and by what")(
+      (common, statements).mapN(Invocation.Status(_, _))
+    )
+
+  private val list: Opts[Invocation] =
+    Opts.subcommand("list", "write the articles of a topic")(
+      (
+        common,
+        statements,
+        topic,
+        Opts.option[Path]("out", "write the certain articles to this file, and about them beside"),
+        Opts
+          .option[Path]("undecided", "write the undecided articles, which may be many, here")
+          .orNone
+      ).mapN(Invocation.ListOf(_, _, _, _, _)).mapValidated {
+        case Invocation.ListOf(_, _, _, out, Some(undecided)) if same(out, undecided) =>
+          "--undecided is a file of its own".invalidNel
+        case asked => asked.validNel
+      }
+    )
+
+  private def same(out: Path, undecided: Path): Boolean =
+    val written = Vector(out, Outputs.about(out)).map(_.toAbsolutePath.normalize)
+    written.contains(undecided.toAbsolutePath.normalize)
+
+  private val explain: Opts[Invocation] =
+    val article = Opts.option[String]("article", "the article's title", metavar = "title")
+    val most = Opts
+      .option[Int]("most", s"at most so many ways (${DefaultMost.toString})", metavar = "n")
+      .validate("--most is at least 1")(_ >= 1)
+      .withDefault(DefaultMost)
+    Opts.subcommand("explain", "the ways from a topic to an article, or what closes them")(
+      (common, statements, topic, article, most).mapN(Invocation.Explain(_, _, _, _, _))
+    )
+
+  private val commands: Opts[Invocation] =
+    prepare.orElse(status).orElse(list).orElse(explain)

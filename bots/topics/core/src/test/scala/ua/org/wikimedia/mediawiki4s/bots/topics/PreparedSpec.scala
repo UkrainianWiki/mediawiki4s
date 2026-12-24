@@ -1,0 +1,243 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
+import java.time.LocalDate
+
+import scala.collection.mutable.ArrayBuffer
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import sttp.client4.*
+import sttp.client4.testing.BackendStub
+
+import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpSite, Http}
+
+class PreparedSpec extends AnyFlatSpec with Matchers:
+
+  import MadeRun.Wiki
+
+  private val Day = LocalDate.of(2026, 12, 1)
+  private val Today = LocalDate.of(2026, 12, 24)
+  private val Sport = Property.parse("P641").get
+
+  /** Runs that no spec may ask for. */
+  private val noRuns: Runs = new Runs:
+    def dates(wiki: String) = fail("the runs were asked")
+    def open(wiki: String, date: LocalDate) = fail("a run was opened")
+    def newest(wiki: String) = fail("the newest run was asked")
+    val remade = false
+
+  private def siteOf(runs: (String, Vector[DumpSite.Job])*): Runs =
+    Runs.site(DumpSite(runs.toMap).dumps)
+
+  /** A service that gives each set one row, and counts what it is asked. */
+  private final class Service:
+    val asked: ArrayBuffer[String] = ArrayBuffer.empty
+    private val entity = "<http://www.wikidata.org/entity/Q"
+    private val backend = BackendStub.synchronous.whenAnyRequest.thenRespondF { request =>
+      val query = request.uri.params.get("query").get
+      asked += query
+      val text =
+        if query.contains("COUNT") then "?n\n1\n" else s"?i\t?v\n${entity}1>\t${entity}2>\n"
+      testing.ResponseStub.adjust(text.getBytes(UTF_8))
+    }
+    val source: StatementSource = StatementSource(
+      Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ()),
+      uri"https://example.org/sparql",
+      _ => ()
+    )
+
+  private final class Fixture(folder: Path):
+    val kept: Kept = Kept(folder.resolve("kept"))
+    val told: ArrayBuffer[Preparing] = ArrayBuffer.empty
+    val preparation: Preparation = Preparation(kept, step => told += step)
+
+    def keepStatements(date: LocalDate, property: Property): Path =
+      val builder = Statements.builder(date)
+      builder.add(property, ItemId(1), ItemId(2))
+      val file = kept.statementsFile(Wiki, date)
+      Statements.write(builder.result(), file)
+      file
+
+  private def prepared(test: Fixture => Unit): Unit = temporary(folder => test(Fixture(folder)))
+
+  "The kept files" should "be named by the wiki and the day, and found by them" in temporary {
+    folder =>
+      val kept = Kept(folder)
+      kept.graphFile(Wiki, Day) shouldBe folder.resolve("graph-xx.wikipedia-20261201.bin")
+      kept.statementsFile(Wiki, Day) shouldBe
+        folder.resolve("statements-xx.wikipedia-20261201.tsv.gz")
+      Vector(
+        "graph-xx.wikipedia-20261101.bin",
+        "graph-xx.wikipedia-20261201.bin",
+        "graph-xx.wikipedia-20269901.bin",
+        "graph-xxx.wikipedia-20261202.bin",
+        "graph-xxxwikipedia-20261203.bin",
+        "statements-xx.wikipedia-20261224.tsv.gz"
+      ).foreach(name => Files.createFile(folder.resolve(name)))
+      kept.graphs(Wiki) shouldBe Vector(Day, LocalDate.of(2026, 11, 1))
+      kept.statements(Wiki) shouldBe Vector(Today)
+      Kept(folder.resolve("none")).graphs(Wiki) shouldBe empty
+      Kept.folder(Map("XDG_CACHE_HOME" -> folder.toString)) shouldBe
+        folder.resolve("mediawiki4s").resolve("topics")
+  }
+
+  "The graph" should "be made of the newest finished run and kept" in prepared { fx =>
+    val runs = siteOf("20261101" -> MadeRun.whole, "20261201" -> MadeRun.started)
+    val day = LocalDate.of(2026, 11, 1)
+    fx.preparation.graph(Wiki, None, runs) shouldBe day
+    CategoryGraph.load(fx.kept.graphFile(Wiki, day)).get.links shouldBe 1
+    fx.told.toVector shouldBe Vector(
+      Preparing.Reading(day, true),
+      Preparing.GraphMade(fx.kept.graphFile(Wiki, day), 2, 1, 1)
+    )
+  }
+
+  it should "not be made again when it is kept whole, and be when the file is damaged" in prepared {
+    fx =>
+      val runs = siteOf("20261201" -> MadeRun.whole)
+      val file = fx.kept.graphFile(Wiki, Day)
+      fx.preparation.graph(Wiki, None, runs)
+      fx.told.clear()
+      fx.preparation.graph(Wiki, None, runs) shouldBe Day
+      // A run asked for that is kept needs no look at the site.
+      fx.preparation.graph(Wiki, Some(Day), noRuns) shouldBe Day
+      fx.told.toVector shouldBe Vector.fill(2)(Preparing.GraphKept(Day, file))
+      Files.write(file, Array[Byte](1, 2, 3))
+      fx.preparation.graph(Wiki, None, runs)
+      CategoryGraph.load(file).get.links shouldBe 1
+  }
+
+  it should "name the nearest complete runs around one that is missing or not finished" in prepared {
+    fx =>
+      val runs = siteOf(
+        "20260901" -> MadeRun.whole,
+        "20261001" -> MadeRun.whole,
+        "20261101" -> MadeRun.started,
+        "20261201" -> MadeRun.whole,
+        "20261220" -> MadeRun.whole
+      )
+      Vector(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 15)).foreach { asked =>
+        val refused =
+          the[PrepareError.NoRun] thrownBy fx.preparation.graph(Wiki, Some(asked), runs)
+        refused.before shouldBe Some(LocalDate.of(2026, 10, 1))
+        refused.after shouldBe Some(Day)
+        refused.getMessage should include("complete runs nearest to it: 20261001 before, 20261201")
+      }
+      val early = LocalDate.of(2026, 1, 1)
+      val first = the[PrepareError.NoRun] thrownBy fx.preparation.graph(Wiki, Some(early), runs)
+      first.getMessage should include("none before, 20260901 after")
+      fx.kept.graphs(Wiki) shouldBe empty
+  }
+
+  it should "stop at a run that lacks a table only its reading asks for" in prepared { fx =>
+    val runs = siteOf("20261101" -> MadeRun.whole, "20261201" -> MadeRun.withoutTargets)
+    val refused = the[PrepareError.NoRun] thrownBy fx.preparation.graph(Wiki, Some(Day), runs)
+    refused.getMessage should include("no table linktarget")
+    refused.getMessage should include("20261101 before, none after")
+  }
+
+  it should "say that a wiki has no finished run" in prepared { fx =>
+    val runs = siteOf("20261201" -> MadeRun.started)
+    val refused = the[PrepareError.NoRuns] thrownBy fx.preparation.graph(Wiki, None, runs)
+    refused.getMessage shouldBe "xx.wikipedia has no complete run"
+  }
+
+  it should "be made of a folder's run, telling that nothing was checked" in temporary { folder =>
+    val fx = Fixture(folder)
+    MadeRun.write(folder, "20261101", MadeRun.whole)
+    MadeRun.write(folder, "20261201", MadeRun.whole)
+    fx.preparation.graph(Wiki, None, Runs.in(folder)) shouldBe Day
+    fx.told.head shouldBe Preparing.Reading(Day, false)
+    val older = LocalDate.of(2026, 11, 1)
+    fx.preparation.graph(Wiki, Some(older), Runs.in(folder)) shouldBe older
+    fx.kept.graphs(Wiki) shouldBe Vector(Day, older)
+  }
+
+  it should "be made again of a folder though one of that day is kept" in temporary { folder =>
+    val fx = Fixture(folder)
+    MadeRun.write(folder, "20261201", MadeRun.whole)
+    fx.preparation.graph(Wiki, None, Runs.in(folder))
+    fx.preparation.graph(Wiki, None, Runs.in(folder))
+    fx.told.count { case _: Preparing.GraphMade => true; case _ => false } shouldBe 2
+  }
+
+  "The statements" should "be fetched for the rules and the topics, and kept" in prepared { fx =>
+    val service = Service()
+    fx.preparation.statements(Wiki, Set(Sport), service.source, Today)
+    val file = fx.kept.statementsFile(Wiki, Today)
+    val read = Statements.read(file).toOption.get
+    (Property.Rules + Sport).foreach(property => read.size(property) shouldBe 1)
+    // Seven sets of the rules and one of the topics, each counted and then asked.
+    service.asked should have size 16
+    fx.told.last shouldBe Preparing.StatementsMade(file)
+    fx.told.count { case _: Preparing.Fetching => true; case _ => false } shouldBe 16
+  }
+
+  it should "not be fetched again on the same day" in prepared { fx =>
+    val file = fx.keepStatements(Today, Property.InstanceOf)
+    val service = Service()
+    fx.preparation.statements(Wiki, Set(Sport, Property.InstanceOf), service.source, Today)
+    service.asked shouldBe empty
+    fx.told.toVector shouldBe Vector(Preparing.StatementsKept(file, Vector(Sport)))
+  }
+
+  it should "be fetched again when the kept file is of another day, or damaged" in prepared { fx =>
+    fx.keepStatements(Day, Property.InstanceOf)
+    Files.write(fx.kept.statementsFile(Wiki, Today), Array[Byte](1, 2))
+    val service = Service()
+    fx.preparation.statements(Wiki, Set.empty, service.source, Today)
+    service.asked should have size 14
+    fx.kept.statements(Wiki) shouldBe Vector(Today, Day)
+  }
+
+  "What is prepared" should "be the newest that is kept, or the run and the file asked for" in
+    temporary { folder =>
+      val fx = Fixture(folder)
+      MadeRun.write(folder, "20261101", MadeRun.whole)
+      MadeRun.write(folder, "20261201", MadeRun.whole)
+      val older = LocalDate.of(2026, 11, 1)
+      Vector(older, Day).foreach(day => fx.preparation.graph(Wiki, Some(day), Runs.in(folder)))
+      val first = fx.keepStatements(older, Property.InstanceOf)
+      fx.keepStatements(Today, Property.InstanceOf)
+      val newest = Prepared.open(Wiki, None, None, None, fx.kept)
+      newest.graph.date shouldBe Day
+      newest.statements.date shouldBe Today
+      newest.apart shouldBe None
+      newest.checked shouldBe true
+      val asked = Prepared.open(Wiki, Some(older), None, Some(first), fx.kept)
+      asked.graph.date shouldBe older
+      asked.statements.date shouldBe older
+      // 1 November to 24 December
+      Prepared.open(Wiki, Some(older), None, None, fx.kept).apart shouldBe Some(53)
+      val own = Prepared.open(Wiki, None, Some(folder), None, fx.kept)
+      own.graph.date shouldBe Day
+      own.checked shouldBe false
+    }
+
+  it should "tell what is not kept" in temporary { folder =>
+    val fx = Fixture(folder)
+    def open(run: Option[LocalDate]) = Prepared.open(Wiki, run, None, None, fx.kept)
+    a[PrepareError.NoStatements] should be thrownBy open(None)
+    val file = fx.keepStatements(Today, Property.InstanceOf)
+    the[PrepareError.NoGraph] thrownBy open(None) should have message
+      "no graph of xx.wikipedia is kept"
+    the[PrepareError.NoGraph] thrownBy open(Some(Day)) should have message
+      "no graph of the run 20261201 of xx.wikipedia is kept"
+    Files.write(fx.kept.graphFile(Wiki, Day), Array[Byte](1))
+    the[PrepareError.NoGraph] thrownBy open(None) should have message
+      "the kept graph of the run 20261201 of xx.wikipedia cannot be read"
+    Files.write(file, Array[Byte](1))
+    (the[PrepareError.NoStatements] thrownBy open(None)).getMessage should
+      include("the kept statements of 20261224 cannot be read")
+    the[PrepareError.Unreadable] thrownBy
+      Prepared.open(Wiki, None, None, Some(file), fx.kept) should have message
+      s"$file: the file is cut or corrupt"
+    the[PrepareError.Unreadable] thrownBy
+      Prepared.open(Wiki, None, None, Some(folder.resolve("no")), fx.kept) should have message
+      s"no such file: ${folder.resolve("no")}"
+  }

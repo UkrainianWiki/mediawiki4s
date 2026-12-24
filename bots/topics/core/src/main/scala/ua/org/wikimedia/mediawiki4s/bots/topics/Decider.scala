@@ -53,6 +53,9 @@ final class Decider private (
   /** The decisions for the topic of the category `topic`. */
   def topic(topic: CategoryNode): Decisions = decisions(Some(topic))
 
+  /** The links that `rule` selects without a topic, whatever decides them. */
+  def selects(rule: Rule): LinkSet = selected(rule, None)
+
   /** A decider of the rulebook with `entry` in it ([[book.Rulebook.withEntry]]). */
   def withEntry(entry: Entry): Decider = Decider(facts, rulebook.withEntry(entry), run, runs)
 

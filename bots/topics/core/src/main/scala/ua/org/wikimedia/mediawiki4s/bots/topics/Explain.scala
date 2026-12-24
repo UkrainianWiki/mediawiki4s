@@ -39,8 +39,28 @@ final case class Closed(way: Vector[LinkId], stops: Vector[StoppedAt])
 /** A stopped link and the entry that stops it. */
 final case class StoppedAt(link: LinkId, entry: String)
 
+/** Where an article stands to a topic, and the ways to it, the one that the list gives first. */
+final case class Explained(placed: Placed, ways: Ways)
+
 /** Why an article is in a topic's list, or is not. */
 object Explain:
+
+  /** Where `article` stands in `list`, that of the category `topic`, and at most `most` ways to it,
+    * at least 1. The list's own way comes first, for a shorter one may have more undecided links.
+    */
+  def article(
+      graph: CategoryGraph,
+      decisions: Decisions,
+      list: TopicList,
+      topic: CategoryNode,
+      article: ArticleNode,
+      most: Int
+  ): Explained =
+    val placed = list.placed(article)
+    val found = ways(graph, decisions, topic, article, most)
+    val ordered = placed.way.fold(found.ways)(own => own +: found.ways.filterNot(_ == own))
+    val more = found.more || ordered.size > most
+    Explained(placed, found.copy(ways = ordered.take(most), more = more))
 
   /** How many links a search for ways looks at, at most: a tangle of categories has more ways than
     * can be gone through.

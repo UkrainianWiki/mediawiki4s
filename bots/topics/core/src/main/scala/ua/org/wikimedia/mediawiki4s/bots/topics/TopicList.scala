@@ -30,6 +30,25 @@ enum Part(val word: String):
   case Undecided extends Part("undecided")
   case Contradictory extends Part("contradictory")
 
+/** Where an article stands to a topic.
+  *
+  * @param part
+  *   the part of the list it is in, `None` when it is in none
+  * @param way
+  *   the best way that links bring it by, as [[Listed.way]], also when a line leaves it out; `None`
+  *   when they bring it by none, or only by an undecided one beside an `inside` line
+  * @param inside
+  *   the `inside` line that speaks of it
+  * @param outside
+  *   the `outside` line that speaks of it
+  */
+final case class Placed(
+    part: Option[Part],
+    way: Option[Vector[LinkId]],
+    inside: Option[Statement],
+    outside: Option[Statement]
+)
+
 /** What a topic's list counts.
   *
   * @param certain
@@ -83,8 +102,12 @@ final class TopicList private (
     val contradictory: Vector[ArticleNode],
     val summary: TopicSummary,
     val notes: Vector[Note],
-    rowsOf: () => Iterator[TopicList.Row]
+    rowsOf: () => Iterator[TopicList.Row],
+    placedOf: ArticleNode => Placed
 ):
+
+  /** Where `article`, any of the graph's, stands. */
+  def placed(article: ArticleNode): Placed = placedOf(article)
 
   /** The rows of [[TopicList.columns]]: the certain articles, then the undecided, then the
     * contradictory. Made as they are read.
@@ -202,7 +225,20 @@ object TopicList:
           statements,
           insideLines ++ outsideLines
         ),
-        () => rows(sure, open, both)
+        () => rows(sure, open, both),
+        article => placed(article.value)
+      )
+
+    private def placed(article: Int): Placed =
+      val part =
+        if isOutside(article) then Option.when(isInside(article))(Part.Contradictory)
+        else if isInside(article) || followed(article) then Some(Part.Certain)
+        else Option.when(reached(article))(Part.Undecided)
+      Placed(
+        part,
+        Option.when(brought(article))(walk.way(CategoryNode(category(article)))),
+        Option.when(isInside(article))(insideLines(inside(article))),
+        Option.when(isOutside(article))(outsideLines(outside(article)))
       )
 
     private def part(articles: Array[Int]): IndexedSeq[Listed] =

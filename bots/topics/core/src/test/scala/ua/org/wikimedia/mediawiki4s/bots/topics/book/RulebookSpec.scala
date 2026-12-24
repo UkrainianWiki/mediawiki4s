@@ -162,6 +162,13 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     wiki.category("Категорія:час") shouldBe Some("час")
   }
 
+  it should "read an article's title with every word before a colon a part of it" in {
+    val wiki = book(Map("wiki.tsv" -> Wiki)).wiki
+    wiki.article(" час  життя") shouldBe Some("Час_життя")
+    wiki.article("Категорія:Час") shouldBe Some("Категорія:Час")
+    wiki.article(" ") shouldBe None
+  }
+
   it should "read a category as the wiki would" in {
     val wiki = book(Map("wiki.tsv" -> Wiki)).wiki
     Vector(

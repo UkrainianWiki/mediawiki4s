@@ -35,8 +35,11 @@ private[topics] object ArticleStatements:
     asked.distinct.sorted
       .filter(statements.size(_) == 0)
       .map { property =>
-        Note(s"topic $topic", None, s"no ${property.text} statements: fetch them")
+        Note(s"topic $topic", None, fetchMore(property))
       }
+
+  /** What a note says of a property that the statements have nothing of. */
+  def fetchMore(property: Property): String = s"no ${property.text} statements: fetch them"
 
   // The line's item and, with subclasses, every item below it.
   private def accepted(statements: Statements, line: Statement): collection.Set[ItemId] =

@@ -387,3 +387,36 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
     val passed = ways.ways.map(w => small.node("Topic") +: w.map(small.graph.child(_)))
     all(passed.map(categories => categories.size - categories.distinct.size)) shouldBe 0
   }
+
+  "Where an article stands" should "tell its part, its way and the lines that speak of it" in {
+    val list =
+      sports.list(file(Vector(statement(Chess, false)), Vector(statement(Football, false))))
+    def placed(title: String) = list.placed(sports.article(title))
+    val in = Some(statement(Chess, false))
+    val out = Some(statement(Football, false))
+    val way = Some(sports.way("Topic" -> "A"))
+    placed("near") shouldBe Placed(Some(Part.Certain), way, None, None)
+    placed("unreached") shouldBe Placed(Some(Part.Certain), None, in, None)
+    placed("variant") shouldBe
+      Placed(Some(Part.Undecided), Some(sports.way("Topic" -> "U")), None, None)
+    placed("both") shouldBe Placed(Some(Part.Contradictory), way, in, out)
+    placed("football") shouldBe Placed(None, way, None, out)
+    sports.list.placed(sports.article("unreached")) shouldBe Placed(None, None, None, None)
+  }
+
+  "An explanation" should "give the list's own way first, though a shorter one is undecided" in {
+    val small = wiki(open("Topic", "B"), follow("Topic", "A"), follow("A", "B"))(article("b", "B"))
+    def explained(most: Int) =
+      Explain.article(
+        small.graph,
+        small.decisions,
+        small.list,
+        small.node("Topic"),
+        small.article("b"),
+        most
+      )
+    val own = small.way("Topic" -> "A", "A" -> "B")
+    explained(1).ways shouldBe Ways(Vector(own), true, None)
+    explained(1).placed.part shouldBe Some(Part.Certain)
+    explained(5).ways shouldBe Ways(Vector(own, small.way("Topic" -> "B")), false, None)
+  }

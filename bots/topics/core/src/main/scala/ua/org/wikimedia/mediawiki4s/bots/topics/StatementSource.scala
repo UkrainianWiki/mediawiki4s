@@ -188,8 +188,11 @@ object StatementSource:
   /** A language code and a project; the name goes into the queries as it is. */
   private val WikiShape = """[A-Za-z0-9-]+\.[A-Za-z]+"""
 
+  /** Whether `text` has the form of a wiki's name, `{language}.{project}`. */
+  def isWiki(text: String): Boolean = text.matches(WikiShape)
+
   private def requireWiki(wiki: String): Unit =
-    require(wiki.matches(WikiShape), "a wiki is {language}.{project}, such as uk.wikipedia")
+    require(isWiki(wiki), "a wiki is {language}.{project}, such as uk.wikipedia")
 
   private val Headers = Map(HeaderNames.Accept -> "text/tab-separated-values")
 

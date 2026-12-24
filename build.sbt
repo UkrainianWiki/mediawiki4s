@@ -555,24 +555,31 @@ lazy val botsPopularCli = project
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.popular.cli.Main"),
     run / fork := true,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
-    // One jar to run the bot with `java -jar` (sbt botsPopularCli/assembly); CI's test runs the tests.
-    assembly / assemblyJarName := "mediawiki4s-popular.jar",
-    assembly / assemblyOutputPath := target.value / (assembly / assemblyJarName).value,
-    assembly / mainClass := (Compile / mainClass).value,
-    assembly / test := {},
-    assembly / assemblyMergeStrategy := {
-      case PathList("module-info.class")                            => MergeStrategy.discard
-      case PathList("META-INF", "versions", _, "module-info.class") => MergeStrategy.discard
-      case PathList("META-INF", "services", _*) => MergeStrategy.filterDistinctLines
-      case PathList(path @ _*) if LicenceFiles.contains(path.last.toUpperCase) =>
-        MergeStrategy.rename
-      case other =>
-        val default = (assembly / assemblyMergeStrategy).value
-        default(other)
-    }
+    oneJar("mediawiki4s-popular.jar")
   )
 
-/** The libraries' licence files, kept apart in the bot's jar (each renamed after its library). */
+/** One jar named `name` to run a bot with `java -jar` (sbt {project}/assembly), written to the
+  * project's `target`; CI's test runs the tests.
+  */
+def oneJar(name: String) = Seq(
+  assembly / assemblyJarName := name,
+  assembly / assemblyOutputPath := target.value / (assembly / assemblyJarName).value,
+  assembly / mainClass := (Compile / mainClass).value,
+  assembly / test := {},
+  assembly / assemblyMergeStrategy := {
+    case PathList("module-info.class")                            => MergeStrategy.discard
+    case PathList("META-INF", "versions", _, "module-info.class") => MergeStrategy.discard
+    // Libraries find their parts by these files: every line of each is kept.
+    case PathList("META-INF", "services", _*) => MergeStrategy.filterDistinctLines
+    case PathList(path @ _*) if LicenceFiles.contains(path.last.toUpperCase) =>
+      MergeStrategy.rename
+    case other =>
+      val default = (assembly / assemblyMergeStrategy).value
+      default(other)
+  }
+)
+
+/** The libraries' licence files, kept apart in a bot's jar (each renamed after its library). */
 lazy val LicenceFiles =
   Set("LICENSE", "LICENSE.TXT", "LICENSE.MD", "NOTICE", "NOTICE.TXT", "NOTICE.MD", "COPYING")
 
@@ -615,7 +622,8 @@ lazy val botsTopicsCli = project
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.topics.cli.Main"),
     run / fork := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+    oneJar("mediawiki4s-topics.jar")
   )
 
 // Benchmarks of the hot paths of the page views and the dumps with JMH (sbt-jmh):

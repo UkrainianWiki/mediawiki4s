@@ -97,7 +97,7 @@ object Mark:
   private[book] val Directions: Map[String, Direction] =
     Direction.values.map(direction => word(direction) -> direction).toMap
 
-  private[book] def spaced(category: String): String = category.replace('_', ' ')
+  private[topics] def spaced(category: String): String = category.replace('_', ' ')
 
   // With the prefix, so that a title that starts with one reads back whole.
   private def cell(category: String): String =

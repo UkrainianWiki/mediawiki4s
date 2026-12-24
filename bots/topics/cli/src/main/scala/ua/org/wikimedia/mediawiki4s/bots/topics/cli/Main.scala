@@ -1,10 +1,132 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
-/** The entry point of the topics tool. It has no command yet and only prints its usage, to the
-  * standard error.
+import java.io.{File, IOException}
+import java.nio.file.Path
+import java.time.{LocalDate, ZoneOffset}
+
+import scala.util.control.NonFatal
+
+import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.bots.SafeError
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{RuleFailed, RuleTimeout}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{
+  PrepareError,
+  Runs,
+  StatementSource,
+  StatementsError
+}
+import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpError, DumpStore, Http}
+
+/** What `prepare` asks of the network. */
+private[cli] trait Network extends AutoCloseable:
+
+  /** The runs of the wikis' dumps. */
+  def runs: Runs
+
+  /** Wikidata's statements. */
+  def statements: StatementSource
+
+/** The entry point of the topics tool: `status` and `explain` answer on the standard output, `list`
+  * writes files, and what a person should know as they run goes to the standard error. Only
+  * `prepare` uses the network, and nothing writes to a wiki.
   */
 object Main:
 
-  private val Usage = "usage: topics (no command yet)"
+  def main(args: Array[String]): Unit =
+    val wiring = Wiring(
+      sys.env,
+      program,
+      Path.of("bots", "topics", "rules"),
+      () => LocalDate.now(ZoneOffset.UTC),
+      userAgent => Live(userAgent),
+      written,
+      line => System.err.print(line + "\n")
+    )
+    sys.exit(run(args.toVector, wiring).code)
 
-  def main(args: Array[String]): Unit = System.err.print(Usage + "\n")
+  /** A `PrintStream` keeps a failed write to itself. */
+  private def written(text: String): Unit =
+    System.out.print(text)
+    if System.out.checkError() then throw IOException("the output was not written whole")
+
+  /** How the tool was started, for the commands it tells a person to run. */
+  private def program: String =
+    sys.props
+      .get("java.class.path")
+      .filter(path => path.endsWith(".jar") && !path.contains(File.pathSeparator))
+      .fold("topics")(jar => s"java -jar ${Shell.quoted(jar)}")
+
+  /** The site of the dumps, whose tables are kept in the dumps' own store, and Wikidata's service.
+    */
+  private final class Live(userAgent: UserAgent) extends Network:
+    private val backend = DefaultSyncBackend()
+    private val http = Http(backend, userAgent, wait => Thread.sleep(wait.toMillis))
+    val runs: Runs = Runs.site(DatabaseDumps(http, DumpStore.default))
+    val statements: StatementSource = StatementSource.wikidata
+    def close(): Unit = backend.close()
+
+  /** What the tool runs on, so that a spec can run it without the network or the process.
+    *
+    * @param program
+    *   how to start the tool, for the commands it tells a person to run
+    * @param rules
+    *   the folder that holds a rulebook's folder for each wiki
+    * @param today
+    *   the day, in UTC
+    * @param network
+    *   opens the network with a User-Agent
+    */
+  private[cli] final case class Wiring(
+      env: Map[String, String],
+      program: String,
+      rules: Path,
+      today: () => LocalDate,
+      network: UserAgent => Network,
+      stdout: String => Unit,
+      tell: String => Unit
+  )
+
+  /** Runs the command that `args` ask for and gives its exit status; a failure is told in a line.
+    */
+  private[cli] def run(args: Vector[String], wiring: Wiring): ExitStatus =
+    CommandLine.parse(args) match
+      case Left(stop) =>
+        wiring.tell(stop.text)
+        if stop.helpWanted then ExitStatus.Ok else ExitStatus.Usage
+      case Right(invocation) =>
+        try
+          Commands(wiring).run(invocation)
+          ExitStatus.Ok
+        catch
+          case NonFatal(error)     => failed(error, wiring.tell)
+          case _: OutOfMemoryError =>
+            wiring.tell("not enough memory: give java more, such as -Xmx4g before -jar")
+            ExitStatus.Failed
+
+  private def failed(error: Throwable, tell: String => Unit): ExitStatus =
+    def ended(text: String, status: ExitStatus): ExitStatus =
+      tell(text)
+      status
+    error match
+      case usage: UsageError  => ended(usage.render, ExitStatus.Usage)
+      case BookErrors(errors) =>
+        errors.foreach(error => tell(error.text))
+        ExitStatus.Usage
+      case e: PrepareError.NoRuns => ended(e.getMessage, ExitStatus.Failed)
+      case e: PrepareError        => ended(e.getMessage, ExitStatus.Usage)
+      case e: (DumpError | StatementsError | RuleTimeout | RuleFailed) =>
+        ended(e.getMessage, ExitStatus.Failed)
+      case e: IOException =>
+        ended(s"a file could not be read or written: ${SafeError.describe(e)}", ExitStatus.Failed)
+      case other => ended(s"stopped: ${SafeError.describe(other)}", ExitStatus.Transport)
+
+/** A POSIX shell's words. */
+private[cli] object Shell:
+
+  private val Plain = """[\p{L}\p{N}_./:@%+,=-]+"""
+
+  /** `word` as a shell reads it back. */
+  def quoted(word: String): String =
+    if word.matches(Plain) then word else s"'${word.replace("'", "'\\''")}'"

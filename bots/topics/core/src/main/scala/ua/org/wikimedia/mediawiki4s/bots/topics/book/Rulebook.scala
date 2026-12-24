@@ -29,8 +29,14 @@ final case class WikiFile(wiki: String, prefix: String, root: String, references
     * is a Wiktionary. `None` when nothing is left. Another word before a colon is a part of the
     * title.
     */
-  def category(text: String): Option[String] =
-    val title = unprefixed(WikiFile.joined(text))
+  def category(text: String): Option[String] = titled(unprefixed(WikiFile.joined(text)))
+
+  /** The article `text` names, as the graph keeps it: as [[category]] does, with every word before
+    * a colon a part of the title.
+    */
+  def article(text: String): Option[String] = titled(WikiFile.joined(text))
+
+  private def titled(title: String): Option[String] =
     Option.when(title.nonEmpty)(if wiki.endsWith(WikiFile.Wiktionary) then title else upper(title))
 
   private def unprefixed(joined: String): String =

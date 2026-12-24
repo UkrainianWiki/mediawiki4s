@@ -1,0 +1,200 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.cli
+
+import java.nio.file.{Files, Path}
+
+import scala.util.Using
+
+import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.bots.topics.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Rulebook, TopicFile}
+import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryGraph, CategoryNode}
+import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Tsv}
+
+/** Every error of a rulebook's files. */
+private[cli] final case class BookErrors(errors: Vector[ReadError])
+    extends RuntimeException("the rulebook has errors")
+
+/** The commands, on `wiring`. What stops one is thrown. */
+private[cli] final class Commands(wiring: Main.Wiring):
+
+  private val kept = Kept(Kept.folder(wiring.env))
+
+  def run(invocation: Invocation): Unit = invocation match
+    case Invocation.Prepare(common)            => prepare(common)
+    case Invocation.Status(common, statements) => status(Work(common, statements))
+    case asked: Invocation.ListOf              => list(asked)
+    case asked: Invocation.Explain             => explain(asked)
+
+  // The rulebook
+
+  private def rulebook(common: Common): Rulebook =
+    val folder = common.rules.getOrElse(wiring.rules.resolve(common.wiki))
+    if !Files.isDirectory(folder) then
+      throw UsageError(s"no rulebook in ${folder.toString}: name its folder with --rules")
+    val book = Rulebook.read(folder).fold(e => throw BookErrors(e.toList.toVector), identity)
+    if book.wiki.wiki != common.wiki then
+      throw UsageError(
+        s"the rulebook in ${folder.toString} is of ${book.wiki.wiki}, not of ${common.wiki}"
+      )
+    book
+
+  // prepare
+
+  private def prepare(common: Common): Unit =
+    val book = rulebook(common)
+    val preparation = Preparation(kept, step => PrepareText(step).foreach(wiring.tell))
+    common.folder match
+      case Some(folder) =>
+        val run = preparation.graph(common.wiki, common.run, Runs.in(existing(folder)))
+        val held = kept.statements(common.wiki).headOption
+        val those = held.fold(s"none are kept, so run: ${command(common)}") { day =>
+          s"those of ${Kept.stamp(day)}"
+        }
+        wiring.tell(
+          s"statements left as they are, since --folder asks nothing of the network: $those"
+        )
+        held.flatMap(Warnings.apart(run, _)).foreach(wiring.tell)
+      case None =>
+        val userAgent = UserAgent.from(wiring.env)
+        // As the other bots do for a Wikimedia host.
+        if !userAgent.hasContact then
+          throw UsageError("set MEDIAWIKI4S_USER_AGENT with an operator contact")
+        val today = wiring.today()
+        Using.resource(wiring.network(userAgent)) { network =>
+          wiring.tell("looking for the run; a table that is not kept yet is downloaded")
+          val run = preparation.graph(common.wiki, common.run, network.runs)
+          preparation.statements(common.wiki, named(book), network.statements, today)
+          Warnings.apart(run, today).foreach(wiring.tell)
+        }
+
+  /** The properties that the topics' files name. */
+  private def named(book: Rulebook): Set[Property] =
+    book.topics.flatMap(file => file.inside ++ file.outside).map(_.property).toSet
+
+  private def existing(folder: Path): Path =
+    if !Files.isDirectory(folder) then throw UsageError(s"no such folder: ${folder.toString}")
+    folder
+
+  /** The command that prepares what `common` asks for, over the network. */
+  private def command(common: Common): String =
+    val run = common.run.filter(_ => common.folder.isEmpty)
+    val options = Vector("--wiki", common.wiki) ++
+      run.toVector.flatMap(day => Vector("--run", Kept.stamp(day))) ++
+      common.rules.toVector.flatMap(rules => Vector("--rules", rules.toString))
+    s"${wiring.program} prepare ${options.map(Shell.quoted).mkString(" ")}"
+
+  // What the other commands work on
+
+  /** The rulebook, and the graph and the statements it is asked about. */
+  private final class Work(common: Common, file: Option[Path]):
+
+    val book: Rulebook = rulebook(common)
+
+    val prepared: Prepared =
+      common.folder.foreach(folder => wiring.tell(s"reading the run in ${folder.toString}"))
+      try Prepared.open(common.wiki, common.run, common.folder.map(existing), file, kept)
+      catch
+        case error: (PrepareError.NoGraph | PrepareError.NoStatements) =>
+          throw UsageError(s"${error.getMessage}; run: ${command(common)}")
+
+    val graph: CategoryGraph = prepared.graph
+    val statements: Statements = prepared.statements
+    val decider: Decider = Decider(Facts(graph, statements), book)
+
+    /** Tells what a person is warned of in every command. */
+    def warn(): Unit = Warnings.of(prepared).foreach(wiring.tell)
+
+    /** The category that `text` names. */
+    def topic(text: String): CategoryNode =
+      book.wiki.category(text).flatMap(graph.category).getOrElse {
+        val titles = graph.allCategories.map(node => Words.spaced(graph.title(node))).toVector
+        val typed = book.wiki.category(text).fold(text)(Words.spaced)
+        throw UsageError(s"no category $typed in the run", Suggest.nearest(typed, titles))
+      }
+
+    def file(topic: CategoryNode): Option[TopicFile] =
+      book.topics.find(file => graph.category(file.topic).contains(topic))
+
+    def name(topic: CategoryNode): String = Words.spaced(graph.title(topic))
+
+    /** The notes of a list: the rulebook's, and what the statements lack for it. */
+    def notes(list: TopicList): Vector[Note] =
+      decider.notes ++ Lacking.rules(statements, book.rules) ++ list.notes
+
+  // status
+
+  private def status(work: Work): Unit =
+    work.warn()
+    wiring.stdout(
+      StatusText(
+        work.prepared,
+        work.book.version,
+        work.decider.wiki,
+        EntryCount.all(work.graph, work.decider),
+        work.decider.notes ++ Lacking.notes(work.statements, work.book)
+      )
+    )
+
+  // list
+
+  private def list(asked: Invocation.ListOf): Unit =
+    (asked.out +: asked.undecided.toVector).foreach(Outputs.check)
+    val work = Work(asked.common, asked.statements)
+    val topic = work.topic(asked.topic)
+    val decisions = work.decider.topic(topic)
+    val list =
+      TopicList.of(work.graph, work.statements, decisions, topic, work.file(topic))
+    val about = ListText(
+      work.prepared,
+      work.book.version,
+      work.name(topic),
+      list,
+      LinkText(work.graph, decisions).name,
+      work.notes(list)
+    )
+    def rows(wanted: Part => Boolean) = list.rows.filter(row => wanted(row.part))
+    def table(file: Path, wanted: Part => Boolean) =
+      Output(file, out => Tsv.write(TopicList.columns, rows(wanted), out): Unit)
+    Outputs.write(
+      table(asked.out, _ == Part.Certain) +:
+        asked.undecided.toVector.map(table(_, _ != Part.Certain)) :+
+        Output(Outputs.about(asked.out), _.write(about.mkString("", "\n", "\n")))
+    )
+    about.foreach(wiring.tell)
+    if asked.undecided.isEmpty && list.summary.undecided > 0 then
+      wiring.tell(
+        "the undecided articles are not written: --undecided FILE writes them, with their ways"
+      )
+
+  // explain
+
+  private def explain(asked: Invocation.Explain): Unit =
+    val work = Work(asked.common, asked.statements)
+    val topic = work.topic(asked.topic)
+    val article = found(work, asked.article)
+    val decisions = work.decider.topic(topic)
+    val list =
+      TopicList.of(work.graph, work.statements, decisions, topic, work.file(topic))
+    work.warn()
+    list.notes.foreach(note => wiring.tell(note.text))
+    val explained =
+      Explain.article(work.graph, decisions, list, topic, article, asked.most)
+    val lines = ExplainText(
+      Words.spaced(work.graph.articleTitle(article)),
+      work.name(topic),
+      explained,
+      LinkText(work.graph, decisions).decided
+    )
+    wiring.stdout(lines.mkString("", "\n", "\n"))
+
+  private def found(work: Work, text: String): ArticleNode =
+    val title = work.book.wiki.article(text)
+    title
+      .flatMap(name => work.graph.allArticles.find(work.graph.articleTitle(_) == name))
+      .getOrElse {
+        val typed = title.fold(text)(Words.spaced)
+        throw UsageError(
+          s"no article $typed in the run (a redirect and a page of another namespace are none)"
+        )
+      }
