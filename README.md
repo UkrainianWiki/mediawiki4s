@@ -230,6 +230,8 @@ dumps.latest("uk.wikipedia", Set(PageTable)).foreach { run =>
 }
 ```
 
+The example downloads one file of about 180 MB, ukwiki's `page` table (182,967,299 bytes in the [run of 1 December 2026](https://dumps.wikimedia.org/ukwiki/20261201/)), which stays in the store until you delete it.
+
 `DumpStore.default` keeps every downloaded file in `$XDG_CACHE_HOME/mediawiki4s/dumps` (else `~/.cache/mediawiki4s/dumps`), checked against the size and SHA-1 its run gives, so the second read above downloads nothing; the files stay until you delete them, and without a store a table is read as it streams. `fold` cuts the table into blocks, folds them on two threads (or as many as you say) and joins the results in the file's order, so the function that adds a row must not touch shared state.
 
 `run.raw("page")` gives every row by the names of its columns, also of a table the library has no object for; `TableFile` reads a file or a stream of your own in the same ways; and `PageIndex` holds a run's `page` and `redirect` tables in memory and follows a title through its redirects, offline.

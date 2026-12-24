@@ -432,9 +432,12 @@ Only a maintainer refreshes it, by hand, never from a workflow or CI:
    - licences: a changed one in `sources.tsv`, and whether a notice has to go with the copy;
    - `published.tsv`: a new line is a new table, and a line that turned from `current` to `kept` is
      a table the newest runs lack, which keeps its object. A later run in a line, and another
-     `AUTO_INCREMENT` in `created/`, are what every refresh brings.
+     `AUTO_INCREMENT` in `created/`, are what every refresh brings;
+   - column types: a changed one in `created/`, since the generator does not compare them.
 4. `sbt generateModules`. It stops, before it writes anything, until the files below agree with what
-   was recorded; the message names the table or column and the file to change.
+   was recorded; the message names the table or column and the file to change. A column type the
+   generator does not know is the exception: its message names no file, and the change is in
+   `TableRenderer`.
 5. Read the diff of the generated objects against
    [what a refresh may change](docs/compatibility.md#what-a-snapshot-refresh-may-change), and open
    the snapshot, the `table-*.tsv` files and the generated files as one pull request, apart from
@@ -461,8 +464,10 @@ The generation stops when:
 - a `binary`, `blob`, `string` or `text` column is said to be neither text nor bytes, or a column's
   type is one the generator does not know;
 - a line does not suit its column's type, or refers to a column that no schema file has;
-- a schema and the published table differ in a way that no line of `table-differences.tsv` accepts,
-  or a line accepts a difference that is no longer there. The order of the columns is no difference;
+- a column of a schema is missing from the published table, only the published table has it, or it
+  may be null only in production, and no line of `table-differences.tsv` accepts that, or a line
+  accepts a difference that is no longer there. Only the columns' names and whether they may be null
+  are compared: not their types, nor their order;
 - a column's Scala name is reserved, or is another's too.
 
 ### Adding a field to a selection

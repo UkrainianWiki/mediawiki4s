@@ -122,15 +122,20 @@ template's layers as the ids, set `--bar-width` to the template's longest bar, a
   views to the article its target is today. Before ranking, the bot reads every redirect of the wiki
   into the article namespace with the title it names: from the newest dump of the wiki's
   [`redirect` table](https://www.mediawiki.org/wiki/Manual:Redirect_table) on
-  [dumps.wikimedia.org](https://dumps.wikimedia.org/) (made [once a month](https://meta.wikimedia.org/wiki/Data_dumps)), one download instead of
-  one request per 500 redirects, with every change since a day before the dump's run read from the
-  wiki and applied. The list is read from the API (`list=allredirects`) instead, and the bot says
+  [dumps.wikimedia.org](https://dumps.wikimedia.org/) (made
+  [once a month](https://meta.wikimedia.org/wiki/Data_dumps)), one download instead of one request
+  per 500 redirects, with every change since a day before the dump's run read from the wiki and
+  applied. The list is read from the API (`list=allredirects`) instead, and the bot says
   why, when:
   - there is no dump of the last 28 days (the recent changes reach back 30,
     [`$wgRCMaxAge`](https://www.mediawiki.org/wiki/Manual:$wgRCMaxAge));
   - the newest run does not list the `redirect` or the `page` table
     (`no table redirect in the run …`): the bot does not take an older run in its place;
   - the dump cannot be read, or its site fails or is out of reach.
+
+  Since the dumps are made once a month, in the last days before a new run's tables are ready the
+  newest run is older than 28 days, and the bot then reads the API's list, which is slower but gives
+  the same exact result.
 
   The count goes on, and the list is as complete, only slower to read. The changes are read so that
   the list is the wiki's as it is now, not as it was on the dump's day:
