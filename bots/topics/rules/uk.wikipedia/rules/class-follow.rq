@@ -1,0 +1,5 @@
+# follow
+# reason: a category whose main topic is a direct subclass of the main topic of its parent is a kind of it, as "Лебеді" in "Водоплавні птахи"
+?child mediawiki:isInCategory ?parent .
+?parent schema:about/wdt:P301 ?x .
+?child schema:about/wdt:P301/wdt:P279 ?x .

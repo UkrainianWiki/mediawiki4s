@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.model.{Backlink, BacklinkWithVia, PageEntry}
 import ua.org.wikimedia.mediawiki4s.session
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The read lists of fixed rows (`allpages`, `backlinks`) and `meta=userinfo`. */
@@ -39,8 +39,8 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
     )
     Wiki(TestWiki.config, backend).pager(AllPages()).all shouldBe
       Vector(
-        PageEntry(PageId(101L), Namespace.Main, "Example page"),
-        PageEntry(PageId(102L), Namespace.Main, "Example page two")
+        PageEntry(PageId(101L), Namespace.Main, PageTitle("Example page")),
+        PageEntry(PageId(102L), Namespace.Main, PageTitle("Example page two"))
       )
     backend.assertExhausted()
   }
@@ -87,13 +87,13 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
       (backlinks :+ ("bllimit" -> "2"))*
     )(fixture("backlinks"))
     rows shouldBe Vector(
-      Backlink(PageId(103L), Namespace.Main, "Example redirect", true),
-      Backlink(PageId(105L), Namespace.Talk, "Talk:Example page", false)
+      Backlink(PageId(103L), Namespace.Main, PageTitle("Example redirect"), true),
+      Backlink(PageId(105L), Namespace.Talk, PageTitle("Talk:Example page"), false)
     )
   }
 
   it should "send bllimit=max for a title" in {
-    Backlinks("Example page").params shouldBe
+    Backlinks(PageTitle("Example page")).params shouldBe
       Vector("bltitle" -> Single("Example page"), "bllimit" -> Single("max"))
   }
 
@@ -112,31 +112,44 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "fail loudly, naming the list and the key, for a row without its title" in {
-    val thrown = the[IllegalArgumentException] thrownBy Backlinks("Example page").decodeBatch(
-      response("""{"query":{"backlinks":[{"pageid":105,"ns":1}]}}""")
-    )
+    val thrown =
+      the[IllegalArgumentException] thrownBy Backlinks(PageTitle("Example page")).decodeBatch(
+        response("""{"query":{"backlinks":[{"pageid":105,"ns":1}]}}""")
+      )
     thrown.getMessage should startWith("backlinks:")
     thrown.getMessage should include("missing keys in dictionary: title")
   }
 
   "Backlinks.throughRedirects" should "give each redirect the pages that link through it" in {
     val rows = one(
-      Backlinks.throughRedirects("Example page"),
+      Backlinks.throughRedirects(PageTitle("Example page")),
       (backlinks ++ Seq("bllimit" -> "max", "blredirect" -> ""))*
     )(fixture("backlinks_redirects"))
     rows shouldBe Vector(
       BacklinkWithVia(
         PageId(103L),
         Namespace.Main,
-        "Example redirect",
+        PageTitle("Example redirect"),
         true,
         Vector(
-          Backlink(PageId(104L), Namespace.Main, "Example linker", false),
-          Backlink(PageId(106L), Namespace.Main, "Example double redirect", true)
+          Backlink(PageId(104L), Namespace.Main, PageTitle("Example linker"), false),
+          Backlink(PageId(106L), Namespace.Main, PageTitle("Example double redirect"), true)
         )
       ),
-      BacklinkWithVia(PageId(105L), Namespace.Talk, "Talk:Example page", false, Vector.empty),
-      BacklinkWithVia(PageId(107L), Namespace.Main, "Example lone redirect", true, Vector.empty)
+      BacklinkWithVia(
+        PageId(105L),
+        Namespace.Talk,
+        PageTitle("Talk:Example page"),
+        false,
+        Vector.empty
+      ),
+      BacklinkWithVia(
+        PageId(107L),
+        Namespace.Main,
+        PageTitle("Example lone redirect"),
+        true,
+        Vector.empty
+      )
     )
   }
 
@@ -155,7 +168,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
 
   it should "fail loudly, naming the list and the key, for a page behind a redirect without its id" in {
     val thrown = the[IllegalArgumentException] thrownBy Backlinks
-      .throughRedirects("Example page")
+      .throughRedirects(PageTitle("Example page"))
       .decodeBatch(
         response(
           """{"query":{"backlinks":[{"pageid":103,"ns":0,"title":"Example redirect",""" +
@@ -170,12 +183,12 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, ScriptedBackend.sync())
     wiki.query.generator(AllPages(AllPagesParams().limit(5))).requests(50).map(_.params) shouldBe
       Vector(Vector("generator" -> Single("allpages"), "gaplimit" -> Single("5")))
-    Backlinks("A").generatorParams shouldBe Vector(
+    Backlinks(PageTitle("A")).generatorParams shouldBe Vector(
       "generator" -> Single("backlinks"),
       "gbltitle" -> Single("A"),
       "gbllimit" -> Single("max")
     )
-    Backlinks.throughRedirects("A").generatorParams shouldBe Vector(
+    Backlinks.throughRedirects(PageTitle("A")).generatorParams shouldBe Vector(
       "generator" -> Single("backlinks"),
       "gbltitle" -> Single("A"),
       "gbllimit" -> Single("max"),

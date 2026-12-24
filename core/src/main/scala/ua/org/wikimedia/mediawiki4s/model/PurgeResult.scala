@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.model
 import ua.org.wikimedia.mediawiki4s.ApiMessage
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** One page of `action=purge`'s page set, as `ApiPurge::execute` and
   * `ApiPageSet::getInvalidTitlesAndRevisions` report it.
@@ -15,12 +15,12 @@ enum PurgedPage:
     * were updated, which happens only with `forcelinkupdate` or `forcerecursivelinkupdate` and the
     * right to do so.
     */
-  case Found(ns: Namespace, title: String, purged: Boolean, linkUpdate: Boolean)
+  case Found(ns: Namespace, title: PageTitle, purged: Boolean, linkUpdate: Boolean)
 
   /** No page of this title exists (also a title the wiki knows without a page, such as a
     * `MediaWiki:` message at its default).
     */
-  case Missing(ns: Namespace, title: String)
+  case Missing(ns: Namespace, title: PageTitle)
 
   /** No page has this id (`pageids`). */
   case MissingId(pageId: PageId)
@@ -33,13 +33,13 @@ enum PurgedPage:
     * `invalidreason` with the error formatter, which under the library's `errorformat=plaintext`
     * gives an object, not a string.
     */
-  case Invalid(title: String, reason: ApiMessage)
+  case Invalid(title: PageTitle, reason: ApiMessage)
 
   /** A special page, which has nothing to purge. */
-  case Special(title: String)
+  case Special(title: PageTitle)
 
   /** A title of another wiki, with its interwiki prefix. */
-  case Interwiki(title: String, prefix: String)
+  case Interwiki(title: PageTitle, prefix: String)
 
 /** What `action=purge` answered. */
 enum PurgeResult:

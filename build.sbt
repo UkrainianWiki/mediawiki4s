@@ -27,6 +27,9 @@ val OxVersion = "1.1.3"
 val DeclineVersion = "2.6.2"
 val CommonsCompressVersion = "1.28.0"
 val FastCsvVersion = "4.4.1"
+val JenaVersion = "6.4.0"
+// The slf4j API that jena-arq brings.
+val Slf4jVersion = "2.0.18"
 
 // Live-API tests (Integration) and disposable-container tests (Container) run only on request.
 lazy val integrationSettings = Seq(
@@ -609,6 +612,7 @@ lazy val botJar: Seq[Setting[?]] = Seq(
   assembly / assemblyMergeStrategy := {
     case PathList("module-info.class")                            => MergeStrategy.discard
     case PathList("META-INF", "versions", _, "module-info.class") => MergeStrategy.discard
+    // Libraries find their parts by these files: every line of each is kept.
     case PathList("META-INF", "services", _*) => MergeStrategy.filterDistinctLines
     case PathList(path @ _*) if LicenceFiles.contains(path.last.toUpperCase) =>
       MergeStrategy.rename
@@ -638,13 +642,27 @@ lazy val botsTopics = project
     botsChecks,
     name := "mediawiki4s-bots-topics",
     publish / skip := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    // The comparison with Jena sets the JVM's default locale: the specs run in a JVM of their own,
+    // one suite after another, started in the locale of sbt's JVM.
+    Test / fork := true,
+    // They read the rules of bots/topics/rules from the repository's root.
+    Test / baseDirectory := (ThisBuild / baseDirectory).value,
+    Test / javaOptions ++= Seq("user.language", "user.country")
+      .flatMap(key => sys.props.get(key).map(value => s"-D$key=$value")),
+    libraryDependencies ++= Seq(
+      // Parses the rules, which are SPARQL patterns.
+      "org.apache.jena" % "jena-arq" % JenaVersion,
+      // Jena logs through slf4j: nothing is logged, and no line says that there is no logger.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 // The topics tool's command line.
 lazy val botsTopicsCli = project
   .in(file("bots/topics/cli"))
-  .dependsOn(botsTopics % "compile->compile;test->test", cli)
+  // With the runtime dependencies, for the logger jena is given.
+  .dependsOn(botsTopics % "compile->compile;runtime->runtime;test->test", cli)
   .settings(
     compatNotPublished,
     integrationSettings,
@@ -654,7 +672,9 @@ lazy val botsTopicsCli = project
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.topics.cli.Main"),
     run / fork := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+    botJar,
+    assembly / assemblyJarName := "mediawiki4s-topics.jar"
   )
 
 // Benchmarks of the hot paths of the page views and the dumps with JMH (sbt-jmh):

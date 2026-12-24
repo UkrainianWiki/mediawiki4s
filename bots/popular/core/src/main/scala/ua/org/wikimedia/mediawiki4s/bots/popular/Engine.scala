@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.cards.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.publish.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** What a run tells as it goes: a line, or a dump file counted (`done` of `total`). */
 enum Event:
@@ -47,7 +48,7 @@ enum Outcome:
   /** Rows of the review table without a page id name articles that have rows by page id too:
     * nothing was written.
     */
-  case Conflicts(titles: Vector[String])
+  case Conflicts(titles: Vector[PageTitle])
 
   /** The list lacks `by` articles for `--top`: nothing was written. */
   case Short(by: Int)
@@ -218,7 +219,7 @@ final class Engine(
                 s"name shortened on the cards: $full -> ${suggested.fold("")(_.name)}; another in card_name"
               )
             )
-          suggested.fold(row.article.title)(_.name)
+          suggested.fold(row.article.title.value)(_.name)
     }
 
   /** The cards of the list's first rows, each named by [[cardNames]], drawn but not written. */
@@ -477,6 +478,6 @@ object Engine:
     * alone: which to keep is the person's, in the file. A front end that saves decisions into the
     * file appends what applies to it.
     */
-  def conflict(file: String, title: String): String =
-    s"$file: two rows for $title, one by page_id and one by title alone: delete one of them " +
+  def conflict(file: String, title: PageTitle): String =
+    s"$file: two rows for ${title.value}, one by page_id and one by title alone: delete one of them " +
       "from the file"

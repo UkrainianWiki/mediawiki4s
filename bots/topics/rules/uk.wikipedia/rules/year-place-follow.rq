@@ -1,0 +1,7 @@
+# follow
+# reason: the same year in a smaller place or narrower field is a part of it, as "1975 у Німеччині" in "1975 у Європі"
+?child mediawiki:isInCategory ?parent .
+?parent rdfs:label ?p .
+?child rdfs:label ?c .
+FILTER(REGEX(?p, "^[0-9]+ (в|у) "))
+FILTER(STRBEFORE(?p, " ") = STRBEFORE(?c, " "))

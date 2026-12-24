@@ -121,6 +121,8 @@ taxon, unless the topic is of that kind.
 - **The kind rules can do harm**: the Cossacks fall from 81% found to 44%, since events and organisations are
   what that topic is about. A general rule needs exceptions, and the measuring shows where.
 - With the five locks and the kind rules physics still reaches 86,658 categories, all but a few undecided.
+- The numbers of the kind rules here and in the other tables were measured on incomplete statements (30,540 of 95,006
+  main topics had no P31 in them), and are measured again with the first rulebook.
 
 ### Fixed rules over Wikidata
 
@@ -587,8 +589,8 @@ and the output says so.
 
 ## Where the code goes
 
-- `dumps` (published): opening a run kept in a folder; later the reader of Wikidata's truthy dump.
-- `dumps/categories` (published, `mediawiki4s-dumps-categories`, on `dumps`): a `CategoryGraph` of one run.
+- `dumps/core` (published, `mediawiki4s-dumps`): opening a run kept in a folder; later the reader of Wikidata's truthy dump.
+- `dumps/categories` (published, `mediawiki4s-dumps-categories`, on `dumps/core`): a `CategoryGraph` of one run.
 - `bots/topics/core` (unpublished): the facts, the rulebook, the engine that runs the rules and decides links,
   the leaks, the test of an entry, the lists.
 - `bots/topics/cli` (unpublished): `leaks`, `gaps`, `overlaps`, `test`, `accept`, `reject`, `list`, `explain`, `status`.

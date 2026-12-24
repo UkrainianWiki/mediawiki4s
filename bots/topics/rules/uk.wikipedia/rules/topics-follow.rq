@@ -1,0 +1,10 @@
+# follow
+# reason: a category that combines every topic its parent combines is a narrower one, as "Картини 1601" in "Картини 1600-х"
+?child mediawiki:isInCategory ?parent .
+?parent schema:about ?pi .
+?child schema:about ?ci .
+FILTER EXISTS { ?pi wdt:P971 ?a }
+FILTER NOT EXISTS {
+  ?pi wdt:P971 ?t .
+  FILTER NOT EXISTS { ?ci wdt:P971 ?t }
+}

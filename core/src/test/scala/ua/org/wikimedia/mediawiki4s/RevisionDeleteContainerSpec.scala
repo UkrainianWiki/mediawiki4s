@@ -26,7 +26,7 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     val hidden = wiki.call(
       RevisionDelete(
         RevisionDeleteParams(Type.Revision, Seq(first, second))
-          .target(title)
+          .target(title.value)
           .hide(Hide.Content)
           .suppress(Suppress.Yes)
           .reason("Personal data")
@@ -56,7 +56,7 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
 
     val refused = wiki.call(
       RevisionDelete(
-        RevisionDeleteParams(Type.Revision, Seq(current)).target(title).hide(Hide.Content)
+        RevisionDeleteParams(Type.Revision, Seq(current)).target(title.value).hide(Hide.Content)
       )
     )
     val refusedItems = refused match
@@ -99,7 +99,7 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
 
     val entry = LogEvents(
       LogEvents.ids ++ LogEvents.comment ++ LogEvents.visibility,
-      LogEventsParams().title(title).`type`(LogEventsParams.Type.Delete)
+      LogEventsParams().title(title.value).`type`(LogEventsParams.Type.Delete)
     )
     ContainerWiki.wiki().pager(entry).all.map(r => (r.logid, r.comment, r.commenthidden)) shouldBe
       Vector((logId, None, true))
@@ -122,7 +122,7 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     val error = intercept[RevisionDeleteError.NotAllowed](
       wiki.call(
         RevisionDelete(
-          RevisionDeleteParams(Type.Revision, Seq("1")).target(title).hide(Hide.Content)
+          RevisionDeleteParams(Type.Revision, Seq("1")).target(title.value).hide(Hide.Content)
         )
       )
     )

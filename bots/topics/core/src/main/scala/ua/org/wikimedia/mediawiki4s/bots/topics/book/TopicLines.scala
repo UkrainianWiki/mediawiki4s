@@ -1,0 +1,132 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.book
+
+import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
+import ua.org.wikimedia.mediawiki4s.tables.ReadError
+
+/** A file of `topics/`, its errors, and where its entries stand. */
+private[book] final case class TopicRead(
+    file: Option[TopicFile],
+    errors: Vector[ReadError],
+    places: Vector[(Entered, Place)],
+    topicLine: Option[Line]
+)
+
+private[book] object TopicLines:
+
+  private val Subclasses = "with subclasses"
+  private val TopicWord = "topic"
+  private val TopicUsage = "topic, category"
+
+  /** One entry of a topic's file. */
+  private enum Own:
+    case Excepting(except: Except)
+    case Linking(link: Mark.Link)
+    case Inside(statement: Statement)
+    case Outside(statement: Statement)
+
+  /** The topic file `path`, whose lines are `lines`.
+    *
+    * @param rules
+    *   the names of the rules
+    * @param locks
+    *   the categories of the locks
+    * @param avoided
+    *   why each avoided property is, by the property
+    */
+  def apply(
+      wiki: WikiFile,
+      path: String,
+      lines: Vector[Line],
+      rules: Set[String],
+      locks: Set[String],
+      avoided: Map[String, String]
+  ): TopicRead =
+    val first = lines.headOption.filter(_.word == TopicWord)
+    val topic: Either[ReadError, (Line, String)] = first match
+      case Some(line) =>
+        line.cells match
+          case Vector(_, category) => line.category(wiki, category).map(line -> _)
+          case _                   => Left(line.wrongCells(TopicUsage))
+      case None =>
+        val at = lines.headOption.map(_.number)
+        Left(BookFiles.error(path, at, s"the first line is: $TopicUsage"))
+    // Without a first line that names the topic, a later one is that same mistake.
+    val rest =
+      if first.isDefined then lines.drop(1) else lines.filterNot(_.word == TopicWord)
+    val read = rest.map { line =>
+      entry(wiki, line, rules, locks, avoided).map(own => line -> own)
+    }
+    val entries = read.collect { case Right(found) => found }
+    val links = entries.collect { case (line, Own.Linking(link)) =>
+      val what = s"link from ${Titles.spaced(link.parent)} to ${Titles.spaced(link.child)}"
+      line -> Same(Vector(link.parent, link.child), what)
+    }
+    val repeated = Repeated(links) { (line, what, at) =>
+      line.error(s"a second $what, the first at line ${at.toString}")
+    }
+    val errors = read.collect { case Left(error) => error } ++ repeated
+    topic match
+      case Left(error)         => TopicRead(None, error +: errors, Vector.empty, None)
+      case Right((line, name)) =>
+        val file = TopicFile(
+          name,
+          entries.collect { case (_, Own.Excepting(except)) => except },
+          entries.collect { case (_, Own.Inside(statement)) => statement },
+          entries.collect { case (_, Own.Outside(statement)) => statement },
+          entries.collect { case (_, Own.Linking(link)) => link }
+        )
+        val places = entries.collect {
+          case (at, Own.Excepting(except)) => Entered.OfExcept(name, except) -> at.place
+          case (at, Own.Linking(link))     => Entered.OfTopicMark(name, link) -> at.place
+        }
+        TopicRead(Some(file), errors, (Entered.OfTopic(name) -> line.place) +: places, Some(line))
+
+  private def entry(
+      wiki: WikiFile,
+      line: Line,
+      rules: Set[String],
+      locks: Set[String],
+      avoided: Map[String, String]
+  ): Either[ReadError, Own] =
+    line.word match
+      case "except"  => except(wiki, line, rules, locks).map(Own.Excepting(_))
+      case Word.Link => MarkLines.link(wiki, line).map(Own.Linking(_))
+      case "inside"  =>
+        statement(line).flatMap { found =>
+          avoided
+            .get(found.property.text)
+            .map(why => line.error(s"${found.property.text} is avoided: $why"))
+            .toLeft(Own.Inside(found))
+        }
+      case "outside" => statement(line).map(Own.Outside(_))
+      case TopicWord => Left(line.error("a second topic line"))
+      case other     => Left(line.error(s"unknown word $other"))
+
+  private def except(
+      wiki: WikiFile,
+      line: Line,
+      rules: Set[String],
+      locks: Set[String]
+  ): Either[ReadError, Except] =
+    line.cells match
+      case Vector(_, name, why) =>
+        val rule = Option.when(rules.contains(name))(Excepted.OfRule(name))
+        def lock = wiki.category(name).filter(locks.contains).map(Excepted.OfLock(_))
+        for
+          what <- rule.orElse(lock).toRight(line.error(s"$name names no rule and no lock"))
+          reason <- line.reason(why)
+        yield Except(what, reason)
+      case _ => Left(line.wrongCells("except, rule or locked category, reason"))
+
+  private def statement(line: Line): Either[ReadError, Statement] =
+    def read(property: String, item: String, subclasses: Boolean, why: String) =
+      for
+        parsed <- line.property(property)
+        value <- line.item(item)
+        reason <- line.reason(why)
+      yield Statement(parsed, value, subclasses, reason)
+    line.cells match
+      case Vector(_, _, _, Subclasses)                => Left(line.error("no reason"))
+      case Vector(_, property, item, why)             => read(property, item, false, why)
+      case Vector(_, property, item, Subclasses, why) => read(property, item, true, why)
+      case _ => Left(line.wrongCells(s"${line.word}, property, item, [$Subclasses,] reason"))

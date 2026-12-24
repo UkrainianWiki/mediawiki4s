@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
+import ua.org.wikimedia.mediawiki4s.title.{File, FileName, PageTitle}
 import java.io.IOException
 
 import scala.collection.mutable.ListBuffer
@@ -57,10 +58,10 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
     Reply.json(s"""{"errors":[{"code":"$code","text":"$code","module":"upload"}]}""")
 
   private val six: List[UploadWarning] = List(
-    Exists("Example.png"),
-    Duplicate(List("Other.png", "Third.png")),
-    WasDeleted("Example.png"),
-    BadFilename("Example_file.png"),
+    Exists(FileName("Example.png")),
+    Duplicate(List(FileName("Other.png"), FileName("Third.png"))),
+    WasDeleted(FileName("Example.png")),
+    BadFilename(FileName("Example_file.png")),
     NoChange,
     Other("large-file", "[100,200]")
   )
@@ -78,22 +79,29 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
 
   "upload" should "send a small file as one multipart request with the type of its extension" in {
     val fx = TestSession.loggedIn(csrf, up("comment" -> "c", "text" -> "t")(success))
-    exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(600), "t", "c")) shouldBe
+    exhausted(fx)(fx.wiki.pages.upload(FileName("Example.png"), bytes(600), "t", "c")) shouldBe
       a[UploadResult.Uploaded]
     uploads(fx).head.files shouldBe Vector(SentFile("file", "Example.png", "image/png", 600))
     uploads(fx).head.method shouldBe "POST"
   }
 
+  it should "send a file given by its title as its name" in {
+    val fx = TestSession.loggedIn(csrf, up("comment" -> "c")(success))
+    exhausted(fx)(fx.wiki.pages.upload(File("Example.png"), bytes(600), "", "c")) shouldBe
+      a[UploadResult.Uploaded]
+    uploads(fx).head.params.get("filename") shouldBe Some("Example.png")
+  }
+
   it should "omit an empty text and take the caller's content type" in {
     val fx = TestSession.loggedIn(csrf, up("comment" -> "c")(success))
     val options = UploadOptions(contentType = Some("image/x-example"))
-    exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(600), "", "c", options))
+    exhausted(fx)(fx.wiki.pages.upload(FileName("Example.png"), bytes(600), "", "c", options))
     uploads(fx).head.files.map(_.contentType) shouldBe Vector("image/x-example")
   }
 
   it should "return warnings as a value and not ignore them" in {
     val fx = TestSession.loggedIn(csrf, up("comment" -> "c")(warning))
-    exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(600), "", "c")) shouldBe
+    exhausted(fx)(fx.wiki.pages.upload(FileName("Example.png"), bytes(600), "", "c")) shouldBe
       UploadResult.Warnings(six, Some("1example.abc.42.png"))
     uploads(fx) should have size 1
   }
@@ -101,19 +109,21 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
   it should "send ignorewarnings only when asked" in {
     val fx = TestSession.loggedIn(csrf, up("comment" -> "c", "ignorewarnings" -> "")(success))
     val options = UploadOptions(ignoreWarnings = true)
-    exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(600), "", "c", options)) shouldBe
+    exhausted(fx)(
+      fx.wiki.pages.upload(FileName("Example.png"), bytes(600), "", "c", options)
+    ) shouldBe
       a[UploadResult.Uploaded]
   }
 
   it should "send a file of exactly the chunk size in one request" in {
     val fx = TestSession.loggedIn(csrf, up("comment" -> "c")(success))
-    exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(1024), "", "c", small))
+    exhausted(fx)(fx.wiki.pages.upload(FileName("Example.png"), bytes(1024), "", "c", small))
     uploads(fx).map(_.files.map(_.size)) shouldBe Vector(Vector(1024))
   }
 
   it should "send a file of one byte less than the chunk size in one request" in {
     val fx = TestSession.loggedIn(csrf, up("comment" -> "c")(success))
-    exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(1023), "", "c", small))
+    exhausted(fx)(fx.wiki.pages.upload(FileName("Example.png"), bytes(1023), "", "c", small))
     uploads(fx).map(_.files.map(_.size)) shouldBe Vector(Vector(1023))
   }
 
@@ -124,7 +134,9 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
       up("stash" -> "", "filesize" -> "1025", "offset" -> "1024", "filekey" -> "k1")(stashed),
       up("filekey" -> "k1", "comment" -> "c")(success)
     )
-    exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(1025), "", "c", small)) shouldBe
+    exhausted(fx)(
+      fx.wiki.pages.upload(FileName("Example.png"), bytes(1025), "", "c", small)
+    ) shouldBe
       a[UploadResult.Uploaded]
     uploads(fx).map(_.files.map(_.size)) shouldBe Vector(Vector(1024), Vector(1), Vector())
   }
@@ -141,8 +153,8 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
       up("filekey" -> "k1", "comment" -> "c")(success)
     )
     exhausted(fx) {
-      fx.wiki.pages.upload("Example.png", bytes(1048576), "", "c")
-      fx.wiki.pages.upload("Example.png", bytes(total), "", "c")
+      fx.wiki.pages.upload(FileName("Example.png"), bytes(1048576), "", "c")
+      fx.wiki.pages.upload(FileName("Example.png"), bytes(total), "", "c")
     }
     uploads(fx).map(_.files.map(f => (f.name, f.size))) shouldBe Vector(
       Vector(("file", 1048576)),
@@ -155,7 +167,12 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
   it should "send an empty file as one request and surface the wiki's refusal" in {
     val fx = TestSession.loggedIn(csrf, up("comment" -> "c")(err("empty-file")))
     val e = exhausted(fx) {
-      the[ApiError] thrownBy fx.wiki.pages.upload("Example.png", Array.emptyByteArray, "", "c")
+      the[ApiError] thrownBy fx.wiki.pages.upload(
+        FileName("Example.png"),
+        Array.emptyByteArray,
+        "",
+        "c"
+      )
     }
     e.code shouldBe "empty-file"
     uploads(fx).map(_.files.map(_.size)) shouldBe Vector(Vector(0))
@@ -163,7 +180,9 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
 
   it should "upload a larger file in chunks through the stash and then publish it" in {
     val fx = TestSession.loggedIn((csrf +: chunked())*)
-    exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(2500), "t", "c", small)) shouldBe
+    exhausted(fx)(
+      fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "t", "c", small)
+    ) shouldBe
       a[UploadResult.Uploaded]
     uploads(fx).map(_.files.map(f => (f.name, f.contentType, f.size))) shouldBe Vector(
       Vector(("chunk", "application/octet-stream", 1024)),
@@ -177,8 +196,8 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
     val fx =
       TestSession.loggedIn((Seq(read(10, "old"), csrf, write(10, "new")(saved)) ++ chunked())*)
     exhausted(fx) {
-      fx.wiki.pages.save("Sandbox", "new", "s")
-      fx.wiki.pages.upload("Example.png", bytes(2500), "t", "c", small)
+      fx.wiki.pages.save(PageTitle("Sandbox"), "new", "s")
+      fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "t", "c", small)
     }
     fx.time.slept shouldBe Vector(10.seconds)
   }
@@ -190,11 +209,11 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
     val config = TestWiki.config.copy(anonymousWrites = true)
     val wiki = Wiki(config, backend)(using VirtualTime[Future])
     Await.result(
-      wiki.pages.upload("Example.png", bytes(2500), "t", "c", small),
+      wiki.pages.upload(FileName("Example.png"), bytes(2500), "t", "c", small),
       10.seconds
     ) shouldBe
       a[UploadResult.Uploaded]
-    val failed = wiki.pages.upload("Example.png", bytes(2500), "", "c", small)
+    val failed = wiki.pages.upload(FileName("Example.png"), bytes(2500), "", "c", small)
     Await.ready(failed, 10.seconds).value.flatMap(_.failed.toOption) should matchPattern {
       case Some(_: DecodeError) =>
     }
@@ -208,7 +227,9 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
         refusedLogin)*
     )
     exhausted(fx) {
-      intercept[LoginFailed](fx.wiki.pages.upload("Example.png", bytes(2500), "", "c", small))
+      intercept[LoginFailed](
+        fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "", "c", small)
+      )
     } shouldBe refused
     uploads(fx) should have size 2
     fx.sent should have size 5
@@ -217,7 +238,7 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
   it should "stop at the first chunk when the session changes while it is prepared, passing the restart error through unchanged" in {
     val (wiki, backend) = loggedOutDuringToken(csrf)
     val failure = intercept[RetriesExhausted](
-      wiki.pages.upload("Example.png", bytes(2500), "", "c", small)
+      wiki.pages.upload(FileName("Example.png"), bytes(2500), "", "c", small)
     )
     isRestartError(failure) shouldBe true
     backend.sent.count(_.params.get("action").contains("upload")) shouldBe 0
@@ -227,7 +248,9 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
 
   it should "return the warnings of the first chunk, offer no file key and stop" in {
     val fx = TestSession.loggedIn(csrf, chunkStep(0)(warning))
-    exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(2500), "", "c", small)) shouldBe
+    exhausted(fx)(
+      fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "", "c", small)
+    ) shouldBe
       UploadResult.Warnings(six, None)
     uploads(fx) should have size 1
   }
@@ -238,7 +261,9 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
       chunkStep(0)(cont(1024)),
       chunkStep(1024, "filekey" -> "k1")(warning)
     )
-    exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(2500), "", "c", small)) shouldBe
+    exhausted(fx)(
+      fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "", "c", small)
+    ) shouldBe
       UploadResult.Warnings(six, None)
     uploads(fx) should have size 2
   }
@@ -246,7 +271,9 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
   it should "send ignorewarnings with every chunk and with the publication when asked" in {
     val fx = TestSession.loggedIn((csrf +: chunked("ignorewarnings" -> ""))*)
     val options = UploadOptions(ignoreWarnings = true, chunkSize = 1024)
-    exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(2500), "t", "c", options)) shouldBe
+    exhausted(fx)(
+      fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "t", "c", options)
+    ) shouldBe
       a[UploadResult.Uploaded]
   }
 
@@ -254,7 +281,7 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
     val fx = TestSession.loggedIn(csrf, chunkStep(0)(cont(0)))
     exhausted(fx) {
       a[DecodeError] should be thrownBy
-        fx.wiki.pages.upload("Example.png", bytes(2500), "", "c", small)
+        fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "", "c", small)
     }
     uploads(fx) should have size 1
   }
@@ -263,7 +290,7 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
     val fx = TestSession.loggedIn(csrf, chunkStep(0)(cont(2048)))
     exhausted(fx) {
       a[DecodeError] should be thrownBy
-        fx.wiki.pages.upload("Example.png", bytes(2500), "", "c", small)
+        fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "", "c", small)
     }
     uploads(fx) should have size 1
   }
@@ -276,7 +303,7 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
     )
     exhausted(fx) {
       a[DecodeError] should be thrownBy
-        fx.wiki.pages.upload("Example.png", bytes(2500), "", "c", small)
+        fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "", "c", small)
     }
     uploads(fx) should have size 2
   }
@@ -290,7 +317,7 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
     )
     exhausted(fx) {
       a[DecodeError] should be thrownBy
-        fx.wiki.pages.upload("Example.png", bytes(2500), "", "c", small)
+        fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "", "c", small)
     }
     uploads(fx) should have size 3
   }
@@ -303,7 +330,7 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
     )
     exhausted(fx) {
       an[SttpClientException] should be thrownBy
-        fx.wiki.pages.upload("Example.png", bytes(2500), "", "c", small)
+        fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "", "c", small)
     }
     uploads(fx) should have size 2
   }
@@ -312,7 +339,7 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
     val fx = TestSession.loggedIn(csrf, chunkStep(0)(Reply.status(503, "unavailable")))
     exhausted(fx) {
       an[HttpError] should be thrownBy
-        fx.wiki.pages.upload("Example.png", bytes(2500), "", "c", small)
+        fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "", "c", small)
     }
     uploads(fx) should have size 1
   }
@@ -325,7 +352,7 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
     val fx = TestSession.loggedIn((csrf +: steps)*)
     exhausted(fx) {
       an[SttpClientException] should be thrownBy
-        fx.wiki.pages.upload("Example.png", bytes(2500), "t", "c", small)
+        fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "t", "c", small)
     }
     uploads(fx) should have size 4
   }
@@ -337,7 +364,13 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
       chunkStep(1024, "filekey" -> "k1")(err("stashwrongowner"))
     )
     val e = exhausted(fx) {
-      the[ApiError] thrownBy fx.wiki.pages.upload("Example.png", bytes(2500), "", "c", small)
+      the[ApiError] thrownBy fx.wiki.pages.upload(
+        FileName("Example.png"),
+        bytes(2500),
+        "",
+        "c",
+        small
+      )
     }
     e.code shouldBe "stashwrongowner"
     uploads(fx) should have size 2
@@ -354,7 +387,9 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
       chunkStep(2048, "filekey" -> "k1", withFresh)(stashed),
       up("filekey" -> "k1", "comment" -> "c", "text" -> "t", withFresh)(success)
     )
-    exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(2500), "t", "c", small)) shouldBe
+    exhausted(fx)(
+      fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "t", "c", small)
+    ) shouldBe
       a[UploadResult.Uploaded]
     uploads(fx).map(r => (r.params.get("offset"), r.files.map(f => (f.name, f.size)))) shouldBe
       Vector(
@@ -375,7 +410,9 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
         up("filekey" -> "k1", "comment" -> "c", "text" -> "t", "token" -> fresh)(success)
       )*
     )
-    exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(2500), "t", "c", small)) shouldBe
+    exhausted(fx)(
+      fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "t", "c", small)
+    ) shouldBe
       a[UploadResult.Uploaded]
     uploads(fx).map(_.files.size) shouldBe Vector(1, 1, 1, 0, 0)
     fx.sent should have size 7
@@ -387,10 +424,11 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
     def request(result: UploadResult): ApiRequest = result match
       case UploadResult.DryRun(r) => r
       case other                  => fail(s"not a dry run: $other")
-    val direct = request(exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(600), "", "c")))
+    val direct =
+      request(exhausted(fx)(fx.wiki.pages.upload(FileName("Example.png"), bytes(600), "", "c")))
     direct.files.map(f => (f.name, f.bytes.length)) shouldBe Vector(("file", 600))
     val first = request(
-      exhausted(fx)(fx.wiki.pages.upload("Example.png", bytes(2500), "", "c", small))
+      exhausted(fx)(fx.wiki.pages.upload(FileName("Example.png"), bytes(2500), "", "c", small))
     )
     first.files.map(f => (f.name, f.bytes.length)) shouldBe Vector(("chunk", 1024))
     first.params.toMap.get("offset") shouldBe Some(ParamValue.Single("0"))

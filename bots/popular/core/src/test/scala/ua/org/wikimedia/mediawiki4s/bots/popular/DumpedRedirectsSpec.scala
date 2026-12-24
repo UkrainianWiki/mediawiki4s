@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSite, Http, PageRow, RedirectRow}
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
 
@@ -17,7 +17,7 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
   private val Since = Instant.parse("2026-11-30T00:00:00Z")
   private val Now = Instant.parse("2026-12-22T10:00:00Z")
   private val ApiRead = Instant.parse("2026-12-22T09:00:00Z")
-  private val MainPage = "Головна сторінка"
+  private val MainPage = PageTitle("Головна сторінка")
 
   private def row(id: Long, ns: Namespace, title: String, interwiki: Option[String]) =
     RedirectRow(PageId(id), ns, title, interwiki, None)
@@ -46,14 +46,14 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
     override def redirectTargets(): RedirectTargets =
       asked.updateAndGet(_ :+ "list")
       val builder = RedirectTargets.builder(ApiRead, RedirectSource.Api)
-      builder.add(PageId(1), "From the API")
+      builder.add(PageId(1), PageTitle("From the API"))
       builder.result()
     override def redirectChangesSince(since: Instant): RedirectChanges =
       asked.updateAndGet(_ :+ s"changed since ${since.toString}")
       changed
-    override def resolve(titles: Vector[String]): Map[String, Resolution] =
-      asked.updateAndGet(_ :+ s"resolve ${titles.mkString(", ")}")
-      titles.map(_ -> Resolution(None, Vector("asked"))).toMap
+    override def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
+      asked.updateAndGet(_ :+ s"resolve ${titles.map(_.value).mkString(", ")}")
+      titles.map(_ -> Resolution(None, Vector(PageTitle("asked")))).toMap
     def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
       ids.map(id => id -> PageNow.Gone).toMap
     def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] = Map.empty
@@ -72,7 +72,7 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
 
   private def listed(redirects: RedirectTargets): Vector[(PageId, String)] =
     val rows = Vector.newBuilder[(PageId, String)]
-    redirects.foreach((id, target) => rows += (id -> target))
+    redirects.foreach((id, target) => rows += (id -> target.value))
     rows.result()
 
   private def changes(removed: Set[PageId], redirects: Vector[RedirectPage], hidden: Int) =
@@ -101,7 +101,10 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
     val site = Site(
       changes(
         Set(PageId(10)),
-        Vector(RedirectPage(PageId(8), "Retargeted"), RedirectPage(PageId(9), "New")),
+        Vector(
+          RedirectPage(PageId(8), PageTitle("Retargeted")),
+          RedirectPage(PageId(9), PageTitle("New"))
+        ),
         0
       )
     )
@@ -134,7 +137,7 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "read the wiki's list, with the changes since its read began, when there is no dump" in {
-    val site = Site(changes(Set(PageId(1)), Vector(RedirectPage(PageId(2), "Made")), 0))
+    val site = Site(changes(Set(PageId(1)), Vector(RedirectPage(PageId(2), PageTitle("Made"))), 0))
     val read = Read(Tables(() => None, Right(Vector.empty), Vector.empty), site)
     listed(read.redirects) shouldBe Vector(PageId(2) -> "Made")
     read.redirects.source shouldBe RedirectSource.Api
@@ -233,8 +236,13 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
     val read = Read(DumpTables(site.dumps, Wiki), Site(RedirectChanges.None))
     listed(read.redirects) shouldBe Vector(PageId(5) -> "A b", PageId(6) -> "C")
     read.steps.get.head shouldBe RedirectStep.FromDump(Run, 4, 3)
-    read.directory.resolve(Vector("To A b")) shouldBe
-      Map("To A b" -> Resolution(Some(Article(PageId(11), "A b")), Vector("A b")))
+    read.directory.resolve(Vector(PageTitle("To A b"))) shouldBe
+      Map(
+        "To A b" -> Resolution(
+          Some(Article(PageId(11), PageTitle("A b"))),
+          Vector(PageTitle("A b"))
+        )
+      )
     site.requests shouldBe Vector(
       DumpSite.Listing,
       DumpSite.status("20261201"),
@@ -269,14 +277,16 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
   }
 
   "resolve" should "resolve offline what the run's tables settle, and ask the wiki for the rest" in {
-    val site = Site(changes(Set.empty, Vector(RedirectPage(PageId(8), "Retargeted")), 0))
+    val site = Site(changes(Set.empty, Vector(RedirectPage(PageId(8), PageTitle("Retargeted"))), 0))
     val read = Read(dumped, site)
     read.redirects
-    read.directory.resolve(Vector("A b", "Old target", "Retargeted", "Rules")) shouldBe Map(
-      "A b" -> Resolution(Some(Article(PageId(11), "A b")), Vector.empty),
-      "Old target" -> Resolution(Some(Article(PageId(12), "Old target")), Vector.empty),
-      "Retargeted" -> Resolution(None, Vector("asked")),
-      "Rules" -> Resolution(None, Vector("asked"))
+    read.directory.resolve(
+      Vector(PageTitle("A b"), PageTitle("Old target"), PageTitle("Retargeted"), PageTitle("Rules"))
+    ) shouldBe Map(
+      "A b" -> Resolution(Some(Article(PageId(11), PageTitle("A b"))), Vector.empty),
+      "Old target" -> Resolution(Some(Article(PageId(12), PageTitle("Old target"))), Vector.empty),
+      "Retargeted" -> Resolution(None, Vector(PageTitle("asked"))),
+      "Rules" -> Resolution(None, Vector(PageTitle("asked")))
     )
     site.asked.get.last shouldBe "resolve Retargeted, Rules"
     read.steps.get.last shouldBe RedirectStep.ResolvedOffline(2, 2)
@@ -285,7 +295,9 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
   it should "ask the wiki for every title when the list did not come from the dump" in {
     val site = Site(RedirectChanges.None)
     val read = Read(dumped, site)
-    read.directory.resolve(Vector("A b")) shouldBe Map("A b" -> Resolution(None, Vector("asked")))
+    read.directory.resolve(Vector(PageTitle("A b"))) shouldBe Map(
+      "A b" -> Resolution(None, Vector(PageTitle("asked")))
+    )
     site.asked.get shouldBe Vector("resolve A b")
   }
 

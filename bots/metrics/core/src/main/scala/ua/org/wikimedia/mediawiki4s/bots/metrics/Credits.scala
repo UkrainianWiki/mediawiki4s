@@ -24,7 +24,7 @@ private[metrics] final class Credits(
         case PhotoPerson.Uploader => None
         case PhotoPerson.Author   => photo.facts.author.flatMap(AccountName.normal)
       val by = author.fold(Credits.named(photo.facts.uploader))(Actor.Account(_))
-      Credit(by, photo.wiki, photo.facts.title)
+      Credit(by, photo.wiki, photo.facts.title.value)
 
   /** The creators of the articles listed as created. One of an article begun outside the period is
     * among them only by an edit to it in the period, which only an account can be told by: two
@@ -38,7 +38,7 @@ private[metrics] final class Credits(
       if period.contains(article.facts.created) ||
         Credits.isAccount(creator) &&
         editsOf(article).exists(edit => Credits.named(edit.actor) == creator)
-    yield Credit(creator, article.wiki, article.facts.title)
+    yield Credit(creator, article.wiki, article.facts.title.value)
 
   /** Who improved an article listed as improved: the rule is for one person's edits to one article,
     * without those that were reverted and those that restore an earlier text. Edits without a name
@@ -54,7 +54,7 @@ private[metrics] final class Credits(
         case Actor.Account(_) => Credits.passes(rule, edits)
         case _                => edits.exists(edit => Credits.passes(rule, Vector(edit)))
       )
-    yield Credit(by, article.wiki, article.facts.title)
+    yield Credit(by, article.wiki, article.facts.title.value)
 
   /** Every credit by the chosen values of `rules`. */
   def byChosenOf(rules: RuleSet): Vector[Credit] =

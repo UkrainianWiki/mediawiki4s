@@ -268,8 +268,8 @@ object Engine:
       problem <- Affiliate.unknownProgrammes(known, options.register, activities)
     yield problem
     val notPeople = options.notPeople.fold(Right(Set.empty[String]))(names)
-    val accounts = all.flatMap(_.sources).map(_.reading).collect { case Reading.Accounts(file, _) =>
-      file
+    val accounts = all.flatMap(_.sources).map(_.reading).collect {
+      case Reading.Accounts(file, _, _) => file
     }
     val problems = Vector(
       year.left.getOrElse(Vector.empty),

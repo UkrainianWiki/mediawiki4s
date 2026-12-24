@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikibase
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, ParamValue}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
@@ -101,7 +101,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     item.claims.get("P101")(0)("mainsnak")("datavalue")("value").str shouldBe "Example value"
     item.sitelinks.get("examplewiki")("title").str shouldBe "Example page"
     (property.entityType, property.datatype, property.ns, property.title) shouldBe
-      ("property", Some("string"), Namespace(120), "Property:P101")
+      ("property", Some("string"), Namespace(120), PageTitle("Property:P101"))
     property.sitelinks shouldBe None
     property.aliases shouldBe Some(ujson.Obj())
     backend.assertExhausted()
@@ -118,7 +118,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     val params = WbGetEntitiesParams().sites("examplewiki").titles("Missing page")
     val result =
       wiki(backend).call(WbGetEntities(WbGetEntities.identity ++ WbGetEntities.info, params))
-    result shouldBe Vector(EntityLookup.MissingTitle("examplewiki", "Missing page"))
+    result shouldBe Vector(EntityLookup.MissingTitle("examplewiki", PageTitle("Missing page")))
     backend.assertExhausted()
   }
 
@@ -266,7 +266,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     )
     p.hits.head shouldBe WbSearchHit(
       id = "Q101",
-      title = "Q101",
+      title = PageTitle("Q101"),
       pageId = Some(PageId(101)),
       conceptUri = "http://www.example.org/entity/Q101",
       url = "//www.example.org/wiki/Q101",

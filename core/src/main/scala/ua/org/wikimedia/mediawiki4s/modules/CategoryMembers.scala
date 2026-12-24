@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.model.CategoryMember
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
+import ua.org.wikimedia.mediawiki4s.title.CategoryForm
 import upickle.default.reader
 
 import BindingSupport.sized
@@ -24,6 +25,10 @@ object CategoryMembers:
     val meta = CategoryMembersParams.meta
     ListModule.generator(meta.name, sized(meta, params.toParams))(_.transform(members))
 
-  /** The members of the category `title`, `cmlimit=max`. */
-  def apply(title: String): ListModule[CategoryMember] & GeneratorModule =
-    apply(CategoryMembersParams().title(title))
+  /** The members of `category`, given by its name or its title and sent as its title,
+    * `cmlimit=max`.
+    */
+  def apply[A](category: A)(using
+      form: CategoryForm[A]
+  ): ListModule[CategoryMember] & GeneratorModule =
+    apply(CategoryMembersParams().title(form.title(category).value))

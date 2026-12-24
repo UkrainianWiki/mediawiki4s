@@ -1,4 +1,4 @@
-# {module path or *}<TAB>{key path in the answer object a selection reads}<TAB>{type}, sorted. The response keys that hold an id of the shared model or a namespace; read by codegen's IdKeys loader and core's test IdKeyCheck.
+# {module path or *}<TAB>{key path in the answer object a selection reads}<TAB>{type}, sorted. The response keys that hold an id of the shared model, a namespace or a title (its kind a title type of the shared model: PageTitle, FileTitle, CategoryTitle, FileName, CategoryName, TitleText); read by codegen's IdKeys loader and core's test IdKeyCheck.
 *	lastrevid	RevisionId
 *	logid	LogId
 *	ns	Namespace
@@ -9,18 +9,34 @@
 compare	fromid	PageId
 compare	fromns	Namespace
 compare	fromrevid	RevisionId
+compare	fromtitle	PageTitle
 compare	fromuserid	UserId
 compare	next	RevisionId
 compare	prev	RevisionId
 compare	toid	PageId
 compare	tons	Namespace
 compare	torevid	RevisionId
+compare	totitle	PageTitle
 compare	touserid	UserId
+parse	title	PageTitle
 query+abuselog	id	AbuseLogId
+query+abuselog	title	PageTitle
 query+allredirects	fromid	PageId
+query+allredirects	title	PageTitle
+query+categories	title	CategoryTitle
+query+globalusage	title	PageTitle
 query+globaluserinfo	id	GlobalUserId
 query+globaluserinfo	merged[].id	UserId
+query+imageinfo	canonicaltitle	FileTitle
 query+info	talkid	PageId
+query+langlinks	title	PageTitle
 query+logevents	logpage	PageId
+query+logevents	title	PageTitle
 query+recentchanges	old_revid	RevisionId
 query+recentchanges	rcid	RecentChangeId
+query+recentchanges	title	PageTitle
+query+redirects	title	PageTitle
+query+search	redirecttitle	PageTitle
+query+search	title	PageTitle
+query+usercontribs	title	PageTitle
+wbgetentities	title	PageTitle

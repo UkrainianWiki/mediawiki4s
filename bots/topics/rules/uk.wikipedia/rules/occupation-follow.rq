@@ -1,0 +1,6 @@
+# follow
+# reason: the people of an occupation belong to the field they work in, as "Кухарі" in "Кулінарія"
+?child mediawiki:isInCategory ?parent .
+?parent schema:about/wdt:P301 ?f .
+?child schema:about/(wdt:P301|wdt:P971) ?o .
+?o wdt:P425 ?f .

@@ -14,28 +14,43 @@ import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Record}
 enum Listed:
   case Created, Improved, Auto
 
+/** What the people whom a row names are: they signed up, or they are editors, whatever is found of
+  * their work.
+  */
+enum PeopleAs:
+  case SignedUp, Editors
+
 /** What one row of the register reads. */
 enum Reading:
   case Category(title: String, listed: Listed)
   case Template(title: String, listed: Listed)
 
-  /** A category of user pages: its accounts signed up. */
-  case PeopleCategory(title: String)
+  /** A category of user pages, which name the accounts. */
+  case PeopleCategory(title: String, as: PeopleAs = PeopleAs.SignedUp)
 
-  /** A page whose links to user and talk pages name the accounts that signed up. */
-  case PeoplePage(title: String)
+  /** A page whose links to user and talk pages name the accounts. */
+  case PeoplePage(title: String, as: PeopleAs = PeopleAs.SignedUp)
 
   /** The edits whose summary has the tag. */
   case Hashtag(tag: SummaryTag)
 
-  /** The accounts that signed up, named in `file`. */
-  case Accounts(file: Path, names: Vector[String])
+  /** The accounts named in `file`. */
+  case Accounts(file: Path, names: Vector[String], as: PeopleAs = PeopleAs.SignedUp)
 
   /** A count entered by hand. */
   case Typed(metric: Metric, value: Long)
 
   /** A campaign in a wlx cache folder; its year is the activity's. */
   case Wlx(folder: Path, campaign: String)
+
+object Reading:
+
+  /** Whether the people whom the row names are editors. */
+  private[metrics] def namesEditors(reading: Reading): Boolean = reading match
+    case Reading.PeopleCategory(_, as) => as == PeopleAs.Editors
+    case Reading.PeoplePage(_, as)     => as == PeopleAs.Editors
+    case Reading.Accounts(_, _, as)    => as == PeopleAs.Editors
+    case _                             => false
 
 /** One row's source: its line, its wiki (empty for a source that reads none) and what it reads. */
 final case class Source(line: Long, wiki: String, reading: Reading)
@@ -54,16 +69,20 @@ final case class Activity(
     sources: Vector[Source]
 ):
 
-  /** The wikis whose accounts tell who is new: those of its pages, files and hashtags, or those of
-    * its sign-ups when it has none of these.
+  /** The wikis whose accounts tell who is new: those of its pages, files, hashtags and editors
+    * named, or those of its sign-ups when it has none of these.
     */
   def wikis: Vector[String] =
-    val content = sources.filter(source =>
+    val ofEditors = sources.filter(source =>
       source.reading match
         case Reading.Category(_, _) | Reading.Template(_, _) | Reading.Hashtag(_) => true
-        case _                                                                    => false
+        case reading => Reading.namesEditors(reading)
     )
-    (if content.isEmpty then sources else content).map(_.wiki).filter(_.nonEmpty).distinct
+    // A file of editors may have no wiki.
+    Some(wikisOf(ofEditors)).filter(_.nonEmpty).getOrElse(wikisOf(sources))
+
+  private def wikisOf(of: Vector[Source]): Vector[String] =
+    of.map(_.wiki).filter(_.nonEmpty).distinct
 
   /** Whether it has a source that is not counted yet, so that its files, and the people who made
     * them, are not known or lack some.
@@ -73,6 +92,9 @@ final case class Activity(
       case Reading.Wlx(_, _) => true
       case _                 => false
   )
+
+  private[metrics] def hasNamedEditors: Boolean =
+    sources.exists(source => Reading.namesEditors(source.reading))
 
   private[metrics] def hasHashtag: Boolean = sources.exists(source =>
     source.reading match
@@ -136,6 +158,7 @@ object Register:
   private val AutoCounts = "auto"
   private val CreatedCounts = "created"
   private val ImprovedCounts = "improved"
+  private val EditorsCounts = Metric.Editors.id
 
   private val Required = Vector(
     ActivityColumn,
@@ -288,8 +311,10 @@ object Register:
   private def source(file: Path, record: Record): Checked[Source] =
     val word = cell(record, SourceColumn)
     val wiki = cell(record, WikiColumn).toLowerCase(Locale.ROOT)
+    // A file of accounts has a wiki only for its editors, who are looked up there.
+    val mayHaveWiki = word == AccountsSource && cell(record, CountsColumn) == EditorsCounts
     val at =
-      if !OfAWiki.contains(word) then Right("")
+      if !OfAWiki.contains(word) then Right(if mayHaveWiki then wiki else "")
       else Some(wiki).filter(_.nonEmpty).toRight(problem(record, WikiColumn, s"$word needs a wiki"))
     val read = one(filled(record, SourceColumn)).flatMap(_ => reading(file, record, word))
     both(one(at), read).map((on, what) => Source(record.line, on, what))
@@ -306,13 +331,15 @@ object Register:
     def title = filled(record, ValueColumn)
     def pages(of: (String, Listed) => Reading) =
       both(one(title), one(listed(record))).map((name, as) => of(name, as))
+    def people(of: Either[ReadError, PeopleAs => Reading]) =
+      both(one(of), one(peopleAs(record))).map((read, as) => read(as))
     word match
       case CategorySource       => pages(Reading.Category(_, _))
       case TemplateSource       => pages(Reading.Template(_, _))
-      case PeopleCategorySource => one(title.map(Reading.PeopleCategory(_)))
-      case PeoplePageSource     => one(title.map(Reading.PeoplePage(_)))
+      case PeopleCategorySource => people(title.map(name => Reading.PeopleCategory(name, _)))
+      case PeoplePageSource     => people(title.map(name => Reading.PeoplePage(name, _)))
       case HashtagSource        => hashtag(record)
-      case AccountsSource       => one(title.flatMap(accounts(file, record, _)))
+      case AccountsSource       => people(title.flatMap(accounts(file, record, _)))
       case TypedSource          => typed(record)
       case WlxSource            => one(title.flatMap(wlx(file, record, _)))
       case _                    =>
@@ -326,6 +353,13 @@ object Register:
       case _               =>
         val words = s"$CreatedCounts, $ImprovedCounts, $AutoCounts"
         Left(problem(record, CountsColumn, s"counts is $words or empty here"))
+
+  private def peopleAs(record: Record): Either[ReadError, PeopleAs] =
+    cell(record, CountsColumn) match
+      case ""            => Right(PeopleAs.SignedUp)
+      case EditorsCounts => Right(PeopleAs.Editors)
+      case _             =>
+        Left(problem(record, CountsColumn, s"counts is $EditorsCounts or empty for people"))
 
   private def hashtag(record: Record): Checked[Reading] =
     val tag = filled(record, ValueColumn).flatMap(value =>
@@ -363,11 +397,15 @@ object Register:
       .toRight(problem(record, ValueColumn, "value is not a whole number"))
     both(one(metric), one(value)).map((of, count) => Reading.Typed(of, count))
 
-  private def accounts(file: Path, record: Record, name: String): Either[ReadError, Reading] =
+  private def accounts(
+      file: Path,
+      record: Record,
+      name: String
+  ): Either[ReadError, PeopleAs => Reading] =
     val beside = file.resolveSibling(name)
     names(beside)
       .toRight(problem(record, ValueColumn, "the accounts file cannot be read"))
-      .map(Reading.Accounts(beside, _))
+      .map(listed => Reading.Accounts(beside, listed, _))
 
   private def wlx(file: Path, record: Record, value: String): Either[ReadError, Reading] =
     val colon = value.lastIndexOf(':')

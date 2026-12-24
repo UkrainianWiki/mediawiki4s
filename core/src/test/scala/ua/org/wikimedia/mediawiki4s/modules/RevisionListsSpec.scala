@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** `AllRevisions`, `Revisions.historyWithPage` and `Search.answers`, with `PagedCall.posted`. */
@@ -103,7 +103,9 @@ class RevisionListsSpec extends AnyFlatSpec with Matchers:
     val special = response(
       """{"query":{"pages":[{"ns":-1,"title":"Special:Version","special":true}]}}"""
     )
-    Revisions.historyWithPage("Special:Version", rows).decodeBatch(special) shouldBe Vector.empty
+    Revisions
+      .historyWithPage(PageTitle("Special:Version"), rows)
+      .decodeBatch(special) shouldBe Vector.empty
   }
 
   it should "give nothing for a missing page, and a page whose rows are filtered out without rows" in {
@@ -112,8 +114,8 @@ class RevisionListsSpec extends AnyFlatSpec with Matchers:
     val filtered = response(
       """{"query":{"pages":[{"pageid":11,"ns":0,"title":"Example"}]}}"""
     )
-    Revisions.historyWithPage("Example", rows).decodeBatch(filtered) shouldBe
-      Vector(PageRevisions(PageId(11L), Namespace.Main, "Example", Vector.empty))
+    Revisions.historyWithPage(PageTitle("Example"), rows).decodeBatch(filtered) shouldBe
+      Vector(PageRevisions(PageId(11L), Namespace.Main, PageTitle("Example"), Vector.empty))
   }
 
   "Search.answers" should "give each answer with the engine's count, posted when asked" in {

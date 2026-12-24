@@ -66,10 +66,10 @@ object WikiTable:
   private def line(out: Writer, text: String): Unit = out.write(text.stripTrailing + LineEnd)
 
   private def cell(cell: Cell, formatnum: Boolean): String = cell match
-    case Cell.Whole(_) | Cell.Decimal(_) if formatnum   => s"{{formatnum:${Plain.text(cell)}}}"
-    case Cell.PageLink(_, title, _) if !linkable(title) => plain(title)
-    case Cell.PageLink(namespace, title, label)         =>
-      val target = if Colon(namespace) then ":" + title else title
+    case Cell.Whole(_) | Cell.Decimal(_) if formatnum => s"{{formatnum:${Plain.text(cell)}}}"
+    case Cell.PageLink(_, title, _) if !linkable(title.value) => plain(title.value)
+    case Cell.PageLink(namespace, title, label)               =>
+      val target = if Colon(namespace) then ":" + title.value else title.value
       label.fold(s"[[$target]]")(text => s"[[$target|${plain(Plain.text(text))}]]")
     case other => plain(Plain.text(other))
 

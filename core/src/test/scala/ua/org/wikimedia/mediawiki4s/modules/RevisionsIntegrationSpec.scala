@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.tags.Slow
@@ -10,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 class RevisionsIntegrationSpec extends AnyFlatSpec with Matchers:
 
   private val host = "test.wikipedia.org"
-  private val title = "Sandbox"
+  private val title = PageTitle("Sandbox")
 
   private val meta =
     Revisions.ids ++ Revisions.timestamp ++ Revisions.user ++ Revisions.userid ++ Revisions.comment
@@ -33,7 +34,7 @@ class RevisionsIntegrationSpec extends AnyFlatSpec with Matchers:
 
   "Revisions" should "return the latest content of several pages" taggedAs Integration in {
     val pages = Wiki(host).query
-      .titles(Seq(title, "Main Page"))
+      .titles(Seq(title.value, "Main Page"))
       .prop(Revisions(meta ++ Revisions.content))
       .pages
       .all

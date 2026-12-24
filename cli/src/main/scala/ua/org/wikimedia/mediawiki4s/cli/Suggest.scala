@@ -21,10 +21,14 @@ object Suggest:
   def nearest(word: String, candidates: Iterable[String]): Vector[String] =
     val typed = word.toLowerCase(Locale.ROOT)
     val limit = math.max(MinDistance, typed.length / CharsPerEdit)
+    // A distance is at least the difference of the lengths, so most of many candidates need none.
+    def near(lower: String): Boolean =
+      math.abs(lower.length - typed.length) <= limit || lower.startsWith(typed)
     candidates.toVector.distinct
-      .map { name =>
-        val lower = name.toLowerCase(Locale.ROOT)
-        Candidate(name, distance(typed, lower), typed.nonEmpty && lower.startsWith(typed))
+      .map(name => name -> name.toLowerCase(Locale.ROOT))
+      .collect {
+        case (name, lower) if near(lower) =>
+          Candidate(name, distance(typed, lower), typed.nonEmpty && lower.startsWith(typed))
       }
       .filter(c => c.prefix || c.distance <= limit)
       .sortBy(c => (if c.prefix then 0 else c.distance, c.name))

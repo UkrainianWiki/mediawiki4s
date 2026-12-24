@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicReference
 import sttp.client4.SttpClientException
 import ua.org.wikimedia.mediawiki4s.dumps.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** A wiki's `page` and `redirect` tables in its database dumps. */
 trait DumpTables:
@@ -89,7 +89,7 @@ enum RedirectStep:
 final class DumpedRedirects(
     directory: PageDirectory,
     tables: DumpTables,
-    mainPage: () => String,
+    mainPage: () => PageTitle,
     now: () => Instant,
     told: RedirectStep => Unit
 ) extends PageDirectory:
@@ -107,7 +107,7 @@ final class DumpedRedirects(
         val listed = directory.redirectTargets()
         listed.updated(changesSince(listed.readAt.minus(RedirectChanges.Overlap)), now())
 
-  def resolve(titles: Vector[String]): Map[String, Resolution] =
+  def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
     offline.get.fold(directory.resolve(titles)) { dump =>
       val known = titles.flatMap(title => dump.resolve(title).map(title -> _)).toMap
       val asked = titles.filterNot(known.contains)
@@ -135,7 +135,7 @@ final class DumpedRedirects(
           val redirects = tables.redirects(run) { row =>
             index.addRedirect(row)
             if row.namespace == Namespace.Main && row.interwiki.isEmpty then
-              builder.add(row.from, row.title.replace('_', ' '))
+              builder.add(row.from, PageTitle(row.title))
           }
           val pages = tables.pages(run) { row =>
             if row.namespace == Namespace.Main then index.addPage(row)

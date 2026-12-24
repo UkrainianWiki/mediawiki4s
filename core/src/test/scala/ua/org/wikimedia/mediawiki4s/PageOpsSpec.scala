@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.query.QueryTestKit
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 class PageOpsSpec extends AnyFlatSpec with Matchers:
 
@@ -47,8 +47,8 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
 
   "text" should "return the current revision's text" in {
     val (backend, wiki) = sync(text("Example")(Reply.json(one)))
-    wiki.pages.text("Example") shouldBe Some(
-      PageText(PageId(101L), "Example", RevisionId(201), at, "Example text")
+    wiki.pages.text(PageTitle("Example")) shouldBe Some(
+      PageText(PageId(101L), PageTitle("Example"), RevisionId(201), at, "Example text")
     )
     backend.assertExhausted()
   }
@@ -58,8 +58,8 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       text("NoSuchPageXyz123")(gone(Seq("NoSuchPageXyz123"))),
       text("Bad<Title")(Reply.json(QueryTestKit.pagesJson(Nil, Some("Bad<Title"))))
     )
-    wiki.pages.text("NoSuchPageXyz123") shouldBe None
-    val error = intercept[ApiError](wiki.pages.text("Bad<Title"))
+    wiki.pages.text(PageTitle("NoSuchPageXyz123")) shouldBe None
+    val error = intercept[ApiError](wiki.pages.text(PageTitle("Bad<Title")))
     error.code shouldBe "invalidtitle"
     error.info should include("Bad<Title")
     backend.assertExhausted()
@@ -71,7 +71,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
         pages("""{"ns":6,"title":"File:Shared.jpg","missing":true,"known":true}""")
       )
     )
-    wiki.pages.text("File:Shared.jpg") shouldBe None
+    wiki.pages.text(PageTitle("File:Shared.jpg")) shouldBe None
     backend.assertExhausted()
   }
 
@@ -84,10 +84,10 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
         Reply.json("""{"batchcomplete":true,"query":{"interwiki":[{"title":"w:Foo","iw":"w"}]}}""")
       )
     )
-    val special = intercept[ApiError](wiki.pages.text("Special:RecentChanges"))
+    val special = intercept[ApiError](wiki.pages.text(PageTitle("Special:RecentChanges")))
     special.code shouldBe "invalidtitle"
     special.info should include("Special:RecentChanges")
-    val interwiki = intercept[ApiError](wiki.pages.text("w:Foo"))
+    val interwiki = intercept[ApiError](wiki.pages.text(PageTitle("w:Foo")))
     interwiki.code shouldBe "invalidtitle"
     interwiki.info should include("w:Foo")
     backend.assertExhausted()
@@ -97,7 +97,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
     val noContent = one.replace(""","content":"Example text"""", "")
     noContent should not include "content\""
     val (backend, wiki) = sync(text("Example")(Reply.json(noContent)))
-    val error = intercept[DecodeError](wiki.pages.text("Example"))
+    val error = intercept[DecodeError](wiki.pages.text(PageTitle("Example")))
     error.detail should include("Example")
     backend.assertExhausted()
   }
@@ -107,8 +107,8 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       text("Example")(pages("""{"pageid":101,"ns":0,"title":"Example","revisions":[]}""")),
       text("Example")(Reply.json(one.replace(""""revid":201,""", "")))
     )
-    intercept[DecodeError](wiki.pages.text("Example")).detail should include("Example")
-    intercept[DecodeError](wiki.pages.text("Example")).detail should include("Example")
+    intercept[DecodeError](wiki.pages.text(PageTitle("Example"))).detail should include("Example")
+    intercept[DecodeError](wiki.pages.text(PageTitle("Example"))).detail should include("Example")
     backend.assertExhausted()
   }
 
@@ -117,7 +117,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       text("Bad<Title")(Reply.json(QueryTestKit.pagesJson(Nil, Some("Bad<Title"))))
     )
     val wiki = Wiki(TestWiki.config, backend)
-    val result = wiki.pages.text("Bad<Title")
+    val result = wiki.pages.text(PageTitle("Bad<Title"))
     intercept[ApiError](await(result)).code shouldBe "invalidtitle"
     backend.assertExhausted()
   }
@@ -132,11 +132,13 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       text("Bad<Title")(Reply.json(QueryTestKit.pagesJson(Nil, Some("Bad<Title")))),
       text("Bad<Title")(pages("""{"title":"Bad<Title","invalid":true}"""))
     )
-    intercept[ApiError](wiki.pages.text("Bad<Title")).info shouldBe
+    intercept[ApiError](wiki.pages.text(PageTitle("Bad<Title"))).info shouldBe
       "Bad title \"Bad<Title\": The title contains \"<\"."
-    intercept[ApiError](wiki.pages.text("Bad<Title")).info shouldBe
+    intercept[ApiError](wiki.pages.text(PageTitle("Bad<Title"))).info shouldBe
       "Bad title \"Bad<Title\": bad title."
-    intercept[ApiError](wiki.pages.text("Bad<Title")).info shouldBe "Bad title \"Bad<Title\"."
+    intercept[ApiError](
+      wiki.pages.text(PageTitle("Bad<Title"))
+    ).info shouldBe "Bad title \"Bad<Title\"."
     backend.assertExhausted()
   }
 
@@ -146,10 +148,10 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       text(titles.take(50).mkString("|"))(gone(titles.take(50))),
       text("T51")(Reply.json(one))
     )
-    val r = wiki.pages.texts(titles).all
+    val r = wiki.pages.texts(titles.map(PageTitle(_))).all
     r should have size 51
     r.last.map(_.content) should matchPattern {
-      case Found(PageId(101L), Namespace.Main, "Example", "Example text", _) =>
+      case Found(PageId(101L), Namespace.Main, PageTitle("Example"), "Example text", _) =>
     }
     backend.assertExhausted()
   }
@@ -163,30 +165,43 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.pages
-      .texts(Seq("File:Shared.jpg", "Special:RecentChanges", "Bad<Title", "w:Foo"))
+      .texts(
+        Seq(
+          PageTitle("File:Shared.jpg"),
+          PageTitle("Special:RecentChanges"),
+          PageTitle("Bad<Title"),
+          PageTitle("w:Foo")
+        )
+      )
       .all shouldBe Vector(
-      Missing(Some("File:Shared.jpg"), None),
-      Special("Special:RecentChanges"),
-      Invalid("Bad<Title", Some("bad title")),
-      Interwiki("w:Foo", "w")
+      Missing(Some(PageTitle("File:Shared.jpg")), None),
+      Special(PageTitle("Special:RecentChanges")),
+      Invalid(PageTitle("Bad<Title"), Some("bad title")),
+      Interwiki(PageTitle("w:Foo"), "w")
     )
     backend.assertExhausted()
   }
 
-  "exists" should "answer for every input spelling" in {
+  "exists" should "answer once for two spellings of one title" in {
     val (backend, wiki) = sync(
-      exists("Main_Page|Main Page|NoSuchPageXyz123|Bad<Title")(
+      exists("Main Page|NoSuchPageXyz123|Bad<Title")(
         Reply.json(
-          """{"batchcomplete":true,"query":{"normalized":[{"fromencoded":false,"from":"Main_Page","to":"Main Page"}],"pages":[{"pageid":101,"ns":0,"title":"Main Page"},{"ns":0,"title":"NoSuchPageXyz123","missing":true},{"title":"Bad<Title","invalidreason":{"code":"title-invalid-characters","text":"bad title"},"invalid":true}]}}"""
+          """{"batchcomplete":true,"query":{"pages":[{"pageid":101,"ns":0,"title":"Main Page"},{"ns":0,"title":"NoSuchPageXyz123","missing":true},{"title":"Bad<Title","invalidreason":{"code":"title-invalid-characters","text":"bad title"},"invalid":true}]}}"""
         )
       )
     )
-    wiki.pages.exists(Seq("Main_Page", "Main Page", "NoSuchPageXyz123", "Bad<Title")) shouldBe
+    wiki.pages.exists(
+      Seq(
+        PageTitle("Main_Page"),
+        PageTitle("Main Page"),
+        PageTitle("NoSuchPageXyz123"),
+        PageTitle("Bad<Title")
+      )
+    ) shouldBe
       Map(
-        "Main_Page" -> true,
-        "Main Page" -> true,
-        "NoSuchPageXyz123" -> false,
-        "Bad<Title" -> false
+        PageTitle("Main Page") -> true,
+        PageTitle("NoSuchPageXyz123") -> false,
+        PageTitle("Bad<Title") -> false
       )
     backend.assertExhausted()
   }
@@ -202,7 +217,9 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) = sync(
       exists("Example")(pages("""{"pageid":101,"ns":0,"title":"Example"}"""))
     )
-    wiki.pages.exists(Seq("Example", "Example")) shouldBe Map("Example" -> true)
+    wiki.pages.exists(Seq(PageTitle("Example"), PageTitle("Example"))) shouldBe Map(
+      PageTitle("Example") -> true
+    )
     backend.assertExhausted()
   }
 
@@ -214,8 +231,14 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    wiki.pages.exists(Seq("File:Shared.jpg", "w:Foo", "Special:RecentChanges")) shouldBe
-      Map("File:Shared.jpg" -> true, "w:Foo" -> false, "Special:RecentChanges" -> false)
+    wiki.pages.exists(
+      Seq(PageTitle("File:Shared.jpg"), PageTitle("w:Foo"), PageTitle("Special:RecentChanges"))
+    ) shouldBe
+      Map(
+        PageTitle("File:Shared.jpg") -> true,
+        PageTitle("w:Foo") -> false,
+        PageTitle("Special:RecentChanges") -> false
+      )
     backend.assertExhausted()
   }
 
@@ -229,8 +252,9 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    val input = titles.take(50) :+ "t51"
-    wiki.pages.exists(input) shouldBe (titles.take(50).map(_ -> false) :+ ("t51" -> true)).toMap
+    val input = (titles.take(50) :+ "t51").map(PageTitle(_))
+    wiki.pages.exists(input) shouldBe
+      (titles.take(50).map(PageTitle(_) -> false) :+ (PageTitle("t51") -> true)).toMap
     backend.assertExhausted()
   }
 
@@ -250,8 +274,8 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    wiki.pages.revisionIds(EmbeddedIn("Template:Example")).all shouldBe
-      Vector(PageRevision(PageId(101L), "Example", RevisionId(201), at))
+    wiki.pages.revisionIds(EmbeddedIn(PageTitle("Template:Example"))).all shouldBe
+      Vector(PageRevision(PageId(101L), PageTitle("Example"), RevisionId(201), at))
     backend.assertExhausted()
   }
 
@@ -272,8 +296,10 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    wiki.pages.text("Redirect") shouldBe
-      Some(PageText(PageId(102L), "Redirect", RevisionId(202), at, "#REDIRECT [[Example]]"))
+    wiki.pages.text(PageTitle("Redirect")) shouldBe
+      Some(
+        PageText(PageId(102L), PageTitle("Redirect"), RevisionId(202), at, "#REDIRECT [[Example]]")
+      )
     backend.assertExhausted()
   }
 
@@ -284,7 +310,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
     )
     hidden should include("texthidden")
     val (backend, wiki) = sync(text("Example")(Reply.json(hidden)))
-    val error = intercept[DecodeError](wiki.pages.text("Example"))
+    val error = intercept[DecodeError](wiki.pages.text(PageTitle("Example")))
     error.detail should include("\"Example\"")
     error.detail should include("hidden or missing")
     backend.assertExhausted()
@@ -292,17 +318,17 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
 
   it should "return the page a title normalises to" in {
     val (backend, wiki) = sync(
-      text("main_Page")(
+      text("main Page")(
         Reply.json(
-          s"""{"batchcomplete":true,"query":{"normalized":[{"fromencoded":false,"from":"main_Page","to":"Main Page"}],"pages":[{"pageid":101,"ns":0,"title":"Main Page","revisions":[${revision(
+          s"""{"batchcomplete":true,"query":{"normalized":[{"fromencoded":false,"from":"main Page","to":"Main Page"}],"pages":[{"pageid":101,"ns":0,"title":"Main Page","revisions":[${revision(
               201,
               Some("Main text")
             )}]}]}}"""
         )
       )
     )
-    wiki.pages.text("main_Page") shouldBe Some(
-      PageText(PageId(101L), "Main Page", RevisionId(201), at, "Main text")
+    wiki.pages.text(PageTitle("main Page")) shouldBe Some(
+      PageText(PageId(101L), PageTitle("Main Page"), RevisionId(201), at, "Main text")
     )
     backend.assertExhausted()
   }
@@ -322,19 +348,21 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    wiki.pages.exists(Seq("Pryklad")) shouldBe Map("Pryklad" -> true)
+    wiki.pages.exists(Seq(PageTitle("Pryklad"))) shouldBe Map(PageTitle("Pryklad") -> true)
     backend.assertExhausted()
   }
 
   it should "key a normalised missing title by the input as given" in {
     val (backend, wiki) = sync(
-      exists("no_such_page")(
+      exists("no such page")(
         Reply.json(
-          """{"batchcomplete":true,"query":{"normalized":[{"fromencoded":false,"from":"no_such_page","to":"No such page"}],"pages":[{"ns":0,"title":"No such page","missing":true}]}}"""
+          """{"batchcomplete":true,"query":{"normalized":[{"fromencoded":false,"from":"no such page","to":"No such page"}],"pages":[{"ns":0,"title":"No such page","missing":true}]}}"""
         )
       )
     )
-    wiki.pages.exists(Seq("no_such_page")) shouldBe Map("no_such_page" -> false)
+    wiki.pages.exists(Seq(PageTitle("no such page"))) shouldBe Map(
+      PageTitle("no such page") -> false
+    )
     backend.assertExhausted()
   }
 
@@ -344,15 +372,15 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
   "exists" should "send the NFC form of a decomposed title and key the answer by the input" in {
     val (backend, wiki) =
       sync(exists(composed)(pages(s"""{"pageid":104,"ns":0,"title":"$composed"}""")))
-    wiki.pages.exists(Seq(decomposed)) shouldBe Map(decomposed -> true)
+    wiki.pages.exists(Seq(PageTitle(decomposed))) shouldBe Map(PageTitle(decomposed) -> true)
     backend.assertExhausted()
   }
 
   it should "send one title for two spellings with the same NFC form and answer for both" in {
     val (backend, wiki) =
       sync(exists(composed)(pages(s"""{"pageid":104,"ns":0,"title":"$composed"}""")))
-    wiki.pages.exists(Seq(decomposed, composed)) shouldBe
-      Map(decomposed -> true, composed -> true)
+    wiki.pages.exists(Seq(PageTitle(decomposed), PageTitle(composed))) shouldBe
+      Map(PageTitle(decomposed) -> true, PageTitle(composed) -> true)
     backend.assertExhausted()
   }
 
@@ -377,9 +405,9 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
         pages(s"""{"pageid":102,"ns":0,"title":"Second","revisions":[${revision(202)}]}""")
       )
     )
-    wiki.pages.revisionIds(EmbeddedIn("Template:Example")).all shouldBe Vector(
-      PageRevision(PageId(101L), "Example", RevisionId(201), at),
-      PageRevision(PageId(102L), "Second", RevisionId(202), at)
+    wiki.pages.revisionIds(EmbeddedIn(PageTitle("Template:Example"))).all shouldBe Vector(
+      PageRevision(PageId(101L), PageTitle("Example"), RevisionId(201), at),
+      PageRevision(PageId(102L), PageTitle("Second"), RevisionId(202), at)
     )
     backend.assertExhausted()
   }

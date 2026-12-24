@@ -12,15 +12,15 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import scala.concurrent.duration.*
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** The page-management writes `move`, `delete`, `undelete`, `protect` and `purge`, scripted. */
 class PageManagementSpec extends AnyFlatSpec with Matchers:
 
-  private val mv = Move("Example one", "Example two", "r")
-  private val del = Delete("Example one", "r")
-  private val undel = Undelete("Example one", "r")
-  private val prot = Protect("Example one", Seq("edit" -> "sysop"), "infinite", "r")
+  private val mv = Move(PageTitle("Example one"), PageTitle("Example two"), "r")
+  private val del = Delete(PageTitle("Example one"), "r")
+  private val undel = Undelete(PageTitle("Example one"), "r")
+  private val prot = Protect(PageTitle("Example one"), Seq("edit" -> "sysop"), "infinite", "r")
   private val purgeTitles = Seq(
     "<bad>",
     "Special:Nothing here",
@@ -31,7 +31,7 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
     "Example one",
     "Example two"
   )
-  private val purge = Purge.titles(purgeTitles)
+  private val purge = Purge.titles(purgeTitles.map(PageTitle(_)))
 
   private def err(code: String) =
     Reply.json(s"""{"errors":[{"code":"$code","text":"text of $code","module":"main"}]}""")
@@ -85,11 +85,14 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
 
   "Move" should "decode a move with its talk page" in {
     run(mv, mvStep(Reply.fixture("/manage", "move"))) shouldBe MoveResult.Moved(
-      "Example one",
-      "Example two",
+      PageTitle("Example one"),
+      PageTitle("Example two"),
       redirectCreated = true,
       overRedirect = false,
-      talk = Some(TalkMove.Moved("Talk:Example one", "Talk:Example two", overRedirect = false)),
+      talk = Some(
+        TalkMove
+          .Moved(PageTitle("Talk:Example one"), PageTitle("Talk:Example two"), overRedirect = false)
+      ),
       subpages = SubpageMoves.NotAttempted,
       talkSubpages = SubpageMoves.NotAttempted
     )
@@ -121,7 +124,15 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
       """{"move":{"from":"Example one","to":"Example two","reason":"r",""" +
         """"redirectcreated":false,"moveoverredirect":false}}"""
     run(mv, mvStep(json(reply))) should matchPattern {
-      case MoveResult.Moved("Example one", "Example two", false, false, None, _, _) =>
+      case MoveResult.Moved(
+            PageTitle("Example one"),
+            PageTitle("Example two"),
+            false,
+            false,
+            None,
+            _,
+            _
+          ) =>
     }
   }
 
@@ -142,8 +153,11 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
     moved.subpages should matchPattern {
       case SubpageMoves.Done(
             Vector(
-              SubpageMove.Moved("Example one/A", "Example two/A"),
-              SubpageMove.Failed("Example one/B", List(ApiMessage("protectedpage", _, _, _)))
+              SubpageMove.Moved(PageTitle("Example one/A"), PageTitle("Example two/A")),
+              SubpageMove.Failed(
+                PageTitle("Example one/B"),
+                List(ApiMessage("protectedpage", _, _, _))
+              )
             )
           ) =>
     }
@@ -218,9 +232,9 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
 
   "Delete" should "decode a deletion and a queued one" in {
     run(del, delStep(Reply.fixture("/manage", "delete"))) shouldBe
-      DeleteResult.Deleted("Example one", LogId(21))
+      DeleteResult.Deleted(PageTitle("Example one"), LogId(21))
     run(del, delStep(Reply.fixture("/manage", "delete-scheduled"))) shouldBe
-      DeleteResult.Scheduled("Example one")
+      DeleteResult.Scheduled(PageTitle("Example one"))
   }
 
   it should "fail with DeleteError.Other on an answer with neither a log id nor scheduled" in {
@@ -290,7 +304,7 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
 
   "Undelete" should "decode a restoration and map undelete-no-results and cantundelete" in {
     run(undel, undelStep(Reply.fixture("/manage", "undelete"))) shouldBe
-      UndeleteResult.Restored("Example one", 2, 0)
+      UndeleteResult.Restored(PageTitle("Example one"), 2, 0)
     // What the container answers for a page with nothing in the deletion archive: the status's
     // non-fatal undelete-no-results, then the cantundelete that ApiUndelete fails with.
     val nothing = json(
@@ -325,7 +339,8 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
   }
 
   "Protect" should "send action=level pairs and decode the applied protections" in {
-    val call = Protect("Example one", Seq("edit" -> "sysop", "move" -> "all"), "infinite", "r")
+    val call =
+      Protect(PageTitle("Example one"), Seq("edit" -> "sysop", "move" -> "all"), "infinite", "r")
     val step = Step.write(
       "action" -> "protect",
       "protections" -> "edit=sysop|move=all",
@@ -334,7 +349,7 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
       "reason" -> "r"
     )(Reply.fixture("/manage", "protect"))
     run(call, step) shouldBe ProtectResult.Protected(
-      "Example one",
+      PageTitle("Example one"),
       Vector(
         AppliedProtection("edit", Some("sysop"), "infinite"),
         AppliedProtection("move", None, "infinite")
@@ -384,7 +399,7 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
     fx.wiki.call(purge) shouldBe PurgeResult.Purged(
       Vector(
         PurgedPage.Invalid(
-          "<bad>",
+          PageTitle("<bad>"),
           ApiMessage(
             "title-invalid-characters",
             "The requested page title contains invalid characters: \"<\".",
@@ -392,13 +407,19 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
             ujson.Null
           )
         ),
-        PurgedPage.Special("Special:Nothing here"),
-        PurgedPage.Special("Special:Version"),
-        PurgedPage.Missing(Namespace.Main, "Missing page"),
-        PurgedPage.Missing(Namespace.MediaWiki, "MediaWiki:Mainpage"),
-        PurgedPage.Interwiki("other:Example", "other"),
-        PurgedPage.Found(Namespace.Main, "Example one", purged = true, linkUpdate = true),
-        PurgedPage.Found(Namespace.Main, "Example two", purged = false, linkUpdate = false)
+        PurgedPage.Special(PageTitle("Special:Nothing here")),
+        PurgedPage.Special(PageTitle("Special:Version")),
+        PurgedPage.Missing(Namespace.Main, PageTitle("Missing page")),
+        PurgedPage.Missing(Namespace.MediaWiki, PageTitle("MediaWiki:Mainpage")),
+        PurgedPage.Interwiki(PageTitle("other:Example"), "other"),
+        PurgedPage
+          .Found(Namespace.Main, PageTitle("Example one"), purged = true, linkUpdate = true),
+        PurgedPage.Found(
+          Namespace.Main,
+          PageTitle("Example two"),
+          purged = false,
+          linkUpdate = false
+        )
       )
     )
     fx.time.slept shouldBe Vector(10.seconds)

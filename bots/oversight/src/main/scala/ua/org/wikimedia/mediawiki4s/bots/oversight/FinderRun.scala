@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** What a run with a window found (the rest of [[SiteFindings]] is known before it starts). */
 private[oversight] final case class Found(
@@ -97,7 +97,7 @@ private[oversight] final class FinderRun(
       read
         .flatMap(_.dirty)
         .map(s => s.copy(taggedByBots = taggedByBots.getOrElse(s.page.pageId, Set.empty))),
-      titled.filter(p => items.meta.matches(p.title)),
+      titled.filter(p => items.meta.matches(p.title.value)),
       all.flatMap(_.unreadable).distinct
     )
 
@@ -143,16 +143,16 @@ private[oversight] final class FinderRun(
   ): Scan =
     val indexed = batch.zipWithIndex.map((r, i) => IndexedChange(r, acc.rows + i))
     val fromRows = batch
-      .filter(r => r.comment.exists(items.meta.matches) || items.meta.matches(r.title))
+      .filter(r => r.comment.exists(items.meta.matches) || items.meta.matches(r.title.value))
       .flatMap(pageOf)
     val accountRows = batch.flatMap(pageOf).filter(p => items.isAccountPage(p.ns, p.title))
     val logRows = batch.filter(r =>
       r.logId.exists(!seedLogs(_)) &&
-        (r.comment.exists(items.meta.matches) || items.meta.matches(r.title) ||
+        (r.comment.exists(items.meta.matches) || items.meta.matches(r.title.value) ||
           r.logParams.exists(items.meta.matches))
     )
     val deletions = batch.collect {
-      case r if r.logId.isDefined && isDeletion(r.logType, r.logAction) && r.title.nonEmpty =>
+      case r if r.logId.isDefined && isDeletion(r.logType, r.logAction) && r.title.value.nonEmpty =>
         TitleRef(r.ns, r.title)
     }
     val skip = before ++ acc.hit ++ (acc.fromRows ++ fromRows ++ acc.accountRows ++ accountRows)
@@ -302,7 +302,7 @@ private[oversight] final class FinderRun(
       reader: SiteReader,
       seeds: Seeds,
       ns: Namespace,
-      title: String
+      title: PageTitle
   ): Vector[ArchivedRev] =
     val revs = reader.deletedOf(ns, title)
     val mine = seeds.deleted.filter(r => r.ns == ns && r.title == title)
@@ -324,7 +324,7 @@ private[oversight] final class FinderRun(
     * as visible).
     */
   private def windowLogs(matched: Vector[Change]): Vector[Log] =
-    val about = matched.map(_.title).filter(_.nonEmpty).distinct.flatMap(shared.logsAbout)
+    val about = matched.map(_.title).filter(_.value.nonEmpty).distinct.flatMap(shared.logsAbout)
     val byId = about.map(l => l.logId -> l).toMap
     matched.flatMap(r => r.logId.map(id => byId.getOrElse(id, logOf(id, r))))
 
@@ -337,7 +337,7 @@ private[oversight] final class FinderRun(
       r.logType,
       r.logAction,
       r.ns,
-      Option(r.title).filter(_.nonEmpty),
+      Option(r.title).filter(_.value.nonEmpty),
       r.user,
       r.comment,
       r.logParams,

@@ -11,7 +11,14 @@ import java.nio.file.{Files, Path}
 import java.util.Arrays
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{
+  Category,
+  File,
+  FileTitle,
+  Namespace,
+  PageTitle,
+  TitleText
+}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** What every hand-written binding file shares, so that the bindings read alike. */
@@ -131,7 +138,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       AllDeletedRevisions.byUser(UserName("ExampleUser"), revisions).request.params
     ),
     form("AllDeletedRevisions.ofPage(int, String, Fields)", AllDeletedRevisionsParams.meta)(
-      AllDeletedRevisions.ofPage(Namespace.User, "User:ExampleUser", revisions).request.params
+      AllDeletedRevisions.ofPage(Namespace.User, TitleText("ExampleUser"), revisions).request.params
     ),
     form("AllPages.apply()", AllPagesParams.meta)(AllPages().request.params),
     generatorForm("AllPages.apply()", AllPagesParams.meta)(AllPages().generatorParams),
@@ -169,9 +176,11 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     form("AllUsers.active(Fields, AllUsersParams)", AllUsersParams.meta)(
       AllUsers.active(users, AllUsersParams().from("B")).request.params
     ),
-    form("Backlinks.apply(String)", BacklinksParams.meta)(Backlinks("Example").request.params),
+    form("Backlinks.apply(String)", BacklinksParams.meta)(
+      Backlinks(PageTitle("Example")).request.params
+    ),
     generatorForm("Backlinks.apply(String)", BacklinksParams.meta)(
-      Backlinks("Example").generatorParams
+      Backlinks(PageTitle("Example")).generatorParams
     ),
     form("Backlinks.apply(BacklinksParams)", BacklinksParams.meta)(
       Backlinks(BacklinksParams().title("Example")).request.params
@@ -180,10 +189,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Backlinks(BacklinksParams().title("Example")).generatorParams
     ),
     form("Backlinks.throughRedirects(String)", BacklinksParams.meta)(
-      Backlinks.throughRedirects("Example").request.params
+      Backlinks.throughRedirects(PageTitle("Example")).request.params
     ),
     generatorForm("Backlinks.throughRedirects(String)", BacklinksParams.meta)(
-      Backlinks.throughRedirects("Example").generatorParams
+      Backlinks.throughRedirects(PageTitle("Example")).generatorParams
     ),
     form("Backlinks.throughRedirects(BacklinksParams)", BacklinksParams.meta)(
       Backlinks.throughRedirects(BacklinksParams().title("Example")).request.params
@@ -213,11 +222,11 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     generatorForm("Categories.generator(CategoriesParams)", CategoriesParams.meta)(
       Categories.generator(CategoriesParams().show(CategoriesParams.Show.Hidden)).generatorParams
     ),
-    form("CategoryMembers.apply(String)", CategoryMembersParams.meta)(
-      CategoryMembers("Category:Example").request.params
+    form("CategoryMembers.apply(Object, CategoryForm)", CategoryMembersParams.meta)(
+      CategoryMembers(Category("Example")).request.params
     ),
-    generatorForm("CategoryMembers.apply(String)", CategoryMembersParams.meta)(
-      CategoryMembers("Category:Example").generatorParams
+    generatorForm("CategoryMembers.apply(Object, CategoryForm)", CategoryMembersParams.meta)(
+      CategoryMembers(Category("Example")).generatorParams
     ),
     form("CategoryMembers.apply(CategoryMembersParams)", CategoryMembersParams.meta)(
       CategoryMembers(CategoryMembersParams().title("Category:Example")).request.params
@@ -226,10 +235,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       CategoryMembers(CategoryMembersParams().title("Category:Example")).generatorParams
     ),
     form("EmbeddedIn.apply(String)", EmbeddedInParams.meta)(
-      EmbeddedIn("Template:Example").request.params
+      EmbeddedIn(PageTitle("Template:Example")).request.params
     ),
     generatorForm("EmbeddedIn.apply(String)", EmbeddedInParams.meta)(
-      EmbeddedIn("Template:Example").generatorParams
+      EmbeddedIn(PageTitle("Template:Example")).generatorParams
     ),
     form("EmbeddedIn.apply(EmbeddedInParams)", EmbeddedInParams.meta)(
       EmbeddedIn(EmbeddedInParams().title("Template:Example")).request.params
@@ -241,11 +250,11 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     form("ImageInfo.apply(Fields, ImageInfoParams)", ImageInfoParams.meta)(
       ImageInfo(files, ImageInfoParams().urlwidth(120)).params
     ),
-    form("ImageInfo.history(String, Fields)", ImageInfoParams.meta)(
-      ImageInfo.history("File:Example.png", files).request.params
+    form("ImageInfo.history(Object, Fields, FileForm)", ImageInfoParams.meta)(
+      ImageInfo.history(File("Example.png"), files).request.params
     ),
-    form("ImageInfo.history(String, Fields, ImageInfoParams)", ImageInfoParams.meta)(
-      ImageInfo.history("File:Example.png", files, ImageInfoParams().urlwidth(120)).request.params
+    form("ImageInfo.history(Object, Fields, ImageInfoParams, FileForm)", ImageInfoParams.meta)(
+      ImageInfo.history(File("Example.png"), files, ImageInfoParams().urlwidth(120)).request.params
     ),
     form("Images.apply()", ImagesParams.meta)(Images().params),
     form("Images.apply(ImagesParams)", ImagesParams.meta)(
@@ -314,10 +323,13 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Revisions(revisions, RevisionsParams().slotsAll()).params
     ),
     form("Revisions.history(String, Fields)", RevisionsParams.meta)(
-      Revisions.history("Example", revisions).request.params
+      Revisions.history(PageTitle("Example"), revisions).request.params
     ),
     form("Revisions.history(String, Fields, RevisionsParams)", RevisionsParams.meta)(
-      Revisions.history("Example", revisions, RevisionsParams().slotsAll()).request.params
+      Revisions
+        .history(PageTitle("Example"), revisions, RevisionsParams().slotsAll())
+        .request
+        .params
     ),
     form("Revisions.historyById(long, Fields)", RevisionsParams.meta)(
       Revisions.historyById(PageId(1L), revisions).request.params
@@ -326,10 +338,13 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Revisions.historyById(PageId(1L), revisions, RevisionsParams().slotsAll()).request.params
     ),
     form("Revisions.historyWithPage(String, Fields)", RevisionsParams.meta)(
-      Revisions.historyWithPage("Example", revisions).request.params
+      Revisions.historyWithPage(PageTitle("Example"), revisions).request.params
     ),
     form("Revisions.historyWithPage(String, Fields, RevisionsParams)", RevisionsParams.meta)(
-      Revisions.historyWithPage("Example", revisions, RevisionsParams().slotsAll()).request.params
+      Revisions
+        .historyWithPage(PageTitle("Example"), revisions, RevisionsParams().slotsAll())
+        .request
+        .params
     ),
     form("Revisions.historyWithPageById(long, Fields)", RevisionsParams.meta)(
       Revisions.historyWithPageById(PageId(1L), revisions).request.params
@@ -465,10 +480,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Links().decode(page),
       Links(LinksParams().namespace(Namespace.Main)).decode(page),
       Templates().decode(page),
-      Templates(TemplatesParams()).decode(page),
-      Images().decode(page),
-      Images(ImagesParams()).decode(page)
+      Templates(TemplatesParams()).decode(page)
     )
+    val fileRows: Seq[Vector[FileTitle]] =
+      Seq(Images().decode(page), Images(ImagesParams()).decode(page))
     val generators: Seq[GeneratorModule] = Seq(
       Links.generator(),
       Links.generator(LinksParams()),
@@ -484,9 +499,9 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     val ids: Seq[Vector[Long]] = Seq(
       Revisions(Revisions.ids).decode(page).map(_.revid.value),
       Revisions(Revisions.ids, RevisionsParams()).decode(page).map(_.revid.value),
-      Revisions.history("A", Revisions.ids).decodeBatch(batch).map(_.revid.value),
+      Revisions.history(PageTitle("A"), Revisions.ids).decodeBatch(batch).map(_.revid.value),
       Revisions
-        .history("A", Revisions.ids, RevisionsParams())
+        .history(PageTitle("A"), Revisions.ids, RevisionsParams())
         .decodeBatch(batch)
         .map(_.revid.value),
       Revisions.historyById(PageId(1L), Revisions.ids).decodeBatch(batch).map(_.revid.value),
@@ -502,14 +517,14 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     val urls: Seq[Vector[Option[String]]] = Seq(
       ImageInfo(ImageInfo.url).decode(page).map(_.url),
       ImageInfo(ImageInfo.url, ImageInfoParams()).decode(page).map(_.url),
-      ImageInfo.history("File:A.png", ImageInfo.url).decodeBatch(batch).map(_.url),
+      ImageInfo.history(File("A.png"), ImageInfo.url).decodeBatch(batch).map(_.url),
       ImageInfo
-        .history("File:A.png", ImageInfo.url, ImageInfoParams())
+        .history(File("A.png"), ImageInfo.url, ImageInfoParams())
         .decodeBatch(batch)
         .map(_.url)
     )
     val lookups = Users(Users.editcount, UsersParams()).decodeBatch(batch)
-    (links ++ ids ++ urls).foreach(_ shouldBe empty)
+    (links ++ fileRows ++ ids ++ urls).foreach(_ shouldBe empty)
     lookups shouldBe empty
     generators.map(_.generatorParams.head).map((name, _) => name).distinct shouldBe Seq("generator")
   }

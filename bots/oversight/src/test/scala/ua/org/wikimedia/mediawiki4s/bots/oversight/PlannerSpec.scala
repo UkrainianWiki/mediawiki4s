@@ -8,7 +8,7 @@ import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.cli.Masking
 import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class PlannerSpec extends AnyFlatSpec with Matchers:
@@ -38,7 +38,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     Rev(
       PageId(page),
       Namespace.Main,
-      s"Page $page",
+      PageTitle(s"Page $page"),
       RevisionId(id),
       Some(RevisionId(id - 1)),
       t0.plusSeconds(id),
@@ -356,13 +356,13 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   it should "hand off pre-attack pages, titles and AbuseLog entries with links made of ids" in {
     val old = rev(6, 60, "ExampleUser")
     val preAttack = finding(siteA, old, Part.Text).copy(preAttack = true)
-    val archived = ItemRef(siteA, Kind.Archive, RevisionId(70), None, Some("Gone"))
+    val archived = ItemRef(siteA, Kind.Archive, RevisionId(70), None, Some(PageTitle("Gone")))
     val input = SiteInput(
       found(
         siteA,
         Some(LocalAccount(UserId(7), 10, false, false)),
         Vector(preAttack, logFinding(siteA, LogId(30), Part.Summary)),
-        titleHits = Vector(PageRef(PageId(8), Namespace.Main, Street)),
+        titleHits = Vector(PageRef(PageId(8), Namespace.Main, PageTitle(Street))),
         abuseLog = Vector(AbuseLogId(5), AbuseLogId(6)),
         unreadable = Vector(archived)
       ),
@@ -471,7 +471,9 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val bInput = b.input()
     val withTitle =
       bInput.copy(findings =
-        bInput.findings.copy(titleHits = Vector(PageRef(PageId(8), Namespace.Main, "Title")))
+        bInput.findings.copy(titleHits =
+          Vector(PageRef(PageId(8), Namespace.Main, PageTitle("Title")))
+        )
       )
     val p = plan(
       Set.empty,
@@ -506,7 +508,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   it should "give a revision suppression its finding's page, and none to an archive or log one" in {
     val a = Scene(siteA)
     val archived = Finding(
-      ItemRef(siteA, Kind.Archive, RevisionId(70), None, Some("Gone")),
+      ItemRef(siteA, Kind.Archive, RevisionId(70), None, Some(PageTitle("Gone"))),
       Set(Part.Text),
       false,
       false

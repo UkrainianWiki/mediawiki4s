@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.api
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.io.{IOException, InterruptedIOException}
 import java.net.{
   ConnectException,
@@ -566,7 +567,7 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
 
   it should "send a single title with a pipe as one U+001F value, by GET and by form POST" in {
     val request = Revisions
-      .history("A|B", Revisions.ids)
+      .history(PageTitle("A|B"), Revisions.ids)
       .request
     val step = Step.api(
       "action" -> "query",

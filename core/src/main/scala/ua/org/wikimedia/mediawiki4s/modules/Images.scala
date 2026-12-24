@@ -1,7 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.model.PageLink
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PropModule}
+import ua.org.wikimedia.mediawiki4s.title.FileTitle
+import upickle.default.{Reader, reader}
 
 import BindingSupport.{FixedRows, propGenerator, sized}
 
@@ -10,16 +12,21 @@ import BindingSupport.{FixedRows, propGenerator, sized}
   */
 export generated.ImagesParams
 
-/** Response tier: fixed ([[PageLink]]).
+/** Response tier: fixed (a [[FileTitle]] per file).
   *
-  * The files a page uses. `limit` defaults to `max`.
+  * The files a page uses, each read in the canonical form `File:`, whatever prefix the wiki writes
+  * (the module lists only files, `ApiQueryImages`). `limit` defaults to `max`.
   */
 object Images:
 
-  def apply(): PropModule["images", Vector[PageLink], Vector[PageLink]] = apply(ImagesParams())
+  /** A row of `images`, `ns` and `title`, as the file's title. */
+  private given Reader[FileTitle] =
+    reader[ujson.Obj].map(row => upickle.default.read[FileTitle](row("title")))
+
+  def apply(): PropModule["images", Vector[FileTitle], Vector[FileTitle]] = apply(ImagesParams())
 
   /** `imlimit=max` unless `params` set a limit. */
-  def apply(params: ImagesParams): PropModule["images", Vector[PageLink], Vector[PageLink]] =
+  def apply(params: ImagesParams): PropModule["images", Vector[FileTitle], Vector[FileTitle]] =
     FixedRows(
       "images",
       "images",

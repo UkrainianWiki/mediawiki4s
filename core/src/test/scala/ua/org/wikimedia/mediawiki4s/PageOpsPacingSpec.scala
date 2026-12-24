@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.concurrent.duration.*
 import scala.util.{Failure, Success}
@@ -51,8 +52,8 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
       write(11, "b")(saved)
     )
     fx.exhausted {
-      fx.wiki.pages.save("Sandbox", "a", "s")
-      fx.wiki.pages.save("Sandbox", "b", "s")
+      fx.wiki.pages.save(PageTitle("Sandbox"), "a", "s")
+      fx.wiki.pages.save(PageTitle("Sandbox"), "b", "s")
     }
     fx.timeline shouldBe Vector(
       "read" -> 0.seconds,
@@ -74,7 +75,9 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
       read(12, "third"),
       write(12, "third!")(saved)
     )
-    fx.exhausted(fx.wiki.pages.edit("Sandbox", "s")(_ + "!")) shouldBe a[EditResult.Saved]
+    fx.exhausted(fx.wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!")) shouldBe a[
+      EditResult.Saved
+    ]
     fx.timeline shouldBe Vector(
       "read" -> 0.seconds,
       "token/csrf" -> 0.seconds,
@@ -119,19 +122,19 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
       write(12, "d")(saved)
     )
     fx.exhausted {
-      fx.wiki.pages.save("Sandbox", "a", "s")
+      fx.wiki.pages.save(PageTitle("Sandbox"), "a", "s")
       fx.wiki.call(rawEdit("b"))
       fx.wiki.request(purge)
-      fx.wiki.pages.edit("Sandbox", "s")(_ + "!")
-      fx.wiki.pages.addSection("Talk:Sandbox", "Heading", "body", "s")
+      fx.wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!")
+      fx.wiki.pages.addSection(PageTitle("Talk:Sandbox"), "Heading", "body", "s")
       fx.wiki.pages.upload(
-        "Example.png",
+        FileName("Example.png"),
         Array.fill[Byte](2500)(1),
         "",
         "c",
         UploadOptions(chunkSize = 1024)
       )
-      fx.wiki.pages.save("Sandbox", "d", "s")
+      fx.wiki.pages.save(PageTitle("Sandbox"), "d", "s")
     }
     fx.timeline shouldBe Vector(
       "read" -> 0.seconds,
@@ -171,9 +174,9 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
       ))*
     )
     fx.exhausted {
-      fx.wiki.pages.save("Sandbox", "a", "s")
-      fx.wiki.pages.save("Sandbox", "b", "s")
-      fx.wiki.pages.save("Sandbox", "c", "s")
+      fx.wiki.pages.save(PageTitle("Sandbox"), "a", "s")
+      fx.wiki.pages.save(PageTitle("Sandbox"), "b", "s")
+      fx.wiki.pages.save(PageTitle("Sandbox"), "c", "s")
     }
     fx.timeline shouldBe Vector(
       "read" -> 0.seconds,
@@ -203,8 +206,8 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
       write(11, "b")(saved)
     )
     fx.exhausted {
-      fx.wiki.pages.save("Sandbox", "a", "s")
-      fx.wiki.pages.save("Sandbox", "b", "s")
+      fx.wiki.pages.save(PageTitle("Sandbox"), "a", "s")
+      fx.wiki.pages.save(PageTitle("Sandbox"), "b", "s")
     }
     fx.timeline.drop(3) shouldBe Vector("read" -> s10, "edit" -> s10, "edit" -> 15.seconds)
   }
@@ -228,25 +231,25 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
       (
         "the read fails",
         Seq(TestSession.readText("Sandbox")(err("readapidenied"))),
-        _.pages.edit("Sandbox", "s")(_ + "!"),
+        _.pages.edit(PageTitle("Sandbox"), "s")(_ + "!"),
         { case e: ApiError => e.code == "readapidenied"; case _ => false }
       ),
       (
         "the page is missing",
         Seq(missing),
-        _.pages.edit("Sandbox", "s")(_ + "!"),
+        _.pages.edit(PageTitle("Sandbox"), "s")(_ + "!"),
         _ == EditError.Missing("Sandbox")
       ),
       (
         "the transform throws",
         Seq(read(10, "old")),
-        _.pages.edit("Sandbox", "s")(_ => throw new IllegalStateException("x")),
+        _.pages.edit(PageTitle("Sandbox"), "s")(_ => throw new IllegalStateException("x")),
         _.isInstanceOf[IllegalStateException]
       ),
       (
         "the text is unchanged",
         Seq(read(10, "old")),
-        _.pages.edit("Sandbox", "s")(identity),
+        _.pages.edit(PageTitle("Sandbox"), "s")(identity),
         _ => false
       )
     )
@@ -256,7 +259,8 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
         await(wiki.request(purge))
         Await.ready(unused(wiki), 5.seconds).value match
           case Some(Failure(e)) => withClue(e.toString)(expected(e) shouldBe true)
-          case other => other shouldBe Some(Success(EditResult.Unchanged(PageId(7L), "Sandbox")))
+          case other            =>
+            other shouldBe Some(Success(EditResult.Unchanged(PageId(7L), PageTitle("Sandbox"))))
         await(wiki.request(purge))
         await(time.slept) shouldBe Vector(s10)
         backend.assertExhausted()
@@ -275,7 +279,7 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
     )
     await(wiki.request(purge))
     await(wiki.session.logout)
-    intercept[IllegalStateException](await(wiki.pages.save("Sandbox", "new", "s")))
+    intercept[IllegalStateException](await(wiki.pages.save(PageTitle("Sandbox"), "new", "s")))
     await(wiki.session.login(TestSession.credentials))
     await(wiki.request(purge))
     await(time.slept) shouldBe Vector(s10)
@@ -288,7 +292,7 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
     val time = new GatedTime
     val wiki = Wiki(TestWiki.config.copy(anonymousWrites = true), backend)(using time)
     await(wiki.request(purge))
-    val failed = wiki.pages.edit("Sandbox", "s")(_ + "!")
+    val failed = wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!")
     time.nextSleep() shouldBe s10
     time.failSleep(new IllegalStateException("cancelled"))
     intercept[IllegalStateException](await(failed))
@@ -308,9 +312,9 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
     val time = VirtualTime[Future]
     val config = TestWiki.config.copy(dryRun = true, onDryRun = _ => (), maxConcurrent = 2)
     val wiki = Wiki(config, held)(using time)
-    val one = wiki.pages.edit("Sandbox", "s")(_ + "!")
+    val one = wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!")
     held.nextSend() shouldBe 1
-    val other = wiki.pages.edit("Sandbox", "s")(_ + "?")
+    val other = wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "?")
     // The second read goes out while the first one's answer is held.
     held.nextSend() shouldBe 2
     first.success(())
@@ -356,7 +360,7 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
     val readAnswer = held.hold(2)
     val (wiki, time, counting) = concurrent(held)
     held.nextSend() shouldBe 1
-    val edit = wiki.pages.edit("Sandbox", "s")(_ + "!")
+    val edit = wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!")
     held.nextSend() shouldBe 2
     val raw = wiki.call(rawEdit("raw"))
     counting.awaitWaitingAt(WriteLimiter, 1)
@@ -382,7 +386,7 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
     held.nextSend() shouldBe 1
     val raw = wiki.call(rawEdit("raw"))
     held.nextSend() shouldBe 2
-    val edit = wiki.pages.edit("Sandbox", "s")(_ + "!")
+    val edit = wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!")
     counting.awaitWaitingAt(WriteLimiter, 1)
     rawAnswer.success(())
     await(raw) shouldBe a[EditResult.Saved]
@@ -410,9 +414,9 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
     val firstRead = held.hold(2)
     val (wiki, time, counting) = concurrent(held)
     held.nextSend() shouldBe 1
-    val first = wiki.pages.edit("Sandbox", "s")(_ + "!")
+    val first = wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!")
     held.nextSend() shouldBe 2
-    val second = wiki.pages.edit("Sandbox", "s")(_ + "?")
+    val second = wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "?")
     counting.awaitWaitingAt(WriteLimiter, 1)
     firstRead.success(())
     await(first) shouldBe a[EditResult.Saved]
@@ -439,9 +443,9 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
     val held = Held(scripted)
     val (wiki, time, _) = concurrent(held, TestWiki.config.copy(maxConcurrent = 1))
     await(wiki.request(purge))
-    val edit = wiki.pages.edit("Sandbox", "s")(_ + "!")
+    val edit = wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!")
     time.nextSleep() shouldBe s10
-    await(wiki.pages.text("Other")).map(_.content) shouldBe Some("other")
+    await(wiki.pages.text(PageTitle("Other"))).map(_.content) shouldBe Some("other")
     edit.isCompleted shouldBe false
     time.wake()
     await(edit) shouldBe a[EditResult.Saved]

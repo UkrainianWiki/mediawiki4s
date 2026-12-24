@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import PageResult.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** A generator with info, revisions and imageinfo as one typed call, over responses shaped like
@@ -103,10 +103,10 @@ class FlagshipSpec extends AnyFlatSpec with Matchers:
       "2026-01-04T12:00:00Z"
     ).map(Instant.parse)
     val byTitle = found.map((_, title, props) => title -> props).toMap
-    val c = byTitle("File:Example C.jpg")
+    val c = byTitle(PageTitle("File:Example C.jpg"))
     c.revisions.head.revid shouldBe RevisionId(2003)
     c.revisions.head.content shouldBe Some("Example description C")
-    val a = byTitle("File:Example A.jpg")
+    val a = byTitle(PageTitle("File:Example A.jpg"))
     a.imageinfo.head.url shouldBe Some("https://example.org/files/Example_A.jpg")
     (a.imageinfo.head.width, a.imageinfo.head.bytes) shouldBe (Some(640), Some(1001L))
     a.revisions.head.user shouldBe Some(UserTarget.Name(UserName("ExampleUser")))

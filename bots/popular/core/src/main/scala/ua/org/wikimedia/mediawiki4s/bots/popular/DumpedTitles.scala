@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import ua.org.wikimedia.mediawiki4s.dumps.{PageIndex, PageRow}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** Where titles of the article namespace lead, read offline from a run's `page` and `redirect`
   * tables (`index`, which holds the run's pages of the article namespace), with `changes`, every
@@ -17,13 +17,13 @@ import ua.org.wikimedia.mediawiki4s.title.Namespace
   * a title so resolved leads where the wiki would say, but for what a change hidden from the reader
   * changed, which is not read; `mainPage`, as the wiki names it, leads to no article, as there.
   */
-final class DumpedTitles(index: PageIndex, changes: RedirectChanges, mainPage: String):
+final class DumpedTitles(index: PageIndex, changes: RedirectChanges, mainPage: PageTitle):
 
   private val changedIds = changes.removed ++ changes.redirects.map(_.pageId)
 
   /** Where `title` leads, `None` when the wiki must be asked. */
-  def resolve(title: String): Option[Resolution] =
-    val path = index.path(Namespace.Main, title.replace(' ', '_'))
+  def resolve(title: PageTitle): Option[Resolution] =
+    val path = index.path(Namespace.Main, title.value.replace(' ', '_'))
     path.lastOption.filterNot(_.redirect).flatMap { end =>
       val article = Option.when(shown(end) != mainPage)(Article(end.id, shown(end)))
       // The way's end is the title itself or the last title passed, so touchedBy covers it.
@@ -34,4 +34,4 @@ final class DumpedTitles(index: PageIndex, changes: RedirectChanges, mainPage: S
     }
 
   /** A page's title as the wiki shows it. */
-  private def shown(row: PageRow): String = row.title.replace('_', ' ')
+  private def shown(row: PageRow): PageTitle = PageTitle(row.title)

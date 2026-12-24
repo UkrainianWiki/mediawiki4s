@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.query.QueryTestKit
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 class InfoSpec extends AnyFlatSpec with Matchers:
 
@@ -85,7 +85,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
     val backend = ScriptedBackend.sync(info("prop" -> "info")(pages))
     val results = wiki(backend).query.titles(titles).prop(Info()).pages.all
     byTitle(results, "Main Page") match
-      case Found(PageId(101L), Namespace.Main, "Main Page", p, _) =>
+      case Found(PageId(101L), Namespace.Main, PageTitle("Main Page"), p, _) =>
         (
           p.info.contentmodel,
           p.info.touched,
@@ -100,7 +100,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
           false
         )
       case other => fail(s"not the found page: $other")
-    byTitle(results, "NoSuchPageXyz123") shouldBe Missing(Some("NoSuchPageXyz123"), None)
+    byTitle(results, "NoSuchPageXyz123") shouldBe Missing(Some(PageTitle("NoSuchPageXyz123")), None)
     backend.assertExhausted()
   }
 
@@ -132,9 +132,9 @@ class InfoSpec extends AnyFlatSpec with Matchers:
       .prop(Info())
       .pages
       .all shouldBe Vector(
-      Missing(Some("Example A"), None),
-      Missing(Some("Example B"), None),
-      Missing(Some("Example C"), None)
+      Missing(Some(PageTitle("Example A")), None),
+      Missing(Some(PageTitle("Example B")), None),
+      Missing(Some(PageTitle("Example C")), None)
     )
     backend.assertExhausted()
   }

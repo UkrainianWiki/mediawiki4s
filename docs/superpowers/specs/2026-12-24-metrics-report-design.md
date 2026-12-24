@@ -103,7 +103,7 @@ One row per **source**; an activity with several sources has several rows with t
 | `start`, `end` | first and last day, both included, in `--zone` (default UTC) |
 | `wiki` | `en.wikipedia`, `commons.wikimedia`, … (`Site.wikimediaWiki`) |
 | `source`, `value` | what to read, below |
-| `counts` | `created`, `improved` or `auto` for pages; the metric's id (below) for a typed number |
+| `counts` | `created`, `improved` or `auto` for pages; empty (signed up) or `editors` for people; the metric's id (below) for a typed number |
 | `cohort` | `yes` to follow this activity's editors for retention |
 | `within` | the activity this one is a part of (a contest's national part): shown, but not added to the sums again. When no activity that it is within is among the year's counts, it is added, and told |
 
@@ -115,10 +115,10 @@ an activity belongs to the year of its `start`, and `--year` picks the year coun
 |---|---|---|
 | `category` | a category, without its subcategories | its articles (a talk page stands for its article), or its files |
 | `template` | a template | the articles that carry it, or whose talk pages do |
-| `people-category` | a category of user pages | accounts that signed up |
-| `people-page` | a page | accounts whose user or talk page it links to: signed up |
+| `people-category` | a category of user pages | accounts that signed up, or editors when `counts` is `editors` |
+| `people-page` | a page | accounts whose user or talk page it links to: signed up, or editors when `counts` is `editors` |
 | `hashtag` | a hashtag, `#ExampleWeek2026` | the edits whose summary has it, their accounts and articles |
-| `accounts` | a file beside the register, one name a line | accounts that signed up |
+| `accounts` | a file beside the register, one name a line | accounts that signed up, or editors when `counts` is `editors`: then its `wiki`, if given, is where they are looked up |
 | `typed` | a whole number | a count entered by hand, for the metric in `counts` |
 | `wlx` | a wlx cache folder and campaign, `{folder}:{campaign}`; the year is the activity's | objects pictured, and for the first time |
 
@@ -210,7 +210,9 @@ Printed in the report beside the numbers.
   is its author, by `photo-person`), created an article listed as created and edited it in those days, or
   improved an article listed as improved, by the rule `improved`, whose threshold keeps out patrollers who
   only touched the page. An article listed as created counts for its creator only.
-- **Participant.** An editor, or an account that signed up. Typed participants are added on a line
+  An account that the register names as an editor is one whatever was found of its work: the rule
+  `improved` is not asked, and the notes tell how many there are.
+- **Participant.** An editor, one named by the register too, or an account that signed up. Typed participants are added on a line
   of their own, "not matched to accounts", and never enter a unique count.
 - **New editor.** An editor who is new by the rule `new`. The built-in value is the rule of the Wiki Loves
   tool (<https://wikiloves.toolforge.org/>), and it came close to the published figures above. An account

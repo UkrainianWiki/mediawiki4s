@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.model.DeletedPage
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
@@ -71,7 +71,7 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
       DeletedPage(
         None,
         Namespace.Main,
-        "Example page",
+        PageTitle("Example page"),
         Vector((7101L, None, Some("Example summary")))
       )
     )
@@ -134,7 +134,7 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)
     wiki
-      .pager(AllDeletedRevisions.ofPage(Namespace.User, "User:ExampleUser", Revisions.ids))
+      .pager(AllDeletedRevisions.ofPage(Namespace.User, TitleText("ExampleUser"), Revisions.ids))
       .all should have size 1
     backend.assertExhausted()
   }
@@ -169,7 +169,7 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     def slotsOf(module: ListModule[?]) = module.params.toMap.get("adrslots")
     slotsOf(AllDeletedRevisions.byUser(UserName("ExampleUser"), Revisions.content)) shouldBe main
     slotsOf(
-      AllDeletedRevisions.ofPage(Namespace.User, "User:ExampleUser", Revisions.texthidden)
+      AllDeletedRevisions.ofPage(Namespace.User, TitleText("ExampleUser"), Revisions.texthidden)
     ) shouldBe main
     slotsOf(
       AllDeletedRevisions(
@@ -186,17 +186,33 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Some(ParamValue.Single("*"))
   }
 
-  it should "keep a title's own colon after a namespace prefix" in {
+  it should "send a page's text without its namespace as adrfrom and adrto" in {
+    val params = AllDeletedRevisions
+      .ofPage(Namespace.File, TitleText("Example.jpg"), Revisions.ids)
+      .params
+      .toMap
+    params("adrfrom") shouldBe ParamValue.Single("Example.jpg")
+    params("adrto") shouldBe ParamValue.Single("Example.jpg")
+    params("adrnamespace") shouldBe ParamValue.Multi(Seq("6"))
+  }
+
+  it should "send a text with its own colon as it is" in {
     val params =
-      AllDeletedRevisions.ofPage(Namespace.Main, "Example: page", Revisions.ids).params.toMap
+      AllDeletedRevisions
+        .ofPage(Namespace.Main, TitleText("Example: page"), Revisions.ids)
+        .params
+        .toMap
     params("adrfrom") shouldBe ParamValue.Single("Example: page")
   }
 
   "AllDeletedRevisions.ofPage" should "take a namespace, not a number" in {
     typeCheckErrors(
-      "AllDeletedRevisions.ofPage(6, \"File:X\", Revisions.ids)"
+      "AllDeletedRevisions.ofPage(6, TitleText(\"X\"), Revisions.ids)"
     ) should not be empty
     typeCheckErrors(
       "AllDeletedRevisions.ofPage(Namespace.File, \"File:X\", Revisions.ids)"
+    ) should not be empty
+    typeCheckErrors(
+      "AllDeletedRevisions.ofPage(Namespace.File, TitleText(\"X\"), Revisions.ids)"
     ) shouldBe empty
   }

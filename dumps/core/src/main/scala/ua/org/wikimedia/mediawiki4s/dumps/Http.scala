@@ -41,12 +41,18 @@ final class Http(backend: Backend[Identity], userAgent: UserAgent, pause: Finite
     * reads the body once.
     */
   private[mediawiki4s] def stream[A](uri: Uri)(use: InputStream => A): Response[Either[String, A]] =
+    stream(uri, Map.empty[String, String])(use)
+
+  /** [[stream]] with `headers` on the request. */
+  private[mediawiki4s] def stream[A](uri: Uri, headers: Map[String, String])(
+      use: InputStream => A
+  ): Response[Either[String, A]] =
     val started = AtomicBoolean(false)
     val body = asInputStream { in =>
       started.set(true)
       use(in)
     }
-    send(basicRequest.get(uri).response(body), 1, () => !started.get)
+    send(basicRequest.get(uri).headers(headers).response(body), 1, () => !started.get)
 
   @tailrec
   private def send[T](request: Request[T], attempt: Int, again: () => Boolean): Response[T] =
