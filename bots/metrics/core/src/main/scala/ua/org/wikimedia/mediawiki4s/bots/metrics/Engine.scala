@@ -5,6 +5,8 @@ import java.nio.file.{Files, Path}
 import java.time.format.DateTimeFormatter
 import java.time.{Instant, ZoneOffset}
 
+import scala.jdk.CollectionConverters.*
+import scala.util.Using
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.{FanOut, SafeError}
@@ -132,7 +134,7 @@ final class Engine(wikis: Wikis, tell: String => Unit, now: () => Instant):
       if report.failed.isEmpty then Outcome.Done else Outcome.Incomplete
     catch
       case e: IOException =>
-        tell(s"the report cannot be written: ${SafeError.describe(e)}")
+        unwritten(e).foreach(tell)
         Outcome.Incomplete
 
 object Engine:
@@ -144,11 +146,25 @@ object Engine:
   private val DifferencesFile = "local/differences.tsv"
   private val NewDifferences = "local/differences-new"
   private val EarlierDifferences = "local/differences-before"
+
+  /** The name of a file kept aside: its time, and its number when it is not the time's first. */
+  private val KeptAside = """differences-before-(\d{8}-\d{6})(?:-(\d+))?\.tsv""".r
   private val FileTime =
     DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC)
 
   /** Told once the report is put together, before its files are replaced. */
   private[metrics] val Writing = "writing the report"
+
+  /** What is told of a report that could not be written. */
+  private[metrics] def unwritten(error: IOException): Vector[String] =
+    def because(why: IOException) = s"the report cannot be written: ${SafeError.describe(why)}"
+    error match
+      case NotPutBack(aside, why) =>
+        Vector(
+          because(why),
+          s"$DifferencesFile could not be put back: it is kept as $aside"
+        )
+      case other => Vector(because(other))
 
   /** What the files of a run hold: the activities are the year's, and `registered` the ids of the
     * whole register. `earlier` is the report folder's differences as [[earlierDifferences]] found
@@ -260,20 +276,34 @@ object Engine:
   private def isSame(one: Path, other: Path): Boolean =
     Files.exists(one) && Files.exists(other) && Files.isSameFile(one, other)
 
+  /** The folder's differences or, when they are missing, the last file kept aside: a run that was
+    * stopped after it moved them there left them so.
+    */
+  private def lastDifferences(out: Path): Option[Path] =
+    val differences = out.resolve(DifferencesFile)
+    val folder = differences.getParent
+    if Files.exists(differences) then Some(differences)
+    else if !Files.isDirectory(folder) then None
+    else
+      val files = Using.resource(Files.list(folder))(_.iterator.asScala.toVector)
+      val aside =
+        files.map(file => nameOf(file) -> file).collect { case (KeptAside(time, number), file) =>
+          (time, Option(number).fold(BigInt(1))(BigInt(_))) -> file
+        }
+      aside.maxByOption((order, _) => order).map((_, file) => file)
+
   /** Why the report could not or must not be written: the place is no folder, or, when no file of
-    * decisions is given, its differences hold a decision or a note, so writing would lose it.
+    * decisions is given, its last differences hold a decision or a note, so it would be lost.
     */
   private def outProblems(options: Options): Vector[ReadError] =
     if Files.exists(options.out) && !Files.isDirectory(options.out) then
       Vector(problem(options.out, "the report's folder is a file"))
     else
-      val earlier = options.out.resolve(DifferencesFile)
-      val lost = options.decisions.isEmpty && Files.exists(earlier) &&
-        !holdsOnly(earlier, Vector.empty)
-      Option
-        .when(lost)(
+      lastDifferences(options.out)
+        .filter(earlier => options.decisions.isEmpty && !holdsOnly(earlier, Vector.empty))
+        .map(
           problem(
-            earlier,
+            _,
             "the report's folder holds decisions or notes that this run was not given and " +
               "would lose: pass this file with --decisions, or choose another --out"
           )

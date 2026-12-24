@@ -179,6 +179,8 @@ the file again with what you wrote kept, also for rows that no longer differ.
 - Columns of your own and lines that start with `#` are not kept.
 - A spreadsheet may change cells that start with `=` or with a quote mark: check them.
 - To change all the differences at once, change the rule instead.
+- Close `differences.tsv` before a run: a program that keeps the old file open can write into a file
+  that is gone.
 
 Without `--decisions`, a run refuses to start when the report folder's `differences.tsv` holds a
 decision or a note. With `--decisions`, it goes by your file; when the folder's `differences.tsv`
@@ -187,6 +189,10 @@ says something that your file lacks or has otherwise, it is first kept in `local
 while a run is going, your file is kept and the new table is written beside it as
 `differences-new.tsv`; one saved at the very moment the report is written is kept as
 `differences-before-{time}.tsv`, and the run tells you.
+
+A run that was stopped while it wrote the report may leave your `differences.tsv` only as
+`differences-before-{time}.tsv`. When that file holds a decision or a note, the next run without
+`--decisions` refuses to start and names it: give it with `--decisions`.
 
 `notes.txt` says how many of your decisions changed nothing, for example because the account counts
 already or its name is misspelt.
@@ -216,7 +222,8 @@ When an activity could not be counted, every file begins with a line `# incomple
 
 **Do not publish `local/` or the cache folder: they hold account names.** Unless
 `--cache` says otherwise, the cache is `$XDG_CACHE_HOME/mediawiki4s/metrics`, or
-`~/.cache/mediawiki4s/metrics` when `XDG_CACHE_HOME` is not set.
+`~/.cache/mediawiki4s/metrics` when `XDG_CACHE_HOME` is not set. A stopped run may leave
+files that end in `.part` in `local/`: they hold account names too, and are safe to delete.
 
 ## The final count, and the same figures again
 

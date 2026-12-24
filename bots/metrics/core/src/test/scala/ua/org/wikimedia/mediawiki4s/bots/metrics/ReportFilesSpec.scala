@@ -123,6 +123,20 @@ class ReportFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     Files.readString(out.resolve(Table.name)) shouldBe "a person's"
   }
 
+  it should "tell where the present file is when it cannot be put back" in {
+    val out = holding("come meanwhile")
+    val aside = "local/b-before.tsv"
+    Files.writeString(out.resolve(aside), "a person's")
+    val cause = IOException("not written")
+    ReportFiles.putBack(out, aside, Table, cause) match
+      case NotPutBack(kept, why) =>
+        kept shouldBe aside
+        why shouldBe cause
+      case other => fail(s"put back: $other")
+    Files.readString(out.resolve(aside)) shouldBe "a person's"
+    Files.readString(out.resolve(Table.name)) shouldBe "come meanwhile"
+  }
+
   it should "be written, and a changed file kept, where files have no links" in {
     // The file system of a zip file has none.
     val zip = folder().resolve("report.zip")

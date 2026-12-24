@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.time.Instant
@@ -309,6 +310,52 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
   private def withCopy(fixture: Fixture, rows: String*): Outcome =
     val copy = fixture.file("differences-2025.tsv", (Kept +: rows)*)
     fixture.run(fixture.options.copy(decisions = Some(copy)))
+
+  it should "refuse when a stopped run left the decisions only in the file kept aside" in {
+    val fixture = Fixture(Seq(Photos))
+    withCopy(fixture, Counting) shouldBe Outcome.Done
+    // As a run leaves it that is killed after it moved the file aside: an older one is there too.
+    val aside = fixture.out.resolve(Aside)
+    Files.move(differencesOf(fixture.out), aside)
+    write(fixture.out.resolve("local/differences-before-20250501-120000-2.tsv"), Seq(Kept))
+    val before = Files.readString(aside)
+
+    val errors = refused(fixture.run())
+    errors.map(_.file) shouldBe Vector("differences-before-20250601-120000.tsv")
+    fixture.told.last should include("pass this file with --decisions")
+    Files.readString(aside) shouldBe before
+    Files.exists(differencesOf(fixture.out)) shouldBe false
+
+    fixture.run(fixture.options.copy(decisions = Some(aside))) shouldBe Outcome.Done
+    fixture.text("local/differences.tsv") should include("\tcount\t")
+    withClue("the file is back, so the one aside stops nothing: ") {
+      write(differencesOf(fixture.out), Seq(Kept))
+      fixture.run() shouldBe Outcome.Done
+    }
+  }
+
+  it should "look at the last file kept aside, and start when it holds no decision" in {
+    val fixture = Fixture(Seq(Photos))
+    fixture.run() shouldBe Outcome.Done
+    Files.delete(differencesOf(fixture.out))
+    def aside(name: String, rows: String*) =
+      write(fixture.out.resolve(s"local/differences-before-$name.tsv"), Kept +: rows)
+    aside("20250601-120000-9", Counting)
+    aside("20250601-120000-10")
+    fixture.run() shouldBe Outcome.Done
+    Files.delete(differencesOf(fixture.out))
+    aside("20250601-120000-11", Leaving)
+    refused(fixture.run()).map(_.file) shouldBe Vector("differences-before-20250601-120000-11.tsv")
+  }
+
+  it should "name the file kept aside when it could not be put back" in {
+    Engine.unwritten(IOException("a path")) shouldBe
+      Vector("the report cannot be written: IOException")
+    Engine.unwritten(NotPutBack(Aside, IOException("a path"))) shouldBe Vector(
+      "the report cannot be written: IOException",
+      s"local/differences.tsv could not be put back: it is kept as $Aside"
+    )
+  }
 
   private def saysKept(fixture: Fixture, name: String): Unit =
     fixture.told should contain(

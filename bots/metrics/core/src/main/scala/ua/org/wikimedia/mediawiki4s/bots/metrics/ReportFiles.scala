@@ -30,6 +30,12 @@ private[metrics] final case class SharedTable(
 /** The name a [[SharedTable]] was written under, and the one that a person's file is kept under. */
 private[metrics] final case class TableWritten(name: String, kept: Option[String])
 
+/** The report could not be written for `why`, and the present table, moved aside for the new one,
+  * could not be put back: it is kept as `aside`.
+  */
+private[metrics] final case class NotPutBack(aside: String, why: IOException)
+    extends IOException(why)
+
 /** Writes the report's files into its folder. */
 private[metrics] object ReportFiles:
 
@@ -90,8 +96,7 @@ private[metrics] object ReportFiles:
       try place(out, part, table)
       catch
         case e: IOException =>
-          aside.foreach(putBack(out, _, table))
-          throw e
+          throw aside.fold(e)(putBack(out, _, table, e))
     val (same, changed) = aside.partition(earlier =>
       table.seen.flatten.nonEmpty && content(out.resolve(earlier)) == table.seen
     )
@@ -106,10 +111,19 @@ private[metrics] object ReportFiles:
       Some(name)
     catch case _: NoSuchFileException => None
 
-  /** When it cannot be put back, it stays under the name it has. */
-  private def putBack(out: Path, aside: String, table: SharedTable): Unit =
-    try Files.move(out.resolve(aside), out.resolve(table.name)): Unit
-    catch case _: IOException => ()
+  /** Puts the present file back after the failure `why`, and gives what to fail with: when it
+    * cannot be put back, it stays under the name it has, which the failure then tells.
+    */
+  private[metrics] def putBack(
+      out: Path,
+      aside: String,
+      table: SharedTable,
+      why: IOException
+  ): IOException =
+    try
+      Files.move(out.resolve(aside), out.resolve(table.name)): Unit
+      why
+    catch case _: IOException => NotPutBack(aside, why)
 
   /** Gives `part` the table's name or, when a file has taken it, the one to use instead. */
   private[metrics] def place(out: Path, part: Path, table: SharedTable): String =
