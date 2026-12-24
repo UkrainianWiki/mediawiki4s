@@ -264,6 +264,38 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
     damage(Rows.line("revision" -> "0")) should endWith("does not read as what it should be")
   }
 
+  /** A plain edit with `changes`, in which each `#` is the byte 0xFF, which no UTF-8 text has. */
+  private def malformed(changes: (String, String)*): Array[Byte] =
+    Rows.line(changes*).map(byte => if byte == '#' then 0xff.toByte else byte)
+
+  "A text that is not UTF-8" should "be damage that names the column and not the value" in {
+    for (field, column) <- Seq(
+        "title" -> "column 30 (page_title)",
+        "user" -> "column 9 (event_user_text)",
+        "summary" -> "column 5 (event_comment)",
+        "tags" -> "column 77 (revision_tags)"
+      )
+    do
+      withClue(field) {
+        damage(malformed(field -> "Example#value")) should endWith(
+          s"${Name.fileName}: row $RowNumber: $column is not UTF-8"
+        )
+      }
+  }
+
+  it should "be damage beside a U+FFFD of the file's own" in {
+    damage(malformed("summary" -> "\uFFFD#")) should endWith("is not UTF-8")
+  }
+
+  it should "not be read in a row outside the span" in {
+    val line = malformed("title" -> "Example#", "summary" -> "#")
+    RowReader.read(line, 0, line.length, RowNumber, Name)(_ => false) shouldBe Line.Outside(Saved)
+  }
+
+  "A U+FFFD that the file has" should "be kept" in {
+    row("summary" -> "an \uFFFD example").summary shouldBe Some("an \uFFFD example")
+  }
+
   "A row outside the span" should "be Outside, its columns, wiki and time checked and no more" in {
     def outside(line: Array[Byte]): Line =
       RowReader.read(line, 0, line.length, RowNumber, Name)(_ => false)

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.dumps.history
 
 import java.lang.Byte.toUnsignedInt
+import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Instant, LocalDateTime, ZoneOffset}
 
@@ -16,8 +17,8 @@ import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
   * the layout of
   * https://wikitech.wikimedia.org/wiki/Data_Platform/Data_Lake/Edits/MediaWiki_history_dumps: the
   * number of its columns, the wiki in the first, its time, and in a row of the time asked for every
-  * value that is used. One that does not read is a [[DumpError.Damaged]] with the file, the row's
-  * number and the column, never the value.
+  * value that is used, whose text must be UTF-8. One that does not read is a [[DumpError.Damaged]]
+  * with the file, the row's number and the column, never the value.
   */
 private[history] object RowReader:
 
@@ -82,6 +83,9 @@ private[history] object RowReader:
     Map("text" -> HiddenPart.Text, "comment" -> HiddenPart.Summary, "user" -> HiddenPart.User)
 
   private val ListSeparator = ','
+
+  /** What decoding writes in place of bytes that are not UTF-8. */
+  private val Replacement = '\uFFFD'
 
   /** What the name of an imported edit's author has, and no account's or address does. */
   private val ImportMark = '>'
@@ -209,7 +213,18 @@ private[history] object RowReader:
     def text(column: Column): Option[String] =
       val first = start(column)
       val length = ends(column.index) - first
-      Option.when(length > 0)(String(buffer, first, length, UTF_8))
+      Option.when(length > 0)(decoded(column, first, length))
+
+    /** The bytes as UTF-8; other bytes are damage. `String` puts [[Replacement]] for them without a
+      * word, so only a text that has one is decoded again, by a decoder that reports them: the file
+      * may have the character itself.
+      */
+    private def decoded(column: Column, first: Int, length: Int): String =
+      val text = String(buffer, first, length, UTF_8)
+      if text.indexOf(Replacement) >= 0 &&
+        Try(UTF_8.newDecoder().decode(ByteBuffer.wrap(buffer, first, length))).isFailure
+      then throw damaged(column, "is not UTF-8")
+      text
 
     /** The value as `read` reads it; one that it does not is damage. */
     def value[A](column: Column, read: String => Option[A]): Option[A] =

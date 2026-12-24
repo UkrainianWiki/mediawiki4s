@@ -5,7 +5,7 @@ import java.nio.file.attribute.PosixFilePermission.{OWNER_READ, OWNER_WRITE}
 import java.nio.file.{Files, Path}
 import java.time.YearMonth
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.{CountDownLatch, TimeUnit}
+import java.util.concurrent.{CountDownLatch, FutureTask, TimeUnit}
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
@@ -254,8 +254,11 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
     val site =
       HistorySite(Map(Address -> body(held, Some(Length)), Root -> page("""<a href="2026-11/">""")))
     val shared = files(site, kept)
-    val downloading = Thread(() => shared.file(Part): Unit)
-    val other = Thread(() => second(shared))
+    // A task keeps what its thread threw, for `get` to throw it here.
+    val download = FutureTask[Unit](() => shared.file(Part): Unit)
+    val beside = FutureTask[Unit](() => second(shared))
+    val downloading = Thread(download)
+    val other = Thread(beside)
     downloading.start()
     held.started.await(10, TimeUnit.SECONDS) shouldBe true
     other.start()
@@ -265,7 +268,7 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
     }
     site.requests shouldBe Vector(Address)
     held.release.countDown()
-    Vector(downloading, other).foreach(_.join(10000))
+    Vector(download, beside).foreach(_.get(10, TimeUnit.SECONDS))
     names(kept) shouldBe Vector(Name.fileName)
     site.requests
 
