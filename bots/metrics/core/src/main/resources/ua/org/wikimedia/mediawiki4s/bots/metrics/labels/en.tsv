@@ -16,7 +16,7 @@ intro.during	The year is not over: this count was made on day {day} of {days}.
 intro.year-not-begun	The year has not begun, so none of its activities was counted.
 intro.not-known	“{mark}”: nothing was counted or typed in for this figure, or it could not be found out. It does not mean 0.
 intro.incomplete	“{mark}”: the total lacks one or more activities that could not be counted: {names}.
-intro.partly	“{mark}” stands also beside people and files that lack the photos of contests, and those who took them, as the bot cannot count these yet: {names}.
+intro.partly	“{mark}” also stands beside numbers of people, files and objects that leave out the photos of a contest and those who took them. The bot cannot count these yet. This concerns: {names}.
 intro.unplaced	“{mark}” stands also where the affiliate’s method lacks activities, as their programmes are in none of its directions: {names}.
 intro.not-final	“{mark}”: the total may still change, since these activities were not over when they were counted: {names}.
 intro.not-begun	“{mark}”: the total lacks activities that have not begun yet: {names}.

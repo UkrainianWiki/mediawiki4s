@@ -32,6 +32,14 @@ class SafeErrorSpec extends AnyFlatSpec with Matchers:
       text shouldBe expected
   }
 
+  it should "give the code of a bot's own error, withheld as any other" in {
+    final class ExampleToolDown(val code: String)
+        extends RuntimeException(secret)
+        with SafeError.Coded
+    SafeError.describe(ExampleToolDown("502")) shouldBe "ExampleToolDown(502)"
+    SafeError.describe(ExampleToolDown(s"at $secret")) shouldBe "ExampleToolDown(withheld)"
+  }
+
   it should "withhold a server-supplied code that is not a plain identifier" in {
     val odd = s"badvalue $secret"
     val cases: Seq[(Throwable, String)] = Seq(

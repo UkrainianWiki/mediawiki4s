@@ -260,7 +260,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "not count an activity whose hashtag tool is down, and count the others" in {
     val fixture = Fixture(Seq(row("week", Wikipedia, "hashtag", "#ExampleWeek"), Photos))
     fixture.run() shouldBe Outcome.Incomplete
-    fixture.told should contain("week: not counted: IOException")
+    fixture.told should contain("week: not counted: HashtagToolNotAnswering(502)")
+    fixture.text("notes.txt") should include("Not counted: HashtagToolNotAnswering(502)")
     fixture.text(Figures) should (include("\nphotos\t") and not include "\nweek\t")
   }
 

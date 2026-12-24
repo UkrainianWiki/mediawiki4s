@@ -96,10 +96,6 @@ private object ActivityCount:
   /** What an activity counts, each once. */
   type Found = String | PageKey | FileKey
 
-  private val Commons = "commons"
-
-  private def isCommons(wiki: String): Boolean = PageKey.projectOf(wiki) == Commons
-
   private def lookedFor(activity: Activity): Set[Metric] =
     def articles(wiki: String, listed: Listed): Vector[Metric] =
       val project = PageKey.projectOf(wiki)
@@ -111,12 +107,12 @@ private object ActivityCount:
     activity.sources
       .flatMap(source =>
         source.reading match
-          case Reading.Category(_, _) if isCommons(source.wiki) =>
+          case Reading.Category(_, _) if PageKey.isCommons(source.wiki) =>
             Vector(Metric.Editors, Metric.Files)
-          case Reading.Template(_, _) if isCommons(source.wiki) => Vector.empty
-          case Reading.Category(_, listed)                      => articles(source.wiki, listed)
-          case Reading.Template(_, listed)                      => articles(source.wiki, listed)
-          case Reading.Hashtag(_) if isCommons(source.wiki)     =>
+          case Reading.Template(_, _) if PageKey.isCommons(source.wiki) => Vector.empty
+          case Reading.Category(_, listed)                          => articles(source.wiki, listed)
+          case Reading.Template(_, listed)                          => articles(source.wiki, listed)
+          case Reading.Hashtag(_) if PageKey.isCommons(source.wiki) =>
             Vector(Metric.Editors, Metric.Edits)
           case Reading.Hashtag(_) => Metric.Edits +: articles(source.wiki, Listed.Auto)
           case Reading.PeopleCategory(_) | Reading.PeoplePage(_) | Reading.Accounts(_, _) =>

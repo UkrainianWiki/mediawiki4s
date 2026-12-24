@@ -225,18 +225,26 @@ Printed in the report beside the numbers.
   created wins over improved.
 - **Tagged edits.** Some campaigns ask for a hashtag in the edit summary and use no category. The tag is
   matched whole, whatever its case, in the summaries as the wiki shows them, between `start` and `end`.
+  It must be typed as a tag: the heading of the edited section, which the wiki writes into the summary by
+  itself (`/* … */`), the target of a link and an address are left out before matching. One glued to a
+  word (`sources#ExampleWeek`) is not matched, and nothing tells of it; the README says so.
   Whose edits are read: the accounts that signed up by the activity's other rows, and those the hashtag
   tool (<https://hashtags.wmcloud.org/>) names for the tag, the wiki and the days. **The tool gives only
   names; every edit is read from the wiki.** It listens to a live stream and so loses what is made while
   it is down: in October 2026 it held 104 edits of one campaign whose participants' own contributions
-  hold 160, all those missing from its last five days. The notes tell how many edits the tool lacked. Somebody who did
+  hold 160, all those missing from its last five days. Its list of users is read (`https://hashtags.wmcloud.org/users_csv/`, the columns `User` and
+  `Edits`), since it refuses a list of more than 3,000 edits. That list has no times and goes by days of
+  UTC, so it is asked for a day more at each end; whoever has no tagged edit on the wiki between `start`
+  and `end` is in no figure and no list. The notes tell how many edits the tool lacked at least, added up
+  account by account. Somebody who did
   not sign up and edited only while the tool was down is not found.
   An account with a tagged edit that was not reverted and restores nothing is an editor, without the rule
   `improved`: the tag is its own word that it took part. The articles of such edits are created or
   improved as for `auto`, whoever began them, unless another row lists them; a tagged edit outside the main
-  namespace counts as an edit and makes an editor, but no article. `edits` has every tagged edit of
+  namespace, or on Commons, which has galleries there, counts as an edit and makes an editor, but no article. `edits` has every tagged edit of
   people, the reverted and restoring ones too, whose number the notes tell. The row's `counts` is `auto` or
-  empty. An activity whose tool does not answer is not counted, as any other that fails.
+  empty. An activity whose tool does not answer is not counted, as any other that fails; the reason names the
+  tool and the HTTP status or the kind of failure.
 - **Files.** The files in the category now; whose they are is the rule `photo-person`.
 - **Retained at N months.** An editor of the cohort's activity (not one who only signed up) with at
   least one edit, on any wiki named in the register, in the 30 days that start N months after the
@@ -340,7 +348,7 @@ that contest is not a default cohort.
 - `Collector`: an activity's facts and notes, through the port.
 - `Rules`: the facts, the activity's settings and the decisions to its counts and differences; pure. `Year`: the joins and the three figures;
   pure.
-- `HashtagTool`: the names the hashtag tool has for a tag, from its CSV; it is sent the tag, the wiki and
+- `HashtagTool`: the accounts the hashtag tool has for a tag, with their numbers of edits, from its CSV of users; it is sent the tag, the wiki and
   the days, nothing else.
 - `Retention`: cohorts and windows over the same port.
 - `WlxCache`: wlx's cached CSV files by column name. When wlx moves here, only this part changes.

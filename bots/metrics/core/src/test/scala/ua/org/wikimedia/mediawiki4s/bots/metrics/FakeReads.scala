@@ -107,8 +107,8 @@ final class FakeReads(
 
   def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead =
     record(Call.HashtagTool(wiki, tag, period))
-    if toolDown then throw IOException("the hashtag tool is down")
-    tool.getOrElse(wiki, ToolRead(Vector.empty, 0))
+    if toolDown then throw HashtagToolNotAnswering("502", None)
+    tool.getOrElse(wiki, ToolRead(Map.empty))
 
   def registeredGlobally(name: String): Option[Instant] =
     record(Call.RegisteredGlobally(name))

@@ -247,7 +247,8 @@ object Report:
         s"sign up is not found): ${n.toString}"
     case Note.TaggersUnknown(line, n) =>
       s"Line ${line.toString} of the register: accounts that the hashtag tool names and the wiki " +
-        s"does not have (renamed since, perhaps), whose edits are not read: ${n.toString}"
+        "does not have (renamed since, perhaps; the tool's names are also of the day before and " +
+        s"the day after), whose edits are not read: ${n.toString}"
     case Note.TaggedUndone(n) =>
       "Edits with a hashtag that were reverted or restore an earlier text, among the edits but " +
         s"making nobody an editor and no article: ${n.toString}"

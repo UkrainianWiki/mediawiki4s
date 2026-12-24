@@ -8,6 +8,10 @@ import ua.org.wikimedia.mediawiki4s.*
   */
 object SafeError:
 
+  /** An error of a bot's own that has a code to print beside its class. */
+  trait Coded:
+    def code: String
+
   /** What a code that is not a plain identifier is printed as. */
   val Withheld: String = "withheld"
 
@@ -27,6 +31,7 @@ object SafeError:
       case RetriesExhausted(n, last) => s"RetriesExhausted($n, ${describe(last)})"
       case LoginFailed(result, _)    => s"LoginFailed(${code(result)})"
       case module: ModuleError       => name(module) + codeOf(module).fold("")(c => s"($c)")
+      case own: Coded                => s"${name(error)}(${code(own.code)})"
       case other                     => name(other)
 
   private def name(error: Throwable): String = error.getClass.getSimpleName

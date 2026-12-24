@@ -55,7 +55,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     registrations = Map(User -> Start),
     firstEdits = Map(User -> Some(Start)),
     hashtagged = Map((Wiki, User) -> Vector(tagged)),
-    tool = Map(Wiki -> ToolRead(Vector(User), 3)),
+    tool = Map(Wiki -> ToolRead(Map(User -> 3))),
     broken = broken
   )
 

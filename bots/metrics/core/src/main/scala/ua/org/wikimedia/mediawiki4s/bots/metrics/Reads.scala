@@ -84,10 +84,10 @@ final case class AccountFacts(name: String, registered: Option[Instant], bot: Bo
 final case class TaggedEdit(page: PageRef, at: Instant, reverted: Boolean, restores: Boolean)
     derives ReadWriter
 
-/** What the hashtag tool has for a tag: the accounts, each once, as it writes their names, and how
-  * many edits.
+/** What the hashtag tool has for a tag: how many edits of each account, its name as
+  * [[AccountName.normal]] writes it.
   */
-final case class ToolRead(accounts: Vector[String], edits: Int) derives ReadWriter
+final case class ToolRead(edits: Map[String, Int]) derives ReadWriter
 
 /** What the bot reads from one wiki. A page given by its title may be written with or without the
   * prefix of the namespace the method expects. A category, a template, a page or an account the
@@ -163,7 +163,8 @@ trait Wikis:
     */
   def editedAnywhereBefore(name: String, at: Instant): Option[Boolean]
 
-  /** What the hashtag tool has for `tag` on `wiki` in `period`. It misses edits, whole days of them
-    * too, so it tells only whose edits to read. A tool that is down throws.
+  /** What the hashtag tool has for `tag` on `wiki` in `period`, the day before and the day after,
+    * since it goes by days of UTC. It misses edits, whole days of them too, so it tells only whose
+    * edits to read. A tool that is down throws.
     */
   def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead

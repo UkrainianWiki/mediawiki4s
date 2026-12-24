@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
-import java.io.IOException
 import java.nio.file.Path
 import java.time.Instant
 
@@ -253,7 +252,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   it should "count whoever signed up by their own tagged edits, and tell those the tool lacks" in {
     val wikis = week("ExampleUser" -> Vector(tagged(article("Old")), tagged(article("New"))))(
-      ToolRead(Vector.empty, 0)
+      ToolRead(Map.empty)
     )
     val found = collect(wikis, Seq(TagRow, signUp("ExampleUser")))
     found.notes shouldBe Vector(Note.ToolLacks(2, 2))
@@ -266,7 +265,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   it should "read whom only the tool names from the wiki, and take only names from it" in {
     val wikis = week("OtherUser" -> Vector(tagged(article("New"))))(
-      ToolRead(Vector("OtherUser", "User:other_user", "otherUser", "ExampleUser"), 5)
+      ToolRead(Map("OtherUser" -> 2, "Renamed" -> 1, "ExampleUser" -> 2))
     )
     val found = collect(wikis, Seq(TagRow))
     val count = counted(found)
@@ -278,11 +277,35 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       Vector(("ExampleUser", Tag, Dates), ("OtherUser", Tag, Dates))
   }
 
+  it should "tell nothing of whom the tool names for a day beside the activity's" in {
+    // The tool is asked for a day more at each end, and says no times.
+    val beside = Vector(tagged(article("Old"), at = Before))
+    val names = Vector("OtherUser", "ExampleBot", "192.0.2.1", "~2025-1")
+    val wikis = week(names.map(_ -> beside)*)(ToolRead(names.map(_ -> 1).toMap))
+    val found = collect(wikis, Seq(TagRow))
+    found.notes shouldBe Vector(Note.NothingFound(2))
+    found.byHashtag shouldBe ByHashtag.Nothing
+    found.signedUp shouldBe empty
+    val count = counted(found)
+    count.editors ++ count.signedUp shouldBe empty
+    count.value(Metric.Edits) shouldBe Some(0)
+  }
+
+  it should "tell the edits the tool lacks by account, so that none hides another's" in {
+    val wikis = week(
+      "ExampleUser" -> Vector(tagged(article("Old")), tagged(article("New"))),
+      "OtherUser" -> Vector(tagged(article("New"))),
+      "ExampleBot" -> Vector(tagged(article("Old")))
+    )(ToolRead(Map("OtherUser" -> 9, "ExampleBot" -> 0)))
+    val found = collect(wikis, Seq(TagRow, signUp("ExampleUser")))
+    found.notes should contain(Note.ToolLacks(2, 2))
+  }
+
   it should "make nobody an editor by a tagged edit reverted, or that restores a text" in {
     val wikis = week(
       "ExampleUser" -> Vector(tagged(article("Old"), reverted = true)),
       "OtherUser" -> Vector(tagged(article("New"), restores = true))
-    )(ToolRead(Vector("OtherUser"), 2))
+    )(ToolRead(Map("ExampleUser" -> 1, "OtherUser" -> 1)))
     val found = collect(wikis, Seq(TagRow, signUp("ExampleUser")))
     val count = counted(found)
     count.editors shouldBe empty
@@ -294,7 +317,8 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
   }
 
   it should "count a tagged edit whatever the rule improved says" in {
-    val wikis = week("ExampleUser" -> Vector(tagged(article("Old"))))(ToolRead(Vector.empty, 1))
+    val wikis =
+      week("ExampleUser" -> Vector(tagged(article("Old"))))(ToolRead(Map("ExampleUser" -> 1)))
     val hard = rules("improved\tadded:100000\tedits:50")
     val found = collect(wikis, Seq(TagRow, signUp("ExampleUser")), hard)
     val count = Rules.count(found, hard.of(found.activity), Vector.empty)
@@ -307,7 +331,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     val wikis = week(
       "ExampleUser" -> Vector(tagged(article("Old")), tagged(article("Else"))),
       "OtherUser" -> Vector(tagged(article("New")), tagged(article("Old")))
-    )(ToolRead(Vector("OtherUser"), 4))
+    )(ToolRead(Map("ExampleUser" -> 2, "OtherUser" -> 2)))
     val found = collect(wikis, Seq(TagRow, signUp("ExampleUser")))
     val count = counted(found)
     count.created.map(_.id.value) shouldBe Set(2L, 3L)
@@ -321,7 +345,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "count an edit of another namespace, and no article by it" in {
     val project = PageRef(Namespace.Project, "Project:Example")
     val wikis = week("ExampleUser" -> Vector(tagged(project), tagged(talk("Old"))))(
-      ToolRead(Vector.empty, 2)
+      ToolRead(Map("ExampleUser" -> 2))
     )
     val count = counted(collect(wikis, Seq(TagRow, signUp("ExampleUser"))))
     count.editors shouldBe Set("ExampleUser")
@@ -330,10 +354,24 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     count.value(Metric.PagesImproved("wikipedia")) shouldBe Some(0)
   }
 
+  it should "make no article of a tagged gallery on Commons, which has none" in {
+    val wikis = FakeReads(
+      pages = Map((Commons, "Old") -> facts(1, "Old", "Founder", Before)),
+      users = Map(account(Commons, "ExampleUser")),
+      hashtagged = Map((Commons, "ExampleUser") -> Vector(tagged(article("Old"))))
+    )
+    val found = collect(wikis, Seq(Commons -> Reading.Hashtag(Tag), signUp("ExampleUser")))
+    found.byHashtag.articles shouldBe empty
+    wikis.calls.collect { case read: Call.Articles => read } shouldBe empty
+    val count = counted(found)
+    count.editors shouldBe Set("ExampleUser")
+    count.value(Metric.Edits) shouldBe Some(1)
+  }
+
   it should "leave bots, names that are no people and addresses out of the tagged edits" in {
     val one = Vector(tagged(article("Old")))
-    val wikis = week("ExampleBot" -> one, "OtherUser" -> one)(
-      ToolRead(Vector("ExampleBot", "OtherUser", "192.0.2.1"), 3)
+    val wikis = week("ExampleBot" -> one, "OtherUser" -> one, "192.0.2.1" -> one)(
+      ToolRead(Map("ExampleBot" -> 0, "OtherUser" -> 1, "192.0.2.1" -> 1))
     )
     val found = collect(wikis, Seq(TagRow), notPeople = Set("OtherUser"))
     val count = counted(found)
@@ -349,7 +387,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       pages = existing(facts(1, "Old", "Founder", Before)),
       users = Map(account(Wikipedia, "ExampleUser")),
       hashtagged = Map((Wikipedia, "ExampleUser") -> Vector(tagged(article("Old")))),
-      tool = Map(Wikipedia -> ToolRead(Vector("ExampleUser"), 1))
+      tool = Map(Wikipedia -> ToolRead(Map("ExampleUser" -> 1)))
     )
     val other = Wikipedia -> Reading.Hashtag(Hashtag.of("#Other").get)
     val found = collect(wikis, Seq(TagRow, other, pages(Listed.Created)))
@@ -362,7 +400,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
   }
 
   it should "tell a hashtag that gives no edit, whose figures are 0" in {
-    val found = collect(week()(ToolRead(Vector.empty, 0)), Seq(TagRow, signUp("ExampleUser")))
+    val found = collect(week()(ToolRead(Map.empty)), Seq(TagRow, signUp("ExampleUser")))
     found.notes shouldBe Vector(Note.NothingFound(2))
     val count = counted(found)
     count.value(Metric.Edits) shouldBe Some(0)
@@ -371,7 +409,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
   }
 
   it should "give no figure when the tool is down" in {
-    an[IOException] should be thrownBy collect(FakeReads(toolDown = true), Seq(TagRow))
+    a[HashtagToolNotAnswering] should be thrownBy collect(FakeReads(toolDown = true), Seq(TagRow))
   }
 
   it should "read a category's files, with their authors only when a rule needs them" in {

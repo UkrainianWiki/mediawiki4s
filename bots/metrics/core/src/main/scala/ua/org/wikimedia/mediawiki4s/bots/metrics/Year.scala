@@ -112,8 +112,8 @@ final case class Exact(
     number.filter(_ => counted(metric))
 
 /** The activities that a year's totals lack or may still change by: those that failed, those that
-  * had not begun, and those counted before they were over. The totals lack also the files, and the
-  * people who made them, of some sources of those counted `inPart`.
+  * had not begun, and those counted before they were over. The totals lack also the files, the
+  * objects they picture and the people who made them, of some sources of those counted `inPart`.
   */
 final case class Incomplete(
     failed: Vector[Activity],
@@ -277,7 +277,8 @@ final case class YearCount(
 private object YearCount:
 
   /** What the photos of a contest change: whoever took one may be among the non-editors now. */
-  private val OfPhotos: Set[Metric] = People.Metrics + Metric.Files
+  private val OfPhotos: Set[Metric] =
+    People.Metrics ++ Set(Metric.Files, Metric.Objects, Metric.ObjectsFirst)
 
   /** The metrics whose figure is made of `metric`, itself among them. */
   private def madeOf(metric: Metric): Set[Metric] = metric match

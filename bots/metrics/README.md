@@ -119,21 +119,31 @@ row the wiki and the tag, `counts` empty, and **add a row with whoever signed up
 
 - The edits are read from the wiki, from the contributions of each account that signed up and of each that
   the [hashtag tool](https://hashtags.wmcloud.org/) names. The tool misses edits, whole days of them
-  too, so nothing but the names is taken from it. Somebody who did not sign up and edited only while the
+  too, so it tells only whose edits to read. Somebody who did not sign up and edited only while the
   tool was down is not found. The bot sends the tool the tag, the wiki and the days, nothing else.
 - The tag is found whole and in any case: `#ExampleWeek` is not found in `#ExampleWeek2026`. It is `#`, then
-  letters, digits or `_`, and not digits alone.
+  letters, digits or `_`, and not digits alone. Tell participants to **put a space before it**: a tag glued
+  to a word (`sources#ExampleWeek`) is not found, and nothing tells you of it.
+- A tag that nobody typed as one does not count: in the heading of the edited section, which the wiki
+  writes into the summary by itself (`/* #ExampleWeek */ reply`), in the target of a link
+  (`[[Page#ExampleWeek]]`, `[[#ExampleWeek]]`) or in an address (`https://example.org/#ExampleWeek`). One
+  typed beside these does, and so does a link's label (`[[Page|#ExampleWeek]]`).
 - Whoever made a tagged edit is an editor, however small the edit: the rule `improved` is not asked. An
   edit that was reverted, or that undoes another, makes nobody an editor.
+- An editor by a hashtag cannot be left out of one activity: no row of the decisions does it. `--not-people`
+  leaves an account out of all activities.
 - An article with such an edit counts as `auto` says: created if it was begun during the activity's days,
   by whomever, else improved. One that another row lists counts as that row says. An edit of another
   page, a talk page too, is an edit and no article.
 - The number of the edits is the figure `edits`, of this activity only: the year does not add it up. It has
   every edit of a person with the tag, the reverted ones too; `notes.txt` says how many those are, and
-  how many edits the tool lacked.
-- On Commons a file uploaded with the tag is an edit, not a file of the activity: list the files by a
-  category.
-- When the tool is down the activity is not counted, and the others are.
+  how many edits the tool lacked at least, added up account by account.
+- On Commons a tagged upload is an edit, not a file of the activity: list the files by a category. A gallery
+  is an edit too, and no article.
+- When the tool is down the activity is not counted, and the others are. The console and `notes.txt` then say
+  `HashtagToolNotAnswering` with the HTTP status or the kind of failure, as in
+  `HashtagToolNotAnswering(502)`, or `HashtagToolAnswerNotRead` when it answered with something else than
+  its list. Run again later.
 
 The accounts file of the marathon above:
 
@@ -304,7 +314,7 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 | in `report.wiki` | in the data | means |
 |---|---|---|
 | not known | an empty cell | nothing was counted or typed for it, or it could not be found out; it is not 0. A 0 is a count that found nothing, or a 0 you typed |
-| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. People and files are so too where an activity has a `wlx` row, which is not counted yet: another run does not help |
+| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. People, files and objects are so too where an activity has a `wlx` row, which is not counted yet: another run does not help |
 | so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
 | at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new |
 | see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, or a coefficient that leaves fewer editors than are new |

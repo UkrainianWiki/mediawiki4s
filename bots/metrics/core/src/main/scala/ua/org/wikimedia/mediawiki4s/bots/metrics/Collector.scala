@@ -15,6 +15,10 @@ final case class PageKey(wiki: String, id: PageId):
 
 private object PageKey:
   private val Wikimedia = "wikimedia"
+  private val Commons = "commons"
+
+  /** Whether `wiki` is Commons, whose main namespace has galleries and no articles. */
+  def isCommons(wiki: String): Boolean = projectOf(wiki) == Commons
 
   /** The project of a wiki, as [[PageKey.project]] has it. */
   def projectOf(wiki: String): String =
@@ -136,13 +140,15 @@ enum Note:
     */
   case SignedUpOnly(n: Int)
 
-  /** The hashtag tool has at least `n` edits fewer than were found on the wiki by the row of this
-    * line. Whoever it lacks altogether, and who did not sign up, is not found.
+  /** The hashtag tool lacks at least `n` of the edits that were found on the wiki by the row of
+    * this line, account by account. Whoever it lacks altogether, and who did not sign up, is not
+    * found.
     */
   case ToolLacks(line: Long, n: Int)
 
-  /** Accounts that the hashtag tool names for the row of this line and the wiki does not have, as
-    * after a renaming: their edits are not read.
+  /** Accounts that the hashtag tool names for the row of this line, maybe for the day before or
+    * after the activity's, and the wiki does not have, as after a renaming: their edits are not
+    * read.
     */
   case TaggersUnknown(line: Long, n: Int)
 
@@ -283,8 +289,7 @@ final class Collector(
       period: Period
   ): Tagged =
     val tool = wikis.hashtagTool(wiki, tag, period)
-    val (nameless, named) =
-      tool.accounts.flatMap(AccountName.normal).toSet.partition(AccountName.isUnregistered)
+    val (unregistered, named) = tool.edits.keySet.partition(AccountName.isUnregistered)
     val asked = (named ++ signedUp.filterNot(AccountName.isUnregistered)).toVector.sorted
     // Only of an account that the wiki has: it refuses a name that can be nobody's.
     val known = if asked.isEmpty then Map.empty else wikis(wiki).accounts(asked)
@@ -293,8 +298,17 @@ final class Collector(
       if known.contains(account)
       edit <- wikis(wiki).tagged(account, tag, period)
     yield HashtagEdit(wiki, account, edit)
-    // The tool keeps no edits of bots.
-    val lacking = edits.count(of => !known(of.account).bot) - tool.edits
+    // The tool answers for a day more at each end, so only the wiki tells who edited in the period.
+    val nameless = unregistered.filter(wikis(wiki).tagged(_, tag, period).nonEmpty)
+    // By account, so that what the tool has of one does not hide what it lacks of another. It keeps
+    // no edits of bots.
+    val lacking = edits
+      .groupMapReduce(_.account)(_ => 1)(_ + _)
+      .collect {
+        case (account, found) if !known(account).bot =>
+          math.max(0, found - tool.edits.getOrElse(account, 0))
+      }
+      .sum
     val notes = Vector(
       Option.when(edits.isEmpty)(Note.NothingFound(line)),
       Note.told(lacking)(Note.ToolLacks(line, _)),
@@ -311,7 +325,7 @@ final class Collector(
   ): ArticlesFound =
     val listed = listings.map(of => (of.wiki, of.title)).toSet
     val pages = edits
-      .filter(_.edit.page.ns == Namespace.Main)
+      .filter(of => of.edit.page.ns == Namespace.Main && !PageKey.isCommons(of.wiki))
       .map(of => (of.wiki, of.edit.page.title))
       .distinct
       .filterNot(listed)
@@ -457,8 +471,8 @@ private object Collector:
         found.map(_.after).sum
       )
 
-  /** What the row of a hashtag gives: `nameless` are the addresses and temporary accounts that the
-    * hashtag tool names.
+  /** What the row of a hashtag gives: `nameless` are the addresses and temporary accounts that made
+    * such edits.
     */
   private final case class Tagged(
       edits: Vector[HashtagEdit],

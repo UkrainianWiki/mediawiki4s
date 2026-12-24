@@ -304,8 +304,8 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     )
     val of = counted(count(wlx), OfMarathon, OfTraining)
     val text = wiki(of)
-    text should include("beside people and files that lack the photos of contests")
-    text should include("cannot count these yet: “Example photo contest”.")
+    text should include("stands beside numbers of people, files and objects that leave out")
+    text should include("This concerns: “Example photo contest”.")
     val Lacking = Vector(
       "Participants",
       "Editors",
@@ -341,6 +341,28 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     )
     data.filter(row => row.head == "contests" && row(1) == "partnerships").map(_(6)) shouldBe
       Vector("no")
+  }
+
+  it should "say incomplete beside the objects typed for one contest where another lacks its own" in {
+    val wlx = Contest.copy(sources = Vector(Source(2, "", Reading.Wlx(Path.of("wlx"), "example"))))
+    val objects = Vector(Metric.Objects, Metric.ObjectsFirst)
+    val other = count(
+      Marathon.copy(programme = "contests"),
+      typed = Map(Metric.Objects -> 50, Metric.ObjectsFirst -> 5)
+    )
+    def marked(of: ActivityCount*): Vector[String] =
+      Report
+        .totals(yearOf(counted(of*), Made))
+        .linesIterator
+        .map(_.split("\t", -1).toVector)
+        .filter(row => row.head.isEmpty && row(6) == "yes")
+        .map(_(1))
+        .toVector
+    marked(count(wlx), other) should contain allElementsOf objects.map(_.id)
+    marked(other) should contain noElementsOf objects.map(_.id)
+    table(wiki(counted(count(wlx), other)), "Totals against targets") match
+      case (_, rows) =>
+        rows.filter(_.head.startsWith("Objects")).map(_.last).distinct shouldBe Vector("incomplete")
   }
 
   it should "say that an activity not counted shows no typed number either, only where one is" in {
