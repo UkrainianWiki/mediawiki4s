@@ -1,6 +1,6 @@
 # The response side's metadata: which key is which id
 
-Date: 2026-12-24. Status: draft for the owner. The investigation the opaque-ids design asks for
+Date: 2026-12-24. Status: the owner took the recommendations (2026-12-24). The investigation the opaque-ids design asks for
 (`2026-12-22-opaque-ids-design.md`, "Follow-up: the response side's metadata").
 
 ## Intent
@@ -186,6 +186,37 @@ response side in `apidocs` (c); the schema tie (d), until #73 has landed and a d
 - No check of any kind settles `Option`: whether the server omits a key, sends 0 or hides it is the
   API code's, and stays a reading of the PHP with the reason in the scaladoc.
 - The opaque types cost nothing at run time, which is why no run-time check can tell them apart.
+
+## Decisions (owner, 2026-12-24)
+
+- Two tables: `id-keys.tsv` beside `id-params.tsv`.
+- The hand-written id reads are left to review, with the sentence in CLAUDE.md.
+- The schema tie waits for a `record` mapping, once a database or dump reader produces records,
+  and builds on #73's `table-columns.tsv`.
+- `apidocs` does not describe the response side for now.
+- The kinds are one vocabulary, defined once and named by both tables, so the follow-ups below
+  need no third table.
+
+## Follow-ups: from a response to the next request
+
+The owner asked about describing which response keys can feed which request parameters, for
+linking and for a pipeline whose next request is built from the previous answer.
+
+- In typed code the types already make the link: a field and a setter of one opaque type join, and
+  the compiler refuses the wrong id (`RevisionsParams().revids(row.parentid)`, never
+  `row.userid`). The second stage's batching exists (`wiki.query.revIds(ids)` splits by the
+  multi-value limit and continues).
+- With one vocabulary of kinds, the mapping is the join of the two tables: every key of a kind
+  feeds every parameter of that kind. `apidocs` or `mwx` could show it ("`parentid` feeds
+  `revids`, `fromrev`, `torev`"), and `mwx` could chain answers without types.
+- Beyond the ids: most chaining goes through strings (a title to `titles`, a user to `ucuser`,
+  a timestamp to `rvstart`, file names, tags), which would need kinds of their own and so more
+  opaque types; a parameter whose meaning depends on another (`revisiondelete`'s `ids` by `type`)
+  needs a condition, not a kind alone.
+- MediaWiki chains on the server through generators, one round trip and one continuation per
+  batch; a pipeline would pick a generator where one exists and run a client stage only where
+  none does. A pipeline API (a stage starting while the previous one pages, a resume token across
+  stages, per-stage errors and limits) is a design of its own.
 
 ## Calls for the owner
 
