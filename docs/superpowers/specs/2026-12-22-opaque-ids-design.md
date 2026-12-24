@@ -255,7 +255,8 @@ request with a short design of its own.
   it is an enum whose case names the kind, and a setter takes a union of exactly the case classes
   its parameter allows (case classes are distinct at run time). First cases: `revisiondelete`'s
   `type` with `ids` (revisions, deleted revisions by timestamp, log entries), a recent change by
-  its `type`, `compare`'s `diffto` (a revision id or `prev`, `next`, `cur`).
+  its `type`, `query+revisions`' `diffto` (a revision id or `prev`, `next`, `cur`), and `compare`'s
+  pairs of exclusive sides (`torev` or `torelative`, and the same for `from`).
 - **Users:** `UserName` (an opaque type; equality reads `_` as a space, as `title.UserName.same`
   does today), and `UserTarget`, a sealed type of `Name`, `Ip`, `Range`, `Id` (`#123`), `Temp` and
   `Interwiki`. `paraminfo` gives each `user` parameter the forms it takes (its `subtypes`, 37
@@ -268,7 +269,10 @@ request with a short design of its own.
   all `returnto`), with a completeness test as `NameFilesSpec` has for ids. A literal is built
   with canonical prefixes, which every wiki accepts: `File("Example.jpg")`,
   `Category("Example files")`. A title read from an answer is narrowed exactly by the row's `ns`
-  (`title.asFile`); one built from a localised literal needs site info (`TitleCodec`).
+  (`title.asFile`) when the row carries one; a title without `ns` stays a `PageTitle` as the wiki
+  wrote it: a language link's title (`prop=langlinks`, `lang` and `title` only) names a page of
+  another wiki, and narrowing it needs that wiki's site info, which nothing here fetches. One built
+  from a localised literal needs site info (`TitleCodec`) too.
 - **No type for talk pages or user pages:** no parameter takes only those. Functions instead:
   `talk` and `subject` over the namespace and the text; `UserName.page` and `talkPage` (canonical
   `User:` and `User talk:`), and `title.user`, the `UserTarget` (`Name` or `Ip`) a page in the
@@ -305,7 +309,8 @@ wiki.query.titles(fileName)                   // titles=File:Example.jpg
   a page parameter takes every form through a given that turns a name into its prefixed title.
 - Exact because `FileTitle` and `CategoryTitle` hold one canonical form, the English prefix:
   a literal gets it from its constructor, a title read from an answer has its prefix rewritten when
-  decoded (exact, the row carries `ns`). A conversion adds or drops a fixed prefix and depends on
+  decoded (exact where the row carries `ns`; a title without one, such as a language link's, stays
+  a `PageTitle`). A conversion adds or drops a fixed prefix and depends on
   no rule a wiki configures; every wiki takes the canonical prefixes, and `Файл:X.jpg` from a
   Ukrainian answer equals `File("X.jpg")`, as a value and as a map key.
 - A plain `String` still does not compile: there is no given for it.

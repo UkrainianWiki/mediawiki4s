@@ -163,11 +163,17 @@ vary; a later option if (a)'s gap matters.
 
 Build (a) first, and only (a):
 
-1. `Fields.Spec` records the value kind of a field built through `Define` (an id kind, `Namespace`,
-   or none), from an evidence summoned at `Define.apply`; `IdNumber` may become that evidence.
+1. `Fields.Spec` records the value kind of a field (an id kind, `Namespace`, or none), from an
+   evidence summoned where the spec is built: at `Define.apply`, and at `BindingSupport.optionalBy`,
+   which builds its spec directly (`AbuseLog.revid` is a `RevisionId` read so); `IdNumber` may
+   become that evidence. A field built some other way is either given the evidence too or listed
+   as outside the check, never silently left out.
 2. `id-keys.tsv` beside `id-params.tsv`, read by the codegen's name-file loader so that its format
    errors fail the same way, and by the shared spec; key paths so that `id` and `merged[].id` can
-   differ. A sibling file rather than lines in `id-params.tsv`: the two name different things (a
+   differ. A nested key read by a model's own reader inside one selection (`GlobalUserInfo.merged`
+   reads `merged`, and its `FieldReader[MergedAccount]` the nested `id`) is not visible to the spec's
+   reflection: such paths stay out of the completeness check, in a table of their own with the
+   reader that holds them, until nested readers can report their keys. A sibling file rather than lines in `id-params.tsv`: the two name different things (a
    parameter's unprefixed name, a key path of an answer) and few names are shared.
 3. The shared spec in both directions, with a `LeftOut` table matching `NameFilesSpec`'s kinds.
 4. A sentence in CLAUDE.md's "Adding a New API Action": an id read outside a selection goes through
@@ -203,11 +209,14 @@ The owner asked about describing which response keys can feed which request para
 linking and for a pipeline whose next request is built from the previous answer.
 
 - In typed code the types already make the link: a field and a setter of one opaque type join, and
-  the compiler refuses the wrong id (`RevisionsParams().revids(row.parentid)`, never
-  `row.userid`). The second stage's batching exists (`wiki.query.revIds(ids)` splits by the
-  multi-value limit and continues).
+  the compiler refuses the wrong id (`wiki.query.revIds(rows.flatMap(_.parentid))`, where
+  `parentid` is an `Option[RevisionId]`, compiles; `rows.map(_.userid)` there does not). The second
+  stage's batching exists (`revIds` splits by the multi-value limit and continues).
 - With one vocabulary of kinds, the mapping is the join of the two tables: every key of a kind
-  feeds every parameter of that kind. `apidocs` or `mwx` could show it ("`parentid` feeds
+  feeds every parameter of that kind, on the same wiki. The local ids (`PageId`, `RevisionId`,
+  `UserId`, `LogId`) name things of one wiki, so a link keeps the wiki the value came from: a
+  merged account's `UserId` in `GlobalUserInfo` belongs to the wiki of its row, and sent to another
+  wiki it may name a different account. `GlobalUserId` is the one kind that holds across a farm. `apidocs` or `mwx` could show it ("`parentid` feeds
   `revids`, `fromrev`, `torev`"), and `mwx` could chain answers without types.
 - Beyond the ids: most chaining goes through strings (a title to `titles`, a user to `ucuser`,
   a timestamp to `rvstart`, file names, tags), which would need kinds of their own and so more
