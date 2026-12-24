@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Undo the last edit to the page.
   *
@@ -111,10 +112,10 @@ object RollbackParams:
     * @param user
     *   Name of the user whose edits are to be rolled back.
     */
-  def apply(user: String): RollbackParams =
+  def apply(user: UserName | UserTarget.Actor | UserTarget.Id): RollbackParams =
     new RollbackParams(
       Vector(
-        "user" -> ParamValue.Single(user)
+        "user" -> ParamValue.Single(UserTarget.wire(user))
       )
     )
 

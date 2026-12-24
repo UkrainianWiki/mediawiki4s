@@ -602,7 +602,7 @@ final class Seeder(
       .collectFirst { case Some(saved) => saved }
       .getOrElse(throw IllegalStateException(s"$name stayed blocked: no edit of this run"))
     val edited = Made(Map(title -> state), Map(revision -> state), Map.empty, Map.empty)
-    val reblock = block.user(name).expiry(Infinite).reblock().reason(s"$Reason $run")
+    val reblock = block.user(UserName(name)).expiry(Infinite).reblock().reason(s"$Reason $run")
     try
       admin.call(Block(reblock)) match
         case BlockResult.Blocked(_, _, _, _) => ()
@@ -617,7 +617,7 @@ final class Seeder(
     * time lifted it first).
     */
   private def unblock(name: String): Unit =
-    try admin.request(UnblockParams().user(name).reason(Reason).toRequest)
+    try admin.request(UnblockParams().user(UserName(name)).reason(Reason).toRequest)
     catch case _: ApiError if !isBlocked(name) => ()
 
   /** The newest entry of the user page's logs, which the block just wrote: a block or a suppression

@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Change a user's group membership.
   *
@@ -37,7 +38,8 @@ final class UserRightsParams private (private val underlying: Vector[(String, Pa
     *
     * `user`: user; subtypes `name`, `id`.
     */
-  def user(value: String): UserRightsParams = withParam("user", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Name | UserTarget.Id): UserRightsParams =
+    withParam("user", ParamValue.Single(UserTarget.wire(value)))
 
   /** Specify `user=#ID` instead.
     *

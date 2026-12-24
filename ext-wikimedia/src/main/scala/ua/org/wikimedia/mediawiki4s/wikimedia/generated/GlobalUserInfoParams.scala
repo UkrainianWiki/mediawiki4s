@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Parameters of `query+globaluserinfo` (prefix `gui`). */
 final class GlobalUserInfoParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -21,7 +22,10 @@ final class GlobalUserInfoParams private (private val underlying: Vector[(String
     new GlobalUserInfoParams(ParamsSupport.put(underlying, name, value))
 
   /** `guiuser`: user; subtypes `name`, `temp`, `interwiki`. */
-  def user(value: String): GlobalUserInfoParams = withParam("guiuser", ParamValue.Single(value))
+  def user(
+      value: UserName | UserTarget.Name | UserTarget.Temp | UserTarget.Interwiki
+  ): GlobalUserInfoParams =
+    withParam("guiuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** `guiid`: integer; a `GlobalUserId`. */
   def id(value: GlobalUserId): GlobalUserInfoParams =

@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   WireValue
 }
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Enumerate recent changes.
   *
@@ -71,14 +72,15 @@ final class RecentChangesParams private (private val underlying: Vector[(String,
     *
     * `rcuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def user(value: String): RecentChangesParams = withParam("rcuser", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Actor | UserTarget.Id): RecentChangesParams =
+    withParam("rcuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Don't list changes by this user.
     *
     * `rcexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def excludeuser(value: String): RecentChangesParams =
-    withParam("rcexcludeuser", ParamValue.Single(value))
+  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): RecentChangesParams =
+    withParam("rcexcludeuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Only list changes tagged with this tag.
     *

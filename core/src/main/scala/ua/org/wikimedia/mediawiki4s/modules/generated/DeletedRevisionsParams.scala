@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Get deleted revision information.
   *
@@ -198,14 +199,15 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
     *
     * `drvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def user(value: String): DeletedRevisionsParams = withParam("drvuser", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Actor | UserTarget.Id): DeletedRevisionsParams =
+    withParam("drvuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Don't list revisions by this user.
     *
     * `drvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def excludeuser(value: String): DeletedRevisionsParams =
-    withParam("drvexcludeuser", ParamValue.Single(value))
+  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): DeletedRevisionsParams =
+    withParam("drvexcludeuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on

@@ -145,7 +145,9 @@ private[apidocs] object DocsReader:
           val info = i.obj
           InfoDoc(string(info, "name"), text(field(info, "text")))
         },
-        idType = optional(p, "idType")(v => IdType.of(v.str))
+        idType = optional(p, "idType")(v => IdType.of(v.str)),
+        userTypes =
+          p.get("userTypes").fold(Vector.empty)(_.arr.toVector.map(v => UserType.of(v.str)))
       )
     catch
       case NonFatal(e) =>

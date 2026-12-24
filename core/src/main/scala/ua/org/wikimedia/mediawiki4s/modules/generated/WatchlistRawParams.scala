@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   WireValue
 }
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Get all pages on the current user's watchlist.
   *
@@ -79,7 +80,8 @@ final class WatchlistRawParams private (private val underlying: Vector[(String, 
     *
     * `wrowner`: user; subtypes `name`.
     */
-  def owner(value: String): WatchlistRawParams = withParam("wrowner", ParamValue.Single(value))
+  def owner(value: UserName | UserTarget.Name): WatchlistRawParams =
+    withParam("wrowner", ParamValue.Single(UserTarget.wire(value)))
 
   /** A security token (available in the user's preferences) to allow access to another user's
     * watchlist.

@@ -172,13 +172,16 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
       AllDeletedRevisions.ofPage(Namespace.User, "User:ExampleUser", Revisions.texthidden)
     ) shouldBe main
     slotsOf(
-      AllDeletedRevisions(Revisions.slots, AllDeletedRevisionsParams().user("ExampleUser"))
+      AllDeletedRevisions(
+        Revisions.slots,
+        AllDeletedRevisionsParams().user(UserName("ExampleUser"))
+      )
     ) shouldBe main
     slotsOf(AllDeletedRevisions.byUser(UserName("ExampleUser"), Revisions.ids)) shouldBe None
     slotsOf(
       AllDeletedRevisions(
         Revisions.content,
-        AllDeletedRevisionsParams().user("ExampleUser").slotsAll()
+        AllDeletedRevisionsParams().user(UserName("ExampleUser")).slotsAll()
       )
     ) shouldBe Some(ParamValue.Single("*"))
   }

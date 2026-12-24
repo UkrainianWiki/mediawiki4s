@@ -123,7 +123,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
   it should "offer in one selection what an oversight check reads" in {
     val oversight = GlobalUserInfo.identity ++ GlobalUserInfo.editcount ++
       GlobalUserInfo.merged ++ GlobalUserInfo.unattached
-    val row = GlobalUserInfo(oversight, GlobalUserInfoParams().user("ExampleUser"))
+    val row = GlobalUserInfo(oversight, GlobalUserInfoParams().user(UserName("ExampleUser")))
       .decode(response(Fixtures.load("/wikimedia", "globaluserinfo")))
       .get
     (row.locked, row.hidden, row.editcount) shouldBe (false, false, 42L)
@@ -141,7 +141,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     )
     val row = GlobalUserInfo(
       GlobalUserInfo.identity ++ GlobalUserInfo.merged,
-      GlobalUserInfoParams().user("ExampleBot")
+      GlobalUserInfoParams().user(UserName("ExampleBot"))
     ).decode(answer).get
     (row.home, row.locked, row.hidden) shouldBe (None, true, true)
     row.merged.map(a => (a.method, a.groups, a.blocked)) shouldBe Vector((None, Vector.empty, None))
@@ -203,7 +203,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
 
   it should "fail loudly, naming the field, for an account without a selected field" in {
     val fields = GlobalUserInfo.identity ++ GlobalUserInfo.editcount ++ GlobalUserInfo.merged
-    val call = GlobalUserInfo(fields, GlobalUserInfoParams().user("ExampleUser"))
+    val call = GlobalUserInfo(fields, GlobalUserInfoParams().user(UserName("ExampleUser")))
     val noCount = the[NoSuchElementException] thrownBy call.decode(
       response(s"""{"query":{"globaluserinfo":{$identityJson,"merged":[]}}}""")
     )

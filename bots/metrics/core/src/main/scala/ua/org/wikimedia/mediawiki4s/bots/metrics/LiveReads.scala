@@ -58,7 +58,7 @@ final class LiveReads(open: Site => ReadingSite, tool: HashtagTool) extends Wiki
       unified.merged.filter(_.editCount > 0).sortBy(-_.editCount).exists { account =>
         hasEdit(
           wikiOf(Site.wikimedia(account.wiki, account.url)),
-          UserContribsParams().user(name).start(lastSecondBefore(at))
+          UserContribsParams().user(UserName(name)).start(lastSecondBefore(at))
         )
       }
 
@@ -125,7 +125,7 @@ private object LiveReads:
   /** The contributions of `name` in `period`, oldest first. */
   private def contributions(name: String, period: Period): UserContribsParams =
     UserContribsParams()
-      .user(name)
+      .user(UserName(name))
       .start(period.from)
       .end(lastSecondBefore(period.until))
       .dir(UserContribsParams.Dir.Newer)

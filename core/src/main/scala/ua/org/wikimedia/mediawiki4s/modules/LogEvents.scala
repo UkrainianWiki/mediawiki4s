@@ -34,7 +34,8 @@ export generated.LogEventsParams
   * a reader without the right to see it (`ApiQueryLogEvents::extractRowInfo`), so those fields are
   * `Option`; [[visibility]] selects the flags.
   * {{{
-  * wiki.pager(LogEvents(LogEvents.default, LogEventsParams().user("ExampleUser"))).take(10)
+  * val params = LogEventsParams().user(UserName("ExampleUser"))
+  * wiki.pager(LogEvents(LogEvents.default, params)).take(10)
   * }}}
   */
 object LogEvents:

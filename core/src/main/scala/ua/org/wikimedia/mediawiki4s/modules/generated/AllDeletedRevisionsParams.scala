@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   WireValue
 }
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** List all deleted revisions by a user or in a namespace.
   *
@@ -171,8 +172,8 @@ final class AllDeletedRevisionsParams private (
     *
     * `adruser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def user(value: String): AllDeletedRevisionsParams =
-    withParam("adruser", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Actor | UserTarget.Id): AllDeletedRevisionsParams =
+    withParam("adruser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Only list pages in this namespace.
     *
@@ -242,8 +243,8 @@ final class AllDeletedRevisionsParams private (
     *
     * Cannot be used with `adruser`.
     */
-  def excludeuser(value: String): AllDeletedRevisionsParams =
-    withParam("adrexcludeuser", ParamValue.Single(value))
+  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): AllDeletedRevisionsParams =
+    withParam("adrexcludeuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Only list revisions tagged with this tag.
     *

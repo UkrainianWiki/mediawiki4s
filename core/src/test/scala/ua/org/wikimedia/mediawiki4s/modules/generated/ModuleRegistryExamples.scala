@@ -9,6 +9,7 @@ import scala.annotation.nowarn
 import ua.org.wikimedia.mediawiki4s.id.*
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** One example per module of the set core, in path order: its class built with every setter called
   * once, the wire values of its enums and its request.
@@ -29,7 +30,7 @@ object ModuleRegistryExamples:
       () =>
         (BlockParams()
           .id(BlockId(7))
-          .user("x")
+          .user(UserName("x"))
           .userid(UserId(7))
           .expiry("x")
           .reason("x")
@@ -59,7 +60,7 @@ object ModuleRegistryExamples:
         Some(
           (BlockParams()
             .id(BlockId(7))
-            .user("x")
+            .user(UserName("x"))
             .userid(UserId(7))
             .expiry("x")
             .reason("x")
@@ -424,7 +425,7 @@ object ModuleRegistryExamples:
     ParamsExample(
       "feedcontributions",
       () =>
-        (FeedContributionsParams("x")
+        (FeedContributionsParams(UserName("x"))
           .feedformat(FeedContributionsParams.Feedformat.Atom)
           .namespace(Namespace.Main)
           .year(7L)
@@ -444,7 +445,7 @@ object ModuleRegistryExamples:
         ),
       () =>
         Some(
-          (FeedContributionsParams("x")
+          (FeedContributionsParams(UserName("x"))
             .feedformat(FeedContributionsParams.Feedformat.Atom)
             .namespace(Namespace.Main)
             .year(7L)
@@ -515,11 +516,11 @@ object ModuleRegistryExamples:
           .hours(7L)
           .linktosections()
           .allrev()
-          .wlowner("x")
+          .wlowner(UserName("x"))
           .wltoken("x")
           .wlshow(FeedWatchlistParams.Wlshow.NotAnon)
           .wltype(FeedWatchlistParams.Wltype.Categorize)
-          .wlexcludeuser("x"))
+          .wlexcludeuser(UserName("x")))
           .toParams,
       () => Vector.empty,
       () =>
@@ -535,11 +536,11 @@ object ModuleRegistryExamples:
             .hours(7L)
             .linktosections()
             .allrev()
-            .wlowner("x")
+            .wlowner(UserName("x"))
             .wltoken("x")
             .wlshow(FeedWatchlistParams.Wlshow.NotAnon)
             .wltype(FeedWatchlistParams.Wltype.Categorize)
-            .wlexcludeuser("x"))
+            .wlexcludeuser(UserName("x")))
             .toRequest
         )
     ),
@@ -697,7 +698,7 @@ object ModuleRegistryExamples:
           .smaxage(7L)
           .maxage(7L)
           .assert(MainParams.Assert.Anon)
-          .assertuser("x")
+          .assertuser(UserName("x"))
           .requestid("x")
           .servedby()
           .curtimestamp()
@@ -1137,7 +1138,7 @@ object ModuleRegistryExamples:
           .difftotext("x")
           .difftotextpst()
           .contentformat(AllDeletedRevisionsParams.Contentformat.ApplicationJson)
-          .user("x")
+          .user(UserName("x"))
           .namespace(Namespace.Main)
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
@@ -1145,7 +1146,7 @@ object ModuleRegistryExamples:
           .from("x")
           .to("x")
           .prefix("x")
-          .excludeuser("x")
+          .excludeuser(UserName("x"))
           .tag("x")
           .continue("x")
           .generatetitles()
@@ -1200,7 +1201,7 @@ object ModuleRegistryExamples:
           .maxsize(7L)
           .sha1("x")
           .sha1base36("x")
-          .user("x")
+          .user(UserName("x"))
           .filterbots(AllImagesParams.Filterbots.All)
           .mime("x")
           .limit(7))
@@ -1333,12 +1334,12 @@ object ModuleRegistryExamples:
           .difftotext("x")
           .difftotextpst()
           .contentformat(AllRevisionsParams.Contentformat.ApplicationJson)
-          .user("x")
+          .user(UserName("x"))
           .namespace(Namespace.Main)
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(AllRevisionsParams.Dir.Newer)
-          .excludeuser("x")
+          .excludeuser(UserName("x"))
           .continue("x")
           .generatetitles()
           .contentformatSlot("main", AllRevisionsParams.ContentformatSlot.ApplicationJson))
@@ -1453,7 +1454,7 @@ object ModuleRegistryExamples:
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(BlocksParams.Dir.Newer)
           .ids(BlockId(7))
-          .users("x")
+          .users(UserName("x"))
           .ip("x")
           .limit(7)
           .prop(BlocksParams.Prop.By)
@@ -1575,8 +1576,8 @@ object ModuleRegistryExamples:
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(DeletedRevisionsParams.Dir.Newer)
           .tag("x")
-          .user("x")
-          .excludeuser("x")
+          .user(UserName("x"))
+          .excludeuser(UserName("x"))
           .continue("x")
           .contentformatSlot("main", DeletedRevisionsParams.ContentformatSlot.ApplicationJson))
           .toParams,
@@ -1604,8 +1605,8 @@ object ModuleRegistryExamples:
           .unique()
           .namespace(Namespace.Main)
           .tag("x")
-          .user("x")
-          .excludeuser("x")
+          .user(UserName("x"))
+          .excludeuser(UserName("x"))
           .prop(DeletedRevsParams.Prop.Comment)
           .limit(7)
           .continue("x"))
@@ -1950,7 +1951,7 @@ object ModuleRegistryExamples:
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(LogEventsParams.Dir.Newer)
           .ids(LogId(7))
-          .user("x")
+          .user(UserName("x"))
           .title("x")
           .namespace(Namespace.Main)
           .prefix("x")
@@ -2076,8 +2077,8 @@ object ModuleRegistryExamples:
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(RecentChangesParams.Dir.Newer)
           .namespace(Namespace.Main)
-          .user("x")
-          .excludeuser("x")
+          .user(UserName("x"))
+          .excludeuser(UserName("x"))
           .tag("x")
           .prop(RecentChangesParams.Prop.Comment)
           .show(RecentChangesParams.Show.NotAnon)
@@ -2138,8 +2139,8 @@ object ModuleRegistryExamples:
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(RevisionsParams.Dir.Newer)
-          .user("x")
-          .excludeuser("x")
+          .user(UserName("x"))
+          .excludeuser(UserName("x"))
           .tag("x")
           .continue("x")
           .contentformatSlot("main", RevisionsParams.ContentformatSlot.ApplicationJson))
@@ -2281,7 +2282,7 @@ object ModuleRegistryExamples:
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .continue("x")
-          .user("x")
+          .user(UserName("x"))
           .userids(UserId(7))
           .userprefix("x")
           .iprange("x")
@@ -2329,15 +2330,15 @@ object ModuleRegistryExamples:
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .namespace(Namespace.Main)
-          .user("x")
-          .excludeuser("x")
+          .user(UserName("x"))
+          .excludeuser(UserName("x"))
           .dir(WatchlistParams.Dir.Newer)
           .limit(7)
           .prop(WatchlistParams.Prop.Comment)
           .show(WatchlistParams.Show.NotAnon)
           .`type`(WatchlistParams.Type.Categorize)
           .labels(7L)
-          .owner("x")
+          .owner(UserName("x"))
           .token("x")
           .continue("x"))
           .toParams,
@@ -2360,7 +2361,7 @@ object ModuleRegistryExamples:
           .limit(7)
           .prop(WatchlistRawParams.Prop.Changed)
           .show(WatchlistRawParams.Show.NotChanged)
-          .owner("x")
+          .owner(UserName("x"))
           .token("x")
           .dir(WatchlistRawParams.Dir.Ascending)
           .fromtitle("x")
@@ -2384,10 +2385,10 @@ object ModuleRegistryExamples:
     ),
     ParamsExample(
       "resetpassword",
-      () => (ResetPasswordParams().user("x").email("x").token("x")).toParams,
+      () => (ResetPasswordParams().user(UserName("x")).email("x").token("x")).toParams,
       () => Vector.empty,
       () => Vector.empty,
-      () => Some((ResetPasswordParams().user("x").email("x").token("x")).toRequest)
+      () => Some((ResetPasswordParams().user(UserName("x")).email("x").token("x")).toRequest)
     ),
     ParamsExample(
       "revisiondelete",
@@ -2424,7 +2425,7 @@ object ModuleRegistryExamples:
     ParamsExample(
       "rollback",
       () =>
-        (RollbackParams("x")
+        (RollbackParams(UserName("x"))
           .title("x")
           .pageid(PageId(7))
           .summary("x")
@@ -2440,7 +2441,7 @@ object ModuleRegistryExamples:
         ),
       () =>
         Some(
-          (RollbackParams("x")
+          (RollbackParams(UserName("x"))
             .title("x")
             .pageid(PageId(7))
             .summary("x")
@@ -2553,7 +2554,7 @@ object ModuleRegistryExamples:
       () =>
         (UnblockParams()
           .id(BlockId(7))
-          .user("x")
+          .user(UserName("x"))
           .userid(UserId(7))
           .reason("x")
           .watchuser()
@@ -2565,7 +2566,7 @@ object ModuleRegistryExamples:
         Some(
           (UnblockParams()
             .id(BlockId(7))
-            .user("x")
+            .user(UserName("x"))
             .userid(UserId(7))
             .reason("x")
             .watchuser()
@@ -2690,7 +2691,7 @@ object ModuleRegistryExamples:
       "userrights",
       () =>
         (UserRightsParams()
-          .user("x")
+          .user(UserName("x"))
           .userid(UserId(7))
           .add(UserRightsParams.Add.Bot)
           .expiry("x")
@@ -2709,7 +2710,7 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (UserRightsParams()
-            .user("x")
+            .user(UserName("x"))
             .userid(UserId(7))
             .add(UserRightsParams.Add.Bot)
             .expiry("x")
@@ -2722,10 +2723,11 @@ object ModuleRegistryExamples:
     ),
     ParamsExample(
       "validatepassword",
-      () => (ValidatePasswordParams("x").user("x").email("x").realname("x")).toParams,
+      () => (ValidatePasswordParams("x").user(UserName("x")).email("x").realname("x")).toParams,
       () => Vector.empty,
       () => Vector.empty,
-      () => Some((ValidatePasswordParams("x").user("x").email("x").realname("x")).toRequest)
+      () =>
+        Some((ValidatePasswordParams("x").user(UserName("x")).email("x").realname("x")).toRequest)
     ),
     ParamsExample(
       "watch",

@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Specify the action to perform, the format of the response, and options that apply to all API
   * modules.
@@ -72,7 +73,8 @@ final class MainParams private (private val underlying: Vector[(String, ParamVal
     *
     * `assertuser`: user; subtypes `name`, `temp`.
     */
-  def assertuser(value: String): MainParams = withParam("assertuser", ParamValue.Single(value))
+  def assertuser(value: UserName | UserTarget.Name | UserTarget.Temp): MainParams =
+    withParam("assertuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Any value given here will be included in the response. May be used to distinguish requests.
     *

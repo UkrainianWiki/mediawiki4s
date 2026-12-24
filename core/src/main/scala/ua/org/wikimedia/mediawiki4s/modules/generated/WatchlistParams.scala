@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   WireValue
 }
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Get recent changes to pages in the current user's watchlist.
   *
@@ -79,14 +80,15 @@ final class WatchlistParams private (private val underlying: Vector[(String, Par
     *
     * `wluser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def user(value: String): WatchlistParams = withParam("wluser", ParamValue.Single(value))
+  def user(value: UserName | UserTarget.Actor | UserTarget.Id): WatchlistParams =
+    withParam("wluser", ParamValue.Single(UserTarget.wire(value)))
 
   /** Don't list changes by this user.
     *
     * `wlexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def excludeuser(value: String): WatchlistParams =
-    withParam("wlexcludeuser", ParamValue.Single(value))
+  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): WatchlistParams =
+    withParam("wlexcludeuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** In which direction to enumerate.
     *
@@ -143,7 +145,8 @@ final class WatchlistParams private (private val underlying: Vector[(String, Par
     *
     * `wlowner`: user; subtypes `name`.
     */
-  def owner(value: String): WatchlistParams = withParam("wlowner", ParamValue.Single(value))
+  def owner(value: UserName | UserTarget.Name): WatchlistParams =
+    withParam("wlowner", ParamValue.Single(UserTarget.wire(value)))
 
   /** A security token (available in the user's preferences) to allow access to another user's
     * watchlist.

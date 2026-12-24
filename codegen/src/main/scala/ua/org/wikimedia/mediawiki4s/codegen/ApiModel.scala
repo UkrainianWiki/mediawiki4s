@@ -46,6 +46,26 @@ object IdKind:
   /** The kind whose model type is named `name`. */
   def byModelName(name: String): Option[IdKind] = values.find(_.modelName == name)
 
+/** A form a `user` parameter takes, as its `subtypes` in `paraminfo` name it (`wire`), with the
+  * case of `UserTarget` in the package `user` of `mediawiki4s-model` that holds it (`targetCase`).
+  * The first four are the forms of `UserTarget.Actor`.
+  */
+enum UserForm(val wire: String, val targetCase: String):
+  case Name extends UserForm("name", "Name")
+  case Ip extends UserForm("ip", "Ip")
+  case Temp extends UserForm("temp", "Temp")
+  case Interwiki extends UserForm("interwiki", "Interwiki")
+  case Cidr extends UserForm("cidr", "Range")
+  case Id extends UserForm("id", "Id")
+
+object UserForm:
+
+  /** The forms of `UserTarget.Actor`. */
+  val Actor: Set[UserForm] = Set(Name, Ip, Temp, Interwiki)
+
+  /** The form whose `subtypes` name is `wire`. */
+  def byWire(wire: String): Option[UserForm] = values.find(_.wire == wire)
+
 /** One value of an enumeration, as sent. */
 final case class ApiValue(wire: String, deprecated: Boolean)
 
@@ -98,6 +118,8 @@ final case class ApiExample(query: String, description: Option[DocText])
   *   take in its stead (`g` for `query`'s `generator`), `None` when it has none
   * @param idKind
   *   for an `integer` parameter that `id-params.tsv` names, the id it holds; `None` for any other
+  * @param userForms
+  *   for a `user` parameter, the forms its `subtypes` name, in their order; empty for any other
   */
 final case class ApiParam(
     index: Int,
@@ -128,7 +150,8 @@ final case class ApiParam(
     description: Option[DocText],
     info: Vector[ApiInfo],
     valueText: Map[String, DocText],
-    idKind: Option[IdKind]
+    idKind: Option[IdKind],
+    userForms: Vector[UserForm]
 ):
 
   /** The paraminfo type name; `enum` for a list of values. */
@@ -266,7 +289,9 @@ object ApiModel:
         valueText = text.toVector
           .flatMap(_.values.flatMap((value, entry) => docOf(entry).map(value -> _)))
           .toMap,
-        idKind = if kind == ParamKind.Integer then ids.kindOf(snapshot.path, p.name) else None
+        idKind = if kind == ParamKind.Integer then ids.kindOf(snapshot.path, p.name) else None,
+        userForms =
+          if kind == ParamKind.Text(UserType) then userFormsOf(snapshot.path, p) else Vector.empty
       )
     val parameters = snapshot.parameters.map(build(_, templated = false))
     val templated = snapshot.templated.map(build(_, templated = true))
@@ -294,6 +319,24 @@ object ApiModel:
         _.examples.map(e => ApiExample(e.query, docOf(e.description)))
       )
     )
+
+  /** The `paraminfo` type of a parameter that names a user. */
+  val UserType: String = "user"
+
+  /** The forms the `subtypes` of a `user` parameter name; a name the generator does not know fails
+    * the generation, naming the module and the parameter.
+    */
+  private def userFormsOf(path: String, p: SnapshotParam): Vector[UserForm] =
+    p.subtypes.map { wire =>
+      UserForm
+        .byWire(wire)
+        .getOrElse(
+          throw GenerationError(
+            s"${Shown(path)}: parameter ${quote(p.name)} has the subtype ${quote(wire)}, which the " +
+              "generator does not know"
+          )
+        )
+    }
 
   /** The text of a help entry, `None` when it reads as nothing. */
   private def docOf(entry: HelpEntry): Option[DocText] =

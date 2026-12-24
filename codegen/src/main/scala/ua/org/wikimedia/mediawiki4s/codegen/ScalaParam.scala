@@ -64,8 +64,12 @@ private[codegen] final class ScalaParam(
     )
   }
 
+  /** Whether the setter takes the cases of `UserTarget` its `subtypes` allow. */
+  private def isUser: Boolean = api.userForms.nonEmpty
+
   /** The type of one value, as a setter takes it. */
   private def valueType: String = (api.kind, enumeration) match
+    case _ if isUser              => ScalaParam.userUnion(api.userForms)
     case (ParamKind.Integer, _)   => api.idKind.fold("Long")(_.modelName)
     case (ParamKind.Namespace, _) => "Namespace"
     case (ParamKind.Limit, _)     => "Int"
@@ -76,6 +80,7 @@ private[codegen] final class ScalaParam(
 
   /** The wire text of one value `x`. */
   private def single(x: String): String = (api.kind, enumeration) match
+    case _ if isUser                                    => s"UserTarget.wire($x)"
     case (ParamKind.Integer, _) if api.idKind.isDefined => s"$x.value.toString"
     case (ParamKind.Integer | ParamKind.Limit, _)       => s"$x.toString"
     case (ParamKind.Namespace, _)                       => s"$x.value.toString"
@@ -86,6 +91,7 @@ private[codegen] final class ScalaParam(
 
   /** The wire texts of the values `xs`. */
   private def multi(xs: String): String = (api.kind, enumeration) match
+    case _ if isUser                                    => s"$xs.map(UserTarget.wire)"
     case (ParamKind.Integer, _) if api.idKind.isDefined => s"$xs.map(_.value.toString)"
     case (ParamKind.Integer, _)                         => s"$xs.map(_.toString)"
     case (ParamKind.Namespace, _)                       => s"$xs.map(_.value.toString)"
@@ -104,11 +110,17 @@ private[codegen] final class ScalaParam(
   /** The qualified names of the types of the shared model the setter or argument takes. */
   def typeImports: Vector[String] =
     api.idKind.map(ScalaParam.idType).toVector ++
-      Option.when(api.kind == ParamKind.Namespace)(ScalaParam.NamespaceType)
+      Option.when(api.kind == ParamKind.Namespace)(ScalaParam.NamespaceType) ++
+      Option.when(api.userForms.contains(UserForm.Name))(ScalaParam.UserNameType) ++
+      Option.when(isUser)(ScalaParam.UserTargetType)
 
-  /** The qualified names of the types the example passes for this parameter. */
+  /** The qualified names of the types the example passes for this parameter: a user's sample is a
+    * name when its subtypes allow one, else a case of `UserTarget`.
+    */
   def sampleImports: Vector[String] =
-    if sampleCall.nonEmpty || sampleArgument.nonEmpty then typeImports else Vector.empty
+    if sampleCall.isEmpty && sampleArgument.isEmpty then Vector.empty
+    else if !isUser then typeImports
+    else ScalaParam.userSampleImports(api.userForms)
 
   def usesVarargs: Boolean = !isArgument && isMultiSetter
 
@@ -335,6 +347,7 @@ private[codegen] final class ScalaParam(
   // The example
 
   private def sampleValue: Option[String] = api.kind match
+    case _ if isUser                 => Some(ScalaParam.userSample(api.userForms))
     case ParamKind.Integer           => Some(api.idKind.fold("7L")(k => s"${k.modelName}(7)"))
     case ParamKind.Namespace         => Some(ScalaParam.SampleNamespace)
     case ParamKind.Limit             => Some("7")
@@ -382,6 +395,49 @@ private[codegen] object ScalaParam:
     */
   val NamespaceType: String = "ua.org.wikimedia.mediawiki4s.title.Namespace"
 
+  /** The type of an account's name, qualified. */
+  val UserNameType: String = "ua.org.wikimedia.mediawiki4s.user.UserName"
+
+  /** The sum of what a `user` parameter names, qualified. */
+  val UserTargetType: String = "ua.org.wikimedia.mediawiki4s.user.UserTarget"
+
+  /** The type a `user` setter takes for `forms` (none empty): `UserName | UserTarget` for all six,
+    * else the union of their cases in `UserForm`'s order, `UserTarget.Actor` in place of the four
+    * actor forms and a bare `UserName` before `UserTarget.Name`.
+    */
+  def userUnion(forms: Vector[UserForm]): String =
+    val allowed = forms.toSet
+    if allowed == UserForm.values.toSet then "UserName | UserTarget"
+    else
+      val actor = UserForm.Actor.subsetOf(allowed)
+      val cases = UserForm.values.toVector
+        .filter(allowed)
+        .filterNot(f => actor && UserForm.Actor(f))
+        .map(f => s"UserTarget.${f.targetCase}")
+      val named = Option.when(allowed(UserForm.Name))("UserName").toVector
+      (named ++ Option.when(actor)("UserTarget.Actor") ++ cases).mkString(" | ")
+
+  /** The form the example of a `user` parameter passes: a name, else its first form. */
+  private def sampleForm(forms: Vector[UserForm]): UserForm =
+    if forms.contains(UserForm.Name) then UserForm.Name else forms.head
+
+  /** The qualified names of the types the example of a `user` parameter passes. */
+  def userSampleImports(forms: Vector[UserForm]): Vector[String] = sampleForm(forms) match
+    case UserForm.Name => Vector(UserNameType)
+    case UserForm.Temp => Vector(UserNameType, UserTargetType)
+    case UserForm.Id   => Vector(idType(IdKind.User), UserTargetType)
+    case _             => Vector(UserTargetType)
+
+  /** The example's value of a `user` parameter: a name, else a sample of its first form. */
+  def userSample(forms: Vector[UserForm]): String =
+    sampleForm(forms) match
+      case UserForm.Name      => "UserName(\"x\")"
+      case UserForm.Ip        => "UserTarget.Ip(\"192.0.2.1\")"
+      case UserForm.Temp      => "UserTarget.Temp(UserName(\"~2026-1\"))"
+      case UserForm.Interwiki => "UserTarget.Interwiki(\"imported>x\")"
+      case UserForm.Cidr      => "UserTarget.Range(\"192.0.2.0/24\")"
+      case UserForm.Id        => "UserTarget.Id(UserId(7))"
+
   /** The package of the shared model's ids. */
   val IdPackage: String = "ua.org.wikimedia.mediawiki4s.id"
 
@@ -405,5 +461,6 @@ private[codegen] object ScalaParam:
     "ParamValue",
     "ParamsSupport",
     "FilePart",
+    "UserTarget",
     cls
   )

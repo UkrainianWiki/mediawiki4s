@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport, WireValue}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Parameters of `query+samples` (prefix `sm`). */
 final class SamplesParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -88,7 +89,8 @@ final class SamplesParams private (private val underlying: Vector[(String, Param
     * `ip`.
     */
   @varargs
-  def user(values: String*): SamplesParams = withParam("smuser", ParamValue.Multi(values))
+  def user(values: (UserName | UserTarget.Name | UserTarget.Ip)*): SamplesParams =
+    withParam("smuser", ParamValue.Multi(values.map(UserTarget.wire)))
 
   /** `smoldkey`: string. */
   @deprecated("Deprecated in the MediaWiki API.", "")
