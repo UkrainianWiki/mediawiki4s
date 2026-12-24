@@ -12,14 +12,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.{Edit as _, *}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.title.{
-  Category,
-  CategoryTitle,
-  FileTitle,
-  Namespace,
-  PageTitle,
-  Title
-}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 

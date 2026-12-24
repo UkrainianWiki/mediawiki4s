@@ -74,10 +74,10 @@ private[dumps] object SiteInfoFile:
     TitleCodec(namespaces, aliases)
 
   /** The file's name after the run's prefix, without its suffix, as a [[TableDump]] names it. */
-  val Name = "siteinfo-namespaces"
+  val Name: String = "siteinfo-namespaces"
 
   /** What follows [[Name]] in the file's name. */
-  val Suffix = ".json.gz"
+  val Suffix: String = ".json.gz"
 
   /** The key of a name in the older JSON form. */
   private val NameKey = "*"
