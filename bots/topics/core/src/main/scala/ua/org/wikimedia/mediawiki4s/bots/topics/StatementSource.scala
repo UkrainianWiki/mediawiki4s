@@ -3,8 +3,11 @@ package ua.org.wikimedia.mediawiki4s.bots.topics
 import java.io.{BufferedReader, FilterInputStream, IOException, InputStream, InputStreamReader}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicBoolean
 
 import scala.annotation.tailrec
+import scala.collection.mutable
+import scala.concurrent.duration.*
 
 import sttp.client4.*
 import sttp.model.Uri.{QuerySegment, QuerySegmentEncoding}
@@ -33,17 +36,25 @@ final case class StatementsError(property: Property, reason: String)
     extends RuntimeException(s"${property.text}: $reason")
 
 /** Statements from a SPARQL query service at `endpoint`, asked one query after another, as GETs
-  * through `http`, which tries a busy server again ([[dumps.Http]]). For Wikidata's service `http`
-  * must send over [[FreshConnections]].
+  * through `http`, which tries a busy server again ([[dumps.Http]]). For Wikidata's service there
+  * is [[StatementSource.wikidata]].
   *
   * The service may cut a long answer and still say 200 (seen on 24 December 2026), so each set of
   * statements is counted first and the answer is taken only when it is whole: its header, then a
   * line of two terms for each row, the last one ended, with as many rows as counted, one in a
   * thousand more or fewer, since the data changes between the two requests. The check holds the
   * answer against the service's own count, so it cannot find what both leave out.
+  *
+  * A set whose answer is not whole (a connection that breaks in the body, too few rows, a line cut
+  * or not a row) is counted and asked again, after `pause`, three times in all. Nothing of an
+  * attempt that failed is held.
   */
-final class StatementSource(http: Http, endpoint: Uri):
+final class StatementSource(http: Http, endpoint: Uri, pause: FiniteDuration => Unit):
   import StatementSource.*
+
+  /** Waits between attempts with a sleep. */
+  def this(http: Http, endpoint: Uri) =
+    this(http, endpoint, wait => Thread.sleep(wait.toMillis))
 
   /** The statements of `wanted`, as they are `today`; a statement of two sets is held once.
     *
@@ -55,20 +66,42 @@ final class StatementSource(http: Http, endpoint: Uri):
     wanted.foreach(add(builder, _))
     builder.result()
 
-  /** Adds the statements of one set to `builder`, having counted them. */
+  /** Adds the statements of one set to `builder`, once an attempt has given them whole. */
   private def add(builder: Statements.Builder, wanted: Wanted): Unit =
+    whole(wanted, 1).addTo(builder, wanted.property)
+
+  /** The set's statements, from this attempt (the first is 1) or a later one. */
+  @tailrec
+  private def whole(wanted: Wanted, attempt: Int): Gathered =
+    val result =
+      try Right(attempted(wanted))
+      catch case e: NotWhole => Left(e.reason)
+    result match
+      case Right(gathered)               => gathered
+      case Left(_) if attempt < Attempts =>
+        pause(RetryWait)
+        whole(wanted, attempt + 1)
+      case Left(reason) =>
+        throw StatementsError(wanted.property, s"$reason, after ${Attempts.toString} attempts")
+
+  /** One attempt: the count and then the rows; [[NotWhole]] when an answer is not whole. */
+  private def attempted(wanted: Wanted): Gathered =
     val property = wanted.property
     val counted = count(property, countQuery(wanted))
+    val gathered = Gathered()
     val sent = ask(property, rowsQuery(wanted)) { in =>
       table(property, in) { (subject, value) =>
         for
           item <- itemOf(subject)
           target <- itemOf(value)
-        do builder.add(property, item, target)
+        do gathered.add(item, target)
       }
     }
     if math.abs(sent - counted) > counted / RowsForOneOff then
-      throw StatementsError(property, s"${sent.toString} rows, ${counted.toString} counted")
+      val reason = s"${sent.toString} rows, ${counted.toString} counted"
+      if sent < counted then throw NotWhole(reason)
+      else throw StatementsError(property, reason)
+    gathered
 
   private def count(property: Property, query: String): Long =
     val answer = ask(property, query)(in => String(in.readNBytes(LongestCount), UTF_8))
@@ -78,11 +111,20 @@ final class StatementSource(http: Http, endpoint: Uri):
 
   /** What `read` makes of the answer to `query`, given its body as it arrives. */
   private def ask[A](property: Property, query: String)(read: InputStream => A): A =
+    // Whether the body had started when the connection failed: before that the client has tried
+    // again itself.
+    val started = AtomicBoolean(false)
     val response =
-      try http.stream(addressOf(query), Headers)(read)
+      try
+        http.stream(addressOf(query), Headers) { in =>
+          started.set(true)
+          read(in)
+        }
       catch
         case e @ (_: SttpClientException | _: IOException) if !Http.interrupted(e) =>
-          throw StatementsError(property, s"the connection failed (${e.getClass.getSimpleName})")
+          val reason = s"the connection failed (${e.getClass.getSimpleName})"
+          if started.get then throw NotWhole(reason)
+          else throw StatementsError(property, reason)
     response.body.getOrElse(
       throw StatementsError(property, s"the service answered ${response.code.code.toString}")
     )
@@ -99,6 +141,11 @@ object StatementSource:
 
   /** Wikidata's query service, on its new engine. */
   val Wikidata: Uri = uri"https://query-next.wikidata.org/sparql"
+
+  /** A source of [[Wikidata]]'s statements, over a new connection for each request
+    * ([[FreshConnections]]), with the User-Agent of `MEDIAWIKI4S_USER_AGENT`.
+    */
+  def wikidata: StatementSource = StatementSource(Http(FreshConnections()), Wikidata)
 
   /** What a rule may ask of `wiki`'s categories and articles ([[Property.Rules]]). */
   def forRules(wiki: String): Vector[Wanted] =
@@ -119,6 +166,30 @@ object StatementSource:
     (properties -- Property.Rules).toVector.sorted.map(Wanted(_, Scope.PagesOf(wiki)))
 
   private val Headers = Map(HeaderNames.Accept -> "text/tab-separated-values")
+
+  /** How often a set whose answer is not whole is asked. */
+  private val Attempts = 3
+
+  private val RetryWait = 5.seconds
+
+  /** An answer that did not come whole, so that the set is worth asking again. */
+  private final class NotWhole(val reason: String) extends RuntimeException(reason)
+
+  /** The statements of one attempt, held apart until it is known to be whole. */
+  private final class Gathered:
+    private val items = mutable.ArrayBuilder.ofLong()
+    private val values = mutable.ArrayBuilder.ofLong()
+
+    def add(item: ItemId, value: ItemId): Unit =
+      items += item.value
+      values += value.value
+
+    def addTo(builder: Statements.Builder, property: Property): Unit =
+      val subjects = items.result()
+      val targets = values.result()
+      subjects.indices.foreach { at =>
+        builder.add(property, ItemId(subjects(at)), ItemId(targets(at)))
+      }
 
   /** An answer may be off its count by one row for each this many counted. */
   private val RowsForOneOff = 1000L
@@ -192,10 +263,10 @@ object StatementSource:
               row(subject, value)
               rows(read + 1)
             case _ =>
-              throw StatementsError(property, s"row ${(read + 1).toString} is not two terms")
+              throw NotWhole(s"row ${(read + 1).toString} is not two terms")
 
     val read = rows(0)
-    if !ending.ended then throw StatementsError(property, "the last line is not ended")
+    if !ending.ended then throw NotWhole("the last line is not ended")
     read
 
   /** `in`, which knows whether what has been read of it ends a line. */

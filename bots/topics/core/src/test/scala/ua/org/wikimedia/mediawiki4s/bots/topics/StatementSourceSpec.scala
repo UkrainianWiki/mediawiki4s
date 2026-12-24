@@ -13,6 +13,7 @@ import java.time.LocalDate
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.zip.GZIPOutputStream
 
+import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
@@ -58,7 +59,9 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
           case Body(stream)   => ResponseStub.adjust(stream)
           case Failure(error) => throw error
       }
-    val source = StatementSource(Http(backend, Agent, _ => ()), Endpoint)
+    private val waited = ConcurrentLinkedQueue[FiniteDuration]()
+    val source = StatementSource(Http(backend, Agent, _ => ()), Endpoint, waited.add(_))
+    def waits: Vector[FiniteDuration] = waited.asScala.toVector
     def requests: Vector[GenericRequest[?, ?]] = sent.asScala.toVector
     def queries: Vector[String] = requests.map(_.uri.paramsMap.getOrElse("query", "none"))
 
@@ -76,6 +79,16 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
 
   private def fetched(service: Service): Statements = service.source.fetch(One, Date)
 
+  /** The reason of a set whose answer is not whole at any of its three attempts. */
+  private def cut(count: Long, answer: String): String =
+    val service = Service(Vector.fill(3)(Vector(counted(count), Text(answer))).flatten*)
+    val error = the[StatementsError] thrownBy fetched(service)
+    service.requests.size shouldBe 6
+    service.waits shouldBe Vector(5.seconds, 5.seconds)
+    error.reason should endWith(", after 3 attempts")
+    error.reason.stripSuffix(", after 3 attempts")
+
+  /** The reason of a set that is refused at its first attempt. */
   private def refusal(replies: Reply*): String =
     val error = the[StatementsError] thrownBy fetched(Service(replies*))
     error.property shouldBe Property.InstanceOf
@@ -180,23 +193,21 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse an answer with fewer rows than counted, though it says 200" in {
-    refusal(counted(3), Text(rows(2))) shouldBe "2 rows, 3 counted"
+    cut(3, rows(2)) shouldBe "2 rows, 3 counted"
   }
 
   it should "refuse an answer whose last line is cut or not ended" in {
-    refusal(counted(2), Text(rows(2).dropRight(10))) shouldBe "row 2 is not two terms"
-    refusal(counted(2), Text(rows(2).dropRight(1))) shouldBe "the last line is not ended"
-    refusal(counted(2), Text("?i\t?v")) shouldBe "the last line is not ended"
+    cut(2, rows(2).dropRight(10)) shouldBe "row 2 is not two terms"
+    cut(2, rows(2).dropRight(1)) shouldBe "the last line is not ended"
+    cut(2, "?i\t?v") shouldBe "the last line is not ended"
   }
 
   it should "refuse an answer with an error's text after the rows, without quoting it" in {
     val error = "java.util.concurrent.TimeoutException"
-    refusal(counted(2), Text(rows(2) + error)) shouldBe "row 3 is not two terms"
-    refusal(counted(2), Text(rows(2) + error + "\n\tat Example\n")) shouldBe
-      "row 3 is not two terms"
-    refusal(counted(1), Text(table(item(101) -> "\"text\""))) shouldBe "row 1 is not two terms"
-    refusal(counted(1), Text(table(item(101) -> s"${item(101)}\t${item(101)}"))) shouldBe
-      "row 1 is not two terms"
+    cut(2, rows(2) + error) shouldBe "row 3 is not two terms"
+    cut(2, rows(2) + error + "\n\tat Example\n") shouldBe "row 3 is not two terms"
+    cut(1, table(item(101) -> "\"text\"")) shouldBe "row 1 is not two terms"
+    cut(1, table(item(101) -> s"${item(101)}\t${item(101)}")) shouldBe "row 1 is not two terms"
   }
 
   it should "refuse an answer without its header" in {
@@ -211,10 +222,10 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
         fetched(Service(counted(2000), Text(rows(sent)))).size(Property.InstanceOf) shouldBe sent
       }
     }
-    refusal(counted(2000), Text(rows(1997))) shouldBe "1997 rows, 2000 counted"
+    cut(2000, rows(1997)) shouldBe "1997 rows, 2000 counted"
     refusal(counted(2000), Text(rows(2003))) shouldBe "2003 rows, 2000 counted"
-    refusal(counted(2000), Text(rows(2000).dropRight(1))) shouldBe "the last line is not ended"
-    refusal(counted(999), Text(rows(998))) shouldBe "998 rows, 999 counted"
+    cut(2000, rows(2000).dropRight(1)) shouldBe "the last line is not ended"
+    cut(999, rows(998)) shouldBe "998 rows, 999 counted"
   }
 
   it should "try a busy or failing server again, and give what comes" in {
@@ -236,7 +247,8 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give nothing when a later set fails" in {
-    val service = Service(counted(1), Text(rows(1)), counted(1), Text(table()))
+    val failing = Vector.fill(3)(Vector(counted(1), Text(table()))).flatten
+    val service = Service((Vector(counted(1), Text(rows(1))) ++ failing)*)
     val wanted = Vector(
       Wanted(Property.SubclassOf, Scope.Whole),
       Wanted(Property.InstanceOf, Scope.PagesOf(Wiki))
@@ -258,11 +270,56 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
     service.requests.size shouldBe 6
   }
 
-  it should "tell a connection that breaks in the body as a StatementsError, and not ask again" in {
-    val service = Service(counted(2), Body(breaking(rows(1), () => IOException("row text"))))
+  private def broken(start: String): Reply =
+    Body(breaking(start, () => IOException("row text")))
+
+  it should "ask a set again when the connection breaks in the body, three times at most" in {
+    val service =
+      Service(Vector.fill(3)(Vector(counted(2), broken(rows(1)))).flatten*)
     (the[StatementsError] thrownBy fetched(service)).reason shouldBe
-      "the connection failed (ReadException)"
-    service.requests.size shouldBe 2
+      "the connection failed (ReadException), after 3 attempts"
+    service.requests.size shouldBe 6
+    service.waits shouldBe Vector(5.seconds, 5.seconds)
+  }
+
+  it should "ask for the count anew, then the rows, and take the whole answer" in {
+    val counting = "SELECT (COUNT(*) AS ?n) WHERE { "
+    val count = Body(breaking("?n\n", () => IOException()))
+    val service = Service(count, counted(1), broken(rows(1)), counted(2), Text(rows(2)))
+    fetched(service).size(Property.InstanceOf) shouldBe 2
+    service.queries.map(_.startsWith(counting)) shouldBe Vector(true, true, false, true, false)
+    service.waits shouldBe Vector(5.seconds, 5.seconds)
+  }
+
+  it should "hold nothing of a failed attempt" in {
+    // The second line stops inside an id: its value is Q10 of Q101.
+    val halfway = table(item(105) -> item(101), item(103) -> item(101)).dropRight(3)
+    val service = Service(counted(2), Text(halfway), counted(1), Text(rows(1)))
+    val statements = fetched(service)
+    statements.subjects(Property.InstanceOf, q(101)).toVector shouldBe Vector(q(101))
+  }
+
+  it should "not take a row cut inside an id for another statement" in {
+    val value = item(123)
+    (1 until value.length).foreach { length =>
+      val answer = table() + s"${item(102)}\t${value.take(length)}"
+      withClue(answer)(cut(1, answer) should not be empty)
+    }
+  }
+
+  it should "not ask again what is wrong in another way" in {
+    val once = Vector(
+      Vector(Status(StatusCode.BadRequest)),
+      Vector(Text("?n\nmany\n")),
+      Vector(counted(1), Text("<html></html>\n")),
+      Vector(counted(1), Status(StatusCode.BadRequest))
+    )
+    once.foreach { replies =>
+      val service = Service(replies*)
+      (the[StatementsError] thrownBy fetched(service)).reason should not include "attempts"
+      service.requests.size shouldBe replies.size
+      service.waits shouldBe empty
+    }
   }
 
   it should "leave an interrupt an interrupt" in {
@@ -272,6 +329,8 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
       error
     val service = Service(counted(2), Body(breaking(rows(1), interrupted)))
     an[SttpClientException] should be thrownBy fetched(service)
+    service.requests.size shouldBe 2
+    service.waits shouldBe empty
   }
 
   private def packed(text: String): Array[Byte] =
@@ -308,7 +367,7 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
   private def asking(backend: Backend[Identity], endpoint: Uri)(
       test: StatementSource => Unit
   ): Unit =
-    try test(StatementSource(Http(backend, Agent, _ => ()), endpoint))
+    try test(StatementSource(Http(backend, Agent, _ => ()), endpoint, _ => ()))
     finally backend.close()
 
   it should "ask for gzip and have it unpacked by the HTTP client" in {
@@ -335,7 +394,8 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse a gzip answer that is cut" in {
-    served(packed("?n\n2\n"), packed(rows(2)).dropRight(1)) { (endpoint, _) =>
+    val attempt = Vector(packed("?n\n2\n"), packed(rows(2)).dropRight(1))
+    served(Vector.fill(3)(attempt).flatten*) { (endpoint, _) =>
       asking(DefaultSyncBackend(), endpoint) { source =>
         (the[StatementsError] thrownBy source.fetch(One, Date)).reason should
           startWith("the connection failed")

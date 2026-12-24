@@ -258,20 +258,21 @@ bots/topics/README.md
     case PagesOf(wiki: String)       // items with a page (an article, a category) on the wiki
     case TopicsOf(wiki: String)      // items that a category of the wiki names by P301, P971 or P4224
   final case class Wanted(property: Property, scope: Scope)
-  final class StatementSource(http: dumps.Http, endpoint: Uri):
+  final class StatementSource(http: dumps.Http, endpoint: Uri):   // and one with `pause` for tests
     def fetch(wanted: Vector[Wanted], today: LocalDate): Statements
   object StatementSource:
     val Wikidata: Uri = uri"https://query-next.wikidata.org/sparql"     // the service's new engine
+    def wikidata: StatementSource                                       // what the CLI uses
     def forRules(wiki: String): Vector[Wanted]
     def forTopics(wiki: String, properties: Set[Property]): Vector[Wanted]   // PagesOf, for `inside` and `outside`
   final case class StatementsError(property: Property, reason: String) extends RuntimeException(…)
-  final class FreshConnections extends Backend[Identity]   // a connection of its own per request
+  private[topics] final class FreshConnections extends Backend[Identity]   // a connection of its own per request
   ```
 - `forRules`: P279 and P425 `Whole`; P301, P971, P4224 and P31 `PagesOf`; P31 also `TopicsOf`.
 - For each wanted set two requests, one after another: a count, `SELECT (COUNT(*) AS ?n) WHERE { pattern }`, then
   `SELECT ?i ?v WHERE { pattern }`, as GETs with `Accept: text/tab-separated-values` and gzip, every reserved
   character of the query encoded. Wikidata's service is asked over `FreshConnections`: the answer to a second request
-  on a connection was often cut. The patterns, run on 24 December 2026 for `uk.wikipedia`:
+  on a connection was often cut. A set whose answer is not whole is asked again, three times in all. The patterns, run on 24 December 2026 for `uk.wikipedia`:
 
   | Scope | Pattern | P31 |
   |---|---|---|
