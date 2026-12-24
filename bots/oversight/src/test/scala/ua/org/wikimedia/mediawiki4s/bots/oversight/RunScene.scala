@@ -4,6 +4,7 @@ import java.time.Instant
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.LogId
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** One wiki of an attack, run through the real finder, planner and applier on a [[FakeSite]]:
   *
@@ -39,7 +40,7 @@ final class RunScene(
   val deleted = fake.edit("Vandal page", Vandal, Street, "new", t(15))
   val deletion = fake.delete("Vandal page", "ExampleAdmin", s"Vandalism by $Vandal", t(16))
 
-  val sensitive: Sensitive = Sensitive(Seq(Street, Person), Vandal, level)
+  val sensitive: Sensitive = Sensitive(Seq(Street, Person), Account, level)
 
   def findings: SiteFindings =
     Finder.find(fake.reader(), sensitive, FindOptions(since = None), startedAt)
@@ -49,8 +50,8 @@ final class RunScene(
     val op = fake.reader()
     Planner.plan(
       level,
-      Vandal,
-      central.flatMap(_.account(Vandal)),
+      Account,
+      central.flatMap(_.account(Account)),
       central.fold(Set.empty[String])(_.rights),
       Vector(SiteInput(found, op.operator, op.oversighters)),
       sensitive.textMatcher,
@@ -58,7 +59,7 @@ final class RunScene(
     )
 
   def apply(plan: SitePlan, writer: SiteWriter = fake.writer): SiteOutcome =
-    Applier.site(writer, Vandal, plan, sensitive.textMatcher, Texts.Default)
+    Applier.site(writer, Account, plan, sensitive.textMatcher, Texts.Default)
 
   def verify(plan: SitePlan, found: SiteFindings, lock: Option[LockResult] = None): Verification =
     verifyWith(fake.reader(), fake.reader(anonymous = true), plan, found, lock)
@@ -70,10 +71,11 @@ final class RunScene(
       found: SiteFindings,
       lock: Option[LockResult] = None
   ): Verification =
-    Verifier.verify(operator, anonymous, Vandal, plan, found, sensitive, lock)
+    Verifier.verify(operator, anonymous, Account, plan, found, sensitive, lock)
 
 object RunScene:
   val Vandal = "ExampleVandal"
+  val Account = UserName(Vandal)
   val Patroller = "ExamplePatroller"
   val Street = "1 Example Street"
   val Person = "Example Person"
@@ -88,9 +90,9 @@ object RunScene:
       refuseClean: Boolean = false
   ) extends SiteWriter:
     def site: Site = inner.site
-    def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
+    def block(n: UserName, h: Boolean, rb: Boolean, r: String): Outcome =
       inner.block(n, h, rb, r)
-    def blockEntry(n: String): Option[LogId] = inner.blockEntry(n)
+    def blockEntry(n: UserName): Option[LogId] = inner.blockEntry(n)
     def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
       if refuseSuppress then
         s.ids.map(id =>

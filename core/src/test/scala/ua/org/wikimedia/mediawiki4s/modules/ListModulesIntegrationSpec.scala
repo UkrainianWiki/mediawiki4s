@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.{Integration, Wiki}
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 @Slow
 class ListModulesIntegrationSpec extends AnyFlatSpec with Matchers:
@@ -20,8 +21,8 @@ class ListModulesIntegrationSpec extends AnyFlatSpec with Matchers:
   }
 
   "Users" should "report an unknown name as missing" taggedAs Integration in {
-    wiki.pager(Users.byNames(Seq("NoSuchUserXyz12345"))).all shouldBe
-      Vector(UserLookup.MissingName("NoSuchUserXyz12345"))
+    wiki.pager(Users.byNames(Seq(UserName("NoSuchUserXyz12345")))).all shouldBe
+      Vector(UserLookup.MissingName(UserName("NoSuchUserXyz12345")))
   }
 
   "Links" should "give the links of the main page" taggedAs Integration in {
@@ -45,7 +46,7 @@ class ListModulesIntegrationSpec extends AnyFlatSpec with Matchers:
   }
 
   "UserInfo" should "report an anonymous session" taggedAs Integration in {
-    wiki.call(UserInfo()).anonymous shouldBe true
+    wiki.call(UserInfo()).user.account shouldBe None
   }
 
   "LogEvents" should "list log entries of a live wiki" taggedAs Integration in {

@@ -10,6 +10,7 @@ import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 class FinderSpec extends AnyFlatSpec with Matchers:
 
@@ -17,9 +18,10 @@ class FinderSpec extends AnyFlatSpec with Matchers:
   private val t0 = Instant.parse("2026-01-01T00:00:00Z")
   private def t(n: Long): Instant = t0.plusSeconds(n)
   private val Vandal = "ExampleVandal"
+  private val Account = UserName(Vandal)
   private val Patroller = "ExamplePatroller"
   private val Street = "1 Example Street"
-  private val sensitive = Sensitive(Seq(Street), Vandal, NameLevel.Metadata)
+  private val sensitive = Sensitive(Seq(Street), Account, NameLevel.Metadata)
   private val defaults = FindOptions(since = None)
 
   /** The spec's Intent on one wiki: a vandal edit and its revert, a welcome on the talk page, a
@@ -123,6 +125,18 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     f.startedAt shouldBe t(100)
     f.account.map(_.editCount) shouldBe Some(4L)
     f.findings.map(_.item).distinct.size shouldBe f.findings.size
+  }
+
+  it should "take the account's edits under either spelling of its name, and no address's" in {
+    val fake = FakeSite(site)
+    fake.grant("suppressrevision", "deletedtext")
+    fake.edit("Article", "ExampleUser", "intro", "start", t(1))
+    val spelled = fake.edit("Article", "Example_Vandal", s"intro\n$Street", "add", t(10))
+    val address = fake.edit("Other article", "192.0.2.5", s"about\n$Street", "new", t(11))
+    val spaced = Sensitive(Seq(Street), UserName("Example Vandal"), NameLevel.Metadata)
+    val f = Finder.find(fake.reader(), spaced, defaults, t(100))
+    revision(f, spelled).map(_.parts) shouldBe Some(Set(Part.Text, Part.Author))
+    revision(f, address).exists(_.parts.contains(Part.Author)) shouldBe false
   }
 
   it should "find a deleted page's revisions and its deletion log comment" in {
@@ -307,7 +321,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val plain = Scene()
     val f = Finder.find(
       plain.fake.reader(),
-      Sensitive(Seq(Street), Vandal, NameLevel.NotSensitive),
+      Sensitive(Seq(Street), Account, NameLevel.NotSensitive),
       defaults,
       t(100)
     )
@@ -371,7 +385,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
     f.titleHits.map(_.title) shouldBe Vector(s"User:$Vandal")
     // Not where the name is not sensitive: its title carries nothing then.
-    val plain = Sensitive(Seq(Street), Vandal, NameLevel.NotSensitive)
+    val plain = Sensitive(Seq(Street), Account, NameLevel.NotSensitive)
     Finder.find(fake.reader(), plain, defaults, t(100)).titleHits shouldBe empty
   }
 
@@ -649,11 +663,11 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def site: Site = inner.site
     def operator = locked(inner.operator)
     def oversighters = locked(inner.oversighters)
-    def account(name: String) = locked(inner.account(name))
-    def contributions(name: String) = locked(inner.contributions(name))
-    def deletedContributions(name: String) = locked(inner.deletedContributions(name))
+    def account(name: UserName) = locked(inner.account(name))
+    def contributions(name: UserName) = locked(inner.contributions(name))
+    def deletedContributions(name: UserName) = locked(inner.deletedContributions(name))
     def deletedOf(ns: Namespace, title: String) = locked(inner.deletedOf(ns, title))
-    def logsBy(name: String) = locked(inner.logsBy(name))
+    def logsBy(name: UserName) = locked(inner.logsBy(name))
     def logsAbout(title: String) = locked(inner.logsAbout(title))
     // The step may read through the other workers: it runs outside the lock.
     def window[S](since: Instant, zero: S)(
@@ -668,8 +682,8 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def backlinks(title: String) = locked(inner.backlinks(title))
     def subpages(ns: Namespace, prefix: String) = locked(inner.subpages(ns, prefix))
     def search(query: String) = locked(inner.search(query))
-    def abuseLog(name: String) = locked(inner.abuseLog(name))
-    def bots(names: Seq[String]) = locked(inner.bots(names))
+    def abuseLog(name: UserName) = locked(inner.abuseLog(name))
+    def bots(names: Seq[UserName]) = locked(inner.bots(names))
     def existing(pageIds: Seq[PageId]) = locked(inner.existing(pageIds))
     def pages(titles: Seq[String]) = locked(inner.pages(titles))
 

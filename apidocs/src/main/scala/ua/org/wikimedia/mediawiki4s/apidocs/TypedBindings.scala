@@ -200,8 +200,6 @@ private[apidocs] object TypedBindings:
     Selection.of("userid", Revisions.userid),
     Selection.of("unregistered", Revisions.unregistered),
     Selection.of("userhidden", Revisions.userhidden),
-    Selection.of("anon", Revisions.anon),
-    Selection.of("temp", Revisions.temp),
     Selection.of("comment", Revisions.comment),
     Selection.of("parsedcomment", Revisions.parsedcomment),
     Selection.of("commenthidden", Revisions.commenthidden),
@@ -261,8 +259,6 @@ private[apidocs] object TypedBindings:
         Selection.of("bitdepth", ImageInfo.bitdepth),
         Selection.of("uploadwarning", ImageInfo.uploadwarning),
         Selection.of("userhidden", ImageInfo.userhidden),
-        Selection.of("anon", ImageInfo.anon),
-        Selection.of("temp", ImageInfo.temp),
         Selection.of("commenthidden", ImageInfo.commenthidden),
         Selection.of("filehidden", ImageInfo.filehidden),
         Selection.of("all", ImageInfo.all)

@@ -117,7 +117,7 @@ Credentials.fromEnv match
   case None              => println("Set MEDIAWIKI4S_BOT_USER and MEDIAWIKI4S_BOT_PASSWORD")
   case Some(credentials) =>
     val me = wiki.session.login(credentials)
-    println(s"Logged in as ${me.name}")
+    println(s"Logged in as ${me.user.wire}")
     try println(wiki.pages.edit("Sandbox", "Add a line")(_ + "\nA line."))
     catch case EditError.Conflict(info) => println(s"Edit conflict: $info")
 ```
@@ -171,13 +171,14 @@ The raw tier takes any module, even one the library has never seen, and gives it
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.wikimedia.generated.GlobalUserInfoParams
 
 val wiki = Wiki("commons.wikimedia.org")
 wiki.site.require(GlobalUserInfoParams.meta)
-println(wiki.call(GlobalUserInfo.byName("ExampleUser")))
+println(wiki.call(GlobalUserInfo.byName(UserName("ExampleUser"))))
 val wikidata = Wiki("www.wikidata.org")
 println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))
 ```

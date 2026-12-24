@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The texts of one wiki's search that hold a near miss ([[Matcher.nearMisses]]), each once, shared
   * by the readers of the wiki's workers. A text is known by where it was read (a revision's text, a
@@ -38,20 +39,28 @@ private[oversight] final class NearMissReader(
 ) extends SiteReader:
 
   private def rev(r: Rev): Unit =
-    seen.note(s"rev:${r.revId.value}", meta, r.comment.toVector ++ r.user :+ r.title)
+    seen.note(s"rev:${r.revId.value}", meta, r.comment.toVector ++ r.user.map(_.wire) :+ r.title)
 
   private def archived(r: ArchivedRev): Unit =
     seen.note(s"archive:${r.revId.value}", text, r.content)
-    seen.note(s"archive-meta:${r.revId.value}", meta, r.comment.toVector ++ r.user :+ r.title)
+    seen.note(
+      s"archive-meta:${r.revId.value}",
+      meta,
+      r.comment.toVector ++ r.user.map(_.wire) :+ r.title
+    )
 
   private def log(l: Log): Unit =
-    seen.note(s"log:${l.logId.value}", meta, l.comment.toVector ++ l.title ++ l.user ++ l.params)
+    seen.note(
+      s"log:${l.logId.value}",
+      meta,
+      l.comment.toVector ++ l.title ++ l.user.map(_.wire) ++ l.params
+    )
 
   private def change(c: Change): Unit =
     val key =
       c.revId.map(id => s"rev:${id.value}") orElse c.logId.map(id => s"log:${id.value}") getOrElse
         s"row:${c.timestamp.toString}:${c.title}"
-    seen.note(key, meta, c.comment.toVector ++ c.user ++ c.logParams :+ c.title)
+    seen.note(key, meta, c.comment.toVector ++ c.user.map(_.wire) ++ c.logParams :+ c.title)
 
   private def pages(ps: Vector[PageRef]): Unit =
     ps.foreach(p => seen.note(s"page:${p.pageId.value}", meta, Vector(p.title)))
@@ -59,13 +68,13 @@ private[oversight] final class NearMissReader(
   def site: Site = inner.site
   def operator: UserInfo = inner.operator
   def oversighters: Int = inner.oversighters
-  def account(name: String): Option[LocalAccount] = inner.account(name)
-  def contributions(name: String): Vector[Rev] = inner.contributions(name).tap(_.foreach(rev))
-  def deletedContributions(name: String): Vector[ArchivedRev] =
+  def account(name: UserName): Option[LocalAccount] = inner.account(name)
+  def contributions(name: UserName): Vector[Rev] = inner.contributions(name).tap(_.foreach(rev))
+  def deletedContributions(name: UserName): Vector[ArchivedRev] =
     inner.deletedContributions(name).tap(_.foreach(archived))
   def deletedOf(ns: Namespace, title: String): Vector[ArchivedRev] =
     inner.deletedOf(ns, title).tap(_.foreach(archived))
-  def logsBy(name: String): Vector[Log] = inner.logsBy(name).tap(_.foreach(log))
+  def logsBy(name: UserName): Vector[Log] = inner.logsBy(name).tap(_.foreach(log))
   def logsAbout(title: String): Vector[Log] = inner.logsAbout(title).tap(_.foreach(log))
   def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => S): S =
     inner.window(since, zero) { (s, batch) =>
@@ -91,7 +100,7 @@ private[oversight] final class NearMissReader(
   def subpages(ns: Namespace, prefix: String): Vector[PageRef] =
     inner.subpages(ns, prefix).tap(pages)
   def search(query: String): Vector[PageRef] = inner.search(query).tap(pages)
-  def abuseLog(name: String): Vector[AbuseLogId] = inner.abuseLog(name)
-  def bots(names: Seq[String]): Set[String] = inner.bots(names)
+  def abuseLog(name: UserName): Vector[AbuseLogId] = inner.abuseLog(name)
+  def bots(names: Seq[UserName]): Set[UserName] = inner.bots(names)
   def existing(pageIds: Seq[PageId]): Set[PageId] = inner.existing(pageIds)
   def pages(titles: Seq[String]): Vector[PageRef] = inner.pages(titles).tap(pages)

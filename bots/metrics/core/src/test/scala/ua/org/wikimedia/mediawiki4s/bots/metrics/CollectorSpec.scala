@@ -151,6 +151,23 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     word.notes shouldBe Vector(Note.ImprovedUnedited(2))
   }
 
+  it should "count a page moved between two reads once, as created when either says so" in {
+    val moved = facts(1, "New title", "Founder", Before)
+    val wikis = FakeReads(
+      categories = category(Articles, article("Old title")),
+      templates = Map((Wikipedia, Marked) -> Vector(article("New title"))),
+      pages = Map((Wikipedia, "Old title") -> moved, (Wikipedia, "New title") -> moved),
+      history = Map((Wikipedia, "New title") -> Vector(edit("ExampleUser", 5000))),
+      users = Map(account(Wikipedia, "ExampleUser"))
+    )
+    def of(inCategory: Listed, byTemplate: Listed) =
+      collect(wikis, Seq(pages(inCategory), Wikipedia -> Reading.Template(Marked, byTemplate)))
+    for found <- Vector(of(Listed.Improved, Listed.Created), of(Listed.Created, Listed.Improved)) do
+      titles(found) shouldBe Vector("New title" -> true)
+      Rules.count(found, RuleSet.BuiltIn, Vector.empty).editors shouldBe empty
+    titles(of(Listed.Auto, Listed.Improved)) shouldBe Vector("New title" -> false)
+  }
+
   it should "tell the improved articles that nobody edited in the period, which count" in {
     val wikis = FakeReads(
       categories =
@@ -407,6 +424,21 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       Vector(Note.Unregistered(1))
     notes("photo-person\tauthor\tuploader", "improved\tadded:50\tadded:1000") shouldBe
       Vector(Note.Bots(2), Note.Unregistered(1), Note.Hidden(1))
+  }
+
+  it should "not take two people without a name for one" in {
+    for nameless <- Vector(Actor.Ip, Actor.Temporary, Actor.Hidden) do
+      val wikis = FakeReads(
+        categories = category(Articles, article("Old")),
+        pages = existing(facts(1, "Old", "", Before).copy(creator = nameless)),
+        history = Map(
+          (Wikipedia, "Old") -> Vector(
+            Edit(nameless, Inside, 5000, reverted = false, restores = false)
+          )
+        )
+      )
+      collect(wikis, Seq(pages(Listed.Created))).notes shouldBe
+        Vector(Note.CreatedOutsidePeriod(1))
   }
 
   it should "not add up the edits of people without a name, who may be several" in {

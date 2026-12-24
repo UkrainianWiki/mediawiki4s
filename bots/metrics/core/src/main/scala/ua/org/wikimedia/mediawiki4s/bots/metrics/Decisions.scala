@@ -91,7 +91,8 @@ object Decisions:
     * read.
     */
   def read(file: Path): Checked[Vector[Decision]] =
-    InputFile.records(file, Required, "the decisions cannot be read").flatMap { records =>
+    val read = InputFile.records(file, Required, ColumnNames, "the decisions cannot be read")
+    read.flatMap { records =>
       val rows = records
         .filter(row => cell(row, DecisionColumn).nonEmpty || cell(row, ReasonColumn).nonEmpty)
         .map(record => record -> decision(record))

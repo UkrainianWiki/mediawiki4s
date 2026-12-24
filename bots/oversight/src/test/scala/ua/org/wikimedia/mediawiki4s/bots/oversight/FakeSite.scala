@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** A write the fake received, whatever its outcome. */
 enum FakeWrite:
@@ -68,6 +69,10 @@ final class FakeSite(val site: Site):
   private val logs = mutable.ArrayBuffer.empty[LogRec]
   private val changes = mutable.ArrayBuffer.empty[Change]
   private val users = mutable.LinkedHashMap.empty[String, UserRec]
+
+  /** The account a name is, under either spelling of it (`_` or a space). */
+  private def userRec(name: UserName): Option[UserRec] =
+    users.collectFirst { case (key, u) if UserName(key) == name => u }
   private val abuse = mutable.Map.empty[String, Vector[AbuseLogId]]
   private val rights = mutable.Set.empty[String]
   private val readCounts = mutable.Map.empty[String, Int].withDefaultValue(0)
@@ -105,7 +110,7 @@ final class FakeSite(val site: Site):
       Some(rec.revId),
       parent,
       None,
-      Some(user),
+      UserTarget.Actor.parse(user),
       Some(comment),
       Vector.empty,
       at
@@ -168,7 +173,7 @@ final class FakeSite(val site: Site):
       None,
       None,
       Some(id),
-      Some(user),
+      UserTarget.Actor.parse(user),
       comment,
       params,
       at,
@@ -308,8 +313,8 @@ final class FakeSite(val site: Site):
 
     private def count(method: String, n: Int = 1): Unit = readCounts(method) += n
     private def sees(h: Hidden) = canSee(anonymous, h)
-    private def userOf(h: Hidden, u: String): Option[String] =
-      if h.user && !sees(h) then None else Some(u)
+    private def userOf(h: Hidden, u: String): Option[UserTarget.Actor] =
+      if h.user && !sees(h) then None else UserTarget.Actor.parse(u)
     private def commentOf(h: Hidden, c: Option[String]): Option[String] =
       if h.comment && !sees(h) then None else c
     private def rev(r: RevRec): Rev =
@@ -358,8 +363,7 @@ final class FakeSite(val site: Site):
       count("operator")
       UserInfo(
         Option.when(!anonymous)(UserId(1)),
-        if anonymous then "192.0.2.1" else OperatorName,
-        anonymous,
+        if anonymous then UserTarget.Ip("192.0.2.1") else UserTarget.Name(UserName(OperatorName)),
         if anonymous || !rights("suppressrevision") then Set.empty else Set("suppress"),
         if anonymous then Set.empty else rights.toSet,
         Map.empty
@@ -367,24 +371,24 @@ final class FakeSite(val site: Site):
     def oversighters: Int =
       count("oversighters")
       oversighterCount
-    def account(name: String): Option[LocalAccount] =
+    def account(name: UserName): Option[LocalAccount] =
       count("account")
-      users.get(name).map(u => LocalAccount(u.id, u.editCount, u.blocked, u.stopped))
-    def contributions(name: String): Vector[Rev] =
+      userRec(name).map(u => LocalAccount(u.id, u.editCount, u.blocked, u.stopped))
+    def contributions(name: UserName): Vector[Rev] =
       count("contributions")
       live
         .filter(r =>
-          r.user == name && sees(Hidden(false, false, r.hidden.user, r.hidden.suppressed))
+          UserName(r.user) == name && sees(Hidden(false, false, r.hidden.user, r.hidden.suppressed))
         )
         .sortBy(_.timestamp)
         .map(rev)
         .toVector
-    def deletedContributions(name: String): Vector[ArchivedRev] =
+    def deletedContributions(name: UserName): Vector[ArchivedRev] =
       count("deletedContributions")
       if anonymous then Vector.empty
       else
         archive
-          .filter(r => r.user == name && userSeen(r.hidden))
+          .filter(r => UserName(r.user) == name && userSeen(r.hidden))
           .sortBy(_.timestamp)
           .map(archived)
           .toVector
@@ -397,10 +401,10 @@ final class FakeSite(val site: Site):
           .sortBy(_.timestamp)
           .map(archived)
           .toVector
-    def logsBy(name: String): Vector[Log] =
+    def logsBy(name: UserName): Vector[Log] =
       count("logsBy")
       logs
-        .filter(l => l.user == name && userSeen(l.hidden))
+        .filter(l => UserName(l.user) == name && userSeen(l.hidden))
         .sortBy(_.timestamp)
         .map(logEntry)
         .toVector
@@ -430,7 +434,10 @@ final class FakeSite(val site: Site):
               val h = c.revId
                 .flatMap(id => (live ++ archive).find(_.revId == id))
                 .fold(Hidden.Visible)(_.hidden)
-              c.copy(user = c.user.flatMap(userOf(h, _)), comment = commentOf(h, c.comment))
+              c.copy(
+                user = c.user.filter(_ => sees(h) || !h.user),
+                comment = commentOf(h, c.comment)
+              )
         }
       rows.grouped(batch).foldLeft(zero)(step)
     def history(pageId: PageId, since: Instant): Vector[Rev] =
@@ -476,12 +483,12 @@ final class FakeSite(val site: Site):
     def search(query: String): Vector[PageRef] =
       count("search")
       currentPages.filter(_.text.toLowerCase.contains(query.toLowerCase)).map(ref).toVector
-    def abuseLog(name: String): Vector[AbuseLogId] =
+    def abuseLog(name: UserName): Vector[AbuseLogId] =
       count("abuseLog")
-      abuse.getOrElse(name, Vector.empty)
-    def bots(names: Seq[String]): Set[String] =
+      abuse.getOrElse(name.value, Vector.empty)
+    def bots(names: Seq[UserName]): Set[UserName] =
       count("bots")
-      names.filter(n => users.get(n).exists(_.bot)).toSet
+      names.filter(n => userRec(n).exists(_.bot)).toSet
     def existing(pageIds: Seq[PageId]): Set[PageId] =
       count("existing")
       pageIds.filter(FakeSite.this.pages.values.toSet).toSet
@@ -502,9 +509,9 @@ final class FakeSite(val site: Site):
   private final class Writer extends SiteWriter:
     def site: Site = FakeSite.this.site
 
-    def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
-      written += FakeWrite.Blocked(name, hideName, reblock, reason)
-      users.get(name) match
+    def block(name: UserName, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
+      written += FakeWrite.Blocked(name.value, hideName, reblock, reason)
+      userRec(name) match
         case None                                           => Outcome.Refused("nosuchuser")
         case Some(u) if u.blocked && !reblock               => Outcome.Refused("alreadyblocked")
         case Some(u) if hideName && u.editCount > HideLimit => Outcome.Refused("ipb_hide_invalid")
@@ -513,24 +520,26 @@ final class FakeSite(val site: Site):
           u.stopped = true
           if hideName then
             val hide = (h: Hidden) => h.copy(user = true, suppressed = true)
-            (live ++ archive).filter(_.user == name).foreach(r => r.hidden = hide(r.hidden))
-            logs.filter(_.user == name).foreach(l => l.hidden = hide(l.hidden))
+            (live ++ archive)
+              .filter(r => UserName(r.user) == name)
+              .foreach(r => r.hidden = hide(r.hidden))
+            logs.filter(l => UserName(l.user) == name).foreach(l => l.hidden = hide(l.hidden))
           val action = if reblock then "reblock" else "block"
           log(
             "block",
             action,
             OperatorName,
-            Some(s"User:$name"),
+            Some(s"User:${name.value}"),
             writeTime,
             ns = Namespace.User,
             Some(reason)
           )
           Outcome.Done
 
-    def blockEntry(name: String): Option[LogId] =
+    def blockEntry(name: UserName): Option[LogId] =
       logs
         .findLast(l =>
-          l.logType == "block" && l.title.contains(s"User:$name") && l.user == OperatorName
+          l.logType == "block" && l.title.contains(s"User:${name.value}") && l.user == OperatorName
         )
         .map(_.logId)
 
@@ -636,7 +645,7 @@ final class FakeSite(val site: Site):
         Some(r.revId),
         Some(cur.revId),
         None,
-        Some(OperatorName),
+        UserTarget.Actor.parse(OperatorName),
         Some(summary),
         Vector.empty,
         at
@@ -764,16 +773,16 @@ final class FakeCentral extends Central:
   /** Every lock asked, in order, whatever its outcome. */
   def locks: Vector[FakeLock] = asked.toVector
 
-  def account(name: String): Option[GlobalAccount] =
+  def account(name: UserName): Option[GlobalAccount] =
     accounts
-      .get(name)
+      .get(name.value)
       .map(r =>
         GlobalAccount(r.locked, r.editCount, r.attached, r.unattached, r.unplaced, r.hidden)
       )
   def rights: Set[String] = granted.toSet
-  def lock(name: String, hide: Boolean, reason: String): Outcome =
-    asked += FakeLock(name, hide, reason)
-    accounts.get(name) match
+  def lock(name: UserName, hide: Boolean, reason: String): Outcome =
+    asked += FakeLock(name.value, hide, reason)
+    accounts.get(name.value) match
       case _ if refusal.isDefined                              => Outcome.Refused(refusal.get)
       case None                                                => Outcome.Refused("nosuchuser")
       case Some(r) if hide && r.editCount > FakeSite.HideLimit =>

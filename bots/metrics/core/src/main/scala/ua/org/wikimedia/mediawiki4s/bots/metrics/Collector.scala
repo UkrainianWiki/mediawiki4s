@@ -60,12 +60,13 @@ enum Note:
 
   /** IP addresses and temporary accounts: the names among them, and each file or article that would
     * have counted for one whose name is not read. An article improved is among them only when one
-    * edit alone would have counted, since the edits may be of several people.
+    * edit alone would have counted, since the edits may be of several people, and one listed as
+    * created only when it was begun in the period: who edited it later may be someone else.
     */
   case Unregistered(n: Int)
 
-  /** Files and articles that would have counted for someone whose name the wiki hides; an article
-    * improved, by one edit alone, as in [[Unregistered]].
+  /** Files and articles that would have counted for someone whose name the wiki hides, the articles
+    * as in [[Unregistered]].
     */
   case Hidden(n: Int)
   case Redirects(n: Int)
@@ -237,8 +238,10 @@ final class Collector(
         Article(wiki, facts, created, edits)
       }
       ArticlesFound(articles, redirects.size, read.missing, pages.size - articles.size)
+    // A page moved between two of the reads is found by both its titles.
+    val pages = byKey(found.flatMap(_.articles))(article => (article.wiki, article.facts.id))
     ArticlesFound(
-      found.flatMap(_.articles),
+      pages.map((_, same) => same.find(_.created).getOrElse(same.head)),
       found.map(_.redirects).sum,
       found.map(_.missing).sum,
       found.map(_.after).sum

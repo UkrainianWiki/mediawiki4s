@@ -186,6 +186,7 @@ object RuleBook:
   private val CompareColumn = "compare"
 
   private val Required = Vector(RuleColumn, ValueColumn)
+  private val Optional = Vector(ScopeColumn, CompareColumn)
 
   private val Everything = ""
   private val CompareSeparator = ','
@@ -197,7 +198,7 @@ object RuleBook:
     * `programmes`, and not both.
     */
   def read(file: Path, activities: Set[String], programmes: Set[String]): Checked[RuleBook] =
-    InputFile.records(file, Required, "the rules cannot be read").flatMap { records =>
+    InputFile.records(file, Required, Optional, "the rules cannot be read").flatMap { records =>
       val rows = records.map(row)
       val problems = Vector(
         records.flatMap(badScope(_, activities, programmes)),

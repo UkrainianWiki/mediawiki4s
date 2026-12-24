@@ -405,6 +405,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
   it should "take an imported name for an account and an address for none, and hide a hidden one" in {
     val anon = Vector(
       "en>ExampleUser" -> Actor.Account("en>ExampleUser"),
+      "Example script" -> Actor.Account("Example script"),
       "192.0.2.xxx" -> Actor.Ip,
       "2001:DB8:0:0:0:0:0:1" -> Actor.Ip
     )
@@ -540,7 +541,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
 
   "accounts" should "give the accounts the wiki has, by the names they were asked by" in {
     wiki(
-      users("example_User|ExampleBot|Nobody|Bad#")(
+      users("example User|ExampleBot|Nobody|Bad#")(
         """{"name":"Bad#","invalid":true}""",
         """{"userid":1,"name":"Example User","registration":"2025-03-05T10:00:00Z",
           |"groups":["*","user"]}""".stripMargin,

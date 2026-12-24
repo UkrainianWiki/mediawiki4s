@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.{Edit as _, *}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 
 /** The Wikimedia wikis, read through the library's bindings. A wiki's id is `{language}.{project}`
@@ -44,12 +45,14 @@ final class LiveReads(open: Site => ReadingSite) extends Wikis, AutoCloseable:
   def registeredGlobally(name: String): Option[Instant] =
     val started = Instant.now()
     wikiOf(Central)
-      .call(GlobalUserInfo.byName(name))
+      .call(GlobalUserInfo.byName(UserName(name)))
       .map(_.registration)
       .filter(_.isBefore(started.minus(StandInMargin)))
 
   def editedAnywhereBefore(name: String, at: Instant): Option[Boolean] =
-    for unified <- wikiOf(Central).call(GlobalUserInfo.byName(name, GlobalUserInfo.merged))
+    for unified <- wikiOf(Central).call(
+        GlobalUserInfo.byName(UserName(name), GlobalUserInfo.merged)
+      )
     yield
       // The wiki with the most edits is the likeliest to have an early one.
       unified.merged.filter(_.editCount > 0).sortBy(-_.editCount).exists { account =>
@@ -91,15 +94,13 @@ private object LiveReads:
   /** Enough versions to tell that the latest is not the first. */
   private val TwoVersions = 2
 
-  private val RevisionActor =
-    Revisions.user ++ Revisions.userhidden ++ Revisions.anon ++ Revisions.temp
+  private val RevisionActor = Revisions.user ++ Revisions.userhidden
   private val FirstRevision = Revisions.timestamp ++ RevisionActor
   private val EditFields =
     Revisions.ids ++ Revisions.timestamp ++ RevisionActor ++ Revisions.size ++ Revisions.tags
   private val CreationFields = LogEvents.ids ++ LogEvents.timestamp ++ LogEvents.user ++
     LogEvents.userhidden
-  private val VersionFields = ImageInfo.timestamp ++ ImageInfo.user ++ ImageInfo.userhidden ++
-    ImageInfo.anon ++ ImageInfo.temp
+  private val VersionFields = ImageInfo.timestamp ++ ImageInfo.user ++ ImageInfo.userhidden
   private val AccountFields = Users.identity ++ Users.registration ++ Users.groups
 
   /** Who made a page, and when. */
@@ -121,15 +122,15 @@ private object LiveReads:
     wiki.pager(UserContribs(UserContribs.timestamp, params.limit(1))).take(1).nonEmpty
 
   /** Who the wiki says made an edit or an upload. A hidden name is hidden also when this reader may
-    * see it. The wiki flags an imported name without an account here (`en>ExampleUser`) as `anon`
-    * too; it is an account's all the same.
+    * see it. An imported name without an account here is an account's all the same: also one
+    * without the other wiki's prefix, which the library gives as an address.
     */
-  private def actor(user: Option[String], hidden: Boolean, anon: Boolean, temp: Boolean): Actor =
+  private def actor(user: Option[UserTarget.Actor], hidden: Boolean): Actor =
     user.filterNot(_ => hidden) match
-      case None                                              => Actor.Hidden
-      case Some(_) if temp                                   => Actor.Temporary
-      case Some(name) if anon && AccountName.isAddress(name) => Actor.Ip
-      case Some(name)                                        => Actor.Account(name)
+      case None                                                           => Actor.Hidden
+      case Some(UserTarget.Temp(_))                                       => Actor.Temporary
+      case Some(UserTarget.Ip(address)) if AccountName.isAddress(address) => Actor.Ip
+      case Some(other) => Actor.Account(other.wire)
 
   /** The reads of one wiki; `connect` gives it, the same one each time. */
   private final class LiveWiki(connect: () => Wiki[Identity]) extends WikiReads:
@@ -211,7 +212,7 @@ private object LiveReads:
           .pager(LogEvents(CreationFields, params))
           .foldLeft(Map.empty[PageId, Creation]) { (seen, entry) =>
             entry.logpage.filter(id => pages(id) && !seen.contains(id)).fold(seen) { id =>
-              val by = actor(entry.user, entry.userhidden, entry.anon, entry.temp)
+              val by = actor(entry.user, entry.userhidden)
               seen.updated(id, Creation(by, entry.timestamp))
             }
           }
@@ -219,7 +220,7 @@ private object LiveReads:
     private def firstRevision(page: PageId): Option[Creation] =
       val params = RevisionsParams().dir(RevisionsParams.Dir.Newer).limit(1)
       wiki.pager(Revisions.historyById(page, FirstRevision, params)).take(1).headOption.map { row =>
-        Creation(actor(row.user, row.userhidden, row.anon, row.temp), row.timestamp)
+        Creation(actor(row.user, row.userhidden), row.timestamp)
       }
 
     def edits(article: String, period: Period): Vector[Edit] =
@@ -233,7 +234,7 @@ private object LiveReads:
       rows.map { row =>
         val before = row.parentid.fold(Option(0L))(sizes.get)
         Edit(
-          actor(row.user, row.userhidden, row.anon, row.temp),
+          actor(row.user, row.userhidden),
           row.timestamp,
           before.fold(0L)(row.bytes - _),
           row.tags.contains(RevertedTag),
@@ -261,7 +262,7 @@ private object LiveReads:
         first <- firstVersion(file)
       yield FileFacts(
         file.title,
-        actor(first.user, first.userhidden, first.anon, first.temp),
+        actor(first.user, first.userhidden),
         first.timestamp,
         file.author
       )
@@ -305,9 +306,13 @@ private object LiveReads:
     def accounts(names: Vector[String]): Map[String, AccountFacts] =
       val found = names
         .grouped(Users.MaxNames)
-        .flatMap(asked => wiki.pager(Users.byNames(asked, AccountFields)).all)
+        .flatMap(asked => wiki.pager(Users.byNames(asked.map(UserName(_)), AccountFields)).all)
         .collect { case UserLookup.Found(row) =>
-          row.name -> AccountFacts(row.name, row.registration, row.groups.contains(BotGroup))
+          row.name.value -> AccountFacts(
+            row.name.value,
+            row.registration,
+            row.groups.contains(BotGroup)
+          )
         }
         .toMap
       val answered = for

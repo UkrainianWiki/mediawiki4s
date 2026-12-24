@@ -278,8 +278,8 @@ The API's bounds are inclusive, so a period's end is sent as `until` less one se
 - [ ] **Step 2: Write `AuthorFieldSpec`**: `|author=[[User:ExampleUser|Example]]`, `|Author = {{U|ExampleUser}}`,
   `[[:uk:Користувач:ExampleUser/Photos]]` and `{{user at project|ExampleUser|wikipedia|uk}}` give `ExampleUser`; plain text,
   `{{Unknown|author}}`, no `Information` template and a user link outside the author parameter give `None`.
-- [ ] **Step 3:** both fail. **Step 4: Implement.** `AuthorField` takes the parameter's text up to the next `|name=` or
-  the closing `}}` at the same depth, then the first user link or user template in it.
+- [ ] **Step 3:** both fail. **Step 4: Implement.** `AuthorField` takes the parameter's text up to the next pipe of the
+  template itself or its closing `}}`, then the first user link or user template in it.
 - [ ] **Step 5:** both pass. **Step 6: Commit** `Metrics bot: reading the wikis through the bindings`.
 
 ### Task 6: An activity's facts and counts

@@ -5,6 +5,7 @@ import scala.util.control.NonFatal
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The fixed texts the bot sends; each may be overridden by an option. */
 final case class Texts(
@@ -53,7 +54,7 @@ object Applier:
 
   def global(
       central: Central,
-      name: String,
+      name: UserName,
       lock: Stop.GlobalLock,
       texts: Texts
   ): Outcome =
@@ -62,7 +63,7 @@ object Applier:
   /** The global lock, `NotSent` when the stop was requested before it starts. */
   def global(
       central: Central,
-      name: String,
+      name: UserName,
       lock: Stop.GlobalLock,
       texts: Texts,
       stop: StopSignal
@@ -73,7 +74,7 @@ object Applier:
   /** [[site]] on one writer, every step in turn. */
   def site(
       writer: SiteWriter,
-      name: String,
+      name: UserName,
       plan: SitePlan,
       matcher: Matcher,
       texts: Texts
@@ -83,7 +84,7 @@ object Applier:
   /** [[site]] that is never stopped. */
   def site(
       writers: Vector[SiteWriter],
-      name: String,
+      name: UserName,
       plan: SitePlan,
       matcher: Matcher,
       texts: Texts
@@ -128,7 +129,7 @@ object Applier:
     */
   def site(
       writers: Vector[SiteWriter],
-      name: String,
+      name: UserName,
       plan: SitePlan,
       matcher: Matcher,
       texts: Texts,
@@ -243,7 +244,7 @@ object Applier:
   private def hideEntry(
       writer: SiteWriter,
       site: Site,
-      name: String,
+      name: UserName,
       reason: String
   ): Outcome =
     safely(writer.blockEntry(name) match

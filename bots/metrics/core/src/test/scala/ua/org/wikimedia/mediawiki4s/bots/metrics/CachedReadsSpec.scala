@@ -8,7 +8,7 @@ import java.util.concurrent.{CyclicBarrier, TimeUnit}
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Using
+import scala.util.{Try, Using}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -197,6 +197,22 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       reads(Wiki).edits(Title, March) shouldBe edits
     }
     under.calls should have size (1 + damaged.size).toLong
+  }
+
+  it should "leave no file open that is not gzip" in {
+    val open = Path.of("/proc/self/fd")
+    assume(Files.isDirectory(open), "the system does not list the open files")
+    val in = folder()
+    val under = fake()
+    cached(under, in, Clock())(Wiki).edits(Title, March)
+    val kept = in.resolve(names(in).head)
+    // The file itself is replaced, but its folder's name stays in the link.
+    Files.writeString(kept, "not gzip")
+    cached(under, in, Clock())(Wiki).edits(Title, March) shouldBe edits
+    val links = Using.resource(Files.list(open))(
+      _.iterator.asScala.toVector.flatMap(link => Try(Files.readSymbolicLink(link)).toOption)
+    )
+    links.map(_.toString).filter(_.contains(in.toString)) shouldBe empty
   }
 
   it should "not take a cancelled read of its file for a missing one" in {

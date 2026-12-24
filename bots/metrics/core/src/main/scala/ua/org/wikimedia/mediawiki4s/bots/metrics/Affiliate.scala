@@ -103,11 +103,11 @@ object Affiliate:
     */
   def read(programmes: Path, directions: Path, targets: Option[Path]): Checked[Affiliate] =
     val programmeRows =
-      InputFile.records(programmes, ProgrammeColumns, "the programmes cannot be read")
+      InputFile.records(programmes, ProgrammeColumns, Vector.empty, "the programmes cannot be read")
     val directionRows =
-      InputFile.records(directions, DirectionColumns, "the directions cannot be read")
+      InputFile.records(directions, DirectionColumns, Vector.empty, "the directions cannot be read")
     val targetRows = targets.fold[Checked[Vector[Record]]](Right(Vector.empty))(
-      InputFile.records(_, TargetColumns, "the targets cannot be read")
+      InputFile.records(_, TargetColumns, Vector.empty, "the targets cannot be read")
     )
     val readProgrammes = programmeRows.flatMap(rows =>
       checked(

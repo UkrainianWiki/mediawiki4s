@@ -1,16 +1,19 @@
 package ua.org.wikimedia.mediawiki4s.record
 
 import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Who made a revision or an upload, as far as the source tells. */
 enum Contributor:
-  case Named(id: UserId, name: String)
+  case Named(id: UserId, name: UserName)
 
   /** A temporary account: registered, not named. */
-  case Temporary(id: UserId, name: String)
+  case Temporary(id: UserId, name: UserName)
   case Ip(address: String)
 
-  /** No account id and not an IP address. */
+  /** No account id and not an IP address: an imported author, or a name the source gives with
+    * account id 0.
+    */
   case Unregistered(name: String)
 
   /** Suppressed. */
@@ -18,28 +21,28 @@ enum Contributor:
 
 object Contributor:
 
-  /** The checks, in order: `hidden` gives `Hidden`, whatever else is set; without a user name,
-    * `None`; a `temporary` account with an id is `Temporary`, one without an id that the source
-    * reports as `unregistered` (account id 0) is `Unregistered`, keeping its name; then `anonymous`
-    * is `Ip`; then `unregistered` is `Unregistered`; else `Named`.
+  /** The checks, in order: `hidden` gives `Hidden`, whatever else is set; without a user, `None`;
+    * an address is `Ip` and an imported author `Unregistered`; a temporary account with an id is
+    * `Temporary`, one without an id that the source reports as `unregistered` (account id 0) is
+    * `Unregistered`, keeping its name; a named account the source reports as `unregistered` is
+    * `Unregistered`, else with an id `Named`.
     *
-    * For a temporary account without an id that is not reported as `unregistered`, and for a
-    * registered account without an id, the source tells nothing: `None`.
+    * For an account without an id that is not reported as `unregistered`, the source tells nothing:
+    * `None`.
     */
   def from(
-      user: Option[String],
+      user: Option[UserTarget.Actor],
       userId: Option[UserId],
       unregistered: Boolean,
-      hidden: Boolean,
-      anonymous: Boolean,
-      temporary: Boolean
+      hidden: Boolean
   ): Option[Contributor] =
     if hidden then Some(Hidden)
     else
-      user.flatMap { name =>
-        if temporary then
-          userId.map(Temporary(_, name)).orElse(Option.when(unregistered)(Unregistered(name)))
-        else if anonymous then Some(Ip(name))
-        else if unregistered then Some(Unregistered(name))
-        else userId.map(Named(_, name))
+      user.flatMap {
+        case UserTarget.Ip(address)     => Some(Ip(address))
+        case UserTarget.Interwiki(name) => Some(Unregistered(name))
+        case UserTarget.Temp(name)      =>
+          userId.map(Temporary(_, name)).orElse(Option.when(unregistered)(Unregistered(name.value)))
+        case UserTarget.Name(name) =>
+          if unregistered then Some(Unregistered(name.value)) else userId.map(Named(_, name))
       }

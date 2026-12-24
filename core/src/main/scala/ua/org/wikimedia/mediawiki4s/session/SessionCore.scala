@@ -7,6 +7,7 @@ import sttp.monad.MonadError
 import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
+import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.{
   ApiError,
   DecodeError,
@@ -414,7 +415,7 @@ private[mediawiki4s] final class SessionCore[F[_]](
     if s.credentials.isEmpty || !assertsForSession(request) then request
     else
       val withAssert = request.param("assert", Single(config.assertAs.value))
-      s.user.fold(withAssert)(user => withAssert.param("assertuser", Single(user.name)))
+      s.user.fold(withAssert)(info => withAssert.param("assertuser", Single(info.user.wire)))
 
   /** Starts from a clean session: forgets the session (bearer token, cookies, tokens) first, then
     * installs the credentials with no user and a new generation, then the bearer token of OAuth 2;
@@ -691,10 +692,11 @@ private[mediawiki4s] object SessionCore:
     * the failure does not repeat) or another name than `expected`.
     */
   private def verified(info: UserInfo, expected: Option[String]): UserInfo =
-    if info.anonymous then
+    val account = info.user.account.getOrElse(
       throw LoginFailed("NoSession", Some("the wiki reports an anonymous user"))
-    if expected.exists(_ != info.name) then
-      throw LoginFailed("NoSession", Some(s"the wiki reports ${info.name}"))
+    )
+    if expected.exists(name => UserName(name) != account) then
+      throw LoginFailed("NoSession", Some(s"the wiki reports ${account.value}"))
     info
 
   private def member(json: ujson.Value, path: String*): Option[ujson.Value] =
