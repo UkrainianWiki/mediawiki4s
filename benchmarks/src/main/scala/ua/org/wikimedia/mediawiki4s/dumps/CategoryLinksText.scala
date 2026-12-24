@@ -16,7 +16,9 @@ object CategoryLinksText:
   private val TargetsBelow = 5_000_000
   private val KeyLength = 42
 
-  /** Low bytes are the more frequent ones of a sort key, and those that are escaped. */
+  /** The bytes of a sort key are drawn evenly from those below this; every byte that is escaped is
+    * among them.
+    */
   private val KeyBytesBelow = 160
   private val Days = 28
   private val InHundred = 100

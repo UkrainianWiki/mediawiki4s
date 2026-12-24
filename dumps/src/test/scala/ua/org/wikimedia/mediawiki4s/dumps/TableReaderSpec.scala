@@ -437,6 +437,24 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     ) should not be empty
   }
 
+  /** What a fold of `reader` fails with. */
+  private def foldDamage(reader: TableReader): String =
+    (the[DumpError.Damaged] thrownBy
+      reader.fold(PageTable)(PageTable.id)(0)((rows, _) => rows + 1, _ + _)).getMessage
+
+  "fold" should "tell a cut file as damaged, naming it" in temporary { folder =>
+    Vector(gzip(Small), gzip(Large)).foreach { packed =>
+      val file = Files.write(folder.resolve("page.sql.gz"), firstHalf(packed))
+      foldDamage(TableFile(file)) should include("page.sql.gz: page table")
+    }
+  }
+
+  it should "tell a run's body that breaks off as damaged, naming its address" in {
+    val site = serving(firstHalf(gzip(Large)))
+    foldDamage(site.run) should include(s"$Address: page table")
+    site.requests should have size 1
+  }
+
   "DumpRun" should "give a table's rows as they stream" in {
     val site = serving(gzip(Small))
     read(site.run) shouldBe SmallRead

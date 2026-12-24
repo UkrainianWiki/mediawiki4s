@@ -126,10 +126,12 @@ class FoldSpec extends AnyFlatSpec with Matchers:
     val text = other("notes", Vector("(8,'X')", "(9,'Y')")) +
       Header + insert(Vector("(1,'A,')", "(2,'It\\'s;')")) + insert(Vector("(3,'C')")) + Trailer +
       other("pages", Vector("(4,'D')", "(5,'E')"), Vector("(6,'F')"))
+    // Room for the whole text and more, so that it is not cut.
+    val uncut = text.getBytes(UTF_8).length + 1
     val outcomes =
       for
         cut <- 0 to text.length
-        blockSize <- Vector(Smallest, 100, Blocks.Size)
+        blockSize <- Vector(Smallest, 100, uncut)
       yield
         val reader = textOf(text.take(cut))
         val expected = outcome(oneByOne(reader))

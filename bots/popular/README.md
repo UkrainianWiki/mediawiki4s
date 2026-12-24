@@ -124,10 +124,16 @@ template's layers as the ids, set `--bar-width` to the template's longest bar, a
   [`redirect` table](https://www.mediawiki.org/wiki/Manual:Redirect_table) on
   [dumps.wikimedia.org](https://dumps.wikimedia.org/) (made twice a month), one download instead of
   one request per 500 redirects, with every change since a day before the dump's run read from the
-  wiki and applied; without a dump of the last 28 days (the recent changes reach back 30,
-  [`$wgRCMaxAge`](https://www.mediawiki.org/wiki/Manual:$wgRCMaxAge)) from the API
-  (`list=allredirects`). The changes are read so that the list is the wiki's as it is now, not as it
-  was on the dump's day:
+  wiki and applied. The list is read from the API (`list=allredirects`) instead, and the bot says
+  why, when:
+  - there is no dump of the last 28 days (the recent changes reach back 30,
+    [`$wgRCMaxAge`](https://www.mediawiki.org/wiki/Manual:$wgRCMaxAge));
+  - the newest run does not list the `redirect` or the `page` table
+    (`no table redirect in the run …`): the bot does not take an older run in its place;
+  - the dump cannot be read, or its site fails or is out of reach.
+
+  The count goes on, and the list is as complete, only slower to read. The changes are read so that
+  the list is the wiki's as it is now, not as it was on the dump's day:
   - the pages that are redirects now and were made so or edited since (`rcshow=redirect`), each with
     its own title, which leads through it to its target;
   - the edits that turned a redirect into another page, tagged `mw-removed-redirect`, or blanked it,

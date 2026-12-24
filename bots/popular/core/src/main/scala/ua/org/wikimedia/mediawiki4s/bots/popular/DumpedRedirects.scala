@@ -80,10 +80,11 @@ enum RedirectStep:
   * are asked of `directory`.
   *
   * Without a dump, with one older than [[DumpedRedirects.Reach]] (the recent changes would not
-  * reach back to it), or one that cannot be read (its site failing or out of reach included),
-  * `directory`'s own list is read, with the changes since [[RedirectChanges.Overlap]] before its
-  * read began, and every title is asked. A change hidden from the reader is not read and is
-  * counted. Each step is told to `told`; `mainPage` is the wiki's main page, as it names it.
+  * reach back to it), when the newest run does not list one of the two tables (no older run is
+  * taken in its place), or with a dump that cannot be read (its site failing or out of reach
+  * included), `directory`'s own list is read, with the changes since [[RedirectChanges.Overlap]]
+  * before its read began, and every title is asked. A change hidden from the reader is not read and
+  * is counted. Each step is told to `told`; `mainPage` is the wiki's main page, as it names it.
   */
 final class DumpedRedirects(
     directory: PageDirectory,

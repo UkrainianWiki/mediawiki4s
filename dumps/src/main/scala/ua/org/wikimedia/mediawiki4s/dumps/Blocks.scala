@@ -16,7 +16,8 @@ import scala.util.control.NonFatal
   * failed read there are no more blocks.
   *
   * A text that has such a line inside a value or a comment is cut there. The block before the cut
-  * then does not read, so no row is ever made up.
+  * then does not read, so such a dump fails and gives no result; the block after it may still be
+  * read, rows that are not the table's included.
   *
   * @param source
   *   how a failure names the text
@@ -86,7 +87,8 @@ private[dumps] object Blocks:
 
   /** Folds every block with `work` on `threads` threads, and joins the results on the caller's
     * thread in the order of the blocks. At most [[HeldPerThread]] blocks for each thread are held
-    * at once.
+    * at once, beside the buffer of the next one, and a block is larger than [[Size]] when a
+    * statement is.
     *
     * A failure of `work`, of `join` or of reading a block is thrown as it is, the first in the
     * order of the blocks. However this ends, `work` runs no more: its threads are interrupted and

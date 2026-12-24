@@ -28,8 +28,13 @@ class TableBenchmark:
   private val fields = from ++ `type` ++ targetId
 
   @Benchmark
-  def foreach(hole: Blackhole): Long =
-    dump.foreach(CategoryLinksTable)(fields)(row => hole.consume(row))
+  def foreach(): Long =
+    // The sum that `fold` makes, so that the two do the same with each row.
+    var sum = 0L // scalafix:ok DisableSyntax.var
+    dump.foreach(CategoryLinksTable)(fields) { row =>
+      sum += row.from.value + row.`type`.ordinal + row.targetId.value
+    }: Unit
+    sum
 
   @Benchmark
   def fold(): Long =
