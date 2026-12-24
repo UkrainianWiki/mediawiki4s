@@ -218,9 +218,17 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
 
   it should "answer 405 for the other method of a route and 404 for no route" in {
     val routes = handlers(FakeSources(suggested))
-    get(routes, "count").status shouldBe 405
-    post(routes, Vector.empty, "progress").status shouldBe 405
-    post(routes, Vector.empty).status shouldBe 405
+    // Each 405 names the one method its route takes.
+    val posted = Vector(Vector("count"), Vector("review", "1"), Vector("write"))
+    val fetched = Vector(Vector.empty, Vector("progress"), Vector("cards"), Vector("assets", "x"))
+    for path <- posted do
+      val refused = get(routes, path*)
+      refused.status shouldBe 405
+      refused.headers shouldBe Vector("Allow" -> "POST")
+    for path <- fetched do
+      val refused = post(routes, Vector.empty, path*)
+      refused.status shouldBe 405
+      refused.headers shouldBe Vector("Allow" -> "GET")
     get(routes, "assets", "other.js").status shouldBe 404
     get(routes, "nothing").status shouldBe 404
   }

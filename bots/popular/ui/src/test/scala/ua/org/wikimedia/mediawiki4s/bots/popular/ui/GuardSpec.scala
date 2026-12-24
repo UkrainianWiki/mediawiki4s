@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.util.concurrent.atomic.AtomicInteger
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,7 +22,11 @@ class GuardSpec extends AnyFlatSpec with Matchers:
         s"${request.method.toString} ${request.path.mkString("|")} ${request.fields.toString}"
       )
 
-  private val guard = Guard(token, port, echo)
+  private val checks = Guard(token, port, echo)
+
+  /** The guard's answer to a request whose body is `body`. */
+  private def guard(method: String, path: String, host: Option[String], body: String): Response =
+    checks(method, path, host, Right(body))
 
   private def text(response: Response): String = String(response.body, UTF_8)
 
@@ -47,7 +52,9 @@ class GuardSpec extends AnyFlatSpec with Matchers:
 
   it should "answer 405 for a method other than GET or POST" in {
     for method <- Vector("PUT", "DELETE", "HEAD", "OPTIONS", "get") do
-      guard(method, s"/$token/", own, "").status shouldBe 405
+      val refused = guard(method, s"/$token/", own, "")
+      refused.status shouldBe 405
+      refused.headers shouldBe Vector("Allow" -> "GET, POST")
   }
 
   it should "pass on the routes' 405 for a GET of a route that is only posted" in {
@@ -97,6 +104,22 @@ class GuardSpec extends AnyFlatSpec with Matchers:
 
   it should "not read the body of a GET" in {
     text(guard("GET", s"/$token/", own, "a=%E")) shouldBe "Get  Vector()"
+  }
+
+  it should "check the token, the Host and the method before it reads the body" in {
+    val reads = AtomicInteger()
+    def body: Either[Response, String] =
+      reads.incrementAndGet()
+      Left(Response.refused(413, "the form is too large"))
+    checks("POST", "/", own, body).status shouldBe 404
+    checks("POST", s"/$token/count", Some("evil.example:4321"), body).status shouldBe 421
+    checks("PUT", s"/$token/count", own, body).status shouldBe 405
+    checks("POST", s"/$token", own, body).status shouldBe 404
+    checks("GET", s"/$token/", own, body).status shouldBe 200
+    reads.get shouldBe 0
+    // A guarded POST reads it, and a body refused stays refused.
+    checks("POST", s"/$token/count", own, body).status shouldBe 413
+    reads.get shouldBe 1
   }
 
   "A request" should "give the first value of a field as sent" in {

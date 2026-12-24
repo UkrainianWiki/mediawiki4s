@@ -22,6 +22,9 @@ class ServerSpec extends AnyFlatSpec with Matchers:
         case Vector("form") => Response.refused(200, request.field("a").getOrElse(""))
         case _              => Response.page(200, html"<p>port ${port}</p>")
 
+  private val answerMillis = 10000
+  private val statusLine = "HTTP/1.1 404"
+
   private def serving[A](test: (Server, HttpClient) => A): A =
     servingWith(_ => ())(test)
 
@@ -113,6 +116,23 @@ class ServerSpec extends AnyFlatSpec with Matchers:
       val refused = post(client, form, whole :+ 'x'.toByte)
       refused.statusCode shouldBe 413
       guarded(refused)
+    }
+  }
+
+  it should "answer 404 without the token before it reads the body" in {
+    serving { (server, _) =>
+      val socket = Socket(server.address.getHost, server.address.getPort)
+      // A body larger than MaxBody is announced and never sent: read first, it would hold the answer.
+      socket.setSoTimeout(answerMillis)
+      val answer =
+        try
+          val request = s"POST /count HTTP/1.1\r\nHost: ${server.address.getAuthority}\r\n" +
+            s"Content-Length: ${(Server.MaxBody + 1).toString}\r\nConnection: close\r\n\r\n"
+          socket.getOutputStream.write(request.getBytes(ISO_8859_1))
+          socket.getOutputStream.flush()
+          String(socket.getInputStream.readNBytes(statusLine.length), ISO_8859_1)
+        finally socket.close()
+      answer shouldBe statusLine
     }
   }
 

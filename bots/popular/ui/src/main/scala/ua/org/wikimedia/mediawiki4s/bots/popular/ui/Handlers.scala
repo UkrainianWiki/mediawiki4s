@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The routes of the five steps and the files the page loads: `GET` the page, `POST count`,
   * `GET progress`, `POST review/{pageId}`, `GET cards`, `POST write` and `GET assets/{file}`; the
-  * other method of a route is answered 405, any other path 404.
+  * other method of a route is answered 405 with the method it takes in `Allow`, any other path 404.
   *
   * @param today
   *   the current day in UTC, whose views are not counted yet
@@ -20,11 +20,11 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
 
   private val Ok = 200
   private val NotFound = 404
-  private val NotAllowed = 405
   private val Conflict = 409
   private val Unprocessable = 422
   private val Script = "text/javascript; charset=utf-8"
   private val Style = "text/css; charset=utf-8"
+  private val OtherMethod = "this address takes the other method"
 
   // Checked against their pins once, when the server starts.
   private val files: Map[String, Response] = Map(
@@ -43,12 +43,10 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
       case (Method.Post, Vector("write"))       => write(request.fields)
       case (Method.Get, Vector("assets", file)) =>
         files.getOrElse(file, Response.refused(NotFound, "not found"))
-      case (
-            _,
-            Vector() | Vector("count") | Vector("progress") | Vector("review", _) |
-            Vector("cards") | Vector("write") | Vector("assets", _)
-          ) =>
-        Response.refused(NotAllowed, "this address takes the other method")
+      case (_, Vector() | Vector("progress") | Vector("cards") | Vector("assets", _)) =>
+        Response.notAllowed(OtherMethod, Method.Get)
+      case (_, Vector("count") | Vector("review", _) | Vector("write")) =>
+        Response.notAllowed(OtherMethod, Method.Post)
       case _ => Response.refused(NotFound, "not found")
 
   private def progress(now: Snapshot): Html = Pages.progress(now.stage, now.lines)
