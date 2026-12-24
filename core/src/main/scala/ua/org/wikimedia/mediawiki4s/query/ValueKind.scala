@@ -1,10 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.query
 
-import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** What a field's value is, when it names a thing of the shared model: the name of an id type
-  * (`PageId`, `RevisionId`, `UserId`, `GlobalUserId`, `LogId`) or `Namespace`, else `None`.
+  * (`PageId`, `RevisionId`, `UserId`, `GlobalUserId`, `LogId`, `RecentChangeId`, `BlockId`,
+  * `AbuseLogId`, `AbuseFilterId`, `FileArchiveId`) or `Namespace`, else `None`.
   *
   * A field records it where it is built ([[Fields.Define]], `BindingSupport.optionalBy`), because
   * an opaque id is a `Long` at run time and its type cannot be told afterwards. The names are the
@@ -16,9 +17,20 @@ trait ValueKind[A]:
 
 object ValueKind extends ValueKind.Fallback:
 
-  /** The names a kind may have: the five id types of the shared model and `Namespace`. */
-  val Names: Set[String] =
-    Set("PageId", "RevisionId", "UserId", "GlobalUserId", "LogId", "Namespace")
+  /** The names a kind may have: the id types of the shared model and `Namespace`. */
+  val Names: Set[String] = Set(
+    "PageId",
+    "RevisionId",
+    "UserId",
+    "GlobalUserId",
+    "LogId",
+    "RecentChangeId",
+    "BlockId",
+    "AbuseLogId",
+    "AbuseFilterId",
+    "FileArchiveId",
+    "Namespace"
+  )
 
   private def named[A](kind: String): ValueKind[A] =
     new ValueKind[A]:
@@ -33,6 +45,16 @@ object ValueKind extends ValueKind.Fallback:
   given ValueKind[GlobalUserId] = named("GlobalUserId")
 
   given ValueKind[LogId] = named("LogId")
+
+  given ValueKind[RecentChangeId] = named("RecentChangeId")
+
+  given ValueKind[BlockId] = named("BlockId")
+
+  given ValueKind[AbuseLogId] = named("AbuseLogId")
+
+  given ValueKind[AbuseFilterId] = named("AbuseFilterId")
+
+  given ValueKind[FileArchiveId] = named("FileArchiveId")
 
   given ValueKind[Namespace] = named("Namespace")
 

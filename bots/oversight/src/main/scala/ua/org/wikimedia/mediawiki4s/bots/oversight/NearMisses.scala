@@ -6,7 +6,7 @@ import java.util.concurrent.ConcurrentHashMap
 import scala.util.chaining.*
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -91,7 +91,7 @@ private[oversight] final class NearMissReader(
   def subpages(ns: Namespace, prefix: String): Vector[PageRef] =
     inner.subpages(ns, prefix).tap(pages)
   def search(query: String): Vector[PageRef] = inner.search(query).tap(pages)
-  def abuseLog(name: String): Vector[Long] = inner.abuseLog(name)
+  def abuseLog(name: String): Vector[AbuseLogId] = inner.abuseLog(name)
   def bots(names: Seq[String]): Set[String] = inner.bots(names)
   def existing(pageIds: Seq[PageId]): Set[PageId] = inner.existing(pageIds)
   def pages(titles: Seq[String]): Vector[PageRef] = inner.pages(titles).tap(pages)

@@ -39,7 +39,9 @@ holds a user's local and CentralAuth ids side by side. A swapped id there acts o
 ## Non-goals
 
 - Other ids: recent-change (`rcid`), block, AbuseFilter filter, file-archive and Wikibase entity ids
-  (the last are strings) stay as they are; each is a candidate for the same treatment later.
+  (the last are strings) stay as they are; each is a candidate for the same treatment later. Since
+  done for all but Wikibase's (`2026-12-24-remaining-ids-design.md`: `RecentChangeId`, `BlockId`,
+  `AbuseLogId`, `AbuseFilterId`, `FileArchiveId`).
 - Numbers that are not names of things (sizes, views, limits, offsets, timestamps).
 - `strictEquality`: not adopted (decided on the `RevisionId` pull request; below).
 - Any change on the wire: an id is sent and read as the number it is.

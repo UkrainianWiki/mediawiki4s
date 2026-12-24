@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RecentChangeId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, PagedCall}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
@@ -170,7 +170,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
   "RecentChanges" should "decode an edit" in {
     val edit = changeRows.head
     (edit.changetype, edit.ns, edit.title, edit.rcid) shouldBe
-      ("edit", Some(Namespace.Main), Some("Example page"), 9002L)
+      ("edit", Some(Namespace.Main), Some("Example page"), RecentChangeId(9002))
     (edit.pageid, edit.revid, edit.old_revid) shouldBe (
       Some(PageId(101)),
       Some(RevisionId(5002)),
@@ -214,7 +214,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
       (None, None, None, None)
     (hidden.actionhidden, hidden.userhidden, hidden.commenthidden, hidden.suppressed) shouldBe
       (true, true, true, true)
-    hidden.rcid shouldBe 9004L
+    hidden.rcid shouldBe RecentChangeId(9004)
   }
 
   it should "read an unregistered performer" in {

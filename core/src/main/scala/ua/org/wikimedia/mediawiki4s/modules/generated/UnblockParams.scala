@@ -5,7 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.id.{BlockId, UserId}
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -36,9 +36,9 @@ final class UnblockParams private (private val underlying: Vector[(String, Param
   /** ID of the block to unblock (obtained through `list=blocks`). Cannot be used together with
     * `user`.
     *
-    * `id`: integer.
+    * `id`: integer; a `BlockId`.
     */
-  def id(value: Long): UnblockParams = withParam("id", ParamValue.Single(value.toString))
+  def id(value: BlockId): UnblockParams = withParam("id", ParamValue.Single(value.value.toString))
 
   /** User to unblock. Cannot be used together with `id`.
     *

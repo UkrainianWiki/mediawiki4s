@@ -16,9 +16,11 @@ compare	toid	PageId
 compare	tons	Namespace
 compare	torevid	RevisionId
 compare	touserid	UserId
+query+abuselog	id	AbuseLogId
 query+allredirects	fromid	PageId
 query+globaluserinfo	id	GlobalUserId
 query+globaluserinfo	merged[].id	UserId
 query+info	talkid	PageId
 query+logevents	logpage	PageId
 query+recentchanges	old_revid	RevisionId
+query+recentchanges	rcid	RecentChangeId

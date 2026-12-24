@@ -5,6 +5,10 @@
 *	revid	RevisionId
 *	revids	RevisionId
 *	userids	UserId
+abusefiltercheckmatch	logid	AbuseLogId
+abusefiltercheckmatch	rcid	RecentChangeId
+abuselogprivatedetails	logid	AbuseLogId
+block	id	BlockId
 block	userid	UserId
 compare	fromid	PageId
 compare	fromrev	RevisionId
@@ -17,6 +21,11 @@ mergehistory	fromid	PageId
 mergehistory	toid	PageId
 move	fromid	PageId
 parse	oldid	RevisionId
+patrol	rcid	RecentChangeId
+query+abusefilters	endid	AbuseFilterId
+query+abusefilters	startid	AbuseFilterId
+query+abuselog	logid	AbuseLogId
+query+blocks	ids	BlockId
 query+globaluserinfo	id	GlobalUserId
 query+globalusers	centralids	GlobalUserId
 query+logevents	ids	LogId
@@ -25,5 +34,8 @@ query+revisions	startid	RevisionId
 setnotificationtimestamp	newerthanrevid	RevisionId
 setnotificationtimestamp	torevid	RevisionId
 tag	logid	LogId
+tag	rcid	RecentChangeId
+unblock	id	BlockId
 unblock	userid	UserId
+undelete	fileids	FileArchiveId
 userrights	userid	UserId

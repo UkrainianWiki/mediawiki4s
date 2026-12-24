@@ -7,7 +7,7 @@ import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.cli.Masking
 import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
-import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class PlannerSpec extends AnyFlatSpec with Matchers:
@@ -64,7 +64,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       findings: Vector[Finding],
       dirtyPages: Vector[PageState] = Vector.empty,
       titleHits: Vector[PageRef] = Vector.empty,
-      abuseLog: Vector[Long] = Vector.empty,
+      abuseLog: Vector[AbuseLogId] = Vector.empty,
       unreadable: Vector[ItemRef[?]] = Vector.empty
   ): SiteFindings =
     SiteFindings(
@@ -355,7 +355,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
         Some(LocalAccount(UserId(7), 10, false, false)),
         Vector(preAttack, logFinding(siteA, LogId(30), Part.Summary)),
         titleHits = Vector(PageRef(PageId(8), Namespace.Main, Street)),
-        abuseLog = Vector(5, 6),
+        abuseLog = Vector(AbuseLogId(5), AbuseLogId(6)),
         unreadable = Vector(archived)
       ),
       oversighter,

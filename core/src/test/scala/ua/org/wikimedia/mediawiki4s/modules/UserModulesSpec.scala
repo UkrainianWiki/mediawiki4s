@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.{ActiveUser, UserBlock, UserLookup}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{BlockId, PageId, RevisionId, UserId}
 
 class UserModulesSpec extends AnyFlatSpec with Matchers:
 
@@ -38,7 +38,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
   /** A block of `lookup_1_47`: the composite one (no id) has no blocker and the composite reason.
     */
   private def blockOf(
-      id: Option[Long],
+      id: Option[BlockId],
       by: Option[String],
       autoblocking: Option[Boolean],
       hidden: Boolean
@@ -68,7 +68,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         standard,
         Some(
           UserBlock(
-            Some(5L),
+            Some(BlockId(5)),
             Some("ExampleAdmin"),
             "Example reason",
             timestamp,
@@ -245,7 +245,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     rows.map(r => (r.name, r.registration, r.block.flatMap(_.id))) shouldBe
       Vector(
         ("ExampleUser", None, None),
-        ("ExampleBlocked", Some(Instant.parse("2020-01-02T03:04:05Z")), Some(5L))
+        ("ExampleBlocked", Some(Instant.parse("2020-01-02T03:04:05Z")), Some(BlockId(5)))
       )
     list.params.map((name, _) => name).toSet shouldBe Set("aulimit", "auprop")
     list.params.toMap.apply("auprop") shouldBe Multi(Seq("blockinfo", "registration"))
@@ -283,7 +283,9 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
             |"blockedbyid":1004,"blockreason":"Example reason",
             |"blockedtimestamp":"2026-01-02T03:04:05Z","blockexpiry":"infinite"},
             |{"userid":3,"name":"ExampleBot","blockid":6,"blockedby":"","blockedbyid":0,
-            |"blockreason":"","blockedtimestamp":"2026-01-02T03:04:05Z","blockexpiry":"2027-01-02T03:04:05Z"}]}}""".stripMargin
+            |"blockreason":"","blockedtimestamp":"2026-01-02T03:04:05Z","blockexpiry":"2027-01-02T03:04:05Z"},
+            |{"userid":4,"name":"ExampleVandal","blockedby":"ExampleAdmin","blockedbyid":1004,
+            |"blockreason":"","blockedtimestamp":"2026-01-02T03:04:05Z","blockexpiry":"infinite"}]}}""".stripMargin
         )
       )
       .collect { case UserLookup.Found(r) => r.block }
@@ -292,7 +294,8 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       Some(
         UserBlock(None, Some("ExampleAdmin"), "Example reason", timestamp, "infinite", None, false)
       ),
-      Some(UserBlock(Some(6L), None, "", timestamp, "2027-01-02T03:04:05Z", None, false))
+      Some(UserBlock(Some(BlockId(6)), None, "", timestamp, "2027-01-02T03:04:05Z", None, false)),
+      Some(UserBlock(None, Some("ExampleAdmin"), "", timestamp, "infinite", None, false))
     )
   }
 
@@ -311,8 +314,8 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       .collect { case UserLookup.Found(r) => (r.name, r.block) }
     found shouldBe Vector(
       ("ExampleUser", None),
-      ("ExampleBlocked", Some(blockOf(Some(5L), Some("ExampleAdmin"), Some(true), false))),
-      ("ExampleHidden", Some(blockOf(Some(7L), Some("ExampleAdmin"), Some(false), true))),
+      ("ExampleBlocked", Some(blockOf(Some(BlockId(5)), Some("ExampleAdmin"), Some(true), false))),
+      ("ExampleHidden", Some(blockOf(Some(BlockId(7)), Some("ExampleAdmin"), Some(false), true))),
       ("ExampleBot", Some(blockOf(None, None, None, false)))
     )
     backend.assertExhausted()

@@ -7,6 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.AbuseLogId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -21,8 +22,9 @@ final class AbuseLogParams private (private val underlying: Vector[(String, Para
   private def withParam(name: String, value: ParamValue): AbuseLogParams =
     new AbuseLogParams(ParamsSupport.put(underlying, name, value))
 
-  /** `afllogid`: integer. */
-  def logid(value: Long): AbuseLogParams = withParam("afllogid", ParamValue.Single(value.toString))
+  /** `afllogid`: integer; a `AbuseLogId`. */
+  def logid(value: AbuseLogId): AbuseLogParams =
+    withParam("afllogid", ParamValue.Single(value.value.toString))
 
   /** `aflstart`: timestamp. */
   def start(value: Instant): AbuseLogParams =

@@ -9,7 +9,7 @@ import scala.util.matching.Regex
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.{Continuation, Pager}
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, UserLookup}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PageResult}
@@ -270,7 +270,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
   /** The ids of the account's AbuseFilter log entries (the Wikimedia pack's `AbuseLog`); a wiki
     * without AbuseFilter has none.
     */
-  def abuseLog(name: String): Vector[Long] =
+  def abuseLog(name: String): Vector[AbuseLogId] =
     try wiki.pager(AbuseLog.byUser(name, AbuseLog.ids)).all.map(_.id)
     catch case _: ModuleUnavailable => Vector.empty
 

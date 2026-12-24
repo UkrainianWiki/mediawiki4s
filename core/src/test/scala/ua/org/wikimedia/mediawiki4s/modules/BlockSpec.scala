@@ -8,7 +8,7 @@ import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.model.BlockResult
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.id.{BlockId, UserId}
 
 class BlockSpec extends AnyFlatSpec with Matchers:
 
@@ -83,9 +83,9 @@ class BlockSpec extends AnyFlatSpec with Matchers:
 
   it should "read the ids, the expiry and the hidden flag, not the name or reason" in {
     run(Reply.fixture("/oversight", "block-ok")) shouldBe
-      BlockResult.Blocked(Some(UserId(1003)), Some(5L), "infinite", false)
+      BlockResult.Blocked(Some(UserId(1003)), Some(BlockId(5)), "infinite", false)
     run(Reply.fixture("/oversight", "block-hidden")) shouldBe
-      BlockResult.Blocked(Some(UserId(1003)), Some(5L), "infinite", true)
+      BlockResult.Blocked(Some(UserId(1003)), Some(BlockId(5)), "infinite", true)
     run(
       Reply.json("""{"block":{"user":"ExampleVandal","userID":0,"expiry":"","id":""}}""")
     ) shouldBe

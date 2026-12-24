@@ -96,6 +96,15 @@ class NameFilesSpec extends AnyFlatSpec with Matchers:
     OpenEnums.load().unmatched(allSets) shouldBe empty
   }
 
+  "IdParams" should "name the later id kinds in the repository's id-params.tsv" in {
+    val ids = IdParams.load()
+    ids.kindOf("query+blocks", "ids") shouldBe Some(IdKind.Block)
+    ids.kindOf("patrol", "rcid") shouldBe Some(IdKind.RecentChange)
+    ids.kindOf("query+abuselog", "logid") shouldBe Some(IdKind.AbuseLog)
+    ids.kindOf("query+abusefilters", "startid") shouldBe Some(IdKind.AbuseFilter)
+    ids.kindOf("undelete", "fileids") shouldBe Some(IdKind.FileArchive)
+  }
+
   "IdKeys" should "read the repository's id-keys.tsv" in {
     val keys = IdKeys.load()
     keys.rules should contain(IdKeys.Rule("*", "pageid", "PageId"))
@@ -188,26 +197,11 @@ class NameFilesSpec extends AnyFlatSpec with Matchers:
     stale shouldBe empty
   }
 
-  /** The id-like integer parameters `id-params.tsv` leaves out: (module path, name, reason). */
-  private val LeftOut: Vector[(String, String, String)] =
-    val blocks = "a block id"
-    val changes = "a recent-change id (rcid)"
-    val abuseLog = "an AbuseFilter log id, not a logging id"
-    val filters = "an AbuseFilter filter id"
-    Vector(
-      ("abusefiltercheckmatch", "logid", abuseLog),
-      ("abusefiltercheckmatch", "rcid", changes),
-      ("abuselogprivatedetails", "logid", abuseLog),
-      ("block", "id", blocks),
-      ("patrol", "rcid", changes),
-      ("query+abusefilters", "endid", filters),
-      ("query+abusefilters", "startid", filters),
-      ("query+abuselog", "logid", abuseLog),
-      ("query+blocks", "ids", blocks),
-      ("tag", "rcid", changes),
-      ("unblock", "id", blocks),
-      ("undelete", "fileids", "a filearchive id")
-    )
+  /** The id-like integer parameters `id-params.tsv` leaves out: (module path, name, reason). Empty
+    * since every id-like integer parameter of the sets has its type; a new one gets a line of the
+    * file or an entry here with its reason.
+    */
+  private val LeftOut: Vector[(String, String, String)] = Vector.empty
 
   /** Every snapshot set of the repository, read from the test classpath. */
   private lazy val allSets: Vector[SnapshotSet] =

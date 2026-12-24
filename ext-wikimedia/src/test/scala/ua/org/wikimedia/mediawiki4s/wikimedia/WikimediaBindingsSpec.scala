@@ -18,6 +18,7 @@ import ua.org.wikimedia.mediawiki4s.query.{PageResult, PropModule}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.{
+  FilterRef,
   ImageSource,
   LocalBlock,
   MergedAccount,
@@ -27,7 +28,14 @@ import ua.org.wikimedia.mediawiki4s.wikimedia.model.{
 import java.nio.file.Path
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
-import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{
+  AbuseFilterId,
+  AbuseLogId,
+  GlobalUserId,
+  PageId,
+  RevisionId,
+  UserId
+}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The response sides of the Wikimedia pack, scripted on hand-built answers whose keys follow the
@@ -558,8 +566,11 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       )(Reply.json(second))
     )
     val rows = wiki(backend).pager(AbuseLog.byUser("ExampleVandal", AbuseLog.ids)).all
-    rows.map(r => (r.id, r.filterId)) shouldBe
-      Vector((9L, Some("12")), (8L, None), (7L, Some("global-3")))
+    rows.map(r => (r.id, r.filterId)) shouldBe Vector(
+      (AbuseLogId(9), Some(FilterRef.Local(AbuseFilterId(12)))),
+      (AbuseLogId(8), None),
+      (AbuseLogId(7), Some(FilterRef.Global(AbuseFilterId(3))))
+    )
     backend.assertExhausted()
   }
 
@@ -576,14 +587,50 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     )
     val rows = wiki(backend).pager(AbuseLog.byUser("ExampleVandal")).all
     rows.map(r => (r.id, r.ns, r.title, r.result, r.hidden, r.revid)) shouldBe Vector(
-      (5L, Namespace.Main, "Example", Vector("warn", "disallow"), false, None),
-      (4L, Namespace.User, "User:ExampleVandal", Vector.empty, true, Some(RevisionId(31)))
+      (AbuseLogId(5), Namespace.Main, "Example", Vector("warn", "disallow"), false, None),
+      (
+        AbuseLogId(4),
+        Namespace.User,
+        "User:ExampleVandal",
+        Vector.empty,
+        true,
+        Some(RevisionId(31))
+      )
     )
     rows.head.timestamp shouldBe at("2026-12-01T00:00:00Z")
     backend.assertExhausted()
   }
 
-  it should "read details as an object, an empty array as an empty object" in {
+  it should "read a filter sent as a number, and fail naming the field for text in neither form" in {
+    def ids(entry: String) =
+      ScriptedBackend.sync(
+        abuselog("aflprop" -> "ids", "afllimit" -> "max")(
+          Reply.json(s"""{"batchcomplete":true,"query":{"abuselog":[$entry]}}""")
+        )
+      )
+    val number = ids("""{"id":6,"filter_id":12}""")
+    wiki(number).pager(AbuseLog.byUser("ExampleVandal", AbuseLog.ids)).all.map(_.filterId) shouldBe
+      Vector(Some(FilterRef.Local(AbuseFilterId(12))))
+    number.assertExhausted()
+    val wrong = ids("""{"id":6,"filter_id":"global-x"}""")
+    val failure = the[DecodeError] thrownBy wiki(wrong)
+      .pager(AbuseLog.byUser("ExampleVandal", AbuseLog.ids))
+      .all
+    failure.getMessage should include("filterId")
+    wrong.assertExhausted()
+  }
+
+  "FilterRef" should "read a local and a global filter and give back their wire form" in {
+    FilterRef.of("3") shouldBe Some(FilterRef.Local(AbuseFilterId(3)))
+    FilterRef.of("global-3") shouldBe Some(FilterRef.Global(AbuseFilterId(3)))
+    Seq(FilterRef.Local(AbuseFilterId(3)), FilterRef.Global(AbuseFilterId(3)))
+      .foreach(ref => FilterRef.of(ref.wire) shouldBe Some(ref))
+    FilterRef.Global(AbuseFilterId(3)).wire shouldBe "global-3"
+    Seq("", "global-", "global-x", "-3", "x", "3x", "global--3", "+3", "99999999999999999999")
+      .foreach(text => FilterRef.of(text) shouldBe None)
+  }
+
+  "AbuseLog" should "read details as an object, an empty array as an empty object" in {
     val backend = ScriptedBackend.sync(
       abuselog("aflprop" -> "details|ids", "afllimit" -> "max")(
         Reply.fixture("/wikimedia", "abuselog-details")
@@ -620,7 +667,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     val rows = wiki(backend).pager(AbuseLog.byUser("ExampleVandal")).all
     rows.map(r => (r.revid, r.filterId)) shouldBe Vector(
       (None, None),
-      (Some(RevisionId(31)), Some("12"))
+      (Some(RevisionId(31)), Some(FilterRef.Local(AbuseFilterId(12))))
     )
     backend.assertExhausted()
     val bad = ScriptedBackend.sync(

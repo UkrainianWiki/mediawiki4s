@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.session.{ClientLogin, Credentials, SessionCo
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{FileArchiveId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class BindingsOracleSpec extends AnyFlatSpec with Matchers:
@@ -801,7 +801,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Undelete(
         UndeleteParams("A")
           .timestamps(t)
-          .fileids(1L)
+          .fileids(FileArchiveId(1))
           .undeletetalk()
           .watchlist(UndeleteParams.Watchlist.Nochange)
       ).request -> "undelete",

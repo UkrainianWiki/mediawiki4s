@@ -552,7 +552,7 @@ final class Seeder(
       row.revid
         .flatMap(id => revisions.get(id.value))
         .orElse(row.logid.flatMap(id => logs.get(id.value)))
-        .map(row.rcid -> _)
+        .map(row.rcid.value -> _)
     }.toMap
 
   private def isBlocked(name: String): Boolean =

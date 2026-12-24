@@ -29,8 +29,8 @@ package ua.org.wikimedia.mediawiki4s.codegen
   *     which have no case and no entry in `values`; a value of an open enumeration that the class
   *     leaves out of its cases has no entry either), `idType` (for an `integer` parameter that
   *     `id-params.tsv` names, the id type its setter takes, `PageId`, `RevisionId`, `UserId`,
-  *     `GlobalUserId` or `LogId`; `null` for any other), `description` and `info` (`name` and
-  *     `text`).
+  *     `GlobalUserId`, `LogId`, `RecentChangeId`, `BlockId`, `AbuseLogId`, `AbuseFilterId` or
+  *     `FileArchiveId`; `null` for any other), `description` and `info` (`name` and `text`).
   *
   * The names of code (`className`, `setter`, `maxSetter`, `allSetter`, an enum's `type` and each
   * value's `case`) are written bare, never in backticks: a consumer that writes code from them puts

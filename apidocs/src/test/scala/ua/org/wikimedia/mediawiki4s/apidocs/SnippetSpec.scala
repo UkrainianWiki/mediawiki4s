@@ -309,6 +309,9 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     both should include("LogEventsParams().ids(LogId(9))")
     importsOf(both, ImportPageId) shouldBe 1
     importsOf(both, ImportLogId) shouldBe 1
+    val patrol = query("action=patrol&rcid=7")
+    patrol should include("PatrolParams().rcid(RecentChangeId(7))")
+    importsOf(patrol, "// import ua.org.wikimedia.mediawiki4s.id.RecentChangeId") shouldBe 1
     val built: ApiRequest = QueryParams.meta.request(
       QueryParams().pageids(PageId(7)).list(QueryParams.List.Logevents).toParams ++
         LogEventsParams().ids(LogId(9)).toParams
