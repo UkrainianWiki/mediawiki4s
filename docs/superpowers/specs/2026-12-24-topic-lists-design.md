@@ -34,7 +34,8 @@ two (decided: not the method). A rule or a lock is made once and serves every to
 - A cycle that finds the worst leak and the largest gap, tries an entry on it, measures it and records the
   outcome.
 - A topic's list with the reason for every article, and the undecided part counted apart.
-- Progress in one number a wiki: how much is still undecided.
+- Progress in two numbers a wiki: how many articles are reached from the root for certain, and how much subjects
+  overlap that should not (decided).
 - Any dump run, also an old one in a folder with no network (decided).
 
 ## Non-goals
@@ -166,6 +167,7 @@ that nothing decides is undecided.
 | **except** | a named rule or lock does not hold for this topic | the Cossacks: not the rule on events |
 | **inside** | an article with this statement belongs to this topic | chess: sport (P641) is chess |
 | **outside** | an article with this statement does not, whatever the links say | physics: a taxon |
+| **share**, **nested** | two subjects may hold the same articles, up to a ceiling; one lies inside the other | physics and chemistry, 15% |
 | **avoid** | a relation no rule may use, with the reason | "shares a border with" (P47) |
 | **rejected** | an entry that was tested and refused, with the reason and the dump | |
 
@@ -234,11 +236,13 @@ comparison, `and`; no `or` (write two rules) and no code.
 
 ## The cycle
 
-1. **Find.** Two lists, both ranked by what an answer would settle:
+1. **Find.** Three lists, each ranked by what an answer would settle:
    - `leaks`: undecided places on the ways from the topics to categories foreign to them; what to **stop**.
      The foreign pairs are a list in the repository, which grows whenever a person sees something foreign.
    - `gaps`: undecided links that would bring the most articles into the topics' certain part, grouped by what they
      have in common (the words of the names, the facts); what to **follow**.
+   - `overlaps`: pairs of subjects above their ceiling, with the links that bring the shared articles; what to stop
+     or to **declare**.
 2. **Propose.** A person writes an entry, or the tool offers some: a lock for a category on many ways, a
    rule from facts that a group shares, a model's suggestion with its reason. All in the same form.
 3. **Test.** `test` shows, before anything changes: how many links the entry decides, how many of these were
@@ -359,12 +363,60 @@ one fixed form, so a small reader of our own is less to carry than any of them.
 The owner asked for metrics to decide by, not opinions (decided). Every entry and every choice of the engine
 is scored the same way, and the score proposes the verdict.
 
-### The metrics
+### The two main metrics: the tree against itself
+
+Both are the owner's (decided). They need no other wiki and no answer key, so they hold for topics about
+Ukraine as for any other.
+
+1. **Reach: every article is reached from the root** ("Категорія:Статті"), up.
+2. **Overlap: subjects do not share articles, except where sharing is declared**, down.
+
+Neither is enough alone: following everything gives full reach, stopping everything gives no overlap.
+Together they pull the rulebook towards the right tree. On ukwiki's run of 1 December 2026, the
+overlap over the 12 general topics:
+
+| Links taken | Articles reached from the root | Articles in two or more of the 12 topics | Mean overlap of a pair |
+|---|---|---|---|
+| every link | 99.8% | 98.0% | 72.6% |
+| all but the stopped and locked | 96.3% | 71.3% | 41.4% |
+| followed only (turn 2) | 1.1% | 4.5% | 3.3% |
+
+- Over every link philosophy holds all of football. Over followed links the pairs that share most are the ones a
+  person would name: physics and mathematics 25%, biology and medicine 23%, physics and astronomy 18%.
+- Stop rules and locks, which no list showed to matter, show here: reach loses 3.5 points, overlap 27.
+- **The first gap is at the top.** From the root almost nothing is certain, since the links below it ("Статті >
+  Природа") are of no measured kind. A few dozen links near the root come first.
+
+The overlap of a pair is the articles both hold, as a share of the smaller one's.
+
+**Declared sharing.** The rulebook has an entry for it, with a ceiling and a reason:
+
+```
+share	Категорія:Фізика	Категорія:Хімія	15%	physical chemistry, spectroscopy
+share	Категорія:Біологія	Категорія:Медицина	30%	anatomy, genetics, microbiology
+nested	Категорія:Птахи	Категорія:Біологія	birds are a part of biology
+```
+
+- A pair with no entry may share 1%. More is a finding: `overlaps` lists such pairs, the shared articles
+  and the links that bring them, and proposes a stop or a declaration.
+- `nested` says that one lies inside the other and is not counted as overlap.
+- **Only subjects are compared.** Countries, times and kinds of people cross every subject by design:
+  "Українські фізики" is rightly under physics, Ukraine and people. The list of subjects that must not
+  overlap is kept in the repository: the 12 general topics first, later the main subjects below the root.
+- **Inside one split the children should not share either**: an article directly under two countries of "X за
+  країною". Today 8.0% do by country, 4.3% by year, 11.6% by profession, 14.1% by century. Much of it is right (a battle has
+  several countries, a person two professions), so each kind of split has its own usual level and only a
+  split far above it is listed ("Паровози за країною", 83%).
+
+What they cannot see: an article that sits in one wrong subject and no other, and a wrong link inside one
+subject. The metrics below and a person's look are for that.
+
+### The other metrics
 
 | Metric | What it is | Better |
 |---|---|---|
-| **right** | of the certain articles, the share that belongs | up |
-| **found** | of the articles that belong, the share that is certain | up |
+| **right** | of the certain articles, the share that belongs by the vote | up |
+| **found** | of the articles that belong by the vote, the share that is certain | up |
 | **score** | F0.5 of the two: a wrong article costs more than a missing one | up |
 | **settled** | the share of links that are followed or stopped | up |
 | **leaks** | how many of the foreign pairs can still be reached, over undecided links too | down |
@@ -379,21 +431,23 @@ drifted tree is outvoted, which one reference alone could not offer.
 
 ### How an entry is judged
 
-`test` scores the rulebook with and without the entry and gives the change with a 90% interval, drawn again and
-again over the topics:
+`test` scores the rulebook with and without the entry. Reach and overlap are counted twice: over followed
+links (what is certain) and over all but stopped ones (what is possible).
 
 | Result | Verdict proposed |
 |---|---|
-| the interval lies above 0 | accept |
-| it lies below 0 | reject |
-| it holds 0, and `leaks` or `settled` improves with no fall in `right` | accept, marked "no measured gain in lists" |
-| otherwise | leave out: a rule that does nothing is only something to maintain |
+| a follow entry: certain reach rises, no undeclared pair goes above its ceiling, `right` does not fall | accept |
+| a stop or a lock: possible overlap falls, and possible reach loses less than a tenth of what overlap loses | accept |
+| either makes its own metric worse, or `score` falls with a 90% interval below 0 | reject |
+| nothing changes | leave out: a rule that does nothing is only something to maintain |
+
+The tenth is a first value, as the ceilings are; both are looked at again after the first rulebook.
 
 - **Halves.** Entries are chosen on one half of the topics and checked on the other. An entry that helps only the
-  half it was chosen on is not accepted.
+  half it was chosen on is not accepted. The interval is drawn again and again over the topics.
 - A person confirms the verdicts, all at once if they like, and may overrule any with a reason.
 
-### What it says of the first rules
+### What the vote says of the first rules
 
 Score 0.472 with everything on (general 0.648, Ukrainian 0.295). The change when one thing is taken away:
 
@@ -418,7 +472,8 @@ because it is the careful choice; the setting is scored again when there are mor
 
 **Topics about Ukraine.** Other wikis have few of these articles and file them differently: by the vote 344
 articles belong to the culture of Ukraine, while the list holds 33,347. "Right" of 7% there says more of the vote than
-of the list. For these topics a person's judgement is the only sound measure: **about 100 articles**, drawn from the certain
+of the list. Reach and overlap measure them as any other. Whether a certain article is right only a person can say, and
+**it is optional**: about 100 articles, drawn from the certain
 part and from the nearest undecided ones of five Ukrainian topics, shown without the tool's answer, "belongs"
 or "does not". Asked once, used for every later test. Until it exists, verdicts rest on the general topics
 and the output says so.
@@ -429,11 +484,11 @@ and the output says so.
   later the reader of Wikidata's truthy dump.
 - `bots/topics/core` (unpublished): the facts, the rulebook with its grammar, the engine that decides links,
   the leaks, the test of an entry, the lists.
-- `bots/topics/cli` (unpublished): `leaks`, `gaps`, `test`, `accept`, `reject`, `list`, `explain`, `status`.
+- `bots/topics/cli` (unpublished): `leaks`, `gaps`, `overlaps`, `test`, `accept`, `reject`, `list`, `explain`, `status`.
 - `bots/topics/rules/`: the rulebook, the topics' files and the foreign pairs of each wiki.
 
 In order, each usable alone: the graph and the facts, with `explain`; the rulebook with every kind of entry, and
-`list`; `leaks`, `gaps` and `test`, the reference wikis among what `test` shows; `--guess` and the models'
+`list`; `leaks`, `gaps`, `overlaps` and `test`, the reference wikis among what `test` shows; `--guess` and the models'
 suggestions.
 
 **The first rulebook** holds what the metrics keep of the 21 entries measured here (nine follow rules, seven kind
