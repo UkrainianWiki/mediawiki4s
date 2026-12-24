@@ -60,7 +60,8 @@ a walk) that the descent still reaches; F joins it with the share of reached art
 
 ### Two turns of the cycle, by hand
 
-ukwiki has 1,060,463 links between categories that are not hidden. Rules of the kind described below were
+ukwiki has 1,060,463 links between categories that are neither hidden nor redirects, self-links left out. (The
+tool's graph keeps the last two: 425,493 categories and 1,062,849 links.) Rules of the kind described below were
 tried, then more were read off a random sample of what was left undecided. "Certain" is what a topic
 holds over followed links only.
 
@@ -382,10 +383,13 @@ usable in any other engine:
   is read, and the output says it was not checked. `DumpStore` starts to keep the status, so that
   every run it has downloaded can be opened later without the site.
 - There is no limit on a run's age.
-- **Older runs name a category link's parent by title**, in `categorylinks.cl_to`, and have no
-  `cl_target_id`. The graph is read from whichever of the two the run's own `CREATE TABLE` has: the
-  typed table for today's form, the raw reader of `dumps` for the older one, which needs no
-  `linktarget`. A spec reads the same small graph in both forms.
+- **A run names a category link's parent in one of three forms**: by title, in
+  `categorylinks.cl_to` (older runs, without `cl_target_id`); by the id of a link target, in
+  `cl_target_id` (today's, without `cl_to`); or with both columns (runs of the schema's migration,
+  whose `cl_target_id` is `NULL` in rows not yet filled in). The graph is read as the run's own
+  `CREATE TABLE` says: the typed table for today's form; where there is a `cl_to`, the raw reader of
+  `dumps`, taking the title and, only for a row whose `cl_to` is empty, the id and `linktarget`. A
+  row with neither is left out. A spec reads the same small graph in every form.
 - A table whose format changed in another way fails as `DumpError` already does, before any list is written.
 
 ## Wikidata's statements

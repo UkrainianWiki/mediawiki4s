@@ -14,9 +14,10 @@ import scala.util.Using
   * the damage were given. Two cuts leave no trace in the bytes and read as the end of the dump: one
   * exactly between two members of a gzip file, and one between two statements of a text that is not
   * packed. The files of a run that a [[DumpStore]] keeps were checked against the run's size and
-  * SHA-1. What the caller's own function throws reaches the caller as it is, and ends the reading.
-  * A run's file whose connection never opens fails with no [[DumpError]] but with sttp's
-  * `SttpClientException`, after the attempts of its `Http`.
+  * SHA-1, and those of a run of a [[DumpFolder]] are when the run has its status. What the caller's
+  * own function throws reaches the caller as it is, and ends the reading. A run's file whose
+  * connection never opens fails with no [[DumpError]] but with sttp's `SttpClientException`, after
+  * the attempts of its `Http`.
   */
 trait TableReader:
 
@@ -28,6 +29,11 @@ trait TableReader:
 
   /** How a [[DumpError.Damaged]] names the SQL of `table`. */
   private[dumps] def source(table: String): String
+
+  /** The names of `table`'s columns, from its `CREATE TABLE`; the source is closed right after it.
+    */
+  private[dumps] final def columns(table: String): Vector[String] =
+    open(table)(in => SqlScanner(in, table, source(table)).columns)
 
   /** Gives `use` every row of `table`, whether or not the library knows the table, in the order of
     * the dump, and gives their count once the whole table was read. The row is one object used

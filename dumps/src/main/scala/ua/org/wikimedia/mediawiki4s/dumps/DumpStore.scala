@@ -21,6 +21,17 @@ import scala.util.Using
   * grows with every file read until its owner clears it. A kept file is readable by its owner only
   * (it is made with `Files.createTempFile`), so a folder is not shared between accounts. A process
   * that is killed can leave its temporary `.part` file, which is never read and is safe to delete.
+  *
+  * The status of each run that its [[DatabaseDumps]] reads is kept too, as
+  * `{db}-{date}-dumpstatus.json`, replaced when it is read again: [[DumpFolder]] opens the runs of
+  * the folder from these files alone. A status that cannot be written is left out, without a
+  * failure; a table's file that cannot be written fails its read.
+  *
+  * The kept status is replaced by the site's newer one before any new file is downloaded. So a
+  * table made again at the site, or a job running there again, closes the older kept file to
+  * [[DumpFolder]] ([[DumpError.Mismatch]], or [[DumpError.NoTable]]) until the table is read online
+  * once, or the status is deleted. The status's name holds the run and not the site, so two roots
+  * that share a folder overwrite each other's status.
   */
 final class DumpStore(folder: Path):
   import DumpStore.*
@@ -38,6 +49,16 @@ final class DumpStore(folder: Path):
     if !(Files.isRegularFile(kept) && Files.size(kept) == dump.size) then
       download(http, dump, name, kept)
     kept
+
+  /** Keeps `bytes`, a run's status, under `name` in the folder, replacing an older one. */
+  private[dumps] def keepStatus(name: String, bytes: Array[Byte]): Unit =
+    requirePlain(name, s"$name: not the name of a file")
+    Files.createDirectories(folder): Unit
+    val partial = Files.createTempFile(folder, PartialPrefix, PartialSuffix)
+    try
+      Files.write(partial, bytes): Unit
+      Files.move(partial, folder.resolve(name), ATOMIC_MOVE, REPLACE_EXISTING): Unit
+    finally Files.deleteIfExists(partial): Unit
 
   private def download(http: Http, dump: TableDump, name: String, target: Path): Unit =
     Files.createDirectories(folder): Unit
@@ -87,9 +108,12 @@ object DumpStore:
     */
   private def fileName(dump: TableDump): String =
     val name = dump.address.path.lastOption.getOrElse("")
-    if name.isEmpty || Path.of(name).getFileName.toString != name then
-      throw DumpError.Damaged(s"${dump.address}: not the address of a file")
+    requirePlain(name, s"${dump.address}: not the address of a file")
     name
+
+  /** Fails as [[DumpError.Damaged]], saying `what`, unless `name` is a file's name alone. */
+  private def requirePlain(name: String, what: String): Unit =
+    if name.isEmpty || Path.of(name).getFileName.toString != name then throw DumpError.Damaged(what)
 
   /** Writes `in` to `partial` while it is no longer than `size`, taking its SHA-1. */
   private def receive(in: InputStream, partial: Path, size: Long): Received =

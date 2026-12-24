@@ -202,8 +202,8 @@ bots/topics/README.md
   "cl_target_id")` before its first row; only that failure leads to `raw` with `cl_from`, `cl_to`, `cl_type`. The kept
   file starts with a format version and ends with a mark, and is written through a temporary file.
 - [ ] **Step 4: Run** `sbt dumps/test`. Expected: PASS.
-- [ ] **Step 5: Measure on a real run** kept in a folder (ukwiki, 1 December 2026): expected 433,082 categories,
-  1,445,165 articles and 1,060,463 links as in the spec, read in under 3 minutes and loaded in under 10 seconds with a
+- [ ] **Step 5: Measure on a real run** kept in a folder (ukwiki, 1 December 2026): expected 425,493 categories that
+  are not hidden, 1,445,165 articles and 1,062,849 links (the spec's 1,060,463 leaves out self-links and redirects), read in under 3 minutes and loaded in under 10 seconds with a
   heap of 4 GB. Put the numbers in the pull request's text. A different count is a bug, here or in the spec:
   find out which.
 - [ ] **Step 6: Commit** `Dumps: the category graph of a run, of either schema, kept on disk`, then open the pull request.

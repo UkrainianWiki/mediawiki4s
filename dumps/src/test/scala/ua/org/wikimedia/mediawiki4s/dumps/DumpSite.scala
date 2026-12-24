@@ -68,8 +68,14 @@ object DumpSite:
   /** The job of `table`, done, whose file holds the recorded `CREATE TABLE` of the table and
     * `rows`, the text of its `INSERT`'s values.
     */
-  def done(table: String, rows: String): Job =
-    val file = gzip(s"${created(table)}\nINSERT INTO `$table` VALUES $rows;\n")
+  def done(table: String, rows: String): Job = written(table, created(table), rows)
+
+  /** The job of `table`, done, whose file holds `create` as its `CREATE TABLE`, for a schema that
+    * is not the recorded one, and `rows`; none when `rows` is empty.
+    */
+  def written(table: String, create: String, rows: String): Job =
+    val values = if rows.isEmpty then "" else s"INSERT INTO `$table` VALUES $rows;\n"
+    val file = gzip(s"$create\n$values")
     Job(table, Some(() => ByteArrayInputStream(file)))
 
   def waiting(table: String): Job = Job(table, None)

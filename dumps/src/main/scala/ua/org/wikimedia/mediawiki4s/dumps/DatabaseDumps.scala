@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
+import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter.BASIC_ISO_DATE
@@ -13,7 +14,10 @@ import sttp.model.{StatusCode, Uri}
   * (https://meta.wikimedia.org/wiki/Data_dumps), each table as `{db}-{date}-{table}.sql.gz`): a
   * wiki's runs, one of them by its date, and the newest that has finished the tables asked for. The
   * rows of its tables are read from the [[DumpRun]]. A file is one request, through `http`. `store`
-  * is where the files of the runs' tables are kept, when they are.
+  * is where the files of the runs' tables are kept, when they are, and with them the status of each
+  * run read, so that [[DumpFolder]] opens the run from the store's folder without the site. A
+  * status that cannot be written there is not kept, and [[run]] and [[latest]] give the run all the
+  * same.
   *
   * A connection that never opens is not a [[DumpError]]: after its attempts `http` throws sttp's
   * `SttpClientException`.
@@ -31,10 +35,11 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
   /** The dumps at [[DatabaseDumps.Root]], keeping no files. */
   def this(http: Http) = this(http, DatabaseDumps.Root)
 
-  /** The dumps at `root`, a mirror perhaps, the tables of their runs kept in `store`. */
+  /** The dumps at `root`, a mirror perhaps, the tables and statuses of their runs kept in `store`.
+    */
   def this(http: Http, root: Uri, store: DumpStore) = this(http, root, Some(store))
 
-  /** The dumps at [[DatabaseDumps.Root]], the tables of their runs kept in `store`. */
+  /** The dumps at [[DatabaseDumps.Root]], the tables and statuses of their runs kept in `store`. */
   def this(http: Http, store: DumpStore) = this(http, DatabaseDumps.Root, Some(store))
 
   /** The days of the runs in `wiki`'s listing, the newest first; none for a wiki without dumps. */
@@ -84,14 +89,26 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
       throw DumpError.NoTable(missing.tableName, runName(wiki, date))
     }
 
-  /** The status of the run of `date`; `None` when it has no `dumpstatus.json`. */
+  /** The status of the run of `date`, kept in the store when there is one; `None` when it has no
+    * `dumpstatus.json`.
+    */
   private def statusOf(wiki: String, date: LocalDate): Option[RunStatus] =
     val db = database(wiki)
     val stamp = date.format(BASIC_ISO_DATE)
+    val prefix = filePrefix(wiki, date)
     val address = statusAddress(wiki, date)
     body(address).map { bytes =>
-      RunStatus.read(bytes, address.toString, s"$db-$stamp-", root.addPath(db, stamp, _))
+      val status = RunStatus.read(bytes, address.toString, prefix, root.addPath(db, stamp, _))
+      store.foreach(keep(_, statusName(prefix), bytes))
+      status
     }
+
+  /** Keeps the status for [[DumpFolder]]. A folder that cannot be written to (full, read-only) is
+    * no reason to fail: the status was read, and reading it never needed the folder.
+    */
+  private def keep(kept: DumpStore, name: String, bytes: Array[Byte]): Unit =
+    try kept.keepStatus(name, bytes)
+    catch case _: IOException => ()
 
   private def statusAddress(wiki: String, date: LocalDate): Uri =
     root.addPath(database(wiki), date.format(BASIC_ISO_DATE), "dumpstatus.json")
@@ -135,6 +152,13 @@ object DatabaseDumps:
       RenamedLanguages.getOrElse(language, language.replace('-', '_')) + suffix
     case other => other
 
+  /** What the names of the files of a run start with: `{db}-{date}-`. */
+  private[dumps] def filePrefix(wiki: String, date: LocalDate): String =
+    s"${database(wiki)}-${date.format(BASIC_ISO_DATE)}-"
+
+  /** The name a run's status is kept under, beside its tables' files. */
+  private[dumps] def statusName(prefix: String): String = s"${prefix}dumpstatus.json"
+
   /** How [[DumpError.NoTable]] names a run. */
   private[dumps] def runName(wiki: String, date: LocalDate): String =
     s"${database(wiki)} ${date.format(BASIC_ISO_DATE)}"
@@ -152,6 +176,7 @@ object DatabaseDumps:
   private def succeeded(response: Response[?], address: Uri): Unit =
     if !response.code.isSuccess then throw DumpError.Http(response.code.code, address.toString)
 
-  private def date(stamp: String): Option[LocalDate] =
+  /** The day of `stamp` (`20261201`), `None` when it is not one. */
+  private[dumps] def date(stamp: String): Option[LocalDate] =
     try Some(LocalDate.parse(stamp, BASIC_ISO_DATE))
     catch case _: DateTimeParseException => None
