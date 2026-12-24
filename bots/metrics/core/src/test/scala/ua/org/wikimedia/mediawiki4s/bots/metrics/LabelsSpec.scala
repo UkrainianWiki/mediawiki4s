@@ -17,7 +17,8 @@ class LabelsSpec extends AnyFlatSpec with MessagesBehaviours:
   }
 
   "Labels" should "be refused for a language without a file, naming those there are" in {
-    Labels.of("xx").left.value shouldBe "there are no labels in that language, only in: en, uk"
+    Labels.of("xx").left.value shouldBe
+      Labels.Languages.mkString("there are no labels in that language, only in: ", ", ", "")
   }
 
   it should "be given for a language that has one" in {
@@ -41,9 +42,9 @@ class LabelsSpec extends AnyFlatSpec with MessagesBehaviours:
       "людей, які додали до неї щонайменше 21 байт тексту"
     )
     Vector(1, 3, 30).map(ukrainian(Label.NewOnWikiDays, _)) shouldBe Vector(
-      "людей, які зареєструвалися у вікі заходу не раніше, ніж за 1 день до його першого дня",
-      "людей, які зареєструвалися у вікі заходу не раніше, ніж за 3 дні до його першого дня",
-      "людей, які зареєструвалися у вікі заходу не раніше, ніж за 30 днів до його першого дня"
+      "людей, які зареєструвалися у вікі заходу не раніше ніж за 1 день до його першого дня",
+      "людей, які зареєструвалися у вікі заходу не раніше ніж за 3 дні до його першого дня",
+      "людей, які зареєструвалися у вікі заходу не раніше ніж за 30 днів до його першого дня"
     )
   }
 
@@ -75,10 +76,13 @@ class LabelsSpec extends AnyFlatSpec with MessagesBehaviours:
   "The decisions" should "agree with their numbers, 0 among them" in {
     Labels.English(Label.DecisionsApplied, 1, 0) shouldBe
       "1 decision made by a person about a single account was applied in place of a rule. " +
-      "0 decisions had no effect."
+      "There were no decisions without effect."
     ukrainian(Label.DecisionsApplied, 3, 1) shouldBe
       "Замість правила застосовано 3 рішення людини щодо окремих облікових записів. " +
       "1 рішення не мало наслідків."
+    ukrainian(Label.DecisionsApplied, 1, 0) shouldBe
+      "Замість правила застосовано 1 рішення людини щодо окремого облікового запису. " +
+      "Рішень без наслідків не було."
     ukrainian(Label.DecisionsApplied, 0, 5) shouldBe
       "Замість правила застосовано 0 рішень людини щодо окремих облікових записів. " +
       "5 рішень не мали наслідків."

@@ -98,7 +98,9 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse a language without labels, naming those there are" in {
-    refused((Needed ++ Vector("--language", "xx"))*) should include("only in: en, uk")
+    refused((Needed ++ Vector("--language", "xx"))*) should include(
+      Labels.Languages.mkString("only in: ", ", ", "")
+    )
   }
 
   it should "refuse a year that is not four digits" in {

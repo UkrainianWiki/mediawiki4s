@@ -144,8 +144,8 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be English for a language without a file" in {
-    CardFiles.defaultPrefix("de.wikipedia") shouldBe
-      "Most read articles of de.wikipedia"
+    CardFiles.defaultPrefix("xx.wikipedia") shouldBe
+      "Most read articles of xx.wikipedia"
   }
 
   "description" should "hold the information, the licences and the categories" in {
@@ -170,7 +170,7 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
   it should "leave out what there is none of, and describe in English alone" in {
     val bare = CardFiles.description(
       description.copy(
-        wiki = "de.wikipedia",
+        wiki = "xx.wikipedia",
         listPage = None,
         categories = Vector.empty,
         logos = Vector.empty
@@ -178,7 +178,7 @@ class CardFilesSpec extends AnyFlatSpec with Matchers:
     )
     bare should include("|source=[https://github.com/UkrainianWiki/mediawiki4s mediawiki4s]\n")
     bare should include("{{en|1=")
-    bare should (not include "{{de|" and not include "Derived from" and not include "Category:")
+    bare should (not include "{{xx|" and not include "Derived from" and not include "Category:")
     // Without a logo on the card there is no Wikimedia trademark to mark.
     bare should not include "Wikimedia trademark"
     bare should endWith("{{Cc-by-sa-4.0}}\n")

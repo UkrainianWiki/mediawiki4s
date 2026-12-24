@@ -434,9 +434,7 @@ To add a language:
 1. Copy `en.json` to `{language}.json` and translate the texts; `qqq.json` says where each one stands and what
    `$1`, `$2` and `$3` are. A text you leave out stays English. Without the cards' footer their dates and
    numbers are English too.
-2. A text with a number can have plural forms, `{{PLURAL:$1|page|pages}}`, in the order of your language's
-   [plural categories](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)
-   for whole numbers. No other `{{…}}` is supported.
+2. Use no `{{…}}`: this bot fills in names and dates only, so a plural has no number to go by.
 3. Add the language to `Labels.Languages` and run `sbt "botsPopular/testOnly *LabelsSpec"`, which names a
    text that cannot be used.
 

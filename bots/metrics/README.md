@@ -136,9 +136,10 @@ row the wiki and the tag, `counts` empty, and **add a row with whoever signed up
   by whomever, else improved. One that another row lists counts as that row says. An edit of another
   page, a talk page too, is an edit and no article.
 - The number of the edits is the figure `edits`, of this activity only: the year does not add it up. It has
-  every edit of a person with the tag, the reverted ones too; `notes.txt` says how many those are, and
-  how many edits the tool lacked, or has under an earlier name of the account, at least, added up account
-  by account.
+  every edit of a person with the tag, the reverted ones too; `notes.txt` says how many were reverted.
+- `notes.txt` also says how many of these edits the tool does not have under the account's name. The true
+  number can be higher. Such an edit was made while the tool was down, or the account was renamed since
+  and the tool has it under the earlier name.
 - On Commons a tagged upload is an edit, not a file of the activity: list the files by a category. A gallery
   is an edit too, and no article.
 - When the tool is down the activity is not counted, and the others are. The console and `notes.txt` then say

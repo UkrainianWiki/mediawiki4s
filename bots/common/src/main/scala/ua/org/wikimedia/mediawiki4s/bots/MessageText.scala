@@ -12,6 +12,9 @@ private[bots] final case class MessageText(plurals: PluralForms, pieces: Vector[
   /** The numbers of the values the text uses. */
   def params: Set[Int] = used(pieces).toSet
 
+  /** The numbers of the values its plurals go by. */
+  def counted: Set[Int] = pieces.collect { case Piece.Plural(n, _, _) => n }.toSet
+
   private def written(of: Vector[Piece], values: Vector[Messages.Value]): String =
     of.map {
       case Piece.Plain(text)               => text
@@ -124,8 +127,9 @@ private[bots] object MessageText:
         plural(value.toInt, body, plurals).left.map(why => s"$why, in: " + found.matched)
       case _ => NoPieces
 
+  /** The forms are trimmed, as MediaWiki does. */
   private def plural(value: Int, body: String, plurals: PluralForms): Read =
-    val written = body.split(Bar, KeepEmpty).toVector
+    val written = body.split(Bar, KeepEmpty).toVector.map(_.trim)
     val forms = written.filterNot(NumberForm.matches)
     val numbers = written.collect { case NumberForm(number, form) => number.toLong -> form }
     if body.contains(Open) || body.contains(LinkOpen) then

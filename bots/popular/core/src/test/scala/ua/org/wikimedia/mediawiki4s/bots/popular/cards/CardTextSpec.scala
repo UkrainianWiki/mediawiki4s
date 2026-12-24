@@ -27,8 +27,8 @@ class CardTextSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "fall back to English for a language without texts" in {
-    val text = CardText.forWiki("de.wikipedia", first, last)
-    text.title shouldBe "Most read articles of de.wikipedia"
+    val text = CardText.forWiki("xx.wikipedia", first, last)
+    text.title shouldBe "Most read articles of xx.wikipedia"
     text.footer should include("January 1, 2025")
     text.footer should include("December 31, 2025")
     text.views(765011) shouldBe "765,011"

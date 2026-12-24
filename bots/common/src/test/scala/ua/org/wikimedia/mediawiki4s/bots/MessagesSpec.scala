@@ -6,9 +6,9 @@ import org.scalatest.matchers.should.Matchers
 
 class MessagesSpec extends AnyFlatSpec with Matchers with EitherValues:
 
-  private final case class Key(key: String, params: Int) extends MessageKey
+  private final case class Key(key: String, values: MessageValue*) extends MessageKey
 
-  private val Example = Key("example-text", 2)
+  private val Example = Key("example-text", MessageValue.Text, MessageValue.Text)
 
   private def ukrainian(text: String) = Messages.of("uk", Map(Example.key -> text), Map.empty)
   private def english(text: String) = Messages.of("en", Map(Example.key -> text), Map.empty)
@@ -66,6 +66,11 @@ class MessagesSpec extends AnyFlatSpec with Matchers with EitherValues:
       Vector("жодної", "лише одна", "21 стаття", "2 статті", "дюжина", "5 статей")
   }
 
+  it should "have its forms trimmed, one of a single number too" in {
+    val pages = english("{{PLURAL:$1| 0=none |\n one | $1 pages }}!")
+    Vector(0, 1, 2).map(pages(Example, _)) shouldBe Vector("none!", "one!", "2 pages!")
+  }
+
   it should "be written in any case, and choose by one value while it shows another" in {
     english("{{plural: $1 |one|$2 pages}}")(Example, 1000, "1,000") shouldBe "1,000 pages"
   }
@@ -78,13 +83,13 @@ class MessagesSpec extends AnyFlatSpec with Matchers with EitherValues:
   }
 
   it should "be shown by its key when English lacks it too" in {
-    english("a")(Key("example-other", 0)) shouldBe "⧼example-other⧽"
+    english("a")(Key("example-other")) shouldBe "⧼example-other⧽"
   }
 
   "load" should "read the files beside the class, English under the language" in {
     val messages = Messages.load(classOf[MessagesSpec], "uk")
-    messages(Key("example-both", 1), 2) shouldBe "2 статті"
-    messages(Key("example-english-only", 0)) shouldBe "English only"
+    messages(Key("example-both", MessageValue.Number), 2) shouldBe "2 статті"
+    messages(Key("example-english-only")) shouldBe "English only"
     messages.language shouldBe "uk"
     messages shouldBe Messages.load(classOf[MessagesSpec], "uk")
   }
@@ -95,8 +100,15 @@ class MessagesSpec extends AnyFlatSpec with Matchers with EitherValues:
   }
 
   it should "fail for a language without a file, naming the file" in {
-    the[IllegalArgumentException] thrownBy
-      Messages.load(classOf[MessagesSpec], "xx") should have message "no such file: i18n/xx.json"
+    val missing = intercept[MessagesNotRead](Messages.load(classOf[MessagesSpec], "xx"))
+    missing.getMessage shouldBe "the bot's file of texts is missing or broken: i18n/xx.json"
+    SafeError.describe(missing) shouldBe "MessagesNotRead(xx.json)"
+  }
+
+  it should "fail for a file that is cut or holds what is no text, naming the file" in {
+    for language <- Vector("broken", "number") do
+      intercept[MessagesNotRead](Messages.load(classOf[MessagesSpec], language)).getMessage should
+        endWith(s"i18n/$language.json")
   }
 
   private def refused(text: String): String = MessageText.parse(text, "en").left.value
@@ -133,4 +145,8 @@ class MessagesSpec extends AnyFlatSpec with Matchers with EitherValues:
 
   it should "tell the values a text uses, those of its plurals too" in {
     MessageText.parse("$2 {{PLURAL:$1|a|$3}}", "en").value.params shouldBe Set(1, 2, 3)
+  }
+
+  it should "tell the values its plurals go by" in {
+    MessageText.parse("$2 {{PLURAL:$1|a|$3}}", "en").value.counted shouldBe Set(1)
   }

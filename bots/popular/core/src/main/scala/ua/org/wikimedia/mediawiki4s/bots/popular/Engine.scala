@@ -178,8 +178,11 @@ final class Engine(
             line(s"cards not written: ${Cards.describe(e)}")
             Drawing.Failed
 
-  /** Counts and ranks `options`' period, then tells when the redirects were read. */
+  /** Counts and ranks `options`' period, then tells when the redirects were read. The wiki's texts
+    * are read first, so that a broken file of them costs no count.
+    */
   def count(options: Options): Report =
+    Labels.texts(options.wiki): Unit
     val report = sources.count(options, tell)
     line(s"redirects from ${report.ranking.redirectsAt.toString}")
     report

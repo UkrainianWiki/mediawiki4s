@@ -551,7 +551,8 @@ the design, `CLAUDE.md`. Delete `labels/*.tsv`.
 - Produces:
 
 ```scala
-trait MessageKey { def key: String; def params: Int }
+enum MessageValue { case Text, Number } // a plural goes by a Number only
+trait MessageKey { def key: String; def values: Seq[MessageValue] }
 type Value = String | Int | Long // of Messages
 def load(anchor: Class[?], language: String): Messages
 def apply(key: MessageKey, values: Messages.Value*): String // of a Messages

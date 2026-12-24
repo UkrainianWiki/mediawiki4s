@@ -125,7 +125,7 @@
 	"metrics-value-added": "whoever added at least $1 {{PLURAL:$1|byte|bytes}} of text to it",
 	"metrics-value-net": "whoever made it longer by at least $1 {{PLURAL:$1|byte|bytes}}",
 	"metrics-value-edits": "whoever edited it at least {{PLURAL:$1|once|$1 times}}",
-	"metrics-decisions-applied": "$1 {{PLURAL:$1|decision made by a person about a single account was|decisions made by a person about single accounts were}} applied in place of a rule. $2 {{PLURAL:$2|decision|decisions}} had no effect.",
+	"metrics-decisions-applied": "$1 {{PLURAL:$1|decision made by a person about a single account was|decisions made by a person about single accounts were}} applied in place of a rule. {{PLURAL:$2|0=There were no decisions without effect|$2 decision had no effect|$2 decisions had no effect}}.",
 	"metrics-date-counted": "Counted on $1. Days are those of the time zone $2.",
 	"metrics-date-oldest": "The oldest data used was read from a wiki on $1.",
 	"metrics-date-changing": "Pages are deleted and accounts renamed later, so another count may differ."

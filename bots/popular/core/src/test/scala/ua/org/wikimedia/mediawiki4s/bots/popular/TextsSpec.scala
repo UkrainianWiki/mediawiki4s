@@ -80,7 +80,7 @@ class TextsSpec extends AnyFlatSpec with Matchers:
   }
 
   "A wiki in a language without texts" should "have them in English" in {
-    inEnglish("de.wikipedia")
+    inEnglish("xx.wikipedia")
   }
 
   private def inEnglish(wiki: String) =
@@ -100,3 +100,4 @@ class TextsSpec extends AnyFlatSpec with Matchers:
       "Readers' views from January 1, 2025 to November 30, 2025, redirects included, bots and " +
       "crawlers left out. Source: Wikimedia page view dumps (dumps.wikimedia.org)."
     text.views(1765011) shouldBe "1,765,011"
+    CardText.forWiki(wiki, from, to).period shouldBe "2025"

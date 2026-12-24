@@ -35,11 +35,11 @@ trait MessagesBehaviours extends Matchers with EitherValues:
     val all = languages :+ Notes
     val names = keys.map(_.key)
 
+    def textOf(language: String, key: MessageKey): Option[MessageText] =
+      Messages.read(anchor, language).get(key.key).map(MessageText.parse(_, language).value)
+
     def params(language: String, key: MessageKey): Option[Set[Int]] =
-      Messages
-        .read(anchor, language)
-        .get(key.key)
-        .map(text => MessageText.parse(text, language).value.params)
+      textOf(language, key).map(_.params)
 
     it should "be those of the bot's languages, and the notes for translators" in {
       val folder = Path.of(anchor.getResource("i18n").toURI)
@@ -79,7 +79,7 @@ trait MessagesBehaviours extends Matchers with EitherValues:
     it should "fill in what the bot gives, no more and no less, and say so to translators" in {
       val notes = Messages.read(anchor, Notes)
       for key <- keys do
-        val filled = (1 to key.params).toSet
+        val filled = key.values.indices.map(_ + 1).toSet
         withClue(s"${key.key}: ") {
           params(English, key) shouldBe Some(filled)
           Param.findAllMatchIn(notes(key.key)).map(_.group(1).toInt).toSet shouldBe filled
@@ -88,4 +88,10 @@ trait MessagesBehaviours extends Matchers with EitherValues:
               if inWords(key) then (own -- filled) shouldBe empty else own shouldBe filled
             }
         }
+    }
+
+    it should "have plurals only of the values that are numbers" in {
+      for language <- languages; key <- keys; text <- textOf(language, key) do
+        val numbers = key.values.zipWithIndex.collect { case (MessageValue.Number, i) => i + 1 }
+        withClue(s"$language, ${key.key}: ")((text.counted -- numbers) shouldBe empty)
     }

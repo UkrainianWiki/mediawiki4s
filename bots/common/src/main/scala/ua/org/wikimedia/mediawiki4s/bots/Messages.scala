@@ -3,14 +3,30 @@ package ua.org.wikimedia.mediawiki4s.bots
 import java.nio.charset.StandardCharsets.UTF_8
 
 import scala.util.Using
+import scala.util.control.NonFatal
+
+/** What a value of a text is: a plural can go by a number only. */
+enum MessageValue:
+  case Text, Number
 
 /** A text of a bot, by its key in the bot's files of texts. */
 trait MessageKey:
 
   def key: String
 
-  /** How many values the bot fills in: `$1` to the one of this number. */
-  def params: Int
+  /** What the bot fills in: the first is `$1`. */
+  def values: Seq[MessageValue]
+
+/** A file of a bot's texts that is missing or is no JSON object of texts: `file`, such as
+  * `uk.json`, is one of the bot's own.
+  */
+final class MessagesNotRead(file: String, cause: Option[Throwable])
+    extends RuntimeException(
+      s"the bot's file of texts is missing or broken: i18n/$file",
+      cause.orNull
+    )
+    with SafeError.Coded:
+  def code: String = file
 
 /** A bot's texts in one language, English for those the language lacks.
   *
@@ -46,7 +62,7 @@ object Messages:
   private val Metadata = "@metadata"
 
   /** The texts of a language that has a file beside `anchor`. The bot knows which languages those
-    * are; another one fails.
+    * are; another one fails with [[MessagesNotRead]], as a broken file does.
     */
   def load(anchor: Class[?], language: String): Messages =
     of(language, read(anchor, language), read(anchor, English))
@@ -65,8 +81,10 @@ object Messages:
 
   /** The texts of a file as they stand in it, by their keys. */
   private[bots] def read(anchor: Class[?], language: String): Map[String, String] =
-    val name = s"i18n/$language.json"
-    val json = Option(anchor.getResourceAsStream(name)).fold(
-      throw IllegalArgumentException(s"no such file: $name")
-    )(Using.resource(_)(in => String(in.readAllBytes, UTF_8)))
-    ujson.read(json).obj.toMap.removed(Metadata).map((key, text) => key -> text.str)
+    val file = s"$language.json"
+    val stream = Option(anchor.getResourceAsStream(s"i18n/$file"))
+      .getOrElse(throw MessagesNotRead(file, None))
+    try
+      val json = Using.resource(stream)(in => String(in.readAllBytes, UTF_8))
+      ujson.read(json).obj.toMap.removed(Metadata).map((key, text) => key -> text.str)
+    catch case NonFatal(e) => throw MessagesNotRead(file, Some(e))

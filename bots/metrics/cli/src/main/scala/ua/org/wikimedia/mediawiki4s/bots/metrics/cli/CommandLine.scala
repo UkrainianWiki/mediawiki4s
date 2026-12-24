@@ -80,7 +80,7 @@ object CommandLine:
     Opts
       .option[String](
         "language",
-        s"the language of report.wiki: ${Labels.Languages.mkString(", ")}; ${Labels.English.language} without it",
+        s"the language of report.wiki: ${Labels.Languages.mkString(", ")}; ${Messages.English} without it",
         metavar = "code"
       )
       .mapValidated(Labels.of(_).left.map(why => s"--language: $why").toValidatedNel)

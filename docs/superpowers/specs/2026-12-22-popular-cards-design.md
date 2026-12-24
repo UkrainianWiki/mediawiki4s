@@ -99,12 +99,13 @@ each.
 
 ### Texts
 
-- **Title:** `card.title` of the wiki's language in the bot's labels (`labels/uk.tsv`: «Найпопулярніші
-  статті української Вікіпедії»; English: «Most read articles»).
+- **Title:** `popular-card-title-wikipedia`, or `popular-card-title` for another project, in the wiki's
+  language (`i18n/uk.json`: «Найпопулярніші статті української Вікіпедії»; English: «Most read articles
+  of $1»).
 - **Period:** the year for a whole calendar year (`2025`), else both days in the wiki's language
   (`1 січня 2025 — 31 березня 2025`, `java.time` with the language's locale).
 - **Views:** grouped by the language's locale (`765 011`, a no-break space for Ukrainian).
-- **Footer:** `card.footer` with `{from}` and `{to}`: the count shown (readers' views, redirects
+- **Footer:** `popular-card-footer` with the first and the last day: the count shown (readers' views, redirects
   included, crawlers left out), the period's days and the source (the Wikimedia page-view dumps).
 
 ### Display names

@@ -5,6 +5,7 @@ import java.io.IOException
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.ApiError
+import ua.org.wikimedia.mediawiki4s.bots.MessagesNotRead
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.dumps.DumpError
 import ua.org.wikimedia.mediawiki4s.pageviews.PageviewsError
@@ -21,6 +22,11 @@ class RunFailureSpec extends AnyFlatSpec with Matchers:
       RunFailure.Failed("HTTP 503 from https://example.org/dump")
     RunFailure.of(PageviewsError.Http(404, "https://example.org/views")) shouldBe
       RunFailure.Failed("HTTP 404 from https://example.org/views")
+  }
+
+  it should "name the file of the bot's texts that cannot be read" in {
+    RunFailure.of(MessagesNotRead("uk.json", None)) shouldBe
+      RunFailure.Failed("the bot's file of texts is missing or broken: i18n/uk.json")
   }
 
   it should "tell a file's failure without its message" in {
