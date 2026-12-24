@@ -55,6 +55,12 @@ object RunForm:
     case Field.ReviewOut   => "Review table to write"
     case Field.Out         => "List file"
     case Field.Cards       => "Cards folder"
+    // The page publishes nothing yet: no refusal names these.
+    case Field.PublishList  => "List page"
+    case Field.PublishCards => "Publish cards"
+    case Field.CardPrefix   => "Card file prefix"
+    case Field.CardLicence  => "Card licence"
+    case Field.CardCategory => "Card category"
 
   /** The values a new form starts with: last year, the command line's defaults, no review path. */
   def defaults(today: LocalDate): Vector[(String, String)] =
@@ -93,7 +99,9 @@ object RunForm:
       case Field.Connections => "connections"
       case Field.CardRows    => "card-rows"
       case Field.BarWidth    => "bar-width"
-      case Field.ReviewIn | Field.ReviewOut | Field.Out | Field.Cards => "review"
+      case Field.ReviewIn | Field.ReviewOut | Field.Out | Field.Cards | Field.PublishList |
+          Field.PublishCards | Field.CardPrefix | Field.CardLicence | Field.CardCategory =>
+        "review"
 
   /** The first value of the field `name`, `""` when the form lacks it. */
   def value(fields: Vector[(String, String)], name: String): String =
@@ -151,7 +159,10 @@ object RunForm:
       out = None,
       cache,
       connections.getOrElse(Dumps.SiteConnections),
-      Some(CardOptions(NoFolder, barWidth.getOrElse(None), cardRows.getOrElse(CardSvg.DefaultRows)))
+      Some(
+        CardOptions(NoFolder, barWidth.getOrElse(None), cardRows.getOrElse(CardSvg.DefaultRows))
+      ),
+      publish = None
     )
     val refused = read.map((field, _) => field).toSet
     val problems = Options

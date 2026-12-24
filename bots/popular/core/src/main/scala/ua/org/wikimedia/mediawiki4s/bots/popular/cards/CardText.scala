@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cards
 
-import java.nio.charset.StandardCharsets.UTF_8
 import java.text.NumberFormat
 import java.time.format.{DateTimeFormatter, FormatStyle}
 import java.time.{LocalDate, MonthDay}
@@ -26,6 +25,11 @@ object CardText:
   private val NewYear = MonthDay.of(1, 1)
   private val NewYearsEve = MonthDay.of(12, 31)
 
+  /** Whether the period is one calendar year, from its first day to its last. */
+  private[popular] def wholeYear(from: LocalDate, to: LocalDate): Boolean =
+    from.getYear == to.getYear && MonthDay.from(from) == NewYear &&
+      MonthDay.from(to) == NewYearsEve
+
   /** The texts of `wiki` (`{language}.{project}`) over the period, from `texts` (the keys
     * `card.title.{project}` and `card.footer`), English for what they lack.
     */
@@ -39,12 +43,9 @@ object CardText:
       else DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
     val first = days.format(from)
     val last = days.format(to)
-    val wholeYear =
-      from.getYear == to.getYear && MonthDay.from(from) == NewYear &&
-        MonthDay.from(to) == NewYearsEve
     CardText(
       title = texts.getOrElse(TitleKey + project, EnglishTitle.replace("{wiki}", wiki)),
-      period = if wholeYear then from.getYear.toString else s"$first — $last",
+      period = if wholeYear(from, to) then from.getYear.toString else s"$first — $last",
       footer = texts
         .getOrElse(FooterKey, EnglishFooter)
         .replace("{from}", first)
@@ -54,10 +55,4 @@ object CardText:
 
   /** The texts kept for the wiki's language in the bot's resources (`labels/{language}.tsv`). */
   def forWiki(wiki: String, from: LocalDate, to: LocalDate): CardText =
-    val language = wiki.takeWhile(_ != '.')
-    val texts = Option(classOf[Labels].getResourceAsStream(s"labels/$language.tsv"))
-      .fold(Map.empty) { in =>
-        try Labels.read(String(in.readAllBytes, UTF_8).linesIterator.toVector)
-        finally in.close()
-      }
-    CardText(wiki, from, to, texts)
+    CardText(wiki, from, to, Labels.texts(wiki))

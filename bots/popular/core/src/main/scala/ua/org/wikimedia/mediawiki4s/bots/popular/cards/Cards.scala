@@ -54,10 +54,7 @@ object Cards:
     case failure: CardsFailure => failure.getMessage
     case other                 => SafeError.describe(other)
 
-  /** The cards of the list's first `slots` rows, drawn but not written, and the names some card had
-    * to cut; nothing for an empty list. `names` are the rows' display names, in order; `barWidth`
-    * is the longest bar of the sheet's template, the square card's when `None`.
-    */
+  /** The cards with their texts as SVG texts, as the folder's cards are. */
   def render(
       list: Vector[Ranked],
       names: Vector[String],
@@ -66,6 +63,23 @@ object Cards:
       fonts: Map[Face, Array[Byte]],
       barWidth: Option[Int],
       slots: Int
+  ): Rendered =
+    render(list, names, text, logos, fonts, barWidth, slots, TextForm.Text)
+
+  /** The cards of the list's first `slots` rows, drawn but not written, and the names some card had
+    * to cut; nothing for an empty list. `names` are the rows' display names, in order; `barWidth`
+    * is the longest bar of the sheet's template, the square card's when `None`; `form` is how the
+    * SVGs' texts are drawn.
+    */
+  def render(
+      list: Vector[Ranked],
+      names: Vector[String],
+      text: CardText,
+      logos: Map[String, Logo],
+      fonts: Map[Face, Array[Byte]],
+      barWidth: Option[Int],
+      slots: Int,
+      form: TextForm
   ): Rendered =
     val rows = list
       .take(slots)
@@ -79,7 +93,7 @@ object Cards:
       val svgs = for
         look <- Look.All
         shape <- Shape.values.toVector
-      yield RenderedSvg(look, shape, CardSvg.render(card, look, shape, measure))
+      yield RenderedSvg(look, shape, CardSvg.render(card, look, shape, measure, form))
       val square = CardSvg.barArea(Shape.Square)
       val longest = barWidth.getOrElse(math.round(square).toInt)
       val minimums = CardSvg

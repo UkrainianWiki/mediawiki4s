@@ -4,7 +4,10 @@ import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDate
 import javax.xml.parsers.DocumentBuilderFactory
+import scala.util.Using
 
+import org.apache.fontbox.ttf.TTFParser
+import org.apache.pdfbox.io.RandomAccessReadBuffer
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.w3c.dom.{Document, Element}
@@ -14,6 +17,30 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
   private val text =
     CardText.forWiki("uk.wikipedia", LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31))
   private val logo = Logo(Array[Byte](1, 2, 3), 200, 100)
+
+  /** `Svg.number` keeps two decimals. */
+  private val Rounding = 0.01
+
+  /** How far a place worked out from a text SVG's numbers may be from the exact one: `x` and the
+    * outline are each rounded, and so is the font size a width of `width` is taken at.
+    */
+  private def recomputed(width: Double, size: Double) = Rounding + width / size * Rounding / 2
+
+  /** A line as [[Placed]] draws it. */
+  private final case class PlacedLine(text: String, x: Double, baseline: Double)
+
+  /** Draws a text as where it was put, so a spec reads it back. */
+  private object Placed extends Glyphs:
+    def width(text: String, face: Face, size: Double): Double =
+      FixedMeasure.width(text, face, size)
+    def outline(text: String, face: Face, size: Double, x: Double, baseline: Double): String =
+      s"[$text|${x.toString}|${baseline.toString}]"
+
+  private def placed(path: String): Vector[PlacedLine] =
+    "\\[([^|]*)\\|([^|]*)\\|([^\\]]*)\\]".r
+      .findAllMatchIn(path)
+      .map(found => PlacedLine(found.group(1), found.group(2).toDouble, found.group(3).toDouble))
+      .toVector
 
   private def card(rows: Int, first: String = "Україна") =
     Card(
@@ -241,6 +268,110 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
       byId(full, s"#bar.${most.toString}") shouldBe defined
       number(byId(few, "#bar.1").get, "height") shouldBe number(byId(full, "#bar.1").get, "height")
       number(byId(few, "#bar.2").get, "y") shouldBe number(byId(full, "#bar.2").get, "y")
+  }
+
+  "outlined cards" should "draw each line at its own start and baseline, joined in one path" in {
+    val name = ("Довга назва " * 6).trim
+    for look <- Look.All; shape <- Shape.values do
+      val asText = parsed(CardSvg.render(card(10, name), look, shape, FixedMeasure))
+      val outlined = parsed(
+        CardSvg.render(card(10, name), look, shape, FixedMeasure, TextForm.Outlines(Placed))
+      )
+      val layers = Vector("#title", "#period", "#footer") ++
+        (1 to 10).flatMap(n => Vector(s"#rank.$n", s"#name.$n", s"#views.$n"))
+      for id <- layers do
+        val layer = byId(asText, id).get
+        val spans = layer.getElementsByTagName("tspan")
+        val starts =
+          if spans.getLength == 0 then Vector(layer)
+          else (0 until spans.getLength).map(spans.item(_).asInstanceOf[Element]).toVector
+        val size = number(layer, "font-size")
+        val drawn = placed(byId(outlined, id).get.getAttribute("d"))
+        withClue(s"${look.name} ${shape.toString} $id: ") {
+          drawn.map(_.text) shouldBe lines(layer)
+          drawn.zip(starts).foreach { (line, start) =>
+            val width =
+              if layer.getAttribute("text-anchor") == "end" then
+                line.text.length * size * FixedMeasure.Advance
+              else 0.0
+            line.x shouldBe (number(start, "x") - width +- recomputed(width, size))
+            line.baseline shouldBe (number(start, "y") +- Rounding)
+          }
+        }
+  }
+
+  it should "outline a text without the characters XML forbids" in {
+    val outlined = parsed(
+      CardSvg.render(
+        card(2, "a\u0001b\ud800c"),
+        Look.Blue,
+        Shape.Square,
+        FixedMeasure,
+        TextForm.Outlines(Placed)
+      )
+    )
+    placed(byId(outlined, "#name.1").get.getAttribute("d")).map(_.text) shouldBe Vector("abc")
+  }
+
+  it should "collapse the white space of a text as SVG's text does" in {
+    val spaced = " Довга \t  назва \n "
+    val outlined = parsed(
+      CardSvg.render(
+        card(2, spaced),
+        Look.Blue,
+        Shape.Square,
+        FixedMeasure,
+        TextForm.Outlines(Placed)
+      )
+    )
+    val name = byId(outlined, "#name.1").get
+    placed(name.getAttribute("d")).map(_.text) shouldBe Vector("Довга назва")
+    name.getAttribute("aria-label") shouldBe "Довга назва"
+  }
+
+  it should "keep an all-space line out of the label's spaces" in {
+    def label(content: String*) = TextForm
+      .Outlines(Placed)
+      .lines("#note", 0, 0, 1, content.toVector, Look.Codex.regular, 1, "#000", 1)
+      .attributes
+      .find(_.name == "aria-label")
+      .map(_.value)
+    label("one", " \t ", "two") shouldBe Some("one two")
+    label("one", " ") shouldBe Some("one")
+    label(" ", "two") shouldBe Some("two")
+  }
+
+  it should "anchor an end-aligned text at its right edge" in {
+    val fonts = TestFonts.require()
+    val measure = FontMeasure(fonts)
+    val look = Look.Blue
+    val asText = parsed(CardSvg.render(card(3), look, Shape.Square, measure))
+    val outlined = parsed(
+      CardSvg.render(
+        card(3),
+        look,
+        Shape.Square,
+        measure,
+        TextForm.Outlines(FontGlyphs(fonts))
+      )
+    )
+    val views = byId(asText, "#views.1").get
+    val content = views.getTextContent
+    val size = number(views, "font-size")
+    val path = byId(outlined, "#views.1").get.getAttribute("d")
+    val smallest = "[MLQ ](-?[0-9.]+) -?[0-9.]+".r
+      .findAllMatchIn(path)
+      .map(_.group(1).toDouble)
+      .min
+    val bearing = Using.resource(TTFParser().parse(RandomAccessReadBuffer(fonts(look.regular)))) {
+      font =>
+        val first = font.getUnicodeCmapLookup.getGlyphId(content.codePointAt(0))
+        font.getGlyph.getGlyph(first).getBoundingBox.getLowerLeftX * size /
+          font.getHeader.getUnitsPerEm
+    }
+    val start = number(views, "x") - measure.width(content, look.regular, size)
+    smallest shouldBe
+      (start + bearing +- recomputed(measure.width(content, look.regular, size), size))
   }
 
   "cut" should "name the names a card had to cut" in {

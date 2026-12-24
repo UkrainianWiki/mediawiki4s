@@ -5,6 +5,7 @@ import java.nio.file.{Files, Path}
 import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{CardSvg, Cards}
+import ua.org.wikimedia.mediawiki4s.bots.popular.publish.{CardFiles, Titles}
 import ua.org.wikimedia.mediawiki4s.pageviews.{DumpFile, Dumps}
 
 /** How the list is written. */
@@ -23,10 +24,67 @@ enum Format:
   */
 final case class CardOptions(folder: Path, barWidth: Option[Int], rows: Int)
 
+/** What to publish, to the counted wiki and to Wikimedia Commons.
+  *
+  * @param listPage
+  *   the page of the counted wiki the list goes on, if it is published
+  * @param cards
+  *   how the cards are uploaded to Commons, if they are
+  * @param confirm
+  *   whether to publish; without it what would be published is only shown
+  */
+final case class Publish(listPage: Option[String], cards: Option[CardPublish], confirm: Boolean)
+
+/** How the cards are uploaded to Wikimedia Commons, made only by [[CardPublish.apply]], which every
+  * front end goes through, so a category is always kept by its name alone.
+  *
+  * @param prefix
+  *   what the files' names start with; [[CardFiles.defaultPrefix]] when `None`
+  * @param licence
+  *   the licence's template on Commons, by its name or as `{{name}}`
+  * @param categories
+  *   the categories on Commons the files are put in, by their names without `Category:`
+  *   ([[CardPublish.category]] has taken it off a name given with it)
+  * @param replace
+  *   whether a file that is there already is uploaded over
+  */
+final case class CardPublish private (
+    prefix: Option[String],
+    licence: String,
+    categories: Vector[String],
+    replace: Boolean
+)
+
+object CardPublish:
+  /** The licence of the cards unless another is asked for. */
+  val DefaultLicence: String = "Cc-by-sa-4.0"
+
+  /** How the cards are uploaded, each of `categories` by its name ([[category]]). */
+  def apply(
+      prefix: Option[String],
+      licence: String,
+      categories: Vector[String],
+      replace: Boolean
+  ): CardPublish =
+    new CardPublish(prefix, licence, categories.map(category), replace)
+
+  /** The namespace's canonical English name, which a category may be given with. */
+  private val CategoryPrefix = "category:"
+
+  /** A category's `name` as given, without white space at either end and without the canonical
+    * `Category:` (in any case) it may start with; a localised prefix is left as it is.
+    */
+  def category(name: String): String =
+    val trimmed = name.trim
+    if trimmed.regionMatches(true, 0, CategoryPrefix, 0, CategoryPrefix.length) then
+      trimmed.drop(CategoryPrefix.length).trim
+    else trimmed
+
 /** A setting a rule is about; each front end names it its own way. */
 enum Field:
   case Wiki, From, To, Top, MinViews, Spare, FlagBelow, FlagAbove, Connections, CardRows,
-    BarWidth, ReviewIn, ReviewOut, Out, Cards
+    BarWidth, ReviewIn, ReviewOut, Out, Cards, PublishList, PublishCards, CardPrefix, CardLicence,
+    CardCategory
 
 /** A rule a value of [[Options]] breaks.
   *
@@ -58,6 +116,8 @@ final case class Problem(fields: Vector[Field], text: (Field => String) => Strin
   *   connections to the dumps' site at once, at most the site's cap
   * @param cards
   *   the cards to write, when asked for
+  * @param publish
+  *   what to publish, when asked for
   */
 final case class Options(
     wiki: String,
@@ -73,7 +133,8 @@ final case class Options(
     out: Option[Path],
     cache: Path,
     connections: Int,
-    cards: Option[CardOptions]
+    cards: Option[CardOptions],
+    publish: Option[Publish]
 ):
   /** The articles to count: the list's and the spare ones. */
   def counted: Selection = selection match
@@ -87,6 +148,10 @@ object Options:
   /** The articles counted beyond `--top` unless asked otherwise. */
   val DefaultSpare: Int = 50
   private val WikiName = "[a-z][a-z-]*\\.wik[a-z]+".r
+
+  private val PageTitle = "a page's title"
+  private val TemplateName = "a template's name"
+  private val CategoryName = "a category's name"
 
   /** The rules `options` breaks, in the order below; none when it may run. `today` is the current
     * day in UTC.
@@ -103,6 +168,10 @@ object Options:
     val below = options.flag.below
     val above = options.flag.above
     val most = Dumps.SiteConnections
+    val listPage = options.publish.flatMap(_.listPage)
+    val cardPublish = options.publish.flatMap(_.cards)
+    val licence = cardPublish.map(cards => CardFiles.licenceTemplate(cards.licence))
+    val categories = cardPublish.fold(Vector.empty[String])(_.categories)
     Vector(
       rule(!WikiName.matches(options.wiki), Field.Wiki)(name =>
         s"${name(Field.Wiki)} is a language code and a project, {language}.{project}"
@@ -153,8 +222,62 @@ object Options:
         s"${name(Field.Out)}, ${name(Field.ReviewOut)} and ${name(Field.Cards)} are all " +
           s"different, and ${name(Field.ReviewIn)} is none of them but " +
           s"${name(Field.ReviewOut)}: give each its place"
-      )
+      ),
+      rule(listPage.exists(_.isBlank), Field.PublishList)(name =>
+        s"${name(Field.PublishList)} is a page's title, not a blank"
+      ),
+      titleProblem(listPage.toVector, PageTitle, Field.PublishList),
+      cardPrefixProblem(options),
+      rule(licence.exists(_.isBlank), Field.CardLicence)(name =>
+        s"${name(Field.CardLicence)} is a licence template's name, not a blank"
+      ),
+      titleProblem(licence.toVector, TemplateName, Field.CardLicence),
+      rule(categories.exists(_.isBlank), Field.CardCategory)(name =>
+        s"${name(Field.CardCategory)} is a category's name, not a blank"
+      ),
+      rule(categories.exists(_.startsWith(":")), Field.CardCategory)(name =>
+        s"${name(Field.CardCategory)} is a category's name, without a leading ':'"
+      ),
+      titleProblem(categories, CategoryName, Field.CardCategory)
     ).flatten
+
+  /** Why the first of `titles` that cannot be `what` cannot, named by `field`; a blank one is the
+    * blank rule's.
+    */
+  private def titleProblem(titles: Vector[String], what: String, field: Field): Option[Problem] =
+    titles
+      .filterNot(_.isBlank)
+      .flatMap(Titles.problem(_, what))
+      .headOption
+      .map(reason => Problem(Vector(field), name => s"${name(field)}: $reason"))
+
+  /** Why the cards' files cannot be named: by the prefix given, or else by the default one of the
+    * wiki and period, which is read only for a wiki's name that is one.
+    */
+  private def cardPrefixProblem(options: Options): Option[Problem] =
+    options.publish.flatMap(_.cards).flatMap { cards =>
+      cards.prefix match
+        case Some(prefix) =>
+          CardFiles
+            .nameProblem(prefix)
+            .map(reason =>
+              Problem(Vector(Field.CardPrefix), name => s"${name(Field.CardPrefix)}: $reason")
+            )
+        case None =>
+          Option
+            .when(WikiName.matches(options.wiki))(
+              CardFiles.defaultPrefix(options.wiki, options.from, options.to)
+            )
+            .flatMap(CardFiles.nameProblem)
+            .map(reason =>
+              Problem(
+                Vector(Field.PublishCards, Field.CardPrefix),
+                name =>
+                  s"${name(Field.PublishCards)} names the files after the wiki: $reason; " +
+                    s"give ${name(Field.CardPrefix)}"
+              )
+            )
+    }
 
   private def rule(broken: Boolean, fields: Field*)(
       text: (Field => String) => String

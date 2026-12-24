@@ -28,45 +28,72 @@ final class FontMeasure(fonts: Map[Face, Array[Byte]]) extends Measure:
     fonts.map((face, bytes) => face -> FontMetrics(bytes))
 
   def width(text: String, face: Face, size: Double): Double =
-    if text.isEmpty then 0
-    else
-      val metrics = loaded.getOrElse(
-        face,
-        throw IllegalArgumentException(s"no font for ${face.family} ${face.weight.toString}")
-      )
-      metrics.width(text, size)
+    if text.isEmpty then 0 else metricsOf(face).width(text, size)
+
+  /** The face's metrics, or an `IllegalArgumentException` for a face without a font. */
+  private[cards] def metricsOf(face: Face): FontMetrics =
+    loaded.getOrElse(
+      face,
+      throw IllegalArgumentException(s"no font for ${face.family} ${face.weight.toString}")
+    )
+
+/** A glyph of a laid-out text and its place: `x` pixels from the text's start, along the baseline.
+  * Its glyph is the font's, or [[Kerning.Ignorable]] or [[Kerning.Invisible]] for a character drawn
+  * with nothing.
+  */
+final case class PlacedGlyph(glyph: Int, x: Double)
+
+/** A text laid out: its glyphs in order, and where the last ends, which is the text's width. */
+private[cards] final case class Layout(glyphs: Vector[PlacedGlyph], end: Double)
 
 /** The tables of one font that a width needs, read once; the font is closed after reading, so the
   * metrics hold no file and can be read from any thread.
   */
-private final case class FontMetrics(
+private[cards] final case class FontMetrics(
     cmap: CmapLookup,
     advances: HorizontalMetricsTable,
     kerning: Kerning,
     unitsPerEm: Int
 ):
 
-  /** The text's width at the size, in pixels, as the JDK lays it out: the size is a `Float`; the
-    * scaler takes it in 26.6 fixed point, truncated, and gives each advance in 16.16, rounded
-    * (FreeType's `FT_DivFix` and `FT_MulDiv`); the shaper scales a kerning value by the size in
-    * 16.16, truncated, and rounds (HarfBuzz's `em_mult`); the shaper lays out each script run
-    * alone, its glyphs' positions adding up as `Float`s from 0, and the runs' widths add up as
-    * `Float`s too.
+  /** The text's width at the size, in pixels, as the JDK lays it out: where its [[laidOut]] glyphs
+    * end.
     */
-  def width(text: String, size: Double): Double =
+  def width(text: String, size: Double): Double = laidOut(text, size).end
+
+  /** The glyphs the text is drawn with, one per code point, each at its place from the text's start
+    * ([[laidOut]]).
+    */
+  def layout(text: String, size: Double): Vector[PlacedGlyph] = laidOut(text, size).glyphs
+
+  /** The text laid out at the size as the JDK lays it out: the size is a `Float`; the scaler takes
+    * it in 26.6 fixed point, truncated, and gives each advance in 16.16, rounded (FreeType's
+    * `FT_DivFix` and `FT_MulDiv`); the shaper scales a kerning value by the size in 16.16,
+    * truncated, and rounds (HarfBuzz's `em_mult`); the shaper lays out each script run alone, its
+    * glyphs' positions adding up as `Float`s from 0, and a glyph is placed at its run's start plus
+    * its position, the next run starting where this one ends, as `Float`s too (the JDK's
+    * `storeGVData`).
+    */
+  def laidOut(text: String, size: Double): Layout =
     val scaling = Scaling(size.toFloat, unitsPerEm)
     val codePoints = text.codePoints.toArray.toVector
-    ScriptRuns
+    val placed = ScriptRuns
       .runs(codePoints)
-      .foldLeft(0f) { (total, run) =>
+      .foldLeft(FontMetrics.Placing(Vector.empty, 0f)) { (done, run) =>
         val glyphs = codePoints.slice(run.start, run.end).map(shaped(_, scaling))
         val deltas = kerning.deltas(glyphs.map(_.glyph), run.tag)
-        total + glyphs.zip(deltas).foldLeft(0f) { (position, glyphAndDelta) =>
-          val (glyph, delta) = glyphAndDelta
-          position + (glyph.advance + scaling.kern(delta)).toFloat / FontMetrics.Fixed16Dot16
-        }
+        val inRun =
+          glyphs.zip(deltas).foldLeft(FontMetrics.Placing(done.glyphs, 0f)) {
+            (sofar, glyphAndDelta) =>
+              val (glyph, delta) = glyphAndDelta
+              FontMetrics.Placing(
+                sofar.glyphs :+ PlacedGlyph(glyph.glyph, (done.end + sofar.end).toDouble),
+                sofar.end + (glyph.advance + scaling.kern(delta)).toFloat / FontMetrics.Fixed16Dot16
+              )
+          }
+        FontMetrics.Placing(inRun.glyphs, done.end + inRun.end)
       }
-      .toDouble
+    Layout(placed.glyphs, placed.end.toDouble)
 
   /** The glyph a character is drawn with and its advance in 16.16 ([[Shaping]]). */
   private def shaped(codePoint: Int, scaling: Scaling): Shaped =
@@ -144,7 +171,10 @@ private object Scaling:
       (shaperSize << FontMetrics.FixedBits) / unitsPerEm
     )
 
-private object FontMetrics:
+private[cards] object FontMetrics:
+
+  /** The glyphs placed so far and where they end, while a text is laid out. */
+  private final case class Placing(glyphs: Vector[PlacedGlyph], end: Float)
 
   /** 16.16 fixed point: the bits of the fraction, and one in it. */
   private[cards] val FixedBits = 16

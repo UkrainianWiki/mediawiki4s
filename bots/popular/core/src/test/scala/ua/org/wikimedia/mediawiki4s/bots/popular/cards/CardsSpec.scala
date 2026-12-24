@@ -8,6 +8,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import org.w3c.dom.Element
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.Views
@@ -37,6 +38,42 @@ class CardsSpec extends AnyFlatSpec with Matchers:
     )
 
   private def rows(count: Int) = report(count).ranking.rows
+
+  /** The golden cards: the folder's cards of three rows as `golden/{look}-{shape}.svg` among the
+    * test resources. To record them again after a deliberate change of the layout, run this spec:
+    * the failure names a folder holding the cards as drawn now; read the difference, then copy them
+    * over
+    * `bots/popular/core/src/test/resources/ua/org/wikimedia/mediawiki4s/bots/popular/cards/golden/`.
+    */
+  private def golden(card: RenderedSvg): String =
+    Option(getClass.getResourceAsStream(s"golden/${goldenName(card)}")).fold("") { in =>
+      try String(in.readAllBytes, UTF_8)
+      finally in.close()
+    }
+
+  private def goldenName(card: RenderedSvg): String =
+    s"${card.look.name}-${card.shape.fileName}.svg"
+
+  /** A new folder holding the cards as drawn now, under their golden names. */
+  private def drawnNow(cards: Vector[RenderedSvg]): Path =
+    val folder = Files.createTempDirectory("golden-cards")
+    for card <- cards do Files.writeString(folder.resolve(goldenName(card)), card.svg, UTF_8)
+    folder
+
+  private def elements(svg: String, name: String): Vector[Element] =
+    val found = DocumentBuilderFactory.newInstance
+      .newDocumentBuilder()
+      .parse(ByteArrayInputStream(svg.getBytes(UTF_8)))
+      .getElementsByTagName(name)
+    (0 until found.getLength).map(found.item(_).asInstanceOf[Element]).toVector
+
+  /** A layer's fill opacity; 1, SVG's default, when it has none. */
+  private def opacity(element: Element): Double =
+    Some(element.getAttribute("fill-opacity")).filter(_.nonEmpty).fold(1.0)(_.toDouble)
+
+  /** A text layer's words: its lines, a space between them. */
+  private def spoken(layer: Element): String =
+    layer.getTextContent.split("\n").filter(_.nonEmpty).mkString(" ")
 
   private def fonts = TestFonts.require()
 
@@ -135,6 +172,53 @@ class CardsSpec extends AnyFlatSpec with Matchers:
     rendered.svgs.foreach(svg => svg.svg should startWith("<svg"))
     rendered.sheet should include("Назва 1")
     rendered.cut shouldBe empty
+  }
+
+  it should "draw the folder's cards as the golden files have them" in {
+    val plain =
+      Cards.render(rows(3), names(3), text, Map.empty, fonts, None, CardSvg.DefaultRows)
+    val asText = Cards.render(
+      rows(3),
+      names(3),
+      text,
+      Map.empty,
+      fonts,
+      None,
+      CardSvg.DefaultRows,
+      TextForm.Text
+    )
+    asText shouldBe plain
+    plain.svgs should have size 4
+    val differing = plain.svgs.filterNot(card => card.svg == golden(card))
+    if differing.nonEmpty then
+      val folder = drawnNow(plain.svgs)
+      for card <- differing do
+        withClue(s"${goldenName(card)}, drawn now in ${folder.toString}: ") {
+          card.svg shouldBe golden(card)
+        }
+  }
+
+  it should "outline every text" in {
+    def drawn(form: TextForm) =
+      Cards.render(rows(3), names(3), text, Map.empty, fonts, None, CardSvg.DefaultRows, form)
+    val asText = drawn(TextForm.Text)
+    val outlined = drawn(TextForm.Outlines(FontGlyphs(fonts)))
+    outlined.svgs should have size 4
+    outlined.sheet shouldBe asText.sheet
+    outlined.cut shouldBe asText.cut
+    asText.svgs.zip(outlined.svgs).foreach { (before, after) =>
+      after.svg should (not include "<text" and not include "<tspan")
+      val layers = elements(before.svg, "text")
+      layers should not be empty
+      val paths = elements(after.svg, "path").map(path => path.getAttribute("id") -> path).toMap
+      paths.keySet shouldBe layers.map(_.getAttribute("id")).toSet
+      for layer <- layers do
+        val path = paths(layer.getAttribute("id"))
+        path.getAttribute("fill") shouldBe layer.getAttribute("fill")
+        opacity(path) shouldBe opacity(layer)
+        path.getAttribute("aria-label") shouldBe spoken(layer)
+        path.getAttribute("d") should startWith("M")
+    }
   }
 
   it should "render nothing for an empty list, and write nothing of it" in {

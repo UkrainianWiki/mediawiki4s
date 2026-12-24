@@ -9,3 +9,6 @@ ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/**
 dumps/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/tables/** linguist-generated
 apidocs/src/main/resources/**/docs.json linguist-generated
 apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/** linguist-generated
+
+# Golden files compared byte for byte: the same line ends on every checkout.
+bots/popular/core/src/test/resources/**/golden/*.svg text eol=lf

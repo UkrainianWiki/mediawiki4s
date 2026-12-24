@@ -197,6 +197,8 @@ mw install --dbtype=sqlite --dbpath=/var/www/data \
   "$SITENAME" ExampleAdmin
 append_to LocalSettings.php <<'PHP'
 $wgEnableUploads = true;
+// The popular bot's cards are SVG files, which MediaWiki takes only when allowed.
+$wgFileExtensions[] = 'svg';
 $wgPasswordAttemptThrottle = [];
 // The suppression rights of an oversighter in the group `suppress`, stock from MediaWiki 1.34;
 // set here on every version, with `deletedhistory` and `deletedtext` beyond the stock rights.

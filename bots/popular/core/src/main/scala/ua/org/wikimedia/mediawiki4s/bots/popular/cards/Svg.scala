@@ -99,7 +99,8 @@ object Svg:
       case Attribute(name, value) => writer.writeAttribute(name, allowed(value))
     }
 
-  private def allowed(text: String): String =
+  /** The text without the characters XML 1.0 forbids. */
+  private[cards] def allowed(text: String): String =
     val kept = text.codePoints.filter(c => Allowed.exists(_.contains(c))).toArray
     String(kept, 0, kept.length)
 
@@ -178,6 +179,22 @@ object Svg:
       Vector(idOf(id)) ++ font(face, size) ++
         Vector(Attribute("fill", fill), at("fill-opacity", opacity)),
       spans.flatMap(span => Vector(NewLine, span)) :+ NewLine
+    )
+
+  /** A text drawn as path data ([[Glyphs.outline]]), a layer of its own; `text`, the words drawn,
+    * is the path's `aria-label`, so they can still be read and searched.
+    */
+  def outlined(id: String, d: String, text: String, fill: String, opacity: Double): Element =
+    Element(
+      "path",
+      Vector(
+        idOf(id),
+        Attribute("aria-label", text),
+        Attribute("d", d),
+        Attribute("fill", fill),
+        at("fill-opacity", opacity)
+      ),
+      Vector.empty
     )
 
   /** A PNG embedded as a data address, given twice: `href` for SVG 2, `xlink:href` for importers
