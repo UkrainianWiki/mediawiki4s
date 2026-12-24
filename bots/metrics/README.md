@@ -77,6 +77,7 @@ marathon					en.wikipedia	people-page	Project:Example marathon/Participants
 marathon						accounts	signed-up.txt			
 training	Example training	education	2025-04-12	2025-04-12		typed	25	non_editors		
 training						typed	2	organisers		
+proofreading	Example proofreading contest	community	2025-05-01	2025-05-14	en.wikisource	accounts	results.txt	editors		
 ```
 
 One row is one **source**. An activity with several sources has several rows with the same
@@ -90,7 +91,7 @@ first row.
 | `start`, `end` | the first and the last day, both included, as `2025-03-01` |
 | `wiki` | `en.wikipedia`, `commons.wikimedia`, … |
 | `source`, `value` | what to read, below |
-| `counts` | for pages `created`, `improved` or `auto` (empty is `auto`); for a typed number what it counts |
+| `counts` | for pages `created`, `improved` or `auto` (empty is `auto`); for people empty when they signed up, `editors` when they are [known to have edited](#a-contest-with-a-results-table); for a typed number what it counts |
 | `cohort` | `yes` to follow this activity's editors later (not used yet) |
 | `within` | the activity this one is a part of |
 
@@ -98,10 +99,10 @@ first row.
 |---|---|---|
 | `category` | a category, without its subcategories | its articles (a talk page stands for its article), or its files |
 | `template` | a template | the articles that carry it, or whose talk pages do |
-| `people-category` | a category of user pages | accounts that signed up |
-| `people-page` | a page | accounts whose user or talk page it links to: signed up |
+| `people-category` | a category of user pages | accounts that signed up, or editors |
+| `people-page` | a page | accounts whose user or talk page it links to: they signed up, or are editors |
 | `hashtag` | a hashtag, as in `#ExampleWeek2026` | the edits whose summary has it, the accounts that made them and the articles, [below](#a-campaign-with-a-hashtag) |
-| `accounts` | a file beside the register, one name a line | accounts that signed up |
+| `accounts` | a file beside the register, one name a line | accounts that signed up, or editors |
 | `typed` | a whole number | a count you enter by hand, for what `counts` names |
 | `wlx` | `{folder}:{campaign}` | not counted yet |
 
@@ -112,14 +113,39 @@ or a measure of your own such as `course_completed`. `edits` is counted for a ha
 `0` when there were none: without it the activity's new and returning editors are not known, and their
 cells are empty.
 
+### A contest with a results table
+
+Some contests publish only a table of results: you know who took part, and the pages are listed nowhere
+that the bot reads. Name these people in a row with `counts` `editors`, as `proofreading` does above
+with the file `results.txt`:
+
+```text results.txt
+ExampleUser
+Third example
+```
+
+- Each of them is an editor, also when the bot finds no work of theirs: the rule `improved` is not asked.
+  An account that is named and has works too, or that signed up too, is one editor. In the exact count
+  of the year it is one person, whatever else it took part in.
+- `wiki` is where the bot looks up who is new, so give the wiki they worked on, for a file of accounts too.
+  Without any wiki in the activity it is not known who is new: they count as returning, and `notes.txt`
+  says so. (For accounts of a file that only signed up, the `wiki` of the row is not used.)
+- If the page or the category with the names is on another wiki than their work, put the names into a file.
+- A `people-page` gives everyone whose user or talk page it links to, the jury and the organisers too. Use a
+  file when it names others than the editors.
+- Such an editor cannot be left out by a row of the decisions: take the name out of the list.
+  `--not-people` leaves an account out of all activities, and bots and IP addresses are left out anyway.
+- Do not also type `editors` for the people you name: a typed number is added to them.
+- `notes.txt` says how many of an activity's editors were named so.
+
 ### A campaign with a hashtag
 
 Some campaigns ask for a hashtag in the edit summary and use no category or template. Give a `hashtag`
 row the wiki and the tag, `counts` empty, and **add a row with whoever signed up** (`people-page`,
 `people-category` or `accounts`) if there is a list:
 
-- The edits are read from the wiki, from the contributions of each account that signed up and of each that
-  the [hashtag tool](https://hashtags.wmcloud.org/) names. The tool misses edits, whole days of them
+- The edits are read from the wiki, from the contributions of each account that signed up or is named
+  as an editor and of each that the [hashtag tool](https://hashtags.wmcloud.org/) names. The tool misses edits, whole days of them
   too, so it tells only whose edits to read. Somebody who did not sign up and edited only while the
   tool was down is not found. The bot sends the tool the tag, the wiki and the days, nothing else.
 - The tag is found whole and in any case: `#ExampleWeek` is not found in `#ExampleWeek2026`. It is `#`, then

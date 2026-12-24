@@ -530,6 +530,85 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     found.notes shouldBe Vector(Note.OtherPages(1))
   }
 
+  private def named(names: String*) =
+    Wikipedia -> Reading.Accounts(Guests, names.toVector, PeopleAs.Editors)
+
+  it should "take the people of a category, a page and a file as editors when told" in {
+    val wikis = FakeReads(
+      categories = category("People", PageRef(Namespace.User, "User:ExampleUser")),
+      links = Map((Wikipedia, SignUp) -> Vector("ExampleUser", "OtherUser")),
+      users = Map(
+        account(Wikipedia, "ExampleUser"),
+        account(Wikipedia, "OtherUser", Some(Inside)),
+        account(Wikipedia, "Third User")
+      )
+    )
+    val found = collect(
+      wikis,
+      Seq(
+        Wikipedia -> Reading.PeopleCategory("People", PeopleAs.Editors),
+        Wikipedia -> Reading.PeoplePage(SignUp, PeopleAs.Editors),
+        named("User:third_User")
+      )
+    )
+    found.signedUp shouldBe empty
+    found.namedEditors shouldBe Set("ExampleUser", "OtherUser", "Third User")
+    val count = counted(found)
+    count.editors shouldBe found.namedEditors
+    count.newEditors shouldBe Set("OtherUser")
+    count.value(Metric.NonEditors) shouldBe None
+    count.notes shouldBe Vector(Note.NamedEditors(3))
+  }
+
+  it should "look editors named up on their row's wiki and on those of the pages and files" in {
+    val wikis = withPhotos(file("A", "ExampleUser"))(
+      account(Commons, "ExampleUser", Some(Inside)),
+      account(Commons, "OtherUser", Some(Inside)),
+      account(Wikipedia, "ExampleUser"),
+      account(Wikipedia, "OtherUser", Some(Inside))
+    )
+    val count = counted(collect(wikis, Seq(PhotoRow, named("OtherUser", "ExampleUser"))))
+    count.editors shouldBe Set("ExampleUser", "OtherUser")
+    count.newEditors shouldBe Set("OtherUser")
+  }
+
+  it should "leave out of the editors named those who are no people, each told once" in {
+    val wikis =
+      FakeReads(users = Map(account(Wikipedia, "ExampleUser"), bot(Wikipedia, "ExampleBot")))
+    val names = Vector("ExampleUser", "ExampleBot", "OtherUser", "192.0.2.1", "~2025-1")
+    val found = collect(wikis, Seq(named(names*)), notPeople = Set("OtherUser"))
+    val count = counted(found)
+    count.editors shouldBe Set("ExampleUser")
+    count.signedUp shouldBe empty
+    count.notes shouldBe
+      Vector(Note.Bots(2), Note.Unregistered(2), Note.NamedEditors(1))
+  }
+
+  it should "tell a row that names no editor, whose figure is 0" in {
+    val found = collect(FakeReads(), Seq(named()))
+    found.notes shouldBe Vector(Note.NothingFound(2))
+    counted(found).value(Metric.Editors) shouldBe Some(0)
+  }
+
+  it should "read the tagged edits of editors named, as of those who signed up" in {
+    val wikis = week("ExampleUser" -> Vector(tagged(article("Old"))))(ToolRead(Map.empty))
+    val count = counted(collect(wikis, Seq(TagRow, named("ExampleUser"))))
+    count.editors shouldBe Set("ExampleUser")
+    count.value(Metric.Edits) shouldBe Some(1)
+    count.improved should have size 1
+  }
+
+  it should "ask for the unified accounts of editors named when a value needs them" in {
+    val wikis = FakeReads(
+      users = Map(account(Wikipedia, "ExampleUser")),
+      registrations = Map("ExampleUser" -> Inside)
+    )
+    val byUnified = rules("new\tglobal:0\t")
+    val found = collect(wikis, Seq(named("ExampleUser")), byUnified)
+    Rules.count(found, byUnified.of(found.activity), Vector.empty).newEditors shouldBe
+      Set("ExampleUser")
+  }
+
   it should "leave out bots, addresses and temporary accounts, each told once" in {
     val byAddress = file("B", "").copy(uploader = Actor.Ip)
     val byTemporary = file("C", "").copy(uploader = Actor.Temporary)

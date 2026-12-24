@@ -738,6 +738,27 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.text("notes.txt").split("typed without new_editors") should have size 2
   }
 
+  it should "count the editors that a row names, and tell how many they are without names" in {
+    def named(counts: String) =
+      val results = s"photos\t\t\t\t\t$Wikipedia\taccounts\tresults.txt\t$counts\t\t"
+      val fixture = Fixture(Seq(Photos, results))
+      fixture.file("results.txt", "ExampleSigner", "ExampleUploader")
+      fixture
+    val fixture = named("editors")
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("local/people.tsv").linesIterator.drop(1).toVector shouldBe Vector(
+      "photos\tExampleSigner\treturning_editors",
+      "photos\tExampleUploader\tnew_editors"
+    )
+    val notes = fixture.text("notes.txt")
+    notes should include("- Editors named by the register, whatever is found of their work: 2\n")
+    notes should not include "ExampleSigner"
+
+    val refused = named("new_editors")
+    refused.run() should matchPattern { case Outcome.Refused(_) => }
+    refused.reads.calls shouldBe empty
+  }
+
   it should "give the year and the time zone, and say when UTC was taken" in {
     val fixture = Fixture(Seq(Photos))
     fixture.run() shouldBe Outcome.Done

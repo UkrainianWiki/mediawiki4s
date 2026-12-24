@@ -88,7 +88,8 @@ final case class ActivityCount(
 
   /** What the activity's rows look for on a wiki, so that finding nothing is a count of 0: on
     * Commons files, which only a category gives, on another wiki articles, and with either their
-    * editors; for a hashtag its edits, their editors and, but on Commons, the articles.
+    * editors; for a hashtag its edits, their editors and, but on Commons, the articles; and for
+    * people named the editors, or those who signed up.
     */
   def lookedFor: Set[Metric] = ActivityCount.lookedFor(activity)
 
@@ -111,6 +112,9 @@ private object ActivityCount:
         case Listed.Improved => Vector(Metric.PagesImproved(project))
         case Listed.Auto     => Vector(Metric.PagesCreated(project), Metric.PagesImproved(project))
       Metric.Editors +: pages
+    def people(as: PeopleAs): Metric = as match
+      case PeopleAs.SignedUp => Metric.NonEditors
+      case PeopleAs.Editors  => Metric.Editors
     activity.sources
       .flatMap(source =>
         source.reading match
@@ -121,9 +125,10 @@ private object ActivityCount:
           case Reading.Template(_, listed)                          => articles(source.wiki, listed)
           case Reading.Hashtag(_) if PageKey.isCommons(source.wiki) =>
             Vector(Metric.Editors, Metric.Edits)
-          case Reading.Hashtag(_) => Metric.Edits +: articles(source.wiki, Listed.Auto)
-          case Reading.PeopleCategory(_) | Reading.PeoplePage(_) | Reading.Accounts(_, _) =>
-            Vector(Metric.NonEditors)
+          case Reading.Hashtag(_)            => Metric.Edits +: articles(source.wiki, Listed.Auto)
+          case Reading.PeopleCategory(_, as) => Vector(people(as))
+          case Reading.PeoplePage(_, as)     => Vector(people(as))
+          case Reading.Accounts(_, _, as)    => Vector(people(as))
           case Reading.Typed(_, _) | Reading.Wlx(_, _) => Vector.empty
       )
       .toSet
@@ -182,8 +187,11 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
   private val foundImprovers = credited(credits.improvers(rules.improved.value))
   private val improvers = settled(RuleName.Improved, foundImprovers)
   private val taggers = credited(collected.byHashtag.credits)
-  private val byWorks = creators ++ taggers
-  private val editors = photographers ++ improvers ++ byWorks
+  private val named = people(collected.namedEditors)
+
+  /** The editors whom no rule and no decision is asked about. */
+  private val byNoRule = creators ++ taggers ++ named
+  private val editors = photographers ++ improvers ++ byNoRule
   private val foundNew = newcomers.among(editors, rules.newEditor.value)
   private val newEditors = settled(RuleName.New, foundNew).intersect(editors)
 
@@ -225,7 +233,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
 
   private def comparisons: Vector[(Comparison, Vector[Difference])] =
     compared(RuleName.PhotoPerson, rules.photoPerson, _.text)(
-      value => credited(credits.photographers(value)) ++ improvers ++ byWorks,
+      value => credited(credits.photographers(value)) ++ improvers ++ byNoRule,
       works(credits.photographers)(_, _)
     ) ++ compared(RuleName.New, rules.newEditor, _.text)(
       newcomers.among(editors, _),
@@ -233,7 +241,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
         name => Vector(value, compare).map(newcomers.reason(name, _)).distinct.mkString(Separator)
     ) ++
       compared(RuleName.Improved, rules.improved, _.text)(
-        value => credited(credits.improvers(value)) ++ photographers ++ byWorks,
+        value => credited(credits.improvers(value)) ++ photographers ++ byNoRule,
         works(credits.improvers)(_, _)
       )
 
@@ -249,6 +257,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
     collected.notes ++ Vector(
       Note.told(undated)(Note.NewnessUnknown(_)),
       Note.told(unknown)(Note.UnknownAccounts(_)),
+      Note.told(named.size)(Note.NamedEditors(_)),
       Note.told(onlySignedUp)(Note.SignedUpOnly(_))
     ).flatten
 
@@ -259,10 +268,10 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
   private def moving(found: Set[String], settled: Set[String], beside: Set[String])(
       compared: => Vector[Set[String]]
   ): Int =
-    val before = foundPhotographers ++ foundImprovers ++ byWorks
+    val before = foundPhotographers ++ foundImprovers ++ byNoRule
     differing(found, settled).count(name =>
       before(name) != editors(name) || !beside(name) ||
-        compared.exists(by => !by(name) && !byWorks(name))
+        compared.exists(by => !by(name) && !byNoRule(name))
     )
 
   /** The people by each value of a rule that has another to compare. */
@@ -273,8 +282,8 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
   private def decisionsApplied: Int =
     lazy val byImproved = sides(rules.improved)(credits.improvers)
     lazy val byPhoto = sides(rules.photoPerson)(credits.photographers)
-    moving(foundPhotographers, photographers, improvers ++ byWorks)(byImproved) +
-      moving(foundImprovers, improvers, photographers ++ byWorks)(byPhoto) +
+    moving(foundPhotographers, photographers, improvers ++ byNoRule)(byImproved) +
+      moving(foundImprovers, improvers, photographers ++ byNoRule)(byPhoto) +
       differing(foundNew, newEditors).size
 
   def result: ActivityCount =

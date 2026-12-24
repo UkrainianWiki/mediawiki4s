@@ -368,6 +368,68 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
       )
   }
 
+  it should "take the people of each source as signed up, or as editors when told" in {
+    val in = folder()
+    val guests = write(in.resolve("guests.txt"), Vector("ExampleUser"))
+    def read(counts: String) = Register
+      .read(
+        register(
+          in,
+          row("one", "people-category", "Category:Participants", counts = counts),
+          row("two", "people-page", "Project:Example", counts = counts),
+          row("three", "accounts", "guests.txt", counts = counts)
+        )
+      )
+      .value
+      .activities
+      .flatMap(_.sources)
+    for (counts, as) <- Vector("" -> PeopleAs.SignedUp, "editors" -> PeopleAs.Editors) do
+      read(counts).map(_.reading) shouldBe Vector(
+        Reading.PeopleCategory("Category:Participants", as),
+        Reading.PeoplePage("Project:Example", as),
+        Reading.Accounts(guests, Vector("ExampleUser"), as)
+      )
+    // Those of a file who signed up are looked up on no wiki of their own row.
+    read("").map(_.wiki) shouldBe Vector(Wiki, Wiki, "")
+    read("editors").map(_.wiki) shouldBe Vector(Wiki, Wiki, Wiki)
+  }
+
+  it should "refuse other counts for people, and a page of editors without a wiki" in {
+    val in = folder()
+    write(in.resolve("guests.txt"), Vector("ExampleUser"))
+    val file = register(
+      in,
+      row("one", "people-category", "Category:Participants", counts = "auto"),
+      row("two", "people-page", "Project:Example", counts = "new_editors"),
+      row("three", "accounts", "guests.txt", counts = "ExampleUser"),
+      row("four", "people-page", "Project:Example", wiki = "", counts = "editors"),
+      row("five", "accounts", "guests.txt", wiki = "", counts = "editors")
+    )
+    val problems = Register.read(file).left.value
+    problems.map(problem => problem.line -> problem.column) shouldBe Vector(
+      Some(2L) -> Some("counts"),
+      Some(3L) -> Some("counts"),
+      Some(4L) -> Some("counts"),
+      Some(5L) -> Some("wiki")
+    )
+    problems.head.message should include("counts is editors or empty for people")
+    problems.map(_.message).mkString should not include "ExampleUser"
+  }
+
+  it should "have the wiki of editors named among the activity's, not that of who signed up" in {
+    val in = folder()
+    write(in.resolve("guests.txt"), Vector("ExampleUser"))
+    val signUp = row("contest", "people-page", "Project:Example", wiki = "en.wikipedia")
+    def wikis(rows: Vector[String]*) =
+      Register.read(register(in, rows*)).value.activities.map(_.wikis)
+    def named(wiki: String) =
+      row("contest", "accounts", "guests.txt", wiki = wiki, counts = "editors")
+    wikis(row("contest"), signUp, named("uk.wikisource")) shouldBe
+      Vector(Vector(Wiki, "uk.wikisource"))
+    wikis(signUp, named("")) shouldBe Vector(Vector("en.wikipedia"))
+    wikis(named("")) shouldBe Vector(Vector.empty)
+  }
+
   it should "name its own line for an accounts file it cannot read" in {
     val problems = errors(row("meetup", "accounts", "missing.txt"))
 

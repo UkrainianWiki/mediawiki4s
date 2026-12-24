@@ -127,13 +127,16 @@ enum Note:
   case FilesOutsidePeriod(n: Int)
 
   /** Editors who are not new because it cannot be known: they have no date of registration, or no
-    * unified account that tells where they edited.
+    * unified account that tells where they edited, or the activity has no wiki to look them up on.
     */
   case NewnessUnknown(n: Int)
 
   /** Editors and people who signed up whom the activity's wikis do not know; none of them is new.
     */
   case UnknownAccounts(n: Int)
+
+  /** Editors whom the register names as such, those among them with works of their own too. */
+  case NamedEditors(n: Int)
 
   /** People who signed up and are no editors, of an activity that has articles, files or edits with
     * a hashtag too.
@@ -162,8 +165,9 @@ private object Note:
   /** The note on `n` of something; `None` for 0. */
   def told(n: Int)(note: Int => Note): Option[Note] = Option.when(n > 0)(note(n))
 
-/** An activity's facts, before any rule. `signedUp` has the names as [[AccountName.normal]] gives
-  * them, those that are not people included.
+/** An activity's facts, before any rule. `signedUp` and `namedEditors`, whom the register names as
+  * editors, have the names as [[AccountName.normal]] gives them, those that are not people
+  * included.
   */
 final case class Collected(
     activity: Activity,
@@ -172,6 +176,7 @@ final case class Collected(
     photos: Vector[Photo],
     byHashtag: ByHashtag,
     signedUp: Set[String],
+    namedEditors: Set[String],
     evidence: Evidence,
     notes: Vector[Note]
 ):
@@ -202,20 +207,22 @@ final class Collector(
     val photos = rows.flatMap(_.photos).distinctBy(photo => (photo.wiki, photo.facts.title))
     val credits = Credits(found.articles, photos, period)
     val byHand = countedByHand(activity)
-    val signedUp = rows.flatMap(_.people).toSet
+    def people(as: PeopleAs) = rows.filter(_.as == as).flatMap(_.people).toSet
+    val signedUp = people(PeopleAs.SignedUp)
+    val namedEditors = people(PeopleAs.Editors)
     val tags = activity.sources.collect { case Source(line, wiki, Reading.Hashtag(tag)) =>
-      tagged(line, wiki, tag, signedUp, period)
+      tagged(line, wiki, tag, signedUp ++ namedEditors, period)
     }
     val edits = tags.flatMap(_.edits).distinct
     val taggers = edits.map(_.account).toSet
-    val mayEdit = Credits.accounts(credits.byAnyOf(ruleSet)) ++ byHand ++ taggers
+    val mayEdit = Credits.accounts(credits.byAnyOf(ruleSet)) ++ byHand ++ taggers ++ namedEditors
     val evidence = evidenceOn(activity, ruleSet, mayEdit, rows)
     val (kept, undone) =
       edits.filterNot(of => evidence.notPeople(of.account)).partition(_.isKept)
     val more = articlesOf(kept, rows.flatMap(_.listings), found.articles, period)
     // Whom a compared value alone would count is not told as left out.
     val chosen = credits.byChosenOf(ruleSet)
-    val named = Credits.accounts(chosen) ++ byHand ++ signedUp ++ taggers
+    val named = Credits.accounts(chosen) ++ byHand ++ signedUp ++ taggers ++ namedEditors
     val notCounted = evidence.notPeople.intersect(named) ++ tags.flatMap(_.nameless)
     val notes = Vector(
       rows.flatMap(_.notes),
@@ -235,7 +242,17 @@ final class Collector(
       leftOut(notCounted, chosen)
     ).flatten
     val byHashtag = ByHashtag(edits, more.articles)
-    Collected(activity, zone, found.articles, photos, byHashtag, signedUp, evidence, notes)
+    Collected(
+      activity,
+      zone,
+      found.articles,
+      photos,
+      byHashtag,
+      signedUp,
+      namedEditors,
+      evidence,
+      notes
+    )
 
   private def read(source: Source, withAuthors: Boolean): Row =
     def wiki = wikis(source.wiki)
@@ -261,36 +278,40 @@ final class Collector(
         )
       case Reading.Template(title, listed) =>
         Row(listings = listings(wiki.template(title), listed))
-      case Reading.PeopleCategory(title) =>
+      case Reading.PeopleCategory(title, as) =>
         val category = wiki.category(title)
         val users = category.pages.filter(ref => Users(ref.ns)).map(page(_).takeWhile(_ != '/'))
         Row(
           people = users.flatMap(AccountName.normal),
+          as = as,
           others = outside(category.pages, Users),
           notes = nested(category)
         )
-      case Reading.PeoplePage(title) =>
-        Row(people = wiki.linkedUsers(title).flatMap(AccountName.normal))
-      case Reading.Accounts(_, names) => Row(people = names.flatMap(AccountName.normal))
-      case Reading.Typed(_, _)        => Row(apart = true)
-      // Its edits are read once everyone who signed up is known, by `tagged`.
+      case Reading.PeoplePage(title, as) =>
+        Row(people = wiki.linkedUsers(title).flatMap(AccountName.normal), as = as)
+      case Reading.Accounts(_, names, as) =>
+        Row(people = names.flatMap(AccountName.normal), as = as)
+      case Reading.Typed(_, _) => Row(apart = true)
+      // Its edits are read once everyone whom the other rows name is known, by `tagged`.
       case Reading.Hashtag(_) => Row(apart = true)
       // Nothing reads a wlx cache yet, so its row is told as one that gives nothing.
       case Reading.Wlx(_, _) => Row()
     val on = row.copy(wiki = source.wiki)
     if on.isEmpty then on.copy(notes = on.notes :+ Note.NothingFound(source.line)) else on
 
-  /** The edits with `tag` of those who signed up and of those whom the hashtag tool names. */
+  /** The edits with `tag` of `people`, whom the other rows name, and of those whom the hashtag tool
+    * names.
+    */
   private def tagged(
       line: Long,
       wiki: String,
       tag: Hashtag,
-      signedUp: Set[String],
+      people: Set[String],
       period: Period
   ): Tagged =
     val tool = wikis.hashtagTool(wiki, tag, period)
     val (unregistered, named) = tool.edits.keySet.partition(AccountName.isUnregistered)
-    val asked = (named ++ signedUp.filterNot(AccountName.isUnregistered)).toVector.sorted
+    val asked = (named ++ people.filterNot(AccountName.isUnregistered)).toVector.sorted
     // Only of an account that the wiki has: it refuses a name that can be nobody's.
     val known = if asked.isEmpty then Map.empty else wikis(wiki).accounts(asked)
     val edits = for
@@ -379,7 +400,7 @@ final class Collector(
       .flatMap(decision => AccountName.normal(decision.account))
       .toSet
 
-  /** What is known of `mayEdit` and of those who signed up. Everyone is looked up on each of the
+  /** What is known of `mayEdit` and of those the rows name. Everyone is looked up on each of the
     * activity's wikis, and who signed up on another one there too.
     */
   private def evidenceOn(
@@ -434,8 +455,8 @@ private object Collector:
     (rows.flatMap(_.filePages).toSet -- files).size
 
   /** What one row of the register gives. `filePages` are the pages in the namespace of files that
-    * it lists, and `others` those that are no article, file or person. A row read `apart` is told
-    * elsewhere when it gives nothing.
+    * it lists, and `others` those that are no article, file or person. Its `people` count `as` the
+    * register says. A row read `apart` is told elsewhere when it gives nothing.
     */
   private final case class Row(
       wiki: String = "",
@@ -443,6 +464,7 @@ private object Collector:
       photos: Vector[Photo] = Vector.empty,
       filePages: Vector[FileKey] = Vector.empty,
       people: Vector[String] = Vector.empty,
+      as: PeopleAs = PeopleAs.SignedUp,
       others: Vector[(String, PageRef)] = Vector.empty,
       apart: Boolean = false,
       notes: Vector[Note] = Vector.empty
