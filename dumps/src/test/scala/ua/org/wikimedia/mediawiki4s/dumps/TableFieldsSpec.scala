@@ -49,7 +49,7 @@ class TableFieldsSpec extends AnyFlatSpec with Matchers:
     val text = s"CREATE TABLE `$table` (\n$defined\n);\nINSERT INTO `$table` VALUES $line;\n"
     val scanner =
       SqlScanner(ByteArrayInputStream(text.getBytes(UTF_8)), table, SqlScanner.BufferSize)
-    val decode = row.reader(table, scanner.columns)
+    val decode = row.reader(table, scanner.columns, TableReader.tableSource(table))
     scanner.next() shouldBe true
     decode(scanner)
 
@@ -86,7 +86,7 @@ class TableFieldsSpec extends AnyFlatSpec with Matchers:
   it should "give rows that stay as they are when the next one is read" in {
     val text = "CREATE TABLE `sample` (`s_id` int);INSERT INTO `sample` VALUES (1),(2);"
     val scanner = SqlScanner(ByteArrayInputStream(text.getBytes(UTF_8)), "sample", 16)
-    val decode = SampleTable.id.reader("sample", scanner.columns)
+    val decode = SampleTable.id.reader("sample", scanner.columns, "sample table")
     val rows = Iterator.continually(scanner).takeWhile(_.next()).map(decode).toVector
     rows.map(_.id) shouldBe Vector(PageId(1), PageId(2))
   }
@@ -97,7 +97,8 @@ class TableFieldsSpec extends AnyFlatSpec with Matchers:
 
   it should "name the first of its columns that the table lacks" in {
     val row = SampleTable.id ++ SampleTable.lang ++ SampleTable.title
-    val missing = intercept[DumpError.NoColumn](row.reader("sample", Vector("s_id")))
+    val missing =
+      intercept[DumpError.NoColumn](row.reader("sample", Vector("s_id"), "sample table"))
     missing shouldBe DumpError.NoColumn("sample", "s_lang")
     missing.getMessage shouldBe "the sample table has no column s_lang"
   }

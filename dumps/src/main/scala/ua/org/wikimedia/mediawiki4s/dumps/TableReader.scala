@@ -34,15 +34,39 @@ trait TableReader:
     * again for each: what is kept of it must be taken out during `use`.
     */
   final def raw(table: String)(use: RawRow => Unit): Long =
+    scan(table) { scanner =>
+      val row = RawRow(table, scanner.columns, scanner)
+      () => use(row)
+    }
+
+  /** Gives `use` the selected `fields` of every row of `table`, in the order of the dump and on the
+    * caller's thread, and gives the count of the rows once the whole table was read. Only the
+    * selected columns are decoded, found by their names in the dump's `CREATE TABLE`; one that the
+    * dump lacks fails with [[DumpError.NoColumn]] before the first row, also when there is none.
+    * Each row is a value of its own, which may be kept.
+    */
+  final def foreach[T <: DumpTable, N <: Tuple, V <: Tuple](table: T)(
+      fields: TableFields[T, N, V]
+  )(use: fields.Row => Unit): Long =
+    val name = table.tableName
+    scan(name) { scanner =>
+      val decode = fields.reader(name, scanner.columns, source(name))
+      () => use(decode(scanner))
+    }
+
+  /** Runs what `start` gives, once the columns are known, at every row of `table`, and gives their
+    * count.
+    */
+  private def scan(table: String)(start: SqlScanner => () => Unit): Long =
     open(table) { in =>
       val scanner = SqlScanner(in, table, source(table))
-      val row = RawRow(table, scanner.columns, scanner)
+      val atRow = start(scanner)
 
       @tailrec
       def rows(count: Long): Long =
         if !scanner.next() then count
         else
-          use(row)
+          atRow()
           rows(count + 1)
 
       rows(0L)

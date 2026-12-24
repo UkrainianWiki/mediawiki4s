@@ -53,10 +53,15 @@ final class TableFields[T <: DumpTable, N <: Tuple, V <: Tuple] private[dumps] (
 
   /** Finds the selected columns among those of the dump, once for all rows; the function decodes a
     * row. A column that is not there fails with [[DumpError.NoColumn]] (the first of the selection)
-    * and a value that does not read, when its row is decoded, with [[DumpError.Damaged]].
+    * and a value that does not read, when its row is decoded, with [[DumpError.Damaged]], which
+    * names the dump as `source`.
     */
-  private[dumps] def reader(table: String, columns: Vector[String]): RowView => Row =
-    val cells = specs.map(_.in(table, columns)).toArray
+  private[dumps] def reader(
+      table: String,
+      columns: Vector[String],
+      source: String
+  ): RowView => Row =
+    val cells = specs.map(_.in(table, columns, source)).toArray
     row => RowOf.build[N, V](labels, TableFields.values(cells, row))
 
 private[dumps] object TableFields:
@@ -65,13 +70,13 @@ private[dumps] object TableFields:
   final case class Spec(label: String, name: String, of: ColumnType[?]):
 
     /** The column at its place among the dump's. */
-    def in(table: String, columns: Vector[String]): Cell =
+    def in(table: String, columns: Vector[String], source: String): Cell =
       val index = columns.indexOf(name)
       if index < 0 then throw DumpError.NoColumn(table, name)
-      Cell(table, name, of, index)
+      Cell(source, name, of, index)
 
   /** A selected column at its place in the rows of one dump. */
-  final class Cell(table: String, name: String, of: ColumnType[?], index: Int):
+  final class Cell(source: String, name: String, of: ColumnType[?], index: Int):
 
     /** The value, as a tuple holds it. The failure does not carry its cause, whose message may hold
       * the value.
@@ -83,7 +88,7 @@ private[dumps] object TableFields:
           val what =
             if row.isNull(index) then s"the column $name holds NULL"
             else s"a value of the column $name does not read"
-          throw DumpError.Damaged(s"$table table: $what")
+          throw DumpError.Damaged(s"$source: $what")
 
   private def values(cells: Array[Cell], row: RowView): Array[Object] =
     val read = new Array[Object](cells.length)
