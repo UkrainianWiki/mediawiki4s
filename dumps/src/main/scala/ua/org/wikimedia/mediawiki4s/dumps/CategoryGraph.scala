@@ -167,8 +167,9 @@ object CategoryGraph:
   def save(graph: CategoryGraph, file: Path): Unit = CategoryGraphFile.save(graph, file)
 
   /** The graph kept in `file` by [[save]]; `None` when the file is not a whole graph of this
-    * version of the format (another version, cut short, changed), so that it can be read from the
-    * run again. A file that cannot be read fails as the `IOException` it is.
+    * version of the format (another version, cut short, or of another shape), so that it can be
+    * read from the run again. Its contents have no checksum: a changed byte inside a title or a
+    * number is not noticed. A file that cannot be read fails as the `IOException` it is.
     */
   def load(file: Path): Option[CategoryGraph] = CategoryGraphFile.load(file)
 

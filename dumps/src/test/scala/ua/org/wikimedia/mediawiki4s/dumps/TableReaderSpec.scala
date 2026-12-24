@@ -461,7 +461,7 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     site.requests shouldBe Vector(Address.toString)
     val hash = sha1(file)
     Files.readAllBytes(
-      folder.resolve(Name.replace(".sql.gz", s".${sha1(file)}.sql.gz"))
+      folder.resolve(Name.replace(".sql.gz", s".$hash.sql.gz"))
     ) shouldBe file
   }
 

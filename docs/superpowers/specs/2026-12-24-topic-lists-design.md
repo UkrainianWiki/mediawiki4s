@@ -60,7 +60,8 @@ a walk) that the descent still reaches; F joins it with the share of reached art
 
 ### Two turns of the cycle, by hand
 
-ukwiki has 1,060,463 links between categories that are not hidden. Rules of the kind described below were
+ukwiki has 1,060,463 links between categories that are neither hidden nor redirects, self-links left out. (The
+tool's graph keeps the last two: 425,493 categories and 1,062,849 links.) Rules of the kind described below were
 tried, then more were read off a random sample of what was left undecided. "Certain" is what a topic
 holds over followed links only.
 
