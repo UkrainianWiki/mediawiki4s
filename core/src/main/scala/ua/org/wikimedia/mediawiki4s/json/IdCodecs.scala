@@ -1,11 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.json
 
 import ua.org.wikimedia.mediawiki4s.id.*
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import upickle.default.{ReadWriter, readwriter}
 
-/** The upickle codecs of `model`'s ids, of `title.Namespace` and of `user.UserName`, which `model`
+/** The upickle codecs of `model`'s ids, of `title.Namespace`, of the title types and of
+  * `user.UserName`, which `model`
   * keeps out of its own companions so that it depends on no JSON library. Each id is read and
   * written as the number it is. Bring them in with
   * `import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given` wherever upickle reads or writes an
@@ -49,3 +50,31 @@ object IdCodecs:
 
   /** A namespace as its number. */
   given ReadWriter[Namespace] = readwriter[Int].bimap[Namespace](_.value, Namespace(_))
+
+  /** A page's title as its text, every underscore read as a space. */
+  given ReadWriter[PageTitle] = readwriter[String].bimap[PageTitle](_.value, PageTitle(_))
+
+  /** A file's title as its text; read from any prefix the wiki writes (a localised one included)
+    * into the canonical `File:`, for answers whose namespace is the file namespace by the module.
+    */
+  given ReadWriter[FileTitle] =
+    readwriter[String].bimap[FileTitle](_.value, text => fileTitle(PageTitle(text)))
+
+  /** A category's title as its text, read into the canonical `Category:` as [[FileTitle]]'s is. */
+  given ReadWriter[CategoryTitle] =
+    readwriter[String].bimap[CategoryTitle](_.value, text => categoryTitle(PageTitle(text)))
+
+  /** A file's name as its text. */
+  given ReadWriter[FileName] = readwriter[String].bimap[FileName](_.value, FileName(_))
+
+  /** A category's name as its text. */
+  given ReadWriter[CategoryName] = readwriter[String].bimap[CategoryName](_.value, CategoryName(_))
+
+  /** A title's text without its namespace, as its text. */
+  given ReadWriter[TitleText] = readwriter[String].bimap[TitleText](_.value, TitleText(_))
+
+  private def fileTitle(title: PageTitle): FileTitle =
+    title.asFile(Namespace.File).getOrElse(File(title.value))
+
+  private def categoryTitle(title: PageTitle): CategoryTitle =
+    title.asCategory(Namespace.Category).getOrElse(Category(title.value))
