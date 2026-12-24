@@ -125,10 +125,11 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
       Wanted(Property.InstanceOf, Scope.PagesOf(Wiki)),
       Wanted(Property.InstanceOf, Scope.TopicsOf(Wiki))
     )
-    val service = Service(Vector.fill(wanted.size)(Vector(counted(0), Text(table()))).flatten*)
+    val empty = Vector(counted(0), Text(table()))
+    val service = Service((empty ++ Vector(counted(1), Text(rows(1))) ++ empty)*)
     val statements = service.source.fetch(wanted, Date)
     statements.date shouldBe Date
-    statements.size(Property.InstanceOf) shouldBe 0
+    statements.size(Property.InstanceOf) shouldBe 1
     val whole = "?i wdt:P279 ?v"
     val pages =
       "?page schema:about ?i ; schema:isPartOf <https://xx.wikipedia.org/> . ?i wdt:P31 ?v"
@@ -212,7 +213,7 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse an answer without its header" in {
     Vector("", "<html></html>\n", "?v\t?i\n", "?i\t?v\t?x\n").foreach { answer =>
-      withClue(answer)(refusal(counted(0), Text(answer)) shouldBe "not the header of the answer")
+      withClue(answer)(refusal(counted(1), Text(answer)) shouldBe "not the header of the answer")
     }
   }
 
@@ -223,9 +224,79 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
       }
     }
     cut(2000, rows(1997)) shouldBe "1997 rows, 2000 counted"
-    refusal(counted(2000), Text(rows(2003))) shouldBe "2003 rows, 2000 counted"
+    cut(2000, rows(2003)) shouldBe "2003 rows, 2000 counted"
     cut(2000, rows(2000).dropRight(1)) shouldBe "the last line is not ended"
     cut(999, rows(998)) shouldBe "998 rows, 999 counted"
+  }
+
+  it should "count a small set again when one edit fell between its count and its rows" in {
+    val service = Service(counted(1), Text(rows(2)), counted(2), Text(rows(2)))
+    fetched(service).size(Property.InstanceOf) shouldBe 2
+    service.requests.size shouldBe 4
+    service.waits shouldBe Vector(5.seconds)
+  }
+
+  it should "tell when each attempt of a set starts and when it is whole" in {
+    val wanted = Vector(
+      Wanted(Property.SubclassOf, Scope.Whole),
+      Wanted(Property.InstanceOf, Scope.PagesOf(Wiki))
+    )
+    val service =
+      Service(counted(0), Text(table()), counted(2), Text(rows(1)), counted(2), Text(rows(2)))
+    val told = ConcurrentLinkedQueue[Progress]()
+    service.source.fetch(wanted, Date, told.add(_): Unit).size(Property.InstanceOf) shouldBe 2
+    val whole = wanted.head
+    val pages = wanted.last
+    told.asScala.toVector shouldBe Vector(
+      Progress(whole, 1, None),
+      Progress(whole, 1, Some(0)),
+      Progress(pages, 1, None),
+      Progress(pages, 2, None),
+      Progress(pages, 2, Some(2))
+    )
+  }
+
+  it should "refuse the wiki's pages with no P31 at all, which a mistyped wiki gives" in {
+    val service = Service(counted(0))
+    (the[StatementsError] thrownBy fetched(service)).reason shouldBe
+      "no page of xx.wikipedia has a statement: is the wiki's name right?"
+    service.requests.size shouldBe 1
+    service.waits shouldBe empty
+  }
+
+  it should "take a set of another property or of the topics that is empty" in {
+    val wanted = Vector(
+      Wanted(Property.MainTopic, Scope.PagesOf(Wiki)),
+      Wanted(Property.InstanceOf, Scope.TopicsOf(Wiki))
+    )
+    val service = Service(counted(0), Text(table()), counted(0), Text(table()))
+    service.source.fetch(wanted, Date).size(Property.InstanceOf) shouldBe 0
+  }
+
+  it should "refuse a wiki's name that is not {language}.{project}" in {
+    val names = Vector(
+      "",
+      "xx",
+      "xx.",
+      ".wikipedia",
+      "xx.wikipedia.org",
+      "https://xx.wikipedia",
+      "xx.wiki-pedia",
+      "xx.wikipedia2",
+      "x x.wikipedia",
+      "xx.wikipedia> . ?a ?b ?c"
+    )
+    val countries = Property.parse("P17").toSet
+    names.foreach { name =>
+      withClue(name) {
+        (the[IllegalArgumentException] thrownBy StatementSource.forRules(name)).getMessage should
+          include("{language}.{project}")
+        an[IllegalArgumentException] should be thrownBy StatementSource.forTopics(name, countries)
+      }
+    }
+    Vector("xx.wikipedia", "zh-min-nan.wiktionary", "be-x-old.wikipedia", "x1.Wikipedia").foreach {
+      name => withClue(name)(StatementSource.forRules(name) should not be empty)
+    }
   }
 
   it should "try a busy or failing server again, and give what comes" in {
@@ -338,10 +409,10 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
     Using.resource(GZIPOutputStream(out))(_.write(text.getBytes(UTF_8)))
     out.toByteArray
 
-  /** Runs `test` against a server on this machine that answers with `answers`, gzipped. */
   /** What the server on this machine saw of a request: what it takes and the port it came from. */
   private final case class Seen(encoding: String, port: Int, query: String)
 
+  /** Runs `test` against a server on this machine that answers with `answers`, gzipped. */
   private def served(answers: Array[Byte]*)(test: (Uri, () => Vector[Seen]) => Unit): Unit =
     val left = ConcurrentLinkedQueue[Array[Byte]](answers.asJava)
     val seen = ConcurrentLinkedQueue[Seen]()

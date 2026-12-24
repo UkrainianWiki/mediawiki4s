@@ -258,8 +258,10 @@ bots/topics/README.md
     case PagesOf(wiki: String)       // items with a page (an article, a category) on the wiki
     case TopicsOf(wiki: String)      // items that a category of the wiki names by P301, P971 or P4224
   final case class Wanted(property: Property, scope: Scope)
+  final case class Progress(wanted: Wanted, attempt: Int, rows: Option[Int])   // rows when the set is whole
   final class StatementSource(http: dumps.Http, endpoint: Uri):   // and one with `pause` for tests
     def fetch(wanted: Vector[Wanted], today: LocalDate): Statements
+    def fetch(wanted: Vector[Wanted], today: LocalDate, report: Progress => Unit): Statements
   object StatementSource:
     val Wikidata: Uri = uri"https://query-next.wikidata.org/sparql"     // the service's new engine
     def wikidata: StatementSource                                       // what the CLI uses

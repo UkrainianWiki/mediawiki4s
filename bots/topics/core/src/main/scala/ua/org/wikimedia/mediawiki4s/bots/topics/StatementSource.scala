@@ -29,6 +29,11 @@ enum Scope:
 /** The statements with `property` of the items in `scope`. */
 final case class Wanted(property: Property, scope: Scope)
 
+/** What a fetch tells of a set: its `attempt` (the first is 1) starts when `rows` is `None`, and
+  * has given the set whole, in that many rows, when it is `Some`.
+  */
+final case class Progress(wanted: Wanted, attempt: Int, rows: Option[Int])
+
 /** Why the statements with `property` could not be fetched: what was wrong, in numbers, never the
   * text of an answer.
   */
@@ -45,9 +50,10 @@ final case class StatementsError(property: Property, reason: String)
   * thousand more or fewer, since the data changes between the two requests. The check holds the
   * answer against the service's own count, so it cannot find what both leave out.
   *
-  * A set whose answer is not whole (a connection that breaks in the body, too few rows, a line cut
-  * or not a row) is counted and asked again, after `pause`, three times in all. Nothing of an
-  * attempt that failed is held.
+  * A set whose answer is not whole (a connection that breaks in the body, rows that are not as many
+  * as counted, a line cut or not a row) is counted and asked again, after `pause`, three times in
+  * all. Nothing of an attempt that failed is held. Nothing here limits a body that stalls without
+  * the connection being reset: the fetch then waits as long as `http` does.
   */
 final class StatementSource(http: Http, endpoint: Uri, pause: FiniteDuration => Unit):
   import StatementSource.*
@@ -59,35 +65,46 @@ final class StatementSource(http: Http, endpoint: Uri, pause: FiniteDuration => 
   /** The statements of `wanted`, as they are `today`; a statement of two sets is held once.
     *
     * Fails with a [[StatementsError]] at the first set that cannot be fetched whole, and then gives
-    * nothing. A statement whose subject or value is no item is counted, not held.
+    * nothing. A statement whose subject or value is no item is counted, not held. A wiki's pages
+    * without a single P31 are refused too, since a wiki's name that is mistyped gives that.
     */
   def fetch(wanted: Vector[Wanted], today: LocalDate): Statements =
-    val builder = Statements.builder(today)
-    wanted.foreach(add(builder, _))
-    builder.result()
+    fetch(wanted, today, _ => ())
 
-  /** Adds the statements of one set to `builder`, once an attempt has given them whole. */
-  private def add(builder: Statements.Builder, wanted: Wanted): Unit =
-    whole(wanted, 1).addTo(builder, wanted.property)
+  /** [[fetch]], telling `report` of each attempt of each set. */
+  def fetch(wanted: Vector[Wanted], today: LocalDate, report: Progress => Unit): Statements =
+    val builder = Statements.builder(today)
+    wanted.foreach(set => whole(set, 1, report).addTo(builder, set.property))
+    builder.result()
 
   /** The set's statements, from this attempt (the first is 1) or a later one. */
   @tailrec
-  private def whole(wanted: Wanted, attempt: Int): Gathered =
+  private def whole(wanted: Wanted, attempt: Int, report: Progress => Unit): Gathered =
+    report(Progress(wanted, attempt, None))
     val result =
       try Right(attempted(wanted))
       catch case e: NotWhole => Left(e.reason)
     result match
-      case Right(gathered)               => gathered
+      case Right((gathered, rows)) =>
+        report(Progress(wanted, attempt, Some(rows.toInt)))
+        gathered
       case Left(_) if attempt < Attempts =>
         pause(RetryWait)
-        whole(wanted, attempt + 1)
+        whole(wanted, attempt + 1, report)
       case Left(reason) =>
         throw StatementsError(wanted.property, s"$reason, after ${Attempts.toString} attempts")
 
-  /** One attempt: the count and then the rows; [[NotWhole]] when an answer is not whole. */
-  private def attempted(wanted: Wanted): Gathered =
+  /** One attempt: the count and then the rows, the statements and the number of rows; [[NotWhole]]
+    * when an answer is not whole.
+    */
+  private def attempted(wanted: Wanted): (Gathered, Long) =
     val property = wanted.property
     val counted = count(property, countQuery(wanted))
+    wanted match
+      case Wanted(Property.InstanceOf, Scope.PagesOf(wiki)) if counted == 0 =>
+        val reason = s"no page of $wiki has a statement: is the wiki's name right?"
+        throw StatementsError(property, reason)
+      case _ => ()
     val gathered = Gathered()
     val sent = ask(property, rowsQuery(wanted)) { in =>
       table(property, in) { (subject, value) =>
@@ -98,10 +115,8 @@ final class StatementSource(http: Http, endpoint: Uri, pause: FiniteDuration => 
       }
     }
     if math.abs(sent - counted) > counted / RowsForOneOff then
-      val reason = s"${sent.toString} rows, ${counted.toString} counted"
-      if sent < counted then throw NotWhole(reason)
-      else throw StatementsError(property, reason)
-    gathered
+      throw NotWhole(s"${sent.toString} rows, ${counted.toString} counted")
+    (gathered, sent)
 
   private def count(property: Property, query: String): Long =
     val answer = ask(property, query)(in => String(in.readNBytes(LongestCount), UTF_8))
@@ -147,8 +162,11 @@ object StatementSource:
     */
   def wikidata: StatementSource = StatementSource(Http(FreshConnections()), Wikidata)
 
-  /** What a rule may ask of `wiki`'s categories and articles ([[Property.Rules]]). */
+  /** What a rule may ask of `wiki`'s categories and articles ([[Property.Rules]]). A `wiki` that is
+    * not `{language}.{project}` is an `IllegalArgumentException`.
+    */
   def forRules(wiki: String): Vector[Wanted] =
+    requireWiki(wiki)
     val pages = Scope.PagesOf(wiki)
     Vector(
       Wanted(Property.SubclassOf, Scope.Whole),
@@ -160,10 +178,18 @@ object StatementSource:
       Wanted(Property.InstanceOf, Scope.TopicsOf(wiki))
     )
 
-  /** The statements of `wiki`'s pages with those of `properties` that [[forRules]] does not give.
+  /** The statements of `wiki`'s pages with those of `properties` that [[forRules]] does not give; a
+    * `wiki` as [[forRules]] takes it.
     */
   def forTopics(wiki: String, properties: Set[Property]): Vector[Wanted] =
+    requireWiki(wiki)
     (properties -- Property.Rules).toVector.sorted.map(Wanted(_, Scope.PagesOf(wiki)))
+
+  /** A language code and a project; the name goes into the queries as it is. */
+  private val WikiShape = """[A-Za-z0-9-]+\.[A-Za-z]+"""
+
+  private def requireWiki(wiki: String): Unit =
+    require(wiki.matches(WikiShape), "a wiki is {language}.{project}, such as uk.wikipedia")
 
   private val Headers = Map(HeaderNames.Accept -> "text/tab-separated-values")
 
