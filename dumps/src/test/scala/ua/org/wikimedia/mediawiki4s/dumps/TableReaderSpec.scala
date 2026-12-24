@@ -559,19 +559,27 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
       InterruptedException("mine"),
       AssertionError("mine")
     )
+    val reads = Map[String, (TableReader, () => Nothing) => Any](
+      "raw" -> ((reader, fail) => reader.raw("page")(_ => fail())),
+      "foreach" -> ((reader, fail) => reader.foreach(PageTable)(PageTable.id)(_ => fail())),
+      "fold" -> ((reader, fail) => reader.fold(PageTable)(PageTable.id)(0)((_, _) => fail(), _ + _))
+    )
     for
       (what, reader) <- readers
+      (how, read) <- reads
       failure <- failures
     do
-      withClue(s"$what, $failure: ") {
+      withClue(s"$how of $what, $failure: ") {
         val rows = AtomicInteger()
-        val thrown = the[Throwable] thrownBy reader.raw("page") { _ =>
-          rows.incrementAndGet()
-          throw failure
-        }
+        val thrown = the[Throwable] thrownBy read(
+          reader,
+          () =>
+            rows.incrementAndGet()
+            throw failure
+        )
         thrown should be theSameInstanceAs failure
         rows.get shouldBe 1
       }
-    streamed.requests should have size failures.size.toLong
+    streamed.requests should have size (failures.size * reads.size).toLong
     kept.requests should have size 1
   }

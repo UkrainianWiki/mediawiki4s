@@ -1,0 +1,159 @@
+package ua.org.wikimedia.mediawiki4s.dumps
+
+import java.io.InputStream
+import java.lang.Math.min
+import java.util.Arrays
+import java.util.concurrent.{CompletableFuture, ExecutionException, Executors, Future}
+
+import scala.annotation.tailrec
+import scala.collection.mutable
+import scala.util.control.NonFatal
+
+/** Cuts the text after the opening of a table's first `INSERT` into blocks of about `size` bytes
+  * that can be read apart. A block ends with a line that a comma or a semicolon ends, so after a
+  * whole row or a whole statement, since `mysqldump` writes a line break inside a value as `\n`; it
+  * is longer than `size` when no such line ends within it. The last block is what follows, maybe
+  * nothing. After a failed read there are no more blocks.
+  *
+  * A text with other line breaks is cut inside a value or a statement. The block before the cut
+  * then does not read, so no row is ever made up.
+  *
+  * @param source
+  *   how a failure names the text
+  */
+private[dumps] final class Blocks(in: InputStream, size: Int, source: String):
+
+  import Blocks.*
+
+  // The state of a stream.
+  // scalafix:off DisableSyntax.var
+
+  /** The next block's bytes, those already read. */
+  private var buffer = new Array[Byte](size)
+  private var length = 0
+  private var inRows = true
+  private var open = true
+  // scalafix:on DisableSyntax.var
+
+  def hasNext: Boolean = open
+
+  /** The next block, while [[hasNext]]. */
+  def next(): Block =
+    open = false
+    val end = readToCut()
+    if end == NoCut then Block(buffer, length, inRows, endsInRows = false)
+    else
+      val block = Block(buffer, end, inRows, endsInRows = buffer(end - LineEnd) == ',')
+      val rest = length - end
+      val following = new Array[Byte](size.max(rest))
+      System.arraycopy(buffer, end, following, 0, rest)
+      buffer = following
+      length = rest
+      inRows = block.endsInRows
+      open = true
+      block
+
+  /** Fills the buffer and gives where the block in it ends, making it larger while there is no such
+    * place; `NoCut` when the text ended.
+    */
+  @tailrec
+  private def readToCut(): Int =
+    val from = length
+    length += in.readNBytes(buffer, length, buffer.length - length)
+    if length < buffer.length then NoCut
+    else
+      val end = lastCut(buffer, from, length)
+      if end != NoCut then end
+      else
+        if length == LargestArray then
+          throw DumpError.Damaged(s"$source: a line is too long to read")
+        buffer = Arrays.copyOf(buffer, min(length.toLong + length, LargestArray).toInt)
+        readToCut()
+
+private[dumps] object Blocks:
+
+  /** The bytes of a block. */
+  val Size: Int = 1 << 22
+
+  /** A part of a dump's text: the first `length` of `bytes`, which belong to whoever takes it.
+    *
+    * @param startsInRows
+    *   whether a row must come first, else a statement
+    * @param endsInRows
+    *   whether another row must follow, after a comma; else the block ends between statements
+    */
+  final case class Block(
+      bytes: Array[Byte],
+      length: Int,
+      startsInRows: Boolean,
+      endsInRows: Boolean
+  )
+
+  /** Folds every block with `work` on `threads` threads, and joins the results on the caller's
+    * thread in the order of the blocks. At most [[HeldPerThread]] blocks for each thread are held
+    * at once.
+    *
+    * A failure of `work`, of `join` or of reading a block is thrown as it is, the first in the
+    * order of the blocks. However this ends, `work` runs no more: its threads are interrupted and
+    * waited for.
+    */
+  def fold[A](blocks: Blocks, threads: Int)(work: Block => A)(join: (A, A) => A): A =
+    val pool = Executors.newFixedThreadPool(
+      threads,
+      Thread.ofPlatform().daemon().name("dump-fold-", 0L).factory()
+    )
+    try
+      Results(blocks, HeldPerThread * threads, block => pool.submit(() => work(block)))
+        .reduceLeft(join)
+    finally
+      pool.shutdownNow()
+      pool.close()
+
+  /** The results of the blocks in their order, each block given to `submit` as soon as fewer than
+    * `most` are held.
+    */
+  private final class Results[A](blocks: Blocks, most: Long, submit: Block => Future[A])
+      extends Iterator[A]:
+    private val held = mutable.Queue.empty[Future[A]]
+
+    def hasNext: Boolean = held.nonEmpty || blocks.hasNext
+
+    def next(): A =
+      readAhead()
+      try held.dequeue().get
+      catch case e: ExecutionException => throw e.getCause
+
+    /** Reads blocks until enough are held, or the next result is there to be joined. */
+    @tailrec
+    private def readAhead(): Unit =
+      if blocks.hasNext && held.size < most && !held.headOption.exists(_.isDone) then
+        if Thread.interrupted() then throw InterruptedException()
+        held += submitted()
+        readAhead()
+
+    /** The next block's result. A failure to read the block takes its place, so that those of the
+      * blocks before it come first; an interrupt does not wait for them.
+      */
+    private def submitted(): Future[A] =
+      try submit(blocks.next())
+      catch case NonFatal(e) if !Http.interrupted(e) => CompletableFuture.failedFuture(e)
+
+  private val HeldPerThread = 2L
+
+  /** The comma or the semicolon, and the line break after it. */
+  private val LineEnd = 2
+
+  private val NoCut = -1
+
+  private val LargestArray = Int.MaxValue - 8
+
+  /** The end of the last line that a comma or a semicolon ends, its line break among the bytes from
+    * `from` until `until`.
+    */
+  @tailrec
+  private def lastCut(bytes: Array[Byte], from: Int, until: Int): Int =
+    if until <= from || until < LineEnd then NoCut
+    else if bytes(until - 1) == '\n' && endsPart(bytes(until - LineEnd)) then until
+    else lastCut(bytes, from, until - 1)
+
+  private def endsPart(byte: Byte): Boolean = byte == ',' || byte == ';'

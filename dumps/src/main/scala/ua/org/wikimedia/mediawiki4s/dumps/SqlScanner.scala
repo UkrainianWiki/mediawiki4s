@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-import java.io.{ByteArrayOutputStream, InputStream}
+import java.io.{ByteArrayInputStream, ByteArrayOutputStream, InputStream, SequenceInputStream}
 import java.lang.Byte.toUnsignedInt
 import java.lang.Math.{min, multiplyExact, negateExact, subtractExact}
 import java.nio.charset.StandardCharsets.{US_ASCII, UTF_8}
@@ -41,27 +41,47 @@ private[mediawiki4s] trait RowView:
   * [[DumpError.Damaged]], naming `source` and never a row's values; a failed read of `in` is passed
   * on as it is. After a failure the scanner is of no more use.
   *
-  * @param known
-  *   the columns of a block of rows, which has no `CREATE TABLE`
   * @param source
   *   how a failure names the text: the table, after the file when it is known
+  * @param read
+  *   the bytes already read, in the array that is then the scanner's own; the text ends between
+  *   statements, or after a row's comma when it is a block that says so
+  * @param from
+  *   where in the dump the text starts
+  * @param known
+  *   the columns, when the text starts after the `CREATE TABLE`
   */
 private[dumps] final class SqlScanner private (
     in: InputStream,
     table: String,
-    bufferSize: Int,
-    known: Option[Vector[String]],
-    source: String
+    source: String,
+    read: Blocks.Block,
+    from: SqlScanner.Place,
+    known: Vector[String]
 ) extends RowView:
 
   import SqlScanner.*
 
   def this(in: InputStream, table: String, bufferSize: Int) =
-    this(in, table, bufferSize, None, TableReader.tableSource(table))
+    this(
+      in,
+      table,
+      TableReader.tableSource(table),
+      SqlScanner.nothing(bufferSize),
+      SqlScanner.Place.Start,
+      Vector.empty
+    )
 
   /** A scanner whose failures name the text as `source`. */
   def this(in: InputStream, table: String, source: String) =
-    this(in, table, SqlScanner.BufferSize, None, source)
+    this(
+      in,
+      table,
+      source,
+      SqlScanner.nothing(SqlScanner.BufferSize),
+      SqlScanner.Place.Start,
+      Vector.empty
+    )
 
   private val create = ascii(s"CREATE TABLE `$table`")
   private val insert = ascii(s"INSERT INTO `$table`")
@@ -70,13 +90,13 @@ private[dumps] final class SqlScanner private (
   // scalafix:off DisableSyntax.var
 
   /** What was read and not yet passed is at `pos` until `limit`. */
-  private var buffer = new Array[Byte](bufferSize)
+  private var buffer = read.bytes
   private var pos = 0
-  private var limit = 0
+  private var limit = read.length
 
-  private var place = if known.isEmpty then Place.Start else Place.Block
+  private var place = from
 
-  private var names = known.getOrElse(Vector.empty)
+  private var names = known
 
   /** Where the current row starts in the buffer, which keeps it whole; `NoRow` between rows. */
   private var row = NoRow
@@ -101,6 +121,15 @@ private[dumps] final class SqlScanner private (
       forms = new Array[Byte](names.size)
       place = Place.Statements
     names
+
+  /** The text after the opening of the table's first `INSERT`, for [[Blocks]] to cut; `None` when
+    * the table has no rows. The scanner is of no more use.
+    */
+  def afterOpening(): Option[InputStream] =
+    columns: Unit
+    Option.when(toInsert()) {
+      SequenceInputStream(ByteArrayInputStream(buffer, pos, limit - pos), in)
+    }
 
   /** Moves to the next row; `false` when there is none. */
   def next(): Boolean =
@@ -188,19 +217,12 @@ private[dumps] final class SqlScanner private (
       if toInsert() then
         place = Place.BeforeRow
         toRow()
+      else if read.endsInRows then throw damaged("a line that is not a row ends with a comma")
       else false
-    case Place.Block =>
-      skipSpace() match
-        case End                      => false
-        case '('                      => true
-        case _ if startsWith(Opening) =>
-          place = Place.Statements
-          toRow()
-        case _ => throw damaged("a block starts with neither a row nor an INSERT")
     case Place.BeforeRow =>
       skipSpace() match
         case '('                    => true
-        case End if known.isDefined => false
+        case End if read.endsInRows => false
         case c                      => throw unexpected(c, "a row does not start with (")
     case Place.AfterRow =>
       skipSpace() match
@@ -452,7 +474,7 @@ private[dumps] final class SqlScanner private (
     val from = if row == NoRow then pos else row
     if from == 0 then
       if limit == LargestArray then throw damaged("a row is too long to read")
-      buffer = Arrays.copyOf(buffer, min(limit.toLong + limit, LargestArray).toInt)
+      buffer = Arrays.copyOf(buffer, min(limit.toLong + limit + 1, LargestArray).toInt)
     else
       System.arraycopy(buffer, from, buffer, 0, limit - from)
       pos -= from
@@ -463,20 +485,26 @@ private[dumps] object SqlScanner:
 
   val BufferSize: Int = 1 << 20
 
-  /** A scanner of rows alone, whose columns are known: a block of whole lines of a dump, which
-    * starts with a row or with an `INSERT`. It may end after any whole line, so also after the
-    * comma that follows a row: whether the dump itself ends there is for the caller to know.
+  /** A scanner of one block of a dump, whose columns are known. A block that does not start or end
+    * as it says is [[DumpError.Damaged]]. The scanner takes the block's array for its own.
     */
-  def ofRows(in: InputStream, table: String, columns: Vector[String]): SqlScanner =
-    new SqlScanner(in, table, BufferSize, Some(columns), TableReader.tableSource(table))
+  def ofRows(
+      block: Blocks.Block,
+      table: String,
+      columns: Vector[String],
+      source: String
+  ): SqlScanner =
+    val from = if block.startsInRows then Place.BeforeRow else Place.Statements
+    new SqlScanner(InputStream.nullInputStream(), table, source, block, from, columns)
+
+  /** A dump of which nothing was read yet, and room for `size` bytes. */
+  private def nothing(size: Int): Blocks.Block =
+    Blocks.Block(new Array[Byte](size), 0, startsInRows = false, endsInRows = false)
 
   /** Where the scanner is in the text. */
   private enum Place:
     /** Before the table's `CREATE TABLE`. */
     case Start
-
-    /** At the start of a block of rows. */
-    case Block
 
     /** Between statements. */
     case Statements
@@ -503,7 +531,6 @@ private[dumps] object SqlScanner:
   private val Escaped: Byte = 1
   private val Null: Byte = 2
 
-  private val Opening = ascii("INSERT INTO")
   private val Values = ascii("VALUES")
   private val NullText = ascii("NULL")
   private val LineComment = ascii("--")
