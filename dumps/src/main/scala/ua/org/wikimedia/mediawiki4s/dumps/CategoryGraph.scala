@@ -1,0 +1,285 @@
+package ua.org.wikimedia.mediawiki4s.dumps
+
+import java.time.LocalDate
+import java.util.Arrays
+
+import scala.collection.mutable
+
+import ua.org.wikimedia.mediawiki4s.id.PageId
+
+/** A category of one [[CategoryGraph]], by its number there: `0 until graph.categories`, in the
+  * order of the categories' page ids. It is valid for its graph only. An opaque type over `Int`,
+  * held as a plain `int`, in an array too.
+  */
+opaque type CategoryNode = Int
+
+object CategoryNode:
+  private[mediawiki4s] def apply(number: Int): CategoryNode = number
+
+  extension (node: CategoryNode) def value: Int = node
+
+  /** A category compares with a category; without this, `==` with another node would compile. */
+  given CanEqual[CategoryNode, CategoryNode] = CanEqual.derived
+
+/** An article of one [[CategoryGraph]], by its number there: `0 until graph.articles`, in the order
+  * of the articles' page ids. It is valid for its graph only. An opaque type over `Int`.
+  */
+opaque type ArticleNode = Int
+
+object ArticleNode:
+  private[mediawiki4s] def apply(number: Int): ArticleNode = number
+
+  extension (node: ArticleNode) def value: Int = node
+
+  /** An article compares with an article; without this, `==` with another node would compile. */
+  given CanEqual[ArticleNode, ArticleNode] = CanEqual.derived
+
+/** A link from a category to a subcategory in one [[CategoryGraph]], by its number there:
+  * `0 until graph.links`, the links of one parent next to each other. It is valid for its graph
+  * only. An opaque type over `Int`.
+  */
+opaque type LinkId = Int
+
+object LinkId:
+  /** The link of `number`, to walk a range that [[CategoryGraph.linksFrom]] gives. */
+  def apply(number: Int): LinkId = number
+
+  extension (link: LinkId) def value: Int = link
+
+  /** A link compares with a link; without this, `==` with a node would compile. */
+  given CanEqual[LinkId, LinkId] = CanEqual.derived
+
+/** The categories of one wiki as one run of its database dumps has them: each category's
+  * subcategories and articles, and the Wikidata items of both. Hidden categories are not in it, nor
+  * is a category without a page. An article that is in no category is in it all the same. A title
+  * is written as the tables keep it, with underscores and without the namespace's prefix.
+  *
+  * It is held as plain arrays, and its categories, articles and links are numbered, so that a
+  * program can walk it many times and keep its own arrays by those numbers. The same rows give the
+  * same numbers, in whatever order they came: categories and articles by their page ids, a parent's
+  * links by the child's number.
+  */
+final class CategoryGraph private (
+    val wiki: String,
+    val date: LocalDate,
+    byTitle: collection.Map[String, Int],
+    categoryPages: CategoryGraph.Pages,
+    articlePages: CategoryGraph.Pages,
+    children: CategoryGraph.Adjacency,
+    linkParents: Array[Int],
+    incoming: CategoryGraph.Adjacency,
+    members: CategoryGraph.Adjacency
+):
+
+  /** How many categories it holds. */
+  def categories: Int = categoryPages.size
+
+  /** How many articles it holds. */
+  def articles: Int = articlePages.size
+
+  /** How many links from a category to a subcategory it holds. */
+  def links: Int = linkParents.length
+
+  /** The category of `title`. */
+  def category(title: String): Option[CategoryNode] = byTitle.get(title).map(CategoryNode(_))
+
+  def title(node: CategoryNode): String = categoryPages.titles(node.value)
+
+  def pageId(node: CategoryNode): PageId = PageId(categoryPages.ids(node.value))
+
+  /** The item of the category's page. */
+  def item(node: CategoryNode): Option[ItemId] = categoryPages.item(node.value)
+
+  def articleTitle(node: ArticleNode): String = articlePages.titles(node.value)
+
+  def articleId(node: ArticleNode): PageId = PageId(articlePages.ids(node.value))
+
+  /** The item of the article. */
+  def articleItem(node: ArticleNode): Option[ItemId] = articlePages.item(node.value)
+
+  /** The category a link goes from. */
+  def parent(link: LinkId): CategoryNode = CategoryNode(linkParents(link.value))
+
+  /** The subcategory a link goes to. */
+  def child(link: LinkId): CategoryNode = CategoryNode(children.targets(link.value))
+
+  /** The numbers of the links from `parent` to its subcategories ([[LinkId.apply]]). */
+  def linksFrom(parent: CategoryNode): Range = children.range(parent.value)
+
+  /** The links to `child` from the categories it is in, by the parent's number. */
+  def linksTo(child: CategoryNode): Iterator[LinkId] =
+    incoming.range(child.value).iterator.map(at => LinkId(incoming.targets(at)))
+
+  /** Gives `use` each article of `node` itself, by the article's number. */
+  def foreachArticle(node: CategoryNode)(use: ArticleNode => Unit): Unit =
+    members.range(node.value).foreach(at => use(ArticleNode(members.targets(at))))
+
+  def allCategories: Iterator[CategoryNode] =
+    Iterator.range(0, categories).map(CategoryNode(_))
+
+  def allArticles: Iterator[ArticleNode] = Iterator.range(0, articles).map(ArticleNode(_))
+
+object CategoryGraph:
+
+  /** The bits of the lower number in a pair packed into a `Long`. */
+  private val PairShift = 32
+
+  /** Numbered pages: their ids ascending, their titles, and their items' numbers, 0 for none. */
+  private final class Pages(
+      val ids: Array[Long],
+      val titles: Array[String],
+      val items: Array[Long]
+  ):
+    def size: Int = ids.length
+
+    /** The number of the page `id`, negative when it is not one of these. */
+    def number(id: Long): Int = Arrays.binarySearch(ids, id)
+
+    def item(number: Int): Option[ItemId] =
+      Some(items(number)).filter(_ != 0).map(ItemId(_))
+
+  /** The targets of each of a number of sources, those of one source next to each other: the ones
+    * of source `n` are at `offsets(n) until offsets(n + 1)` of `targets`.
+    */
+  private final class Adjacency(val offsets: Array[Int], val targets: Array[Int]):
+    def range(source: Int): Range = offsets(source) until offsets(source + 1)
+
+  /** Pairs of numbers, each a source in the upper half of a `Long` and its target in the lower, so
+    * that their order is by source and then by target.
+    */
+  private object Pair:
+    def apply(source: Int, target: Int): Long = (source.toLong << PairShift) | target
+    def source(pair: Long): Int = (pair >>> PairShift).toInt
+    def target(pair: Long): Int = pair.toInt
+
+  private def sortedOnce(values: Array[Long]): Array[Long] =
+    Arrays.sort(values)
+    val kept = mutable.ArrayBuilder.make[Long]
+    values.indices.foreach { at =>
+      if at == 0 || values(at) != values(at - 1) then kept += values(at)
+    }
+    kept.result()
+
+  /** The adjacency of `pairs`, which are sorted and whose sources are below `sources`. */
+  private def adjacency(sources: Int, pairs: Array[Long]): Adjacency =
+    val offsets = new Array[Int](sources + 1)
+    pairs.foreach(pair => offsets(Pair.source(pair) + 1) += 1)
+    (0 until sources).foreach(source => offsets(source + 1) += offsets(source))
+    Adjacency(offsets, pairs.map(Pair.target))
+
+  /** Pages as declared, in the order they came. */
+  private final class Declared:
+    private val ids = mutable.ArrayBuilder.make[Long]
+    private val titles = mutable.ArrayBuffer.empty[String]
+
+    def add(id: PageId, title: String): Unit =
+      ids += id.value
+      titles += title
+
+    /** The pages numbered by their ids, without those of `leftOut`. A page declared twice has the
+      * title it was given last.
+      */
+    def numbered(leftOut: collection.Set[Long]): Pages =
+      val declared = ids.result()
+      val numbers = sortedOnce(declared.filterNot(leftOut.contains))
+      val named = new Array[String](numbers.length)
+      declared.indices.foreach { at =>
+        val number = Arrays.binarySearch(numbers, declared(at))
+        if number >= 0 then named(number) = titles(at)
+      }
+      Pages(numbers, named, new Array[Long](numbers.length))
+
+  /** Collects the pages of a wiki's two kinds, categories and articles, and what is told of them,
+    * in any order. A page id is one page's: of one kind.
+    */
+  final class Builder(wiki: String, date: LocalDate):
+    private val declaredCategories = Declared()
+    private val declaredArticles = Declared()
+    private val hiddenPages = mutable.HashSet.empty[Long]
+    private val itemPages = mutable.ArrayBuilder.make[Long]
+    private val itemNumbers = mutable.ArrayBuilder.make[Long]
+
+    // A wiki has millions of memberships: each is held as two numbers, its category's title once.
+    private val memberPages = mutable.ArrayBuilder.make[Long]
+    private val memberCategories = mutable.ArrayBuilder.make[Int]
+    private val namedCategories = mutable.HashMap.empty[String, Int]
+
+    /** A category that has a page. */
+    def category(id: PageId, title: String): Unit = declaredCategories.add(id, title)
+
+    def article(id: PageId, title: String): Unit = declaredArticles.add(id, title)
+
+    /** The item of a page of either kind. */
+    def item(page: PageId, item: ItemId): Unit =
+      itemPages += page.value
+      itemNumbers += item.value
+
+    /** A category that takes no part in the graph. */
+    def hidden(category: PageId): Unit = hiddenPages += category.value
+
+    /** The page, of either kind, is in the category of the title `category`. */
+    def member(page: PageId, category: String): Unit =
+      memberPages += page.value
+      memberCategories += namedCategories.getOrElseUpdate(category, namedCategories.size)
+
+    /** The graph of what was told. The builder is not used after it. */
+    def result(): CategoryGraph =
+      val categories = declaredCategories.numbered(hiddenPages)
+      val articles = declaredArticles.numbered(Set.empty[Long])
+      setItems(categories, articles)
+      val byTitle = mutable.HashMap.empty[String, Int]
+      categories.titles.indices.foreach(n => byTitle.update(categories.titles(n), n))
+      val (linkPairs, articlePairs) = resolve(categories, articles, byTitle)
+
+      val children = adjacency(categories.size, linkPairs)
+      val linkParents = linkPairs.map(Pair.source)
+      val reversed = Array.tabulate(linkPairs.length) { link =>
+        Pair(children.targets(link), link)
+      }
+      Arrays.sort(reversed)
+      CategoryGraph(
+        wiki,
+        date,
+        byTitle,
+        categories,
+        articles,
+        children,
+        linkParents,
+        adjacency(categories.size, reversed),
+        adjacency(categories.size, articlePairs)
+      )
+
+    private def setItems(categories: Pages, articles: Pages): Unit =
+      val pages = itemPages.result()
+      val numbers = itemNumbers.result()
+      pages.indices.foreach { at =>
+        Vector(categories, articles).foreach { kind =>
+          val number = kind.number(pages(at))
+          if number >= 0 then kind.items(number) = numbers(at)
+        }
+      }
+
+    /** The memberships of the graph's pages in the graph's categories, each once and sorted: the
+      * links, a category and its subcategory, and the articles, a category and its article.
+      */
+    private def resolve(
+        categories: Pages,
+        articles: Pages,
+        byTitle: collection.Map[String, Int]
+    ): (Array[Long], Array[Long]) =
+      val named = new Array[Int](namedCategories.size)
+      namedCategories.foreach((title, at) => named(at) = byTitle.getOrElse(title, -1))
+      val pages = memberPages.result()
+      val inCategories = memberCategories.result()
+      val links = mutable.ArrayBuilder.make[Long]
+      val ofArticles = mutable.ArrayBuilder.make[Long]
+      pages.indices.foreach { at =>
+        val parent = named(inCategories(at))
+        if parent >= 0 then
+          val child = categories.number(pages(at))
+          if child >= 0 then links += Pair(parent, child)
+          else
+            val article = articles.number(pages(at))
+            if article >= 0 then ofArticles += Pair(parent, article)
+      }
+      (sortedOnce(links.result()), sortedOnce(ofArticles.result()))
