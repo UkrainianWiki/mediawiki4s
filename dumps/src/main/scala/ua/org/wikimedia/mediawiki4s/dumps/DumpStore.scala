@@ -58,13 +58,7 @@ object DumpStore:
 
   /** `$XDG_CACHE_HOME/mediawiki4s/dumps`, or `~/.cache/mediawiki4s/dumps` without it. */
   def defaultFolder(env: Map[String, String]): Path =
-    env
-      .get("XDG_CACHE_HOME")
-      .filter(_.nonEmpty)
-      .map(Path.of(_))
-      .getOrElse(Path.of(sys.props("user.home"), ".cache"))
-      .resolve("mediawiki4s")
-      .resolve("dumps")
+    CacheFolder.of("dumps", env)
 
   /** The store in [[defaultFolder]] of the process's environment. Its files stay there until they
     * are removed by hand.

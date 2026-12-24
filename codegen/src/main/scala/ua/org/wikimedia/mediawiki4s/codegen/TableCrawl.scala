@@ -113,8 +113,10 @@ object TableCrawl:
     * its line names, and is marked as kept. Files that are no longer listed are removed.
     *
     * A failure of the crawl is a `CrawlError`, before anything is written. A failure of the disk
-    * while the files are written may leave some of them new and `published.tsv` old; running it
-    * again repairs that, so read the diff before committing it.
+    * while the files are written may leave some of them new, one of them cut, and `published.tsv`
+    * old. Running it again repairs that only for the tables still published: the file of a kept one
+    * is taken as it is, even cut. So restore `snapshots/tables` from git first, then run it again,
+    * and read the diff before committing it.
     */
   def record(
       directory: Path,

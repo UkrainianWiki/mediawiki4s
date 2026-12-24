@@ -488,6 +488,25 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
       DumpError.Http(403, Address.toString)
   }
 
+  it should "ask again while the server is busy, before a row is given" in {
+    val answers = Iterator[() => Response[StubBody]](
+      () => ResponseStub.adjust(Array.emptyByteArray, StatusCode.ServiceUnavailable),
+      () => ResponseStub.adjust(Array.emptyByteArray, StatusCode.TooManyRequests),
+      () => ResponseStub.adjust(ByteArrayInputStream(gzip(Small)))
+    )
+    val site = Site(() => answers.next()())
+    read(site.run) shouldBe SmallRead
+    site.requests shouldBe Vector.fill(3)(Address.toString)
+  }
+
+  it should "leave a connection that never opens as sttp's failure, after its attempts" in {
+    val site = Site { () =>
+      throw SttpClientException.ConnectException(basicRequest.get(Address), IOException("refused"))
+    }
+    a[SttpClientException] should be thrownBy site.run.raw("page")(_ => ())
+    site.requests should have size 6
+  }
+
   it should "read several gzip members whole when the next has not arrived yet" in {
     val (start, end) = Small.splitAt(Small.length / 2)
     val first = gzip(start)

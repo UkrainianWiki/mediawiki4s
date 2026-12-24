@@ -144,7 +144,9 @@ The request classes under `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modu
 their examples under `core/src/test/scala/ua/org/wikimedia/mediawiki4s/modules/generated` are
 generated from the snapshots in `snapshots/`, and so are the docs resources under
 `apidocs/src/main/resources/` and MediaWiki's examples as code under
-`apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated`. A generated file is never edited by hand: change the
+`apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated`. The objects of the
+database dumps' tables are generated from `snapshots/tables/`
+([The dump tables](#the-dump-tables)). A generated file is never edited by hand: change the
 snapshot or the generator, run `sbt generateModules`, and open the result as a pull request of its
 own, apart from the hand-written change ([Pull requests](#pull-requests)). A snapshot file is never edited by hand either: it is what the
 crawl recorded.
@@ -280,9 +282,10 @@ should dismiss stale approvals on new pushes (or require approval of the most re
 
 ### The name files
 
-Three files in `codegen/src/main/resources/` are kept by hand. All are tab-separated, one entry per
+The files in `codegen/src/main/resources/` are kept by hand. All are tab-separated, one entry per
 line, sorted (as plain text, by the whole line) and without duplicates; a line that starts with `#`
-and a blank line are skipped; an error names the line number.
+and a blank line are skipped; an error names the line number. The four `table-*.tsv` files are
+described under [The dump tables](#the-dump-tables); the other three are:
 
 - `module-names.tsv`: `{module path}<TAB>{class name}`. Without a line a module's class is its name
   capitalised (`categorymembers` would give `CategorymembersParams`), because the API's names have
@@ -393,6 +396,79 @@ pull request as its first `docs.json`:
 3. add its `{Set}Examples.all` to `all` in `ExamplesSpec` and to the two lists of every set's
    examples in `ExplainSpec`;
 4. run `sbt generateModules` and commit the new examples file with the rest.
+
+### The dump tables
+
+`sbt generateModules` also writes the objects in
+`dumps/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/tables`, one for each table of the wikis'
+database dumps, from `snapshots/tables/` and the `table-*.tsv` files. `snapshots/tables/` is no set
+(it has no `set.json`). It holds:
+
+- `sources.tsv`, kept by hand: the schema files of MediaWiki and its extensions, each with its
+  repository, commit, path and licence;
+- `schemas/{file}.json`: those files as they are at that commit;
+- `created/{table}.sql`: each published table's `CREATE TABLE`, without rows;
+- `published.tsv`: the published tables, each with the wiki and the run its `CREATE TABLE` is from,
+  the name of its job in the run's `dumpstatus.json`, and `current`, or `kept` when the newest runs
+  lack it;
+- `globalusage-licence.txt`, kept by hand: the notice that GlobalUsage's MIT licence asks for.
+
+Only a maintainer refreshes it, by hand, never from a workflow or CI:
+
+1. In `sources.tsv`, set each commit to the head of its repository's master branch, and the licence
+   to the one the repository names there. The crawl refuses a licence that
+   `HelpFilter.compatibleLicence` does not take.
+2. `sbt snapshotTables`. It reads the schema files from GitHub, then from dumps.wikimedia.org the
+   newest complete run of `ukwiki`, `wikidatawiki` and `commonswiki` and the start of each table's
+   file, one request after another, with the User-Agent of the other crawls. The site allows an
+   address three connections at once (<https://dumps.wikimedia.org/>), so run at most two other
+   downloads from it meanwhile. A crawl that fails writes nothing. If it was cut while it wrote
+   (a full disk, a killed process), restore `snapshots/tables` from git first, set the commits
+   again, and then run it again: running it again alone repairs only the tables still published,
+   since the file of a `kept` one is taken as it is, even cut.
+3. Read `git diff snapshots/tables`:
+   - names: the comments are upstream's text, and no name of a person or an account may be
+     committed;
+   - licences: a changed one in `sources.tsv`, and whether a notice has to go with the copy;
+   - `published.tsv`: a new line is a new table, and a line that turned from `current` to `kept` is
+     a table the newest runs lack, which keeps its object. A later run in a line, and another
+     `AUTO_INCREMENT` in `created/`, are what every refresh brings;
+   - column types: a changed one in `created/`, since the generator does not compare them.
+4. `sbt generateModules`. It stops, before it writes anything, until the files below agree with what
+   was recorded; the message names the table or column and the file to change. A column type the
+   generator does not know is the exception: its message names no file, and the change is in
+   `TableRenderer`.
+5. Read the diff of the generated objects against
+   [what a refresh may change](docs/compatibility.md#what-a-snapshot-refresh-may-change), and open
+   the snapshot, the `table-*.tsv` files and the generated files as one pull request, apart from
+   hand-written changes.
+
+What the schema files do not say is in four files of `codegen/src/main/resources/`; the comment at
+the head of each gives its fields:
+
+- `table-names.tsv`: the class name of each published table;
+- `table-columns.tsv`: a line for each column that needs one: its Scala name where the column's name
+  without its prefix does not do; `text` or `bytes`, `boolean`, `namespace` or `expiry`; the column
+  whose id it holds; the value that means none (`''` or `0`); a remark for its scaladoc;
+- `table-differences.tsv`: each accepted difference between a schema file and the published table
+  (`not in production`, `only in production`, `may be null in production`), with its reason;
+- `table-reserved-labels.tsv`: the members of every named tuple, which no column may be named as;
+  `GeneratedTablesSpec` compares it with `Fields.Reserved` of `core`.
+
+The generation stops when:
+
+- a published table is described by no schema file, or by more than one. A missing schema file gets
+  a line in `sources.tsv`; what to do with a table that no schema describes any more is decided
+  then;
+- a published table has no class name, or a line names a table or a column that is not there;
+- a `binary`, `blob`, `string` or `text` column is said to be neither text nor bytes, or a column's
+  type is one the generator does not know;
+- a line does not suit its column's type, or refers to a column that no schema file has;
+- a column of a schema is missing from the published table, only the published table has it, or it
+  may be null only in production, and no line of `table-differences.tsv` accepts that, or a line
+  accepts a difference that is no longer there. Only the columns' names and whether they may be null
+  are compared: not their types, nor their order;
+- a column's Scala name is reserved, or is another's too.
 
 ### Adding a field to a selection
 
