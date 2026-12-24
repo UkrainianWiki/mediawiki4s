@@ -348,8 +348,9 @@ A statements file is made in one of two ways:
    [the Internet Archive](https://archive.org/details/wikimediadownloads) was of April 2022, so a
    person who wants Wikidata as it was makes such a file every month.
 
-With `--folder` only a statements file is used. The output names its date, and warns when it is over 45
-days from the main wiki's run.
+**The statements' date is always checked**, whichever way the file was made. The output names it, and warns when it
+is over 45 days from the main wiki's run: for an older period a rule may then admit an article by a statement
+made later. With `--folder` only a kept statements file is used, never the service.
 
 **Own reader or a tool.** [WDSub](https://github.com/weso/wdsub) (Scala, MIT) cuts subsets out of the
 JSON dump by shape expressions. Its last change is of February 2023, it builds on Scala 3.2, and it
