@@ -46,7 +46,8 @@ wire, and type the AbuseFilter log's `filter_id`, which is a local or a global f
 - The call sites: the oversight bot's AbuseFilter log ids (`Finder`, `Ports.abuseLog`,
   `Vocabulary.abuseLog`, `FakeSite`) become `AbuseLogId`; any other forced edit is mechanical.
 - CLAUDE.md "Pull requests" records the owner's exception for this pull request (generator,
-  regenerated files and the call sites the new types force, in one pull request); its module and
+  regenerated files and the call sites the new types force, in one pull request) and that it also
+  holds the response side above, this design's whole scope; its module and
   layering paragraphs, `docs/compatibility.md` and CONTRIBUTING.md name the new types.
 
 ## Non-goals
