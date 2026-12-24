@@ -122,7 +122,7 @@ template's layers as the ids, set `--bar-width` to the template's longest bar, a
   views to the article its target is today. Before ranking, the bot reads every redirect of the wiki
   into the article namespace with the title it names: from the newest dump of the wiki's
   [`redirect` table](https://www.mediawiki.org/wiki/Manual:Redirect_table) on
-  [dumps.wikimedia.org](https://dumps.wikimedia.org/) (made twice a month), one download instead of
+  [dumps.wikimedia.org](https://dumps.wikimedia.org/) (made [once a month](https://meta.wikimedia.org/wiki/Data_dumps)), one download instead of
   one request per 500 redirects, with every change since a day before the dump's run read from the
   wiki and applied. The list is read from the API (`list=allredirects`) instead, and the bot says
   why, when:
