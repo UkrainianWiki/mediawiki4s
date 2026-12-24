@@ -4,6 +4,7 @@ import java.nio.file.Path
 import java.time.LocalDate
 import java.util.Arrays
 
+import scala.annotation.tailrec
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
@@ -38,7 +39,12 @@ final class Statements private (
     if !Statements.holds(key) then IArray.empty[ItemId]
     else
       val from = position(sorted, Statements.pair(key.value, 0))
-      val until = position(sorted, Statements.pair(key.value, Statements.LowerHalf))
+      // All of them are copied, so walking to their end costs less than a second search: most items
+      // asked about have none or a few.
+      @tailrec def end(at: Int): Int =
+        if at < sorted.length && sorted(at) >>> Statements.HalfBits == key.value then end(at + 1)
+        else at
+      val until = end(from)
       IArray.tabulate(until - from)(at => ItemId(sorted(from + at) & Statements.LowerHalf))
 
   /** Where `pair` is in `sorted`, or where it would be. */

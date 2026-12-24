@@ -83,6 +83,16 @@ object Clause:
     case Clause.Triple(s, _, o) => Vector(s, o).collect { case Term.Variable(name) => name }
     case Clause.Filter(test)    => Test.expressions(test).flatMap(Expr.variables)
 
+  /** The names of the variables anywhere in `clauses` that are texts: the objects of a path that
+    * ends in `rdfs:label`.
+    */
+  private[rule] def texts(clauses: Vector[Clause]): Set[String] =
+    all(clauses).collect {
+      case Clause.Triple(_, path, Term.Variable(name))
+          if Path.predicates(path).lastOption.contains(Predicate.Label) =>
+        name
+    }.toSet
+
   /** The predicates anywhere in `clauses`, `EXISTS` included. */
   private[rule] def predicates(clauses: Vector[Clause]): Vector[Predicate] =
     all(clauses).flatMap {

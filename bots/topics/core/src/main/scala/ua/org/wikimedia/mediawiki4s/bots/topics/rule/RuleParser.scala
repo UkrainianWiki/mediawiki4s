@@ -23,6 +23,8 @@ import org.apache.jena.sparql.syntax.ElementGroup
   */
 object RuleParser:
 
+  JenaStart.done()
+
   private val Comment = "#"
   private val ReasonStart = "reason:"
 
