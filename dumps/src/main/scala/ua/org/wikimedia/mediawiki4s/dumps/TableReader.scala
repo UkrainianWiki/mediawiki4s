@@ -34,21 +34,115 @@ trait TableReader:
     * again for each: what is kept of it must be taken out during `use`.
     */
   final def raw(table: String)(use: RawRow => Unit): Long =
+    scan(table) { scanner =>
+      val row = RawRow(table, scanner.columns, scanner)
+      () => use(row)
+    }
+
+  /** Gives `use` the selected `fields` of every row of `table`, in the order of the dump and on the
+    * caller's thread, and gives the count of the rows once the whole table was read. Only the
+    * selected columns are decoded, found by their names in the dump's `CREATE TABLE`; one that the
+    * dump lacks fails with [[DumpError.NoColumn]] before the first row, also when there is none. A
+    * selected value that does not read, or `NULL` in a column that is not an `Option`, fails with
+    * [[DumpError.Damaged]] after the rows before it were given. Each row is a value of its own,
+    * which may be kept.
+    */
+  final def foreach[T <: DumpTable, N <: Tuple, V <: Tuple](table: T)(
+      fields: TableFields[T, N, V]
+  )(use: fields.Row => Unit): Long =
+    val name = table.tableName
+    scan(name) { scanner =>
+      val decode = fields.reader(name, scanner.columns, source(name))
+      () => use(decode(scanner))
+    }
+
+  /** Folds the selected `fields` of every row of `table` on two threads; see the form that takes
+    * their number.
+    */
+  final def fold[T <: DumpTable, N <: Tuple, V <: Tuple, A](table: T)(
+      fields: TableFields[T, N, V]
+  )(zero: => A)(add: (A, fields.Row) => A, join: (A, A) => A): A =
+    foldBlocks(table, TableReader.Threads, Blocks.Size)(fields)(zero)(add, join)
+
+  /** Folds the selected `fields` of every row of `table` on `threads` threads, beside the caller's,
+    * which unpacks the dump. The dump is cut into blocks of some MiB; each is folded on its own,
+    * from a `zero` of its own with `add`, and `join` puts the results together in the order of the
+    * dump. A table without rows gives `zero`. For a result that does not depend on the cuts,
+    * joining a `zero` must change nothing.
+    *
+    * `zero` and `add` run on several threads at once, so they must not touch what they share; what
+    * `zero` makes is one block's alone and may be changed by `add`. `join` runs on the caller's
+    * thread, and may change and give back its first argument.
+    *
+    * It fails as [[foreach]] does, but for the rows given before; the first failure in the order of
+    * the dump is the one thrown, what `add` or `join` throws as it is. When the caller is
+    * interrupted it ends at once: with an `InterruptedException`, or, while it reads the dump, with
+    * the failure of that read, the thread's interrupt then still set. It does not look for an
+    * interrupt while it passes over what comes before the table's first `INSERT`, nor once the last
+    * block is folded, when it gives the result with the interrupt still set. However it ends, it
+    * first interrupts its threads and waits until `add` has returned.
+    *
+    * The dump is cut after a line that a semicolon ends. `mysqldump` writes a line break inside a
+    * value as `\n`; a text that has a real one after a semicolon inside a value or a comment may be
+    * [[DumpError.Damaged]] here and not for `foreach`; `add` may then have been given rows made up
+    * from inside the value or the comment, but there is no result.
+    */
+  final def fold[T <: DumpTable, N <: Tuple, V <: Tuple, A](table: T, threads: Int)(
+      fields: TableFields[T, N, V]
+  )(zero: => A)(add: (A, fields.Row) => A, join: (A, A) => A): A =
+    foldBlocks(table, threads, Blocks.Size)(fields)(zero)(add, join)
+
+  /** [[fold]] with blocks of about `blockSize` bytes. */
+  private[dumps] final def foldBlocks[T <: DumpTable, N <: Tuple, V <: Tuple, A](
+      table: T,
+      threads: Int,
+      blockSize: Int
+  )(fields: TableFields[T, N, V])(zero: => A)(add: (A, fields.Row) => A, join: (A, A) => A): A =
+    if threads < 1 then
+      throw IllegalArgumentException(s"a fold needs a thread, not ${threads.toString}")
+    val name = table.tableName
+    val from = source(name)
+    open(name) { in =>
+      val header = SqlScanner(in, name, from)
+      val columns = header.columns
+      val decode = fields.reader(name, columns, from)
+
+      def folded(block: Blocks.Block): A =
+        val rows = SqlScanner.ofRows(block, name, columns, from)
+        @tailrec
+        def loop(done: A): A =
+          if Thread.interrupted() then throw InterruptedException()
+          else if !rows.next() then done
+          else loop(add(done, decode(rows)))
+        loop(zero)
+
+      header.afterOpening() match
+        case None       => zero
+        case Some(rest) => Blocks.fold(Blocks(rest, blockSize, from), threads)(folded)(join)
+    }
+
+  /** Runs what `start` gives, once the columns are known, at every row of `table`, and gives their
+    * count.
+    */
+  private def scan(table: String)(start: SqlScanner => () => Unit): Long =
     open(table) { in =>
       val scanner = SqlScanner(in, table, source(table))
-      val row = RawRow(table, scanner.columns, scanner)
+      val atRow = start(scanner)
 
       @tailrec
       def rows(count: Long): Long =
         if !scanner.next() then count
         else
-          use(row)
+          atRow()
           rows(count + 1)
 
       rows(0L)
     }
 
 private[dumps] object TableReader:
+
+  /** The threads of a `fold` that is not told how many. */
+  private val Threads = 2
 
   /** The bytes unpacked at a time. */
   private val BufferSize = 1 << 16

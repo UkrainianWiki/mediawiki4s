@@ -132,9 +132,12 @@ val sizes = run.fold(PageTable)(PageTable.length)(Stats.empty)((s, p) => s.add(p
   `DumpError.NoColumn` before the first row; columns the library does not know are ignored.
 - It accepts what `SqlDump` accepts today: rows over any lines and statements, all of MySQL's
   escapes, `NULL`, negative and exponent numbers, other tables' statements skipped.
-- For `fold`, one thread unpacks and cuts blocks at line ends, which is safe because `mysqldump`
-  writes a line break inside a value as `\n`. A block that does not start with a row or a statement
-  fails as `Damaged`. The blocks in flight are bounded, so memory does not grow with the table.
+- For `fold`, one thread unpacks and cuts blocks, only after a line that a semicolon ends. That is
+  safe because `mysqldump` writes a line break inside a value as `\n`, and every block but the first
+  then starts between statements, so a file of several tables reads as with `foreach`. Statements
+  are about 1 MiB, so a block of 4 MiB nearly always holds such a place; one without it grows. A
+  block that does not start with a row or a statement fails as `Damaged`. The blocks in flight are
+  bounded, so memory does not grow with the table.
 
 ### 3. The schema, recorded
 

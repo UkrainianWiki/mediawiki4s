@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.lang.Math.toIntExact
+import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Instant, LocalDateTime, ZoneOffset}
 
 import scala.annotation.tailrec
@@ -62,9 +63,13 @@ private[mediawiki4s] object ColumnType:
   def nullable[A](of: ColumnType[A]): ColumnType[Option[A]] = (row, index) =>
     if row.isNull(index) then None else Some(of.read(row, index))
 
-  /** A column in which the value written `none` means that there is none; `NULL` is `None` too. */
-  def noneWhen[A](none: String, of: ColumnType[A]): ColumnType[Option[A]] = (row, index) =>
-    if row.isNull(index) || row.text(index) == none then None else Some(of.read(row, index))
+  /** A column in which the value written `none` means that there is none; `NULL` is `None` too. The
+    * two are compared as bytes, so another value is decoded once, by `of`.
+    */
+  def noneWhen[A](none: String, of: ColumnType[A]): ColumnType[Option[A]] =
+    val absent = none.getBytes(UTF_8)
+    (row, index) =>
+      if row.isNull(index) || row.holds(index, absent) then None else Some(of.read(row, index))
 
   private def doubleOf(text: String): Double =
     val number = if text.forall(isOfNumber) then text.toDouble else Double.NaN

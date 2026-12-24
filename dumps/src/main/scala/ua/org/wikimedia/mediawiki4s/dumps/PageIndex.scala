@@ -1,10 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-import java.time.LocalDate
-
 import scala.annotation.tailrec
 import scala.collection.mutable
 
+import ua.org.wikimedia.mediawiki4s.dumps.tables.{PageTable, RedirectTable}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -85,21 +84,30 @@ object PageIndex:
   /** An empty builder. */
   def builder(): Builder = Builder()
 
-  /** The newest run of `wiki` whose `page` and `redirect` tables are both done: the older of the
-    * two tables' newest runs (a table's feed names the newest run that has it done, and a run older
-    * than that has it too); `None` when either has none.
+  /** The newest run of `wiki` that has finished both its `page` and its `redirect` table
+    * ([[DatabaseDumps.latest]]): `None` for a wiki without one, and [[DumpError.NoTable]] when a
+    * newer run does not list one of them at all.
     */
-  def latestRun(dumps: DatabaseDumps, wiki: String): Option[LocalDate] =
-    for
-      pages <- dumps.latestRun(wiki, PageDump.Table)
-      redirects <- dumps.latestRun(wiki, RedirectDump.Table)
-    yield if pages.isBefore(redirects) then pages else redirects
+  def latest(dumps: DatabaseDumps, wiki: String): Option[DumpRun] =
+    dumps.latest(wiki, Set(PageTable, RedirectTable))
 
-  /** The index of the `page` and `redirect` tables of `wiki`'s run of `run`, both read from that
-    * run's dated files, so they tell the wiki at one time.
-    */
-  def read(dumps: DatabaseDumps, wiki: String, run: LocalDate): PageIndex =
+  /** The index of the `page` and `redirect` tables of `run`, which tell the wiki at one time. */
+  def read(run: DumpRun): PageIndex =
     val index = builder()
-    PageDump(dumps).rows(wiki, run)(index.addPage): Unit
-    RedirectDump(dumps).rows(wiki, run)(index.addRedirect): Unit
+    pages(run)(index.addPage): Unit
+    redirects(run)(index.addRedirect): Unit
     index.result()
+
+  /** Gives `use` every row of the `page` table of `run`, and gives their count. */
+  private[mediawiki4s] def pages(run: DumpRun)(use: PageRow => Unit): Long =
+    import PageTable.*
+    run.foreach(PageTable)(id ++ namespace ++ title ++ isRedirect) { row =>
+      use(PageRow(row.id, row.namespace, row.title, row.isRedirect))
+    }
+
+  /** Gives `use` every row of the `redirect` table of `run`, and gives their count. */
+  private[mediawiki4s] def redirects(run: DumpRun)(use: RedirectRow => Unit): Long =
+    import RedirectTable.*
+    run.foreach(RedirectTable)(from ++ namespace ++ title ++ interwiki ++ fragment) { row =>
+      use(RedirectRow(row.from, row.namespace, row.title, row.interwiki, row.fragment))
+    }

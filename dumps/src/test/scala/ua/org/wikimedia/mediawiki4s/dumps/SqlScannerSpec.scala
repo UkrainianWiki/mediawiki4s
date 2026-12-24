@@ -48,8 +48,13 @@ class SqlScannerSpec extends AnyFlatSpec with Matchers:
     val (_, all) = scan(text, "redirect", SqlScanner.BufferSize)
     all
 
-  private def block(text: String): Rows =
-    rowsOf(SqlScanner.ofRows(input(text), "redirect", Vector("rd_from", "rd_title")))
+  private def ofBlock(text: String, startsInRows: Boolean): SqlScanner =
+    val bytes = text.getBytes(UTF_8)
+    val block = Blocks.Block(bytes, bytes.length, startsInRows)
+    SqlScanner.ofRows(block, "redirect", Vector("rd_from", "rd_title"), "a file: redirect table")
+
+  private def block(text: String, startsInRows: Boolean): Rows =
+    rowsOf(ofBlock(text, startsInRows))
 
   private def bySqlDump(text: String, table: String): Rows =
     val kept = Vector.newBuilder[Vector[Option[String]]]
@@ -270,30 +275,43 @@ class SqlScannerSpec extends AnyFlatSpec with Matchers:
     intercept[IOException](scanner.next()).getMessage shouldBe "cut"
   }
 
-  "SqlScanner.ofRows" should "read a block that starts with a row or with an INSERT" in {
+  "SqlScanner.ofRows" should "read a block that starts in rows or between statements" in {
     val both = Vector(values("1", "A"), values("2", "B"))
-    block("(1,'A'),\n(2,'B'),\n") shouldBe both
-    block("(1,'A');\nINSERT INTO `redirect` VALUES\n(2,'B');\n-- Dump completed\n") shouldBe both
-    block("INSERT INTO `redirect` VALUES\n(1,'A'),\n(2,'B'),\n") shouldBe both
-    block("INSERT INTO `redirect` VALUES\n") shouldBe empty
-    block("") shouldBe empty
+    block("(1,'A'),\n(2,'B');\n", true) shouldBe both
+    block("(1,'A');\nINSERT INTO `redirect` VALUES\n(2,'B');\n", true) shouldBe both
+    block("INSERT INTO `redirect` VALUES\n(1,'A'),\n(2,'B');\n", false) shouldBe both
+    block("UNLOCK TABLES;\n-- Dump completed\n", false) shouldBe empty
+    block("", false) shouldBe empty
   }
 
   it should "know its columns before it reads" in {
-    SqlScanner.ofRows(input(""), "redirect", Vector("a", "b")).columns shouldBe Vector("a", "b")
+    ofBlock("", false).columns shouldBe Vector("rd_from", "rd_title")
   }
 
-  it should "refuse a block that starts with neither, or whose rows do not fit" in {
-    Seq("1,'A'),\n(2,'B'),\n", "'A'),\n", ",\n(1,'A'),\n", "/* a comment */", "INSERT", "x")
-      .foreach { text =>
-        withClue(s"$text: ") {
-          damage(block(text)) shouldBe
-            "damaged dump: redirect table: a block starts with neither a row nor an INSERT"
-        }
+  it should "read no further than the block in its array" in {
+    val bytes = "(1,'A');\n(2,'B');\n".getBytes(UTF_8)
+    val first = Blocks.Block(bytes, bytes.length / 2, startsInRows = true)
+    rowsOf(SqlScanner.ofRows(first, "redirect", Vector("a", "b"), "x")) shouldBe
+      Vector(values("1", "A"))
+  }
+
+  it should "refuse a block that does not start as it says or ends too early, naming the file" in {
+    val wrong = Seq(
+      ("1,'A');\n", true, "a row does not start with ("),
+      ("INSERT INTO `redirect` VALUES (1,'A');", true, "a row does not start with ("),
+      ("", true, "the text ends inside a statement"),
+      ("'A'),\n", false, "the text ends inside a statement"),
+      ("(1,'A'),\n", true, "the text ends inside a statement"),
+      ("(1,'A')", true, "the text ends inside a statement"),
+      ("(1,'A;\n", true, "a string is not closed"),
+      ("(1,'A',2);\n", true, "a row has 3 values, not 2")
+    )
+    wrong.foreach { (text, startsInRows, what) =>
+      withClue(s"$text: ") {
+        damage(block(text, startsInRows)) shouldBe
+          s"damaged dump: a file: redirect table: $what"
       }
-    damage(block("(1,'A',2),\n")) should endWith("a row has 3 values, not 2")
-    a[DumpError.Damaged] should be thrownBy block("(1,'A')")
-    a[DumpError.Damaged] should be thrownBy block("(1,'A'),\n(2,")
+    }
   }
 
   "SqlScanner and SqlDump" should "give the same rows for SqlDump's fixtures" in {

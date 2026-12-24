@@ -521,13 +521,14 @@ scripts/version-scan.sh all [{version}…]         # request, response, report a
 ## Benchmarks
 
 `benchmarks/` holds JMH benchmarks (sbt-jmh) of the page views' hot paths: a dump row's parsing,
-against the `split` parser it replaced, and the tally's `PageTable` built, merged and ranked. They
-run on rows made up from a fixed seed, so they need no cache and no network. They are local and on
-demand: CI's `build` job compiles and checks their sources with the rest of the build, but no job
-runs them, since a shared runner's timings are not steady enough to judge a change by.
+against the `split` parser it replaced, and the tally's `PageTable` built, merged and ranked; and of
+reading a dump table by its columns (`TableBenchmark`). They run on rows made up from a fixed seed,
+so they need no cache and no network. They are local and on demand: CI's `build` job compiles and
+checks their sources with the rest of the build, but no job runs them, since a shared runner's
+timings are not steady enough to judge a change by.
 
 ```bash
-sbt "benchmarks/Jmh/run"                           # every benchmark, about a minute and a half
+sbt "benchmarks/Jmh/run"                           # every benchmark, at least 16 s each
 sbt "benchmarks/Jmh/run -i 10 RowParseBenchmark"   # one class, with more measured iterations
 ```
 

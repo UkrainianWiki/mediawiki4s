@@ -15,7 +15,8 @@ import ua.org.wikimedia.mediawiki4s.dumps.{
   DumpTable,
   LinkTargetId,
   SqlScanner,
-  TableFields
+  TableFields,
+  TableReader
 }
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, RowOf}
@@ -92,7 +93,8 @@ class GeneratedTablesSpec extends AnyFlatSpec with Matchers:
   ): RowOf[N, V] =
     val (columns, values) = cells.toVector.unzip
     val scanner = sql(table.tableName, columns, values)
-    val decode = row.reader(table.tableName, scanner.columns)
+    val decode =
+      row.reader(table.tableName, scanner.columns, TableReader.tableSource(table.tableName))
     scanner.next() shouldBe true
     decode(scanner)
 
@@ -108,7 +110,7 @@ class GeneratedTablesSpec extends AnyFlatSpec with Matchers:
       case Some(inner)        => Some(comparable(inner))
       case other              => other
     val scanner = sql(table, columns, values)
-    val decode = column.reader(table, scanner.columns)
+    val decode = column.reader(table, scanner.columns, TableReader.tableSource(table))
     scanner.next() shouldBe true
     comparable(decode(scanner).asInstanceOf[Product].productElement(0))
 
@@ -133,7 +135,9 @@ class GeneratedTablesSpec extends AnyFlatSpec with Matchers:
 
   /** The column that `column` asks for and a table with the columns `created` lacks. */
   private def asked(table: String, column: AnyColumn, created: Vector[String]): String =
-    intercept[DumpError.NoColumn](column.reader(table, created)).column
+    intercept[DumpError.NoColumn](
+      column.reader(table, created, TableReader.tableSource(table))
+    ).column
 
   /** Checks that every column of `table` reads the same value whatever the order of the published
     * columns, and that one of the `absent` ones (`table.column`) is asked for in vain.
@@ -144,7 +148,7 @@ class GeneratedTablesSpec extends AnyFlatSpec with Matchers:
       Vector(s"${index + 2}", "1", f"'202612010000$index%02d'")
     val values = table.created.zipWithIndex.map { (name, index) =>
       val column = table.columns.values.find { c =>
-        Try(c.reader(table.name, Vector(name))).isSuccess
+        Try(c.reader(table.name, Vector(name), TableReader.tableSource(table.name))).isSuccess
       }
       written(index)
         .find(v => column.forall(c => Try(value(table.name, c, Vector(name), Vector(v))).isSuccess))

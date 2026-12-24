@@ -1,13 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
-import java.io.IOException
+import java.io.{IOException, InputStream}
 import java.time.{Duration, Instant, LocalDate, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, PageRow, RedirectRow}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSite, Http, PageRow, RedirectRow}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -32,13 +32,13 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
       pageRows: Vector[PageRow]
   ) extends DumpTables:
     def latestRun(): Option[LocalDate] = run()
-    def redirects(of: LocalDate)(use: RedirectRow => Unit): Int =
+    def redirects(of: LocalDate)(use: RedirectRow => Unit): Long =
       of shouldBe Run
-      redirectRows.fold(e => throw e, all => { all.foreach(use); all.size })
-    def pages(of: LocalDate)(use: PageRow => Unit): Int =
+      redirectRows.fold(e => throw e, all => { all.foreach(use); all.size.toLong })
+    def pages(of: LocalDate)(use: PageRow => Unit): Long =
       of shouldBe Run
       pageRows.foreach(use)
-      pageRows.size
+      pageRows.size.toLong
 
   /** The wiki: its API list holds one redirect; `changed` are the changes since any instant. */
   private final class Site(changed: RedirectChanges) extends NoRedirectList:
@@ -184,6 +184,81 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
       read.redirects.source shouldBe RedirectSource.Api
       read.steps.get.head shouldBe a[RedirectStep.DumpUnreadable]
     }
+  }
+
+  it should "not take an interrupt for a dump that cannot be read" in {
+    val interrupted = Tables(
+      () =>
+        throw SttpClientException.ReadException(
+          basicRequest.get(uri"https://dumps.example.org/status"),
+          InterruptedException()
+        ),
+      Right(Vector.empty),
+      Vector.empty
+    )
+    val cutByInterrupt = new InputStream:
+      override def read(): Int = throw IOException("stopped", InterruptedException())
+    val inBody = DumpSite(
+      Map(
+        "20261201" -> Vector(
+          DumpSite.Job("redirect", Some(() => cutByInterrupt)),
+          DumpSite.done("page", DumpedPages)
+        )
+      )
+    )
+    Seq(interrupted, DumpTables(inBody.dumps, Wiki)).foreach { tables =>
+      val site = Site(RedirectChanges.None)
+      val read = Read(tables, site)
+      Http.interrupted(the[Exception] thrownBy read.redirects) shouldBe true
+      read.steps.get shouldBe empty
+      site.asked.get shouldBe empty
+    }
+  }
+
+  private val Wiki = "xx.wikipedia"
+
+  private val DumpedPages =
+    "(5,0,'To_A_b',1,0,0.5,'20261130120000',NULL,105,20,'wikitext',NULL)," +
+      "(6,0,'To_C',1,0,0.5,'20261130120000',NULL,106,20,'wikitext',NULL)," +
+      "(11,0,'A_b',0,0,0.5,'20261130120000',NULL,111,20,'wikitext',NULL)"
+
+  private val DumpedTargets =
+    "(5,0,'A_b','',''),(6,0,'C',NULL,NULL),(7,0,'Elsewhere','de',''),(8,4,'Rules','','')"
+
+  private val dumpedJobs =
+    Vector(DumpSite.done("page", DumpedPages), DumpSite.done("redirect", DumpedTargets))
+
+  "DumpTables" should "read both tables of the run it found, asking for its status once" in {
+    val site = DumpSite(Map("20261101" -> dumpedJobs, "20261201" -> dumpedJobs))
+    val read = Read(DumpTables(site.dumps, Wiki), Site(RedirectChanges.None))
+    listed(read.redirects) shouldBe Vector(PageId(5) -> "A b", PageId(6) -> "C")
+    read.steps.get.head shouldBe RedirectStep.FromDump(Run, 4, 3)
+    read.directory.resolve(Vector("To A b")) shouldBe
+      Map("To A b" -> Resolution(Some(Article(PageId(11), "A b")), Vector("A b")))
+    site.requests shouldBe Vector(
+      DumpSite.Listing,
+      DumpSite.status("20261201"),
+      DumpSite.file("20261201", "redirect"),
+      DumpSite.file("20261201", "page")
+    )
+  }
+
+  it should "read a run it did not find by its day" in {
+    val site = DumpSite(Map("20261101" -> dumpedJobs, "20261201" -> dumpedJobs))
+    val tables = DumpTables(site.dumps, Wiki)
+    tables.latestRun() shouldBe Some(Run)
+    tables.pages(LocalDate.of(2026, 11, 1))(_ => ()) shouldBe 3L
+    site.requests.last shouldBe DumpSite.file("20261101", "page")
+  }
+
+  it should "leave the wiki's list to be read when the newest run has no redirect table" in {
+    val without = dumpedJobs.filterNot(_.table == "redirect")
+    val site = DumpSite(Map("20261101" -> dumpedJobs, "20261201" -> without))
+    val read = Read(DumpTables(site.dumps, Wiki), Site(RedirectChanges.None))
+    listed(read.redirects) shouldBe Vector(PageId(1) -> "From the API")
+    read.redirects.source shouldBe RedirectSource.Api
+    read.steps.get.head shouldBe
+      RedirectStep.DumpUnreadable("no table redirect in the run xxwiki 20261201")
   }
 
   "redirectChangesSince" should "tell the hidden entries of a kept list's changes" in {
