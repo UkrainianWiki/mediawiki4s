@@ -9,7 +9,7 @@ import scala.util.Try
 
 import ua.org.wikimedia.mediawiki4s.dumps.DumpError
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Reads one line of an edit history file. The files have no header, so a line is checked against
@@ -141,7 +141,7 @@ private[history] object RowReader:
       parent = row.id(Column.Parent).map(RevisionId(_)),
       page = PageId(row.required(Column.Page, row.id(Column.Page))),
       namespace = row.value(Column.PageNamespace, _.toIntOption).map(Namespace(_)),
-      title = row.text(Column.Title).map(_.replace('_', ' ')),
+      title = row.text(Column.Title).map(TitleText(_)),
       pageBegun = row.time(Column.PageBegun),
       user = if userHidden then None else row.text(Column.UserText).map(actor(row, _)),
       userId = if userHidden then None else row.id(Column.User).map(UserId(_)),

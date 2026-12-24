@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.dumps.history
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 /** A part of an edit that an administrator has hidden from readers. */
@@ -23,8 +23,8 @@ enum HiddenPart:
   *   the page's namespace; `None` when the file does not say, and then it gives no title either:
   *   such a page is known by its id only
   * @param title
-  *   the page's title with spaces and without its namespace's name; `None` when the file does not
-  *   say, as `namespace`
+  *   the page's title without its namespace's name: with its `namespace` it is a `Title(ns, text)`;
+  *   `None` when the file does not say, as `namespace`
   * @param pageBegun
   *   the time of the page's first edit, `None` when the file gives none
   * @param user
@@ -49,7 +49,7 @@ final case class RevisionRow(
     parent: Option[RevisionId],
     page: PageId,
     namespace: Option[Namespace],
-    title: Option[String],
+    title: Option[TitleText],
     pageBegun: Option[Instant],
     user: Option[UserTarget.Actor],
     userId: Option[UserId],

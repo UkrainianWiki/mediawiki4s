@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.dumps.DumpError
 import ua.org.wikimedia.mediawiki4s.dumps.history.RowReader.Line
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class RowReaderSpec extends AnyFlatSpec with Matchers:
@@ -39,7 +39,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
       parent = Some(RevisionId(7001)),
       page = PageId(101),
       namespace = Some(Namespace.Main),
-      title = Some("Example page"),
+      title = Some(TitleText("Example page")),
       pageBegun = Some(Instant.parse("2024-01-02T03:04:05Z")),
       user = Some(UserTarget.Name(UserName("ExampleUser"))),
       userId = Some(UserId(1001)),
@@ -64,7 +64,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
 
   it should "give a title in another alphabet and its namespace" in {
     val talk = row("title" -> "Приклад_сторінки", "namespace" -> "1")
-    talk.title shouldBe Some("Приклад сторінки")
+    talk.title shouldBe Some(TitleText("Приклад сторінки"))
     talk.namespace shouldBe Some(Namespace.Talk)
   }
 
@@ -158,7 +158,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
   }
 
   "A title" should "keep every backslash" in {
-    row("title" -> raw"A\tB\nC\D").title shouldBe Some(raw"A\tB\nC\D")
+    row("title" -> raw"A\tB\nC\D").title shouldBe Some(TitleText(raw"A\tB\nC\D"))
   }
 
   "A deleted page's row" should "be Deleted, as one of a revision deleted with its page" in {
