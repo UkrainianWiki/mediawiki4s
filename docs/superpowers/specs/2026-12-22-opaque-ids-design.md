@@ -242,6 +242,48 @@ what it would check, for example:
 
 Its outcome is a short design of its own; nothing of it is built in step 1 or step 2.
 
+## Continuation: names, titles and sums (owner, 2026-12-24)
+
+The owner took these after the ids, with the response side's metadata
+([its design](2026-12-24-response-metadata-design.md)) and its follow-ups; each step is a pull
+request with a short design of its own.
+
+### Decided
+
+- **Sums are tagged, never unions of opaque types.** An opaque type is its representation at run
+  time, so `PageId | RevisionId` cannot be matched; where a value's kind depends on something else
+  it is an enum whose case names the kind, and a setter takes a union of exactly the case classes
+  its parameter allows (case classes are distinct at run time). First cases: `revisiondelete`'s
+  `type` with `ids` (revisions, deleted revisions by timestamp, log entries), a recent change by
+  its `type`, `compare`'s `diffto` (a revision id or `prev`, `next`, `cur`).
+- **Users:** `UserName` (an opaque type; equality reads `_` as a space, as `title.UserName.same`
+  does today), and `UserTarget`, a sealed type of `Name`, `Ip`, `Range`, `Id` (`#123`), `Temp` and
+  `Interwiki`. `paraminfo` gives each `user` parameter the forms it takes (its `subtypes`, 37
+  parameters), so the generator types every such setter exactly, with no hand-kept table:
+  `block`'s `user` takes a name, an address, a range or an id, `globaluserinfo`'s a name.
+- **Titles:** `PageTitle` (the prefixed title as the wiki writes it), `FileTitle` and
+  `CategoryTitle` as its subtypes (`opaque type FileTitle <: PageTitle`), and the unprefixed
+  `FileName` and `CategoryName`. A parameter's form comes from a hand-kept `title-params.tsv`
+  (about 95 core parameters are plain strings; `paraminfo`'s `title` type covers only 26, nearly
+  all `returnto`), with a completeness test as `NameFilesSpec` has for ids. A literal is built
+  with canonical prefixes, which every wiki accepts: `File("Example.jpg")`,
+  `Category("Example files")`. A title read from an answer is narrowed exactly by the row's `ns`
+  (`title.asFile`); one built from a localised literal needs site info (`TitleCodec`).
+- **No type for talk pages or user pages:** no parameter takes only those. Functions instead:
+  `talk` and `subject` over the namespace and the text; `UserName.page` and `talkPage` (canonical
+  `User:` and `User talk:`), and `title.user`, the `UserTarget` (`Name` or `Ip`) a page in the
+  namespaces 2 or 3 belongs to, the text before the first `/`.
+- **As strict as ids:** no `String` overload; a literal is written through its type.
+- **Order:** the response check with the shared vocabulary of kinds; the remaining id kinds
+  (`NameFilesSpec`'s `LeftOut`); users and the user sum; titles; the tagged sums of `revisiondelete`
+  and recent changes; then the link graph in `apidocs`, chaining in `mwx` and a pipeline API in the
+  library, both consumers wanted; beside them the generated response tests, a binding's draft from
+  the oracle's schema, and fixtures from the container (the response-metadata design's follow-ups).
+
+### Proposed: one form passed where the other is needed
+
+See the owner's question of 2026-12-24 and its answer; recorded here once decided.
+
 ## Known costs
 
 - Tests wrap every literal id (`Article(PageId(2), "…")`); in #58 that was about 130 places for one
