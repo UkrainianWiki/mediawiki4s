@@ -316,11 +316,11 @@ private[mediawiki4s] object BindingSupport:
     * or `null` key, else what `read` makes of the value (`None` for a value that means none, such
     * as an image whose address could not be built). A slice reads it only when `key` is present, as
     * `Fields.optional`'s. A failure of `read` becomes an `IllegalArgumentException` naming the
-    * field and the key.
+    * field and the key. The field records the kind of `A` ([[ValueKind]]), as `Fields.Define` does.
     */
   def optionalBy[A](label: String & Singleton, gate: Gate, key: String)(
       read: ujson.Value => Option[A]
-  ): Fields[label.type *: EmptyTuple, Option[A] *: EmptyTuple] =
+  )(using kind: ValueKind[A]): Fields[label.type *: EmptyTuple, Option[A] *: EmptyTuple] =
     if Fields.Reserved(label) then
       throw IllegalArgumentException(
         s"$label is a member of every named tuple; give the field another label"
@@ -336,7 +336,7 @@ private[mediawiki4s] object BindingSupport:
                 s"field $label: key $key: $cause",
                 cause
               )
-    new Fields(Vector(Fields.Spec(label, gate, cell, Vector(key))))
+    new Fields(Vector(Fields.Spec(label, gate, cell, Vector(key), kind.name)))
 
   /** A presence flag of `obj`: `true` when `key` is present and neither `false` nor `null`. */
   def flagOf(obj: ujson.Obj, key: String): Boolean =

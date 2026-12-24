@@ -411,9 +411,11 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse a label every named tuple has" in {
-    (the[IllegalArgumentException] thrownBy BindingSupport.optionalBy("head", Gate.Always, "x")(_ =>
-      None
-    )).getMessage should include("member of every named tuple")
+    (the[IllegalArgumentException] thrownBy BindingSupport.optionalBy[Int](
+      "head",
+      Gate.Always,
+      "x"
+    )(_ => None)).getMessage should include("member of every named tuple")
   }
 
   "flagOf" should "be true for a present key that is neither false nor null" in {

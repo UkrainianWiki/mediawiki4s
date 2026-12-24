@@ -1,0 +1,24 @@
+# {module path or *}<TAB>{key path in the answer object a selection reads}<TAB>{type}, sorted. The response keys that hold an id of the shared model or a namespace; read by codegen's IdKeys loader and core's test IdKeyCheck.
+*	lastrevid	RevisionId
+*	logid	LogId
+*	ns	Namespace
+*	pageid	PageId
+*	parentid	RevisionId
+*	revid	RevisionId
+*	userid	UserId
+compare	fromid	PageId
+compare	fromns	Namespace
+compare	fromrevid	RevisionId
+compare	fromuserid	UserId
+compare	next	RevisionId
+compare	prev	RevisionId
+compare	toid	PageId
+compare	tons	Namespace
+compare	torevid	RevisionId
+compare	touserid	UserId
+query+allredirects	fromid	PageId
+query+globaluserinfo	id	GlobalUserId
+query+globaluserinfo	merged[].id	UserId
+query+info	talkid	PageId
+query+logevents	logpage	PageId
+query+recentchanges	old_revid	RevisionId
