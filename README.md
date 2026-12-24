@@ -250,40 +250,35 @@ import java.time.ZoneOffset
 import scala.collection.mutable
 import sttp.client4.DefaultSyncBackend
 import ua.org.wikimedia.mediawiki4s.dumps.Http
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore, PartSpan}
+import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 val store = HistoryStore(HistoryStore.defaultFolder(sys.env))
 val files = HistoryFiles(Http(DefaultSyncBackend()), store)
 files.versions.headOption.foreach { version =>
-  // the last month the newest version covers, and the file that holds it
-  val month = version.month
-  val part = files
-    .parts(version, "uk.wikiquote")
-    .find(_.name.span match
-      case PartSpan.AllTime     => true
-      case PartSpan.OfYear(of)  => of == month.getYear
-      case PartSpan.OfMonth(of) => of == month)
-  part.foreach { file =>
-    val size = file.size.fold("unknown")(_.toString)
-    println(s"${file.name.fileName}, size in bytes: $size")
-    val edits = mutable.Map.empty[Option[Namespace], Int].withDefaultValue(0)
-    val from = month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant
+  // the last month the newest version covers
+  val from = version.month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant
+  val edits = mutable.Map.empty[Option[Namespace], Int].withDefaultValue(0)
+  // the files that may hold its edits: here one, the wiki's only file
+  val parts =
+    files.parts(version, "uk.wikiquote").filter(_.name.span.overlaps(from, version.until))
+  parts.foreach { part =>
+    println(s"${part.name.fileName}, size in bytes: ${part.size.fold("unknown")(_.toString)}")
     // the file is downloaded the first time only
-    val read = files.file(file).revisions(from, version.until)(row => edits(row.namespace) += 1)
-    println(s"$month: ${read.revisions} edits, and ${read.deleted} deleted ones not given")
-    edits.foreach {
-      case (Some(namespace), count) => println(s"namespace ${namespace.value}: $count")
-      case (None, count)            => println(s"pages the file gives no namespace for: $count")
-    }
+    val read = files.file(part).revisions(from, version.until)(row => edits(row.namespace) += 1)
+    println(s"${read.revisions} edits, and ${read.deleted} deleted ones not given")
+  }
+  edits.foreach {
+    case (Some(namespace), count) => println(s"namespace ${namespace.value}: $count")
+    case (None, count)            => println(s"pages the file gives no namespace for: $count")
   }
 }
 ```
 
 - **Versions.** The whole set, all years since 2001, is [made anew each month](https://dumps.wikimedia.org/other/mediawiki_history/readme.html) and named by the last month it covers; the site keeps [the newest two](https://dumps.wikimedia.org/other/mediawiki_history/readme.html). Names, titles and what is deleted or hidden are those of the version's time, not of the edit's. A version covers up to the end of its month (`HistoryVersion.until`). Its files also hold some edits of the first day after, not all of them, so read only up to `until`.
-- **Files.** The site splits the largest wikis by month, others by year, and gives the rest [one file for all years](https://dumps.wikimedia.org/other/mediawiki_history/readme.html); `parts` reads the split from the site's listing. A file can be large: in the version 2026-11 the year 2025 of [Ukrainian Wikipedia](https://dumps.wikimedia.org/other/mediawiki_history/2026-11/ukwiki/) has 240 MB, and the one month 2026-11 of [Wikimedia Commons](https://dumps.wikimedia.org/other/mediawiki_history/2026-11/commonswiki/) 1.3 GB. `PartFile.size` tells it before the download.
-- **The folder.** A file is downloaded once into the store's folder (`$XDG_CACHE_HOME/mediawiki4s/history`, else `~/.cache/mediawiki4s/history`) and stays there until you delete it. Keep it if you need the same figures later, since the site drops old versions. `HistoryStore` lists and opens the files of its folder without the site, also ones you put there by hand. A download is checked by its length; a file put there by hand is not checked for its size. The files hold account names.
-- **Rows.** `namespace` and `title` are `None` together for a few edits whose page the files give by its id only. A deleted revision is counted (`HistoryRead.deleted`) and not given. A file cut short, or a row of another layout, stops the read with `DumpError.Damaged`.
+- **Files.** The site splits the largest wikis by month, others by year, and gives the rest [one file for all years](https://dumps.wikimedia.org/other/mediawiki_history/readme.html); `parts` reads the split from the site's listing, and `PartSpan.overlaps` tells which of them may hold the edits of a time. A file can be large: in the version 2026-11 the year 2025 of Ukrainian Wikipedia had 240 MB, and the one month 2026-11 of Wikimedia Commons 1.3 GB. `PartFile.size` tells it before the download.
+- **The folder.** A file is downloaded once into the store's folder (`$XDG_CACHE_HOME/mediawiki4s/history`, else `~/.cache/mediawiki4s/history`) and stays there until you delete it. Keep it if you need the same figures later, since the site drops old versions. `HistoryStore` lists and opens the files of its folder without the site, also ones you put there by hand. A download is checked by its length, and `HistoryFiles.file` downloads a kept file again when its size is not the listed one. Opened from the folder alone, a file is not checked for its size, one put there by hand included: a damaged one fails each time it is read until somebody deletes it, and one cut exactly between two of its bzip2 streams is not noticed. The files hold account names.
+- **Rows.** `namespace` and `title` are `None` together for a few edits whose page the files give by its id only. `hidden` names the hidden parts of an edit (text, summary, user), so a hidden `user` or `summary`, which is `None`, is told from one the files do not give. A deleted revision is counted (`HistoryRead.deleted`) and not given. A file cut short, or a row of another layout, stops the read with `DumpError.Damaged`.
 
 ## API help and request checks
 

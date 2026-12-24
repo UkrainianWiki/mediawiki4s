@@ -1,5 +1,7 @@
 package smoke
 
+import java.time.Instant
+
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.apidocs.{ApiDocs, Explain, Snippet, SnippetOptions}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
@@ -109,7 +111,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
 
   // mediawiki4s-dumps-history: a version of the edit history files by its name, offline
   val version = HistoryVersion.parse("2026-11")
-  val end = java.time.Instant.parse("2026-12-01T00:00:00Z")
+  val end = Instant.parse("2026-12-01T00:00:00Z")
   require(version.map(_.until) == Some(end), s"dumps-history: $version")
 
   // the effect adapters compile against the published artifacts
