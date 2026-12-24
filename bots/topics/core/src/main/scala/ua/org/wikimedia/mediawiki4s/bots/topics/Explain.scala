@@ -20,12 +20,13 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   *   empty way for an article of the topic's own category
   * @param more
   *   whether there may be ways that are not given: more than were asked for, or more than the
-  *   search went through
+  *   search went through. `false` when `closed` is given, since no way is open then
   * @param closed
-  *   when every way has a stopped link, the shortest of them. `None` when there is a way that no
-  *   stop closes, given in `ways` or not (`most` is 0, or the search ran out of its work), and when
-  *   the article is not below the topic at all. With `ways` empty, `more` tells these apart: it is
-  *   `true` when there may be an open way, `false` when the article is not below the topic
+  *   when every way has a stopped link, the shortest of them; the article is below the topic, but
+  *   nothing open leads to it. `None` when there is an open way, given in `ways` or not (`most` is
+  *   0, or the search ran out of its work), and when the article is not below the topic at all.
+  *   Only when `ways` is empty and `closed` is `None` does `more` tell those two apart: `true` when
+  *   there may be an open way, `false` when the article is not below the topic
   */
 final case class Ways(ways: Vector[Vector[LinkId]], more: Boolean, closed: Option[Closed])
 

@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.CacheFolder
   * the wiki's run of that day, and `statements-{wiki}-{yyyyMMdd}.tsv.gz` as they were on that day.
   * Nothing is ever removed.
   */
-final class Kept(folder: Path):
+final class Kept(val folder: Path):
   import Kept.*
 
   def graphFile(wiki: String, run: LocalDate): Path =

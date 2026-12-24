@@ -54,7 +54,12 @@ Only `prepare` uses the network. Wikimedia asks for a contact in the User-Agent;
 `status` and `explain` answer on the standard output. What a person should know as a command runs
 goes to the standard error. Exit statuses: 0 done; 2 a wrong option, a mistake in the rulebook, a
 topic, article or run that is not there, or something that must be prepared first; 1 a dump, the
-statements or a file failed, or java had too little memory; 3 anything else, such as no connection.
+statements or a file failed, the output was closed before all was written, or java had too little
+memory; 3 anything else, such as no connection to the dumps' site or to Wikidata's service.
+
+All output is UTF-8, whatever the locale. What you type is read by the locale, though: under one that
+is not UTF-8 (`LC_ALL=C`) java loses the letters of a Ukrainian title. Use one that is, such as
+`LC_ALL=C.UTF-8`.
 
 ### prepare
 
@@ -78,19 +83,19 @@ add a property to a topic's file on the same day, delete the file of today first
 wiki        uk.wikipedia
 run         20261201: 425,493 categories, 1,445,165 articles, 1,062,849 links
 statements  20261224
-rulebook    625b1a7a7904
+rulebook    9343e5f69de0
 
 links                  count   share
 -------------------  -------  ------
-followed             648,808  61.04%
-stopped               91,156   8.58%
-  of them contested   17,086   1.61%
-undecided            322,885  30.38%
+followed             651,528  61.30%
+stopped               82,257   7.74%
+  of them contested   14,366   1.35%
+undecided            329,064  30.96%
 
 entry                    says    selects  decides
 -----------------------  ------  -------  -------
-class-follow             follow   10,828    9,916
-contents-follow          follow  162,837  157,506
+class-follow             follow   10,828   10,743
+contents-follow          follow  162,837  157,844
 …
 lock Час                 stop         23       23
 ```
@@ -106,14 +111,14 @@ rulebook speaks of and the graph or the statements lack.
 topic       Музика
 run         20261201 of uk.wikipedia
 statements  20261224
-rulebook    625b1a7a7904
-articles    38,133 certain, 7,900 undecided (0 of them contradictory), 0 left out by outside
-categories  5,873 over followed links, 10,301 over all that are not stopped
-links       13,848 followed, 654 stopped, 5,280 undecided, of those from these categories
+rulebook    9343e5f69de0
+articles    39,130 certain, 7,827 undecided (0 of them contradictory), 0 left out by outside
+categories  6,548 over followed links, 10,522 over all that are not stopped
+links       14,273 followed, 554 stopped, 5,570 undecided, of those from these categories
 
 undecided links that would settle the most articles:
-  1,557  Музичні твори > Пісні
-    624  Музичні твори > Мюзикли
+  1,493  Музичні твори > Пісні
+    623  Музичні твори > Мюзикли
     503  Музичні твори > Музичні фільми
 …
 ```
@@ -127,7 +132,9 @@ categories from the topic to the article) and `entries` (what decided each link 
 ```
 
 A file that is there already is replaced whole or not at all. The undecided part of a topic can be
-large: that of "Фізика" takes over 400 MB, for each row has its way.
+large: that of "Фізика" takes over 700 MB, for each row has its way. An
+output may not be a file that the tool reads, nor stand in the rulebook's folder or in that of the
+kept files.
 
 ### explain
 
@@ -146,15 +153,9 @@ The first way is the one that the list gives. For an article that is not in the 
 shortest way that was closed, and by what:
 
 ```text
-Футбол is not in the list of Фізика: every way to it is stopped; the shortest, 11 links:
-  Фізика > Базові поняття фізики: followed by inflected-follow
-  Базові поняття фізики > Фізичні величини: undecided
-  Фізичні величини > Геометричне вимірювання: undecided
-  Геометричне вимірювання > Розмірність: undecided
-  Розмірність > Час: undecided
-  Час > Дебюти: stopped by lock Час
-  Дебюти > Засновані: stopped by event-stop
-…
+AMBER (Дуже великий телескоп) is not in the list of Астрономія: every way to it is stopped; the shortest, 2 links:
+  Астрономія > Астрономічні установи: followed by inflected-follow
+  Астрономічні установи > Європейська південна обсерваторія: stopped by organisation-stop
 ```
 
 Other answers: the run has no such article; the article is not below the topic, so no links lead to
@@ -181,8 +182,8 @@ Certain means that the rulebook says so. It does not mean that a person has look
 ## A rulebook
 
 A rulebook is a folder of text files, tab-separated but for the rules. An empty line and one that
-starts with `#` say nothing. Every mistake of every file is printed with its file and line, and
-nothing else is done until they are mended.
+starts with `#` say nothing. Mistakes are printed with their file and line, every one of the
+tables and the first of each rule file, and nothing else is done until they are mended.
 
 | File | Lines |
 |---|---|
@@ -232,13 +233,19 @@ for topics of its own kind names the `?topic`:
 
 ```sparql
 # stop
-# reason: a category about one place holds everything that is in the place, as "Хеврон" in "Міста Ханаану"
+# reason: a category about one place holds everything that is in the place, as "Хеврон" in "Міста Ханаану"; a kind of place has a class above it and is left out
 ?child mediawiki:isInCategory ?parent .
-?child schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213 .
+?child schema:about/wdt:P301 ?m .
+?m wdt:P31/wdt:P279* wd:Q27096213 .
+FILTER NOT EXISTS { ?m wdt:P279 ?class }
 FILTER NOT EXISTS {
   ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213
 }
 ```
+
+The first `FILTER` keeps the rule to one place. A main topic with a class above it (P279) is a kind of
+thing and not one thing, and what is below it may well belong. In `event-stop` the same line keeps
+"Розділи фізики > Оптика" from being stopped.
 
 What a rule may say:
 
@@ -311,6 +318,11 @@ SHA-1. The other commands take `--folder` too, but then read the run's tables ea
 
 ## Known gaps
 
+- `contents-follow` joins any two categories that contain people, whatever they are known for, so the
+  people of a science take in other people: the certain list of "Фізика" holds mathematicians and
+  engineers. How much harm it does is measured in the next part.
+- The stop rules leave a kind of thing undecided, so more is reached than belongs: over undecided links
+  "Фізика" reaches more than half of all articles, much of it through "Оптика".
 - A rule sees one link, not the way that led to it: "below people only people" cannot be written.
 - Statements can only be fetched as they are today, not as they were at an older run.
 - P361 (part of) is not fetched, so no rule can use it.

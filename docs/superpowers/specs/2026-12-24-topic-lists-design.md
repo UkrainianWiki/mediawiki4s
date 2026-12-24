@@ -121,6 +121,8 @@ taxon, unless the topic is of that kind.
 - **The kind rules can do harm**: the Cossacks fall from 81% found to 44%, since events and organisations are
   what that topic is about. A general rule needs exceptions, and the measuring shows where.
 - With the five locks and the kind rules physics still reaches 86,658 categories, all but a few undecided.
+- The numbers of the kind rules here and in the other tables were measured on incomplete statements (30,540 of 95,006
+  main topics had no P31 in them), and are measured again with the first rulebook.
 
 ### Fixed rules over Wikidata
 

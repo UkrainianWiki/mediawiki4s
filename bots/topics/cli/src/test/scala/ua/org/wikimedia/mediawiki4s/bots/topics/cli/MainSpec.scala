@@ -1,6 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
+import java.io.ByteArrayOutputStream
+import java.net.ConnectException
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 
@@ -96,6 +99,9 @@ class MainSpec extends AnyFlatSpec with Matchers:
     val kept: Kept = Kept(folder.resolve("cache").resolve("mediawiki4s").resolve("topics"))
     val rules: Path = folder.resolve("rules")
 
+    /** Whether nobody reads the standard output any more. */
+    var closed: Boolean = false // scalafix:ok DisableSyntax.var
+
     def write(files: Map[String, String]): Unit = files.foreach { (name, text) =>
       val file = rules.resolve(Wiki).resolve(name)
       Files.createDirectories(file.getParent)
@@ -118,7 +124,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
           rules,
           () => Today,
           network,
-          text => stdout ++= text,
+          text => if closed then throw OutputLost() else stdout ++= text,
           line => told += line
         )
       )
@@ -221,6 +227,54 @@ class MainSpec extends AnyFlatSpec with Matchers:
     online.asked shouldBe empty
     fx.offline("prepare", "--folder", fx.path("none")) shouldBe ExitStatus.Usage
     fx.told.toVector shouldBe Vector(s"no such folder: ${fx.path("none")}")
+  }
+
+  it should "say which files a folder lacks, as status does" in fixture { fx =>
+    val folder = Files.createDirectory(fx.folder.resolve("dumps"))
+    val files = Vector("page", "categorylinks", "page_props", "linktarget")
+      .map(table => s"xxwiki-{yyyymmdd}-$table.sql.gz")
+      .mkString(", ")
+    val needs = s"$files (the last one not for an older run); to download them, run: " +
+      s"topics prepare --wiki $Wiki"
+    val none = s"no run of $Wiki in $folder has the files a graph is made of: $needs"
+    Vector("prepare", "status").foreach { command =>
+      fx.offline(command, "--folder", folder.toString) shouldBe ExitStatus.Usage
+      fx.told.last shouldBe none
+      fx.offline(command, "--folder", folder.toString, "--run", "20261201") shouldBe
+        ExitStatus.Usage
+      fx.told.last shouldBe s"the run 20261201 of $Wiki cannot be used: it is not there; " +
+        "complete runs nearest to it: none before, none after; a graph is made of the files " +
+        s"$needs --run 20261201"
+    }
+    MadeRun.write(folder, "20261201", MadeRun.started)
+    fx.offline("prepare", "--folder", folder.toString) shouldBe ExitStatus.Usage
+    fx.told.last shouldBe none
+  }
+
+  it should "end with 3 when Wikidata's service cannot be reached" in fresh { fx =>
+    val site = DumpSite(Map("20261201" -> MadeRun.whole))
+    val refused = BackendStub.synchronous.whenAnyRequest.thenRespondF { request =>
+      throw SttpClientException.ConnectException(request, ConnectException("a detail"))
+    }
+    val network: UserAgent => Network = userAgent =>
+      new Network:
+        val runs = Runs.site(site.dumps)
+        val statements = StatementSource(
+          Http(refused, userAgent, _ => ()),
+          uri"https://example.org/sparql",
+          _ => ()
+        )
+        def close() = ()
+    fx.run(network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Transport
+    fx.told.last shouldBe "P279: the connection failed (ConnectException)"
+  }
+
+  it should "name the file that cannot be written" in fresh { fx =>
+    Files.writeString(fx.folder.resolve("cache"), "a file where a folder should be")
+    fx.offline("prepare", "--folder", fx.folder.toString) shouldBe ExitStatus.Failed
+    fx.told should have size 1
+    fx.told.head should startWith("a file could not be read or written: ")
+    fx.told.head should include(fx.path("cache"))
   }
 
   it should "end as a transport failure without a stack trace when there is no network" in fresh {
@@ -397,6 +451,65 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.told.toVector shouldBe Vector(s"a folder, not a file: ${fx.path("rules")}")
   }
 
+  it should "refuse a folder in the place of the file about the list" in fixture { fx =>
+    Files.createDirectory(fx.folder.resolve("f.about.txt"))
+    fx.offline("list", "--topic", "Physics", "--out", fx.path("f")) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(s"a folder, not a file: ${fx.path("f.about.txt")}")
+    Files.exists(fx.folder.resolve("f")) shouldBe false
+  }
+
+  it should "refuse a folder that cannot be written to before any work" in fixture { fx =>
+    val closed = Files.createDirectory(fx.folder.resolve("closed"))
+    Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("r-xr-xr-x"))
+    assume(!Files.isWritable(closed), "this account writes anywhere")
+    val out = closed.resolve("f").toString
+    fx.offline("list", "--topic", "Physics", "--out", out) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(s"cannot write to the folder: $closed")
+  }
+
+  it should "refuse to write over what it reads, links followed" in fixture { fx =>
+    val statements = Files.copy(
+      fx.kept.statementsFile(Wiki, Today),
+      fx.folder.resolve("s.tsv.gz")
+    )
+    val before = Files.readAllBytes(statements)
+    val link = Files.createSymbolicLink(fx.folder.resolve("link"), statements)
+    val rules = Files.createSymbolicLink(fx.folder.resolve("book"), fx.rules.resolve(Wiki))
+    MadeRun.write(fx.folder, "20261201", MadeRun.whole)
+    val table = fx.folder.resolve("xxwiki-20261201-page.sql.gz")
+    val inputs = Vector(
+      statements,
+      link,
+      fx.kept.graphFile(Wiki, Day),
+      rules.resolve("marks.tsv"),
+      // A new file there would be a part of the rulebook.
+      rules.resolve("topics").resolve("new.tsv"),
+      table
+    )
+    val asked = Vector("--topic", "Physics", "--statements", statements.toString) ++
+      Vector("--folder", fx.folder.toString)
+    inputs.foreach { input =>
+      val written = Vector(
+        Vector("--out", input.toString),
+        Vector("--out", fx.path("f"), "--undecided", input.toString)
+      )
+      written.foreach { outputs =>
+        fx.offline("list", (asked ++ outputs)*) shouldBe ExitStatus.Usage
+        fx.told.toVector shouldBe Vector(s"the tool reads from there, so it is not written: $input")
+      }
+    }
+    Files.readAllBytes(statements) shouldBe before
+  }
+
+  it should "refuse one file for both outputs, links followed" in fixture { fx =>
+    val out = Files.writeString(fx.folder.resolve("f"), "old")
+    val link = Files.createSymbolicLink(fx.folder.resolve("link"), out)
+    val args = Vector("--topic", "Physics", "--out", out.toString, "--undecided", link.toString)
+    fx.offline("list", args*) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(s"two outputs are one file: $link")
+    Files.readString(out) shouldBe "old"
+  }
+
   private def names(folder: Path): Vector[String] =
     val files = Files.list(folder)
     try files.iterator.asScala.map(_.getFileName.toString).toVector.sorted
@@ -445,6 +558,20 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.offline("explain", "--topic", "Physics", "--article", "None") shouldBe ExitStatus.Usage
     fx.told.toVector shouldBe
       Vector("no article None in the run (a redirect and a page of another namespace are none)")
+  }
+
+  "An output that is closed" should "be told as such" in fixture { fx =>
+    fx.closed = true
+    fx.offline("status") shouldBe ExitStatus.Failed
+    fx.told.toVector shouldBe Vector("the output was not written whole")
+  }
+
+  "The streams" should "write UTF-8 whatever the machine's encoding" in {
+    val bytes = ByteArrayOutputStream()
+    val out = Main.utf8(bytes)
+    out.print("Фізика")
+    out.flush()
+    bytes.toByteArray shouldBe "Фізика".getBytes(UTF_8)
   }
 
   "The help" should "be told and end well, and a wrong line as a usage error" in fixture { fx =>

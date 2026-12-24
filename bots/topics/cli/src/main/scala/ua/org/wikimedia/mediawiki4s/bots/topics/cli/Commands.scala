@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import java.nio.file.{Files, Path}
+import java.time.LocalDate
 
 import scala.util.Using
 
@@ -8,7 +9,14 @@ import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Rulebook, TopicFile}
 import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
+import ua.org.wikimedia.mediawiki4s.dumps.DatabaseDumps
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryGraph, CategoryNode}
+import ua.org.wikimedia.mediawiki4s.dumps.tables.{
+  CategoryLinksTable,
+  LinkTargetTable,
+  PagePropsTable,
+  PageTable
+}
 import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Tsv}
 
 /** Every error of a rulebook's files. */
@@ -28,8 +36,11 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   // The rulebook
 
+  private def rulesOf(common: Common): Path =
+    common.rules.getOrElse(wiring.rules.resolve(common.wiki))
+
   private def rulebook(common: Common): Rulebook =
-    val folder = common.rules.getOrElse(wiring.rules.resolve(common.wiki))
+    val folder = rulesOf(common)
     if !Files.isDirectory(folder) then
       throw UsageError(s"no rulebook in ${folder.toString}: name its folder with --rules")
     val book = Rulebook.read(folder).fold(e => throw BookErrors(e.toList.toVector), identity)
@@ -43,12 +54,15 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   private def prepare(common: Common): Unit =
     val book = rulebook(common)
+    Files.createDirectories(kept.folder): Unit
+    Outputs.writable(kept.folder)
     val preparation = Preparation(kept, step => PrepareText(step).foreach(wiring.tell))
     common.folder match
       case Some(folder) =>
-        val run = preparation.graph(common.wiki, common.run, Runs.in(existing(folder)))
+        val runs = Runs.in(existing(folder))
+        val run = inFolder(common)(preparation.graph(common.wiki, common.run, runs))
         val held = kept.statements(common.wiki).headOption
-        val those = held.fold(s"none are kept, so run: ${command(common)}") { day =>
+        val those = held.fold(s"none are kept, so run: ${command(common, None)}") { day =>
           s"those of ${Kept.stamp(day)}"
         }
         wiring.tell(
@@ -76,9 +90,34 @@ private[cli] final class Commands(wiring: Main.Wiring):
     if !Files.isDirectory(folder) then throw UsageError(s"no such folder: ${folder.toString}")
     folder
 
-  /** The command that prepares what `common` asks for, over the network. */
-  private def command(common: Common): String =
-    val run = common.run.filter(_ => common.folder.isEmpty)
+  /** What `read` gives; a folder without a run that it could use is told with the files it needs.
+    */
+  private def inFolder[A](common: Common)(read: => A): A =
+    def needs: String =
+      val start = s"${DatabaseDumps.database(common.wiki)}-{yyyymmdd}-"
+      val always = Vector(PageTable, CategoryLinksTable, PagePropsTable, LinkTargetTable)
+      val files = always.map(table => s"$start${table.tableName}.sql.gz").mkString(", ")
+      s"$files (the last one not for an older run); to download them, run: " +
+        command(common, common.run)
+    try read
+    catch
+      case error: (PrepareError.NoRuns | PrepareError.NoRun) =>
+        (common.folder, error) match
+          case (Some(folder), _: PrepareError.NoRuns) =>
+            throw UsageError(
+              s"no run of ${common.wiki} in ${folder.toString} has the files a graph is made of: " +
+                needs
+            )
+          case (Some(_), PrepareError.NoRun(_, _, _, None, None)) =>
+            throw UsageError(
+              s"${error.getMessage}; a graph is made of the files ${needs}"
+            )
+          case _ => throw error
+
+  /** The command that prepares the graph of `run`, else of the newest one, and the statements, over
+    * the network.
+    */
+  private def command(common: Common, run: Option[LocalDate]): String =
     val options = Vector("--wiki", common.wiki) ++
       run.toVector.flatMap(day => Vector("--run", Kept.stamp(day))) ++
       common.rules.toVector.flatMap(rules => Vector("--rules", rules.toString))
@@ -93,10 +132,15 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
     val prepared: Prepared =
       common.folder.foreach(folder => wiring.tell(s"reading the run in ${folder.toString}"))
-      try Prepared.open(common.wiki, common.run, common.folder.map(existing), file, kept)
+      try
+        inFolder(common) {
+          Prepared.open(common.wiki, common.run, common.folder.map(existing), file, kept)
+        }
       catch
         case error: (PrepareError.NoGraph | PrepareError.NoStatements) =>
-          throw UsageError(s"${error.getMessage}; run: ${command(common)}")
+          // Statements alone are asked for beside a folder, whose run the site may not have.
+          val run = common.run.filter(_ => common.folder.isEmpty)
+          throw UsageError(s"${error.getMessage}; run: ${command(common, run)}")
 
     val graph: CategoryGraph = prepared.graph
     val statements: Statements = prepared.statements
@@ -139,7 +183,15 @@ private[cli] final class Commands(wiring: Main.Wiring):
   // list
 
   private def list(asked: Invocation.ListOf): Unit =
-    (asked.out +: asked.undecided.toVector).foreach(Outputs.check)
+    val aboutFile = Outputs.about(asked.out)
+    Outputs.check(
+      Vector(asked.out, aboutFile) ++ asked.undecided,
+      Inputs.of(
+        Vector(rulesOf(asked.common), kept.folder),
+        asked.common.folder,
+        asked.statements
+      )
+    )
     val work = Work(asked.common, asked.statements)
     val topic = work.topic(asked.topic)
     val decisions = work.decider.topic(topic)
@@ -157,9 +209,9 @@ private[cli] final class Commands(wiring: Main.Wiring):
     def table(file: Path, wanted: Part => Boolean) =
       Output(file, out => Tsv.write(TopicList.columns, rows(wanted), out): Unit)
     Outputs.write(
+      Output(aboutFile, _.write(about.mkString("", "\n", "\n"))),
       table(asked.out, _ == Part.Certain) +:
-        asked.undecided.toVector.map(table(_, _ != Part.Certain)) :+
-        Output(Outputs.about(asked.out), _.write(about.mkString("", "\n", "\n")))
+        asked.undecided.toVector.map(table(_, _ != Part.Certain))
     )
     about.foreach(wiring.tell)
     if asked.undecided.isEmpty && list.summary.undecided > 0 then

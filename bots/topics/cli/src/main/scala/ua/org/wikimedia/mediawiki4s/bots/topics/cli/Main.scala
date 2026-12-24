@@ -1,7 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
-import java.io.{File, IOException}
-import java.nio.file.Path
+import java.io.*
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{FileSystemException, Path}
 import java.time.{LocalDate, ZoneOffset}
 
 import scala.util.control.NonFatal
@@ -28,6 +29,12 @@ private[cli] trait Network extends AutoCloseable:
   /** Wikidata's statements. */
   def statements: StatementSource
 
+/** The standard output did not take all that was written: whoever read it has gone, or its disk is
+  * full.
+  */
+private[cli] final case class OutputLost()
+    extends RuntimeException("the output was not written whole")
+
 /** The entry point of the topics tool: `status` and `explain` answer on the standard output, `list`
   * writes files, and what a person should know as they run goes to the standard error. Only
   * `prepare` uses the network, and nothing writes to a wiki.
@@ -35,21 +42,29 @@ private[cli] trait Network extends AutoCloseable:
 object Main:
 
   def main(args: Array[String]): Unit =
+    val out = utf8(FileOutputStream(FileDescriptor.out))
+    val err = utf8(FileOutputStream(FileDescriptor.err))
     val wiring = Wiring(
       sys.env,
       program,
       Path.of("bots", "topics", "rules"),
       () => LocalDate.now(ZoneOffset.UTC),
       userAgent => Live(userAgent),
-      written,
-      line => System.err.print(line + "\n")
+      written(out, _),
+      line =>
+        err.print(line + "\n")
+        err.flush()
     )
     sys.exit(run(args.toVector, wiring).code)
 
+  /** A stream to `out` in UTF-8, whatever the machine's encoding is. */
+  private[cli] def utf8(out: OutputStream): PrintStream =
+    PrintStream(BufferedOutputStream(out), false, UTF_8)
+
   /** A `PrintStream` keeps a failed write to itself. */
-  private def written(text: String): Unit =
-    System.out.print(text)
-    if System.out.checkError() then throw IOException("the output was not written whole")
+  private def written(out: PrintStream, text: String): Unit =
+    out.print(text)
+    if out.checkError() then throw OutputLost()
 
   /** How the tool was started, for the commands it tells a person to run. */
   private def program: String =
@@ -114,10 +129,16 @@ object Main:
       case BookErrors(errors) =>
         errors.foreach(error => tell(error.text))
         ExitStatus.Usage
-      case e: PrepareError.NoRuns => ended(e.getMessage, ExitStatus.Failed)
-      case e: PrepareError        => ended(e.getMessage, ExitStatus.Usage)
-      case e: (DumpError | StatementsError | RuleTimeout | RuleFailed) =>
+      case e: PrepareError.NoRuns              => ended(e.getMessage, ExitStatus.Failed)
+      case e: PrepareError                     => ended(e.getMessage, ExitStatus.Usage)
+      case e: StatementsError if e.unreachable => ended(e.getMessage, ExitStatus.Transport)
+      case e: (DumpError | StatementsError | RuleTimeout | RuleFailed | OutputLost) =>
         ended(e.getMessage, ExitStatus.Failed)
+      case e: FileSystemException if Option(e.getFile).isDefined =>
+        ended(
+          s"a file could not be read or written: ${e.getFile} (${SafeError.describe(e)})",
+          ExitStatus.Failed
+        )
       case e: IOException =>
         ended(s"a file could not be read or written: ${SafeError.describe(e)}", ExitStatus.Failed)
       case other => ended(s"stopped: ${SafeError.describe(other)}", ExitStatus.Transport)

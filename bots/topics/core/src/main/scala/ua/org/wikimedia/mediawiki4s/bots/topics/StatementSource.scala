@@ -36,8 +36,11 @@ final case class Progress(wanted: Wanted, attempt: Int, rows: Option[Int])
 
 /** Why the statements with `property` could not be fetched: what was wrong, in numbers, never the
   * text of an answer.
+  *
+  * @param unreachable
+  *   whether no connection to the service could be made
   */
-final case class StatementsError(property: Property, reason: String)
+final case class StatementsError(property: Property, reason: String, unreachable: Boolean)
     extends RuntimeException(s"${property.text}: $reason")
 
 /** Statements from a SPARQL query service at `endpoint`, asked one query after another, as GETs
@@ -92,7 +95,11 @@ final class StatementSource(http: Http, endpoint: Uri, pause: FiniteDuration => 
         pause(RetryWait)
         whole(wanted, attempt + 1, report)
       case Left(reason) =>
-        throw StatementsError(wanted.property, s"$reason, after ${Attempts.toString} attempts")
+        throw StatementsError(
+          wanted.property,
+          s"$reason, after ${Attempts.toString} attempts",
+          false
+        )
 
   /** One attempt: the count and then the rows, the statements and the number of rows; [[NotWhole]]
     * when an answer is not whole.
@@ -103,7 +110,7 @@ final class StatementSource(http: Http, endpoint: Uri, pause: FiniteDuration => 
     wanted match
       case Wanted(Property.InstanceOf, Scope.PagesOf(wiki)) if counted == 0 =>
         val reason = s"no page of $wiki has a statement: is the wiki's name right?"
-        throw StatementsError(property, reason)
+        throw StatementsError(property, reason, false)
       case _ => ()
     val gathered = Gathered()
     val sent = ask(property, rowsQuery(wanted)) { in =>
@@ -122,7 +129,7 @@ final class StatementSource(http: Http, endpoint: Uri, pause: FiniteDuration => 
     val answer = ask(property, query)(in => String(in.readNBytes(LongestCount), UTF_8))
     answer match
       case CountAnswer(plain, typed) => Option(plain).getOrElse(typed).toLong
-      case _ => throw StatementsError(property, "the count's answer is not a number")
+      case _ => throw StatementsError(property, "the count's answer is not a number", false)
 
   /** What `read` makes of the answer to `query`, given its body as it arrives. */
   private def ask[A](property: Property, query: String)(read: InputStream => A): A =
@@ -139,9 +146,9 @@ final class StatementSource(http: Http, endpoint: Uri, pause: FiniteDuration => 
         case e @ (_: SttpClientException | _: IOException) if !Http.interrupted(e) =>
           val reason = s"the connection failed (${e.getClass.getSimpleName})"
           if started.get then throw NotWhole(reason)
-          else throw StatementsError(property, reason)
+          else throw StatementsError(property, reason, true)
     response.body.getOrElse(
-      throw StatementsError(property, s"the service answered ${response.code.code.toString}")
+      throw StatementsError(property, s"the service answered ${response.code.code.toString}", false)
     )
 
   /** The endpoint's address with `query`, every reserved character of it encoded: sttp leaves `;`
@@ -280,7 +287,7 @@ object StatementSource:
     val ending = LineEnding(in)
     val lines = BufferedReader(InputStreamReader(ending, UTF_8))
     if !Option(lines.readLine()).contains(RowsHeader) then
-      throw StatementsError(property, "not the header of the answer")
+      throw StatementsError(property, "not the header of the answer", false)
 
     @tailrec
     def rows(read: Long): Long =
