@@ -27,6 +27,8 @@ summaries, so every edit with a hashtag can be found without the hashtag tool, w
   photos.
 - Every edit with a hashtag in the months of the files is found, but those of deleted revisions and
   hidden summaries, which the wiki does not show either.
+- Participants whom the register names are checked against their edits (decided).
+- Pages proofread in a Wikisource contest are counted, not typed by hand (decided).
 - The reader is a library module that other tools can use (the owner's rule that finished parts of
   a check become library code).
 
@@ -37,6 +39,8 @@ summaries, so every edit with a hashtag can be found without the hashtag tool, w
 - Photos: Commons' files are 1.1 to 1.5 GB a month, and its categories are quick to read.
 - The full-text dumps (`pages-meta-history`: 9.7 GB for Ukrainian Wikipedia, ordered by page).
 - Following edits as they happen.
+- Finding contests by itself: a design of its own. It would only suggest them.
+- The points of a contest, which each contest gives by its own rules.
 - Counting retention: the plan's next part. It can use this module.
 
 ## Anti-goals
@@ -61,6 +65,15 @@ Wikiquote (13 MB, 253,386 rows), against the live wikis' answers kept by the run
 | one pass over 240 MB, one thread | about 55 s with `bzcat` and a filter |
 | the download of 240 MB | 6 min on that day |
 
+Ukrainian Wikisource (one file for all years, 82 MB, 2,421,023 rows) was read for its seven
+contests of 2025. The download took 25 s and one pass 20 to 30 s; the same questions to the wiki took
+many minutes, most of them waiting.
+
+| Question | Result |
+|---|---|
+| pages edited by a participant during a contest, against the wiki | equal in 52 of 53, one page more in the file |
+| the 27 participants named in the tables of results | all edited; 26 during a contest that lists them, one only in the two days before it |
+
 What the files are like:
 
 - **Versions.** Each month the whole set of files, all years since 2001, is made anew in the first
@@ -82,6 +95,22 @@ What the files are like:
   to the documentation; a column lists the hidden parts and is asked first. One compared revision
   with a hidden summary had no change in size; 2,428 revisions of
   Wikipedia's live pages have none.
+
+**Proofread pages.** Wikisource's ProofreadPage extension marks an edit with the page's level, as a
+tag `proofreadpage-quality3` (proofread) or `proofreadpage-quality4` (validated), the same in every
+language. Pages that a listed participant raised to level 3 from a lower one, in the works that the
+contest's page and its results link to:
+
+| contest | published | in the contest's works | in all works |
+|---|---|---|---|
+| for beginners | 541 | 533 | 570 |
+| March | 659 | 652 | 730 |
+| three weeks | 1,410 | 1,404 | 1,474 |
+| May | 902 | 757 | 1,031 |
+| book shelf | 2,468 | its page links to no work | 2,468 |
+
+Three are within 8 pages of the published numbers and one is equal. May's list of works is probably
+not complete on its pages; this is to be explained.
 
 ## Approaches
 
@@ -166,8 +195,7 @@ when it is there: that is how a report is counted again as it was.
 - **What the file does not know**: a revision without its change in size. The bot then reads that
   article's edits from the wiki. The notes say of how many articles.
 - **As at the version.** Edits reverted or hidden later, and histories merged later, are in the file
-  as they were. The report says
-  for each activity which version its edits come from. An activity counts as final only when it was
+  as they were. The report says for each activity which version its edits come from. An activity counts as final only when it was
   over by the version's end, as the rule for old answers says now.
 - **With `--no-history`** nothing changes. By default a file that cannot be had stops the run with a
   message that names the option; the bot does not fall back to the wiki by itself, since the two
@@ -177,6 +205,38 @@ when it is there: that is how a report is counted again as it was.
 
 Because the site keeps only two versions, the README says to keep the downloaded files with the
 report's inputs.
+
+## Participants named by the register
+
+A row can name an activity's editors, for a contest with a table of results. When the files are used,
+the bot looks at what each of them did on the activity's wiki in its days:
+
+- `notes.txt` says how many made no edit then, and how many made none in the contest's works, when
+  these are known. `local/differences.tsv` names them, for a person to look at.
+- **They stay counted.** The organisers listed them, and the one case found had edited just before the
+  first day. To leave someone out, take the name off the list.
+- With `--no-history` this is not checked, and the notes say so.
+
+## Pages proofread on Wikisource
+
+A new source of the register, `proofread`. Its `value` is a page of the wiki that links to the
+contest's works (their `Index:` pages), and one activity may have several such rows. The value `*`
+stands for all works, for a contest open to any.
+
+- A page counts when an editor of the activity raised it to proofread, from a lower level or from
+  none, during the activity's days. It counts once, whoever raised it again later.
+- Validated pages are a figure of their own, not added to it.
+- The editors are those whom the activity's other rows give. A `proofread` row without any such row
+  is a problem of the register: the bot does not take everyone who proofread for a participant.
+- The level before comes from the page's earlier edits in the file. Where a wiki's files are split
+  and the earlier edits are in another part, the page counts, and the notes say how many are such.
+- A work is matched by its title as at the version, so a file renamed since the contest is found when
+  the link leads to it, also through a redirect.
+- The figure is `pages_created:wikisource`, under which such pages have been typed until now, so
+  that years can be compared; the report says that these are pages proofread. Typing that number too
+  for the same activity is a problem of the register.
+- It needs the file: with `--no-history`, or for days after the version, the activity's pages are not
+  counted, and the notes say so. Its people are.
 
 ## How it is checked
 
@@ -188,6 +248,9 @@ report's inputs.
 - **The whole of 2025, both ways.** Every activity's figures are set side by side; each difference
   is traced to an edit. For hashtags the file should find at least what the tool led to. The 9
   changes in size and the one start of a page that differ are explained first.
+- The seven Wikisource contests of 2025 beside their published numbers, May's difference explained.
+- Offline: a page raised twice, raised by someone not listed, lowered and raised again, proofread
+  before the first day, a renamed work, a participant without edits.
 - The time of a count before and after, with the files at hand and with their download.
 
 ## Calls the author made
@@ -201,6 +264,7 @@ articles are not read; the files' layer stands above the cache.
 1. The library module, with its specs and documentation: a pull request of its own.
 2. The bot reads them, with `--no-history`, and the comparison over 2025: a second one. It lands
    only when the comparison's differences are explained, since it changes what every run does.
+3. The check of named participants and the source `proofread`: a third one.
 
 The moves planned after the yearly report stay: user names into the model, then keeping the wikis'
 answers. The second loses most of its urgency, since the repeated reads are what the file replaces.
@@ -212,5 +276,6 @@ exact names of methods that are not part of the bot's reading interface.
 
 ## For the owner
 
+- Validated pages are shown beside the proofread ones and not added to them.
 - For a hashtag the files replace the tool. A campaign's numbers may then be higher than those
   published from the tool.
