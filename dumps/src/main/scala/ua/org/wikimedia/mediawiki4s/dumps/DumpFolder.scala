@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.{InputStream, OutputStream}
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, NoSuchFileException, Path}
 import java.security.{DigestInputStream, MessageDigest}
 import java.time.LocalDate
 import java.util.HexFormat
@@ -25,7 +25,13 @@ import sttp.model.Uri
   * folder is [[DumpError.NoFile]] when it is read. Of two files of a table the one named by the
   * status's SHA-1 is read. Without the status nothing is checked ([[DumpRun.described]] is
   * `false`), and of two files of a table the one changed last is read. Which files a run has is
-  * settled when it is opened.
+  * settled when it is opened; one removed after that is [[DumpError.NoFile]] when it is read.
+  *
+  * A [[DumpStore]] replaces the status it keeps by the site's newer one as soon as it has read it,
+  * before any new file is downloaded. So a table made again at the site, or a job running there
+  * again, closes the older file to the folder ([[DumpError.Mismatch]], or [[DumpError.NoTable]])
+  * until the table is read online once, or the status is deleted. Two sites' roots that share a
+  * folder overwrite each other's status.
   */
 final class DumpFolder(folder: Path):
 
@@ -108,15 +114,31 @@ private[dumps] final class FolderFiles(
 
   def open[A](table: String, source: String)(use: InputStream => A): A =
     val file = fileOf(table)
-    finished.get(table).foreach(check(file, _))
-    Using.resource(Files.newInputStream(file.path))(TableReader.unpacked(_, source)(use))
+    Using.resource(opened(file, table))(TableReader.unpacked(_, source)(use))
+
+  /** `file`, checked against the status. One removed since the run was opened is
+    * [[DumpError.NoFile]].
+    */
+  private def opened(file: FolderTable, table: String): InputStream =
+    try
+      finished.get(table).foreach(check(file, _))
+      Files.newInputStream(file.path)
+    catch case _: NoSuchFileException => throw DumpError.NoFile(file.name)
 
   private def fileOf(table: String): FolderTable =
     chosen.getOrElse(
       table,
       if finished.contains(table) then throw DumpError.NoFile(s"$prefix$table.sql.gz")
-      else throw DumpError.NoTable(table, run)
+      else throw DumpError.NoTable(table, named(table))
     )
+
+  /** The run as a [[DumpError.NoTable]] of `table` names it: saying so when the table's file is in
+    * the folder and the status keeps it closed.
+    */
+  private def named(table: String): String =
+    if found.exists(_.table == table) then
+      s"$run (its kept status does not list the table as finished)"
+    else run
 
   /** The file named by the announced SHA-1, else the one named without any, else another, which the
     * check then refuses.

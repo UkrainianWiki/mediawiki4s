@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.dumps
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.attribute.FileTime
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, NoSuchFileException, Path}
 import java.time.{Instant, LocalDate}
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -162,9 +162,34 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
     val run = DumpFolder(folder).run(Wiki, December)
     run.tables shouldBe Set("page")
     the[DumpError.NoTable] thrownBy run.raw("redirect")(_ => ()) shouldBe
-      DumpError.NoTable("redirect", "xxwiki 20261201")
+      DumpError.NoTable(
+        "redirect",
+        "xxwiki 20261201 (its kept status does not list the table as finished)"
+      )
+    the[DumpError.NoTable] thrownBy run.raw("image")(_ => ()) shouldBe
+      DumpError.NoTable("image", "xxwiki 20261201")
     the[DumpError.NoFile] thrownBy run.raw("category")(_ => ()) shouldBe
       DumpError.NoFile("xxwiki-20261201-category.sql.gz")
+  }
+
+  it should "tell a file removed after the run was opened as no file" in temporary { folder =>
+    val name = "xxwiki-20261201-page.sql.gz"
+    val file = put(folder, name, PageFile)
+    val unchecked = DumpFolder(folder).run(Wiki, December)
+    describe(folder, entry("page", PageFile))
+    val checked = DumpFolder(folder).run(Wiki, December)
+    checked.raw("page")(_ => ()) shouldBe 2L
+    Files.delete(file)
+    Vector(unchecked, checked).foreach { run =>
+      the[DumpError.NoFile] thrownBy run.raw("page")(_ => ()) shouldBe DumpError.NoFile(name)
+    }
+  }
+
+  it should "pass on a missing file of the caller's own function as it is" in temporary { folder =>
+    put(folder, "xxwiki-20261201-page.sql.gz", PageFile)
+    val run = DumpFolder(folder).run(Wiki, December)
+    a[NoSuchFileException] should be thrownBy
+      run.raw("page")(_ => Files.size(folder.resolve("missing")): Unit)
   }
 
   it should "tell a status that does not read as damaged, naming the file" in temporary { folder =>

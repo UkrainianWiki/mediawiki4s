@@ -21,7 +21,10 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 opaque type CategoryNode = Int
 
 object CategoryNode:
-  private[mediawiki4s] def apply(number: Int): CategoryNode = number
+  /** The category of `number`, one of `0 until graph.categories`, for a program that keeps its own
+    * arrays by the numbers.
+    */
+  def apply(number: Int): CategoryNode = number
 
   extension (node: CategoryNode) def value: Int = node
 
@@ -34,7 +37,10 @@ object CategoryNode:
 opaque type ArticleNode = Int
 
 object ArticleNode:
-  private[mediawiki4s] def apply(number: Int): ArticleNode = number
+  /** The article of `number`, one of `0 until graph.articles`, for a program that keeps its own
+    * arrays by the numbers.
+    */
+  def apply(number: Int): ArticleNode = number
 
   extension (node: ArticleNode) def value: Int = node
 
@@ -65,6 +71,10 @@ object LinkId:
   * program can walk it many times and keep its own arrays by those numbers. The same rows give the
   * same numbers, in whatever order they came: categories and articles by their page ids, a parent's
   * links by the child's number.
+  *
+  * Nothing changes it, so several threads may read one graph at once. A category, article or link
+  * is of its own graph only: one of another graph is not checked, and gives another page's data or
+  * an `ArrayIndexOutOfBoundsException`.
   */
 final class CategoryGraph private (
     val wiki: String,
@@ -170,6 +180,10 @@ object CategoryGraph:
     * a run of the site without a [[DumpStore]] then holds two connections, one of them idle for as
     * long, and it asks for `categorylinks` twice, the first time for its columns alone; with a
     * store, or from a [[DumpFolder]], no connection is held idle.
+    *
+    * The graph is built in memory. The runs of ukwiki and frwiki (2.8 million articles) are read in
+    * a heap of 4 GB; enwiki's (7.3 million articles, 6.9 million links) needed about 10 GB while it
+    * was read, and its graph holds 1.4 GB after.
     */
   def read(run: DumpRun): CategoryGraph = CategoryGraphRun(run)
 

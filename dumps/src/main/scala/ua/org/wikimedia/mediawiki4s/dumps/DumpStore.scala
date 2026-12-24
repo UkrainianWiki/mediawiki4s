@@ -26,6 +26,12 @@ import scala.util.Using
   * `{db}-{date}-dumpstatus.json`, replaced when it is read again: [[DumpFolder]] opens the runs of
   * the folder from these files alone. A status that cannot be written is left out, without a
   * failure; a table's file that cannot be written fails its read.
+  *
+  * The kept status is replaced by the site's newer one before any new file is downloaded. So a
+  * table made again at the site, or a job running there again, closes the older kept file to
+  * [[DumpFolder]] ([[DumpError.Mismatch]], or [[DumpError.NoTable]]) until the table is read online
+  * once, or the status is deleted. The status's name holds the run and not the site, so two roots
+  * that share a folder overwrite each other's status.
   */
 final class DumpStore(folder: Path):
   import DumpStore.*

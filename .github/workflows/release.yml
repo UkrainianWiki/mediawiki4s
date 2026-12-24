@@ -18,6 +18,10 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+# sbt's own default heap (1 GB) is too small to compile the whole build.
+env:
+  SBT_OPTS: -Xmx4g
+
 jobs:
   release:
     name: release

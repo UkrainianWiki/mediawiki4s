@@ -18,7 +18,9 @@ object DumpError:
   final case class Damaged(what: String) extends DumpError(s"damaged dump: $what")
 
   /** The run does not list the table (this wiki, or this run, has none), or it lists the table but
-    * had not finished it when its status was read.
+    * had not finished it when its status was read. `run` names the run; for a [[DumpFolder]] whose
+    * file of the table lies there all the same, it says after the name that the kept status does
+    * not list the table as finished.
     */
   final case class NoTable(table: String, run: String)
       extends DumpError(s"no table $table in the run $run")
