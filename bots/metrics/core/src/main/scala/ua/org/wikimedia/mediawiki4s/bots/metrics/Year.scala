@@ -545,8 +545,8 @@ object Year:
         if !whole.typed.contains(metric)
         own = metric match
           case Metric.NonEditors =>
-            // Whoever edited in any of them is no non-editor of the exact count.
-            whole.found(metric) ++ (whole +: parts).flatMap(_.found(Metric.Editors))
+            // Whoever edited in any activity of the group is no non-editor of the exact count.
+            whole.found(metric) ++ counts.flatMap(_.found(Metric.Editors))
           case _ => whole.found(metric)
         lacking = parts
           .map(part => part.activity -> (part.found(metric) -- own))

@@ -608,6 +608,22 @@ class YearSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "be no signer who edited in another activity of the year" in {
+    val whole = count(named("whole"), Set(One))
+    val part = count(named("part", within = "whole"), signedUp = Set(Other, Third))
+    val beside = count(named("beside"), Set(Other))
+    val counted = year(Usual, whole, part, beside)
+    counted.exact.of(Metric.NonEditors) shouldBe Some(1)
+    counted.peopleNotAdded shouldBe
+      Vector(PartPeople(whole.activity, Vector(part.activity), Metric.NonEditors, 1))
+    year(
+      Usual,
+      whole,
+      part,
+      count(named("beside"), Set(Other, Third))
+    ).peopleNotAdded shouldBe empty
+  }
+
   it should "make the figures of both programmes doubtful, and of no third" in {
     val affiliate =
       Usual.copy(programmes = Vector(Contests, programme("courses"), programme("talks")))
