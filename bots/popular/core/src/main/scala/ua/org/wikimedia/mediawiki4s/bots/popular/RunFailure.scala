@@ -1,0 +1,35 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular
+
+import java.io.IOException
+
+import ua.org.wikimedia.mediawiki4s.bots.SafeError
+import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.dumps.DumpError
+import ua.org.wikimedia.mediawiki4s.pageviews.PageviewsError
+
+/** Why a run stopped, as every front end tells it: never a stack trace, and of an error that can
+  * repeat what was sent or received only its class and code ([[SafeError]]).
+  */
+enum RunFailure:
+  /** How the bot was called. */
+  case Usage(text: String)
+
+  /** A dump, the page views or a file. */
+  case Failed(text: String)
+
+  /** Anything else: the network, the wiki, a bug. */
+  case Stopped(text: String)
+
+  /** The line that tells it. */
+  def text: String
+
+object RunFailure:
+
+  /** The failure `error` stands for: a usage error with its suggestions, the dumps' and the page
+    * views' errors by their own message (a status and an address), a file's by its class.
+    */
+  def of(error: Throwable): RunFailure = error match
+    case usage: UsageError                      => Usage(usage.render)
+    case e @ (_: PageviewsError | _: DumpError) => Failed(e.getMessage)
+    case e: IOException => Failed(s"a file could not be read or written: ${SafeError.describe(e)}")
+    case other          => Stopped(s"stopped: ${SafeError.describe(other)}")

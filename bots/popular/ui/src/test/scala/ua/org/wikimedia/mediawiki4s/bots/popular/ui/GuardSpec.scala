@@ -1,0 +1,114 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular.ui
+
+import java.nio.charset.StandardCharsets.UTF_8
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+class GuardSpec extends AnyFlatSpec with Matchers:
+
+  private val token = "0123456789abcdef0123456789abcdef"
+  private val port = 4321
+  private val own = Some("127.0.0.1:4321")
+
+  /** Routes that answer with what reached them, and only a POST under `count`. */
+  private val echo: Routes = request =>
+    if request.path == Vector("count") && request.method == Method.Get then
+      Response.refused(405, "post only")
+    else
+      Response.refused(
+        200,
+        s"${request.method.toString} ${request.path.mkString("|")} ${request.fields.toString}"
+      )
+
+  private val guard = Guard(token, port, echo)
+
+  private def text(response: Response): String = String(response.body, UTF_8)
+
+  "Guard" should "answer 404 without the token" in {
+    for path <- Vector("/", "", "/count", s"/x/$token/") do
+      guard("GET", path, own, "").status shouldBe 404
+  }
+
+  it should "answer 404 for a wrong token" in {
+    val wrong = Vector("f" * 32, token.dropRight(1), token + "0", token.toUpperCase)
+    for other <- wrong do guard("GET", s"/$other/", own, "").status shouldBe 404
+  }
+
+  it should "answer 421 for another Host" in {
+    val others =
+      Vector(Some("evil.example:4321"), Some("localhost:4321"), Some("127.0.0.1"), None)
+    for host <- others do guard("GET", s"/$token/", host, "").status shouldBe 421
+  }
+
+  it should "answer 404 without the token whatever the Host is" in {
+    guard("GET", "/", Some("evil.example:4321"), "").status shouldBe 404
+  }
+
+  it should "answer 405 for a method other than GET or POST" in {
+    for method <- Vector("PUT", "DELETE", "HEAD", "OPTIONS", "get") do
+      guard(method, s"/$token/", own, "").status shouldBe 405
+  }
+
+  it should "pass on the routes' 405 for a GET of a route that is only posted" in {
+    guard("GET", s"/$token/count", own, "").status shouldBe 405
+  }
+
+  it should "give the routes the path after the token" in {
+    text(guard("GET", s"/$token/", own, "")) shouldBe "Get  Vector()"
+    text(guard("GET", s"/$token/assets/page.css", own, "")) shouldBe
+      "Get assets|page.css Vector()"
+  }
+
+  it should "send a GET of the token without its closing slash to the address with it" in {
+    // The page's addresses are relative, so they resolve under the token only after the slash.
+    val response = guard("GET", s"/$token", own, "")
+    response.status shouldBe 303
+    response.headers shouldBe Vector("Location" -> s"/$token/")
+  }
+
+  it should "answer 404 for a POST of the token without its closing slash" in {
+    guard("POST", s"/$token", own, "a=b").status shouldBe 404
+  }
+
+  it should "check the Host before sending anything elsewhere" in {
+    guard("GET", s"/$token", Some("evil.example:4321"), "").status shouldBe 421
+  }
+
+  it should "decode each segment of the path, with + staying a plus" in {
+    text(guard("GET", s"/$token/a%2Fb/c+d/%C3%A9", own, "")) shouldBe "Get a/b|c+d|é Vector()"
+  }
+
+  it should "answer 400 for a path with a malformed escape or bytes that are not UTF-8" in {
+    guard("GET", s"/$token/a%2", own, "").status shouldBe 400
+    guard("GET", s"/$token/%FF", own, "").status shouldBe 400
+  }
+
+  it should "give the routes a POST's fields" in {
+    text(guard("POST", s"/$token/count", own, "a=1&b=x+y")) shouldBe
+      "Post count Vector((a,1), (b,x y))"
+  }
+
+  it should "answer 400 with the form's reason for a body that is not urlencoded" in {
+    val response = guard("POST", s"/$token/count", own, "a=%E")
+    response.status shouldBe 400
+    text(response) shouldBe "the form has a malformed % escape"
+  }
+
+  it should "not read the body of a GET" in {
+    text(guard("GET", s"/$token/", own, "a=%E")) shouldBe "Get  Vector()"
+  }
+
+  "A request" should "give the first value of a field as sent" in {
+    val request = Request(Method.Post, Vector.empty, own, Vector("a" -> " x ", "a" -> "y"))
+    request.field("a") shouldBe Some(" x ")
+    request.field("b") shouldBe None
+  }
+
+  "A response" should "carry its content type" in {
+    val page = Response.page(200, html"<p>${"é"}</p>")
+    page.contentType shouldBe "text/html; charset=utf-8"
+    text(page) shouldBe "<p>é</p>"
+    Response.asset("text/css", Array.emptyByteArray).status shouldBe 200
+    Response.refused(404, "no").contentType shouldBe "text/plain; charset=utf-8"
+  }

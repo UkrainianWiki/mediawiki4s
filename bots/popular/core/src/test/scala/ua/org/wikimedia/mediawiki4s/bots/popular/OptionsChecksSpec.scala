@@ -1,0 +1,131 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular
+
+import java.nio.file.Path
+import java.time.LocalDate
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+class OptionsChecksSpec extends AnyFlatSpec with Matchers:
+
+  private val today = LocalDate.of(2026, 12, 21)
+
+  private val valid = Options(
+    "xx.wikipedia",
+    LocalDate.of(2025, 1, 1),
+    LocalDate.of(2025, 12, 31),
+    Selection.Top(50),
+    spare = 50,
+    allTraffic = false,
+    review = None,
+    reviewOut = None,
+    MobileFlag.Default,
+    Format.Text,
+    out = None,
+    Path.of("cache"),
+    connections = 3,
+    cards = None
+  )
+
+  private val card = CardOptions(Path.of("cards"), None, 10)
+
+  /** Each problem as its fields and its text under the fields' own names. */
+  private def problems(options: Options): Vector[(Vector[Field], String)] =
+    Options.problems(options, today).map(p => (p.fields, p.text(_.toString)))
+
+  private def one(fields: Field*)(text: String): Vector[(Vector[Field], String)] =
+    Vector((fields.toVector, text))
+
+  "problems" should "find none in a valid value" in {
+    problems(valid) shouldBe Vector.empty
+    problems(valid.copy(cards = Some(card), selection = Selection.Top(10))) shouldBe Vector.empty
+    problems(valid.copy(selection = Selection.AtLeast(1), spare = 0)) shouldBe Vector.empty
+  }
+
+  it should "refuse a wiki that is not a language and a project" in {
+    problems(valid.copy(wiki = "https://x")) shouldBe
+      one(Field.Wiki)("Wiki is a language code and a project, {language}.{project}")
+  }
+
+  it should "refuse a first day before the counted views" in {
+    problems(valid.copy(from = LocalDate.of(2015, 6, 30))) shouldBe
+      one(Field.From)("page views are counted from 2015-07-01")
+  }
+
+  it should "refuse a last day before the first" in {
+    problems(valid.copy(to = LocalDate.of(2024, 12, 31))) shouldBe
+      one(Field.From, Field.To)("the last day is before the first")
+  }
+
+  it should "refuse a period that has not ended" in {
+    problems(valid.copy(to = today)) shouldBe one(Field.From, Field.To)(
+      "the period must end before today, 2026-12-21 (UTC); give From and To"
+    )
+  }
+
+  it should "refuse a top below 1" in {
+    problems(valid.copy(selection = Selection.Top(0))) shouldBe
+      one(Field.Top)("Top is at least 1")
+  }
+
+  it should "refuse least views below 1" in {
+    problems(valid.copy(selection = Selection.AtLeast(0), spare = 0)) shouldBe
+      one(Field.MinViews)("MinViews is at least 1")
+  }
+
+  it should "refuse spare articles below 0" in {
+    problems(valid.copy(spare = -1)) shouldBe one(Field.Spare)("Spare is at least 0")
+  }
+
+  it should "refuse more articles than the largest whole number" in {
+    problems(valid.copy(selection = Selection.Top(1), spare = Int.MaxValue)) shouldBe
+      one(Field.Top, Field.Spare)("Top and Spare together are too many articles")
+  }
+
+  it should "refuse a mobile cut-off that is no percent" in {
+    problems(valid.copy(flag = MobileFlag(-1, 95))) shouldBe
+      one(Field.FlagBelow)("FlagBelow is a whole percent, 0 to 100")
+    problems(valid.copy(flag = MobileFlag(5, 101))) shouldBe
+      one(Field.FlagAbove)("FlagAbove is a whole percent, 0 to 100")
+  }
+
+  it should "refuse mobile cut-offs out of order" in {
+    problems(valid.copy(flag = MobileFlag(50, 50))) shouldBe
+      one(Field.FlagBelow, Field.FlagAbove)("FlagBelow is less than FlagAbove")
+  }
+
+  it should "refuse connections beyond the site's cap" in {
+    val text = "Connections is 1 to 3: the dumps' site blocks more"
+    problems(valid.copy(connections = 0)) shouldBe one(Field.Connections)(text)
+    problems(valid.copy(connections = 4)) shouldBe one(Field.Connections)(text)
+  }
+
+  it should "refuse a card's rows out of range" in {
+    val text = "CardRows is 1 to 13: more would set the names too small"
+    problems(valid.copy(cards = Some(card.copy(rows = 0)))) shouldBe one(Field.CardRows)(text)
+    problems(valid.copy(cards = Some(card.copy(rows = 14)))) shouldBe one(Field.CardRows)(text)
+  }
+
+  it should "refuse a card with more rows than the list" in {
+    problems(valid.copy(selection = Selection.Top(4), cards = Some(card))) shouldBe
+      one(Field.CardRows, Field.Top)("CardRows is at most Top")
+  }
+
+  it should "refuse a bar width below 1" in {
+    problems(valid.copy(cards = Some(card.copy(barWidth = Some(0))))) shouldBe
+      one(Field.BarWidth)("BarWidth is at least 1")
+  }
+
+  it should "refuse two files in one place" in {
+    val same = Some(Path.of("t.tsv"))
+    problems(valid.copy(out = same, reviewOut = same)) shouldBe
+      one(Field.Out, Field.ReviewOut, Field.ReviewIn, Field.Cards)(
+        "Out, ReviewOut and Cards are all different, and ReviewIn is none of them but " +
+          "ReviewOut: give each its place"
+      )
+  }
+
+  it should "give every broken rule, in order" in {
+    problems(valid.copy(wiki = "x", connections = 4)).map((fields, _) => fields) shouldBe
+      Vector(Vector(Field.Wiki), Vector(Field.Connections))
+  }

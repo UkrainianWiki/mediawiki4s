@@ -1,0 +1,23 @@
+/* The page's own layout; the components are Codex's. */
+
+body {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+section + section {
+  margin-top: 2rem;
+}
+
+.card-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.card-previews img {
+  width: 12rem;
+  height: auto;
+}
