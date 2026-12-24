@@ -25,7 +25,8 @@ summaries, so every edit with a hashtag can be found without the hashtag tool, w
   explained.
 - A count of a year whose files are downloaded waits for the wikis only for lists, accounts and
   photos.
-- Every edit with a hashtag in the months of the files is found.
+- Every edit with a hashtag in the months of the files is found, but those of deleted revisions and
+  hidden summaries, which the wiki does not show either.
 - The reader is a library module that other tools can use (the owner's rule that finished parts of
   a check become library code).
 
@@ -62,21 +63,25 @@ Wikiquote (13 MB, 253,386 rows), against the live wikis' answers kept by the run
 
 What the files are like:
 
-- **Versions.** One a month, named by its last month, made in the first days of the next. Only the
-  last two are kept at the site.
+- **Versions.** Each month the whole set of files, all years since 2001, is made anew in the first
+  days of the month and named by the month before. The site keeps the newest two sets. No edit is
+  lost by that, but a later set shows the wikis as they were later: edits reverted, pages deleted
+  and accounts renamed since then differ.
 - **Parts.** One file a month for the largest wikis (Commons, Wikidata, English Wikipedia), one a
   year for about forty others, one for all years for the rest. The rows of both files are in the
-  order of time (all of Wikiquote's, the first 2.6 million of Wikipedia's).
+  order of time, to the end.
 - **Columns.** 78, tab-separated, without a header. The documentation's introduction still says 76.
 - **No checksums** were seen in the listing. Bzip2 has its own for each block and for the stream.
+- **Deleted revisions** are in the files: 56,603 of 2,867,154 in Wikipedia's 2025, without summaries.
+  The wiki's own history does not list them.
 - **Names and titles** are given twice, as at the time of the edit and as at the time of the
   version.
 - **Reverts** are given twice as well: MediaWiki's tags, as the API shows them, and a computed
   column that calls 16 more of the 5,612 edits reverted. The tags are used.
 - **Hidden parts.** A revision with a hidden name is not marked as anonymous in the files, contrary
   to the documentation; a column lists the hidden parts and is asked first. One compared revision
-  with a hidden summary had no change in size; of the first 2.6 million rows of Wikipedia's file
-  about 2,450 revisions have none.
+  with a hidden summary had no change in size; 2,428 revisions of
+  Wikipedia's live pages have none.
 
 ## Approaches
 
@@ -99,10 +104,11 @@ commons-compress. Direct style, as its neighbours.
 - **`HistoryPart.revisions(from, until)(use)`**: the edits in the order of the file, as
   `RevisionRow`s, and how many there were. Reading stops after `until`, since the rows are in the
   order of time; a row out of order is an error, not a missed row.
-- **`RevisionRow`**: time, summary, user, page id, title and namespace as at the version,
+- **`RevisionRow`**: time, summary, user and user id, page id, title and namespace as at the version,
   the page's first edit, revision and parent ids, size, change in size, tags, and which parts are
   hidden. Ids are `model`'s; a user is a `UserTarget.Actor`, or hidden. A summary, a user or a
   change in size that the file does not give is `None`.
+- Deleted revisions are left out and their number is given with the count of rows.
 - Only revisions are read. Events of pages and accounts are left for whoever needs them.
 - **The layout is checked**: 78 columns in every row, the wiki's name in the first, and values that
   read as what they should be. Anything else stops the read, naming the file, the row's number and
@@ -117,8 +123,13 @@ the wikis, as now. Before a download the console says which file and how many me
 downloaded once, so the first count with a wiki's file can be slower than asking the wiki when the
 register is small, and later ones are not.
 
-A wiki whose files are split by month (Commons, Wikidata, English Wikipedia) stays with the wiki:
-its files are of a gigabyte and more for each month.
+For a wiki whose files are split by month (Commons, Wikidata, English Wikipedia) everything is read
+as now, its hashtags through the tool: its files are of a gigabyte and more for each month.
+
+**The version** is the newest one at the site that has the files of every wiki needed, and one run
+uses one version. When a newer one has appeared since the last run, it is downloaded.
+`--history-version 2026-11` asks for a certain one, and takes it from the folder without the site
+when it is there: that is how a report is counted again as it was.
 
 **What comes from where**
 
@@ -126,7 +137,7 @@ its files are of a gigabyte and more for each month.
 |---|---|
 | articles of a category or template, sign-up lists | the wiki |
 | does the article exist, is it a redirect, its title now | the wiki, 50 at a time |
-| who started it and when | the file for an article begun in its months, else the wiki |
+| who started it and when | the file for an article edited in the activity's days: every row has the time of the page's first edit, and the creator is needed only for an article begun in those days. The wiki for a listed article without such an edit |
 | who edited it, how much, reverted or not | **the file** |
 | edits with a hashtag, in any namespace | **the file**; the hashtag tool is not asked |
 | when an account registered, whether it is a bot | the wiki, 50 at a time |
@@ -138,14 +149,24 @@ its files are of a gigabyte and more for each month.
 - **One pass for a wiki.** The bot knows every activity's days before it starts, so a wiki's file is
   read once, keeping in memory only the edits inside those days: all of them, since the lists of
   articles come later. Bots' edits are kept too; the rules leave them out, as now.
-- **By page id.** The bot already has an article's id. A move after the version does not matter.
-  The reading interface's `edits` therefore takes the article's facts, not its title.
+- **By page id.** The bot already has an article's id, so the reading interface's `edits` takes the
+  article's facts, not its title. An edit with a hashtag gets its page's id too, and the pages are
+  then looked up on the wiki by id, 50 at a time. So a move after the version does not matter: the
+  namespace and title are today's. A page that is gone by then is left out with its edits, as the
+  wiki's own answer would leave it out.
+- **By account id.** The accounts are looked up on the wiki by the ids in the file, which gives their
+  names of today. An account renamed after the version is so the same person as in a sign-up list.
+- **Creators.** The reading interface separates the two facts: when an article was begun, for every
+  article, and by whom, only for those begun in the activity's days. This spares the wiki one request
+  for each older article.
+- **Above the kept answers.** The layer of the files stands above the bot's cache, and nothing it
+  answers goes in there, so that runs with and without the files never take each other's edits.
 - **A hashtag's accounts** come from the edits themselves. The accounts that signed up are found the
   same way, so nobody is missed because a tool was down.
-- **What the file does not know**: a revision without its change in size, and an account renamed
-  since the version (the wiki does not know the name). The bot then reads that article's edits, or
-  that account's tagged edits, from the wiki. The notes say how many.
-- **As at the version.** Reverts and hidden edits after the version are not in it. The report says
+- **What the file does not know**: a revision without its change in size. The bot then reads that
+  article's edits from the wiki. The notes say of how many articles.
+- **As at the version.** Edits reverted or hidden later, and histories merged later, are in the file
+  as they were. The report says
   for each activity which version its edits come from. An activity counts as final only when it was
   over by the version's end, as the rule for old answers says now.
 - **With `--no-history`** nothing changes. By default a file that cannot be had stops the run with a
@@ -154,19 +175,26 @@ its files are of a gigabyte and more for each month.
 - **Privacy.** The files hold account names, as the bot's cache does, and stay in the user's cache
   folder. The report's rules are unchanged: names only in `local/`.
 
-A report should be made from one version. Because the site keeps only two, the README says to keep
-the downloaded file with the report's inputs.
+Because the site keeps only two versions, the README says to keep the downloaded files with the
+report's inputs.
 
 ## How it is checked
 
 - Offline specs on small made-up files: every field, hidden parts, imported users, temporary
-  accounts, escaped tabs and line ends in a summary, a row short of a column, rows out of order, a
+  accounts, deleted revisions, escaped tabs and line ends in a summary, a row short of a column, rows out of order, a
   file cut inside a block and at the end of one, days at the edges of a time zone.
-- The specs of the bot's rules run over both sources with the same made-up edits.
+- The specs of the bot's rules run over both sources with the same made-up edits, among them a page
+  moved, a page deleted and an account renamed after the version.
 - **The whole of 2025, both ways.** Every activity's figures are set side by side; each difference
   is traced to an edit. For hashtags the file should find at least what the tool led to. The 9
   changes in size and the one start of a page that differ are explained first.
 - The time of a count before and after, with the files at hand and with their download.
+
+## Calls the author made
+
+After a second reader's questions: accounts and pages are looked up by id; the newest version by
+default and a certain one on request; the largest wikis stay as they are; the creators of older
+articles are not read; the files' layer stands above the cache.
 
 ## Order of work
 
