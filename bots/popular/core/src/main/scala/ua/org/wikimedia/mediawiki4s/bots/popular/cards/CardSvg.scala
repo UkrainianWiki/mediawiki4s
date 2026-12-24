@@ -18,6 +18,53 @@ final case class Card(
     slots: Int
 )
 
+/** How a card's texts are drawn. */
+enum TextForm:
+
+  /** As SVG texts, set in the viewer's fonts and editable as layers: the folder's cards. */
+  case Text
+
+  /** As the outlines of their glyphs, the same in any viewer, with or without the fonts. */
+  case Outlines(glyphs: Glyphs)
+
+  /** A text at `x` on the baseline `y`, or ending there with [[Anchor.End]] ([[Svg.text]]). */
+  private[cards] def text(
+      id: String,
+      x: Double,
+      y: Double,
+      content: String,
+      face: Face,
+      size: Double,
+      fill: String,
+      anchor: Anchor
+  ): Element = this match
+    case Text             => Svg.text(id, x, y, content, face, size, fill, anchor)
+    case Outlines(glyphs) =>
+      val drawn = Svg.allowed(content)
+      val start = anchor match
+        case Anchor.Start => x
+        case Anchor.End   => x - glyphs.width(drawn, face, size)
+      Svg.outlined(id, glyphs.outline(drawn, face, size, start, y), fill, 1)
+
+  /** Lines of one text, each starting at `x`, the first on the baseline `y` ([[Svg.lines]]). */
+  private[cards] def lines(
+      id: String,
+      x: Double,
+      y: Double,
+      lineHeight: Double,
+      content: Vector[String],
+      face: Face,
+      size: Double,
+      fill: String,
+      opacity: Double
+  ): Element = this match
+    case Text             => Svg.lines(id, x, y, lineHeight, content, face, size, fill, opacity)
+    case Outlines(glyphs) =>
+      val paths = content.zipWithIndex.map((line, index) =>
+        glyphs.outline(Svg.allowed(line), face, size, x, y + index * lineHeight)
+      )
+      Svg.outlined(id, paths.mkString, fill, opacity)
+
 /** A card as SVG: the title and the period, a bar per article whose length follows its views, the
   * logos and the footer. Every layer a person may fill from a sheet has an id in Google Sheets
   * Sync's form (`#name.1`).
@@ -321,7 +368,12 @@ object CardSvg:
           case _ => lines :+ word
       }
 
+  /** The card with its texts as SVG texts. */
   def render(card: Card, look: Look, shape: Shape, measure: Measure): String =
+    render(card, look, shape, measure, TextForm.Text)
+
+  /** The card laid out with `measure`'s widths, its texts drawn as `form` says. */
+  def render(card: Card, look: Look, shape: Shape, measure: Measure, form: TextForm): String =
     val g = geometry(shape)
     val b = bars(shape, card.slots)
     val (texts, widths) = laidOut(card, look, shape, measure).unzip
@@ -346,7 +398,7 @@ object CardSvg:
         steps(shape.width).map(x => Svg.line(x, 0, x, shape.height, GridColour, GridOpacity)) ++
           steps(shape.height).map(y => Svg.line(0, y, shape.width, y, GridColour, GridOpacity))
     val header = Vector(
-      Svg.lines(
+      form.lines(
         "#title",
         g.margin,
         titleTop,
@@ -357,7 +409,7 @@ object CardSvg:
         look.titleFill,
         1
       ),
-      Svg.text(
+      form.text(
         "#period",
         g.margin,
         periodY,
@@ -380,7 +432,7 @@ object CardSvg:
       val radius = look.barRadius.getOrElse(b.height / Sides)
       Vector(
         Svg.rect(Some(s"#bar.$n"), g.margin, top, width, b.height, radius, look.barFill, 1),
-        Svg.text(
+        form.text(
           s"#rank.$n",
           g.margin + b.padding,
           baseline,
@@ -391,7 +443,7 @@ object CardSvg:
           Anchor.Start
         ),
         if text.lines.size == 1 then
-          Svg.text(
+          form.text(
             s"#name.$n",
             nameX,
             nameY,
@@ -403,7 +455,7 @@ object CardSvg:
           )
         else
           val step = text.nameSize * LineHeight
-          Svg.lines(
+          form.lines(
             s"#name.$n",
             nameX,
             top + b.height / Sides - step / Sides + text.nameSize * Baseline,
@@ -415,7 +467,7 @@ object CardSvg:
             1
           )
         ,
-        Svg.text(
+        form.text(
           s"#views.$n",
           g.margin + width - b.padding,
           baseline,
@@ -442,7 +494,7 @@ object CardSvg:
         )
       }
     }
-    val footer = Svg.lines(
+    val footer = form.lines(
       "#footer",
       g.margin,
       g.footerTop + footerSize,
