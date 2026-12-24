@@ -28,7 +28,7 @@ two (decided: not the method). A rule or a lock is made once and serves every to
 
 ## Goals
 
-- **One rulebook per wiki**, in a text file a person can read, for all topics at once.
+- **One rulebook per wiki**, in text files a person can read, for all topics at once.
 - Every link of the category tree is **followed, stopped or undecided**, and the rule that decided it
   can be shown.
 - A cycle that finds the worst leak and the largest gap, tries an entry on it, measures it and records the
@@ -169,7 +169,6 @@ that nothing decides is undecided.
 | **outside** | an article with this statement does not, whatever the links say | physics: a taxon |
 | **share**, **nested** | two subjects may hold the same articles, up to a ceiling; one lies inside the other | physics and chemistry, 15% |
 | **avoid** | a relation no rule may use, with the reason | "shares a border with" (P47) |
-| **rejected** | an entry that was tested and refused, with the reason and the dump | |
 
 - `except`, `inside` and `outside` speak of a topic and stand in its file; the others in the wiki's rulebook.
 - **A lock is for a vague category, one whose members have nothing in common.** A sound category that
@@ -178,28 +177,41 @@ that nothing decides is undecided.
   follow, the topic's file has a rule or link of its own.
 - `inside` and `outside` take the statement's own value; `with subclasses` widens it, which is where
   such rules begin to drift, so `test` shows how many classes it takes in.
-- `avoid` refuses every rule that uses the relation. `rejected` refuses only the same entry again, and
-  on another dump it may be tried once more, with the old reason shown.
+- `avoid` refuses every rule that uses the relation. An entry that was only refused stands in the log, and on another
+  dump it may be tried once more, with the old numbers shown.
 
-### The facts a rule may use
+### Rules are SPARQL patterns
 
-Only what a program can check without a model:
+A rule is written in the query language of the Wikidata query service (the owner's idea). It selects links: a
+`?child`, its `?parent` and, only where a rule depends on it, the `?topic`.
 
-- of the two categories: the kind of the main topic (P301, then its class P31 up P279), what it contains
-  (P4224), the topics it combines (P971), the same of the parent, and how they differ (the child adds a
-  country);
-- of names: a fixed text at the start or end ("… за країною"), per wiki;
-- of the articles: the share that has a statement;
-- of the graph: the number of parents, articles and subcategories;
-- of the topic: the kind of its main topic, so that "a place is not entered" can say "unless the topic is a
-  place". Only such rules depend on the topic. The wiki's own numbers are counted without one.
+```sparql
+# follow
+# reason: a split "X за Y" holds only parts of X
+?child mediawiki:isInCategory ?parent .
+?parent rdfs:label ?name .
+FILTER(CONTAINS(?name, " за "))
+```
 
-A rule sees one link, not the way that led to it. The measured rule "below a category of people only
-people" needs the way, and gains little; its one-link form (the parent contains people, the child
-does not: stop) is a candidate for the rulebook like any other.
+```sparql
+# stop
+# reason: a place has everything in it
+?child mediawiki:isInCategory ?parent .
+?child schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213 .
+FILTER NOT EXISTS { ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213 }
+```
 
-A relation is on a list of its own with what is known of it: exact, usable with care, or avoid. "Shares
-a border with" is the model case of avoid: it gives every country its neighbours' articles.
+- **The words are Wikimedia's own.** The [weekly dumps of the category graph](https://dumps.wikimedia.org/other/categoriesrdf/)
+  use `mediawiki:isInCategory`, `rdfs:label`, `mediawiki:pages` and `mediawiki:subcategories`; `schema:about` leads to the
+  item and `wdt:` to its statements, as in Wikidata. Parts of a rule can be tried in a browser. The tool still builds its
+  graph from the wiki's SQL dumps, which have the runs of a period.
+- **A closed part of SPARQL 1.1**: triple patterns; paths with `/`, `|` and `*` or `+` on one property; `FILTER` with
+  comparisons, `&&`, `!`, `CONTAINS`, `STRSTARTS`, `STRENDS`, `REGEX`, `LCASE`, `SUBSTR`, `STRLEN`; `FILTER EXISTS` and
+  `NOT EXISTS`. Anything else (`OPTIONAL`, `UNION`, sub-queries, `SERVICE`, aggregates) is refused with its line. A second rule
+  is written instead of a union.
+- A property on the `avoid` list is refused in any rule. A rule without a direction or a reason is refused.
+- A rule sees one link, not the way that led to it. The measured rule "below a category of people only people" needs the way,
+  and gains little; its one-link form is a candidate like any other.
 
 ### Who wins
 
@@ -210,15 +222,23 @@ of lines never matters.
 
 An article that is both `inside` and `outside` is reported and counted as undecided.
 
-### The file
+### The files
 
-Tab-separated UTF-8 text, one file per wiki, in the repository beside the tool, so that every change
-has an author, a date and a reviewer:
+In the repository beside the tool, so that every change has an author, a date and a reviewer:
 
 ```
-rule	split-follow	follow	parent.name contains " за "	a split holds only parts of the parent
-rule	place-stop	stop	child.main is place and topic.main is not place	a place has everything in it
-lock	Категорія:Абстрактні поняття	holds structures of anything; 28 of 45 foreign ways, 2026-12-01
+bots/topics/rules/uk/
+  rules/split-follow.rq     one file per rule, named as `except` and the log name it
+  rules/place-stop.rq
+  marks.tsv                 locks, links, shares, nested, avoid: plain facts, one a line
+  topics/kozatstvo.tsv      what holds for one topic only
+  log.tsv                   written by the tool alone
+```
+
+`marks.tsv`, tab-separated, the last field always the reason:
+
+```
+lock	Категорія:Абстрактні поняття	holds structures of anything
 link	stop	Категорія:Час	Категорія:Майбутнє	planning and strategy hang under it
 avoid	P47	neighbouring countries share all their articles
 ```
@@ -231,8 +251,9 @@ except	event-stop	uprisings and wars are the topic itself
 except	organisation-stop	so are hosts and regiments
 ```
 
-The reason is required for every entry. The grammar of a condition is small and closed: a fact, a
-comparison, `and`; no `or` (write two rules) and no code.
+**The log** has a line for every entry accepted or rejected: the date, the dump, the entry with its text's SHA-256, the
+verdict, and the metrics before and after. The rulebook stays short and the evidence is not lost. A rejected rule is only
+in the log, which `test` looks into before it tries one again.
 
 ## The cycle
 
@@ -248,8 +269,8 @@ comparison, `and`; no `or` (write two rules) and no code.
 3. **Test.** `test` shows, before anything changes: how many links the entry decides, how many of these were
    undecided, which `link` entries it contradicts, which other rules it disagrees with, what each topic's
    certain part gains and loses, the change of the metrics with its interval, and 20 of its links drawn at random for a person to look at.
-4. **Decide.** The metrics propose a verdict (see "Measuring and tuning") and a person confirms it; a refused
-   entry becomes `rejected` with its numbers. The 20 links are there for whoever wants to look: what a
+4. **Decide.** The metrics propose a verdict (see "Measuring and tuning") and a person confirms it; every verdict
+   goes to the log with its numbers. The 20 links are there for whoever wants to look: what a
    person says of one is kept as a `link` entry.
 5. **Apply and measure.** The state is written down: links followed, stopped, contested and undecided, and each
    topic's certain and undecided articles. Then again from 1.
@@ -288,12 +309,62 @@ $ topics leaks --wiki uk
    28  Абстрактні поняття                   Математика > … > Структура > Ієрархія > Владні посади
     5  Час                                  Фізика > … > Розмірність > Час > Майбутнє > Планування
 
-$ topics test --wiki uk 'rule split-follow follow parent.name contains " за "'
+$ topics test --wiki uk split-follow.rq
 decides 299,504 links, 134,016 of them undecided; contradicts no judged link; contested 4,587
 ```
 
 (The numbers are the measured ones, with the other rules above in place.) An evening of ten entries helps every
 topic; stopping after it loses nothing.
+
+## Which engine runs the rules
+
+**What Wikimedia found.** It has just replaced the query service's engine, in public:
+
+- [The first survey](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/WDQS_backend_update/WDQS_backend_alternatives) (2022 to 2025),
+  [the benchmark report](https://upload.wikimedia.org/wikipedia/commons/4/47/WDQS_Triple_Store_Evaluation_-_Benchmark_Results_Report.pdf)
+  (January 2026) and [the decision](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/WDQS_backend_update/Backend_Replacement):
+  Blazegraph gives way to **QLever**. It loaded about 20 billion facts in 6 hours (Virtuoso 20, Blazegraph failed), and had no errors
+  or timeouts in either suite. Apache Jena and Oxigraph were left out because they could not load Wikidata.
+- [The new service](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/WDQS_backend_update) opened on 23 November 2026; the old one
+  begins to slow in February 2027. The pages read do not say what becomes of the old service's category graph, so nothing here depends on it.
+- [Another benchmark](https://ad-publications.informatik.uni-freiburg.de/ISWC_sparqloscope_BKTU_2025.pdf) by QLever's own
+  authors, so not independent, on 8 billion facts: 2% of queries failed on QLever, 14.7% on Virtuoso, and Jena
+  did not finish loading in a week.
+
+**Their question is not ours.** They serve the world from 20 billion facts. Here 8 million facts are read by one program on one
+computer, which would rather not start a server. So eight of our rules were run on ukwiki's 1,060,463 links, on a 6-core desktop, each
+twice, at most 12 s; the second time is given:
+
+| Rule | Jena 6.4 | RDF4J 5.3 | QLever 0.7 | Oxigraph 0.5 | Prototype of our own |
+|---|---|---|---|---|---|
+| the parent is a split | 9.2 s | 1.3 s | 1.3 s | over 12 s | 0.06 s |
+| the same contents | 7.7 s | over 12 s | 0.7 s | over 12 s | 0.06 s |
+| the parent's main topic combined | 3.0 s | 0.6 s | 0.3 s | over 12 s | 0.06 s |
+| all the parent's topics combined | 4.6 s | 1.4 s | **wrong count** | over 12 s | 0.12 s |
+| a class or part, one step | 1.3 s | 0.3 s | 0.1 s | not run | 0.08 s |
+| a place | over 12 s | 2.3 s | 0.2 s | not run | 0.16 s |
+| the field's occupation | 1.7 s | 0.1 s | 0.05 s | not run | 0.10 s |
+| the name holds the name | 10.2 s | 2.2 s | 0.4 s | not run | 1.1 s |
+| **loading, memory** | 24 s, 2.4 GB | 30 s, 3.5 GB | 17 s, 1.1 GB | 15 s, 0.4 GB | 10 s, 1.5 GB |
+| **runs inside the program** | yes | yes (6.x needs Java 25, this project has 21) | no, a server | no, a server | yes |
+
+- Wherever an engine finished, its count was the same as the others', with one exception: a `NOT EXISTS` inside a `NOT EXISTS`, where
+  QLever gave 658,829 links and the other three 63,565. Written with `MINUS` it agreed.
+- Two queries timed out because of the order the engine chose; written another way they ran (RDF4J 2.1 s, Jena 2.4 s). A person
+  who writes a rule should not have to know that.
+- Jena and RDF4J ran at the same time, so their times are somewhat too high. The prototype had the rules written in code, not
+  read from text, so a real one will be slower.
+
+**Decision (proposed): the rules are read by Jena's parser and run by a small engine of our own.** `test` scores an entry against 24
+topics and must answer in seconds, and only this one does. It is small because the language is closed: each rule is
+checked link by link, class trees are closed once, and the order is always the same. Being SPARQL, the rules stay
+usable in any other engine:
+
+- the specs run every rule of the rulebook and a set of made-up ones on small graphs in our engine and in Jena's, and the
+  answers must be equal;
+- if ours turns out to need more than the closed part, QLever is the engine to turn to.
+
+`jena-arq` is a dependency of the unpublished bot only.
 
 ## Dumps
 
@@ -513,10 +584,10 @@ and the output says so.
 
 - `dumps` (published): opening a run kept in a folder; a `CategoryGraph` of one run beside `PageIndex`;
   later the reader of Wikidata's truthy dump.
-- `bots/topics/core` (unpublished): the facts, the rulebook with its grammar, the engine that decides links,
+- `bots/topics/core` (unpublished): the facts, the rulebook, the engine that runs the rules and decides links,
   the leaks, the test of an entry, the lists.
 - `bots/topics/cli` (unpublished): `leaks`, `gaps`, `overlaps`, `test`, `accept`, `reject`, `list`, `explain`, `status`.
-- `bots/topics/rules/`: the rulebook, the topics' files and the foreign pairs of each wiki.
+- `bots/topics/rules/{wiki}/`: the rules, the marks, the topics' files, the foreign pairs and the log.
 
 In order, each usable alone: the graph and the facts, with `explain`; the rulebook with every kind of entry, and
 `list`; `leaks`, `gaps`, `overlaps` and `test`, the reference wikis among what `test` shows; `--guess` and the models'
@@ -548,7 +619,7 @@ and a design of its own:
 
 ## Left to the builder
 
-The names of types, the layout of the prepared graph, the exact words of the grammar, how ways are counted
+The names of types, the layout of the prepared graph, how ways are counted
 in a graph with loops, and the wording of messages.
 
 ## Risks and open points
