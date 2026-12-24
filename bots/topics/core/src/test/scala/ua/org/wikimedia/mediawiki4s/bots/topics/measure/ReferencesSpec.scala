@@ -1,0 +1,123 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.measure
+
+import java.nio.file.{Files, Path}
+import java.time.LocalDate
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.topics.{Kept, PrepareError}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.VoteWikis.{main, reference, Day}
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
+import ua.org.wikimedia.mediawiki4s.dumps.categories.ArticleNode
+
+class ReferencesSpec extends AnyFlatSpec with Matchers:
+
+  private val wiki = main(101, 102)
+  private val topics = Vector(wiki.node("Topic"))
+  private val Wikis = Vector("de.example", "ru.example", "pl.example")
+
+  private final class Fixture(folder: Path):
+    val kept: Kept = Kept(folder)
+
+    def keep(name: String, day: LocalDate): Unit =
+      kept.keep(reference(name, day, Vector(101), Vector(102)).graph, false): Unit
+
+    def vote(): (Option[Vote], Vector[String]) =
+      val (vote, notes) = References.vote(wiki.graph, topics, Wikis, kept)
+      (vote, notes.map(_.text))
+
+    def spoil(name: String, day: LocalDate): Unit =
+      Files.write(kept.graphFile(name, day), Array[Byte](1)): Unit
+
+  private def fixture(test: Fixture => Unit): Unit = temporary(folder => test(Fixture(folder)))
+
+  private val voteFile = "vote-uk.example-20261201.bin"
+
+  "The references" should "be the graphs of the main one's date" in fixture { fx =>
+    Wikis.foreach(fx.keep(_, Day))
+    fx.keep("de.example", Day.plusDays(1))
+    val (vote, notes) = fx.vote()
+    vote.map(_.voices) shouldBe Some(Vector(3))
+    vote.map(_.belongs(0, ArticleNode(0))) shouldBe Some(true)
+    vote.map(_.belongs(0, ArticleNode(1))) shouldBe Some(false)
+    notes shouldBe empty
+    Files.isRegularFile(fx.kept.folder.resolve(voteFile)) shouldBe true
+  }
+
+  it should "else be the nearest kept run, warning over 45 days" in fixture { fx =>
+    fx.keep("de.example", Day.minusDays(45))
+    fx.keep("de.example", Day.minusDays(100))
+    fx.keep("ru.example", Day.plusDays(46))
+    fx.keep("pl.example", Day)
+    val (vote, notes) = fx.vote()
+    vote.map(_.voices) shouldBe Some(Vector(3))
+    notes shouldBe Vector(
+      "reference de.example: the run 20261017 is used, as none of 20261201 is kept",
+      "reference ru.example: the run 20270116 is used, as none of 20261201 is kept; warning: " +
+        "it is 46 days from it, more than 45"
+    )
+  }
+
+  it should "be told how to be made, and two are enough" in fixture { fx =>
+    fx.keep("de.example", Day)
+    fx.keep("ru.example", Day)
+    val (vote, notes) = fx.vote()
+    vote.map(_.voices) shouldBe Some(Vector(2))
+    notes shouldBe Vector(
+      "reference pl.example: no graph is kept; make one with: " +
+        "prepare --graph-only --wiki pl.example --run 20261201"
+    )
+  }
+
+  it should "give no vote when fewer than two are kept" in fixture { fx =>
+    fx.keep("de.example", Day)
+    val (vote, notes) = fx.vote()
+    vote shouldBe None
+    notes.last shouldBe "vote: there is no vote: graphs of 1 reference wikis are kept, and two " +
+      "are needed"
+    Files.exists(fx.kept.folder.resolve(voteFile)) shouldBe false
+  }
+
+  "A kept vote" should "be used again without the references' graphs" in fixture { fx =>
+    Wikis.foreach(fx.keep(_, Day))
+    val (first, _) = fx.vote()
+    Wikis.foreach(fx.spoil(_, Day))
+    val (again, _) = fx.vote()
+    again.map(_.voices) shouldBe first.map(_.voices)
+    again.map(_.judgedOf(0)) shouldBe first.map(_.judgedOf(0))
+    again.map(_.belongingOf(0)) shouldBe first.map(_.belongingOf(0))
+  }
+
+  it should "be made again for other topics, or other runs of the references" in fixture { fx =>
+    Wikis.foreach(fx.keep(_, Day))
+    fx.vote(): Unit
+    Wikis.foreach(fx.spoil(_, Day))
+    a[PrepareError.NoGraph] should be thrownBy
+      References.vote(wiki.graph, Vector(wiki.node("Sub")), Wikis, fx.kept)
+    Files.delete(fx.kept.graphFile("pl.example", Day))
+    fx.keep("pl.example", Day.minusDays(1))
+    a[PrepareError.NoGraph] should be thrownBy fx.vote()
+  }
+
+  it should "be made again when the main wiki's articles are others" in fixture { fx =>
+    Wikis.foreach(fx.keep(_, Day))
+    fx.vote(): Unit
+    val other = main(102, 101)
+    val (vote, _) = References.vote(other.graph, Vector(other.node("Topic")), Wikis, fx.kept)
+    vote.map(_.belongs(0, ArticleNode(1))) shouldBe Some(true)
+    vote.map(_.belongs(0, ArticleNode(0))) shouldBe Some(false)
+  }
+
+  it should "be made again when its file is cut or has more in it" in fixture { fx =>
+    Wikis.foreach(fx.keep(_, Day))
+    def belonging(): Option[ArticleSet] =
+      val (vote, _) = fx.vote()
+      vote.map(_.belongingOf(0))
+    val first = belonging()
+    val file = fx.kept.folder.resolve(voteFile)
+    val whole = Files.readAllBytes(file)
+    for broken <- Vector(whole.dropRight(1), whole :+ 0.toByte, Array[Byte](1)) do
+      Files.write(file, broken)
+      belonging() shouldBe first
+      Files.readAllBytes(file) shouldBe whole
+  }

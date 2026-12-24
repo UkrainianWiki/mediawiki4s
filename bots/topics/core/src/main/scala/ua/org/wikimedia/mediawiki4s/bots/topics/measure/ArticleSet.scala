@@ -48,7 +48,8 @@ final class ArticleSet private (val articles: Int, words: Array[Long]):
     require(articles == other.articles, ArticleSet.TwoGraphs)
     ArticleSet(articles, Array.tabulate(words.length)(at => join(words(at), other.bits(at))))
 
-  private def bits(at: Int): Long = words(at)
+  /** The `at`th word of its bits. */
+  private[measure] def bits(at: Int): Long = words(at)
 
   override def equals(other: Any): Boolean = other match
     case that: ArticleSet => articles == that.articles && that.holds(words)
@@ -69,6 +70,14 @@ object ArticleSet:
 
   /** How many words hold the bits of `articles` articles. */
   private[measure] def words(articles: Int): Int = (articles + WordArticles - 1) / WordArticles
+
+  /** The set of those of `articles` articles for which `holds`. */
+  private[measure] def where(articles: Int)(holds: ArticleNode => Boolean): ArticleSet =
+    val found = new Array[Long](words(articles))
+    (0 until articles).foreach { at =>
+      if holds(ArticleNode(at)) then found(at / WordArticles) |= 1L << at
+    }
+    ArticleSet(articles, found)
 
   /** The set whose bits are `words`, which it keeps: whoever made them changes them no more. */
   private[measure] def ofWords(articles: Int, words: Array[Long]): ArticleSet =

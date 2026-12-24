@@ -1,0 +1,107 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.measure
+
+import java.io.*
+import java.nio.file.{Files, Path}
+import java.util.Arrays
+
+import scala.util.Using
+
+import ua.org.wikimedia.mediawiki4s.bots.topics.Replacement
+import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
+
+/** The file a [[Vote]] is kept in: a header that says what it was made of, then for each topic its
+  * voices and the bits of its two sets, and an end mark. A file whose header is not the one that is
+  * asked for, or that is cut or longer than its header says, is not the vote.
+  */
+private[measure] object VoteFile:
+
+  /** What a vote is made of.
+    *
+    * @param references
+    *   the references' graphs
+    * @param items
+    *   the topics' items, in the topics' order
+    * @param cut
+    *   [[Vote.Cut]]
+    * @param articles
+    *   how many articles the wiki's graph has
+    * @param fingerprint
+    *   a number made of their page ids and items, in their order
+    */
+  final case class Header(
+      references: Vector[ReferenceRun],
+      items: Vector[Option[ItemId]],
+      cut: Double,
+      articles: Int,
+      fingerprint: Long
+  )
+
+  /** Raised when the layout changes, or how the vote is counted. */
+  private val Format = "mediawiki4s topics vote 1"
+
+  /** `mw4sVote` in ASCII. */
+  private val EndMark = 0x6d773473566f7465L
+
+  private val NoItem = 0L
+
+  /** Keeps `vote` in `file`, which is replaced whole or not at all. */
+  def save(vote: Vote, header: Header, file: Path): Unit =
+    Files.createDirectories(file.toAbsolutePath.getParent): Unit
+    Replacement.whole(file) { part =>
+      Using.resource(DataOutputStream(BufferedOutputStream(Files.newOutputStream(part)))) { out =>
+        out.write(bytes(header))
+        vote.voices.indices.foreach { topic =>
+          out.writeInt(vote.voices(topic))
+          written(vote.judgedOf(topic), out)
+          written(vote.belongingOf(topic), out)
+        }
+        out.writeLong(EndMark)
+      }
+    }
+
+  /** The vote kept in `file`; `None` when there is none there that was made of `header`. */
+  def load(file: Path, header: Header): Option[Vote] =
+    if !Files.isRegularFile(file) then None
+    else
+      Using.resource(DataInputStream(BufferedInputStream(Files.newInputStream(file)))) { in =>
+        val expected = bytes(header)
+        if !Arrays.equals(in.readNBytes(expected.length), expected) then None
+        else
+          try
+            val topics = header.items.map { _ =>
+              val voices = in.readInt()
+              val judged = read(in, header.articles)
+              (voices, judged, read(in, header.articles))
+            }
+            Option.when(in.readLong() == EndMark && in.read() < 0) {
+              Vote(
+                topics.map((voices, _, _) => voices),
+                topics.map((_, judged, _) => judged),
+                topics.map((_, _, belonging) => belonging)
+              )
+            }
+          catch case _: EOFException => None
+      }
+
+  private def bytes(header: Header): Array[Byte] =
+    val held = ByteArrayOutputStream()
+    val out = DataOutputStream(held)
+    out.writeUTF(Format)
+    out.writeDouble(header.cut)
+    out.writeInt(header.articles)
+    out.writeLong(header.fingerprint)
+    out.writeInt(header.references.size)
+    header.references.foreach { reference =>
+      out.writeUTF(reference.wiki)
+      out.writeLong(reference.run.toEpochDay)
+    }
+    out.writeInt(header.items.size)
+    header.items.foreach(item => out.writeLong(item.fold(NoItem)(_.value)))
+    out.flush()
+    held.toByteArray
+
+  private def written(set: ArticleSet, out: DataOutputStream): Unit =
+    (0 until ArticleSet.words(set.articles)).foreach(at => out.writeLong(set.bits(at)))
+
+  private def read(in: DataInputStream, articles: Int): ArticleSet =
+    ArticleSet.ofWords(articles, Array.fill(ArticleSet.words(articles))(in.readLong()))

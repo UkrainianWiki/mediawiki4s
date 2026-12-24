@@ -13,8 +13,10 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
 
 /** The graphs and the statements kept in `folder`, by their names: `graph-{wiki}-{yyyyMMdd}.bin` of
   * the wiki's run of that day, with an empty `graph-{wiki}-{yyyyMMdd}.checked` beside it when the
-  * run's files were checked, and `statements-{wiki}-{yyyyMMdd}.tsv.gz` as they were on that day.
-  * Nothing is ever removed.
+  * run's files were checked, `statements-{wiki}-{yyyyMMdd}.tsv.gz` as they were on that day, and
+  * `vote-{wiki}-{yyyyMMdd}.bin`, what the reference wikis say of the articles of the wiki's graph
+  * of that run, which is made again in place when what it is made of changes. Nothing is ever
+  * removed.
   */
 final class Kept(val folder: Path):
   import Kept.*
@@ -24,6 +26,9 @@ final class Kept(val folder: Path):
 
   def statementsFile(wiki: String, day: LocalDate): Path =
     folder.resolve(s"$OfStatements-$wiki-${stamp(day)}$StatementsEnding")
+
+  def voteFile(wiki: String, run: LocalDate): Path =
+    folder.resolve(s"$OfVote-$wiki-${stamp(run)}$VoteEnding")
 
   /** Keeps `graph` in its [[graphFile]], which it gives.
     *
@@ -71,6 +76,8 @@ object Kept:
   private val CheckedEnding = ".checked"
   private val OfStatements = "statements"
   private val StatementsEnding = ".tsv.gz"
+  private val OfVote = "vote"
+  private val VoteEnding = ".bin"
 
   /** `$XDG_CACHE_HOME/mediawiki4s/topics` of `env`, or `~/.cache/mediawiki4s/topics`. */
   def folder(env: Map[String, String]): Path = CacheFolder.of("topics", env)
