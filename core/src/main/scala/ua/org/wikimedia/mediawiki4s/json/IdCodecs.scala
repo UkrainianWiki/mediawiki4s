@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.json
 
-import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 import upickle.default.{ReadWriter, readwriter}
 
@@ -25,6 +25,22 @@ object IdCodecs:
 
   /** A log id as its number. */
   given ReadWriter[LogId] = readwriter[Long].bimap[LogId](_.value, LogId(_))
+
+  /** A recent change id as its number. */
+  given ReadWriter[RecentChangeId] =
+    readwriter[Long].bimap[RecentChangeId](_.value, RecentChangeId(_))
+
+  /** A block id as its number. */
+  given ReadWriter[BlockId] = readwriter[Long].bimap[BlockId](_.value, BlockId(_))
+
+  /** An AbuseFilter log id as its number. */
+  given ReadWriter[AbuseLogId] = readwriter[Long].bimap[AbuseLogId](_.value, AbuseLogId(_))
+
+  /** An AbuseFilter filter id as its number. */
+  given ReadWriter[AbuseFilterId] = readwriter[Long].bimap[AbuseFilterId](_.value, AbuseFilterId(_))
+
+  /** A deleted file id as its number. */
+  given ReadWriter[FileArchiveId] = readwriter[Long].bimap[FileArchiveId](_.value, FileArchiveId(_))
 
   /** A namespace as its number. */
   given ReadWriter[Namespace] = readwriter[Int].bimap[Namespace](_.value, Namespace(_))
