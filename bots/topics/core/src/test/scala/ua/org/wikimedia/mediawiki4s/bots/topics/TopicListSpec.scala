@@ -123,6 +123,13 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
       small.way("Topic" -> "A", "A" -> "U", "U" -> "Below")
   }
 
+  it should "hold as certain an article that an undecided category holds too" in {
+    val small = wiki(follow("Topic", "A"), open("Topic", "U"))(article("both", "U", "A"))
+    val list = small.list
+    small.titles(list.certain) shouldBe Vector("both")
+    list.undecided shouldBe empty
+  }
+
   it should "hold nothing that only stopped links reach" in {
     val small = wiki(stop("Topic", "S"), follow("S", "Below"))(
       article("stopped", "S"),
@@ -343,6 +350,26 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
     small.ways("elsewhere", 3) shouldBe Ways(Vector.empty, false, None)
   }
 
+  it should "give a way through many layers that each double the ways" in {
+    val layers = (1 to 25).toVector.map(n => Vector(s"L${n}a", s"L${n}b"))
+    val links = (Vector("Topic") +: layers)
+      .sliding(2)
+      .toVector
+      .flatMap { pair =>
+        for
+          parent <- pair.head
+          child <- pair.last
+        yield follow(parent, child)
+      }
+    val small = Wiki(links, Vector(article("end", layers.last*)), Vector.empty)
+    val one = small.ways("end", 1)
+    one.ways.map(_.size) shouldBe Vector(25)
+    one.more shouldBe true
+    val five = small.ways("end", 5)
+    five.ways.map(_.size) shouldBe Vector.fill(5)(25)
+    five.ways.distinct shouldBe five.ways
+  }
+
   it should "stop in a tangle, and say that there may be more" in {
     val names = "Topic" +: (1 to 11).map(n => s"C$n").toVector
     val links = for
@@ -356,5 +383,7 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
     ways.ways.head shouldBe small.way("Topic" -> "C11")
     ways.ways.distinct shouldBe ways.ways
     ways.ways.map(_.size) shouldBe ways.ways.map(_.size).sorted
-    all(ways.ways.map(w => w.map(small.graph.child(_)).distinct.size - w.size)) shouldBe 0
+    // The topic is not come back to either.
+    val passed = ways.ways.map(w => small.node("Topic") +: w.map(small.graph.child(_)))
+    all(passed.map(categories => categories.size - categories.distinct.size)) shouldBe 0
   }

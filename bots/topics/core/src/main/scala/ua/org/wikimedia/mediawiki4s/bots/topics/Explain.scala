@@ -22,8 +22,10 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   *   whether there may be ways that are not given: more than were asked for, or more than the
   *   search went through
   * @param closed
-  *   when every way has a stopped link, the shortest of them; `None` when there is a way in `ways`,
-  *   and when the article is not below the topic at all
+  *   when every way has a stopped link, the shortest of them. `None` when there is a way that no
+  *   stop closes, given in `ways` or not (`most` is 0, or the search ran out of its work), and when
+  *   the article is not below the topic at all. With `ways` empty, `more` tells these apart: it is
+  *   `true` when there may be an open way, `false` when the article is not below the topic
   */
 final case class Ways(ways: Vector[Vector[LinkId]], more: Boolean, closed: Option[Closed])
 
@@ -103,7 +105,7 @@ object Explain:
     * @param estimate
     *   the links of the shortest way it can end as
     * @param order
-    *   when it was found, which orders ways of one estimate
+    *   when it was found, which orders ways of one estimate and length
     * @param links
     *   the links come along, the last first
     */
@@ -117,7 +119,8 @@ object Explain:
 
   /** The ways from `topic`, the shortest first, and whether there may be more. Ways are gone along
     * in the order of the shortest way each can still end as, through categories from which an end
-    * can be reached only.
+    * can be reached only, and of those the longest first: so one way is gone to its end before the
+    * others of its length are begun, of which there may be more than could be gone through.
     */
   private def search(
       graph: CategoryGraph,
@@ -128,6 +131,7 @@ object Explain:
   ): (Vector[Vector[LinkId]], Boolean) =
     val queue = PriorityQueue[Trail] { (a, b) =>
       if a.estimate != b.estimate then Integer.compare(a.estimate, b.estimate)
+      else if a.length != b.length then Integer.compare(b.length, a.length)
       else JavaLong.compare(a.order, b.order)
     }
     queue.add(Trail(distances(topic.value), 0, topic, 0, Nil)): Unit
