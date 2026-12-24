@@ -1,0 +1,409 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.rule
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.bots.topics.Property
+import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
+
+class RuleParserSpec extends AnyFlatSpec with Matchers:
+
+  private val Header = "# stop\n# reason: a test\n"
+  private val Link = "?child mediawiki:isInCategory ?parent .\n"
+
+  /** The line of the file that is the first after the header and the link. */
+  private val Third = 4
+
+  private def rule(pattern: String): Either[RuleError, Rule] =
+    RuleParser.parse("a-rule", Header + Link + pattern)
+
+  private def parsed(pattern: String): Rule =
+    rule(pattern).fold(error => fail(error.toString), identity)
+
+  private def refused(text: String): RuleError =
+    RuleParser.parse("a-rule", text).fold(identity, found => fail(found.toString))
+
+  private def refusedPattern(pattern: String): RuleError = refused(Header + Link + pattern)
+
+  /** The pattern is refused at `line` with a message that holds `word`. */
+  private def at(pattern: String, line: Option[Int], word: String): Unit =
+    val error = refusedPattern(pattern)
+    withClue(s"$pattern: ${error.message}\n") {
+      error.rule shouldBe "a-rule"
+      error.line shouldBe line
+      error.message should include(word)
+    }
+
+  private def v(name: String): Term = Term.Variable(name)
+  private def q(number: Long): Term = Term.Item(ItemId(number))
+  private def of(name: String): Expr = Expr.Of(v(name))
+  private def text(value: String): Expr = Expr.Of(Term.Text(value))
+  private def number(value: Long): Expr = Expr.Of(Term.Number(value))
+
+  private def step(predicate: Predicate): Path = Path.Step(predicate)
+  private def direct(number: String): Predicate =
+    Predicate.Direct(Property.parse(number).getOrElse(fail(number)))
+
+  private val link: Clause = Clause.Triple(v("child"), step(Predicate.InCategory), v("parent"))
+
+  private def topicPath(subject: String): Clause =
+    Clause.Triple(
+      v(subject),
+      Path.Then(
+        Path.Then(
+          Path.Then(step(Predicate.About), step(direct("P301"))),
+          step(direct("P31"))
+        ),
+        Path.Repeat(direct("P279"), 0)
+      ),
+      q(27096213)
+    )
+
+  "A rule" should "read the split rule of the design" in {
+    val source = """# follow
+                   |# reason: a split "X за Y" holds only parts of X
+                   |?child mediawiki:isInCategory ?parent .
+                   |?parent rdfs:label ?name .
+                   |FILTER(CONTAINS(?name, " за "))
+                   |""".stripMargin
+    val found = RuleParser.parse("split-follow", source)
+    found shouldBe Right(
+      Rule(
+        "split-follow",
+        Direction.Follow,
+        "a split \"X за Y\" holds only parts of X",
+        Vector(
+          link,
+          Clause.Triple(v("parent"), step(Predicate.Label), v("name")),
+          Clause.Filter(Test.Contains(of("name"), text(" за ")))
+        ),
+        source
+      )
+    )
+    found.map(_.usesTopic) shouldBe Right(false)
+    found.map(_.properties) shouldBe Right(Set.empty)
+  }
+
+  it should "read the place rule of the design" in {
+    val source = """# stop
+                   |# reason: a place has everything in it
+                   |?child mediawiki:isInCategory ?parent .
+                   |?child schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213 .
+                   |FILTER NOT EXISTS { ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213 }
+                   |""".stripMargin
+    val found = RuleParser.parse("place-stop", source)
+    found shouldBe Right(
+      Rule(
+        "place-stop",
+        Direction.Stop,
+        "a place has everything in it",
+        Vector(
+          link,
+          topicPath("child"),
+          Clause.Filter(Test.Not(Test.Exists(Vector(topicPath("topic")))))
+        ),
+        source
+      )
+    )
+    found.map(_.usesTopic) shouldBe Right(true)
+    found.map(_.properties) shouldBe Right(Set("P301", "P31", "P279"))
+  }
+
+  it should "read every test and expression" in {
+    val found = parsed(
+      """?parent rdfs:label ?p . ?child rdfs:label ?c . ?child mediawiki:pages ?n .
+        |?parent mediawiki:subcategories ?s .
+        |FILTER(STRSTARTS(?p, "a") || STRENDS(LCASE(?c), "b") && !REGEX(?c, "[0-9]"))
+        |FILTER(STRLEN(SUBSTR(?p, 1)) + 1 > ?n - ?s && ?n >= 2 && ?n < 3 && ?n <= -1)
+        |FILTER(SUBSTR(?p, 1, 2) = REPLACE(?c, "x+", "#") && STRBEFORE(?p, " ") != CONCAT(?c, " ", ?p))
+        |""".stripMargin
+    )
+    val filters = found.where.collect { case Clause.Filter(test) => test }
+    filters(0) shouldBe Test.Or(
+      Test.Starts(of("p"), text("a")),
+      Test.And(
+        Test.Ends(Expr.Lower(of("c")), text("b")),
+        Test.Not(Test.Regex(of("c"), "[0-9]"))
+      )
+    )
+    filters(1) shouldBe Test.And(
+      Test.And(
+        Test.And(
+          Test.Compare(
+            Comparison.Greater,
+            Expr.Plus(Expr.Length(Expr.Sub(of("p"), number(1), None)), number(1)),
+            Expr.Minus(of("n"), of("s"))
+          ),
+          Test.Compare(Comparison.GreaterOrEqual, of("n"), number(2))
+        ),
+        Test.Compare(Comparison.Less, of("n"), number(3))
+      ),
+      Test.Compare(Comparison.LessOrEqual, of("n"), number(-1))
+    )
+    filters(2) shouldBe Test.And(
+      Test.Compare(
+        Comparison.Equal,
+        Expr.Sub(of("p"), number(1), Some(number(2))),
+        Expr.Replace(of("c"), "x+", "#")
+      ),
+      Test.Compare(
+        Comparison.NotEqual,
+        Expr.Before(of("p"), text(" ")),
+        Expr.Concat(Vector(of("c"), text(" "), of("p")))
+      )
+    )
+  }
+
+  it should "read alternatives, one or more and constants as ends" in {
+    val found = parsed(
+      """?child schema:about/(wdt:P301|wdt:P971) ?o . ?o wdt:P279+ wd:Q101 . wd:Q102 wdt:P425 ?o .
+        |?parent rdfs:label "Фізика" . ?parent mediawiki:pages 0 .""".stripMargin
+    )
+    found.where.drop(1) shouldBe Vector(
+      Clause.Triple(
+        v("child"),
+        Path.Then(step(Predicate.About), Path.Or(step(direct("P301")), step(direct("P971")))),
+        v("o")
+      ),
+      Clause.Triple(v("o"), Path.Repeat(direct("P279"), 1), q(101)),
+      Clause.Triple(q(102), step(direct("P425")), v("o")),
+      Clause.Triple(v("parent"), step(Predicate.Label), Term.Text("Фізика")),
+      Clause.Triple(v("parent"), step(Predicate.Pages), Term.Number(0))
+    )
+  }
+
+  it should "read NOT EXISTS three deep, joined by the outer names" in {
+    val found = parsed(
+      """?parent schema:about ?pi . ?child schema:about ?ci .
+        |FILTER EXISTS { ?pi wdt:P971 ?a
+        |  FILTER NOT EXISTS { ?ci wdt:P971 ?t . FILTER NOT EXISTS { ?t wdt:P31 ?a } } }""".stripMargin
+    )
+    found.properties shouldBe Set("P971", "P31")
+  }
+
+  it should "read every follow rule of the first rulebook" in {
+    val labels = "?parent rdfs:label ?p . ?child rdfs:label ?c . "
+    val head = "\" ((за|у|в|на|з|із|та|по|для|про|до|від) |[(]).*$\""
+    val year = "\"[0-9]+(-ті|-х)?\""
+    val patterns = Vector(
+      "?parent rdfs:label ?p . FILTER(CONTAINS(?p, \" за \"))",
+      s"$labels FILTER(CONTAINS(LCASE(?c), LCASE(?p)))",
+      s"$labels FILTER(STRLEN(REPLACE(?p, $head, \"\")) > 4 && " +
+        s"STRENDS(REPLACE(LCASE(?c), $head, \"\"), REPLACE(LCASE(?p), $head, \"\")))",
+      s"$labels FILTER(STRLEN(?p) > 4 && !CONTAINS(?p, \" \") && " +
+        "CONTAINS(CONCAT(\" \", LCASE(?c)), CONCAT(\" \", SUBSTR(LCASE(?p), 1, STRLEN(?p) - 2))))",
+      "?parent schema:about/wdt:P4224 ?x . ?child schema:about/wdt:P4224 ?x .",
+      "?parent schema:about ?pi . ?child schema:about ?ci . FILTER EXISTS { ?pi wdt:P971 ?a } " +
+        "FILTER NOT EXISTS { ?pi wdt:P971 ?t . FILTER NOT EXISTS { ?ci wdt:P971 ?t } }",
+      "?parent schema:about/wdt:P301 ?x . ?child schema:about/wdt:P971 ?x .",
+      "?parent schema:about/wdt:P301 ?x . ?child schema:about/wdt:P301/wdt:P279 ?x .",
+      "?parent schema:about/wdt:P301 ?f . ?child schema:about/(wdt:P301|wdt:P971) ?o . " +
+        "?o wdt:P425 ?f .",
+      s"$labels FILTER(REGEX(?p, \"[0-9]\") && REPLACE(?p, $year, \"#\") = REPLACE(?c, $year, \"#\"))",
+      s"$labels FILTER(REGEX(?p, \"^[0-9]+ (в|у) \") && " +
+        "STRBEFORE(?p, \" \") = STRBEFORE(?c, \" \"))",
+      "?child schema:about/wdt:P31 wd:Q5 . FILTER NOT EXISTS { ?topic schema:about/wdt:P31 wd:Q5 }"
+    )
+    patterns.foreach(pattern => parsed(pattern))
+  }
+
+  it should "take comments in the header and in the pattern" in {
+    val found = RuleParser.parse(
+      "a-rule",
+      s"\n# What it is for.\n# reason: a test\n#\n# stop\n$Link# follow\n# reason: another\n"
+    )
+    found.map(r => (r.direction, r.reason)) shouldBe Right((Direction.Stop, "a test"))
+  }
+
+  "A header" should "be refused without a direction or a reason" in {
+    val none = refused(s"# reason: a test\n$Link")
+    none.line shouldBe None
+    none.message should include("# follow")
+    val silent = refused(s"# stop\n$Link")
+    silent.line shouldBe None
+    silent.message should include("# reason")
+    refused(s"# stop\n# reason:\n$Link").line shouldBe Some(2)
+    refused(s"$Link# stop\n# reason: late\n").message should include("# follow")
+  }
+
+  it should "be refused when a line is there twice" in {
+    val two = refused(s"# stop\n# reason: a test\n# follow\n$Link")
+    two.line shouldBe Some(3)
+    two.message should include("follow")
+    refused(s"# stop\n# stop\n# reason: a test\n$Link").line shouldBe Some(2)
+    refused(s"# stop\n# reason: a test\n# reason: b\n$Link").line shouldBe Some(3)
+  }
+
+  "A pattern" should "be refused with the line and the word of an element outside the language" in {
+    at("OPTIONAL { ?child mediawiki:pages ?n }", Some(Third), "OPTIONAL")
+    at(
+      "\n{ ?child mediawiki:pages 1 } UNION { ?child mediawiki:pages 2 }",
+      Some(Third + 1),
+      "UNION"
+    )
+    at("# MINUS\nMINUS { ?child mediawiki:pages 1 }", Some(Third + 1), "MINUS")
+    at("?child rdfs:label \"BIND\" .\nBIND(1 AS ?one)", Some(Third + 1), "BIND")
+    at("BIND(1 AS ?child)", Some(Third), "BIND")
+    at("VALUES ?n { 1 }", Some(Third), "VALUES")
+    at("SERVICE <http://example.org/sparql> { ?child mediawiki:pages 1 }", Some(Third), "SERVICE")
+    at("{ SELECT ?child WHERE { ?child mediawiki:pages 1 } }", Some(Third), "SELECT")
+    at("GRAPH ?g { ?child mediawiki:pages 1 }", Some(Third), "GRAPH")
+    at("{ ?child mediawiki:pages 1 }", None, "{")
+    at("FILTER EXISTS { OPTIONAL { ?child mediawiki:pages 1 } }", Some(Third), "OPTIONAL")
+    at("FILTER EXISTS { SELECT ?child WHERE { ?child mediawiki:pages 1 } }", Some(Third), "SELECT")
+  }
+
+  it should "be refused for an aggregate" in {
+    at("?child mediawiki:pages ?n .\nFILTER(COUNT(?n) > 1)", Some(Third + 1), "COUNT")
+    at("{ SELECT (COUNT(*) AS ?n) WHERE { ?a ?b ?c } }", Some(Third), "SELECT")
+  }
+
+  it should "be refused for a path outside the language" in {
+    val about = "?child schema:about ?i .\n"
+    at(about + "?i (wdt:P31/wdt:P279)* wd:Q5 .", Some(Third + 1), "*")
+    at(about + "?i (wdt:P31|wdt:P279)+ wd:Q5 .", Some(Third + 1), "+")
+    at("?child schema:about* ?i .", Some(Third), "*")
+    at(about + "wd:Q5 ^wdt:P31 ?i .", Some(Third + 1), "^")
+    at(about + "?i wdt:P279? wd:Q5 .", Some(Third + 1), "?")
+    at(about + "?i !wdt:P279 wd:Q5 .", Some(Third + 1), "!")
+    at(about + "?i wdt:P47 wd:Q5 .", Some(Third + 1), "wdt:P47")
+    at(about + "?i wdt:P31/wdt:P47 wd:Q5 .", Some(Third + 1), "wdt:P47")
+    at("?child a ?i .", None, "rdf-syntax-ns#type")
+    at("?child ?p ?parent .", Some(Third), "?p")
+    at("?child rdfs:comment ?c .", Some(Third), "rdfs:comment")
+  }
+
+  it should "be refused for a term outside the language" in {
+    at("?child schema:about [] .", None, "blank node")
+    at("?child rdfs:label \"a\"@uk .", Some(Third), "language")
+    at("?child mediawiki:pages 1.5 .", Some(Third), "1.5")
+    at("?child mediawiki:pages 05 .", Some(Third), "05")
+    at("?child schema:about wdt:P31 .", Some(Third), "wdt:P31")
+    at("?child schema:about <http://example.org/Q5> .", Some(Third), "example.org")
+  }
+
+  it should "be refused for a function or operator that is not listed" in {
+    val labelled = "?child rdfs:label ?c .\n"
+    at(labelled + "FILTER(CONTAINS(UCASE(?c), \"A\"))", Some(Third + 1), "UCASE")
+    at(labelled + "FILTER(BOUND(?c))", Some(Third + 1), "BOUND")
+    at(labelled + "FILTER(?c IN (\"a\"))", Some(Third + 1), "IN")
+    at(labelled + "FILTER(STRLEN(?c) * 2 > 1)", Some(Third + 1), "*")
+    at(labelled + "FILTER(-STRLEN(?c) > 1)", Some(Third + 1), "-")
+    at(labelled + "FILTER(FOO(?c))", Some(Third + 1), "FOO")
+    at(labelled + "FILTER(<http://example.org/f>(?c))", Some(Third + 1), "example.org/f")
+    at(labelled + "FILTER(REGEX(?c, \"a\", \"i\"))", Some(Third + 1), "LCASE")
+    at(labelled + "FILTER(CONCAT() = ?c)", Some(Third + 1), "CONCAT")
+    at(labelled + "FILTER(?c)", None, "?c")
+    refusedPattern(labelled + "FILTER(\"some words\")").message should not include "some words"
+    at(labelled + "FILTER(true)", Some(Third + 1), "true")
+    at(labelled + "FILTER(CONTAINS(?c, \"a\") = true)", Some(Third + 1), "CONTAINS")
+  }
+
+  it should "be refused for a pattern java.util.regex does not compile, or too long" in {
+    val labelled = "?child rdfs:label ?c .\n"
+    at(labelled + "FILTER(REGEX(?c, \"(\"))", Some(Third + 1), "REGEX")
+    at(labelled + "FILTER(REPLACE(?c, \"(\", \"\") = ?c)", Some(Third + 1), "REPLACE")
+    val long = "a" * 201
+    at(labelled + s"""FILTER(REGEX(?c, "$long"))""", Some(Third + 1), "REGEX")
+    at(labelled + s"""FILTER(REPLACE(?c, "$long", "") = ?c)""", Some(Third + 1), "REPLACE")
+    refusedPattern(labelled + s"""FILTER(REGEX(?c, "$long"))""").message should not include long
+    parsed(labelled + s"""FILTER(REGEX(?c, "${"a" * 200}"))""")
+    at(labelled + "FILTER(REGEX(?c, ?c))", Some(Third + 1), "REGEX")
+    at(labelled + "FILTER(REPLACE(?c, \"x*\", \"\") = ?c)", Some(Third + 1), "REPLACE")
+    at(labelled + "FILTER(REPLACE(?c, \"x\", \"$0\") = ?c)", Some(Third + 1), "REPLACE")
+    at(labelled + "FILTER(REPLACE(?c, \"x\", \"\\\\\") = ?c)", Some(Third + 1), "REPLACE")
+    at(labelled + "FILTER(REPLACE(?c, \"x\", ?c) = ?c)", Some(Third + 1), "REPLACE")
+    at(labelled + "FILTER(REPLACE(?c, \"x\", \"\", \"i\") = ?c)", Some(Third + 1), "REPLACE")
+  }
+
+  it should "be refused without the link" in {
+    val error = refused(s"$Header?child rdfs:label ?c .")
+    error.line shouldBe None
+    error.message should include("?child mediawiki:isInCategory ?parent")
+    refused(s"$Header?parent mediawiki:isInCategory ?child .").message should include("?child")
+    refused(s"${Header}FILTER EXISTS { $Link }").message should include("?child")
+  }
+
+  it should "be refused for a variable that nothing joins" in {
+    at("?a wdt:P31 ?b .", Some(Third), "?a")
+    at("FILTER EXISTS { ?a wdt:P31 wd:Q5 }", Some(Third), "?a")
+    at(
+      "?child schema:about ?i .\nFILTER NOT EXISTS { ?i wdt:P31 ?k . ?a wdt:P31 ?b }",
+      Some(Third + 1),
+      "?a"
+    )
+    parsed("?a wdt:P31 ?b . ?b wdt:P279 ?i . ?child schema:about ?i .")
+    parsed("?topic schema:about ?t . ?t wdt:P31 wd:Q5 .")
+  }
+
+  it should "be refused for a filter on a variable no triple binds" in {
+    at("FILTER(?x = ?child)", Some(Third), "?x")
+    at("FILTER EXISTS { ?child schema:about ?i }\nFILTER(?i = wd:Q5)", None, "?i")
+    at(
+      "FILTER EXISTS { ?child schema:about ?i }\nFILTER EXISTS { FILTER(?i = wd:Q5) }",
+      None,
+      "?i"
+    )
+    parsed("FILTER(?topic != ?parent)")
+    parsed("FILTER(?i = wd:Q5) ?child schema:about ?i .")
+    parsed("?child schema:about ?i . FILTER EXISTS { FILTER(?i = wd:Q5) }")
+  }
+
+  it should "be refused when a variable or a constant is of two kinds" in {
+    at("?child schema:about ?child .", None, "?child")
+    at("?child rdfs:label ?l .\n?l wdt:P31 wd:Q5 .", None, "?l")
+    at("?topic wdt:P31 wd:Q5 .", Some(Third), "?topic")
+    at("?child rdfs:label wd:Q5 .", Some(Third), "item")
+    at("?child mediawiki:pages \"1\" .", None, "text")
+    at("wd:Q5 mediawiki:isInCategory ?parent .", Some(Third), "item")
+    at("?child rdfs:label/wdt:P31 wd:Q5 .", Some(Third), "wdt:P31")
+    at("?child (rdfs:label|schema:about) ?x .", Some(Third), "|")
+  }
+
+  it should "be refused when an expression mixes kinds" in {
+    val facts = "?child rdfs:label ?c . ?child schema:about ?i . ?child mediawiki:pages ?n .\n"
+    val line = Some(Third + 1)
+    at(facts + "FILTER(?c = ?n)", line, "?n")
+    at(facts + "FILTER(?i != ?child)", line, "?child")
+    at(facts + "FILTER(?c < \"a\")", line, "<")
+    at(facts + "FILTER(?i >= ?i)", line, ">=")
+    at(facts + "FILTER(CONTAINS(?n, \"1\"))", line, "CONTAINS")
+    at(facts + "FILTER(STRSTARTS(?c, ?i))", line, "?i")
+    at(facts + "FILTER(STRLEN(?n) > 1)", line, "STRLEN")
+    at(facts + "FILTER(LCASE(?i) = ?c)", line, "LCASE")
+    at(facts + "FILTER(SUBSTR(?c, ?c) = ?c)", line, "SUBSTR")
+    at(facts + "FILTER(?n + ?c > 1)", line, "?c")
+    at(facts + "FILTER(CONCAT(?c, 1) = ?c)", line, "CONCAT")
+    at(facts + "FILTER(REGEX(?i, \"a\"))", line, "REGEX")
+    at(facts + "FILTER(REPLACE(?n, \"a\", \"\") = ?c)", line, "REPLACE")
+    at(facts + "FILTER(STRBEFORE(?c, 1) = ?c)", line, "STRBEFORE")
+    parsed(facts + "FILTER(?child != ?parent && ?i = wd:Q5 && ?c != \"a\" && ?n = 1)")
+  }
+
+  it should "be refused when EXISTS is four deep" in {
+    val four = "FILTER EXISTS { " * 4 + "?child mediawiki:pages 1" + " }" * 4
+    at(four, Some(Third), "EXISTS")
+  }
+
+  it should "be refused when more follows its closing brace" in {
+    Vector("LIMIT 1", "OFFSET 1", "ORDER BY ?child", "GROUP BY ?parent ?child", "VALUES ?n { 1 }")
+      .foreach { modifier =>
+        val error = refusedPattern(s"} $modifier #")
+        error.message should not be empty
+      }
+    at("} LIMIT 1", Some(Third), "not SPARQL")
+    at("} VALUES ?child { wd:Q5 } #", Some(Third), "not SPARQL")
+  }
+
+  it should "be refused as not SPARQL with its line and one word" in {
+    at("?child rdfs:label .", Some(Third), "not SPARQL")
+    at("\n?child mediawiki:pages wd: wd: wd: .", Some(Third + 1), "not SPARQL")
+    at("PREFIX x: <http://example.org/>", Some(Third), "PREFIX")
+    val error = refusedPattern("?child rdfs:label \"a long text that does not end .")
+    error.line shouldBe Some(Third)
+    error.message should not include "does not end"
+  }
+
+  it should "be refused without crashing when a brace is left open" in {
+    refusedPattern("FILTER EXISTS { ?child mediawiki:pages 1").line shouldBe Some(Third)
+  }

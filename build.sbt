@@ -27,6 +27,9 @@ val OxVersion = "1.1.3"
 val DeclineVersion = "2.6.2"
 val CommonsCompressVersion = "1.28.0"
 val FastCsvVersion = "4.4.1"
+val JenaVersion = "6.4.0"
+// The slf4j API that jena-arq brings.
+val Slf4jVersion = "2.0.18"
 
 // Live-API tests (Integration) and disposable-container tests (Container) run only on request.
 lazy val integrationSettings = Seq(
@@ -589,13 +592,20 @@ lazy val botsTopics = project
     botsChecks,
     name := "mediawiki4s-bots-topics",
     publish / skip := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies ++= Seq(
+      // Parses the rules, which are SPARQL patterns.
+      "org.apache.jena" % "jena-arq" % JenaVersion,
+      // Jena logs through slf4j: nothing is logged, and no line says that there is no logger.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 // The topics tool's command line.
 lazy val botsTopicsCli = project
   .in(file("bots/topics/cli"))
-  .dependsOn(botsTopics % "compile->compile;test->test", cli)
+  // With the runtime dependencies, for the logger jena is given.
+  .dependsOn(botsTopics % "compile->compile;runtime->runtime;test->test", cli)
   .settings(
     compatNotPublished,
     integrationSettings,
