@@ -103,6 +103,13 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     again.map(_.voices) shouldBe first.map(_.voices)
     again.map(_.judgedOf(0)) shouldBe first.map(_.judgedOf(0))
     again.map(_.belongingOf(0)) shouldBe first.map(_.belongingOf(0))
+    def categories(vote: Option[Vote]) =
+      vote.map(held =>
+        wiki.graph.allCategories.toVector
+          .map(category => (held.categoryVoices(0, category), held.categoryUnder(0, category)))
+      )
+    categories(first) shouldBe Some(Vector((3, 3), (3, 3), (3, 0)))
+    categories(again) shouldBe categories(first)
   }
 
   it should "be made again for other topics, or other runs of the references" in fixture { fx =>
@@ -135,6 +142,17 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     val (vote, _) = References.vote(other.graph, Vector(other.node("Topic")), Wikis, fx.kept)
     vote.map(_.belongs(0, ArticleNode(1))) shouldBe Some(true)
     vote.map(_.belongs(0, ArticleNode(0))) shouldBe Some(false)
+  }
+
+  it should "be made again when the main wiki's categories are others" in fixture { fx =>
+    Wikis.foreach(fx.keep(_, Day))
+    fx.vote(): Unit
+    // The same articles; "Other" has the item that "Sub" had, and "Sub" none.
+    val other = wiki.copy(categories =
+      Vector(Filed("Topic", Some(1)), Filed("Sub", None), Filed("Other", Some(2)))
+    )
+    val (vote, _) = References.vote(other.graph, Vector(other.node("Topic")), Wikis, fx.kept)
+    vote.map(_.categoryUnder(0, other.node("Other"))) shouldBe Some(3)
   }
 
   it should "be made again when its file is cut or has more in it" in fixture { fx =>

@@ -25,14 +25,27 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   * when two references that have a voice have it, and belongs when more than half of those that
   * have it put it under the topic.
   *
+  * The vote says of the wiki's categories too in how many of the references that have the topic
+  * each one is, by its item, and in how many it is under the topic, its chance being [[Vote.Cut]]
+  * or more.
+  *
   * @param voices
   *   for each topic, how many references have it; one with fewer than two judges nothing
   */
 final class Vote private[measure] (
     val voices: Vector[Int],
     judging: Vector[ArticleSet],
-    belonging: Vector[ArticleSet]
+    belonging: Vector[ArticleSet],
+    private[measure] val categories: Vector[Vote.CategoryCounts]
 ):
+
+  /** How many references that have `topic` have `category` too. */
+  def categoryVoices(topic: Int, category: CategoryNode): Int =
+    categories(topic).voices(category.value)
+
+  /** How many of those put `category` under `topic`. */
+  def categoryUnder(topic: Int, category: CategoryNode): Int =
+    categories(topic).under(category.value)
 
   /** The articles judged for `topic`. */
   def judgedOf(topic: Int): ArticleSet = judging(topic)
@@ -52,14 +65,30 @@ object Vote:
   /** The fewest references that judge: of a topic, and of an article. */
   private[measure] val Needed = 2
 
-  /** What one reference says of one topic, both sets being of the wiki's articles.
+  /** For one topic, two counts for each of the wiki's categories, by its number: the references
+    * that have it, and those that put it under the topic. A byte each, for there are few
+    * references.
+    */
+  private[measure] final case class CategoryCounts(voices: IArray[Byte], under: IArray[Byte])
+
+  /** What one reference says of one topic, of the wiki's articles and of its categories, the latter
+    * by their numbers.
     *
     * @param has
-    *   those it has
+    *   the articles it has
     * @param under
     *   those of them it puts under the topic
+    * @param hasCategory
+    *   whether it has each category
+    * @param underCategory
+    *   whether it puts each under the topic
     */
-  private final case class Ballot(has: ArticleSet, under: ArticleSet)
+  private final case class Ballot(
+      has: ArticleSet,
+      under: ArticleSet,
+      hasCategory: IArray[Boolean],
+      underCategory: IArray[Boolean]
+  )
 
   /** The vote of `references` on the articles of `main` for `topics`, its categories, with a note
     * for each topic that is not judged. The references are asked for one after another, each when
@@ -72,12 +101,19 @@ object Vote:
   ): (Vote, Vector[Note]) =
     val items = topics.map(main.item)
     val first = firstByItem(main)
+    val categoryItems = itemsOfCategories(main)
     // For each reference, what it says of each topic, `None` for one it lacks.
-    val polls = references.map(poll(_, items, first, main.articles)).toVector
+    val polls =
+      references.map(poll(_, items, first, categoryItems, main.articles)).toVector
     val counted = atOnce(items.indices.toVector) { topic =>
-      count(main.articles, polls.flatMap(ballots => ballots(topic)))
+      count(main.articles, main.categories, polls.flatMap(ballots => ballots(topic)))
     }
-    val vote = Vote(counted.map(_.voices), counted.map(_.judged), counted.map(_.belonging))
+    val vote = Vote(
+      counted.map(_.voices),
+      counted.map(_.judged),
+      counted.map(_.belonging),
+      counted.map(_.categories)
+    )
     (vote, notes(main, topics, vote.voices))
 
   /** Why each topic with fewer than [[Needed]] voices is not judged. */
@@ -105,25 +141,47 @@ object Vote:
     }
     first
 
+  /** For each category, by its number, the number of its item, or 0 when it has none or a category
+    * with a lower page id has the same.
+    */
+  private def itemsOfCategories(main: CategoryGraph): IArray[Long] =
+    val taken = mutable.HashSet.empty[Long]
+    val items = new Array[Long](main.categories)
+    main.allCategories.foreach { category =>
+      main.item(category).filter(item => taken.add(item.value)).foreach { item =>
+        items(category.value) = item.value
+      }
+    }
+    IArray.unsafeFromArray(items)
+
   private def poll(
       reference: CategoryGraph,
       items: Vector[Option[ItemId]],
       first: collection.Map[Long, Int],
+      categoryItems: IArray[Long],
       articles: Int
   ): Vector[Option[Ballot]] =
     val there = pairs(reference, first, articles)
     val has = ArticleSet.where(articles)(article => there(article.value) >= 0)
-    val categories = categoriesOf(reference, items)
+    val byItem = categoriesByItem(reference)
+    // For each category of the wiki, the reference's one with its item, or -1.
+    val categories = IArray.tabulate(categoryItems.length) { at =>
+      byItem.get(categoryItems(at)).fold(-1)(_.value)
+    }
+    val hasCategory = categories.map(_ >= 0)
     val climb = Climb(reference)
-    atOnce(categories) { category =>
-      category.map { topic =>
-        val under = articlesUnder(reference, climb.chances(topic))
+    atOnce(items.map(_.flatMap(item => byItem.get(item.value)))) { found =>
+      found.map { topic =>
+        val chances = climb.chances(topic)
+        val under = articlesUnder(reference, chances)
         Ballot(
           has,
           ArticleSet.where(articles) { article =>
             val other = there(article.value)
             other >= 0 && under(other)
-          }
+          },
+          hasCategory,
+          categories.map(other => other >= 0 && chances(other) >= Cut)
         )
       }
     }
@@ -142,19 +200,15 @@ object Vote:
     }
     there
 
-  /** For each item, the reference's category of it. */
-  private def categoriesOf(
-      reference: CategoryGraph,
-      items: Vector[Option[ItemId]]
-  ): Vector[Option[CategoryNode]] =
-    val wanted = items.flatten.map(_.value).toSet
+  /** The first category of each item, by page id. */
+  private def categoriesByItem(reference: CategoryGraph): collection.Map[Long, CategoryNode] =
     val found = mutable.LongMap.empty[CategoryNode]
     reference.allCategories.foreach { category =>
-      reference.item(category).map(_.value).filter(wanted).foreach { item =>
-        found.getOrElseUpdate(item, category): Unit
+      reference.item(category).foreach { item =>
+        found.getOrElseUpdate(item.value, category): Unit
       }
     }
-    items.map(_.flatMap(item => found.get(item.value)))
+    found
 
   /** Whether each article of the reference, by its number, is in a category whose chance is at
     * least [[Cut]].
@@ -169,12 +223,21 @@ object Vote:
     }
     IArray.unsafeFromArray(under)
 
-  private final case class Counted(voices: Int, judged: ArticleSet, belonging: ArticleSet)
+  private final case class Counted(
+      voices: Int,
+      judged: ArticleSet,
+      belonging: ArticleSet,
+      categories: CategoryCounts
+  )
 
-  private def count(articles: Int, ballots: Vector[Ballot]): Counted =
+  private def count(articles: Int, categories: Int, ballots: Vector[Ballot]): Counted =
+    val counts = CategoryCounts(
+      IArray.tabulate(categories)(at => ballots.count(_.hasCategory(at)).toByte),
+      IArray.tabulate(categories)(at => ballots.count(_.underCategory(at)).toByte)
+    )
     if ballots.size < Needed then
       val none = ArticleSet.where(articles)(_ => false)
-      Counted(ballots.size, none, none)
+      Counted(ballots.size, none, none, counts)
     else
       def having(article: ArticleNode): Int = ballots.count(_.has.contains(article))
       val judged = ArticleSet.where(articles)(having(_) >= Needed)
@@ -182,7 +245,7 @@ object Vote:
         val under = ballots.count(_.under.contains(article))
         judged.contains(article) && under > having(article) - under
       }
-      Counted(ballots.size, judged, belonging)
+      Counted(ballots.size, judged, belonging, counts)
 
   /** `run` of every item, as many at a time as there are processors, in the items' order. */
   private def atOnce[A, B](items: Vector[A])(run: A => B): Vector[B] =

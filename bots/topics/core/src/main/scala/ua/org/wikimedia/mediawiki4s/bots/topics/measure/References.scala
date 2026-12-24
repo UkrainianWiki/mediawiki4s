@@ -6,7 +6,8 @@ import java.time.temporal.ChronoUnit.DAYS
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Note
 import ua.org.wikimedia.mediawiki4s.bots.topics.{Kept, Prepared}
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, ItemId}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The graph of a reference wiki that votes: the kept one of the run of the day `run`. */
 final case class ReferenceRun(wiki: String, run: LocalDate)
@@ -52,15 +53,15 @@ object References:
   def graphs(runs: Vector[ReferenceRun], kept: Kept): Iterator[CategoryGraph] =
     runs.iterator.map(reference => Prepared.graph(reference.wiki, Some(reference.run), kept))
 
-  /** The vote of `wikis`, the references, on the articles of `main` for `topics` ([[Vote]]), with
-    * the notes of [[find]] and of the topics that are not judged; no vote, and a note that says so,
-    * when the graphs of fewer than two references are kept.
+  /** The vote of `wikis`, the references, on the articles and categories of `main` for `topics`
+    * ([[Vote]]), with the notes of [[find]] and of the topics that are not judged; no vote, and a
+    * note that says so, when the graphs of fewer than two references are kept.
     *
     * The vote is kept beside the graphs, since it takes long to make, and is used again while the
     * references' runs and the size and time of their graphs' files, the topics' items, the cut and
-    * the articles of `main` are the same; then no reference's graph is read. One vote is kept for a
-    * wiki and a run, so a caller gives the rulebook's whole list of topics every time: with a part
-    * of it, each call would make the vote again in the other's place.
+    * the articles and categories of `main` are the same; then no reference's graph is read. One
+    * vote is kept for a wiki and a run, so a caller gives the rulebook's whole list of topics every
+    * time: with a part of it, each call would make the vote again in the other's place.
     */
   def vote(
       main: CategoryGraph,
@@ -80,6 +81,7 @@ object References:
         topics.map(main.item),
         Vote.Cut,
         main.articles,
+        main.categories,
         fingerprint(main)
       )
       val vote = VoteFile.load(file, header).getOrElse {
@@ -93,11 +95,15 @@ object References:
     val file = kept.graphFile(reference.wiki, reference.run)
     VoteFile.ReferenceFile(reference, Files.size(file), Files.getLastModifiedTime(file).toInstant)
 
-  /** An odd number, so that no article's part of the fingerprint is lost in the next one's. */
+  /** An odd number, so that no page's part of the fingerprint is lost in the next one's. */
   private val Mix = 1000003L
 
   private def fingerprint(graph: CategoryGraph): Long =
-    graph.allArticles.foldLeft(0L) { (held, article) =>
-      val item = graph.articleItem(article).fold(0L)(_.value)
-      (held * Mix + graph.articleId(article).value) * Mix + item
+    def mixed(held: Long, id: PageId, item: Option[ItemId]): Long =
+      (held * Mix + id.value) * Mix + item.fold(0L)(_.value)
+    val articles = graph.allArticles.foldLeft(0L) { (held, article) =>
+      mixed(held, graph.articleId(article), graph.articleItem(article))
+    }
+    graph.allCategories.foldLeft(articles) { (held, category) =>
+      mixed(held, graph.pageId(category), graph.item(category))
     }

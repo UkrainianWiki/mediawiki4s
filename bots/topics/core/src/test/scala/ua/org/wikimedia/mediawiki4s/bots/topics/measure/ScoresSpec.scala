@@ -81,10 +81,15 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
   private def of(numbers: Int*): ArticleSet =
     ArticleSet.where(Articles)(article => numbers.contains(article.value))
 
+  // No score reads what the vote says of categories.
+  private val noCategories =
+    Vector.fill(3)(Vote.CategoryCounts(IArray.empty[Byte], IArray.empty[Byte]))
+
   private val vote = Vote(
     Vector(2, 2, 1),
     Vector(of(0, 1, 2, 5, 6, 7), of(0, 5, 7, 8, 9, 10), of()),
-    Vector(of(0, 2, 5), of(0, 7, 8), of())
+    Vector(of(0, 2, 5), of(0, 7, 8), of()),
+    noCategories
   )
 
   private val scores = Scores.of(Decider(facts, book(marks, Vector.empty)), Some(vote))
@@ -156,7 +161,8 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     val nothing = Vote(
       Vector(2, 2, 2),
       Vector(of(0), of(12), of(11)),
-      Vector(of(), of(12), of(11))
+      Vector(of(), of(12), of(11)),
+      noCategories
     )
     val found = Scores.of(Decider(facts, book(marks, Vector.empty)), Some(nothing)).perTopic
     found.map(_.voted) shouldBe

@@ -121,6 +121,35 @@ class VoteSpec extends AnyFlatSpec with Matchers:
     vote.belongs(0, article(0)) shouldBe true
   }
 
+  it should "count the references that have each category, and those with it under the topic" in {
+    val categories = Vector(
+      Filed("Topic", Some(1)),
+      Filed("Sub", Some(2)),
+      Filed("Other", Some(3)),
+      Filed("No_item", None),
+      Filed("Sub_again", Some(2))
+    )
+    val home = FiledGraph("uk.example", Day, categories, Vector.empty, Vector.empty)
+    // "Sub" is beside the topic here, and "Other" is lacking.
+    val apart = FiledGraph(
+      "fr.example",
+      Day,
+      Vector(Filed("Topic", Some(1)), Filed("Sub", Some(2))),
+      Vector.empty,
+      Vector.empty
+    )
+    val without =
+      FiledGraph("nl.example", Day, Vector(Filed("Sub", Some(2))), Vector.empty, Vector.empty)
+    val (vote, _) = Vote.of(
+      home.graph,
+      Vector(home.node("Topic")),
+      Iterator(de.graph, ru.graph, apart.graph, without.graph)
+    )
+    val names = Vector("Topic", "Sub", "Other", "No_item", "Sub_again")
+    names.map(name => vote.categoryVoices(0, home.node(name))) shouldBe Vector(3, 3, 2, 0, 0)
+    names.map(name => vote.categoryUnder(0, home.node(name))) shouldBe Vector(3, 2, 0, 0, 0)
+  }
+
   it should "note a topic without an item and one with fewer than two voices" in {
     val topics = FiledGraph(
       "uk.example",

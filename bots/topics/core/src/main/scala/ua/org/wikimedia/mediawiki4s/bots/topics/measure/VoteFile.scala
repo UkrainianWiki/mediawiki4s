@@ -11,8 +11,9 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.Replacement
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 
 /** The file a [[Vote]] is kept in: a header that says what it was made of, then for each topic its
-  * voices and the bits of its two sets, and an end mark. A file whose header is not the one that is
-  * asked for, or that is cut or longer than its header says, is not the vote.
+  * voices, the bits of its two sets and the two counts of every category, a byte each, and an end
+  * mark. A file whose header is not the one that is asked for, or that is cut or longer than its
+  * header says, is not the vote.
   */
 private[measure] object VoteFile:
 
@@ -31,19 +32,22 @@ private[measure] object VoteFile:
     *   [[Vote.Cut]]
     * @param articles
     *   how many articles the wiki's graph has
+    * @param categories
+    *   how many categories it has
     * @param fingerprint
-    *   a number made of their page ids and items, in their order
+    *   a number made of the page ids and items of both, in their order
     */
   final case class Header(
       references: Vector[ReferenceFile],
       items: Vector[Option[ItemId]],
       cut: Double,
       articles: Int,
+      categories: Int,
       fingerprint: Long
   )
 
   /** Raised when the layout changes, or how the vote is counted. */
-  private val Format = "mediawiki4s topics vote 2"
+  private val Format = "mediawiki4s topics vote 3"
 
   /** `mw4sVote` in ASCII. */
   private val EndMark = 0x6d773473566f7465L
@@ -60,6 +64,8 @@ private[measure] object VoteFile:
           out.writeInt(vote.voices(topic))
           written(vote.judgedOf(topic), out)
           written(vote.belongingOf(topic), out)
+          out.write(IArray.genericWrapArray(vote.categories(topic).voices).toArray)
+          out.write(IArray.genericWrapArray(vote.categories(topic).under).toArray)
         }
         out.writeLong(EndMark)
       }
@@ -77,13 +83,17 @@ private[measure] object VoteFile:
             val topics = header.items.map { _ =>
               val voices = in.readInt()
               val judged = read(in, header.articles)
-              (voices, judged, read(in, header.articles))
+              val belonging = read(in, header.articles)
+              val having = counts(in, header.categories)
+              val categories = Vote.CategoryCounts(having, counts(in, header.categories))
+              (voices, judged, belonging, categories)
             }
             Option.when(in.readLong() == EndMark && in.read() < 0) {
               Vote(
-                topics.map((voices, _, _) => voices),
-                topics.map((_, judged, _) => judged),
-                topics.map((_, _, belonging) => belonging)
+                topics.map((voices, _, _, _) => voices),
+                topics.map((_, judged, _, _) => judged),
+                topics.map((_, _, belonging, _) => belonging),
+                topics.map((_, _, _, categories) => categories)
               )
             }
           catch case _: EOFException => None
@@ -95,6 +105,7 @@ private[measure] object VoteFile:
     out.writeUTF(Format)
     out.writeDouble(header.cut)
     out.writeInt(header.articles)
+    out.writeInt(header.categories)
     out.writeLong(header.fingerprint)
     out.writeInt(header.references.size)
     header.references.foreach { file =>
@@ -111,6 +122,11 @@ private[measure] object VoteFile:
 
   private def written(set: ArticleSet, out: DataOutputStream): Unit =
     (0 until ArticleSet.words(set.articles)).foreach(at => out.writeLong(set.bits(at)))
+
+  private def counts(in: DataInputStream, categories: Int): IArray[Byte] =
+    val found = new Array[Byte](categories)
+    in.readFully(found)
+    IArray.unsafeFromArray(found)
 
   private def read(in: DataInputStream, articles: Int): ArticleSet =
     ArticleSet.ofWords(articles, Array.fill(ArticleSet.words(articles))(in.readLong()))
