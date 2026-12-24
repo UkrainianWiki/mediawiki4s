@@ -108,14 +108,17 @@ final class Fields[N <: Tuple, V <: Tuple] private[mediawiki4s] (
 
 object Fields:
 
-  /** One selected field: its label, gate, how it is read from the object holding it and the keys it
-    * reads (none for a computed field), which [[Fields.decodeSlice]] looks for.
+  /** One selected field: its label, gate, how it is read from the object holding it, the keys it
+    * reads (none for a computed field), which [[Fields.decodeSlice]] looks for, and the kind of the
+    * value ([[ValueKind]]: an id type's name or `Namespace`; `None` for any other value, a flag and
+    * a computed field).
     */
   private[mediawiki4s] final case class Spec(
       label: String,
       gate: Gate,
       read: ujson.Obj => Any,
-      keys: Vector[String]
+      keys: Vector[String],
+      kind: Option[String]
   )
 
   /** Evidence that no label of `A` is in `B`.
@@ -199,13 +202,13 @@ object Fields:
       gate: Gate,
       key: String
   ): Fields[label.type *: EmptyTuple, Boolean *: EmptyTuple] =
-    single(label, gate, readFlag(key), Vector(key))
+    single(label, gate, readFlag(key), Vector(key), None)
 
   /** A field read by `read` from the whole object; it names no key, so a slice always reads it. */
   def computed[T](label: String & Singleton, gate: Gate)(
       read: ujson.Obj => T
   ): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
-    single(label, gate, obj => reading(s"field $label")(read(obj)), Vector.empty)
+    single(label, gate, obj => reading(s"field $label")(read(obj)), Vector.empty, None)
 
   /** The definition of a field of one kind: how a value of `A` read from a key becomes a cell of
     * `T`.
@@ -221,19 +224,22 @@ object Fields:
     /** The gate and the key are the label. */
     def apply(label: String & Singleton)(using
         FieldReader[A]
-    ): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
+    )(using ValueKind[A]): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
       apply(label, Gate.anyOf(label), label)
 
     /** The key is the label. */
     def apply(label: String & Singleton, gate: Gate)(using
         FieldReader[A]
-    ): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
+    )(using ValueKind[A]): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
       apply(label, gate, label)
 
+    /** The kind of the value is a `using` clause of its own, so a reader given explicitly (`(using
+      * BindingSupport.wholeNumber.map(PageId(_)))`) leaves it summoned.
+      */
     def apply(label: String & Singleton, gate: Gate, key: String)(using
         reader: FieldReader[A]
-    ): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
-      single(label, gate, reading(label, key, reader), Vector(key))
+    )(using kind: ValueKind[A]): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
+      single(label, gate, reading(label, key, reader), Vector(key), kind.name)
 
   private def readRequired[A](label: String, key: String, reader: FieldReader[A])(
       obj: ujson.Obj
@@ -266,7 +272,8 @@ object Fields:
       label: String,
       gate: Gate,
       read: ujson.Obj => T,
-      keys: Vector[String]
+      keys: Vector[String],
+      kind: Option[String]
   ): Fields[N, T *: EmptyTuple] =
     if Reserved(label) then
       throw IllegalArgumentException(
@@ -276,4 +283,4 @@ object Fields:
       case Gate.AnyOf(props) if props.isEmpty =>
         throw IllegalArgumentException(s"field $label: a gate needs at least one prop value")
       case _ => ()
-    new Fields(Vector(Spec(label, gate, read, keys)))
+    new Fields(Vector(Spec(label, gate, read, keys, kind)))

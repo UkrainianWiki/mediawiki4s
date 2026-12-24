@@ -6,9 +6,10 @@ import org.scalatest.matchers.should.Matchers
 import scala.compiletime.testing.{typeCheckErrors, typeChecks}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.modules.{CategoryInfo, Info}
+import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, CategoryInfo, Info}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestWiki}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 
 class FieldsSpec extends AnyFlatSpec with Matchers:
@@ -238,4 +239,34 @@ class FieldsSpec extends AnyFlatSpec with Matchers:
       (include("bytes") and include("size"))
     val content = Fields.computed("content", Gate.Always)(r => r("slots").str)
     failure(content.decode(o())).getMessage should include("content")
+  }
+
+  private def kind(fields: Fields[?, ?]): Option[String] = fields.specs.head.kind
+
+  "a field" should "record the kind of the id or namespace it reads" in {
+    kind(Fields.required[PageId]("pageid")) shouldBe Some("PageId")
+    kind(Fields.optionalId[RevisionId]("parentid")) shouldBe Some("RevisionId")
+    kind(Fields.optional[UserId]("userid")) shouldBe Some("UserId")
+    kind(Fields.required[GlobalUserId]("id")) shouldBe Some("GlobalUserId")
+    kind(Fields.required[LogId]("logid")) shouldBe Some("LogId")
+    kind(Fields.required[Namespace]("ns")) shouldBe Some("Namespace")
+    kind(Fields.required[Long]("rcid")) shouldBe None
+    kind(Fields.optionalId[Long]("rcid")) shouldBe None
+    kind(Fields.required[String]("title")) shouldBe None
+    kind(Fields.flag("minor", Gate.Always)) shouldBe None
+    kind(Fields.computed("computed", Gate.Always)(_ => 1)) shouldBe None
+  }
+
+  it should "keep its kind when its reader is given explicitly" in {
+    val fields = Fields.required[PageId]("pageid", Gate.Always)(using
+      BindingSupport.wholeNumber.map(PageId(_))
+    )
+    kind(fields) shouldBe Some("PageId")
+  }
+
+  it should "record the kind of a field read by optionalBy" in {
+    val revid = BindingSupport.optionalBy[RevisionId]("revid", Gate.anyOf("revid"), "revid")(
+      value => Some(RevisionId(value.num.toLong))
+    )
+    kind(revid) shouldBe Some("RevisionId")
   }

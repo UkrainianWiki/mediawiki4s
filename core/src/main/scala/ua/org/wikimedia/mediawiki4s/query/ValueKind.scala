@@ -1,0 +1,43 @@
+package ua.org.wikimedia.mediawiki4s.query
+
+import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+
+/** What a field's value is, when it names a thing of the shared model: the name of an id type
+  * (`PageId`, `RevisionId`, `UserId`, `GlobalUserId`, `LogId`) or `Namespace`, else `None`.
+  *
+  * A field records it where it is built ([[Fields.Define]], `BindingSupport.optionalBy`), because
+  * an opaque id is a `Long` at run time and its type cannot be told afterwards. The names are the
+  * ones `id-keys.tsv` and `id-params.tsv` use, so a test can compare the key a binding reads with
+  * the kind the table gives that key.
+  */
+trait ValueKind[A]:
+  def name: Option[String]
+
+object ValueKind extends ValueKind.Fallback:
+
+  /** The names a kind may have: the five id types of the shared model and `Namespace`. */
+  val Names: Set[String] =
+    Set("PageId", "RevisionId", "UserId", "GlobalUserId", "LogId", "Namespace")
+
+  private def named[A](kind: String): ValueKind[A] =
+    new ValueKind[A]:
+      val name: Option[String] = Some(kind)
+
+  given ValueKind[PageId] = named("PageId")
+
+  given ValueKind[RevisionId] = named("RevisionId")
+
+  given ValueKind[UserId] = named("UserId")
+
+  given ValueKind[GlobalUserId] = named("GlobalUserId")
+
+  given ValueKind[LogId] = named("LogId")
+
+  given ValueKind[Namespace] = named("Namespace")
+
+  /** Every other value: no kind. */
+  trait Fallback:
+    given other[A]: ValueKind[A] =
+      new ValueKind[A]:
+        val name: Option[String] = None
