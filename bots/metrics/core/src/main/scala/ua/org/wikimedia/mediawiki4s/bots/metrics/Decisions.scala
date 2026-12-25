@@ -43,6 +43,36 @@ final case class Decision(
     reason: String
 )
 
+/** The whole of a differences file, to be shown and written again. `mark` is its leading line that
+  * says the run was incomplete, with its end, or empty. `hasMore` says that the file holds what
+  * [[text]] would not: other comments, columns of a person's own, or a row whose difference is not
+  * a whole one.
+  */
+final case class DifferencesFile(
+    mark: String,
+    differences: Vector[Difference],
+    decisions: Vector[Decision],
+    hasMore: Boolean
+):
+
+  /** The file's text as a run writes it, after the mark. */
+  def text: String = mark + Decisions.table(differences, decisions)
+
+  /** The file with `decision` in the place of the one of its activity, rule and account, or after
+    * the others when there is none; with neither a verdict nor a reason it takes that one away. The
+    * account is as [[AccountName.normal]] writes it. It judges nothing: the caller keeps out a
+    * verdict on the rule `named`, which a run would refuse.
+    */
+  def decided(decision: Decision): DifferencesFile =
+    val of = Decisions.key(decision)
+    val says = decision.verdict.isDefined || !decision.reason.isBlank
+    val at = decisions.indexWhere(Decisions.key(_) == of)
+    val changed =
+      if !says then decisions.filterNot(Decisions.key(_) == of)
+      else if at < 0 then decisions :+ decision
+      else decisions.updated(at, decision)
+    copy(decisions = changed)
+
 /** The TSV file of differences, in which a person writes decisions. It is read again by the next
   * run, so what a person wrote is kept from run to run.
   */
@@ -63,7 +93,14 @@ object Decisions:
 
   private val Required = Vector(ActivityColumn, RuleColumn, AccountColumn, DecisionColumn)
 
+  /** The columns that only a difference fills. */
+  private val DifferenceColumns =
+    Vector(ValueColumn, CompareColumn, ByValueColumn, ByCompareColumn, DetailColumn)
+
   private val ReasonSeparator = "; "
+
+  /** How the mark of an incomplete run begins. */
+  private val MarkStart = "# incomplete"
 
   /** A line of the file: a difference with its decision, or a decision with no difference now. */
   private final case class Line(
@@ -94,22 +131,75 @@ object Decisions:
     * rows; a row with neither a `decision` nor a `reason` gives none. Or why the file cannot be
     * read.
     */
-  def read(file: Path): Checked[Vector[Decision]] =
-    val read = InputFile.records(file, Required, ColumnNames, "the decisions cannot be read")
-    read.flatMap { records =>
-      val rows = records
-        .filter(row => cell(row, DecisionColumn).nonEmpty || cell(row, ReasonColumn).nonEmpty)
-        .map(record => record -> decision(record))
-      val decided = rows.flatMap((record, read) => read.toOption.map(record -> _))
-      val same = decided.groupBy((_, decision) => key(decision))
-      val problems =
-        rows.flatMap((_, read) => read.left.getOrElse(Vector.empty)) ++
-          same.values.flatMap(contradictions)
-      if problems.isEmpty then
-        val keys = decided.map((_, decision) => key(decision)).distinct
-        Right(keys.map(of => one(same(of).map((_, decision) => decision))))
-      else Left(problems.sortBy(_.line))
-    }
+  def read(file: Path): Checked[Vector[Decision]] = contents(file).map(_.decisions)
+
+  /** The whole of `file`: its decisions as [[read]] gives them, and a difference for each row that
+    * holds a whole one. It refuses the files that [[read]] refuses, and no others.
+    */
+  def contents(file: Path): Checked[DifferencesFile] =
+    InputFile
+      .content(file, Required, ColumnNames, "the decisions cannot be read")
+      .flatMap { content =>
+        decisions(content.records).map { decisions =>
+          val told = content.records.filter(row => DifferenceColumns.exists(cell(row, _).nonEmpty))
+          val found = told.map(difference)
+          val mark = content.lines.headOption.filter(_.startsWith(MarkStart))
+          val others = content.lines.drop(mark.size).exists(InputFile.isComment)
+          DifferencesFile(
+            mark.fold("")(_ + "\n"),
+            found.flatten,
+            decisions,
+            others || found.contains(None) || hasOwnColumns(content)
+          )
+        }
+      }
+
+  private def decisions(records: Vector[Record]): Checked[Vector[Decision]] =
+    val rows = records
+      .filter(row => cell(row, DecisionColumn).nonEmpty || cell(row, ReasonColumn).nonEmpty)
+      .map(record => record -> decision(record))
+    val decided = rows.flatMap((record, read) => read.toOption.map(record -> _))
+    val same = decided.groupBy((_, decision) => key(decision))
+    val problems =
+      rows.flatMap((_, read) => read.left.getOrElse(Vector.empty)) ++
+        same.values.flatMap(contradictions)
+    if problems.isEmpty then
+      val keys = decided.map((_, decision) => key(decision)).distinct
+      Right(keys.map(of => one(same(of).map((_, decision) => decision))))
+    else Left(problems.sortBy(_.line))
+
+  /** Whether the header names a column the bot does not write, or a row holds a cell beyond it. */
+  private def hasOwnColumns(content: InputFile.Content): Boolean =
+    val width = content.header.size
+    !content.header.forall(ColumnNames.contains) || content.lines
+      .filterNot(InputFile.isComment)
+      .exists(InputFile.split(_).drop(width).exists(!_.isBlank))
+
+  /** The difference of a row; `None` when the row does not hold a whole one. */
+  private def difference(record: Record): Option[Difference] =
+    def filled(column: String) = InputFile.filled(record, column).toOption
+    def is(column: String) = cell(record, column) match
+      case Yes => Some(true)
+      case No  => Some(false)
+      case _   => None
+    for
+      activity <- filled(ActivityColumn)
+      rule <- ruleOf(record)
+      account <- accountOf(record)
+      value <- filled(ValueColumn)
+      compare <- filled(CompareColumn)
+      byValue <- is(ByValueColumn)
+      byCompare <- is(ByCompareColumn)
+    yield Difference(
+      activity,
+      rule,
+      account,
+      value,
+      compare,
+      byValue,
+      byCompare,
+      cell(record, DetailColumn)
+    )
 
   /** The file's text: a row for each difference, with the decision on it, then a row for each
     * decision that no difference matches now.
@@ -133,26 +223,32 @@ object Decisions:
       )
     Tsv.text(Written, found ++ kept)
 
-  private def key(decision: Decision): (String, RuleName, String) =
+  /** What tells the decisions and differences on one account for one rule of one activity. */
+  private[metrics] def key(decision: Decision): (String, RuleName, String) =
     (decision.activity, decision.rule, decision.account)
 
-  private def key(difference: Difference): (String, RuleName, String) =
+  private[metrics] def key(difference: Difference): (String, RuleName, String) =
     (difference.activity, difference.rule, difference.account)
 
   private def yesOrNo(is: Boolean): String = if is then Yes else No
+
+  /** The rule of a row, when it is one a person can decide on. */
+  private def ruleOf(record: Record): Option[RuleName] =
+    RuleName.of(cell(record, RuleColumn)).filterNot(Set(RuleName.SmallGroup, RuleName.Year))
+
+  private def accountOf(record: Record): Option[String] =
+    AccountName.normal(cell(record, AccountColumn))
 
   /** The messages quote no cell: they stay free of names and reasons. */
   private def decision(record: Record): Checked[Decision] =
     val activity = Some(cell(record, ActivityColumn))
       .filter(_.nonEmpty)
       .toRight(problem(record, ActivityColumn, "a decision without an activity"))
-    val rule = RuleName
-      .of(cell(record, RuleColumn))
-      .filterNot(Set(RuleName.SmallGroup, RuleName.Year))
-      .toRight(problem(record, RuleColumn, "a decision is on photo-person, new or improved"))
-    val account = AccountName
-      .normal(cell(record, AccountColumn))
-      .toRight(problem(record, AccountColumn, "a decision without an account"))
+    val rule = ruleOf(record).toRight(
+      problem(record, RuleColumn, "a decision is on photo-person, new or improved")
+    )
+    val account =
+      accountOf(record).toRight(problem(record, AccountColumn, "a decision without an account"))
     val word = cell(record, DecisionColumn)
     val verdict =
       if rule.contains(RuleName.Named) && word.nonEmpty then
