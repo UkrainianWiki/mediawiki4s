@@ -50,6 +50,10 @@ enum Access:
   /** A server of one's own, for every host. A database is named by the wiki's database name and
     * then `suffix`. The replicas themselves take no TLS, and a tunnel is encrypted by SSH, so only
     * here is there a choice.
+    *
+    * `host` is a name or an address, an IPv6 one in brackets, and `suffix` takes Latin letters,
+    * digits, `_`, `$` and `-`, or is empty. With any other sign in them each question fails with an
+    * `IllegalArgumentException` before anything is opened.
     */
   case Server(host: String, port: Int, account: DbAccount, suffix: String, tls: Tls)
 
@@ -61,7 +65,6 @@ object Access:
   private val DataVariable = "TOOL_DATA_DIR"
   private val AccountFile = "replica.my.cnf"
   private val AccountSection = "client"
-  private val MaxPort = 65535
 
   private val Section = """\[([^\]]*)\].*""".r
   private val Setting = """([^=]+)=(.*)""".r
@@ -112,8 +115,9 @@ object Access:
       .split(",", -1)
       .toVector
       .map {
-        case Forward(key, port) if port.toInt >= 1 && port.toInt <= MaxPort => key -> port.toInt
-        case _                                                              => throw unread
+        case Forward(key, port) if port.toInt >= 1 && port.toInt <= Address.MaxPort =>
+          key -> port.toInt
+        case _ => throw unread
       }
     val ports = pairs.toMap
     if ports.size != pairs.size then throw unread

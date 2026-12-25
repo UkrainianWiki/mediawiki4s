@@ -33,6 +33,13 @@ private[replicas] object RevisionLookups:
 
   private val Columns = Column.values.toVector.map(_.name)
 
+  private val User = Contributors.Places(
+    actorId = Column.ActorId.ordinal,
+    actorUser = Column.ActorUser.ordinal,
+    actorName = Column.ActorName.ordinal,
+    temporary = Column.Temporary.ordinal
+  )
+
   private val Selected =
     Column.values.map(column => s"${column.alias}.${column.name}").mkString("SELECT ", ", ", "")
   private val AnyRevision =
@@ -132,22 +139,15 @@ private[replicas] object RevisionLookups:
 
   private def ofRow(row: LookupRow): Revision =
     def number(column: Column): Option[Long] = row.optional(column.ordinal)(_.long(_))
-    def text(column: Column): Option[String] = row.optional(column.ordinal)(_.text(_))
     val visibility = Hidden.of(row.long(Column.Deleted.ordinal))
-    val contributor = Contributors.of(
-      number(Column.ActorUser),
-      text(Column.ActorName),
-      temporary = row.optional(Column.Temporary.ordinal)(_.flag(_)).contains(true),
-      hidden = visibility.contributorHidden || row.isNull(Column.ActorId.ordinal)
-    )
     val parentId = number(Column.ParentId)
     val record = RevisionRecord(
       revId = RevisionId(row.long(Column.Id.ordinal)),
       pageId = Some(pageOf(row)),
       parentId = parentId.filter(_ != 0).map(RevisionId(_)),
       timestamp = row.time(Column.Timestamp.ordinal),
-      contributor = Some(contributor),
-      comment = text(Column.Comment),
+      contributor = Some(Contributors.of(row, User, visibility.contributorHidden)),
+      comment = row.optional(Column.Comment.ordinal)(_.text(_)),
       minor = Some(row.flag(Column.Minor.ordinal)),
       bytes = number(Column.Length),
       sha1 = None,
