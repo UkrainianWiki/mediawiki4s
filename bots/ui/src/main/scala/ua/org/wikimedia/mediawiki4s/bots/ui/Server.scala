@@ -12,7 +12,8 @@ import com.sun.net.httpserver.{HttpExchange, HttpServer}
 /** A bot's HTTP server, listening until [[stop]]; `address` is the one page to open, its token
   * included.
   */
-final class Server private (http: HttpServer, executor: ExecutorService, val address: URI):
+final class Server private (http: HttpServer, executor: ExecutorService, val address: URI)
+    extends Serving.Served:
 
   /** Stops listening at once and takes no more requests. */
   def stop(): Unit =
@@ -87,7 +88,9 @@ object Server:
   private def body(exchange: HttpExchange): Either[Response, Vector[Byte]] =
     // One byte more than allowed tells a larger body without reading it whole.
     val bytes = exchange.getRequestBody.readNBytes(MaxBody + 1)
-    if bytes.length > MaxBody then Left(Response.refused(TooLarge, "the form is too large"))
+    if bytes.length > MaxBody then
+      val why = s"the request is too large: the limit is ${MaxBody.toString} bytes"
+      Left(Response.refused(TooLarge, why))
     else Right(bytes.toVector)
 
   private[ui] def send(exchange: HttpExchange, response: Response): Unit =

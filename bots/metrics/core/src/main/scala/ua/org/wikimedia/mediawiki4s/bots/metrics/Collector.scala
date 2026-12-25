@@ -343,6 +343,29 @@ enum Note:
     */
   case TaggedElsewhere(n: Int)
 
+  /** It is not known which objects of the contest of this line were pictured for the first time,
+    * for `why`.
+    */
+  case FirstUnknown(line: Long, why: ContestGap)
+
+  /** The objects of the contest of this line are not known, for `why`. */
+  case ObjectsUnknown(line: Long, why: ContestGap)
+
+  /** The page of the contest of this line has nothing of `year` yet, as the contest is not over:
+    * its objects are not known.
+    */
+  case ObjectsNotYet(line: Long, year: Int)
+
+  /** The page that tells the objects of the contest of this line, a `link` to the revision that was
+    * read, and when that was saved.
+    */
+  case ObjectsFrom(line: Long, link: String, at: Instant)
+
+  /** The objects of the contest of this line count in `year` and not here, as the activity is
+    * divided among years.
+    */
+  case ObjectsOfOtherYear(line: Long, year: Int)
+
   /** Articles whose edits were read from the wiki, since the edit history files lack the change in
     * size of one of them.
     */
@@ -352,6 +375,22 @@ private object Note:
 
   /** The note on `n` of something; `None` for 0. */
   def told(n: Int)(note: Int => Note): Option[Note] = Option.when(n > 0)(note(n))
+
+/** How many objects an activity's contests pictured, and how many of them for the `first` time, a
+  * number for each contest; each `None` where that of some contest is not known. `beforeEnd` is
+  * when the oldest revision read of a contest's page was saved, of those saved before its contest
+  * was over.
+  */
+final case class Pictured(
+    objects: Option[Set[ContestNumber]],
+    first: Option[Set[ContestNumber]],
+    beforeEnd: Option[Instant]
+)
+
+object Pictured:
+
+  /** That of an activity without a contest. */
+  val Nothing: Pictured = Pictured(Some(Set.empty), Some(Set.empty), None)
 
 /** An activity's facts, before any rule. `signedUp` and `namedEditors`, whom the register names as
   * editors, have the names as [[AccountName.normal]] gives them, those that are not people
@@ -372,6 +411,7 @@ final case class Collected(
     proofreading: Proofreading,
     evidence: Evidence,
     atWork: Option[Set[String]],
+    pictured: Pictured,
     notes: Vector[Note]
 ):
 
@@ -381,13 +421,16 @@ final case class Collected(
 /** Reads an activity's facts through `wikis`: its articles, files, tagged edits and sign-ups, then
   * the accounts of everyone whom a value of its rules, chosen or compared, or a decision may count.
   * The edits come from the edit history files where `wikis` has them, else from the wikis. The
-  * names in `notPeople` are left out as bots are.
+  * names in `notPeople` are left out as bots are. The pages of its contests are read as of
+  * `contestsAt`, when the run began, by which a contest is over or not; `None` leaves them unread,
+  * and nothing is told of them.
   */
 final class Collector(
     wikis: Wikis,
     rules: RuleBook,
     decisions: Vector[Decision],
     notPeople: Set[String],
+    contestsAt: Option[Instant],
     zone: ZoneId
 ):
   import Collector.*
@@ -419,7 +462,8 @@ final class Collector(
       named,
       works,
       works.map((wiki, _) => wiki -> namedAsEditors(wiki, rows, named)),
-      activity.proofreadWikis.exists(wiki => !inFiles(wiki))
+      activity.proofreadWikis.exists(wiki => !inFiles(wiki)),
+      contestsOf(activity)
     )
 
   /** The facts of the activity whose rows gave `gathered`, by this collector or by one that differs
@@ -476,7 +520,8 @@ final class Collector(
       Note.told(photos.count(_.facts.uploaded.exists(at => !period.contains(at))))(
         Note.FilesOutsidePeriod(_)
       ),
-      leftOut(notCounted, chosen ++ tags.flatMap(_.unnamed))
+      leftOut(notCounted, chosen ++ tags.flatMap(_.unnamed)),
+      ofObjects(gathered)
     ).flatten
     val byHashtag = ByHashtag(edits, more.articles)
     val proofread =
@@ -499,8 +544,40 @@ final class Collector(
       proofread,
       evidence,
       atWork,
+      picturedIn(gathered),
       notes
     )
+
+  /** The contests whose objects count for `activity`, each with its page. */
+  private def contestsOf(activity: Activity): Vector[ContestRead] =
+    if contestsAt.isEmpty || !activity.countsObjects then Vector.empty
+    else
+      activity.sources.collect { case Source(line, wiki, Reading.Wlx(title)) =>
+        ContestRead(line, wiki, activity.end.getYear, wikis(wiki).pageText(title))
+      }
+
+  private def picturedIn(gathered: Gathered): Pictured =
+    val contests = gathered.contests
+
+    /** One for all the contests, where each tells it. */
+    def all(number: ContestTotal => Option[Long]): Option[Set[ContestNumber]] =
+      val each = contests.map(of => of.total.toOption.flatMap(number).flatMap(of.number))
+      Option.when(each.forall(_.nonEmpty))(each.flatten.toSet)
+    Pictured(
+      all(total => Some(total.objects)),
+      all(_.first.toOption),
+      contests.flatMap(_.page).map(_.at).filter(_.isBefore(gathered.period.until)).minOption
+    )
+
+  /** What is told of the contests, by the lines of their rows. */
+  private def ofObjects(gathered: Gathered): Vector[Note] =
+    val activity = gathered.activity
+    val isOver = contestsAt.exists(gathered.period.isOverBy)
+    if activity.countsObjects then gathered.contests.flatMap(_.notes(isOver))
+    else
+      activity.sources.collect { case Source(line, _, Reading.Wlx(_)) =>
+        Note.ObjectsOfOtherYear(line, activity.end.getYear)
+      }
 
   private def read(source: Source, withAuthors: Boolean, inFiles: String => Boolean): Row =
     def wiki = wikis(source.wiki)
@@ -548,8 +625,8 @@ final class Collector(
       case Reading.Proofread(_) if !inFiles(source.wiki) => Row(apart = true)
       case Reading.Proofread(page)                       =>
         Row(works = wiki.works(page).map(WantedWorks(_, all = page.isEmpty)))
-      // Nothing reads a wlx cache yet, so its row is told as one that gives nothing.
-      case Reading.Wlx(_, _) => Row()
+      // Its page is read by `contestsOf`.
+      case Reading.Wlx(_) => Row(apart = true)
     val on = row.copy(wiki = source.wiki)
     if on.isEmpty then on.copy(notes = on.notes :+ Note.NothingFound(source.line)) else on
 
@@ -962,7 +1039,8 @@ private object Collector:
       private[Collector] val named: Vector[(String, Map[String, UserId])],
       private[Collector] val works: Vector[(String, WantedWorks)],
       private[Collector] val workers: Vector[(String, Workers)],
-      private[Collector] val unread: Boolean
+      private[Collector] val unread: Boolean,
+      private[Collector] val contests: Vector[ContestRead]
   ):
 
     /** The hashtags, each with its row's line and wiki. */

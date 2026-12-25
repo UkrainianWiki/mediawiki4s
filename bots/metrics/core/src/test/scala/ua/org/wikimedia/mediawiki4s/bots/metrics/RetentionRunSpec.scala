@@ -68,7 +68,7 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
   private val Names =
     Uploads.values.flatten.map(_.uploader).collect { case Actor.Account(name) => name }.toSet
 
-  private def wikis(): FakeReads =
+  private def wikis(contest: Option[PageText]): FakeReads =
     def account(name: String, registered: Option[String], bot: Boolean = false) =
       (Commons, name) -> Example.account(name, registered.map(Instant.parse(_)), bot)
     FakeReads(
@@ -89,15 +89,22 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
         (Wikipedia, "ExampleNewer") -> Vector(InMonth),
         (Commons, "ExampleOlder") -> Vector(InMonth, Instant.parse("2025-04-25T12:00:00Z"))
       ),
+      texts = contest.map((Commons, Statistics) -> _).toMap,
       broken = Some(Broken),
       lost = Set("ExampleLost"),
       failure = _ => HttpError(503, None, "")
     )
 
-  private final class Fixture(register: String*):
+  private val Statistics = "Commons:Wiki Loves Monuments in Exampleland/Statistics"
+
+  private def contest(at: String): Option[PageText] =
+    Some(Example.contestPage(1, Instant.parse(at), (2025, 5, 2)))
+
+  private final class Fixture(contest: Option[PageText], register: String*):
+    def this(register: String*) = this(None, register*)
     val dir: Path = folder()
     val out: Path = dir.resolve("report")
-    val reads: FakeReads = wikis()
+    val reads: FakeReads = wikis(contest)
     private val all = ConcurrentLinkedQueue[RunEvent]()
     def events: Vector[RunEvent] = all.asScala.toVector
     def told: Vector[String] = events.flatMap(_.line)
@@ -204,12 +211,11 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     lost.events should contain(RunEvent.CohortNotCounted("lost", "HttpError(503)"))
   }
 
-  it should "ask nothing for a cohort when its files are only checked" in {
+  it should "have no problem and write nothing when its files are only checked" in {
     val fixture = Fixture(Autumn, Spring)
     Engine.check(fixture.options) shouldBe empty
-    fixture.reads.calls shouldBe empty
-    fixture.events shouldBe empty
     Files.exists(fixture.out) shouldBe false
+    Files.exists(fixture.options.cache) shouldBe false
   }
 
   it should "leave no cohort of an earlier run in retention.tsv" in {
@@ -272,14 +278,20 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     notes should not include "- spring:"
   }
 
-  it should "explain the marks of an activity that the year does not have" in {
-    val wlx = "autumn\t\t\t\t\t\twlx\tcache:example\t\t\t"
-    val fixture = Fixture(Autumn, wlx, Spring)
+  it should "not read a contest's page for the editors of last year" in {
+    val fixture = Fixture(Autumn, s"autumn\t\t\t\t\t$Commons\twlx\t$Statistics\t\t\t", Spring)
     fixture.run() shouldBe Outcome.Done
-    fixture.text("report.wiki") should include(
-      "* “incomplete”: the photos of a contest are not counted yet, so those who took them are " +
-        "not among these people. This concerns: “autumn name”."
-    )
+    fixture.reads.calls should not contain Call.PageText(Commons, Statistics)
+    fixture.text("notes.txt") should not include "of the register"
+    fixture.groups.map(_.head) should contain("autumn")
+  }
+
+  it should "not look for editors on a wiki that wlx rows alone name" in {
+    val contest = "wlx\tWlx\tcontests\t2025-02-01\t2025-02-01\tzz.wikipedia\twlx\tExample\t\t\t"
+    val fixture = Fixture(Autumn, contest)
+    fixture.run() shouldBe Outcome.Done
+    fixture.reads.calls.collect { case Call.EditedIn(wiki, _, _) => wiki }.distinct shouldBe
+      Vector(Commons)
   }
 
   it should "follow the editors as the decisions and the list of others have them" in {
@@ -382,15 +394,29 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.text("report.wiki") should not include "Who still edits"
   }
 
-  it should "say so of an activity that has no editors, or none counted yet" in {
+  it should "say so of an activity that has no editors, the objects of a wlx row or not" in {
     val signed = Quiz.replace("\t\t\t", "\t\tyes\t")
-    val wlx = "wlx\tWlx\tcontests\t2025-02-01\t2025-02-01\t\twlx\tcache:example\t\tyes\t"
-    val fixture = Fixture(signed, wlx)
+    val wlx =
+      s"wlx\tWlx\tcontests\t2025-02-01\t2025-02-01\t$Commons\twlx\t$Statistics\t\tyes\t"
+    val fixture = Fixture(contest("2025-02-02T12:00:00Z"), signed, wlx)
     fixture.run() shouldBe Outcome.Done
     fixture.text("notes.txt") should include(
       "- quiz: nobody to follow: it has no editors\n" +
-        "- wlx: nobody to follow: its editors are those of a wlx row, which is not counted yet\n"
+        "- wlx: nobody to follow: it has no editors\n"
     )
+  }
+
+  it should "not change while a contest's page is older than the end, though the activity may" in {
+    def stillEdit(saved: String, isFinal: String): String =
+      val fixture =
+        Fixture(contest(saved), Spring, s"spring\t\t\t\t\t$Commons\twlx\t$Statistics\t\t\t")
+      fixture.run() shouldBe Outcome.Done
+      val rows = fixture.text("activity-figures.tsv").linesIterator.map(_.split("\t", -1)).toVector
+      rows.last(rows.head.indexOf("final")) shouldBe isFinal
+      fixture.text("report.wiki").split("== Who still edits ==")(1).split("\n== ")(0)
+    val early = stillEdit("2025-03-15T12:00:00Z", "no")
+    early should not include "so far"
+    early shouldBe stillEdit("2025-03-21T12:00:00Z", "yes")
   }
 
   it should "hide the groups smaller than the rule of their activity says" in {

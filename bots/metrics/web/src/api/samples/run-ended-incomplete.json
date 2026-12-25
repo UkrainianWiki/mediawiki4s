@@ -1,0 +1,25 @@
+{
+  "state": "ended",
+  "year": 2025,
+  "startedAt": "2025-06-01T12:00:00Z",
+  "step": null,
+  "activities": [
+    {
+      "id": "photos",
+      "name": "Example photos",
+      "state": "counted",
+      "why": null
+    },
+    {
+      "id": "contest",
+      "name": "Example contest",
+      "state": "failed",
+      "why": "HttpError(503)"
+    }
+  ],
+  "ended": "incomplete",
+  "written": false,
+  "messages": [
+    "the report cannot be written: AccessDeniedException"
+  ]
+}

@@ -129,6 +129,7 @@ class ServerSpec extends AnyFlatSpec with Matchers:
         sending(client, method, echo, whole).statusCode shouldBe 200
         val refused = sending(client, method, echo, whole :+ 'x'.toByte)
         refused.statusCode shouldBe 413
+        String(refused.body, UTF_8) shouldBe "the request is too large: the limit is 1048576 bytes"
         guarded(refused)
     }
   }

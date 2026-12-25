@@ -67,6 +67,7 @@ private[metrics] final class HistoryReads(
       files,
       linkedUsers,
       namesAtOnce,
+      pageText,
       pages,
       tagged,
       template,

@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 import java.time.LocalDate
 import java.util.Locale
 
+import ua.org.wikimedia.mediawiki4s.bots.Shown
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Statement}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction

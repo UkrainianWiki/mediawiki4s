@@ -8,10 +8,10 @@ import scala.concurrent.duration.*
 
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.popular.{Engine, Sources}
-import ua.org.wikimedia.mediawiki4s.bots.ui.{Server, SignIn}
+import ua.org.wikimedia.mediawiki4s.bots.ui.{Server, Serving, SignIn}
 
 /** The page's server, until [[stop]]. */
-final class Ui private (server: Server, desk: Option[Desk]):
+final class Ui private (server: Server, desk: Option[Desk]) extends Serving.Served:
 
   def address: URI = server.address
 

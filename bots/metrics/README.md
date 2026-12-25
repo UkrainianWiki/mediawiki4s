@@ -1,24 +1,101 @@
 # The metrics bot
 
 The bot counts what a Wikimedia affiliate reports each year about its activities: how many people
-edited, how many of them were new, how many signed up, and how many pages and files they made. It
-counts from the wikis and from Wikimedia's [files of edit history](#where-the-edits-come-from), each
-account and each page once for each activity. You keep one table of the year's activities, the
+edited, how many of them were new, how many signed up, how many pages and files they made, and how many
+monuments or natural sites a photo contest pictured. It counts from the wikis and from Wikimedia's
+[files of edit history](#where-the-edits-come-from), each account and each page once for each activity. You keep one table of the year's activities, the
 **register**, and the bot does the rest. It only reads the wikis; it never writes to them.
 
 Given also your programmes and their directions, it adds the year up, compares it with your targets
 and writes a report ready to paste into a wiki page.
 
 For the activities you choose it also tells [who still edits](#who-still-edits) 1, 3, 6 and 12 months
-later. It does not count contest objects (`wlx` rows) yet.
+later.
+
+## The page
+
+The bot has a page of its own, in English and Ukrainian. It opens in your browser and runs on your
+computer only: it shows the mistakes in your files beside the rows they are in, and counts a year. This
+is the easiest way to use the bot. You type two lines, once each time you start it.
+
+**What you need.** Java 21 or newer, and the file `mediawiki4s-metrics.jar`. Someone who
+[builds the project](#running-it) makes that file for you. Java is free: download the installer for your
+system from [Adoptium](https://adoptium.net/) and run it. To check which Java you have, type
+`java -version` in a terminal: the number in the first line must be 21 or more.
+
+**Your folder.** Make a folder for your reports and put `mediawiki4s-metrics.jar` and your tables in it.
+The page finds the tables by these names:
+
+| file | |
+|---|---|
+| `activities.tsv` | [the register](#the-register) of activities, the one file you must have |
+| `programmes.tsv`, `directions.tsv` | [for the report of the year](#programmes-directions-and-targets), both or neither: the page warns when one is missing |
+| `targets.tsv` | your targets, if you have any |
+| `rules.tsv` | [other rules](#who-counts-rules-compared-values-and-decisions) than the built-in ones |
+| `not-people.txt` | names of accounts that are not people, one a line |
+
+Files of accounts that the register names go in the same folder. The page opens no list that is outside
+it, though the bot still counts from one.
+
+**Starting it.** Open a terminal in the folder. On Windows, right-click in the folder and choose *Open in
+Terminal*; on a Mac, right-click the folder and choose *Services*, *New Terminal at Folder*; on Linux,
+right-click in the folder and choose *Open in Terminal*.
+
+First say who runs the bot, which Wikimedia asks of every program. Write a name for your tool, its
+version, and a page or an address where you can be reached, in the place of the words in braces. On a Mac
+or Linux:
+
+```bash
+export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
+```
+
+On Windows:
+
+```powershell
+$env:MEDIAWIKI4S_USER_AGENT = "{tool}/{version} ({contact page or address})"
+```
+
+Then start the page:
+
+```bash
+java -jar mediawiki4s-metrics.jar ui
+```
+
+The browser opens it. If it does not, copy the address after `metrics ui:` from the terminal into the
+browser. The address is new each time, so do not bookmark it, and do not give it to anyone while the bot
+runs: whoever uses your computer with it can open your files' tables and lists of names.
+
+**Using it.**
+
+1. Choose the year. The page has checked the files already. Under *problems* it shows each mistake with its
+   row: correct it in your spreadsheet or text editor, save, come back to the page and press *Check again*.
+2. Under *Settings* choose the time zone of the register's days and the language of the report. They are kept
+   in the file `project.json` in your folder.
+3. When there are no problems, press *Count*. The first count of a year downloads
+   [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes; the page says
+   what it is doing. *Stop* ends it, and the last report stays as it was.
+4. The report is in the folder `report-{year}` in your folder, with the files that
+   [are described below](#what-to-look-at-first). The page does not show them yet.
+
+You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
+the terminal or close the terminal; a count that is running then ends without a report.
+
+Without the contact the page opens and checks your files, but does not count. It counts as the command below
+does, with the decisions from `report-{year}/local/differences.tsv` when that file is there, so you can use
+either on the same folder. To open another folder than the one you are in, give its path after `ui`.
+
+(For a program that shows the page itself there is `ui --no-browser`: no browser is opened, the address
+stands alone on the first line of the standard output, everything else goes to the standard error, and the
+bot stops with status 0 when its standard input closes, also while a count runs.)
 
 ## Running it
 
-You need Java 21 or newer and the bot's jar, which someone who builds the project makes with
-`sbt botsMetricsCli/assembly` (`bots/metrics/cli/target/mediawiki4s-metrics.jar`).
+This is the bot as a command, without the page. You need Java 21 or newer and the bot's jar, which someone
+who builds the project makes with `sbt botsMetricsCli/assembly`
+(`bots/metrics/cli/target/mediawiki4s-metrics.jar`). Building it also needs Node 26 and npm, for the page.
 
 Wikimedia asks every program to say who runs it. Set this once in the terminal, with your own
-contact; without it the bot does not start:
+contact; without it the bot does not count:
 
 ```bash
 export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
@@ -184,6 +261,8 @@ These only tell you something, and the count goes on:
 
 A table with tabs between the columns, saved from a spreadsheet as TSV (tab-separated values). The
 bot finds the columns by their names in the first line, so you may reorder them or add your own.
+Save this file, and every other that you give the bot, as UTF-8: it refuses one that is not and says so.
+Where your spreadsheet offers no such choice, open the saved file in a text editor and save it as UTF-8.
 Lines that start with `#` are skipped. A made-up year:
 
 ```tsv activities.tsv
@@ -225,12 +304,12 @@ first row.
 | `proofread` | a page of a Wikisource that links to the works, or `*` for any work | the pages that the activity's editors proofread, [below](#a-proofreading-contest-on-wikisource) |
 | `accounts` | a file beside the register, one name a line | accounts that signed up, or editors |
 | `typed` | a whole number | a count you enter by hand, for what `counts` names |
-| `wlx` | `{folder}:{campaign}` | not counted yet |
+| `wlx` | the page of a contest's statistics that the tool wlx writes, with `wiki` `commons.wikimedia` | the objects that a photo contest pictured, and those pictured for the first time, [below](#the-objects-of-a-photo-contest) |
 
 `auto` means: an article begun during the activity's days is created, one begun before is improved.
 A typed number may count `editors`, `new_editors`, `non_editors`, `pages_created:wikipedia`,
-`pages_improved:wikipedia` (or another project), `files`, `objects`, `organisers`, `partnerships`,
-or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only, and
+`pages_improved:wikipedia` (or another project), `files`, `objects`, `objects_first`, `organisers`,
+`partnerships`, or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only, and
 `pages_validated:wikisource` for a `proofread` row only. When you type `editors`, type `new_editors` too,
 `0` when there were none: without it the activity's new and returning editors are not known, and their
 cells are empty.
@@ -336,6 +415,44 @@ What `notes.txt` says of it:
 | `Pages that editors left at "problematic", not counted as proofread` | if the contest's rules count them, add them in your own text: the register does not take a typed `pages_created:wikisource` beside a `proofread` row |
 | `Pages raised only by people who signed up and are no editors by another row, not counted` | name these people with `counts` `editors` if they took part |
 | `Editors who are bots on the Wikisource` | with the number of pages that only they raised, which do not count |
+
+### The objects of a photo contest
+
+In a contest such as Wiki Loves Monuments each photo names the monument or the natural site that it shows.
+For some of these contests the scalawiki tool `wlx` publishes a page of statistics on Commons, with a table
+of the regions, a row `Total` and columns for each year. A `wlx` row reads the totals from that page:
+
+```text
+photos					commons.wikimedia	wlx	Commons:Wiki Loves Monuments in Exampleland/Statistics
+```
+
+- `objects` is the total in the column `2025 Objects`, and `objects_first` the one in `2025 newly pictured`.
+  The year is that of the activity's last day.
+- **The contest needs such a page.** Without one, leave the row out and type `objects` and `objects_first`
+  in `typed` rows. An activity with a `wlx` row cannot have them typed too: the register is refused.
+- The page has `newly pictured` for its newest year only. For an earlier year `objects` is counted, and
+  `objects_first` is not known and is marked incomplete. So make the final count before the next year's
+  contest is on the page. For an earlier year replace the `wlx` row with typed ones when you know both numbers.
+- The bot takes the published total as it is and adds up no regions. When the wiki has no such page, or hides its text, or the
+  page has no such table, no single row `Total`, or a total that is not a whole number, both numbers are not known
+  and are marked incomplete, and `notes.txt` says why. While the contest goes on, its year may not be on
+  the page yet; `notes.txt` says that too.
+- `notes.txt` links to the exact revision of the page that was read and gives its time. When that revision is
+  older than the end of the contest, the activity is not final: wlx has to write the page again. "Final" goes
+  by the last save of the page, whoever made it: somebody's small edit after the contest looks the same as new
+  numbers. So check that wlx wrote the page after the contest.
+- The bot keeps the page it read for a day, as every answer. After wlx has written the page again, run a day after your last run,
+  or with an empty folder in `--cache`.
+- The page has numbers and not the objects themselves. So one page and year is counted once in a total,
+  however many activities have it, and the numbers of two pages are added: an object on both counts twice.
+- An activity `within` another is not added to it here either, since a page's number does not tell which
+  objects are the same. Where the whole has a number of its own, from its `wlx` row or typed, the total has
+  that one alone; the part's own line, and the row of its programme when the whole is in another, keep the
+  part's. The report names a part's number that was not added to one from a `wlx` row. Where the whole has no
+  number, the numbers of its parts are added, and marked incomplete when its page does not tell its own. This
+  goes for `objects` and for `objects_first`, each by itself.
+- The row gives no files and no editors. Those come from the contest's category on Commons, in a row of its
+  own.
 
 ### A campaign with a hashtag
 
@@ -452,7 +569,8 @@ figures of the other should have its people already. Those whom the other lacks,
 hashtag week within a month that has only a list of who signed up, are in the exact count but not in the
 sum or the method, so the exact count can be the higher one. The report says how many they are. A number
 typed for the part is in no total. When the other has no such number, or a smaller one, the report says
-that too. What you type in is matched to no account or page.
+that too. What you type in is matched to no account or page. For the objects of a photo contest see
+[above](#the-objects-of-a-photo-contest).
 
 ## Who counts: rules, compared values and decisions
 
@@ -502,7 +620,7 @@ With `days` a year has only what happened on its own days:
 | files, by the day of the upload; one from before the activity is in its first year, one from after it in its last, one without a date in every year | a number you typed: whole in each year |
 | articles: a created one in the year it was begun, an improved one in each year with an edit that counts | whoever signed up, and the editors you name: in each year |
 | tagged edits and pages proofread | the first day by which somebody is new: the activity's real one |
-| editors, by what they did on those days | |
+| editors, by what they did on those days | the objects of a photo contest: whole in the year of the last day, and in no other |
 
 - **Do not add up the figures of two years.** Somebody who edited in both is in both. And each year is judged
   by itself: 600 bytes added to an article in December and 600 in January pass `added:1000` in neither.
@@ -611,6 +729,7 @@ marathon that ended on 31 January:
   numbers are not shares, and each window is looked at by itself: somebody may be missing after 1 month
   and be there after 6.
 - An edit on any wiki that your register names will do, in a row of whatever activity and year, on any page.
+  The wiki of a `wlx` row does not count for this: Commons is looked at only when another row names it.
   To look on one more wiki, name it in some row. An edit deleted since is not seen.
 - **not yet**: the 30 days were not over when the run began.
 - **The people** are the activity's editors as it counts them, with your decisions, without bots and the names
@@ -670,7 +789,7 @@ activity was not over. The windows of a small group are empty.
 | `totals.tsv` | the totals of the year and of each programme as data | none |
 | `retention.tsv` | [who still edits](#who-still-edits), two rows for each activity with `cohort` `yes`; the header alone when there is none | none |
 | `notes.txt` | the year and the time zone, when it was counted, the rules used, and for each activity what was left out and why, the decisions applied and the compared figures | none |
-| `report.json` | the same report, without who still edits, as data for a program that shows it: the figures with their marks, the notes, the activities not counted, and a fingerprint of your files, which tells whether they have changed since the count; for the local page, not for publishing | none |
+| `report.json` | the same report, without the figures of who still edits, as data for a program that shows it: the figures with their marks, the notes, the activities not counted, those whose editors could not be followed, and a fingerprint of your files, which tells whether they have changed since the count; for the local page, not for publishing | none |
 | `local/people.tsv` | each account of each activity and what it counts as (`new_editors`, `returning_editors`, `non_editors`), to check a figure | **yes** |
 | `local/differences.tsv` | the accounts on which two values of a rule disagree, for your decisions, and the people you named whose edits were not found | **yes** |
 
@@ -684,9 +803,9 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 | in `report.wiki` | in the data | means |
 |---|---|---|
 | not known | an empty cell | nothing was counted or typed for it, or it could not be found out; it is not 0. A 0 is a count that found nothing, or a 0 you typed |
-| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. People, files and objects are so too where an activity has a `wlx` row, which is not counted yet: another run does not help. So are the pages created on Wikisource where [pages proofread](#a-proofreading-contest-on-wikisource) could not be counted: run again when the files cover the contest |
-| so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
-| at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new |
+| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. The objects of [a photo contest](#the-objects-of-a-photo-contest) are so too, or those pictured for the first time alone, where its page does not tell them: `notes.txt` says why. So are the pages created on Wikisource where [pages proofread](#a-proofreading-contest-on-wikisource) could not be counted: run again when the files cover the contest |
+| so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted, or when what the count used was made. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
+| at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new. |
 | see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, people of a part whom the whole activity lacks, or a coefficient that leaves fewer editors than are new |
 
 In `report.json` a figure that is not known is `null`, and the other marks are `incomplete`, `so-far`,
@@ -710,7 +829,7 @@ one of these:
 - `sum`, `method` and `exact`, as above. The `method` of a programme is its row in the report, before
   the coefficients of its direction, so the programmes do not add up to the year.
 - `exact_accounts`: the accounts of `exact` alone, without the people you typed in.
-- `count`: pages and files, each once, and the ones you typed.
+- `count`: pages, files and objects, each once, and the ones you typed.
 
 In `activity-figures.tsv` a cell is empty when nothing in the activity's rows could give the figure,
 such as the files of a training.
@@ -747,7 +866,7 @@ template.
 When an activity could not be counted, every file but `report.wiki` and `report.json` begins with a line
 `# incomplete: …`. `report.wiki` names the activity at its top, and `report.json` has it under `notCounted`
 with the reason; run again. `retention.tsv` has a line of its own, which names only the activities
-whose editors could not be followed; `report.json` does not have these.
+whose editors could not be followed; `report.json` has them under `notFollowed`, each with the reason.
 
 **Do not publish `local/`, the cache folder or the files of edit history: they hold account names.** Unless
 `--cache` says otherwise, the cache is `$XDG_CACHE_HOME/mediawiki4s/metrics`, or
@@ -767,7 +886,9 @@ in the column `final`, and `notes.txt` names its end and the date of its oldest 
 are not the last ones.
 
 1. Make the final count once the activities have ended, **without `--keep`**. If `notes.txt` still
-   says `Not final`, an answer read while the activity ran was reused: run again a day later.
+   says `Not final`, an answer read while the activity ran was reused: run again a day later. If it names the
+   page of a contest, wlx has to write that page again first; then too run a day after your last run, or with an empty
+   folder in `--cache`.
 2. To get the same figures again later, run the same jar with `--keep`, the same files, the same cache and
    `--history-version` with the version that `notes.txt` names. It then takes the answers of the final
    count, however old they are. A newer jar may keep answers in another form; it then reads the wikis anew,

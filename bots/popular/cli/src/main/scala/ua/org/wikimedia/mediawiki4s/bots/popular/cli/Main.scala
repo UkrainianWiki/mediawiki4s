@@ -1,10 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cli
 
-import java.io.{IOException, InputStream, OutputStream, PrintStream}
-import java.net.URI
+import java.io.{IOException, InputStream, PrintStream}
 import java.nio.file.Path
 import java.time.{Instant, LocalDate, ZoneOffset}
-import java.util.concurrent.CountDownLatch
 
 import scala.util.control.NonFatal
 
@@ -17,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.publish.{ListPage, LivePublishing}
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.ReviewFiles
 import ua.org.wikimedia.mediawiki4s.bots.popular.ui.{Ui, UiPublishing}
-import ua.org.wikimedia.mediawiki4s.bots.ui.{Browser, SignIn, WikimediaSignIn}
+import ua.org.wikimedia.mediawiki4s.bots.ui.{Browser, Serving, SignIn, WikimediaSignIn}
 import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, ExitStatus, StopSignal}
 import ua.org.wikimedia.mediawiki4s.pageviews.SliceStore
 import ua.org.wikimedia.mediawiki4s.session.Credentials
@@ -63,10 +61,10 @@ object Main:
       case RunFailure.Failed(_)  => ExitStatus.Failed
       case RunFailure.Stopped(_) => ExitStatus.Transport
 
-  /** Serves the UI until the JVM stops, then gives `None`: the server is stopped and the backend
-    * closed by a shutdown hook. A server that cannot start gives its status, and one without a
-    * `browser`, whose address goes to the standard output, ends well when the standard input does,
-    * whose lines are read as [[Pipes]] says when `signInFromInput`.
+  /** Serves the UI until the JVM stops, then gives `None`, the server being stopped and the backend
+    * closed. A server that cannot start gives its status, and one without a `browser`, whose
+    * address goes to the standard output, ends well when the standard input does, whose lines are
+    * read as [[Pipes]] says when `signInFromInput`.
     */
   private def serve(
       cache: Path,
@@ -101,45 +99,20 @@ object Main:
           stop
         )
     )
-    val open = if browser then Browser.desktop(tell)
-    else (address: URI) => write(System.out, s"${address.toString}\n")
-    val started =
-      try
+    val surroundings = Serving.Surroundings.ofProcess(tell)
+    val read: InputStream => Unit =
+      if signInFromInput then Pipes.follow(_, signIn) else Serving.untilClosed
+    try
+      val inputEnded = Serving.run(browser, surroundings, read, () => backend.close()) { open =>
         val sources = LiveSources(backend, UserAgent.fromEnv, () => credentials())
         val today = () => LocalDate.now(ZoneOffset.UTC)
-        Right(Ui.start(sources, today, cache, tell, Some(publishing), open))
-      catch
-        case NonFatal(e) =>
-          backend.close()
-          Left(failed(e, tell))
-    started match
-      case Left(status) => Some(status)
-      case Right(ui)    =>
-        val stopped = stopping(ui, () => backend.close())
-        if browser then
-          stopped.await()
-          None
-        else
-          if signInFromInput then Pipes.follow(System.in, signIn)
-          else untilClosed(System.in)
-          Some(ExitStatus.Ok)
-
-  /** Reads `in` to its end, whatever it holds; an input that cannot be read has ended. */
-  private[popular] def untilClosed(in: InputStream): Unit =
-    try in.transferTo(OutputStream.nullOutputStream): Unit
-    catch case _: IOException => ()
-
-  /** Has a shutdown hook stop `ui` and run `close`; what it gives is released once it has. */
-  private def stopping(ui: Ui, close: () => Unit): CountDownLatch =
-    val stopped = CountDownLatch(1)
-    val hook = Thread(() =>
-      try
-        ui.stop()
-        close()
-      finally stopped.countDown()
-    )
-    Runtime.getRuntime.addShutdownHook(hook)
-    stopped
+        Ui.start(sources, today, cache, tell, Some(publishing), open)
+      }
+      Option.when(inputEnded)(ExitStatus.Ok)
+    catch
+      case NonFatal(e) =>
+        backend.close()
+        Some(failed(e, tell))
 
   /** A count on the network, with the process's environment and streams; Ctrl-C and SIGTERM quit at
     * once outside a write and let one finish inside it. A failure anywhere, the backend's creation

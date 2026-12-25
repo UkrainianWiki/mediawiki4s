@@ -1,10 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.cli
 
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 import java.time.{YearMonth, ZoneId}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.ProjectFolder
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{AffiliateFiles, HistoryChoice, Labels, Options}
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 
@@ -14,7 +15,13 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
   private val Needed =
     Vector("--year", "2025", "--register", "activities.tsv", "--out", "report")
 
-  private def parse(args: String*) = CommandLine.parse(args, cache)
+  private def invoked(args: String*) = CommandLine.parse(args, cache)
+
+  /** What a line of a count gives. */
+  private def parse(args: String*) = invoked(args*).map {
+    case Invocation.Count(options) => options
+    case other                     => fail(s"not a count: $other")
+  }
 
   private def refused(args: String*): String =
     parse(args*).left.toOption.filterNot(_.helpWanted).get.text
@@ -138,4 +145,70 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
         Vector("--programmes", "--directions", "--targets", "--language") ++
         Vector("--no-history", "--history-version")
     do stop.text should include(flag)
+  }
+
+  /** The text for a count's line whose one error is `error`: the count's usage follows it. */
+  private def before(error: String): String =
+    val text = refused()
+    s"$error\n\n" + text.substring(text.indexOf("Usage:"))
+
+  it should "name the page's command in the help alone, and not in a count's errors" in {
+    val help = parse("--help").left.getOrElse(fail("no help")).text
+    help should include("metrics ui")
+    refused() should not include "metrics ui"
+    refused() should startWith("Missing expected flag --year!")
+    refused((Needed :+ "--bogus")*) shouldBe before("Unexpected option: --bogus")
+  }
+
+  "The command ui" should "open the folder it is given, else the current one" in {
+    invoked("ui") shouldBe Right(Invocation.Ui(Path.of("."), browser = true))
+    invoked("ui", "report-files") shouldBe
+      Right(Invocation.Ui(Path.of("report-files"), browser = true))
+  }
+
+  it should "open no browser with --no-browser" in {
+    invoked("ui", "--no-browser") shouldBe Right(Invocation.Ui(Path.of("."), browser = false))
+    for words <- Vector(
+        Vector("report-files", "--no-browser"),
+        Vector("--no-browser", "report-files")
+      )
+    do
+      invoked(("ui" +: words)*) shouldBe
+        Right(Invocation.Ui(Path.of("report-files"), browser = false))
+  }
+
+  it should "refuse a second folder and an option of a count" in {
+    refused("ui", "a", "b") should include("Unexpected argument: b")
+    refused("ui", "--year", "2025") should include("Unexpected option: --year")
+    refused((Needed :+ "--no-browser")*) should include("--no-browser")
+  }
+
+  it should "give its own usage for --help" in {
+    val stop = invoked("ui", "--help").left.getOrElse(fail("no help"))
+    stop.helpWanted shouldBe true
+    for word <- Vector("metrics ui", "--no-browser", "folder") do stop.text should include(word)
+    stop.text should not include "--year"
+  }
+
+  "The page's options" should "be those of the command line for the same folder" in {
+    val dir = Files.createTempDirectory("metrics")
+    val decided = Files.createDirectories(dir.resolve("report-2025").resolve("local"))
+    val names =
+      Vector("activities.tsv", "programmes.tsv", "directions.tsv", "targets.tsv", "rules.tsv")
+    (names :+ "not-people.txt").foreach(name => Files.writeString(dir.resolve(name), ""))
+    Files.writeString(decided.resolve("differences.tsv"), "")
+    Files.writeString(dir.resolve("project.json"), """{"zone": "Europe/Paris", "language": "uk"}""")
+    def in(name: String) = dir.resolve(name).toString
+    val whole = Vector(
+      Vector("--year", "2025", "--register", in("activities.tsv")),
+      Vector("--programmes", in("programmes.tsv"), "--directions", in("directions.tsv")),
+      Vector("--targets", in("targets.tsv"), "--rules", in("rules.tsv")),
+      Vector("--not-people", in("not-people.txt"), "--out", in("report-2025")),
+      Vector("--decisions", decided.resolve("differences.tsv").toString),
+      Vector("--zone", "Europe/Paris", "--language", "uk")
+    ).flatten
+    val project = ProjectFolder(dir, cache)
+    project.options(2025, keep = false, history = true) shouldBe parse(whole*)
+    project.options(2025, keep = true, history = false) shouldBe
+      parse((whole ++ Vector("--keep", "--no-history"))*)
   }

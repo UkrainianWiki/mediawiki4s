@@ -34,7 +34,9 @@ the register and prepares the yearly report (an assumption, stated to the owner 
 - Hosting, logins, several people at once, or anything built only for them.
 - Counting or judging anything in the browser: every figure and every check is the engine's.
 - Publishing to a wiki: the page gives the wikitext to copy.
-- Retention and `wlx` rows, which the bot does not count yet.
+- A screen for the objects of `wlx` rows, which the bot counts.
+- A screen for retention, which the bot counts since #102: the page offers `retention.tsv` and says whose editors could
+  not be followed.
 - Changing the popular bot's page, but for the server code that both use.
 - A desktop program. The popular bot's desktop design could wrap this page in the same way later; `metrics ui
   --no-browser` is there for it (asked for by the owner, 2026-12-25): no browser is opened, the address is printed
@@ -169,7 +171,8 @@ So a change on one side fails a test on the other.
 ## The screens
 
 One page with three tabs, later four. The interface is in English and Ukrainian from the start, its texts
-in MediaWiki's JSON format (`en.json`, `uk.json`, `qqq.json`) read with Wikimedia's `banana-i18n`. The
+in MediaWiki's JSON format (`en.json`, `uk.json`, `qqq.json`) read with Wikimedia's `banana-i18n`. The chosen
+language is kept in a cookie, which the ports of 127.0.0.1 share, since the bot takes a new port at each start. The
 problems and the notes come from the engine and are in English at first (see "Known limits").
 
 ### 1. Check and count

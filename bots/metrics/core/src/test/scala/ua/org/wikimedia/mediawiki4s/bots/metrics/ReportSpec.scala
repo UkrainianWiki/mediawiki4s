@@ -9,6 +9,7 @@ import scala.util.Using
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.Messages
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** The report of a made-up year, counted on its 182nd day. The numbers of the golden files are
   * worked out by hand, as the comments here say.
@@ -125,71 +126,49 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     totals.filter(_.startsWith("\t")).foreach(_ should include("\tyes\t"))
   }
 
-  it should "say incomplete beside the people and files that lack a contest's own photos" in {
-    val wlx = Contest.copy(sources =
-      Vector("" -> Reading.Wlx(Path.of("wlx"), "example")).map(Source(2, _, _))
-    )
-    val of = counted(count(wlx), OfMarathon, OfTraining)
-    val text = wiki(of)
-    text should include("stands beside numbers of people, files and objects that leave out")
-    text should include("This concerns: “Example photo contest”.")
-    val Lacking = Vector(
-      "Participants",
-      "Editors",
-      "New editors",
-      "Returning editors",
-      "Participants who did not edit",
-      "Files"
-    )
-    val (header, totals) = table(text, "Totals against targets")
-    val whole = totals.filter(row => row(1) == "whole affiliate")
-    whole.filter(_.last == "incomplete").map(_.head) should contain theSameElementsAs Lacking
-    whole.filter(_.head == "Files").head(header.indexOf("Reached")) shouldBe "not known"
-    table(text, "People, counted in three ways") match
-      case (_, rows) => rows.map(_.last).distinct shouldBe Vector("incomplete")
-    for (heading, marked) <- Vector(
-        "Programmes" -> Vector("Contests"),
-        "Directions" -> Vector("Content"),
-        "Activities" -> Vector("Example photo contest")
-      )
-    do
-      val (_, rows) = table(text, heading)
-      rows.filter(_.last.contains("incomplete")).map(_.head) shouldBe marked
-    val data =
-      Report.totals(yearOf(of, Made)).linesIterator.map(_.split("\t", -1).toVector).toVector
-    data.head(6) shouldBe "incomplete"
-    data.filter(row => row.head.isEmpty && row(6) == "yes").map(_(1)).distinct shouldBe Vector(
-      "participants",
-      "editors",
-      "new_editors",
-      "returning_editors",
-      "non_editors",
-      "files"
-    )
-    data.filter(row => row.head == "contests" && row(1) == "partnerships").map(_(6)) shouldBe
-      Vector("no")
-  }
+  private val WithObjects =
+    Contest.copy(sources = Vector(Source(2, "commons.wikimedia", Reading.Wlx("Example"))))
+  private val OnPage = ContestKey("commons.wikimedia", PageId(1), 2026)
+  private def shot(n: Long) = Some(Set(ContestNumber(OnPage, RevisionId(7001), n)))
+  private val OfPhotos = Pictured(shot(3), shot(1), None)
 
-  it should "say incomplete beside the objects typed for one contest where another lacks its own" in {
-    val wlx = Contest.copy(sources = Vector(Source(2, "", Reading.Wlx(Path.of("wlx"), "example"))))
-    val objects = Vector(Metric.Objects, Metric.ObjectsFirst)
+  it should "say incomplete beside the objects pictured first alone, where they are not known" in {
     val other = count(
       Marathon.copy(programme = "contests"),
       typed = Map(Metric.Objects -> 50, Metric.ObjectsFirst -> 5)
     )
-    def marked(of: ActivityCount*): Vector[String] =
+    val known = count(WithObjects).copy(pictured = OfPhotos)
+    val unknown = known.copy(pictured = OfPhotos.copy(first = None))
+    def marked(of: ActivityCount*): Vector[Vector[String]] =
       Report
         .totals(yearOf(counted(of*), Made))
         .linesIterator
         .map(_.split("\t", -1).toVector)
         .filter(row => row.head.isEmpty && row(6) == "yes")
-        .map(_(1))
+        .map(row => Vector(row(1), row(3)))
         .toVector
-    marked(count(wlx), other) should contain allElementsOf objects.map(_.id)
-    marked(other) should contain noElementsOf objects.map(_.id)
-    table(wiki(counted(count(wlx), other)), "Totals against targets") match
-      case (_, rows) =>
-        rows.filter(_.head.startsWith("Objects")).map(_.last).distinct shouldBe Vector("incomplete")
+    marked(known, other) shouldBe empty
+    marked(unknown) shouldBe Vector(Vector("objects_first", ""))
+    marked(unknown, other) shouldBe Vector(Vector("objects_first", "5"))
+    val (_, rows) = table(wiki(counted(unknown, other)), "Totals against targets")
+    rows.filter(_.last == "incomplete").map(_.head) shouldBe
+      Vector("Objects pictured for the first time")
+    wiki(counted(unknown)) should include(
+      "found no such total on the contest’s page: “Example photo contest”."
+    )
+    wiki(counted(known)) should not include "incomplete"
+  }
+
+  it should "say incomplete beside the objects of a contest whose page does not tell them" in {
+    val none = count(WithObjects).copy(pictured = Pictured(None, None, None))
+    val text = wiki(counted(none))
+    val (_, rows) = table(text, "Totals against targets")
+    rows.filter(_.last == "incomplete").map(_.head) shouldBe
+      Vector("Objects pictured", "Objects pictured for the first time")
+    text should include(
+      "found no total of the objects on the contest’s page: “Example photo contest”."
+    )
+    text should not include "found no such total"
   }
 
   it should "say that an activity not counted shows no typed number either, only where one is" in {
@@ -577,7 +556,6 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
         "small group",
         "in neither group",
         "could not be followed",
-        "those who took them",
         "these numbers may still change"
       )
     do text should not include word
@@ -586,10 +564,8 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   }
 
   it should "say of whom it is not known whether they are new, and what may still change" in {
-    val wlx =
-      Contest.copy(sources = Vector(Source(2, "", Reading.Wlx(Path.of("cache"), "example"))))
     val of = Vector(
-      Cohort(wlx, CohortGroup(10, Followed), CohortGroup(10, Followed), 10, 4, 0),
+      Cohort(WithObjects, CohortGroup(10, Followed), CohortGroup(10, Followed), 10, 4, 0),
       Cohort(Summer, CohortGroup(10, Followed), CohortGroup(10, Followed), 10, 0, 45)
     )
     val all = cohorts(of*).copy(
@@ -598,7 +574,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     )
     val text = wiki(counted(OfMarathon).copy(retention = all))
     val (_, rows) = table(text, Still)
-    rows.map(_.last) shouldBe Vector("incomplete", "incomplete", "so far", "so far")
+    rows.map(_.last) shouldBe Vector("", "", "so far", "so far")
     text should include(
       "* Editors of “Example photo contest” in neither group, as it is not known whether they " +
         "are new: 4.\n"
@@ -608,10 +584,6 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
         "and the bot does not know who they are: 45.\n"
     )
     val section = text.drop(text.indexOf(Still))
-    section should include(
-      "* “incomplete”: the photos of a contest are not counted yet, so those who took them are " +
-        "not among these people. This concerns: “Example photo contest”.\n"
-    )
     section should include(
       "* “so far”: these numbers may still change, since these activities were not over when " +
         s"they were counted: “${Summer.name}”.\n"

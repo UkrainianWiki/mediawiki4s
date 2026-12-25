@@ -179,7 +179,7 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
       row(name, within = name),
       row("five", name = name, cohort = name, counts = name),
       row("five", "typed", name, name = "Example", counts = name),
-      row("six", "wlx", name),
+      row("six", "wlx", name, wiki = ""),
       row("seven", "accounts", name),
       row(name, name = "Other", within = name)
     )
@@ -437,25 +437,42 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     problems.map(_.file).head should endWith("activities.tsv")
   }
 
-  it should "split a wlx source at the last colon, its folder beside the register" in {
-    val in = folder()
+  private val Statistics = "Commons:Wiki Loves Monuments in Exampleland/Statistics"
 
-    val read = Register.read(register(in, row("wlm", "wlx", "data/cache:wlm-XX"))).value
+  private def wlx(activity: String, wiki: String = "commons.wikimedia"): Vector[String] =
+    row(activity, "wlx", Statistics, wiki = wiki)
 
-    read.activities.flatMap(_.sources).map(_.reading) shouldBe
-      Vector(Reading.Wlx(in.resolve("data/cache"), "wlm-XX"))
-    readings(row("wlm", "wlx", "/a:b:wlm-XX")) shouldBe
-      Vector(Reading.Wlx(Path.of("/a:b"), "wlm-XX"))
+  it should "read the page of a wlx source, whose wiki is none of the people's" in {
+    val alone = activities(wlx("photos")).head
+    alone.sources.map(of => of.wiki -> of.reading) shouldBe
+      Vector("commons.wikimedia" -> Reading.Wlx(Statistics))
+    alone.wikis shouldBe empty
+    alone.workWikis shouldBe empty
+    alone.historyWikis shouldBe empty
+    activities(row("photos"), wlx("photos")).map(_.wikis) shouldBe Vector(Vector(Wiki))
   }
 
-  it should "refuse a wlx source without a folder or a campaign" in {
-    val problems = errors(
-      row("one", "wlx", "cache"),
-      row("two", "wlx", ":wlm-XX"),
-      row("three", "wlx", "cache:")
-    )
+  it should "refuse a wlx source without a wiki or a page" in {
+    val problems = errors(wlx("one", wiki = ""), row("two", "wlx", "", wiki = "commons.wikimedia"))
+    problems.map(of => (of.line, of.column)) shouldBe
+      Vector((Some(2), Some("wiki")), (Some(3), Some("value")))
+    problems.head.message shouldBe "wlx needs a wiki"
+  }
 
-    problems.map(_.column) shouldBe Vector.fill(3)(Some("value"))
+  it should "refuse objects typed beside a wlx row, which counts them" in {
+    val problems = errors(
+      wlx("photos"),
+      later("photos", "typed", "12", "objects"),
+      later("photos", "typed", "3", "objects_first"),
+      later("photos", "typed", "2", "organisers")
+    )
+    problems.map(of => (of.line, of.column)) shouldBe
+      Vector((Some(3), Some("counts")), (Some(4), Some("counts")))
+    problems.map(_.message) shouldBe Vector(
+      "objects is counted by the wlx row of the activity: do not type it too",
+      "objects_first is counted by the wlx row of the activity: do not type it too"
+    )
+    readings(wlx("photos"), row("other", "typed", "12", counts = "objects")) should have size 2
   }
 
   private val Scans = "uk.wikisource"
@@ -516,6 +533,20 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     val validated = errors(row("alone", "typed", "12", counts = "pages_validated:wikisource"))
     validated.map(_.column) shouldBe Vector(Some("counts"))
     validated.head.message should include("only counted, for proofread")
+  }
+
+  it should "tell a value that cannot be a file's name at its row, without quoting it" in {
+    val in = folder()
+    val file = register(
+      in,
+      row("one", "accounts", "a\u0000b", wiki = ""),
+      row("two", "accounts", "signed-up.txt", wiki = "")
+    )
+    write(in.resolve("signed-up.txt"), Vector("ExampleUser"))
+    val problems = Register.read(file).left.value
+    problems.map(of => (of.line, of.column, of.message)) shouldBe
+      Vector((Some(2L), Some("value"), "value is not a file's name"))
+    Register.accountFiles(file) shouldBe Vector(in.resolve("signed-up.txt"))
   }
 
   it should "say that it cannot be read" in {

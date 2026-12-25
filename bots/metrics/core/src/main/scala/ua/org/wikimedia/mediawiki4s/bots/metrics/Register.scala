@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
-import java.nio.file.Path
+import java.nio.file.{InvalidPathException, Path}
 import java.time.format.DateTimeParseException
 import java.time.{Instant, LocalDate, ZoneId}
 import java.util.Locale
@@ -45,8 +45,10 @@ enum Reading:
     */
   case Proofread(works: Option[String])
 
-  /** A campaign in a wlx cache folder; its year is the activity's. */
-  case Wlx(folder: Path, campaign: String)
+  /** The page of a contest's statistics that wlx writes; its year is that of the activity's last
+    * day.
+    */
+  case Wlx(page: String)
 
 object Reading:
 
@@ -56,6 +58,10 @@ object Reading:
     case Reading.PeoplePage(_, as)     => as == PeopleAs.Editors
     case Reading.Accounts(_, _, as)    => as == PeopleAs.Editors
     case _                             => false
+
+  private[metrics] def isWlx(reading: Reading): Boolean = reading match
+    case Reading.Wlx(_) => true
+    case _              => false
 
   private[metrics] def isProofread(reading: Reading): Boolean = reading match
     case Reading.Proofread(_) => true
@@ -134,7 +140,13 @@ final case class Activity(
 
   /** The wikis of the rows that give people. */
   private[metrics] def peopleWikis: Vector[String] =
-    wikisOf(sources.filterNot(source => Reading.isProofread(source.reading)))
+    wikisOf(rowsOfWork.filterNot(source => Reading.isProofread(source.reading)))
+
+  /** The wikis of the rows but of `wlx`, whose page has numbers and nobody's work. */
+  private[metrics] def workWikis: Vector[String] = wikisOf(rowsOfWork)
+
+  private def rowsOfWork: Vector[Source] =
+    sources.filterNot(source => Reading.isWlx(source.reading))
 
   /** The wikis whose scanned pages count for the activity when its editors proofread them. */
   private[metrics] def proofreadWikis: Vector[String] =
@@ -143,14 +155,10 @@ final case class Activity(
   private def wikisOf(of: Vector[Source]): Vector[String] =
     of.map(_.wiki).filter(_.nonEmpty).distinct
 
-  /** Whether it has a source that is not counted yet, so that its files, and the people who made
-    * them, are not known or lack some.
+  /** Whether the objects of its contests count here: they have no day, so of an activity divided
+    * among years they count whole in the year of its last day.
     */
-  private[metrics] def isCountedInPart: Boolean = sources.exists(source =>
-    source.reading match
-      case Reading.Wlx(_, _) => true
-      case _                 => false
-  )
+  private[metrics] def countsObjects: Boolean = share.forall(_.year == end.getYear)
 
   private[metrics] def hasNamedEditors: Boolean =
     sources.exists(source => Reading.namesEditors(source.reading))
@@ -337,9 +345,10 @@ object Register:
       PeopleCategorySource,
       PeoplePageSource,
       HashtagSource,
-      ProofreadSource
+      ProofreadSource,
+      WlxSource
     )
-  private val Sources = OfAWiki ++ Vector(AccountsSource, TypedSource, WlxSource)
+  private val Sources = OfAWiki ++ Vector(AccountsSource, TypedSource)
 
   private val AutoCounts = "auto"
   private val CreatedCounts = "created"
@@ -379,15 +388,23 @@ object Register:
   def read(file: Path): Checked[Register] = records(file).flatMap(register(file, _))
 
   /** The files of accounts that the register of `file` names, which are not opened; none for a file
-    * without a register's columns.
+    * without a register's columns. A value that cannot be a file's name is left out.
     */
   private[metrics] def accountFiles(file: Path): Vector[Path] =
+    namedAccountFiles(file).map((_, path) => path).distinct
+
+  /** As [[accountFiles]], each with the name that its row gives it, the cell without the spaces
+    * round it.
+    */
+  private[metrics] def namedAccountFiles(file: Path): Vector[(String, Path)] =
     records(file)
       .getOrElse(Vector.empty)
       .filter(cell(_, SourceColumn) == AccountsSource)
-      .map(cell(_, ValueColumn))
-      .filter(_.nonEmpty)
-      .map(file.resolveSibling(_))
+      .filter(cell(_, ValueColumn).nonEmpty)
+      .flatMap { record =>
+        val name = cell(record, ValueColumn)
+        beside(file, record, name).toOption.map(name -> _)
+      }
       .distinct
 
   private def records(file: Path): Checked[Vector[Record]] =
@@ -407,6 +424,7 @@ object Register:
       ids.flatMap(id => disagreements(rows(id))),
       ids.flatMap(id => badNewEditors(rows(id))),
       ids.flatMap(id => badProofread(rows(id))),
+      ids.flatMap(id => badObjects(rows(id))),
       activities.flatMap(_.left.toOption).flatten,
       badParts(ids.map(rows(_).head))
     ).flatten
@@ -520,8 +538,24 @@ object Register:
         )
       alone.toVector ++ twice
 
+  /** The objects of a contest are read from its page, so they are not typed too. */
+  private def badObjects(rows: Vector[Record]): Vector[ReadError] =
+    val counted = Set(Metric.Objects, Metric.ObjectsFirst).map(_.id)
+    if !rows.exists(cell(_, SourceColumn) == WlxSource) then Vector.empty
+    else
+      rows
+        .filter(row => cell(row, SourceColumn) == TypedSource && counted(cell(row, CountsColumn)))
+        .map(row =>
+          problem(
+            row,
+            CountsColumn,
+            s"${cell(row, CountsColumn)} is counted by the $WlxSource row of the activity: do " +
+              "not type it too"
+          )
+        )
+
   /** Whether the row names or finds editors. A template on Commons gives nothing, and a `wlx` row
-    * gives nobody yet.
+    * gives objects alone.
     */
   private def givesEditors(row: Record): Boolean = cell(row, SourceColumn) match
     case CategorySource | HashtagSource => true
@@ -581,7 +615,7 @@ object Register:
       case HashtagSource        => hashtag(record)
       case AccountsSource       => people(title.flatMap(accounts(file, record, _)))
       case TypedSource          => typed(record)
-      case WlxSource            => one(title.flatMap(wlx(file, record, _)))
+      case WlxSource            => one(title.map(Reading.Wlx(_)))
       case ProofreadSource      => proofread(record)
       case _                    =>
         one(Left(problem(record, SourceColumn, s"source is one of ${Sources.mkString(", ")}")))
@@ -672,16 +706,15 @@ object Register:
       record: Record,
       name: String
   ): Either[ReadError, PeopleAs => Reading] =
-    val beside = file.resolveSibling(name)
-    names(beside)
-      .toRight(problem(record, ValueColumn, "the accounts file cannot be read"))
-      .map(listed => Reading.Accounts(beside, listed, _))
-
-  private def wlx(file: Path, record: Record, value: String): Either[ReadError, Reading] =
-    val colon = value.lastIndexOf(':')
-    val (folder, campaign) = (value.take(colon.max(0)), value.drop(colon + 1))
-    Either.cond(
-      folder.nonEmpty && campaign.nonEmpty,
-      Reading.Wlx(file.resolveSibling(folder), campaign),
-      problem(record, ValueColumn, "wlx needs {folder}:{campaign}")
+    beside(file, record, name).flatMap(path =>
+      names(path, "the accounts file", "the accounts file cannot be read").left
+        .map(problem(record, ValueColumn, _))
+        .map(listed => Reading.Accounts(path, listed, _))
     )
+
+  /** The file or folder that a row's value names, beside the register. */
+  private def beside(file: Path, record: Record, name: String): Either[ReadError, Path] =
+    try Right(file.resolveSibling(name))
+    catch
+      case _: InvalidPathException =>
+        Left(problem(record, ValueColumn, "value is not a file's name"))
