@@ -9,6 +9,7 @@ import scala.jdk.CollectionConverters.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.HttpError
 import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -56,6 +57,7 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
       file("F", "ExampleOlder", "2025-03-15T12:00:00Z"),
       file("J", "ExampleRobot", "2025-03-15T12:00:00Z")
     ),
+    "faulty" -> Vector(file("K", "ExampleLost", "2024-11-05T12:00:00Z")),
     "winter" -> Vector(
       file("G", "ExampleOlder", "2024-12-25T12:00:00Z"),
       file("H", "ExampleHelper", "2025-01-05T12:00:00Z")
@@ -79,6 +81,7 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
         account("ExampleNewer", Some("2024-11-04T12:00:00Z")),
         account("ExampleOlder", Some("2020-01-01T12:00:00Z")),
         account("ExampleUndated", None),
+        account("ExampleLost", None),
         account("ExampleHelper", Some("2020-01-01T12:00:00Z")),
         account("ExampleRobot", Some("2020-01-01T12:00:00Z"), bot = true)
       ),
@@ -86,7 +89,9 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
         (Wikipedia, "ExampleNewer") -> Vector(InMonth),
         (Commons, "ExampleOlder") -> Vector(InMonth, Instant.parse("2025-04-25T12:00:00Z"))
       ),
-      broken = Some(Broken)
+      broken = Some(Broken),
+      lost = Set("ExampleLost"),
+      failure = _ => HttpError(503, None, "")
     )
 
   private final class Fixture(register: String*):
@@ -182,7 +187,7 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     val said =
       fixture.told.mkString("\n") + fixture.text("notes.txt") + fixture.text("retention.tsv") +
         fixture.text("report.wiki")
-    Names should have size 6
+    Names should have size 7
     for name <- Names do said should not include name
   }
 
@@ -196,7 +201,7 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     val lost = Fixture(Autumn.replace("autumn", "lost").replace(Commons, Broken), Spring)
     lost.run() shouldBe Outcome.Incomplete
     lost.events.collect { case event: RunEvent.NotCounted => event } shouldBe empty
-    lost.events should contain(RunEvent.CohortNotCounted("lost", "IOException"))
+    lost.events should contain(RunEvent.CohortNotCounted("lost", "HttpError(503)"))
   }
 
   it should "ask nothing for a cohort when its files are only checked" in {
@@ -334,7 +339,7 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     val lost = Autumn.replace("autumn", "lost").replace(Commons, Broken)
     val alone = Fixture(lost, Spring)
     alone.run() shouldBe Outcome.Incomplete
-    val why = "IOException"
+    val why = "HttpError(503)"
     alone.text("retention.tsv") should startWith("# incomplete: not counted: lost")
     alone.text("notes.txt") should include(s"- lost: not counted: $why")
     alone.text("report.wiki") should include(
@@ -351,11 +356,19 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture(Spring, Autumn, older)
     fixture.run() shouldBe Outcome.Incomplete
     fixture.text("retention.tsv") should startWith("# incomplete: not counted: autumn\n")
-    val why = s"on $Broken: IOException"
+    val why = s"on $Broken: HttpError(503)"
     // Its one editor edited on the activity's own wiki.
     fixture.groups.map(_.head).distinct shouldBe Vector("spring")
     fixture.told should contain(s"autumn, for its retention: not counted: $why")
     fixture.text("notes.txt") should include(s"- autumn: not counted: $why\n")
+  }
+
+  it should "go on without a cohort that fails by no wiki's fault, and name none" in {
+    val fixture = Fixture(photos("faulty", "2024-11-01", "2024-11-30"), Spring)
+    fixture.run() shouldBe Outcome.Incomplete
+    fixture.events should contain(RunEvent.CohortNotCounted("faulty", "IOException"))
+    fixture.text("notes.txt") should include("- faulty: not counted: IOException\n")
+    fixture.groups.map(_.head).distinct shouldBe Vector("spring")
   }
 
   it should "have no cohort of an activity whose people are only typed" in {

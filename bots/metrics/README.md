@@ -303,7 +303,8 @@ What counts:
   from none. It counts **once**, however often it was lowered and raised, and once in the year.
 - The levels are taken as they were saved. A raise that somebody reverted later still counts, and an undo that
   brings back "proofread" counts for whoever made the undo.
-- Where a wiki's files are split by year, the bot does not read earlier years than the activity's. A page that was
+- Where a wiki's files are split by year, the bot does not read earlier years than the activity's, unless another
+  activity or cohort of the run needs them; the figure may then be more exact. A page that was
   proofread in one of those and is saved as proofread again may then count again; with the rule `year` = `days` it
   may count in both years. `notes.txt` tells how many pages may be such.
 - The figure is `pages_created:wikisource`, and it is in the totals. Do not type that number too for the same
@@ -638,7 +639,9 @@ version.
 The rest is asked of the wikis: a later window, a wiki whose edits this run does not read from the files, a
 person whose account the wiki does not know, and everything with `--no-history`. So is a window whose file
 the site no longer lists, as may be with an old `--history-version`; the run says so. A listed file that
-cannot be downloaded or read still refuses the run. One question takes 50 people, or 500 when the
+cannot be downloaded or read still refuses the run. So does a run without a connection that lacks a file, even
+one that only a window needs: run with `--no-history`, or once with a connection, so that the file is
+downloaded. One question takes 50 people, or 500 when the
 bot's account may ask for more, and is asked again about the others while one busy editor fills the
 answer.
 
@@ -648,8 +651,9 @@ any number of activities share, so the files pay off with several activities.
 
 When a wiki does not answer, that activity has no rows and the run ends with
 status 1; the other figures are not touched. The run and `notes.txt` name the wiki, as in
-`on xx.wikipedia: IOException`: it may be one of another activity's row. Run again, or, when its name is
-wrong, correct that row.
+`on xx.wikipedia: HttpError(503)`: it may be one of another activity's row. Run again, or, when its name is
+wrong, correct that row. A reason that names no wiki is no wiki's fault: the cache folder, for example, could
+not be written.
 
 In `retention.tsv` the column `group` is `new_editors` or `returning_editors`, and `final` is `no` while the
 activity was not over. The windows of a small group are empty.
@@ -764,7 +768,8 @@ are not the last ones.
 2. To get the same figures again later, run the same jar with `--keep`, the same files, the same cache and
    `--history-version` with the version that `notes.txt` names. It then takes the answers of the final
    count, however old they are. A newer jar may keep answers in another form; it then reads the wikis anew,
-   even with `--keep`.
+   even with `--keep`. The table [who still edits](#who-still-edits) may change all the same: a window that was
+   `not yet` over then has a number once it is over, and the bot asks the wikis for it.
 3. **Keep the files of edit history of that version with your register and the other files of the report.**
    Their names begin with the version, as `2026-11.ukwiki.2025.tsv.bz2`. The site has a version for about
    two months. To use them again put them back into the [folder](#where-the-edits-come-from).

@@ -161,6 +161,12 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       write(dir.resolve(Results), names): Unit
       this
 
+    /** The report has no word of the edit history files, and neither has its data. */
+    def saysNoFiles(): Unit =
+      text("report.wiki") should not include "edit history"
+      text("report.wiki") should not include "not from the files"
+      ReportData.read(text("report.json")).get.historyVersion shouldBe None
+
     /** The rows of the differences, without their header. */
     def differences: Vector[Vector[String]] =
       text("local/differences.tsv").linesIterator.drop(1).map(_.split("\t", -1).toVector).toVector
@@ -384,14 +390,11 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     )
   }
 
-  it should "say which files it had when no activity that needs them could be counted" in {
+  it should "say nothing of files in the report when no activity's edits came from them" in {
     val fixture = Fixture(both(), Seq(Quoting, Late), broken = Some(Quotes))
     fixture.run() shouldBe Outcome.Incomplete
     fixture.editors shouldBe Set("late" -> OnWiki)
-    val lines = fixture.text("report.wiki").linesIterator.toVector
-    val which = lines.indexWhere(_.contains("monthly files of edit history, version 2026-11."))
-    which should be >= 0
-    lines(which + 1) should endWith("not from the files: “late name”.")
+    fixture.saysNoFiles()
     fixture.text("notes.txt") should not include "from the edit history files of version"
   }
 
@@ -1357,4 +1360,24 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run(In2025(fixture.showing)) shouldBe Outcome.NoHistory(
       s"2026-11.ukwiki.2026.tsv.bz2: there is no such file: run again, or $Instead"
     )
+  }
+
+  it should "not take last year's files for the source of this year's edits" in {
+    val late = december("late")(Quotes, "category", "Example articles")
+    val fixture = Fixture(years(), Seq(cohort("spring"), late))
+    fixture.run(fixture.showing) shouldBe Outcome.Done
+    fixture.saysNoFiles()
+    fixture.text("notes.txt") should include("- spring: who edited on uk.wikipedia after ")
+  }
+
+  it should "name the files that only pages proofread come from" in {
+    val site = HistoryLines.site(Map(Scanned -> HistoryLines.packed()))
+    val rows = Seq(
+      march("results")(Scans, "proofread", WorksPage),
+      editorsOf(march("results")(Scans, "accounts", Results))
+    )
+    val fixture = Fixture(site, rows).naming(InFiles)
+    fixture.run() shouldBe Outcome.Done
+    ReportData.read(fixture.text("report.json")).get.historyVersion shouldBe Some("2026-11")
+    fixture.text("report.wiki") should include("files of edit history, version 2026-11.")
   }

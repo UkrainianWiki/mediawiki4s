@@ -1,9 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.io.IOException
+import java.net.ConnectException
 import java.time.{Instant, LocalDate, ZoneId}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import sttp.client4.{SttpClientException, UriContext, basicRequest}
+import ua.org.wikimedia.mediawiki4s.HttpError
 
 /** Who of an activity's editors still edits, over wikis in memory. The activity ends on 20 March
   * 2025, so its windows begin on 20 April, 20 June, 20 September and 20 March 2026.
@@ -161,6 +165,22 @@ class RetentionSpec extends AnyFlatSpec with Matchers:
     cohort.newEditors shouldBe CohortGroup(9, Vector.empty)
     cohort.returning shouldBe CohortGroup(10, Retention.Months.map(_ -> Kept.Of(0)))
     asked(reads).map((_, name) => name).toSet shouldBe accounts(10 to 19*)
+  }
+
+  it should "blame a wiki only for what failed in asking it" in {
+    def failing(error: Exception): Throwable =
+      val reads = FakeReads(broken = Some(Wikipedia), failure = _ => error)
+      intercept[Throwable](follow(count(accounts(1), accounts(1)), reads))
+    val request = basicRequest.get(uri"https://example.org/")
+    val unreached = SttpClientException.ConnectException(request, ConnectException("example.org"))
+    for error <- Vector(HttpError(503, None, ""), unreached) do
+      failing(error) match
+        case of: NotAnswering => (of.wiki, of.error) shouldBe (Wikipedia, error)
+        case other            => fail(other)
+    withClue("a cache that cannot be written, or a fault of the program: ") {
+      for error <- Vector(IOException("full"), IllegalStateException("a fault")) do
+        failing(error) shouldBe error
+    }
   }
 
   "retention.tsv" should "hide a small group, show one of the least size, and name nobody" in {

@@ -51,6 +51,18 @@ final case class Counted(
       activity.crossesNewYear || activity.share.nonEmpty || !activity.touches(year)
     )
 
+  /** Whether the pages that the editors of `count` proofread were looked for in the files. */
+  private[metrics] def isProofreadFromFiles(count: ActivityCount): Boolean =
+    count.activity.proofreadWikis.nonEmpty && !count.notProofread
+
+  /** The version of the files when edits of this year's activities came from them, pages proofread
+    * included. A run may have read them for last year's cohorts alone.
+    */
+  private[metrics] def historyOfYear: Option[HistoryVersion] =
+    history.filter(_ =>
+      counts.exists(count => ofFiles(count.activity.id) || isProofreadFromFiles(count))
+    )
+
   /** Whether the report is to tell the setting of the rule `id`: the rule `year` only where it says
     * something.
     */
@@ -307,7 +319,7 @@ object Report:
   /** Which files the pages proofread come from, and what is not among them. */
   private def proofreadFrom(counted: Counted, count: ActivityCount): Option[String] =
     counted.history
-      .filter(_ => count.activity.proofreadWikis.nonEmpty && !count.notProofread)
+      .filter(_ => counted.isProofreadFromFiles(count))
       .map(version =>
         s"Pages proofread: from the edit history files of version ${version.text}, without " +
           "pages deleted since and hidden names."
@@ -387,8 +399,8 @@ object Report:
       "Files uploaded outside the activity's days, counted as files but making nobody an " +
         s"editor (many may mean a wrong date in the register): ${n.toString}"
     case Note.NewnessUnknown(n) =>
-      "Editors of whom it is not known whether they are new (no registration date, no unified " +
-        s"account or no wiki to look up), not counted as new: ${n.toString}"
+      "Editors of whom it is not known whether they are new (no date of the unified account, no " +
+        s"unified account or no wiki to look up), not counted as new: ${n.toString}"
     case Note.UnknownAccounts(n) =>
       "Accounts the activity's wikis do not know (a misspelt name, perhaps), none counted as " +
         s"new: ${n.toString}"

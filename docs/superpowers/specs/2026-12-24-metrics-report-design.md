@@ -266,8 +266,9 @@ Printed in the report beside the numbers.
   The report has the cohorts of its year and of the year before,
   whose later windows have only now closed. The year is that of the activity's last day and the cohort that of
   the whole activity, whatever the rule `year` says; an activity that the report does not count, or not
-  whole, is counted once more for its cohort alone. The wikis are asked, not the edit history files, which
-  end at their version.
+  whole, is counted once more for its cohort alone. Who edited in a window is told by the edit history
+  files of each wiki that the run reads from them, where their version covers the window; the wikis are asked
+  for the rest.
 
 ## Three figures for people
 

@@ -4,6 +4,8 @@ import java.time.{Instant, LocalDate, ZoneId}
 
 import scala.util.control.NonFatal
 
+import sttp.client4.SttpClientException
+import ua.org.wikimedia.mediawiki4s.WikiError
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 
@@ -56,8 +58,9 @@ object Cohorts:
   val Nobody: Cohorts =
     Cohorts(Vector.empty, Vector.empty, Vector.empty, Set.empty, Vector.empty)
 
-/** `wiki` could not be asked about somebody's edits, because of `error`. It may be the wiki of any
-  * row of the register, so whoever is told needs its id.
+/** `wiki` could not be asked about somebody's edits, because of `error`, which is a [[WikiError]]
+  * or a failure of the connection, never a fault of the bot or of its cache. It may be the wiki of
+  * any row of the register, so whoever is told needs its id.
   */
 final class NotAnswering(val wiki: String, val error: Throwable)
     extends RuntimeException(s"$wiki did not answer", error)
@@ -129,7 +132,7 @@ object Retention:
         if rest.isEmpty then found
         else
           try found ++ reads(wiki).editedIn(rest, period)
-          catch case NonFatal(e) => throw NotAnswering(wiki, e)
+          catch case e: (WikiError | SttpClientException) => throw NotAnswering(wiki, e)
       }
     val edited = over(activity, zone, now).map((months, period) => months -> editing(period)).toMap
     def group(names: Set[String]) =
@@ -230,8 +233,11 @@ private[metrics] final class Following(
             .copy(ofFiles = told(activity, reads).map(FromFiles(version, _)))
       Right(cohort -> kept.oldestRead)
     catch
-      case failure: NotAnswering =>
-        val why = s"on ${failure.wiki}: ${SafeError.describe(failure.error)}"
+      case NonFatal(e) =>
+        val why = e match
+          case failure: NotAnswering =>
+            s"on ${failure.wiki}: ${SafeError.describe(failure.error)}"
+          case other => SafeError.describe(other)
         tell(RunEvent.CohortNotCounted(activity.id, why))
         Left(activity -> why)
 

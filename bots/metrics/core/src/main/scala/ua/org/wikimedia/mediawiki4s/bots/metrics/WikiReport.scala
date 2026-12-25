@@ -472,15 +472,17 @@ private[metrics] final class WikiReport(
     )
 
   /** The version of the edit history files, and the activities whose edits do not come from them,
-    * or not all; nothing when the run read no files.
+    * or not all; nothing when no activity's edits come from them.
     */
   private def editsFrom: Vector[String] =
     val ofWikis =
       counted.counts.map(_.activity).filter(activity => counted.ofWikis.contains(activity.id))
     val (partly, wholly) = ofWikis.partition(activity => counted.ofFiles(activity.id))
-    counted.history.toVector.map(version => labels(Label.FromHistory, version.text)) ++
-      Option.when(wholly.nonEmpty)(labels(Label.OfWikis, quoted(wholly.map(_.name)))) ++
-      Option.when(partly.nonEmpty)(labels(Label.PartlyOfWikis, quoted(partly.map(_.name))))
+    counted.historyOfYear.toVector.flatMap(version =>
+      Vector(labels(Label.FromHistory, version.text)) ++
+        Option.when(wholly.nonEmpty)(labels(Label.OfWikis, quoted(wholly.map(_.name)))) ++
+        Option.when(partly.nonEmpty)(labels(Label.PartlyOfWikis, quoted(partly.map(_.name))))
+    )
 
   // What the sections share.
 
