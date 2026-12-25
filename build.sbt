@@ -337,6 +337,7 @@ lazy val examples = project
     extWikimedia,
     pageviews,
     dumpsCategories,
+    dumpsHistory,
     apidocs,
     // MwxReadmeSpec runs the tool on cli's recording streams
     cli % "compile->compile;test->test"
@@ -485,9 +486,23 @@ lazy val dumpsCategories = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+lazy val dumpsHistory = project
+  .in(file("dumps/history"))
+  .dependsOn(dumpsCore % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-dumps-history",
+    description := "The edits of a wiki, read from Wikimedia's monthly edit history files, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "org.apache.commons" % "commons-compress" % CommonsCompressVersion,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
 lazy val dumps = project
   .in(file("dumps"))
-  .aggregate(dumpsCore, dumpsCategories)
+  .aggregate(dumpsCore, dumpsCategories, dumpsHistory)
   .settings(compatNotPublished, publish / skip := true)
 
 // Page views: Wikimedia's analytics API and one wiki's part of the pageview dumps, in direct style.

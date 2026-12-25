@@ -1,0 +1,164 @@
+package ua.org.wikimedia.mediawiki4s.dumps.history
+
+import java.io.InputStream
+import java.nio.file.{Files, NoSuchFileException, Path}
+import java.time.{Instant, LocalDate, YearMonth, ZoneOffset}
+
+import scala.annotation.tailrec
+import scala.util.Using
+
+import ua.org.wikimedia.mediawiki4s.dumps.DumpError
+
+/** The time whose events one file of a wiki holds. The site splits the largest wikis by month,
+  * others by year, and gives the rest one file.
+  */
+enum PartSpan:
+  case AllTime
+  case OfYear(year: Int)
+  case OfMonth(month: YearMonth)
+
+  /** The span as a file's name has it: `all-time`, `2025` or `2025-03`. */
+  def text: String = this match
+    case AllTime        => PartSpan.AllTimeText
+    case OfYear(year)   => year.toString
+    case OfMonth(month) => month.toString
+
+  /** Whether the span, in UTC, shares any instant with the time from `from` on and before `until`:
+    * whether its file may hold edits of that time. [[AllTime]] shares one with every time; a time
+    * that is empty or ends before it starts shares none.
+    */
+  def overlaps(from: Instant, until: Instant): Boolean =
+    def shares(first: LocalDate, next: LocalDate): Boolean =
+      from.isBefore(PartSpan.start(next)) && until.isAfter(PartSpan.start(first))
+    from.isBefore(until) && (this match
+      case AllTime        => true
+      case OfYear(year)   => shares(LocalDate.of(year, 1, 1), LocalDate.of(year + 1, 1, 1))
+      case OfMonth(month) => shares(month.atDay(1), month.plusMonths(1).atDay(1)))
+
+object PartSpan:
+
+  private val AllTimeText = "all-time"
+
+  private def start(day: LocalDate): Instant = day.atStartOfDay(ZoneOffset.UTC).toInstant
+
+  /** The span `text` names; `None` for anything but the three forms of [[PartSpan.text]]. */
+  def parse(text: String): Option[PartSpan] =
+    if text == AllTimeText then Some(AllTime)
+    else if text.matches("[0-9]{4}") then text.toIntOption.map(OfYear(_))
+    else HistoryVersion.monthOf(text).map(OfMonth(_))
+
+/** Which file of the edit history: its version, the wiki by its database's name (`ukwiki`,
+  * `DatabaseDumps.database`) and the span of time.
+  */
+final case class PartName(version: HistoryVersion, database: String, span: PartSpan):
+
+  /** The file's name at the site: `2026-11.ukwiki.2025.tsv.bz2`. */
+  def fileName: String = s"${version.text}.$database.${span.text}.tsv.bz2"
+
+object PartName:
+
+  private val FileName = """([^.]+)\.([a-z0-9_]+)\.([^.]+)\.tsv\.bz2""".r
+
+  /** The part whose [[PartName.fileName]] is exactly `text`; `None` for any other name, so for
+    * every one that leads out of a folder.
+    */
+  private[history] def parse(text: String): Option[PartName] = text match
+    case FileName(month, database, time) =>
+      for
+        version <- HistoryVersion.parse(month)
+        span <- PartSpan.parse(time)
+        name = PartName(version, database, span)
+        if name.fileName == text
+      yield name
+    case _ => None
+
+/** A part and what its listing says of it.
+  *
+  * @param size
+  *   the file's length in bytes, as the site lists it; `None` for a file of a folder, and when the
+  *   site gives none
+  */
+final case class PartFile(name: PartName, size: Option[Long])
+
+object PartFile:
+
+  /** Those of `files` that are of `version` and `database`, each once, in the order of time. */
+  private[history] def of(
+      files: Vector[PartFile],
+      version: HistoryVersion,
+      database: String
+  ): Vector[PartFile] =
+    files
+      .filter(file => file.name.version == version && file.name.database == database)
+      .distinctBy(_.name)
+      .sortBy(_.name.fileName)
+
+/** One file of the edit history, whole, on this computer. */
+final class HistoryPart private[history] (val name: PartName, private[history] val path: Path):
+
+  /** Gives `use` the edits saved from `from` on and before `until`, in the order of time, on the
+    * caller's thread, and tells how many there were. The file is streamed and read only up to the
+    * first row at or after `until`; what follows is not looked at. Of a row outside the span only
+    * the number of its columns, its wiki, its time and the order are checked.
+    *
+    * A deleted revision is counted and not given. A file that is cut short or corrupt, a row of
+    * another layout and one earlier than a row before it are [[DumpError.Damaged]]; `use` may have
+    * been given rows from before the damage, which are then not all there are. A file that is gone
+    * is [[DumpError.NoFile]]. A failure to read the file and one of `use` stay what they are.
+    * `from` after `until` is an `IllegalArgumentException`, before the file is opened.
+    *
+    * When the thread is interrupted the read ends with an `InterruptedException`, and the thread's
+    * interrupt is then cleared. It looks for one each time it unpacks more of the file, so `use`
+    * may still be given the rows unpacked before.
+    */
+  def revisions(from: Instant, until: Instant)(use: RevisionRow => Unit): HistoryRead =
+    if from.isAfter(until) then
+      throw IllegalArgumentException(
+        s"a span from ${from.toString} to ${until.toString} ends before it starts"
+      )
+    val file =
+      try Files.newInputStream(path)
+      catch case _: NoSuchFileException => throw DumpError.NoFile(name.fileName)
+    HistoryPart.read(name, file, from, until)(use)
+
+private[history] object HistoryPart:
+
+  /** [[HistoryPart.revisions]] of the part `name` whose file is `file`, which is closed. */
+  def read(name: PartName, file: InputStream, from: Instant, until: Instant)(
+      use: RevisionRow => Unit
+  ): HistoryRead =
+    Using.resource(file) { in =>
+      val rows = PackedRows(in, name)
+
+      def inside(at: Instant): Boolean = !at.isBefore(from) && at.isBefore(until)
+
+      @tailrec
+      def loop(last: Instant, read: HistoryRead): HistoryRead =
+        if !rows.next() then read
+        else
+          val line = RowReader.read(rows.bytes, rows.start, rows.end, rows.number, name)(inside)
+          line.time match
+            case None                           => loop(last, read)
+            case Some(at) if at.isBefore(last)  => throw RowReader.early(name, rows.number)
+            case Some(at) if at.isBefore(from)  => loop(at, read)
+            case Some(at) if at.isBefore(until) => loop(at, counted(line, read))
+            case Some(_)                        => read
+
+      def counted(line: RowReader.Line, read: HistoryRead): HistoryRead = line match
+        case RowReader.Line.Revision(row) =>
+          use(row)
+          read.copy(revisions = read.revisions + 1)
+        case RowReader.Line.Deleted(_) => read.copy(deleted = read.deleted + 1)
+        case RowReader.Line.Other(_) | RowReader.Line.Outside(_) => read
+
+      loop(Instant.MIN, HistoryRead(0, 0))
+    }
+
+/** How many edits a read gave.
+  *
+  * @param revisions
+  *   the edits given
+  * @param deleted
+  *   the edits of the same time that were left out, because their page was deleted
+  */
+final case class HistoryRead(revisions: Long, deleted: Long)
