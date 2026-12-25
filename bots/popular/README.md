@@ -12,7 +12,8 @@ in only to read more at once.
 
 The bot is one jar, run on Java 21 or newer: build it with `sbt botsPopularCli/assembly`, which writes
 `bots/popular/cli/target/mediawiki4s-popular.jar`. It can also be built as an executable that needs no
-Java ([The native executable](#the-native-executable)).
+Java ([The native executable](#the-native-executable)), and as
+[a desktop app](../../apps/popular-desktop/README.md), the page of `popular ui` in a window of its own.
 
 ```bash
 export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"

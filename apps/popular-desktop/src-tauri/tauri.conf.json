@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Popular articles",
+  "identifier": "ua.org.wikimedia.mediawiki4s.popular",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'",
+      "capabilities": []
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "rpm", "appimage", "dmg", "msi"],
+    "category": "Utility",
+    "publisher": "mediawiki4s",
+    "homepage": "https://github.com/UkrainianWiki/mediawiki4s",
+    "license": "GPL-3.0-or-later",
+    "shortDescription": "The most read articles of a wiki",
+    "externalBin": ["binaries/mediawiki4s-popular-bot"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "macOS": {
+      "signingIdentity": "-"
+    }
+  }
+}
