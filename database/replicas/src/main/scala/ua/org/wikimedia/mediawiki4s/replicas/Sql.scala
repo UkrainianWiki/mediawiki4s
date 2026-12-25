@@ -45,8 +45,9 @@ private[replicas] object Sql:
   /** The names of columns, each in backticks.
     *
     * @throws IllegalArgumentException
-    *   for a name that is not a column's
+    *   for no name, and for one that is not a column's
     */
   def columns(names: Vector[String]): Sql =
+    require(names.nonEmpty, "a query needs a column")
     require(names.forall(Column.matches), "a column's name takes letters, digits and _")
     Sql(names.map(name => s"`$name`").mkString(Separator))

@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import java.lang.Boolean as JBoolean
 import java.math.{BigDecimal, BigInteger}
 import java.nio.charset.StandardCharsets.UTF_8
+import java.sql.SQLException
 
 class ResultRowSpec extends AnyFlatSpec with Matchers:
 
@@ -76,6 +77,18 @@ class ResultRowSpec extends AnyFlatSpec with Matchers:
       val refused = the[NumberFormatException] thrownBy read.long(column)
       refused.getMessage should (not include "secret" and not include large.toString)
       Option(refused.getCause) shouldBe None
+
+  it should "give bytes that are not text unchanged" in:
+    val raw = Array(0xff.toByte, 0x00.toByte)
+    val read = row(raw)
+
+    read.bytes(0) shouldBe raw
+    read.holds(0, raw) shouldBe true
+
+  it should "leave a failure that is not the value's to its caller" in:
+    val failure = SQLException("made up", "08000")
+
+    the[SQLException] thrownBy row(failure).long(0) shouldBe failure
 
   it should "refuse a column it has not" in:
     an[IndexOutOfBoundsException] should be thrownBy usual().text(4)

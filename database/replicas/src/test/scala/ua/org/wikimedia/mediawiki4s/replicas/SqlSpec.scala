@@ -29,6 +29,9 @@ class SqlSpec extends AnyFlatSpec with Matchers:
   "columns" should "be written in backticks" in:
     Sql.columns(Vector("rev_id", "page_title2")) shouldBe Sql("`rev_id`, `page_title2`")
 
+  it should "refuse to be none" in:
+    an[IllegalArgumentException] should be thrownBy Sql.columns(Vector.empty)
+
   it should "refuse a name that is not a column's, without showing it" in:
     for name <- Vector("", "a b", "a`b", "a.b", "secret;", "є") do
       val refused = the[IllegalArgumentException] thrownBy Sql.columns(Vector("rev_id", name))

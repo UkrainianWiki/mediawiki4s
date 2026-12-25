@@ -4,7 +4,15 @@ import java.lang.reflect.{InvocationHandler, Method, Proxy}
 import java.lang.{Boolean as JBoolean, Long as JLong}
 import java.math.{BigDecimal, BigInteger}
 import java.nio.charset.StandardCharsets.UTF_8
-import java.sql.{Connection, PreparedStatement, ResultSet, ResultSetMetaData, SQLException, Types}
+import java.sql.{
+  Connection,
+  PreparedStatement,
+  ResultSet,
+  ResultSetMetaData,
+  SQLDataException,
+  SQLException,
+  Types
+}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 
 import scala.collection.mutable
@@ -12,9 +20,9 @@ import scala.reflect.ClassTag
 
 /** A JDBC connection made of proxies. `answers` gives the rows of a prepared text, or throws the
   * `SQLException` that running it throws. A value of a row is a `String`, a `java.lang.Long`, a
-  * `BigInteger`, a `java.math.BigDecimal`, a `java.lang.Boolean`, an `Array[Byte]`, or
-  * `FakeJdbc.Null`. A method that the kit does not know does nothing when it returns nothing, and
-  * else throws.
+  * `BigInteger`, a `java.math.BigDecimal`, a `java.lang.Boolean`, an `Array[Byte]`, an
+  * `SQLException`, which reading the value throws, or `FakeJdbc.Null`. A method that the kit does
+  * not know does nothing when it returns nothing, and else throws.
   */
 final class FakeJdbc(answers: String => Vector[Vector[AnyRef]]):
 
@@ -43,7 +51,9 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]]):
     val absent = AtomicBoolean()
     def read(args: Vector[AnyRef]): Option[AnyRef] =
       val value = rows(at.get)(number(args.head) - 1)
-      absent.set(value == FakeJdbc.Null)
+      value match
+        case failure: SQLException => throw failure
+        case _                     => absent.set(value == FakeJdbc.Null)
       Option.when(!absent.get)(value)
     val meta = proxy[ResultSetMetaData]:
       case ("getColumnCount", _)   => Int.box(width)
@@ -80,11 +90,11 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]]):
 
   private def typeOf(column: Vector[AnyRef]): Int =
     column.find(_ != FakeJdbc.Null) match
-      case Some(_: JLong | _: BigInteger) => Types.BIGINT
-      case Some(_: BigDecimal)            => Types.DECIMAL
-      case Some(_: Array[Byte])           => Types.VARBINARY
-      case Some(_: JBoolean)              => Types.BOOLEAN
-      case _                              => Types.VARCHAR
+      case Some(_: JLong | _: BigInteger | _: SQLException) => Types.BIGINT
+      case Some(_: BigDecimal)                              => Types.DECIMAL
+      case Some(_: Array[Byte])                             => Types.VARBINARY
+      case Some(_: JBoolean)                                => Types.BOOLEAN
+      case _                                                => Types.VARCHAR
 
   private def string(value: AnyRef): String = value match
     case array: Array[Byte] => String(array, UTF_8)
@@ -100,7 +110,7 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]]):
     case flag: JBoolean => if flag then 1L else 0L
     case other          =>
       other.toString.toLongOption
-        .getOrElse(throw SQLException(s"value '$other' cannot be decoded as Long"))
+        .getOrElse(throw SQLDataException(s"value '$other' cannot be decoded as Long"))
 
   private def proxy[A](
       answer: PartialFunction[(String, Vector[AnyRef]), AnyRef]

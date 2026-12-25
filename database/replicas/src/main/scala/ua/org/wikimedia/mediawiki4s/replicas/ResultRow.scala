@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.replicas
 
 import java.nio.charset.StandardCharsets.UTF_8
-import java.sql.{ResultSet, SQLException, Types}
+import java.sql.{ResultSet, SQLDataException, Types}
 import java.util.Objects.checkIndex
 import java.util.{Arrays, NoSuchElementException}
 
@@ -46,7 +46,7 @@ private[replicas] final class ResultRow(rs: ResultSet) extends RowView:
   private def number(column: Int): Long =
     val value =
       try rs.getLong(column)
-      catch case _: SQLException => throw notLong(column - 1)
+      catch case _: SQLDataException => throw notLong(column - 1)
     if rs.wasNull() then throw notLong(column - 1)
     value
 
