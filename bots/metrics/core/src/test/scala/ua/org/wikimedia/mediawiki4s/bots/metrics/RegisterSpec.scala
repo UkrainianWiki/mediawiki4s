@@ -117,6 +117,17 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     activities(row("photos#1")).map(_.id) shouldBe Vector("photos#1")
   }
 
+  it should "refuse a programme whose id starts with #, by the first row of each activity" in {
+    val rows = Vector("photos", "contest").map(id => row(id).updated(2, "#x"))
+    val problems = errors(rows*)
+
+    problems.map(problem => (problem.line, problem.column)) shouldBe
+      Vector((Some(2L), Some("programme")), (Some(3L), Some("programme")))
+    problems.map(_.message).distinct shouldBe
+      Vector("a programme's id cannot start with #: its row in the rules would be a comment")
+    activities(row("photos").updated(2, "x#1")).map(_.programme) shouldBe Vector("x#1")
+  }
+
   it should "read each source that names a wiki" in {
     readings(
       row("one", "category", " Category:Example ", counts = "created"),

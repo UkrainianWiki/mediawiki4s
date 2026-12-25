@@ -49,6 +49,25 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     def options: Options =
       project.options(2025, keep = false, history = true).fold(fail(_), identity)
 
+  "A table of decisions" should "not be replaced when it changed after it was read" in {
+    val fixture = Fixture()
+    import fixture.*
+    val path = text("report-2025/local/differences.tsv", "read\n")
+    val version = project.decisions(2025).fold("")(_.version)
+    text("report-2025/local/differences.tsv", "saved meanwhile\n")
+    project.replaceDecisions(2025, version, "mine\n") shouldBe Left(NotSaved.OtherVersion)
+    Files.readString(path, UTF_8) shouldBe "saved meanwhile\n"
+    withClue("no part file is left: ") {
+      Using.resource(Files.list(path.getParent))(_.count) shouldBe 1L
+    }
+    val now = project.decisions(2025).fold("")(_.version)
+    project.replaceDecisions(2025, now, "mine\n") shouldBe Right(())
+    Files.readString(path, UTF_8) shouldBe "mine\n"
+    Files.delete(path)
+    project.replaceDecisions(2025, now, "mine\n") shouldBe Left(NotSaved.OtherVersion)
+    Files.exists(path) shouldBe false
+  }
+
   "ProjectFolder" should "open an empty folder in UTC and English, and make no file" in {
     val fixture = Fixture()
     import fixture.*

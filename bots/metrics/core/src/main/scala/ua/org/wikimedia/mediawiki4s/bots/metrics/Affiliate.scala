@@ -139,6 +139,15 @@ object Affiliate:
       .toOption
       .map(_.map(cell(_, ProgrammeColumn)).toSet)
 
+  /** The programme that `column` names, whose rows in a file of rules that begins with the scope
+    * would be comments when it started with `#`: the rule would be lost without a word.
+    */
+  private[metrics] def programmeId(record: Record, column: String): Either[ReadError, String] =
+    val message =
+      "a programme's id cannot start with #: its row in the rules would be a comment"
+    filled(record, column)
+      .flatMap(id => Either.cond(!InputFile.isComment(id), id, problem(record, column, message)))
+
   /** The activities of the register `file` whose programme is not a `known` one, each by the line
     * of its first row.
     */
@@ -198,7 +207,7 @@ object Affiliate:
     }
 
   private def programme(record: Record): Checked[Programme] =
-    val id = filled(record, ProgrammeColumn)
+    val id = programmeId(record, ProgrammeColumn)
     val name = filled(record, NameColumn)
     val in = filled(record, DirectionColumn)
     val overlap = coefficient(record, OverlapColumn)

@@ -524,8 +524,8 @@ community	Community	content	0.8
 education	Education	learning	
 ```
 
-`programme` is the id that the register uses, and `overlap` the coefficient for the sum of the
-programme's editors.
+`programme` is the id that the register uses (it cannot start with `#`), and `overlap` the coefficient
+for the sum of the programme's editors.
 
 ```tsv directions.tsv
 direction	name	people	organisers	partnerships	partnerships_to

@@ -126,6 +126,15 @@ class AffiliateSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     affiliate shouldBe read(targets = targets(tsv("editors", "", "10", ""))).value
   }
 
+  it should "refuse a programme whose id starts with #" in {
+    // Such a row is itself a comment when it begins with the id, but not after a space.
+    val problems = read(programmes(tsv(" #x", "Campaigns", "content", ""))).left.value
+
+    places(problems) shouldBe Vector(at("programmes", 2, "programme"))
+    problems.map(_.message) shouldBe
+      Vector("a programme's id cannot start with #: its row in the rules would be a comment")
+  }
+
   it should "refuse a coefficient that is not a number from 0 to 1" in {
     val problems = read(
       programmes(

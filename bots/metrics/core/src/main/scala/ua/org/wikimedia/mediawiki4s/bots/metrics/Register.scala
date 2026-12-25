@@ -481,7 +481,7 @@ object Register:
   private def activity(rows: Vector[Record], sources: Vector[Source]): Checked[Activity] =
     val first = rows.head
     val name = filled(first, NameColumn)
-    val programme = filled(first, ProgrammeColumn)
+    val programme = Affiliate.programmeId(first, ProgrammeColumn)
     val start = date(first, StartColumn)
     val end = date(first, EndColumn).flatMap(last =>
       start.toOption

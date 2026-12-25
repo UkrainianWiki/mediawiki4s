@@ -1133,6 +1133,21 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       ("leave-out", "came before")
   }
 
+  it should "be told as not in the figures also when the register is gone or no table" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(typed("photos", "2025-03-10", "2025-03-20"))
+    count(keep = false, history = false)
+    def notInFigures = status(get(Decisions), 200)("notInFigures").bool
+    file(Differences, DifferencesHeader, differing("ExampleUser", "global:0", "\t"))
+    file("activities.tsv", "nothing")
+    notInFigures shouldBe false
+    file(Differences, Table*)
+    notInFigures shouldBe true
+    Files.delete(dir.resolve("activities.tsv"))
+    notInFigures shouldBe true
+  }
+
   "A changing request" should "need JSON as its content type" in {
     val fixture = Fixture()
     import fixture.*

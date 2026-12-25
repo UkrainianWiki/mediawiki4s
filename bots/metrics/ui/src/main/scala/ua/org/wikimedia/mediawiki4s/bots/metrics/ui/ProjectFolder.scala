@@ -234,8 +234,22 @@ final class ProjectFolder(folder: Path, cache: Path):
     for
       table <- decisions(year).toRight(none)
       text <- table.decided(asked)
-      _ <- saved(replace(file, text))
+      _ <- replaceDecisions(year, table.version, text)
     yield DecisionsTable.of(file, text.getBytes(UTF_8))
+
+  /** Gives the table of the year's differences the content `text` when it is still the `version`,
+    * which is looked at last of all, with the new content written beside it already.
+    */
+  private[ui] def replaceDecisions(
+      year: Int,
+      version: String,
+      text: String
+  ): Either[NotSaved, Unit] =
+    def isSame = ownFile(year, Engine.DifferencesFile)
+      .flatMap(bytes)
+      .exists(KeptFile.digest(_) == version)
+    saved(replaceIf(differencesOf(year), text)(isSame))
+      .flatMap(Either.cond(_, (), NotSaved.OtherVersion))
 
   /** Whether there is no table of the year's differences but one kept aside, which [[restore]] puts
     * back.
@@ -266,9 +280,12 @@ final class ProjectFolder(folder: Path, cache: Path):
         catch case _: (IOException | UncheckedIOException) => None
     last.flatMap(file => ownFile(year, out(year).relativize(file).toString))
 
-  /** Whether the decisions are not those that the year's report was counted with. */
+  /** Whether the decisions are not those that the year's report was counted with, also when the
+    * register is not there or is no table.
+    */
   def decidedSince(year: Int): Boolean =
-    yearReport(year).exists(_.changed.contains(Fingerprint.DecisionsKey))
+    val decided = Fingerprint.DecisionsKey
+    dataOf(year).exists(data => present(year).get(decided) != data.from.get(decided))
 
   /** What the activity of an id is called and on which wikis a person who decides by a rule looks
     * at an account: by the register, else by the year's report, which has the wikis of its accounts
@@ -378,14 +395,18 @@ final class ProjectFolder(folder: Path, cache: Path):
   private def changedSince(year: Int, counted: Map[String, String]): Vector[String] =
     if ofRegister(file => Option.when(Register.isTable(file))(file)).isEmpty then
       Vector(Fingerprint.RegisterKey)
-    else
-      // How a count would use answers and history files is not in the fingerprint.
-      def now(settings: Usable) =
-        Fingerprint.of(optionsWith(year, settings, keep = false, history = true))
-      val present = kept
-        .flatMap(of => usable(of.settings))
-        .fold(_ => now(Usable.Default) -- Fingerprint.SettingsKeys, now)
-      Fingerprint.changed(present, counted)
+    else Fingerprint.changed(present(year), counted)
+
+  /** The fingerprint of what a count of the year would be given now, without the settings when they
+    * cannot be used.
+    */
+  private def present(year: Int): Map[String, String] =
+    // How a count would use answers and history files is not in the fingerprint.
+    def now(settings: Usable) =
+      Fingerprint.of(optionsWith(year, settings, keep = false, history = true))
+    kept
+      .flatMap(of => usable(of.settings))
+      .fold(_ => now(Usable.Default) -- Fingerprint.SettingsKeys, now)
 
   private def pathOf(role: Role): Path = root.resolve(role.file)
 
@@ -506,7 +527,7 @@ object ProjectFolder:
       data.activities.map(of => of.id -> AboutActivity(of.name, of.wikis))
 
   /** What `write` failed with, by the name of the error alone. */
-  private def saved(write: => Unit): Either[NotSaved, Unit] =
+  private def saved[A](write: => A): Either[NotSaved, A] =
     try Right(write)
     catch
       case _: FileAlreadyExistsException => Left(NotSaved.IsThere)
@@ -514,14 +535,26 @@ object ProjectFolder:
 
   /** Gives `file` the content `text` whole or, when that fails, not at all. */
   private[ui] def replace(file: Path, text: String): Unit =
-    place(file, ATOMIC_MOVE, REPLACE_EXISTING)(Files.writeString(_, text, UTF_8): Unit)
+    replaceIf(file, text)(true): Unit
+
+  /** As [[replace]], but only if `still` holds just before; gives whether it did. */
+  private def replaceIf(file: Path, text: String)(still: => Boolean): Boolean =
+    placeIf(file, ATOMIC_MOVE, REPLACE_EXISTING)(Files.writeString(_, text, UTF_8): Unit)(still)
 
   /** Makes `file` of what `write` writes into a file beside it, which is then moved there. */
   private def place(file: Path, how: CopyOption*)(write: Path => Unit): Unit =
+    placeIf(file, how*)(write)(true): Unit
+
+  /** As [[place]], but only if `still` holds just before the move; gives whether it did. */
+  private def placeIf(file: Path, how: CopyOption*)(write: Path => Unit)(
+      still: => Boolean
+  ): Boolean =
     // Not createTempFile, whose files only their owner may read.
     val part =
       file.resolveSibling(s".${file.getFileName.toString}.${UUID.randomUUID.toString}.part")
     try
       write(part)
-      Files.move(part, file, how*): Unit
+      val holds = still
+      if holds then Files.move(part, file, how*): Unit
+      holds
     finally Files.deleteIfExists(part): Unit
