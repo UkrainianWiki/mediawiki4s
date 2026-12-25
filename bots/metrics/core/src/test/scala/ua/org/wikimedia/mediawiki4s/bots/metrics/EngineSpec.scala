@@ -16,7 +16,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, Hi
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
-class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
+class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPipes:
 
   import Example.{Before, Commons, Inside, Wikipedia}
 
@@ -67,9 +67,11 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     val dir: Path = folder()
     val out: Path = dir.resolve("report")
     private val lines = ConcurrentLinkedQueue[String]()
+    private val heard = ConcurrentLinkedQueue[RunEvent]()
     val reads: FakeReads = wikis()
 
     def told: Vector[String] = lines.asScala.toVector
+    def events: Vector[RunEvent] = heard.asScala.toVector
 
     val options: Options = Options(
       2025,
@@ -99,9 +101,12 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
 
     def file(name: String, content: String*): Path = write(dir.resolve(name), content)
 
-    private def told(line: String): Unit =
-      lines.add(line): Unit
-      onTell(out, line)
+    private def told(event: RunEvent): Unit =
+      heard.add(event): Unit
+      event.line.foreach { line =>
+        lines.add(line): Unit
+        onTell(out, line)
+      }
 
     def run(of: Options = options, at: Instant = Now): Outcome =
       val store = HistoryStore(dir.resolve("history"))
@@ -130,7 +135,89 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   private val Kept = "activity\trule\taccount\tdecision\treason"
 
-  "A run" should "write the four files" in {
+  "A check" should "give the problems a run refuses with, by whole path, and write nothing" in {
+    val fixture = Fixture(Vector(row("photos", Commons, "categry", "Example photos")))
+    val found = Engine.check(fixture.options)
+    found.map(_.file).distinct shouldBe Vector(fixture.options.register.toString)
+    found.map(_.line) shouldBe Vector(Some(2L))
+    Files.exists(fixture.out) shouldBe false
+    Files.exists(fixture.options.cache) shouldBe false
+    fixture.run() shouldBe Outcome.Refused(found.map(_.copy(file = "activities.tsv")))
+  }
+
+  it should "give none for files that a run takes" in {
+    val fixture = Fixture(Seq(Photos, SignUp, Typed))
+    val yearly = fixture.yearly
+    Engine.check(fixture.options) shouldBe empty
+    Engine.check(yearly) shouldBe empty
+    Files.exists(fixture.out) shouldBe false
+    fixture.run(yearly) shouldBe Outcome.Done
+  }
+
+  private def data(fixture: Fixture): ReportData =
+    ReportData.read(fixture.text("report.json")).get
+
+  "A run" should "write its report as data too, with the year only when given its files" in {
+    val fixture = Fixture(Seq(Photos, SignUp, Typed))
+    fixture.run() shouldBe Outcome.Done
+    val alone = data(fixture)
+    alone.whole shouldBe None
+    alone.activities.map(_.id) shouldBe Vector("photos")
+    alone.keptAnswers shouldBe false
+    alone.countedOn shouldBe Now
+    alone.from shouldBe Fingerprint.of(fixture.options)
+    fixture.told.mkString should not include "report.json"
+
+    val kept = fixture.yearly.copy(keep = true)
+    fixture.run(kept) shouldBe Outcome.Done
+    data(fixture).keptAnswers shouldBe true
+    data(fixture).whole.flatMap(_.day) shouldBe Some(152)
+    data(fixture).whole.map(_.targets.map(_.reached.value)) shouldBe Some(Vector(Some(1)))
+  }
+
+  it should "take the fingerprint before it asks the wikis" in {
+    val edit = AtomicBoolean()
+    val changed = "rule\tvalue\n"
+    val fixture = Fixture(
+      Seq(Photos),
+      (out, line) =>
+        if edit.get && line == "photos: counted" then
+          Files.writeString(out.resolveSibling("rules.tsv"), changed): Unit
+    )
+    val options = compareRules(fixture)
+    val before = Fingerprint.of(options)
+    edit.set(true)
+    fixture.run(options) shouldBe Outcome.Done
+    data(fixture).from shouldBe before
+    Fingerprint.changed(Fingerprint.of(options), before) shouldBe Vector("rules")
+  }
+
+  it should "read the names that are not people from a pipe, which holds them once" in {
+    def figures(names: Fixture => Option[Path])(run: (Fixture, Options) => Outcome): String =
+      val fixture = Fixture(Seq(Photos))
+      run(fixture, fixture.options.copy(notPeople = names(fixture))) shouldBe Outcome.Done
+      fixture.text(Figures)
+    val tool = "ExampleUploader"
+    val without = figures(_ => None)(_.run(_))
+    val listed = figures(fixture => Some(fixture.file("tools.txt", tool)))(_.run(_))
+    listed should not be without
+    figures(fixture => Some(pipe(fixture.dir.resolve("tools"))))((fixture, options) =>
+      feeding(options.notPeople.get, tool)(())(fixture.run(options))
+    ) shouldBe listed
+  }
+
+  it should "tell in the data an activity that failed, by its code, and one not begun" in {
+    val later = dated("later", "2025-07-01", "2025-07-02")
+    val fixture = Fixture(Seq(Lost, Photos, later))
+    fixture.run() shouldBe Outcome.Incomplete
+    data(fixture).notCounted shouldBe Vector(
+      NotCountedData("lost", "lost name", Some("IOException")),
+      NotCountedData("later", "later name", None)
+    )
+    data(fixture).activities.map(_.id) shouldBe Vector("photos")
+  }
+
+  it should "write the four files" in {
     val fixture = Fixture(Seq(Photos, SignUp, Typed))
     fixture.run() shouldBe Outcome.Done
     fixture.text(Figures).linesIterator.toVector shouldBe Vector(
@@ -244,6 +331,9 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     write(notes, Seq(Kept))
     keeps(fixture, here.copy(decisions = Some(notes)), notes, "notes.txt")
 
+    val data = fixture.file("report.json", "ExampleUser")
+    keeps(fixture, here.copy(notPeople = Some(data)), data, "report.json")
+
     write(notes, Seq("ExampleUser"))
     val guests = "guests\tGuests\tcontests\t2024-03-10\t2024-03-20\t\taccounts\tnotes.txt\t\t\t"
     val register = fixture.file("guests.tsv", Header, Photos, guests)
@@ -267,6 +357,17 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.told should contain("week: not counted: HashtagToolNotAnswering(502)")
     fixture.text("notes.txt") should include("Not counted: HashtagToolNotAnswering(502)")
     fixture.text(Figures) should (include("\nphotos\t") and not include "\nweek\t")
+  }
+
+  it should "tell once, before any count, the activities that are to be counted" in {
+    val later = "later\tLater\tcontests\t2025-07-01\t2025-07-02\t\ttyped\t1\tfiles\t\t"
+    val fixture = Fixture(Seq(later, Photos))
+    fixture.run() shouldBe Outcome.Done
+    val events = fixture.events
+    events.collect { case begun: RunEvent.Begun => begun } shouldBe
+      Vector(RunEvent.Begun(Vector("photos" -> "photos name")))
+    events.indexWhere(_.isInstanceOf[RunEvent.Begun]) should be <
+      events.indexOf(RunEvent.Counted("photos"))
   }
 
   it should "not count an activity that has not begun, and say so" in {
@@ -315,7 +416,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "name no account outside local/, nor in a told line" in {
     val fixture = Fixture(Seq(Lost, Photos, SignUp))
     fixture.run(compareRules(fixture)) shouldBe Outcome.Incomplete
-    val shared = Vector(Figures, "notes.txt").map(fixture.text) ++ fixture.told
+    val shared = Vector(Figures, "notes.txt", "report.json").map(fixture.text) ++ fixture.told
     for account <- Accounts; text <- shared do text should not include account
     val local = fixture.text("local/people.tsv") + fixture.text("local/differences.tsv")
     for account <- Accounts do local should include(account)
@@ -336,8 +437,10 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.text("report.wiki") should include("day 152 of 365")
     fixture.text("report.wiki") should include("| Files || whole affiliate || 2 || 1 || 50% ||")
     fixture.text("totals.tsv") should include("\tfiles\tcount\t1\t\t2\tno\tyes\tno")
-    for name <- Written ++ Yearly; account <- Accounts if !name.startsWith("local/") do
-      fixture.text(name) should not include account
+    for
+      name <- Written ++ Yearly :+ "report.json"; account <- Accounts
+      if !name.startsWith("local/")
+    do fixture.text(name) should not include account
   }
 
   it should "write no report of the year without them, and tell of an earlier one there" in {
@@ -521,9 +624,15 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
   }
 
   it should "name the file kept aside when it could not be put back" in {
-    Engine.unwritten(IOException("a path")) shouldBe
+    Engine.unwritten(IOException("a path")).flatMap(_.line) shouldBe
       Vector("the report cannot be written: IOException")
-    Engine.unwritten(NotPutBack(Aside, IOException("a path"))) shouldBe Vector(
+    val last = LastNotMoved(TableWritten("local/differences-new.tsv", Some(Aside)), IOException())
+    Engine.unwritten(last) shouldBe Vector(
+      RunEvent.DifferencesChanged("local/differences-new.tsv"),
+      RunEvent.SavedMeanwhile(Aside),
+      RunEvent.NotWritten("IOException")
+    )
+    Engine.unwritten(NotPutBack(Aside, IOException("a path"))).flatMap(_.line) shouldBe Vector(
       "the report cannot be written: IOException",
       s"local/differences.tsv could not be put back: it is kept as $Aside"
     )
@@ -630,7 +739,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture(
       Seq(Photos),
       (out, line) =>
-        if edit.get && line == Engine.Writing then write(differencesOf(out), saved): Unit
+        if edit.get && RunEvent.Writing.line.contains(line) then
+          write(differencesOf(out), saved): Unit
     )
     fixture.run() shouldBe Outcome.Done
     edit.set(true)

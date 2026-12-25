@@ -284,6 +284,13 @@ final case class Register(activities: Vector[Activity]):
       chosen.collect { case (activity, Left(other)) => activity -> other }
     )
 
+  /** Every year in which [[of]] counts an activity by `rules`, ascending. */
+  def years(rules: RuleBook): Vector[Int] =
+    val dated = activities.flatMap(activity => Vector(activity.start, activity.end)).map(_.getYear)
+    dated.minOption.fold(Vector.empty) { first =>
+      (first to dated.max).toVector.filter(of(_, rules).activities.nonEmpty)
+    }
+
   /** `activity` with what `year` counts of it, when its `family` has days of several years. */
   private def shared(activity: Activity, family: Vector[Activity], year: Int): Activity =
     val first = family.map(_.start).min
@@ -369,10 +376,22 @@ object Register:
   /** The register of `file`, or why it cannot be read. The files a row names are beside it. The
     * messages quote no cell, since a name may be typed in any column by mistake.
     */
-  def read(file: Path): Checked[Register] =
-    InputFile
-      .records(file, Required, Optional, "the register cannot be read")
-      .flatMap(register(file, _))
+  def read(file: Path): Checked[Register] = records(file).flatMap(register(file, _))
+
+  /** The files of accounts that the register of `file` names, which are not opened; none for a file
+    * without a register's columns.
+    */
+  private[metrics] def accountFiles(file: Path): Vector[Path] =
+    records(file)
+      .getOrElse(Vector.empty)
+      .filter(cell(_, SourceColumn) == AccountsSource)
+      .map(cell(_, ValueColumn))
+      .filter(_.nonEmpty)
+      .map(file.resolveSibling(_))
+      .distinct
+
+  private def records(file: Path): Checked[Vector[Record]] =
+    InputFile.records(file, Required, Optional, "the register cannot be read")
 
   private def register(file: Path, records: Vector[Record]): Checked[Register] =
     val (unnamed, named) = records.partition(cell(_, ActivityColumn).isEmpty)

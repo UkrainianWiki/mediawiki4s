@@ -47,7 +47,7 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     private val lines = ConcurrentLinkedQueue[String]()
     private val store = HistoryStore(folder)
     val source: HistorySource =
-      HistorySource(HistoryFiles(site.http, store), store, lines.add(_): Unit)
+      HistorySource(HistoryFiles(site.http, store), store, _.line.foreach(lines.add(_): Unit))
 
     def requests: Vector[String] = site.requests
     def told: Vector[String] = lines.asScala.toVector
@@ -62,7 +62,7 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
         proofread: Set[String] = Set.empty
     ): Option[HistoryPlan] =
       val asked = needs.toVector.groupMap((wiki, _) => wiki)((_, of) => of)
-      source.plan(choice, asked, counted, proofread)
+      source.plan(choice, asked, counted, proofread, Vector.empty)
 
     /** The folder where the picked edits are kept. */
     val cache: Path = folder.resolve("cache")
@@ -96,7 +96,13 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     over(Seq(year(2025))) { of =>
       for choice <- Vector(Newest, Given) do
         of.plan(choice) shouldBe None
-        of.source.plan(choice, Map(Wikipedia -> Vector.empty), Set.empty, Set.empty) shouldBe None
+        of.source.plan(
+          choice,
+          Map(Wikipedia -> Vector.empty),
+          Set.empty,
+          Set.empty,
+          Vector.empty
+        ) shouldBe None
       of.plan(HistoryChoice.Off, Wikipedia -> March) shouldBe None
       of.requests shouldBe empty
       of.told shouldBe empty
@@ -124,6 +130,26 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
       }
     }
   }
+
+  it should "be taken though it lacks a file that only a window needs, which is told" in
+    over(Seq(year(2025), year(2025, October), year(2026, October))) { of =>
+      def planned(windows: Period*) =
+        of.source.plan(
+          Newest,
+          Map(Wikipedia -> Vector(March)),
+          Set(Wikipedia),
+          Set.empty,
+          windows.toVector
+        )
+      planned(March, Autumn, Winter).map(plan => plan.version -> plan.windows) shouldBe
+        Some(November -> Map(Wikipedia -> Vector(March)))
+      val said = "has no file for some of the days after an activity"
+      of.told.filter(_.contains(said)) should have size 1
+      withClue("one that the version does not cover lacks no file: ") {
+        planned(Winter).map(_.windows) shouldBe Some(Map(Wikipedia -> Vector.empty))
+        of.told.filter(_.contains(said)) should have size 1
+      }
+    }
 
   it should "be taken whatever an activity needs that is not over by its end" in
     over(Seq(year(2025), quotes(October))) { of =>
@@ -352,9 +378,11 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     val source = HistorySource(
       HistoryFiles(HistoryLines.site(Map.empty).http, store),
       store,
-      line => if line.startsWith("reading ") then interrupt()
+      event => if event.line.exists(_.startsWith("reading ")) then interrupt()
     )
-    val plan = source.plan(Given, Map(Wikipedia -> Vector(March)), Set(Wikipedia), Set.empty).get
+    val plan = source
+      .plan(Given, Map(Wikipedia -> Vector(March)), Set(Wikipedia), Set.empty, Vector.empty)
+      .get
     try
       an[InterruptedException] should be thrownBy source.read(
         plan,
@@ -419,7 +447,7 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
   )(planned: HistoryPlan => HistoryPlan = identity): (Int, Vector[String]) =
     val before = of.told.size
     val plan = planned(
-      of.source.plan(Given, Map(Wikipedia -> Vector(March)), Set.empty, Set.empty).get
+      of.source.plan(Given, Map(Wikipedia -> Vector(March)), Set.empty, Set.empty, Vector.empty).get
     )
     val read = of.read(plan, asked.map(one => Map(Wikipedia -> one))*)
     read(Wikipedia).ofPages(Set(Article), March)(Article).size ->
@@ -506,12 +534,14 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
       val source = HistorySource(
         HistoryFiles(HistoryLines.site(Map.empty).http, store),
         store,
-        line =>
+        _.line.foreach { line =>
           told.add(line): Unit
           if line.startsWith("reading ") then
             HistoryLines.part(folder, year(2025))(edit, edit, edit, edit): Unit
+        }
       )
-      val plan = source.plan(Given, Map(Wikipedia -> Vector(March)), Set.empty, Set.empty).get
+      val plan =
+        source.plan(Given, Map(Wikipedia -> Vector(March)), Set.empty, Set.empty, Vector.empty).get
       val cache = folder.resolve("cache")
       source.read(plan, Vector(Map(Wikipedia -> Asked)), cache)(Wikipedia).size shouldBe 4
       Files.exists(cache) shouldBe false
@@ -528,10 +558,11 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     val source = HistorySource(
       HistoryFiles(HistoryLines.site(Map.empty).http, store),
       store,
-      line =>
+      _.line.foreach { line =>
         told.add(line): Unit
         if line.startsWith(s"reading ${files.last.fileName}") then
           Files.deleteIfExists(folder.resolve(files.head.fileName)): Unit
+      }
     )
     val plan = HistoryPlan(November, Map(Wikipedia -> parts))
     val cache = folder.resolve("cache")
@@ -564,7 +595,7 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
   it should "be kept for each wiki by itself" in withFile { of =>
     HistoryLines.part(of.folder, quotes())(): Unit
     val needs = Map(Wikipedia -> Vector(March), Quotes -> Vector(March))
-    val plan = of.source.plan(Given, needs, Set.empty, Set.empty).get
+    val plan = of.source.plan(Given, needs, Set.empty, Set.empty, Vector.empty).get
     def read() = of.read(plan, Map(Wikipedia -> Asked, Quotes -> Asked))
     read()
     val before = of.told.size

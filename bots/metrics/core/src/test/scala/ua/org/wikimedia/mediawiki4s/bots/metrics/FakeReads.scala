@@ -20,7 +20,7 @@ enum Call:
   case Files(wiki: String, category: String, withAuthor: Boolean)
   case Accounts(wiki: String, names: Vector[String])
   case AccountsById(wiki: String, ids: Vector[UserId])
-  case EditedIn(wiki: String, name: String, period: Period)
+  case EditedIn(wiki: String, names: Vector[String], period: Period)
   case Tagged(wiki: String, account: String, tag: Hashtag, period: Period)
   case HashtagTool(wiki: String, tag: Hashtag, period: Period)
   case RegisteredGlobally(name: String)
@@ -38,9 +38,10 @@ enum Call:
   * edited a wiki, `registrations` the unified accounts' dates and `firstEdits` each account's
   * earliest edit anywhere, `None` for one that never edited. `hashtagged` has each account's edits
   * whose summary has the one tag that a spec uses, and `tool` what the hashtag tool has of each
-  * wiki, with all its edits inside the period. Every read of the wiki `broken` throws, and so does
-  * the tool when `toolDown`. `works` has the works that a page links to; a wiki without an entry
-  * for the page has no ProofreadPage.
+  * wiki, with all its edits inside the period. Every read of the wiki `broken` throws its
+  * `failure`, and so does the tool when `toolDown`. `works` has the works that a page links to; a
+  * wiki without an entry for the page has no ProofreadPage. A question about names takes `atOnce`,
+  * and one that asks who of some names edited throws when a name of `lost` is among them.
   */
 final class FakeReads(
     categories: Map[(String, String), CategoryRead] = Map.empty,
@@ -60,7 +61,10 @@ final class FakeReads(
     tellsCreators: Boolean = true,
     deleted: Set[PageId] = Set.empty,
     unreadable: Set[PageId] = Set.empty,
-    works: Map[(String, Option[String]), WorksRead] = Map.empty
+    works: Map[(String, Option[String]), WorksRead] = Map.empty,
+    atOnce: Int = 50,
+    lost: Set[String] = Set.empty,
+    failure: String => Exception = wiki => IOException(s"$wiki cannot be read")
 ) extends Wikis:
 
   /** The articles, under a name that no method has. */
@@ -78,7 +82,7 @@ final class FakeReads(
 
     private def read[A](call: Call)(answer: => A): A =
       record(call)
-      if broken.contains(wiki) then throw IOException(s"$wiki cannot be read")
+      if broken.contains(wiki) then throw failure(wiki)
       answer
 
     def category(title: String): CategoryRead =
@@ -163,10 +167,13 @@ final class FakeReads(
         found.toMap
       }
 
-    def editedIn(name: String, period: Period): Boolean =
-      read(Call.EditedIn(wiki, name, period))(
-        activity.getOrElse((wiki, name), Vector.empty).exists(period.contains)
-      )
+    def namesAtOnce: Int = atOnce
+
+    def editedIn(names: Set[String], period: Period): Set[String] =
+      read(Call.EditedIn(wiki, names.toVector.sorted, period)) {
+        if names.exists(lost) then throw IOException("a name cannot be asked about")
+        names.filter(name => activity.getOrElse((wiki, name), Vector.empty).exists(period.contains))
+      }
 
     def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit] =
       read(Call.Tagged(wiki, account, tag, period))(

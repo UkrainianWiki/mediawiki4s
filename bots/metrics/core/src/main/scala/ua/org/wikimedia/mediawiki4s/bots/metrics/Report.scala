@@ -20,6 +20,8 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
   * activity that needs them could be counted. `ofFiles` are then the ids of the activities whose
   * edits were read from them, and `ofWikis` has, by id, the wikis whose edits an activity counted
   * was given by the wiki itself or the hashtag tool: all its wikis, or those without files.
+  * `retention` has the cohorts, of this year's activities and of last year's, which are in none of
+  * the figures.
   */
 final case class Counted(
     year: Int,
@@ -36,7 +38,8 @@ final case class Counted(
     oldestAnswer: Option[Instant],
     history: Option[HistoryVersion],
     ofFiles: Set[String],
-    ofWikis: Map[String, Vector[String]]
+    ofWikis: Map[String, Vector[String]],
+    retention: Cohorts
 ):
 
   /** Whether the rule `year` says something of the year's activities: one of them crosses the new
@@ -47,6 +50,24 @@ final case class Counted(
     leftOut.nonEmpty || chosen.exists(activity =>
       activity.crossesNewYear || activity.share.nonEmpty || !activity.touches(year)
     )
+
+  /** Whether the pages that the editors of `count` proofread were looked for in the files. */
+  private[metrics] def isProofreadFromFiles(count: ActivityCount): Boolean =
+    count.activity.proofreadWikis.nonEmpty && !count.notProofread
+
+  /** The version of the files when edits of this year's activities came from them, pages proofread
+    * included. A run may have read them for last year's cohorts alone.
+    */
+  private[metrics] def historyOfYear: Option[HistoryVersion] =
+    history.filter(_ =>
+      counts.exists(count => ofFiles(count.activity.id) || isProofreadFromFiles(count))
+    )
+
+  /** Whether the report is to tell the setting of the rule `id`: the rule `year` only where it says
+    * something.
+    */
+  private[metrics] def tellsRule(id: String): Boolean =
+    id != RuleName.Year.id || isAcrossYears
 
   /** Whether every edit with a hashtag of `activity` was looked for in the files. */
   private[metrics] def findsTagsInFiles(activity: Activity): Boolean =
@@ -70,9 +91,12 @@ final case class Counted(
 /** The report's texts. Only [[people]] names accounts. */
 object Report:
 
+  /** How the mark of an incomplete run begins. */
+  private[metrics] val MarkStart = "# incomplete"
+
   private[metrics] def mark(failed: Vector[Activity]): String =
     if failed.isEmpty then ""
-    else s"# incomplete: not counted: ${failed.map(_.id).mkString(", ")}\n"
+    else s"$MarkStart: not counted: ${failed.map(_.id).mkString(", ")}\n"
 
   /** The year as wikitext, in the language of `labels`: its totals against the targets, its people
     * in three figures, the programmes, the activities, what other rules would give, the rules, the
@@ -89,6 +113,12 @@ object Report:
   /** The totals of the year and of its programmes as data. */
   def totals(year: YearCount): String =
     mark(year.incomplete.failed) + Tsv.text(Totals.columns(year), Totals.of(year))
+
+  /** Two rows for each cohort, its new editors and the others: how many they are, and how many of
+    * them edited in each window. A small group has neither. It names no account.
+    */
+  def retention(cohorts: Cohorts): String =
+    mark(cohorts.failed.map((activity, _) => activity)) + RetentionText.table(cohorts)
 
   private val ActivityColumn = "activity"
   private val NameColumn = "name"
@@ -187,8 +217,7 @@ object Report:
       )
       .toVector
       .flatten
-    val used = counted.rules
-      .filter((_, rule, _, _) => rule != RuleName.Year.id || counted.isAcrossYears)
+    val used = counted.rules.filter((_, rule, _, _) => counted.tellsRule(rule))
     val rules = "Rules used:" +: used.map { (scope, rule, value, builtIn) =>
       val of = if scope.isEmpty then "" else s" ($scope)"
       val changed = if builtIn then "" else ", not the built-in value"
@@ -200,14 +229,20 @@ object Report:
       )
       .toVector
     val counts = counted.counts.map(count =>
-      val open = counted.notFinal.get(count.activity.id).map(notFinal(count.activity, _))
-      val edits = editsFrom(counted, count.activity) ++ proofreadFrom(counted, count)
-      heading(count.activity) +: (acrossYears(counted, count) ++ open ++ edits ++ said(count))
+      heading(count.activity) +: notesOf(counted, count).map(note => s"- $note")
     )
     val failed =
       counted.failed.map((activity, why) => Vector(heading(activity), s"- Not counted: $why"))
-    val blocks = Vector(when, leftOut, rules, notBegun).filter(_.nonEmpty) ++ counts ++ failed
+    val retention = RetentionText.notes(counted.retention)
+    val blocks =
+      Vector(when, leftOut, rules, notBegun, retention).filter(_.nonEmpty) ++ counts ++ failed
     counted.mark + blocks.map(_.map(_ + "\n").mkString).mkString("\n")
+
+  /** What is told of an activity that was counted, a line each. It names no account. */
+  private[metrics] def notesOf(counted: Counted, count: ActivityCount): Vector[String] =
+    val open = counted.notFinal.get(count.activity.id).map(notFinal(count.activity, _))
+    val edits = editsFrom(counted, count.activity) ++ proofreadFrom(counted, count)
+    acrossYears(counted, count) ++ open ++ edits ++ said(count)
 
   private final case class Person(activity: String, account: String, as: Metric)
 
@@ -220,7 +255,7 @@ object Report:
       s"and the oldest answer used for it was read on ${second(at)}."
     )
     val end = if activity.lastCounted == activity.end then "it ends" else "the days counted end"
-    s"- Not final: $end on ${activity.lastCounted.toString}, $why"
+    s"Not final: $end on ${activity.lastCounted.toString}, $why"
 
   private def notBegunName(activity: Activity): String =
     val days = activity.share
@@ -237,13 +272,13 @@ object Report:
     val ofStart = "start it counts whole in the year of its first day"
     val byDays = "and with days in each year by its days there."
     def whole(day: String, rule: YearRule) =
-      s"- Across the new year: counted whole here, in the year of its $day day, by the rule year " +
+      s"Across the new year: counted whole here, in the year of its $day day, by the rule year " +
         s"= ${rule.text}."
     def inPart =
       val otherwise =
         if activity.within.isEmpty then s" $ofEnd, and with start in that of its first." else ""
       val of = activity.within.fold("")(id => s" of $id")
-      s"- Across the new year: only its days from ${activity.firstCounted.toString} to " +
+      s"Across the new year: only its days from ${activity.firstCounted.toString} to " +
         s"${activity.lastCounted.toString} are counted here, by the rule year = " +
         s"${YearRule.Days.text}$of; the notes below mean these days. Who is new is told by its " +
         s"first day, ${activity.start.toString}. What each person did is judged in each year by " +
@@ -255,7 +290,7 @@ object Report:
       else if !activity.crossesNewYear && activity.touches(counted.year) then None
       else
         val ofWhole = activity.within.map(id =>
-          s"- A part of $id: it is counted whole here, in the year of that activity."
+          s"A part of $id: it is counted whole here, in the year of that activity."
         )
         ofWhole.orElse(
           Some(
@@ -265,7 +300,7 @@ object Report:
           )
         )
     val typed = Option.when(activity.lacksDays && count.typed.nonEmpty)(
-      "- Numbers typed in for it are taken as typed, not divided among its years."
+      "Numbers typed in for it are taken as typed, not divided among its years."
     )
     Vector(how, typed).flatten
 
@@ -273,43 +308,47 @@ object Report:
   private def editsFrom(counted: Counted, activity: Activity): Vector[String] =
     val files = counted.history
       .filter(_ => counted.ofFiles(activity.id))
-      .map(version => s"- Edits: from the edit history files of version ${version.text}.")
+      .map(version => s"Edits: from the edit history files of version ${version.text}.")
     val wikis = counted.ofWikis
       .get(activity.id)
       .map(of =>
-        s"- Edits on ${of.mkString(", ")}: read from the wiki, not from the edit history files."
+        s"Edits on ${of.mkString(", ")}: read from the wiki, not from the edit history files."
       )
     files.toVector ++ wikis
 
   /** Which files the pages proofread come from, and what is not among them. */
   private def proofreadFrom(counted: Counted, count: ActivityCount): Option[String] =
     counted.history
-      .filter(_ => count.activity.proofreadWikis.nonEmpty && !count.notProofread)
+      .filter(_ => counted.isProofreadFromFiles(count))
       .map(version =>
-        s"- Pages proofread: from the edit history files of version ${version.text}, without " +
+        s"Pages proofread: from the edit history files of version ${version.text}, without " +
           "pages deleted since and hidden names."
       )
 
   private def said(count: ActivityCount): Vector[String] =
-    val decisions = Vector(s"- Decisions applied: ${count.decisionsApplied.toString}") ++
+    val decisions = Vector(s"Decisions applied: ${count.decisionsApplied.toString}") ++
       Option.when(count.decisionsIdle > 0)(
-        s"- Decisions that changed nothing: ${count.decisionsIdle.toString}"
+        idle(count.decisionsIdle)
       )
     val newUnknown = Option.when(count.newUnknown > 0)(
-      "- Editors typed without new_editors, so it is not known how many of the activity's " +
+      "Editors typed without new_editors, so it is not known how many of the activity's " +
         s"editors are new or returning: ${count.newUnknown.toString}"
     )
     val compared = count.comparisons.map { comparison =>
       val whom = if comparison.rule == RuleName.New then "new editors" else "editors"
-      s"- Compared, ${comparison.rule.id}: $whom ${comparison.byValue.toString} by " +
+      s"Compared, ${comparison.rule.id}: $whom ${comparison.byValue.toString} by " +
         s"${comparison.value}, ${comparison.byCompare.toString} by ${comparison.compare}"
     }
-    decisions ++ newUnknown ++ compared ++ count.notes.map(note =>
-      s"- ${words(note, count.activity)}"
+    decisions ++ newUnknown ++ compared ++ count.notes.map(
+      words(_, count.activity)
     )
 
+  /** That `decisions` were made and changed nothing. */
+  private[metrics] def idle(decisions: Int): String =
+    s"Decisions that changed nothing: ${decisions.toString}"
+
   /** What `note` means for the activity's figures. */
-  private def words(note: Note, activity: Activity): String = note match
+  private[metrics] def words(note: Note, activity: Activity): String = note match
     case Note.NothingFound(line) =>
       val wlx = activity.sources.exists(source =>
         source.line == line && (source.reading match
@@ -360,8 +399,8 @@ object Report:
       "Files uploaded outside the activity's days, counted as files but making nobody an " +
         s"editor (many may mean a wrong date in the register): ${n.toString}"
     case Note.NewnessUnknown(n) =>
-      "Editors of whom it is not known whether they are new (no registration date, no unified " +
-        s"account or no wiki to look up), not counted as new: ${n.toString}"
+      "Editors of whom it is not known whether they are new (no date of the unified account, no " +
+        s"unified account or no wiki to look up), not counted as new: ${n.toString}"
     case Note.UnknownAccounts(n) =>
       "Accounts the activity's wikis do not know (a misspelt name, perhaps), none counted as " +
         s"new: ${n.toString}"

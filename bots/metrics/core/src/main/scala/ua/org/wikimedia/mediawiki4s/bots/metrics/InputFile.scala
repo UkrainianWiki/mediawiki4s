@@ -20,6 +20,7 @@ private[metrics] object InputFile:
   val No: String = "no"
 
   private val Comment = '#'
+  private val Tab = "\t"
   private val ByteOrderMark = "\uFEFF"
   private val Options = ReadOptions(Some(Comment), true)
 
@@ -33,8 +34,8 @@ private[metrics] object InputFile:
     */
   def names(file: Path): Option[Vector[String]] =
     lines(file).map(
-      _.map(_.stripPrefix(ByteOrderMark))
-        .filterNot(_.startsWith(Comment.toString))
+      _.map(unmarked)
+        .filterNot(isComment)
         .flatMap(AccountName.normal)
     )
 
@@ -48,16 +49,49 @@ private[metrics] object InputFile:
       optional: Vector[String],
       unread: String
   ): Checked[Vector[Record]] =
+    content(file, required, optional, unread).map(_.records)
+
+  /** A file as [[content]] reads it: all its lines, the first without a byte-order mark, the names
+    * of its header (none for a file without one) and its rows.
+    */
+  final case class Content(lines: Vector[String], header: Vector[String], records: Vector[Record])
+
+  /** As [[records]], with the lines and the header the rows were read from. */
+  def content(
+      file: Path,
+      required: Vector[String],
+      optional: Vector[String],
+      unread: String
+  ): Checked[Content] =
     val name = file.toString
     val columns = required.map(Field.optionalText(_).requireColumn)
     lines(file)
       .toRight(ReadError(name, None, None, unread))
-      .flatMap(all => Tsv.records(all.iterator, name, columns, Options).map(_.toVector))
+      .flatMap { read =>
+        // The rows are read from the lines as they are: `Tsv.records` drops the mark itself.
+        val bare = read.headOption.fold(read)(first => read.updated(0, unmarked(first)))
+        Tsv
+          .records(read.iterator, name, columns, Options)
+          .map(records => Content(bare, header(bare), records.toVector))
+      }
       .left
       .map { error =>
         if error.column.forall((required ++ optional).contains) then Vector(error)
         else Vector(ReadError(name, error.line, None, "the header has two columns of one name"))
       }
+
+  /** Whether a line is a comment, which no row or header is read from. */
+  def isComment(line: String): Boolean = line.startsWith(Comment.toString)
+
+  /** A line's cells, as they stand. */
+  def split(line: String): Vector[String] = line.split(Tab, -1).toVector
+
+  private def header(lines: Vector[String]): Vector[String] =
+    lines
+      .find(line => !line.isBlank && !isComment(line))
+      .fold(Vector.empty)(split(_).map(_.trim))
+
+  private def unmarked(first: String): String = first.stripPrefix(ByteOrderMark)
 
   def cell(record: Record, column: String): String =
     record.cells.getOrElse(column, "").trim

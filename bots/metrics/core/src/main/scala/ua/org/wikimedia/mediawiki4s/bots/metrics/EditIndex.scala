@@ -89,16 +89,23 @@ private[metrics] object WantedWorks:
       case at => text.take(at)
 
 /** What one activity asks of one wiki's edits: those made in `period` on one of `pages`, those
-  * whose summary has one of `tags`, which pages each of `accounts` edited then, and to what levels
-  * the scanned pages of `works` were raised, and by whom.
+  * whose summary has one of `tags`, which pages each of `accounts` edited then, to what levels the
+  * scanned pages of `works` were raised, and by whom, and with `editors` who made any edit at all.
   */
 private[metrics] final case class Wanted(
     period: Period,
     pages: Set[PageId],
     tags: Set[Hashtag],
     accounts: Set[UserId],
-    works: Option[WantedWorks] = None
+    works: Option[WantedWorks] = None,
+    editors: Boolean = false
 )
+
+private[metrics] object Wanted:
+
+  /** Only who made an edit in `period`. */
+  def editorsIn(period: Period): Wanted =
+    Wanted(period, Set.empty, Set.empty, Set.empty, editors = true)
 
 /** How far a scanned page is, as the marks of its edits say, from the lowest level on. */
 private[metrics] enum Level derives ReadWriter:
@@ -182,7 +189,8 @@ private[metrics] final class EditIndex private (
     worksBy: ByAccount[String],
     deletedWorksBy: ByAccount[String],
     raises: Vector[Raise],
-    stays: Vector[Stay]
+    stays: Vector[Stay],
+    editors: collection.Map[Period, collection.Set[UserId]]
 ):
 
   /** How many edits are kept. */
@@ -199,7 +207,8 @@ private[metrics] final class EditIndex private (
       worksBy.lines(Line.Works(_, _, _)) ++
       deletedWorksBy.lines(Line.DeletedWorks(_, _, _)) ++
       raises.iterator.map(Line.Raised(_)) ++
-      stays.iterator.map(Line.Stayed(_))
+      stays.iterator.map(Line.Stayed(_)) ++
+      editors.iterator.map((period, accounts) => Line.Editors(period, accounts.toSet))
     all.map(write[Line](_))
 
   /** All edits of each of `pages` in `period`, oldest first; an empty entry for a page without any.
@@ -242,6 +251,17 @@ private[metrics] final class EditIndex private (
       val standing = pagesBy(period, account)
       EditedPages(standing.size, deletedPagesBy(period, account).count(_.forall(!standing(_))))
     accounts.map(account => account -> pages(account)).toMap
+
+  /** Whether [[editorsIn]] knows who edited in this very `period`. */
+  def tellsEditors(period: Period): Boolean =
+    wanted.exists(of => of.editors && of.period == period)
+
+  /** Every account that made an edit in `period`, on a page of any namespace that stands. That has
+    * to be wanted for this very period, since no time of an edit is kept.
+    */
+  def editorsIn(period: Period): collection.Set[UserId] =
+    if !tellsEditors(period) then throw EditIndex.unwanted("who edited", period)
+    editors.getOrElse(period, Set.empty)
 
   /** Those of `accounts` who edited a scanned page of `works` in `period`. A page deleted since is
     * of the work that its title tells, that of the edit's time where the files have no later one,
@@ -358,6 +378,7 @@ private[metrics] object EditIndex:
     case DeletedWorks(period: Period, account: UserId, works: Set[String])
     case Raised(raise: Raise)
     case Stayed(stay: Stay)
+    case Editors(period: Period, accounts: Set[UserId])
 
   /** The index whose [[EditIndex.lines]] are `lines`, picked as `wanted`, and how many lines there
     * were. A line that is none fails.
@@ -371,6 +392,7 @@ private[metrics] object EditIndex:
     val deletedWorksBy = ByAccount[String]()
     val raises = Vector.newBuilder[Raise]
     val stays = Vector.newBuilder[Stay]
+    val editors = mutable.HashMap[Period, Set[UserId]]()
     // As the files are read: few users make most edits, and a tagged edit is its page's too.
     val users = Once[Option[UserTarget.Actor]]()
     val userIds = Once[Option[UserId]]()
@@ -389,6 +411,7 @@ private[metrics] object EditIndex:
         case Line.DeletedWorks(period, account, works) => deletedWorksBy.put(period, account, works)
         case Line.Raised(raise)                        => raises += raise
         case Line.Stayed(stay)                         => stays += stay
+        case Line.Editors(period, accounts)            => editors.update(period, accounts)
       count + 1
     }
     val index = EditIndex(
@@ -400,7 +423,8 @@ private[metrics] object EditIndex:
       worksBy,
       deletedWorksBy,
       raises.result(),
-      stays.result()
+      stays.result(),
+      editors
     )
     (index, count)
 
@@ -483,6 +507,7 @@ private[metrics] object EditIndex:
     private val deletedPagesBy = ByAccount[Option[PageId]]()
     private val worksBy = ByAccount[String]()
     private val deletedWorksBy = ByAccount[String]()
+    private val editors = mutable.HashMap[Period, mutable.Set[UserId]]()
     private val works = wanted.flatMap(_.works).distinct
     private val raises = Vector.newBuilder[Raise]
 
@@ -502,6 +527,11 @@ private[metrics] object EditIndex:
     def add(row: RevisionRow): Unit =
       val asking = wanted.filter(_.period.contains(row.at))
       pagesBy.add(row.userId, asking)(row.page)
+      for
+        id <- row.userId
+        of <- asking
+        if of.editors
+      do editors.getOrElseUpdate(of.period, mutable.HashSet()) += id: Unit
       if works.nonEmpty then addLevel(row, asking)
       val tags = row.summary.fold(Set.empty[Hashtag]) { summary =>
         asking.flatMap(_.tags).toSet.filter(_.isIn(summary))
@@ -573,7 +603,8 @@ private[metrics] object EditIndex:
         worksBy,
         deletedWorksBy,
         raises.result(),
-        stays.result() ++ staying.values
+        stays.result() ++ staying.values,
+        editors
       )
 
   /** What the accounts wanted for a period edited in it, each page or work once. */

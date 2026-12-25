@@ -17,6 +17,7 @@ final case class Comparison(
   * those `validated` apart; both are `notProofread` where the pages of some wiki are not known.
   * `decisionsApplied` is how many decisions moved a figure of the activity, alone or together with
   * another, those of a [[Comparison]] among them, and `decisionsIdle` how many moved none.
+  * `newnessUnknown` are the editors, not among the new, of whom it is not known whether they are.
   */
 final case class ActivityCount(
     activity: Activity,
@@ -34,7 +35,8 @@ final case class ActivityCount(
     differences: Vector[Difference],
     decisionsApplied: Int,
     decisionsIdle: Int,
-    notes: Vector[Note]
+    notes: Vector[Note],
+    newnessUnknown: Set[String]
 ):
 
   /** What was counted and what was typed, together; `None` where it is not known: for a metric that
@@ -234,6 +236,12 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
   private val foundNew = newcomers.among(editors, rules.newEditor.value)
   private val newEditors = settled(RuleName.New, foundNew).intersect(editors)
 
+  /** The editors of whom neither the wikis nor a decision tells whether they are new. */
+  private def newnessUnknown: Set[String] =
+    (editors -- newEditors -- decided(RuleName.New, Verdict.LeaveOut)).filter(name =>
+      !newcomers.isKnown(name) || newcomers.isNew(name, rules.newEditor.value).isEmpty
+    )
+
   private val signedUp = people(collected.signedUp)
 
   /** The values compared with the one of a rule: `count` gives the people by a value, `detail` what
@@ -429,7 +437,8 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
       beside.flatMap((_, differences) => differences) ++ withoutEditTold,
       applied,
       applicable.count(_.verdict.nonEmpty) - applied,
-      notes
+      notes,
+      newnessUnknown
     )
 
 private object Counting:
