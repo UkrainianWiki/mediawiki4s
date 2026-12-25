@@ -6,7 +6,8 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 
 /** Decides every link of `facts` by a rulebook. For a link the first of these that speaks decides:
   *
-  *   1. a `link` of the topic's file;
+  *   1. a `link` of the topic's file, whether it follows, stops or is to be discussed, which stops
+  *      too;
   *   2. a `link` of `marks.tsv`;
   *   3. a lock on the link's parent, unless the parent is the topic itself or the topic's file
   *      excepts the lock: stopped;
@@ -74,17 +75,18 @@ final class Decider private[topics] (
   private def decide(topic: Option[CategoryNode]): Decisions =
     val file = topic.flatMap(resolved.topics.get)
     // The topic's links take the place of the wiki's.
-    val marks = resolved.links ++ file.fold(Map.empty[LinkId, Mark.Link])(_.links)
+    val marks = resolved.links ++ file.fold(Map.empty[LinkId, Mark.OfLink])(_.links)
     val locked = resolved.locks.keySet -- topic -- file.fold(Set.empty)(_.exceptLocks)
     val excepted = file.fold(Set.empty[String])(_.exceptRules)
     val rules = resolved.rules.filterNot(rule => excepted(rule.name))
 
     def set(links: Iterable[LinkId]): LinkSet = LinkSet.of(graph.links, links)
     def marked(direction: Direction): LinkSet =
-      set(marks.collect { case (link, mark) if mark.direction == direction => link })
+      set(marks.collect { case (link, mark: Mark.Link) if mark.direction == direction => link })
 
+    val discussed = marks.collect { case (link, mark: Mark.Discuss) => link -> mark }
     val markedFollow = marked(Direction.Follow)
-    val markedStop = marked(Direction.Stop)
+    val markedStop = marked(Direction.Stop) | set(discussed.keys)
     val lockStop =
       set(locked.flatMap(graph.linksFrom(_).map(LinkId(_)))) - markedFollow - markedStop
     // What a link or a lock decides, the rules do not.
@@ -127,4 +129,4 @@ final class Decider private[topics] (
         .map(_.name)
       winning.filterNot(name => winning.exists(narrower(name))).min
 
-    Decisions(followed, stopped, (follows & stops) - above, entry)
+    Decisions(followed, stopped, (follows & stops) - above, discussed, entry)

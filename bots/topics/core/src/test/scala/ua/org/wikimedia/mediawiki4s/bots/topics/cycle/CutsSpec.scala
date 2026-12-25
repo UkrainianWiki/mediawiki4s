@@ -61,6 +61,19 @@ class CutsSpec extends AnyFlatSpec with Matchers:
     cuts(made, stop("Physics" -> "Optics")*).findings shouldBe empty
   }
 
+  it should "never be a link to discuss, nor count what is behind one" in {
+    val asked = Mark.Discuss("Physics", "Optics", "is it physics?")
+    val none = cuts(physics, asked)
+    (none.findings, none.leftOut, none.together) shouldBe ((Vector.empty, 0, 0))
+    // Lenses are cut off by a stop too, but whether they are physics is the same question.
+    val both = physics.copy(links = physics.links :+ ("Physics" -> "Lenses"))
+    val stopped = cuts(both, asked +: stop("Physics" -> "Lenses")*)
+    (stopped.findings, stopped.together) shouldBe ((Vector.empty, 0))
+    // Behind a question there may be further stops: none of them is told.
+    val chain = cuts(physics, asked +: stop("Optics" -> "Lenses")*)
+    (chain.findings, chain.together) shouldBe ((Vector.empty, 0))
+  }
+
   // A lock on Fields stops two links, one of them into a chain of two stops.
   private val fields = MadeTopic(
     Vector(

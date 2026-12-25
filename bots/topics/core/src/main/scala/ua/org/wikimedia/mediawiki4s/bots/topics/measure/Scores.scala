@@ -94,6 +94,9 @@ object Voted:
   * @param contradicted
   *   how many articles those two contradict each other in for the topic, whether it holds them or
   *   not
+  * @param leftOut
+  *   how many articles are behind links to discuss ([[Behind]]), on either side of a trial: whether
+  *   they belong is not known, so all that the judges say here is said without them
   */
 final case class TopicScore(
     topic: CategoryNode,
@@ -106,7 +109,8 @@ final case class TopicScore(
     voted: Option[Voted],
     wikidata: Option[Voted],
     wikis: Option[Voted],
-    contradicted: Int
+    contradicted: Int,
+    leftOut: Int
 )
 
 /** A subject that lies inside another over followed links, both by their titles. */
@@ -175,9 +179,13 @@ object Scores:
 
   /** The numbers of the rulebook whose subjects' lists are worked out already. */
   private[topics] def of(lists: Subjects, judges: Judges): Scores =
-    Scoring(lists, judges).result()
+    of(lists, judges, lists.all.map(_.behind.all))
 
-  private final class Scoring(lists: Subjects, judges: Judges):
+  /** The same, the judges silent about the articles `out`, a set for each subject. */
+  private[measure] def of(lists: Subjects, judges: Judges, out: Vector[ArticleSet]): Scores =
+    Scoring(lists, judges, out).result()
+
+  private final class Scoring(lists: Subjects, judges: Judges, out: Vector[ArticleSet]):
 
     private val decider = lists.decider
     private val graph = decider.facts.graph
@@ -217,9 +225,12 @@ object Scores:
       book.foreign.count(pair => walked.get(pair.subject).exists(_.reaches(pair.category)))
 
     private def score(subject: SubjectList, at: Int): TopicScore =
+      // A topic of which nothing that belongs is left is not judged.
+      def says(judge: Judge): Option[Judgement] =
+        judges.of(judge, at).map(_.without(out(at))).filter(_.belonging.size > 0)
       def voted(judge: Judge): Option[Voted] =
-        judges.of(judge, at).map(Voted.of(subject.certain, subject.possible, _))
-      val joined = judges.of(Judge.Joined, at)
+        says(judge).map(Voted.of(subject.certain, subject.possible, _))
+      val joined = says(Judge.Joined)
       TopicScore(
         topic = subject.topic,
         title = title(subject.topic),
@@ -231,5 +242,6 @@ object Scores:
         voted = voted(Judge.Joined),
         wikidata = voted(Judge.Wikidata),
         wikis = voted(Judge.Wikis),
-        contradicted = judges.contradicted(at)
+        contradicted = judges.contradicted(at),
+        leftOut = out(at).size
       )

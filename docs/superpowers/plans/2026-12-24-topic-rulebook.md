@@ -693,6 +693,27 @@ many findings it left out.
   every rule.)
 - [x] **Step 6: Commit** `Topics: test, accept and reject, with a log`
 
+### Task 16b: Links to discuss (added; the owner's decision)
+
+A link whose question is what a topic covers stops until the wiki has decided, and is no verdict.
+
+**Files:** Create `measure/Behind.scala`, `cycle/Discussions.scala`, `cli/DiscussText.scala`; Modify `book/Marks.scala` and its readers,
+`Decider.scala`, `Decisions.scala`, `EntryCount.scala`, `measure/SubjectList.scala`, `measure/Scores.scala`, `measure/Verdict.scala`, `cycle/Cuts.scala`,
+`cycle/Tested.scala`, the command line; Tests `BehindSpec`, `DiscussionsSpec` and the specs of what is modified
+
+**Interfaces:**
+- `link	discuss	A	B	question` in `marks.tsv` and in a topic's file: `Mark.Discuss`, one line for a link whatever its word.
+- `Decisions.discussed`, and `Decisions.pastDiscussed`: the same with these links followed.
+- `Behind`: the articles that would be certain, or newly undecided, with exactly these links followed; by link and in all.
+- `Discussions.of(decider, judges)`: every such link with what is behind it by topic, and the joined judges' numbers.
+- Command `discuss [--wikitext]`; `list --past-discussed`; `Verdict.ToDiscuss`, which neither takes an entry nor refuses it.
+
+- [x] **Step 1: Failing tests:** an article behind two such links; one that is certain, or undecided, another way; a topic that starts below the
+  link; a topic's own `link follow` over the wiki's `discuss`; the judges silent on both sides; no cut and no gap names such a link; graphs
+  made at random against plain walks.
+- [x] **Step 2 to 5:** run, implement, measure on ukwiki with six lines as a trial (the first lines come in Task 17), commit
+  `Topics: links to discuss stop until they are decided`
+
 ### Task 17: The first turn on ukwiki, and the documents
 
 **Files:** Modify `bots/topics/rules/uk.wikipedia/` (rules and marks as the verdicts say, `subjects.tsv`: the 12 general

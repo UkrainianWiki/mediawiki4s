@@ -21,7 +21,7 @@ final case class Statement(property: Property, item: ItemId, subclasses: Boolean
   * @param topic
   *   the topic's category
   * @param marks
-  *   its own `link` lines, each a [[Mark.Link]]
+  *   its own `link` lines, each a [[Mark.OfLink]]
   */
 final case class TopicFile(
     topic: String,

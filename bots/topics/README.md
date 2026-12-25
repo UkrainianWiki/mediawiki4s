@@ -51,9 +51,11 @@ Only `prepare` uses the network. Wikimedia asks for a contact in the User-Agent;
 | `--topic CATEGORY` | `list`, `explain` | any category of the wiki, with or without `Категорія:`, with spaces or underscores |
 | `--out FILE` | `list` | where the certain articles go; `FILE.about.txt` is written beside it |
 | `--undecided FILE` | `list` | write the undecided and contradictory articles too, to a file of their own |
+| `--past-discussed` | `list` | follow the [links to discuss](#discuss), as if the wiki had decided so; no file is changed |
+| `--wikitext` | `discuss` | as a wiki table to paste |
 | `--graph-only` | `prepare` | make the graph alone: no statements, and no rulebook is needed |
 | `--article TITLE` | `explain` | the article |
-| `--most N` | `explain`, `wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `diff` | at most so many ways or findings (10), or links in each part of a `diff` (20) |
+| `--most N` | `explain`, `wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `discuss`, `diff` | at most so many ways, findings or topics of a link (10), or links in each part of a `diff` (20) |
 | `--reason TEXT` | `accept`, `reject` | why, in one line, for the rulebook's log; `reject` needs it |
 | `--blame` | `diff` | also the links behind what the subjects gain and lose |
 
@@ -112,12 +114,13 @@ run         20261201: 425,493 categories, 1,445,165 articles, 1,062,849 links
 statements  20261224
 rulebook    9343e5f69de0
 
-links                  count   share
--------------------  -------  ------
-followed             651,528  61.30%
-stopped               82,257   7.74%
-  of them contested   14,366   1.35%
-undecided            329,064  30.96%
+links                   count   share
+--------------------  -------  ------
+followed              651,528  61.30%
+stopped                82,257   7.74%
+  of them contested    14,366   1.35%
+  of them to discuss        0   0.00%
+undecided             329,064  30.96%
 
 entry                    says    selects  decides
 -----------------------  ------  -------  -------
@@ -158,6 +161,10 @@ categories from the topic to the article) and `entries` (what decided each link 
 1273218	Анна Моффо	Q235105	certain	Музика > Музика за країною > Опера за країною > Оперні співаки за країною > Італійські оперні співаки	head-follow | split-follow | split-follow | head-follow
 ```
 
+When a [link to discuss](#discuss) keeps articles out, a line `to discuss` tells how many would be certain and how many
+undecided without it, each article once, and the links follow at the end with what is behind each and the question. An article that
+an undecided link brings too stays in the undecided part. `--past-discussed` gives the wider list.
+
 A file that is there already is replaced whole or not at all. The undecided part of a topic can be
 large: that of "Фізика" takes over 700 MB, for each row has its way. An
 output may not be a file that the tool reads, nor stand in the rulebook's folder or in that of the
@@ -184,6 +191,9 @@ AMBER (Дуже великий телескоп) is not in the list of Астр�
   Астрономія > Астрономічні установи: followed by inflected-follow
   Астрономічні установи > Європейська південна обсерваторія: stopped by organisation-stop
 ```
+
+An article that only [links to discuss](#discuss) keep out is said to be behind them, with each question; it is not told as "not in
+the list". Of an undecided one it says when such a link would make it certain.
 
 The rulebook's notes, which `status` and `list` give too, go to the standard error.
 
@@ -229,6 +239,31 @@ says so.
   belong and how many are clearly wrong.
 - `leaks` can find nothing while `foreign.tsv` is empty. It says so; that does not mean that there are no leaks.
 
+### discuss
+
+Whether some links belong is not for one person to say: is each of 36,000 articles about a species an article of biology? Such a
+link is written with its question, or with the address of the discussion, as a line `link`, `discuss` of `marks.tsv` or of a
+topic's file. Until the wiki has decided, it stops in every command as `link`, `stop` does. But it is no verdict: `cuts`
+and `gaps` do not list it as a mistake, and the judges are not asked about what is behind it, neither for the topic nor against it.
+
+`discuss` lists these links, with what is behind each for every topic of `subjects.tsv` and every one with a file, and what the
+judges say of it:
+
+```text
+topic     link                                    articles  certain  undecided now  belong  differ  wrong  question
+--------  --------------------------------------  --------  -------  -------------  ------  ------  -----  --------
+Біологія  Історія біології > Види за роком опису    43,393   43,393         43,393  43,302       1      1  …
+Біологія  Біологія > Організми                      36,715   36,715         36,523  36,132      56     57  …
+```
+
+All the links to discuss are taken as open for these counts, so an article behind two of them is counted for both. `certain` would
+be certain then; those of `undecided now` are in the undecided part of the list already, by another way. A link that brings nothing to any
+topic is listed without one. `--wikitext` gives a table to paste into a wiki page; its headers are English. The tool posts nothing.
+
+When the wiki has decided, accept the line with `follow` or `stop` in the place of `discuss`, with the discussion's address as its reason:
+`accept` needs `--reason` too, since the line replaces another, and the log keeps both. The numbers do not help there: what is behind the
+link is left out on both sides.
+
 ### test, accept and reject
 
 They try one **entry** of the rulebook: a rule, given as its `.rq` file, or a line of `marks.tsv`, in quotes and with ` | `
@@ -261,7 +296,7 @@ certain and undecided articles: 0 come and 17,193 go
 The first line is the answer, by the measures. Below it stand the numbers, what each subject gains and loses, the links that
 caused it, and 20 of the entry's links to read, always the same ones for the same entry and run. The
 rulebook without the entry is compared with the rulebook that has it, so an entry that is there already
-can be tried too. An entry may take the place of another: a rule of the one of its name, a `link` of the opposite one, a
+can be tried too. An entry may take the place of another: a rule of the one of its name, a `link` of the same one with another word, a
 `share` of the one of the same pair with another percentage. `test` then says `replaces: …` with the old reason, and `accept` needs
 `--reason`. The two texts of a rule are compared by `diff`.
 
@@ -272,6 +307,7 @@ can be tried too. An entry may take the place of another: a rule of the one of i
 | rejected | its own measure or the score falls | writes it only with `--reason` |
 | refused | it adds a loop, or puts two subjects above the share they may have in common, or a line of `marks.tsv` forbids it | never writes it |
 | no verdict | a `share`, `nested` or `avoid` line, which decides no link: what it changes is told | writes it; its own reason goes into the log |
+| no verdict | a `link`, `discuss` line: no number judges a question of scope; what is behind the link is told | writes it; its question goes into the log |
 
 `accept` writes the entry into the rulebook, a rule under the name of its file, and a line into the
 rulebook's log, `log.tsv`: both files or neither. An entry that is there already gets only the line in the log, and keeps the reason it has.
@@ -356,7 +392,7 @@ tables and the first of each rule file, and nothing else is done until they are 
 |---|---|
 | `wiki.tsv` (needed) | `wiki`, `prefix` (of its category namespace), `root` (the category all articles should be below), `references` (other wikis, for the checks) and, if the wiki has one, `split`: the word of a split's title, "за" in "X за країною" |
 | `rules/{name}.rq` | one rule in each file |
-| `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: for the checks. `avoid`, property, reason: no rule may use it |
+| `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `link`, `discuss`, parent, child, question: it stops until the wiki has decided ([discuss](#discuss)). `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: for the checks. `avoid`, property, reason: no rule may use it |
 | `subjects.tsv` | `general` or `local`, category: the topics that the checks are made on. `main`, category: a main subject, under one of which every article should be; a category may be both |
 | `topics/{name}.tsv` | what holds for one topic only |
 | `log.tsv` | what was accepted and rejected; written by the tool alone |
@@ -478,7 +514,7 @@ list. To work on an old run again, keep the statements of its time and give them
 
 Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` take seven to
 ten seconds, most of it for loading, and run with `-Xmx1g`; the others need `-Xmx4g`: `leaks`, `gaps`, `overlaps`, `cuts`,
-`test`, `accept`, `reject` and `diff` take 7 to 20 seconds and `wrongs` half a minute; making the graph takes half a minute once the
+`discuss`, `test`, `accept`, `reject` and `diff` take 7 to 20 seconds and `wrongs` half a minute; making the graph takes half a minute once the
 tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed about 10 GB.
 
 ## Without the network

@@ -24,6 +24,7 @@ private[cli] object TestText:
     case Verdict.Reject(reason, _, _)   => s"would be rejected: $reason"
     case Verdict.LeaveOut(reason, _, _) => s"would be left out: $reason"
     case Verdict.Unjudged(reason)       => s"no verdict, since it decides no link: $reason"
+    case Verdict.ToDiscuss              => s"no verdict: ${verdict.why}"
 
   /** An entry that another one takes the place of. */
   def old(entry: Entry): String = entry match
@@ -38,6 +39,8 @@ private[cli] object TestText:
       case Verdict.Accept(why, _, _) => s"accepted: $why$said"
       case Verdict.Unjudged(why)     =>
         s"accepted, without a verdict, since it decides no link: $why$said"
+      case Verdict.ToDiscuss =>
+        s"accepted as a question, without a verdict: ${verdict.why}$said"
       case other => s"accepted, though by the numbers it ${would(other)}$said"
 
   /** What stands beside a verdict. */
@@ -52,8 +55,8 @@ private[cli] object TestText:
   def logged(names: Names, tested: Tested, reason: String, besides: Option[String]): String =
     val verdict = tested.trial.verdict
     val by = verdict match
-      case Verdict.Unjudged(_) => would(verdict)
-      case _                   => s"by the numbers it ${would(verdict)}"
+      case Verdict.Unjudged(_) | Verdict.ToDiscuss => would(verdict)
+      case _                                       => s"by the numbers it ${would(verdict)}"
     val numbers = s"$by${verdict.note.fold("")(note => s"; $note")}"
     val links = tested.leading.take(Logged).map { led =>
       val sign = if led.opened then "+" else "-"
@@ -68,7 +71,10 @@ private[cli] object TestText:
 
   /** The lines below the answer. */
   def apply(names: Names, tested: Tested): Vector[String] =
-    does(tested) ++ numbers(tested) ++ topics(names, tested) ++ BlameText(names, tested.blame) ++
+    does(tested) ++ behind(names, tested) ++ numbers(tested) ++ leftOut(names, tested) ++ topics(
+      names,
+      tested
+    ) ++ BlameText(names, tested.blame) ++
       shown(names, tested)
 
   private def does(tested: Tested): Vector[String] =
@@ -88,6 +94,25 @@ private[cli] object TestText:
             s"  ${Shown.line(other.entry)}: ${Words.counted(other.links, "link")}"
           }
       Vector("", decides) ++ against
+
+  private def behind(names: Names, tested: Tested): Vector[String] =
+    tested.discussed.toVector.flatMap { of =>
+      if of.topics.isEmpty then Vector("", "nothing is behind it for any subject")
+      else Vector("", "what is behind it, by subject:") ++ DiscussText.topics(names, of)
+    }
+
+  /** What the judges were not asked about. */
+  private def leftOut(names: Names, tested: Tested): Vector[String] =
+    val topics = tested.topics
+      .zip(tested.trial.after.perTopic)
+      .filter((_, score) => score.leftOut > 0)
+      .map((of, score) => s"${names.title(of.topic)} ${Words.number(score.leftOut)}")
+    if topics.isEmpty then topics
+    else
+      Vector(
+        "",
+        "articles behind links to discuss, not judged on either side: " + topics.mkString(", ")
+      )
 
   private def numbers(tested: Tested): Vector[String] =
     val numbers = tested.trial.verdict.numbers

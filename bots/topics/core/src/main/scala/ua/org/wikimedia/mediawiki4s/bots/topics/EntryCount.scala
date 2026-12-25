@@ -2,14 +2,17 @@ package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Rulebook}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, Note, Rulebook}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, Rule}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
 
 /** An entry of a rulebook and its links without a topic: how many it speaks of, and of how many it
   * is the one that decides.
+  *
+  * @param direction
+  *   `None` for a link to discuss, of which nobody has said yet whether it belongs
   */
-final case class EntryCount(name: String, direction: Direction, selects: Int, decides: Int)
+final case class EntryCount(name: String, direction: Option[Direction], selects: Int, decides: Int)
 
 object EntryCount:
 
@@ -22,15 +25,18 @@ object EntryCount:
     (decisions.followed | decisions.stopped).foreach { link =>
       decisions.by(link).foreach(by => decided(by.entry) += 1)
     }
-    def count(name: String, direction: Direction, selects: Int) =
+    def count(name: String, direction: Option[Direction], selects: Int) =
       EntryCount(name, direction, selects, decided(name))
     val book = decider.book
     val rules =
-      book.rules.map(rule => count(rule.name, rule.direction, decider.selects(rule).size))
+      book.rules.map(rule => count(rule.name, Some(rule.direction), decider.selects(rule).size))
     val locks = book.locks.toVector.map { (node, lock) =>
-      count(lock.name, Direction.Stop, graph.linksFrom(node).size)
+      count(lock.name, Some(Direction.Stop), graph.linksFrom(node).size)
     }
-    val links = book.links.values.toVector.map(link => count(link.name, link.direction, 1))
+    val links = book.links.values.toVector.map {
+      case link: Mark.Link    => count(link.name, Some(link.direction), 1)
+      case link: Mark.Discuss => count(link.name, None, 1)
+    }
     Vector(rules, locks, links).flatMap(_.sortBy(_.name))
 
 /** What a rulebook asks of the statements that was not fetched. */

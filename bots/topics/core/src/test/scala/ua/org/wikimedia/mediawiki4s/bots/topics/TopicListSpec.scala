@@ -82,7 +82,13 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
         graph.links,
         links.filter(_.state == state).map(l => link(l.parent, l.child))
       )
-      Decisions(set(State.Followed), set(State.Stopped), LinkSet.empty(graph.links), name)
+      Decisions(
+        set(State.Followed),
+        set(State.Stopped),
+        LinkSet.empty(graph.links),
+        Map.empty,
+        name
+      )
 
     def list(file: Option[ResolvedTopic]): TopicList =
       TopicList.of(graph, facts, decisions, node("Topic"), file)

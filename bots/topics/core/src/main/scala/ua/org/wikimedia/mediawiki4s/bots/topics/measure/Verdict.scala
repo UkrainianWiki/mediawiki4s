@@ -45,6 +45,14 @@ enum Verdict(val reason: String, val numbers: Vector[String], val note: Option[S
   /** It decides no link, so there is nothing to judge: what it changes is told. */
   case Unjudged(override val reason: String) extends Verdict(reason, Vector.empty, None)
 
+  /** Whether what is behind the link belongs is a question for people, which no number answers. */
+  case ToDiscuss
+      extends Verdict(
+        "the numbers cannot judge a question of scope, so they neither take it nor refuse it",
+        Vector.empty,
+        None
+      )
+
   /** The reason and the numbers in one text. */
   def why: String =
     if numbers.isEmpty then reason else s"$reason: ${numbers.mkString("; ")}"
@@ -72,7 +80,8 @@ object Verdict:
     * verdict but a refusal: the trees may differ, but not bring what is clearly wrong.
     *
     * A `share`, `nested` or `avoid` line has no verdict; whether the rulebook takes it is
-    * [[ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook.refusals]]'s to say.
+    * [[ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook.refusals]]'s to say. Nor has a link
+    * to discuss.
     */
   def of(entry: Entry, before: Scores, after: Scores): Verdict =
     val judging = Judging(Comparison(before, after))
@@ -80,6 +89,7 @@ object Verdict:
       case Entry.OfRule(rule)                          => judging.directed(rule.direction)
       case Entry.OfMark(Mark.Link(direction, _, _, _)) => judging.directed(direction)
       case Entry.OfMark(Mark.Lock(_, _))               => judging.stop
+      case Entry.OfMark(Mark.Discuss(_, _, _))         => ToDiscuss
       case Entry.OfMark(_)                             => judging.unjudged
 
   private final class Judging(compared: Comparison):
@@ -194,13 +204,17 @@ object Trial:
   def of(decider: Decider, entry: Entry, judges: Judges): Trial =
     of(Subjects(decider.without(entry)), Subjects(decider.withEntry(entry)), entry, judges)
 
-  /** The same of the rulebooks without the entry, `before`, and with it, `after`. */
+  /** The same of the rulebooks without the entry, `before`, and with it, `after`. The judges are
+    * silent on both sides about what is behind a link to discuss on either: a subject is neither
+    * paid nor punished for articles that it may not be said to have.
+    */
   private[topics] def of(
       before: Subjects,
       after: Subjects,
       entry: Entry,
       judges: Judges
   ): Trial =
-    val was = Scores.of(before, judges)
-    val is = Scores.of(after, judges)
+    val out = before.all.zip(after.all).map((was, is) => was.behind.all | is.behind.all)
+    val was = Scores.of(before, judges, out)
+    val is = Scores.of(after, judges, out)
     Trial(was, is, Verdict.of(entry, was, is))

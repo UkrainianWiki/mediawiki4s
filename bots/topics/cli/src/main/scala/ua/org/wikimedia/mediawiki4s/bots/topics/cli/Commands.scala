@@ -45,6 +45,8 @@ private[cli] final class Commands(wiring: Main.Wiring):
     case asked: Invocation.Diff => diff(opened(asked.common, asked.statements), asked)
     case Invocation.Cuts(common, statements, most) =>
       finders.cuts(opened(common, statements), most)
+    case Invocation.Discuss(common, statements, most, wikitext) =>
+      finders.discuss(opened(common, statements), most, wikitext)
 
   // prepare
 
@@ -121,14 +123,18 @@ private[cli] final class Commands(wiring: Main.Wiring):
     )
     val work = opening.Work(asked.common, book, asked.statements)
     val topic = work.topic(asked.topic)
-    val decisions = work.decider.topic(topic)
+    val decided = work.decider.topic(topic)
+    val decisions = if asked.pastDiscussed then decided.pastDiscussed else decided
     val list =
       TopicList.of(work.graph, work.statements, decisions, topic, work.file(topic))
+    val behind =
+      if asked.pastDiscussed then ToDiscuss.Followed else ToDiscuss.Behind(work.behind(topic))
     val about = ListText(
       work.prepared,
       work.book.version,
       work.name(topic),
       list,
+      behind,
       LinkText(work.graph, decisions).name,
       work.notes(list)
     )
@@ -159,12 +165,19 @@ private[cli] final class Commands(wiring: Main.Wiring):
     Words.notes(work.notes(list)).filter(_.nonEmpty).foreach(wiring.tell)
     val explained =
       Explain.article(work.graph, decisions, list, topic, article, asked.most)
-    val lines = ExplainText(
-      Words.title(work.graph.articleTitle(article)),
-      work.name(topic),
-      explained,
-      LinkText(work.graph, decisions).decided
-    )
+    val name = Words.title(work.graph.articleTitle(article))
+    val links = LinkText(work.graph, decisions)
+    val asking = work.asking(topic, article)
+    val lines =
+      if asking.isEmpty || explained.placed.part.isDefined then
+        ExplainText(name, work.name(topic), explained, links.decided) ++
+          ExplainText.wouldBeCertain(asking, links.name)
+      else
+        // The ways that would be open; each link is still told as it is decided now.
+        val past = decisions.pastDiscussed
+        val open = TopicList.of(work.graph, work.statements, past, topic, work.file(topic))
+        val ways = Explain.article(work.graph, past, open, topic, article, asked.most).ways
+        ExplainText.toDiscuss(name, work.name(topic), asking, ways, links)
     wiring.stdout(lines.mkString("", "\n", "\n"))
 
   private def found(work: Opening#Work, text: String): ArticleNode =

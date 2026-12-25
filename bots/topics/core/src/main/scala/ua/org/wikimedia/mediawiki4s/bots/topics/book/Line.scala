@@ -31,6 +31,9 @@ private[book] final case class Line(file: String, number: Long, cells: Vector[St
   def reason(cell: String): Either[ReadError, String] =
     Either.cond(cell.nonEmpty, cell, error("no reason"))
 
+  def question(cell: String): Either[ReadError, String] =
+    Either.cond(cell.nonEmpty, cell, error("no question to discuss"))
+
   def category(wiki: WikiFile, cell: String): Either[ReadError, String] =
     wiki.category(cell).toRight(error("no category"))
 
@@ -42,7 +45,7 @@ private[book] final case class Line(file: String, number: Long, cells: Vector[St
     )
 
   def direction(cell: String): Either[ReadError, Direction] =
-    Mark.Directions.get(cell).toRight(error(s"$cell is not follow or stop"))
+    Mark.Directions.get(cell).toRight(error(s"$cell is not follow, stop or discuss"))
 
   def percent(cell: String): Either[ReadError, Percent] =
     Percent.parse(cell).toRight(error(s"$cell is not a whole percentage from 0% to 100%"))

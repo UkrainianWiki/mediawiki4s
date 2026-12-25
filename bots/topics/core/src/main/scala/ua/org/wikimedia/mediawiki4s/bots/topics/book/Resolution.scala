@@ -24,7 +24,7 @@ final case class ResolvedTopic(
     topic: CategoryNode,
     exceptRules: Set[String],
     exceptLocks: Set[CategoryNode],
-    links: Map[LinkId, Mark.Link],
+    links: Map[LinkId, Mark.OfLink],
     inside: Vector[Statement],
     outside: Vector[Statement]
 )
@@ -44,7 +44,7 @@ final case class ResolvedBook(
     root: Option[CategoryNode],
     rules: Vector[Rule],
     locks: Map[CategoryNode, Mark.Lock],
-    links: Map[LinkId, Mark.Link],
+    links: Map[LinkId, Mark.OfLink],
     shares: Vector[ResolvedShare],
     nested: Vector[ResolvedNested],
     topics: Map[CategoryNode, ResolvedTopic],
@@ -66,7 +66,7 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
     val locks = found(book.marks.collect { case lock: Mark.Lock => lock }) { lock =>
       node(lock.category, Entered.OfMark(lock)).map(_ -> lock)
     }
-    val links = found(book.marks.collect { case link: Mark.Link => link }) { link =>
+    val links = found(linksOf(book.marks)) { link =>
       linked(link, Entered.OfMark(link))
     }
     val shares = found(book.marks.collect { case share: Mark.Share => share }) { share =>
@@ -141,7 +141,7 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
               node(category, Entered.OfExcept(file.topic, except)).map(Some(_))
             case Excepted.OfRule(_) => Right(None)
         }
-        val links = found(file.marks.collect { case link: Mark.Link => link }) { link =>
+        val links = found(linksOf(file.marks)) { link =>
           linked(link, Entered.OfTopicMark(file.topic, link))
         }
         val resolved = ResolvedTopic(
@@ -168,16 +168,25 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
   private def node(category: String, key: Entered): Either[Note, CategoryNode] =
     graph.category(category).toRight(note(key, s"no category ${Titles.spaced(category)}"))
 
-  private def linked(link: Mark.Link, key: Entered): Either[Note, (LinkId, Mark.Link)] =
+  private def linksOf(marks: Vector[Mark]): Vector[Mark.OfLink] =
+    marks.collect { case link: (Mark.Link | Mark.Discuss) => link }
+
+  private def linked(link: Mark.OfLink, key: Entered): Either[Note, (LinkId, Mark.OfLink)] =
+    link match
+      case Mark.Link(_, parent, child, _) => between(parent, child, key).map(_ -> link)
+      case Mark.Discuss(parent, child, _) => between(parent, child, key).map(_ -> link)
+
+  /** The link between two categories by their titles. */
+  private def between(above: String, below: String, key: Entered): Either[Note, LinkId] =
     for
-      parent <- node(link.parent, key)
-      child <- node(link.child, key)
+      parent <- node(above, key)
+      child <- node(below, key)
       id <- graph
         .linksFrom(parent)
         .map(LinkId(_))
         .find(graph.child(_) == child)
         .toRight {
-          val ends = s"${Titles.spaced(link.parent)} to ${Titles.spaced(link.child)}"
+          val ends = s"${Titles.spaced(above)} to ${Titles.spaced(below)}"
           note(key, s"no link from $ends")
         }
-    yield id -> link
+    yield id

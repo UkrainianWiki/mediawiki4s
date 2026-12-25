@@ -1,0 +1,98 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.cli
+
+import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.WikiFile
+import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{Discussed, DiscussedIn, Judged}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode}
+import ua.org.wikimedia.mediawiki4s.tables.*
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+
+/** What `discuss` prints: the links whose question the wiki is to decide. */
+private[cli] object DiscussText:
+
+  private val NoNumber = "-"
+
+  /** A link and one topic that something is behind it for, `None` when there is no such topic. */
+  private final case class Row(of: Discussed, in: Option[DiscussedIn])
+
+  /** The links as a text, at most `most` topics of each. */
+  def apply(graph: CategoryGraph, found: Vector[Discussed], most: Int): Vector[String] =
+    if found.isEmpty then Vector("no link is to be discussed")
+    else
+      val names = Names(graph)
+      val stop = if found.size == 1 then "it stops" else "they stop"
+      val leftOut = found.map(of => math.max(0, of.topics.size - most)).sum
+      Vector(
+        s"${Words.counted(found.size, "link")} to discuss; $stop until the wiki has decided. " +
+          "What is behind each, by topic, all of them open:",
+        ""
+      ) ++ table(
+        Vector(
+          Column.text[Row]("topic")(_.in.fold(NoNumber)(in => names.title(in.topic))),
+          Column.text[Row]("link")(row => names.link(row.of.link))
+        ) ++ counts[Row](_.in) :+ Column.text[Row]("question")(_.of.mark.reason),
+        rows(found, most)
+      ) ++ Findings.more(leftOut, "topic", Findings.ByMost)
+
+  /** The links as a wiki table to paste, at most `most` topics of each. */
+  def wikitext(graph: CategoryGraph, found: Vector[Discussed], most: Int): String =
+    def linked(header: String)(node: Row => Option[CategoryNode]): Column[Row] =
+      Column.cell(header, Align.Left) { row =>
+        node(row).fold(Cell.Empty) { category =>
+          val title = Titles.spaced(graph.title(category))
+          Cell.PageLink(
+            Namespace.Category,
+            s"${WikiFile.CanonicalPrefix}:$title",
+            Some(Cell.Text(title))
+          )
+        }
+      }
+    def number(header: String)(of: DiscussedIn => Option[Int]): Column[Row] =
+      Column.optionalInt(header)(_.in.flatMap(of))
+    val numbers = Vector(
+      number("Articles")(in => Some(in.articles)),
+      number("Belong")(_.judged.map(_.belong)),
+      number("Differ")(_.judged.map(_.differ)),
+      number("Clearly wrong")(_.judged.map(_.wrong))
+    )
+    val columns = Vector(
+      linked("Topic")(_.in.map(_.topic)),
+      linked("Category")(row => Some(graph.parent(row.of.link))),
+      linked("Subcategory")(row => Some(graph.child(row.of.link))),
+      Column.text[Row]("Question")(_.of.mark.reason)
+    ) ++ numbers
+    val options = WikiTable.Options.Default.copy(formatnum = numbers.map(_.header).toSet)
+    WikiTable(options).text(Columns(columns*), rows(found, most))
+
+  /** What is behind one link, by topic. */
+  def topics(names: Names, of: Discussed): Vector[String] =
+    table(
+      Column.text[DiscussedIn]("topic")(in => names.title(in.topic)) +: counts[DiscussedIn](
+        Some(_)
+      ),
+      of.topics
+    )
+
+  private def rows(found: Vector[Discussed], most: Int): Vector[Row] =
+    found.flatMap { of =>
+      if of.topics.isEmpty then Vector(Row(of, None))
+      else of.topics.take(most).map(in => Row(of, Some(in)))
+    }
+
+  private def counts[R](get: R => Option[DiscussedIn]): Vector[Column[R]] =
+    def right(header: String)(of: DiscussedIn => Option[Int]): Column[R] =
+      Column.cell(header, Align.Right) { row =>
+        Cell.Text(get(row).flatMap(of).fold(NoNumber)(Words.number(_)))
+      }
+    def judged(header: String)(of: Judged => Int): Column[R] = right(header)(_.judged.map(of))
+    Vector(
+      right("articles")(in => Some(in.articles)),
+      right("certain")(in => Some(in.certain)),
+      right("undecided now")(in => Some(in.undecidedNow)),
+      judged("belong")(_.belong),
+      judged("differ")(_.differ),
+      judged("wrong")(_.wrong)
+    )
+
+  private def table[R](columns: Vector[Column[R]], rows: Vector[R]): Vector[String] =
+    TextTable(None).text(Columns(columns*), rows).linesIterator.toVector

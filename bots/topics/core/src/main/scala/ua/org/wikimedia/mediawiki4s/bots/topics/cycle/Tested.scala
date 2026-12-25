@@ -55,6 +55,8 @@ final case class Led(cause: Cause, opened: Boolean)
   * @param against
   *   the entries of the rulebook that say the opposite of some of its links, those of the most
   *   links first
+  * @param discussed
+  *   what is behind the link in each subject, for a link to discuss
   * @param topics
   *   what each subject gains and loses, in the rulebook's order
   * @param shown
@@ -68,6 +70,7 @@ final case class Tested(
     against: Vector[Against],
     trial: Trial,
     blame: Blame,
+    discussed: Option[Discussed],
     topics: Vector[SubjectChange],
     shown: Vector[ShownLink]
 ):
@@ -122,6 +125,11 @@ object Tested:
       against = against(rest, entry, selected),
       trial = trial,
       blame = blame,
+      discussed = entry match
+        case Entry.OfMark(mark: Mark.Discuss) =>
+          Discussions.of(after, judging).find(_.mark == mark)
+        case _ => None
+      ,
       topics = before.all.zip(after.all).map(SubjectChange.of),
       shown = Drawn(links, s"${VerdictLog.sha256(entry)} ${run.format(BASIC_ISO_DATE)}", shown)
         .map(link => ShownLink(link, Decided(is.state(link), is.by(link))))
@@ -132,15 +140,17 @@ object Tested:
     case Entry.OfRule(rule)                          => Some(rule.direction)
     case Entry.OfMark(Mark.Link(direction, _, _, _)) => Some(direction)
     case Entry.OfMark(Mark.Lock(_, _))               => Some(Direction.Stop)
-    case Entry.OfMark(_)                             => None
+    // Until it is decided.
+    case Entry.OfMark(Mark.Discuss(_, _, _)) => Some(Direction.Stop)
+    case Entry.OfMark(_)                     => None
 
   /** The links that `entry` speaks of, one of the decider's rulebook. */
   private def selection(decider: Decider, entry: Entry): LinkSet =
     val graph = decider.facts.graph
     val book = decider.book
     entry match
-      case Entry.OfRule(rule)            => decider.selects(rule)
-      case Entry.OfMark(mark: Mark.Link) =>
+      case Entry.OfRule(rule)                             => decider.selects(rule)
+      case Entry.OfMark(mark: (Mark.Link | Mark.Discuss)) =>
         LinkSet.of(graph.links, book.links.collect { case (link, `mark`) => link })
       case Entry.OfMark(mark: Mark.Lock) =>
         val nodes = book.locks.collect { case (node, `mark`) => node }

@@ -35,13 +35,16 @@ enum Invocation:
   /** Count the links by state and by entry. */
   case Status(common: Common, statements: Option[Path])
 
-  /** Write a topic's articles to `out`, the undecided ones to `undecided` when it is given. */
+  /** Write a topic's articles to `out`, the undecided ones to `undecided` when it is given; with
+    * `pastDiscussed` as if the links to discuss were followed.
+    */
   case ListOf(
       common: Common,
       statements: Option[Path],
       topic: String,
       out: Path,
-      undecided: Option[Path]
+      undecided: Option[Path],
+      pastDiscussed: Boolean
   )
 
   /** Give at most `most` ways from the topic to the article. */
@@ -67,6 +70,9 @@ enum Invocation:
 
   /** Give at most `most` entries that cut a topic's own articles off. */
   case Cuts(common: Common, statements: Option[Path], most: Int)
+
+  /** Give the links to discuss, at most `most` topics of each, with `wikitext` as a wiki table. */
+  case Discuss(common: Common, statements: Option[Path], most: Int, wikitext: Boolean)
 
   /** Try an entry, a rule's file or a line of `marks.tsv`, and write nothing. */
   case Test(common: Common, statements: Option[Path], entry: String)
@@ -158,6 +164,11 @@ object CommandLine:
       (common, statements).mapN(Invocation.Status(_, _))
     )
 
+  private val pastDiscussed: Opts[Boolean] =
+    Opts
+      .flag("past-discussed", "follow the links to discuss, as if the wiki had decided so")
+      .orFalse
+
   private val list: Opts[Invocation] =
     Opts.subcommand("list", "write the articles of a topic")(
       (
@@ -165,9 +176,10 @@ object CommandLine:
         statements,
         topic,
         written("out", "write the certain articles to this file, and about them beside"),
-        written("undecided", "write the undecided articles, which may be many, here").orNone
-      ).mapN(Invocation.ListOf(_, _, _, _, _)).mapValidated {
-        case Invocation.ListOf(_, _, _, out, Some(undecided)) if same(out, undecided) =>
+        written("undecided", "write the undecided articles, which may be many, here").orNone,
+        pastDiscussed
+      ).mapN(Invocation.ListOf(_, _, _, _, _, _)).mapValidated {
+        case Invocation.ListOf(_, _, _, out, Some(undecided), _) if same(out, undecided) =>
           "--undecided is a file of its own".invalidNel
         case asked => asked.validNel
       }
@@ -228,6 +240,13 @@ object CommandLine:
     )
   )
 
+  private val discuss: Opts[Invocation] =
+    val wikitext = Opts.flag("wikitext", "as a wiki table to paste").orFalse
+    Opts.subcommand(
+      "discuss",
+      "the links that stop until the wiki has decided whether they belong, and what is behind them"
+    )((common, statements, most("topics of a link"), wikitext).mapN(Invocation.Discuss(_, _, _, _)))
+
   private val entry: Opts[String] = Opts.argument[String]("entry")
 
   private val reason: Opts[String] =
@@ -272,4 +291,5 @@ object CommandLine:
     )
 
   private val commands: Opts[Invocation] =
-    (Vector(status, list, explain, diff) ++ finders ++ trying).foldLeft(prepare)(_ orElse _)
+    (Vector(status, list, explain, diff, discuss) ++ finders ++ trying)
+      .foldLeft(prepare)(_ orElse _)

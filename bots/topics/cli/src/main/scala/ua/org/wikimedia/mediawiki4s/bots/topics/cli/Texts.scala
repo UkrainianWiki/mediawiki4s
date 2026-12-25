@@ -5,6 +5,7 @@ import java.util.Locale
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Statement}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Behind as BehindArticles, BehindLink}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, LinkId}
 import ua.org.wikimedia.mediawiki4s.tables.{Align, Cell, Column, Columns, TextTable}
@@ -137,6 +138,7 @@ private[cli] object StatusText:
       Share("followed", followed),
       Share("stopped", stopped),
       Share("  of them contested", decisions.contested.size),
+      Share("  of them to discuss", decisions.discussed.size),
       Share("undecided", graph.links - followed - stopped)
     )
     val table = TextTable(None)
@@ -164,13 +166,23 @@ private[cli] object StatusText:
   private def right[R](header: String)(text: R => String): Column[R] =
     Column.cell(header, Align.Right)(row => Cell.Text(text(row)))
 
-  private def says(direction: Direction): String = direction match
-    case Direction.Follow => "follow"
-    case Direction.Stop   => "stop"
+  private def says(direction: Option[Direction]): String = direction match
+    case Some(Direction.Follow) => "follow"
+    case Some(Direction.Stop)   => "stop"
+    case None                   => "discuss"
 
   private def percent(part: Int, whole: Int): String =
     val share = if whole == 0 then 0.0 else Percent * part / whole
     String.format(Locale.ROOT, "%.2f%%", share)
+
+/** What a list does with the links to discuss. */
+private[cli] enum ToDiscuss:
+
+  /** They stop, and keep these articles out. */
+  case Behind(of: BehindArticles)
+
+  /** They are followed, as was asked for. */
+  case Followed
 
 /** What `list` tells of a list, on the standard error and in the file beside it. */
 private[cli] object ListText:
@@ -180,6 +192,7 @@ private[cli] object ListText:
       version: String,
       topic: String,
       list: TopicList,
+      toDiscuss: ToDiscuss,
       name: LinkId => String,
       notes: Vector[Note]
   ): Vector[String] =
@@ -200,7 +213,8 @@ private[cli] object ListText:
         s"${number(summary.certain)} certain, ${number(summary.undecided)} undecided " +
           s"(${number(summary.contradictory)} of them contradictory), " +
           s"${number(summary.outside)} left out by outside"
-      ),
+      )
+    ) ++ discussed(toDiscuss).map(Words.line("to discuss", _)) ++ Vector(
       Words.line(
         "categories",
         s"${number(summary.categoriesFollowed)} over followed links, " +
@@ -214,8 +228,34 @@ private[cli] object ListText:
     ) ++
       (if settle.isEmpty then settle
        else Vector("", "undecided links that would settle the most articles:") ++ settle) ++
+      behind(toDiscuss, name) ++
       Words.notes(notes) ++
       warnings(prepared)
+
+  /** The line about the articles that wait for a decision. */
+  private def discussed(toDiscuss: ToDiscuss): Option[String] = toDiscuss match
+    case ToDiscuss.Followed   => Some("the links to discuss are followed in this list")
+    case ToDiscuss.Behind(of) =>
+      Option.when(of.all.size > 0) {
+        s"${Words.counted(of.all.size, "article")} behind links to discuss: " +
+          s"${Words.number(of.certain.size)} would be certain and " +
+          s"${Words.number(of.undecided.size)} undecided; " +
+          s"${Words.number(of.undecidedNow.size)} of them are undecided already, the others in " +
+          "neither part"
+      }
+
+  private def behind(toDiscuss: ToDiscuss, name: LinkId => String): Vector[String] =
+    toDiscuss match
+      case ToDiscuss.Followed   => Vector.empty
+      case ToDiscuss.Behind(of) =>
+        val links = of.links.filter(_.articles > 0)
+        val width = links.map(link => Words.number(link.articles).length).maxOption.getOrElse(0)
+        val lines = links.map { link =>
+          val articles = Words.number(link.articles)
+          s"  ${" " * (width - articles.length)}$articles  ${name(link.link)}: ${link.mark.reason}"
+        }
+        if lines.isEmpty then lines
+        else Vector("", "behind links to discuss, which stop until the wiki has decided:") ++ lines
 
   private def warnings(prepared: Prepared): Vector[String] =
     val warnings = Warnings.of(prepared)
@@ -252,6 +292,33 @@ private[cli] object ExplainText:
               blocks(ways, decided)
           }
           .getOrElse(unreached(article, topic, ways, decided))
+
+  /** The lines about an article that only the links of `asking` keep out of the list of `topic`;
+    * `ways` are those that would be open without them.
+    */
+  def toDiscuss(
+      article: String,
+      topic: String,
+      asking: Vector[BehindLink],
+      ways: Ways,
+      links: LinkText
+  ): Vector[String] =
+    s"$article is behind ${toDiscuss(asking)}, and so in no part of the list of $topic until that is decided:" +:
+      (questions(asking, links.name) ++ blocks(ways, links.decided))
+
+  /** The lines about the links of `asking`, which would make an undecided article certain. */
+  def wouldBeCertain(asking: Vector[BehindLink], name: LinkId => String): Vector[String] =
+    if asking.isEmpty then Vector.empty
+    else
+      val links = if asking.size == 1 then "a link" else "links"
+      Vector("", s"it would be certain if $links to discuss were followed:") ++
+        questions(asking, name)
+
+  private def toDiscuss(asking: Vector[BehindLink]): String =
+    if asking.size == 1 then "a link to discuss" else s"${asking.size.toString} links to discuss"
+
+  private def questions(asking: Vector[BehindLink], name: LinkId => String): Vector[String] =
+    asking.map(of => s"  ${name(of.link)}: ${of.mark.reason}")
 
   private def unreached(
       article: String,

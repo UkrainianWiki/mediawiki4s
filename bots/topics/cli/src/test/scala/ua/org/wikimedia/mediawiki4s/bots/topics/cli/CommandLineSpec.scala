@@ -37,9 +37,13 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     read("status" +: (Wiki ++ whole ++ statements)*) shouldBe Right(Invocation.Status(full, file))
     val list = "list" +: (Wiki ++ Vector("--topic", "Фізика", "--out", "f.tsv"))
     read(list*) shouldBe
-      Right(Invocation.ListOf(bare, None, "Фізика", Path.of("f.tsv"), None))
+      Right(Invocation.ListOf(bare, None, "Фізика", Path.of("f.tsv"), None, false))
     read((list ++ whole ++ statements ++ Vector("--undecided", "u.tsv"))*) shouldBe
-      Right(Invocation.ListOf(full, file, "Фізика", Path.of("f.tsv"), Some(Path.of("u.tsv"))))
+      Right(
+        Invocation.ListOf(full, file, "Фізика", Path.of("f.tsv"), Some(Path.of("u.tsv")), false)
+      )
+    read((list :+ "--past-discussed")*) shouldBe
+      Right(Invocation.ListOf(bare, None, "Фізика", Path.of("f.tsv"), None, true))
     val explain = "explain" +: (Wiki ++ Vector("--topic", "Фізика", "--article", "Атом"))
     read(explain*) shouldBe Right(Invocation.Explain(bare, None, "Фізика", "Атом", 10))
     read((explain ++ Vector("--most", "3"))*) shouldBe
@@ -57,6 +61,9 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     read("gaps" +: rest*) shouldBe Right(Invocation.Gaps(full, file, 3))
     read("overlaps" +: rest*) shouldBe Right(Invocation.Overlaps(full, file, 3))
     read("cuts" +: rest*) shouldBe Right(Invocation.Cuts(full, file, 3))
+    read("discuss" +: rest*) shouldBe Right(Invocation.Discuss(full, file, 3, false))
+    read("discuss" +: "--wikitext" +: Wiki*) shouldBe
+      Right(Invocation.Discuss(bare, None, 10, true))
     refusal("wrongs" +: Wiki*) should include("topic")
     refusal("gaps" +: (Wiki ++ Vector("--most", "0"))*) should include("--most is at least 1")
   }

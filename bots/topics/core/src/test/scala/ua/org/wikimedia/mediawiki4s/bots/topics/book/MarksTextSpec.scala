@@ -33,6 +33,14 @@ class MarksTextSpec extends AnyFlatSpec with Matchers:
       text.replace("link\tstop\tCategory:Physics\tOptics\ta slide", turned.line)
   }
 
+  it should "take the place of a link to discuss, and be replaced by one" in {
+    val asked = Mark.Discuss("Physics", "Optics", "is it physics?")
+    val asking = MarksText.withMark(text, asked, wiki)
+    asking shouldBe text.replace("link\tstop\tCategory:Physics\tOptics\ta slide", asked.line)
+    asked.line shouldBe "link\tdiscuss\tCategory:Physics\tCategory:Optics\tis it physics?"
+    MarksText.withMark(asking, optics, wiki) should include(optics.line)
+  }
+
   it should "change nothing when it is there" in {
     MarksText.withMark(text, optics, wiki) shouldBe text
   }

@@ -15,6 +15,8 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
   * @param lined
   *   the articles that a line of the subject's file puts inside or outside, `None` without such a
   *   line: no link decides them
+  * @param behind
+  *   the articles that only links to discuss keep out of it, or out of its certain part
   */
 private[topics] final case class SubjectList(
     topic: CategoryNode,
@@ -24,7 +26,8 @@ private[topics] final case class SubjectList(
     possibleWalk: Walked,
     certain: ArticleSet,
     possible: ArticleSet,
-    lined: Option[Lined]
+    lined: Option[Lined],
+    behind: Behind
 ):
 
   /** The articles that no link decides. */
@@ -51,7 +54,8 @@ private[topics] object SubjectList:
       possible,
       lined.fold(certain.articles)(of => (certain.articles | of.inside) - of.outside),
       lined.fold(possible.articles)(of => (possible.articles - of.outside) | of.inside),
-      lined
+      lined,
+      Behind.of(decider.facts.graph, walks, decisions, certain, possible, lined.map(_.all))
     )
 
 /** The lists of `topics` by the rulebook of `decider`, worked out once, all at the same time. */

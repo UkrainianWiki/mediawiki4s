@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.MadeBook
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.bots.topics.{
   Decider,
@@ -283,7 +284,66 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     expected.after.reachCertain.root shouldBe 11.0 / 14
   }
 
-  "The scores" should "count a topic's lists as its list does, its inside and outside lines among them" in {
+  it should "leave out of the judges' answers what is behind a link to discuss, on both sides" in {
+    val entry = Entry.OfMark(Mark.Discuss("Physics", "Optics", "is it physics?"))
+    val decider = Decider(facts, book(marks, Vector.empty))
+    val tried = Trial.of(decider, entry, judges)
+    val before = tried.before.perTopic(0)
+    val after = tried.after.perTopic(0)
+    // Optics' 2 to 4 and Vision's 5 and 6; of 0, 1 and 7, still judged, 0 belongs.
+    (before.leftOut, after.leftOut) shouldBe ((5, 5))
+    (before.certain, after.certain) shouldBe ((5, 2))
+    before.voted shouldBe after.voted
+    after.voted.map(voted => (voted.right, voted.found, voted.kept)) shouldBe
+      Some((0.5, 1.0, 1.0))
+    (before.judged, after.judged, before.wrong, after.wrong) shouldBe ((2, 2, 1, 1))
+    // Another subject keeps all of its own.
+    tried.after.perTopic(1) shouldBe Scores.of(decider, judges).perTopic(1)
+    tried.verdict shouldBe Verdict.ToDiscuss
+    // The rulebook's own numbers leave out the same.
+    Scores.of(decider.withEntry(entry), judges).perTopic(0) shouldBe after
+    // An entry of something else is tried without them too.
+    val other = Entry.OfMark(link(Direction.Follow, "Root", "Physics"))
+    val beside = Trial.of(decider.withEntry(entry), other, judges)
+    (beside.before.perTopic(0), beside.after.perTopic(0)) shouldBe ((after, after))
+  }
+
+  it should "not count as missed what a link to discuss alone keeps from being certain" in {
+    // Everything of Optics is undecided over another link too, so it is in the list still.
+    val asked = Mark.Discuss("Physics", "Optics", "is it physics?")
+    val made = MadeGraph(
+      Vector("Physics", "Optics", "Light"),
+      Vector("Physics" -> "Optics", "Physics" -> "Light", "Light" -> "Optics"),
+      MadeGraph.in(3, "Optics") ++ MadeGraph.in(1, "Physics")
+    )
+    val says = MadeJudges.of(
+      4,
+      Vector(made.node("Physics") -> MadeJudgement(Set(0, 1, 2, 3), Set.empty, Set.empty))
+    )
+    val score = Scores.of(MadeBook.of(Vector("Physics"), Vector(asked)).decider(made), says)
+    score.perTopic(0).leftOut shouldBe 3
+    score.perTopic(0).voted.map(_.found) shouldBe Some(1.0)
+  }
+
+  "The scores" should "judge no topic all of whose own is to be discussed" in {
+    val asked = Vector("Physics" -> "Optics").map(Mark.Discuss(_, _, "a question"))
+    val only = Vote(
+      voting,
+      Vector(
+        topicVote(2, of(0, 2), of(2), of(0)),
+        topicVote(1, of(), of(), of()),
+        topicVote(1, of(), of(), of())
+      ),
+      Vector.empty
+    )
+    val scores = Scores.of(
+      Decider(facts, book(asked, Vector.empty)),
+      Judges.of(Some(only), None, 1)
+    )
+    (scores.perTopic(0).voted, scores.perTopic(0).leftOut) shouldBe ((None, 5))
+  }
+
+  it should "count a topic's lists as its list does, its inside and outside lines among them" in {
     val sport = Property.parse("P641").get
     val made = FiledGraph(
       "en.example",

@@ -5,10 +5,10 @@ import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, ResolvedTopic, Rulebook}
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Judge, Judges, References, Typed}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
 import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.DatabaseDumps
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryGraph, CategoryNode}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.{
   CategoryLinksTable,
   LinkTargetTable,
@@ -121,6 +121,16 @@ private[cli] final class Opening(wiring: Main.Wiring, kept: Kept):
     def file(topic: CategoryNode): Option[ResolvedTopic] = decider.book.topics.get(topic)
 
     def name(topic: CategoryNode): String = Words.title(graph.title(topic))
+
+    /** What only links to discuss keep out of the topic's list, or out of its certain part. */
+    def behind(topic: CategoryNode): Behind =
+      SubjectList.of(decider, Walks(graph), topic).behind
+
+    /** The links to discuss that `article` is behind for the topic. */
+    def asking(topic: CategoryNode, article: ArticleNode): Vector[BehindLink] =
+      behind(topic).links.filter { of =>
+        of.certain.contains(article) || of.undecided.contains(article)
+      }
 
     /** The notes of a list: the rulebook's, and what the statements lack for it. */
     def notes(list: TopicList): Vector[Note] =

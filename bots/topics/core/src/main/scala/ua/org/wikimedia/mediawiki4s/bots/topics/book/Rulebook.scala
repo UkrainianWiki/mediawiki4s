@@ -66,7 +66,7 @@ final case class WikiFile(
 object WikiFile:
 
   /** The prefix that every wiki reads for its category namespace. */
-  private[book] val CanonicalPrefix = "Category"
+  private[topics] val CanonicalPrefix = "Category"
 
   private val Wiktionary = ".wiktionary"
 
@@ -190,7 +190,8 @@ final case class Rulebook(
       marks.find(_.ordered.claim == mark.ordered.claim).map(Entry.OfMark(_))
 
   /** The entry that [[withEntry]] puts `entry` in the place of, when it says something else: the
-    * rule of its name with another text, the opposite link, the same pair with another ceiling.
+    * rule of its name with another text, the same link with another word, the same pair with
+    * another ceiling.
     */
   def replaced(entry: Entry): Option[Entry] =
     if held(entry).isDefined then None
@@ -228,11 +229,12 @@ object Rulebook:
     */
   private[topics] def rejectedFile(name: String): String = BookReader.rejectedFile(name)
 
-  /** What a mark speaks of, of which a book has one mark: a link whatever its direction, a pair of
+  /** What a mark speaks of, of which a book has one mark: a link whatever is said of it, a pair of
     * categories whatever is said of it, else what the mark's name says.
     */
   private[book] def subject(mark: Mark): Vector[String] = mark match
     case Mark.Link(_, parent, child, _) => Vector(Word.Link, parent, child)
+    case Mark.Discuss(parent, child, _) => Vector(Word.Link, parent, child)
     case Mark.Share(a, b, _, _)         => pair(a, b)
     case Mark.Nested(inner, outer, _)   => pair(inner, outer)
     case other                          => Vector(other.name)

@@ -138,7 +138,54 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     decisions.state(link("Physics", "Vague")) shouldBe State.Undecided
   }
 
-  it should "not be held by a lock on the topic itself" in {
+  private def discuss(parent: String, child: String): Mark.Discuss =
+    Mark.Discuss(parent, child, "a question")
+
+  it should "be stopped while it is to be discussed, whatever the rules and locks say" in {
+    val marks = Vector(Lock, discuss(OfScience, "Physics"), discuss("Vague", "Thing"))
+    val decisions = decider(Vector(split), marks, Vector.empty).wiki
+    val physics = link(OfScience, "Physics")
+    decisions.state(physics) shouldBe State.Stopped
+    decisions.by(physics) shouldBe Some(By("link discuss Science by field > Physics", false))
+    decisions.by(link("Vague", "Thing")) shouldBe Some(By("link discuss Vague > Thing", false))
+    decisions.contested.size shouldBe 0
+    decisions.discussed shouldBe
+      Map(physics -> marks(1), link("Vague", "Thing") -> marks(2))
+  }
+
+  it should "be decided by the topic's own link, not by the wiki's one to discuss" in {
+    val physics = link(OfScience, "Physics")
+    val follow = linkMark(Direction.Follow, OfScience, "Physics")
+    val own = topicFile(OfScience, Vector.empty, Vector(follow))
+    val asking =
+      decider(Vector.empty, Vector(discuss(OfScience, "Physics")), Vector(own))
+    asking.topic(node(OfScience)).state(physics) shouldBe State.Followed
+    asking.topic(node(OfScience)).discussed shouldBe empty
+    asking.wiki.discussed.keySet shouldBe Set(physics)
+    // The other way round too.
+    val question = topicFile(OfScience, Vector.empty, Vector(discuss(OfScience, "Physics")))
+    val turned = decider(Vector.empty, Vector(follow), Vector(question))
+    turned.topic(node(OfScience)).state(physics) shouldBe State.Stopped
+    turned.topic(node(OfScience)).discussed.keySet shouldBe Set(physics)
+    turned.wiki.state(physics) shouldBe State.Followed
+  }
+
+  "The decisions past what is to be discussed" should "follow those links, and change no other" in {
+    val marks = Vector(
+      discuss(OfScience, "Physics"),
+      linkMark(Direction.Stop, "Physics", "Optics")
+    )
+    val decisions = decider(Vector(split), marks, Vector.empty).wiki
+    val past = decisions.pastDiscussed
+    val physics = link(OfScience, "Physics")
+    past.state(physics) shouldBe State.Followed
+    past.by(physics) shouldBe Some(By("link discuss Science by field > Physics", false))
+    past.discussed shouldBe empty
+    past.stopped shouldBe decisions.stopped - LinkSet.of(facts.graph.links, Vector(physics))
+    past.followed.size shouldBe decisions.followed.size + 1
+  }
+
+  "A link" should "not be held by a lock on the topic itself" in {
     val decisions = decider(Vector.empty, Vector(Lock), Vector.empty).topic(node("Vague"))
     decisions.state(link("Vague", "Thing")) shouldBe State.Undecided
   }

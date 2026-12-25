@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Judgement
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, Judgement}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryNode}
 
 /** Some articles and what the joined judges say of them, for one topic.
@@ -32,6 +32,12 @@ object Judged:
 
   /** No articles. */
   val none: Judged = Judged(0, 0, 0, 0)
+
+  /** What `judgement` says of the articles of a set. */
+  private[cycle] def in(articles: ArticleSet, judgement: Judgement): Judged =
+    val belong = articles.shared(judgement.belonging)
+    val wrong = articles.shared(judgement.wrong)
+    Judged(articles.size, belong, articles.shared(judgement.judged) - belong - wrong, wrong)
 
   /** What `judgement` says of `articles`; without one the judges are silent. */
   private[cycle] def of(articles: Iterator[ArticleNode], judgement: Option[Judgement]): Judged =

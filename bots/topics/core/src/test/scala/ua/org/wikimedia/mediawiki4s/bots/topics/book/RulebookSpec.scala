@@ -383,6 +383,47 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     Entry.OfRule(read.rules.head).name shouldBe "place-stop"
   }
 
+  it should "read a link to discuss, in marks.tsv and in a topic's file" in {
+    val question = "does time hold every plan? https://example.org/talk"
+    val line = s"link\tdiscuss\tЧас\tКатегорія:Фізика\t$question"
+    val read = book(
+      Full ++ Map("marks.tsv" -> (Marks :+ line), "topics/kozatstvo.tsv" -> (Cossacks :+ line))
+    )
+    val mark = Mark.Discuss("Час", "Фізика", question)
+    read.marks.last shouldBe mark
+    read.topics.head.marks.last shouldBe mark
+    mark.name shouldBe "link discuss Час > Фізика"
+    Mark.read(mark.line, read.wiki) shouldBe Right(mark)
+  }
+
+  it should "have one line for a link, whatever its word" in {
+    val twice = "link\tdiscuss\tЧас\tМайбутнє\tis planning a part of time?"
+    val own = "link\tdiscuss\tКозацтво\tФізика\ta question"
+    errors(
+      Full ++ Map("marks.tsv" -> (Marks :+ twice), "topics/kozatstvo.tsv" -> (Cossacks :+ own))
+    ) shouldBe Vector(
+      "marks.tsv:8: a second link from Час to Майбутнє, the first at line 4",
+      "topics/kozatstvo.tsv:7: a second link from Козацтво to Фізика, the first at line 4"
+    )
+  }
+
+  it should "need the question of a link to discuss" in {
+    errors(Map("wiki.tsv" -> Wiki, "marks.tsv" -> Vector("link\tdiscuss\tЧас\tФізика\t"))) shouldBe
+      Vector("marks.tsv:1: no question to discuss")
+  }
+
+  "A book with a link to discuss" should "have it in the place of the link's own line" in {
+    val read = book(Full)
+    val stop = read.marks.collectFirst { case link: Mark.Link => link }.get
+    val discuss = Entry.OfMark(Mark.Discuss(stop.parent, stop.child, "a question"))
+    read.replaced(discuss) shouldBe Some(Entry.OfMark(stop))
+    val asking = read.withEntry(discuss)
+    asking.marks should not contain stop
+    asking.replaced(Entry.OfMark(stop)) shouldBe Some(discuss)
+    asking.held(Entry.OfMark(Mark.Discuss(stop.parent, stop.child, "other words"))) shouldBe
+      Some(discuss)
+  }
+
   "One line" should "read as the mark that marks.tsv would have" in {
     val read = book(Full)
     read.marks.foreach(mark => Mark.read(mark.line, read.wiki) shouldBe Right(mark))
@@ -507,7 +548,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "marks.tsv:16: Фізика and Хімія are shared at line 5 and cannot be nested too",
       "marks.tsv:17: Птахи is nested in itself",
       "marks.tsv:18: a link from Час to itself",
-      "marks.tsv:19: sideways is not follow or stop",
+      "marks.tsv:19: sideways is not follow, stop or discuss",
       "marks.tsv:20: Q47 is not a property",
       "marks.tsv:21: no reason",
       "rules/avoided.rq:4: P425 is avoided: poor data",
@@ -579,7 +620,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     resolved.rules shouldBe read.rules
     resolved.locks.keySet shouldBe Set(node("Абстрактні_поняття"))
     resolved.links.keySet shouldBe Set(link("Час", "Майбутнє"))
-    resolved.links(link("Час", "Майбутнє")).direction shouldBe Direction.Stop
+    resolved.links(link("Час", "Майбутнє")).name shouldBe "link stop Час > Майбутнє"
     resolved.shares.map(s => (s.a, s.b, s.ceiling.value)) shouldBe
       Vector((node("Фізика"), node("Хімія"), 15))
     resolved.nested shouldBe Vector(ResolvedNested(node("Птахи"), node("Біологія")))

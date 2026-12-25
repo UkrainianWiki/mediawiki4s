@@ -167,6 +167,7 @@ that nothing decides is undecided.
 | **rule** | every link with these facts is followed, or stopped | the parent is a split: follow |
 | **lock** | nothing below this category is followed, from any topic; the category itself, with its own articles, may still be reached | Абстрактні поняття |
 | **link** | this one link is followed or stopped, as a person judged it | Час > Майбутнє: stop |
+| **link, to discuss** | whether this one link belongs is for the wiki to decide; until then it stops | Біологія > Організми: is every species biology? |
 | **except** | a named rule or lock does not hold for this topic | the Cossacks: not the rule on events |
 | **inside** | an article with this statement belongs to this topic | chess: sport (P641) is chess |
 | **outside** | an article with this statement does not, whatever the links say | physics: a taxon |
@@ -176,6 +177,9 @@ that nothing decides is undecided.
 - `except`, `inside` and `outside` speak of a topic and stand in its file; the others in the wiki's rulebook.
 - **A lock is for a vague category, one whose members have nothing in common.** A sound category that
   leaks is not locked: the links below it are looked at, which `leaks` shows one step further on request.
+- **A link to discuss is a stop, and no verdict** (the owner's decision). Some links raise a question of what a topic covers, which
+  no judge answers. They are collected with the question, and stop the analysis whatever the wiki decides later. They are never
+  counted as a mistake. A person replaces the word by `follow` or `stop`, with the discussion as the reason.
 - `except` only takes an entry away; the next one that fits decides, or the link is undecided. To
   follow, the topic's file has a rule or link of its own.
 - `inside` and `outside` take the statement's own value; `with subclasses` widens it, which is where
@@ -218,7 +222,7 @@ FILTER NOT EXISTS { ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213 
 
 ### Who wins
 
-`link` wins over `lock`, `lock` over `rule`. Of two rules that disagree, one that has all the other's
+`link` wins over `lock`, `lock` over `rule`; a link to discuss counts as a `link`, and a topic's own `link` wins over the wiki's. Of two rules that disagree, one that has all the other's
 conditions and more wins; otherwise **stop wins**, the careful choice, and the link is reported as
 contested. The metrics show no difference to "follow wins" today. In the two turns about 1.6% of the links were. The order
 of lines never matters.
@@ -245,6 +249,7 @@ bots/topics/rules/uk.wikipedia/
 ```
 lock	Категорія:Абстрактні поняття	holds structures of anything
 link	stop	Категорія:Час	Категорія:Майбутнє	planning and strategy hang under it
+link	discuss	Категорія:Біологія	Категорія:Організми	is every species an article of biology?
 avoid	P47	neighbouring countries share all their articles
 ```
 
@@ -385,6 +390,11 @@ A topic is a category and, optionally, a file with entries that hold only for it
   `inside`; never one that is `outside`;
 - **undecided**: reached, but only with an undecided link on every way; given with the links that would settle
   the most articles.
+
+**Behind a link to discuss** are the articles that stand otherwise than they would if exactly these links were followed:
+those that would be certain and are not, and those that would be undecided and are in no part. They are told as a number of their own, by
+link and each article once in the total. One that an undecided link brings too stays in the undecided part, and is told among them: most species
+are undecided in biology today (36,523 of the 36,715 behind "Біологія > Організми"). `--past-discussed` gives the list with the links followed.
 
 A topic's first link matters most: while "Фізика > Розділи фізики" is undecided, nothing below it is
 certain. `gaps` for one topic shows such links first. Each row has the page id,
@@ -763,6 +773,11 @@ articles**. As a share of the articles in any topic (the tables above) it can ri
 that took 180,000 articles out of every topic "raised" it by 8 points. Of all articles it never does, and it
 is in reach's unit, so the tenth below compares like with like.
 
+**What is behind a link to discuss is not judged**, on either side: the judges' answers about these articles are left out for the
+topic, both when the entry on trial is such a link and when it is another. Else biology would be punished for 36,132 species it was told not to
+hold, or paid for them. With six such links as a trial biology's `found` is 9.5% where it was 5.2%, its `score` 0.329 for 0.209; `right` is the same,
+0.864. Literature, whose songs are mostly clearly wrong, stays at 0.756 (0.754). The entry itself has no verdict by numbers.
+
 **The general topics judge.** `right`, `score`, `kept`, `wrong` and the halves are taken over the general topics that
 the joined judges judge; the local ones are printed beside. Without a judged general topic reach and overlap alone
 decide, and with fewer than five there is no interval; the verdict says so. `right`, `score` and `wrong` rise or
@@ -843,6 +858,7 @@ Not part of this work, but the rulebook is shaped for it: an entry names categor
 gives its reason, so it can be read outside the tool. Possible uses, each with the community's agreement
 and a design of its own:
 
+- the table of `discuss`, pasted by a person, to ask what a topic covers;
 - a report page, kept by a bot, of new links that a rule stops;
 - a tracking category or a warning from the category's own template or module;
 - a site script that warns while a category is being added;

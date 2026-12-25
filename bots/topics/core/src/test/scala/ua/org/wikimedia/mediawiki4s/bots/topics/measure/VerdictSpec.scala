@@ -24,7 +24,20 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
 
   private val topics = names.zipWithIndex.map { (title, at) =>
     val voted = Voted(0.8, 0.5, 0.6, 0.9, 0.02, 0.4)
-    TopicScore(CategoryNode(at + 1), title, at == Kyiv, 10, 20, 8, 100, Some(voted), None, None, 0)
+    TopicScore(
+      CategoryNode(at + 1),
+      title,
+      at == Kyiv,
+      10,
+      20,
+      8,
+      100,
+      Some(voted),
+      None,
+      None,
+      0,
+      0
+    )
   }
 
   private def pair(share: Double) = PairOverlap(Physics, Mathematics, 1, share, 0.01)
@@ -402,6 +415,13 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     acceptance(Verdict.of(link(Direction.Stop), before, cut(0.0, 0.0))) shouldBe None
     left(Verdict.of(link(Direction.Follow), before, cut(0.0, 0.0))) should include("certain reach")
     acceptance(Verdict.of(link(Direction.Follow), before, better)) shouldBe None
+  }
+
+  "A link to discuss" should "have no verdict, whatever the numbers say" in {
+    val entry = Entry.OfMark(Mark.Discuss("Physics", "Optics", "is it physics?"))
+    Vector(better, risen(-0.02), cut(0.0, 0.0), before).map(Verdict.of(entry, before, _)) shouldBe
+      Vector.fill(4)(Verdict.ToDiscuss)
+    Verdict.ToDiscuss.why should include("a question of scope")
   }
 
   "A share or a nested line" should "have no verdict, but the pairs it brings under a ceiling" in {

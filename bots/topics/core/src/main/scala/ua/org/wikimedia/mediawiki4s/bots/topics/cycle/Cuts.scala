@@ -99,7 +99,9 @@ final case class Cuts(
   * exactly, loops and all. An article that is reached another way was not cut. The cuts are ranked
   * by the articles that belong to the topic by the joined judges ([[measure.Judges]]), whatever
   * else they keep out, and one that takes none is no finding. An article that a line of the topic's
-  * file puts inside or outside is not counted: no link decides it.
+  * file puts inside or outside is not counted: no link decides it. Nor is a link to discuss a cut:
+  * whether it stops rightly is not known yet, and so of an article behind one it is not said that
+  * it belongs, also when another entry stops it too.
   *
   * The links of a cut are found one after another, the best first, until none brings a belonging
   * article alone. When an entry stops links in a row and nothing belongs to the topic between them,
@@ -221,16 +223,18 @@ object Cuts:
   private final case class Opened(over: LinkSet, links: Vector[CutLink], further: Int)
 
   /** The search for the cuts of one topic. */
-  private final class Cutting(decider: Decider, topic: CategoryNode, judgement: Judgement):
+  private final class Cutting(decider: Decider, topic: CategoryNode, says: Judgement):
 
     private val graph = decider.facts.graph
     private val walks = Walks(graph)
     private val list = SubjectList.of(decider, walks, topic)
+    private val judgement = says.without(list.behind.all)
+    private val discussed = LinkSet.of(graph.links, list.decisions.discussed.keys)
     private val belonging = list.free(judgement.belonging)
 
     private val stops: Vector[(String, Vector[LinkId])] =
       val found = Vector.newBuilder[(String, LinkId)]
-      list.decisions.stopped.foreach { link =>
+      (list.decisions.stopped - discussed).foreach { link =>
         list.decisions.by(link).foreach(by => found += by.entry -> link)
       }
       found.result().groupMap((entry, _) => entry)((_, link) => link).toVector
@@ -249,5 +253,5 @@ object Cuts:
         Option.when(judged.belong > 0)(Found(graph, list, judgement, entry, judged, opened))
       }
       val alone = ArticleSet.where(graph.articles)(at => single(at.value))
-      val whole = walks.articles(topic, LinkSet.all(graph.links))
+      val whole = walks.articles(topic, LinkSet.all(graph.links) - discussed)
       OfTopic(cuts, ((whole & belonging) - list.possible - alone).size)

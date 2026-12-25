@@ -47,7 +47,8 @@ class BarredSpec extends AnyFlatSpec with Matchers:
   it should "take every other verdict" in {
     val others = Vector(
       Verdict.Accept("reach rises", Vector.empty, Some("warning: Physics")),
-      Verdict.Unjudged("no finding of the subjects changes")
+      Verdict.Unjudged("no finding of the subjects changes"),
+      Verdict.ToDiscuss
     )
     others.map(Barred.by(_, None, None)) shouldBe others.map(_ => None)
   }

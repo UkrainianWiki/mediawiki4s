@@ -23,7 +23,11 @@ enum Judge:
   * @param wrong
   *   those of them that are clearly wrong; of the others that do not belong the wikis differ
   */
-final case class Judgement(judged: ArticleSet, belonging: ArticleSet, wrong: ArticleSet)
+final case class Judgement(judged: ArticleSet, belonging: ArticleSet, wrong: ArticleSet):
+
+  /** The same, the judge silent about the articles `out`. */
+  private[topics] def without(out: ArticleSet): Judgement =
+    if out.size == 0 then this else Judgement(judged - out, belonging - out, wrong - out)
 
 /** What the reference wikis say of an article where Wikidata says the opposite. */
 enum WikisSay(val text: String):

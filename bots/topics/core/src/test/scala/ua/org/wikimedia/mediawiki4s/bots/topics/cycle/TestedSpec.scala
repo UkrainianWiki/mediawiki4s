@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.State
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Trial
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Trial, Verdict}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 
 class TestedSpec extends AnyFlatSpec with Matchers:
@@ -82,6 +82,23 @@ class TestedSpec extends AnyFlatSpec with Matchers:
   it should "leave a list line with nothing to select or show" in {
     val nested = tested(Entry.OfMark(Mark.Nested("Light", "Physics", "made up")))
     (nested.selects, nested.shown, nested.leading) shouldBe ((0, Vector.empty, Vector.empty))
+  }
+
+  "A link to discuss" should "tell what would come behind it, by subject" in {
+    val asked = Mark.Discuss("Physics", "Light", "is it physics?")
+    val of = tested(Entry.OfMark(asked))
+    of.trial.verdict shouldBe Verdict.ToDiscuss
+    (of.selects, of.decides) shouldBe ((1, 1))
+    of.discussed.map(found => (made.name(found.link), found.mark)) shouldBe
+      Some(("Physics > Light", asked))
+    // Light is certain once the link is open; the rays and the art are not.
+    of.discussed.toVector
+      .flatMap(_.topics)
+      .map(in => (in.certain, in.undecided, in.judged)) shouldBe
+      Vector((40, Many + 9, Some(Judged(40 + Many + 9, 40 + Many, 0, 9))))
+    of.leading.map(led => (made.name(led.cause.link), led.opened)) shouldBe
+      Vector(("Physics > Light", false))
+    tested(lock).discussed shouldBe None
   }
 
   "The links behind it" should "be those of the lists that judge its direction" in {

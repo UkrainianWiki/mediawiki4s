@@ -216,8 +216,8 @@ private[cli] final class Trying(
 
   /** What the log has for a person's reason when none is given. */
   private def unsaid(verdict: Verdict, entry: Entry): String = (verdict, entry) match
-    case (Verdict.Unjudged(_), Entry.OfMark(mark)) => mark.reason
-    case _                                         => "as the numbers say"
+    case (Verdict.Unjudged(_) | Verdict.ToDiscuss, Entry.OfMark(mark)) => mark.reason
+    case _                                                             => "as the numbers say"
 
   // Reading the entry
 

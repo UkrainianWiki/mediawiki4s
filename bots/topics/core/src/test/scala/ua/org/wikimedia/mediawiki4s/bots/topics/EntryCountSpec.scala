@@ -34,6 +34,7 @@ class EntryCountSpec extends AnyFlatSpec with Matchers:
     ),
     Vector(
       new Mark.Link(Direction.Stop, "B_за_C", "D", "made up"),
+      Mark.Discuss("A", "B_за_C", "made up"),
       Mark.Lock("D", "made up"),
       Mark.Lock("Gone", "made up")
     ),
@@ -50,11 +51,12 @@ class EntryCountSpec extends AnyFlatSpec with Matchers:
   "The counts" should "say of each entry how many links it selects and decides" in {
     val facts = small.facts
     EntryCount.all(facts.graph, Decider(facts, book)) shouldBe Vector(
-      EntryCount("all", Direction.Stop, 4, 1),
-      EntryCount("instance", Direction.Stop, 0, 0),
-      EntryCount("split", Direction.Follow, 2, 1),
-      EntryCount("lock D", Direction.Stop, 1, 1),
-      EntryCount("link stop B за C > D", Direction.Stop, 1, 1)
+      EntryCount("all", Some(Direction.Stop), 4, 0),
+      EntryCount("instance", Some(Direction.Stop), 0, 0),
+      EntryCount("split", Some(Direction.Follow), 2, 1),
+      EntryCount("lock D", Some(Direction.Stop), 1, 1),
+      EntryCount("link discuss A > B за C", None, 1, 1),
+      EntryCount("link stop B за C > D", Some(Direction.Stop), 1, 1)
     )
   }
 
