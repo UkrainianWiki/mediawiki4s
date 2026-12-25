@@ -627,7 +627,7 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 - `Vote.having(topic, article)`: which references have an article, for the reason of a finding. The kept vote's format rose from 5 to 6;
   an older file is not read and the vote is made again.
 
-- [ ] **Step 1 to 5:** failing tests, implement, measure on ukwiki (one topic under 10 s, a blame under 30 s, 4 GB), commit
+- [x] **Step 1 to 5:** failing tests, implement, measure on ukwiki (one topic under 10 s, a blame under 30 s, 4 GB), commit
   `Topics: what brings clearly wrong articles`, `Topics: the links behind a change`
 
 ### Task 15b: What to look at next

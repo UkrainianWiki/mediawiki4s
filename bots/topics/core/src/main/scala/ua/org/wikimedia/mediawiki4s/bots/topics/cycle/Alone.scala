@@ -202,9 +202,12 @@ private[cycle] object Alone:
     rounds()
     above
 
-  /** The lowest place that is over both, or is one of them. One over another has a lower number. */
+  /** The lowest place that is over both, or is one of them. One over another has a lower number,
+    * and the topic is over all: where many ways lead, most climbs would end there.
+    */
   @tailrec private def common(above: Array[Int], one: Int, other: Int): Int =
     if one == other then one
+    else if one == Topic || other == Topic then Topic
     else if one > other then common(above, above(one), other)
     else common(above, one, above(other))
 
