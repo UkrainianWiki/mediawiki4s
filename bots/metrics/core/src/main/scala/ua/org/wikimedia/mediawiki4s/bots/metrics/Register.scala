@@ -393,19 +393,25 @@ object Register:
       .distinct
 
   /** The contests that the register of `file` names for its activities that may count in `year`: by
-    * any rule only one with a day in it, or a part, which goes with its whole. They are as
+    * any rule only one with a day in it, or a part whose outermost whole has one. They are as
     * [[Activity.campaigns]] has them; none for a file without a register's columns. Nothing but the
     * register is opened.
     */
   private[metrics] def campaigns(file: Path, year: Int): Vector[Campaign] =
     val rows = records(file).getOrElse(Vector.empty)
     val firsts = rows.groupMapReduce(cell(_, ActivityColumn))(identity)((first, _) => first)
+    // The register may have activities within one another, for which it is refused.
+    def outermost(first: Record, seen: Set[String]): Record =
+      val whole = cell(first, WithinColumn)
+      firsts.get(whole).filterNot(_ => seen(whole)).fold(first)(outermost(_, seen + whole))
+    def touches(first: Record): Boolean =
+      def in(column: String) = date(first, column).toOption.map(_.getYear)
+      in(StartColumn).exists(_ <= year) && in(EndColumn).exists(_ >= year)
     val found = for
       row <- rows.filter(cell(_, SourceColumn) == WlxSource)
       first <- firsts.get(cell(row, ActivityColumn))
-      begin <- date(first, StartColumn).toOption
+      if touches(first) || touches(outermost(first, Set.empty))
       last <- date(first, EndColumn).toOption
-      if begin.getYear <= year && year <= last.getYear || cell(first, WithinColumn).nonEmpty
       reading <- wlx(file, row, cell(row, ValueColumn)).toOption
     yield Campaign(reading.folder, reading.campaign, last.getYear)
     found.distinct

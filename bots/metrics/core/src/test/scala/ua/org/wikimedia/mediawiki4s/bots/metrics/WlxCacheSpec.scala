@@ -155,9 +155,18 @@ class WlxCacheSpec
         Some("monument_id")
   }
 
+  it should "find no object in a file of the header alone, with a byte-order mark or not" in {
+    for header <- Vector("monument_id", "\uFEFFmonument_id\n") do
+      val dir = folder()
+      Files.writeString(fileOf(dir, 2025), header)
+      withClue(header)(read(dir).value.pictured shouldBe empty)
+  }
+
   it should "say what is wrong with a file and quote nothing of it" in {
     val cases = Vector(
       "" -> "the header has no monument_id column",
+      "\uFEFF" -> "the header has no monument_id column",
+      "\uFEFF\n" -> "the header has no monument_id column",
       "\n\n" -> "the header has no monument_id column",
       " \r\n" -> "the header has no monument_id column",
       "title,author\nA,ExampleUser\n" -> "the header has no monument_id column",

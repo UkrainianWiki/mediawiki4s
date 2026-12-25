@@ -91,6 +91,10 @@ private[metrics] object WlxCache:
 
   private val IdColumn = "monument_id"
   private val IdSeparator = ';'
+  private val ByteOrderMark = '\uFEFF'
+
+  /** How many characters tell whether a file has something after the mark. */
+  private val MarkAndNext = 2
 
   /** The ids in a file, and when it was last changed. */
   private final case class Photos(ids: Set[String], written: Instant)
@@ -158,11 +162,13 @@ private[metrics] object WlxCache:
   private def unreadable(file: Path): ReadError =
     problem(file, "wlx's file of the contest's photos cannot be read")
 
+  /** Whether nothing is in the file but, perhaps, a byte-order mark. */
   private def isEmpty(in: BufferedReader): Boolean =
-    in.mark(1)
+    in.mark(MarkAndNext)
     val first = in.read()
+    val start = if first == ByteOrderMark then in.read() else first
     in.reset()
-    first < 0
+    start < 0
 
   /** Of a file without a header the first row is read as one, so a name in it may be an account's.
     */

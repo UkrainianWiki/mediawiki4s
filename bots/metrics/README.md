@@ -362,7 +362,8 @@ photos						wlx	csv-cache:wlm-XX
 - An activity with a `wlx` row cannot have `objects` or `objects_first` typed too: the register is refused.
 - The bot only reads the folder. Run `wlx` again after the contest, before the last count. When the file of
   the contest's year was last changed before the contest was over, the activity is not final, and `notes.txt`
-  gives the file's time. A copy of the folder must keep the times of its files (`cp -p`).
+  gives the file's time. When you copy the folder, from another computer too, keep the times
+  of its files (`rsync -a`, `scp -p` or `cp -p`): "not final" goes by them, and a plain copy looks new.
 - Once the contest is over, a run without the file of its year is refused. While the contest goes on, both
   numbers are then marked incomplete. A file that cannot be read, or has no column `monument_id`, always
   refuses the run, but nothing is asked for before the contest has begun.
