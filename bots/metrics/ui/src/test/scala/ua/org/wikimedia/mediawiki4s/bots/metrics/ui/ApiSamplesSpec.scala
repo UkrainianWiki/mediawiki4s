@@ -21,6 +21,8 @@ private final case class Words(
     reportFiles: Vector[String],
     inputs: Vector[String],
     marks: Vector[String],
+    completeness: Vector[String],
+    failures: Vector[String],
     peopleCountAs: Vector[String]
 ) derives Writer
 
@@ -160,9 +162,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Started,
       Some(StepView(StepView.Download, Some("example.tsv.bz2"), Some(240000000L))),
       Vector(
-        RunActivity("photos", "Example photos", RunActivity.Counted, None),
-        RunActivity("contest", "Example contest", RunActivity.Listed, None),
-        RunActivity("training", "Example training", RunActivity.Waiting, None)
+        RunActivity("photos", "Example photos", RunActivity.Counted, None, None),
+        RunActivity("contest", "Example contest", RunActivity.Listed, None, None),
+        RunActivity("training", "Example training", RunActivity.Waiting, None, None)
       ),
       None,
       false,
@@ -178,8 +180,14 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Started,
       None,
       Vector(
-        RunActivity("photos", "Example photos", RunActivity.Counted, None),
-        RunActivity("contest", "Example contest", RunActivity.Failed, Some("HttpError(503)"))
+        RunActivity("photos", "Example photos", RunActivity.Counted, None, None),
+        RunActivity(
+          "contest",
+          "Example contest",
+          RunActivity.Failed,
+          Some("HttpError(503)"),
+          Some(FailureKind.Wiki.id)
+        )
       ),
       Some(RunView.Incomplete),
       false,
@@ -259,6 +267,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     Instant.parse("2025-06-01T12:00:00Z"),
     None,
     false,
+    false,
+    Completeness.Complete,
     None,
     Map("register" -> "ab12", "zone" -> "UTC", "language" -> "en"),
     Vector(Photos),
@@ -355,14 +365,27 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
   private val Ready = ActivitiesOnly.copy(
     oldestAnswer = Some(Instant.parse("2025-05-31T12:00:00Z")),
     keptAnswers = true,
+    completeness = Completeness.CountAgain,
     historyVersion = Some("2025-05"),
     activities = Vector(Photos, Marathon, Monuments),
     notCounted = Vector(
-      NotCountedData("lost", "Example lost contest", Some("HttpError(503)")),
-      NotCountedData("autumn", "Example autumn contest", None)
+      NotCountedData(
+        "lost",
+        "Example lost contest",
+        Some("HttpError(503)"),
+        Some(FailureKind.Wiki)
+      ),
+      NotCountedData("autumn", "Example autumn contest", None, None)
     ),
     elsewhere = Vector(ElsewhereData("winter", "Example winter contest", 2026)),
-    notFollowed = Vector(NotCountedData("photos", "Example photos", Some("HttpError(503)"))),
+    notFollowed = Vector(
+      NotCountedData(
+        "photos",
+        "Example photos",
+        Some("HttpError(503)"),
+        Some(FailureKind.Wiki)
+      )
+    ),
     comparisons = Vector(ComparisonData("photos", "photo-person", "uploader", "author", 101, 99)),
     rules = Vector(
       RuleData("", "photo-person", "uploader", false),
@@ -461,6 +484,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       reportFiles = Engine.OpenFiles.filterNot(_ == ReportData.FileName),
       inputs = Fingerprint.Keys,
       marks = Mark.values.toVector.map(_.id),
+      completeness = Completeness.values.toVector.map(_.id),
+      failures = FailureKind.values.toVector.map(_.id),
       peopleCountAs = Report.PeopleCountAs.map(_.id)
     )
   )

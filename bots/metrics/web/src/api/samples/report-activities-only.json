@@ -6,6 +6,8 @@
     "countedOn": "2025-06-01T12:00:00Z",
     "oldestAnswer": null,
     "keptAnswers": false,
+    "oldAnswers": false,
+    "completeness": "complete",
     "historyVersion": null,
     "from": {
       "register": "ab12",

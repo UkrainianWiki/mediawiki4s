@@ -10,18 +10,25 @@ import upickle.default.{ReadWriter, read as readJson, readwriter, write, writeJs
 import InstantCodec.given
 import ReportCodecs.given
 
-/** How the values of `report.json` that are no case classes are written: a mark as its id, a day as
-  * ISO text.
+/** How the values of `report.json` that are no case classes are written: a mark and the like as its
+  * id, a day as ISO text.
   */
 private[metrics] object ReportCodecs:
 
-  given ReadWriter[Mark] = readwriter[String].bimap[Mark](
-    _.id,
-    id =>
-      Mark.values
-        .find(_.id == id)
-        .getOrElse(throw IllegalArgumentException("a mark that is not known"))
-  )
+  given ReadWriter[Mark] = byId(Mark.values.toVector, _.id)
+
+  given ReadWriter[Completeness] = byId(Completeness.values.toVector, _.id)
+
+  given ReadWriter[FailureKind] = byId(FailureKind.values.toVector, _.id)
+
+  private def byId[A](values: Vector[A], id: A => String): ReadWriter[A] =
+    readwriter[String].bimap[A](
+      id,
+      text =>
+        values
+          .find(id(_) == text)
+          .getOrElse(throw IllegalArgumentException("a word that is not known"))
+    )
 
   given ReadWriter[LocalDate] =
     readwriter[String].bimap[LocalDate](_.toString, LocalDate.parse(_))
@@ -50,10 +57,30 @@ final case class ActivityData(
     notes: Vector[String]
 ) derives ReadWriter
 
-/** An activity that was not counted, or whose editors could not be followed: `why`, or `None` for
-  * one that was not counted because it had not begun.
+/** What a report lacks, and whether a new count may give it; `id` is its name in the data. */
+enum Completeness(val id: String):
+
+  /** Every figure has all that it counts. */
+  case Complete extends Completeness("complete")
+
+  /** Something has the mark [[Mark.Incomplete]], but nothing failed: a new count may lack the same,
+    * as when a contest's page does not tell a number.
+    */
+  case Gaps extends Completeness("gaps")
+
+  /** Something failed, for which the run ended as [[Outcome.Incomplete]]. */
+  case CountAgain extends Completeness("count-again")
+
+/** An activity that was not counted, or whose editors could not be followed: `why`, the name of an
+  * error, with the kind of the `failure`. Both are `None` for one that was not counted because it
+  * had not begun.
   */
-final case class NotCountedData(id: String, name: String, why: Option[String]) derives ReadWriter
+final case class NotCountedData(
+    id: String,
+    name: String,
+    why: Option[String],
+    failure: Option[FailureKind]
+) derives ReadWriter
 
 /** An activity with days in the year that counts whole in another, `year`. */
 final case class ElsewhereData(id: String, name: String, year: Int) derives ReadWriter
@@ -138,8 +165,10 @@ final case class YearData(
 /** The report as data, for a program that shows it: what `report.wiki` and `notes.txt` say, by the
   * same rules, but of who still edits only `notFollowed`, the activities whose editors could not be
   * followed: the figures are in `retention.tsv`. It names no account. `from` is the [[Fingerprint]]
-  * of what it was counted from, and `keptAnswers` tells whether kept answers of any age were used.
-  * `whole` is `None` for a run without the affiliate's files.
+  * of what it was counted from. `keptAnswers` tells whether kept answers of any age were used, and
+  * `oldAnswers` whether one of them was more than a day old at the count. `whole` is `None` for a
+  * run without the affiliate's files. A file of another shape, such as one that lacks a field added
+  * since, is read as none, and the local page then asks for a new count.
   */
 final case class ReportData(
     format: Int,
@@ -147,6 +176,8 @@ final case class ReportData(
     countedOn: Instant,
     oldestAnswer: Option[Instant],
     keptAnswers: Boolean,
+    oldAnswers: Boolean,
+    completeness: Completeness,
     historyVersion: Option[String],
     from: Map[String, String],
     activities: Vector[ActivityData],
@@ -197,19 +228,24 @@ object ReportData:
       keptAnswers: Boolean,
       from: Map[String, String]
   ): ReportData =
-    def withWhy(failed: Vector[(Activity, String)]) =
-      failed.map((activity, why) => NotCountedData(activity.id, activity.name, Some(why)))
+    def withWhy(failed: Vector[(Activity, Failure)]) = failed.map((activity, of) =>
+      NotCountedData(activity.id, activity.name, Some(of.why), Some(of.kind))
+    )
     val notBegun =
-      counted.notBegun.map(activity => NotCountedData(activity.id, activity.name, None))
+      counted.notBegun.map(activity => NotCountedData(activity.id, activity.name, None, None))
+    val activities = counted.counts.map(activity(counted, _))
+    val ofYear = year.map(whole(_, counted, labels, today))
     ReportData(
       Format,
       counted.year,
       counted.countedOn,
       counted.oldestAnswer,
       keptAnswers,
+      keptAnswers && counted.oldestAnswer.exists(isOld(_, counted.countedOn)),
+      completenessOf(counted, activities, ofYear),
       counted.historyOfYear.map(_.text),
       from,
-      counted.counts.map(activity(counted, _)),
+      activities,
       withWhy(counted.failed) ++ notBegun,
       counted.leftOut.map((activity, year) => ElsewhereData(activity.id, activity.name, year)),
       withWhy(counted.retention.failed),
@@ -218,8 +254,24 @@ object ReportData:
         (scope, rule, value, builtIn) <- counted.rules
         if counted.tellsRule(rule)
       yield RuleData(scope, rule, value, builtIn),
-      year.map(whole(_, counted, labels, today))
+      ofYear
     )
+
+  /** Whether an answer read at `read` was more than a day old at `countedOn`. */
+  private def isOld(read: Instant, countedOn: Instant): Boolean =
+    read.plus(CachedReads.MaxAge).isBefore(countedOn)
+
+  private def completenessOf(
+      counted: Counted,
+      activities: Vector[ActivityData],
+      year: Option[YearData]
+  ): Completeness =
+    val marked = activities.exists(_.marks.contains(Mark.Incomplete)) ||
+      year.exists(_.marks.contains(Mark.Incomplete))
+    // The question that the run's outcome asks, so that the two never differ.
+    if counted.hasFailures then Completeness.CountAgain
+    else if marked then Completeness.Gaps
+    else Completeness.Complete
 
   private def activity(counted: Counted, count: ActivityCount): ActivityData =
     val of = count.activity

@@ -11,7 +11,7 @@ const id = useId()
 
 <template>
   <div>
-    <h3 :id="id">{{ msg('bot-messages') }}</h3>
+    <h3 :id="id" class="bot-messages__heading">{{ msg('bot-messages') }}</h3>
     <ul class="bot-messages" lang="en" :aria-labelledby="id">
       <li v-for="(message, index) in messages" :key="index">{{ message }}</li>
     </ul>
@@ -19,6 +19,12 @@ const id = useId()
 </template>
 
 <style scoped>
+/* As the other headings of the results; a count's progress has its own. */
+.bot-messages__heading {
+  margin: 1.5rem 0 0.5rem;
+  font-size: var(--font-size-large, 1.125rem);
+}
+
 .bot-messages {
   margin: 0;
   padding-inline-start: 1.25rem;

@@ -104,7 +104,9 @@ object ReportView:
 
   val Ready: String = "ready"
 
-  /** The folder has no `report.json` that can be read: the report is of an earlier version. */
+  /** The folder has no `report.json` of its year that can be read: it is missing, broken, or of an
+    * earlier version or another year.
+    */
   val Old: String = "old"
 
 /** An account of an activity; `countsAs` is the id of a metric, as `new_editors`. */

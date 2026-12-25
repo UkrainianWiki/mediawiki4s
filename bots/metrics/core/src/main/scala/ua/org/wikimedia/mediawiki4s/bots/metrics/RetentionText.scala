@@ -114,7 +114,7 @@ private[metrics] object RetentionText:
           "its editors are only typed as a number"
         else "it has no editors"
       s"- ${count.activity.id}: nobody to follow: $why"
-    } ++ cohorts.failed.map((activity, why) => s"- ${activity.id}: not counted: $why") ++
+    } ++ cohorts.failed.map((activity, of) => s"- ${activity.id}: not counted: ${of.why}") ++
       cohorts.apart.flatMap(count =>
         count.notes
           .filter(isOfEditors)

@@ -6,6 +6,7 @@ import type { ActivityState, RunView, StepView } from '../api/types'
 import { language, msg, type MessageKey } from '../i18n/messages'
 import { isGoing } from '../state/useRun'
 import BotMessages from './BotMessages.vue'
+import FailureReason from './FailureReason.vue'
 import { endOf, runText } from './runTexts'
 
 /** A count that goes on or has ended. */
@@ -129,7 +130,7 @@ defineExpose({ focus: () => heading.value?.focus() })
           <cdx-info-chip :status="chips[activity.state]">
             {{ msg(activityTexts[activity.state]) }}
           </cdx-info-chip>{{ ' ' }}
-          <span v-if="activity.why" lang="en">{{ activity.why }}</span>
+          <failure-reason v-if="activity.why" :why="activity.why" :failure="activity.failure" />
         </li>
       </ul>
     </template>

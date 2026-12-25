@@ -7,6 +7,7 @@ import type { ActivityData, PeopleView, ReportData } from '../api/types'
 import { numberText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import { botKey, provided } from '../state/bot'
+import { useProject } from '../state/useProject'
 import NoteText from './NoteText.vue'
 import { metricText } from './reportTexts'
 import TableBox from './TableBox.vue'
@@ -18,6 +19,7 @@ const props = defineProps<{ activity: ActivityData; report: ReportData }>()
 const notFound = 404
 
 const { ask } = provided(botKey)
+const { year } = useProject()
 const id = useId()
 const peopleBox = useTemplateRef('peopleBox')
 
@@ -40,18 +42,18 @@ const whole = computed(() => {
 /** What was typed, in the order of the figures. */
 const typed = computed(() =>
   props.activity.figures.flatMap(({ metric }) => {
-    const value = props.activity.typed[metric]
+    const { typed } = props.activity
+    const value = Object.hasOwn(typed, metric) ? typed[metric] : undefined
     return value === undefined ? [] : [{ metric, value }]
   })
 )
 
 async function showPeople(): Promise<void> {
-  if (asking) return
+  const of = year.value
+  if (asking || of === undefined) return
   asking = true
   problem.value = undefined
-  const { answer, why, status } = await ask(() =>
-    getPeople(props.report.year, props.activity.id)
-  )
+  const { answer, why, status } = await ask(() => getPeople(of, props.activity.id))
   asking = false
   people.value = answer?.people
   if (why !== undefined) problem.value = { status, why }

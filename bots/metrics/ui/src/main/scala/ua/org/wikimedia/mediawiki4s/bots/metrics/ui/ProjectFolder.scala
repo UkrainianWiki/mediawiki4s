@@ -258,10 +258,13 @@ final class ProjectFolder(folder: Path, cache: Path):
       .find(!Path.of(_).isAbsolute)
       .orElse(cells.headOption.map(_ => Option(path.getFileName).fold("")(_.toString)))
 
+  /** The data of the year's report; `None` also for one of another year, as in a folder that was
+    * copied or renamed.
+    */
   private def dataOf(year: Int): Option[ReportData] =
-    report(year, ReportData.FileName).flatMap(bytes =>
-      ReportData.read(String(bytes.toArray, UTF_8))
-    )
+    report(year, ReportData.FileName)
+      .flatMap(bytes => ReportData.read(String(bytes.toArray, UTF_8)))
+      .filter(_.year == year)
 
   /** The files of the report that a person may open, those that are there. Beside a report without
     * the year as a whole, the files of the year are left from an earlier count.

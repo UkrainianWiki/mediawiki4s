@@ -76,6 +76,15 @@
     "at-most",
     "see-notes"
   ],
+  "completeness": [
+    "complete",
+    "gaps",
+    "count-again"
+  ],
+  "failures": [
+    "wiki",
+    "other"
+  ],
   "peopleCountAs": [
     "new_editors",
     "returning_editors",

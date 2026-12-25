@@ -1,4 +1,4 @@
-import type { FigureData, Input, Mark, PeopleCountAs, ReportFile } from '../api/types'
+import type { Failure, FigureData, Input, Mark, PeopleCountAs, ReportFile } from '../api/types'
 import { numberText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 
@@ -80,6 +80,12 @@ export const fileTexts: Record<ReportFile, MessageKey> = {
   'notes.txt': 'file-notes'
 }
 
+/** What a failure means, with its name in brackets. */
+export const failureTexts: Record<Failure, MessageKey> = {
+  wiki: 'failed-on-wiki',
+  other: 'failed-otherwise'
+}
+
 /** A word that stands for a number or beside it, and what it means. */
 export const markTexts = {
   'not-known': { word: 'mark-not-known', means: 'mark-not-known-means' },
@@ -130,29 +136,6 @@ export function valueText(rule: string, value: string): string {
   return counted && number !== undefined
     ? msg(counted, numberText(number), Number(number))
     : value
-}
-
-/** How `SafeError` names a failure, perhaps after the wiki it was on: `HttpError(503)`. */
-const failure = /^(on \S+: )?([A-Za-z]\w*)(\(.*\))?$/
-
-/** The failures of reading a wiki, by the names of their classes. */
-const ofAWiki = [
-  'ApiError',
-  'ConnectException',
-  'DecodeError',
-  'HttpError',
-  'NotAWikimediaWiki',
-  'NotHttps',
-  'ReadException',
-  'RetriesExhausted',
-  'TimeoutException'
-]
-
-/** What says what `why` means, when it is the name of a failure and no sentence. */
-export function failureText(why: string): MessageKey | undefined {
-  const [, onWiki, name] = failure.exec(why) ?? []
-  if (name === undefined) return undefined
-  return onWiki || ofAWiki.includes(name) ? 'failed-on-wiki' : 'failed-otherwise'
 }
 
 function keyOf(texts: Record<string, MessageKey>, id: string): MessageKey | undefined {

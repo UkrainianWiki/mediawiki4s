@@ -3,12 +3,13 @@ import { CdxButton, CdxMessage, CdxTextArea } from '@wikimedia/codex'
 import { nextTick, ref, useTemplateRef } from 'vue'
 
 import { getReportFile } from '../api/client'
+import type { Completeness } from '../api/types'
 import { msg } from '../i18n/messages'
 import { botKey, provided } from '../state/bot'
 import WithReason from './WithReason.vue'
 
 /** Puts the wikitext of the report on the clipboard, or shows it to be copied by hand. */
-const props = defineProps<{ year: number; incomplete: boolean }>()
+const props = defineProps<{ year: number; completeness: Completeness }>()
 
 const { ask } = provided(botKey)
 const field = useTemplateRef('field')
@@ -16,15 +17,26 @@ const copied = ref(false)
 const byHand = ref<string>()
 const problem = ref<string>()
 
+let copying = false
+
 async function copy(): Promise<void> {
+  if (copying) return
+  copying = true
+  await copyReport()
+  copying = false
+}
+
+async function copyReport(): Promise<void> {
   copied.value = false
   byHand.value = undefined
-  const { answer, why } = await ask(() => getReportFile(props.year, 'report.wiki'))
+  const asked = ask(() => getReportFile(props.year, 'report.wiki'))
+  const waited = await copyWhenThere(asked.then(({ answer }) => answer))
+  const { answer, why } = await asked
   problem.value = why
   if (answer === undefined) return
   try {
     // A browser without a clipboard for the page fails here as one that refuses it does.
-    await navigator.clipboard.writeText(answer)
+    if (!waited) await navigator.clipboard.writeText(answer)
     copied.value = true
   } catch {
     byHand.value = answer
@@ -34,14 +46,38 @@ async function copy(): Promise<void> {
     area?.select()
   }
 }
+
+/**
+ * Gives the browser the text as a promise while it still counts the click, which Safari does not
+ * once the text was waited for. Whether it took it: not every browser can, and none a text that
+ * could not be had.
+ */
+async function copyWhenThere(answer: Promise<string | undefined>): Promise<boolean> {
+  if (typeof ClipboardItem === 'undefined') return false
+  const text = answer.then((found) => {
+    if (found === undefined) throw new Error('there is no text')
+    return new Blob([found], { type: 'text/plain' })
+  })
+  // It may fail with nobody left who waits for it.
+  text.catch(() => undefined)
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
+    return true
+  } catch {
+    return false
+  }
+}
 </script>
 
 <template>
   <div class="copy">
     <div class="copy__line">
       <cdx-button @click="copy">{{ msg('copy-wikitext') }}</cdx-button>
-      <cdx-message v-if="incomplete" type="warning" inline aria-live="off">
+      <cdx-message v-if="completeness === 'count-again'" type="warning" inline aria-live="off">
         {{ msg('copy-incomplete') }}
+      </cdx-message>
+      <cdx-message v-else-if="completeness === 'gaps'" type="notice" inline aria-live="off">
+        {{ msg('copy-gaps') }}
       </cdx-message>
       <span role="status">{{ copied ? msg('copied') : '' }}</span>
     </div>

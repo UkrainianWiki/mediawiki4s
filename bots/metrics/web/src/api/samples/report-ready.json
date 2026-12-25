@@ -6,6 +6,8 @@
     "countedOn": "2025-06-01T12:00:00Z",
     "oldestAnswer": "2025-05-31T12:00:00Z",
     "keptAnswers": true,
+    "oldAnswers": false,
+    "completeness": "count-again",
     "historyVersion": "2025-05",
     "from": {
       "register": "ab12",
@@ -128,12 +130,14 @@
       {
         "id": "lost",
         "name": "Example lost contest",
-        "why": "HttpError(503)"
+        "why": "HttpError(503)",
+        "failure": "wiki"
       },
       {
         "id": "autumn",
         "name": "Example autumn contest",
-        "why": null
+        "why": null,
+        "failure": null
       }
     ],
     "elsewhere": [
@@ -147,7 +151,8 @@
       {
         "id": "photos",
         "name": "Example photos",
-        "why": "HttpError(503)"
+        "why": "HttpError(503)",
+        "failure": "wiki"
       }
     ],
     "comparisons": [

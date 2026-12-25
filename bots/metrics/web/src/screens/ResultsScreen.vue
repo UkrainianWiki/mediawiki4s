@@ -11,7 +11,7 @@ import {
   watch
 } from 'vue'
 
-import type { NotCountedData, ProjectView, ReportData, Role } from '../api/types'
+import type { NotCountedData, ProjectView, Role } from '../api/types'
 import { instantText, knownZone, listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import ActivityTable from '../parts/ActivityTable.vue'
@@ -41,12 +41,10 @@ const props = defineProps<{ project: ProjectView }>()
 
 /** Something to say above the figures. */
 interface Notice {
-  name: 'incomplete' | 'changed' | 'newer' | 'kept' | 'lacks' | 'activities-only' | 'old'
+  name: 'incomplete' | 'gaps' | 'changed' | 'newer' | 'kept' | 'lacks' | 'activities-only' | 'old'
   type: 'warning' | 'notice'
   text: string
 }
-
-const aDay = 24 * 60 * 60 * 1000
 
 /** The notices that a new count would settle, the one to have the button first. */
 const settledByCount: Notice['name'][] = ['changed', 'old', 'activities-only', 'incomplete', 'kept']
@@ -91,8 +89,6 @@ const saidHere = computed(() => {
 /** Tells one report from another, for the parts that keep something of the one they show. */
 const reportKey = computed(() => `${year.value} ${report.value?.countedOn}`)
 
-const incomplete = computed(() => report.value !== undefined && isIncomplete(report.value))
-
 const notices = computed<Notice[]>(() => {
   if (!view.value) return []
   const { state, changed, newer } = view.value
@@ -100,7 +96,9 @@ const notices = computed<Notice[]>(() => {
   const add = (name: Notice['name'], type: Notice['type'], text: string): void => {
     found.push({ name, type, text })
   }
-  if (incomplete.value) add('incomplete', 'warning', msg('report-incomplete'))
+  const completeness = report.value?.completeness
+  if (completeness === 'count-again') add('incomplete', 'warning', msg('report-incomplete'))
+  if (completeness === 'gaps') add('gaps', 'notice', msg('report-gaps'))
   if (state === 'old') add('old', 'notice', msg('report-old'))
   if (changed.length) {
     const names = changed.map((input) => msg(inputTexts[input]))
@@ -116,7 +114,7 @@ const notices = computed<Notice[]>(() => {
     if (lacking.length) add('lacks', 'notice', msg('activities-only-lacks', filesText(lacking)))
     else add('activities-only', 'notice', msg('activities-only', filesText(files)))
   }
-  if (report.value && usedOldAnswers(report.value)) add('kept', 'notice', msg('kept-old'))
+  if (report.value?.oldAnswers) add('kept', 'notice', msg('kept-old'))
   return found
 })
 
@@ -134,19 +132,6 @@ const files = computed(() =>
   }))
 )
 
-/** Whether something that belongs to the report could not be counted, by what the bot says of it. */
-function isIncomplete({ whole, activities, notCounted, notFollowed }: ReportData): boolean {
-  return (
-    [...activities, ...(whole ? [whole] : [])].some(({ marks }) => marks.includes('incomplete')) ||
-    [...notCounted, ...notFollowed].some(({ why }) => why !== null)
-  )
-}
-
-function usedOldAnswers({ keptAnswers, oldestAnswer, countedOn }: ReportData): boolean {
-  if (!keptAnswers || oldestAnswer === null) return false
-  return Date.parse(countedOn) - Date.parse(oldestAnswer) > aDay
-}
-
 /** One file, or two. */
 function filesText(found: ProjectView['files']): string {
   const [one, other] = found.map(({ file }) => file)
@@ -158,7 +143,7 @@ function leadToCheck(): void {
   location.hash = '#check'
 }
 
-/** Counts the year again without kept answers, when the first screen would let it. */
+/** Counts the year again as before, but without kept answers, when the first screen would let it. */
 async function recount(): Promise<void> {
   if (starting) return
   starting = true
@@ -177,8 +162,11 @@ async function checkAndCount(): Promise<void> {
   }
   if (year.value !== of) return
   if (checkRefused.value !== undefined || checked.value?.problems.length) return leadToCheck()
-  const why = await start(of, false, true)
-  if (why === undefined) startedHere.value = run.value?.startedAt
+  // With the history files, as the first screen offers, when the report cannot tell.
+  const history = !report.value || report.value.historyVersion !== null
+  const why = await start(of, false, history)
+  // Without an answer the count known here is still an earlier one.
+  if (why === undefined && !gone.value) startedHere.value = run.value?.startedAt
   // When one runs already, it is shown instead.
   if (!going.value && year.value === of) notStarted.value = why
   await nextTick()
@@ -331,7 +319,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
             <li v-for="one in report.notCounted" :key="one.id">
               {{ one.name }}:{{ ' ' }}
               <template v-if="notBegun(one)">{{ notBegun(one) }}</template>
-              <failure-reason v-else :why="one.why ?? ''" />
+              <failure-reason v-else :why="one.why ?? ''" :failure="one.failure" />
             </li>
           </ul>
         </section>
@@ -352,7 +340,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
           <ul class="results__list" :aria-labelledby="`${id}-not-followed`">
             <li v-for="one in report.notFollowed" :key="one.id">
               {{ one.name }}:{{ ' ' }}
-              <failure-reason :why="one.why ?? ''" />
+              <failure-reason :why="one.why ?? ''" :failure="one.failure" />
             </li>
           </ul>
         </section>
@@ -365,10 +353,10 @@ function notBegun({ why }: NotCountedData): string | undefined {
       <div v-if="files.length" role="region" :aria-labelledby="`${id}-files`">
         <h3 :id="`${id}-files`">{{ msg('heading-files') }}</h3>
         <copy-report
-          v-if="view.files.includes('report.wiki')"
+          v-if="report && view.files.includes('report.wiki')"
           :key="reportKey"
           :year="year!"
-          :incomplete="incomplete"
+          :completeness="report.completeness"
         />
         <ul class="results__list">
           <li v-for="file in files" :key="file.name">

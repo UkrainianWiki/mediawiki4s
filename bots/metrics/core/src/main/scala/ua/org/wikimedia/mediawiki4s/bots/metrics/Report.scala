@@ -29,7 +29,7 @@ final case class Counted(
     year: Int,
     zone: Option[ZoneId],
     counts: Vector[ActivityCount],
-    failed: Vector[(Activity, String)],
+    failed: Vector[(Activity, Failure)],
     notBegun: Vector[Activity],
     leftOut: Vector[(Activity, Int)],
     notFinal: Map[String, Option[Instant]],
@@ -43,6 +43,11 @@ final case class Counted(
     ofWikis: Map[String, Vector[String]],
     retention: Cohorts
 ):
+
+  /** Whether something was to be counted, or somebody followed, and could not be, so that a new
+    * count may do it.
+    */
+  private[metrics] def hasFailures: Boolean = failed.nonEmpty || retention.failed.nonEmpty
 
   /** Whether the rule `year` says something of the year's activities: one of them crosses the new
     * year, or is a part of one that does.
@@ -263,7 +268,7 @@ object Report:
       heading(count.activity) +: notesOf(counted, count).map(note => s"- $note")
     )
     val failed =
-      counted.failed.map((activity, why) => Vector(heading(activity), s"- Not counted: $why"))
+      counted.failed.map((activity, of) => Vector(heading(activity), s"- Not counted: ${of.why}"))
     val retention = RetentionText.notes(counted.retention)
     val blocks =
       Vector(when, leftOut, rules, notBegun, retention).filter(_.nonEmpty) ++ counts ++ failed

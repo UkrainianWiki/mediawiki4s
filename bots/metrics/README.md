@@ -801,15 +801,19 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 | see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, people of a part whom the whole activity lacks, or a coefficient that leaves fewer editors than are new |
 
 In `report.json` a figure that is not known is `null`, and the other marks are `incomplete`, `so-far`,
-`at-least`, `at-most` and `see-notes`. The file is for the local page, not for publishing: it names no
-account, but whoever has it can test a guess at whom your decisions are about.
+`at-least`, `at-most` and `see-notes`. Its `completeness` is `count-again` when an activity could not be
+counted or its editors followed, `gaps` when something is marked incomplete though nothing failed, so that a
+new count may lack it too, and else `complete`. A file of another shape, such as one that an earlier version
+of the bot wrote, is read as none, and the local page then asks for a new count. The file is for the local
+page, not for publishing: it names no account, but whoever has it can test a guess at whom your decisions are
+about.
 
 In the report's table of activities an empty cell is a figure that the activity's rows do not give, such as
 the files of a training.
 
 Before the year is over the report also shows the day of the year and the share reached of each target,
-rounded down (one of a figure that is "at most" so much is rounded up). Do not publish a report that says
-incomplete.
+rounded down (one of a figure that is "at most" so much is rounded up). Do not publish a report that lacks an
+activity which could not be counted: run again first.
 
 The table of the directions has their coefficients and what they give, so a reader can work out the
 totals of your own method from the table of the programmes. The comparison of the rules is made before

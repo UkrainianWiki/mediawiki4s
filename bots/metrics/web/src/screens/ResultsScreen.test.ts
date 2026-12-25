@@ -101,7 +101,8 @@ function calmReport(change: (view: typeof ready) => void): void {
   changedReport((view) => {
     view.changed = []
     view.newer = []
-    view.report.keptAnswers = false
+    view.report.completeness = 'complete'
+    view.report.oldAnswers = false
     view.report.notCounted = []
     view.report.notFollowed = []
     view.report.whole.marks = []
@@ -120,7 +121,7 @@ describe('The report', () => {
     await new DOMWrapper(byRole('option', '2024')).trigger('mousedown')
     await click(byRole('option', '2024'))
     expect(headings()).toContain('Results of 2024')
-    expect(shown()).toContain('An earlier version of the bot made this report')
+    expect(shown()).toContain('There are no figures to show here')
     location.hash = '#check'
     await vi.waitFor(() => byRole('button', 'Count 2024'))
   })
@@ -160,7 +161,7 @@ describe('The report', () => {
     await click(byRole('option', '2024'))
     answer([200, ready])
     await flushPromises()
-    expect(shown()).toContain('An earlier version of the bot made this report')
+    expect(shown()).toContain('There are no figures to show here')
     expect(allByRole('heading', 'Activities')).toEqual([])
   })
 
@@ -366,6 +367,23 @@ describe('An activity', () => {
     expect(shown()).not.toContain('Part of')
   })
 
+  it('has no typed number that only JavaScript knows by its name', async () => {
+    changedReport((view) => (view.report.activities[1]!.figures[4]!.metric = 'constructor'))
+    await opened()
+    await click(byRole('button', 'Example marathon'))
+    const typed = byRole('list', 'Of these, typed in by hand:')
+    expect([...typed.children].map(text)).toEqual(['Editors: 15', 'Organisers: 3'])
+  })
+
+  it('is asked about its people by the year of the page', async () => {
+    bot.replies[peopleOf] = () => [200, people]
+    changedReport((view) => (view.report.year = 2024))
+    await opened()
+    await click(byRole('button', 'Example marathon'))
+    await click(byRole('button', 'Show the people'))
+    expect(bot.count(peopleOf)).toBe(1)
+  })
+
   it('has its notes in English, with their addresses as links', async () => {
     setLanguage('uk')
     await opened()
@@ -450,55 +468,48 @@ describe('Above the figures', () => {
     expect(allByRole('button', 'Recount')).toEqual([])
   })
 
-  it.each([
-    [
-      'an activity that failed',
-      (view: typeof ready) =>
-        (view.report.notCounted = [{ id: 'lost', name: 'Lost', why: 'HttpError(503)' }])
-    ],
-    [
-      'a total that lacks something',
-      (view: typeof ready) => (view.report.whole.marks = ['incomplete'])
-    ],
-    [
-      'an activity that lacks something',
-      (view: typeof ready) => (view.report.activities[0]!.marks = ['incomplete'] as never[])
-    ],
-    [
-      'editors that could not be followed',
-      (view: typeof ready) =>
-        (view.report.notFollowed = [{ id: 'photos', name: 'Photos', why: 'HttpError(503)' }])
-    ]
-  ])('%s makes the report incomplete, at the top and at the copying', async (_, change) => {
-    calmReport(change)
+  it('a report for which something failed is incomplete, at the top and at the copying', async () => {
+    calmReport((view) => (view.report.completeness = 'count-again'))
     await opened()
-    expect(message('This report is incomplete').classList).toContain('cdx-message--warning')
+    const told = message('This report is incomplete')
+    expect(told.classList).toContain('cdx-message--warning')
+    expect(told.contains(byRole('button', 'Recount'))).toBe(true)
     const files = byRole('region', 'Files of the report')
     expect(text(files)).toContain('The report is incomplete.')
   })
 
+  it('a report whose figures lack data that no count may give says so calmly', async () => {
+    calmReport((view) => {
+      view.report.completeness = 'gaps'
+      view.report.activities[2]!.marks = ['incomplete'] as never[]
+      view.report.whole.marks = ['incomplete']
+    })
+    await opened()
+    const told = message('Some figures lack data')
+    expect(text(told)).toContain('A new count may not fill the gaps.')
+    expect(told.classList).toContain('cdx-message--notice')
+    expect(allByRole('button', 'Recount')).toEqual([])
+    expect(shown()).not.toContain('Do not publish')
+    const files = byRole('region', 'Files of the report')
+    expect(text(files)).toContain('Some figures are incomplete.')
+    expect(text(files)).not.toContain('The report is incomplete.')
+  })
+
   it('an activity that has not begun does not make the report incomplete', async () => {
     calmReport((view) => {
-      view.report.notCounted = [{ id: 'autumn', name: 'Autumn', why: null }]
+      view.report.notCounted = [{ id: 'autumn', name: 'Autumn', why: null, failure: null }]
     })
     await opened()
     expect(shown()).toContain('Autumn: has not begun')
     expect(shown()).not.toContain('is incomplete')
   })
 
-  it('kept answers of more than a day bring the advice to count without them', async () => {
+  it('answers that the bot calls old bring the advice to count without them', async () => {
     await opened()
-    // Those of the sample are exactly a day old.
     expect(shown()).not.toContain('count once more without them')
-    changedReport((view) => (view.report.oldestAnswer = '2025-05-31T11:59:59Z'))
+    changedReport((view) => (view.report.oldAnswers = true))
     await visibility('visible')
     message('count once more without them')
-    changedReport((view) => {
-      view.report.oldestAnswer = '2025-05-31T11:59:59Z'
-      view.report.keptAnswers = false
-    })
-    await visibility('visible')
-    expect(shown()).not.toContain('count once more without them')
   })
 
   it('a report of activities alone names the files that a year needs', async () => {
@@ -523,10 +534,14 @@ describe('Above the figures', () => {
     expect(message('Both files are there now').contains(byRole('button', 'Recount'))).toBe(true)
   })
 
-  it('a report of an earlier version offers a count', async () => {
-    bot.replies[report] = () => [200, old]
+  it('a report without figures offers a count, and its files but nothing to copy', async () => {
+    bot.replies[report] = () => [200, { ...old, files: ['report.wiki', ...old.files] }]
     await opened()
-    expect(message('An earlier version').contains(byRole('button', 'Recount'))).toBe(true)
+    const told = message('There are no figures to show here')
+    expect(text(told)).toContain('or its data cannot be read')
+    expect(told.contains(byRole('button', 'Recount'))).toBe(true)
+    byRole('link', 'report.wiki')
+    expect(allByRole('button', 'Copy the wikitext')).toEqual([])
     byRole('link', 'notes.txt')
     expect(allByRole('table')).toEqual([])
   })
@@ -534,26 +549,23 @@ describe('Above the figures', () => {
 
 describe('Below the figures', () => {
   it.each([
-    ['HttpError(503)', true],
-    ['RetriesExhausted(4, HttpError(503))', true],
-    ['ConnectException', true],
-    ['on xx.wikipedia: NotHttps', true],
-    ['IOException', false],
-    ['HashtagToolNotAnswering(503)', false]
-  ])('the reason %s stands in brackets after what it means', async (why, ofAWiki) => {
-    calmReport((view) => (view.report.notCounted = [{ id: 'lost', name: 'Lost', why }]))
+    ['wiki', 'NewFailure(7)', 'a wiki could not be read or did not answer'],
+    ['other', 'IOException', 'counting failed because of an error']
+  ])('the reason of the kind %s stands in brackets after what it means', async (failure, why, means) => {
+    calmReport((view) => {
+      view.report.notCounted = [{ id: 'lost', name: 'Lost', why, failure }]
+    })
     await opened()
     const [lost] = byRole('list', 'Activities that were not counted').children
-    const means = ofAWiki
-      ? 'A wiki could not be read or did not answer'
-      : 'Counting failed because of an error'
     expect(text(lost!)).toBe(`Lost: ${means} (${why})`)
     expect(text(lost!.querySelector('[lang=en]')!)).toBe(why)
   })
 
   it('a reason that is a sentence stands as it is', async () => {
     const why = 'the page is not there'
-    calmReport((view) => (view.report.notCounted = [{ id: 'lost', name: 'Lost', why }]))
+    calmReport((view) => {
+      view.report.notCounted = [{ id: 'lost', name: 'Lost', why, failure: null as never }]
+    })
     await opened()
     expect(text(byRole('list', 'Activities that were not counted'))).toBe(`Lost: ${why}`)
   })
@@ -575,14 +587,14 @@ describe('Below the figures', () => {
     await opened()
     const failed = [...byRole('list', 'Activities that were not counted').children].map(text)
     expect(failed).toEqual([
-      'Example lost contest: A wiki could not be read or did not answer (HttpError(503))',
+      'Example lost contest: a wiki could not be read or did not answer (HttpError(503))',
       'Example autumn contest: has not begun'
     ])
     expect(text(byRole('list', 'Counted in another year'))).toBe(
       'Example winter contest: counted whole in 2026'
     )
     expect(text(byRole('list', 'Activities whose editors could not be followed'))).toBe(
-      'Example photos: A wiki could not be read or did not answer (HttpError(503))'
+      'Example photos: a wiki could not be read or did not answer (HttpError(503))'
     )
   })
 
@@ -669,6 +681,79 @@ describe('Copying', () => {
       clipboard: writeText && { writeText }
     })
   }
+
+  /** A clipboard that takes a text to come, as a promise given while the click still counts. */
+  function promised(write: (items: { text: Promise<Blob> }[]) => Promise<void>): {
+    writeText: ReturnType<typeof vi.fn>
+  } {
+    const writeText = vi.fn(async () => undefined)
+    vi.stubGlobal('navigator', { ...navigator, language: 'en', clipboard: { write, writeText } })
+    vi.stubGlobal(
+      'ClipboardItem',
+      class {
+        text: Promise<Blob>
+        constructor(items: Record<string, Promise<Blob>>) {
+          this.text = items['text/plain']!
+        }
+      }
+    )
+    return { writeText }
+  }
+
+  it('asks for the clipboard before the text is there, where the browser can wait', async () => {
+    let answer: (reply: [number, string]) => void = () => undefined
+    const written: string[] = []
+    const write = vi.fn(async ([item]: { text: Promise<Blob> }[]) => {
+      written.push(await (await item!.text).text())
+    })
+    const { writeText } = promised(write)
+    bot.replies[wikitext] = () => new Promise((resolve) => (answer = resolve))
+    await opened()
+    await click(byRole('button', 'Copy the wikitext'))
+    expect(write).toHaveBeenCalledOnce()
+    expect(shown()).not.toContain('Copied.')
+    answer([200, '== Звіт ==\n'])
+    await vi.waitFor(() => expect(shown()).toContain('Copied.'))
+    expect(written).toEqual(['== Звіт ==\n'])
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
+  it('takes the plain way when the browser refuses a text to come', async () => {
+    const { writeText } = promised(async () => Promise.reject(new Error('not allowed')))
+    bot.replies[wikitext] = () => [200, '== Report ==\n']
+    await opened()
+    await click(byRole('button', 'Copy the wikitext'))
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('== Report ==\n')
+    expect(shown()).toContain('Copied.')
+  })
+
+  it('says why the text could not be had also where the browser waits for it', async () => {
+    const { writeText } = promised(async ([item]) => void (await item!.text))
+    bot.replies[wikitext] = () => [404, { why: 'the report has no such file' }]
+    await opened()
+    await click(byRole('button', 'Copy the wikitext'))
+    expect(shown()).toContain('The report could not be read: the report has no such file')
+    expect(shown()).not.toContain('Copied.')
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
+  it('is done once when the button is pressed again meanwhile', async () => {
+    let answer: (reply: [number, string]) => void = () => undefined
+    const write = vi.fn(async () => undefined)
+    clipboard(write)
+    bot.replies[wikitext] = () => new Promise((resolve) => (answer = resolve))
+    await opened()
+    const button = byRole('button', 'Copy the wikitext')
+    await click(button)
+    await click(button)
+    expect(bot.count(wikitext)).toBe(1)
+    answer([200, '== Report ==\n'])
+    await flushPromises()
+    expect(write).toHaveBeenCalledOnce()
+    bot.replies[wikitext] = () => [200, '== Report ==\n']
+    await click(button)
+    expect(write).toHaveBeenCalledTimes(2)
+  })
 
   it('puts the wikitext on the clipboard', async () => {
     const write = vi.fn(async () => undefined)
@@ -760,6 +845,17 @@ describe('Recount', () => {
     expect(shown()).toContain('Counted anew')
     expect(allByRole('progressbar')).toEqual([])
     expect(allByRole('status').map(text)).toContain('The count of 2025 is done.')
+  })
+
+  it.each([
+    ['without them when the report was', { ...ready, report: { ...ready.report, historyVersion: null } }, false],
+    ['with them when the report cannot be shown', old, true]
+  ])('uses the history files as before: %s', async (_, view, history) => {
+    bot.replies[report] = () => [200, view]
+    bot.replies[start] = () => [200, runCounting]
+    await opened()
+    await click(byRole('button', 'Recount'))
+    expect(bot.bodies(start)).toEqual([{ year: 2025, keep: false, history }])
   })
 
   it('is asked for once however often it is pressed', async () => {
@@ -873,6 +969,31 @@ describe('Recount', () => {
     const list = byRole('list', 'What the bot said, in English')
     expect(list.lang).toBe('en')
     expect([...list.children].map(text)).toEqual([said])
+  })
+
+  it('that the bot did not answer shows nothing of an earlier count', async () => {
+    const done = { ...runCounting, state: 'ended', ended: 'done', written: true, messages: ['x'] }
+    bot.replies[current] = () => [200, done]
+    bot.replies[start] = () => {
+      throw new TypeError('no connection')
+    }
+    await opened()
+    await click(byRole('button', 'Recount'))
+    expect(bot.count(start)).toBe(1)
+    expect(headings()).not.toContain('What the bot said, in English')
+  })
+
+  it.each([
+    ['refused', 'The tab “Check and count” shows the problems.'],
+    ['no-history', 'in the tab “Check and count” turn off “Use the edit history files”']
+  ])('that ended as %s says in which tab to go on', async (ended, words) => {
+    vi.useFakeTimers()
+    bot.replies[current] = () => [200, runCounting]
+    await opened()
+    bot.replies[current] = () => [200, { ...runEnded, ended, activities: [], messages: [] }]
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(shown()).toContain(words)
+    expect(shown()).not.toContain('above')
   })
 
   it('of before leaves nothing of what the bot said', async () => {

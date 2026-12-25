@@ -596,6 +596,20 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     text(get("api/reports/2025/files/totals.tsv")) shouldBe "metric\n"
   }
 
+  it should "give an old report for a report.json of another year than its folder's" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(Photos)
+    count(keep = false, history = false)
+    val counted = Files.readString(dir.resolve("report-2025/report.json"), UTF_8)
+    file("report-2024/notes.txt", "notes")
+    file("report-2024/report.json", counted)
+    val view = status(get("api/reports/2024"), 200)
+    view("state").str shouldBe "old"
+    view("report") shouldBe ujson.Null
+    status(get("api/reports/2025"), 200)("state").str shouldBe "ready"
+  }
+
   it should "answer 404 for what is no year with a report" in {
     val fixture = Fixture()
     import fixture.*

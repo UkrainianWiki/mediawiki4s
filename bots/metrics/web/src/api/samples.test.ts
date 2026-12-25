@@ -18,6 +18,8 @@ import runIdle from './samples/run-idle.json'
 import words from './samples/words.json'
 import {
   activityStates,
+  completeness,
+  failures,
   inputs,
   marks,
   peopleCountAs,
@@ -121,7 +123,10 @@ describe('The samples of the API', () => {
       expect(runStates).toContain(sample.state)
       if (sample.step) expect(stepKinds).toContain(sample.step.kind)
       if (sample.ended) expect(runEnds).toContain(sample.ended)
-      for (const activity of sample.activities) expect(activityStates).toContain(activity.state)
+      for (const activity of sample.activities) {
+        expect(activityStates).toContain(activity.state)
+        if (activity.failure) expect(failures).toContain(activity.failure)
+      }
     }
     expect(runIdle.state).toBe('idle')
     expect(runCounting.step.kind).toBe('download')
@@ -138,6 +143,10 @@ describe('The samples of the API', () => {
       for (const name of sample.files) expect(reportFiles).toContain(name)
       for (const name of sample.changed) expect(inputs).toContain(name)
       for (const name of sample.newer) expect([...reportFiles, 'people.tsv']).toContain(name)
+    }
+    expect(completeness).toContain(reportReady.report.completeness)
+    for (const { failure } of [...reportReady.report.notCounted, ...reportReady.report.notFollowed]) {
+      if (failure !== null) expect(failures).toContain(failure)
     }
     expect(reportReady.report.whole.people[1]!.method.value).toBeNull()
     expect(reportReady.report.activities.flatMap((of) => of.notes).join(' ')).toContain('?oldid=')
@@ -163,6 +172,8 @@ describe('The samples of the API', () => {
       reportFiles,
       inputs,
       marks,
+      completeness,
+      failures,
       peopleCountAs
     })
   })

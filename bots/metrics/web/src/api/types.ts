@@ -43,7 +43,7 @@ export type ActivityState = (typeof activityStates)[number]
 export const stepKinds = ['lists', 'download', 'read', 'count', 'later-edits'] as const
 export type StepKind = (typeof stepKinds)[number]
 
-/** `ready`, or `old` for one without a `report.json` that can be read. */
+/** `ready`, or `old` for one without a `report.json` of its year that can be read. */
 export const reportStates = ['ready', 'old'] as const
 export type ReportState = (typeof reportStates)[number]
 
@@ -76,6 +76,17 @@ export type Input = (typeof inputs)[number]
 /** What stands beside a figure that is not a plain count, or beside an activity. */
 export const marks = ['incomplete', 'so-far', 'at-least', 'at-most', 'see-notes'] as const
 export type Mark = (typeof marks)[number]
+
+/**
+ * What a report lacks: nothing; something that a new count may lack too (`gaps`); or something that
+ * failed, so that a new count may give it.
+ */
+export const completeness = ['complete', 'gaps', 'count-again'] as const
+export type Completeness = (typeof completeness)[number]
+
+/** What was at fault when something was not counted: a wiki, or something else. */
+export const failures = ['wiki', 'other'] as const
+export type Failure = (typeof failures)[number]
 
 /** The metrics that an account of an activity may count as. */
 export const peopleCountAs = ['new_editors', 'returning_editors', 'non_editors'] as const
@@ -173,6 +184,8 @@ export interface RunActivity {
   name: string
   state: ActivityState
   why: string | null
+  /** There with `why`. */
+  failure: Failure | null
 }
 
 export interface RunView {
@@ -222,6 +235,8 @@ export interface NotCountedData {
   name: string
   /** `null` for one that had not begun. */
   why: string | null
+  /** There when `why` is the name of a failure. */
+  failure: Failure | null
 }
 
 /** An activity with days in the year that counts whole in another. */
@@ -313,6 +328,9 @@ export interface ReportData {
   oldestAnswer: string | null
   /** Whether kept answers of any age were used. */
   keptAnswers: boolean
+  /** Whether one of them was more than a day old at the count. */
+  oldAnswers: boolean
+  completeness: Completeness
   /** The version of the edit history files, when they were read. */
   historyVersion: string | null
   /** A hash of each input, and the settings. */
