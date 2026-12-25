@@ -718,3 +718,14 @@ def edited(edits: Vector[TableEdit]): Either[String, TableFile] // the lines are
   then opened in a spreadsheet, saved there and edited on the page again.
 - [ ] **Step 5:** README, `CLAUDE.md`, and the design's known limits as built. Commit: `Metrics page: the register's
   editing`. Open pull request 6.
+
+## After pull request 6: a desktop app
+
+Decided by the owner on 2026-12-25, and no part of the six pull requests above. The design's section "After the six pull
+requests" says what it is and what is open. It starts with these, in this order, each needed for the next:
+
+1. A trial, kept out of the repository: the metrics bot's jar compiled with the popular bot's `native-image` options, a
+   year counted by it and by the jar, over the same kept edit history files. The reports must be the same bytes, but for
+   the times in them; time and memory are written down.
+2. A short design from what the trial showed, approved by the owner.
+3. A plan of its own, with the popular bot's app and the workflow `Native` as the model.

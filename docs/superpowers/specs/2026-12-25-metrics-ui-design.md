@@ -38,7 +38,7 @@ the register and prepares the yearly report (an assumption, stated to the owner 
 - A screen for retention, which the bot counts since #102: the page offers `retention.tsv` and says whose editors could
   not be followed.
 - Changing the popular bot's page, but for the server code that both use.
-- A desktop program. The popular bot's desktop design could wrap this page in the same way later; `metrics ui
+- A desktop app in the six pull requests: it comes after them (see "After the six pull requests"). `metrics ui
   --no-browser` is there for it (asked for by the owner, 2026-12-25): no browser is opened, the address is printed
   alone on the standard output, and the bot stops when its standard input closes.
 
@@ -277,6 +277,24 @@ problems can be saved, since a register is often filled in over months.
 - An accounts file can be made and edited as a list of names.
 - The programmes, directions, targets and rules stay in the spreadsheet; whether the page edits them is
   decided after this stage is used.
+
+## After the six pull requests: a desktop app
+
+Decided by the owner on 2026-12-25: once the page is complete, the metrics bot gets a desktop app as the popular
+bot has (`apps/popular-desktop`, [its design](2026-12-22-popular-desktop-design.md)), so that a person installs it
+like any other program and needs no Java and no terminal. A window shows the page of `metrics ui --no-browser`; the
+bot is a native executable beside it; nothing of the bot is written again in the app. It gets a short design and a
+plan of its own then, which settle:
+
+- **The native executable, tried first,** since it may not work out: whether the metrics bot compiles with GraalVM's
+  `native-image`, and whether a count over a large wiki's edit history files takes about the time and memory that it
+  takes on Java. If it does not, an installer that brings a Java runtime with the jar is the other way.
+- **The folder.** The popular bot's app starts in the person's Documents folder; this one lets the person choose the
+  project's folder, remembers it and opens another.
+- **What the two apps share:** the window, starting and ending the bot, the workflow's jobs and the check of the
+  installed app. No second copy of these.
+- **The contact** is the project's page, as for the page in a browser.
+- **Signing the installers:** without certificates Windows and macOS warn whoever installs them.
 
 ## In view of hosting
 
