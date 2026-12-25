@@ -100,7 +100,6 @@ class UiSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         "selection" -> "top",
         "top" -> "1",
         "spare" -> "1",
-        "card-rows" -> "1",
         "review" -> folder.resolve("review.tsv").toString
       )
       val request = HttpRequest

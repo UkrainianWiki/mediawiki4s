@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.Path
 import java.util.Base64
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.Field
@@ -13,13 +14,14 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.review.{ReviewTable, TableRow}
   */
 object Pages:
 
-  /** The whole page: the `account` above the steps where the bot can sign in, the steps, the Run
-    * step's `form`, the Progress step's `progress`, the Review and Cards steps' sections
-    * ([[review]] and [[drawing]], or [[noReview]] and [[noCards]]) and the Write step's
-    * ([[WritePage.section]], or [[WritePage.waiting]]), then the Publish step's `publish` where the
-    * page can publish.
+  /** The whole page, its tabs ([[steps]]) at `open`: the `account` above the steps where the bot
+    * can sign in, the steps, the Run step's `form`, the Progress step's `progress`, the Review and
+    * Cards steps' sections ([[review]] and [[drawing]], or [[noReview]] and [[noCards]]) and the
+    * Write step's ([[WritePage.section]], or [[WritePage.waiting]]), then the Publish step's
+    * `publish` where the page can publish.
     */
   def page(
+      open: Step,
       account: Html,
       form: Html,
       progress: Html,
@@ -44,6 +46,7 @@ object Pages:
 <body>
 <h1>Popular articles</h1>
 $account
+${steps(open, publish.text.nonEmpty, false)}
 <section id="run"><h2>1 Run</h2>$form</section>
 <section id="progress"><h2>2 Progress</h2>$progress</section>
 $review
@@ -54,6 +57,19 @@ $publish
 </body>
 </html>
 """
+
+  /** The steps as tabs, `open` the one shown: a radio button each, which the page's CSS shows the
+    * section by, so changing the tab asks the bot nothing. `publishes` tells whether the page has
+    * the Publish step. With `oob` it replaces the page's tabs out of band, which opens `open`.
+    */
+  def steps(open: Step, publishes: Boolean, oob: Boolean): Html =
+    val tabs = Step.values.toVector.filter(step => publishes || step != Step.Publish).map { step =>
+      val on = if step == open then html""" checked="checked"""" else html""
+      html"""<label class="cdx-tabs__list__item"><input id="step-${step.id}" type="radio" name="step" value="${step.id}" autocomplete="off"$on />${step.title}</label>"""
+    }
+    html"""<div id="steps" class="cdx-tabs"${outOfBand(
+        oob
+      )}><div class="cdx-tabs__header"><div class="cdx-tabs__list" role="radiogroup" aria-label="Steps">$tabs</div></div></div>"""
 
   /** The Run step's form with the values `fields` hold, each refusal in its field's validation
     * message and `message` above the button. It posts to `count`: a started count's progress
@@ -74,8 +90,7 @@ $publish
     formWith(fields, Vector.empty, None, html""" hx-swap-oob="true"""")
 
   /** The fields under "More settings", which opens when one of them is refused. */
-  private val Seldom =
-    Vector("card-rows", "bar-width", "flag-below", "flag-above", "connections")
+  private val Seldom = Vector("connections", "review")
 
   private def formWith(
       fields: Vector[(String, String)],
@@ -123,14 +138,10 @@ $articles
 ${input("top", RunForm.label(Field.Top), "number")}
 ${input("spare", RunForm.label(Field.Spare), "number")}
 ${input("min-views", RunForm.label(Field.MinViews), "number")}
-${input("review", RunForm.label(Field.ReviewIn), "text")}
 <details id="more-settings" class="cdx-accordion"$moreOpen><summary><h3 class="cdx-accordion__header"><span class="cdx-accordion__header__title">More settings</span></h3></summary><div class="cdx-accordion__content">
 $allTraffic
-${input("card-rows", RunForm.label(Field.CardRows), "number")}
-${input("bar-width", RunForm.label(Field.BarWidth), "number")}
-${input("flag-below", RunForm.label(Field.FlagBelow), "number")}
-${input("flag-above", RunForm.label(Field.FlagAbove), "number")}
 ${input("connections", RunForm.label(Field.Connections), "number")}
+${input("review", RunForm.label(Field.ReviewIn), "text")}
 </div></details>
 $note
 <button type="submit" class="cdx-button cdx-button--action-progressive cdx-button--weight-primary">Count</button>
@@ -157,12 +168,13 @@ $note
       case Stage.Counted(run) =>
         val options = run.options
         val counted = run.report.ranking.rows.size
-        message(
+        val told = message(
           "success",
           "status",
           s"Counted ${counted.toString} articles of ${options.wiki}, " +
             s"${options.from.toString} to ${options.to.toString}."
         )
+        html"""$told<p><label class="cdx-button" for="step-review">Review the articles</label></p>"""
     html"""<div id="progress-fragment"$polling>
 $status
 <pre id="progress-lines">${lines.mkString("\n")}</pre>
@@ -185,16 +197,25 @@ $status
   def drawing(oob: Boolean): Html =
     html"""<section id="cards"${outOfBand(
         oob
-      )} hx-get="cards" hx-trigger="load" hx-swap="outerHTML" hx-status:5xx="target:#cards-message swap:innerHTML"><h2>4 Cards</h2><p id="cards-message">Drawing the cards.</p></section>"""
+      )} hx-get="cards" hx-trigger="load" hx-swap="outerHTML" hx-status:5xx="target:#drawing-message swap:innerHTML"><h2>4 Cards</h2><p id="drawing-message">Drawing the cards.</p></section>"""
 
-  /** The Review step of an ended count: the summary ([[summary]]), the place for a refused
-    * decision's message, and a row per counted article of `table` ([[row]]; the rows kept from an
-    * earlier table are not shown). With `oob` it replaces the page's section out of band.
+  /** The Review step of an ended count: where the decisions are kept (`file`), the summary
+    * ([[summary]]), the place for a refused decision's message, and a row per counted article of
+    * `table` ([[row]]; the rows kept from an earlier table are not shown), below the form of the
+    * mobile limits ([[flagForm]]). With `oob` it replaces the page's section out of band.
     */
-  def review(table: Vector[TableRow], summary: Html, oob: Boolean): Html =
+  def review(
+      table: Vector[TableRow],
+      file: Path,
+      summary: Html,
+      limits: Html,
+      oob: Boolean
+  ): Html =
     val rows = table.filter(_.place.isDefined).map(row)
     html"""<section id="review"${outOfBand(oob)}><h2>3 Review</h2>
+<p id="review-kept">Your decisions are saved as you make them, in ${file.toAbsolutePath.toString}, and used again when you count this wiki the next time.</p>
 $summary
+$limits
 ${reviewMessage(false)}
 <div class="cdx-table"><div class="cdx-table__table-wrapper"><table class="cdx-table__table">
 <thead><tr><th scope="col">Place</th><th scope="col">Title</th><th scope="col">Readers</th><th scope="col">Mobile</th><th scope="col">Flag</th><th scope="col">Leave out</th><th scope="col">Card name</th></tr></thead>
@@ -258,9 +279,10 @@ $rows
 
   /** The Cards step: the four cards as images of their SVGs (each SVG carries element ids, which
     * four inline copies would repeat in one page), the names a card had to cut, or why there are
-    * none. With `oob` it replaces the page's section out of band.
+    * none, below the form of their settings ([[cardForm]]). With `oob` it replaces the page's
+    * section out of band.
     */
-  def cards(previews: Either[String, Rendered], oob: Boolean): Html =
+  def cards(previews: Either[String, Rendered], settings: Html, oob: Boolean): Html =
     val shown = previews match
       case Left(why)       => message("notice", "status", why)
       case Right(rendered) =>
@@ -273,7 +295,34 @@ $rows
           html"<p>name cut on a card: $name; give a shorter one in card_name</p>"
         )
         html"""<div class="card-previews">$images</div>$cut"""
-    html"""<section id="cards"${outOfBand(oob)}><h2>4 Cards</h2>$shown</section>"""
+    html"""<section id="cards"${outOfBand(oob)}><h2>4 Cards</h2>$settings$shown</section>"""
+
+  /** The cards' settings, posted at each change: the answer is the Cards step drawn with them, or
+    * with why they were refused.
+    */
+  def cardForm(fields: Vector[(String, String)], refusals: Vector[(Field, String)]): Html =
+    settings(Step.Cards, "cards", Vector(Field.CardRows, Field.BarWidth), fields, refusals)
+
+  /** The limits of the mobile share that flag an article, posted at each change: the answer is the
+    * Review step with the flags they give, or with why they were refused.
+    */
+  def flagForm(fields: Vector[(String, String)], refusals: Vector[(Field, String)]): Html =
+    settings(Step.Review, "flags", Vector(Field.FlagBelow, Field.FlagAbove), fields, refusals)
+
+  private def settings(
+      step: Step,
+      action: String,
+      about: Vector[Field],
+      fields: Vector[(String, String)],
+      refusals: Vector[(Field, String)]
+  ): Html =
+    val inputs = about.map { field =>
+      val name = RunForm.fieldName(field, fields)
+      val why = refusals.collect { case (`field`, text) => text }
+      textField(name, RunForm.label(field), "number", RunForm.value(fields, name), why)
+    }
+    val message = s"$action-message"
+    html"""<form class="settings" method="post" action="$action" hx-post="$action" hx-trigger="change" hx-target="#${step.id}" hx-swap="outerHTML" hx-status:422="target:#${step.id} swap:outerHTML" hx-status:4xx="target:#$message swap:innerHTML" hx-status:5xx="target:#$message swap:innerHTML">$inputs<div id="$message"></div></form>"""
 
   /** A refused decision's message, for the Review step's message place. */
   def refusal(text: String): Html = alert(text)

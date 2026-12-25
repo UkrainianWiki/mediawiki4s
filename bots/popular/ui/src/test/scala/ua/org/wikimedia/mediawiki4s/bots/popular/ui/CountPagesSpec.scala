@@ -43,7 +43,6 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
       "selection" -> "top",
       "top" -> "1",
       "spare" -> "1",
-      "card-rows" -> "1",
       "review" -> folder.resolve("review.tsv").toString
     )
     val changed = changes.map((name, _) => name).toSet
@@ -84,9 +83,40 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
 
   it should "explain a field in the popover its help button opens" in {
     val page = text(get(handlers(FakeSources(suggested))))
-    for name <- Vector("spare", "review", "flag-below", "flag-above", "connections", "bar-width") do
+    for name <- Vector("spare", "review", "connections") do
       element(page, s"help-button-$name").getAttribute("popovertarget") shouldBe s"help-$name"
       element(page, s"help-$name").getTextContent should not be empty
+  }
+
+  /** The step whose tab is chosen in `markup`. */
+  private def chosen(markup: String): Vector[String] =
+    Vector("run", "progress", "review", "cards", "write", "publish").filter(step =>
+      Markup.parse(markup).byId(s"step-$step").exists(_.hasAttribute("checked"))
+    )
+
+  "the review table's file" should "be asked for only under More settings" in {
+    val page = text(get(handlers(FakeSources(suggested))))
+    val more = element(page, "more-settings").getElementsByTagName("input")
+    Vector.tabulate(more.getLength)(more.item).collect { case input: Element =>
+      input.getAttribute("name")
+    } should contain("review")
+  }
+
+  "the steps" should "be tabs, opened at Run, then at Progress once a count starts" in {
+    val routes = handlers(FakeSources(suggested))
+    val page = text(get(routes))
+    chosen(page) shouldBe Vector("run")
+    Markup.parse(page).byId("step-publish") shouldBe None
+    val started = text(post(routes, form(), "count"))
+    chosen(started) shouldBe Vector("progress")
+    element(started, "steps").getAttribute("hx-swap-oob") shouldBe "true"
+    // A page opened after the count is for the review.
+    chosen(text(get(routes))) shouldBe Vector("review")
+  }
+
+  it should "stay where they are when the form is refused" in {
+    val refused = text(post(handlers(FakeSources(suggested)), form("top" -> "0"), "count"))
+    Markup.parse(refused).byId("steps") shouldBe None
   }
 
   "the progress fragment" should "poll only while a count runs" in {
@@ -180,6 +210,7 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
         "more-settings"
       ).hasAttribute("open")
     more("connections" -> "9") shouldBe true
+    more("review" -> folder.toString) shouldBe true
     more("top" -> "0") shouldBe false
   }
 
@@ -245,8 +276,8 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
   it should "answer 405 for the other method of a route and 404 for no route" in {
     val routes = handlers(FakeSources(suggested))
     // Each 405 names the one method its route takes.
-    val posted = Vector(Vector("count"), Vector("review", "1"), Vector("write"))
-    val fetched = Vector(Vector.empty, Vector("progress"), Vector("cards"), Vector("assets", "x"))
+    val posted = Vector(Vector("count"), Vector("review", "1"), Vector("flags"), Vector("write"))
+    val fetched = Vector(Vector.empty, Vector("progress"), Vector("assets", "x"))
     for path <- posted do
       val refused = get(routes, path*)
       refused.status shouldBe 405

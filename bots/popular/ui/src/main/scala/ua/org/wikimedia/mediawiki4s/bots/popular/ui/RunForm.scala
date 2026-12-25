@@ -86,10 +86,6 @@ object RunForm:
       "top" -> Options.DefaultTop.toString,
       "spare" -> Options.DefaultSpare.toString,
       "min-views" -> "",
-      "card-rows" -> CardSvg.DefaultRows.toString,
-      "bar-width" -> "",
-      "flag-below" -> MobileFlag.Default.below.toString,
-      "flag-above" -> MobileFlag.Default.above.toString,
       "connections" -> Dumps.SiteConnections.toString,
       "review" -> ""
     )
@@ -139,17 +135,12 @@ object RunForm:
     val top = whole(text("top"), Field.Top, Some(Options.DefaultTop))
     val spare = whole(text("spare"), Field.Spare, Some(Options.DefaultSpare))
     val minViews = long(text("min-views"), Field.MinViews)
-    val below = whole(text("flag-below"), Field.FlagBelow, Some(MobileFlag.Default.below))
-    val above = whole(text("flag-above"), Field.FlagAbove, Some(MobileFlag.Default.above))
     val connections = whole(text("connections"), Field.Connections, Some(Dumps.SiteConnections))
-    val cardRows = whole(text("card-rows"), Field.CardRows, Some(CardSvg.DefaultRows))
-    val barWidth = optionalWhole(text("bar-width"), Field.BarWidth)
     val review = reviewPath(text("review"), wiki)
     val selection =
       if atLeast then refusalsOf(minViews) else refusalsOf(top) ++ refusalsOf(spare)
-    val read = refusalsOf(wiki) ++ refusalsOf(period.refused) ++ selection ++ refusalsOf(below) ++
-      refusalsOf(above) ++ refusalsOf(connections) ++ refusalsOf(cardRows) ++
-      refusalsOf(barWidth) ++ refusalsOf(review)
+    val read = refusalsOf(wiki) ++ refusalsOf(period.refused) ++ selection ++
+      refusalsOf(connections) ++ refusalsOf(review)
     val articles =
       if atLeast then Selection.AtLeast(minViews.getOrElse(StandInViews))
       else Selection.Top(top.getOrElse(Options.DefaultTop))
@@ -164,17 +155,12 @@ object RunForm:
       allTraffic = fields.exists((name, _) => name == "all-traffic"),
       review = Some(path),
       reviewOut = None,
-      MobileFlag(
-        below.getOrElse(MobileFlag.Default.below),
-        above.getOrElse(MobileFlag.Default.above)
-      ),
+      MobileFlag.Default,
       Format.Text,
       out = None,
       cache,
       connections.getOrElse(Dumps.SiteConnections),
-      Some(
-        CardOptions(NoFolder, barWidth.getOrElse(None), cardRows.getOrElse(CardSvg.DefaultRows))
-      ),
+      Some(CardOptions(NoFolder, None, rowsWithin(CardSvg.DefaultRows, articles))),
       publish = None
     )
     val refused = read.map((field, _) => field).toSet
@@ -186,6 +172,62 @@ object RunForm:
       .map(problem => problem.fields.headOption.getOrElse(Field.Wiki) -> problem.text(label))
     val refusals = read ++ problems
     if refusals.isEmpty then Right(taken -> path) else Left(refusals)
+
+  /** `rows` of a card, no more than a list of `selection` has and at least one. */
+  private[ui] def rowsWithin(rows: Int, selection: Selection): Int = selection match
+    case Selection.Top(count) => rows.min(count).max(1)
+    case _                    => rows
+
+  /** The fields of the Cards step's settings as `options` have them. */
+  def cardFields(options: Options): Vector[(String, String)] =
+    Vector(
+      "card-rows" -> options.cards.fold("")(_.rows.toString),
+      "bar-width" -> options.cards.flatMap(_.barWidth).fold("")(_.toString)
+    )
+
+  /** The fields of the Review step's mobile limits as `options` have them. */
+  def flagFields(options: Options): Vector[(String, String)] =
+    Vector(
+      "flag-below" -> options.flag.below.toString,
+      "flag-above" -> options.flag.above.toString
+    )
+
+  /** `options` with the Cards step's settings of the form, or the refusals by field. */
+  def withCards(
+      fields: Vector[(String, String)]
+  )(options: Options): Either[Vector[Refusal], Options] =
+    val usual = rowsWithin(CardSvg.DefaultRows, options.selection)
+    val rows = whole(value(fields, "card-rows").trim, Field.CardRows, Some(usual))
+    val barWidth = optionalWhole(value(fields, "bar-width").trim, Field.BarWidth)
+    val cards = options.cards.map(
+      _.copy(rows = rows.getOrElse(usual), barWidth = barWidth.getOrElse(None))
+    )
+    adjusted(options.copy(cards = cards), refusalsOf(rows) ++ refusalsOf(barWidth), CardFields)
+
+  /** `options` with the Review step's mobile limits of the form, or the refusals by field. */
+  def withFlags(
+      fields: Vector[(String, String)]
+  )(options: Options): Either[Vector[Refusal], Options] =
+    val usual = MobileFlag.Default
+    val below = whole(value(fields, "flag-below").trim, Field.FlagBelow, Some(usual.below))
+    val above = whole(value(fields, "flag-above").trim, Field.FlagAbove, Some(usual.above))
+    val flag = MobileFlag(below.getOrElse(usual.below), above.getOrElse(usual.above))
+    adjusted(options.copy(flag = flag), refusalsOf(below) ++ refusalsOf(above), FlagFields)
+
+  private val CardFields = Set(Field.CardRows, Field.BarWidth)
+  private val FlagFields = Set(Field.FlagBelow, Field.FlagAbove)
+
+  /** `options` when nothing was `refused` and no rule about `about` is broken. */
+  private def adjusted(
+      options: Options,
+      refused: Vector[Refusal],
+      about: Set[Field]
+  ): Either[Vector[Refusal], Options] =
+    def broken = Options
+      .problems(options, LocalDate.MAX)
+      .flatMap(problem => problem.fields.find(about.contains).map(_ -> problem.text(label)))
+    val refusals = if refused.isEmpty then broken else refused
+    if refusals.isEmpty then Right(options) else Left(refusals)
 
   private def refusalsOf[A](read: Either[Vector[Refusal], A]): Vector[Refusal] =
     read.left.getOrElse(Vector.empty)
