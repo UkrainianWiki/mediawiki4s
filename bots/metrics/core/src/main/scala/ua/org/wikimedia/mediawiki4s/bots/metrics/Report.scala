@@ -1,11 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.nio.file.Path
 import java.time.temporal.ChronoUnit.SECONDS
 import java.time.{Instant, LocalDate, ZoneId}
 
 import ua.org.wikimedia.mediawiki4s.bots.Messages
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
-import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
+import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Record, Tsv}
 
 /** What a run of `year` counted, the register's days in `zone` or, without one, in UTC: the
   * activities' counts in the register's order, the activities that failed, each with why, and those
@@ -28,7 +29,7 @@ final case class Counted(
     year: Int,
     zone: Option[ZoneId],
     counts: Vector[ActivityCount],
-    failed: Vector[(Activity, String)],
+    failed: Vector[(Activity, Failure)],
     notBegun: Vector[Activity],
     leftOut: Vector[(Activity, Int)],
     notFinal: Map[String, Option[Instant]],
@@ -43,6 +44,11 @@ final case class Counted(
     retention: Cohorts,
     prefixesLeft: PrefixesLeft
 ):
+
+  /** Whether something was to be counted, or somebody followed, and could not be, so that a new
+    * count may do it.
+    */
+  private[metrics] def hasFailures: Boolean = failed.nonEmpty || retention.failed.nonEmpty
 
   /** Whether the rule `year` says something of the year's activities: one of them crosses the new
     * year, or is a part of one that does.
@@ -195,6 +201,26 @@ object Report:
     )
     counted.mark + Tsv.text(columns, rows)
 
+  /** What an account of an activity may count as. */
+  private[metrics] val PeopleCountAs: Vector[Metric] =
+    Vector(Metric.NewEditors, Metric.ReturningEditors, Metric.NonEditors)
+
+  /** The rows that [[people]] wrote to `file`; `None` when they cannot be read. */
+  private[metrics] def readPeople(file: Path): Option[Vector[Person]] =
+    val columns = Vector(ActivityColumn, AccountColumn, CountsAsColumn)
+    InputFile
+      .ofReport(file, columns, MarkStart)
+      .map(_.map(person))
+      .filter(_.forall(_.nonEmpty))
+      .map(_.flatten)
+
+  private def person(record: Record): Option[Person] =
+    for
+      activity <- InputFile.filled(record, ActivityColumn).toOption
+      account <- InputFile.filled(record, AccountColumn).toOption
+      as <- PeopleCountAs.find(_.id == InputFile.cell(record, CountsAsColumn))
+    yield Person(activity, account, as)
+
   /** What a person needs to read the figures by: when they were counted, by which rules, and what
     * was left out of each activity. It names no account.
     */
@@ -244,7 +270,7 @@ object Report:
       heading(count.activity) +: notesOf(counted, count).map(note => s"- $note")
     )
     val failed =
-      counted.failed.map((activity, why) => Vector(heading(activity), s"- Not counted: $why"))
+      counted.failed.map((activity, of) => Vector(heading(activity), s"- Not counted: ${of.why}"))
     val retention = RetentionText.notes(counted.retention)
     val blocks =
       Vector(when, leftOut, rules, notBegun, retention).filter(_.nonEmpty) ++ counts ++ failed
@@ -260,7 +286,8 @@ object Report:
     val edits = editsFrom(counted, count.activity) ++ proofreadFrom(counted, count)
     acrossYears(counted, count) ++ open.orElse(written) ++ edits ++ said(count)
 
-  private final case class Person(activity: String, account: String, as: Metric)
+  /** An account of an activity, and the metric it counts as. */
+  private[metrics] final case class Person(activity: String, account: String, as: Metric)
 
   private def second(at: Instant): String = at.truncatedTo(SECONDS).toString
 

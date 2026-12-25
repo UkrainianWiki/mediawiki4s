@@ -16,7 +16,7 @@ import upickle.default.write
   */
 object Fingerprint:
 
-  private val RegisterKey = "register"
+  private[metrics] val RegisterKey = "register"
   private val AccountsKey = "accounts"
   private val RulesKey = "rules"
   private val NotPeopleKey = "not-people"
@@ -26,6 +26,23 @@ object Fingerprint:
   private val DecisionsKey = "decisions"
   private val ZoneKey = "zone"
   private val LanguageKey = "language"
+
+  /** Every key there may be. */
+  private[metrics] val Keys: Vector[String] = Vector(
+    RegisterKey,
+    AccountsKey,
+    RulesKey,
+    NotPeopleKey,
+    ProgrammesKey,
+    DirectionsKey,
+    TargetsKey,
+    DecisionsKey,
+    ZoneKey,
+    LanguageKey
+  )
+
+  /** The keys of what is no file. */
+  private[metrics] val SettingsKeys: Vector[String] = Vector(ZoneKey, LanguageKey)
 
   private val Utc = "UTC"
 
@@ -81,13 +98,27 @@ object Fingerprint:
   private def ofDecisions(file: Path): Option[String] =
     ifRegular(file)(Some(Decisions.read(file))).flatMap {
       case Left(_)          => ofFile(file)
-      case Right(decisions) =>
-        val decided = for
-          decision <- decisions
-          verdict <- decision.verdict
-        yield (decision.activity, decision.rule.id, decision.account, verdict.word)
-        Option.when(decided.nonEmpty)(KeptFile.digest(write(decided.sorted)))
+      case Right(decisions) => digestOf(decisions)
     }
+
+  private def digestOf(decisions: Vector[Decision]): Option[String] =
+    val decided = for
+      decision <- decisions
+      verdict <- decision.verdict
+    yield (decision.activity, decision.rule.id, decision.account, verdict.word)
+    Option.when(decided.nonEmpty)(KeptFile.digest(write(decided.sorted)))
+
+  /** `counted` for a run that writes the file of its decisions anew: `typed`, as they were read of
+    * it, become `named`. A file that was changed before it was read keeps its own.
+    */
+  private[metrics] def rewritten(
+      counted: Map[String, String],
+      typed: Vector[Decision],
+      named: Vector[Decision]
+  ): Map[String, String] =
+    if digestOf(typed) == counted.get(DecisionsKey) then
+      counted ++ digestOf(named).map(DecisionsKey -> _)
+    else counted
 
   /** What `read` gives of `file`; `None` for one that is no regular file, which is not read, and
     * when it fails: the run itself then tells what is wrong.

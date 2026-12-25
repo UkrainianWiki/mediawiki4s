@@ -29,10 +29,24 @@ private[cli] object Counting:
 
   private val SecureScheme = "https"
 
+  private val AgentVariable = "MEDIAWIKI4S_USER_AGENT"
+
+  /** `env` for the page, whose user may have no place to set a contact or not know how: without a
+    * User-Agent of their own the requests name the project's page as the contact.
+    */
+  def ofPage(env: Map[String, String]): Map[String, String] =
+    if env.get(AgentVariable).exists(_.trim.nonEmpty) then env
+    else env + (AgentVariable -> ProjectAgent)
+
+  private def ProjectAgent: String =
+    // The version is in a packaged jar only.
+    val version = Option(getClass.getPackage.getImplementationVersion).getOrElse("0")
+    s"mediawiki4s-metrics/$version (https://github.com/UkrainianWiki/mediawiki4s)"
+
   /** Why nothing can be counted with `env`: every wiki would refuse a bot without a contact. */
   def cannotCount(env: Map[String, String]): Option[String] =
     Option.when(!UserAgent.from(env).hasContact)(
-      "set MEDIAWIKI4S_USER_AGENT with an operator contact"
+      s"set $AgentVariable with an operator contact"
     )
 
   /** Counts what `options` ask for with a backend of its own, closed however the count ends. A

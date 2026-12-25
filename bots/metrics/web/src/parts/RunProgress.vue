@@ -5,6 +5,8 @@ import { computed, onBeforeUpdate, onUpdated, useId, useTemplateRef } from 'vue'
 import type { ActivityState, RunView, StepView } from '../api/types'
 import { language, msg, type MessageKey } from '../i18n/messages'
 import { isGoing } from '../state/useRun'
+import BotMessages from './BotMessages.vue'
+import FailureReason from './FailureReason.vue'
 import { endOf, runText } from './runTexts'
 
 /** A count that goes on or has ended. */
@@ -128,16 +130,11 @@ defineExpose({ focus: () => heading.value?.focus() })
           <cdx-info-chip :status="chips[activity.state]">
             {{ msg(activityTexts[activity.state]) }}
           </cdx-info-chip>{{ ' ' }}
-          <span v-if="activity.why" lang="en">{{ activity.why }}</span>
+          <failure-reason v-if="activity.why" :why="activity.why" :failure="activity.failure" />
         </li>
       </ul>
     </template>
-    <template v-if="run.messages.length">
-      <h3 :id="`${id}-messages`">{{ msg('bot-messages') }}</h3>
-      <ul class="run__messages" lang="en" :aria-labelledby="`${id}-messages`">
-        <li v-for="(message, index) in run.messages" :key="index">{{ message }}</li>
-      </ul>
-    </template>
+    <bot-messages v-if="run.messages.length" :messages="run.messages" />
   </section>
 </template>
 
@@ -169,7 +166,7 @@ defineExpose({ focus: () => heading.value?.focus() })
   overflow-wrap: anywhere;
 }
 
-.run h3 {
+.run :deep(h3) {
   margin: 1rem 0 0.5rem;
   font-size: var(--font-size-medium, 1rem);
 }
@@ -186,12 +183,6 @@ defineExpose({ focus: () => heading.value?.focus() })
   align-items: center;
   gap: 0.25rem 0.5rem;
   padding: 0.25rem 0;
-  overflow-wrap: anywhere;
-}
-
-.run__messages {
-  margin: 0;
-  padding-inline-start: 1.25rem;
   overflow-wrap: anywhere;
 }
 </style>

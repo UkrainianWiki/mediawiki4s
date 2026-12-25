@@ -1,0 +1,74 @@
+{
+  "state": "ready",
+  "report": {
+    "format": 1,
+    "year": 2025,
+    "countedOn": "2025-06-01T12:00:00Z",
+    "oldestAnswer": null,
+    "keptAnswers": false,
+    "oldAnswers": false,
+    "completeness": "complete",
+    "historyAllowed": false,
+    "historyVersion": null,
+    "from": {
+      "register": "ab12",
+      "zone": "UTC",
+      "language": "en"
+    },
+    "activities": [
+      {
+        "id": "photos",
+        "name": "Example photos",
+        "programme": "contests",
+        "start": "2025-03-01",
+        "end": "2025-03-31",
+        "within": null,
+        "wikis": [
+          "commons.wikimedia"
+        ],
+        "figures": [
+          {
+            "metric": "editors",
+            "value": 100,
+            "marks": []
+          },
+          {
+            "metric": "new_editors",
+            "value": 40,
+            "marks": []
+          },
+          {
+            "metric": "files",
+            "value": 400,
+            "marks": []
+          }
+        ],
+        "typed": {},
+        "marks": [],
+        "notes": [
+          "Decisions applied: 2."
+        ]
+      }
+    ],
+    "notCounted": [],
+    "elsewhere": [],
+    "notFollowed": [],
+    "comparisons": [],
+    "rules": [
+      {
+        "scope": "",
+        "rule": "photo-person",
+        "value": "author",
+        "builtIn": true
+      }
+    ],
+    "whole": null
+  },
+  "changed": [],
+  "files": [
+    "activity-figures.tsv",
+    "retention.tsv",
+    "notes.txt"
+  ],
+  "newer": []
+}

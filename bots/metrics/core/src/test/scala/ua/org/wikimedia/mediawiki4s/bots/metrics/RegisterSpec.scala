@@ -259,6 +259,18 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     problems.head.message should include("only counted, for a hashtag")
   }
 
+  it should "say what to do with a typed metric of pages without its project" in {
+    def message(counts: String): String =
+      val problems = errors(row("one", "typed", "3", counts = counts))
+      problems.map(_.column) shouldBe Vector(Some("counts"))
+      problems.head.message
+    message("pages_validated") shouldBe
+      "pages_validated is a metric of the bot's own, counted for proofread: give a measure of " +
+      "your own another name"
+    for name <- Vector("pages_created", "pages_improved") do
+      message(name) shouldBe s"$name needs a project, as in $name:wikipedia"
+  }
+
   it should "take a typed count of a metric that may be typed" in {
     readings(
       row("one", "typed", "0", counts = "pages_created:wikipedia"),

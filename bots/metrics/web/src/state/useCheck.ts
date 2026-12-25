@@ -1,8 +1,8 @@
-import { readonly, ref, shallowRef, type Ref } from 'vue'
+import { readonly, ref, shallowRef, type InjectionKey, type Ref } from 'vue'
 
 import { check, getDocument } from '../api/client'
 import type { CheckView, DocumentView, ProblemRole, ProblemView, Role } from '../api/types'
-import { botKey, provided } from './bot'
+import { provided, type Bot } from './bot'
 
 /** What the check of a year found, with the tables that its problems are shown in. */
 export interface Checked extends CheckView {
@@ -28,9 +28,15 @@ const tableRoles: readonly ProblemRole[] = [
   'rules'
 ] satisfies Role[]
 
+export const checkKey: InjectionKey<Check> = Symbol('check')
+
+/** The check of the files, one for all screens. */
+export function useCheck(): Check {
+  return provided(checkKey)
+}
+
 /** The check of the files for `year`. When a newer one was begun, the end of an older is dropped. */
-export function useCheck(year: Readonly<Ref<number | undefined>>): Check {
-  const { ask } = provided(botKey)
+export function newCheck({ ask }: Bot, year: Readonly<Ref<number | undefined>>): Check {
   const checked = shallowRef<Checked>()
   const refused = ref<string>()
   let latest = 0

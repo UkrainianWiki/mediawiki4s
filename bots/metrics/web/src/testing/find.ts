@@ -2,13 +2,13 @@
 const native: Record<string, string> = {
   button: 'button',
   checkbox: 'input[type=checkbox]',
-  heading: 'h1, h2, h3',
+  heading: 'h1, h2, h3, h4',
   link: 'a[href]',
   list: 'ul',
   main: 'main',
   row: 'tr',
   table: 'table',
-  textbox: 'input[type=text]'
+  textbox: 'input[type=text], textarea'
 }
 
 /** What is shown and has the role `role`, its name being or holding `name`, as assistive tools see it. */

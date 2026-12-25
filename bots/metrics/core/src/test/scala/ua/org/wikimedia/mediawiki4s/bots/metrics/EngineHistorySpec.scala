@@ -1154,6 +1154,10 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       fixture.text("notes.txt") should include(
         NotCountedNote
       )
+      val data = ReportData.read(fixture.text("report.json")).get
+      data.completeness shouldBe Completeness.Gaps
+      // The choice, also where no activity could use the files.
+      data.historyAllowed shouldBe choice != HistoryChoice.Off
       fixture.text("notes.txt") should not include Outside
       fixture.text("report.wiki") should include(
         "* “incomplete” also stands beside numbers of pages created on Wikisource that leave out " +

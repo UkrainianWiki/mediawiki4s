@@ -1,0 +1,35 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import sttp.client4.SttpClientException
+import ua.org.wikimedia.mediawiki4s.WikiError
+import ua.org.wikimedia.mediawiki4s.bots.SafeError
+
+/** What was at fault when something could not be counted; `id` is its name in the data. */
+enum FailureKind(val id: String):
+
+  /** A wiki could not be read or did not answer. */
+  case Wiki extends FailureKind("wiki")
+
+  /** Something else, or it is not known to be a wiki. */
+  case Other extends FailureKind("other")
+
+/** Why an activity could not be counted or its editors followed. `why` is the name of the error as
+  * [[SafeError]] gives it, after the wiki it was on when that is known, as `HttpError(503)`.
+  */
+final case class Failure(why: String, kind: FailureKind)
+
+object Failure:
+
+  private[metrics] def of(error: Throwable): Failure = error match
+    case on: NotAnswering =>
+      Failure(s"on ${on.wiki}: ${SafeError.describe(on.error)}", FailureKind.Wiki)
+    case other =>
+      val kind = if isOfWiki(other) then FailureKind.Wiki else FailureKind.Other
+      Failure(SafeError.describe(other), kind)
+
+  /** Whether `error` is of asking a wiki: never a fault of the bot, of its cache or of the hashtag
+    * tool.
+    */
+  private[metrics] def isOfWiki(error: Throwable): Boolean = error match
+    case _: (WikiError | SttpClientException | WikiRefused) => true
+    case _                                                  => false

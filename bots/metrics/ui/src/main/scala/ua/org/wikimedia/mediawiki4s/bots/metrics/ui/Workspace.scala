@@ -5,7 +5,13 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{HistoryChoice, Options, Outcome, RunEvent}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{
+  Failure,
+  HistoryChoice,
+  Options,
+  Outcome,
+  RunEvent
+}
 
 /** What a count is doing: its kind (a constant of [[StepView$ StepView]]), the history file it is
   * about and, for a download, the file's size in bytes when the site lists it.
@@ -22,9 +28,15 @@ object StepView:
   private[ui] def of(kind: String): StepView = StepView(kind, None, None)
 
 /** An activity of a count: how far it is (a constant of [[RunActivity$ RunActivity]]) and, when it
-  * failed, why.
+  * failed, why and what was at fault, `wiki` or `other` as in `report.json`.
   */
-final case class RunActivity(id: String, name: String, state: String, why: Option[String])
+final case class RunActivity(
+    id: String,
+    name: String,
+    state: String,
+    why: Option[String],
+    failure: Option[String]
+)
 
 object RunActivity:
   val Waiting: String = "waiting"
@@ -187,17 +199,23 @@ object Workspace:
   private def after(view: RunView, event: RunEvent, options: Options): RunView =
     def at(step: StepView) = view.copy(step = Some(step))
     def said = view.copy(messages = view.messages ++ event.line)
-    def activity(id: String, state: String, why: Option[String]) =
-      view.copy(activities =
-        view.activities.map(one => if one.id == id then one.copy(state = state, why = why) else one)
-      )
+    def activity(id: String, state: String, failure: Option[Failure]) =
+      view.copy(activities = view.activities.map { one =>
+        if one.id == id then
+          one.copy(
+            state = state,
+            why = failure.map(_.why),
+            failure = failure.map(_.kind.id)
+          )
+        else one
+      })
     event match
       case RunEvent.Begun(activities) =>
         // With history files the lists are read first, without them each activity is counted whole.
         val first =
           if options.history == HistoryChoice.Off then StepView.Count else StepView.Lists
         at(StepView.of(first)).copy(activities =
-          activities.map((id, name) => RunActivity(id, name, RunActivity.Waiting, None))
+          activities.map((id, name) => RunActivity(id, name, RunActivity.Waiting, None, None))
         )
       case RunEvent.HistoryUsed(_)           => at(StepView.of(StepView.Lists))
       case RunEvent.HistoryNotCovering(_, _) => said.copy(step = Some(StepView.of(StepView.Count)))
@@ -207,7 +225,7 @@ object Workspace:
         activity(id, RunActivity.Listed, None).copy(step = Some(StepView.of(StepView.Lists)))
       case RunEvent.Counted(id) =>
         activity(id, RunActivity.Counted, None).copy(step = Some(StepView.of(StepView.Count)))
-      case RunEvent.NotCounted(id, why)       => activity(id, RunActivity.Failed, Some(why))
+      case RunEvent.NotCounted(id, failure)   => activity(id, RunActivity.Failed, Some(failure))
       case RunEvent.CohortListsRead(_)        => at(StepView.of(StepView.Lists))
       case RunEvent.CohortCounted(_)          => at(StepView.of(StepView.Count))
       case RunEvent.LaterEdits(_, _, _, _)    => at(StepView.of(StepView.LaterEdits))
