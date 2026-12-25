@@ -137,10 +137,6 @@ link	follow	Категорія:Персоналії:Література	Кат�
 link	stop	Категорія:Астрономія	Категорія:Люди, на честь яких названо астрономічні об'єкти	a name given to an asteroid makes nobody an astronomer
 link	stop	Категорія:Філософи	Категорія:Доктори філософії	the degree is given in every science
 link	stop	Категорія:Розмноження	Категорія:Стать	holds all women and men with their lives, sport and art
-link	stop	Категорія:Українські фізики	Категорія:Доктори фізико-математичних наук України	the degree does not tell physics from mathematics
-link	stop	Категорія:Українські фізики	Категорія:Кандидати фізико-математичних наук України	the degree does not tell physics from mathematics
-link	stop	Категорія:Українські математики	Категорія:Доктори фізико-математичних наук України	the degree does not tell physics from mathematics
-link	stop	Категорія:Українські математики	Категорія:Кандидати фізико-математичних наук України	the degree does not tell physics from mathematics
 link	stop	Категорія:Аеродинамічні схеми	Категорія:Моноплани	holds single aircraft
 link	stop	Категорія:Вітроенергетика	Категорія:Вітрильні кораблі	ships are no energy industry
 link	stop	Категорія:Прикладна ймовірність	Категорія:Ризик	risk is met in all of life, from dangers to insurance
@@ -161,3 +157,10 @@ link	stop	Категорія:Барвники	Категорія:Рослинн�
 link	stop	Категорія:Письменники за тематикою	Категорія:Журналісти за тематикою	leads to sport commentators, who are no writers
 link	stop	Категорія:Фентезійні твори за країною	Категорія:Фентезійні фільми за країною	films are no literary works
 link	stop	Категорія:Мюзикли за країнами	Категорія:Музичні фільми за країною	films are no plays
+
+# Links that a stop rule closes though they lead to a part of the subject: proposed, without a verdict yet.
+link	follow	Категорія:Астрономічні об'єкти за каталогом	Категорія:Об'єкти IC	the objects of a catalogue are astronomy, though its main topic is the catalogue, a work
+link	follow	Категорія:Київ	Категорія:Історія Києва	the history of a city belongs to the city
+link	follow	Категорія:Львів	Категорія:Історія Львова	the history of a city belongs to the city
+link	follow	Категорія:Католицька церква в Україні	Категорія:Українська греко-католицька церква	a church of the country, with its buildings and people
+link	follow	Категорія:Архітектура Одеси	Категорія:Історичний центр Одеси	the buildings of the old town are the architecture of the city
