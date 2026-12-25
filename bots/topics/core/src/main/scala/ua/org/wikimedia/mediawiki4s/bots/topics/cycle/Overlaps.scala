@@ -44,10 +44,12 @@ final case class SharedLink(
   * @param links
   *   the links that bring the most of it, the best first
   * @param further
-  *   how many shared articles are left of which one further link, stopped alone, would take some
-  *   away: each counted once
+  *   how many shared articles are left each of which some one further link, stopped alone, would
+  *   take away
   * @param together
-  *   how many are left that no link brings alone: they go only when several are stopped
+  *   how many are left that no link brings alone once those named are stopped: they go only when
+  *   several more are. It depends on the limit, since each further link named may move articles out
+  *   of it; what a cut tells of links that must open together ([[Joint]]) does not
   * @param staying
   *   how many stay shared whatever is stopped: both subjects hold them in their own categories or
   *   by a line of their files

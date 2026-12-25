@@ -620,7 +620,8 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 - `Wrongs.of(decider, judges, topic, count): Wrongs`, its `findings: Vector[Wrong]` the links by which clearly wrong
   articles come into a topic (the joined judges' word, over its possible links), those first that alone bring the most; each with its way and the three numbers at every step, what
   stopping it loses, three examples with the judge's reason, Wikidata's relation of the two categories with the
-  properties that were not fetched (P366 today), and the two lines to choose from; its `unmarked` the wrong places on whose way no link is marked.
+  properties that were not fetched (P366 today), and the two lines to choose from; its `unmarked` the wrong places on whose way no link is marked,
+  its `silent` (Task 16) the marked links that bring nothing alone; `lower` is what each link below the marked one brings alone.
 - The mark (`Slide`): the design's "Where a way leaves its topic". Its two constants were not tuned to any link; one added
   article each way and one standard error take part in the mark beside them.
 - `Alone`: what each link alone brings, exact and for all links at once (the dominator tree of the walk).
@@ -630,7 +631,8 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 - `Vote.having(topic, article)`: which references have an article, for the reason of a finding. The kept vote's format rose from 5 to 6;
   an older file is not read and the vote is made again.
 
-- [x] **Step 1 to 5:** failing tests, implement, measure on ukwiki (one topic under 10 s, a blame under 30 s, 4 GB), commit
+- [x] **Step 1 to 5:** failing tests, implement, measure on ukwiki (one topic under 10 s, a blame under 30 s, 4 GB;
+  philosophy, the largest, took 5.9 to 11.0 s without the loading), commit
   `Topics: what brings clearly wrong articles`, `Topics: the links behind a change`
 
 ### Task 15b: What to look at next

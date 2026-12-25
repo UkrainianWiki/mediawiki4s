@@ -56,6 +56,13 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
     first.marked shouldBe 2
   }
 
+  it should "tell what each link below it on the way would bring" in {
+    found(physics).head.lower.map(step =>
+      (physics.name(step.link), step.brings, step.loses)
+    ) shouldBe
+      Vector(("Sight > Art", 30, 0))
+  }
+
   it should "be counted again without those before it" in {
     // With Sight stopped, the painters come by Teams alone.
     found(physics).map(one => (physics.name(one.link), one.brings)) shouldBe
@@ -167,9 +174,80 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
     Wrongs.of(physics.decider(), physics.judges, 0, Many).unmarked shouldBe empty
   }
 
+  they should "tell a place that loses its mark once a link is stopped" in {
+    // Goal's short way falls at Gate. With Gate stopped it comes by three categories without an
+    // article, on which nothing falls: the topic's own few articles are mostly wrong.
+    val made = MadeTopic(
+      Vector(
+        Filled("Topic", 1, 0, 8),
+        Filled("Good", 40, 0, 0),
+        Filled("Gate", 0, 0, 90),
+        Filled("A", 0, 0, 0),
+        Filled("B", 0, 0, 0),
+        Filled("C", 0, 0, 0),
+        Filled("Goal", 1, 0, 9)
+      ),
+      Vector(
+        "Topic" -> "Good",
+        "Good" -> "Gate",
+        "Gate" -> "Goal",
+        "Topic" -> "A",
+        "A" -> "B",
+        "B" -> "C",
+        "C" -> "Goal"
+      ),
+      Vector.empty
+    )
+    def told(count: Int) = Wrongs.of(made.decider(), made.judges, 0, count)
+    told(0).unmarked.map(made.titles) shouldBe Vector(Vector("Topic"))
+    told(Many).findings.map(one => made.name(one.link)) shouldBe Vector("Good > Gate")
+    told(Many).unmarked.map(made.titles) shouldBe
+      Vector(Vector("Topic", "A", "B", "C", "Goal"), Vector("Topic"))
+    told(Many).unmarkedHold shouldBe 17
+  }
+
+  they should "tell the marked links that bring nothing alone, with the steps below them" in {
+    // Rulers come by Power and by State, so neither brings them alone; Kings only by Rulers.
+    val made = MadeTopic(
+      Vector(
+        Filled("Topic", 40, 0, 0),
+        Filled("Power", 1, 0, 9),
+        Filled("State", 40, 0, 0),
+        Filled("Rulers", 0, 0, 30),
+        Filled("Kings", 0, 0, 50)
+      ),
+      Vector(
+        "Topic" -> "Power",
+        "Topic" -> "State",
+        "State" -> "Power",
+        "Power" -> "Rulers",
+        "Rulers" -> "Kings"
+      ),
+      Vector.empty
+    )
+    val told = Wrongs.of(made.decider(), made.judges, 0, Many)
+    told.findings shouldBe empty
+    told.whole shouldBe 89
+    told.left shouldBe 89
+    told.silentHold shouldBe 89
+    told.silent.map(one => (made.name(one.link), one.places, one.holds)) shouldBe
+      Vector(("Topic > Power", 3, 89))
+    val first = told.silent.head
+    made.titles(first.way) shouldBe Vector("Topic", "Power", "Rulers", "Kings")
+    first.marked shouldBe 1
+    first.lower.map(step => (made.name(step.link), step.brings, step.loses)) shouldBe
+      Vector(("Power > Rulers", 80, 0), ("Rulers > Kings", 50, 0))
+  }
+
+  they should "say how many further links the limit leaves out" in {
+    val told = Wrongs.of(physics.decider(), physics.judges, 0, 1)
+    (told.whole, told.left, told.further) shouldBe ((85, 35, 1))
+    val all = Wrongs.of(physics.decider(), physics.judges, 0, Many)
+    (all.left, all.further, all.silent) shouldBe ((0, 0, Vector.empty))
+  }
+
   they should "be none without a judge" in {
-    Wrongs.of(physics.decider(), Judges.of(None, None), 0, Many) shouldBe
-      Wrongs(Vector.empty, Vector.empty)
+    Wrongs.of(physics.decider(), Judges.of(None, None), 0, Many) shouldBe Wrongs.Nothing
   }
 
   "A link's relation" should "be what Wikidata says of its two main topics" in {

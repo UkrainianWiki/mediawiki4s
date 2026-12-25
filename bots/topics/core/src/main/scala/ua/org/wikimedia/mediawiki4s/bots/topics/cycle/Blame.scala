@@ -69,9 +69,10 @@ final case class Shift(whole: Int, causes: Vector[Cause], remainder: Int, leftOu
   *
   * @param gained
   *   how many articles are in the lists after the change and were not before it, those of all the
-  *   topics together
+  *   topics together. One that an `inside` or `outside` line of a topic's file decides is not
+  *   counted here either
   * @param lost
-  *   how many were before it and are not after it
+  *   how many were before it and are not after it, counted in the same way
   */
 final case class Moved(opened: Shift, closed: Shift, gained: Int, lost: Int)
 

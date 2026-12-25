@@ -19,11 +19,23 @@ final case class Judged(articles: Int, belong: Int, differ: Int, wrong: Int):
   /** Of how many the judges say nothing. */
   def silent: Int = articles - belong - differ - wrong
 
-private[cycle] object Judged:
+  /** Both together; an article of two topics is counted for each. */
+  def +(other: Judged): Judged =
+    Judged(
+      articles + other.articles,
+      belong + other.belong,
+      differ + other.differ,
+      wrong + other.wrong
+    )
+
+object Judged:
+
+  /** No articles. */
+  val none: Judged = Judged(0, 0, 0, 0)
 
   /** What `judgement` says of `articles`; without one the judges are silent. */
-  def of(articles: Iterator[ArticleNode], judgement: Option[Judgement]): Judged =
-    articles.foldLeft(Judged(0, 0, 0, 0)) { (counted, article) =>
+  private[cycle] def of(articles: Iterator[ArticleNode], judgement: Option[Judgement]): Judged =
+    articles.foldLeft(none) { (counted, article) =>
       val held = counted.copy(articles = counted.articles + 1)
       judgement.filter(_.judged.contains(article)).fold(held) { says =>
         if says.belonging.contains(article) then held.copy(belong = held.belong + 1)

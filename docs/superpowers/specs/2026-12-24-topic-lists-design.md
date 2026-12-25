@@ -325,8 +325,10 @@ two of them bring counts once, and one that needs two of them counts too. Whatev
   when several are open together. For the last it names the outer links, where the ways to it leave the topic, each with what lies behind it when all links of
   the entry are open. Of the 4,928 articles that `taxon-stop` keeps out, 778 are such; "Костисті > Остаріофізи" has the most behind it,
   276.
-- **An overlap tells the same apart**: what one further link would take away, what goes only when several are stopped, and what stays
-  shared whatever is stopped, since both subjects hold it themselves. Each link says which of the two subjects loses the articles. A pair
+- **An overlap tells three things apart too**: the shared articles each of which some one further link, stopped alone, would take away; what goes
+  only when several more links are stopped beside those named; and what stays shared whatever is stopped, since both subjects hold it themselves.
+  The second depends on how many links are named, for each may move articles out of it; the last number of a cut never depends on that limit. So
+  the two are not printed under one label. Each link says which of the two subjects loses the articles. A pair
   has one ceiling, for its certain and its possible articles alike: accepting the `share` line offered for the possible ones mostly silences the certain ones too.
 - **A leak on a long way counts everywhere on it**, so the categories just below a subject stand in the list beside the vague one
   that joins the ways of several. The number of subjects tells them apart: "Зір" joins 13 ways of 3 subjects, "Розділи
@@ -356,6 +358,12 @@ half hardly matters. Philosophy would explain more with a 2 or a 3; that is no r
 Ways with the same marked link are one finding. The findings are ranked by the clearly wrong articles that only their link brings, and
 after each the rest is counted again without it. The first ten explain 98% of what is clearly wrong in physics, 94% in medicine, 76% in
 literature, but **14% in philosophy**, where most comes by several ways at once and no single link takes it away.
+
+**Nothing is left out silently.** A marked link that brings no wrong article alone is told apart, with the places behind it, how many wrong articles these
+hold, and the links further down the way with what each brings alone. After philosophy's first ten findings these are 15,769 links, with places that
+hold 413,754 clearly wrong articles of their own. The same links down the way stand beside each finding, for the mark may be one step too high:
+medicine's first is "Нейропсихологія > Когнітивна нейробіологія", and "Обчислювальна нейробіологія > Штучний інтелект" below it, the plainer cut, brings
+nearly as much.
 
 **The judged links hold the ground gained.** A rule's error is the share of `link` entries it would decide
 otherwise. `test` and `status` show it for every rule, with the number it rests on.

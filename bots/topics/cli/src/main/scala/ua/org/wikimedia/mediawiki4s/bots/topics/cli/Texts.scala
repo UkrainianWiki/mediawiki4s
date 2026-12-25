@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.tables.{Align, Cell, Column, Columns, TextTa
 private[cli] object Words:
 
   private val LabelWidth = 12
+  private val Percent = 100.0
 
   /** `1,062,849`. */
   def number(count: Long): String = String.format(Locale.ROOT, "%,d", count)
@@ -20,6 +21,13 @@ private[cli] object Words:
   /** `count` of `one`, or of `one` with an `s`. */
   def counted(count: Int, one: String): String =
     s"${number(count)} $one${if count == 1 then "" else "s"}"
+
+  /** `part` of `whole` in percent: `98.1%`. */
+  def percent(part: Int, whole: Int): String =
+    share(if whole == 0 then 0.0 else part.toDouble / whole)
+
+  /** A part of 1 in percent. */
+  def share(share: Double): String = String.format(Locale.ROOT, "%.1f%%", share * Percent)
 
   /** A line of a label and what it says, the says of all lines under each other. */
   def line(label: String, says: String): String = label.padTo(LabelWidth, ' ') + says

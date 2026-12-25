@@ -31,6 +31,9 @@ java -jar "$JAR" list --wiki uk.wikipedia --topic Музика --out muzyka.tsv
 
 # Why an article is in the list, or is not
 java -jar "$JAR" explain --wiki uk.wikipedia --topic Фізика --article "Майкл Фарадей"
+
+# What to look at next: where clearly wrong articles come into a topic
+java -Xmx4g -jar "$JAR" wrongs Філософія --wiki uk.wikipedia
 ```
 
 Only `prepare` uses the network. Wikimedia asks for a contact in the User-Agent; without one
@@ -50,9 +53,9 @@ Only `prepare` uses the network. Wikimedia asks for a contact in the User-Agent;
 | `--undecided FILE` | `list` | write the undecided and contradictory articles too, to a file of their own |
 | `--graph-only` | `prepare` | make the graph alone: no statements, and no rulebook is needed |
 | `--article TITLE` | `explain` | the article |
-| `--most N` | `explain` | at most so many ways (10) |
+| `--most N` | `explain`, `wrongs`, `leaks`, `gaps`, `overlaps`, `cuts` | at most so many ways or findings (10) |
 
-`status` and `explain` answer on the standard output. What a person should know as a command runs
+All but `prepare` and `list` answer on the standard output. What a person should know as a command runs
 goes to the standard error. Control and format characters in a title or a reason are shown there, and
 in the file about a list, as escapes such as `\u202e`; a list itself keeps titles as they are.
 
@@ -186,6 +189,44 @@ Other answers: the run has no such article; the article is not below the topic, 
 it from there; or it was not looked far enough, since a tangle has more ways than can be gone
 through.
 
+### wrongs, leaks, gaps, overlaps and cuts
+
+They find what to look at next, and write nothing. Each begins with the answer, and says how many findings
+or links it leaves out. Where a line of `marks.tsv` is offered, it stands in quotes with ` | ` between
+its cells.
+
+| Command | What it finds |
+|---|---|
+| `wrongs TOPIC` | the links by which clearly wrong articles come into a subject of `subjects.tsv` |
+| `leaks` | the places by which subjects reach what `foreign.tsv` says is foreign to them |
+| `gaps` | groups of undecided links that would settle the most articles |
+| `overlaps` | pairs of subjects that share more articles than they may, and the links that bring them |
+| `cuts` | entries that keep a topic's own articles out of its list |
+
+What belongs and what is clearly wrong is judged by Wikidata and by the wikis of `references` whose graph is kept
+(`prepare --graph-only`). A topic for which they judge under 100 articles has no judge, and the command
+says so.
+
+```text
+Філософія: 562,742 articles of its list, the undecided ones too, are clearly wrong; stopping the 10 links below, in their order, takes 77,279 (13.7%) of them away and leaves 485,463
+…
+ 3. Походження > Етимологія
+    brings 13,506 clearly wrong articles; stopping it loses 1 that belong
+    way: Філософія 11/3/4 > Розділи філософії 10/1/0 > Епістемологія 73/3/11 > Походження 1/0/3 > [Етимологія 0/1/13] > Топоніміка 0/0/8 > Багатозначні терміни: топоніми 0/0/13,337
+    or cut lower, in its place:
+      Топоніміка > Багатозначні терміни: топоніми: brings 12,775, stopping it loses none that belong
+      1 link below it on the way, bringing nothing alone
+    Wikidata: none found (has use, P366, not fetched)
+…
+```
+
+- `wrongs` marks the link where a way leaves the topic. The mark may stand a step too high, so the links
+  below it are given with what each brings alone. Then come the marked links that bring nothing alone, since
+  what is behind them comes by other ways too, and the places without a mark.
+- `gaps` ranks by size, and a large gap is no advice to follow it: look at how many of its articles
+  belong and how many are clearly wrong.
+- `leaks` can find nothing while `foreign.tsv` is empty. It says so; that does not mean that there are no leaks.
+
 ## What the words mean
 
 | Word | Of | Meaning |
@@ -212,13 +253,13 @@ tables and the first of each rule file, and nothing else is done until they are 
 
 | File | Lines |
 |---|---|
-| `wiki.tsv` (needed) | `wiki`, `prefix` (of its category namespace), `root` (the category all articles should be below), `references` (other wikis, for later checks) and, if the wiki has one, `split`: the word of a split's title, "за" in "X за країною" |
+| `wiki.tsv` (needed) | `wiki`, `prefix` (of its category namespace), `root` (the category all articles should be below), `references` (other wikis, for the checks) and, if the wiki has one, `split`: the word of a split's title, "за" in "X за країною" |
 | `rules/{name}.rq` | one rule in each file |
-| `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: for later checks. `avoid`, property, reason: no rule may use it |
-| `subjects.tsv` | `general` or `local`, category: the topics that later checks are made on. `main`, category: a main subject, under one of which every article should be; a category may be both |
+| `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: for the checks. `avoid`, property, reason: no rule may use it |
+| `subjects.tsv` | `general` or `local`, category: the topics that the checks are made on. `main`, category: a main subject, under one of which every article should be; a category may be both |
 | `topics/{name}.tsv` | what holds for one topic only |
-| `foreign.tsv` | subject, category plainly not of it: for later checks |
-| `concepts.tsv` | for later checks, which judge articles by Wikidata: `lock`, item, reason. `topic`, category, `in` or `out`, item, reason ([below](#concepts)) |
+| `foreign.tsv` | subject, category plainly not of it: for the checks |
+| `concepts.tsv` | for the checks, which judge articles by Wikidata: `lock`, item, reason. `topic`, category, `in` or `out`, item, reason ([below](#concepts)) |
 
 A lock is for a vague category, one whose members have nothing in common, such as "Час". A sound
 category that leaks is not locked: a `link` below it is stopped instead.
@@ -243,7 +284,7 @@ outside	P31	Q5	people are not wanted in this list
 
 ### Concepts
 
-The checks to come ask Wikidata which articles belong to a subject: one whose class, occupation, genre
+The checks ask Wikidata which articles belong to a subject: one whose class, occupation, genre
 or other statement leads to what the subject is about, as in `occupation: chemist, works in chemistry`. Some
 concepts lead there wrongly. `concepts.tsv` names them by their items; it changes no list and decides no link:
 
@@ -330,7 +371,8 @@ the run. When the two are more than 45 days apart, every command warns, and so d
 list. To work on an old run again, keep the statements of its time and give them with `--statements`.
 
 Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` take about twenty
-seconds, most of it for loading, and run with `-Xmx1g`; making the graph takes half a minute once the
+seconds, most of it for loading, and run with `-Xmx1g`; `leaks`, `gaps`, `overlaps` and `cuts` take 15 to 25
+seconds and `wrongs` half a minute, with `-Xmx4g`; making the graph takes half a minute once the
 tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed about 10 GB.
 
 ## Without the network
@@ -359,9 +401,7 @@ files. The newest run of a folder is the newest with all four tables; an older r
 
 ## What is not there yet
 
-- The commands that find and test new entries (`leaks`, `gaps`, `overlaps`, `test`, `accept`,
-  `reject`) and the log of what was tried. `share`, `nested`, `foreign.tsv`, `subjects.tsv`,
-  `concepts.tsv` and `references` are read and checked, and no command uses them yet.
+- The commands that test new entries (`test`, `accept`, `reject`) and the log of what was tried.
 - Only ukwiki has a rulebook. Rules on Wikidata's statements carry over to another wiki; those on
   names, and the locks, do not.
 - Its rules were chosen by measurement, but no person has judged their links yet. Lists on Ukrainian

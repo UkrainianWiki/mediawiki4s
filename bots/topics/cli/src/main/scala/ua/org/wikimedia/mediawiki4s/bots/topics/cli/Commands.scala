@@ -7,48 +7,35 @@ import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, ResolvedTopic, Rulebook}
-import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
-import ua.org.wikimedia.mediawiki4s.dumps.DatabaseDumps
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryGraph, CategoryNode}
-import ua.org.wikimedia.mediawiki4s.dumps.tables.{
-  CategoryLinksTable,
-  LinkTargetTable,
-  PagePropsTable,
-  PageTable
-}
-import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Tsv}
-
-/** Every error of a rulebook's files. */
-private[cli] final case class BookErrors(errors: Vector[ReadError])
-    extends RuntimeException("the rulebook has errors")
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
+import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.dumps.categories.ArticleNode
+import ua.org.wikimedia.mediawiki4s.tables.Tsv
 
 /** The commands, on `wiring`. What stops one is thrown. */
 private[cli] final class Commands(wiring: Main.Wiring):
 
   private val kept = Kept(Kept.folder(wiring.env))
+  private val opening = Opening(wiring, kept)
+  private val finders = Finders(wiring.stdout, wiring.tell)
+
+  import opening.{command, existing, inFolder, opened, rulebook, rulesOf}
 
   def run(invocation: Invocation): Unit = invocation match
-    case Invocation.Prepare(common, graphOnly) => prepare(common, graphOnly)
-    case Invocation.Status(common, statements) => status(opened(common, statements))
-    case asked: Invocation.ListOf              => list(asked)
-    case asked: Invocation.Explain             => explain(asked)
-
-  // The rulebook
-
-  private def rulesOf(common: Common): Path =
-    common.rules.getOrElse(wiring.rules.resolve(common.wiki))
-
-  private def rulebook(common: Common): Rulebook =
-    val folder = rulesOf(common)
-    if !Files.isDirectory(folder) then
-      throw UsageError(s"no rulebook in ${folder.toString}: name its folder with --rules")
-    val book = Rulebook.read(folder).fold(e => throw BookErrors(e.toList.toVector), identity)
-    if book.wiki.wiki != common.wiki then
-      throw UsageError(
-        s"the rulebook in ${folder.toString} is of ${book.wiki.wiki}, not of ${common.wiki}"
-      )
-    book
+    case Invocation.Prepare(common, graphOnly)              => prepare(common, graphOnly)
+    case Invocation.Status(common, statements)              => status(opened(common, statements))
+    case asked: Invocation.ListOf                           => list(asked)
+    case asked: Invocation.Explain                          => explain(asked)
+    case Invocation.Wrongs(common, statements, topic, most) =>
+      finders.wrongs(opened(common, statements), topic, most)
+    case Invocation.Leaks(common, statements, most) =>
+      finders.leaks(opened(common, statements), most)
+    case Invocation.Gaps(common, statements, most) =>
+      finders.gaps(opened(common, statements), most)
+    case Invocation.Overlaps(common, statements, most) =>
+      finders.overlaps(opened(common, statements), most)
+    case Invocation.Cuts(common, statements, most) =>
+      finders.cuts(opened(common, statements), most)
 
   // prepare
 
@@ -94,90 +81,9 @@ private[cli] final class Commands(wiring: Main.Wiring):
   private def named(book: Rulebook): Set[Property] =
     book.topics.flatMap(file => file.inside ++ file.outside).map(_.property).toSet
 
-  private def existing(folder: Path): Path =
-    if !Files.isDirectory(folder) then throw UsageError(s"no such folder: ${folder.toString}")
-    folder
-
-  /** What `read` gives; a folder without a run that it could use is told with the files it needs.
-    */
-  private def inFolder[A](common: Common, graphOnly: Boolean)(read: => A): A =
-    def needs: String =
-      val start = s"${DatabaseDumps.database(common.wiki)}-{yyyymmdd}-"
-      val always = Vector(PageTable, CategoryLinksTable, PagePropsTable, LinkTargetTable)
-      val files = always.map(table => s"$start${table.tableName}.sql.gz").mkString(", ")
-      s"$files (the last one not for an older run, which --run names); to download them, run: " +
-        command(common, common.run, graphOnly)
-    try read
-    catch
-      case error: (PrepareError.NoRuns | PrepareError.NoRun) =>
-        (common.folder, error) match
-          case (Some(folder), _: PrepareError.NoRuns) =>
-            throw UsageError(
-              s"no run of ${common.wiki} in ${folder.toString} has the files a graph is made of: " +
-                needs
-            )
-          case (Some(_), PrepareError.NoRun(_, _, _, None, None)) =>
-            throw UsageError(
-              s"${error.getMessage}; a graph is made of the files ${needs}"
-            )
-          case _ => throw error
-
-  /** The command that prepares the graph of `run`, else of the newest one, and, but with
-    * `graphOnly`, the statements, over the network.
-    */
-  private def command(common: Common, run: Option[LocalDate], graphOnly: Boolean): String =
-    val options = Vector("--wiki", common.wiki) ++
-      run.toVector.flatMap(day => Vector("--run", Kept.stamp(day))) ++
-      common.rules.toVector.flatMap(rules => Vector("--rules", rules.toString)) ++
-      Option.when(graphOnly)("--graph-only")
-    s"${wiring.program} prepare ${options.map(Shell.quoted).mkString(" ")}"
-
-  // What the other commands work on
-
-  private def opened(common: Common, statements: Option[Path]): Work =
-    Work(common, rulebook(common), statements)
-
-  /** The rulebook, and the graph and the statements it is asked about. */
-  private final class Work(common: Common, val book: Rulebook, file: Option[Path]):
-
-    val prepared: Prepared =
-      common.folder.foreach(folder => wiring.tell(s"reading the run in ${folder.toString}"))
-      try
-        inFolder(common, false) {
-          Prepared.open(common.wiki, common.run, common.folder.map(existing), file, kept)
-        }
-      catch
-        case error: (PrepareError.NoGraph | PrepareError.NoStatements | PrepareError.Unreadable) =>
-          // Statements alone are asked for beside a folder, whose run the site may not have.
-          val run = common.run.filter(_ => common.folder.isEmpty)
-          throw UsageError(s"${error.getMessage}; run: ${command(common, run, false)}")
-
-    val graph: CategoryGraph = prepared.graph
-    val statements: Statements = prepared.statements
-    val decider: Decider = Decider(Facts(graph, statements), book)
-
-    /** Tells what a person is warned of in every command. */
-    def warn(): Unit = Warnings.of(prepared).foreach(wiring.tell)
-
-    /** The category that `text` names. */
-    def topic(text: String): CategoryNode =
-      book.wiki.category(text).flatMap(graph.category).getOrElse {
-        val titles = graph.allCategories.map(node => Titles.spaced(graph.title(node))).toVector
-        val typed = book.wiki.category(text).fold(text)(Titles.spaced)
-        throw UsageError(s"no category $typed in the run", Suggest.nearest(typed, titles))
-      }
-
-    def file(topic: CategoryNode): Option[ResolvedTopic] = decider.book.topics.get(topic)
-
-    def name(topic: CategoryNode): String = Words.title(graph.title(topic))
-
-    /** The notes of a list: the rulebook's, and what the statements lack for it. */
-    def notes(list: TopicList): Vector[Note] =
-      decider.notes ++ Lacking.rules(statements, book.rules) ++ list.notes
-
   // status
 
-  private def status(work: Work): Unit =
+  private def status(work: Opening#Work): Unit =
     work.warn()
     wiring.stdout(
       StatusText(
@@ -204,7 +110,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
         asked.statements
       )
     )
-    val work = Work(asked.common, book, asked.statements)
+    val work = opening.Work(asked.common, book, asked.statements)
     val topic = work.topic(asked.topic)
     val decisions = work.decider.topic(topic)
     val list =
@@ -252,7 +158,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
     )
     wiring.stdout(lines.mkString("", "\n", "\n"))
 
-  private def found(work: Work, text: String): ArticleNode =
+  private def found(work: Opening#Work, text: String): ArticleNode =
     val title = work.book.wiki.article(text)
     title
       .flatMap(name => work.graph.allArticles.find(work.graph.articleTitle(_) == name))

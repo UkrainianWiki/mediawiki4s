@@ -46,6 +46,21 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       Right(Invocation.Explain(bare, None, "Фізика", "Атом", 3))
   }
 
+  it should "read the commands that look for findings" in {
+    val statements = Vector("--statements", "s.tsv.gz")
+    val file = Some(Path.of("s.tsv.gz"))
+    read("wrongs" +: "Фізика" +: Wiki*) shouldBe Right(Invocation.Wrongs(bare, None, "Фізика", 10))
+    val rest = Wiki ++ whole ++ statements ++ Vector("--most", "3")
+    read("wrongs" +: "Фізика" +: rest*) shouldBe
+      Right(Invocation.Wrongs(full, file, "Фізика", 3))
+    read("leaks" +: rest*) shouldBe Right(Invocation.Leaks(full, file, 3))
+    read("gaps" +: rest*) shouldBe Right(Invocation.Gaps(full, file, 3))
+    read("overlaps" +: rest*) shouldBe Right(Invocation.Overlaps(full, file, 3))
+    read("cuts" +: rest*) shouldBe Right(Invocation.Cuts(full, file, 3))
+    refusal("wrongs" +: Wiki*) should include("topic")
+    refusal("gaps" +: (Wiki ++ Vector("--most", "0"))*) should include("--most is at least 1")
+  }
+
   it should "refuse what it does not know or cannot read" in {
     refusal() should include("Usage:")
     refusal("remove") should include("remove")

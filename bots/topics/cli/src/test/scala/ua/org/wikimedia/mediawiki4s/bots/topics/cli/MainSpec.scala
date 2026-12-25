@@ -466,7 +466,11 @@ class MainSpec extends AnyFlatSpec with Matchers:
     Vector("prepare"),
     Vector("status"),
     Vector("list", "--topic", "Physics", "--out", fx.path("f.tsv")),
-    Vector("explain", "--topic", "Physics", "--article", "Atom")
+    Vector("explain", "--topic", "Physics", "--article", "Atom"),
+    Vector("leaks"),
+    Vector("gaps"),
+    Vector("overlaps"),
+    Vector("cuts")
   )
 
   // status
@@ -749,6 +753,41 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.told.toVector shouldBe
       Vector("no article None in the run (a redirect and a page of another namespace are none)")
   }
+
+  // The finders
+
+  private val Subjects = Map("subjects.tsv" -> "general\tCategory:Physics\n")
+
+  "The finders" should "answer and write nothing" in fixture { fx =>
+    fx.write(Subjects)
+    val before = files(fx.rules)
+    def answer(args: String*): String =
+      fx.offline(args.head, args.tail*) shouldBe ExitStatus.Ok
+      fx.stdout.toString
+    answer("wrongs", "Physics") should startWith("Physics has no judge")
+    answer("leaks") should startWith("the rulebook declares nothing foreign")
+    answer("gaps") should include("A large gap is no advice")
+    answer("overlaps") shouldBe "no two subjects share more than they may\n"
+    answer("cuts") should include("without a judge, so nothing is said of them: Physics")
+    fx.told.filter(_.startsWith("judges: ")) should not be empty
+    files(fx.rules) shouldBe before
+  }
+
+  "wrongs" should "refuse a topic that is no subject, naming the subjects" in fixture { fx =>
+    fx.write(Subjects)
+    fx.offline("wrongs", "Optics") shouldBe ExitStatus.Usage
+    fx.told.last shouldBe
+      "Optics is no subject of subjects.tsv, and the judges judge only these: Physics"
+  }
+
+  /** Every file under `folder` with its text. */
+  private def files(folder: Path): Map[String, String] =
+    Using.resource(Files.walk(folder)) { all =>
+      all.iterator.asScala
+        .filter(Files.isRegularFile(_))
+        .map(file => folder.relativize(file).toString -> Files.readString(file))
+        .toMap
+    }
 
   "An output that is closed" should "be told as such" in fixture { fx =>
     fx.closed = true
