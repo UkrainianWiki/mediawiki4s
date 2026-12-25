@@ -46,7 +46,23 @@ final class LiveReads(open: Site => ReadingSite, tool: HashtagTool) extends Wiki
 
   private def wikiOf(site: Site): Wiki[Identity] = readingOf(site).wiki
 
-  def apply(wiki: String): WikiReads = LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)))
+  def apply(wiki: String): WikiReads = LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)), userOf)
+
+  /** The account whose user page, or a subpage of it, the link `target` written on `wiki` leads to,
+    * there or on another Wikimedia wiki, by what the wiki it ends at calls its user pages. Each
+    * wiki on the way is asked only when the rest of the link may still have a prefix. A wiki that
+    * only its members read tells nothing, so a link there names nobody.
+    */
+  @tailrec
+  private def userOf(wiki: Wiki[Identity], target: String): Option[String] =
+    wiki.site.titleCodec.parse(target).toOption match
+      case Some(Title(_, rest, _, Some(prefix))) if rest.value.contains(':') =>
+        wikiAt(wiki.site.info, prefix) match
+          case Some(site) if isReadable(wikiOf(site)) => userOf(wikiOf(site), rest.value)
+          case _                                      => None
+      case Some(Title(Namespace.User, text, _, None)) =>
+        AccountName.normal(text.value.takeWhile(_ != '/'))
+      case _ => None
 
   def registeredGlobally(name: String): Option[Instant] =
     val started = Instant.now()
@@ -75,6 +91,25 @@ final class LiveReads(open: Site => ReadingSite, tool: HashtagTool) extends Wiki
     Iterator.continually(Option(opened.poll())).takeWhile(_.nonEmpty).flatten.foreach(_.close())
 
 private object LiveReads:
+
+  /** The address of an interwiki link to a wiki's page. Others lead to tools, such as Phabricator.
+    */
+  private val PagesAddress = """https://([^/]+)/wiki/\$1""".r
+
+  /** The code by which a private wiki refuses everybody else. */
+  private val PrivateWiki = "readapidenied"
+
+  /** Whether the wiki lets this reader see what it says of itself; it is asked once. */
+  private def isReadable(wiki: Wiki[Identity]): Boolean =
+    try wiki.site.info.namespaces.nonEmpty
+    catch case ApiError(PrivateWiki, _, _, _, _) => false
+
+  /** The Wikimedia wiki to which `prefix` leads from the wiki of `info`. */
+  private def wikiAt(info: SiteInfo, prefix: String): Option[Site] =
+    info.interwikiMap.find(_.prefix.equalsIgnoreCase(prefix)).map(_.url).collect {
+      case PagesAddress(host) if Site.isWikimediaHost(host) =>
+        Site.wikimedia(host.stripSuffix(".org"), s"https://$host")
+    }
 
   /** Any wiki of the unified accounts answers about them; Commons is one. */
   private val Central = Site.wikimediaWiki("commons.wikimedia")
@@ -173,7 +208,10 @@ private object LiveReads:
       case _ => None
 
   /** The reads of one wiki; `connect` gives it, the same one each time. */
-  private final class LiveWiki(connect: () => ReadingSite) extends WikiReads:
+  private final class LiveWiki(
+      connect: () => ReadingSite,
+      userOf: (Wiki[Identity], String) => Option[String]
+  ) extends WikiReads:
 
     private def wiki: Wiki[Identity] = connect().wiki
 
@@ -186,6 +224,14 @@ private object LiveReads:
     /** `title` without the prefix of `ns`, written with or without it. */
     private def nameIn(ns: Namespace, title: String): String =
       wiki.site.titleCodec.parse(title).toOption.filter(_.ns == ns).fold(title)(_.text.value)
+
+    def userPages: Vector[String] =
+      val info = wiki.site.info
+      val names = info.namespaces
+        .filter(_.id == Namespace.User)
+        .flatMap(of => of.name +: of.canonical.toVector)
+      val others = info.namespaceAliases.filter(_.id == Namespace.User).map(_.alias)
+      (names ++ others).distinct
 
     def category(title: String): CategoryRead =
       wiki
@@ -356,7 +402,13 @@ private object LiveReads:
               val text = props.revisions.headOption.flatMap(_.content)
               title
                 .asFile(ns)
-                .map(ListedFile(_, props.imageinfo, text.flatMap(AuthorField.account)))
+                .map(
+                  ListedFile(
+                    _,
+                    props.imageinfo,
+                    text.flatMap(AuthorField.account(_)(userOf(wiki, _)))
+                  )
+                )
             case _ => None
           }
         else
