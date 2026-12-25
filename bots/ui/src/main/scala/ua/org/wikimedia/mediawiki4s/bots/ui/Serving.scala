@@ -40,14 +40,26 @@ object Serving:
         end => Runtime.getRuntime.addShutdownHook(Thread(() => end()))
       )
 
+  /** What is served: a [[Server]], or one with work of its own to end. */
+  trait Served:
+    def stop(): Unit
+
   /** Starts a server with `start`, which is given what opens its address, and serves until the
     * process is stopped or, without a `browser`, the input ends. Then the server is stopped and
     * `close` run, once. Gives whether it was the input that ended; when not, the process is ending
     * by itself.
     */
   def run(browser: Boolean, surroundings: Surroundings, close: () => Unit)(
-      start: (URI => Unit) => Server
-  ): Boolean =
+      start: (URI => Unit) => Served
+  ): Boolean = run(browser, surroundings, untilClosed, close)(start)
+
+  /** [[run]] with `read` for the input, which it reads to its end, instead of passing over it. */
+  def run(
+      browser: Boolean,
+      surroundings: Surroundings,
+      read: InputStream => Unit,
+      close: () => Unit
+  )(start: (URI => Unit) => Served): Boolean =
     val server =
       start(if browser then surroundings.browse else address => print(surroundings.out, address))
     val end = End(() =>
@@ -57,7 +69,7 @@ object Serving:
     surroundings.atExit(() => end.now())
     if browser then end.await()
     else
-      untilClosed(surroundings.in)
+      read(surroundings.in)
       end.now()
     !browser
 
@@ -81,6 +93,6 @@ object Serving:
     if out.checkError() then throw IOException("the address was not written")
 
   /** Reads `in` to its end, whatever it holds; an input that cannot be read has ended. */
-  private def untilClosed(in: InputStream): Unit =
+  def untilClosed(in: InputStream): Unit =
     try in.transferTo(OutputStream.nullOutputStream): Unit
     catch case _: IOException => ()

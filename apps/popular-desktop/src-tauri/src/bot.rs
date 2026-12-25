@@ -1,7 +1,7 @@
 //! The bot's process: started for the window, watched, and ended with it.
 
 use std::collections::VecDeque;
-use std::io::{self, BufRead, BufReader, Read};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -19,10 +19,14 @@ const POLL: Duration = Duration::from_millis(50);
 /// How many of the bot's last lines are told when it ends.
 const LAST_LINES: usize = 8;
 
-/// What the bot does that the window shows.
+/// What the bot says on its standard output, and its end.
 pub enum Event {
     /// The bot serves its page here.
     Address(Url),
+    /// The sign-in's token, to be kept in place of the one before; it takes an answer.
+    Keep(String),
+    /// The kept token is to be forgotten.
+    Forget,
     /// The bot has ended, whatever the reason, or gives something else than an address; its last
     /// lines and its exit status.
     Ended(String),
@@ -34,13 +38,28 @@ pub struct Bot {
     child: Arc<Mutex<Child>>,
 }
 
+/// Gives a bot lines on its standard input.
+#[derive(Clone)]
+pub struct Voice(Arc<Mutex<Child>>);
+
+impl Voice {
+    /// Says `line`; a bot that has ended hears nothing, and its end is told as an event.
+    pub fn say(&self, line: &str) {
+        if let Some(input) = lock(&self.0).stdin.as_mut() {
+            let _ = input
+                .write_all(format!("{line}\n").as_bytes())
+                .and_then(|()| input.flush());
+        }
+    }
+}
+
 impl Bot {
-    /// Starts `program` as `ui --no-browser` in `folder`, where the paths typed on its page begin,
+    /// Starts `program` as `ui --no-browser --sign-in-from-input` in `folder`, where the paths typed on its page begin,
     /// with `agent` as its User-Agent.
     pub fn start(program: &Path, folder: &Path, agent: &str) -> io::Result<(Bot, Receiver<Event>)> {
         let mut command = Command::new(program);
         command
-            .args(["ui", "--no-browser"])
+            .args(["ui", "--no-browser", "--sign-in-from-input"])
             .current_dir(folder)
             .env("MEDIAWIKI4S_USER_AGENT", agent)
             .stdin(Stdio::piped())
@@ -56,6 +75,10 @@ impl Bot {
         let watched = bot.child.clone();
         thread::spawn(move || watch(&watched, stdout, stderr, &events));
         Ok((bot, received))
+    }
+
+    pub fn voice(&self) -> Voice {
+        Voice(self.child.clone())
     }
 
     /// Closes the bot's input and waits for its end; one that has not ended in `PATIENCE` is killed.
@@ -86,6 +109,15 @@ pub fn address(line: &str) -> Option<Url> {
     (url.scheme() == "http" && loopback && bare && url.port().is_some() && token).then_some(url)
 }
 
+/// What a line after the address asks for; `None` for any other line.
+fn asked(line: &str) -> Option<Event> {
+    match line.split_once(' ') {
+        Some(("keep", token)) => Some(Event::Keep(token.to_string())),
+        None if line == "forget" => Some(Event::Forget),
+        _ => None,
+    }
+}
+
 /// The bot's User-Agent: the person's own, else the project's page as its contact.
 pub fn agent(own: Option<String>, version: &str) -> String {
     own.filter(|agent| !agent.trim().is_empty())
@@ -103,10 +135,14 @@ fn watch(
 ) {
     let said = thread::spawn(move || last_lines(stderr));
     // A window that is gone needs no event, so a failed send is no failure here and below.
+    let mut serving = false;
     for (number, line) in lines(stdout).enumerate() {
         if number == 0 {
-            let first = address(&line).map_or(Event::Ended(line), Event::Address);
-            let _ = events.send(first);
+            let page = address(&line);
+            serving = page.is_some();
+            let _ = events.send(page.map_or(Event::Ended(line), Event::Address));
+        } else if let Some(event) = asked(&line).filter(|_| serving) {
+            let _ = events.send(event);
         }
     }
     let last = said.join().unwrap_or_default();
@@ -241,7 +277,10 @@ mod tests {
             let said = fs::read_to_string(folder.join("said")).unwrap();
             assert_eq!(
                 said.trim(),
-                format!("ui --no-browser|Example/1.0|{}", folder.display())
+                format!(
+                    "ui --no-browser --sign-in-from-input|Example/1.0|{}",
+                    folder.display()
+                )
             );
             bot.stop();
         }
@@ -267,6 +306,27 @@ mod tests {
         }
 
         #[test]
+        fn its_tokens_are_told_and_it_hears_the_answers() {
+            let (bot, events, folder) = started(
+                "tokens",
+                &format!(
+                    "echo {PAGE}; read a; echo other line; echo keep example-token; read b; \
+                     echo forget; echo \"$a|$b\" > heard; cat"
+                ),
+            );
+            assert!(matches!(next(&events), Event::Address(_)));
+            bot.voice().say("sign-in first");
+            assert!(matches!(next(&events), Event::Keep(token) if token == "example-token"));
+            bot.voice().say("kept");
+            assert!(matches!(next(&events), Event::Forget));
+            let voice = bot.voice();
+            bot.stop();
+            let heard = fs::read_to_string(folder.join("heard")).unwrap();
+            assert_eq!(heard.trim(), "sign-in first|kept");
+            voice.say("too late");
+        }
+
+        #[test]
         fn one_that_refuses_to_start_is_told_in_its_own_last_words() {
             let (_bot, events, _) = started(
                 "refused",
@@ -278,7 +338,7 @@ mod tests {
                     assert!(said.ends_with("(exit status: 2)"), "{said}");
                     assert!(!said.contains("line 1\n"), "{said}");
                 }
-                Event::Address(url) => panic!("{url}"),
+                _ => panic!("not its end"),
             }
         }
 

@@ -141,6 +141,8 @@ println(wiki.pages.save(PageTitle("Sandbox"), "Text", "Summary"))
 
 An account that the wiki asks for more (a second factor) logs in with `wiki.session.clientLogin(account)(respond)`, where the responder you pass answers each challenge.
 
+A program that people run themselves lets them sign in with OAuth 2 and PKCE, with no secret of its own. `session.OAuth2Client` has the three steps: open `authorize(redirect).address` in the person's browser, read the redirect with `OAuth2Authorization.read`, and trade its code for tokens with `exchange`. `OAuth2Tokens.credentials` then logs in, and `refresh` gives the next tokens.
+
 ## Three response tiers
 
 Every module is reachable in the raw tier; the most used have typed answers.
@@ -483,7 +485,7 @@ The artifacts follow `early-semver`, and CI compares each release's binary and T
 
 - The REST API.
 - A response cache.
-- OAuth 1.0a.
+- OAuth 1.0a, and OAuth 2 for a client that holds a secret.
 - A Wikibase datamodel and typed Wikibase edits.
 - Wikitext parsing.
 - A bot framework in the published packages. The bots under `bots/` are unpublished applications built on the library.

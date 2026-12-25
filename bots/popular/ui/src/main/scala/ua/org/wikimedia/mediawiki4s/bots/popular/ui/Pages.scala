@@ -13,11 +13,21 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.review.{ReviewTable, TableRow}
   */
 object Pages:
 
-  /** The whole page: the five steps, the Run step's `form`, the Progress step's `progress`, the
-    * Review and Cards steps' sections ([[review]] and [[drawing]], or [[noReview]] and [[noCards]])
-    * and the Write step's ([[WritePage.section]], or [[WritePage.waiting]]).
+  /** The whole page: the `account` above the steps where the bot can sign in, the steps, the Run
+    * step's `form`, the Progress step's `progress`, the Review and Cards steps' sections
+    * ([[review]] and [[drawing]], or [[noReview]] and [[noCards]]) and the Write step's
+    * ([[WritePage.section]], or [[WritePage.waiting]]), then the Publish step's `publish` where the
+    * page can publish.
     */
-  def page(form: Html, progress: Html, review: Html, cards: Html, write: Html): Html =
+  def page(
+      account: Html,
+      form: Html,
+      progress: Html,
+      review: Html,
+      cards: Html,
+      write: Html,
+      publish: Html
+  ): Html =
     html"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -30,11 +40,13 @@ object Pages:
 </head>
 <body>
 <h1>Popular articles</h1>
+$account
 <section id="run"><h2>1 Run</h2>$form</section>
 <section id="progress"><h2>2 Progress</h2>$progress</section>
 $review
 $cards
 $write
+$publish
 </body>
 </html>
 """
@@ -302,6 +314,6 @@ $rows
       refusals
     )
 
-  private def checkbox(name: String, text: String, checked: Boolean): Html =
+  private[ui] def checkbox(name: String, text: String, checked: Boolean): Html =
     val on = if checked then html""" checked="checked"""" else html""
     html"""<div id="field-$name" class="cdx-field"><div class="cdx-checkbox"><div class="cdx-checkbox__wrapper"><input id="input-$name" class="cdx-checkbox__input" type="checkbox" name="$name" value="on"$on /><span class="cdx-checkbox__icon"></span><div class="cdx-checkbox__label cdx-label"><label class="cdx-label__label" for="input-$name"><span class="cdx-label__label__text">$text</span></label></div></div></div></div>"""

@@ -5,25 +5,42 @@ import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.Field
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.Review
-import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response, Routes}
+import ua.org.wikimedia.mediawiki4s.bots.ui.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
-/** The routes of the five steps and the files the page loads: `GET` the page, `POST count`,
-  * `GET progress`, `POST review/{pageId}`, `GET cards`, `POST write` and `GET assets/{file}`; the
-  * other method of a route, and any method the server does not answer there (through the guard), is
-  * answered 405 with the method it takes in `Allow`; any other path 404. The form of a POST is read
-  * first, so a malformed one is 400 whatever the path.
+/** The routes of the steps and the files the page loads: `GET` the page, `POST count`,
+  * `GET progress`, `POST review/{pageId}`, `GET cards`, `POST write` and `GET assets/{file}`; with
+  * a `desk` also `GET account`, `POST sign-in`, `POST sign-in/cancel`, `POST sign-out`,
+  * `GET publication`, `POST publish/list`, `POST publish/cards` and `POST publish/confirm/{id}`;
+  * the other method of a route, and any method the server does not answer there (through the
+  * guard), is answered 405 with the method it takes in `Allow`; any other path 404. The form of a
+  * POST is read first, so a malformed one is 400 whatever the path.
   *
   * @param today
   *   the current day in UTC, whose views are not counted yet
   * @param cache
   *   the folder for the counted parts of the dumps
+  * @param desk
+  *   what publishes and who signs in; without it the page has neither
   */
-final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) extends Routes:
+final class Handlers(
+    workspace: Workspace,
+    today: () => LocalDate,
+    cache: Path,
+    desk: Option[Desk]
+) extends Routes:
+
+  /** The routes of a page that publishes nothing. */
+  def this(workspace: Workspace, today: () => LocalDate, cache: Path) =
+    this(workspace, today, cache, None)
 
   private val Ok = 200
   private val NotFound = 404
+  private val NoContent = 204
   private val Conflict = 409
+
+  /** Nothing for the page to swap. */
+  private def unchanged = answered(NoContent, html"")
   private val Unprocessable = 422
   private val Script = "text/javascript; charset=utf-8"
   private val Style = "text/css; charset=utf-8"
@@ -58,17 +75,116 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
       case (Method.Post, Vector("write"))       => write(fields)
       case (Method.Get, Vector("assets", file)) =>
         files.getOrElse(file, Response.refused(NotFound, "not found"))
-      case (_, path) =>
-        val methods = allowed(path)
-        if methods.isEmpty then Response.refused(NotFound, "not found")
-        else Response.notAllowed(methods*)
+      case _ => desk.flatMap(desked(_, method, path, fields)).getOrElse(unrouted(path))
+
+  /** What a path no route took is answered: 405 where another method does. */
+  private def unrouted(path: Vector[String]): Response =
+    val methods = allowed(path)
+    if methods.isEmpty then Response.refused(NotFound, "not found")
+    else Response.notAllowed(methods*)
+
+  /** The routes of the account and the Publish step. */
+  private def desked(
+      at: Desk,
+      method: Method,
+      path: Vector[String],
+      fields: Vector[(String, String)]
+  ): Option[Response] =
+    def signing(change: SignIn => Unit): Option[Response] =
+      at.signIn.map { signIn =>
+        change(signIn)
+        answered(Ok, accountAnswer(at, signIn))
+      }
+    (method, path) match
+      case (Method.Get, Vector("account"))                                    => signing(_ => ())
+      case (Method.Get, Vector("account", shown)) if AccountPage.words(shown) =>
+        at.signIn.map(signIn => accountSince(at, signIn, shown))
+      case (Method.Post, Vector("sign-in"))           => signing(_.begin())
+      case (Method.Post, Vector("sign-in", "cancel")) => signing(_.cancel())
+      case (Method.Post, Vector("sign-out"))          => signing(_.signOut())
+      case (Method.Get, Vector("publication"))        =>
+        Some(answered(Ok, PublishPage.progress(at.publisher.state, None)))
+      case (Method.Post, Vector("publish", "list")) =>
+        Some(preview(at, PublishPage.Part.List, fields))
+      case (Method.Post, Vector("publish", "cards")) =>
+        Some(preview(at, PublishPage.Part.Cards, fields))
+      case (Method.Post, Vector("publish", "confirm", id)) => Some(confirm(at, id))
+      case _                                               => None
+
+  /** The account, and once nothing is awaited the Publish step, which opens and closes with it. */
+  private def accountAnswer(at: Desk, signIn: SignIn): Html =
+    val account = signIn.state
+    val publish = if AccountPage.awaited(account) then html"" else publishStep(at, true)
+    html"${AccountPage.section(account)}$publish"
+
+  /** The account for a page that shows it signed in, `shown` the word of its keeping: nothing while
+    * that stands, the section alone for another keeping, so that a form being filled in stays.
+    */
+  private def accountSince(at: Desk, signIn: SignIn, shown: String): Response =
+    val account = signIn.state
+    account match
+      case Account.SignedIn(_, Keeping.Asked)                                 => unchanged
+      case Account.SignedIn(_, keeping) if AccountPage.word(keeping) == shown => unchanged
+      case Account.SignedIn(_, _) => answered(Ok, AccountPage.section(account))
+      case _                      => answered(Ok, accountAnswer(at, signIn))
+
+  private def publishStep(at: Desk, oob: Boolean): Html =
+    workspace.stage match
+      case Stage.Counted(run) if at.ready => PublishPage.section(run, at.publisher.state, oob)
+      case Stage.Counted(_)               =>
+        val why = if at.signIn.isEmpty then PublishPage.NoSignIn else PublishPage.NoAccount
+        PublishPage.waiting(why, oob)
+      case _ => PublishPage.waiting(PublishPage.NoRun, oob)
+
+  /** The publication under way and the form without refusals, or the form with why there is none:
+    * 422 for refused settings, 409 for no account, no count, a list held back or another under way.
+    */
+  private def preview(
+      at: Desk,
+      part: PublishPage.Part,
+      fields: Vector[(String, String)]
+  ): Response =
+    def form(refusals: Vector[(Field, String)], messages: Vector[String], oob: Boolean): Html =
+      PublishPage.form(part, fields, refusals, messages, oob)
+    val asked =
+      if at.ready then at.publisher.preview(PublishPage.read(part, fields))
+      else Left(PublishRefusal.Held(Vector(PublishPage.NoAccount)))
+    asked match
+      case Right(()) =>
+        val clean = form(Vector.empty, Vector.empty, true)
+        answered(Ok, html"${PublishPage.progress(at.publisher.state, None)}$clean")
+      case Left(PublishRefusal.Held(why)) =>
+        answered(Conflict, form(Vector.empty, why, false))
+      case Left(PublishRefusal.Fields(refusals)) =>
+        answered(Unprocessable, form(refusals, Vector.empty, false))
+
+  private def confirm(at: Desk, id: String): Response =
+    val refused =
+      if at.ready then at.publisher.confirm(id).left.toOption else Some(PublishPage.NoAccount)
+    answered(
+      if refused.isEmpty then Ok else Conflict,
+      PublishPage.progress(at.publisher.state, refused)
+    )
 
   def allowed(path: Vector[String]): Vector[Method] =
     path match
       case Vector() | Vector("progress") | Vector("cards") | Vector("assets", _) =>
         Vector(Method.Get)
       case Vector("count") | Vector("review", _) | Vector("write") => Vector(Method.Post)
-      case _                                                       => Vector.empty
+      case _ => desk.fold(Vector.empty)(deskAllowed(_, path))
+
+  private def deskAllowed(at: Desk, path: Vector[String]): Vector[Method] =
+    path match
+      case Vector("account") if at.signIn.nonEmpty => Vector(Method.Get)
+      case Vector("account", shown) if at.signIn.nonEmpty && AccountPage.words(shown) =>
+        Vector(Method.Get)
+      case Vector("sign-in") | Vector("sign-in", "cancel") | Vector("sign-out")
+          if at.signIn.nonEmpty =>
+        Vector(Method.Post)
+      case Vector("publication") => Vector(Method.Get)
+      case Vector("publish", "list" | "cards") | Vector("publish", "confirm", _) =>
+        Vector(Method.Post)
+      case _ => Vector.empty
 
   private def answered(status: Int, markup: Html): Response = Response.html(status, markup.text)
 
@@ -84,7 +200,8 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
     now.stage match
       case Stage.Counted(run) =>
         val reviewed = review(run, now.unsaved, true)
-        html"${progress(now)}$reviewed${Pages.drawing(true)}${writeStep(run, true)}"
+        val publish = desk.toVector.map(publishStep(_, true))
+        html"${progress(now)}$reviewed${Pages.drawing(true)}${writeStep(run, true)}$publish"
       case _ => progress(now)
 
   private def writeStep(run: CountedRun, oob: Boolean): Html =
@@ -116,12 +233,13 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
   private def page: Response =
     val form = Pages.form(RunForm.defaults(today()), Vector.empty, None)
     val now = workspace.snapshot
-    val whole = now.stage match
+    val account = Html.join(desk.flatMap(_.signIn).map(found => AccountPage.section(found.state)))
+    val publish = Html.join(desk.map(publishStep(_, false)))
+    val (reviewed, cards, write) = now.stage match
       case Stage.Counted(run) =>
-        val reviewed = review(run, now.unsaved, false)
-        Pages.page(form, progress(now), reviewed, Pages.drawing(false), writeStep(run, false))
-      case _ => Pages.page(form, progress(now), Pages.noReview, Pages.noCards, WritePage.waiting)
-    answered(Ok, whole)
+        (review(run, now.unsaved, false), Pages.drawing(false), writeStep(run, false))
+      case _ => (Pages.noReview, Pages.noCards, WritePage.waiting)
+    answered(Ok, Pages.page(account, form, progress(now), reviewed, cards, write, publish))
 
   /** The decision on the page `id` names, answered with its row as saved (which the page does not
     * swap in: the person may be typing in it) and, out of band, the review's message cleared, the
