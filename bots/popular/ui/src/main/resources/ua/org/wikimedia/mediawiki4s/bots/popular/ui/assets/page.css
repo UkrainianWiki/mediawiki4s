@@ -4,6 +4,7 @@ body {
   max-width: 60rem;
   margin: 0 auto;
   padding: 1rem;
+  font-family: sans-serif;
 }
 
 section + section {
@@ -35,4 +36,66 @@ section + section {
 pre {
   overflow-x: auto;
   white-space: pre-wrap;
+}
+
+/* Only the fields that the period and the kind of list take. */
+#run-form:has(#input-period option[value="year"]:checked) :is(#field-from, #field-to),
+#run-form:has(#input-period option[value="dates"]:checked) #field-year,
+#run-form:has(#input-selection option[value="top"]:checked) #field-min-views,
+#run-form:has(#input-selection option[value="min-views"]:checked) :is(#field-top, #field-spare) {
+  display: none;
+}
+
+#more-settings {
+  margin: 1rem 0;
+}
+
+/* Codex shows its popover by adding it to the page; the browser's own is there from the start. */
+.cdx-popover[popover] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  max-width: 28rem;
+}
+
+.cdx-popover[popover]:not(:popover-open) {
+  display: none;
+}
+
+/* The help button beside its label, the line of explanation below both. */
+.cdx-label:has(> [popovertarget]) {
+  flex-flow: row wrap;
+  align-items: center;
+}
+
+.cdx-label > .cdx-label__description {
+  flex-basis: 100%;
+}
+
+/* A field is as wide as what goes in it; a file's path takes the most. */
+form .cdx-text-input {
+  max-width: 32rem;
+}
+
+form .cdx-text-input:has(> [type="date"]),
+#field-language .cdx-text-input {
+  max-width: 16rem;
+}
+
+form .cdx-text-input:has(> [type="number"]),
+form .cdx-text-input > [type="number"] {
+  min-width: 0;
+  max-width: 8rem;
+}
+
+/* Where the browser can, the explanation opens under its button, else in the middle. */
+@supports (position-area: bottom) {
+  .cdx-popover[popover] {
+    inset: auto;
+    margin: 0.25rem 0;
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block;
+  }
 }

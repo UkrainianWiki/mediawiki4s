@@ -28,6 +28,9 @@ object Pages:
       write: Html,
       publish: Html
   ): Html =
+    val languages = Languages.all.map(language =>
+      html"""<option value="${language.code}">${language.label}</option>"""
+    )
     html"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -47,6 +50,7 @@ $review
 $cards
 $write
 $publish
+<datalist id="languages">$languages</datalist>
 </body>
 </html>
 """
@@ -69,6 +73,10 @@ $publish
   def taken(fields: Vector[(String, String)]): Html =
     formWith(fields, Vector.empty, None, html""" hx-swap-oob="true"""")
 
+  /** The fields under "More settings", which opens when one of them is refused. */
+  private val Seldom =
+    Vector("card-rows", "bar-width", "flag-below", "flag-above", "connections")
+
   private def formWith(
       fields: Vector[(String, String)],
       refusals: Vector[(Field, String)],
@@ -82,6 +90,16 @@ $publish
       textField(name, label, kind, value(name), byName.getOrElse(name, Vector.empty))
     def choice(name: String, label: String, options: Vector[(String, String)]): Html =
       select(name, label, value(name), options, byName.getOrElse(name, Vector.empty))
+    val language = field(
+      "language",
+      "Language",
+      html"""<div class="cdx-text-input"><input id="input-language" class="cdx-text-input__input" type="text" name="language" list="languages" autocomplete="off" placeholder="uk, Ukrainian…" value="${value(
+          "language"
+        )}" /></div>""",
+      byName.getOrElse("language", Vector.empty)
+    )
+    val moreOpen =
+      if Seldom.exists(byName.contains) then html""" open="open"""" else html""
     val articles = choice(
       "selection",
       "Articles",
@@ -95,7 +113,8 @@ $publish
       )
     val note = html"""<div id="run-message">${message.toVector.map(alert)}</div>"""
     html"""<form id="run-form" class="run-form" method="post" action="count" hx-post="count" hx-target="#progress-fragment" hx-swap="outerHTML" hx-status:4xx="target:#run-form swap:outerHTML" hx-status:5xx="target:#run-message swap:innerHTML"$extra>
-${input("wiki", RunForm.label(Field.Wiki), "text")}
+$language
+${choice("project", "Project", RunForm.Projects)}
 ${choice("period", "Period", Vector("year" -> "A year", RunForm.Dates -> "From a day to a day"))}
 ${input("year", "Year", "number")}
 ${input("from", RunForm.label(Field.From), "date")}
@@ -104,13 +123,15 @@ $articles
 ${input("top", RunForm.label(Field.Top), "number")}
 ${input("spare", RunForm.label(Field.Spare), "number")}
 ${input("min-views", RunForm.label(Field.MinViews), "number")}
+${input("review", RunForm.label(Field.ReviewIn), "text")}
+<details id="more-settings" class="cdx-accordion"$moreOpen><summary><h3 class="cdx-accordion__header"><span class="cdx-accordion__header__title">More settings</span></h3></summary><div class="cdx-accordion__content">
 $allTraffic
 ${input("card-rows", RunForm.label(Field.CardRows), "number")}
 ${input("bar-width", RunForm.label(Field.BarWidth), "number")}
 ${input("flag-below", RunForm.label(Field.FlagBelow), "number")}
 ${input("flag-above", RunForm.label(Field.FlagAbove), "number")}
 ${input("connections", RunForm.label(Field.Connections), "number")}
-${input("review", RunForm.label(Field.ReviewIn), "text")}
+</div></details>
 $note
 <button type="submit" class="cdx-button cdx-button--action-progressive cdx-button--weight-primary">Count</button>
 </form>
@@ -223,7 +244,13 @@ $rows
     val lines = notes.map(line => html"<p>$line</p>")
     val short =
       if shortBy > 0 then
-        Vector(message("warning", "status", s"list short by ${shortBy.toString}: raise spare"))
+        Vector(
+          message(
+            "warning",
+            "status",
+            s"list short by ${shortBy.toString}: raise Extra articles and count again"
+          )
+        )
       else Vector.empty
     val twice = conflicts.map(alert)
     val failed = unsaved.toVector.map(alert)
@@ -264,8 +291,15 @@ $rows
   private[ui] def message(kind: String, role: String, text: String): Html =
     html"""<div class="cdx-message cdx-message--block cdx-message--$kind" role="$role"><span class="cdx-message__icon"></span><div class="cdx-message__content">$text</div></div>"""
 
+  /** A field's label, with a button that opens its explanation where [[FieldHelp]] has one. */
   private def label(name: String, text: String): Html =
-    html"""<div class="cdx-label"><label class="cdx-label__label" for="input-$name"><span class="cdx-label__label__text">$text</span></label></div>"""
+    val help = FieldHelp.of(name).map { why =>
+      html"""<button id="help-button-$name" type="button" class="cdx-button cdx-button--weight-quiet cdx-button--icon-only cdx-button--size-small" popovertarget="help-$name" aria-label="Help: $text"><span class="cdx-icon cdx-icon--small"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="${Icons.ViewBox}" aria-hidden="true"><path fill="currentColor" d="${Icons.Help}" /></svg></span></button><div id="help-$name" class="cdx-popover" popover="auto">$why</div>"""
+    }
+    val description = FieldHelp
+      .line(name)
+      .map(line => html"""<span class="cdx-label__description">$line</span>""")
+    html"""<div class="cdx-label"><label class="cdx-label__label" for="input-$name"><span class="cdx-label__label__text">$text</span></label>${help.toVector}${description.toVector}</div>"""
 
   /** A field: its label, its control, and its refusals as the validation message. */
   private def field(name: String, text: String, control: Html, refusals: Vector[String]): Html =

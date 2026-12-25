@@ -465,9 +465,12 @@ with `sign-in {token}` at the next start, or says `nothing-kept`.
 
 The page has six steps:
 
-1. **Run:** the wiki, the period and the other options of a count, with the review table's path.
-   A path that names nothing (or an empty file) starts a new table; the progress's first line says
-   so, or how many decisions the table held.
+1. **Run:** the wiki, by its language and project (the language's field finds one by its code or
+   name, and takes a wiki's whole address too), the period, where the current year is counted up to
+   yesterday, and the other options of a count, with the review table's path. An empty path is
+   `review-{language}.{project}.tsv` in the folder the bot was started in. A path that names nothing
+   (or an empty file) starts a new table; the progress's first line says so, or how many decisions
+   the table held.
 2. **Progress:** the count's lines and the dump files counted so far. One count runs at a time;
    closing the tab does not stop it, and the page shows where it is when opened again.
 3. **Review:** every counted article with its numbers and flag, and the fields `leave_out` and

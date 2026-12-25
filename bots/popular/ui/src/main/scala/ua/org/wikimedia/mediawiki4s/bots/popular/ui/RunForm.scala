@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
 import java.nio.file.{InvalidPathException, Path}
 import java.time.{LocalDate, Month, Year}
+import java.util.Locale
 
 import scala.util.Try
 
@@ -22,6 +23,17 @@ object RunForm:
 
   /** The selection's field value of every article above a number of views; any other is a top. */
   val MinViews: String = "min-views"
+
+  /** The projects that have wikis by language, each one's part of the address and its name. */
+  val Projects: Vector[(String, String)] = Vector(
+    "wikipedia" -> "Wikipedia",
+    "wiktionary" -> "Wiktionary",
+    "wikisource" -> "Wikisource",
+    "wikiquote" -> "Wikiquote",
+    "wikibooks" -> "Wikibooks",
+    "wikivoyage" -> "Wikivoyage",
+    "wikiversity" -> "Wikiversity"
+  )
 
   private val FourDigits = 1000 to 9999
 
@@ -44,8 +56,8 @@ object RunForm:
     case Field.From         => "From"
     case Field.To           => "To"
     case Field.Top          => "Top"
-    case Field.MinViews     => "Min views"
-    case Field.Spare        => "Spare"
+    case Field.MinViews     => "Minimum views"
+    case Field.Spare        => "Extra articles"
     case Field.FlagBelow    => "Flag mobile below"
     case Field.FlagAbove    => "Flag mobile above"
     case Field.Connections  => "Connections"
@@ -64,7 +76,8 @@ object RunForm:
   /** The values a new form starts with: last year, the command line's defaults, no review path. */
   def defaults(today: LocalDate): Vector[(String, String)] =
     Vector(
-      "wiki" -> "",
+      "language" -> "",
+      "project" -> "wikipedia",
       "period" -> "year",
       "year" -> (today.getYear - 1).toString,
       "from" -> "",
@@ -87,7 +100,7 @@ object RunForm:
   def fieldName(field: Field, fields: Vector[(String, String)]): String =
     val dates = value(fields, "period") == Dates
     field match
-      case Field.Wiki        => "wiki"
+      case Field.Wiki        => "language"
       case Field.From        => if dates then "from" else "year"
       case Field.To          => if dates then "to" else "year"
       case Field.Top         => "top"
@@ -120,7 +133,8 @@ object RunForm:
   ): Either[Vector[Refusal], (Options, Path)] =
     def text(name: String): String = value(fields, name).trim
     val lastYear = Year.of(today.getYear - 1)
-    val period = periodOf(fields, lastYear)
+    val wiki = wikiOf(text("language"), text("project"))
+    val period = periodOf(fields, lastYear, today)
     val atLeast = text("selection") == MinViews
     val top = whole(text("top"), Field.Top, Some(Options.DefaultTop))
     val spare = whole(text("spare"), Field.Spare, Some(Options.DefaultSpare))
@@ -130,10 +144,10 @@ object RunForm:
     val connections = whole(text("connections"), Field.Connections, Some(Dumps.SiteConnections))
     val cardRows = whole(text("card-rows"), Field.CardRows, Some(CardSvg.DefaultRows))
     val barWidth = optionalWhole(text("bar-width"), Field.BarWidth)
-    val review = reviewPath(text("review"))
+    val review = reviewPath(text("review"), wiki)
     val selection =
       if atLeast then refusalsOf(minViews) else refusalsOf(top) ++ refusalsOf(spare)
-    val read = refusalsOf(period.refused) ++ selection ++ refusalsOf(below) ++
+    val read = refusalsOf(wiki) ++ refusalsOf(period.refused) ++ selection ++ refusalsOf(below) ++
       refusalsOf(above) ++ refusalsOf(connections) ++ refusalsOf(cardRows) ++
       refusalsOf(barWidth) ++ refusalsOf(review)
     val articles =
@@ -142,7 +156,7 @@ object RunForm:
     val spared = if atLeast then 0 else spare.getOrElse(Options.DefaultSpare)
     val path = review.getOrElse(StandInReview)
     val taken = Options(
-      text("wiki"),
+      wiki.getOrElse(""),
       period.from,
       period.to,
       articles,
@@ -176,9 +190,30 @@ object RunForm:
   private def refusalsOf[A](read: Either[Vector[Refusal], A]): Vector[Refusal] =
     read.left.getOrElse(Vector.empty)
 
-  /** The review table's path as typed, trimmed, or why it is none. */
-  private def reviewPath(typed: String): Either[Vector[Refusal], Path] =
-    if typed.isBlank then Left(Vector(Field.ReviewIn -> "give the review table's path"))
+  /** The wiki of a language's code and a project. A wiki's name or address, as a browser shows it,
+    * may stand in the language's place and then gives both.
+    */
+  private def wikiOf(language: String, project: String): Either[Vector[Refusal], String] =
+    val name = language
+      .toLowerCase(Locale.ROOT)
+      .replaceFirst("^https?://", "")
+      .takeWhile(!"/?#".contains(_))
+      .stripSuffix(".org")
+      .replace(".m.", ".")
+    if name.isEmpty then Left(Vector(Field.Wiki -> "choose the wiki's language"))
+    else Right(if name.contains('.') then name else s"$name.$project")
+
+  /** The review table's path as typed, trimmed, or why it is none; for an empty field the file of
+    * `wiki` in the folder the bot runs in, so that each wiki has a table of its own.
+    */
+  private def reviewPath(
+      typed: String,
+      wiki: Either[Vector[Refusal], String]
+  ): Either[Vector[Refusal], Path] =
+    if typed.isBlank then
+      // A wiki that no path can hold is refused by its own rule.
+      val named = wiki.toOption.flatMap(name => Try(Path.of(s"review-$name.tsv")).toOption)
+      Right(named.fold(StandInReview)(_.toAbsolutePath))
     else
       try Right(Path.of(typed))
       catch case _: InvalidPathException => Left(Vector(Field.ReviewIn -> s"$typed is not a path"))
@@ -193,7 +228,14 @@ object RunForm:
   /** The period the fields ask for, last year's first or last day standing in for a day that does
     * not parse.
     */
-  private def periodOf(fields: Vector[(String, String)], lastYear: Year): Period =
+  /** The current year ends yesterday, the last day whose views are counted; on its first day it has
+    * none, and the whole year is left for the rules to refuse.
+    */
+  private def periodOf(
+      fields: Vector[(String, String)],
+      lastYear: Year,
+      today: LocalDate
+  ): Period =
     def text(name: String): String = value(fields, name).trim
     val first = lastYear.atDay(1)
     val last = lastYear.atMonth(Month.DECEMBER).atEndOfMonth
@@ -206,7 +248,10 @@ object RunForm:
       text("year").toIntOption.filter(FourDigits.contains) match
         case Some(number) =>
           val year = Year.of(number)
-          Period(year.atDay(1), year.atMonth(Month.DECEMBER).atEndOfMonth, Right(()))
+          val yesterday = today.minusDays(1)
+          val end = year.atMonth(Month.DECEMBER).atEndOfMonth
+          val last = if yesterday.getYear == number then yesterday else end
+          Period(year.atDay(1), last, Right(()))
         case None =>
           Period(first, last, Left(Vector(Field.From -> "Year is a year of four digits")))
 
