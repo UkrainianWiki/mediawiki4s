@@ -43,12 +43,13 @@ object MadeRun:
     DumpSite.waiting("page_props")
   )
 
-  /** Writes the files of `jobs` to `folder` as the site names them, without the run's status. */
+  /** Writes the files of `jobs` to `folder` as the site lays them out, without the run's status. */
   def write(folder: Path, day: String, jobs: Vector[DumpSite.Job]): Unit =
+    val run = Files.createDirectories(folder.resolve("xxwiki").resolve(day))
     for
       job <- jobs
       body <- job.body
     do
       Using.resource(body()) { in =>
-        Files.write(folder.resolve(s"xxwiki-$day-${job.table}.sql.gz"), in.readAllBytes())
+        Files.write(run.resolve(s"xxwiki-$day-${job.table}.sql.gz"), in.readAllBytes())
       }

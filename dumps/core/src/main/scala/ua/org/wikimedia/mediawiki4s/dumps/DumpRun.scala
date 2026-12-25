@@ -1,8 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-import java.io.InputStream
-import java.nio.file.Files
+import java.io.{InputStream, OutputStream}
+import java.nio.file.{Files, NoSuchFileException, Path}
+import java.security.{DigestInputStream, MessageDigest}
 import java.time.LocalDate
+import java.util.HexFormat
 
 import scala.util.Using
 
@@ -39,7 +41,7 @@ final class DumpRun private[dumps] (
     date,
     SiteFiles(
       DatabaseDumps.runName(wiki, date),
-      DatabaseDumps.filePrefix(wiki, date),
+      SiteLayout.run(DatabaseDumps.database(wiki), date),
       http,
       store,
       status.finished,
@@ -107,10 +109,12 @@ private[dumps] trait RunFiles:
     */
   def siteInfo[A](source: String)(use: InputStream => A): A
 
-/** The files of a run at the site: downloaded into `store`, or without one read as they stream. */
+/** The files of a run at the site, in its folder `parts`: downloaded into `store`, or without one
+  * read as they stream.
+  */
 private[dumps] final class SiteFiles(
     run: String,
-    prefix: String,
+    parts: Vector[String],
     http: Http,
     val store: Option[DumpStore],
     finished: Map[String, TableDump],
@@ -127,20 +131,24 @@ private[dumps] final class SiteFiles(
     read(dumpOf(table), source)(use)
 
   def siteInfoPlace: String =
-    siteInfoDump.fold(RunStatus.siteInfoName(prefix))(_.address.toString)
+    siteInfoDump.fold(siteInfoName)(_.address.toString)
 
   def siteInfo[A](source: String)(use: InputStream => A): A =
-    read(siteInfoDump.getOrElse(throw DumpError.NoFile(RunStatus.siteInfoName(prefix))), source)(
-      use
-    )
+    read(siteInfoDump.getOrElse(throw DumpError.NoFile(siteInfoName)), source)(use)
+
+  private def siteInfoName: String = RunStatus.siteInfoName(SiteLayout.filePrefix(parts))
 
   private def read[A](dump: TableDump, source: String)(use: InputStream => A): A =
     store match
       case Some(kept) =>
-        Using.resource(Files.newInputStream(kept.file(http, dump))) { in =>
-          TableReader.unpacked(in, source)(use)
-        }
+        val file = kept.file(http, dump, parts)
+        Using.resource(opened(file))(TableReader.unpacked(_, source)(use))
       case None => streamed(dump, source)(use)
+
+  /** The kept `file`; [[DumpError.NoFile]] when another process has removed it by now. */
+  private def opened(file: Path): InputStream =
+    try Files.newInputStream(file)
+    catch case _: NoSuchFileException => throw DumpError.NoFile(file.toString)
 
   private def dumpOf(table: String): TableDump =
     finished.getOrElse(table, throw DumpError.NoTable(table, run))
@@ -156,4 +164,20 @@ private[dumps] final class SiteFiles(
     DatabaseDumps.streamed(response, dump.address).fold(throw _, identity)
 
 /** The file of one table of a run: its address, and the size and SHA-1 the site gives for it. */
-private[dumps] final case class TableDump(name: String, address: Uri, size: Long, sha1: String)
+private[dumps] final case class TableDump(name: String, address: Uri, size: Long, sha1: String):
+
+  /** Whether `other`, a SHA-1 in hex of either case, is the one the site gives. */
+  def hasSha1(other: String): Boolean = sha1.equalsIgnoreCase(other)
+
+  /** Whether the site gives `other` the same SHA-1. */
+  def hasSha1Of(other: TableDump): Boolean = hasSha1(other.sha1)
+
+private[dumps] object TableDump:
+
+  /** The SHA-1 of `file`, all of which is read. */
+  def sha1(file: Path): String =
+    val digest = MessageDigest.getInstance("SHA-1")
+    Using.resource(DigestInputStream(Files.newInputStream(file), digest)) { in =>
+      in.transferTo(OutputStream.nullOutputStream()): Unit
+    }
+    HexFormat.of().formatHex(digest.digest())

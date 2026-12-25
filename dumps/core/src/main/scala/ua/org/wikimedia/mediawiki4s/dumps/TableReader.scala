@@ -14,10 +14,11 @@ import scala.util.Using
   * the damage were given. Two cuts leave no trace in the bytes and read as the end of the dump: one
   * exactly between two members of a gzip file, and one between two statements of a text that is not
   * packed. The files of a run that a [[DumpStore]] keeps were checked against the run's size and
-  * SHA-1, and those of a run of a [[DumpFolder]] are when the run has its status. What the caller's
-  * own function throws reaches the caller as it is, and ends the reading. A run's file whose
-  * connection never opens fails with no [[DumpError]] but with sttp's `SttpClientException`, after
-  * the attempts of its `Http`.
+  * SHA-1, and those of a run of a [[DumpFolder]] with its status are checked by their size, which
+  * shows such a cut, and by their SHA-1 when it verifies. What the caller's own function throws
+  * reaches the caller as it is, and ends the reading. A run's file whose connection never opens
+  * fails with no [[DumpError]] but with sttp's `SttpClientException`, after the attempts of its
+  * `Http`.
   */
 trait TableReader:
 

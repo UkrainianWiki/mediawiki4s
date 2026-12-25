@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import java.io.{IOException, Writer}
 import java.nio.file.StandardOpenOption.{CREATE_NEW, WRITE}
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, NoSuchFileException, NotDirectoryException, Path}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -88,7 +88,7 @@ private[cli] object Inputs:
     * @param kept
     *   the folder of the kept files, the tool's own as a whole
     * @param dumps
-    *   the folder of the runs' files, which may hold other files too
+    *   the folder of the wiki's runs, each a folder of its own, which may hold other files too
     * @param statements
     *   the statements' file, when one was named
     */
@@ -96,7 +96,10 @@ private[cli] object Inputs:
     // One of them may be a link to a folder that stands elsewhere, as a file of them may.
     val folders = Vector(rules, kept) ++ Rulebook.Folders.map(rules.resolve)
     val files =
-      folders.flatMap(listed) ++ dumps.toVector.flatMap(listed).filter(isTable) ++ statements
+      folders.flatMap(listed) ++ dumps.toVector
+        .flatMap(listed)
+        .flatMap(listed)
+        .filter(isTable) ++ statements
     Inputs(
       folders.filter(Files.isDirectory(_)).map(_.toRealPath()),
       files.filter(Files.exists(_)).map(_.toRealPath()).toSet
@@ -104,10 +107,9 @@ private[cli] object Inputs:
 
   /** What stands in `folder`, nothing when it is no folder. */
   private def listed(folder: Path): Vector[Path] =
-    if Files.isDirectory(folder) then
-      Using.resource(Files.list(folder))(_.iterator.asScala.toVector)
-    else Vector.empty
+    try Using.resource(Files.list(folder))(_.iterator.asScala.toVector)
+    catch case _: (NoSuchFileException | NotDirectoryException) => Vector.empty
 
   private def isTable(file: Path): Boolean =
     val name = file.getFileName.toString
-    name.endsWith(".sql.gz") || name.endsWith("-dumpstatus.json")
+    name.endsWith(".sql.gz") || name == "dumpstatus.json"

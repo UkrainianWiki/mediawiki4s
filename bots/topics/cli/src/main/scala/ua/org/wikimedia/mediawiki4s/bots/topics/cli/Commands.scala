@@ -95,7 +95,8 @@ private[cli] final class Commands(wiring: Main.Wiring):
     */
   private def inFolder[A](common: Common)(read: => A): A =
     def needs: String =
-      val start = s"${DatabaseDumps.database(common.wiki)}-{yyyymmdd}-"
+      val database = DatabaseDumps.database(common.wiki)
+      val start = s"$database/{yyyymmdd}/$database-{yyyymmdd}-"
       val always = Vector(PageTable, CategoryLinksTable, PagePropsTable, LinkTargetTable)
       val files = always.map(table => s"$start${table.tableName}.sql.gz").mkString(", ")
       s"$files (the last one not for an older run, which --run names); to download them, run: " +
@@ -192,7 +193,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
       Inputs.of(
         rulesOf(asked.common),
         kept.folder,
-        asked.common.folder,
+        asked.common.folder.map(_.resolve(DatabaseDumps.database(asked.common.wiki))),
         asked.statements
       )
     )

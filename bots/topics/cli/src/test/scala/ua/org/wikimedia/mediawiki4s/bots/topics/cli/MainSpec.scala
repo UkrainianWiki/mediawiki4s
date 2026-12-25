@@ -265,7 +265,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
   it should "say which files a folder lacks, as status does" in fixture { fx =>
     val folder = Files.createDirectory(fx.folder.resolve("dumps"))
     val files = Vector("page", "categorylinks", "page_props", "linktarget")
-      .map(table => s"xxwiki-{yyyymmdd}-$table.sql.gz")
+      .map(table => s"xxwiki/{yyyymmdd}/xxwiki-{yyyymmdd}-$table.sql.gz")
       .mkString(", ")
     val needs =
       s"$files (the last one not for an older run, which --run names); to download them, run: " +
@@ -583,7 +583,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
       fx.offline("list", list*) shouldBe ExitStatus.Ok
       fx.offline("list", (list ++ Vector("--folder", dumps.toString))*) shouldBe ExitStatus.Failed
       fx.told.toVector shouldBe
-        Vector(s"a file could not be read or written: $dumps (AccessDeniedException)")
+        Vector(s"a file could not be read or written: $dumps/xxwiki (AccessDeniedException)")
       // A wrong rulebook's folder is told as such, not walked.
       fx.offline("list", (list ++ Vector("--rules", fx.folder.toString))*) shouldBe
         ExitStatus.Usage
@@ -616,7 +616,9 @@ class MainSpec extends AnyFlatSpec with Matchers:
     val link = Files.createSymbolicLink(fx.folder.resolve("link"), statements)
     val rules = Files.createSymbolicLink(fx.folder.resolve("book"), fx.rules.resolve(Wiki))
     MadeRun.write(fx.folder, "20261201", MadeRun.whole)
-    val table = fx.folder.resolve("xxwiki-20261201-page.sql.gz")
+    val run = fx.folder.resolve("xxwiki").resolve("20261201")
+    val table = run.resolve("xxwiki-20261201-page.sql.gz")
+    val status = Files.writeString(run.resolve("dumpstatus.json"), """{"jobs": {}}""")
     val inputs = Vector(
       statements,
       link,
@@ -624,7 +626,8 @@ class MainSpec extends AnyFlatSpec with Matchers:
       rules.resolve("marks.tsv"),
       // A new file there would be a part of the rulebook.
       rules.resolve("topics").resolve("new.tsv"),
-      table
+      table,
+      status
     )
     val asked = Vector("--topic", "Physics", "--statements", statements.toString) ++
       Vector("--folder", fx.folder.toString)

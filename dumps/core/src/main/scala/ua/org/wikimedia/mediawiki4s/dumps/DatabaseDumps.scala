@@ -44,7 +44,7 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
 
   /** The days of the runs in `wiki`'s listing, the newest first; none for a wiki without dumps. */
   def runs(wiki: String): Vector[LocalDate] =
-    val address = root.addPath(database(wiki), "")
+    val address = SiteLayout.at(root, Vector(database(wiki))).addPath("")
     listing(http, address).fold(Vector.empty) { bytes =>
       RunFolder
         .findAllMatchIn(String(bytes, UTF_8))
@@ -93,25 +93,30 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
     * `dumpstatus.json`.
     */
   private def statusOf(wiki: String, date: LocalDate): Option[RunStatus] =
-    val db = database(wiki)
-    val stamp = date.format(BASIC_ISO_DATE)
-    val prefix = filePrefix(wiki, date)
+    val run = SiteLayout.run(database(wiki), date)
+    val prefix = SiteLayout.filePrefix(run)
     val address = statusAddress(wiki, date)
     listing(http, address).map { bytes =>
-      val status = RunStatus.read(bytes, address.toString, prefix, root.addPath(db, stamp, _))
-      store.foreach(keep(_, statusName(prefix), bytes))
+      val status =
+        RunStatus.read(bytes, address.toString, prefix, name => SiteLayout.at(root, run :+ name))
+      store.foreach(keep(_, run, bytes, status))
       status
     }
 
   /** Keeps the status for [[DumpFolder]]. A folder that cannot be written to (full, read-only) is
     * no reason to fail: the status was read, and reading it never needed the folder.
     */
-  private def keep(kept: DumpStore, name: String, bytes: Array[Byte]): Unit =
-    try kept.keepStatus(name, bytes)
+  private def keep(
+      kept: DumpStore,
+      run: Vector[String],
+      bytes: Array[Byte],
+      status: RunStatus
+  ): Unit =
+    try kept.keepStatus(run, bytes, status)
     catch case _: IOException => ()
 
   private def statusAddress(wiki: String, date: LocalDate): Uri =
-    root.addPath(database(wiki), date.format(BASIC_ISO_DATE), "dumpstatus.json")
+    SiteLayout.at(root, SiteLayout.status(database(wiki), date))
 
 object DatabaseDumps:
 
@@ -167,13 +172,6 @@ object DatabaseDumps:
         case other                                                               => other
       RenamedLanguages.getOrElse(language, language.replace('-', '_')) + suffix
     case other => other
-
-  /** What the names of the files of a run start with: `{db}-{date}-`. */
-  private[dumps] def filePrefix(wiki: String, date: LocalDate): String =
-    s"${database(wiki)}-${date.format(BASIC_ISO_DATE)}-"
-
-  /** The name a run's status is kept under, beside its tables' files. */
-  private[dumps] def statusName(prefix: String): String = s"${prefix}dumpstatus.json"
 
   /** How [[DumpError.NoTable]] names a run. */
   private[dumps] def runName(wiki: String, date: LocalDate): String =

@@ -34,9 +34,12 @@ object Runs:
     def newest(wiki: String): Option[DumpRun] = dumps.latest(wiki, CategoryGraph.Tables)
     val remade: Boolean = false
 
-  /** The runs whose files are in `path`; nothing is asked of the network. */
+  /** The runs whose files are in `path`, laid out as at the dumps' site; nothing is asked of the
+    * network. The SHA-1s are compared, so that a graph made of a run with its status is one of
+    * checked files.
+    */
   def in(path: Path): Runs = new Runs:
-    private val folder = DumpFolder(path)
+    private val folder = DumpFolder(path, true)
     val remade: Boolean = true
     def dates(wiki: String): Vector[LocalDate] = folder.runs(wiki)
     def open(wiki: String, date: LocalDate): Option[DumpRun] = opened(folder.run(wiki, date))

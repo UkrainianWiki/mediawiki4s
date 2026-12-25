@@ -12,7 +12,7 @@ import sttp.client4.*
 import sttp.client4.testing.BackendStub
 
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{sha1, temporary}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpSite, Http}
 
@@ -211,6 +211,28 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       checked shouldBe false
       fx.kept.graphs(Wiki) shouldBe Vector(Day)
   }
+
+  it should "not be made of a folder's file with another SHA-1 than its status gives" in
+    temporary { folder =>
+      val fx = Fixture(folder)
+      MadeRun.write(folder, "20261201", MadeRun.whole)
+      val run = folder.resolve("xxwiki").resolve("20261201")
+      def described(table: String, sum: Array[Byte] => String): String =
+        val name = s"xxwiki-20261201-$table.sql.gz"
+        val bytes = Files.readAllBytes(run.resolve(name))
+        s""""$table": {"status": "done", "files":
+           | {"$name": {"size": ${bytes.length}, "sha1": "${sum(bytes)}"}}}""".stripMargin
+      def describe(ofPages: Array[Byte] => String): Unit =
+        val others = Vector("categorylinks", "linktarget", "page_props").map(described(_, sha1))
+        val jobs = (described("page", ofPages) +: others).mkString(",")
+        Files.writeString(run.resolve("dumpstatus.json"), s"""{"jobs": {$jobs}}"""): Unit
+      describe(_ => "ab01" * 10)
+      a[PrepareError.NoRun] should be thrownBy
+        fx.preparation.graph(Wiki, Some(Day), Runs.in(folder))
+      describe(sha1)
+      fx.preparation.graph(Wiki, Some(Day), Runs.in(folder)) shouldBe Day
+      fx.kept.isChecked(Wiki, Day) shouldBe true
+    }
 
   it should "be made again of a folder though one of that day is kept" in temporary { folder =>
     val fx = Fixture(folder)

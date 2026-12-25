@@ -30,9 +30,32 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
 
   private val Dump = TableDump("page", Address, Content.length.toLong, sha1(Content))
 
-  private def keptName(bytes: Array[Byte]): String = s"xxwiki-20261201-page.${sha1(bytes)}.sql.gz"
+  private val Run = Vector("xxwiki", "20261201")
+  private val StatusName = "dumpstatus.json"
 
-  private val Kept = keptName(Content)
+  /** The folder of the run under `root`. */
+  private def runIn(root: Path): Path = root.resolve("xxwiki").resolve("20261201")
+
+  /** Puts `bytes` under the table's name in the run's folder of `root`. */
+  private def put(root: Path, bytes: Array[Byte]): Path =
+    Files.createDirectories(runIn(root))
+    Files.write(runIn(root).resolve(Name), bytes)
+
+  /** A status of the run with the job of `page` done, its file being `bytes`. */
+  private def statusOf(bytes: Array[Byte]): Array[Byte] =
+    s"""{"jobs": {"pagetable": {"status": "done", "files":
+       |{"$Name": {"size": ${bytes.length}, "sha1": "${sha1(bytes)}"}}}}}""".stripMargin
+      .getBytes(UTF_8)
+
+  private val NoTables = """{"jobs": {"pagetable": {"status": "waiting"}}}""".getBytes(UTF_8)
+
+  private def dumpOf(bytes: Array[Byte]): TableDump =
+    Dump.copy(size = bytes.length.toLong, sha1 = sha1(bytes))
+
+  /** Keeps `bytes`, a status, as a run that was read does. */
+  private def keep(store: DumpStore, bytes: Array[Byte]): Unit =
+    val status = RunStatus.read(bytes, "a status", "xxwiki-20261201-", Address.withPath(_))
+    store.keepStatus(Run, bytes, status)
 
   private final class Server(answer: () => Response[StubBody]):
     val sent = ConcurrentLinkedQueue[String]()
@@ -51,53 +74,183 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
   private def answering(code: StatusCode): Server =
     Server(() => ResponseStub.adjust(Array.emptyByteArray, code))
 
-  private def names(folder: Path): Vector[String] =
-    Using.resource(Files.list(folder))(_.iterator.asScala.map(_.getFileName.toString).toVector)
+  /** The names in the run's folder of `root`; none when it is not there. */
+  private def names(root: Path): Vector[String] =
+    if !Files.exists(runIn(root)) then Vector.empty
+    else
+      Using.resource(Files.list(runIn(root)))(
+        _.iterator.asScala.map(_.getFileName.toString).toVector
+      )
 
-  "DumpStore" should "download a file once, under its name and SHA-1, into a folder it creates" in
-    temporary { root =>
-      val folder = root.resolve("mediawiki4s").resolve("dumps")
+  "DumpStore" should "download a file once, to the site's own path, into folders it creates" in
+    temporary { parent =>
+      val root = parent.resolve("mediawiki4s").resolve("dumps")
       val server = whole()
-      val store = DumpStore(folder)
-      val file = store.file(server.http, Dump)
-      file shouldBe folder.resolve(Kept)
+      val store = DumpStore(root)
+      keep(store, statusOf(Content))
+      val file = store.file(server.http, Dump, Run)
+      file shouldBe root.resolve("xxwiki").resolve("20261201").resolve(Name)
       Files.readAllBytes(file) shouldBe Content
-      store.file(server.http, Dump) shouldBe file
+      store.file(server.http, Dump, Run) shouldBe file
       server.requests shouldBe Vector(Address.toString)
-      names(folder) shouldBe Vector(Kept)
+      names(root) should contain theSameElementsAs Vector(Name, StatusName)
     }
 
-  it should "compare SHA-1s without regard to case" in temporary { folder =>
-    val dump = Dump.copy(sha1 = Dump.sha1.toUpperCase)
-    val store = DumpStore(folder)
-    Files.readAllBytes(store.file(whole().http, dump)) shouldBe Content
+  it should "compare SHA-1s without regard to case" in temporary { root =>
+    val upper = Dump.copy(sha1 = Dump.sha1.toUpperCase)
+    val store = DumpStore(root)
+    Files.readAllBytes(store.file(whole().http, upper, Run)) shouldBe Content
     val server = whole()
-    store.file(server.http, Dump) shouldBe folder.resolve(Kept)
-    store.file(server.http, dump) shouldBe folder.resolve(Kept)
+    store.file(server.http, Dump, Run)
+    keep(store, statusOf(Content))
+    store.file(server.http, upper, Run)
     server.requests shouldBe empty
   }
 
-  it should "keep two files of one name and size apart by their SHA-1s" in temporary { folder =>
-    val regenerated = Content.reverse
-    val other = Dump.copy(sha1 = sha1(regenerated))
-    val store = DumpStore(folder)
-    val first = store.file(whole().http, Dump)
-    val second = store.file(serving(ByteArrayInputStream(regenerated)).http, other)
-    Files.readAllBytes(first) shouldBe Content
-    Files.readAllBytes(second) shouldBe regenerated
-    names(folder) should contain theSameElementsAs Vector(Kept, keptName(regenerated))
+  private val Regenerated = Content.reverse
+
+  it should "remove a table made again before the new status is there, and download it" in
+    temporary { root =>
+      val store = DumpStore(root)
+      keep(store, statusOf(Content))
+      store.file(whole().http, Dump, Run)
+      keep(store, statusOf(Regenerated))
+      names(root) shouldBe Vector(StatusName)
+      val server = serving(ByteArrayInputStream(Regenerated))
+      val file = store.file(server.http, dumpOf(Regenerated), Run)
+      Files.readAllBytes(file) shouldBe Regenerated
+      server.requests should have size 1
+    }
+
+  it should "leave neither the old file nor the new status when that cannot be written" in
+    temporary { root =>
+      put(root, Content)
+      Files.createDirectories(runIn(root).resolve(StatusName).resolve("inside"))
+      an[IOException] should be thrownBy keep(DumpStore(root), statusOf(Regenerated))
+      names(root) shouldBe Vector(StatusName)
+      Files.isDirectory(runIn(root).resolve(StatusName)) shouldBe true
+    }
+
+  it should "leave the old status when the old file cannot be removed" in temporary { root =>
+    val store = DumpStore(root)
+    keep(store, statusOf(Content))
+    Files.createDirectories(runIn(root).resolve(Name).resolve("inside"))
+    an[IOException] should be thrownBy keep(store, statusOf(Regenerated))
+    Files.readAllBytes(runIn(root).resolve(StatusName)) shouldBe statusOf(Content)
+  }
+
+  it should "go on after a stop between removing the old file and writing the new status" in
+    temporary { root =>
+      val store = DumpStore(root)
+      keep(store, statusOf(Content))
+      // The old status without its file, and a part of a download, as a killed process leaves them.
+      Files.write(runIn(root).resolve(".mediawiki4s-1.part"), Content.take(10))
+      keep(store, statusOf(Regenerated))
+      val server = serving(ByteArrayInputStream(Regenerated))
+      Files.readAllBytes(store.file(server.http, dumpOf(Regenerated), Run)) shouldBe Regenerated
+      server.requests should have size 1
+    }
+
+  it should "keep a table with the same SHA-1 when the status is replaced" in temporary { root =>
+    val store = DumpStore(root)
+    keep(store, statusOf(Content))
+    store.file(whole().http, Dump, Run)
+    keep(store, statusOf(Content) :+ ' '.toByte)
+    val server = whole()
+    Files.readAllBytes(store.file(server.http, Dump, Run)) shouldBe Content
+    server.requests shouldBe empty
+  }
+
+  it should "use a file that no status describes when it is the announced one" in temporary {
+    root =>
+      val server = whole()
+      put(root, Content)
+      DumpStore(root).file(server.http, Dump, Run) shouldBe runIn(root).resolve(Name)
+      server.requests shouldBe empty
+  }
+
+  it should "hash a file that no status describes once, before its first status is kept" in
+    temporary { root =>
+      val file = put(root, Content)
+      val store = DumpStore(root)
+      keep(store, statusOf(Content))
+      // Other bytes of the same size are not noticed: the file is not hashed a second time.
+      Files.write(file, Regenerated)
+      val server = whole()
+      Files.readAllBytes(store.file(server.http, Dump, Run)) shouldBe Regenerated
+      server.requests shouldBe empty
+    }
+
+  it should "replace a file of the right size and wrong bytes that no status describes" in
+    temporary { root =>
+      put(root, Regenerated)
+      val server = whole()
+      Files.readAllBytes(DumpStore(root).file(server.http, Dump, Run)) shouldBe Content
+      server.requests should have size 1
+    }
+
+  it should "not take such a file for the announced one once the status is kept" in temporary {
+    root =>
+      put(root, Regenerated)
+      val store = DumpStore(root)
+      keep(store, statusOf(Content))
+      names(root) shouldBe Vector(StatusName)
+      val server = whole()
+      Files.readAllBytes(store.file(server.http, Dump, Run)) shouldBe Content
+      server.requests should have size 1
+  }
+
+  it should "not take a table for the new one after a status that did not list it" in temporary {
+    root =>
+      val store = DumpStore(root)
+      keep(store, statusOf(Content))
+      store.file(whole().http, Dump, Run)
+      keep(store, NoTables)
+      names(root) should contain theSameElementsAs Vector(Name, StatusName)
+      keep(store, statusOf(Regenerated))
+      names(root) shouldBe Vector(StatusName)
+  }
+
+  it should "take a kept status that does not read for none" in temporary { root =>
+    put(root, Regenerated)
+    Files.write(runIn(root).resolve(StatusName), "not JSON".getBytes(UTF_8))
+    val store = DumpStore(root)
+    Files.readAllBytes(store.file(whole().http, Dump, Run)) shouldBe Content
+    keep(store, statusOf(Content))
+    Files.readAllBytes(runIn(root).resolve(StatusName)) shouldBe statusOf(Content)
+    Files.readAllBytes(runIn(root).resolve(Name)) shouldBe Content
+  }
+
+  it should "not keep a download that a newer status overtook" in temporary { root =>
+    val store = DumpStore(root)
+    keep(store, statusOf(Content))
+    val server = Server { () =>
+      // Another process reads the site's new status while the old file is still arriving.
+      keep(DumpStore(root), statusOf(Regenerated))
+      ResponseStub.adjust(ByteArrayInputStream(Content))
+    }
+    a[DumpError.Mismatch] should be thrownBy store.file(server.http, Dump, Run)
+    names(root) shouldBe Vector(StatusName)
+  }
+
+  it should "keep a download when the status of its run could not be kept" in temporary { root =>
+    val store = DumpStore(root)
+    keep(store, statusOf(Content))
+    val server = serving(ByteArrayInputStream(Regenerated))
+    val file = store.file(server.http, dumpOf(Regenerated), Run)
+    Files.readAllBytes(file) shouldBe Regenerated
   }
 
   it should "refuse a body with another SHA-1 and keep nothing" in temporary { folder =>
     val dump = Dump.copy(sha1 = sha1(Array.emptyByteArray))
-    the[DumpError.Mismatch] thrownBy DumpStore(folder).file(whole().http, dump) shouldBe
+    the[DumpError.Mismatch] thrownBy DumpStore(folder).file(whole().http, dump, Run) shouldBe
       DumpError.Mismatch(Name)
     names(folder) shouldBe empty
   }
 
   it should "refuse a body shorter than announced and keep nothing" in temporary { folder =>
     val dump = Dump.copy(size = Content.length + 1L)
-    a[DumpError.Mismatch] should be thrownBy DumpStore(folder).file(whole().http, dump)
+    a[DumpError.Mismatch] should be thrownBy DumpStore(folder).file(whole().http, dump, Run)
     names(folder) shouldBe empty
   }
 
@@ -106,7 +259,7 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
       override def read(): Int = 0
       override def read(into: Array[Byte], from: Int, length: Int): Int = length
     a[DumpError.Mismatch] should be thrownBy
-      DumpStore(folder).file(serving(endless).http, Dump)
+      DumpStore(folder).file(serving(endless).http, Dump, Run)
     names(folder) shouldBe empty
   }
 
@@ -120,7 +273,7 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
   it should "tell a body that breaks off as damaged, keep nothing and not ask again" in
     temporary { folder =>
       val server = serving(failingHalfWay(() => throw IOException("connection reset")))
-      val error = the[DumpError.Damaged] thrownBy DumpStore(folder).file(server.http, Dump)
+      val error = the[DumpError.Damaged] thrownBy DumpStore(folder).file(server.http, Dump, Run)
       error.getMessage should include(Address.toString)
       names(folder) shouldBe empty
       server.requests should have size 1
@@ -132,7 +285,7 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
       throw IOException("interrupted")
     })
     try
-      val error = the[IOException] thrownBy DumpStore(folder).file(server.http, Dump)
+      val error = the[IOException] thrownBy DumpStore(folder).file(server.http, Dump, Run)
       error.getMessage shouldBe "interrupted"
     finally Thread.interrupted(): Unit
     names(folder) shouldBe empty
@@ -140,22 +293,22 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
 
   it should "leave a failure to write as it is" in temporary { folder =>
     // A folder with something in it where the file belongs: it cannot be replaced.
-    Files.createDirectories(folder.resolve(Kept).resolve("inside"))
-    an[IOException] should be thrownBy DumpStore(folder).file(whole().http, Dump)
-    names(folder) shouldBe Vector(Kept)
+    Files.createDirectories(runIn(folder).resolve(Name).resolve("inside"))
+    an[IOException] should be thrownBy DumpStore(folder).file(whole().http, Dump, Run)
+    names(folder) shouldBe Vector(Name)
   }
 
   it should "not tell a failure to write while the body arrives as damage" in
     temporary { folder =>
       val server = Server { () =>
         // A folder where the temporary file was, so that it cannot be opened for writing.
-        names(folder).map(folder.resolve(_)).foreach { partial =>
+        names(folder).map(runIn(folder).resolve(_)).foreach { partial =>
           Files.delete(partial)
           Files.createDirectory(partial)
         }
         ResponseStub.adjust(ByteArrayInputStream(Content))
       }
-      an[IOException] should be thrownBy DumpStore(folder).file(server.http, Dump)
+      an[IOException] should be thrownBy DumpStore(folder).file(server.http, Dump, Run)
       server.requests should have size 1
       names(folder) shouldBe empty
     }
@@ -163,26 +316,26 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
   it should "tell a missing file and a refusal as such, keeping nothing" in temporary { folder =>
     val store = DumpStore(folder)
     the[DumpError.NoFile] thrownBy
-      store.file(answering(StatusCode.NotFound).http, Dump) shouldBe
+      store.file(answering(StatusCode.NotFound).http, Dump, Run) shouldBe
       DumpError.NoFile(Address.toString)
     the[DumpError.Http] thrownBy
-      store.file(answering(StatusCode.Forbidden).http, Dump) shouldBe
+      store.file(answering(StatusCode.Forbidden).http, Dump, Run) shouldBe
       DumpError.Http(403, Address.toString)
     names(folder) shouldBe empty
   }
 
   it should "download again a kept file of another size and replace it" in temporary { folder =>
-    Files.write(folder.resolve(Kept), "old".getBytes(UTF_8))
+    put(folder, "old".getBytes(UTF_8))
     val server = whole()
-    Files.readAllBytes(DumpStore(folder).file(server.http, Dump)) shouldBe Content
+    Files.readAllBytes(DumpStore(folder).file(server.http, Dump, Run)) shouldBe Content
     server.requests should have size 1
-    names(folder) shouldBe Vector(Kept)
+    names(folder) shouldBe Vector(Name)
   }
 
   it should "refuse a name that leads out of the folder" in temporary { folder =>
     val dump = Dump.copy(address = uri"https://example.org".addPath("xxwiki-/../page.sql.gz"))
     val server = whole()
-    a[DumpError.Damaged] should be thrownBy DumpStore(folder).file(server.http, dump)
+    a[DumpError.Damaged] should be thrownBy DumpStore(folder).file(server.http, dump, Run)
     server.requests shouldBe empty
   }
 
@@ -194,11 +347,11 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
     }
     val store = DumpStore(folder)
     given ExecutionContext = ExecutionContext.global
-    def ask() = Future(blocking(Files.readAllBytes(store.file(server.http, Dump))))
+    def ask() = Future(blocking(Files.readAllBytes(store.file(server.http, Dump, Run))))
     val read = Await.result(Future.sequence(Vector(ask(), ask())), 30.seconds)
     read.foreach(_ shouldBe Content)
     server.requests should have size 2
-    names(folder) shouldBe Vector(Kept)
+    names(folder) shouldBe Vector(Name)
   }
 
   "DumpStore.defaultFolder" should "be under XDG_CACHE_HOME, else under ~/.cache" in {
@@ -240,52 +393,48 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
       sent.asScala.toVector shouldBe
         Vector(s"$stamped/dumpstatus.json", s"$stamped/$Name")
       names(folder) should contain theSameElementsAs
-        Vector(keptName(table), "xxwiki-20261201-dumpstatus.json")
+        Vector(Name, StatusName)
     }
 
-  it should "download a run's site info once, check its SHA-1 and keep it under it" in temporary {
-    folder =>
-      val info = "xxwiki-20261201-siteinfo-namespaces.json.gz"
-      def status(sum: String) =
-        s"""{"jobs": {"namespaces": {"status": "done", "files":
+  it should "download a run's site info once, check its SHA-1 and keep it" in temporary { folder =>
+    val info = "xxwiki-20261201-siteinfo-namespaces.json.gz"
+    def status(sum: String) =
+      s"""{"jobs": {"namespaces": {"status": "done", "files":
            |{"$info": {"size": ${SiteInfo.length}, "sha1": "$sum"}}}}}""".stripMargin
-      def site(sum: String): (DatabaseDumps, ConcurrentLinkedQueue[String]) =
-        val sent = ConcurrentLinkedQueue[String]()
-        val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
-          .thenRespondF { (request: GenericRequest[?, ?]) =>
-            val address = request.uri.toString
-            sent.add(address)
-            if address.endsWith("dumpstatus.json") then
-              ResponseStub.adjust(status(sum).getBytes(UTF_8))
-            else ResponseStub.adjust(ByteArrayInputStream(SiteInfo))
-          }
-        val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
-        (DatabaseDumps(http, uri"https://example.org/mirror", DumpStore(folder)), sent)
-      val date = LocalDate.of(2026, 12, 1)
-      val portal = PageTitle("Портал:Приклад")
+    def site(sum: String): (DatabaseDumps, ConcurrentLinkedQueue[String]) =
+      val sent = ConcurrentLinkedQueue[String]()
+      val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
+        .thenRespondF { (request: GenericRequest[?, ?]) =>
+          val address = request.uri.toString
+          sent.add(address)
+          if address.endsWith("dumpstatus.json") then
+            ResponseStub.adjust(status(sum).getBytes(UTF_8))
+          else ResponseStub.adjust(ByteArrayInputStream(SiteInfo))
+        }
+      val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
+      (DatabaseDumps(http, uri"https://example.org/mirror", DumpStore(folder)), sent)
+    val date = LocalDate.of(2026, 12, 1)
+    val portal = PageTitle("Портал:Приклад")
 
-      val (wrong, _) = site("ab01" * 10)
-      a[DumpError.Mismatch] should be thrownBy wrong.run("xx.wikipedia", date).titleCodec
-      names(folder) shouldBe Vector("xxwiki-20261201-dumpstatus.json")
+    val (wrong, _) = site("ab01" * 10)
+    a[DumpError.Mismatch] should be thrownBy wrong.run("xx.wikipedia", date).titleCodec
+    names(folder) shouldBe Vector(StatusName)
 
-      val (dumps, sent) = site(sha1(SiteInfo))
-      dumps
-        .run("xx.wikipedia", date)
-        .titleCodec
-        .title(Namespace(100), TitleText("Приклад")) shouldBe
-        Some(portal)
-      dumps
-        .run("xx.wikipedia", date)
-        .titleCodec
-        .title(Namespace(100), TitleText("Приклад")) shouldBe
-        Some(portal)
-      val stamped = "https://example.org/mirror/xxwiki/20261201"
-      sent.asScala.toVector shouldBe
-        Vector(s"$stamped/dumpstatus.json", s"$stamped/$info", s"$stamped/dumpstatus.json")
-      names(folder) should contain theSameElementsAs Vector(
-        s"xxwiki-20261201-siteinfo-namespaces.${sha1(SiteInfo)}.json.gz",
-        "xxwiki-20261201-dumpstatus.json"
-      )
+    val (dumps, sent) = site(sha1(SiteInfo))
+    dumps
+      .run("xx.wikipedia", date)
+      .titleCodec
+      .title(Namespace(100), TitleText("Приклад")) shouldBe
+      Some(portal)
+    dumps
+      .run("xx.wikipedia", date)
+      .titleCodec
+      .title(Namespace(100), TitleText("Приклад")) shouldBe
+      Some(portal)
+    val stamped = "https://example.org/mirror/xxwiki/20261201"
+    sent.asScala.toVector shouldBe
+      Vector(s"$stamped/dumpstatus.json", s"$stamped/$info", s"$stamped/dumpstatus.json")
+    names(folder) should contain theSameElementsAs Vector(info, StatusName)
   }
 
   it should "hand its store on to the runs it reads" in temporary { folder =>
@@ -295,4 +444,12 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
     val date = LocalDate.of(2026, 12, 1)
     DatabaseDumps(server.http, store).run("xx.wikipedia", date).store shouldBe Some(store)
     DatabaseDumps(server.http).run("xx.wikipedia", date).store shouldBe None
+  }
+
+  it should "refuse a status with a table whose name leads out of the folder" in temporary { root =>
+    val hostile = String(statusOf(Content), UTF_8).replace(Name, "xxwiki-20261201-/../../a.sql.gz")
+    val server = Server(() => ResponseStub.adjust(hostile.getBytes(UTF_8)))
+    val dumps = DatabaseDumps(server.http, DumpStore(root))
+    a[DumpError.Damaged] should be thrownBy dumps.run("xx.wikipedia", LocalDate.of(2026, 12, 1))
+    root.toFile.list() shouldBe empty
   }
