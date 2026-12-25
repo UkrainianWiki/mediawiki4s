@@ -213,9 +213,61 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     finally Thread.interrupted(): Unit
     jdbc.ended shouldBe Vector("abort")
 
-  it should "read as Unreachable, then as Lost" in:
+  it should "be an InterruptedException after a query that succeeds, before any row" in:
+    val jdbc = fake:
+      Thread.currentThread.interrupt()
+      numbers(1)
+    val seen = Vector.newBuilder[Long]
+    try
+      an[InterruptedException] should be thrownBy
+        over(jdbc).use(Place, None)(_.all(Query, About)(seen += _.long(0)))
+      Thread.currentThread.isInterrupted shouldBe false
+    finally Thread.interrupted(): Unit
+    seen.result() shouldBe Vector.empty
+    jdbc.ended shouldBe Vector("abort")
+
+  it should "be an InterruptedException between two rows" in:
+    val jdbc = fake(numbers(1, 2, 3))
+    val seen = Vector.newBuilder[Long]
+    try
+      an[InterruptedException] should be thrownBy
+        over(jdbc).use(Place, None):
+          _.rows(Query, About): row =>
+            seen += row.long(0)
+            Thread.currentThread.interrupt()
+            true
+      Thread.currentThread.isInterrupted shouldBe false
+    finally Thread.interrupted(): Unit
+    seen.result() shouldBe Vector(1L)
+    jdbc.ended shouldBe Vector("abort")
+
+  it should "be an InterruptedException while more rows are fetched" in:
+    val jdbc = fake(numbers(1) :+ FakeJdbc.endsAfter(Thread.currentThread.interrupt()))
+    try
+      an[InterruptedException] should be thrownBy read(over(jdbc))
+      Thread.currentThread.isInterrupted shouldBe false
+    finally Thread.interrupted(): Unit
+    jdbc.ended shouldBe Vector("abort")
+
+  it should "be Unreachable until the session is set up" in:
     val closed = Connections(1, _ => throw lost())
     the[ReplicaError] thrownBy read(closed) shouldBe ReplicaError.Unreachable(Server)
+
+    val unset = FakeJdbc(text => if text == Zone then throw lost() else Vector.empty)
+    the[ReplicaError] thrownBy read(over(unset)) shouldBe ReplicaError.Unreachable(Server)
+
+  it should "be Lost from the first query on" in:
+    val first = fake(throw lost())
+    the[ReplicaError] thrownBy read(over(first)) shouldBe ReplicaError.Lost(About)
+    first.ended shouldBe Vector("abort")
+
+    val asked = AtomicInteger()
+    val second = fake(if asked.incrementAndGet() == 2 then throw lost() else numbers(1))
+    val failure = the[ReplicaError] thrownBy over(second).use(Place, None): session =>
+      session.all(Query, About)(_.long(0)) shouldBe Vector(1L)
+      session.all(Query, About)(_.long(0))
+    failure shouldBe ReplicaError.Lost(About)
+    second.ended shouldBe Vector("abort")
 
     val broken = fake(numbers(1) :+ FakeJdbc.ends(lost()))
     the[ReplicaError] thrownBy read(over(broken)) shouldBe ReplicaError.Lost(About)

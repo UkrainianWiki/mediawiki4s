@@ -20,16 +20,18 @@ object ReplicaError:
   final case class NoPort(key: String, option: String)
       extends ReplicaError(s"no port for $key in the tunnel: open one with ssh $option")
 
-  /** The connection to the host failed before any answer. */
+  /** No connection to the host was opened and set up, so nothing was asked. */
   final case class Unreachable(host: String) extends ReplicaError(s"cannot reach $host")
 
   /** The server stopped the query, which ran too long. `about` says what was asked. */
   final case class TimedOut(about: String)
       extends ReplicaError(s"the query of $about was stopped by the server")
 
-  /** The connection ended during an answer. */
+  /** The connection was open and ended before the whole answer had come, maybe before its first
+    * row.
+    */
   final case class Lost(about: String)
-      extends ReplicaError(s"the connection ended during the answer about $about")
+      extends ReplicaError(s"the connection ended during the query of $about")
 
   /** The server has no view of a table, or a broken one. */
   final case class NoTable(about: String) extends ReplicaError(s"no table for $about")
@@ -60,7 +62,7 @@ object ReplicaError:
   private val ConnectionState = "08"
 
   /** The error that `e` stands for. `about` says what was asked, `host` where, and `started`
-    * whether an answer had begun to come. Nothing of `e`'s message is kept.
+    * whether the connection had been opened and set up. Nothing of `e`'s message is kept.
     */
   private[replicas] def of(
       e: SQLException,

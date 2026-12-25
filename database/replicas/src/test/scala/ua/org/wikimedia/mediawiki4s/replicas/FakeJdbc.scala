@@ -22,9 +22,10 @@ import scala.reflect.ClassTag
   * `SQLException` that running it throws. A value of a row is a `String`, a `java.lang.Long`, a
   * `BigInteger`, a `java.math.BigDecimal`, a `java.lang.Boolean`, an `Array[Byte]`, an
   * `SQLException`, which reading the value throws, or `FakeJdbc.Null`. The row
-  * `FakeJdbc.ends(failure)` makes `next` throw. `failing` names the calls among `abort` and `close`
-  * of the connection that throw, after they are recorded. A method that the kit does not know does
-  * nothing when it returns nothing, and else throws.
+  * `FakeJdbc.ends(failure)` makes `next` throw, and `FakeJdbc.endsAfter(run)` makes it run `run`.
+  * `failing` names the calls among `abort` and `close` of the connection that throw, after they are
+  * recorded. A method that the kit does not know does nothing when it returns nothing, and else
+  * throws.
   */
 final class FakeJdbc(answers: String => Vector[Vector[AnyRef]], failing: Set[String]):
 
@@ -65,8 +66,8 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]], failing: Set[Str
     proxy[ResultSet]:
       case ("next", _) =>
         rows.lift(at.incrementAndGet()) match
-          case Some(Vector(FakeJdbc.End(failure))) => throw failure
-          case row                                 => Boolean.box(row.nonEmpty)
+          case Some(Vector(FakeJdbc.End(next))) => next()
+          case row                              => Boolean.box(row.nonEmpty)
       case ("getMetaData", _)  => meta
       case ("wasNull", _)      => Boolean.box(absent.get)
       case ("getObject", args) => read(args).orNull
@@ -143,10 +144,17 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]], failing: Set[Str
 
 object FakeJdbc:
 
-  private final case class End(failure: SQLException)
+  private final case class End(next: () => AnyRef)
 
   /** What stands for a row where the answer breaks off with `failure`. */
-  def ends(failure: SQLException): Vector[AnyRef] = Vector(End(failure))
+  def ends(failure: SQLException): Vector[AnyRef] = Vector(End(() => throw failure))
+
+  /** What stands for a row where the answer ends, after `run`, while the driver asks for more. */
+  def endsAfter(run: => Unit): Vector[AnyRef] =
+    Vector(End { () =>
+      run
+      Boolean.box(false)
+    })
 
   /** The `NULL` of a row. */
   val Null: AnyRef = None

@@ -1,7 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.replicas
 
 import java.io.PrintWriter
-import java.sql.{Connection, PreparedStatement, SQLException, SQLFeatureNotSupportedException}
+import java.sql.{
+  Connection,
+  PreparedStatement,
+  ResultSet,
+  SQLException,
+  SQLFeatureNotSupportedException
+}
 import java.util.Properties
 import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicBoolean
@@ -172,15 +178,19 @@ private[replicas] final class Session(connection: Connection, address: Address):
   /** Asks `sql` and gives each row to `use` until it answers `false`; how many rows it gave. A row
     * is valid only during its call. `about` says in an error what was asked. A failure of `use`
     * passes as it is.
+    *
+    * @throws InterruptedException
+    *   when the thread was interrupted, also when the query succeeds, since the driver does not
+    *   look at it on a platform thread; the flag is cleared and no further row given
     */
   def rows(sql: Sql, about: String)(use: RowView => Boolean): Long =
     read.set(false)
-    val statement = asking(about, started = false)(prepared(sql))
-    val answer = asking(about, started = false)(statement.executeQuery())
+    val statement = asking(about)(prepared(sql))
+    val answer = asking(about)(statement.executeQuery())
     val row = ResultRow(answer, Connections.failure(_, about, address, started = true))
     @tailrec
     def loop(count: Long): Long =
-      if !asking(about, started = count > 0)(answer.next()) then
+      if !hasNext(answer, about) then
         read.set(true)
         Connections.quietly(statement.close())
         count
@@ -207,9 +217,23 @@ private[replicas] final class Session(connection: Connection, address: Address):
     }
     statement
 
-  private def asking[A](about: String, started: Boolean)(ask: => A): A =
+  /** Moves to the next row. The thread's interrupt is looked for before, so that no more rows are
+    * fetched after one, and after, since the fetch may have waited for the server.
+    */
+  private def hasNext(answer: ResultSet, about: String): Boolean =
+    checkInterrupt()
+    val more = asking(about)(answer.next())
+    checkInterrupt()
+    more
+
+  private def checkInterrupt(): Unit =
+    if Thread.interrupted() then throw InterruptedException()
+
+  /** The connection is open and set up here, so one that ends is lost, whether or not a row came.
+    */
+  private def asking[A](about: String)(ask: => A): A =
     try ask
-    catch case e: SQLException => throw Connections.failure(e, about, address, started)
+    catch case e: SQLException => throw Connections.failure(e, about, address, started = true)
 
 private[replicas] object Session:
 

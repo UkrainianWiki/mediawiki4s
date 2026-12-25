@@ -26,7 +26,7 @@ class ReplicaErrorSpec extends AnyFlatSpec with Matchers:
     read(1356, "HY000", started = false) shouldBe ReplicaError.NoTable(About)
     read(1054, "42S22", started = false) shouldBe ReplicaError.NoColumn(About)
 
-  it should "read a connection's failure as Unreachable before an answer, else Lost" in:
+  it should "read a connection's failure as Unreachable before the session is set up, else Lost" in:
     read(-1, "08000", started = false) shouldBe ReplicaError.Unreachable(Host)
     read(2013, "HY000", started = false) shouldBe ReplicaError.Unreachable(Host)
     read(-1, "08S01", started = true) shouldBe ReplicaError.Lost(About)

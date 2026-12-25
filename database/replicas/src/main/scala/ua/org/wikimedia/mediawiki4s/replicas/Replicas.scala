@@ -16,9 +16,9 @@ import scala.concurrent.duration.{Duration, DurationLong, FiniteDuration}
   * starts on another thread and waits for may wait for ever: collect a batch first, then ask.
   *
   * '''Time limits.''' The cluster stops a long query by its own limit, or by a shorter one given
-  * with [[within]]. An interrupt ends a query at once only on a virtual thread. On a platform
-  * thread it is noticed after the server has answered, so there use [[within]]. Either way the
-  * lookup then ends with an `InterruptedException`, and the thread's flag is cleared.
+  * with [[within]]. An interrupt ends a lookup with an `InterruptedException`, and the thread's
+  * flag is cleared: at once on a virtual thread, but on a platform thread only when the server has
+  * answered or given the next rows, so there use [[within]] too.
   *
   * '''Errors''' are [[ReplicaError]]s, which hold no value, no account and no SQL. The driver
   * itself logs the queries that a server refuses, their text included, unless the JVM runs with

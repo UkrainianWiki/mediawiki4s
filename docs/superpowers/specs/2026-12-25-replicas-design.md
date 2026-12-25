@@ -206,7 +206,8 @@ get generated objects when a caller needs more than the lookups; their schemas a
   `long` refuses `NULL`. `RowView` stays private to the library; the parts of `TableFields` that are
   private to `dumps` open to `mediawiki4s`.
 - `ReplicaError`, sealed: `NoAccount` (no credentials found), `NoPort` (a host the tunnel lacks),
-  `Unreachable`, `TimedOut`, `Lost` (the connection ended during an answer), `NoTable` (on a
+  `Unreachable` (no connection was opened and set up), `TimedOut`, `Lost` (the connection ended at
+  any time after that, before the first row too), `NoTable` (on a
   server without the view, such as one loaded from dumps), `NoColumn`, `Unreadable` (a value that is
   not of its column's type) and `Refused` (the server's code and state). They name hosts,
   tables and columns, never a value, an account or the SQL, and do not carry the driver's exception as
