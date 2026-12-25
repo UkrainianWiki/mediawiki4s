@@ -1,14 +1,14 @@
-package ua.org.wikimedia.mediawiki4s.bots.topics.cli
+package ua.org.wikimedia.mediawiki4s.bots
 
 import java.util.Locale
 
-/** Text for a terminal. What comes from a wiki, a rulebook or the command line may hold characters
-  * that move the cursor or turn the direction of writing, so that a line reads as what it is not:
+/** Text for a terminal. What comes from a wiki, a file or the command line may hold characters that
+  * move the cursor or turn the direction of writing, so that a line reads as what it is not:
   * control, format, separator, private-use, unassigned and lone-surrogate code points are written
   * as `\\u001b`, a supplementary one as its two units. A backslash stays as it is, since the text
   * may be a command to copy.
   */
-private[cli] object Shown:
+object Shown:
 
   private val LineBreak = '\n'
 

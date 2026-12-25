@@ -1,0 +1,33 @@
+{
+  "role": "register",
+  "file": "activities.tsv",
+  "columns": [
+    "activity",
+    "name",
+    "start",
+    "source",
+    "value"
+  ],
+  "rows": [
+    {
+      "line": 3,
+      "cells": [
+        "photos",
+        "Example photos",
+        "2025-03-10",
+        "typed",
+        "3"
+      ]
+    },
+    {
+      "line": 4,
+      "cells": [
+        "contest",
+        "Example contest",
+        "2025-04-01",
+        "accounts",
+        "signed-up.txt"
+      ]
+    }
+  ]
+}

@@ -7,26 +7,62 @@ import scala.util.Try
 
 import cats.data.Validated
 import cats.syntax.all.*
-import com.monovore.decline.{Command, Opts}
+import com.monovore.decline.{Command, Help, Opts}
 import ua.org.wikimedia.mediawiki4s.bots.Messages
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{AffiliateFiles, HistoryChoice, Labels, Options}
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 
-/** The command line: the arguments read into the [[Options]] of a run. */
+/** What a line asks for. */
+enum Invocation:
+  /** A count of `options`, whose report is written. */
+  case Count(options: Options)
+
+  /** The local page of the project in `folder` (`metrics ui`), opened in the browser unless
+    * `--no-browser` is given.
+    */
+  case Ui(folder: Path, browser: Boolean)
+
+/** The command line: the arguments read into an [[Invocation]]. */
 object CommandLine:
   private val Name = "metrics"
   private val Header = "Counts a year's activities from the register that staff keep."
+  private val UiWord = "ui"
   private val FourDigits = 1000 to 9999
 
   /** Why there are no options: the help was asked for, or the command line is wrong. */
   final case class Stop(text: String, helpWanted: Boolean)
 
-  /** The options that `args` ask for, or what to show instead. */
-  def parse(args: Seq[String], defaultCache: Path): Either[Stop, Options] =
-    Command(Name, Header)(options(defaultCache))
-      .parse(args, Map.empty)
-      .left
-      .map(help => Stop(help.toString, help.errors.isEmpty))
+  /** What `args` ask for, or what to show instead: `ui` is the local page, any other line a count,
+    * which is read by the count's command alone, so that its errors and usage are the count's. The
+    * help asked for on a line with nothing wrong names both.
+    */
+  def parse(args: Seq[String], defaultCache: Path): Either[Stop, Invocation] =
+    val count = options(defaultCache).map(Invocation.Count(_))
+    val whole = Command(Name, Header)(ui.orElse(count))
+    def stop(help: Help) = Stop(help.toString, help.errors.isEmpty)
+    if args.headOption.contains(UiWord) then whole.parse(args, Map.empty).left.map(stop)
+    else
+      Command(Name, Header)(count)
+        .parse(args, Map.empty)
+        .left
+        .map(help => stop(if help.errors.isEmpty then Help.fromCommand(whole) else help))
+
+  private val ui: Opts[Invocation] =
+    Opts.subcommand(
+      UiWord,
+      "open the page of a project, a folder with its register: check its files and count a year"
+    )(
+      (
+        Opts.argument[Path]("folder").withDefault(Path.of(".")),
+        Opts
+          .flag(
+            "no-browser",
+            "for a program that shows the page itself: open no browser, print the address alone " +
+              "on the standard output and stop when the standard input closes"
+          )
+          .orTrue
+      ).mapN(Invocation.Ui(_, _))
+    )
 
   private def options(defaultCache: Path): Opts[Options] =
     val year = Opts

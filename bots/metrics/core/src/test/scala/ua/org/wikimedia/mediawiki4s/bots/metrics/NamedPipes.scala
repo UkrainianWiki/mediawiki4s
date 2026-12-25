@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 import java.io.{IOException, RandomAccessFile}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.{ExecutionException, FutureTask, TimeUnit, TimeoutException}
 
 import scala.util.Using
@@ -47,6 +48,26 @@ trait NamedPipes extends Assertions:
       writing.result("the pipe was not opened")
       got
     finally release(pipe, Vector(reading.thread, writing.thread))
+
+  /** What `use` gives, which may call `make` once, while it runs, to put a pipe at a path of its
+    * choice. The pipe holds the text given to `make` for one read, and `opened` runs when it was
+    * opened, before it holds anything. The pipe is written and released through `link`, a second
+    * name of it, so that the pipe may be moved or deleted meanwhile.
+    */
+  def feedingOnceMade[A](link: Path)(opened: => Unit)(use: ((Path, String) => Unit) => A): A =
+    val writer = AtomicReference[Option[Task[Unit]]](None)
+    def make(path: Path, text: String): Unit =
+      Files.createLink(link, pipe(path)): Unit
+      writer.set(Some(Task(Using.resource(Files.newOutputStream(link)) { out =>
+        opened
+        out.write(text.getBytes(UTF_8))
+      })))
+    val reading = Task(use(make))
+    try
+      val got = reading.result("the pipe was not read, or read more than once")
+      writer.get.getOrElse(fail("no pipe was made")).result("the pipe was not opened")
+      got
+    finally release(link, reading.thread +: writer.get.map(_.thread).toVector)
 
   private final class Task[A](use: => A):
     private val task = FutureTask[A](() => use)

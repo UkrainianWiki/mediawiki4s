@@ -1,23 +1,46 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.cli
 
+import java.io.{
+  ByteArrayInputStream,
+  ByteArrayOutputStream,
+  InputStream,
+  PipedInputStream,
+  PipedOutputStream,
+  PrintStream
+}
+import java.net.http.HttpRequest.BodyPublishers
+import java.net.http.HttpResponse.BodyHandlers
+import java.net.http.{HttpClient, HttpRequest}
+import java.net.{ConnectException, URI}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.time.ZoneOffset
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.{CompletableFuture, ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
 
 import scala.jdk.CollectionConverters.*
+import scala.util.Using
 
+import org.scalatest.concurrent.Eventually
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import org.scalatest.time.{Seconds, Span}
+import sttp.capabilities.Effect
+import sttp.client4.{Backend, GenericRequest, Response}
+import sttp.monad.{IdentityMonad, MonadError}
+import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{HistoryChoice, Labels, Options, WikiRefused}
+import ua.org.wikimedia.mediawiki4s.bots.ui.Serving
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 import ua.org.wikimedia.mediawiki4s.testkit.ScriptedBackend
 
-class MainSpec extends AnyFlatSpec with Matchers:
+class MainSpec extends AnyFlatSpec with Matchers with Eventually:
+
+  override implicit val patienceConfig: PatienceConfig =
+    PatienceConfig(timeout = Span(30, Seconds))
 
   private val Contact =
     Map("MEDIAWIKI4S_USER_AGENT" -> "ExampleBot/1.0 (https://example.org/ExampleBot)")
@@ -59,6 +82,15 @@ class MainSpec extends AnyFlatSpec with Matchers:
     Files.exists(asked.out.resolve("notes.txt")) shouldBe true
   }
 
+  it should "escape in what it tells what would act on the terminal" in {
+    val asked = options()
+    val text = Files.readString(asked.register, UTF_8)
+    Files.writeString(asked.register, text.replace("a\tA", "a\u001b[2J\u202e\tA"), UTF_8)
+    val (_, told) = run(asked, Contact)
+    told should contain("a\\u001b[2J\\u202e: not counted: NotAWikimediaWiki")
+    told.mkString should not include "\u001b"
+  }
+
   it should "be refused when the site has no history files, asking no wiki" in {
     val asked = options().copy(history = HistoryChoice.Newest)
     val listing = "https://dumps.wikimedia.org/other/mediawiki_history/"
@@ -75,7 +107,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
   }
 
   private def open(site: Site) =
-    Main.opening(
+    Counting.opening(
       Some(Credentials.BotPassword("ExampleBot@example", "example")),
       UserAgent.from(Contact),
       ScriptedBackend.sync(),
@@ -106,4 +138,197 @@ class MainSpec extends AnyFlatSpec with Matchers:
     val (status, _) = run(asked.copy(register = Path.of("no-such-file.tsv")), Contact)
     status shouldBe ExitStatus.Usage
     Files.exists(asked.out) shouldBe false
+  }
+
+  /** A backend whose every request waits until its thread is interrupted. */
+  private final class Waiting extends Backend[Identity]:
+    val asked: CountDownLatch = CountDownLatch(1)
+    val closed: CountDownLatch = CountDownLatch(1)
+    val monad: MonadError[Identity] = IdentityMonad
+    def send[T](request: GenericRequest[T, Any & Effect[Identity]]): Response[T] =
+      asked.countDown()
+      Thread.sleep(Long.MaxValue)
+      throw IllegalStateException("it waits for ever")
+    def close(): Unit = closed.countDown()
+
+  /** `metrics ui` on a folder of its own, serving in a thread of its own. */
+  private final class Page(
+      env: Map[String, String],
+      browser: Boolean,
+      in: InputStream,
+      backend: () => Backend[Identity]
+  ):
+    val dir: Path = Files.createTempDirectory("metrics")
+    private val bytes = ByteArrayOutputStream()
+    private val hooks = ConcurrentLinkedQueue[() => Unit]()
+    private val waiting = CountDownLatch(1)
+    val opened: ConcurrentLinkedQueue[URI] = ConcurrentLinkedQueue()
+    val told: ConcurrentLinkedQueue[String] = ConcurrentLinkedQueue()
+
+    private val surroundings = Serving.Surroundings(
+      in,
+      PrintStream(bytes, true, UTF_8),
+      opened.add(_): Unit,
+      hook =>
+        hooks.add(hook): Unit
+        waiting.countDown()
+    )
+    private val ended = CompletableFuture.supplyAsync(() =>
+      Main.serve(
+        Invocation.Ui(dir, browser),
+        env + ("XDG_CACHE_HOME" -> dir.resolve("cache").toString),
+        backend,
+        told.add(_): Unit,
+        surroundings
+      )
+    )
+
+    def stdout: String = bytes.toString(UTF_8)
+    def status: Option[ExitStatus] = ended.get(WaitSeconds, TimeUnit.SECONDS)
+    def hasEnded: Boolean = ended.isDone
+
+    /** Once it serves. */
+    lazy val address: URI =
+      waiting.await(WaitSeconds, TimeUnit.SECONDS) shouldBe true
+      URI.create(told.peek().stripPrefix("metrics ui: "))
+
+    /** What a signal does to the process. */
+    def exit(): Unit = hooks.asScala.foreach(_())
+
+    def json(path: String): ujson.Value = sent(HttpRequest.newBuilder(address.resolve(path)))
+
+    def post(path: String, body: String): ujson.Value =
+      sent(
+        HttpRequest
+          .newBuilder(address.resolve(path))
+          .header("Content-Type", "application/json")
+          .POST(BodyPublishers.ofString(body, UTF_8))
+      )
+
+    private def sent(request: HttpRequest.Builder): ujson.Value =
+      Using.resource(HttpClient.newHttpClient())(client =>
+        ujson.read(client.send(request.build(), BodyHandlers.ofString(UTF_8)).body)
+      )
+
+  private val WaitSeconds = 30L
+  private val IdleMillis = 300L
+
+  private def ended: InputStream = ByteArrayInputStream(Array.emptyByteArray)
+
+  /** A register whose one activity is read from a wiki. */
+  private val OfAWiki =
+    "activity\tname\tprogramme\tstart\tend\twiki\tsource\tvalue\n" +
+      "a\tA\tp\t2025-01-01\t2025-01-02\txx.wikipedia\tcategory\tExample\n"
+
+  "The page" should "open without an operator contact, and say that it cannot count" in {
+    val page = Page(Map.empty, browser = true, ended, () => fail("a backend was made"))
+    page.json("api/project")("cannotCount").str shouldBe
+      "set MEDIAWIKI4S_USER_AGENT with an operator contact"
+    page.exit()
+    page.status shouldBe None
+  }
+
+  it should "count with a contact" in {
+    val page = Page(Contact, browser = true, ended, () => fail("a backend was made"))
+    page.json("api/project")("cannotCount") shouldBe ujson.Null
+    page.exit()
+    page.status shouldBe None
+  }
+
+  it should "be opened in the browser and outlast an input at its end" in {
+    val page = Page(Contact, browser = true, ended, () => fail("a backend was made"))
+    page.address
+    Thread.sleep(IdleMillis)
+    page.hasEnded shouldBe false
+    page.json("api/runs/current")("state").str shouldBe "idle"
+    page.opened.asScala.toVector shouldBe Vector(page.address)
+    page.stdout shouldBe empty
+    page.exit()
+    page.status shouldBe None
+  }
+
+  it should "without a browser print its address alone and end well with its input" in {
+    val writer = PipedOutputStream()
+    val page =
+      Page(Contact, browser = false, PipedInputStream(writer), () => fail("a backend was made"))
+    page.json("api/runs/current")("state").str shouldBe "idle"
+    writer.close()
+    page.status shouldBe Some(ExitStatus.Ok)
+    page.stdout shouldBe s"${page.address}\n"
+    page.opened.asScala shouldBe empty
+    a[ConnectException] should be thrownBy page.json("api/project")
+  }
+
+  it should "end with its input also while a count runs" in {
+    val writer = PipedOutputStream()
+    val waiting = Waiting()
+    val page = Page(Contact, browser = false, PipedInputStream(writer), () => waiting)
+    Files.writeString(page.dir.resolve("activities.tsv"), OfAWiki, UTF_8)
+    page.post("api/runs", """{"year": 2025, "keep": false, "history": false}""")
+    waiting.asked.await(WaitSeconds, TimeUnit.SECONDS) shouldBe true
+    writer.close()
+    page.status shouldBe Some(ExitStatus.Ok)
+    page.stdout shouldBe s"${page.address}\n"
+  }
+
+  it should "give each count a backend of its own, closed also when the count is stopped" in {
+    val made = ConcurrentLinkedQueue[Waiting]()
+    val page = Page(
+      Contact,
+      browser = true,
+      ended,
+      () =>
+        val waiting = Waiting()
+        made.add(waiting): Unit
+        waiting
+    )
+    page.address
+    made.asScala shouldBe empty
+    Files.writeString(page.dir.resolve("activities.tsv"), OfAWiki, UTF_8)
+    for count <- 1 to 2 do
+      page.post("api/runs", """{"year": 2025, "keep": false, "history": false}""")
+      eventually(made.size shouldBe count)
+      val backend = made.asScala.last
+      backend.asked.await(WaitSeconds, TimeUnit.SECONDS) shouldBe true
+      backend.closed.getCount shouldBe 1
+      page.post("api/runs/current/stop", "{}")
+      backend.closed.await(WaitSeconds, TimeUnit.SECONDS) shouldBe true
+      eventually(page.json("api/runs/current")("ended") shouldBe ujson.Str("stopped"))
+    Files.exists(page.dir.resolve("report-2025")) shouldBe false
+    page.exit()
+  }
+
+  it should "tell the lines of a count on the standard error too" in {
+    val page = Page(Contact, browser = true, ended, () => ScriptedBackend.sync())
+    val register = OfAWiki.replace("xx.wikipedia", "xx.wikipeda")
+    Files.writeString(page.dir.resolve("activities.tsv"), register, UTF_8)
+    page.post("api/runs", """{"year": 2025, "keep": false, "history": false}""")
+    eventually(page.json("api/runs/current")("ended") shouldBe ujson.Str("incomplete"))
+    page.told.asScala should contain("a: not counted: NotAWikimediaWiki")
+    page.stdout shouldBe empty
+    page.exit()
+  }
+
+  it should "escape in what it tells what would act on the terminal" in {
+    val page = Page(Contact, browser = true, ended, () => ScriptedBackend.sync())
+    val register = OfAWiki.replace("xx.wikipedia", "xx.wikipeda").replace("a\tA", "a\u001b[2J\tA")
+    Files.writeString(page.dir.resolve("activities.tsv"), register, UTF_8)
+    page.post("api/runs", """{"year": 2025, "keep": false, "history": false}""")
+    eventually(page.json("api/runs/current")("ended") shouldBe ujson.Str("incomplete"))
+    page.told.asScala should contain("a\\u001b[2J: not counted: NotAWikimediaWiki")
+    page.exit()
+  }
+
+  it should "be refused for a folder that is not there" in {
+    val told = ConcurrentLinkedQueue[String]()
+    val missing = Files.createTempDirectory("metrics").resolve("missing")
+    val status = Main.serve(
+      Invocation.Ui(missing, browser = true),
+      Contact,
+      () => fail("a backend was made"),
+      told.add(_): Unit,
+      Serving.Surroundings(ended, System.out, _ => fail("opened"), _ => fail("served"))
+    )
+    status shouldBe Some(ExitStatus.Usage)
+    told.asScala.toVector shouldBe Vector(s"there is no folder \"$missing\"")
   }

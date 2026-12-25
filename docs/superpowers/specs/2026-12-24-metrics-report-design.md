@@ -68,7 +68,8 @@ explained (`bots/metrics/README.md`, "Checked against 2025").
 - **Porting wlx.** It moves by its own design. This bot reads its cache files.
 - Counting partnerships, organisers, course completion, satisfaction, volunteer hours or social media:
   they are typed in. So, at first, are Wikisource pages and Wikidata items.
-- Writing to a wiki, and a web page: a run writes files, and a person pastes the wikitable.
+- Writing to a wiki: a run writes files, and a person pastes the wikitable. (A web page was a non-goal too;
+  the bot has a local one since, `metrics ui`, by [its own design](2026-12-25-metrics-ui-design.md).)
 
 ## Anti-goals
 

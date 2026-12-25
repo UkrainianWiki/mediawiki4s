@@ -50,7 +50,9 @@ final case class ActivityData(
     notes: Vector[String]
 ) derives ReadWriter
 
-/** An activity that was not counted: `why`, or `None` for one that had not begun. */
+/** An activity that was not counted, or whose editors could not be followed: `why`, or `None` for
+  * one that was not counted because it had not begun.
+  */
 final case class NotCountedData(id: String, name: String, why: Option[String]) derives ReadWriter
 
 /** An activity with days in the year that counts whole in another, `year`. */
@@ -130,9 +132,10 @@ final case class YearData(
 ) derives ReadWriter
 
 /** The report as data, for a program that shows it: what `report.wiki` and `notes.txt` say, by the
-  * same rules. It names no account. `from` is the [[Fingerprint]] of what it was counted from, and
-  * `keptAnswers` tells whether kept answers of any age were used. `whole` is `None` for a run
-  * without the affiliate's files.
+  * same rules, but of who still edits only `notFollowed`, the activities whose editors could not be
+  * followed: the figures are in `retention.tsv`. It names no account. `from` is the [[Fingerprint]]
+  * of what it was counted from, and `keptAnswers` tells whether kept answers of any age were used.
+  * `whole` is `None` for a run without the affiliate's files.
   */
 final case class ReportData(
     format: Int,
@@ -145,6 +148,7 @@ final case class ReportData(
     activities: Vector[ActivityData],
     notCounted: Vector[NotCountedData],
     elsewhere: Vector[ElsewhereData],
+    notFollowed: Vector[NotCountedData],
     comparisons: Vector[ComparisonData],
     rules: Vector[RuleData],
     whole: Option[YearData]
@@ -189,8 +193,8 @@ object ReportData:
       keptAnswers: Boolean,
       from: Map[String, String]
   ): ReportData =
-    val failed =
-      counted.failed.map((activity, why) => NotCountedData(activity.id, activity.name, Some(why)))
+    def withWhy(failed: Vector[(Activity, String)]) =
+      failed.map((activity, why) => NotCountedData(activity.id, activity.name, Some(why)))
     val notBegun =
       counted.notBegun.map(activity => NotCountedData(activity.id, activity.name, None))
     ReportData(
@@ -202,8 +206,9 @@ object ReportData:
       counted.historyOfYear.map(_.text),
       from,
       counted.counts.map(activity(counted, _)),
-      failed ++ notBegun,
+      withWhy(counted.failed) ++ notBegun,
       counted.leftOut.map((activity, year) => ElsewhereData(activity.id, activity.name, year)),
+      withWhy(counted.retention.failed),
       counted.counts.flatMap(count => count.comparisons.map(comparison(count.activity, _))),
       for
         (scope, rule, value, builtIn) <- counted.rules

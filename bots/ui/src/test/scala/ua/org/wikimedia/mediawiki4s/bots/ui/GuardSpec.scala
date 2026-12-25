@@ -181,7 +181,14 @@ class GuardSpec extends AnyFlatSpec with Matchers:
     reads.get shouldBe 2
   }
 
-  "A response" should "carry its content type" in {
+  "A response" should "name the methods an address takes" in {
+    def said(methods: Method*) = text(Response.notAllowed(methods*))
+    said(Method.Get) shouldBe "this address takes only GET"
+    said(Method.Get, Method.Post) shouldBe "this address takes only GET and POST"
+    said(Method.values.toVector*) shouldBe "this address takes only GET, POST and PUT"
+  }
+
+  it should "carry its content type" in {
     val page = Response.html(200, "<p>é</p>")
     page.contentType shouldBe "text/html; charset=utf-8"
     text(page) shouldBe "<p>é</p>"

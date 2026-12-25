@@ -212,6 +212,15 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     )
   }
 
+  it should "tell which activities' editors could not be followed, and why" in {
+    val why = "on xx.wikipedia: HttpError(503)"
+    val data =
+      dataOf(Whole.copy(retention = Cohorts.Nobody.copy(failed = Vector(Lost -> why))))
+    data.notFollowed shouldBe Vector(NotCountedData("lost", "Example lost contest", Some(why)))
+    ReportData.read(data.text) shouldBe Some(data)
+    dataOf(Whole).notFollowed shouldBe empty
+  }
+
   it should "give the days counted, and an activity of another year with that year" in {
     val winter = Contest.copy(
       id = "winter",

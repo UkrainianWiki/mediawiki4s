@@ -116,11 +116,12 @@ private[metrics] object ReportFiles:
       catch
         case e: IOException =>
           throw aside.fold(e)(putBack(out, _, table, e))
-    val (same, changed) = aside.partition(earlier =>
+    // Read once: two reads could disagree, and a file deleted as unchanged be told as kept.
+    val same = aside.filter(earlier =>
       table.seen.flatten.nonEmpty && content(out.resolve(earlier)) == table.seen
     )
     same.foreach(earlier => Files.delete(out.resolve(earlier)))
-    TableWritten(name, changed.headOption)
+    TableWritten(name, aside.filterNot(same.contains))
 
   /** The name that the present file has now; `None` when there is none. */
   private def moveAside(out: Path, table: SharedTable): Option[String] =

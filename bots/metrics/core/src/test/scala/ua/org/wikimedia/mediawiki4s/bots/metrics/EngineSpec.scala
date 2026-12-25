@@ -1,11 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.IOException
-import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.charset.StandardCharsets.{UTF_16LE, UTF_8}
 import java.nio.file.{Files, Path}
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -143,6 +143,27 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     Files.exists(fixture.out) shouldBe false
     Files.exists(fixture.options.cache) shouldBe false
     fixture.run() shouldBe Outcome.Refused(found.map(_.copy(file = "activities.tsv")))
+  }
+
+  it should "tell a row whose accounts cannot be a file's name" in {
+    val fixture = Fixture(Seq(Photos, row("contest", "", "accounts", "a\u0000b")))
+    val found = Engine.check(fixture.options)
+    found.map(of => (of.file, of.line, of.column)) shouldBe
+      Vector((fixture.options.register.toString, Some(3L), Some("value")))
+  }
+
+  it should "say that the names that are not people are not UTF-8 text" in {
+    val fixture = Fixture(Seq(Photos))
+    val names = fixture.dir.resolve("not-people.txt")
+    Files.write(names, "\uFEFFМузей\n".getBytes(UTF_16LE)): Unit
+    Engine.check(fixture.options.copy(notPeople = Some(names))) shouldBe Vector(
+      ReadError(
+        names.toString,
+        None,
+        None,
+        "the file is not UTF-8 text: save it as UTF-8, for example in a text editor"
+      )
+    )
   }
 
   it should "give none for files that a run takes" in {
@@ -349,6 +370,16 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       fixture.text(name).linesIterator.next() shouldBe "# incomplete: not counted: lost"
     fixture.text("notes.txt") should include("Not counted: IOException")
     fixture.text(Figures) should include("\nphotos\t")
+  }
+
+  it should "tell in the data whose editors could not be followed, and end incomplete" in {
+    val dates = "2024-05-01\t2024-05-02"
+    val older = s"older\tOlder\tcontests\t$dates\t$Broken\tcategory\tOf older\t\tyes\t"
+    val fixture = Fixture(Seq(older, Photos))
+    fixture.run() shouldBe Outcome.Incomplete
+    data(fixture).notCounted shouldBe empty
+    data(fixture).notFollowed shouldBe
+      Vector(NotCountedData("older", "Older", Some("IOException")))
   }
 
   it should "not count an activity whose hashtag tool is down, and count the others" in {
@@ -624,18 +655,79 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
   }
 
   it should "name the file kept aside when it could not be put back" in {
-    Engine.unwritten(IOException("a path")).flatMap(_.line) shouldBe
+    Engine.unwritten(IOException("a path"), None).flatMap(_.line) shouldBe
       Vector("the report cannot be written: IOException")
     val last = LastNotMoved(TableWritten("local/differences-new.tsv", Some(Aside)), IOException())
-    Engine.unwritten(last) shouldBe Vector(
+    Engine.unwritten(last, None) shouldBe Vector(
       RunEvent.DifferencesChanged("local/differences-new.tsv"),
       RunEvent.SavedMeanwhile(Aside),
       RunEvent.NotWritten("IOException")
     )
-    Engine.unwritten(NotPutBack(Aside, IOException("a path"))).flatMap(_.line) shouldBe Vector(
+    Engine
+      .unwritten(NotPutBack(Aside, IOException("a path")), None)
+      .flatMap(_.line) shouldBe Vector(
       "the report cannot be written: IOException",
       s"local/differences.tsv could not be put back: it is kept as $Aside"
     )
+  }
+
+  it should "tell of the copy kept aside when only the last file could not be moved" in {
+    val table = TableWritten("local/differences.tsv", None)
+    Engine.unwritten(LastNotMoved(table, IOException()), Some(Aside)) shouldBe Vector(
+      RunEvent.DecisionsKept(Aside),
+      RunEvent.NotWritten("IOException")
+    )
+  }
+
+  it should "not tell of the copy when the differences were not replaced" in {
+    Engine.unwritten(IOException(), Some(Aside)) shouldBe Vector(
+      RunEvent.NotWritten("IOException")
+    )
+    val fixture = Fixture(Seq(Photos))
+    withCopy(fixture, Counting) shouldBe Outcome.Done
+    val first = fixture.text("local/differences.tsv")
+    // Found before any file is replaced.
+    Files.delete(fixture.out.resolve("report.json"))
+    Files.createDirectory(fixture.out.resolve("report.json"))
+    withCopy(fixture, Leaving) shouldBe Outcome.Incomplete
+    fixture.text("local/differences.tsv") shouldBe first
+    fixture.text(Aside) shouldBe first
+    fixture.events.collect { case kept: RunEvent.DecisionsKept => kept } shouldBe empty
+  }
+
+  it should "tell of the copy once when a run cannot move report.json alone" in {
+    val dir = folder()
+    val armed = AtomicBoolean()
+    val report = AtomicReference[Path]()
+    def blockReport(): Unit =
+      Files.delete(report.get)
+      Files.createDirectory(report.get)
+      Files.writeString(report.get.resolve("in-the-way"), ""): Unit
+    feedingOnceMade(dir.resolve("feed"))(blockReport()) { make =>
+      val fixture = Fixture(
+        Seq(Photos),
+        (out, line) =>
+          if armed.get && line == "writing the report" then
+            // The run has read the differences and kept its copy: it now reads them once more,
+            // when the other files are in place and only report.json is still to be moved.
+            val differences = differencesOf(out)
+            val text = Files.readString(differences, UTF_8)
+            Files.delete(differences)
+            make(differences, text)
+      )
+      withCopy(fixture, Counting) shouldBe Outcome.Done
+      val first = fixture.text("local/differences.tsv")
+      report.set(fixture.out.resolve("report.json"))
+      val before = fixture.events.size
+      armed.set(true)
+      withCopy(fixture, Leaving) shouldBe Outcome.Incomplete
+
+      val second = fixture.events.drop(before)
+      second.collect { case RunEvent.DecisionsKept(aside) => aside } shouldBe Vector(Aside)
+      second.collect { case RunEvent.NotWritten(_) => () } should have size 1
+      fixture.text(Aside) shouldBe first
+      fixture.text("local/differences.tsv") should include("leave-out")
+    }
   }
 
   private def saysKept(fixture: Fixture, name: String): Unit =
