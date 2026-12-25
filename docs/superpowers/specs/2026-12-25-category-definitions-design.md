@@ -94,6 +94,7 @@ And one of 8 links read as "explained" was not: "Журналісти XX сто�
 
 **Local topics.** Joining a field with Ukraine by P17 and P27 gives 2,342 articles for "Українська музика", 3,041 for "Українська література", 12,259 for "Спорт в
 Україні", 4,597 for "Релігія в Україні" and 24,019 for "Архітектура України", where the first plan's judge has 5 to 198.
+With country of origin (P495) as well, another cut of music gave 2,688. Nobody has read these articles yet.
 
 ## Approaches
 
@@ -112,19 +113,20 @@ A file per class, for all wikis at once, since it speaks of items and properties
 
 ```
 class	Q5
-dimension	occupation	P106	within P279	many
-dimension	country	P27	exact	many
-dimension	born	P19	within P131	one	P1464
-dimension	team	P54	exact	many	P6112
-dimension	award	P166	within P279	many	P2517
-dimension	born-year	P569	year	one
+dimension	occupation	P106	within P279	many	-	what people are filed by most
+dimension	country	P27	exact	many	-	citizenship
+dimension	born	P19	within P131	one	P1464	place of birth
+dimension	team	P54	exact	many	P6112	a club or national team
+dimension	award	P166	within P279	many	P2517	an order, a prize
+dimension	born-year	P569	year	one	-	gives decade and century too
 leave	P735	a given name is no reason for a category here
 ```
 
 - **A dimension** names a property, how its values lie within one another (`exact`, `within` a property, or `year`, which also gives decade and century), whether a
   subject has `one` value or `many`, and the property that leads from a value to its category, if there is one.
-- **A dimension may take several properties**: a work's country is P495, else P17. A topic can then say "country Ukraine" of people, bands and
-  songs alike, each class by its own property.
+- **A dimension may read several properties**, written `P17|P495`: a value of any of them counts.
+- **A few dimensions belong to no class** and stand in `classes/common.tsv`: `country` (P27, P17, P495) and `field`, which is what the first plan's judge reads
+  (occupation, genre, class, field of work). A topic can so say "country Ukraine" of people, bands and songs before each has a scheme.
 - **Exhaustive means that every property is ruled on.** `schemes` lists the properties a class's articles use, those in P4224's qualifiers for that class, and
   [P1963](https://www.wikidata.org/wiki/Property:P1963) (properties for this type), by how many articles have them. Each is a `dimension` or a `leave`
   with a reason; what is in neither is reported as open, with its count. No property is dropped silently.
@@ -140,12 +142,16 @@ leave	P735	a given name is no reason for a category here
 (The counts in this picture are made up.)
 
 **Witnesses**, for each condition: the editors' definition (P4224 with qualifiers), the value's own pointer (P1464 and its kind), the category's topics
-(P971, main topic P301), the name (the value's label or alias in the wiki's language), and the articles (their share, and how much more often than in the class).
+(P971, main topic P301), the name (it holds the title of the value's article on this wiki, or of a redirect to it), and the articles (their share, and how much more often
+than in the class).
+
+**Only a category's own articles testify**, never those below it: the links are what definitions shall decide, so they must not rest on them. A category
+with fewer than five articles of its own takes its class and conditions from the editors or a pointer, or from topics *and* name together.
 
 **A condition is one of three:**
 
 - **meant**: the editors' definition or a pointer says so and the articles do not contradict it; or its topics or its name say so
-  *and* the articles agree. Only these are used to decide anything.
+  *and* the articles agree (the share is tuned; it starts at 70% and three times the class). Only these are used to decide anything.
 - **seen**: only the articles say so. Shown to a person, never used.
 - **disputed**: the editors say so and the articles do not. Listed; one of the two is wrong.
 
@@ -156,29 +162,36 @@ A category whose articles have no single class gets none; one whose articles sha
 
 ## What definitions decide
 
-**Links.** Two ways, tested and accepted as any rule of the rulebook, with a verdict of their own:
+**Links.** Definitions become facts that a rule can ask for, beside those of the first design, so nothing new enters the rulebook: they are named in `except`, ranked,
+tested, logged and blamed as every rule is.
 
-- **follow** when the parent's definition is whole and the child has every condition of it, or a value within it. The reason is printed: "adds citizenship: Ukraine".
-- **stop** only on a contradiction: both have a value of a dimension marked `one`, and neither lies within the other. For places this needs their P131 to be known up to the
-  country, for the present and past states; else nothing is said.
-- Anything else is **silent**, never a stop.
-
-**A topic as an intersection.** In a topic's file:
-
-```
-topic	Категорія:Українська музика
-define	field	Q638
-define	country	Q212
+```sparql
+# follow
+# reason: the child keeps every condition of its parent
+?child topics:refines ?parent .
 ```
 
-An article is in when it meets both; `field` is what the first plan's judge already reads (occupation, genre, class, field of work). The judge is
-asked here too, before the other wikis, and stays silent where a statement is missing. Whether it says "out" is not proposed:
+- `topics:refines` holds when the parent's definition is whole and the child has each condition of it, or a value within it. `explain` prints the difference: "adds citizenship: Ukraine".
+- `topics:class` gives a category's class, so that a rule can be tried for people alone.
+- **No stop rule.** Two different birthplaces look like a contradiction, but "Уродженці Польщі > Уродженці Галичини" is sound: past states and historical regions
+  overlap, and no statement says so reliably. Such pairs are listed for a person. Everything else is silent.
+
+**A topic as an intersection**, for the judge, in the wiki's `concepts.tsv`, where the first plan keeps what the judge is told:
+
+```
+topic	Категорія:Українська музика	both	field Q638	country Q212	music made by people or in the country
+```
+
+An article is in when it meets both; where a statement is missing the judge is silent and the other wikis are asked. It never says "out" by such a line:
 a person may belong to Ukrainian music without Ukrainian citizenship.
+
+**The judge does not feed the list.** Were the same line to put articles into the topic and then to judge them, "right" would rise by itself. So the line changes the judge only;
+what meets it and is not reached by the topic is a list of its own ("fits, but no way leads there"), which shows missing links and memberships.
 
 **Articles.** Two lists per category, for people:
 
 - *fits and is absent*: meets a whole definition and is in neither the category nor anything below it;
-- *is there and contradicts it*: only for `one` value dimensions. The category, the article or Wikidata is wrong; the list does not say which.
+- *is there and contradicts it*: only for dimensions of `one` value, places only when neither lies within the other by any known P131. A hint: the category, the article or Wikidata is wrong; the list does not say which.
 
 **Other wikis.** Categories of two wikis with the same definition are the same category, also without a shared item. The report on differences between wikis (step 3 of
 the whole work) starts there.
@@ -190,7 +203,8 @@ the whole work) starts there.
 - **Extra conditions need a person once**: 100 of those that are *meant* but not in the key, drawn at random, "means this" or "does not". It is
   the only way to know how often a coincidence slips through. Asked once per class.
 - **Links** go through the first plan's `test`: right, found, kept, wrong, reach and overlap, with blame. A random 20 are shown.
-- **Local topics**: the articles that a definition puts in are compared with the wikis' vote, and a random 50 are read. The vote is weak there, so the reading counts.
+- **Local topics** cannot be judged by the first plan's verdict, which rests on the general ones. A person reads 50 articles, drawn at random, that the line for
+  "Українська музика" puts in, and 50 for "Українська література".
 - Any threshold (70%, three times) is tuned on the first half only and stands in one place.
 
 ## Order of work
@@ -198,7 +212,8 @@ the whole work) starts there.
 Each step is of use alone and is a pull request.
 
 1. **The scheme and definitions of people**, with `define` for one category (its definition, witnesses and rest) and `schemes`. People come first: over half of all categories with one class.
-2. **Links and intersections**: the rule on links, `define` lines in a topic's file, the judge. This is where the first plan's metrics must move, or the work stops here.
+2. **Links and intersections**: the rule on links, the facts for rules, intersections in the judge, with `country` from `common.tsv`. **The work goes on only if** the rule on links is accepted by the first plan's verdict
+   (more found or more links settled, nothing harmed), or at least 90% of the 100 articles read are right. If neither holds, it stops here and says why.
 3. **Works and places**: films, books, albums, seasons; villages, rivers. The scheme's file is the test of the idea: a new class should need a file, not code.
 4. **Taxa**, by P171 (parent taxon), a tree of its own.
 5. **The two lists of articles**, and definitions compared between wikis.
@@ -208,9 +223,13 @@ Each step is of use alone and is a pull request.
 `bots/topics/core`, a package `define` beside `measure` and `cycle`; the files under `bots/topics/classes/` (schemes, for all wikis) and
 `bots/topics/rules/{wiki}/` (words that are no rest). Unpublished, as the tool is. If other tools want definitions, they move to a module of their own later.
 
-**Statements.** For the nine properties added for people so far about 2.3 million on ukwiki's pages, beside the 9.5 million the judge reads; dates and burials come on top. They come from
-the query service by the first plan's `StatementSource`, counted before they are fetched. With places, works and taxa for several wikis that service is no longer the right
-source: the reader of Wikidata's dump, already foreseen in the `dumps` group, should come before step 3.
+**Statements.** The first plan's file holds plain statements from item to item, about 12 million for ukwiki with the class tree. This needs more:
+
+- nine more properties (P19, P20, P21, P39, P54, P69, P131, P166, P495), about 2.3 million statements on ukwiki's pages, in the present form;
+- **P4224 with its qualifiers** and **years** (P569, P570, P577), which that form cannot hold: a second kept file, with its own version, fetched one qualifier at a time (asked for at once it timed out);
+- no names: a value's name is the title of its article on the wiki, which the graph of the run has; redirects to it come from the `redirect` and `page` tables of the same run. A value without an article has no name, and the name cannot testify.
+
+With works, places and taxa for several wikis the query service is no longer the right source: the reader of Wikidata's dump, already foreseen in the `dumps` group, should come before step 3.
 
 ## Constraints
 
@@ -225,8 +244,15 @@ source: the reader of Wikidata's dump, already foreseen in the `dumps` group, sh
   it before anything is built upon it.
 - **Loops of meaning.** A bot may have written a statement because of the category. Then category and statement agree and prove nothing. P887 (based on heuristic) in a reference would show some; not measured.
 
+## Settled by the author, for the owner to check
+
+- The intersection line changes the judge and not the topic's list.
+- Definitions only follow links; they never stop one.
+- Only a category's own articles testify.
+- Step 2 has a condition for going on: an accepted rule, or 90 of 100 read articles right.
+
 ## Questions for the owner
 
 1. **"Українська музика": who belongs?** Proposed: citizenship *or* country of origin Ukraine, without place of birth. Somebody born in Ukraine who made music only elsewhere would then not be put in by the definition.
 2. **Is the order right**: people, then links and intersections, then works and places?
-3. **Reading 100 conditions once per class**: is that acceptable?
+3. **Reading by a person**: 100 conditions once per class, and 100 articles once for the two Ukrainian topics. Is that acceptable?
