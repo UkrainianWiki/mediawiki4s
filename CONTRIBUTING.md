@@ -719,5 +719,6 @@ Write repository-relative paths, `{user}`-style placeholders and neutral sample 
 (`ExampleUser`, `ExampleBot`, `example.org`) with synthetic ids and dates. Test fixtures recorded
 from a live wiki get their account names and ids replaced. A person's contact for the HTTP User-Agent comes
 from the environment (`MEDIAWIKI4S_USER_AGENT`), never from the code; the only contact in the code is
-the project page, as the snapshot crawler's (`codegen.Main.ProjectAgent`). A real hit is fixed, not
+the project page, as the snapshot crawler's (`codegen.Main.ProjectAgent`) and the metrics page's
+(`Counting.ofPage`). A real hit is fixed, not
 bypassed (no `--no-verify`).

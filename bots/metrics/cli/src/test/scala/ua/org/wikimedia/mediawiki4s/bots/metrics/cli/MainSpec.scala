@@ -220,8 +220,25 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     "activity\tname\tprogramme\tstart\tend\twiki\tsource\tvalue\n" +
       "a\tA\tp\t2025-01-01\t2025-01-02\txx.wikipedia\tcategory\tExample\n"
 
-  "The page" should "open without an operator contact, and say that it cannot count" in {
-    val page = Page(Map.empty, browser = true, ended, () => fail("a backend was made"))
+  "The page" should "count without a contact, with the project's page as one" in {
+    for unset <- Vector(Map.empty, Map("MEDIAWIKI4S_USER_AGENT" -> " ")) do
+      val page = Page(unset, browser = true, ended, () => fail("a backend was made"))
+      page.json("api/project")("cannotCount") shouldBe ujson.Null
+      page.exit()
+      page.status shouldBe None
+      val agent = UserAgent.from(Counting.ofPage(unset))
+      agent.hasContact shouldBe true
+      agent.value should fullyMatch regex
+        """mediawiki4s-metrics/\S+ \(https://github\.com/UkrainianWiki/mediawiki4s\)"""
+  }
+
+  it should "keep a User-Agent that the person set" in {
+    Counting.ofPage(Contact) shouldBe Contact
+  }
+
+  it should "open with a User-Agent that has no contact, and say that it cannot count" in {
+    val named = Map("MEDIAWIKI4S_USER_AGENT" -> "ExampleBot/1.0")
+    val page = Page(named, browser = true, ended, () => fail("a backend was made"))
     page.json("api/project")("cannotCount").str shouldBe
       "set MEDIAWIKI4S_USER_AGENT with an operator contact"
     page.exit()

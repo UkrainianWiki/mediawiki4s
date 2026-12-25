@@ -128,10 +128,11 @@ A project is a folder, and its files have the names the README uses:
 | `report-{year}/` | the report, as the command line writes it |
 
 `metrics ui` takes the current folder, or `metrics ui {folder}`. A folder without `project.json` is opened
-with UTC and English, and the file is written when a setting is first changed. The operator's contact and
-any bot password still come from the environment only, never from this file: without
-`MEDIAWIKI4S_USER_AGENT` the page opens and checks files, and says how to set it where the count would
-start.
+with UTC and English, and the file is written when a setting is first changed. A person's contact and
+any bot password still come from the environment only, never from this file. Without
+`MEDIAWIKI4S_USER_AGENT` the page's requests name the project's page as the contact, as the popular bot's
+desktop app does (amended 2026-12-25; the command line still asks for one). With one that holds no contact the
+page opens and checks files, and says how to set it where the count would start.
 
 A run takes the decisions from `report-{year}/local/differences.tsv` when it is there. If a run was stopped
 while writing and left the decisions only in a `differences-before-…` file, the page says so and offers to

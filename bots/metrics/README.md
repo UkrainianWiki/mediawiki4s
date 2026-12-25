@@ -16,7 +16,7 @@ later. It does not count contest objects (`wlx` rows) yet.
 
 The bot has a page of its own, in English and Ukrainian. It opens in your browser and runs on your
 computer only: it shows the mistakes in your files beside the rows they are in, and counts a year. This
-is the easiest way to use the bot. You type two lines, once each time you start it.
+is the easiest way to use the bot. You type one line each time you start it.
 
 **What you need.** Java 21 or newer, and the file `mediawiki4s-metrics.jar`. Someone who
 [builds the project](#running-it) makes that file for you. Java is free: download the installer for your
@@ -41,21 +41,7 @@ it, though the bot still counts from one.
 Terminal*; on a Mac, right-click the folder and choose *Services*, *New Terminal at Folder*; on Linux,
 right-click in the folder and choose *Open in Terminal*.
 
-First say who runs the bot, which Wikimedia asks of every program. Write a name for your tool, its
-version, and a page or an address where you can be reached, in the place of the words in braces. On a Mac
-or Linux:
-
-```bash
-export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
-```
-
-On Windows:
-
-```powershell
-$env:MEDIAWIKI4S_USER_AGENT = "{tool}/{version} ({contact page or address})"
-```
-
-Then start the page:
+Then type:
 
 ```bash
 java -jar mediawiki4s-metrics.jar ui
@@ -80,8 +66,11 @@ runs: whoever uses your computer with it can open your files' tables and lists o
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.
 
-Without the contact the page opens and checks your files, but does not count. It counts as the command below
-does, with the decisions from `report-{year}/local/differences.tsv` when that file is there, so you can use
+Wikimedia asks every program for a contact. The page gives this project's page on GitHub, so you need not set
+one. If you would rather be reached yourself, set your own [as for the command](#running-it) before you start
+the page. When what you set has no page or address in it, the page checks your files but does not count.
+
+The page counts as the command below does, with the decisions from `report-{year}/local/differences.tsv` when that file is there, so you can use
 either on the same folder. To open another folder than the one you are in, give its path after `ui`.
 
 (For a program that shows the page itself there is `ui --no-browser`: no browser is opened, the address
