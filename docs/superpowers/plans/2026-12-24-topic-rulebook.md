@@ -625,7 +625,8 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
   article each way and one standard error take part in the mark beside them.
 - `Alone`: what each link alone brings, exact and for all links at once (the dominator tree of the walk).
 - `Blame.of(before: Decider, after: Decider): Blame`: two deciders and not two `Decisions`, since a topic's own file gives it
-  decisions of its own. For certain and for possible lists what opened and what closed, each a `Shift(whole, causes, remainder)`.
+  decisions of its own. For certain and for possible lists what opened and what closed, each a
+  `Shift(whole, causes, remainder, leftOut)`, and the net numbers `gained` and `lost`: `whole` is the movement through the links open in both.
 - `Vote.having(topic, article)`: which references have an article, for the reason of a finding. The kept vote's format rose from 5 to 6;
   an older file is not read and the vote is made again.
 

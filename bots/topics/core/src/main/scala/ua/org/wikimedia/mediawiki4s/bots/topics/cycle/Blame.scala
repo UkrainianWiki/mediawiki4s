@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, Lined, Shares}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, Lined, Shares, Walks}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 
 /** A link's state, and what decides it, `None` when nothing does. */
@@ -50,19 +50,30 @@ final case class Cause(link: LinkId, parts: Vector[Part], way: Vector[LinkId], s
 /** The articles that the topics gain, or lose, and the links behind it.
   *
   * @param whole
-  *   how many articles, those of all the topics together
+  *   how many articles, those of all the topics together, on the way through the links that both
+  *   rulebooks have open: what comes by one link instead of another is lost and gained here, though
+  *   the list stays as it is; [[Moved]] has the net numbers
   * @param causes
   *   the links that alone bring the most, the best first
   * @param remainder
   *   how many articles the named links do not account for: what other links bring that are too
   *   small to name, or what no link brings alone, since two must open, or close, together
+  * @param leftOut
+  *   how many articles the links move too that are not counted, since a line of a topic's file puts
+  *   them inside or outside whatever the links say
   */
-final case class Shift(whole: Int, causes: Vector[Cause], remainder: Int)
+final case class Shift(whole: Int, causes: Vector[Cause], remainder: Int, leftOut: Int)
 
-/** The links that open ways to the topics and what these gain by it, and those that close ways and
-  * what is lost by that.
+/** The links that open ways to the topics and what these gain by it, those that close ways and what
+  * is lost by that, and what is left of both in the end.
+  *
+  * @param gained
+  *   how many articles are in the lists after the change and were not before it, those of all the
+  *   topics together
+  * @param lost
+  *   how many were before it and are not after it
   */
-final case class Moved(opened: Shift, closed: Shift)
+final case class Moved(opened: Shift, closed: Shift, gained: Int, lost: Int)
 
 /** Which links are behind the difference of two rulebooks.
   *
@@ -147,7 +158,14 @@ object Blame:
       over: Decisions => LinkSet
   ): Moved =
     val turns = topics.map(of => Turn(of.topic, over(of.before), over(of.after), of.spoken))
-    Moved(opened = shift(Openings(graph, turns)), closed = shift(Closings(graph, turns)))
+    val walks = Walks(graph)
+    val (gained, lost) = AtOnce(turns)(_.net(walks)).unzip
+    Moved(
+      opened = shift(Openings(graph, turns)),
+      closed = shift(Closings(graph, turns)),
+      gained = gained.sum,
+      lost = lost.sum
+    )
 
   private def shift(movement: Movement): Shift =
     val whole = movement.whole
@@ -156,7 +174,7 @@ object Blame:
         if found.sizeIs == Most then None
         else at.best.filter(_.articles >= Least * whole)
       best match
-        case None      => Shift(whole, found, left)
+        case None      => Shift(whole, found, left, movement.leftOut)
         case Some(one) =>
           val rest = left - one.articles
           val cause = Cause(one.link, one.parts, one.way, Shares.of(whole - rest, whole))

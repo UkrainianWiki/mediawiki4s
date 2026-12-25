@@ -5,8 +5,10 @@ import scala.util.Random
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{MadeGraph, Walks}
-import ua.org.wikimedia.mediawiki4s.bots.topics.{By, LinkSet, State}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.TopicFile
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, MadeGraph, Walks}
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.bots.topics.{By, Decider, LinkSet, State}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 
 class BlameSpec extends AnyFlatSpec with Matchers:
@@ -71,7 +73,7 @@ class BlameSpec extends AnyFlatSpec with Matchers:
     told(possible.closed) shouldBe Vector(("Physics > Sight", 1, 20))
     told(possible.opened) shouldBe Vector(("Physics > Rare", 1, 1))
     val both = blame(Vector.empty, Vector("Sight" -> "Art", "Physics" -> "Teams")).possible
-    both.opened shouldBe Shift(0, Vector.empty, 0)
+    both.opened shouldBe Shift(0, Vector.empty, 0, 0)
     // Physics has Art by Teams too, so at first only Medicine loses it; then Teams is the only way.
     told(both.closed) shouldBe Vector(("Sight > Art", 2, 350), ("Physics > Teams", 3, 440))
     (both.closed.whole, both.closed.remainder) shouldBe ((440 + 350, 0))
@@ -91,7 +93,7 @@ class BlameSpec extends AnyFlatSpec with Matchers:
       Vector("Left" -> "Goal", "Right" -> "Goal"),
       Vector.empty
     )
-    Blame.of(open, shut).possible.closed shouldBe Shift(40, Vector.empty, 40)
+    Blame.of(open, shut).possible.closed shouldBe Shift(40, Vector.empty, 40, 0)
     // Opening is enough by one of them.
     val opened = Blame.of(shut, open).possible.opened
     (opened.whole, opened.causes.map(_.articles), opened.remainder) shouldBe
@@ -104,7 +106,71 @@ class BlameSpec extends AnyFlatSpec with Matchers:
     )
     val rowShut = MadeTopic.decider(row, Vector("Topic"), row.links, Vector.empty)
     val rowOpen = MadeTopic.decider(row, Vector("Topic"), Vector.empty, Vector.empty)
-    Blame.of(rowShut, rowOpen).possible.opened shouldBe Shift(40, Vector.empty, 40)
+    Blame.of(rowShut, rowOpen).possible.opened shouldBe Shift(40, Vector.empty, 40, 0)
+  }
+
+  it should "leave a link open for a topic whose own file follows it" in {
+    val kept = MadeGraph(
+      Vector("Other", "Keep", "A", "B"),
+      Vector("Other" -> "Keep", "Keep" -> "A", "Keep" -> "B", "A" -> "B"),
+      MadeGraph.in(40, "A") ++ MadeGraph.in(30, "B")
+    )
+    val subjects = Vector("Other", "Keep")
+    val own = TopicFile(
+      "Keep",
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      MadeTopic.marks(Direction.Follow, Vector("Keep" -> "A"))
+    )
+    val before = MadeTopic.decider(kept, subjects, Vector.empty, Vector.empty, Vector(own))
+    val stops = Vector("Keep" -> "A", "Keep" -> "B")
+    val after = MadeTopic.decider(kept, subjects, stops, Vector.empty, Vector(own))
+    // Keep still has A, and B by it; only the other topic loses both.
+    val closed = Blame.of(before, after).possible.closed
+    closed.whole shouldBe 70
+    closed.causes.map(c => (MadeTopic.name(kept, c.link), c.categories, c.articles)) shouldBe
+      Vector(("Keep > A", 1, 40), ("Keep > B", 1, 30))
+    closed.causes.map(_.parts.map(_.topic)) shouldBe
+      Vector.fill(2)(Vector(kept.node("Other")))
+    closed.remainder shouldBe 0
+  }
+
+  it should "tell what is left of both when one link takes the place of another" in {
+    val twoWays = MadeGraph(
+      Vector("Topic", "Left", "Right", "Goal"),
+      Vector("Topic" -> "Left", "Topic" -> "Right", "Left" -> "Goal", "Right" -> "Goal"),
+      MadeGraph.in(40, "Goal") ++ MadeGraph.in(3, "Left") ++ MadeGraph.in(2, "Right")
+    )
+    def stopping(links: (String, String)*): Decider =
+      MadeTopic.decider(twoWays, Vector("Topic"), links.toVector, Vector.empty)
+    val swapped = Blame.of(stopping("Left" -> "Goal"), stopping("Right" -> "Goal")).possible
+    (swapped.opened.whole, swapped.closed.whole) shouldBe ((40, 40))
+    (swapped.gained, swapped.lost) shouldBe ((0, 0))
+    val other = Blame.of(
+      stopping("Left" -> "Goal", "Topic" -> "Left"),
+      stopping("Right" -> "Goal", "Topic" -> "Right")
+    )
+    (other.possible.gained, other.possible.lost) shouldBe ((3, 2))
+  }
+
+  it should "not depend on the order of the input" in {
+    val stops = Vector("Sight" -> "Art", "Physics" -> "Teams", "Physics" -> "Rare")
+    def all(of: MadeGraph, stopped: Links) =
+      val subjects = Vector("Physics", "Medicine")
+      val open = MadeTopic.decider(of, subjects, Vector.empty, Vector.empty)
+      val shut = MadeTopic.decider(of, subjects, stopped, Vector.empty)
+      Vector(Blame.of(open, shut), Blame.of(shut, open)).map(_.possible).map { moved =>
+        Vector(moved.opened, moved.closed).map { shift =>
+          val causes = shift.causes.map { cause =>
+            val parts = cause.parts.map(p => (of.graph.title(p.topic), p.articles)).toSet
+            (MadeTopic.name(of, cause.link), parts, cause.soFar)
+          }
+          (shift.whole, causes, shift.remainder)
+        }
+      }
+    val turned = MadeGraph(made.categories.reverse, made.links.reverse, made.articles.reverse)
+    all(turned, stops.reverse) shouldBe all(made, stops)
   }
 
   it should "tell the certain lists apart from the possible ones" in {
@@ -155,7 +221,51 @@ class BlameSpec extends AnyFlatSpec with Matchers:
     afterwards.map(_.articles) shouldBe Some(7)
   }
 
+  it should "tell how many articles it moves that no link decides" in {
+    val line = MadeGraph(
+      Vector("Topic", "Goal"),
+      Vector("Topic" -> "Goal"),
+      MadeGraph.in(10, "Goal")
+    )
+    val shut = line.allBut("Topic" -> "Goal")
+    val spoken = Some(ArticleSet.where(10)(_.value < 4))
+    val opening =
+      Openings(line.graph, Vector(Turn(line.node("Topic"), shut, line.all, spoken)))
+    (opening.whole, opening.leftOut) shouldBe ((6, 4))
+    val closing =
+      Closings(line.graph, Vector(Turn(line.node("Topic"), line.all, shut, spoken)))
+    (closing.whole, closing.leftOut) shouldBe ((6, 4))
+  }
+
   it should "count what walks count, on graphs made at random" in {
+    atRandom { (graph, turns, random) =>
+      val start = Openings(graph, turns)
+      start.whole shouldBe
+        turns.map(turn => reach(graph, turn, turn.after) - reach(graph, turn, turn.common)).sum
+      follows(graph, turns, random)(
+        start,
+        _.common,
+        (over, turn, more) => over | (more & turn.opened)
+      )
+    }
+  }
+
+  "The closing of links" should "count what walks count, on graphs made at random" in {
+    atRandom { (graph, turns, random) =>
+      val start = Closings(graph, turns)
+      start.whole shouldBe
+        turns.map(turn => reach(graph, turn, turn.before) - reach(graph, turn, turn.common)).sum
+      follows(graph, turns, random)(
+        start,
+        _.before,
+        (over, turn, more) => over - (more & turn.closed)
+      )
+    }
+  }
+
+  /** Runs `test` on graphs made at random, with two topics whose links change each in its own way.
+    */
+  private def atRandom(test: (CategoryGraph, Vector[Turn], Random) => Unit): Unit =
     val random = Random(20261224)
     (0 until 200).foreach { _ =>
       val count = 3 + random.nextInt(9)
@@ -170,41 +280,44 @@ class BlameSpec extends AnyFlatSpec with Matchers:
         every.foreach(link => if random.nextInt(3) > 0 then left += link)
         LinkSet.of(graph.links, left.result())
       val turns = Vector(0, 1).map(at => Turn(CategoryNode(at), some(), some(), None))
-      opens(graph, turns, random)
+      test(graph, turns, random)
     }
-  }
 
-  /** Opens link after link, each time comparing the best with what walks say of every link. It
-    * opens the best, or as often any other: for one topic of several the best of all may lead
+  private def reach(graph: CategoryGraph, turn: Turn, over: LinkSet): Int =
+    Walks(graph).articles(turn.topic, over).size
+
+  /** Moves link after link, each time comparing the best with what walks say of every link. It
+    * moves the best, or as often any other: for one topic of several the best of all may lead
     * nowhere yet.
+    *
+    * @param from
+    *   the links open to a topic at first
+    * @param moved
+    *   those open to it, when some more are moved
     */
-  private def opens(
-      graph: CategoryGraph,
-      turns: Vector[Turn],
-      random: Random
+  private def follows(graph: CategoryGraph, turns: Vector[Turn], random: Random)(
+      start: Movement,
+      from: Turn => LinkSet,
+      moved: (LinkSet, Turn, LinkSet) => LinkSet
   ): Unit =
-    val walks = Walks(graph)
-    def reach(turn: Turn, over: LinkSet): Int = walks.articles(turn.topic, over).size
     @tailrec def next(movement: Movement, open: Vector[LinkSet]): Unit =
-      val brought = Vector.newBuilder[(Int, Int)]
-      LinkSet.all(graph.links).foreach { link =>
-        val gains = turns.zip(open).map { (turn, over) =>
-          val more = LinkSet.of(graph.links, Vector(link)) & turn.opened
-          reach(turn, over | more) - reach(turn, over)
+      def after(link: LinkId): Vector[LinkSet] =
+        val more = LinkSet.of(graph.links, Vector(link))
+        turns.zip(open).map((turn, over) => moved(over, turn, more))
+      val expected = (0 until graph.links).toVector
+        .map { link =>
+          val changes = turns.zip(open.zip(after(LinkId(link)))).map { case (turn, (over, now)) =>
+            (reach(graph, turn, over) - reach(graph, turn, now)).abs
+          }
+          link -> changes.sum
         }
-        if gains.sum > 0 then brought += link.value -> gains.sum
-      }
-      val expected = brought.result().minByOption((link, gain) => (-gain, link))
+        .filter((_, articles) => articles > 0)
+        .minByOption((link, articles) => (-articles, link))
       val best = movement.best
       best.map(one => one.link.value -> one.articles) shouldBe expected
       best match
         case None      => ()
         case Some(one) =>
           val link = if random.nextBoolean() then one.link else LinkId(random.nextInt(graph.links))
-          val more = LinkSet.of(graph.links, Vector(link))
-          val now = turns.zip(open).map((turn, over) => over | (more & turn.opened))
-          next(movement.done(link), now)
-    val start = Openings(graph, turns)
-    start.whole shouldBe
-      turns.map(turn => reach(turn, turn.after) - reach(turn, turn.common)).sum
-    next(start, turns.map(_.common))
+          next(movement.done(link), after(link))
+    next(start, turns.map(from))

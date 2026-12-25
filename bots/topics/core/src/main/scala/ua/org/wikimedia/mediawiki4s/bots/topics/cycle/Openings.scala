@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNod
 private[cycle] final class Openings private (
     graph: CategoryGraph,
     val whole: Int,
+    val leftOut: Int,
     links: Vector[LinkId],
     topics: Vector[Opening]
 ) extends Movement:
@@ -61,7 +62,13 @@ private[cycle] object Openings:
     val topics = AtOnce(opening)(Opening(graph, _))
     val links = Vector.newBuilder[LinkId]
     opening.map(_.opened).reduceOption(_ | _).foreach(_.foreach(links += _))
-    new Openings(graph, topics.map(_.whole).sum, links.result(), topics)
+    new Openings(
+      graph,
+      topics.map(_.gains.counted).sum,
+      topics.map(_.gains.leftOut).sum,
+      links.result(),
+      topics
+    )
 
   private final case class Entry(link: LinkId, most: Int):
 
@@ -79,8 +86,8 @@ private final class Opening(graph: CategoryGraph, turn: Turn):
 
   private val walks = Walks(graph)
 
-  /** How many articles the topic gains when every link is open. */
-  val whole: Int = turn.between(walks, turn.after)
+  /** What the topic gains when every link is open. */
+  val gains: Between = turn.between(walks, turn.after)
 
   private val opened = turn.opened
   private val common = turn.common
@@ -98,7 +105,7 @@ private final class Opening(graph: CategoryGraph, turn: Turn):
   // most how many come with it.
   // scalafix:off DisableSyntax.var
   // The state of the walk, which an opened link changes.
-  private var left = whole
+  private var left = gains.counted
   // scalafix:on DisableSyntax.var
   private val ends = new Array[Boolean](graph.categories)
   private val bounds = mutable.HashMap.empty[Int, Bound]

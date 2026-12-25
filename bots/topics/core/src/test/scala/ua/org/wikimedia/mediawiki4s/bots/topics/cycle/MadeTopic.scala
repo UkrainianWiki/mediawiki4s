@@ -63,6 +63,9 @@ final case class MadeTopic(
 
 object MadeTopic:
 
+  def marks(direction: Direction, links: Vector[(String, String)]): Vector[Mark] =
+    links.map((parent, child) => Mark.Link(direction, parent, child, "made up"))
+
   def name(made: MadeGraph, link: LinkId): String =
     s"${made.graph.title(made.graph.parent(link))} > ${made.graph.title(made.graph.child(link))}"
 
@@ -72,14 +75,21 @@ object MadeTopic:
       subjects: Vector[String],
       stopped: Vector[(String, String)],
       followed: Vector[(String, String)]
+  ): Decider = decider(made, subjects, stopped, followed, Vector.empty)
+
+  /** A rulebook of links and of topics' files. */
+  def decider(
+      made: MadeGraph,
+      subjects: Vector[String],
+      stopped: Vector[(String, String)],
+      followed: Vector[(String, String)],
+      topics: Vector[TopicFile]
   ): Decider =
-    def marks(direction: Direction, links: Vector[(String, String)]): Vector[Mark] =
-      links.map((parent, child) => Mark.Link(direction, parent, child, "made up"))
     val book = Rulebook(
       WikiFile("en.example", "Category", "Root", Vector.empty, None),
       Vector.empty,
       marks(Direction.Stop, stopped) ++ marks(Direction.Follow, followed),
-      Vector.empty,
+      topics,
       subjects,
       Vector.empty,
       Vector.empty,

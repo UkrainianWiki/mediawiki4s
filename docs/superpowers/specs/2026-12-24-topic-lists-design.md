@@ -297,7 +297,9 @@ of 6,424 links it freed, nine brought 68% of that, "Відчуття > Зір" a
 What a link brings is what is lost without it alone, or gained with it alone, counted exactly over the graph with its loops; the
 best is taken and the rest counted again, until one brings under 1% of the change or ten are named. What is left over is told
 as a remainder: small links, and articles that come only when two links open, or go only when two close. Links that close are
-taken before links that open. Taking `event-stop` out of today's rulebook changes 10,738 links and brings 55,500 articles into
+taken before links that open. So an article that comes by one link instead of another is told as lost and as gained; beside that stand the net
+numbers, what is in the lists after the change and was not before it, and the reverse. An article that a topic's `inside` or `outside`
+line decides is not counted, and how many such the links moved is told. Taking `event-stop` out of today's rulebook changes 10,738 links and brings 55,500 articles into
 the possible lists; ten links bring 59% of them. Putting it back takes the same articles away, but seven links explain only 46% and no
 other closes 1% alone: what one link is enough to open, several must close.
 

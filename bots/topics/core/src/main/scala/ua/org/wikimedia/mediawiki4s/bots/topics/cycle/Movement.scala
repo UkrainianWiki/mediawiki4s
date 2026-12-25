@@ -23,18 +23,33 @@ private[cycle] final case class Turn(
 
   def opened: LinkSet = after - before
 
-  /** How many articles the topic reaches over `more` and not over the links of both. */
-  def between(walks: Walks, more: LinkSet): Int =
-    if more == common then 0
+  /** The articles that the topic reaches over `more` and not over the links of both. */
+  def between(walks: Walks, more: LinkSet): Between = apart(walks, more, common)
+
+  /** How many counted articles are reached after the change and not before it, and the reverse. */
+  def net(walks: Walks): (Int, Int) =
+    (apart(walks, after, before).counted, apart(walks, before, after).counted)
+
+  private def apart(walks: Walks, over: LinkSet, without: LinkSet): Between =
+    if (over - without).size == 0 then Between(0, 0)
     else
-      val moved = walks.articles(topic, more) - walks.articles(topic, common)
-      spoken.fold(moved)(moved - _).size
+      val moved = walks.articles(topic, over) - walks.articles(topic, without)
+      val counted = spoken.fold(moved)(moved - _).size
+      Between(counted, moved.size - counted)
+
+/** Articles that a topic has by some links and not by others: those counted, and those that no link
+  * decides.
+  */
+private[cycle] final case class Between(counted: Int, leftOut: Int)
 
 /** The closing or the opening of links, for all the topics, one after another. */
 private[cycle] trait Movement:
 
   /** How many articles it moves when all is done, those of all the topics together. */
   def whole: Int
+
+  /** How many articles it moves too that no link decides. */
+  def leftOut: Int
 
   /** Of the links not done the one that alone moves the most articles now, of several the first by
     * its number; `None` when none moves any.
@@ -67,6 +82,7 @@ private[cycle] object Movement:
 private[cycle] final class Closings private (
     graph: CategoryGraph,
     val whole: Int,
+    val leftOut: Int,
     topics: Vector[Closings.OfTopic]
 ) extends Movement:
 
@@ -81,16 +97,21 @@ private[cycle] final class Closings private (
       }
 
   def done(link: LinkId): Closings =
-    new Closings(graph, whole, AtOnce(topics)(_.without(link)))
+    new Closings(graph, whole, leftOut, AtOnce(topics)(_.without(link)))
 
 private[cycle] object Closings:
 
   def apply(graph: CategoryGraph, turns: Vector[Turn]): Closings =
     val walks = Walks(graph)
-    val whole = AtOnce(turns)(turn => turn.between(walks, turn.before)).sum
+    val lost = AtOnce(turns)(turn => turn.between(walks, turn.before))
     // A topic whose links stay open loses nothing.
     val closing = turns.filter(_.closed.size > 0)
-    new Closings(graph, whole, AtOnce(closing)(OfTopic(graph, _)))
+    new Closings(
+      graph,
+      lost.map(_.counted).sum,
+      lost.map(_.leftOut).sum,
+      AtOnce(closing)(OfTopic(graph, _))
+    )
 
   /** One topic, over the links still open. */
   private final case class OfTopic(
@@ -112,12 +133,15 @@ private[cycle] object Closings:
       }
       found.result()
 
+    /** The topic with `link` closed, when it is one to close for this topic. */
     def without(link: LinkId): OfTopic =
-      val left = over - LinkSet.of(graph.links, Vector(link))
-      // What cannot be reached closes nothing.
-      if over.contains(link) && alone.reaches(graph.parent(link)) then
-        copy(over = left, alone = Alone(graph, turn.topic, left))
-      else copy(over = left)
+      if !(turn.closed.contains(link) && over.contains(link)) then this
+      else
+        val left = over - LinkSet.of(graph.links, Vector(link))
+        // What cannot be reached closes nothing.
+        if alone.reaches(graph.parent(link)) then
+          copy(over = left, alone = Alone(graph, turn.topic, left))
+        else copy(over = left)
 
   private object OfTopic:
     def apply(graph: CategoryGraph, turn: Turn): OfTopic =
