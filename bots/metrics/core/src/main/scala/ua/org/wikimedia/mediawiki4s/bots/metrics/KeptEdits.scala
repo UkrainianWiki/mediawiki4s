@@ -4,6 +4,7 @@ import java.io.*
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Path
 
+import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryVersion, PartName}
 import ujson.*
 

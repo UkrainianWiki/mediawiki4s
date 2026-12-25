@@ -1,10 +1,13 @@
 package smoke
 
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 import java.time.Instant
+
+import scala.concurrent.duration.*
 
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.apidocs.{ApiDocs, Explain, Snippet, SnippetOptions}
+import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.mwx.Mwx
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime.given
@@ -121,6 +124,22 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
   val tools = ToolsDb.fromEnv(toolEnv, Path.of("no-such-folder"))
   require(tools.databaseName("wlx") == "s1__wlx", "replicas: a database's name")
   require(tools.dataSource("wlx").toString.endsWith("/wlx)"), "replicas: a data source")
+
+  // mediawiki4s-cache: a second read that is not sent
+  val answers = AnswerCache(Files.createTempDirectory("smoke"), 1.day)
+  val once = ScriptedBackend.sync(
+    Step.api("action" -> "query", "prop" -> "info", "titles" -> "Example page")(
+      Reply.status(
+        200,
+        """{"batchcomplete":true,"query":{"pages":[]}}""",
+        Seq("Content-Type" -> "application/json")
+      )
+    )
+  )
+  val cached = Wiki(TestWiki.config, answers.over(once))
+  for _ <- 1 to 2 do
+    require(cached.query.titles(Seq(PageTitle("Example page"))).prop(Info()).pages.all.isEmpty)
+  once.assertExhausted()
 
   // the effect adapters compile against the published artifacts
   locally:

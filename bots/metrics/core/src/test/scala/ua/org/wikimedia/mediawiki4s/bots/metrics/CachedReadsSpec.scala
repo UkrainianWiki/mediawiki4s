@@ -436,6 +436,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
         under.editedAnywhereBefore(name, at)
       def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead =
         under.hashtagTool(wiki, tag, period)
+      def timed[A](read: => A): (A, Option[Instant]) = under.timed(read)
     val ticks = AtomicReference(Start)
     val reads = CachedReads(gated, in, () => ticks.getAndUpdate(_.plusSeconds(1)), false)
     val answers = AtomicReference(Vector.empty[Option[Instant]])
