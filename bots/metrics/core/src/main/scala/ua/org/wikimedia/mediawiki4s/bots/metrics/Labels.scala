@@ -120,6 +120,8 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case PartAdded extends Label("metrics-activities-part-added", Text, Text)
   case PartNotAdded extends Label("metrics-activities-part-not-added", Text, Text, Number)
   case PeopleNotAdded extends Label("metrics-activities-people-not-added", Text, Number, Text, Text)
+  case ContestsNotAdded
+      extends Label("metrics-activities-contests-not-added", Text, Text, Number, Text)
   case TypedTooLow extends Label("metrics-activities-typed-too-low", Text, Text)
   case OwnMeasures extends Label("metrics-activities-own", Text)
   case KeptMeans extends Label("metrics-retention-means", Text)

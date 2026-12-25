@@ -199,7 +199,7 @@ new           marathon-2025   wiki:2
 | `pages_validated:wikisource` | counted for a `proofread` row only; shown for its activity, never added up | no |
 | `files` | counted | yes |
 | `edits` | counted for a `hashtag` only; shown for its activity, never added up | no |
-| `objects`, `objects_first` | the totals on wlx's page, once for a page and a year | yes, but not beside a `wlx` row of the activity |
+| `objects`, `objects_first` | the totals on wlx's page, once for a page and a year; a part's are not added to its whole's | yes, but not beside a `wlx` row of the activity |
 | `organisers`, `partnerships` | – | only typed |
 
 Any other id may be typed (`course_completed`): it is shown for its activity and never added up. Typed
@@ -290,7 +290,8 @@ year's new are then at least, and its returning at most, so many.
 
 The accounts, pages and files of an activity `within` another are joined into the exact figure and the
 content, but not for a metric that the other types: that number has them already. What a third activity
-has too stays in through that one. A typed number of the other that cannot hold what was counted for its
+has too stays in through that one. Nor are the objects of its contests joined where the other has its own number
+of them, since a page's number does not tell which are the same: that is told. A typed number of the other that cannot hold what was counted for its
 part is told, and so is a number typed for the part of which the other has none, or fewer, since no
 total has it. The sum and the method take the other's own people alone, so people counted for the part
 whom the other lacks, where it does not type how many it has, are only in the exact figure: they are told

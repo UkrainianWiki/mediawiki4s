@@ -891,8 +891,14 @@ class YearSpec extends AnyFlatSpec with Matchers:
   }
 
   /** The numbers of a contest on `page`, by its `revision`. */
-  private def pictured(objects: Long, first: Long, page: Long = 1, revision: Long = 7): Pictured =
-    val contest = ContestKey(Commons, PageId(page), 2026)
+  private def pictured(
+      objects: Long,
+      first: Long,
+      page: Long = 1,
+      revision: Long = 7,
+      of: Int = 2026
+  ): Pictured =
+    val contest = ContestKey(Commons, PageId(page), of)
     def number(n: Long) = Some(Set(ContestNumber(contest, RevisionId(revision), n)))
     Pictured(number(objects), number(first), None)
 
@@ -914,6 +920,72 @@ class YearSpec extends AnyFlatSpec with Matchers:
     of.targets.map(_.reached) shouldBe Vector(Some(66), Some(11))
   }
 
+  /** The objects and the first ones of the year, then those of each programme. */
+  private def objectsOf(of: YearCount): Vector[Vector[Option[Long]]] =
+    (of.content +: of.programmes.map(_.content))
+      .map(content => Vector(Metric.Objects, Metric.ObjectsFirst).map(content.get))
+
+  private val WithCourses = Usual.copy(programmes = Vector(Contests, programme("courses")))
+
+  private def notAdded(of: YearCount): Vector[(String, String, Metric)] =
+    of.contestsNotAdded.map(one => (one.part.id, one.whole.id, one.metric))
+
+  it should "not be added to those of its whole, from another page or another year" in {
+    val whole = count(named("whole")).copy(pictured = pictured(61, 11))
+    for own <- Vector(pictured(5, 2, page = 2), pictured(5, 2, of = 2025)) do
+      val part = count(named("part", within = "whole")).copy(pictured = own)
+      val inner = count(named("inner", within = "part")).copy(pictured = pictured(3, 1, page = 3))
+      val of = year(WithCourses, inner, part, whole)
+      objectsOf(of).take(2) shouldBe Vector.fill(2)(Vector(Some(61), Some(11)))
+      notAdded(of) shouldBe Vector(
+        ("inner", "whole", Metric.Objects),
+        ("inner", "whole", Metric.ObjectsFirst),
+        ("part", "whole", Metric.Objects),
+        ("part", "whole", Metric.ObjectsFirst)
+      )
+      of.doubtful(None) shouldBe Set(Metric.Objects, Metric.ObjectsFirst)
+  }
+
+  it should "be in the row of a part's own programme, which lacks the whole" in {
+    val whole = count(named("whole")).copy(pictured = pictured(61, 11))
+    val part =
+      count(named("part", "courses", within = "whole")).copy(pictured = pictured(5, 2, page = 2))
+    val of = year(WithCourses, whole, part)
+    objectsOf(of) shouldBe Vector(
+      Vector(Some(61), Some(11)),
+      Vector(Some(61), Some(11)),
+      Vector(Some(5), Some(2))
+    )
+    of.doubtful(Some(Set("contests"))) shouldBe Set(Metric.Objects, Metric.ObjectsFirst)
+    of.doubtful(Some(Set("courses"))) should contain noneOf (Metric.Objects, Metric.ObjectsFirst)
+  }
+
+  it should "be added for the parts where the whole has none, each metric by itself" in {
+    val one = count(named("one", within = "whole")).copy(pictured = pictured(5, 2, page = 2))
+    val two = count(named("two", within = "whole")).copy(pictured = pictured(3, 1, page = 3))
+    val bare = year(Usual, count(named("whole")), one, two)
+    objectsOf(bare).head shouldBe Vector(Some(8), Some(3))
+    notAdded(bare) shouldBe empty
+    // The first ones of the whole are not known, so the year lacks them.
+    val older = count(named("whole")).copy(pictured = pictured(61, 11).copy(first = None))
+    val lacks = Incomplete.Nothing.copy(firstUnknown = Vector(older.activity))
+    val of = yearOf(Usual, lacks, older, one, two)
+    of.content(Metric.Objects) shouldBe 61
+    notAdded(of).map((_, _, metric) => metric).distinct shouldBe Vector(Metric.Objects)
+    of.isIncomplete(None, Set(Metric.Objects)) shouldBe false
+    of.isIncomplete(None, Set(Metric.ObjectsFirst)) shouldBe true
+  }
+
+  it should "not be told where a part has the number of its whole, or none" in {
+    val whole = count(named("whole")).copy(pictured = pictured(61, 11))
+    val same = count(named("same", within = "whole")).copy(pictured = pictured(61, 11))
+    val none = count(named("none", within = "whole")).copy(pictured = pictured(0, 0, page = 2))
+    val of = year(Usual, whole, same, none)
+    objectsOf(of).head shouldBe Vector(Some(61), Some(11))
+    notAdded(of) shouldBe empty
+    of.doubtful(None) shouldBe empty
+  }
+
   it should "be those of the newest revision where two were read" in {
     val older = count(named("a")).copy(pictured = pictured(61, 11))
     val newer = count(named("b")).copy(pictured = pictured(60, 10, revision = 8))
@@ -928,6 +1000,9 @@ class YearSpec extends AnyFlatSpec with Matchers:
     held.content(Metric.Objects) shouldBe 70
     held.typedTooLow shouldBe empty
     year(Usual, whole(60), part).typedTooLow.map(_.metric) shouldBe Vector(Metric.Objects)
+    // What is within the part is not added to it.
+    val inner = count(named("inner", within = "part")).copy(pictured = pictured(20, 2, page = 2))
+    year(Usual, whole(70), part, inner).typedTooLow shouldBe empty
   }
 
   "Objects not known" should "leave the year incomplete in both numbers of objects" in {

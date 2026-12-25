@@ -211,6 +211,16 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     ) shouldBe None
   }
 
+  it should "give nothing for a page whose text is hidden" in {
+    wiki(
+      pages(textRequest*)(
+        """{"pageid":2,"ns":4,"title":"Project:Example","revisions":[
+          |{"revid":7001,"parentid":7000,"timestamp":"2025-03-05T10:00:00Z","slots":{"main":
+          |{"texthidden":true}}}]}"""
+      )
+    )(_.pageText("Project:Example")) shouldBe None
+  }
+
   // works
 
   private def namespaces(more: String): Step =

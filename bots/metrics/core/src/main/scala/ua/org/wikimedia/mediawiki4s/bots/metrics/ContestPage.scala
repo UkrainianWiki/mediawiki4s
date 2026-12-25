@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
   * the columns that are looked for.
   */
 enum ContestGap(val text: String):
-  case NoPage extends ContestGap("the wiki has no such page")
+  case NoPage extends ContestGap("the wiki has no such page, or its text is hidden")
   case NoColumn(name: String) extends ContestGap(s"the page has no table with a column \"$name\"")
   case SeveralColumns(name: String) extends ContestGap(s"the page has several columns \"$name\"")
   case NoTotal extends ContestGap("the table has no row \"Total\"")
@@ -21,7 +21,8 @@ enum ContestGap(val text: String):
 final case class ContestTotal(objects: Long, first: Either[ContestGap, Long])
 
 /** What a page tells of one contest: its numbers have no ids of objects, so what is on one page for
-  * one year is counted once, and what is on two pages is added.
+  * one year is counted once, and what is on two pages is added, but for a part of an activity that
+  * has its own numbers ([[YearCount.contestsNotAdded]]).
   */
 final case class ContestKey(wiki: String, page: PageId, year: Int)
 

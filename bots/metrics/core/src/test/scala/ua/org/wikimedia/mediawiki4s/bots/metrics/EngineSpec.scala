@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.time.Instant
+import java.time.{Duration, Instant}
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -952,28 +952,34 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
         Monuments -> page((2025, 61, 11), (2024, 65, 0)),
         // The same page by another title.
         "Commons:WLM Exampleland" -> page((2025, 61, 11), (2024, 65, 0)),
-        Earth -> Example.contestPage(2, After, (2025, 5, 2))
+        Earth -> Example.contestPage(2, After, (2025, 5, 2)),
+        "Commons:Example" -> Example.contestPage(3, After, (2025, 30, 7))
       ),
       wlx("one"),
       wlx("two", "Commons:WLM Exampleland"),
-      wlx("part") + "one",
+      wlx("part", "Commons:Example") + "one",
       wlx("three", Earth)
     )
     fixture.run(fixture.yearly) shouldBe Outcome.Done
-    column(fixture, "objects") shouldBe Vector("61", "61", "61", "5")
-    column(fixture, "objects_first") shouldBe Vector("11", "11", "11", "2")
+    column(fixture, "objects") shouldBe Vector("61", "61", "30", "5")
+    column(fixture, "objects_first") shouldBe Vector("11", "11", "7", "2")
     column(fixture, "editors") shouldBe Vector("", "", "", "")
     column(fixture, "files") shouldBe Vector("", "", "", "")
     column(fixture, "final") shouldBe Vector("yes", "yes", "yes", "yes")
     total(fixture, "objects") shouldBe ("66", "no")
     total(fixture, "objects_first") shouldBe ("13", "no")
-    fixture.text("report.wiki") should include("Objects pictured for the first time")
+    val report = fixture.text("report.wiki")
+    report should include("Objects pictured for the first time")
+    val note = "Objects pictured: the number of “part name” (30) is not added to that of " +
+      "“one name”"
+    report should include(note)
     val data = ReportData.read(fixture.text(ReportData.FileName)).get
     data.activities.head.figures.map(of => of.metric -> of.value) should contain allOf (
       "objects" -> Some(61L),
       "objects_first" -> Some(11L)
     )
     data.activities.flatMap(_.marks) shouldBe empty
+    data.whole.get.notes.mkString should include(note)
     data.whole.get.content.map(of => of.metric -> of.value) should contain allOf (
       "objects" -> Some(66L),
       "objects_first" -> Some(13L)
@@ -1034,7 +1040,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     val good = page((2025, 61, 11))
     def text(change: String => String) =
       other.updated(Monuments, good.copy(text = change(good.text)))
-    unknown(other, "the wiki has no such page")
+    unknown(other, "the wiki has no such page, or its text is hidden")
     unknown(
       other.updated(Monuments, page((2024, 65, 1))),
       "the page has no table with a column \"2025 Objects\""
@@ -1044,6 +1050,47 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       text(_.replace("|| 61 ||", "|| 6l ||")),
       "the total of \"2025 Objects\" is not a whole number"
     )
+  }
+
+  it should "not be known for a whole whose page does not tell them, whatever a part has" in {
+    val pages = Map(
+      Monuments -> page((2024, 65, 1)),
+      Earth -> Example.contestPage(2, After, (2025, 5, 2))
+    )
+    val fixture = Fixture(pages, wlx("whole"), wlx("part", Earth) + "whole")
+    fixture.run(fixture.yearly) shouldBe Outcome.Done
+    column(fixture, "objects") shouldBe Vector("", "5")
+    total(fixture, "objects") shouldBe ("5", "yes")
+    total(fixture, "objects_first") shouldBe ("2", "yes")
+  }
+
+  it should "not be added for a part that ended in the year before its whole did" in {
+    val whole = wlx("whole").replace("2025-03-10\t2025-03-20", "2024-12-20\t2025-01-10")
+    val part = wlx("part").replace("2025-03-10\t2025-03-20", "2024-12-20\t2024-12-30") + "whole"
+    val fixture = Fixture(Map(Monuments -> page((2025, 61, 11), (2024, 65, 0))), whole, part)
+    fixture.run(fixture.yearly) shouldBe Outcome.Done
+    column(fixture, "objects") shouldBe Vector("61", "65")
+    total(fixture, "objects") shouldBe ("61", "no")
+  }
+
+  it should "be read from a kept answer for a day, also when the page was changed meanwhile" in {
+    def saved(at: String, objects: Long) =
+      Fixture(
+        Map(Monuments -> Example.contestPage(1, Instant.parse(at), (2025, objects, 1))),
+        wlx("one")
+      )
+    val first = saved("2025-03-20T12:00:00Z", 50)
+    first.run(at = Now) shouldBe Outcome.Done
+    column(first, "final") shouldBe Vector("no")
+    // The same files and cache, on wikis where the page was written again after the contest.
+    val later = saved("2025-06-01T13:00:00Z", 61)
+    def again(options: Options, at: Instant): (Vector[String], Vector[String]) =
+      later.run(options, at) shouldBe Outcome.Done
+      (column(first, "objects"), column(first, "final"))
+    again(first.options, Now.plus(Duration.ofHours(2))) shouldBe (Vector("50"), Vector("no"))
+    val empty = first.options.copy(cache = first.dir.resolve("other-cache"))
+    again(empty, Now.plus(Duration.ofHours(2))) shouldBe (Vector("61"), Vector("yes"))
+    again(first.options, Now.plus(Duration.ofDays(1))) shouldBe (Vector("61"), Vector("yes"))
   }
 
   it should "be 0 where the page says so" in {

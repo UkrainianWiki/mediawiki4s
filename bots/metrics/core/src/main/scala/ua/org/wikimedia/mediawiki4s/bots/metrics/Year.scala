@@ -218,6 +218,11 @@ final case class PartPeople(
     n: Int
 )
 
+/** How many objects, `n`, the contests of a part have for `metric` that are not added to those of
+  * `whole`, the outermost that has such a number itself.
+  */
+final case class PartContests(part: Activity, whole: Activity, metric: Metric, n: Long)
+
 /** An activity that is a part of one in another programme: `whole` is the outermost that was
   * counted, and `typed` are the metrics that the register types for the part.
   */
@@ -240,6 +245,9 @@ final case class PartElsewhere(part: Activity, whole: Activity, typed: Set[Metri
   *     are in no total, and the report has to say so.
   *   - `peopleNotAdded` are the people counted for a part whom its whole lacks, where the whole
   *     does not type how many it has: the exact count has them, and the sum and the method do not.
+  *   - `contestsNotAdded` are the numbers of objects of a part whose whole has its own from another
+  *     page, or for another year: a page's number does not tell which objects are in both, so the
+  *     total has that of the whole alone.
   *   - `typedTooLow` are the typed numbers of a whole that cannot hold what was counted for its
   *     parts: one of the two is wrong, and so may be the totals with it.
   *   - `overlapTooLow` are the programmes whose `overlap` leaves fewer editors than the new ones
@@ -261,6 +269,7 @@ final case class YearCount(
     partsElsewhere: Vector[PartElsewhere],
     partsNotAdded: Vector[PartNumber],
     peopleNotAdded: Vector[PartPeople],
+    contestsNotAdded: Vector[PartContests],
     typedTooLow: Vector[TypedNumber],
     overlapTooLow: Vector[Programme],
     names: Map[String, String]
@@ -296,8 +305,8 @@ final case class YearCount(
 
   /** The metrics whose figure, of the programmes or of the whole year without any given, is not to
     * be read without what the report tells of it: that a typed number contradicts it or is not in
-    * it, that a coefficient is too low, that it lacks people of a part, or that a part's people and
-    * typed numbers are not in it, as the part is of an activity in another programme.
+    * it, that a coefficient is too low, that it lacks people or objects of a part, or that a part's
+    * people and typed numbers are not in it, as the part is of an activity in another programme.
     */
   private[metrics] def doubtful(of: Option[Set[String]]): Set[Metric] =
     def in(programme: String) = of.forall(_(programme))
@@ -311,12 +320,13 @@ final case class YearCount(
       if of.isEmpty then Vector.empty
       else programmes.filter(row => in(row.programme.id)).flatMap(_.peopleNotAdded)
     val people = (ofYear ++ ofRows).map(_.metric)
+    val contests = contestsNotAdded.filter(of => in(of.whole.programme)).map(_.metric)
     val tooLow = typedTooLow.filter(number => in(number.activity.programme)).map(_.metric)
     val low = overlapTooLow.filter(programme => in(programme.id)).map(_ => Metric.Editors)
     val elsewhere = partsElsewhere
       .filter(at => in(at.part.programme) && !in(at.whole.programme))
       .flatMap(People.Metrics + Metric.Organisers + Metric.Partnerships ++ _.typed)
-    (notAdded ++ people ++ tooLow ++ low).flatMap(YearCount.madeOf).toSet ++ elsewhere
+    (notAdded ++ people ++ contests ++ tooLow ++ low).flatMap(YearCount.madeOf).toSet ++ elsewhere
 
 private object YearCount:
 
@@ -335,6 +345,9 @@ object Year:
 
   /** What people and organisers are rounded to, once a direction's coefficients are applied. */
   private val RoundedTo = 10
+
+  /** What a contest's page tells by a number alone. */
+  private val OfContests = Vector(Metric.Objects, Metric.ObjectsFirst)
 
   /** The affiliate's own method: the figures of each direction multiplied by its coefficients and
     * rounded, then added.
@@ -417,6 +430,7 @@ object Year:
       yield PartElsewhere(part, whole, count.typed.keySet),
       year.partsNotAdded,
       year.peopleNotAdded,
+      year.contestsNotAdded,
       year.typedTooLow,
       groups.collect { case (programme, group) if isTooLow(programme, group.sum) => programme },
       register.activities.map(activity => activity.id -> activity.name).toMap
@@ -469,18 +483,36 @@ object Year:
 
   /** Some activities joined. Of the parts of a counted one only the accounts, pages, files and
     * contests are taken, and of these none for a metric that a whole of theirs among `counts`
-    * types: the typed number has them.
+    * types: the typed number has them. The numbers of its contests are not taken either where a
+    * whole of theirs among `counts` has its own.
     */
   private final class Group(counts: Vector[ActivityCount], wholes: Wholes):
 
     private val added = counts.filterNot(count => wholes.isPart(count.activity.id))
 
-    /** The metrics of each activity that a typed number of this group has already. */
+    /** The outermost of the group that `id` is within and that has a number of contests itself for
+      * `metric`.
+      */
+    private def withContests(id: String, metric: Metric): Option[ActivityCount] =
+      if OfContests.contains(metric) then
+        wholes
+          .of(id)
+          .flatMap(whole => counts.find(_.activity.id == whole))
+          .filter(_.found(metric).nonEmpty)
+          .lastOption
+      else None
+
+    /** The metrics of each activity that a number of this group has already: one typed for a whole,
+      * or that of a whole's contests.
+      */
     private val held: Map[String, Set[Metric]] =
       val typed = added.map(count => count.activity.id -> count.typed.keySet).toMap
       counts
         .map(_.activity.id)
-        .map(id => id -> wholes.of(id).flatMap(typed.get).flatten.toSet)
+        .map(id =>
+          id -> (wholes.of(id).flatMap(typed.get).flatten ++
+            OfContests.filter(withContests(id, _).nonEmpty)).toSet
+        )
         .toMap
 
     /** What the activities have of `metric`, each once, but for those whose own is held. */
@@ -533,8 +565,8 @@ object Year:
       val improved =
         joinedPages(Metric.PagesImproved(_))(_.improved) -- counts.flatMap(_.created)
       val files = joined(Metric.Files)(_.files)
-      val objects = joined(Metric.Objects)(_.pictured.objects.getOrElse(Set.empty))
-      val first = joined(Metric.ObjectsFirst)(_.pictured.first.getOrElse(Set.empty))
+      val objects = joined(Metric.Objects)(_.contests(Metric.Objects))
+      val first = joined(Metric.ObjectsFirst)(_.contests(Metric.ObjectsFirst))
       val counted = created.toVector.map(page => Metric.PagesCreated(page.project)) ++
         improved.toVector.map(page => Metric.PagesImproved(page.project)) ++
         files.toVector.map(_ => Metric.Files)
@@ -592,13 +624,27 @@ object Year:
         val people = lacking.flatMap((_, people) => people).toSet
         PartPeople(whole.activity, lacking.map((part, _) => part), metric, people.size)
 
+    def contestsNotAdded: Vector[PartContests] =
+      for
+        part <- counts
+        metric <- OfContests
+        whole <- withContests(part.activity.id, metric)
+        n = ContestNumber.sum(
+          part
+            .contests(metric)
+            .filterNot(own => whole.contests(metric).exists(_.contest == own.contest))
+        )
+        if n > 0
+      yield PartContests(part.activity, whole.activity, metric, n)
+
     /** Only for a metric by which whoever or whatever counts in a part counts in the whole. */
     def typedTooLow: Vector[TypedNumber] =
       for
         (whole, parts) <- withParts
         (metric, n) <- whole.typed.toVector.sortBy((metric, _) => metric.id)
         own <- ownOf(whole, metric)
-        if ActivityCount.sizeOf(parts.flatMap(_.found(metric)).toSet -- own) > n
+        ofParts = parts.filter(part => withContests(part.activity.id, metric).isEmpty)
+        if ActivityCount.sizeOf(ofParts.flatMap(_.found(metric)).toSet -- own) > n
       yield TypedNumber(whole.activity, metric)
 
   /** The most that a part may have of `metric` by what the whole counted and typed: who only signed

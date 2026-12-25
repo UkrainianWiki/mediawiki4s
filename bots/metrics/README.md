@@ -354,14 +354,22 @@ photos					commons.wikimedia	wlx	Commons:Wiki Loves Monuments in Exampleland/Sta
 - The page has `newly pictured` for its newest year only. For an earlier year `objects` is counted, and
   `objects_first` is not known and is marked incomplete. So make the final count before the next year's
   contest is on the page. For an earlier year replace the `wlx` row with typed ones when you know both numbers.
-- The bot takes the published total as it is and adds up no regions. When the wiki has no such page, or the
+- The bot takes the published total as it is and adds up no regions. When the wiki has no such page, or hides its text, or the
   page has no such table, no single row `Total`, or a total that is not a whole number, both numbers are not known
   and are marked incomplete, and `notes.txt` says why. While the contest goes on, its year may not be on
   the page yet; `notes.txt` says that too.
 - `notes.txt` links to the exact revision of the page that was read and gives its time. When that revision is
-  older than the end of the contest, the activity is not final: wlx has to write the page again.
+  older than the end of the contest, the activity is not final: wlx has to write the page again. "Final" goes
+  by the last save of the page, whoever made it: somebody's small edit after the contest looks the same as new
+  numbers. So check that wlx wrote the page after the contest.
+- The bot keeps the page it read for a day, as every answer. After wlx has written the page again, run a day after your last run,
+  or with an empty folder in `--cache`.
 - The page has numbers and not the objects themselves. So one page and year is counted once in a total,
-  however many activities have it, and the numbers of two pages are added.
+  however many activities have it, and the numbers of two pages are added: an object on both counts twice.
+- An activity `within` another is not added to it here either, since a page's number does not tell which
+  objects are the same. Where the whole has a number from its own `wlx` row, the total has that one alone. The part's own
+  line, and the row of its programme when the whole is in another, keep the part's. The report names the numbers that were not
+  added. Where the whole has no `wlx` row, the numbers of its parts are added.
 - The row gives no files and no editors. Those come from the contest's category on Commons, in a row of its
   own.
 
@@ -480,7 +488,8 @@ figures of the other should have its people already. Those whom the other lacks,
 hashtag week within a month that has only a list of who signed up, are in the exact count but not in the
 sum or the method, so the exact count can be the higher one. The report says how many they are. A number
 typed for the part is in no total. When the other has no such number, or a smaller one, the report says
-that too. What you type in is matched to no account or page.
+that too. What you type in is matched to no account or page. For the objects of a photo contest see
+[above](#the-objects-of-a-photo-contest).
 
 ## Who counts: rules, compared values and decisions
 
@@ -639,6 +648,7 @@ marathon that ended on 31 January:
   numbers are not shares, and each window is looked at by itself: somebody may be missing after 1 month
   and be there after 6.
 - An edit on any wiki that your register names will do, in a row of whatever activity and year, on any page.
+  The wiki of a `wlx` row does not count for this: Commons is looked at only when another row names it.
   To look on one more wiki, name it in some row. An edit deleted since is not seen.
 - **not yet**: the 30 days were not over when the run began.
 - **The people** are the activity's editors as it counts them, with your decisions, without bots and the names
@@ -796,7 +806,8 @@ are not the last ones.
 
 1. Make the final count once the activities have ended, **without `--keep`**. If `notes.txt` still
    says `Not final`, an answer read while the activity ran was reused: run again a day later. If it names the
-   page of a contest, wlx has to write that page again first.
+   page of a contest, wlx has to write that page again first; then too run a day after your last run, or with an empty
+   folder in `--cache`.
 2. To get the same figures again later, run the same jar with `--keep`, the same files, the same cache and
    `--history-version` with the version that `notes.txt` names. It then takes the answers of the final
    count, however old they are. A newer jar may keep answers in another form; it then reads the wikis anew,

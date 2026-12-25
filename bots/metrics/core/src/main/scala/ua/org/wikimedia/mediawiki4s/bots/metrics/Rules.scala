@@ -72,16 +72,21 @@ final case class ActivityCount(
     * sum or only typed.
     */
   private[metrics] def found(metric: Metric): Set[ActivityCount.Found] = metric match
-    case Metric.Editors                 => editors.toSet
-    case Metric.NewEditors              => newEditors.toSet
-    case Metric.NonEditors              => (signedUp -- editors).toSet
-    case Metric.Files                   => files.toSet
-    case Metric.Objects                 => pictured.objects.getOrElse(Set.empty).toSet
-    case Metric.ObjectsFirst            => pictured.first.getOrElse(Set.empty).toSet
-    case Metric.PagesCreated(project)   => created.filter(_.project == project).toSet
-    case Metric.PagesImproved(project)  => improved.filter(_.project == project).toSet
-    case Metric.PagesValidated(project) => validated.filter(_.project == project).toSet
-    case _                              => Set.empty
+    case Metric.Editors                       => editors.toSet
+    case Metric.NewEditors                    => newEditors.toSet
+    case Metric.NonEditors                    => (signedUp -- editors).toSet
+    case Metric.Files                         => files.toSet
+    case Metric.Objects | Metric.ObjectsFirst => contests(metric).toSet
+    case Metric.PagesCreated(project)         => created.filter(_.project == project).toSet
+    case Metric.PagesImproved(project)        => improved.filter(_.project == project).toSet
+    case Metric.PagesValidated(project)       => validated.filter(_.project == project).toSet
+    case _                                    => Set.empty
+
+  /** The numbers of the activity's contests for `metric`, none where one of them is not known. */
+  private[metrics] def contests(metric: Metric): Set[ContestNumber] = metric match
+    case Metric.Objects      => pictured.objects.getOrElse(Set.empty)
+    case Metric.ObjectsFirst => pictured.first.getOrElse(Set.empty)
+    case _                   => Set.empty
 
   /** Whether the wikis were read for `metric`, so that nothing found is a 0. */
   private[metrics] def counted(metric: Metric): Boolean = metric match
