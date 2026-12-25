@@ -11,7 +11,9 @@ tree, has [its own page](topics/README.md) too. It reads the dumps and Wikidata'
 writes to no wiki.)
 
 (The metrics bot, which counts the figures of an affiliate's yearly report from a register of its
-activities, has [its own page](metrics/README.md). It only reads.)
+activities, has [its own page](metrics/README.md). Besides its command line it has a local page in the
+browser, `metrics ui`, in English and Ukrainian, which checks a project's files and counts a year
+([The page](metrics/README.md#the-page)). It only reads.)
 
 `bots/oversight` (the sbt project `botsOversight`) is a command-line program for one job: an
 account has posted someone's personal data (an address, a real name, an insult) on one wiki or on

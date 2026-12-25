@@ -1,0 +1,52 @@
+{
+  "name": "example-project",
+  "settings": {
+    "zone": "Europe/Paris",
+    "language": "uk"
+  },
+  "languages": [
+    "en",
+    "uk"
+  ],
+  "files": [
+    {
+      "role": "register",
+      "file": "activities.tsv",
+      "there": true
+    },
+    {
+      "role": "programmes",
+      "file": "programmes.tsv",
+      "there": true
+    },
+    {
+      "role": "directions",
+      "file": "directions.tsv",
+      "there": true
+    },
+    {
+      "role": "targets",
+      "file": "targets.tsv",
+      "there": false
+    },
+    {
+      "role": "rules",
+      "file": "rules.tsv",
+      "there": false
+    },
+    {
+      "role": "not-people",
+      "file": "not-people.txt",
+      "there": true
+    }
+  ],
+  "years": [
+    2024,
+    2025
+  ],
+  "reports": [
+    2024
+  ],
+  "cannotCount": null,
+  "settingsProblem": null
+}

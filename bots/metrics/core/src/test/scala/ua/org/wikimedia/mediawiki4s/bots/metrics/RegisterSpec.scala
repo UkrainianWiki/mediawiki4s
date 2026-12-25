@@ -535,6 +535,20 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     validated.head.message should include("only counted, for proofread")
   }
 
+  it should "tell a value that cannot be a file's name at its row, without quoting it" in {
+    val in = folder()
+    val file = register(
+      in,
+      row("one", "accounts", "a\u0000b", wiki = ""),
+      row("two", "accounts", "signed-up.txt", wiki = "")
+    )
+    write(in.resolve("signed-up.txt"), Vector("ExampleUser"))
+    val problems = Register.read(file).left.value
+    problems.map(of => (of.line, of.column, of.message)) shouldBe
+      Vector((Some(2L), Some("value"), "value is not a file's name"))
+    Register.accountFiles(file) shouldBe Vector(in.resolve("signed-up.txt"))
+  }
+
   it should "say that it cannot be read" in {
     val problems = Register.read(folder().resolve("activities.tsv")).left.value
 

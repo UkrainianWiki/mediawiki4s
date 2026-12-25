@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
-import java.nio.file.Path
+import java.nio.file.{InvalidPathException, Path}
 import java.time.format.DateTimeParseException
 import java.time.{Instant, LocalDate, ZoneId}
 import java.util.Locale
@@ -388,15 +388,23 @@ object Register:
   def read(file: Path): Checked[Register] = records(file).flatMap(register(file, _))
 
   /** The files of accounts that the register of `file` names, which are not opened; none for a file
-    * without a register's columns.
+    * without a register's columns. A value that cannot be a file's name is left out.
     */
   private[metrics] def accountFiles(file: Path): Vector[Path] =
+    namedAccountFiles(file).map((_, path) => path).distinct
+
+  /** As [[accountFiles]], each with the name that its row gives it, the cell without the spaces
+    * round it.
+    */
+  private[metrics] def namedAccountFiles(file: Path): Vector[(String, Path)] =
     records(file)
       .getOrElse(Vector.empty)
       .filter(cell(_, SourceColumn) == AccountsSource)
-      .map(cell(_, ValueColumn))
-      .filter(_.nonEmpty)
-      .map(file.resolveSibling(_))
+      .filter(cell(_, ValueColumn).nonEmpty)
+      .flatMap { record =>
+        val name = cell(record, ValueColumn)
+        beside(file, record, name).toOption.map(name -> _)
+      }
       .distinct
 
   private def records(file: Path): Checked[Vector[Record]] =
@@ -698,7 +706,15 @@ object Register:
       record: Record,
       name: String
   ): Either[ReadError, PeopleAs => Reading] =
-    val beside = file.resolveSibling(name)
-    names(beside)
-      .toRight(problem(record, ValueColumn, "the accounts file cannot be read"))
-      .map(listed => Reading.Accounts(beside, listed, _))
+    beside(file, record, name).flatMap(path =>
+      names(path, "the accounts file", "the accounts file cannot be read").left
+        .map(problem(record, ValueColumn, _))
+        .map(listed => Reading.Accounts(path, listed, _))
+    )
+
+  /** The file or folder that a row's value names, beside the register. */
+  private def beside(file: Path, record: Record, name: String): Either[ReadError, Path] =
+    try Right(file.resolveSibling(name))
+    catch
+      case _: InvalidPathException =>
+        Left(problem(record, ValueColumn, "value is not a file's name"))

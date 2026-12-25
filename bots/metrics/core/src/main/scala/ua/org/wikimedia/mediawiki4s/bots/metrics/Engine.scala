@@ -344,17 +344,25 @@ final class Engine(
         else (DifferencesFile, earlier)
       tell(RunEvent.Writing)
       val shared = SharedTable(name, table, seen, before, NewDifferences)
-      val written = ReportFiles.write(out, files, ReportData.FileName -> data, shared)
-      ofTable(written).foreach(tell)
-      kept.foreach(aside => tell(RunEvent.DecisionsKept(aside)))
-      val old = OfTheYear.filter(name => !files.contains(name) && Files.exists(out.resolve(name)))
-      if old.nonEmpty then tell(RunEvent.OfEarlierRun(old))
-      tell(RunEvent.Written)
-      if report.failed.isEmpty && report.retention.failed.isEmpty then Outcome.Done
-      else Outcome.Incomplete
+      val moved =
+        try Right(ReportFiles.write(out, files, ReportData.FileName -> data, shared))
+        catch case e: IOException => Left(unwritten(e, kept))
+      moved match
+        case Left(events) =>
+          events.foreach(tell)
+          Outcome.Incomplete
+        case Right(written) =>
+          ofTable(written).foreach(tell)
+          kept.foreach(aside => tell(RunEvent.DecisionsKept(aside)))
+          val old =
+            OfTheYear.filter(name => !files.contains(name) && Files.exists(out.resolve(name)))
+          if old.nonEmpty then tell(RunEvent.OfEarlierRun(old))
+          tell(RunEvent.Written)
+          if report.failed.isEmpty && report.retention.failed.isEmpty then Outcome.Done
+          else Outcome.Incomplete
     catch
       case e: IOException =>
-        unwritten(e).foreach(tell)
+        unwritten(e, None).foreach(tell)
         Outcome.Incomplete
 
 object Engine:
@@ -368,7 +376,20 @@ object Engine:
 
   /** The files that only a run with the affiliate's files writes. */
   private val OfTheYear = Vector(ReportFile, TotalsFile)
+
+  /** The files of a report that name no account. */
+  private[metrics] val OpenFiles: Vector[String] =
+    ReportData.FileName +: OfTheYear :++ Vector(ActivitiesFile, RetentionFile, NotesFile)
   private val PeopleFile = "local/people.tsv"
+
+  /** The problems that advise the command line's options, so that another front end can tell them
+    * and give its own advice.
+    */
+  private[metrics] val WouldWriteOver: String =
+    "the run would write its report over this file: choose another --out"
+  private[metrics] val WouldLose: String =
+    "the report's folder holds decisions or notes that this run was not given and would lose: " +
+      "pass this file with --decisions, or choose another --out"
   private[metrics] val DifferencesFile = "local/differences.tsv"
   private val NewDifferences = "local/differences-new"
   private val EarlierDifferences = "local/differences-before"
@@ -378,13 +399,16 @@ object Engine:
   private val FileTime =
     DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC)
 
-  /** What is told of a report that could not be written. */
-  private[metrics] def unwritten(error: IOException): Vector[RunEvent] =
+  /** What is told of a report that could not be written. `kept` is the copy of the earlier
+    * differences, which is told only when they were replaced: else they are still in their place.
+    */
+  private[metrics] def unwritten(error: IOException, kept: Option[String]): Vector[RunEvent] =
     def because(why: IOException) = RunEvent.NotWritten(SafeError.describe(why))
     error match
       case NotPutBack(aside, why)   => Vector(because(why), RunEvent.NotPutBack(aside))
-      case LastNotMoved(table, why) => ofTable(table) :+ because(why)
-      case other                    => Vector(because(other))
+      case LastNotMoved(table, why) =>
+        ofTable(table) ++ kept.map(RunEvent.DecisionsKept(_)) :+ because(why)
+      case other => Vector(because(other))
 
   /** What is told of the differences written: another name than theirs, and a file kept aside. */
   private def ofTable(written: TableWritten): Vector[RunEvent] =
@@ -555,8 +579,9 @@ object Engine:
 
   private def names(file: Path): Checked[Set[String]] =
     InputFile
-      .names(file)
-      .toRight(Vector(problem(file, "the list of names that are not people cannot be read")))
+      .names(file, InputFile.TheFile, "the list of names that are not people cannot be read")
+      .left
+      .map(why => Vector(problem(file, why)))
       .map(_.toSet)
 
   /** The input files that the report would be written over, by whatever path or link they are
@@ -575,9 +600,7 @@ object Engine:
         options.affiliate.toVector.flatMap(_ => OfTheYear)
     val lost = others.filter(written(replaced :+ DifferencesFile)) ++
       options.decisions.filter(written(replaced))
-    lost.distinct.map(
-      problem(_, "the run would write its report over this file: choose another --out")
-    )
+    lost.distinct.map(problem(_, WouldWriteOver))
 
   private def isSame(one: Path, other: Path): Boolean =
     Files.exists(one) && Files.exists(other) && Files.isSameFile(one, other)
@@ -607,11 +630,5 @@ object Engine:
     else
       lastDifferences(options.out)
         .filter(earlier => options.decisions.isEmpty && !holdsOnly(earlier, Vector.empty))
-        .map(
-          problem(
-            _,
-            "the report's folder holds decisions or notes that this run was not given and " +
-              "would lose: pass this file with --decisions, or choose another --out"
-          )
-        )
+        .map(problem(_, WouldLose))
         .toVector

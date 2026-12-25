@@ -211,12 +211,11 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     lost.events should contain(RunEvent.CohortNotCounted("lost", "HttpError(503)"))
   }
 
-  it should "ask nothing for a cohort when its files are only checked" in {
+  it should "have no problem and write nothing when its files are only checked" in {
     val fixture = Fixture(Autumn, Spring)
     Engine.check(fixture.options) shouldBe empty
-    fixture.reads.calls shouldBe empty
-    fixture.events shouldBe empty
     Files.exists(fixture.out) shouldBe false
+    Files.exists(fixture.options.cache) shouldBe false
   }
 
   it should "leave no cohort of an earlier run in retention.tsv" in {

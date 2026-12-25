@@ -51,3 +51,7 @@ __pycache__/
 
 ### Local research ###
 research_notes/
+
+### The metrics bot's page ###
+node_modules/
+bots/metrics/web/dist/

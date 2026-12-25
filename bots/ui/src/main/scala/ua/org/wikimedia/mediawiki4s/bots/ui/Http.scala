@@ -60,7 +60,9 @@ object Response:
   /** 405 with a plain text naming the methods the address takes, as its `Allow` does. */
   def notAllowed(allowed: Method*): Response =
     val methods = allowed.map(_.wire)
-    val text = s"this address takes only ${methods.mkString(" and ")}"
+    val earlier = methods.dropRight(1).mkString(", ")
+    val listed = (Vector(earlier).filter(_.nonEmpty) ++ methods.lastOption).mkString(" and ")
+    val text = s"this address takes only $listed"
     Response(NotAllowed, TextType, text.getBytes(UTF_8), Vector("Allow" -> methods.mkString(", ")))
 
 /** What a server answers once the guard has let a request through. */

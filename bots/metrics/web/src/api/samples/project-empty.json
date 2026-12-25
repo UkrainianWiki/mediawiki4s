@@ -1,0 +1,47 @@
+{
+  "name": "example-project",
+  "settings": {
+    "zone": "UTC",
+    "language": "en"
+  },
+  "languages": [
+    "en",
+    "uk"
+  ],
+  "files": [
+    {
+      "role": "register",
+      "file": "activities.tsv",
+      "there": false
+    },
+    {
+      "role": "programmes",
+      "file": "programmes.tsv",
+      "there": false
+    },
+    {
+      "role": "directions",
+      "file": "directions.tsv",
+      "there": false
+    },
+    {
+      "role": "targets",
+      "file": "targets.tsv",
+      "there": false
+    },
+    {
+      "role": "rules",
+      "file": "rules.tsv",
+      "there": false
+    },
+    {
+      "role": "not-people",
+      "file": "not-people.txt",
+      "there": false
+    }
+  ],
+  "years": [],
+  "reports": [],
+  "cannotCount": "set MEDIAWIKI4S_USER_AGENT to a contact, then start the page again",
+  "settingsProblem": "project.json does not hold the page's settings: correct it or delete it"
+}

@@ -289,6 +289,28 @@ it should "have no year without the affiliate's files" // whole is null
 
 ## Pull request 3: check and count
 
+### Task 5b: The engine after retention
+
+The bot counts retention since its pull request #102: five new events, the file `retention.tsv`, and a run that is
+incomplete when the editors of an activity cannot be followed, which `report.json` does not say yet.
+
+**Files:** Modify `ReportData.scala`, `Engine.scala`, their specs `ReportDataSpec` and `EngineSpec`, and
+`bots/metrics/README.md` where it lists what `report.json` holds.
+
+**Interfaces:**
+- Produces: `ReportData.notFollowed: Vector[NotCountedData]`, after `elsewhere`: the activities of `Cohorts.failed`, `why`
+  always given. `Format` stays 1, since no released reader exists. The cohorts' figures are not in `report.json`: the page
+  offers `retention.tsv`.
+
+- [ ] **Step 1: Write the tests.** `ReportDataSpec`: a report with a failed cohort has its id, name and reason in
+  `notFollowed`, and reads back the same; one without has an empty list. `EngineSpec`: a run whose cohort cannot be
+  followed ends `Incomplete` and its `report.json` says why; a run whose last move, that of `report.json`, fails after
+  decisions were kept aside tells `DecisionsKept` with the copy's name, once, and still ends `Incomplete`.
+- [ ] **Step 2:** `sbt "botsMetrics/testOnly *ReportDataSpec *EngineSpec"` fails. **Step 3: Implement.** The copy is told
+  whenever the differences' table was replaced (`LastNotMoved`), and not when nothing was.
+- [ ] **Step 4:** `sbt botsMetrics/test botsMetricsCli/test` passes; the golden `report.wiki` and `totals.tsv` are unchanged.
+- [ ] **Step 5:** Commit: `Metrics bot: report.json tells the editors not followed`.
+
 ### Task 6: The project's folder and the run
 
 **Files:** Create project `botsMetricsUi` in `build.sbt` (on `botsMetrics` and `botsUi`, both
@@ -330,10 +352,18 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
   def saving[A](act: => A): Option[A]  // None while a count runs
 ```
 
-  `RunView(state, year, startedAt, step: Option[StepView(kind, file, size)], activities: Vector[RunActivity(id, name, state, why)], ended: Option[String], messages: Vector[String])`;
+  `RunView(state, year, startedAt, step: Option[StepView(kind, file, size)], activities: Vector[RunActivity(id, name, state, why)], ended: Option[String], written: Boolean, messages: Vector[String])`;
   `state` is `idle`, `counting`, `stopping`, `writing` or `ended`; an activity's is `waiting`, `listed`, `counted` or
   `failed`; `ended` is `done`, `incomplete`, `refused`, `no-history`, `stopped` or `failed` (a throwable, told as
   `SafeError.describe` in `messages`).
+- `StepView.kind` is `lists`, `download`, `read`, `count` or `later-edits`; `file` and `size` are there for a download, and
+  `file` for a read. The events of an activity counted only for its retention (`CohortListsRead`, `CohortCounted`) change
+  no activity's state, since `Begun` does not name it. `messages` has the `line` of every event that tells of something
+  gone otherwise than asked (`HistoryNotCovering`, `HistoryByMonth`, `HistoryLacksWindows`, `PickedOfChangedFile`,
+  `PickedOfMissingFile`, `PickedNotKept`, `CohortNotCounted`, `DifferencesChanged`, `SavedMeanwhile`, `DecisionsKept`,
+  `OfEarlierRun`, `NotWritten`, `NotPutBack`, `NoHistory`). The match on `RunEvent` has no wildcard case.
+- The report's own file names are `report.json`, `report.wiki`, `totals.tsv`, `activity-figures.tsv`, `retention.tsv` and
+  `notes.txt`.
 - `options` gives the affiliate's files when `programmes.tsv` and `directions.tsv` are both there, `out` as
   `report-{year}`, and `decisions` as that folder's `local/differences.tsv` when it exists.
 
@@ -355,6 +385,7 @@ it should "stop a count that waits in a download, and count again after" in {
 }
 it should "not stop a count that writes its report"      // stop() is false after Writing, and the run ends done
 it should "end a count that was asked to stop as it came to write, before it writes" // Writing's teller throws
+it should "tell that an activity's editors were not followed, and leave its state counted"
 it should "refuse a second count and a save while one runs"
 it should "end as failed, with the class only, when the run throws"
 ```
@@ -380,7 +411,7 @@ it should "end as failed, with the class only, when the run throws"
 | `PUT api/project/settings` | `Settings` in, `ProjectView` out; 422 with `Refusal(why)` |
 | `GET api/documents/{role}` | `DocumentView(role, file, columns, rows)`; 404 for an unknown role, a missing file and `not-people`, which is a list of names |
 | `GET api/names/{file}` | `NamesView(file, text)`, for an accounts file of the register and for `not-people.txt`; 404; 403 with `Refusal` when it lies elsewhere |
-| `POST api/check` | `{year}` in, `CheckView(problems: Vector[ProblemView(role, file, line, column, message)], keptAside: Boolean)` |
+| `POST api/check` | `{year}` in, `CheckView(problems: Vector[ProblemView(role, file, folder, line, column, message)], keptAside: Boolean, notUsed: Option[NotUsedView(files, missing)])` |
 | `POST api/runs` | `{year, keep, history}` in, 202 with `RunView`; 409 while one runs; 422 when it cannot start |
 | `GET api/runs/current` | `RunView` |
 | `POST api/runs/current/stop` | `RunView`; 409 when it cannot be stopped |
@@ -417,7 +448,8 @@ it should "end as failed, with the class only, when the run throws"
     relative addresses, each path segment through `encodeURIComponent`
   - `types.ts`: an interface for each view of `Api.scala`, field for field, the states as string unions
   - `messages.ts`: `msg(key: MessageKey, ...values: (string | number)[]): string`, `setLanguage(code)`, `language`; the first
-    language is the browser's when it is `uk`, else `en`, and the choice is kept in `localStorage`
+    language is the browser's when it is `uk`, else `en`, and the choice is kept in the
+    cookie `metrics-language`, since `localStorage` is kept for each port and the bot takes a new one at each start
   - `App.vue`: the project's name, the language's `CdxSelect`, `CdxTabs` with the tab in the address's hash
 
 - [ ] **Step 1: Write the tests.** `samples.test.ts` assigns each sample, imported as JSON, to its type and checks the
