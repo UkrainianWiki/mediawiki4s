@@ -1,5 +1,6 @@
 package smoke
 
+import java.nio.file.Path
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.Wiki
@@ -16,6 +17,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpFile, DumpSpan}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.Sha1
+import ua.org.wikimedia.mediawiki4s.replicas.ToolsDb
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
 import ua.org.wikimedia.mediawiki4s.title.{PageTitle, TitleCodec}
 import ua.org.wikimedia.mediawiki4s.user.UserName
@@ -113,6 +115,12 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
   val version = HistoryVersion.parse("2026-11")
   val end = Instant.parse("2026-12-01T00:00:00Z")
   require(version.map(_.until) == Some(end), s"dumps-history: $version")
+
+  // mediawiki4s-replicas: a tool's own database by its name, with nothing opened
+  val toolEnv = Map("TOOL_TOOLSDB_USER" -> "s1", "TOOL_TOOLSDB_PASSWORD" -> "p1")
+  val tools = ToolsDb.fromEnv(toolEnv, Path.of("no-such-folder"))
+  require(tools.databaseName("wlx") == "s1__wlx", "replicas: a database's name")
+  require(tools.dataSource("wlx").toString.endsWith("/wlx)"), "replicas: a data source")
 
   // the effect adapters compile against the published artifacts
   locally:

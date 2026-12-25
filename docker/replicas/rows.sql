@@ -1,0 +1,44 @@
+-- The made-up rows of the local replicas, loaded into the wikis' own tables on both servers before
+-- setup.sh takes from each what it does not have. Accounts, ids and dates are synthetic.
+SET SESSION time_zone = '+00:00';
+
+USE ukwiki;
+
+INSERT INTO page (page_id, page_namespace, page_title, page_is_redirect, page_is_new, page_random,
+  page_touched, page_links_updated, page_latest, page_len, page_content_model, page_lang) VALUES
+  (101, 0, 'Приклад_сторінки', 0, 0, 0.25, '20260101000000', '20260102030405', 7001, 120, 'wikitext', 'uk'),
+  (102, 0, 'Example\'s_\\_page', 0, 1, 0.5, '20260101000000', NULL, 7002, 10, NULL, NULL),
+  (103, 1, 'Приклад_сторінки', 1, 0, 0.75, '20260101000000', NULL, 0, 0, NULL, NULL);
+
+-- A fragment as long as its column is cut without regard to characters: here within the last one.
+INSERT INTO redirect (rd_from, rd_namespace, rd_title, rd_interwiki, rd_fragment) VALUES
+  (103, 0, 'Приклад_сторінки', NULL, X'D09FD1');
+
+INSERT INTO user (user_id, user_name, user_password, user_newpassword, user_email, user_touched,
+  user_registration, user_editcount, user_is_temp) VALUES
+  (1001, 'ExampleUser', '', '', '', '20260101000000', '20250102030405', 12, 0),
+  (1002, '~2026-1', '', '', '', '20260101000000', '20260102030405', NULL, 1);
+
+USE commonswiki;
+
+INSERT INTO page (page_id, page_namespace, page_title, page_is_redirect, page_random, page_touched,
+  page_latest, page_len) VALUES
+  (201, 6, 'Приклад.jpg', 0, 0.5, '20260101000000', 7101, 30);
+
+-- The second target has no link, so the view does not show it.
+INSERT INTO linktarget (lt_id, lt_namespace, lt_title) VALUES
+  (301, 14, 'Example_files'),
+  (302, 14, 'Unused_example');
+
+INSERT INTO categorylinks (cl_from, cl_target_id, cl_timestamp, cl_type) VALUES
+  (201, 301, '2026-01-02 03:04:05', 'file');
+
+INSERT INTO filetypes (ft_id, ft_media_type, ft_major_mime, ft_minor_mime) VALUES
+  (1, 'BITMAP', 'image', 'jpeg');
+
+INSERT INTO file (file_id, file_name, file_latest, file_type, file_deleted) VALUES
+  (401, 'Приклад.jpg', 8589934592, 1, 0);
+
+INSERT INTO filerevision (fr_id, fr_file, fr_size, fr_width, fr_height, fr_metadata, fr_bits,
+  fr_description_id, fr_actor, fr_timestamp, fr_sha1, fr_deleted) VALUES
+  (8589934592, 401, 1000, 640, 480, X'FF00C328', 8, 1, 1, '20260102030405', 'example', 0);

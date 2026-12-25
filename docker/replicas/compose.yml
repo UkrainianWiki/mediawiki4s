@@ -1,0 +1,41 @@
+# Two throw-away MariaDB servers that stand for the wiki replicas in the Container tests: `main` for
+# most tables and `links` for Commons' links tables; `main` also has a tool's own database.
+# scripts/replica-container.sh runs them and setup.sh fills them. All data is in memory and goes with
+# the containers.
+name: mediawiki4s-replicas
+x-server: &server
+  image: mariadb:10.11.14
+  # A certificate that nobody trusts, made at each start, so that the tests can refuse it.
+  entrypoint:
+    - bash
+    - -c
+    - >-
+      openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=localhost
+      -addext subjectAltName=DNS:localhost,IP:127.0.0.1
+      -keyout /etc/mysql/key.pem -out /etc/mysql/cert.pem 2> /dev/null
+      && chown mysql /etc/mysql/key.pem
+      && exec docker-entrypoint.sh "$$@" --ssl-cert=/etc/mysql/cert.pem --ssl-key=/etc/mysql/key.pem
+    - docker-entrypoint.sh
+  # The replicas' character set is binary. The zone is not UTC, so that a session which does not
+  # name its own shows.
+  command: ["--character-set-server=binary", "--collation-server=binary", "--default-time-zone=+02:00"]
+  environment:
+    # root has no password and exists for the container's own socket only.
+    MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+    MARIADB_ROOT_HOST: localhost
+  tmpfs:
+    - /var/lib/mysql
+  volumes:
+    - ../../snapshots/replicas/tables-generated.sql:/replicas/tables.sql:ro
+    - ./views.sql:/replicas/views.sql:ro
+    - ./rows.sql:/replicas/rows.sql:ro
+    - ./setup.sh:/replicas/setup.sh:ro
+services:
+  main:
+    <<: *server
+    ports:
+      - "127.0.0.1:${MEDIAWIKI4S_REPLICA_MAIN_PORT:-13306}:3306"
+  links:
+    <<: *server
+    ports:
+      - "127.0.0.1:${MEDIAWIKI4S_REPLICA_LINKS_PORT:-13307}:3306"

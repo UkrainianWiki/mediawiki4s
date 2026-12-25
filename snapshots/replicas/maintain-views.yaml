@@ -1,0 +1,806 @@
+port: 3306
+mysql_user: "<%= @view_user %>"
+mysql_password: "<%= @view_pass %>"
+mysql_instances:
+<%- if defined?(@instances) -%>
+  <%- @instances.each do |instance, buffer| -%>
+  - <%= instance %>
+  <%- end -%>
+<%- else -%>
+  - all
+<%- end -%>
+
+# Databases for sections that do not have a per-section dblist available.
+manual_dbs:
+  x3:
+    - wikidatawiki
+  x4:
+    - commonswiki
+    - testcommonswiki
+
+# Databases that are not listed in section dblists but exist in sections that
+# usually use dblists.
+add_to_all_dbs:
+  s7:
+    - centralauth
+
+# These lists will be excluded entirely
+sensitive_db_lists:
+  - private
+  - deleted
+
+# by list name for internal processing
+metadata:
+  small:
+    size: 1
+  medium:
+    size: 2
+  large:
+    size: 3
+
+# Tables we 1:1 to a view
+#
+#  Note that the maintain-view script will ignore tables
+#   that don't exist.  So for example FlaggedRevs tables
+#   are not present on non-FlaggedRevs wikis, but we
+#   still want it present for FlaggedRevs wikis
+fullviews:
+<% require 'yaml' -%>
+<% tables = YAML.load_file(File.dirname(__FILE__) + "/../../../../../mediawiki/files/mariadb/tables-catalog.yaml")['tables'] -%>
+<% tables.sort_by{|hsh| hsh[:name]}.each do |table_data| -%>
+  <%- if table_data['visibility'] == 'public' -%>
+  - <%= table_data['name'] %>
+  <%- end -%>
+<% end -%>
+
+# Deliberately excluded:
+# - abusefilterprivatedetails  T187455
+# - suppress                   T178052
+# - titleblacklist             T178052
+# To show a log in the DB, it must appear here and this must be
+# referenced in the "logging_where" key under customviews.  The resulting
+# expression is contatenated unless there is a placeholder '$INSERTED_EXPR$'.
+# In the latter case, the expression is added to the existing query at that spot.
+allowed_logtypes: &allowed_logtypes
+  - abusefilter
+  - abusefilterblockeddomainhit
+  - articlefeedbackv5
+  - block
+  - campus
+  - close
+  - contentmodel
+  - course
+  - create
+  - delete
+  - eparticle
+  - gather
+  - gblblock
+  - gblrename
+  - gblrights
+  - globalauth
+  - growthexperiments
+  - gwtoolset
+  - import
+  - institution
+  - instructor
+  - interwiki
+  - liquidthreads
+  - lock
+  - managetags
+  - massmessage
+  - merge
+  - moodbar
+  - move
+  - mwoauthconsumer
+  - newsletter
+  - newusers
+  - notifytranslators
+  - online
+  - pagelang
+  - pagetranslation
+  - pagetriage-copyvio
+  - pagetriage-curation
+  - pagetriage-deletion
+  - patrol
+  - protect
+  - renameuser
+  - review
+  - rights
+  - spamblacklist
+  - stable
+  - student
+  - tag
+  - thanks
+  - timedmediahandler
+  - translationreview
+  - upload
+  - usermerge
+
+customviews:
+  abuse_filter:
+    source: abuse_filter
+    view: >
+      select af_id, if(af_hidden,null,af_pattern) as af_pattern,
+      af_actor, af_timestamp, af_enabled, if(af_hidden,null,af_comments) as af_comments,
+      af_public_comments, af_hidden, af_throttled, af_deleted, af_actions,
+      af_global, af_group
+  abuse_filter_action:
+    source:
+     - abuse_filter_action
+     - abuse_filter
+    view: >
+      select afa_filter, afa_consequence, afa_parameters
+    where: af_id = afa_filter AND af_hidden = 0
+  abuse_filter_history:
+    source:
+      - abuse_filter_history
+      - abuse_filter
+    view: >
+      select afh_id, afh_filter, afh_timestamp, afh_actor,
+      afh_pattern, afh_comments, afh_flags, afh_public_comments, afh_actions,
+      afh_deleted, afh_changed_fields, afh_group
+    where: af_id = afh_filter AND NOT find_in_set("hidden",afh_flags) AND af_hidden = 0
+  actor:
+    source: actor
+    view: select actor_id, actor_user, actor_name
+    where: >
+      exists( select 1 from user where user_id = actor_user )
+      AND not exists( select 1 from block join block_target on bt_id=bl_target where bl_deleted=1 AND bt_user=actor_user )
+      OR exists( select 1 from archive where ar_actor = actor_id AND ar_deleted&4 = 0 )
+      OR exists( select 1 from block where bl_by_actor = actor_id AND bl_deleted=0 )
+      OR exists( select 1 from image where img_actor = actor_id )
+      OR exists( select 1 from oldimage where oi_actor = actor_id AND oi_deleted&4 = 0 )
+      OR exists( select 1 from filearchive where fa_actor = actor_id AND fa_deleted&4 = 0 )
+      OR exists( select 1 from recentchanges where rc_actor = actor_id AND rc_deleted&4 = 0 )
+      OR exists( select 1 from logging where log_actor = actor_id AND log_deleted&4 = 0 AND $INSERTED_EXPR$ )
+      OR exists( select 1 from revision WHERE rev_actor = actor_id AND rev_deleted&4 = 0 )
+    logging_where:
+      *allowed_logtypes
+  actor_user:
+    source: actor
+    view: select actor_id, actor_user, actor_name
+    where: >
+      exists( select 1 from user where user_id = actor_user ) AND
+      not exists( select 1 from block join block_target on bt_id=bl_target where bl_deleted=1 AND bt_user=actor_user )
+  actor_archive:
+    source: actor
+    view: select actor_id, actor_user, actor_name
+    where: >
+      exists( select 1 from archive where ar_actor = actor_id AND ar_deleted&4 = 0 )
+  actor_block:
+    source: actor
+    view: select actor_id, actor_user, actor_name
+    where: >
+      exists( select 1 from block where bl_by_actor = actor_id AND bl_deleted = 0 )
+  actor_ipblocks:
+    source: actor
+    view: select actor_id, actor_user, actor_name
+    where: >
+      exists( select 1 from block where bl_by_actor = actor_id AND bl_deleted = 0 )
+  actor_image:
+    source: actor
+    view: select actor_id, actor_user, actor_name
+    where: >
+      exists( select 1 from image where img_actor = actor_id )
+  actor_oldimage:
+    source: actor
+    view: select actor_id, actor_user, actor_name
+    where: >
+      exists( select 1 from oldimage where oi_actor = actor_id AND oi_deleted&4 = 0 )
+  actor_filearchive:
+    source: actor
+    view: select actor_id, actor_user, actor_name
+    where: >
+      exists( select 1 from filearchive where fa_actor = actor_id AND fa_deleted&4 = 0 )
+  actor_recentchanges:
+    source: actor
+    view: select actor_id, actor_user, actor_name
+    where: >
+      exists( select 1 from recentchanges where rc_actor = actor_id AND rc_deleted&4 = 0 )
+  actor_logging:
+    source: actor
+    view: select actor_id, actor_user, actor_name
+    where: >
+      exists( select 1 from logging where log_actor = actor_id AND log_deleted&4 = 0 AND $INSERTED_EXPR$ )
+    logging_where:
+      *allowed_logtypes
+  actor_revision:
+    source: actor
+    view: select actor_id, actor_user, actor_name
+    where: >
+      exists( select 1 from revision WHERE rev_actor = actor_id AND rev_deleted&4 = 0 )
+  archive:
+    source: archive
+    view: >
+      select ar_id, ar_namespace, ar_title, NULL as ar_text, NULL as ar_comment_id,
+      if(ar_deleted&4,0,ar_actor) as ar_actor, ar_timestamp, ar_minor_edit, NULL as ar_flags, ar_rev_id,
+      ar_deleted, if(ar_deleted&1,null,ar_len) as ar_len, ar_page_id, ar_parent_id
+  archive_compat:
+    source: archive
+    view: >
+      select ar_id, ar_namespace, ar_title, NULL as ar_text, NULL as ar_comment, NULL as ar_comment_id,
+      case when ar_deleted&4 != 0 then null else COALESCE( actor_user, 0 ) END AS ar_user,
+      case when ar_deleted&4 != 0 then null else actor_name END AS ar_user_text,
+      if(ar_deleted&4,0,ar_actor) as ar_actor, ar_timestamp, ar_minor_edit, NULL as ar_flags, ar_rev_id,
+      if(ar_deleted&1,null,content_id) as ar_text_id,
+      ar_deleted, if(ar_deleted&1,null,ar_len) as ar_len,
+      ar_page_id, ar_parent_id, if(ar_deleted&1,null,model_name) as ar_content_model,
+      NULL as ar_content_format
+    join:
+      - table:
+        - table: slots
+        - type: JOIN
+          table: slot_roles
+          condition: on (slot_role_id = role_id AND role_name = 'main')
+        - type: JOIN
+          table: content
+          condition: on (slot_content_id = content_id)
+        - type: JOIN
+          table: content_models
+          condition: on (content_model = model_id)
+        condition: on slot_revision_id = ar_rev_id
+      - table: actor
+        condition: on ar_actor = actor_id
+  archive_userindex:
+    source: archive
+    view: >
+      select ar_id, ar_namespace, ar_title, NULL as ar_text, NULL as ar_comment_id,
+      ar_actor, ar_timestamp, ar_minor_edit, NULL as ar_flags, ar_rev_id,
+      ar_deleted, if(ar_deleted&1,null,ar_len) as ar_len, ar_page_id, ar_parent_id
+    where: (ar_deleted&4)=0
+  block:
+    source:
+      - block
+    view: >
+      select bl_id, bl_target, bl_by_actor, bl_reason_id, bl_timestamp, bl_anon_only,
+      bl_create_account, bl_enable_autoblock, bl_expiry, bl_deleted, bl_block_email,
+      bl_allow_usertalk, bl_parent_block_id, bl_sitewide
+    where: bl_deleted=0
+  block_target:
+    source:
+      - block_target
+    view: >
+      select bt_id, if(bt_auto<>0, null, bt_address) as bt_address, bt_user,
+      bt_user_text, bt_auto, bt_range_start, bt_range_end,
+      if(bt_auto<>0, null, bt_ip_hex) as bt_ip_hex, bt_count
+    where: ( select 1 from block where bl_target=bt_id and bl_deleted!=0 ) IS NULL
+  block_target_ipindex:
+    source:
+      - block_target
+    view: >
+      select bt_id, bt_address, bt_user, bt_user_text, bt_auto, bt_range_start,
+      bt_range_end, bt_ip_hex, bt_count
+    where: >
+      ( select 1 from block where bl_target=bt_id and bl_deleted!=0 ) IS NULL
+      AND bt_auto=0
+  change_tag:
+    source:
+      - change_tag
+      - change_tag_def
+    view: >
+      select ct_id, ct_rc_id, ct_log_id, ct_rev_id, ct_params, ct_tag_id
+    where: >
+      ct_tag_id = ctd_id AND ctd_name NOT LIKE 'mw-private-%'
+  change_tag_def:
+    source: change_tag_def
+    view: >
+      select ctd_id, ctd_name, ctd_user_defined, ctd_count
+    where: >
+      ctd_name NOT LIKE 'mw-private-%'
+  comment:
+    source: comment
+    view: >
+      select comment_id, comment_hash, comment_text, comment_data
+    where: >
+      exists( select 1 from image where img_description_id = comment_id )
+      OR exists( select 1 from filearchive where fa_deleted_reason_id = comment_id )
+      OR exists( select 1 from filearchive where fa_description_id = comment_id AND fa_deleted&2 = 0 )
+      OR exists( select 1 from block where bl_reason_id = comment_id and bl_deleted = 0 )
+      OR exists( select 1 from oldimage where oi_description_id = comment_id AND oi_deleted&2 = 0 )
+      OR exists( select 1 from protected_titles where pt_reason_id = comment_id )
+      OR exists( select 1 from recentchanges where rc_comment_id = comment_id AND rc_deleted&2 = 0 )
+      OR exists( select 1 from revision where rev_comment_id = comment_id AND rev_deleted&2 = 0 )
+      OR exists( select 1 from logging where log_comment_id = comment_id AND log_deleted&2 = 0 AND $INSERTED_EXPR$ )
+    logging_where:
+      *allowed_logtypes
+  comment_block:
+    source: comment
+    view: >
+      select comment_id, comment_hash, comment_text, comment_data
+    where: >
+      exists( select 1 from block where bl_reason_id = comment_id and bl_deleted = 0 )
+  comment_image:
+    source: comment
+    view: >
+      select comment_id, comment_hash, comment_text, comment_data
+    where: >
+      exists( select 1 from image where img_description_id = comment_id )
+  comment_filearchive:
+    source: comment
+    view: >
+      select comment_id, comment_hash, comment_text, comment_data
+    where: >
+      exists( select 1 from filearchive where fa_deleted_reason_id = comment_id )
+      OR exists( select 1 from filearchive where fa_description_id = comment_id AND fa_deleted&2 = 0 )
+  comment_ipblocks:
+    source: comment
+    view: >
+      select comment_id, comment_hash, comment_text, comment_data
+    where: >
+      exists( select 1 from block where bl_reason_id = comment_id and bl_deleted = 0 )
+  comment_oldimage:
+    source: comment
+    view: >
+      select comment_id, comment_hash, comment_text, comment_data
+    where: >
+      exists( select 1 from oldimage where oi_description_id = comment_id AND oi_deleted&2 = 0 )
+  comment_protected_titles:
+    source: comment
+    view: >
+      select comment_id, comment_hash, comment_text, comment_data
+    where: >
+      exists( select 1 from protected_titles where pt_reason_id = comment_id )
+  comment_recentchanges:
+    source: comment
+    view: >
+      select comment_id, comment_hash, comment_text, comment_data
+    where: >
+      exists( select 1 from recentchanges where rc_comment_id = comment_id AND rc_deleted&2 = 0 )
+  comment_revision:
+    source: comment
+    view: >
+      select comment_id, comment_hash, comment_text, comment_data
+    where: >
+      exists( select 1 from revision where rev_comment_id = comment_id AND rev_deleted&2 = 0 )
+  comment_logging:
+    source: comment
+    view: >
+      select comment_id, comment_hash, comment_text, comment_data
+    where: >
+      exists( select 1 from logging where log_comment_id = comment_id AND log_deleted&2 = 0 AND $INSERTED_EXPR$ )
+    logging_where:
+      *allowed_logtypes
+  content:
+    source: content
+    view: >
+      select content_id, content_size, content_sha1, content_model, content_address
+    where: >
+      exists( select 1 from slots
+      LEFT JOIN archive ON(ar_rev_id = slot_revision_id)
+      LEFT JOIN revision ON(rev_id = slot_revision_id)
+      WHERE content_id = slot_content_id
+      AND (ar_deleted&1=0 OR rev_deleted&1=0))
+  file:
+    source: file
+    view: >
+      select file_id, file_name, file_latest, file_type, file_deleted
+    where: >
+      file_deleted&2 = 0
+  filerevision:
+    source: filerevision
+    view: >
+      select fr_id, fr_file, fr_size, fr_width, fr_height, fr_metadata, fr_bits,
+      if(fr_deleted&2,0,fr_description_id) as fr_description_id,
+      if(fr_deleted&4,null,fr_actor) as fr_actor,
+      fr_timestamp, fr_sha1, fr_archive_name, fr_deleted
+  filerevision_userindex:
+    source: filerevision
+    view: >
+      select fr_id, fr_file, fr_size, fr_width, fr_height, fr_metadata, fr_bits,
+      if(fr_deleted&2,0,fr_description_id) as fr_description_id,
+      fr_actor, fr_timestamp, fr_sha1, fr_archive_name, fr_deleted
+    where: (fr_deleted&4)=0
+  filearchive:
+    source: filearchive
+    view: >
+      select fa_id, fa_name, fa_archive_name, fa_storage_group, NULL as fa_storage_key,
+      fa_deleted_user, fa_deleted_timestamp,
+      fa_deleted_reason_id,
+      if(fa_deleted&1,null,fa_size)
+      as fa_size, if(fa_deleted&1,null,fa_width) as fa_width, if(fa_deleted&1,null,fa_height)
+      as fa_height, if(fa_deleted&1,null,fa_metadata) as fa_metadata, if(fa_deleted&1,null,fa_bits)
+      as fa_bits, if(fa_deleted&1,null,fa_media_type) as fa_media_type, if(fa_deleted&1,null,fa_major_mime)
+      as fa_major_mime, if(fa_deleted&1,null,fa_minor_mime) as fa_minor_mime,
+      if(fa_deleted&2,0,fa_description_id) as fa_description_id,
+      if(fa_deleted&4,null,fa_actor) as fa_actor,
+      fa_timestamp, fa_deleted,
+      if(fa_deleted&1,null,fa_sha1) as fa_sha1
+  filearchive_compat:
+    source: filearchive
+    view: >
+      select fa_id, fa_name, fa_archive_name, fa_storage_group, NULL as fa_storage_key,
+      fa_deleted_user, fa_deleted_timestamp,
+      fa_deleted_reason_id,
+      comment_a.comment_text as fa_deleted_reason,
+      if(fa_deleted&1,null,fa_size)
+      as fa_size, if(fa_deleted&1,null,fa_width) as fa_width, if(fa_deleted&1,null,fa_height)
+      as fa_height, if(fa_deleted&1,null,fa_metadata) as fa_metadata, if(fa_deleted&1,null,fa_bits)
+      as fa_bits, if(fa_deleted&1,null,fa_media_type) as fa_media_type, if(fa_deleted&1,null,fa_major_mime)
+      as fa_major_mime, if(fa_deleted&1,null,fa_minor_mime) as fa_minor_mime,
+      if(fa_deleted&2,0,fa_description_id) as fa_description_id,
+      if(fa_deleted&2,null,comment_b.comment_text) as fa_description,
+      case when fa_deleted&4 != 0 then null else COALESCE( actor_user, 0 ) END AS fa_user,
+      case when fa_deleted&4 != 0 then null else actor_name END AS fa_user_text,
+      if(fa_deleted&4,null,fa_actor) as fa_actor,
+      fa_timestamp, fa_deleted,
+      if(fa_deleted&1,null,fa_sha1) as fa_sha1
+    join:
+    # These two joins could be inner joins, but it is not yet supported in script
+      - table: comment
+        condition: as comment_a on comment_a.comment_id = filearchive.fa_description_id
+      - table: comment
+        condition: as comment_b on comment_b.comment_id = filearchive.fa_deleted_reason_id
+      - table: actor
+        condition: on fa_actor = actor_id
+  filearchive_userindex:
+    source: filearchive
+    view: >
+      select fa_id, fa_name, fa_archive_name, fa_storage_group, NULL as fa_storage_key,
+      fa_deleted_user, fa_deleted_timestamp, fa_deleted_reason_id,
+      if(fa_deleted&1,null,fa_size)
+      as fa_size, if(fa_deleted&1,null,fa_width) as fa_width, if(fa_deleted&1,null,fa_height)
+      as fa_height, if(fa_deleted&1,null,fa_metadata) as fa_metadata, if(fa_deleted&1,null,fa_bits)
+      as fa_bits, if(fa_deleted&1,null,fa_media_type) as fa_media_type, if(fa_deleted&1,null,fa_major_mime)
+      as fa_major_mime, if(fa_deleted&1,null,fa_minor_mime) as fa_minor_mime,
+      if(fa_deleted&2,0,fa_description_id) as fa_description_id,
+      fa_actor, fa_timestamp, fa_deleted, if(fa_deleted&1,null,fa_sha1) as fa_sha1
+    where: (fa_deleted&4)=0
+  global_preferences:
+    source: global_preferences
+    view: select gp_user, gp_property, gp_value
+    where: gp_property in ( 'disablemail', 'fancysig', 'gender', 'nickname' )
+  globalblocks:
+    source:
+      - globalblocks
+    view: >
+      select gb_id,
+             if(gb_autoblock_parent_id != 0, null, gb_address) as gb_address,
+             gb_target_central_id,
+             gb_by_central_id,
+             gb_by_wiki,
+             gb_reason,
+             gb_timestamp,
+             gb_anon_only,
+             gb_create_account,
+             gb_enable_autoblock,
+             gb_autoblock_parent_id,
+             gb_expiry,
+             if(gb_autoblock_parent_id != 0, null, gb_range_start) as gb_range_start,
+             if(gb_autoblock_parent_id != 0, null, gb_range_end) as gb_range_end
+    where: >
+      not exists ( select 1 from globaluser where gu_id = gb_target_central_id AND gu_hidden_level != 0 )
+  globaluser:
+    source: globaluser
+    view: >
+      select gu_id, gu_name,gu_home_db, NULL as gu_email, NULL as gu_email_authenticated,
+      NULL as gu_password, gu_locked, gu_hidden_level, gu_registration, NULL as gu_password_reset_key,
+      NULL as gu_password_reset_expiration, NULL as gu_auth_token
+    where: gu_hidden_level=0
+  ip_changes:
+    source:
+      - ip_changes
+      - revision
+    view: >
+      select ipc_rev_id, ipc_rev_timestamp, ipc_hex
+    # 4 == Revision::DELETED_USER
+    where: ipc_rev_id = rev_id AND (rev_deleted & 4) = 0
+  image:
+    source: image
+    view: >
+      select img_name, img_size, img_width, img_height, img_metadata, img_bits,
+      img_media_type, img_major_mime, img_minor_mime,
+      coalesce(img_description_id,0) as img_description_id,
+      img_actor, img_timestamp, img_sha1
+  image_compat:
+    source:
+      - image
+      - actor
+      - comment
+    view: >
+      select img_name, img_size, img_width, img_height, img_metadata, img_bits,
+      img_media_type, img_major_mime, img_minor_mime,
+      coalesce(img_description_id,0) as img_description_id,
+      comment_text as img_description,
+      actor_user as img_user,
+      actor_name as img_user_text,
+      img_actor, img_timestamp, img_sha1
+    where: comment_id = img_description_id AND img_actor = actor_id
+  # NOTE: when updating the sanitization on linktarget, please also update the corresponding
+  # duplicated logic here: https://gerrit.wikimedia.org/r/plugins/gitiles/analytics/refinery/+/refs/heads/master/python/refinery/sqoop.py#611
+  linktarget:
+    source: linktarget
+    view: select lt_id, lt_namespace, lt_title
+    where: >
+      exists( select 1 from templatelinks where tl_target_id = lt_id )
+      or exists( select 1 from pagelinks where pl_target_id = lt_id )
+      or exists( select 1 from categorylinks where cl_target_id = lt_id )
+      or exists( select 1 from existencelinks where exl_target_id = lt_id )
+      or exists( select 1 from imagelinks where il_target_id = lt_id )
+  localuser:
+    source:
+      - localuser
+      - globaluser
+    view: >
+      select lu_wiki, lu_name, lu_attached_timestamp, lu_attached_method, lu_attachment_method,
+      lu_local_id, lu_global_id
+    where: lu_global_id = gu_id AND gu_hidden_level=0
+  logging:
+    source: logging
+    view: >
+      select log_id, log_type, if(log_deleted&1,null,log_action) as log_action, log_timestamp,
+      if(log_deleted&4,0,log_actor) as log_actor,
+      if(log_deleted&1,null,log_namespace) as log_namespace,
+      if(log_deleted&1,null,log_title) as log_title,
+      if(log_deleted&2,0,log_comment_id) as log_comment_id,
+      if(log_deleted,null,log_params) as log_params, log_deleted,
+      if(log_deleted&1,null,log_page) as log_page
+    where:
+      $INSERTED_EXPR$
+    logging_where:
+      *allowed_logtypes
+  logging_compat:
+    source:
+      - logging
+      - comment
+      - actor
+    view: >
+      select log_id, log_type, if(log_deleted&1,null,log_action) as log_action, log_timestamp,
+      case when log_deleted&4 != 0 then null else COALESCE( actor_user, 0 ) END AS log_user,
+      if(log_deleted&4,0,log_actor) as log_actor,
+      if(log_deleted&1,null,log_namespace) as log_namespace,
+      if(log_deleted&1,null,log_title) as log_title,
+      if(log_deleted&2,null,comment_text) as log_comment,
+      if(log_deleted&2,0,log_comment_id) as log_comment_id,
+      if(log_deleted,null,log_params) as log_params, log_deleted,
+      case when log_deleted&4 != 0 then null else actor_name END AS log_user_text,
+      if(log_deleted&1,null,log_page) as log_page
+    where:
+      $INSERTED_EXPR$ AND comment_id = log_comment_id AND actor_id = log_actor
+    logging_where:
+      *allowed_logtypes
+  logging_logindex:
+    source: logging
+    view: >
+      select log_id, log_type, log_action, log_timestamp,
+      if(log_deleted&4,0,log_actor) as log_actor,
+      log_namespace, log_title,
+      if(log_deleted&2,0,log_comment_id) as log_comment_id,
+      if(log_deleted,null,log_params) as log_params, log_deleted,
+      log_page
+    where:
+      $INSERTED_EXPR$ AND (log_deleted&1)=0
+    logging_where:
+      *allowed_logtypes
+  logging_userindex:
+    source: logging
+    view: >
+      select log_id, log_type, if(log_deleted&1,null,log_action) as log_action, log_timestamp, log_actor,
+      if(log_deleted&1,null,log_namespace) as log_namespace, if(log_deleted&1,null,log_title) as log_title,
+      if(log_deleted&2,0,log_comment_id) as log_comment_id,
+      if(log_deleted,null,log_params) as log_params,
+      log_deleted, if(log_deleted&1,null,log_page) as log_page
+    where: (log_deleted&4)=0 and
+    logging_where:
+      *allowed_logtypes
+  mark_as_helpful:
+    source: mark_as_helpful
+    view: >
+      select mah_id, mah_type, mah_item, mah_user_id, mah_user_editcount, mah_namespace, mah_title,
+      mah_timestamp, NULL as mah_system_type, NULL as mah_user_agent, NULL as mah_locale
+  oldimage:
+    source: oldimage
+    view: >
+      select oi_name, oi_archive_name, oi_size, oi_width, oi_height, oi_bits,
+      if(oi_deleted&2,0,oi_description_id) as oi_description_id,
+      if(oi_deleted&4,null,oi_actor) as oi_actor,
+      oi_timestamp, oi_metadata, oi_media_type,
+      oi_major_mime, oi_minor_mime, oi_deleted, oi_sha1
+  oldimage_compat:
+    source:
+      - oldimage
+      - comment
+      - actor
+    view: >
+      select oi_name, oi_archive_name, oi_size, oi_width, oi_height, oi_bits,
+      if(oi_deleted&2,0,oi_description_id) as oi_description_id,
+      if(oi_deleted&2,null,comment_text) as oi_description,
+      case when oi_deleted&4 != 0 then null else COALESCE( actor_user, 0 ) END AS oi_user,
+      case when oi_deleted&4 != 0 then null else actor_name END AS oi_user_text,
+      if(oi_deleted&4,null,oi_actor) as oi_actor,
+      oi_timestamp, oi_metadata, oi_media_type,
+      oi_major_mime, oi_minor_mime, oi_deleted, oi_sha1
+    where: comment_id = oi_description_id AND oi_actor = actor_id
+  oldimage_userindex:
+    source: oldimage
+    view: >
+      select oi_name, oi_archive_name, oi_size, oi_width, oi_height, oi_bits,
+      if(oi_deleted&2,0,oi_description_id) as oi_description_id,
+      oi_actor, oi_timestamp, oi_metadata, oi_media_type, oi_major_mime,
+      oi_minor_mime, oi_deleted, oi_sha1
+    where: (oi_deleted&4)=0
+  page_compat:
+    source: page
+    view: >
+      select page_id, page_namespace, page_title, page_is_redirect,
+      page_is_new, page_random, page_touched, page_links_updated, page_latest, page_len,
+      if(content_models.model_name, content_models.model_name, page_content_model) as page_content_model,
+      page_lang
+    join:
+      - table: revision
+        condition: on rev_id = page_latest
+      - table:
+        - table: slots
+        - type: JOIN
+          table: slot_roles
+          condition: on (slot_role_id = role_id AND role_name = 'main')
+        - type: JOIN
+          table: content
+          condition: on (slot_content_id = content_id)
+        - type: JOIN
+          table: content_models
+          condition: on (content_model = model_id)
+        condition: on slot_revision_id = rev_id
+  protected_titles_compat:
+    source:
+      - protected_titles
+      - comment
+    view: >
+      select pt_namespace, pt_title, pt_user,
+      pt_reason_id, comment.comment_text as pt_reason,
+      pt_timestamp, pt_expiry, pt_create_perm
+    where: comment_id = pt_reason_id
+  recentchanges:
+    source: recentchanges
+    view: >
+      select rc_id, rc_timestamp,
+      if(rc_deleted&4, 0, rc_actor) as rc_actor,
+      if((rc_deleted&1) AND (rc_source = 'mw.log'), null, rc_namespace) as rc_namespace,
+      if((rc_deleted&1) AND (rc_source = 'mw.log'), null, rc_title) as rc_title,
+      if(rc_deleted&2,0,rc_comment_id) as rc_comment_id,
+      rc_minor, rc_bot, rc_cur_id, rc_this_oldid, rc_last_oldid, rc_source, rc_patrolled, null as rc_ip, rc_old_len,
+      rc_new_len, rc_deleted, rc_logid, rc_log_type,
+      if(rc_deleted&1, null, rc_log_action) as rc_log_action,
+      if(rc_deleted > 0, null, rc_params) as rc_params
+  recentchanges_compat:
+    source:
+      - recentchanges
+      - comment
+      - actor
+    view: >
+      select rc_id, rc_timestamp, case when rc_deleted&4 != 0 then null else COALESCE( actor_user, 0 ) END AS rc_user,
+      case when rc_deleted&4 != 0 then null else actor_name END AS rc_user_text,
+      if(rc_deleted&4, 0, rc_actor) as rc_actor,
+      if((rc_deleted&1) AND (rc_source = 'mw.log'), null, rc_namespace) as rc_namespace,
+      if((rc_deleted&1) AND (rc_source = 'mw.log'), null, rc_title) as rc_title,
+      if(rc_deleted&2,0,rc_comment_id) as rc_comment_id,
+      if(rc_deleted&2,null,comment_text) as rc_comment,
+      rc_minor, rc_bot, rc_cur_id, rc_this_oldid, rc_last_oldid, rc_source, rc_patrolled, null as rc_ip, rc_old_len,
+      rc_new_len, rc_deleted, rc_logid, rc_log_type,
+      if(rc_deleted&1, null, rc_log_action) as rc_log_action,
+      if(rc_deleted > 0, null, rc_params) as rc_params
+    where: comment_id = rc_comment_id AND rc_actor = actor_id
+  recentchanges_userindex:
+    source: recentchanges
+    view: >
+      select rc_id, rc_timestamp, rc_actor,
+      if((rc_deleted&1) AND (rc_source = 'mw.log'), null, rc_namespace) as rc_namespace,
+      if((rc_deleted&1) AND (rc_source = 'mw.log'), null, rc_title) as rc_title,
+      if(rc_deleted&2,0,rc_comment_id) as rc_comment_id,
+      rc_minor, rc_bot, rc_cur_id, rc_this_oldid, rc_last_oldid, rc_source, rc_patrolled, null as rc_ip, rc_old_len,
+      rc_new_len, rc_deleted, rc_logid, rc_log_type,
+      if(rc_deleted&1, null, rc_log_action) as rc_log_action,
+      if(rc_deleted > 0, null, rc_params) as rc_params
+    where: (rc_deleted&4)=0
+  revision:
+    source: revision
+    view: >
+      select rev_id,
+             rev_page,
+             if(rev_deleted&2, null, rev_comment_id) as rev_comment_id,
+             if(rev_deleted&4, null, rev_actor) as rev_actor,
+             rev_timestamp,
+             rev_minor_edit,
+             rev_deleted,
+             if(rev_deleted&1, null, rev_len) as rev_len,
+             rev_parent_id
+  revision_compat:
+    source: revision
+    view: >
+      select rev_id,
+             rev_page,
+             if(rev_deleted&1, null, content_id) as rev_text_id,
+             if(rev_deleted&2, null, rev_comment_id) as rev_comment_id,
+             if(rev_deleted&2, null, comment_text) as rev_comment,
+             if(rev_deleted&4, null, COALESCE( actor_user, 0 )) as rev_user,
+             if(rev_deleted&4, null, actor_name) as rev_user_text,
+             if(rev_deleted&4, null, rev_actor) as rev_actor,
+             rev_timestamp,
+             rev_minor_edit,
+             rev_deleted,
+             if(rev_deleted&1, null, rev_len) as rev_len,
+             rev_parent_id,
+             model_name as rev_content_model,
+             NULL as rev_content_format
+    join:
+      - table: comment
+        condition: on (rev_deleted&2 = 0 AND comment_id = rev_comment_id)
+      - table:
+        - table: slots
+        - type: JOIN
+          table: slot_roles
+          condition: on (slot_role_id = role_id AND role_name = 'main')
+        - type: JOIN
+          table: content
+          condition: on (slot_content_id = content_id)
+        - type: JOIN
+          table: content_models
+          condition: on (content_model = model_id)
+        condition: on (rev_deleted&1 = 0 AND slot_revision_id = rev_id)
+      - table: actor
+        condition: on (rev_deleted&4 = 0 AND actor_id = rev_actor)
+  revision_userindex:
+    source: revision
+    view: >
+      select rev_id,
+      rev_page,
+      if(rev_deleted&2, null, rev_comment_id) as rev_comment_id,
+      rev_actor,
+      rev_timestamp,
+      rev_minor_edit,
+      rev_deleted,
+      if(rev_deleted&1, null, rev_len) as rev_len,
+      rev_parent_id
+    where: (rev_deleted&4)=0
+  slots:
+    source: slots
+    view: >
+      select slot_revision_id, slot_role_id,
+      if(rev_deleted&1 OR ar_deleted&1,null,slot_content_id) as slot_content_id,
+      slot_origin
+    join:
+      - table: revision
+        condition: on rev_id = slot_revision_id
+      - table: archive
+        condition: on ar_rev_id = slot_revision_id
+  user:
+    source: user
+    view: >
+      select user_id, user_name, user_real_name, NULL as user_password, NULL as user_newpassword,
+      NULL as user_email, NULL as user_touched, NULL as user_token, NULL as user_email_authenticated,
+      NULL as user_email_token, NULL as user_email_token_expires, user_registration,
+      NULL as user_newpass_time, user_editcount, NULL as user_password_expires,
+      user_is_temp
+    where: not exists( select 1 from block join block_target on bl_target=bt_id where bl_deleted=1 AND bt_user=user_id)
+  user_old:
+    source: user_old
+    view: >
+      select user_id, user_name, NULL as user_password, NULL as user_newpassword, NULL as user_email,
+      NULL as user_options, NULL as user_newtalk, NULL as user_touched, user_real_name, NULL as user_token
+    where: not exists( select 1 from block join block_target on bl_target=bt_id where bl_deleted=1 AND bt_user=user_id)
+  user_properties:
+    source: user_properties
+    view: select up_user, up_property, up_value
+    where: >
+      up_property in ( 'disablemail', 'fancysig', 'gender', 'nickname' )
+  user_properties_anon:
+    limit: 2
+    source:
+      - user_properties
+      - user
+    view: select cast(extract(year_month from user_touched)*100+1 as date) upa_touched, up_property, up_value
+    where: >
+      user_id=up_user and (
+        up_property in ( 'language', 'skin', 'variant' )
+        or up_property like 'gadget-%'
+      )
+  wb_changes:
+    source: wb_changes
+    view: >
+      select change_id, change_type, change_time, change_object_id, change_revision_id,
+      if(rev_deleted&4 OR ar_deleted&4,null,change_user_id) as change_user_id,
+      if(rev_deleted&6 OR ar_deleted&6,null,change_info) as change_info
+    join:
+      - table: revision
+        condition: on rev_id = change_revision_id
+      - table: archive
+        condition: on ar_rev_id = change_revision_id
