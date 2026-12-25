@@ -1,6 +1,7 @@
 # The metrics bot's page (design, 25 December 2026)
 
-**Status:** draft for the owner. It builds on the metrics bot
+**Status:** approved by the owner, 25 December 2026. The plan is in
+[docs/superpowers/plans/2026-12-25-metrics-ui.md](../plans/2026-12-25-metrics-ui.md). It builds on the metrics bot
 (`2026-12-24-metrics-report-design.md`, `bots/metrics/README.md`) and takes back that design's non-goal
 "a web page". It starts from `main` with the edit history files (#96); the engine's part waits for the
 third pull request of `2026-12-24-edit-history-files.md`, which changes the same files.
@@ -238,7 +239,7 @@ problems and the notes come from the engine and are in English at first (see "Kn
 │   wiki:0 counts · global:0 does not      registered 2025-01-26                    │
 │   [ Count | Leave out ]   Reason [ first edits were in the contest   ]   [Clear]  │
 │                                                                                   │
-│ 3 decisions are not in the figures yet                                 [Recount]  │
+│ Some decisions are not in the figures yet                              [Recount]  │
 ```
 
 - One card for each account, activity and rule, with every compared value on it, since a decision holds for
@@ -260,9 +261,9 @@ problems and the notes come from the engine and are in English at first (see "Kn
 ### 4. Editing the register (last)
 
 A table of activities, each opening to its sources, with a form for one activity: Codex date, select and
-text fields, and for each kind of source the bot then has only the cells it uses. What the page writes is checked by the
-engine before it is saved, and a draft with problems can be saved too, since a register is often filled in
-over months.
+text fields, and for each kind of source the bot then has only the cells it uses. What the page writes is
+checked by the engine as soon as it is saved, and the problems are shown at their fields. A draft with
+problems can be saved, since a register is often filled in over months.
 
 - Comments, the order of rows and columns, and columns of the person's own are kept: only the rows that
   were changed are written anew. A spec holds that a file opened and saved unchanged is the same bytes.
@@ -275,8 +276,9 @@ over months.
 
 What is made separate now, because each is needed for the local page or its tests anyway:
 
-- `ProjectStore`: reads and writes a project's documents by role and reports by year. The local one is a
-  folder; the specs use one in memory.
+- `ProjectFolder`: the one class that knows where a project's files are. It reads and writes documents by role
+  and reports by year. The engine takes paths, so an interface over it would have a single
+  implementation now; a hosted version takes the interface from this class.
 - The run in progress is a value of one `Workspace`, never global, given a function that runs the engine.
 - The access check stands before the routes, which know nothing of the token.
 - The page uses relative addresses and no inline script, under the policy `default-src 'self'` (with the
@@ -292,8 +294,8 @@ files (hundreds of MB a wiki) are kept, how many counts run at once, and whose c
 - Vue 3.5, `@wikimedia/codex` and `codex-icons` 2.9, Vite 8, TypeScript, `vue-tsc`, Vitest with
   `@vue/test-utils`. No router and no state library: the tab is in the address's hash, and the state is a
   few composables.
-- Exact versions, a committed `package-lock.json`, `npm ci --ignore-scripts`. Node's version is pinned in
-  one file that CI reads; 24 meets what Vite 8 and Vitest 5 ask.
+- Exact versions, a committed `package-lock.json`, `npm ci --ignore-scripts`. Node 26 is pinned in
+  one file that CI reads: Codex 2.9.0 declares Node 26.12.1 or newer, and Vite 8 and Vitest 5 take it.
 - Styles of its own are for layout only and use Codex's tokens.
 - The licences of the bundled packages (Codex is GPL-2.0-or-later, Vue, the icons and banana-i18n are MIT)
   are written into the jar.
@@ -306,7 +308,7 @@ files (hundreds of MB a wiki) are kept, how many counts run at once, and whose c
 
 - The engine: the lines of a run are the same as before; `check` asks no wiki; `report.json` agrees with
   `report.wiki` and `totals.tsv` on made-up years, has every mark, and names none of the made-up accounts.
-- The API: each route through handlers without a socket, over a store in memory and `FakeReads`; an unknown
+- The API: each route through handlers without a socket, over a temporary folder and `FakeReads`; an unknown
   role or accounts file refused; a stop before and during the writing; a file changed under the page.
 - The page: each screen's states from the samples (no files, problems, counting, failed, incomplete, not
   known, no differences, a changed file), by role and label, so that a missing label fails.
