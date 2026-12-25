@@ -22,7 +22,7 @@ final class HistorySite(answers: Map[String, () => Response[StubBody]]):
 
   private val sent = ConcurrentLinkedQueue[String]()
 
-  private val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
+  val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
     .thenRespondF { (request: GenericRequest[?, ?]) =>
       val address = request.uri.toString
       sent.add(address)

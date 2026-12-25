@@ -2,9 +2,9 @@
 
 The bot counts what a Wikimedia affiliate reports each year about its activities: how many people
 edited, how many of them were new, how many signed up, and how many pages and files they made. It
-counts from the wikis, each account and each page once for each activity. You keep one table of the
-year's activities, the **register**, and the bot does the rest. It only reads the wikis; it never
-writes to them.
+counts from the wikis and from Wikimedia's [files of edit history](#where-the-edits-come-from), each
+account and each page once for each activity. You keep one table of the year's activities, the
+**register**, and the bot does the rest. It only reads the wikis; it never writes to them.
 
 Given also your programmes and their directions, it adds the year up, compares it with your targets
 and writes a report ready to paste into a wiki page.
@@ -55,12 +55,102 @@ again. It does the same when the report would be written over one of the files y
 | `--zone` | the time zone of the register's days, as `Europe/Paris`; `UTC` without it |
 | `--cache` | the folder that keeps the wikis' answers |
 | `--keep` | reuse kept answers however old they are, to repeat a count (see below) |
+| `--no-history` | ask the wikis for every edit, and read no [files of edit history](#where-the-edits-come-from) |
+| `--history-version` | the version of these files, as `2026-11`; the newest without it |
 
 The program ends with status 0 when everything was counted, 1 when an activity could not be counted
 (the report is then marked `incomplete`) or the run failed, and 2 when it was refused.
 
 It logs in if you give it a bot password (`MEDIAWIKI4S_BOT_USER` and `MEDIAWIKI4S_BOT_PASSWORD`);
 it needs none, but an account with higher limits reads faster. Never write a password into a file.
+
+## Where the edits come from
+
+Each month Wikimedia publishes files with the
+[history of every edit](https://dumps.wikimedia.org/other/mediawiki_history/readme.html), without the
+texts. The bot downloads the files it needs and reads the edits there, since to ask a wiki about each
+article takes far longer. All else it asks the wikis:
+
+| from the files | from the wikis |
+|---|---|
+| who edited an article in the activity's days, how much, and whether it was reverted | the articles of a category or a template, and who signed up |
+| when such an article was begun | when an article was begun that nobody edited in those days |
+| the edits with a hashtag | whether a page still exists, and its title now |
+| | an account's name now, when it was registered, whether it is a bot |
+| | photos, and everything on Commons |
+
+Three cases are read from the wikis alone, as with `--no-history`. `notes.txt` tells of each, and
+`report.wiki` of the first two, when the run read any files:
+
+- an activity that was not over at the end of the files' version;
+- a wiki whose files are split by month, which are too large: Wikidata and English Wikipedia are such, as
+  Commons is;
+- a single article, when the files lack the size of a change to it.
+
+**The version.** The files are made anew at the start of each month and named by the month before: the
+version `2026-11` came in the first days of December and has the edits to the end of November. So
+an activity of December is read from the wikis until the version `2026-12` is there. For the last
+count of a year wait for the version of its December, in the first days of January.
+
+The month ends in UTC, and your days in your `--zone`. West of UTC an activity that ends on the last day of
+the version's month ends after the version, so it needs the next one. East of UTC an activity that starts on
+1 January begins in the old year by UTC, so the bot also needs the file of the year before.
+
+A version shows the wikis as they were when it was made. An edit reverted later still counts, and one
+whose author's name was hidden later does too. The bot takes the newest version that has the files of all
+your wikis, one for the whole run. `notes.txt` and `report.wiki` say which.
+
+**The folder.** The files are kept in `$XDG_CACHE_HOME/mediawiki4s/history`, or in
+`~/.cache/mediawiki4s/history` when `XDG_CACHE_HOME` is not set. A year of a large Wikipedia is some
+hundreds of megabytes; a small wiki has one file for all years, of some ten megabytes. The bot says what it downloads and how large it is, and downloads a file once. A new
+version is downloaded beside the old one, and the bot deletes nothing. You can delete any file there: the
+bot downloads it again when it needs it, **while the site has it**. The site keeps only the newest two
+versions, so keep the files of a published report ([below](#the-final-count-and-the-same-figures-again)).
+
+**How long it takes.** On 25 December 2026 a whole year of one large and one small wiki was counted
+with nothing kept from before:
+
+| | time |
+|---|---|
+| from the files | 15 min 27 s, of it 1.5 min for the download of 437 MB and 8.5 min for photo contests on Commons |
+| with `--no-history` | 38 min 58 s |
+
+The figures were the same but for one campaign with a hashtag, where the files had one participant more, whose
+account had been renamed since.
+
+**What you may be told.** Each of these stops the run before anything is written, with exit status 2.
+`run with --no-history to ask the wikis instead` ends each of them: that always works, but a campaign with a
+hashtag may then have [fewer edits](#a-campaign-with-a-hashtag).
+
+| message | what to do |
+|---|---|
+| `no history files of {wiki} at version {v}` | look first whether the wiki's name in the register is right; with `--history-version` the version may not be made yet, or the site may not keep it any more |
+| `{file}: HTTP 503: run again` and the like | the site did not answer, or the download failed: run again |
+| `{file}: the download cannot be written: …` | check that you may write in the folder of the history files and that the disk has free space, then run again |
+| `{file} is not the file the site describes: another size or checksum` | run again |
+| `damaged dump: {file}: …: delete the file …` | delete this file from the folder and run again; if the message comes back after the new download, use `--no-history` and tell the maintainers: the layout of the files may have changed |
+| `the folder of the history files cannot be read` | make it readable |
+| `the site lists no history files` | run again later |
+
+These only tell you something, and the count goes on:
+
+- `{wiki}: its history files are split by month, so its edits are asked of the wiki`;
+- `no activity was over by the end of the history files of version {v}: the edits are asked of the wikis`.
+
+**What the files do not show**, beside what changed after their version:
+
+- A page that was deleted when the version was made, and has been restored since. Of a listed article the
+  bot asks the wiki, but an edit with a hashtag on such a page is not found, and nothing tells you.
+- A listed article restored only in part, when the files have others of its edits in those days: the
+  restored ones are missing.
+- An article whose history was merged with an older one's: the files have the older beginning. The wiki
+  may give the day on which the later page was made.
+- A listed article into which another page was merged after the version was made: the edits of the other page
+  are missing, and nothing tells you.
+- A listed article without a tagged edit that was deleted after the bot read the list, or after it kept the
+  list in an earlier run: it still counts.
+- A wiki whose files have a name that the bot does not know, as Wikitech and Test Commons: use
+  `--no-history`.
 
 ## The register
 
@@ -146,10 +236,10 @@ Some campaigns ask for a hashtag in the edit summary and use no category or temp
 row the wiki and the tag, `counts` empty, and **add a row with whoever signed up** (`people-page`,
 `people-category` or `accounts`) if there is a list:
 
-- The edits are read from the wiki, from the contributions of each account that signed up or is named
-  as an editor and of each that the [hashtag tool](https://hashtags.wmcloud.org/) names. The tool misses edits, whole days of them
-  too, so it tells only whose edits to read. Somebody who did not sign up and edited only while the
-  tool was down is not found. The bot sends the tool the tag, the wiki and the days, nothing else.
+- Every edit with the tag is found in the [files of edit history](#where-the-edits-come-from), whoever made
+  it. The figures may be higher than those of the [hashtag tool](https://hashtags.wmcloud.org/), which
+  misses edits. An edit whose summary is hidden is not found.
+- Where the bot does not read the files, it [goes by the tool](#without-the-files-by-the-hashtag-tool).
 - The tag is found whole and in any case: `#ExampleWeek` is not found in `#ExampleWeek2026`. It is `#`, then
   letters, digits or `_`, and not digits alone. Tell participants to **put a space before it**: a tag glued
   to a word (`sources#ExampleWeek`) is not found, and nothing tells you of it.
@@ -166,11 +256,24 @@ row the wiki and the tag, `counts` empty, and **add a row with whoever signed up
   page, a talk page too, is an edit and no article.
 - The number of the edits is the figure `edits`, of this activity only: the year does not add it up. It has
   every edit of a person with the tag, the reverted ones too; `notes.txt` says how many were reverted.
-- `notes.txt` also says how many of these edits the tool does not have under the account's name. The true
-  number can be higher. Such an edit was made while the tool was down, or the account was renamed since
-  and the tool has it under the earlier name.
+- IP addresses and temporary accounts are no editors, and their edits are not in the figure. `notes.txt`
+  tells how many were left out: from the files the number of their pages, by the tool that of the
+  addresses.
 - On Commons a tagged upload is an edit, not a file of the activity: list the files by a category. A gallery
   is an edit too, and no article.
+
+#### Without the files: by the hashtag tool
+
+For an activity that is read from the wikis:
+
+- The edits are read from the contributions of each account that signed up or is named as an editor and of
+  each that the tool names. The tool misses edits, whole days of them too, so it tells only whose edits to
+  read. The bot sends it the tag, the wiki and the days, nothing else.
+- Somebody who did not sign up and edited only while the tool was down is not found, nor are the edits of
+  an account that was renamed since, when only the tool names it.
+- `notes.txt` says how many of the edits the tool does not have under the account's name. The true number
+  can be higher. Such an edit was made while the tool was down, or the account was renamed since and the
+  tool has it under the earlier name.
 - When the tool is down the activity is not counted, and the others are. The console and `notes.txt` then say
   `HashtagToolNotAnswering` with the HTTP status or the kind of failure, as in
   `HashtagToolNotAnswering(502)`, or `HashtagToolAnswerNotRead` when it answered with something else than
@@ -408,7 +511,7 @@ template.
 When an activity could not be counted, every file but `report.wiki` begins with a line
 `# incomplete: …`, and `report.wiki` names the activity at its top; run again.
 
-**Do not publish `local/` or the cache folder: they hold account names.** Unless
+**Do not publish `local/`, the cache folder or the files of edit history: they hold account names.** Unless
 `--cache` says otherwise, the cache is `$XDG_CACHE_HOME/mediawiki4s/metrics`, or
 `~/.cache/mediawiki4s/metrics` when `XDG_CACHE_HOME` is not set. A stopped run may leave
 files that end in `.part` in `local/`: they hold account names too, and are safe to delete.
@@ -424,9 +527,13 @@ are not the last ones.
 
 1. Make the final count once the activities have ended, **without `--keep`**. If `notes.txt` still
    says `Not final`, an answer read while the activity ran was reused: run again a day later.
-2. To get the same figures again later, run the same jar with `--keep`, the same files and the same
-   cache. It then takes the answers of the final count, however old they are. A newer jar may keep
-   answers in another form; it then reads the wikis anew, even with `--keep`.
+2. To get the same figures again later, run the same jar with `--keep`, the same files, the same cache and
+   `--history-version` with the version that `notes.txt` names. It then takes the answers of the final
+   count, however old they are. A newer jar may keep answers in another form; it then reads the wikis anew,
+   even with `--keep`.
+3. **Keep the files of edit history of that version with your register and the other files of the report.**
+   Their names begin with the version, as `2026-11.ukwiki.2025.tsv.bz2`. The site has a version for about
+   two months. To use them again put them back into the [folder](#where-the-edits-come-from).
 
 Do not make the final count with `--keep`: it would use answers of earlier runs during the year too.
 A later run without `--keep` on the same cache replaces old answers with new ones; to keep those of

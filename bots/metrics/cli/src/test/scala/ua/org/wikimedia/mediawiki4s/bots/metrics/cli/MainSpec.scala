@@ -10,9 +10,10 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Labels, Options}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{HistoryChoice, Labels, Options}
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 import ua.org.wikimedia.mediawiki4s.testkit.ScriptedBackend
 
@@ -41,7 +42,8 @@ class MainSpec extends AnyFlatSpec with Matchers:
       dir.resolve("cache"),
       keep = false,
       None,
-      Labels.English
+      Labels.English,
+      HistoryChoice.Off
     )
 
   private def run(of: Options, env: Map[String, String]): (ExitStatus, Vector[String]) =
@@ -55,6 +57,21 @@ class MainSpec extends AnyFlatSpec with Matchers:
     status shouldBe ExitStatus.Failed
     told should contain("a: not counted: NotAWikimediaWiki")
     Files.exists(asked.out.resolve("notes.txt")) shouldBe true
+  }
+
+  it should "be refused when the site has no history files, asking no wiki" in {
+    val asked = options().copy(history = HistoryChoice.Newest)
+    val listing = "https://dumps.wikimedia.org/other/mediawiki_history/"
+    val site = HistorySite(Map(listing -> HistorySite.page()))
+    val cache = Map("XDG_CACHE_HOME" -> asked.cache.toString)
+    val told = ConcurrentLinkedQueue[String]()
+    val status = Main.run(asked, Contact ++ cache, () => site.backend, told.add(_): Unit)
+    status shouldBe ExitStatus.Usage
+    told.asScala.toVector shouldBe Vector(
+      "the site lists no history files: run with --no-history to ask the wikis instead"
+    )
+    site.requests shouldBe Vector(listing)
+    Files.exists(asked.out) shouldBe false
   }
 
   it should "log in to no address that is not https, whatever wiki it is" in {

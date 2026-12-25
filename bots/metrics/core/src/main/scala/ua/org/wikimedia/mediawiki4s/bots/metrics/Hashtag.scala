@@ -19,10 +19,11 @@ final case class Hashtag private (text: String):
     * the wiki writes as a comment by itself, the target of a link, a section's too, and an address.
     */
   def isIn(summary: String): Boolean =
-    val typed = Hashtag.NoTags.foldLeft(Hashtag.composed(summary)) { (text, noTag) =>
+    def typed = Hashtag.NoTags.foldLeft(Hashtag.composed(summary)) { (text, noTag) =>
       noTag.replaceAllIn(text, " ")
     }
-    whole.matcher(typed).find()
+    // Most summaries have no sign at all, and nothing composes to one.
+    summary.contains(Hashtag.Sign) && whole.matcher(typed).find()
 
 object Hashtag:
 

@@ -23,11 +23,11 @@ class RulesSpec extends AnyFlatSpec with Matchers:
     val all = for
       wiki <- Vector(Commons, Wikipedia, Quotes)
       name <- Everyone
-    yield (wiki, name) -> AccountFacts(name, Some(Before), bot = false)
+    yield (wiki, name) -> Example.account(name, Some(Before))
     all.toMap
 
   private def registered(wiki: String, name: String, at: Option[Instant]) =
-    (wiki, name) -> AccountFacts(name, at, bot = false)
+    (wiki, name) -> Example.account(name, at)
 
   private val Known = Evidence(Registered, Map.empty, Map.empty, Set.empty)
 
@@ -147,7 +147,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       collected(Vector(created(1, "ExampleUser", edits = Vector(edit("OtherUser", 5000)))))
     )
     counted.editors shouldBe Set("ExampleUser")
-    counted.created shouldBe Set(PageKey(Wikipedia, facts(1, "", "", Inside).id))
+    counted.created shouldBe Set(PageKey(Wikipedia, facts(1, "", "", Inside).page.id))
     counted.improved shouldBe empty
   }
 
@@ -724,7 +724,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
   }
 
   "A page's project" should "be the wiki's, by its own name for a wiki of all languages" in {
-    val id = facts(1, "", "", Inside).id
+    val id = facts(1, "", "", Inside).page.id
     PageKey("xx.wikipedia", id).project shouldBe "wikipedia"
     PageKey("commons.wikimedia", id).project shouldBe "commons"
     PageKey("www.wikidata", id).project shouldBe "wikidata"

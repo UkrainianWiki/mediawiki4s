@@ -40,7 +40,7 @@
 | `…/HistoryFiles.scala`, `HistoryStore.scala` | the site's listing, the download, the folder |
 | `…/RevisionRow.scala`, `RowReader.scala` | a typed row, and the strict parser of one line |
 | `bots/metrics/core/…/metrics/HistoryReads.scala` | the layer over `Wikis` |
-| `…/EditIndex.scala` | one wiki's edits of the needed days in memory |
+| `…/EditIndex.scala` | the edits of one wiki that some activity wants, in memory |
 | `…/HistorySource.scala` | which version and parts a run needs, and their download |
 
 ---
@@ -195,17 +195,19 @@ private[metrics] final class EditIndex:
   def begun(pages: Set[PageId], period: Period): Map[PageId, IndexedBegun]
   def tagged(tag: Hashtag, period: Period): Vector[IndexedTag]
 private[metrics] object EditIndex:
-  def read(parts: Vector[HistoryPart], periods: Vector[Period]): EditIndex
+  def read(parts: Vector[HistoryPart], wanted: Vector[Wanted]): EditIndex
 
+/** What one activity asks of one wiki's edits. */
+final case class Wanted(period: Period, pages: Set[PageId], tags: Set[Hashtag])
 final case class IndexedEdit(user: Option[UserTarget.Actor], userId: Option[UserId], at: Instant,
     delta: Option[Long], reverted: Boolean, restores: Boolean)
 final case class IndexedBegun(at: Instant, first: Option[IndexedEdit])  // first: when it is among the rows
 final case class IndexedTag(page: PageId, ns: Namespace, title: String, edit: IndexedEdit)
 ```
 
-It keeps the rows whose time is in any of `periods`, in arrays sorted by page id and time, the user names once each, and a summary only when it contains `#`. `restores` is one of `LiveReads.RestoringTags`, shared and not copied. The parts are read in the order of their spans.
+*Changed on 24 December 2026 (the owner's idea):* the lists of all activities are read first, and one pass keeps only what they want. A row is kept when, for one of `wanted`, its time is in the period and its page is among the pages or its summary has one of the tags. The user names are kept once each, a summary never. A question about a page or a tag that was not wanted is an `IllegalArgumentException`, never an empty answer. `restores` is one of `LiveReads.RestoringTags`, shared and not copied. The parts are read in the order of their spans.
 
-- [ ] **Step 1: Failing specs:** two overlapping periods keep a row once; a row between two periods is not kept; edits of a page oldest first; `begun` from the first-edit column of a page begun earlier, and with the edit for one begun inside; the tag in any case, not inside a longer tag nor in a section's heading (`Hashtag.isIn`); a hidden summary has no tag; two parts, the older second in the list.
+- [ ] **Step 1: Failing specs:** two overlapping periods keep a row once; a row between two periods is not kept; a row that nobody wants is not kept; a question about what was not wanted is refused; edits of a page oldest first; `begun` from the first-edit column of a page begun earlier, and with the edit for one begun inside; the tag in any case, not inside a longer tag nor in a section's heading (`Hashtag.isIn`); a hidden summary has no tag; two parts, the older second in the list.
 - [ ] **Step 2: Run**, expected: FAIL. **Step 3: Implement. Step 4: Run**, expected: PASS.
 - [ ] **Step 5: Measure** with a year's real file and the whole year as the period: the index's memory and the time in the report; it must work with the jar's default heap on this computer and with `-Xmx2g`. **Step 6: Commit.**
 
@@ -226,6 +228,7 @@ final class HistoryReads(under: Wikis, indexes: Map[String, () => EditIndex], co
 
 - `edits`: from the index; a page with an edit whose `delta` is `None` is asked of `under` as a whole. `begun`: from the index, the others of `under`. `allTagged`: from the index. All else goes to `under`.
 - Names: the user ids of an answer are looked up with `under(wiki).accountsById`, all of one call at once; an id the wiki lacks, or an edit without one, keeps the file's name. An `Actor` is made as `LiveReads.actor` makes it, shared and not copied.
+- `Collector.gather(activity)` reads the rows and finds the listed pages; `gathered.wanted` is its `Map[String, Wanted]`; `collect(gathered)` counts without reading the rows again. `collect(activity)` is the two in turn.
 - `Collector.tagged` uses `allTagged` when it is `Some`: it does not ask the tool, and gives no notes `ToolLacks` and `TaggersUnknown`.
 
 - [ ] **Step 1: Failing specs:** each method from the index and from `under` (its calls recorded); an activity that ends after `covered` asks the index nothing; an account renamed since is counted once with the name on the sign-up list; a missing change in size; an activity from 1 January in `Europe/Paris` with an edit at `2024-12-31T23:30:00Z`. In `SourcesSpec` one made-up year is given both as `FakeReads` and as history rows and gives equal `ActivityCount`s, with a page moved, a page deleted and an account renamed after the version.
@@ -242,13 +245,16 @@ enum HistoryChoice { case Newest; case Of(version: HistoryVersion); case Off }  
 
 final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String => Unit):
   def plan(choice: HistoryChoice, needs: Map[String, Vector[Period]]): Option[HistoryPlan]
-final case class HistoryPlan(version: HistoryVersion, indexes: Map[String, () => EditIndex])
+  def read(plan: HistoryPlan, wanted: Vector[Map[String, Wanted]]): Map[String, EditIndex]
+final case class HistoryPlan(version: HistoryVersion, parts: Map[String, Vector[HistoryPart]])
 ```
+
+- The order of a run: the version, the listings and the downloads (`plan`); the lists of the activities that use a file (`gather`); each wiki's files, once (`read`); then the activities are counted (`collect`) over the kept answers of their lists. A list that cannot be read fails its activity alone.
 
 - `needs` has the wikis that a run asks about edits: those of `category`, `template` and `hashtag` rows but Commons. With no need there is no plan and no request.
 - `Newest`: the newest version whose listing has parts for every wiki in need. `Of`: the folder first; the site is asked only for what it lacks.
 - A wiki with monthly parts is left out of the plan. An activity's periods choose the parts: the all-time file, or each year that a period touches in UTC.
-- Before a download: `downloading 2026-11.ukwiki.2025.tsv.bz2, 240 MB`. An index is read once, on first use, also when two groups of activities ask at once.
+- Before a download: `downloading 2026-11.ukwiki.2025.tsv.bz2, 240 MB`. A wiki of which nothing is wanted is not read.
 - Failures stop the run before anything is counted (`Outcome.Refused`): `no history files of {wiki} at version {v}: run with --no-history to ask the wikis instead`; the same ending for a version that is not to be had and for a failed download.
 - `Counted` gets `history: Map[String, HistoryVersion]` by activity. `notes.txt` names each activity's version and how many of its articles were asked of the wiki; `report.wiki` says once which version the edits come from and which activities were read from the wikis. An activity read from a file is final when it was over by the version's end; its other answers follow the rule for old answers as now.
 - `--no-history` and `--history-version` together are a usage error.
@@ -281,6 +287,7 @@ def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, Int]]
 ```
 
 - It is asked for the accounts that rows with `counts` = `editors` name, on that row's wiki. They stay editors whatever it says. `HistorySource`'s needs take in these wikis, and in Task 11 those of `proofread` rows.
+- The accounts named are added to `Wanted`, by their ids on the wiki, so `gather` looks them up; the index then keeps their edits in the activity's days, or only the pages of these.
 - Notes: `Named as editors and without an edit on the wiki in the activity's days: {n}`, or, when it is `None`, `Whether those named as editors edited was not checked`. `local/differences.tsv` has a row for each such account under the rule `named`, with an empty decision; a decision on it is refused by `Decisions.read` with `take the name off the list instead`.
 
 - [ ] **Step 1: Failing specs:** one named account without an edit is counted, told and listed; one who edited a day before the activity is told as well; an account the wiki lacks; without files the other note; the refused decision; the public files name nobody.
@@ -307,6 +314,7 @@ def proofread(works: WorksRead, all: Boolean, accounts: Set[UserId], period: Per
 final case class ProofreadRead(proofread: Set[PageId], validated: Set[PageId], levelUnknown: Int)
 ```
 
+- The works (or all, for `*`) and the scanned pages' levels are added to `Wanted`: `gather` reads the page that links to the works, and the pass keeps the level of every scanned page of them. Nothing is read twice, and a question about a work that was not wanted is refused.
 - The levels are the tags `proofreadpage-quality0` to `proofreadpage-quality4`. A page is proofread when an edit of one of `accounts` in the period has level 3 and the page's last level before it was lower or none; validated when level 4 follows another level. The index keeps the last level of every scanned page, so for a wiki with such rows each part of the plan is read from its first row, not from the first period; no further part is downloaded for the levels. `levelUnknown` counts the pages proofread that began before the first row read and had no level in it.
 - A work is the page's title (as at the version) up to its last `/`. The namespaces are found by their canonical names, `Page` and `Index`, in `siteinfo`.
 - The accounts are the activity's editors from its other rows, bots and `--not-people` left out.

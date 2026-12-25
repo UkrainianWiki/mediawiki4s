@@ -12,7 +12,7 @@ import scala.util.{Try, Using}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
@@ -28,8 +28,10 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   private val category =
     CategoryRead(Vector(PageRef(Namespace.Talk, PageTitle("Talk:Example article"))), 2)
-  private val facts =
-    ArticleFacts(PageId(101), Title, false, Actor.Account(User), Start)
+  private val page = PageFacts(PageId(101), Namespace.Main, Title, false)
+  private val facts = ArticleFacts(page, Start, Some(Actor.Account(User)))
+  private val second = PageFacts(PageId(102), Namespace.Main, PageTitle("Second article"), false)
+  private val gone = PageFacts(PageId(109), Namespace.Main, PageTitle("Gone"), false)
   private val edits = Vector(
     Edit(Actor.Account(User), Start, 120, false, false),
     Edit(Actor.Ip, Start.plusSeconds(1), -40, true, false),
@@ -44,16 +46,20 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       Some(User)
     )
   private val undatedFile = FileFacts(PageTitle("File:Undated.jpg"), Actor.Hidden, None, None)
-  private val account = AccountFacts(User, Some(Start), false)
+  private val account = AccountFacts(UserId(1001), User, Some(Start), false)
   private val Tag = Hashtag.of("#ExampleWeek").get
-  private val tagged = TaggedEdit(PageRef(Namespace.Main, Title), Start, false, true)
-  private val undated = AccountFacts("ExampleBot", None, true)
+  private val tagged =
+    TaggedEdit(Some(page.id), PageRef(Namespace.Main, Title), Start, false, true)
+  private val undated = AccountFacts(UserId(1002), "ExampleBot", None, true)
 
   private def fake(broken: Option[String] = None): FakeReads = FakeReads(
     categories = Map((Wiki, "Example category") -> category),
     templates = Map((Wiki, "Example template") -> category.pages),
     links = Map((Wiki, "Project:Example") -> Vector(User)),
-    pages = Map((Wiki, Title) -> facts),
+    pages = Map(
+      (Wiki, Title) -> facts,
+      (Wiki, second.title) -> ArticleFacts(second, Start.plusSeconds(9), Some(Actor.Hidden))
+    ),
     history = Map((Wiki, Title) -> edits),
     uploads = Map((Wiki, "Example files") -> Vector(file, undatedFile)),
     users = Map((Wiki, User) -> account, (Wiki, "ExampleBot") -> undated),
@@ -83,11 +89,15 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       wiki.category("Example category"),
       wiki.template("Example template"),
       wiki.linkedUsers("Project:Example"),
-      wiki.articles(Vector(Title, PageTitle("Missing page")), March),
-      wiki.edits(Title, March),
+      wiki.pages(Vector(Title, PageTitle("Missing page"))),
+      wiki.pagesById(Vector(page.id, gone.id)),
+      wiki.begun(Vector(page), March),
+      wiki.creators(Vector(page)),
+      wiki.edits(Vector(page), March),
       wiki.files("Example files", true),
       wiki.files("Example files", false),
       wiki.accounts(Vector("ExampleBot", User, "Nobody")),
+      wiki.accountsById(Vector(account.id, UserId(1009))),
       wiki.editedIn(User, March),
       wiki.editedIn("Nobody", March),
       wiki.tagged(User, Tag, March),
@@ -100,9 +110,8 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     )
 
   "FakeReads" should "count a missing title once" in {
-    fake()(Wiki)
-      .articles(Vector(PageTitle("Missing page"), Title, PageTitle("Missing page")), March) shouldBe
-      ArticlesRead(Vector(facts), 1)
+    fake()(Wiki).pages(Vector(PageTitle("Missing page"), Title, PageTitle("Missing page"))) shouldBe
+      PagesRead(Vector(page), 1)
   }
 
   "CachedReads" should "ask once, and give the same answers from disk to a later run" in {
@@ -122,9 +131,9 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val under = fake()
     val reads = cached(under, folder(), Clock())
     val later = Period(March.from, March.until.plusSeconds(1))
-    reads(Wiki).edits(Title, March)
-    reads(Other).edits(Title, March)
-    reads(Wiki).edits(Title, later)
+    reads(Wiki).edits(Vector(page), March)
+    reads(Other).edits(Vector(page), March)
+    reads(Wiki).edits(Vector(page), later)
     reads(Wiki).files("Example files", false) shouldBe
       Vector(file.copy(author = None), undatedFile)
     reads(Wiki).files("Example files", true) shouldBe Vector(file, undatedFile)
@@ -149,22 +158,109 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "take the order and the repeats of titles and names as one read" in {
     val under = fake()
     val reads = cached(under, folder(), Clock())
-    val articles = reads(Wiki).articles(Vector(PageTitle("Missing page"), Title, Title), March)
-    articles shouldBe ArticlesRead(Vector(facts), 1)
-    reads(Wiki).articles(Vector(Title, PageTitle("Missing page")), March) shouldBe articles
+    val pages = reads(Wiki).pages(Vector(PageTitle("Missing page"), Title, Title))
+    pages shouldBe PagesRead(Vector(page), 1)
+    reads(Wiki).pages(Vector(Title, PageTitle("Missing page"))) shouldBe pages
+    reads(Wiki).pagesById(Vector(gone.id, page.id, page.id)) shouldBe pages
+    reads(Wiki).pagesById(Vector(page.id, gone.id)) shouldBe pages
     reads(Wiki).accounts(Vector(User, "ExampleBot", User))
     reads(Wiki).accounts(Vector("ExampleBot", User))
+    reads(Wiki).accountsById(Vector(undated.id, account.id, account.id)) should have size 2
+    reads(Wiki).accountsById(Vector(account.id, undated.id)) should have size 2
     under.calls shouldBe Vector(
-      Call.Articles(Wiki, Vector(Title, PageTitle("Missing page")), March),
-      Call.Accounts(Wiki, Vector("ExampleBot", User))
+      Call.Pages(Wiki, Vector(Title, PageTitle("Missing page"))),
+      Call.PagesById(Wiki, Vector(page.id, gone.id)),
+      Call.Accounts(Wiki, Vector("ExampleBot", User)),
+      Call.AccountsById(Wiki, Vector(account.id, undated.id))
     )
+  }
+
+  it should "keep one answer for each page, and ask in one call for the pages that lack one" in {
+    val in = folder()
+    val under = fake()
+    val made = Map(page.id -> edits)
+    val began = Map(page.id -> Begun(Start, facts.creator))
+    val first = cached(under, in, Clock())(Wiki)
+    first.edits(Vector(page), March) shouldBe made
+    first.begun(Vector(page), March) shouldBe began
+    names(in) should have size 2
+
+    val later = fake()
+    val reads = cached(later, in, Clock())(Wiki)
+    val all = Vector(gone, page, second, page)
+    // A page without edits has an answer, and so has one that is gone.
+    val allMade = made ++ Map(gone.id -> Vector.empty, second.id -> Vector.empty)
+    val allBegan = began + (second.id -> Begun(Start.plusSeconds(9), Some(Actor.Hidden)))
+    for _ <- 1 to 2 do
+      reads.edits(all, March) shouldBe allMade
+      reads.begun(all, March) shouldBe allBegan
+      reads.creators(all) shouldBe allBegan.map((id, begun) => id -> begun.by.get)
+    val lacking = Vector(gone.id, second.id)
+    later.calls shouldBe Vector(
+      Call.Edits(Wiki, lacking, March),
+      Call.Begun(Wiki, lacking, March),
+      Call.Creators(Wiki, Vector(gone.id, page.id, second.id))
+    )
+    names(in) should have size 9
+  }
+
+  /** Fifty pages and ten more, none of which the wiki has. */
+  private val Sixty = Vector.tabulate(60)(n => gone.copy(id = PageId(200 + n)))
+
+  it should "keep each fifty pages' edits and creators as they come, also when the next fail" in {
+    val in = folder()
+    val (first, rest) = Sixty.map(_.id).splitAt(50)
+    val under = FakeReads(unreadable = Set(rest.last))
+    val failing = cached(under, in, Clock())(Wiki)
+    an[IOException] should be thrownBy failing.edits(Sixty, March)
+    an[IOException] should be thrownBy failing.creators(Sixty)
+    under.calls shouldBe Vector(
+      Call.Edits(Wiki, first, March),
+      Call.Edits(Wiki, rest, March),
+      Call.Creators(Wiki, first),
+      Call.Creators(Wiki, rest)
+    )
+    names(in) should have size 100
+
+    val later = fake()
+    val reads = cached(later, in, Clock())(Wiki)
+    reads.edits(Sixty, March).keySet shouldBe Sixty.map(_.id).toSet
+    reads.creators(Sixty) shouldBe empty
+    later.calls shouldBe Vector(Call.Edits(Wiki, rest, March), Call.Creators(Wiki, rest))
+  }
+
+  it should "ask when all the pages were begun in one call, however many" in {
+    val under = fake()
+    cached(under, folder(), Clock())(Wiki).begun(Sixty, March) shouldBe empty
+    under.calls shouldBe Vector(Call.Begun(Wiki, Sixty.map(_.id), March))
+  }
+
+  it should "ask nothing about no pages" in {
+    val under = fake()
+    val reads = cached(under, folder(), Clock())(Wiki)
+    reads.edits(Vector.empty, March) shouldBe empty
+    reads.begun(Vector.empty, March) shouldBe empty
+    reads.creators(Vector.empty) shouldBe empty
+    under.calls shouldBe empty
+  }
+
+  it should "tell the oldest of several pages' answers" in {
+    val in = folder()
+    val clock = Clock()
+    cached(fake(), in, clock)(Wiki).edits(Vector(page), March)
+    clock.pass(Duration.ofHours(1))
+    val reads = cached(fake(), in, clock)
+    reads(Wiki).edits(Vector(second), March)
+    reads.oldestRead shouldBe Some(Start.plus(Duration.ofHours(1)))
+    reads(Wiki).edits(Vector(second, page), March)
+    reads.oldestRead shouldBe Some(Start)
   }
 
   it should "ask again after a day, and never with keep" in {
     val in = folder()
     val under = fake()
     val clock = Clock()
-    def read(keep: Boolean) = cached(under, in, clock, keep)(Wiki).edits(Title, March)
+    def read(keep: Boolean) = cached(under, in, clock, keep)(Wiki).edits(Vector(page), March)
     read(false)
     clock.pass(Day.minusSeconds(1))
     read(false)
@@ -183,11 +279,11 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val in = folder()
     val under = fake()
     val clock = Clock()
-    cached(under, in, clock)(Wiki).edits(Title, March)
+    cached(under, in, clock)(Wiki).edits(Vector(page), March)
     clock.pass(Duration.ofSeconds(-1))
-    cached(under, in, clock, keep = true)(Wiki).edits(Title, March)
+    cached(under, in, clock, keep = true)(Wiki).edits(Vector(page), March)
     under.calls should have size 1
-    cached(under, in, clock)(Wiki).edits(Title, March)
+    cached(under, in, clock)(Wiki).edits(Vector(page), March)
     under.calls should have size 2
   }
 
@@ -195,7 +291,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val in = folder()
     val under = fake()
     val reads = cached(under, in, Clock(), keep = true)
-    reads(Wiki).edits(Title, March)
+    reads(Wiki).edits(Vector(page), March)
     val kept = in.resolve(names(in).head)
     val whole = Files.readAllBytes(kept)
     val damaged = Vector(
@@ -206,8 +302,8 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     )
     damaged.foreach { bytes =>
       Files.write(kept, bytes)
-      reads(Wiki).edits(Title, March) shouldBe edits
-      reads(Wiki).edits(Title, March) shouldBe edits
+      reads(Wiki).edits(Vector(page), March) shouldBe Map(page.id -> edits)
+      reads(Wiki).edits(Vector(page), March) shouldBe Map(page.id -> edits)
     }
     under.calls should have size (1 + damaged.size).toLong
   }
@@ -217,11 +313,11 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     assume(Files.isDirectory(open), "the system does not list the open files")
     val in = folder()
     val under = fake()
-    cached(under, in, Clock())(Wiki).edits(Title, March)
+    cached(under, in, Clock())(Wiki).edits(Vector(page), March)
     val kept = in.resolve(names(in).head)
     // The file itself is replaced, but its folder's name stays in the link.
     Files.writeString(kept, "not gzip")
-    cached(under, in, Clock())(Wiki).edits(Title, March) shouldBe edits
+    cached(under, in, Clock())(Wiki).edits(Vector(page), March) shouldBe Map(page.id -> edits)
     val links = Using.resource(Files.list(open))(
       _.iterator.asScala.toVector.flatMap(link => Try(Files.readSymbolicLink(link)).toOption)
     )
@@ -235,13 +331,13 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       Using.resource(FileSystems.newFileSystem(zip, Map("create" -> "true").asJava))(files =>
         use(files.getPath("/kept"))
       )
-    inZip(in => cached(fake(), in, Clock())(Wiki).edits(Title, March))
+    inZip(in => cached(fake(), in, Clock())(Wiki).edits(Vector(page), March))
     val under = fake()
     inZip { in =>
       Thread.currentThread.interrupt()
       try
         a[ClosedByInterruptException] should be thrownBy
-          cached(under, in, Clock())(Wiki).edits(Title, March)
+          cached(under, in, Clock())(Wiki).edits(Vector(page), March)
       finally Thread.interrupted()
     }
     under.calls shouldBe empty
@@ -250,16 +346,19 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "keep nothing of a read that failed" in {
     val in = folder()
     val broken = cached(fake(broken = Some(Wiki)), in, Clock())
-    an[IOException] should be thrownBy broken(Wiki).edits(Title, March)
+    an[IOException] should be thrownBy broken(Wiki).edits(Vector(page), March)
     broken.oldestRead shouldBe None
     val under = fake()
-    cached(under, in, Clock(), keep = true)(Wiki).edits(Title, March) shouldBe edits
+    cached(under, in, Clock(), keep = true)(Wiki).edits(Vector(page), March) shouldBe Map(
+      page.id -> edits
+    )
     under.calls should have size 1
   }
 
   it should "fail when the folder cannot be written" in {
     val notAFolder = write(folder().resolve("file"), Vector("x"))
-    an[IOException] should be thrownBy cached(fake(), notAFolder, Clock())(Wiki).edits(Title, March)
+    an[IOException] should be thrownBy cached(fake(), notAFolder, Clock())(Wiki)
+      .edits(Vector(page), March)
   }
 
   it should "name no file after a wiki, a title or an account" in {
@@ -271,13 +370,13 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "tell the oldest of the answers it gave, cached or fresh" in {
     val in = folder()
     val clock = Clock()
-    cached(fake(), in, clock)(Wiki).edits(Title, March)
+    cached(fake(), in, clock)(Wiki).edits(Vector(page), March)
     clock.pass(Duration.ofHours(1))
     val reads = cached(fake(), in, clock)
     reads.oldestRead shouldBe None
     reads(Wiki).category("Example category")
     reads.oldestRead shouldBe Some(Start.plus(Duration.ofHours(1)))
-    reads(Wiki).edits(Title, March)
+    reads(Wiki).edits(Vector(page), March)
     reads.oldestRead shouldBe Some(Start)
     clock.pass(Duration.ofHours(1))
     reads.registeredGlobally(User)

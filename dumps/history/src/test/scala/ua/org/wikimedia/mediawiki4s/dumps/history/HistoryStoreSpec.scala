@@ -49,6 +49,16 @@ class HistoryStoreSpec extends AnyFlatSpec with Matchers:
     the[DumpError.NoFile] thrownBy store.file(missing) shouldBe DumpError.NoFile(missing.fileName)
   }
 
+  it should "have the file of a part only with the size that the part gives" in temporary {
+    folder =>
+      val store = filled(folder)
+      val size = Files.size(folder.resolve(Name.fileName))
+      store.has(PartFile(Name, None)) shouldBe true
+      store.has(PartFile(Name, Some(size))) shouldBe true
+      store.has(PartFile(Name, Some(size + 1))) shouldBe false
+      store.has(PartFile(Name.copy(span = PartSpan.OfYear(2024)), None)) shouldBe false
+  }
+
   it should "not open a file outside its folder" in temporary { root =>
     val folder = Files.createDirectories(root.resolve("inside").resolve("2026-11."))
     Files.write(root.resolve("xxwiki.2025.tsv.bz2"), Array[Byte](1))

@@ -320,7 +320,7 @@ private object Counting:
     val rest = Option.when(more > 0)(s"and ${more.toString} more")
     (titles.take(NamedWorks) ++ rest).mkString(Separator)
 
-  private def key(article: Article): PageKey = PageKey(article.wiki, article.facts.id)
+  private def key(article: Article): PageKey = PageKey(article.wiki, article.facts.page.id)
 
   /** The accounts that are in one of the sets alone: each is one decision. */
   private def differing(before: Set[String], after: Set[String]): Set[String] =

@@ -96,16 +96,41 @@ final case class Activity(
   private[metrics] def hasNamedEditors: Boolean =
     sources.exists(source => Reading.namesEditors(source.reading))
 
-  private[metrics] def hasHashtag: Boolean = sources.exists(source =>
-    source.reading match
-      case Reading.Hashtag(_) => true
-      case _                  => false
-  )
+  private[metrics] def hasHashtag: Boolean = hashtagWikis.nonEmpty
+
+  /** The wikis whose edits are searched for a hashtag. */
+  private[metrics] def hashtagWikis: Vector[String] =
+    wikisOf(
+      sources.filter(source =>
+        source.reading match
+          case Reading.Hashtag(_) => true
+          case _                  => false
+      )
+    )
+
+  /** The wikis whose edits the counting asks about: those of its articles and hashtags. A category
+    * of Commons has files, whose edits nobody asks for.
+    */
+  private[metrics] def editWikis: Vector[String] =
+    val ofArticles = sources.filter(source =>
+      source.reading match
+        case Reading.Category(_, _) | Reading.Template(_, _) => !PageKey.isCommons(source.wiki)
+        case _                                               => false
+    )
+    (wikisOf(ofArticles) ++ hashtagWikis).distinct
 
 /** The instants of an activity's days: `until` is not in it. */
 final case class Period(from: Instant, until: Instant):
 
   def contains(at: Instant): Boolean = !at.isBefore(from) && at.isBefore(until)
+
+  /** Whether the period was over at `at`: nothing of it is later. By this rule the edit history
+    * files cover a period, `at` being the end of what their version covers.
+    */
+  def isOverBy(at: Instant): Boolean = !until.isAfter(at)
+
+  /** Whether every instant of `other` is in this period. */
+  def holds(other: Period): Boolean = !other.from.isBefore(from) && !other.until.isAfter(until)
 
 object Period:
 

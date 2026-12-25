@@ -175,9 +175,14 @@ when it is there: that is how a report is counted again as it was.
 - **One source for an activity's edits.** The file is used when its version covers the whole
   activity to its last second, else the wiki for all of it. An activity of December is therefore
   read from the wiki until the first days of January.
-- **One pass for a wiki.** The bot knows every activity's days before it starts, so a wiki's file is
-  read once, keeping in memory only the edits inside those days: all of them, since the lists of
-  articles come later. Bots' edits are kept too; the rules leave them out, as now.
+- **Gather what is wanted, then read once** (the owner's change, 24 December 2026; before, every edit in
+  the activities' days was to be kept). The bot first reads the lists of all activities, which tell
+  what each wants of a wiki's edits: its days, the ids of its pages and its hashtags. Then it reads
+  the wiki's files once and keeps only the edits that somebody wants. So the memory grows with the
+  campaigns and not with the wiki. Keeping all of Ukrainian Wikipedia's 2025 would have been
+  2,810,544 edits, about 140 MB. A list that cannot be read fails its activity alone.
+- **Nothing is missed in silence.** A question about a page or a hashtag that nobody wanted is an error of
+  the program, never an empty answer. Bots' edits are kept too; the rules leave them out, as now.
 - **By page id.** The bot already has an article's id, so the reading interface's `edits` takes the
   article's facts, not its title. An edit with a hashtag gets its page's id too, and the pages are
   then looked up on the wiki by id, 50 at a time. So a move after the version does not matter: the
@@ -246,12 +251,63 @@ stands for all works, for a contest open to any.
 - The specs of the bot's rules run over both sources with the same made-up edits, among them a page
   moved, a page deleted and an account renamed after the version.
 - **The whole of 2025, both ways.** Every activity's figures are set side by side; each difference
-  is traced to an edit. For hashtags the file should find at least what the tool led to. The 9
-  changes in size and the one start of a page that differ are explained first.
+  is traced to an edit. For hashtags the file should find at least what the tool led to. The result is
+  [below](#the-year-counted-both-ways).
 - The seven Wikisource contests of 2025 beside their published numbers, May's difference explained.
 - Offline: a page raised twice, raised by someone not listed, lowered and raised again, proofread
   before the first day, a renamed work, a participant without edits.
 - The time of a count before and after, with the files at hand and with their download.
+
+### The year counted both ways
+
+A register of a whole year was counted twice on 25 December 2026, one count after the other, each with an
+empty folder of kept answers. The files were three, of one large and one small wiki, of the version
+`2026-11`.
+
+| | from the files | with `--no-history` |
+|---|---|---|
+| the whole count | 15 min 27 s | 38 min 58 s |
+| of it the download, 437 MB | about 1.5 min | – |
+| of it the reading of the three files | about 2 min | – |
+| of it the photo contests on Commons, read from the wiki either way | about 8.5 min | about 6 min |
+| answers of a wiki to wait (HTTP 429) | 7 | 57 |
+| the most memory held | 0.82 GB | 0.78 GB |
+
+**The figures** are the same but for one campaign with a hashtag, where the files give one participant, 8
+improved articles and 11 edits more, all of one account. It was renamed since. The hashtag tool has it
+under its old name, which the wiki does not have; the files tell it by its id. The list of people has the
+same one line more, and the year's totals differ by that person and those articles.
+
+**The edits** that the wikis gave for the listed articles were compared one by one with the files, by their
+time, the size of the change and whether they were reverted or undo another. Of more than 8,000 edits two
+differ, and of about 8,000 beginnings of articles one:
+
+- The two edits are next to each other on one article: the text of the first is hidden, so the files have
+  no size for it and none for the change after it. The bot asks the wiki about such an article, and the
+  figure is the same.
+- The article was made during a campaign, and an older article's history was merged into it a few days
+  later. The files have the older beginning, and so does the wiki's list of revisions; its log of
+  creations, which the bot reads for a short activity, has the later one. The campaign lists it as
+  improved, so it counts as such either way. Listed by a row with `auto` it would have been improved by the
+  files and created by the wiki.
+
+**Hashtags.** The files have every edit that the wikis gave by the contributions of each account, and those
+11 more. Five other edits of the files have the tag only in the heading of a section (4) or glued to a word
+(1), and count neither way.
+
+**The notes** differ, beside the lines that say where the edits come from, in what each way can tell. By the
+tool they say how many edits it lacks. IP addresses and temporary accounts left out are counted by their
+pages from the files, whose layer gives no names of such editors, and by the addresses from the wikis: the
+same edits gave 5 and 2.
+
+**The differences of the first measurement** above come from the comparison itself, which matched edits by
+the account and the second. When an article is moved, the redirect left behind is saved in the same second
+by the same account. Repeated that way over all the edits kept of that day it gave 13 changes in size that
+differ (9 when it was first made, before the count was over): one is the second of the two edits above, and
+12 are of another page. Matched by the page too, only the two above remain. The one start of a page is taken
+to be the merged history, the only one that differs now.
+
+No fault of the bot was found by this.
 
 ## Calls the author made
 
@@ -271,7 +327,7 @@ answers. The second loses most of its urgency, since the repeated reads are what
 
 ## Left to the builder
 
-The parser, the arrays the edits are kept in, the wording of messages and of the notes, and the
+The parser, the form the edits are kept in, the wording of messages and of the notes, and the
 exact names of methods that are not part of the bot's reading interface.
 
 ## For the owner

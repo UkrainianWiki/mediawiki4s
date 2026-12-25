@@ -26,19 +26,20 @@ private[metrics] final class Credits(
       val by = author.fold(Credits.named(photo.facts.uploader))(Actor.Account(_))
       Credit(by, photo.wiki, photo.facts.title.value)
 
-  /** The creators of the articles listed as created. One of an article begun outside the period is
-    * among them only by an edit to it in the period, which only an account can be told by: two
-    * edits without a name may be of two people.
+  /** The creators of the articles listed as created, where they are known. One of an article begun
+    * outside the period is among them only by an edit to it in the period, which only an account
+    * can be told by: two edits without a name may be of two people.
     */
   val creators: Vector[Credit] =
     for
       article <- articles
       if article.created
-      creator = Credits.named(article.facts.creator)
+      by <- article.facts.creator
+      creator = Credits.named(by)
       if period.contains(article.facts.created) ||
         Credits.isAccount(creator) &&
         editsOf(article).exists(edit => Credits.named(edit.actor) == creator)
-    yield Credit(creator, article.wiki, article.facts.title.value)
+    yield Credit(creator, article.wiki, article.facts.page.title.value)
 
   /** Who improved an article listed as improved: the rule is for one person's edits to one article,
     * without those that were reverted and those that restore an earlier text. Edits without a name
@@ -54,7 +55,7 @@ private[metrics] final class Credits(
         case Actor.Account(_) => Credits.passes(rule, edits)
         case _                => edits.exists(edit => Credits.passes(rule, Vector(edit)))
       )
-    yield Credit(by, article.wiki, article.facts.title.value)
+    yield Credit(by, article.wiki, article.facts.page.title.value)
 
   /** Every credit by the chosen values of `rules`. */
   def byChosenOf(rules: RuleSet): Vector[Credit] =
@@ -89,7 +90,8 @@ private[metrics] object Credits:
   def accounts(credits: Vector[Credit]): Set[String] =
     credits.map(_.by).collect { case Actor.Account(name) => name }.toSet
 
-  private def named(actor: Actor): Actor = actor match
+  /** `actor` with an account's name as [[AccountName.normal]] writes it. */
+  def named(actor: Actor): Actor = actor match
     case Actor.Account(name) => AccountName.normal(name).fold(Actor.Hidden)(Actor.Account(_))
     case nameless            => nameless
 

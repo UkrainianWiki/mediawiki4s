@@ -8,8 +8,9 @@ import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, HashtagTool, LiveReads, Options, Outcome}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
+import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore}
 import ua.org.wikimedia.mediawiki4s.dumps.{CacheFolder, Http}
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
@@ -65,9 +66,12 @@ object Main:
       val credentials = Credentials.from(env)
       val connected = backend()
       try
-        val tool = HashtagTool(Http(connected, userAgent, wait => Thread.sleep(wait.toMillis)))
+        val http = Http(connected, userAgent, wait => Thread.sleep(wait.toMillis))
+        val tool = HashtagTool(http)
+        val store = HistoryStore(HistoryStore.defaultFolder(env))
+        val history = HistorySource(HistoryFiles(http, store), store, tell)
         val reads = LiveReads(opening(credentials, userAgent, connected, tell), tool)
-        try status(Engine(reads, tell, () => Instant.now()).run(options))
+        try status(Engine(reads, history, tell, () => Instant.now()).run(options))
         finally reads.close()
       finally connected.close()
     catch
@@ -92,6 +96,6 @@ object Main:
     Sites.reader(credentials, BotConfig.forSite(site, userAgent, tell), backend)
 
   private def status(outcome: Outcome): ExitStatus = outcome match
-    case Outcome.Done       => ExitStatus.Ok
-    case Outcome.Incomplete => ExitStatus.Failed
-    case Outcome.Refused(_) => ExitStatus.Usage
+    case Outcome.Done                              => ExitStatus.Ok
+    case Outcome.Incomplete                        => ExitStatus.Failed
+    case Outcome.Refused(_) | Outcome.NoHistory(_) => ExitStatus.Usage

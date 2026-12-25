@@ -6,6 +6,7 @@ import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.Collected as Facts
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
@@ -25,13 +26,16 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     Map((Wikipedia, name) -> CategoryRead(pages.toVector, 0))
 
   private def existing(all: ArticleFacts*) =
-    all.map(facts => (Wikipedia, facts.title) -> facts).toMap
+    all.map(facts => (Wikipedia, facts.page.title) -> facts).toMap
+
+  private def redirect(facts: ArticleFacts) =
+    facts.copy(page = facts.page.copy(redirect = true))
 
   private def account(wiki: String, name: String, at: Option[Instant] = Some(Before)) =
-    (wiki, name) -> AccountFacts(name, at, bot = false)
+    (wiki, name) -> Example.account(name, at)
 
   private def bot(wiki: String, name: String) =
-    (wiki, name) -> AccountFacts(name, Some(Before), bot = true)
+    (wiki, name) -> Example.account(name, Some(Before), bot = true)
 
   /** The photo category of Commons, whose files are `files`. */
   private def photos(files: FileFacts*) =
@@ -64,7 +68,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
   private val PhotoRow = Commons -> Reading.Category(Photos, Listed.Auto)
 
   private def titles(of: Facts): Vector[(String, Boolean)] =
-    of.articles.map(article => article.facts.title.value -> article.created)
+    of.articles.map(article => article.facts.page.title.value -> article.created)
 
   "A collector" should "take a talk page for its article, once" in {
     val wikis = FakeReads(
@@ -127,9 +131,68 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       users = Map(account(Wikipedia, "Founder"), account(Wikipedia, "ExampleUser"))
     )
     val found = collect(wikis, Seq(pages(Listed.Created)))
-    wikis.calls.collect { case Call.Edits(_, title, _) => title } shouldBe Vector("Old")
+    wikis.calls.collect { case Call.Edits(_, pages, _) => pages } shouldBe Vector(Vector(PageId(1)))
     Rules.count(found, RuleSet.BuiltIn, Vector.empty).editors shouldBe
       Set("Founder", "ExampleUser")
+  }
+
+  it should "ask for the edits of all the articles of a wiki in one call, however listed" in {
+    val old = Vector("One", "Two", "Three")
+    val wikis = FakeReads(
+      categories = category(Articles, article("One"), article("Two"), article("New")),
+      templates = Map((Wikipedia, Marked) -> Vector(talk("Three"))),
+      pages = existing(
+        old.zipWithIndex.map((title, at) => facts(at + 1, title, "Founder", Before)) :+
+          facts(4, "New", "ExampleUser", Inside)*
+      ),
+      history = old
+        .map(title => (Wikipedia, PageTitle(title)) -> Vector(edit(s"Editor of $title", 5)))
+        .toMap
+    )
+    val template = Wikipedia -> Reading.Template(Marked, Listed.Improved)
+    val found = collect(wikis, Seq(pages(Listed.Auto), template))
+    found.articles.map(article => article.facts.page.title.value -> article.edits).toMap shouldBe
+      old.map(title => title -> Vector(edit(s"Editor of $title", 5))).toMap +
+      ("New" -> Vector.empty)
+    val ids = Vector(1, 2, 3).map(PageId(_))
+    wikis.calls.collect { case Call.Edits(_, pages, _) => pages } shouldBe Vector(ids)
+    wikis.calls.collect { case Call.Begun(_, pages, _) => pages.toSet } shouldBe
+      Vector(ids.toSet + PageId(4))
+    wikis.calls.collect { case creators: Call.Creators => creators } shouldBe empty
+  }
+
+  it should "ask who began an article only of those created, when it was not told" in {
+    val wikis = FakeReads(
+      categories = category(Articles, article("Old"), article("New"), article("Late")),
+      pages = existing(
+        facts(1, "Old", "Founder", Before),
+        facts(2, "New", "ExampleUser", Inside),
+        facts(3, "Late", "ThirdUser", After)
+      ),
+      users = Map(account(Wikipedia, "ExampleUser")),
+      tellsCreators = false
+    )
+    val found = collect(wikis, Seq(pages(Listed.Auto)))
+    wikis.calls.collect { case Call.Creators(_, pages) => pages } shouldBe
+      Vector(Vector(PageId(2)))
+    found.articles.map(_.facts).map(of => of.page.title.value -> of.creator).toMap shouldBe
+      Map("Old" -> None, "New" -> Some(Actor.Account("ExampleUser")))
+    counted(found).editors shouldBe Set("ExampleUser")
+  }
+
+  it should "take a page that is gone before its beginning is read as missing" in {
+    val wikis = FakeReads(
+      categories = category(Articles, article("New"), article("Gone")),
+      pages = existing(
+        facts(1, "New", "ExampleUser", Inside),
+        facts(2, "Gone", "ExampleUser", Inside)
+      ),
+      users = Map(account(Wikipedia, "ExampleUser")),
+      deleted = Set(PageId(2))
+    )
+    val found = collect(wikis, Seq(pages(Listed.Created)))
+    titles(found) shouldBe Vector("New" -> true)
+    found.notes shouldBe Vector(Note.Missing(1))
   }
 
   it should "join an article of a category and a template, created when either says so" in {
@@ -203,7 +266,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
         talk("Deleted"),
         PageRef(Namespace.User, PageTitle("User:ExampleUser/Draft"))
       ),
-      pages = existing(facts(1, "Redirect", "ExampleUser", Inside).copy(redirect = true))
+      pages = existing(redirect(facts(1, "Redirect", "ExampleUser", Inside)))
     )
     val found = collect(wikis, Seq(pages(Listed.Created)))
     found.articles shouldBe empty
@@ -238,7 +301,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       at: Instant = Inside,
       reverted: Boolean = false,
       restores: Boolean = false
-  ): TaggedEdit = TaggedEdit(page, at, reverted, restores)
+  ): TaggedEdit = TaggedEdit(None, page, at, reverted, restores)
 
   private def counted(found: Facts): ActivityCount =
     Rules.count(found, RuleSet.BuiltIn, Vector.empty)
@@ -348,6 +411,92 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     wikis.calls.collect { case edits: Call.Edits => edits } shouldBe empty
   }
 
+  /** An edit of the page `id`, which was `title` when it was made. */
+  private def taggedById(id: Int, title: String): TaggedEdit =
+    tagged(article(title)).copy(pageId = Some(PageId(id)))
+
+  it should "look a tagged edit's page up by its id, whatever its title was" in {
+    val edits = Vector(taggedById(1, "Earlier title"), taggedById(7, "Deleted"))
+    // Another page has the earlier title now.
+    val wikis = FakeReads(
+      pages = existing(
+        facts(1, "Later title", "Founder", Before),
+        facts(2, "Earlier title", "Founder", Inside)
+      ),
+      users = Map(account(Wikipedia, "ExampleUser")),
+      hashtagged = Map((Wikipedia, "ExampleUser") -> edits),
+      tellsCreators = false
+    )
+    val found = collect(wikis, Seq(TagRow, signUp("ExampleUser")))
+    found.byHashtag.articles.map(of => of.facts.page.title.value -> of.created) shouldBe
+      Vector("Later title" -> false)
+    found.notes should contain(Note.Missing(1))
+    wikis.calls.collect { case Call.PagesById(_, ids) => ids } shouldBe
+      Vector(Vector(1, 7).map(PageId(_)))
+    // Nobody is credited by beginning a tagged article, so it is not asked who did.
+    wikis.calls.collect {
+      case pages: Call.Pages       => pages
+      case creators: Call.Creators => creators
+    } shouldBe empty
+  }
+
+  it should "make no article of a tagged page that has left the articles" in {
+    val draft = facts(1, "User:ExampleUser/Draft", "ExampleUser", Inside)
+    val wikis = FakeReads(
+      pages = existing(draft.copy(page = draft.page.copy(ns = Namespace.User))),
+      users = Map(account(Wikipedia, "ExampleUser")),
+      hashtagged = Map((Wikipedia, "ExampleUser") -> Vector(taggedById(1, "Draft")))
+    )
+    val found = collect(wikis, Seq(TagRow, signUp("ExampleUser")))
+    found.byHashtag.articles shouldBe empty
+    found.notes should contain(Note.TaggedElsewhere(1))
+    counted(found).value(Metric.Edits) shouldBe Some(1)
+  }
+
+  it should "count a tagged article whose earlier title, now another page's, a row lists" in {
+    def found(now: ArticleFacts) =
+      val wikis = FakeReads(
+        categories = category(Articles, article("Earlier title")),
+        pages = existing(facts(1, "Later title", "Founder", Before), now),
+        users = Map(account(Wikipedia, "ExampleUser")),
+        hashtagged = Map((Wikipedia, "ExampleUser") -> Vector(taggedById(1, "Earlier title")))
+      )
+      collect(wikis, Seq(TagRow, signUp("ExampleUser"), pages(Listed.Created)))
+    val other = facts(2, "Earlier title", "Founder", Inside)
+    val moved = found(redirect(other))
+    moved.articles shouldBe empty
+    moved.notes should contain(Note.Redirects(1))
+    val replaced = found(other)
+    titles(replaced) shouldBe Vector("Earlier title" -> true)
+    for of <- Vector(moved, replaced) do
+      of.byHashtag.articles.map(_.facts.page.id) shouldBe Vector(PageId(1))
+  }
+
+  /** An article begun at `at`, which a row lists by `title` and an edit tags by its id. The row's
+    * answer has the id, so it is not looked up again.
+    */
+  private def listedAndTagged(title: String, at: Instant, listed: Listed): Facts =
+    val wikis = FakeReads(
+      categories = category(Articles, article(title)),
+      pages = Map((Wikipedia, PageTitle(title)) -> facts(1, "Later title", "Founder", at)),
+      users = Map(account(Wikipedia, "ExampleUser")),
+      hashtagged = Map((Wikipedia, "ExampleUser") -> Vector(taggedById(1, "Earlier title")))
+    )
+    val found = collect(wikis, Seq(TagRow, signUp("ExampleUser"), pages(listed)))
+    wikis.calls.collect { case byId: Call.PagesById => byId } shouldBe empty
+    found
+
+  it should "count once a tagged article that a row lists by another title" in {
+    for title <- Vector("Title between", "Later title") do
+      val found = listedAndTagged(title, Before, Listed.Created)
+      titles(found) shouldBe Vector("Later title" -> true)
+      found.byHashtag.articles shouldBe empty
+  }
+
+  it should "tell once a tagged article that a row lists and that counts as neither" in {
+    listedAndTagged("Later title", After, Listed.Auto).notes should contain(Note.CreatedAfter(1))
+  }
+
   it should "count an edit of another namespace, and no article by it" in {
     val project = PageRef(Namespace.Project, PageTitle("Project:Example"))
     val wikis = week("ExampleUser" -> Vector(tagged(project), tagged(talk("Old"))))(
@@ -368,7 +517,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     )
     val found = collect(wikis, Seq(Commons -> Reading.Hashtag(Tag), signUp("ExampleUser")))
     found.byHashtag.articles shouldBe empty
-    wikis.calls.collect { case read: Call.Articles => read } shouldBe empty
+    wikis.calls.collect { case read: Call.Pages => read } shouldBe empty
     val count = counted(found)
     count.editors shouldBe Set("ExampleUser")
     count.value(Metric.Edits) shouldBe Some(1)
@@ -402,7 +551,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     // The organisers' word on the article wins.
     count.created.map(_.id.value) shouldBe Set(1L)
     count.improved shouldBe empty
-    wikis.calls.count { case _: Call.Articles => true; case _ => false } shouldBe 1
+    wikis.calls.count { case _: Call.Pages => true; case _ => false } shouldBe 1
   }
 
   it should "tell a hashtag that gives no edit, whose figures are 0" in {
@@ -722,7 +871,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     for nameless <- Vector(Actor.Ip, Actor.Temporary, Actor.Hidden) do
       val wikis = FakeReads(
         categories = category(Articles, article("Old")),
-        pages = existing(facts(1, "Old", "", Before).copy(creator = nameless)),
+        pages = existing(facts(1, "Old", "", Before).copy(creator = Some(nameless))),
         history = Map(
           (Wikipedia, PageTitle("Old")) -> Vector(
             Edit(nameless, Inside, 5000, reverted = false, restores = false)

@@ -181,7 +181,10 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     0,
     Rules.used,
     Instant.parse("2025-07-01T09:00:00Z"),
-    Some(Instant.parse("2025-06-30T09:00:00Z"))
+    Some(Instant.parse("2025-06-30T09:00:00Z")),
+    None,
+    Set.empty,
+    Map.empty
   )
 
   private val Whole: Counted = counted(Counts*).copy(
