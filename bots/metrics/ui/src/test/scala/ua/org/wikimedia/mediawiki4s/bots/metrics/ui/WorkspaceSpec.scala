@@ -1,0 +1,394 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+
+import java.io.IOException
+import java.nio.file.Files
+import java.time.Instant
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import java.util.concurrent.{CompletableFuture, CountDownLatch, TimeUnit}
+
+import org.scalatest.Assertion
+import org.scalatest.concurrent.Eventually
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import org.scalatest.time.{Seconds, Span}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+
+class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
+
+  import WorkspaceSpec.*
+
+  private val LimitSeconds = 30L
+
+  // The end of a run is seen only in the view: nothing of the run is left to open a gate.
+  override implicit val patienceConfig: PatienceConfig =
+    PatienceConfig(timeout = Span(LimitSeconds, Seconds))
+
+  private val Began = Instant.parse("2025-06-01T12:00:00Z")
+
+  private val options =
+    ProjectFolder(folder(), folder()).options(2025, keep = false, history = true) match
+      case Right(made) => made
+      case Left(why)   => throw IllegalStateException(why)
+
+  private val Begun = RunEvent.Begun(Vector("photos" -> "Photos", "contest" -> "Contest"))
+
+  private def reached(gate: CountDownLatch): Assertion =
+    gate.await(LimitSeconds, TimeUnit.SECONDS) shouldBe true
+
+  private def ended(workspace: Workspace, as: String): Assertion =
+    eventually {
+      workspace.view.ended shouldBe Some(as)
+      workspace.view.state shouldBe "ended"
+    }
+
+  /** A workspace whose runs each do `body`. */
+  private def running(body: (RunEvent => Unit) => Outcome): Workspace =
+    Workspace((_, tell) => body(tell), () => Began)
+
+  /** The view once a run that tells `events` has told them; the run then ends. */
+  private def viewAfter(of: Options, events: RunEvent*): RunView =
+    val (told, open) = (CountDownLatch(1), CountDownLatch(1))
+    val workspace = Workspace(
+      (_, tell) =>
+        events.foreach(tell)
+        told.countDown()
+        open.await()
+        Outcome.Done
+      ,
+      () => Began
+    )
+    workspace.start(of) shouldBe true
+    reached(told)
+    val seen = workspace.view
+    open.countDown()
+    ended(workspace, "done")
+    seen
+
+  "Workspace" should "be idle before any count" in {
+    val workspace = running(_ => Outcome.Done)
+    workspace.view shouldBe RunView("idle", None, None, None, Vector.empty, None, Vector.empty)
+    workspace.stop() shouldBe false
+  }
+
+  it should "run a count on a virtual thread of its own" in {
+    val thread = CompletableFuture[(String, Boolean)]()
+    val asked = AtomicReference(Option.empty[Options])
+    val workspace = Workspace(
+      (of, _) =>
+        asked.set(Some(of))
+        thread.complete((Thread.currentThread.getName, Thread.currentThread.isVirtual))
+        Outcome.Done
+      ,
+      () => Began
+    )
+    workspace.start(options) shouldBe true
+    thread.get(LimitSeconds, TimeUnit.SECONDS) shouldBe ("metrics-count", true)
+    ended(workspace, "done")
+    asked.get shouldBe Some(options)
+    (workspace.view.year, workspace.view.startedAt) shouldBe (Some(2025), Some(Began))
+  }
+
+  it should "stop a count that waits in a download, and count again after" in {
+    val held = CountDownLatch(1)
+    val runs = AtomicInteger()
+    val workspace = running { tell =>
+      if runs.incrementAndGet() == 1 then
+        tell(Begun)
+        tell(RunEvent.Downloading("example.tsv.bz2", Some(7L)))
+        held.countDown()
+        CountDownLatch(1).await()
+      Outcome.Done
+    }
+    workspace.start(options) shouldBe true
+    reached(held)
+    workspace.view.step shouldBe Some(StepView("download", Some("example.tsv.bz2"), Some(7L)))
+    workspace.stop() shouldBe true
+    ended(workspace, "stopped")
+    workspace.view.step shouldBe None
+    workspace.view.messages shouldBe empty
+    workspace.stop() shouldBe false
+    workspace.start(options) shouldBe true
+    ended(workspace, "done")
+  }
+
+  it should "say that it is stopping until the count has ended" in {
+    val (held, interrupted, open) = (CountDownLatch(1), CountDownLatch(1), CountDownLatch(1))
+    val workspace = running { tell =>
+      tell(Begun)
+      held.countDown()
+      try CountDownLatch(1).await()
+      catch case _: InterruptedException => interrupted.countDown()
+      open.await()
+      // What the interrupt broke is no failure of an activity.
+      tell(RunEvent.NotCounted("photos", "InterruptedException"))
+      tell(RunEvent.NotWritten("ClosedByInterruptException"))
+      Outcome.Incomplete
+    }
+    workspace.start(options) shouldBe true
+    reached(held)
+    workspace.stop() shouldBe true
+    reached(interrupted)
+    workspace.view.state shouldBe "stopping"
+    workspace.start(options) shouldBe false
+    workspace.saving(()) shouldBe None
+    open.countDown()
+    ended(workspace, "stopped")
+    workspace.view.activities.map(_.state) shouldBe Vector("waiting", "waiting")
+    workspace.view.messages shouldBe empty
+  }
+
+  it should "end as stopped when the interrupt comes back as another failure" in {
+    val held = CountDownLatch(1)
+    val workspace = running { _ =>
+      held.countDown()
+      try
+        CountDownLatch(1).await()
+        Outcome.Done
+      catch case e: InterruptedException => throw IOException("example", e)
+    }
+    workspace.start(options) shouldBe true
+    reached(held)
+    workspace.stop() shouldBe true
+    ended(workspace, "stopped")
+    workspace.view.messages shouldBe empty
+  }
+
+  it should "end as stopped when the run was interrupted" in {
+    val workspace = running(_ => throw InterruptedException())
+    workspace.start(options) shouldBe true
+    ended(workspace, "stopped")
+  }
+
+  it should "not stop a count that writes its report" in {
+    val (writing, open) = (CountDownLatch(1), CountDownLatch(1))
+    val interrupted = AtomicReference(Option.empty[Boolean])
+    val workspace = running { tell =>
+      tell(Begun)
+      tell(RunEvent.Writing)
+      writing.countDown()
+      open.await()
+      interrupted.set(Some(Thread.currentThread.isInterrupted))
+      tell(RunEvent.DecisionsKept("local/example.tsv"))
+      tell(RunEvent.Written)
+      Outcome.Done
+    }
+    workspace.start(options) shouldBe true
+    reached(writing)
+    workspace.view.state shouldBe "writing"
+    workspace.stop() shouldBe false
+    workspace.view.state shouldBe "writing"
+    open.countDown()
+    ended(workspace, "done")
+    interrupted.get shouldBe Some(false)
+    workspace.view.messages shouldBe RunEvent.DecisionsKept("local/example.tsv").line.toVector
+  }
+
+  it should "end a count that was asked to stop as it came to write, before it writes" in {
+    val dir = folder()
+    val header = "activity\tname\tprogramme\tstart\tend\tsource\tvalue\tcounts"
+    val row = "photos\tPhotos\tcontests\t2025-03-10\t2025-03-20\ttyped\t3\tfiles"
+    write(dir.resolve("activities.tsv"), Vector(header, row))
+    val project = ProjectFolder(dir, dir.resolve("cache"))
+    val count = project.options(2025, keep = false, history = false).fold(fail(_), identity)
+    val asked = AtomicInteger()
+    val stopped = AtomicReference(Vector.empty[Boolean])
+    lazy val workspace: Workspace = Workspace(
+      (of, tell) =>
+        val heard: RunEvent => Unit = event =>
+          if event == RunEvent.Writing && asked.incrementAndGet() == 1 then
+            stopped.set(Vector(workspace.stop()))
+          tell(event)
+        val store = HistoryStore(dir.resolve("history"))
+        val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, heard)
+        Engine(FakeReads(), history, heard, () => Began).run(of)
+      ,
+      () => Began
+    )
+    workspace.start(count) shouldBe true
+    ended(workspace, "stopped")
+    stopped.get shouldBe Vector(true)
+    project.reports shouldBe empty
+    Files.exists(count.out.resolve("local/differences.tsv")) shouldBe false
+    // The same count, not stopped, writes it.
+    workspace.start(count) shouldBe true
+    ended(workspace, "done")
+    project.reports shouldBe Vector(2025)
+  }
+
+  it should "either stop a count or let it write, when both come at once" in {
+    for _ <- 1 to Races do
+      val ready = CountDownLatch(1)
+      val written = AtomicInteger()
+      val workspace = running { tell =>
+        ready.countDown()
+        tell(RunEvent.Writing)
+        written.incrementAndGet()
+        Outcome.Done
+      }
+      workspace.start(options) shouldBe true
+      reached(ready)
+      val stopped = workspace.stop()
+      ended(workspace, if stopped then "stopped" else "done")
+      written.get shouldBe (if stopped then 0 else 1)
+  }
+
+  it should "tell that an activity's editors were not followed, and leave its state counted" in {
+    val lost = RunEvent.CohortNotCounted("photos", "HttpError(500)")
+    val view = viewAfter(options, Begun, RunEvent.Counted("photos"), lost)
+    view.activities shouldBe Vector(
+      RunActivity("photos", "Photos", "counted", None),
+      RunActivity("contest", "Contest", "waiting", None)
+    )
+    view.messages shouldBe lost.line.toVector
+  }
+
+  it should "tell how far each activity is" in {
+    val view =
+      viewAfter(options, Begun, RunEvent.ListsRead("photos"), RunEvent.NotCounted("contest", "Why"))
+    view.state shouldBe "counting"
+    view.activities shouldBe Vector(
+      RunActivity("photos", "Photos", "listed", None),
+      RunActivity("contest", "Contest", "failed", Some("Why"))
+    )
+  }
+
+  it should "leave the activities as they are for one counted only for its retention" in {
+    val before = viewAfter(options, Begun)
+    val after =
+      viewAfter(options, Begun, RunEvent.CohortListsRead("old"), RunEvent.CohortCounted("old"))
+    after.activities shouldBe before.activities
+  }
+
+  it should "tell the step of the count" in {
+    def step(events: RunEvent*) = viewAfter(options, events*).step
+    val reading = RunEvent.Reading("example.tsv.bz2")
+    step() shouldBe None
+    step(Begun) shouldBe Some(StepView("lists", None, None))
+    step(RunEvent.HistoryNotCovering("2025-05", "example")) shouldBe
+      Some(StepView("count", None, None))
+    step(RunEvent.Downloading("example.tsv.bz2", None)) shouldBe
+      Some(StepView("download", Some("example.tsv.bz2"), None))
+    step(RunEvent.HistoryUsed("2025-05")) shouldBe Some(StepView("lists", None, None))
+    step(reading, RunEvent.ListsRead("photos")) shouldBe Some(StepView("lists", None, None))
+    step(reading) shouldBe Some(StepView("read", Some("example.tsv.bz2"), None))
+    step(reading, RunEvent.Counted("photos")) shouldBe Some(StepView("count", None, None))
+    step(RunEvent.LaterEdits("photos", 1, 1, 2)) shouldBe Some(StepView("later-edits", None, None))
+    step(reading, RunEvent.Writing) shouldBe None
+    viewAfter(options.copy(history = HistoryChoice.Off), Begun).step shouldBe
+      Some(StepView("count", None, None))
+  }
+
+  it should "keep the lines of what went otherwise than asked, and of nothing else" in {
+    val kept = Vector(
+      RunEvent.HistoryNotCovering("2025-05", "example"),
+      RunEvent.HistoryByMonth("en.wikipedia", "example"),
+      RunEvent.HistoryLacksWindows("en.wikipedia", "2025-05"),
+      RunEvent.PickedOfChangedFile("en.wikipedia"),
+      RunEvent.PickedOfMissingFile("en.wikipedia"),
+      RunEvent.PickedNotKept("en.wikipedia", "IOException"),
+      RunEvent.CohortNotCounted("photos", "IOException"),
+      RunEvent.DifferencesChanged("a.tsv"),
+      RunEvent.SavedMeanwhile("b.tsv"),
+      RunEvent.DecisionsKept("c.tsv"),
+      RunEvent.OfEarlierRun(Vector("totals.tsv")),
+      RunEvent.NotWritten("IOException"),
+      RunEvent.NotPutBack("d.tsv"),
+      RunEvent.NoHistory("example")
+    )
+    val others = Vector(
+      Begun,
+      RunEvent.HistoryUsed("2025-05"),
+      RunEvent.PickedUsed("en.wikipedia"),
+      RunEvent.Downloading("example.tsv.bz2", None),
+      RunEvent.Reading("example.tsv.bz2"),
+      RunEvent.ListsRead("photos"),
+      RunEvent.Counted("photos"),
+      RunEvent.NotCounted("contest", "IOException"),
+      RunEvent.CohortListsRead("old"),
+      RunEvent.CohortCounted("old"),
+      RunEvent.LaterEdits("photos", 1, 1, 2),
+      RunEvent.Writing,
+      RunEvent.Written
+    )
+    viewAfter(options, others ++ kept*).messages shouldBe kept.flatMap(_.line)
+  }
+
+  it should "lose nothing told by several threads at once" in {
+    val ids = Vector.tabulate(Tellers)(n => s"activity-$n")
+    val workspace = running { tell =>
+      tell(RunEvent.Begun(ids.map(id => id -> id)))
+      val go = CountDownLatch(1)
+      val threads = ids.map(id =>
+        Thread.ofVirtual.start { () =>
+          go.await()
+          tell(RunEvent.Counted(id))
+          tell(RunEvent.CohortNotCounted(id, "IOException"))
+        }
+      )
+      go.countDown()
+      threads.foreach(_.join())
+      Outcome.Incomplete
+    }
+    workspace.start(options) shouldBe true
+    ended(workspace, "incomplete")
+    workspace.view.activities.map(_.state).distinct shouldBe Vector("counted")
+    workspace.view.messages should have size Tellers
+  }
+
+  it should "say how a count ended" in {
+    val outcomes = Vector(
+      Outcome.Done -> "done",
+      Outcome.Incomplete -> "incomplete",
+      Outcome.Refused(Vector.empty) -> "refused",
+      Outcome.NoHistory("example") -> "no-history"
+    )
+    for (outcome, as) <- outcomes do
+      val workspace = running(_ => outcome)
+      workspace.start(options) shouldBe true
+      ended(workspace, as)
+  }
+
+  it should "refuse a second count and a save while one runs" in {
+    val (held, open) = (CountDownLatch(1), CountDownLatch(1))
+    val workspace = running { _ =>
+      held.countDown()
+      open.await()
+      Outcome.Done
+    }
+    val saved = AtomicInteger()
+    workspace.start(options) shouldBe true
+    reached(held)
+    workspace.start(options) shouldBe false
+    workspace.saving(saved.incrementAndGet()) shouldBe None
+    saved.get shouldBe 0
+    open.countDown()
+    ended(workspace, "done")
+    workspace.saving(saved.incrementAndGet()) shouldBe Some(1)
+  }
+
+  it should "refuse a count while something is saved, also after a save that failed" in {
+    val workspace = running(_ => Outcome.Done)
+    workspace.saving(workspace.start(options)) shouldBe Some(false)
+    workspace.view.state shouldBe "idle"
+    an[IOException] should be thrownBy workspace.saving {
+      workspace.start(options) shouldBe false
+      throw IOException("example")
+    }
+    workspace.start(options) shouldBe true
+    ended(workspace, "done")
+  }
+
+  it should "end as failed, with the class only, when the run throws" in {
+    for error <- Vector(IOException("ExampleUser"), StackOverflowError("ExampleUser")) do
+      val workspace = running(_ => throw error)
+      workspace.start(options) shouldBe true
+      ended(workspace, "failed")
+      workspace.view.messages shouldBe Vector(error.getClass.getSimpleName)
+      workspace.start(options) shouldBe true
+      ended(workspace, "failed")
+  }
+
+private object WorkspaceSpec:
+  private val Races = 200
+  private val Tellers = 50

@@ -1,0 +1,250 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+
+import java.io.IOException
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
+import java.nio.file.{Files, InvalidPathException, Path}
+import java.time.ZoneId
+import java.util.UUID
+
+import scala.jdk.CollectionConverters.*
+import scala.util.control.NonFatal
+import scala.util.{Try, Using}
+
+import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.{Messages, SafeError}
+
+/** What a file of the project is for, by which the page names it, and the file's name. */
+enum Role(val id: String, val file: String):
+  case Register extends Role("register", "activities.tsv")
+  case Programmes extends Role("programmes", "programmes.tsv")
+  case Directions extends Role("directions", "directions.tsv")
+  case Targets extends Role("targets", "targets.tsv")
+  case Rules extends Role("rules", "rules.tsv")
+  case NotPeople extends Role("not-people", "not-people.txt")
+
+/** The page's settings of a project: the time zone of the register's days and the language of the
+  * report.
+  */
+final case class Settings(zone: String, language: String)
+
+object Settings:
+
+  /** Those of a project without a file of settings. */
+  val Default: Settings = Settings("UTC", Messages.English)
+
+/** A list of names that the page asks for by its name. */
+enum NamesFile:
+  case Found(text: String)
+
+  /** The register names it, but not inside the project's folder, so the page does not open it. */
+  case Elsewhere
+
+  /** The register does not name it, or it is not there or cannot be read. */
+  case Missing
+
+/** The folder of a project: the one place that knows where its files are. A count keeps the wikis'
+  * answers in `cache`.
+  */
+final class ProjectFolder(folder: Path, cache: Path):
+  import ProjectFolder.*
+
+  /** Every path given out is of this form, so that those of the engine's problems compare. */
+  private val root = folder.toAbsolutePath
+  private val settingsFile = root.resolve(SettingsFile)
+
+  /** The folder's name; empty for the root of the file system. */
+  def name: String = Option(root.normalize.getFileName).fold("")(_.toString)
+
+  /** The settings as `project.json` has them, also when they cannot be used; the default ones
+    * without that file, and to show something when it holds none: [[options]] then refuses.
+    */
+  def settings: Settings = kept.getOrElse(Settings.Default)
+
+  /** Keeps `settings`, or says why not. A file that is there and holds no settings stays as it is.
+    */
+  def save(settings: Settings): Either[String, Unit] =
+    for
+      _ <- usable(settings)
+      _ <- kept
+      _ <- written(settings)
+    yield ()
+
+  /** Whether the file is there, also one that cannot be read, which a check then tells. */
+  def has(role: Role): Boolean = isThere(pathOf(role))
+
+  /** The table of a file; `None` for one that is not there or cannot be read, and for the names
+    * that are not people, which are no table.
+    */
+  def table(role: Role): Option[TableFile] = role match
+    case Role.NotPeople => None
+    case _              => text(pathOf(role)).map(TableFile.read)
+
+  /** The list of names `file`: the names that are not people, or one of the register's files of
+    * accounts, by the name it has there. One that lies outside the folder, links followed, is not
+    * opened, nor is one named by a whole path.
+    */
+  def names(file: String): NamesFile =
+    asked(file).fold(NamesFile.Missing) { path =>
+      if Path.of(file).isAbsolute || !isInside(path) then NamesFile.Elsewhere
+      else text(path).fold(NamesFile.Missing)(NamesFile.Found(_))
+    }
+
+  /** The years in which the register's activities count, ascending: by the built-in rule when the
+    * rules cannot be read, and none when the register cannot.
+    */
+  def years: Vector[Int] =
+    ofRegister(Register.read(_).toOption).fold(Vector.empty) { register =>
+      val activities = register.activities
+      val rules = Option.when(has(Role.Rules))(
+        RuleBook.read(
+          pathOf(Role.Rules),
+          activities.map(_.id).toSet,
+          activities.map(_.programme).toSet,
+          register.parts
+        )
+      )
+      register.years(rules.flatMap(_.toOption).getOrElse(RuleBook.BuiltIn))
+    }
+
+  /** The years that have a report, whole or not, ascending. */
+  def reports: Vector[Int] =
+    val names =
+      try Using.resource(Files.list(root))(_.iterator.asScala.map(_.getFileName.toString).toVector)
+      catch case _: IOException => Vector.empty
+    names
+      .collect { case ReportName(year) => year.toInt }
+      .filter(year => Engine.OpenFiles.exists(file => Files.isRegularFile(out(year).resolve(file))))
+      .sorted
+
+  /** A file of the year's report, by its name; `None` for one that is not there, and for any other
+    * file, such as those that name accounts.
+    */
+  def report(year: Int, file: String): Option[Vector[Byte]] =
+    Engine.OpenFiles
+      .find(_ == file)
+      .map(out(year).resolve(_))
+      .flatMap(bytes)
+      .map(_.toVector)
+
+  /** What a count of `year` is given: every file that is there, the year's own decisions among
+    * them. Or why there can be none: the settings are wrong.
+    */
+  def options(year: Int, keep: Boolean, history: Boolean): Either[String, Options] =
+    for
+      settings <- kept
+      usable <- usable(settings)
+    yield Options(
+      year,
+      pathOf(Role.Register),
+      ifThere(pathOf(Role.Rules)),
+      ifThere(out(year).resolve(Engine.DifferencesFile)),
+      ifThere(pathOf(Role.NotPeople)),
+      Some(usable.zone),
+      out(year),
+      cache,
+      keep,
+      Option.when(has(Role.Programmes) && has(Role.Directions))(
+        AffiliateFiles(
+          pathOf(Role.Programmes),
+          pathOf(Role.Directions),
+          ifThere(pathOf(Role.Targets))
+        )
+      ),
+      usable.labels,
+      if history then HistoryChoice.Newest else HistoryChoice.Off
+    )
+
+  /** The role of the file of one of the engine's problems; `None` for another file. */
+  def roleOf(file: Path): Option[Role] =
+    val path = file.toAbsolutePath
+    Role.values.find(pathOf(_) == path)
+
+  private def pathOf(role: Role): Path = root.resolve(role.file)
+
+  private def out(year: Int): Path = root.resolve(s"$ReportPrefix${year.toString}")
+
+  /** The file of names called `file`, wherever it lies; `None` when nothing names it. */
+  private def asked(file: String): Option[Path] =
+    val named = pathOf(Role.NotPeople) +:
+      ofRegister(register => Some(Register.accountFiles(register))).getOrElse(Vector.empty)
+    val path =
+      try Some(root.resolve(file))
+      catch case _: InvalidPathException => None
+    path.filter(named.contains)
+
+  /** What `read` gives of the register, which is opened only when it is a file: a pipe would wait.
+    */
+  private def ofRegister[A](read: Path => Option[A]): Option[A] =
+    Some(pathOf(Role.Register)).filter(Files.isRegularFile(_)).flatMap(read)
+
+  /** Whether `file`, or the place where it would be, is in the folder once links are followed. */
+  private def isInside(file: Path): Boolean =
+    try
+      Iterator
+        .iterate(Option(file))(_.flatMap(path => Option(path.getParent)))
+        .takeWhile(_.isDefined)
+        .flatten
+        .find(Files.exists(_))
+        .exists(_.toRealPath().startsWith(root.toRealPath()))
+    catch case _: IOException => false
+
+  /** The settings of `project.json`, the default ones without it, or that it holds none. */
+  private def kept: Either[String, Settings] =
+    if !isThere(settingsFile) then Right(Settings.Default)
+    else
+      try
+        val json = ujson.read(Files.readString(settingsFile, UTF_8))
+        Right(Settings(json(ZoneKey).str, json(LanguageKey).str))
+      catch
+        case NonFatal(_) =>
+          Left(s"$SettingsFile does not hold the page's settings: correct it or delete it")
+
+  private def written(settings: Settings): Either[String, Unit] =
+    val json = ujson.Obj(ZoneKey -> settings.zone, LanguageKey -> settings.language)
+    try Right(replace(settingsFile, ujson.write(json, Indent) + "\n"))
+    catch case e: IOException => Left(s"$SettingsFile cannot be written: ${SafeError.describe(e)}")
+
+object ProjectFolder:
+
+  private val SettingsFile = "project.json"
+  private val ZoneKey = "zone"
+  private val LanguageKey = "language"
+  private val Indent = 2
+
+  private val ReportPrefix = "report-"
+  private val ReportName = s"$ReportPrefix(\\d{4})".r
+
+  /** What a count uses of the settings. */
+  private final case class Usable(zone: ZoneId, labels: Messages)
+
+  private def usable(settings: Settings): Either[String, Usable] =
+    for
+      zone <- Try(ZoneId.of(settings.zone)).toOption
+        .toRight("the time zone is not one: it is a name, as Europe/Paris or +02:00")
+      labels <- Labels.of(settings.language)
+    yield Usable(zone, labels)
+
+  /** Also a link that leads nowhere, so that no count silently goes without the file. */
+  private def isThere(file: Path): Boolean = Files.exists(file, NOFOLLOW_LINKS)
+
+  private def ifThere(file: Path): Option[Path] = Option.when(isThere(file))(file)
+
+  private def bytes(file: Path): Option[Array[Byte]] =
+    try Option.when(Files.isRegularFile(file))(Files.readAllBytes(file))
+    catch case _: IOException => None
+
+  private def text(file: Path): Option[String] =
+    try Option.when(Files.isRegularFile(file))(Files.readString(file, UTF_8))
+    catch case _: IOException => None
+
+  /** Gives `file` the content `text` whole or, when that fails, not at all. */
+  private def replace(file: Path, text: String): Unit =
+    // Not createTempFile, whose files only their owner may read.
+    val part =
+      file.resolveSibling(s".${file.getFileName.toString}.${UUID.randomUUID.toString}.part")
+    try
+      Files.writeString(part, text, UTF_8): Unit
+      Files.move(part, file, ATOMIC_MOVE, REPLACE_EXISTING): Unit
+    finally Files.deleteIfExists(part): Unit

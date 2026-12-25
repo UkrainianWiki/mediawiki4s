@@ -625,6 +625,20 @@ lazy val botsMetrics = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+// The metrics bot's local page, on the engine: the project's folder and the run in progress.
+lazy val botsMetricsUi = project
+  .in(file("bots/metrics/ui"))
+  .dependsOn(botsMetrics % "compile->compile;test->test", botsUi % "compile->compile;test->test")
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-metrics-ui",
+    publish / skip := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 // The metrics bot's command line: decline, `Main` and the one jar; dumpsCore for the cache's folder.
 lazy val botsMetricsCli = project
   .in(file("bots/metrics/cli"))
@@ -809,6 +823,7 @@ lazy val bots = project
     botsPopularUi,
     botsPopularCli,
     botsMetrics,
+    botsMetricsUi,
     botsMetricsCli,
     botsTopics,
     botsTopicsCli

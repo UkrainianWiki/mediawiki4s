@@ -91,7 +91,8 @@ private[metrics] object InputFile:
       .find(line => !line.isBlank && !isComment(line))
       .fold(Vector.empty)(split(_).map(_.trim))
 
-  private def unmarked(first: String): String = first.stripPrefix(ByteOrderMark)
+  /** A file's first line without its byte-order mark. */
+  def unmarked(first: String): String = first.stripPrefix(ByteOrderMark)
 
   def cell(record: Record, column: String): String =
     record.cells.getOrElse(column, "").trim

@@ -361,6 +361,10 @@ object Engine:
 
   /** The files that only a run with the affiliate's files writes. */
   private val OfTheYear = Vector(ReportFile, TotalsFile)
+
+  /** The files of a report that name no account. */
+  private[metrics] val OpenFiles: Vector[String] =
+    ReportData.FileName +: OfTheYear :++ Vector(ActivitiesFile, RetentionFile, NotesFile)
   private val PeopleFile = "local/people.tsv"
   private[metrics] val DifferencesFile = "local/differences.tsv"
   private val NewDifferences = "local/differences-new"
