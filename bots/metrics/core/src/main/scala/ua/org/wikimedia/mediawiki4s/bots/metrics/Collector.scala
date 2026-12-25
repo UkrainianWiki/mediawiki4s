@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.{Instant, ZoneId}
 
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 
 /** A page of a wiki, the wiki by its id as the register writes it. */
@@ -16,6 +16,9 @@ final case class PageKey(wiki: String, id: PageId):
 private object PageKey:
   private val Wikimedia = "wikimedia"
   private val Commons = "commons"
+
+  /** The project whose pages count when they are proofread. */
+  val Wikisource: String = "wikisource"
 
   /** Whether `wiki` is Commons, whose main namespace has galleries and no articles. */
   def isCommons(wiki: String): Boolean = projectOf(wiki) == Commons
@@ -82,6 +85,104 @@ final case class Evidence(
     notPeople: Set[String]
 )
 
+/** On how many pages the editors that the register names made an edit in the activity's days: by
+  * name, for each wiki whose rows name them. The pages are `None` where nobody could look, and the
+  * wiki is then empty for a row without one; a wiki that lacks the account is left out.
+  */
+final case class NamedEdits(pages: Map[String, Vector[(String, Option[EditedPages])]]):
+
+  /** Whether an edit that stands was found, or was looked for on each of the wikis. */
+  private def isChecked(on: Vector[(String, Option[EditedPages])]): Boolean =
+    on.exists((_, found) => found.exists(_.standing > 0)) || on.forall((_, found) => found.nonEmpty)
+
+  /** Those of whom it is known whether they made an edit. */
+  private[metrics] def checked: Set[String] =
+    pages.collect { case (name, on) if isChecked(on) => name }.toSet
+
+  private[metrics] def unchecked: Set[String] = pages.keySet -- checked
+
+  /** Those without an edit on any of the wikis, by their names, each with the wikis. */
+  private[metrics] def without: Vector[(String, Vector[String])] =
+    withNoneStanding(_ == EditedPages.Nothing)
+
+  /** Those whose only edits on the wikis were deleted since, as [[without]]. */
+  private[metrics] def onlyDeleted: Vector[(String, Vector[String])] =
+    withNoneStanding(_.standing == 0).filterNot(without.contains)
+
+  private def withNoneStanding(is: EditedPages => Boolean): Vector[(String, Vector[String])] =
+    pages.toVector
+      .filter((_, on) => on.forall((_, found) => found.exists(is)))
+      .map((name, on) => name -> on.map((wiki, _) => wiki))
+      .sortBy((name, _) => name)
+
+object NamedEdits:
+  val Nothing: NamedEdits = NamedEdits(Map.empty)
+
+  /** What became of the edits of somebody who has no other. */
+  private[metrics] val Deleted = "were deleted since, mostly with their page"
+
+  /** What bounds the word that somebody made no edit. */
+  private[metrics] val AsFar =
+    "as far as the history files show (they leave out hidden names)"
+
+  /** The same of an edit on a page of some works, which are told by the pages' titles. */
+  private[metrics] val AsFarOnWorks =
+    "as far as the history files show (they leave out hidden names and may lack a page's title)"
+
+/** The scanned pages that one account brought to a level on `wiki` in the activity's days, among
+  * those of the works that the register names.
+  */
+final case class Proofreader(wiki: String, account: String, read: ProofreadRead):
+  private[metrics] def proofread: Set[PageKey] = read.proofread.map(PageKey(wiki, _))
+  private[metrics] def validated: Set[PageKey] = read.validated.map(PageKey(wiki, _))
+  private[metrics] def validatedUnknown: Set[PageKey] =
+    read.validatedUnknown.map(PageKey(wiki, _))
+  private[metrics] def problematic: Set[PageKey] = read.problematic.map(PageKey(wiki, _))
+
+/** What is known of the pages proofread for an activity.
+  *
+  * @param by
+  *   what each account raised that may be an editor of the activity or signed up for it
+  * @param byBots
+  *   the same of those who are bots on the wiki of the works alone: they may be editors, and their
+  *   pages do not count
+  * @param outside
+  *   the editors named who edited no page of the works, by name, without those of `byBots`
+  * @param onlyDeleted
+  *   the editors named whose only edits on pages of the works were deleted since, as `outside`,
+  *   which has none of them
+  * @param on
+  *   the wikis of the works
+  * @param unread
+  *   whether pages of some wiki are not known, as its edit history files are not read
+  */
+final case class Proofreading(
+    by: Vector[Proofreader],
+    byBots: Vector[Proofreader],
+    outside: Vector[String],
+    onlyDeleted: Vector[String],
+    on: Vector[String],
+    unread: Boolean
+):
+
+  /** The accounts that raised a page. */
+  private[metrics] def raisedBy: Set[String] =
+    (by ++ byBots)
+      .filter(of => (of.proofread ++ of.validated ++ of.validatedUnknown).nonEmpty)
+      .map(_.account)
+      .toSet
+
+object Proofreading:
+  val Nothing: Proofreading =
+    Proofreading(
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      unread = false
+    )
+
 /** What was left out of an activity's counts, or needs a look. It never holds a name. */
 enum Note:
   /** The row of this line gives nothing. */
@@ -131,6 +232,19 @@ enum Note:
     */
   case ImprovedUnedited(n: Int)
 
+  /** Articles of an activity divided among years that are no work of the days counted: begun on its
+    * days of another year, or improved by nobody on the days counted. They do not count here.
+    */
+  case ArticlesOfOtherYears(n: Int)
+
+  /** Files of an activity divided among years that are dated in another of them. */
+  case FilesOfOtherYears(n: Int)
+
+  /** Decisions that count somebody and are not applied, as they have no edit on the days counted of
+    * an activity divided among years and no work that counts here.
+    */
+  case DecisionsOfOtherDays(n: Int)
+
   /** Files without a date: they count, and make nobody an editor. */
   case UndatedFiles(n: Int)
 
@@ -150,6 +264,57 @@ enum Note:
 
   /** Editors whom the register names as such, those among them with works of their own too. */
   case NamedEditors(n: Int)
+
+  /** Editors named who made no edit, on a page of any namespace, on the wiki of the row that names
+    * them. They count: a person looks at them.
+    */
+  case NamedWithoutEdit(n: Int)
+
+  /** Editors named whose only edits there were deleted since. They count, as those of
+    * [[NamedWithoutEdit]], of whom they are none.
+    */
+  case NamedOnlyDeleted(n: Int)
+
+  /** Editors named of whom nobody looked whether they made an edit, as the edit history files were
+    * not read for the wiki of their row: `all` of the named, or `n` of them.
+    */
+  case NamedUnchecked(n: Int, all: Boolean)
+
+  /** Editors named who edited no page of the works whose pages the activity counts, those of
+    * [[NamedWithoutEdit]] among them. They count: a person looks at them.
+    */
+  case NamedOutsideWorks(n: Int)
+
+  /** Editors named whose only edits of pages of the works were deleted since. They count, and are
+    * none of [[NamedOutsideWorks]].
+    */
+  case NamedWorksDeleted(n: Int)
+
+  /** The pages proofread of some wiki are not known, since its edit history files are not read. */
+  case NotProofread
+
+  /** Pages counted as proofread whose earlier edits tell no level: they may have been so before. */
+  case LevelUnknown(n: Int)
+
+  /** Pages saved as validated and not counted as such by any editor, since no level is known
+    * before: it was their first edit, or their earlier edits tell none.
+    */
+  case ValidatedUnknown(n: Int)
+
+  /** Pages that editors brought to problematic and that are so at the end of the days counted: they
+    * are not proofread.
+    */
+  case LeftProblematic(n: Int)
+
+  /** Pages raised to proofread and to validated only by people who signed up and are no editors:
+    * they do not count.
+    */
+  case RaisedBySignedUp(proofread: Int, validated: Int)
+
+  /** Editors who are bots on the wiki of the works and on none of the activity's wikis, and the
+    * `pages` that only they proofread or validated, which do not count.
+    */
+  case WorksBots(n: Int, pages: Int)
 
   /** People who signed up and are no editors, of an activity that has articles, files or edits with
     * a hashtag too.
@@ -190,7 +355,10 @@ private object Note:
 
 /** An activity's facts, before any rule. `signedUp` and `namedEditors`, whom the register names as
   * editors, have the names as [[AccountName.normal]] gives them, those that are not people
-  * included.
+  * included. Of an activity divided among years `atWork` are the accounts with an edit on the days
+  * counted, or with a file or a created article that counts here, whatever its date. They are
+  * looked for only when a decision counts somebody: it holds for them alone, and for everybody
+  * where `atWork` is `None`, as when the pages proofread are not known.
   */
 final case class Collected(
     activity: Activity,
@@ -200,7 +368,10 @@ final case class Collected(
     byHashtag: ByHashtag,
     signedUp: Set[String],
     namedEditors: Set[String],
+    namedEdits: NamedEdits,
+    proofreading: Proofreading,
     evidence: Evidence,
+    atWork: Option[Set[String]],
     notes: Vector[Note]
 ):
 
@@ -223,15 +394,32 @@ final class Collector(
 
   private val excluded = notPeople.flatMap(AccountName.normal)
 
-  def collect(activity: Activity): Collected = collect(gather(activity))
+  def collect(activity: Activity): Collected = collect(gather(activity, _ => false))
 
   /** Reads what the rows of `activity` list and finds the articles among it, and asks nothing of
-    * their edits.
+    * edits. The editors named are looked up here only on the wikis that are `inFiles`, whose edit
+    * history files tell what they edited. The works of a `proofread` row are looked up only there
+    * too.
     */
-  private[metrics] def gather(activity: Activity): Gathered =
+  private[metrics] def gather(activity: Activity, inFiles: String => Boolean): Gathered =
     val withAuthors = rules.of(activity).photoPerson.all.contains(PhotoPerson.Author)
-    val rows = activity.sources.map(read(_, withAuthors))
-    Gathered(activity, Period.of(activity, zone), rows, listedPages(rows.flatMap(_.listings)))
+    val rows = activity.sources.map(read(_, withAuthors, inFiles))
+    val named = namedAccounts(rows, inFiles)
+    val works = for
+      (wiki, own) <- byKey(rows.filter(_.works.nonEmpty))(_.wiki)
+      all <- own.flatMap(_.works).reduceOption(_ ++ _)
+      if !all.isEmpty
+    yield wiki -> all
+    Gathered(
+      activity,
+      Period.of(activity, zone),
+      rows,
+      listedPages(rows.flatMap(_.listings)),
+      named,
+      works,
+      works.map((wiki, _) => wiki -> namedAsEditors(wiki, rows, named)),
+      activity.proofreadWikis.exists(wiki => !inFiles(wiki))
+    )
 
   /** The facts of the activity whose rows gave `gathered`, by this collector or by one that differs
     * only in where it reads edits. The rows are not read again.
@@ -239,8 +427,12 @@ final class Collector(
   private[metrics] def collect(gathered: Gathered): Collected =
     import gathered.{activity, period, rows}
     val ruleSet = rules.of(activity)
-    val found = articles(gathered.pages, period)
-    val photos = rows.flatMap(_.photos).distinctBy(photo => (photo.wiki, photo.facts.title))
+    val days = CountedDays.of(activity, zone)
+    val found = articles(gathered.pages, days)
+    val (elsewhere, photos) = rows
+      .flatMap(_.photos)
+      .distinctBy(photo => (photo.wiki, photo.facts.title))
+      .partition(_.facts.uploaded.exists(days.isOfOtherYear))
     val byHand = countedByHand(activity)
     def people(as: PeopleAs) = rows.filter(_.as == as).flatMap(_.people).toSet
     val signedUp = people(PeopleAs.SignedUp)
@@ -259,7 +451,7 @@ final class Collector(
     val evidence = evidenceOn(activity, ruleSet, mayEdit, rows)
     val (kept, undone) =
       edits.filterNot(of => evidence.notPeople(of.account)).partition(_.isKept)
-    val more = articlesOf(kept, rows.flatMap(_.listings), found.pages, period)
+    val more = articlesOf(kept, rows.flatMap(_.listings), found.pages, days)
     // Whom a compared value alone would count is not told as left out.
     val chosen = credits.byChosenOf(ruleSet)
     val named = Credits.accounts(chosen) ++ byHand ++ signedUp ++ taggers ++ namedEditors
@@ -275,6 +467,8 @@ final class Collector(
       Note.told(rows.flatMap(_.others).distinct.size)(Note.OtherPages(_)),
       Note.told(withoutFile(rows))(Note.NoFile(_)),
       Note.told(found.after + more.after)(Note.CreatedAfter(_)),
+      Note.told(found.ofOtherYears + more.ofOtherYears)(Note.ArticlesOfOtherYears(_)),
+      Note.told(elsewhere.size)(Note.FilesOfOtherYears(_)),
       Note.told(credits.createdOutside)(Note.CreatedOutsidePeriod(_)),
       Note.told(credits.improvedUnedited)(Note.ImprovedUnedited(_)),
       Note.told(photos.count(_.facts.uploaded.isEmpty))(Note.UndatedFiles(_)),
@@ -284,6 +478,14 @@ final class Collector(
       leftOut(notCounted, chosen ++ tags.flatMap(_.unnamed))
     ).flatten
     val byHashtag = ByHashtag(edits, more.articles)
+    val proofread =
+      proofreading(gathered, mayEdit ++ signedUp, namedEditors, evidence)
+    val atWork = Option.when(days.isDivided && !proofread.unread) {
+      if byHand.isEmpty then Set.empty
+      else
+        editorsOf(gathered.pages, period) ++ creatorsOf(listed ++ more.articles) ++
+          namesOnFiles(photos) ++ taggers ++ namedEditors ++ proofread.raisedBy
+    }
     Collected(
       activity,
       zone,
@@ -292,11 +494,14 @@ final class Collector(
       byHashtag,
       signedUp,
       namedEditors,
+      namedEdits(gathered, evidence),
+      proofread,
       evidence,
+      atWork,
       notes
     )
 
-  private def read(source: Source, withAuthors: Boolean): Row =
+  private def read(source: Source, withAuthors: Boolean, inFiles: String => Boolean): Row =
     def wiki = wikis(source.wiki)
     def page(ref: PageRef) = Title.fromPrefixed(ref.ns, ref.title.value).text.value
     def listings(pages: Vector[PageRef], listed: Listed) =
@@ -338,6 +543,10 @@ final class Collector(
       case Reading.Typed(_, _) => Row(apart = true)
       // Its edits are read once everyone whom the other rows name is known, by `tagged`.
       case Reading.Hashtag(_) => Row(apart = true)
+      // Nothing but the files tells of its pages, so without them its page is not read either.
+      case Reading.Proofread(_) if !inFiles(source.wiki) => Row(apart = true)
+      case Reading.Proofread(page)                       =>
+        Row(works = wiki.works(page).map(WantedWorks(_, all = page.isEmpty)))
       // Nothing reads a wlx cache yet, so its row is told as one that gives nothing.
       case Reading.Wlx(_, _) => Row()
     val on = row.copy(wiki = source.wiki)
@@ -417,7 +626,7 @@ final class Collector(
       edits: Vector[HashtagEdit],
       listings: Vector[Listing],
       known: Set[(String, PageId)],
-      period: Period
+      days: CountedDays
   ): ArticlesFound =
     val listed = listings.map(of => (of.wiki, of.title)).toSet
     val tagged = edits.filter(of =>
@@ -433,7 +642,7 @@ final class Collector(
         val inPlace =
           reads.map(read => read.copy(found = read.found.filter(_.ns == Namespace.Main)))
         val elsewhere = reads.flatMap(_.found).filterNot(_.ns == Namespace.Main).distinctBy(_.id)
-        articlesOn(wiki, inPlace.map(Set(Listed.Auto) -> _), period)
+        articlesOn(wiki, inPlace.map(Set(Listed.Auto) -> _), days)
           .copy(elsewhere = elsewhere.size)
     ArticlesFound.of(found)
 
@@ -458,14 +667,45 @@ final class Collector(
         yield listed -> wikis(wiki).pages(same)
       ListedPages(wiki, titles, reads)
 
-  /** The articles of all the rows, each once, with the creators and the edits that a rule needs. */
-  private def articles(listed: Vector[ListedPages], period: Period): ArticlesFound =
+  /** The articles of all the rows, each once, with the creators and the edits that a rule needs. Of
+    * an activity divided among years an article improved is only there with an edit of the days
+    * counted.
+    */
+  private def articles(listed: Vector[ListedPages], days: CountedDays): ArticlesFound =
     val found =
       for ListedPages(wiki, _, reads) <- listed
       yield
-        val on = articlesOn(wiki, reads, period)
-        on.copy(articles = withEdits(wiki, withCreators(wiki, on.articles), period))
+        val on = articlesOn(wiki, reads, days)
+        val all = withEdits(wiki, withCreators(wiki, on.articles), days.period)
+        val (here, elsewhere) =
+          all.partition(of => !days.isDivided || of.created || of.edits.exists(_.isKept))
+        on.copy(articles = here, ofOtherYears = on.ofOtherYears + elsewhere.size)
     ArticlesFound.of(found)
+
+  /** The accounts with an edit in `period` on a page that is `listed`, whatever it counts as and
+    * also when the edit was reverted.
+    */
+  private def editorsOf(listed: Vector[ListedPages], period: Period): Set[String] =
+    val editors = for
+      ListedPages(wiki, _, reads) <- listed
+      pages = askedAbout(reads.map((_, read) => read))
+      if pages.nonEmpty
+      edits <- wikis(wiki).edits(pages, period).values
+      edit <- edits
+    yield edit.actor
+    accountsOf(editors)
+
+  /** The accounts that began those of `articles` that count as created, whenever they did. */
+  private def creatorsOf(articles: Vector[Article]): Set[String] =
+    accountsOf(articles.filter(_.created).flatMap(_.facts.creator))
+
+  /** The accounts that uploaded one of `photos`, or are named as its author, whatever its date. */
+  private def namesOnFiles(photos: Vector[Photo]): Set[String] =
+    val files = photos.map(_.facts)
+    accountsOf(files.map(_.uploader)) ++ files.flatMap(_.author).flatMap(AccountName.normal)
+
+  private def accountsOf(actors: Vector[Actor]): Set[String] =
+    actors.map(Credits.named).collect { case Actor.Account(name) => name }.toSet
 
   /** The articles among the pages of one wiki, each read with the ways its pages are listed,
     * without their edits. A page moved between two of the reads is found by both its titles.
@@ -473,7 +713,7 @@ final class Collector(
   private def articlesOn(
       wiki: String,
       reads: Vector[(Set[Listed], PagesRead)],
-      period: Period
+      days: CountedDays
   ): ArticlesFound =
     val found = for
       (listed, read) <- reads
@@ -481,22 +721,25 @@ final class Collector(
     yield listed -> page
     val (redirects, pages) = found.partition((_, page) => page.redirect)
     val asked = askedAbout(reads.map((_, read) => read))
-    val begun = if asked.isEmpty then Map.empty else wikis(wiki).begun(asked, period)
+    val begun = if asked.isEmpty then Map.empty else wikis(wiki).begun(asked, days.period)
     // A page deleted since it was found has no beginning.
     val standing = for
       (listed, page) <- pages
       began <- begun.get(page.id)
-    yield isCreated(began.at, listed, period).map(created =>
-      Article(wiki, ArticleFacts(page, began.at, began.by), created, Vector.empty)
-    )
-    val counted = standing.flatten
+    yield Article(wiki, ArticleFacts(page, began.at, began.by), created = false, Vector.empty) ->
+      Place.of(began.at, listed, days)
+    val counted = standing.collect {
+      case (article, Place.Created)  => article.copy(created = true)
+      case (article, Place.Improved) => article
+    }
     val each = byKey(counted)(_.facts.page.id)
       .map((_, same) => same.find(_.created).getOrElse(same.head))
     ArticlesFound(
       each,
       redirects.size,
       reads.map((_, read) => read.missing).sum + pages.size - standing.size,
-      standing.size - counted.size,
+      standing.count((_, place) => place == Place.After),
+      standing.count((_, place) => place == Place.OtherYear),
       found.map((_, page) => (wiki, page.id)).toSet,
       asked.map(_.id).filterNot(begun.contains).map((wiki, _)).toSet,
       elsewhere = 0
@@ -531,6 +774,110 @@ final class Collector(
       articles.map(article =>
         article.copy(edits = edits.getOrElse(article.facts.page.id, Vector.empty))
       )
+
+  /** The ids of the editors that `rows` name on the wikis that are `inFiles`, by the row's wiki and
+    * by name; without those that the wiki lacks and those that are not people.
+    */
+  private def namedAccounts(
+      rows: Vector[Row],
+      inFiles: String => Boolean
+  ): Vector[(String, Map[String, UserId])] =
+    for
+      (wiki, naming) <- byKey(rows.filter(_.as == PeopleAs.Editors))(_.wiki)
+      if wiki.nonEmpty && inFiles(wiki)
+      names = naming.flatMap(_.people).toSet.filterNot(AccountName.isUnregistered) -- excluded
+      if names.nonEmpty
+      known = wikis(wiki).accounts(names.toVector.sorted).filterNot((_, facts) => facts.bot)
+    yield wiki -> known.map((name, facts) => name -> facts.id)
+
+  /** The editors that any of `rows` names on `wiki`, which has works; `named` are those looked up
+    * already on the wikis of their rows, whose bots are told as no people.
+    */
+  private def namedAsEditors(
+      wiki: String,
+      rows: Vector[Row],
+      named: Vector[(String, Map[String, UserId])]
+  ): Workers =
+    val naming = rows.filter(row => row.as == PeopleAs.Editors && row.people.nonEmpty)
+    if naming.forall(_.wiki == wiki) then
+      Workers(named.collectFirst { case (`wiki`, ids) => ids }.getOrElse(Map.empty), Map.empty)
+    else
+      val names =
+        naming.flatMap(_.people).toSet.filterNot(AccountName.isUnregistered) -- excluded
+      if names.isEmpty then Workers.None
+      else Workers.of(wikis(wiki).accounts(names.toVector.sorted))
+
+  /** What each of `people` proofread of the works, and which of the editors `named` edited none of
+    * their pages. Those who are bots on the wiki of the works are kept apart.
+    */
+  private def proofreading(
+      gathered: Gathered,
+      people: Set[String],
+      named: Set[String],
+      evidence: Evidence
+  ): Proofreading =
+    import gathered.{activity, period, works}
+    val asked = people.filterNot(AccountName.isUnregistered) -- evidence.notPeople
+    def workers(wiki: String): Workers =
+      gathered.workers.collectFirst { case (`wiki`, of) => of }.getOrElse(Workers.None)
+    val raised = for
+      (wiki, wanted) <- works
+      known = asked.flatMap(name => evidence.accounts.get((wiki, name)).map(name -> _)).toMap
+      // The editors named were looked up there when the works were read.
+      lacking =
+        if activity.wikis.contains(wiki) then Set.empty else asked -- known.keySet -- named
+      more = if lacking.isEmpty then Map.empty else wikis(wiki).accounts(lacking.toVector.sorted)
+      all = Workers.of(known ++ more) ++ workers(wiki).among(asked)
+      (name, id) <- (all.people ++ all.bots).toVector.sortBy((name, _) => name)
+      read <- wikis(wiki).proofread(wanted.read, wanted.all, Set(id), period)
+    yield Proofreader(wiki, name, read) -> all.bots.contains(name)
+    def raisedBy(bots: Boolean) = raised.collect { case (of, `bots`) => of }
+    val byBots = raisedBy(bots = true)
+    val onWorks = for
+      (wiki, wanted) <- works
+      ids = workers(wiki).people
+      if ids.nonEmpty
+      editors <- wikis(wiki).editedWorks(wanted.read, wanted.all, ids.values.toSet, period).toVector
+    yield
+      def names(of: Set[UserId]) = ids.collect { case (name, id) if of(id) => name }.toSet
+      names(editors.standing) -> names(editors.onlyDeleted)
+    val inWorks = onWorks.flatMap((standing, _) => standing)
+    val onDeleted = onWorks.flatMap((_, deleted) => deleted).toSet
+    // A name that no wiki has is told among the unknown accounts, but where no wiki was asked.
+    val known =
+      if activity.peopleWikis.isEmpty then named
+      else evidence.accounts.keysIterator.map((_, name) => name).toSet
+    val outside =
+      if works.isEmpty || gathered.unread then Set.empty
+      else (named -- evidence.notPeople).intersect(known) -- inWorks -- byBots.map(_.account)
+    val (onlyDeleted, without) = outside.toVector.sorted.partition(onDeleted)
+    Proofreading(
+      raisedBy(bots = false),
+      byBots,
+      without,
+      onlyDeleted,
+      works.map((wiki, _) => wiki),
+      gathered.unread
+    )
+
+  /** What the editors named did on the wikis of their rows. `evidence` tells whom a wiki has where
+    * they were not looked up before.
+    */
+  private def namedEdits(gathered: Gathered, evidence: Evidence): NamedEdits =
+    val onWikis = for
+      (wiki, ids) <- gathered.named
+      if ids.nonEmpty
+      pages = wikis(wiki).editedPages(ids.values.toSet, gathered.period)
+      (name, id) <- ids
+    yield name -> (wiki, pages.flatMap(_.get(id)))
+    val lookedUp = gathered.named.map((wiki, _) => wiki).toSet
+    val unchecked = for
+      row <- gathered.rows
+      if row.as == PeopleAs.Editors && !lookedUp(row.wiki)
+      name <- row.people
+      if row.wiki.isEmpty || evidence.accounts.contains((row.wiki, name))
+    yield name -> (row.wiki, None)
+    NamedEdits((onWikis ++ unchecked.distinct).groupMap((name, _) => name)((_, on) => on))
 
   /** The accounts that a person counts by hand as editors of `activity`. */
   private def countedByHand(activity: Activity): Set[String] =
@@ -583,12 +930,32 @@ private object Collector:
   private val Articles = Set(Namespace.Main, Namespace.Talk)
   private val Users = Set(Namespace.User, Namespace.UserTalk)
 
+  /** Accounts of a wiki that has works, by name: people, and apart the wiki's bots. */
+  private final case class Workers(people: Map[String, UserId], bots: Map[String, UserId]):
+    def ++(other: Workers): Workers = Workers(people ++ other.people, bots ++ other.bots)
+    def among(names: Set[String]): Workers =
+      Workers(
+        people.filter((name, _) => names(name)),
+        bots.filter((name, _) => names(name))
+      )
+
+  private object Workers:
+    val None: Workers = Workers(Map.empty, Map.empty)
+    def of(accounts: Map[String, AccountFacts]): Workers =
+      val (bots, people) = accounts.partition((_, facts) => facts.bot)
+      def ids(of: Map[String, AccountFacts]) = of.map((name, facts) => name -> facts.id)
+      Workers(ids(people), ids(bots))
+
   /** What the rows of `activity` gave, before anything is asked of edits. */
   final class Gathered private[Collector] (
       val activity: Activity,
       private[Collector] val period: Period,
       private[Collector] val rows: Vector[Row],
-      private[Collector] val pages: Vector[ListedPages]
+      private[Collector] val pages: Vector[ListedPages],
+      private[Collector] val named: Vector[(String, Map[String, UserId])],
+      private[Collector] val works: Vector[(String, WantedWorks)],
+      private[Collector] val workers: Vector[(String, Workers)],
+      private[Collector] val unread: Boolean
   ):
 
     /** The hashtags, each with its row's line and wiki. */
@@ -605,19 +972,27 @@ private object Collector:
       }.toSet
 
     /** What counting the activity asks of each wiki's edits: every page whose edits or beginning it
-      * may ask for, and the hashtags. A wiki of whose edits it asks nothing is left out.
+      * may ask for, the hashtags, the accounts of the editors named there, and the works whose
+      * pages count when they are proofread, with the editors named. A wiki of whose edits it asks
+      * nothing is left out.
       */
     def wanted: Map[String, Wanted] =
       val listed =
         pages.map(of => of.wiki -> askedAbout(of.reads.map((_, read) => read)).map(_.id).toSet)
       val byWiki = listed.toMap
+      val onWorks = workers.map((wiki, of) => wiki -> of.people)
+      val accounts =
+        (named ++ onWorks).groupMapReduce((wiki, _) => wiki)((_, ids) => ids.values.toSet)(_ ++ _)
+      val ofWorks = works.toMap
       val tagged = tags.groupMap((_, wiki, _) => wiki)((_, _, tag) => tag)
       val all = for
-        wiki <- byWiki.keySet ++ tagged.keySet
+        wiki <- byWiki.keySet ++ tagged.keySet ++ accounts.keySet ++ ofWorks.keySet
         ids = byWiki.getOrElse(wiki, Set.empty)
         words = tagged.getOrElse(wiki, Vector.empty).toSet
-        if ids.nonEmpty || words.nonEmpty
-      yield wiki -> Wanted(period, ids, words)
+        editors = accounts.getOrElse(wiki, Set.empty)
+        scanned = ofWorks.get(wiki)
+        if ids.nonEmpty || words.nonEmpty || editors.nonEmpty || scanned.nonEmpty
+      yield wiki -> Wanted(period, ids, words, editors, scanned)
       all.toMap
 
   /** The pages of `titles`, listed on one wiki, as they were found, by the ways they are listed. */
@@ -649,9 +1024,6 @@ private object Collector:
   /** An article that a row lists, by its own title. */
   private final case class Listing(wiki: String, title: PageTitle, listed: Listed)
 
-  /** A file by its title without the namespace's prefix, so that a title from a list of pages and
-    * one from a list of files are in one form.
-    */
   /** How many pages of files the rows list that are the page of no file they give. */
   private def withoutFile(rows: Vector[Row]): Int =
     val files = rows.flatMap(_.photos).map(photo => FileKey.of(photo.wiki, photo.facts.title))
@@ -669,21 +1041,25 @@ private object Collector:
       people: Vector[String] = Vector.empty,
       as: PeopleAs = PeopleAs.SignedUp,
       others: Vector[(String, PageRef)] = Vector.empty,
+      works: Option[WantedWorks] = None,
       apart: Boolean = false,
       notes: Vector[Note] = Vector.empty
   ):
-    def isEmpty: Boolean = listings.isEmpty && photos.isEmpty && people.isEmpty && !apart
+    def isEmpty: Boolean = listings.isEmpty && photos.isEmpty && people.isEmpty &&
+      works.forall(_.isEmpty) && !apart
 
   /** The articles that count, and how many of those listed are redirects, do not exist or were
-    * begun after the period. `pages` are all that were found, by wiki and id, those that do not
-    * count included, `gone` those of them without a beginning, which are among the missing, and
-    * `elsewhere` how many tagged pages are in another namespace by now.
+    * begun after the activity, and `ofOtherYears` how many are work of its other years. `pages` are
+    * all that were found, by wiki and id, those that do not count included, `gone` those of them
+    * without a beginning, which are among the missing, and `elsewhere` how many tagged pages are in
+    * another namespace by now.
     */
   private final case class ArticlesFound(
       articles: Vector[Article],
       redirects: Int,
       missing: Int,
       after: Int,
+      ofOtherYears: Int,
       pages: Set[(String, PageId)],
       gone: Set[(String, PageId)],
       elsewhere: Int
@@ -698,6 +1074,7 @@ private object Collector:
         found.map(_.redirects).sum,
         found.map(_.missing).sum,
         found.map(_.after).sum,
+        found.map(_.ofOtherYears).sum,
         found.flatMap(_.pages).toSet,
         found.flatMap(_.gone).toSet,
         found.map(_.elsewhere).sum
@@ -720,12 +1097,27 @@ private object Collector:
     val groups = all.groupBy(key)
     all.map(key).distinct.map(of => of -> groups(of))
 
-  /** Whether an article begun `at` and listed in the ways `listed` counts as created, else as
-    * improved; `None` when it counts as neither. Created by one row wins.
-    */
-  private def isCreated(at: Instant, listed: Set[Listed], period: Period): Option[Boolean] =
-    if listed(Listed.Created) || listed(Listed.Auto) && period.contains(at) then Some(true)
-    else Option.when(listed(Listed.Improved) || at.isBefore(period.from))(false)
+  /** What a listed article counts as. */
+  private enum Place:
+    case Created, Improved
+
+    /** Nothing: it was begun after the activity. */
+    case After
+
+    /** Nothing here: it was begun on days of the activity that another year counts. */
+    case OtherYear
+
+  private object Place:
+
+    /** The place of an article begun `at` and listed in the ways `listed`. Created by one row wins.
+      */
+    def of(at: Instant, listed: Set[Listed], days: CountedDays): Place =
+      val auto = listed(Listed.Auto)
+      if listed(Listed.Created) && !days.isOfOtherYear(at) || auto && days.period.contains(at) then
+        Created
+      else if listed(Listed.Improved) || auto && at.isBefore(days.period.from) then Improved
+      else if auto && !at.isBefore(days.whole.until) then After
+      else OtherYear
 
   /** How many were left out: the names in `notPeople`, each once, and the works of `credits` by
     * someone without a name.

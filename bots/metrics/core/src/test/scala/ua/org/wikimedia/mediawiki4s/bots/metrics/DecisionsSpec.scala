@@ -131,6 +131,19 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     problems.map(_.message).mkString should not include "User"
   }
 
+  it should "be none on an editor named, who can have a reason" in {
+    val problems = errors(
+      row("ExampleUser", "leave-out", rule = "named"),
+      row("Other User", "count", rule = "named"),
+      row("Third User", "", "asked", rule = "named")
+    )
+    problems.map(_.line) shouldBe Vector(Some(2L), Some(3L))
+    problems.map(_.column).distinct shouldBe Vector(Some("decision"))
+    problems.map(_.message).distinct shouldBe Vector("take the name off the list instead")
+    read(row("ExampleUser", "", "asked", rule = "named")).value shouldBe
+      Vector(Decision("contest", RuleName.Named, "ExampleUser", None, "asked"))
+  }
+
   it should "stop at a header without a column it needs" in {
     val problems = readText(Vector("activity\trule\taccount", "contest\tnew\tExampleUser")).left
 

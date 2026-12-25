@@ -92,10 +92,18 @@ private object LiveReads:
   private val RollbackTag = "mw-rollback"
   private val ManualRevertTag = "mw-manual-revert"
 
-  /** The tags of an edit that brings back an earlier text. */
+  /** The tags of an edit that brings back an earlier text. Other ones need another
+    * [[KeptEdits.Format]].
+    */
   val RestoringTags: Set[String] = Set(UndoTag, RollbackTag, ManualRevertTag)
 
   private val BotGroup = "bot"
+
+  /** The canonical names of the namespaces of ProofreadPage: a work's scanned pages, and the page
+    * that lists them.
+    */
+  private val ScannedPages = "Page"
+  private val IndexPages = "Index"
 
   /** Enough versions to tell that the latest is not the first. */
   private val TwoVersions = 2
@@ -395,3 +403,51 @@ private object LiveReads:
 
     /** The wiki finds an edit by its summary only among an account's contributions. */
     def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = None
+
+    /** It would take the contributions of each account; only the history files are asked. */
+    def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] = None
+
+    def works(page: Option[String]): Option[WorksRead] =
+      def namespace(canonical: String): Option[Namespace] =
+        wiki.site.info.namespaces.find(_.canonical.contains(canonical)).map(_.id)
+      for
+        scanned <- namespace(ScannedPages)
+        index <- namespace(IndexPages)
+      yield WorksRead(scanned, page.fold(Set.empty)(worksOf(_, index)))
+
+    /** The works whose pages of the namespace `index` `page` links to. */
+    private def worksOf(page: String, index: Namespace): Set[String] =
+      val linked = wiki.query
+        .titles(Vector(PageTitle(page)))
+        .redirects()
+        .prop(Links(LinksParams().namespace(index)))
+        .pages
+        .all
+        .collect { case PageResult.Found(_, _, _, props, _) => props.links.map(_.title) }
+        .flatten
+        .distinct
+      if linked.isEmpty then Set.empty
+      else
+        val led = wiki.query.titles(linked).redirects().titleMap
+        val titles = for
+          link <- linked
+          title <- led.path(link)
+          of <- wiki.site.titleCodec.parse(title.value).toOption
+          if of.ns == index
+        yield of.text.value
+        titles.toSet
+
+    /** The levels are told by the marks of every edit of the works; only the files are asked. */
+    def proofread(
+        works: WorksRead,
+        all: Boolean,
+        accounts: Set[UserId],
+        period: Period
+    ): Option[ProofreadRead] = None
+
+    def editedWorks(
+        works: WorksRead,
+        all: Boolean,
+        accounts: Set[UserId],
+        period: Period
+    ): Option[WorksEditors] = None

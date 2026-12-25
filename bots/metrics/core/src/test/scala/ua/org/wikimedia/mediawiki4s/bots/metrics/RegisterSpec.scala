@@ -458,6 +458,66 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     problems.map(_.column) shouldBe Vector.fill(3)(Some("value"))
   }
 
+  private val Scans = "uk.wikisource"
+
+  private def proofread(value: String = "Project:Example", wiki: String = Scans): Vector[String] =
+    row("scans", "proofread", value, wiki = wiki)
+
+  private val People = later("scans", "people-page", "Project:People", "editors")
+
+  it should "read the pages proofread of the works of a page, or of any work" in {
+    val read = activities(proofread(), proofread("*"), People)
+    read.head.sources.map(_.reading) shouldBe Vector(
+      Reading.Proofread(Some("Project:Example")),
+      Reading.Proofread(None),
+      Reading.PeoplePage("Project:People", PeopleAs.Editors)
+    )
+    withClue("its wiki does not decide who is new: ")(read.head.wikis shouldBe Vector(Wiki))
+    read.head.proofreadWikis shouldBe Vector(Scans)
+    read.head.historyWikis shouldBe Vector(Wiki, Scans)
+    read.head.editWikis shouldBe empty
+  }
+
+  it should "refuse pages proofread anywhere but on a Wikisource, or counted as something" in {
+    val problems = errors(
+      proofread(wiki = Wiki),
+      People,
+      later("scans", "proofread", "*", "editors").updated(5, Scans),
+      proofread("").updated(0, "second"),
+      People.updated(0, "second")
+    )
+    problems.map(of => (of.line, of.column)) shouldBe Vector(
+      (Some(2), Some("wiki")),
+      (Some(4), Some("counts")),
+      (Some(5), Some("value"))
+    )
+    problems.head.message shouldBe "proofread needs a Wikisource, as in en.wikisource"
+  }
+
+  it should "refuse pages proofread without a row that gives editors" in {
+    val signUp = later("scans", "people-page", "Project:People", "")
+    val problems = errors(proofread(), signUp)
+    problems.map(of => (of.line, of.column)) shouldBe Vector((Some(2), Some("source")))
+    problems.head.message should include("names or finds its editors")
+    for other <- Vector(
+        later("scans", "category", "Category:Example", ""),
+        later("scans", "hashtag", "#Example", ""),
+        People
+      )
+    do readings(proofread(), other) should have size 2
+  }
+
+  it should "refuse the pages proofread typed too, and those validated typed anywhere" in {
+    val typed = later("scans", "typed", "12", "pages_created:wikisource")
+    val twice = errors(proofread(), People, typed)
+    twice.map(of => (of.line, of.column)) shouldBe Vector((Some(4), Some("counts")))
+    twice.head.message should include("do not type it too")
+    readings(row("alone", "typed", "12", counts = "pages_created:wikisource")) should have size 1
+    val validated = errors(row("alone", "typed", "12", counts = "pages_validated:wikisource"))
+    validated.map(_.column) shouldBe Vector(Some("counts"))
+    validated.head.message should include("only counted, for proofread")
+  }
+
   it should "say that it cannot be read" in {
     val problems = Register.read(folder().resolve("activities.tsv")).left.value
 
@@ -470,11 +530,101 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     Register.read(file).left.value.map(_.column) shouldBe Vector(Some("programme"))
   }
 
-  it should "give a year the activities that start in it" in {
-    val register = read(row("new-year", start = "2025-12-20", end = "2026-01-10")).value
+  /** The rules with `value` for the rule `year` of everything. */
+  private def byYear(value: String): RuleBook =
+    val file = write(folder().resolve("rules.tsv"), Vector("rule\tvalue", s"year\t$value"))
+    RuleBook.read(file, Set.empty, Set.empty, Map.empty).value
 
-    register.of(2025).map(_.id) shouldBe Vector("new-year")
-    register.of(2026) shouldBe empty
+  private def register: Register =
+    read(
+      row("spring", start = "2026-03-01", end = "2026-03-31"),
+      row("new-year", start = "2025-12-20", end = "2026-01-10"),
+      row("long", start = "2024-12-31", end = "2026-01-01")
+    ).value
+
+  /** By year: which activities count in it, and which are left to which year. */
+  private def chosen(rules: RuleBook): Map[Int, (Vector[String], Vector[(String, Int)])] =
+    (2023 to 2027)
+      .map { year =>
+        val of = register.of(year, rules)
+        year -> (of.activities.map(_.id), of.leftOut.map((activity, in) => activity.id -> in))
+      }
+      .filter { case (_, (counted, left)) => counted.nonEmpty || left.nonEmpty }
+      .toMap
+
+  it should "count an activity whole in the year of its last day, and tell the other years" in {
+    chosen(RuleBook.BuiltIn) shouldBe Map(
+      2024 -> (Vector.empty, Vector("long" -> 2026)),
+      2025 -> (Vector.empty, Vector("new-year" -> 2026, "long" -> 2026)),
+      2026 -> (Vector("spring", "new-year", "long"), Vector.empty)
+    )
+    chosen(byYear("end")) shouldBe chosen(RuleBook.BuiltIn)
+    register.of(2026, RuleBook.BuiltIn).activities shouldBe register.activities
+  }
+
+  it should "count an activity whole in the year of its first day when the rule says so" in {
+    chosen(byYear("start")) shouldBe Map(
+      2024 -> (Vector("long"), Vector.empty),
+      2025 -> (Vector("new-year"), Vector("long" -> 2024)),
+      2026 -> (Vector("spring"), Vector("new-year" -> 2025, "long" -> 2024))
+    )
+  }
+
+  it should "count a part with its outermost whole, whatever its own days and programme" in {
+    val parts = read(
+      row("whole", start = "2025-12-20", end = "2026-01-10"),
+      row("part", start = "2025-12-20", end = "2025-12-31", programme = "talks", within = "whole"),
+      row("inner", start = "2025-12-24", end = "2025-12-24", programme = "talks", within = "part"),
+      row("last", start = "2026-01-02", end = "2026-01-03", within = "whole")
+    ).value
+    def years(rows: String*) =
+      val file = write(folder().resolve("rules.tsv"), "rule\tscope\tvalue" +: rows)
+      val rules = RuleBook.read(file, Set.empty, Set("content", "talks"), Map.empty).value
+      Vector(2025, 2026).map { year =>
+        val of = parts.of(year, rules)
+        of.activities.map(_.id) -> of.leftOut.map((activity, in) => activity.id -> in)
+      }
+    val all = Vector("whole", "part", "inner", "last")
+    val none = Vector.empty
+    years("year\ttalks\tstart") shouldBe
+      Vector(none -> all.take(3).map(_ -> 2026), all -> none)
+    years("year\tcontent\tstart", "year\ttalks\tdays") shouldBe
+      Vector(all -> none, none -> Vector("whole" -> 2025, "last" -> 2025))
+    years("year\tcontent\tdays", "year\ttalks\tend") shouldBe
+      Vector(all.take(3) -> none, Vector("whole", "last") -> none)
+  }
+
+  it should "count an activity in each of its years by its days there when the rule says so" in {
+    val rules = byYear("days")
+    chosen(rules) shouldBe Map(
+      2024 -> (Vector("long"), Vector.empty),
+      2025 -> (Vector("new-year", "long"), Vector.empty),
+      2026 -> (Vector("spring", "new-year", "long"), Vector.empty)
+    )
+    def days(year: Int) =
+      register.of(year, rules).activities.map(of => of.id -> Period.of(of, ZoneId.of("+02:00")))
+    def period(from: String, until: String) =
+      Period(Instant.parse(s"${from}T22:00:00Z"), Instant.parse(s"${until}T22:00:00Z"))
+    days(2024) shouldBe Vector("long" -> period("2024-12-30", "2024-12-31"))
+    days(2025) shouldBe Vector(
+      "new-year" -> period("2025-12-19", "2025-12-31"),
+      "long" -> period("2024-12-31", "2025-12-31")
+    )
+    days(2026) shouldBe Vector(
+      "spring" -> period("2026-02-28", "2026-03-31"),
+      "new-year" -> period("2025-12-31", "2026-01-10"),
+      "long" -> period("2025-12-31", "2026-01-01")
+    )
+    withClue("the real first day, by which somebody is new: ") {
+      register
+        .of(2026, rules)
+        .activities
+        .map(Period.daysBefore(_, 0, ZoneId.of("+02:00")).toString) shouldBe
+        Vector("2026-02-28T22:00:00Z", "2025-12-19T22:00:00Z", "2024-12-30T22:00:00Z")
+    }
+    withClue("one within a year is as the register has it: ")(
+      register.of(2026, rules).activities.head shouldBe register.activities.head
+    )
   }
 
   "A period" should "hold the activity's days in the zone, the last one included" in {

@@ -81,4 +81,10 @@ class ReadmeSpec extends AnyFlatSpec with Matchers:
     val outcome = Engine(FakeReads(), history, told.add(_): Unit, () => later).run(moved)
     withClue(told.asScala.mkString("\n"))(outcome shouldBe Outcome.Done)
     Files.exists(moved.out.resolve("report.wiki")) shouldBe true
+    val notes = Files.readString(moved.out.resolve("notes.txt"), UTF_8)
+    notes should include(
+      "Pages proofread were not counted: only the edit history files tell of them, and they were " +
+        "not read for this activity"
+    )
+    notes should include("only its days from 2025-01-01 to 2025-01-20 are counted here")
   }

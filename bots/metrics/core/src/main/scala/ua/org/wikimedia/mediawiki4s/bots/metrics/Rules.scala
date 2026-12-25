@@ -13,9 +13,10 @@ final case class Comparison(
 
 /** An activity's counts: each account and each page once. `typed` holds what the register types,
   * added up for each metric, and is in none of the sets. `taggedEdits` are the edits with a hashtag
-  * by people, reverted ones too. `decisionsApplied` is how many decisions moved a figure of the
-  * activity, alone or together with another, those of a [[Comparison]] among them, and
-  * `decisionsIdle` how many moved none.
+  * by people, reverted ones too. The pages proofread of a Wikisource are among the `created`, and
+  * those `validated` apart; both are `notProofread` where the pages of some wiki are not known.
+  * `decisionsApplied` is how many decisions moved a figure of the activity, alone or together with
+  * another, those of a [[Comparison]] among them, and `decisionsIdle` how many moved none.
   */
 final case class ActivityCount(
     activity: Activity,
@@ -24,6 +25,8 @@ final case class ActivityCount(
     signedUp: Set[String],
     created: Set[PageKey],
     improved: Set[PageKey],
+    validated: Set[PageKey],
+    notProofread: Boolean,
     files: Set[FileKey],
     taggedEdits: Int,
     typed: Map[Metric, Long],
@@ -41,8 +44,8 @@ final case class ActivityCount(
   def value(metric: Metric): Option[Long] = metric match
     case Metric.NewEditors | Metric.ReturningEditors if newUnknown > 0 => None
     case _ if !has(metric)                                             => None
-    case Metric.Files                                     => Some(files.size + typedOf(metric))
-    case Metric.PagesCreated(_) | Metric.PagesImproved(_) =>
+    case Metric.Files => Some(files.size + typedOf(metric))
+    case Metric.PagesCreated(_) | Metric.PagesImproved(_) | Metric.PagesValidated(_) =>
       Some(found(metric).size + typedOf(metric))
     case Metric.Edits => Some(taggedEdits.toLong)
     case _            => people.of(metric).orElse(typed.get(metric))
@@ -65,13 +68,14 @@ final case class ActivityCount(
   /** The accounts, pages or files counted for `metric`; none for one that is a sum or only typed.
     */
   private[metrics] def found(metric: Metric): Set[ActivityCount.Found] = metric match
-    case Metric.Editors                => editors.toSet
-    case Metric.NewEditors             => newEditors.toSet
-    case Metric.NonEditors             => (signedUp -- editors).toSet
-    case Metric.Files                  => files.toSet
-    case Metric.PagesCreated(project)  => created.filter(_.project == project).toSet
-    case Metric.PagesImproved(project) => improved.filter(_.project == project).toSet
-    case _                             => Set.empty
+    case Metric.Editors                 => editors.toSet
+    case Metric.NewEditors              => newEditors.toSet
+    case Metric.NonEditors              => (signedUp -- editors).toSet
+    case Metric.Files                   => files.toSet
+    case Metric.PagesCreated(project)   => created.filter(_.project == project).toSet
+    case Metric.PagesImproved(project)  => improved.filter(_.project == project).toSet
+    case Metric.PagesValidated(project) => validated.filter(_.project == project).toSet
+    case _                              => Set.empty
 
   /** Whether the wikis were read for `metric`, so that nothing found is a 0. */
   private[metrics] def counted(metric: Metric): Boolean = metric match
@@ -84,18 +88,28 @@ final case class ActivityCount(
   private[metrics] def has(metric: Metric): Boolean = metric match
     case Metric.Participants     => has(Metric.Editors) || has(Metric.NonEditors)
     case Metric.ReturningEditors => has(Metric.Editors)
-    case _                       => typed.contains(metric) || counted(metric)
+    case _ => typed.contains(metric) || counted(metric) && !isPartOfUnread(metric)
+
+  /** Whether pages proofread that are not known would be in `metric`. */
+  private def isPartOfUnread(metric: Metric): Boolean =
+    notProofread && ActivityCount.OfProofread(metric)
 
   /** What the activity's rows look for on a wiki, so that finding nothing is a count of 0: on
     * Commons files, which only a category gives, on another wiki articles, and with either their
-    * editors; for a hashtag its edits, their editors and, but on Commons, the articles; and for
-    * people named the editors, or those who signed up.
+    * editors; for a hashtag its edits, their editors and, but on Commons, the articles; for people
+    * named the editors, or those who signed up; and on a Wikisource the pages proofread, where they
+    * could be counted.
     */
-  def lookedFor: Set[Metric] = ActivityCount.lookedFor(activity)
+  def lookedFor: Set[Metric] =
+    ActivityCount.lookedFor(activity) ++ (if notProofread then Set.empty else ofProofread)
 
-  /** What the activity's rows type or look for, and the pages that were found. */
+  /** What the pages proofread count as, where a row asks for them. */
+  private def ofProofread: Set[Metric] =
+    if activity.proofreadWikis.isEmpty then Set.empty else ActivityCount.OfProofread
+
+  /** What the activity's rows type or look for, known or not, and the pages that were found. */
   private[metrics] def metrics: Set[Metric] =
-    typed.keySet ++ lookedFor ++
+    typed.keySet ++ lookedFor ++ ofProofread ++
       created.map(page => Metric.PagesCreated(page.project)) ++
       improved.map(page => Metric.PagesImproved(page.project))
 
@@ -104,6 +118,11 @@ private object ActivityCount:
   /** What an activity counts, each once. */
   type Found = String | PageKey | FileKey
 
+  /** What a `proofread` row counts. */
+  private val OfProofread: Set[Metric] =
+    Set(Metric.PagesCreated(PageKey.Wikisource), Metric.PagesValidated(PageKey.Wikisource))
+
+  /** All but the pages proofread, which not every run can count. */
   private def lookedFor(activity: Activity): Set[Metric] =
     def articles(wiki: String, listed: Listed): Vector[Metric] =
       val project = PageKey.projectOf(wiki)
@@ -129,7 +148,7 @@ private object ActivityCount:
           case Reading.PeopleCategory(_, as) => Vector(people(as))
           case Reading.PeoplePage(_, as)     => Vector(people(as))
           case Reading.Accounts(_, _, as)    => Vector(people(as))
-          case Reading.Typed(_, _) | Reading.Wlx(_, _) => Vector.empty
+          case Reading.Typed(_, _) | Reading.Wlx(_, _) | Reading.Proofread(_) => Vector.empty
       )
       .toSet
 
@@ -141,6 +160,7 @@ private object ActivityCount:
     val rows = lookedFor(activity) ++ activity.sources.map(_.reading).flatMap {
       case Reading.Typed(typed, _) => Vector(typed)
       case Reading.Wlx(_, _)       => Vector(Metric.Editors, Metric.Files)
+      case Reading.Proofread(_)    => OfProofread.toVector
       case _                       => Vector.empty
     }
     metric match
@@ -168,10 +188,21 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
 
   private def credited(by: Vector[Credit]): Set[String] = people(Credits.accounts(by))
 
+  /** The decisions that count somebody without an edit on the days counted and without a work that
+    * counts here: another year may have what they did, so they are not applied in this one. Where
+    * the pages proofread are not known, neither is who did nothing, and all are applied.
+    */
+  private val (ofOtherDays, applicable) = decisions.partition(decision =>
+    decision.verdict.contains(Verdict.Count) && decision.rule != RuleName.New &&
+      collected.atWork.exists(at =>
+        AccountName.normal(decision.account).exists(name => people(Set(name)).exists(!at(_)))
+      )
+  )
+
   /** Those whom a person decided on for `rule`, whatever the rule says. */
   private def decided(rule: RuleName, verdict: Verdict): Set[String] =
     people(
-      decisions
+      applicable
         .filter(decision => decision.rule == rule && decision.verdict.contains(verdict))
         .flatMap(decision => AccountName.normal(decision.account))
         .toSet
@@ -188,6 +219,14 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
   private val improvers = settled(RuleName.Improved, foundImprovers)
   private val taggers = credited(collected.byHashtag.credits)
   private val named = people(collected.namedEditors)
+
+  /** Those named who made no edit on any wiki that names them, each with these wikis. */
+  private val withoutEdit: Vector[(String, Vector[String])] =
+    collected.namedEdits.without.filter((name, _) => named(name))
+
+  /** Those named whose only edits on these wikis were deleted since. */
+  private val onlyDeleted: Vector[(String, Vector[String])] =
+    collected.namedEdits.onlyDeleted.filter((name, _) => named(name))
 
   /** The editors whom no rule and no decision is asked about. */
   private val byNoRule = creators ++ taggers ++ named
@@ -245,6 +284,64 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
         works(credits.improvers)(_, _)
       )
 
+  /** Those named who edited no page of the works. */
+  private val outsideWorks: Vector[String] = collected.proofreading.outside.filter(named)
+
+  /** Those named whose only edits on pages of the works were deleted since. */
+  private val onlyDeletedWorks: Vector[String] = collected.proofreading.onlyDeleted.filter(named)
+
+  /** The accounts named without an edit that stands, with none on the works or whose pages there do
+    * not count, as they are bots there, each once, for a person to look at: they count all the
+    * same.
+    */
+  private def withoutEditTold: Vector[Difference] =
+    val told = (withoutEdit ++ onlyDeleted).map((name, _) => name).toSet
+    val works = s"of a page of the works on ${collected.proofreading.on.mkString(", ")}"
+    def noEdit(asFar: String)(what: String) = s"no edit $what ${activity.onDays}, $asFar"
+    def deleted(what: String) =
+      s"the only edits $what ${activity.onDays} ${NamedEdits.Deleted}"
+    val bots = collected.proofreading.byBots
+      .filter(of => named(of.account))
+      .groupMap(_.account)(_.wiki)
+      .map((name, wikis) =>
+        name -> s"a bot on ${wikis.mkString(", ")}, so its pages there are not counted"
+      )
+    def onWikis(of: Vector[(String, Vector[String])], detail: String => String) =
+      of.map { (name, wikis) =>
+        val also = bots.get(name).fold("")(bot => s"; $bot")
+        namedTold(name, AnyEdit, detail(s"on ${wikis.mkString(", ")}") + also)
+      }
+    def onWorks(of: Vector[String], detail: String => String) =
+      of.filterNot(told).map(namedTold(_, WorksEdit, detail(works)))
+    onWikis(withoutEdit, noEdit(NamedEdits.AsFar)) ++ onWikis(onlyDeleted, deleted) ++
+      onWorks(outsideWorks, noEdit(NamedEdits.AsFarOnWorks)) ++ onWorks(
+        onlyDeletedWorks,
+        deleted
+      ) ++
+      (bots -- told).toVector
+        .sortBy((name, _) => name)
+        .map((name, bot) => namedTold(name, WorksBot, bot))
+
+  private def namedTold(name: String, compare: String, detail: String): Difference =
+    Difference(
+      activity.id,
+      RuleName.Named,
+      name,
+      NamedValue,
+      compare,
+      byValue = true,
+      byCompare = false,
+      detail
+    )
+
+  /** What the editors proofread, whichever row made them editors. */
+  private val proofreaders = collected.proofreading.by.filter(of => editors(of.account))
+  private val proofread = proofreaders.flatMap(_.proofread).toSet
+  private val validated = proofreaders.flatMap(_.validated).toSet
+
+  /** The editors who are bots on the wiki of the works alone. */
+  private val worksBots = collected.proofreading.byBots.filter(of => editors(of.account))
+
   private def notes: Vector[Note] =
     val undated =
       (editors -- newEditors).count(name => newcomers.isNew(name, rules.newEditor.value).isEmpty)
@@ -254,10 +351,34 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
     val hasWorks = collected.articles.nonEmpty || collected.photos.nonEmpty ||
       collected.byHashtag.edits.nonEmpty
     val onlySignedUp = if hasWorks then (signedUp -- editors).size else 0
+    val unchecked = collected.namedEdits.unchecked.intersect(named)
+    val others =
+      collected.proofreading.by.filter(of => signedUp(of.account) && !editors(of.account))
+    val othersProofread = (others.flatMap(_.proofread).toSet -- proofread).size
+    val othersValidated = (others.flatMap(_.validated).toSet -- validated).size
+    val validatedUnknown = proofreaders.flatMap(_.validatedUnknown).toSet -- validated
+    val problematic = proofreaders.flatMap(_.problematic).toSet -- proofread -- validated
+    val byBots = (worksBots.flatMap(_.proofread).toSet -- proofread) ++
+      (worksBots.flatMap(_.validated).toSet -- validated)
+    val allUnchecked = !collected.namedEdits.checked.exists(named)
     collected.notes ++ Vector(
+      Note.told(ofOtherDays.size)(Note.DecisionsOfOtherDays(_)),
       Note.told(undated)(Note.NewnessUnknown(_)),
       Note.told(unknown)(Note.UnknownAccounts(_)),
       Note.told(named.size)(Note.NamedEditors(_)),
+      Note.told(withoutEdit.size)(Note.NamedWithoutEdit(_)),
+      Note.told(onlyDeleted.size)(Note.NamedOnlyDeleted(_)),
+      Note.told(unchecked.size)(Note.NamedUnchecked(_, allUnchecked)),
+      Note.told(outsideWorks.size)(Note.NamedOutsideWorks(_)),
+      Note.told(onlyDeletedWorks.size)(Note.NamedWorksDeleted(_)),
+      Option.when(collected.proofreading.unread)(Note.NotProofread),
+      Note.told(proofreaders.map(_.read.levelUnknown).sum)(Note.LevelUnknown(_)),
+      Note.told(validatedUnknown.size)(Note.ValidatedUnknown(_)),
+      Note.told(problematic.size)(Note.LeftProblematic(_)),
+      Option.when(othersProofread + othersValidated > 0)(
+        Note.RaisedBySignedUp(othersProofread, othersValidated)
+      ),
+      Note.told(worksBots.map(_.account).distinct.size)(Note.WorksBots(_, byBots.size)),
       Note.told(onlySignedUp)(Note.SignedUpOnly(_))
     ).flatten
 
@@ -289,7 +410,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
   def result: ActivityCount =
     val (created, improved) =
       (collected.articles ++ collected.byHashtag.articles).partition(_.created)
-    val createdPages = created.map(key).toSet
+    val createdPages = created.map(key).toSet ++ proofread
     val beside = comparisons
     val applied = decisionsApplied
     ActivityCount(
@@ -299,13 +420,15 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
       signedUp,
       createdPages,
       improved.map(key).toSet -- createdPages,
+      validated,
+      collected.proofreading.unread,
       collected.photos.map(photo => FileKey.of(photo.wiki, photo.facts.title)).toSet,
       collected.byHashtag.edits.count(of => !evidence.notPeople(of.account)),
       typed(activity),
       beside.map((comparison, _) => comparison),
-      beside.flatMap((_, differences) => differences),
+      beside.flatMap((_, differences) => differences) ++ withoutEditTold,
       applied,
-      decisions.count(_.verdict.nonEmpty) - applied,
+      applicable.count(_.verdict.nonEmpty) - applied,
       notes
     )
 
@@ -314,6 +437,12 @@ private object Counting:
   /** How many files or articles a difference names. */
   private val NamedWorks = 10
   private val Separator = "; "
+
+  /** The `counts` of a row that names editors, and what it is compared with. */
+  private val NamedValue = "editors"
+  private val AnyEdit = "any-edit"
+  private val WorksEdit = "works-edit"
+  private val WorksBot = "works-bot"
 
   private def shortened(titles: Vector[String]): String =
     val more = titles.size - NamedWorks

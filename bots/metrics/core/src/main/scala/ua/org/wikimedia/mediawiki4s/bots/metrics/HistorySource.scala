@@ -1,7 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.{IOException, UncheckedIOException}
+import java.nio.file.Path
 import java.time.ZoneOffset
+
+import scala.util.control.NonFatal
 
 import sttp.client4.SttpClientException
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
@@ -43,31 +46,86 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
     *
     * A period that the version does not cover to its end needs none, and a wiki whose files are
     * split by month is left out. `None` when that leaves nothing, and then nothing is downloaded;
-    * without any need nothing is asked either.
+    * without any need nothing is asked either. `counted` are the wikis whose edits are counted, so
+    * that they are asked of the wiki without the files, and `proofread` those whose pages proofread
+    * are, which only the files tell; on the others the files only tell whether the editors named
+    * edited.
     */
-  def plan(choice: HistoryChoice, needs: Map[String, Vector[Period]]): Option[HistoryPlan] =
+  def plan(
+      choice: HistoryChoice,
+      needs: Map[String, Vector[Period]],
+      counted: Set[String],
+      proofread: Set[String]
+  ): Option[HistoryPlan] =
+    val without = Without(counted, proofread)
     val asked = needs.filter((_, periods) => periods.nonEmpty)
     if asked.isEmpty then None
     else
       val chosen = choice match
-        case HistoryChoice.Newest      => newest(asked)
-        case HistoryChoice.Of(version) => of(version, asked)
+        case HistoryChoice.Newest      => newest(asked, without)
+        case HistoryChoice.Of(version) => of(version, asked, without)
         case HistoryChoice.Off         => None
-      chosen.flatMap(downloaded)
+      chosen.flatMap(downloaded(_, without))
 
   /** The edits that `wanted` has by wiki, each planned wiki's files read once for all of them. A
-    * wiki of which nothing is wanted is not read.
+    * wiki of which nothing is wanted is not read. What is picked is kept in `cache` as
+    * [[KeptEdits]] does, and a wiki of which an earlier run kept the very same is not read again:
+    * `tell` is told so. That it cannot be kept is told too, and fails nothing.
     */
   private[metrics] def read(
       plan: HistoryPlan,
-      wanted: Vector[Map[String, Wanted]]
+      wanted: Vector[Map[String, Wanted]],
+      cache: Path
   ): Map[String, EditIndex] =
+    val kept = KeptEdits(cache)
     val indexes = for
       (wiki, parts) <- plan.parts.toVector.sortBy((wiki, _) => wiki)
       asked = wanted.flatMap(_.get(wiki))
       if asked.nonEmpty
-    yield wiki -> EditIndex.read(parts, asked)(readOne)
+    yield wiki -> indexOf(wiki, plan.version, parts, asked, kept)
     indexes.toMap
+
+  /** The index of `parts`, as an earlier run kept it or by reading them. */
+  private def indexOf(
+      wiki: String,
+      version: HistoryVersion,
+      parts: Vector[HistoryPart],
+      wanted: Vector[Wanted],
+      kept: KeptEdits
+  ): EditIndex =
+    def question = PickedFrom(
+      version,
+      wiki,
+      parts.map(part => part.name -> orRefused(part.name.fileName)(part.size)),
+      wanted
+    )
+    val asked = question
+    kept.find(asked) match
+      case Some(index) =>
+        tell(s"$wiki: the edits that an earlier run picked from the history files are used")
+        index
+      case None =>
+        val index = EditIndex.read(parts, wanted)(readOne)
+        // Not of a file that another run replaced meanwhile: its size is then another.
+        try
+          if question == asked then kept.keep(asked, index)
+          else
+            tell(
+              s"$wiki: a history file changed while the files were read, so the edits picked from " +
+                "them are not kept: the next run reads the files again"
+            )
+        catch
+          case _: HistoryRefused =>
+            tell(
+              s"$wiki: a history file is gone or cannot be looked at since the files were read, " +
+                "so the edits picked from them are not kept: the next run needs all the files again"
+            )
+          case NonFatal(e) if !Http.interrupted(e) =>
+            tell(
+              s"$wiki: the edits picked from the history files cannot be kept: " +
+                s"${SafeError.describe(e)}: the next run reads the files again"
+            )
+        index
 
   private[metrics] def readOne(name: PartName, read: () => Unit): Unit =
     val file = name.fileName
@@ -83,11 +141,14 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
   /** The newest version that has the files for all it covers of `needs`. An older one that covers
     * nothing of them is no choice.
     */
-  private def newest(needs: Map[String, Vector[Period]]): Option[Chosen] =
+  private def newest(
+      needs: Map[String, Vector[Period]],
+      without: Without
+  ): Option[Chosen] =
     val all = versions
     val latest =
       all.headOption.getOrElse(throw HistoryRefused(s"the site lists no history files: $Instead"))
-    if covered(needs, latest).isEmpty then nothingCovered(latest)
+    if covered(needs, latest).isEmpty then nothingCovered(latest, without)
     else
       // Lazy, so that an older version is asked about only when a newer one lacks a wiki.
       val tried = LazyList
@@ -100,9 +161,13 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
       tried.find(_.lacking.isEmpty).orElse(tried.headOption).map(whole)
 
   /** `version`, each wiki's files from the folder when it has all, else as the site lists them. */
-  private def of(version: HistoryVersion, needs: Map[String, Vector[Period]]): Option[Chosen] =
+  private def of(
+      version: HistoryVersion,
+      needs: Map[String, Vector[Period]],
+      without: Without
+  ): Option[Chosen] =
     val wanted = covered(needs, version)
-    if wanted.isEmpty then nothingCovered(version)
+    if wanted.isEmpty then nothingCovered(version, without)
     else
       val splits = wanted.map { (wiki, periods) =>
         val split = Split.of(ofFolder(store.parts(version, wiki)), periods) match
@@ -125,10 +190,10 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
           .getOrElse(Split.Lacking)
       case found => found
 
-  private def nothingCovered(version: HistoryVersion): Option[Chosen] =
+  private def nothingCovered(version: HistoryVersion, without: Without): Option[Chosen] =
     tell(
       s"no activity was over by the end of the history files of version ${version.text}: " +
-        "the edits are asked of the wikis"
+        without.on(_ => true, "the edits are asked of the wikis")
     )
     None
 
@@ -141,11 +206,12 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
     }
     chosen
 
-  private def downloaded(chosen: Chosen): Option[HistoryPlan] =
+  private def downloaded(chosen: Chosen, without: Without): Option[HistoryPlan] =
     val splits = chosen.splits.toVector.sortBy((wiki, _) => wiki)
     splits.foreach {
       case (wiki, Split.Monthly) =>
-        tell(s"$wiki: its history files are split by month, so its edits are asked of the wiki")
+        val instead = without.on(_ == wiki, "its edits are asked of the wiki")
+        tell(s"$wiki: its history files are split by month, so $instead")
       case _ => ()
     }
     val wanted = splits.collect { case (wiki, Split.Files(parts)) => wiki -> parts }
@@ -180,6 +246,23 @@ private[metrics] object HistorySource:
 
   /** What every refusal ends with. */
   private val Instead = "run with --no-history to ask the wikis instead"
+
+  /** What a run goes without where only the editors named needed the files. */
+  private val NotChecked = "whether those named as editors edited is not checked"
+
+  /** What a run goes without where only the pages proofread needed the files. */
+  private val NotProofread = "pages proofread are not counted"
+
+  /** What becomes of the wikis without files: `counted` and `proofread` as `plan` is given them. */
+  private final case class Without(counted: Set[String], proofread: Set[String]):
+
+    /** What is told of the wikis `are`; `asked` when the edits of one of them are counted. */
+    def on(are: String => Boolean, asked: String): String =
+      val said = Vector(
+        Option.when(counted.exists(are))(asked),
+        Option.when(proofread.exists(are))(NotProofread)
+      ).flatten
+      if said.isEmpty then NotChecked else said.mkString(", and ")
 
   private val Megabyte = 1000000L
 

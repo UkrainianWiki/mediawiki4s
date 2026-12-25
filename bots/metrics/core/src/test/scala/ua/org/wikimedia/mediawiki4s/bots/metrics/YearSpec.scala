@@ -82,6 +82,8 @@ class YearSpec extends AnyFlatSpec with Matchers:
     signedUp,
     created,
     improved,
+    Set.empty,
+    false,
     files,
     0,
     typed,
@@ -866,12 +868,33 @@ class YearSpec extends AnyFlatSpec with Matchers:
     counted.sum.people shouldBe People(1, 0, 0)
   }
 
+  "Pages proofread" should "be content once, their validation never, and unknown when unread" in {
+    val created = Metric.PagesCreated("wikisource")
+    val Scans = "xx.wikisource"
+    val scans = Vector(Source(2, Scans, Reading.Proofread(None)))
+    val a = count(named("a").copy(sources = scans), Set(One), created = Set(page(1, Scans)))
+      .copy(validated = Set(page(3, Scans)))
+    val b = count(
+      named("b").copy(sources = scans),
+      Set(One),
+      created = Set(page(1, Scans), page(2, Scans))
+    )
+    val counted = year(Usual, a, b)
+    counted.content shouldBe Map(created -> 2)
+    counted.isIncomplete(None, Set(created)) shouldBe false
+    val unread = Incomplete.Nothing.copy(notProofread = Vector(b.activity))
+    val lacking = yearOf(Usual, unread, a, b.copy(created = Set.empty, notProofread = true))
+    lacking.isIncomplete(None, Set(created)) shouldBe true
+    lacking.isIncomplete(None, Set(Metric.PagesCreated("wikipedia"))) shouldBe false
+  }
+
   "What the year lacks" should "be kept by activity, each kind apart, for a programme too" in {
     val incomplete = Incomplete(
       failed = Vector(named("failed"), named("other", "courses")),
       notBegun = Vector(named("later")),
       notFinal = Vector(named("a")),
-      inPart = Vector(named("photos", "courses"))
+      inPart = Vector(named("photos", "courses")),
+      notProofread = Vector(named("scans"))
     )
     val counted = yearOf(Usual, incomplete, count(named("a"), Set(One)))
     counted.incomplete shouldBe incomplete

@@ -161,9 +161,66 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
     row("title" -> raw"A\tB\nC\D").title shouldBe Some(TitleText(raw"A\tB\nC\D"))
   }
 
+  /** The row of a deleted edit, its values not yet read. */
+  private def deleted(changes: (String, String)*): () => DeletedRow =
+    read(Rows.line(changes*)) match
+      case Line.Deleted(Saved, row) => row
+      case other                    => fail(s"not a deleted revision: $other")
+
   "A deleted page's row" should "be Deleted, as one of a revision deleted with its page" in {
-    read(Rows.line("pageDeleted" -> "true")) shouldBe Line.Deleted(Saved)
-    read(Rows.line("deletedWithPage" -> "true", "page" -> "")) shouldBe Line.Deleted(Saved)
+    for flag <- Vector("pageDeleted", "deletedWithPage") do
+      deleted(flag -> "true", "summary" -> "")() shouldBe DeletedRow(
+        at = Saved,
+        revision = RevisionId(7002),
+        parent = Some(RevisionId(7001)),
+        page = Some(PageId(101)),
+        namespace = Some(Namespace.Main),
+        title = Some(TitleText("Example page")),
+        titleIsOfEditTime = false,
+        pageBegun = Some(Instant.parse("2024-01-02T03:04:05Z")),
+        user = Some(UserTarget.Name(UserName("ExampleUser"))),
+        userId = Some(UserId(1001)),
+        bytes = Some(1500),
+        delta = Some(-20),
+        tags = Set("visualeditor", "mw-reverted"),
+        hidden = Set.empty
+      )
+  }
+
+  it should "have the title and namespace of the edit's time where the version's are missing" in {
+    val untitled = Seq("deletedWithPage" -> "true", "title" -> "", "namespace" -> "")
+    val earlier = deleted(untitled*)()
+    earlier.title shouldBe Some(TitleText("Example before"))
+    earlier.namespace shouldBe Some(Namespace.User)
+    earlier.titleIsOfEditTime shouldBe true
+    val neither = deleted(untitled ++ Seq("titleThen" -> "", "namespaceThen" -> "")*)()
+    neither.title shouldBe None
+    neither.namespace shouldBe None
+    neither.titleIsOfEditTime shouldBe false
+  }
+
+  it should "have no page id where the file gives none, as for the pages deleted by 2007" in {
+    deleted("deletedWithPage" -> "true", "page" -> "")().page shouldBe None
+  }
+
+  it should "give no hidden name, and an address as one" in {
+    val hidden = deleted("pageDeleted" -> "true", "hidden" -> "comment,user")()
+    hidden.user shouldBe None
+    hidden.userId shouldBe None
+    hidden.hidden shouldBe Set(HiddenPart.Summary, HiddenPart.User)
+    val address = Seq("user" -> "192.0.2.1", "userId" -> "", "anonymous" -> "true")
+    deleted(("pageDeleted" -> "true") +: address*)().user shouldBe Some(UserTarget.Ip("192.0.2.1"))
+  }
+
+  it should "be damage only once its values are read" in {
+    val untitled = Seq("title" -> "", "namespace" -> "", "namespaceThen" -> "12x34")
+    val cases = Vector(
+      Seq("page" -> "12x34") -> "column 28 (page_id)",
+      untitled -> "column 31 (page_namespace_historical)"
+    )
+    for (changes, column) <- cases do
+      val row = deleted(("deletedWithPage" -> "true") +: changes*)
+      intercept[DumpError.Damaged](row()).getMessage should include(column)
   }
 
   "A row of a page or a user" should "be Other, with its time or none, its other values not read" in {

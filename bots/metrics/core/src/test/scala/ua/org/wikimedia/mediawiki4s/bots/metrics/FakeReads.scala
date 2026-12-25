@@ -24,6 +24,7 @@ enum Call:
   case Tagged(wiki: String, account: String, tag: Hashtag, period: Period)
   case HashtagTool(wiki: String, tag: Hashtag, period: Period)
   case RegisteredGlobally(name: String)
+  case Works(wiki: String, page: Option[String])
   case EditedAnywhereBefore(name: String, at: Instant)
 
 /** The wikis in memory. Every map is keyed by the wiki and then the title or the name, taken as
@@ -38,7 +39,8 @@ enum Call:
   * earliest edit anywhere, `None` for one that never edited. `hashtagged` has each account's edits
   * whose summary has the one tag that a spec uses, and `tool` what the hashtag tool has of each
   * wiki, with all its edits inside the period. Every read of the wiki `broken` throws, and so does
-  * the tool when `toolDown`.
+  * the tool when `toolDown`. `works` has the works that a page links to; a wiki without an entry
+  * for the page has no ProofreadPage.
   */
 final class FakeReads(
     categories: Map[(String, String), CategoryRead] = Map.empty,
@@ -57,11 +59,13 @@ final class FakeReads(
     broken: Option[String] = None,
     tellsCreators: Boolean = true,
     deleted: Set[PageId] = Set.empty,
-    unreadable: Set[PageId] = Set.empty
+    unreadable: Set[PageId] = Set.empty,
+    works: Map[(String, Option[String]), WorksRead] = Map.empty
 ) extends Wikis:
 
   /** The articles, under a name that no method has. */
   private val existing = pages
+  private val listedWorks = works
 
   private val asked = AtomicReference(Vector.empty[Call])
 
@@ -170,6 +174,25 @@ final class FakeReads(
       )
 
     def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = None
+
+    def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] = None
+
+    def works(page: Option[String]): Option[WorksRead] =
+      read(Call.Works(wiki, page))(listedWorks.get((wiki, page)))
+
+    def proofread(
+        works: WorksRead,
+        all: Boolean,
+        accounts: Set[UserId],
+        period: Period
+    ): Option[ProofreadRead] = None
+
+    def editedWorks(
+        works: WorksRead,
+        all: Boolean,
+        accounts: Set[UserId],
+        period: Period
+    ): Option[WorksEditors] = None
 
   def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead =
     record(Call.HashtagTool(wiki, tag, period))

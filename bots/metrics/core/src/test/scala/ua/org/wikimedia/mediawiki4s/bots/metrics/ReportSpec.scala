@@ -110,6 +110,8 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     Set.empty,
     Set.empty,
     Set.empty,
+    false,
+    Set.empty,
     0,
     typed,
     Vector.empty,
@@ -168,12 +170,13 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
         "new\tmarathon\twiki:2\t"
       )
     )
-    RuleBook.read(file, Set("marathon"), Set.empty).value
+    RuleBook.read(file, Set("marathon"), Set.empty, Map.empty).value
 
   private def counted(counts: ActivityCount*): Counted = Counted(
     2025,
     Some(Example.Zone),
     counts.toVector,
+    Vector.empty,
     Vector.empty,
     Vector.empty,
     Map.empty,

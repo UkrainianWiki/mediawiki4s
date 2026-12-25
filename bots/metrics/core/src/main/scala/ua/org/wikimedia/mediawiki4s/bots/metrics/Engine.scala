@@ -54,7 +54,12 @@ final class Engine(
     )
     try
       // Before any wiki is asked, so that a run that cannot have its files stops early.
-      val plan = history.plan(options.history, needs(begun, options, started))
+      val plan = history.plan(
+        options.history,
+        needs(begun, options, started)(_.historyWikis),
+        needs(begun, options, started)(_.editWikis).keySet,
+        needs(begun, options, started)(_.proofreadWikis).keySet
+      )
       val results = countedOnes(begun, plan, options, inputs)
       written(options, reported(options, inputs, plan, started, results, later), inputs)
     catch
@@ -63,18 +68,18 @@ final class Engine(
         Outcome.NoHistory(refused.line)
 
   /** The periods whose edits the history files may have, by wiki: those of the activities that are
-    * over, without Commons, whose files are too large.
+    * over, on the wikis that `of` gives of each, without Commons, whose files are too large.
     */
   private def needs(
       activities: Vector[Activity],
       options: Options,
       started: Instant
-  ): Map[String, Vector[Period]] =
+  )(of: Activity => Vector[String]): Map[String, Vector[Period]] =
     val each = for
       activity <- activities
       period = Period.of(activity, options.days)
       if period.isOverBy(started)
-      wiki <- activity.editWikis
+      wiki <- of(activity)
       if !PageKey.isCommons(wiki)
     yield wiki -> period
     each.distinct.groupMap((wiki, _) => wiki)((_, period) => period)
@@ -105,17 +110,22 @@ final class Engine(
       tell(s"${activity.id}: counted")
       Answered(counts, cached.oldestRead)
 
-    def listsOf(activity: Activity) = attempt(activity) {
+    def listsOf(files: HistoryPlan)(activity: Activity) = attempt(activity) {
       val cached = answers()
-      val gathered = collector(cached).gather(activity)
+      val gathered =
+        collector(cached).gather(activity, files.covers(_, Period.of(activity, options.days)))
       tell(s"${activity.id}: its lists are read")
       Listed(cached, gathered)
     }
-    val ofFiles =
-      plan.toVector.flatMap(files => activities.filter(readsFiles(files, _, options.days)))
-    val lists = byActivity(ofFiles)(listsOf)
+    val lists = plan.fold(Map.empty)(files =>
+      byActivity(activities.filter(usesFiles(files, _, options.days)))(listsOf(files))
+    )
     val indexes = plan.fold(Map.empty)(
-      history.read(_, lists.values.flatMap(_.toOption).map(_.gathered.wanted).toVector)
+      history.read(
+        _,
+        lists.values.flatMap(_.toOption).map(_.gathered.wanted).toVector,
+        options.cache
+      )
     )
 
     def one(activity: Activity): Either[Uncounted, Answered] =
@@ -165,7 +175,8 @@ final class Engine(
     val byFiles = for
       files <- plan.toVector
       activity <- activities
-      if readsFiles(files, activity, options.days)
+      period = Period.of(activity, options.days)
+      if activity.editWikis.exists(files.covers(_, period))
     yield activity.id
     val ofWikis = for
       files <- plan.toVector
@@ -180,6 +191,7 @@ final class Engine(
       answered.map(_.count),
       results.flatMap(_.left.toOption).map(of => of.activity -> of.why),
       later,
+      inputs.leftOut,
       notFinal.map(one => one.count.activity.id -> one.oldest).toMap,
       decisionsOn(!registered(_)),
       decisionsOn(uncounted),
@@ -291,11 +303,13 @@ object Engine:
         )
       case other => Vector(because(other))
 
-  /** What the files of a run hold: the activities are the year's, and `register` has all. `earlier`
-    * is the report folder's differences as [[earlierDifferences]] found them.
+  /** What the files of a run hold: the activities are the year's, `leftOut` are those with days in
+    * it that count in another, and `register` has all. `earlier` is the report folder's differences
+    * as [[earlierDifferences]] found them.
     */
   private final case class Inputs(
       activities: Vector[Activity],
+      leftOut: Vector[(Activity, Int)],
       register: Register,
       affiliate: Option[Affiliate],
       rules: RuleBook,
@@ -313,9 +327,11 @@ object Engine:
   /** An activity's lists, and the kept answers they came from, which its counting uses on. */
   private final case class Listed(cached: CachedReads, gathered: Collector.Gathered)
 
-  /** Whether some of the activity's edits are read from the files of `plan`. */
-  private def readsFiles(plan: HistoryPlan, activity: Activity, zone: ZoneId): Boolean =
-    activity.editWikis.exists(plan.covers(_, Period.of(activity, zone)))
+  /** Whether the files of `plan` have some of the activity's edits, or tell of editors it names or
+    * of pages proofread.
+    */
+  private def usesFiles(plan: HistoryPlan, activity: Activity, zone: ZoneId): Boolean =
+    activity.historyWikis.exists(plan.covers(_, Period.of(activity, zone)))
 
   /** What the differences in the report's folder hold; `None` when there is no such file. */
   private def earlierDifferences(out: Path): Option[ReportFiles.Content] =
@@ -349,32 +365,48 @@ object Engine:
   private def problem(file: Path, message: String): ReadError =
     ReadError(file.toString, None, None, message)
 
+  /** The activities of the run's year, or that there is none. Without the `rules` they are those
+    * that count in it whole by any rule, and one across the new year may be missing.
+    */
+  private def ofYear(
+      options: Options,
+      register: Register,
+      rules: Checked[RuleBook]
+  ): Checked[OfYear] =
+    val year = options.year.toString
+    val of = register.of(options.year, rules.getOrElse(RuleBook.BuiltIn))
+    def none(why: String) = Left(
+      Vector(problem(options.register, s"no activity counts in $year$why"))
+    )
+    if of.activities.isEmpty && of.leftOut.isEmpty then none("")
+    else if rules.isLeft then Right(OfYear(of.activities.filterNot(_.crossesNewYear), Vector.empty))
+    else if of.activities.isEmpty then
+      val others = of.leftOut.map((activity, in) => s"${activity.id} (${in.toString})")
+      none(
+        ": by the rule year those with days in it count in another year: " + others.mkString(", ")
+      )
+    else Right(of)
+
   /** Every input of a run, or every problem of every file. */
   private def inputs(options: Options): Checked[Inputs] =
     // Taken before the files are read, so that no later change of it goes unseen.
     val earlier = earlierDifferences(options.out)
     val register = Register.read(options.register)
     val all = register.fold(_ => Vector.empty, _.activities)
-    val year = register.flatMap { read =>
-      val of = read.of(options.year)
-      Either.cond(
-        of.nonEmpty,
-        of,
-        Vector(problem(options.register, s"no activity starts in ${options.year.toString}"))
-      )
-    }
     val rules = options.rules.fold(Right(RuleBook.BuiltIn)) { file =>
-      val read = RuleBook.read(file, all.map(_.id).toSet, all.map(_.programme).toSet)
+      val parts = register.fold(_ => Map.empty, _.parts)
+      val read = RuleBook.read(file, all.map(_.id).toSet, all.map(_.programme).toSet, parts)
       // Without the register's ids every scope would seem wrong.
       if register.isRight then read
       else read.left.map(_.filterNot(_.column.contains(RuleBook.ScopeColumn)))
     }
+    val year = register.flatMap(read => ofYear(options, read, rules))
     val decisions = options.decisions.fold(Right(Vector.empty))(Decisions.read)
     val affiliate = options.affiliate.fold[Checked[Option[Affiliate]]](Right(None))(files =>
       Affiliate.read(files.programmes, files.directions, files.targets).map(Some(_))
     )
     val unknownProgrammes = for
-      activities <- year.toOption.toVector
+      activities <- year.toOption.map(_.activities).toVector
       files <- options.affiliate.toVector
       known <- Affiliate.programmeIds(files.programmes).toVector
       problem <- Affiliate.unknownProgrammes(known, options.register, activities)
@@ -394,13 +426,22 @@ object Engine:
       overwritten(options, accounts)
     ).flatten
     val read = for
-      activities <- year
+      chosen <- year
       whole <- register
       of <- affiliate
       book <- rules
       decided <- decisions
       excluded <- notPeople
-    yield Inputs(activities, whole, of, book, decided, excluded, earlier)
+    yield Inputs(
+      chosen.activities,
+      chosen.leftOut,
+      whole,
+      of,
+      book,
+      decided,
+      excluded,
+      earlier
+    )
     if problems.isEmpty then read else Left(problems)
 
   private def names(file: Path): Checked[Set[String]] =

@@ -30,6 +30,10 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
 
   private val InFiles = "ExampleFiled"
   private val OnWiki = "ExampleLive"
+  private val Early = "ExampleEarly"
+
+  /** A bot on Wikisource alone. */
+  private val Robot = "ExampleRobot"
 
   private val Header =
     "activity\tname\tprogramme\tstart\tend\twiki\tsource\tvalue\tcounts\tcohort\twithin"
@@ -49,8 +53,18 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
   private val Late = december("late")(Wikipedia, "category", "Example articles")
   private val Quoting = march("quoting")(Quotes, "category", "Example articles")
 
+  /** A row that names the editors of an activity in the file [[Results]]. */
+  private val Results = "results.txt"
+  private def editorsOf(row: String): String = row.replace(s"$Results\t", s"$Results\teditors")
+  private val Naming = editorsOf(march("results")(Wikipedia, "accounts", Results))
+
   private val Year = PartName(November, "ukwiki", PartSpan.OfYear(2026))
   private val Quoted = PartName(November, "ukwikiquote", PartSpan.AllTime)
+
+  private val Scans = "uk.wikisource"
+  private val WorksPage = "Project:Works"
+  private val MoreWorks = "Project:More"
+  private val Scanned = PartName(November, "ukwikisource", PartSpan.AllTime)
 
   private def line(changes: (String, String)*) =
     val user = Seq("user" -> InFiles, "userId" -> InFiles.hashCode.abs.toString)
@@ -62,7 +76,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
   private val QuotesFile = HistoryLines.packed(line("wiki" -> "ukwikiquote"))
 
   private def wikis(broken: Option[String]): FakeReads =
-    val wikis = Vector(Wikipedia, Quotes)
+    val wikis = Vector(Wikipedia, Quotes, Scans)
     val article = Example.facts(1, "Old", "ExampleFounder", Before)
     val listed =
       CategoryRead(Vector(PageRef(Namespace.Main, PageTitle("Old"))), 0)
@@ -77,8 +91,17 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
         .toMap,
       users = (for
         wiki <- wikis
-        name <- Vector(InFiles, OnWiki)
-      yield (wiki, name) -> Example.account(name, Some(Before))).toMap,
+        name <- Vector(InFiles, OnWiki, Early)
+      yield (wiki, name) -> Example.account(name, Some(Before))).toMap ++ Map(
+        (Wikipedia, Robot) -> Example.account(Robot, Some(Before)),
+        (Scans, Robot) -> Example.account(Robot, Some(Before), bot = true)
+      ),
+      works = Map(
+        (Scans, Some(WorksPage)) -> WorksRead(Namespace(250), Set("Example.djvu", "New name.djvu")),
+        (Scans, Some(MoreWorks)) -> WorksRead(Namespace(250), Set("Other.djvu")),
+        (Scans, Some("Project:Empty")) -> WorksRead(Namespace(250), Set.empty),
+        (Scans, None) -> WorksRead(Namespace(250), Set.empty)
+      ),
       broken = broken
     )
 
@@ -122,6 +145,19 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       val store = HistoryStore(kept)
       val source = HistorySource(HistoryFiles(site.http, store), store, lines.add(_): Unit)
       Engine(reads, source, lines.add(_): Unit, () => at).run(of)
+
+    /** The names of the files in the cache folder. */
+    def cached: Vector[String] =
+      options.cache.toFile.list().toVector
+
+    /** Writes the list of names that [[Naming]] reads. */
+    def naming(names: String*): Fixture =
+      write(dir.resolve(Results), names): Unit
+      this
+
+    /** The rows of the differences, without their header. */
+    def differences: Vector[Vector[String]] =
+      text("local/differences.tsv").linesIterator.drop(1).map(_.split("\t", -1).toVector).toVector
 
     def text(name: String): String = Files.readString(out.resolve(name), UTF_8)
 
@@ -187,6 +223,31 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run() shouldBe Outcome.Done
     fixture.requests shouldBe empty
     fixture.text("notes.txt") should not include "edit history"
+  }
+
+  it should "need the files only of the days that count in the year" in {
+    def downloads(year: Int, rule: String, row: String) =
+      val years = Vector(2025, 2026).map(of => PartName(November, "ukwiki", PartSpan.OfYear(of)))
+      val site = HistoryLines.site(years.map(_ -> HistoryLines.packed()).toMap)
+      val fixture = Fixture(site, Seq(row))
+      val rules = write(fixture.dir.resolve("rules.tsv"), Seq("rule\tvalue", s"year\t$rule"))
+      fixture.run(fixture.options.copy(year = year, rules = Some(rules))) shouldBe Outcome.Done
+      fixture.requests.filter(_.endsWith(".bz2")).map(_.takeRight("2025.tsv.bz2".length).take(4)) ->
+        fixture.text("notes.txt").contains("Not final")
+    val winter =
+      dated("winter", "2025-12-20", "2026-01-10")(Wikipedia, "category", "Example articles")
+    downloads(2026, "end", winter) shouldBe (Vector("2025", "2026"), false)
+    downloads(2025, "start", winter) shouldBe (Vector("2025", "2026"), false)
+    downloads(2025, "days", winter) shouldBe (Vector("2025"), false)
+    downloads(2026, "days", winter) shouldBe (Vector("2026"), false)
+
+    val going =
+      dated("going", "2025-12-20", "2026-12-20")(Wikipedia, "category", "Example articles")
+    withClue("its days of 2025 are over, and the activity is not: ") {
+      downloads(2025, "days", going) shouldBe (Vector("2025"), false)
+      downloads(2026, "end", going) shouldBe (Vector.empty, true)
+      downloads(2026, "days", going) shouldBe (Vector.empty, true)
+    }
   }
 
   it should "count from the wiki an activity that was not over by the version's end" in {
@@ -329,6 +390,28 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.editors shouldBe Set("contest" -> InFiles)
   }
 
+  it should "write the same report from the edits an earlier run picked, not reading the files" in {
+    val fixture = Fixture(both(), Seq(Contest, Tagged, Quoting))
+    fixture.run() shouldBe Outcome.Done
+    val names = Vector("notes.txt", "report.wiki", "activity-figures.tsv", "local/people.tsv")
+    val first = names.map(fixture.text)
+    val told = fixture.told.size
+    fixture.run() shouldBe Outcome.Done
+    names.map(fixture.text) shouldBe first
+    val again = fixture.told.drop(told)
+    again.filter(_.startsWith("reading ")) shouldBe empty
+    again.filter(_.contains("an earlier run picked")) shouldBe Vector(Wikipedia, Quotes)
+      .map(wiki => s"$wiki: the edits that an earlier run picked from the history files are used")
+  }
+
+  it should "keep nothing of the files with --no-history" in {
+    val fixture = Fixture(both(), Seq(Contest))
+    fixture.run(fixture.options.copy(history = HistoryChoice.Off)) shouldBe Outcome.Done
+    fixture.cached.filterNot(_.endsWith(".json.gz")) shouldBe empty
+    fixture.run() shouldBe Outcome.Done
+    fixture.cached.filterNot(_.endsWith(".json.gz")) should have size 1
+  }
+
   it should "not call final what was counted by a list read while the activity ran" in {
     val fixture = Fixture(both(), Seq(Contest))
     val kept = fixture.options.copy(keep = true)
@@ -347,4 +430,668 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     val shared = Vector("notes.txt", "report.wiki", "activity-figures.tsv").map(fixture.text)
     for text <- shared ++ fixture.told; name <- Vector(InFiles, OnWiki) do
       text should not include name
+  }
+
+  private val Without =
+    "- Named as editors and without an edit on the wiki in the activity's days, as far as the " +
+      "history files show (they leave out hidden names): "
+  private val Unchecked = "- Whether those named as editors edited was not checked\n"
+
+  private def by(name: String, id: Long, at: Instant, changes: (String, String)*) =
+    HistoryLines.edit(7, at, Seq("user" -> name, "userId" -> id.toString) ++ changes*)
+
+  private def idOf(name: String): Long = name.hashCode.abs.toLong
+
+  private def filed(lines: Array[Byte]*): HistorySite =
+    HistoryLines.site(Map(Year -> HistoryLines.packed(lines*)))
+
+  "A run with editors named" should "tell who of them made no edit in its days, and count them" in {
+    val dayBefore = Instant.parse("2026-03-09T23:59:59Z")
+    val site = filed(by(Early, idOf(Early), dayBefore), line("namespace" -> "3"))
+    val fixture = Fixture(site, Seq(Naming)).naming(InFiles, OnWiki, Early, "ExampleUnknown")
+    fixture.run() shouldBe Outcome.Done
+    fixture.editors.map((_, account) => account) shouldBe
+      Set(InFiles, OnWiki, Early, "ExampleUnknown")
+    val notes = fixture.text("notes.txt")
+    notes should include(s"${Without}2\n")
+    notes should include("- Accounts the activity's wikis do not know")
+    notes should not include Unchecked
+    fixture.differences.map(_.take(3)) shouldBe
+      Vector(Early, OnWiki).map(Vector("results", "named", _))
+    fixture.differences.map(_.takeRight(3)).distinct shouldBe Vector(
+      Vector(
+        "no edit on uk.wikipedia in the activity's days, as far as the history files show (they " +
+          "leave out hidden names)",
+        "",
+        ""
+      )
+    )
+    withClue("no figure is of their edits: ")(notes should not include "- Edits")
+    val shared = Vector("notes.txt", "report.wiki", "activity-figures.tsv", "totals.tsv")
+    for text <- shared.map(fixture.text) ++ fixture.told; name <- Vector(Early, OnWiki) do
+      text should not include name
+  }
+
+  it should "speak of the days counted where another year has the others" in {
+    val row = editorsOf(
+      dated("results", "2025-12-20", "2026-03-20")(Wikipedia, "accounts", Results)
+    )
+    val fixture = Fixture(filed(line()), Seq(row)).naming(InFiles, Early)
+    val rules = write(fixture.dir.resolve("rules.tsv"), Seq("rule\tvalue", "year\tdays"))
+    fixture.run(fixture.options.copy(rules = Some(rules))) shouldBe Outcome.Done
+    fixture.differences.map(row => row(2) -> row(7)) shouldBe Vector(
+      Early -> ("no edit on uk.wikipedia on the days counted, as far as the history files show " +
+        "(they leave out hidden names)")
+    )
+    fixture.text("notes.txt") should include(s"${Without.replace(InDays, OnDays)}1\n")
+  }
+
+  private val InDays = "in the activity's days"
+  private val OnDays = "on the days counted"
+
+  it should "speak of the days counted in each of the notes on those named" in {
+    val site = HistoryLines.site(
+      Map(
+        Year -> HistoryLines.packed(line(), by(Early, idOf(Early), Inside, Gone*)),
+        Scanned -> HistoryLines.packed(leveled(1, OnWiki, 3, Gone*))
+      )
+    )
+    val across = dated("results", "2025-12-20", "2026-03-20")
+    val rows = Seq(
+      across(Scans, "proofread", WorksPage),
+      editorsOf(across(Wikipedia, "accounts", Results))
+    )
+    val fixture = Fixture(site, rows).naming(InFiles, OnWiki, Early)
+    val rules = write(fixture.dir.resolve("rules.tsv"), Seq("rule\tvalue", "year\tdays"))
+    fixture.run(fixture.options.copy(rules = Some(rules))) shouldBe Outcome.Done
+    val named = fixture.text("notes.txt").linesIterator.filter(_.startsWith("- Named as")).toVector
+    named should have size 4
+    for note <- named do
+      note should include(OnDays)
+      note should not include InDays
+  }
+
+  private val OnlyDeleted =
+    "- Named as editors, whose only edits on the wiki in the activity's days were deleted since, " +
+      "mostly with their page: "
+  private val Gone = Seq("pageDeleted" -> "true", "deletedWithPage" -> "true", "summary" -> "")
+
+  it should "tell apart those whose only edits were deleted since" in {
+    val site = filed(
+      by(OnWiki, idOf(OnWiki), Inside, Gone*),
+      by(InFiles, idOf(InFiles), Inside, Gone*),
+      line()
+    )
+    val fixture = Fixture(site, Seq(Naming)).naming(InFiles, OnWiki, Early)
+    fixture.run() shouldBe Outcome.Done
+    fixture.editors.map((_, account) => account) shouldBe Set(InFiles, OnWiki, Early)
+    fixture.text("notes.txt") should include(s"${OnlyDeleted}1\n")
+    fixture.text("notes.txt") should include(s"${Without}1\n")
+    fixture.text("notes.txt") should not include OnWiki
+    fixture.differences.map(row => row(1) -> row(2)) shouldBe
+      Vector("named" -> Early, "named" -> OnWiki)
+    fixture.differences.last(7) shouldBe
+      "the only edits on uk.wikipedia in the activity's days were deleted since, mostly with " +
+      "their page"
+  }
+
+  it should "change no figure for a page deleted since" in {
+    def figures(lines: Array[Byte]*) =
+      val fixture = Fixture(filed(lines*), Seq(Contest, Naming)).naming(OnWiki)
+      fixture.run() shouldBe Outcome.Done
+      Vector("activity-figures.tsv", "totals.tsv", "local/people.tsv").map(fixture.text)
+    figures(line(), by(OnWiki, idOf(OnWiki), Inside, Gone*)) shouldBe figures(line())
+  }
+
+  it should "alone need the deleted edits to read" in {
+    val odd = by(OnWiki, idOf(OnWiki), Inside, (Gone :+ "bytes" -> "12x34")*)
+    val without = Fixture(filed(line(), odd), Seq(Contest))
+    without.run() shouldBe Outcome.Done
+    without.editors.map((_, account) => account) shouldBe Set(InFiles)
+    val named = Fixture(filed(line(), odd), Seq(Contest, Naming)).naming(InFiles)
+    named.run() should matchPattern { case Outcome.NoHistory(_) => }
+  }
+
+  it should "know an account renamed since the files' version by its id" in {
+    val site = filed(by("Earlier name", idOf(OnWiki), Inside))
+    val fixture = Fixture(site, Seq(Naming)).naming(OnWiki)
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("notes.txt") should not include Without
+    fixture.differences shouldBe empty
+  }
+
+  it should "not take an edit on another wiki for one on the wiki that names them" in {
+    val site = HistoryLines.site(
+      Map(Year -> HistoryLines.packed(by(Early, idOf(Early), Inside)), Quoted -> QuotesFile)
+    )
+    val quoting = Quoting.replace("quoting", "results")
+    val fixture = Fixture(site, Seq(Naming, quoting)).naming(InFiles)
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("notes.txt") should include(s"${Without}1\n")
+  }
+
+  it should "say that nobody looked where no files are read, asking the wikis nothing for it" in {
+    def rows(dated: String => (String, String, String) => String, wiki: String) =
+      val signUp = dated("results")(wiki, "accounts", "guests.txt")
+      Seq(editorsOf(dated("results")(wiki, "accounts", Results)), signUp)
+    val months = PartName(November, "ukwiki", PartSpan.OfMonth(YearMonth.of(2026, 3)))
+    val monthly = HistoryLines.site(Map(months -> WikipediasFile))
+    val runs = Vector(
+      (both(), rows(march, Wikipedia), Wikipedia, HistoryChoice.Off),
+      (both(), rows(december, Wikipedia), Wikipedia, HistoryChoice.Newest),
+      (monthly, rows(march, Wikipedia), Wikipedia, HistoryChoice.Newest),
+      (both(), rows(march, Commons), Commons, HistoryChoice.Newest)
+    )
+    for (site, register, wiki, choice) <- runs do
+      val fixture = Fixture(site, register).naming(InFiles, OnWiki, "ExampleUnknown")
+      write(fixture.dir.resolve("guests.txt"), Seq("ExampleGuest"))
+      fixture.run(fixture.options.copy(history = choice)) shouldBe Outcome.Done
+      fixture.reads.calls shouldBe
+        Vector(
+          Call.Accounts(
+            wiki,
+            Vector("ExampleFiled", "ExampleGuest", "ExampleLive", "ExampleUnknown")
+          )
+        )
+      val notes = fixture.text("notes.txt")
+      // Commons has none of the accounts here, and one that the wiki lacks is not told of twice.
+      if wiki == Commons then notes should not include "was not checked"
+      else notes should include(Unchecked)
+      notes should not include Without
+      notes should not include "- Edits"
+      fixture.told.mkString("\n") should not include "asked of the wiki"
+      fixture.differences shouldBe empty
+  }
+
+  it should "still tell that edits are asked of the wikis where some are" in {
+    val late = editorsOf(december("results")(Wikipedia, "accounts", Results))
+    val fixture = Fixture(both(), Seq(late, Late)).naming(InFiles)
+    fixture.run() shouldBe Outcome.Done
+    fixture.told should contain(
+      "no activity was over by the end of the history files of version 2026-11: the edits are " +
+        "asked of the wikis"
+    )
+  }
+
+  it should "say of the wikis whose edits are counted alone where these come from" in {
+    val months = PartName(November, "ukwikiquote", PartSpan.OfMonth(YearMonth.of(2026, 3)))
+    val site = HistoryLines.site(Map(Year -> WikipediasFile, months -> QuotesFile))
+    val fixture =
+      Fixture(site, Seq(Naming, Quoting.replace("quoting", "results"))).naming(OnWiki)
+    fixture.run() shouldBe Outcome.Done
+    val notes = fixture.text("notes.txt")
+    notes should include(s"${Without}1\n")
+    notes should include("- Edits on uk.wikiquote: read from the wiki")
+    notes should not include "- Edits: from"
+    fixture.text("report.wiki") should not include "Some of the edits"
+  }
+
+  it should "say of how many nobody looked where one of the wikis has no files" in {
+    val months = PartName(November, "ukwikiquote", PartSpan.OfMonth(YearMonth.of(2026, 3)))
+    val site = HistoryLines.site(Map(Year -> WikipediasFile, months -> QuotesFile))
+    val onQuotes = editorsOf(march("results")(Quotes, "accounts", Results))
+    val fixture = Fixture(site, Seq(Naming, onQuotes)).naming(InFiles, OnWiki)
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("notes.txt") should include(
+      "- Whether those named as editors edited was not checked for some of them: 1\n"
+    )
+    fixture.text("notes.txt") should not include Without
+  }
+
+  it should "refuse a decision on one of them, and keep a reason" in {
+    val site = filed(line())
+    val fixture = Fixture(site, Seq(Naming)).naming(InFiles, OnWiki)
+    fixture.run() shouldBe Outcome.Done
+    def deciding(decision: String, reason: String) =
+      val lines = fixture.text("local/differences.tsv").linesIterator.toVector
+      val written = lines.map(line =>
+        if line.contains(OnWiki) then
+          (line.split("\t", -1).toVector.dropRight(2) ++ Vector(decision, reason)).mkString("\t")
+        else line
+      )
+      val file = write(fixture.dir.resolve("decisions.tsv"), written)
+      fixture.run(fixture.options.copy(decisions = Some(file)))
+    deciding("leave-out", "") should matchPattern {
+      case Outcome.Refused(Vector(problem))
+          if problem.message == "take the name off the list instead" =>
+    }
+    deciding("", "asked them") shouldBe Outcome.Done
+    fixture.differences.map(_.last) shouldBe Vector("asked them")
+    withClue("the detail changes, and the row and its reason stay: ") {
+      val file = fixture.dir.resolve("decisions.tsv")
+      val gone = Fixture(filed(line(), by(OnWiki, idOf(OnWiki), Inside, Gone*)), Seq(Naming))
+        .naming(InFiles, OnWiki)
+      gone.run(gone.options.copy(decisions = Some(file))) shouldBe Outcome.Done
+      gone.differences.map(_.takeRight(3)) shouldBe Vector(
+        Vector(
+          "the only edits on uk.wikipedia in the activity's days were deleted since, mostly with " +
+            "their page",
+          "",
+          "asked them"
+        )
+      )
+    }
+    fixture.editors.map((_, account) => account) shouldBe Set(InFiles, OnWiki)
+  }
+
+  private def proofreading(value: String = WorksPage, id: String = "results"): String =
+    march(id)(Scans, "proofread", value)
+
+  /** An edit by `name` that leaves the page `page` of a work at `level`. */
+  private def leveled(page: Long, name: String, level: Int, changes: (String, String)*) =
+    val on = Seq(
+      "wiki" -> "ukwikisource",
+      "user" -> name,
+      "userId" -> idOf(name).toString,
+      "namespace" -> "250",
+      "title" -> s"Example.djvu/${page.toString}",
+      "tags" -> s"proofreadpage-quality${level.toString}",
+      "parent" -> ""
+    )
+    HistoryLines.edit(page, Inside, (on ++ changes)*)
+
+  private val Untagged = "tags" -> ""
+  private val Later = "parent" -> "7001"
+
+  private def scans(lines: Array[Byte]*): HistorySite =
+    HistoryLines.site(Map(Year -> WikipediasFile, Scanned -> HistoryLines.packed(lines*)))
+
+  /** The cells of `metric` by activity; none without its column. */
+  private def figure(fixture: Fixture, metric: String): Map[String, String] =
+    val rows = fixture
+      .text("activity-figures.tsv")
+      .linesIterator
+      .filterNot(_.startsWith("#"))
+      .map(_.split("\t", -1).toVector)
+      .toVector
+    rows.head.indexOf(metric) match
+      case -1 => Map.empty
+      case at => rows.tail.map(row => row.head -> row(at)).toMap
+
+  private val Created = "pages_created:wikisource"
+  private val Validated = "pages_validated:wikisource"
+
+  private val Outside =
+    "- Named as editors and without an edit on a page of the works in the activity's days, as far " +
+      "as the history files show (they leave out hidden names and may lack a page's title): "
+
+  "A run with pages proofread" should "count them once each, those validated apart" in {
+    val site = scans(
+      leveled(1, InFiles, 3),
+      leveled(2, InFiles, 1),
+      leveled(2, OnWiki, 3, Later),
+      leveled(3, InFiles, 3, "title" -> "New name.djvu/3", "titleThen" -> "Old name.djvu/3"),
+      leveled(4, "ExampleStranger", 3),
+      leveled(4, InFiles, 4, Later),
+      leveled(5, InFiles, 3, "title" -> "Other.djvu/5")
+    )
+    val other = Seq(
+      proofreading(id = "second"),
+      Naming
+        .replace("results\t", "second\t")
+        .replace("results name", "second name")
+    )
+    val fixture = Fixture(site, Seq(proofreading(), Naming) ++ other).naming(InFiles, OnWiki)
+    fixture.run() shouldBe Outcome.Done
+    figure(fixture, Created) shouldBe Map("results" -> "3", "second" -> "3")
+    figure(fixture, Validated) shouldBe Map("results" -> "1", "second" -> "1")
+    withClue("the people of both activities are looked up on the Wikisource once: ") {
+      fixture.reads.calls.count {
+        case Call.Accounts(Scans, _) => true
+        case _                       => false
+      } shouldBe 1
+    }
+    withClue("a page of both is one of the year's, and the validated are no total: ") {
+      fixture.text("totals.tsv") should include(s"\t$Created\tcount\t3\t")
+      fixture.text("totals.tsv") should not include Validated
+    }
+    fixture.text("notes.txt") should include(
+      "- Pages proofread: from the edit history files of version 2026-11, without pages deleted " +
+        "since and hidden names.\n"
+    )
+    fixture.text("notes.txt") should not include Outside
+    val report = fixture.text("report.wiki")
+    report should include("| Pages created, Wikisource || whole affiliate || 3 ||")
+    report should include("* Measures of single activities, never added up: Pages validated, Wiki")
+    report should include(
+      "* Activities whose editors proofread pages on Wikisource (“results name”, “second name”): "
+    )
+    fixture.run(fixture.options.copy(labels = Labels.of("uk").toOption.get)) shouldBe Outcome.Done
+    fixture.text("report.wiki") should include(
+      "* Заходи, на яких вичитували сторінки у Вікіджерелах («results name», «second name»): "
+    )
+  }
+
+  it should "count any work's with *, and nothing for a page that links to none" in {
+    val site = scans(leveled(1, InFiles, 3, "title" -> "Other.djvu/1"))
+    val any = Fixture(site, Seq(proofreading("*"), Naming)).naming(InFiles)
+    any.run() shouldBe Outcome.Done
+    figure(any, Created) shouldBe Map("results" -> "1")
+    any.text("notes.txt") should not include "gave nothing"
+    val none = Fixture(site, Seq(proofreading("Project:Empty"), Naming)).naming(InFiles)
+    none.run() shouldBe Outcome.Done
+    figure(none, Created) shouldBe Map("results" -> "0")
+    figure(none, Validated) shouldBe Map("results" -> "0")
+    none.text("notes.txt") should include("- Line 2 of the register gave nothing: ")
+  }
+
+  it should "tell which of those named edited no page of the works, once each" in {
+    val site = HistoryLines.site(
+      Map(
+        Year -> HistoryLines.packed(line(), by(OnWiki, idOf(OnWiki), Inside)),
+        Scanned -> HistoryLines.packed(leveled(1, InFiles, 2, Untagged))
+      )
+    )
+    val fixture = Fixture(site, Seq(proofreading(), Naming)).naming(InFiles, OnWiki, Early)
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("notes.txt") should include(s"${Outside}2\n")
+    fixture.text("notes.txt") should include(s"${Without}1\n")
+    fixture.differences.map(_.take(5).mkString("|")) shouldBe Vector(
+      "results|named|ExampleEarly|editors|any-edit",
+      "results|named|ExampleLive|editors|works-edit"
+    )
+    fixture.differences.last(7) shouldBe
+      "no edit of a page of the works on uk.wikisource in the activity's days, as far as the " +
+      "history files show (they leave out hidden names and may lack a page's title)"
+    fixture.text("notes.txt") should not include OnWiki
+  }
+
+  it should "tell apart those whose only pages of the works were deleted since" in {
+    val site = HistoryLines.site(
+      Map(
+        Year -> HistoryLines.packed(
+          line(),
+          by(OnWiki, idOf(OnWiki), Inside),
+          by(Early, idOf(Early), Inside, Gone*)
+        ),
+        Scanned -> HistoryLines.packed(
+          leveled(1, OnWiki, 3, Gone*),
+          leveled(2, InFiles, 3),
+          leveled(3, InFiles, 3, Gone*)
+        )
+      )
+    )
+    val fixture = Fixture(site, Seq(proofreading(), Naming)).naming(InFiles, OnWiki, Early)
+    fixture.run() shouldBe Outcome.Done
+    withClue("a page deleted since is not counted: ") {
+      figure(fixture, Created) shouldBe Map("results" -> "1")
+    }
+    fixture.text("notes.txt") should include(s"${Outside}1\n")
+    fixture.text("notes.txt") should include(s"${OnlyDeleted}1\n")
+    fixture.text("notes.txt") should include(
+      "- Named as editors, whose only edits on pages of the works in the activity's days were " +
+        "deleted since, mostly with their page: 1\n"
+    )
+    fixture.differences.map(row => Vector(row(2), row(4), row(7))) shouldBe Vector(
+      Vector(
+        Early,
+        "any-edit",
+        "the only edits on uk.wikipedia in the activity's days were deleted since, mostly with " +
+          "their page"
+      ),
+      Vector(
+        OnWiki,
+        "works-edit",
+        "the only edits of a page of the works on uk.wikisource in the activity's days were " +
+          "deleted since, mostly with their page"
+      )
+    )
+  }
+
+  private val NoLevel =
+    "- Pages saved as validated with no level known before, by their first edit or after edits " +
+      "that tell none, not counted as validated: "
+
+  it should "tell what it could not be sure of, and the pages of those who only signed up" in {
+    val site = scans(
+      leveled(1, InFiles, 0, Untagged),
+      leveled(1, InFiles, 3, Later),
+      leveled(2, InFiles, 4, Later),
+      leveled(3, Early, 3),
+      leveled(4, Early, 3),
+      leveled(4, Early, 4, Later),
+      leveled(5, InFiles, 3),
+      leveled(5, Early, 4, Later),
+      leveled(6, InFiles, 4)
+    )
+    val signUp = march("results")(Wikipedia, "accounts", "guests.txt")
+    val fixture = Fixture(site, Seq(proofreading(), Naming, signUp)).naming(InFiles)
+    write(fixture.dir.resolve("guests.txt"), Seq(Early))
+    fixture.run() shouldBe Outcome.Done
+    figure(fixture, Created) shouldBe Map("results" -> "2")
+    figure(fixture, Validated) shouldBe Map("results" -> "0")
+    val notes = fixture.text("notes.txt")
+    notes should include(
+      "tell no level, so that they may have been proofread before the activity: 1\n"
+    )
+    notes should include(s"${NoLevel}2\n")
+    notes should include(
+      "- Pages raised only by people who signed up and are no editors by another row, not counted: " +
+        "2 proofread, 2 validated\n"
+    )
+  }
+
+  private val Left = "- Pages that editors left at \"problematic\", not counted as proofread: "
+
+  it should "tell how many pages its editors left at problematic, each once" in {
+    val site = scans(
+      leveled(1, InFiles, 2),
+      leveled(2, InFiles, 2),
+      leveled(2, OnWiki, 1, Later),
+      leveled(2, OnWiki, 2, Later),
+      leveled(3, InFiles, 2),
+      leveled(3, OnWiki, 3, Later),
+      leveled(4, InFiles, 2),
+      leveled(4, "ExampleStranger", 3, Later),
+      leveled(5, InFiles, 3),
+      leveled(5, OnWiki, 2, Later),
+      leveled(6, "ExampleStranger", 3),
+      leveled(6, InFiles, 4, Later),
+      leveled(6, OnWiki, 2, Later),
+      leveled(7, Robot, 2),
+      leveled(8, Early, 2),
+      leveled(9, InFiles, 2, "title" -> "Other.djvu/9")
+    )
+    val signUp = march("results")(Wikipedia, "accounts", "guests.txt")
+    def notes(rows: String*) =
+      val fixture = Fixture(site, rows :+ Naming :+ signUp).naming(InFiles, OnWiki, Robot)
+      write(fixture.dir.resolve("guests.txt"), Seq(Early))
+      fixture.run() shouldBe Outcome.Done
+      figure(fixture, Created).getOrElse("results", "") -> fixture.text("notes.txt")
+    val (created, told) = notes(proofreading())
+    created shouldBe "2"
+    told should include(s"${Left}2\n")
+    withClue("no page of these works was left there: ") {
+      notes(proofreading("Project:Empty")).toString should not include "problematic"
+    }
+  }
+
+  it should "tell those left at problematic by the end of the days counted in the year" in {
+    def on(day: String) = "time" -> HistoryLines.time(Instant.parse(s"${day}T12:00:00Z"))
+    val rows = Seq(
+      dated("results", "2025-12-20", "2026-01-10")(Scans, "proofread", WorksPage),
+      editorsOf(dated("results", "2025-12-20", "2026-01-10")(Wikipedia, "accounts", Results))
+    )
+    def told(year: Int) =
+      val site = HistoryLines.site(
+        Map(
+          Year -> WikipediasFile,
+          PartName(November, "ukwiki", PartSpan.OfYear(2025)) -> HistoryLines.packed(),
+          Scanned -> HistoryLines.packed(
+            leveled(1, InFiles, 2, on("2025-12-25")),
+            leveled(2, InFiles, 2, on("2025-12-26")),
+            leveled(1, InFiles, 3, on("2026-01-03"), Later),
+            leveled(3, InFiles, 2, on("2026-01-04")),
+            leveled(2, InFiles, 2, on("2026-01-05"), Later)
+          )
+        )
+      )
+      val fixture = Fixture(site, rows).naming(InFiles)
+      val rules = write(fixture.dir.resolve("rules.tsv"), Seq("rule\tvalue", "year\tdays"))
+      fixture.run(fixture.options.copy(year = year, rules = Some(rules))) shouldBe Outcome.Done
+      val left = fixture.text("notes.txt").linesIterator.filter(_.startsWith(Left)).toVector
+      figure(fixture, Created) -> left.map(_.stripPrefix(Left))
+    told(2025) shouldBe (Map("results" -> "0") -> Vector("2"))
+    told(2026) shouldBe (Map("results" -> "1") -> Vector("1"))
+  }
+
+  it should "not tell a page as left out that another editor validated" in {
+    val site = scans(
+      leveled(1, InFiles, 0, Untagged),
+      leveled(1, InFiles, 4, Later),
+      leveled(1, InFiles, 1, Later),
+      leveled(1, OnWiki, 4, Later)
+    )
+    val fixture = Fixture(site, Seq(proofreading(), Naming)).naming(InFiles, OnWiki)
+    fixture.run() shouldBe Outcome.Done
+    figure(fixture, Validated) shouldBe Map("results" -> "1")
+    fixture.text("notes.txt") should not include NoLevel
+  }
+
+  it should "take nothing of a bot of the Wikisource, nor of an edit by nobody known" in {
+    val hidden = Seq("userId" -> "", "user" -> "", "hidden" -> "user")
+    val site = scans(leveled(1, Robot, 3), leveled(2, InFiles, 3, hidden*), leveled(3, InFiles, 3))
+    val fixture = Fixture(site, Seq(proofreading(), Naming)).naming(InFiles, Robot)
+    fixture.run() shouldBe Outcome.Done
+    figure(fixture, Created) shouldBe Map("results" -> "1")
+    fixture.text("notes.txt") should include(s"${Robots}1. ${ByRobots}1\n")
+    fixture.text("notes.txt") should not include Outside
+    fixture.text("notes.txt") should not include Robot
+    fixture.differences.map(row => row(2) -> row(4)) shouldBe Vector(Robot -> "any-edit")
+    fixture.differences.mkString should include("; a bot on uk.wikisource, so its pages there")
+  }
+
+  private val Robots = "- Editors who are bots on the Wikisource: "
+  private val ByRobots = "Pages that only they proofread or validated, not counted: "
+
+  it should "tell an editor who is a bot on the Wikisource alone as that, with or without pages" in {
+    val pages = Vector(
+      leveled(1, InFiles, 3),
+      leveled(1, Robot, 4, Later),
+      leveled(2, Robot, 3),
+      leveled(2, Robot, 4, Later),
+      leveled(3, Robot, 3),
+      leveled(3, InFiles, 1, Later),
+      leveled(3, InFiles, 3, Later)
+    )
+    for (lines, left) <- Vector(pages -> 2, pages.take(1) -> 0) do
+      val site = HistoryLines.site(
+        Map(
+          Year -> HistoryLines.packed(line(), by(Robot, idOf(Robot), Inside)),
+          Scanned -> HistoryLines.packed(lines*)
+        )
+      )
+      val fixture = Fixture(site, Seq(proofreading(), Naming)).naming(InFiles, Robot)
+      fixture.run() shouldBe Outcome.Done
+      fixture.editors.map((_, account) => account) shouldBe Set(InFiles, Robot)
+      figure(fixture, Validated) shouldBe Map("results" -> "0")
+      fixture.text("notes.txt") should include(s"${Robots}1. $ByRobots${left.toString}\n")
+      fixture.text("notes.txt") should not include Outside
+      fixture.differences.map(_.take(5).mkString("|")) shouldBe Vector(
+        s"results|named|$Robot|editors|works-bot"
+      )
+  }
+
+  it should "join the works of two rows, any work beside those of a page too" in {
+    val site = scans(
+      leveled(1, InFiles, 3),
+      leveled(2, InFiles, 3, "title" -> "Other.djvu/2"),
+      leveled(3, InFiles, 3, "title" -> "Third.djvu/3")
+    )
+    for (second, pages) <- Vector(MoreWorks -> "2", "*" -> "3") do
+      val rows = Seq(proofreading(), proofreading(second), Naming)
+      val fixture = Fixture(site, rows).naming(InFiles)
+      fixture.run() shouldBe Outcome.Done
+      figure(fixture, Created) shouldBe Map("results" -> pages)
+  }
+
+  it should "leave the pages empty where one of two Wikisources has no files" in {
+    val monthly = PartName(November, "enwikisource", PartSpan.OfMonth(YearMonth.of(2026, 3)))
+    val site = HistoryLines.site(
+      Map(
+        Year -> WikipediasFile,
+        Scanned -> HistoryLines.packed(leveled(1, InFiles, 3)),
+        monthly -> WikipediasFile
+      )
+    )
+    val other = march("results")("en.wikisource", "proofread", "*")
+    val fixture = Fixture(site, Seq(proofreading(), other, Naming)).naming(InFiles, OnWiki)
+    fixture.run() shouldBe Outcome.Done
+    figure(fixture, Created) shouldBe Map("results" -> "")
+    figure(fixture, Validated) shouldBe Map("results" -> "")
+    fixture.text("notes.txt") should include(
+      NotCountedNote
+    )
+    fixture.text("notes.txt") should not include Outside
+    withClue("the year has the pages of the other, and says that they are not all: ") {
+      val total = fixture
+        .text("totals.tsv")
+        .linesIterator
+        .filterNot(_.startsWith("#"))
+        .map(_.split("\t", -1).toVector)
+        .toVector
+      val ofYear = total.find(_.take(3) == Vector("", Created, "count")).get
+      ofYear(3) shouldBe "1"
+      ofYear(total.head.indexOf("incomplete")) shouldBe "yes"
+    }
+    fixture.told.mkString("\n") should include(
+      s"en.wikisource: its history files are split by month, so $NotCounted"
+    )
+  }
+
+  it should "count those of editors named without a wiki, asking the Wikisource of no newness" in {
+    val site = scans(leveled(1, InFiles, 3))
+    val anywhere = editorsOf(march("results")("", "accounts", Results))
+    val fixture = Fixture(site, Seq(proofreading(), anywhere)).naming(InFiles, OnWiki)
+    fixture.run() shouldBe Outcome.Done
+    figure(fixture, Created) shouldBe Map("results" -> "1")
+    fixture.text("notes.txt") should include(s"${Outside}1\n")
+    fixture.text("notes.txt") should not include "Accounts the activity's wikis do not know"
+  }
+
+  private val NotCounted = "pages proofread are not counted"
+  private val NotCountedNote =
+    "- Pages proofread were not counted: only the edit history files tell of them, and they were " +
+      "not read for this activity\n"
+
+  it should "leave the pages empty without files, and ask nothing for them" in {
+    val monthly = PartName(November, "ukwikisource", PartSpan.OfMonth(YearMonth.of(2026, 3)))
+    val split = HistoryLines.site(Map(Year -> WikipediasFile, monthly -> WikipediasFile))
+    val whole = scans(leveled(1, InFiles, 3))
+    def rows(dated: String => (String, String, String) => String) =
+      Seq(
+        dated("results")(Scans, "proofread", WorksPage),
+        editorsOf(dated("results")(Wikipedia, "accounts", Results))
+      )
+    val runs = Vector(
+      (whole, rows(march), HistoryChoice.Off, ""),
+      (whole, rows(december), HistoryChoice.Newest, s"version 2026-11: $NotCounted"),
+      (
+        split,
+        rows(march),
+        HistoryChoice.Newest,
+        s"$Scans: its history files are split by month, so $NotCounted"
+      )
+    )
+    for (site, register, choice, said) <- runs do
+      def run(rows: Seq[String]) =
+        val fixture = Fixture(site, rows).naming(InFiles)
+        fixture.run(fixture.options.copy(history = choice)) shouldBe Outcome.Done
+        fixture
+      val fixture = run(register)
+      fixture.reads.calls shouldBe run(register.tail).reads.calls
+      figure(fixture, Created) shouldBe Map("results" -> "")
+      figure(fixture, Validated) shouldBe Map("results" -> "")
+      fixture.text("notes.txt") should include(
+        NotCountedNote
+      )
+      fixture.text("notes.txt") should not include Outside
+      fixture.text("report.wiki") should include(
+        "* “incomplete” also stands beside numbers of pages created on Wikisource that leave out " +
+          "pages proofread. "
+      )
+      fixture.text("report.wiki") should include(
+        "| Pages created, Wikisource || whole affiliate || not known || count || – || incomplete"
+      )
+      fixture.told.mkString("\n") should include(said)
   }

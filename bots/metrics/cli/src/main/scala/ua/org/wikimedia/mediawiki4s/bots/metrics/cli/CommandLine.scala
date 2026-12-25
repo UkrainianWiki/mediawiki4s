@@ -30,7 +30,11 @@ object CommandLine:
 
   private def options(defaultCache: Path): Opts[Options] =
     val year = Opts
-      .option[Int]("year", "count the activities that start in this year", metavar = "yyyy")
+      .option[Int](
+        "year",
+        "count the activities of this year; the rule year is for one across the new year",
+        metavar = "yyyy"
+      )
       .validate("--year is a year of four digits")(FourDigits.contains)
     val zone = Opts
       .option[String](
@@ -56,7 +60,10 @@ object CommandLine:
       zone,
       Opts.option[Path]("out", "the folder the report is written to"),
       Opts
-        .option[Path]("cache", "the folder that keeps the wikis' answers")
+        .option[Path](
+          "cache",
+          "the folder that keeps the wikis' answers and the edits picked from the files"
+        )
         .withDefault(defaultCache),
       Opts.flag("keep", "reuse kept answers however old they are").orFalse,
       affiliate,
