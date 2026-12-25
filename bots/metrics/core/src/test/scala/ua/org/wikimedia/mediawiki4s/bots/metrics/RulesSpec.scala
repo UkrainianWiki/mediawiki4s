@@ -41,7 +41,8 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       evidence: Evidence = Known,
       activity: Activity = Example.activity(Photos, Pages),
       notes: Vector[Note] = Vector.empty,
-      named: Set[String] = Set.empty
+      named: Set[String] = Set.empty,
+      namedEdits: NamedEdits = NamedEdits.Nothing
   ): Facts =
     Facts(
       activity,
@@ -51,7 +52,10 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       ByHashtag.Nothing,
       signedUp,
       named,
+      namedEdits,
+      Proofreading.Nothing,
       evidence,
+      None,
       notes
     )
 
@@ -622,6 +626,36 @@ class RulesSpec extends AnyFlatSpec with Matchers:
         count(collected(named = Named, evidence = evidence, activity = nowhere), newBy(rule))
       counted.newEditors shouldBe empty
       counted.notes shouldBe Vector(Note.NewnessUnknown(1), Note.NamedEditors(1))
+  }
+
+  it should "be told without an edit when none of the wikis that name them has one" in {
+    def on(standing: Int, deleted: Int = 0) = Some(EditedPages(standing, deleted))
+    val edits = NamedEdits(
+      Map(
+        "Nowhere" -> Vector(Wikipedia -> on(0), Quotes -> on(0)),
+        "Elsewhere" -> Vector(Wikipedia -> on(0, 3), Quotes -> on(2)),
+        "Edited" -> Vector(Wikipedia -> on(1), Commons -> None),
+        "Unsure" -> Vector(Wikipedia -> on(0), Commons -> None),
+        "Unsure too" -> Vector(Wikipedia -> on(0, 1), Commons -> None),
+        "Deleted" -> Vector(Wikipedia -> on(0, 1), Quotes -> on(0)),
+        "ExampleBot" -> Vector(Wikipedia -> on(0)),
+        "OtherBot" -> Vector(Wikipedia -> on(0, 1))
+      )
+    )
+    val evidence = Known.copy(notPeople = Set("ExampleBot", "OtherBot"))
+    val of = collected(named = edits.pages.keySet, namedEdits = edits, evidence = evidence)
+    val counted = count(of)
+    counted.editors shouldBe edits.pages.keySet -- evidence.notPeople
+    counted.notes.filterNot(_.isInstanceOf[Note.UnknownAccounts]) shouldBe Vector(
+      Note.NamedEditors(6),
+      Note.NamedWithoutEdit(1),
+      Note.NamedOnlyDeleted(1),
+      Note.NamedUnchecked(2, all = false)
+    )
+    counted.comparisons shouldBe empty
+    counted.differences.map(of => (of.rule, of.account, of.byValue, of.byCompare)) shouldBe
+      Vector("Nowhere", "Deleted").map((RuleName.Named, _, true, false))
+    for of <- counted.differences do of.detail should include(s"$Wikipedia, $Quotes")
   }
 
   it should "be added to the editors typed" in {

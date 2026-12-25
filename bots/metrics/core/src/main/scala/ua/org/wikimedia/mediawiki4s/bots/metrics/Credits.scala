@@ -79,7 +79,7 @@ private[metrics] final class Credits(
 
   /** The edits that may count: not those that were reverted or that restore an earlier text. */
   private def contributions(article: Article): Vector[Edit] =
-    editsOf(article).filterNot(edit => edit.reverted || edit.restores)
+    editsOf(article).filter(_.isKept)
 
   private def editsOf(article: Article): Vector[Edit] =
     article.edits.filter(edit => period.contains(edit.at))

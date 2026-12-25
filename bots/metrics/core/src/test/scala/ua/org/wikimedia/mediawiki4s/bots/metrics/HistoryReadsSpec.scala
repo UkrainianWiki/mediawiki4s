@@ -28,7 +28,7 @@ class HistoryReadsSpec extends AnyFlatSpec with Matchers:
     * tag.
     */
   private def index(pages: Int*)(lines: Array[Byte]*): EditIndex = temporary { folder =>
-    val wanted = Wanted(Dates, pages.map(PageId(_)).toSet, Set(Tag))
+    val wanted = Wanted(Dates, pages.map(PageId(_)).toSet, Set(Tag), Set.empty)
     EditIndex.read(Vector(HistoryLines.part(folder, 2025)(lines*)), Vector(wanted))
   }
 
@@ -260,4 +260,19 @@ class HistoryReadsSpec extends AnyFlatSpec with Matchers:
     )(Wikipedia)
     an[IOException] should be thrownBy on.edits(refs(Old), Dates)
     an[IOException] should be thrownBy on.allTagged(Tag, Dates)
+  }
+
+  "The pages that accounts edited" should "be known from the files alone" in {
+    val under = FakeReads()
+    val made = temporary { folder =>
+      val wanted = Wanted(Dates, Set.empty, Set.empty, Set(UserId(7), UserId(8)))
+      val lines = Vector(line(1, Inside, by("A", 7)*), line(2, Later, by("B", 7)*))
+      EditIndex.read(Vector(HistoryLines.part(folder, 2025)(lines*)), Vector(wanted))
+    }
+    val asked = Set(UserId(7), UserId(8))
+    reads(under, made)(Wikipedia).editedPages(asked, Dates) shouldBe
+      Some(Map(UserId(7) -> EditedPages(2, 0), UserId(8) -> EditedPages.Nothing))
+    reads(under, made)(Quotes).editedPages(asked, Dates) shouldBe None
+    reads(under, made, After.minusSeconds(1))(Wikipedia).editedPages(asked, Dates) shouldBe None
+    under.calls shouldBe empty
   }

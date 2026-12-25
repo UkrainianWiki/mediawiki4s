@@ -33,16 +33,22 @@ class SourcesSpec extends AnyFlatSpec with Matchers:
   /** The counts of `activity` over `world` by the wikis and by the files, and the reads of each. */
   private def both(world: World, activity: Activity, covered: Instant, zone: ZoneId = Zone): Both =
     val (live, under) = (world.today, world.today)
-    val gathered = collector(under, zone).gather(activity)
+    val gathered = collector(under, zone).gather(activity, _ == Wikipedia)
     val indexes = temporary { folder =>
       val parts = world.parts(folder)
       gathered.wanted.view
         .filterKeys(_ == Wikipedia)
-        .mapValues(wanted => EditIndex.read(parts, Vector(wanted)))
+        .mapValues { wanted =>
+          val read = EditIndex.read(parts, Vector(wanted))
+          read -> KeptEditsSpec.readBack(read, Vector(wanted))
+        }
         .toMap
     }
-    val reads = HistoryReads(under, indexes, covered)
+    val again = HistoryReads(world.today, indexes.view.mapValues((_, kept) => kept).toMap, covered)
+    val byKept = count(collector(again, zone).collect(gathered))
+    val reads = HistoryReads(under, indexes.view.mapValues((read, _) => read).toMap, covered)
     val byFiles = count(collector(reads, zone).collect(gathered))
+    withClue("by the edits kept of the files: ")(byKept shouldBe byFiles)
     Both(count(collector(live, zone).collect(activity)), byFiles, live, under, reads)
 
   /** The count that both sources give. */
@@ -296,10 +302,13 @@ class SourcesSpec extends AnyFlatSpec with Matchers:
     val world = World(People, pages, Vector.empty, pages)
     val wikis = world.today
     val on = collector(wikis, Zone)
-    val gathered = on.gather(activity(Pages, Pages, TagRow, Quotes -> Reading.Hashtag(Tag)))
+    val gathered = on.gather(
+      activity(Pages, Pages, TagRow, Quotes -> Reading.Hashtag(Tag)),
+      _ => true
+    )
     gathered.wanted shouldBe Map(
-      Wikipedia -> Wanted(Dates, Set(1, 2, 6).map(PageId(_)), Set(Tag)),
-      Quotes -> Wanted(Dates, Set.empty, Set(Tag))
+      Wikipedia -> Wanted(Dates, Set(1, 2, 6).map(PageId(_)), Set(Tag), Set.empty),
+      Quotes -> Wanted(Dates, Set.empty, Set(Tag), Set.empty)
     )
     val before = wikis.calls
     on.collect(gathered): Unit
@@ -313,7 +322,9 @@ class SourcesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be nothing for an activity without articles and tags" in {
-    collector(FakeReads(), Zone).gather(activity(signUp("ExampleUser"))).wanted shouldBe empty
+    collector(FakeReads(), Zone)
+      .gather(activity(signUp("ExampleUser")), _ => true)
+      .wanted shouldBe empty
   }
 
 object SourcesSpec:

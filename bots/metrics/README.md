@@ -42,7 +42,7 @@ again. It does the same when the report would be written over one of the files y
 | option | meaning |
 |---|---|
 | `--help` | show the options |
-| `--year` | required: count the activities that start in this year |
+| `--year` | required: count the activities of this year; for one across the new year [a rule says which year](#an-activity-across-the-new-year) |
 | `--register` | required: the register of activities |
 | `--out` | required: the folder the report is written to |
 | `--programmes` | your programmes; with `--directions`, for the report of the year |
@@ -53,7 +53,7 @@ again. It does the same when the report would be written over one of the files y
 | `--decisions` | a `differences.tsv` in which you wrote decisions |
 | `--not-people` | a file of names that are not people, one a line |
 | `--zone` | the time zone of the register's days, as `Europe/Paris`; `UTC` without it |
-| `--cache` | the folder that keeps the wikis' answers |
+| `--cache` | the folder that keeps the wikis' answers and the edits picked from the files of edit history |
 | `--keep` | reuse kept answers however old they are, to repeat a count (see below) |
 | `--no-history` | ask the wikis for every edit, and read no [files of edit history](#where-the-edits-come-from) |
 | `--history-version` | the version of these files, as `2026-11`; the newest without it |
@@ -76,16 +76,21 @@ article takes far longer. All else it asks the wikis:
 | who edited an article in the activity's days, how much, and whether it was reverted | the articles of a category or a template, and who signed up |
 | when such an article was begun | when an article was begun that nobody edited in those days |
 | the edits with a hashtag | whether a page still exists, and its title now |
-| | an account's name now, when it was registered, whether it is a bot |
+| the pages [proofread on a Wikisource](#a-proofreading-contest-on-wikisource), and by whom | the works that a contest's page links to |
+| whether an editor whom you name [edited in those days](#did-the-people-you-name-edit) | an account's name now, when it was registered, whether it is a bot |
 | | photos, and everything on Commons |
 
 Three cases are read from the wikis alone, as with `--no-history`. `notes.txt` tells of each, and
 `report.wiki` of the first two, when the run read any files:
 
-- an activity that was not over at the end of the files' version;
+- an activity that was not over at the end of the files' version, by the days counted where only
+  [some of them](#an-activity-across-the-new-year) are;
 - a wiki whose files are split by month, which are too large: Wikidata and English Wikipedia are such, as
   Commons is;
 - a single article, when the files lack the size of a change to it.
+
+Two things are in the files only. In the first two cases, and with `--no-history`, pages proofread are not
+counted, and it is not checked whether the editors you name edited. `notes.txt` says so.
 
 **The version.** The files are made anew at the start of each month and named by the month before: the
 version `2026-11` came in the first days of December and has the edits to the end of November. So
@@ -102,10 +107,11 @@ your wikis, one for the whole run. `notes.txt` and `report.wiki` say which.
 
 **The folder.** The files are kept in `$XDG_CACHE_HOME/mediawiki4s/history`, or in
 `~/.cache/mediawiki4s/history` when `XDG_CACHE_HOME` is not set. A year of a large Wikipedia is some
-hundreds of megabytes; a small wiki has one file for all years, of some ten megabytes. The bot says what it downloads and how large it is, and downloads a file once. A new
-version is downloaded beside the old one, and the bot deletes nothing. You can delete any file there: the
-bot downloads it again when it needs it, **while the site has it**. The site keeps only the newest two
-versions, so keep the files of a published report ([below](#the-final-count-and-the-same-figures-again)).
+hundreds of megabytes; a small wiki has one file for all years, of some ten megabytes. The bot says what it
+downloads and how large it is, and downloads a file once. A new version is downloaded beside the old one, and
+the bot deletes nothing. You can delete any file there: the bot downloads it again at the next run, **while
+the site has it**. The site keeps only the newest two versions, so keep the files of a published report
+([below](#the-final-count-and-the-same-figures-again)).
 
 **How long it takes.** On 25 December 2026 a whole year of one large and one small wiki was counted
 with nothing kept from before:
@@ -115,8 +121,16 @@ with nothing kept from before:
 | from the files | 15 min 27 s, of it 1.5 min for the download of 437 MB and 8.5 min for photo contests on Commons |
 | with `--no-history` | 38 min 58 s |
 
-The figures were the same but for one campaign with a hashtag, where the files had one participant more, whose
-account had been renamed since.
+The figures were the same but where an account that used a campaign's hashtag had been renamed since: the
+files know it, and the hashtag tool has its old name.
+
+**A repeat run is quick.** The bot keeps the edits it picked from the files in its
+[cache folder](#what-to-look-at-first), and the next run with the same question reads those. With the files
+downloaded and the wikis' answers kept, a run took 127 s, and 7 s when repeated. The question is the same while
+the register's days, the lists (articles, accounts, works), the tags and the version of the files are. When one
+of them changes, the files of that wiki are read again, which takes a minute or so for a large one: so does the
+first run after a new version came out. The files of edit history have to stay in their folder: one that is
+gone is downloaded again.
 
 **What you may be told.** Each of these stops the run before anything is written, with exit status 2.
 `run with --no-history to ask the wikis instead` ends each of them: that always works, but a campaign with a
@@ -136,9 +150,19 @@ These only tell you something, and the count goes on:
 
 - `{wiki}: its history files are split by month, so its edits are asked of the wiki`;
 - `no activity was over by the end of the history files of version {v}: the edits are asked of the wikis`.
+  Both may end with `pages proofread are not counted`, or, when the files were needed for the names alone,
+  with `whether those named as editors edited is not checked`;
+- `{wiki}: the edits that an earlier run picked from the history files are used`;
+- `{wiki}: the edits picked from the history files cannot be kept: …` (the cache folder is full or cannot be
+  written), and the same with `a history file changed while the files were read` or `a history file is gone or
+  cannot be looked at since the files were read`: this count is right, and the next run reads the files again.
 
 **What the files do not show**, beside what changed after their version:
 
+- Who made an edit whose author's name is hidden. Nobody gets it.
+- Edits deleted since, mostly with their page. No figure has them; the bot looks at them only to tell whether
+  somebody you [named as an editor](#did-the-people-you-name-edit) edited at all. The files lack the page of some
+  of these edits, most of them made in 2004 to 2007.
 - A page that was deleted when the version was made, and has been restored since. Of a listed article the
   bot asks the wiki, but an edit with a hashtag on such a page is not found, and nothing tells you.
 - A listed article restored only in part, when the files have others of its edits in those days: the
@@ -168,6 +192,8 @@ marathon						accounts	signed-up.txt
 training	Example training	education	2025-04-12	2025-04-12		typed	25	non_editors		
 training						typed	2	organisers		
 proofreading	Example proofreading contest	community	2025-05-01	2025-05-14	en.wikisource	accounts	results.txt	editors		
+proofreading					en.wikisource	proofread	Project:Example proofreading contest/Works			
+winter	Example winter contest	community	2024-12-10	2025-01-20	fr.wikipedia	category	Example winter contest	auto		
 ```
 
 One row is one **source**. An activity with several sources has several rows with the same
@@ -181,7 +207,7 @@ first row.
 | `start`, `end` | the first and the last day, both included, as `2025-03-01` |
 | `wiki` | `en.wikipedia`, `commons.wikimedia`, … |
 | `source`, `value` | what to read, below |
-| `counts` | for pages `created`, `improved` or `auto` (empty is `auto`); for people empty when they signed up, `editors` when they are [known to have edited](#a-contest-with-a-results-table); for a typed number what it counts |
+| `counts` | for pages `created`, `improved` or `auto` (empty is `auto`); empty for `hashtag` and `proofread`; for people empty when they signed up, `editors` when they are [known to have edited](#a-contest-with-a-results-table); for a typed number what it counts |
 | `cohort` | `yes` to follow this activity's editors later (not used yet) |
 | `within` | the activity this one is a part of |
 
@@ -192,6 +218,7 @@ first row.
 | `people-category` | a category of user pages | accounts that signed up, or editors |
 | `people-page` | a page | accounts whose user or talk page it links to: they signed up, or are editors |
 | `hashtag` | a hashtag, as in `#ExampleWeek2026` | the edits whose summary has it, the accounts that made them and the articles, [below](#a-campaign-with-a-hashtag) |
+| `proofread` | a page of a Wikisource that links to the works, or `*` for any work | the pages that the activity's editors proofread, [below](#a-proofreading-contest-on-wikisource) |
 | `accounts` | a file beside the register, one name a line | accounts that signed up, or editors |
 | `typed` | a whole number | a count you enter by hand, for what `counts` names |
 | `wlx` | `{folder}:{campaign}` | not counted yet |
@@ -199,14 +226,15 @@ first row.
 `auto` means: an article begun during the activity's days is created, one begun before is improved.
 A typed number may count `editors`, `new_editors`, `non_editors`, `pages_created:wikipedia`,
 `pages_improved:wikipedia` (or another project), `files`, `objects`, `organisers`, `partnerships`,
-or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only. When you type `editors`, type `new_editors` too,
+or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only, and
+`pages_validated:wikisource` for a `proofread` row only. When you type `editors`, type `new_editors` too,
 `0` when there were none: without it the activity's new and returning editors are not known, and their
 cells are empty.
 
 ### A contest with a results table
 
-Some contests publish only a table of results: you know who took part, and the pages are listed nowhere
-that the bot reads. Name these people in a row with `counts` `editors`, as `proofreading` does above
+Some contests publish only a table of results: you know who took part, but no category or template lists
+the pages. Name these people in a row with `counts` `editors`, as `proofreading` does above
 with the file `results.txt`:
 
 ```text results.txt
@@ -217,9 +245,9 @@ Third example
 - Each of them is an editor, also when the bot finds no work of theirs: the rule `improved` is not asked.
   An account that is named and has works too, or that signed up too, is one editor. In the exact count
   of the year it is one person, whatever else it took part in.
-- `wiki` is where the bot looks up who is new, so give the wiki they worked on, for a file of accounts too.
-  Without any wiki in the activity it is not known who is new: they count as returning, and `notes.txt`
-  says so. (For accounts of a file that only signed up, the `wiki` of the row is not used.)
+- `wiki` is where the bot looks up who is new and whether they edited, so give the wiki they worked on, for a
+  file of accounts too. Without any wiki in the activity it is not known who is new: they count as
+  returning, and `notes.txt` says so. (For accounts of a file that only signed up, the `wiki` of the row is not used.)
 - If the page or the category with the names is on another wiki than their work, put the names into a file.
 - A `people-page` gives everyone whose user or talk page it links to, the jury and the organisers too. Use a
   file when it names others than the editors.
@@ -229,6 +257,80 @@ Third example
   name the bot in `--not-people`.
 - Do not also type `editors` for the people you name: a typed number is added to them.
 - `notes.txt` says how many of an activity's editors were named so.
+
+#### Did the people you name edit?
+
+The bot looks in the files of edit history whether each of them edited the wiki in the activity's days: any
+edit, on any page, a talk page too. **They count either way.** `notes.txt` gives the numbers, and
+`local/differences.tsv` the names, under the rule `named`. Each sentence ends with the number of people:
+
+| `notes.txt` says | what to do |
+|---|---|
+| `Named as editors and without an edit on the wiki in the activity's days, as far as the history files show (they leave out hidden names)` | look whether the name is misspelt, the wiki or the days are wrong, or they worked on another wiki. If they did not take part, take the name off the list |
+| `Named as editors, whose only edits on the wiki in the activity's days were deleted since, mostly with their page` | they did edit; decide whether that is to count |
+| `Named as editors and without an edit on a page of the works in the activity's days, as far as the history files show (they leave out hidden names and may lack a page's title)` | in a [proofreading contest](#a-proofreading-contest-on-wikisource): look whether the page you gave links to all works |
+| `Named as editors, whose only edits on pages of the works in the activity's days were deleted since, mostly with their page` | as the second |
+| `Whether those named as editors edited was not checked`, maybe with `for some of them` | the files were [not read](#where-the-edits-come-from) for that wiki, or the names have no wiki, or it is Commons |
+
+- With the rule [`year` = `days`](#an-activity-across-the-new-year) these notes say `on the days counted` in
+  place of `in the activity's days`: somebody without an edit in one year may have edited in the other. Look at
+  the reports of both years before you take a name off the list.
+- To leave somebody out take the name off the list. In `differences.tsv` a `decision` on such a row is
+  refused; a `reason` alone may stay as your note.
+- With names on several wikis an edit on one of them is enough.
+- For this check a run needs the files of the wiki of the names, also when the activity has no other rows.
+  Where a wiki has none the run stops with `no history files of {wiki} …`, and `--no-history` goes on
+  without the check.
+
+### A proofreading contest on Wikisource
+
+On Wikisource people proofread the scanned pages of a work, and the wiki keeps the level of each page:
+without text, not proofread, problematic, proofread, validated. A `proofread` row counts the pages that the
+activity's editors raised to proofread. The made-up contest above has two rows:
+
+- **who took part**, here the file `results.txt` with `counts` `editors`. A category or a hashtag will do too,
+  or a template on another wiki than Commons: any row that names or finds editors. The bot does not take
+  everybody who proofread for a participant, so without such a row the register is refused.
+- **which works**, here the page `Project:Example proofreading contest/Works`. Give the page that has the
+  links to the works (their `Index:` pages). That is often not the contest's main page but one of its
+  subpages, or the page of results. Give several `proofread` rows when several pages have links. For a contest
+  open to any work write `*`.
+
+What counts:
+
+- A page counts when one of the editors raised it to proofread in the activity's days, from a lower level or
+  from none. It counts **once**, however often it was lowered and raised, and once in the year.
+- The levels are taken as they were saved. A raise that somebody reverted later still counts, and an undo that
+  brings back "proofread" counts for whoever made the undo.
+- Where a wiki's files are split by year, the bot does not read earlier years than the activity's. A page that was
+  proofread in one of those and is saved as proofread again may then count again; with the rule `year` = `days` it
+  may count in both years. `notes.txt` tells how many pages may be such.
+- The figure is `pages_created:wikisource`, and it is in the totals. Do not type that number too for the same
+  activity: the register is then refused.
+- Pages raised to **validated** are a figure of their own, `pages_validated:wikisource`, shown for the activity
+  and never added to anything. One counts only if the files tell which level it had before.
+- A page that an editor left at **problematic** does not count. Some contests count such pages by hand, so
+  `notes.txt` tells how many there are: brought to that level by an editor in the days counted, still at it when
+  these end, whoever saved them last, and not among the pages proofread or validated.
+  A page whose earlier edits tell no level is told here too, though it may have been at problematic before.
+- A page proofread before the first day does not count.
+- Bots and the names in `--not-people` are left out, and so is whoever only signed up.
+
+**Beside a published total** the figure can be lower. Such totals often add the validated pages to those
+proofread, and a jury may count pages left at problematic, or some proofread just before the first day.
+
+What `notes.txt` says of it:
+
+| `notes.txt` says | means |
+|---|---|
+| `Pages proofread: from the edit history files of version {v}, without pages deleted since and hidden names.` | where the figure comes from |
+| `Pages proofread were not counted: only the edit history files tell of them, and they were not read for this activity` | the activity's cell is empty: the files were not read, as with `--no-history` or for a contest not over by the end of their version. The year's figure is marked incomplete. When the activity has two Wikisources and only one was not read, its cell is empty too, and the year has the pages of the other |
+| `Line {n} of the register gave nothing: check its wiki and value.` | the page links to no work: give the page that does |
+| `Pages counted as proofread whose earlier edits tell no level, so that they may have been proofread before the activity` | they count; look at them when they are many |
+| `Pages saved as validated with no level known before, by their first edit or after edits that tell none, not counted as validated` | they are in neither figure |
+| `Pages that editors left at "problematic", not counted as proofread` | if the contest's rules count them, add them in your own text: the register does not take a typed `pages_created:wikisource` beside a `proofread` row |
+| `Pages raised only by people who signed up and are no editors by another row, not counted` | name these people with `counts` `editors` if they took part |
+| `Editors who are bots on the Wikisource` | with the number of pages that only they raised, which do not count |
 
 ### A campaign with a hashtag
 
@@ -360,6 +462,7 @@ rule	scope	value	compare
 photo-person		uploader	author
 new		wiki:0	global:0
 new	marathon	wiki:2	
+year	winter	days	
 ```
 
 `scope` is empty for everything, or the id of a programme or an activity; the narrowest wins.
@@ -369,7 +472,50 @@ new	marathon	wiki:2
 | `photo-person` | `uploader`: the account that uploaded the file first; `author`: the account that the file page's author field links to, and the uploader where it links to none | `uploader` |
 | `new` | `wiki:{days}`: registered on the activity's wiki on or after its first day less so many days; `global:{days}`: the same for the unified account; `no-edits-before:{days}`: no edit on any wiki before that day | `wiki:0` |
 | `improved` | `added:{bytes}`, `net:{bytes}` or `edits:{n}`: what it takes to have improved an article | `added:1000` |
+| `year` | `end`, `start` or `days`: which year [an activity across the new year](#an-activity-across-the-new-year) counts in; it takes no `compare` | `end` |
 | `small-group` | the least number of people a retention group must have to be shown (retention is not counted yet) | `10` |
+
+### An activity across the new year
+
+A contest from 10 December 2024 to 20 January 2025 has days in two years. The rule `year` says where it
+counts. It changes nothing for an activity within one year.
+
+| `year` | `--year 2024` | `--year 2025` |
+|---|---|---|
+| `end` (built in) | not counted | the whole contest |
+| `start` | the whole contest | not counted |
+| `days` | its days of December | its days of January |
+
+**Without a rules file such an activity counts in the year of its last day.** An older jar counted it in the
+year of its first day, so a report made with one may have it in the other year. Keep to one value from year to
+year, or an activity is counted twice or not at all.
+
+With `days` a year has only what happened on its own days:
+
+| divided by the days | not divided |
+|---|---|
+| files, by the day of the upload; one from before the activity is in its first year, one from after it in its last, one without a date in every year | a number you typed: whole in each year |
+| articles: a created one in the year it was begun, an improved one in each year with an edit that counts | whoever signed up, and the editors you name: in each year |
+| tagged edits and pages proofread | the first day by which somebody is new: the activity's real one |
+| editors, by what they did on those days | |
+
+- **Do not add up the figures of two years.** Somebody who edited in both is in both. And each year is judged
+  by itself: 600 bytes added to an article in December and 600 in January pass `added:1000` in neither.
+- `notes.txt` tells how many files and listed articles of the activity are left out of this year. They may count in
+  another year, but not all do: an article that nobody created or improved on the days of either year is in
+  neither.
+- The report shows the days that were counted, not all days of the activity.
+- An activity `within` another goes with it: with `end` or `start` it counts in the year of the whole, wherever
+  its own days lie, and with `days` by its own days. A row of `year` for the part alone is refused.
+- With `days`, look at the reports of both years before you take a name off a list of
+  [people you named](#did-the-people-you-name-edit).
+- With `days`, a photo or article that only the part lists, or only the whole, and that belongs to a year in
+  which that one has no days, is in no year.
+- You cannot compare two values in one run: run again with the other value, into another folder.
+
+`notes.txt` names the activities that have days in this year and are counted whole in another, and for each one
+across the new year how it was counted. When no activity counts in the year you asked for, the run is refused
+and says in which year they do.
 
 ### What it takes to have improved an article
 
@@ -404,8 +550,9 @@ Some more things to know:
 ### Working with differences.tsv
 
 When a compared value is set, `local/differences.tsv` has a row for each account on which the two
-values disagree. To act on a row, write `count` or `leave-out` in `decision`, and why in `reason`,
-then run again and give the file with `--decisions report-2025/local/differences.tsv`. The bot writes
+values disagree. It also has the rows of the rule `named`, on
+[people you named](#did-the-people-you-name-edit), which take no decision. To act on a row, write `count` or
+`leave-out` in `decision`, and why in `reason`, then run again and give the file with `--decisions report-2025/local/differences.tsv`. The bot writes
 the file again with what you wrote kept, also for rows that no longer differ.
 
 - An account may have several rows for one rule (one for each compared value): edit every row of one
@@ -432,16 +579,23 @@ A run that was stopped while it wrote the report may leave your `differences.tsv
 already, is an editor by another article or file all the same, or has its name misspelt. It also says how
 many are on an activity that this run did not count, or that the register does not have.
 
+For an activity counted by [its days of the year](#an-activity-across-the-new-year), `count` holds only in a
+year in which the person did something: an edit of a listed page on those days, also one that was reverted, or
+a work that counts there. The decisions not applied for this reason have a line of their own in `notes.txt` and
+`report.wiki`. They stay in the file for the other year. On a Wikisource only a page raised to proofread or
+validated is seen as something done. Where the pages proofread were not read, the bot cannot tell who did
+nothing, and your `count` holds.
+
 ## What the bot writes
 
 | file | holds | account names |
 |---|---|---|
-| `activity-figures.tsv` | one row for each activity with its figures; the column `final` says whether it was over when it was read, and `typed` which part you typed | none |
+| `activity-figures.tsv` | one row for each activity with the days counted and its figures; the column `final` says whether it was over when it was read, and `typed` which part you typed | none |
 | `report.wiki` | the report of the year, wikitext to paste into a page: the totals against the targets, the people in three figures, the programmes, the directions with their coefficients, the activities, what other rules would give, the rules, the number of decisions and the date | none |
 | `totals.tsv` | the totals of the year and of each programme as data | none |
 | `notes.txt` | the year and the time zone, when it was counted, the rules used, and for each activity what was left out and why, the decisions applied and the compared figures | none |
 | `local/people.tsv` | each account of each activity and what it counts as (`new_editors`, `returning_editors`, `non_editors`), to check a figure | **yes** |
-| `local/differences.tsv` | the accounts on which two values of a rule disagree, for your decisions | **yes** |
+| `local/differences.tsv` | the accounts on which two values of a rule disagree, for your decisions, and the people you named whose edits were not found | **yes** |
 
 `report.wiki` and `totals.tsv` are written only with `--programmes` and `--directions`. A run without
 them leaves those of an earlier run in the folder as they are, and tells you.
@@ -453,7 +607,7 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 | in `report.wiki` | in the data | means |
 |---|---|---|
 | not known | an empty cell | nothing was counted or typed for it, or it could not be found out; it is not 0. A 0 is a count that found nothing, or a 0 you typed |
-| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. People, files and objects are so too where an activity has a `wlx` row, which is not counted yet: another run does not help |
+| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. People, files and objects are so too where an activity has a `wlx` row, which is not counted yet: another run does not help. So are the pages created on Wikisource where [pages proofread](#a-proofreading-contest-on-wikisource) could not be counted: run again when the files cover the contest |
 | so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
 | at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new |
 | see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, people of a part whom the whole activity lacks, or a coefficient that leaves fewer editors than are new |
@@ -504,7 +658,8 @@ Read `notes.txt` before you use a figure. A wrong date shows there, as many of t
 - articles begun after the activity in a row counted by `auto`; they do not count;
 - files uploaded outside those days; they count as files, and make nobody an editor.
 
-So do a row that gave nothing, and accounts that the wikis do not know. What no row lists does not
+So do a row that gave nothing, accounts that the wikis do not know, and
+[people you named](#did-the-people-you-name-edit) who made no edit. What no row lists does not
 show: the bot cannot know of an article that somebody forgot to put into the category or to give the
 template.
 
@@ -513,13 +668,16 @@ When an activity could not be counted, every file but `report.wiki` begins with 
 
 **Do not publish `local/`, the cache folder or the files of edit history: they hold account names.** Unless
 `--cache` says otherwise, the cache is `$XDG_CACHE_HOME/mediawiki4s/metrics`, or
-`~/.cache/mediawiki4s/metrics` when `XDG_CACHE_HOME` is not set. A stopped run may leave
-files that end in `.part` in `local/`: they hold account names too, and are safe to delete.
+`~/.cache/mediawiki4s/metrics` when `XDG_CACHE_HOME` is not set. It holds the wikis' answers and the edits
+picked from the files of edit history. A stopped run may leave files that end in `.part` in `local/` and in the
+cache folder: they hold account names too, and are safe to delete once no run is going.
 
 ## The final count, and the same figures again
 
 The wikis change: pages are deleted and accounts renamed. The bot keeps their answers and reuses
-them for a day; after a day it asks again.
+them for a day; after a day it asks again. The edits it picked from the files of edit history do not age,
+since a version never changes: they are used with and without `--keep`, and the bot never deletes them. Their
+files begin with the version, as `2026-11-….jsonl.gz`, so you can delete those of versions you no longer need.
 
 An activity that had not ended when it was counted, or when an answer used for it was read, has `no`
 in the column `final`, and `notes.txt` names its end and the date of its oldest answer. Its figures

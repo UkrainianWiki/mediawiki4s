@@ -18,7 +18,7 @@ class InputFileSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
       Vector("activity", "name", "programme", "start", "end", "source", "value"),
       Some("wiki")
     ),
-    (RuleBook.read(_, Set.empty, Set.empty), Vector("rule", "value"), Some("compare")),
+    (RuleBook.read(_, Set.empty, Set.empty, Map.empty), Vector("rule", "value"), Some("compare")),
     (Decisions.read(_), Vector("activity", "rule", "account", "decision"), Some("reason")),
     (
       ofAffiliate((file, other) => Affiliate.read(file, other, None)),

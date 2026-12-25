@@ -6,18 +6,28 @@ import java.time.{Instant, YearMonth}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryVersion, PartName, PartSpan}
+import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryPart, HistoryVersion, PartName, PartSpan}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
-class EditIndexSpec extends AnyFlatSpec with Matchers:
+/** What an index answers, however `picked` comes by it. */
+abstract class EditIndexBehaviours extends AnyFlatSpec with Matchers:
+
+  /** The index of what `parts` have of `wanted`. */
+  private[metrics] def picked(parts: Vector[HistoryPart], wanted: Vector[Wanted]): EditIndex
 
   private val Tag = Hashtag.of("#ExampleWeek").get
   private val OtherTag = Hashtag.of("#OtherWeek").get
 
   private val Page = PageId(101)
   private val OtherPage = PageId(102)
+
+  /** The changes that make an edit one deleted with its page since. */
+  private val Gone = Vector("pageDeleted" -> "true", "deletedWithPage" -> "true")
+
+  /** The changes that leave a page without a title of the files' version. */
+  private val Untitled = Vector("title" -> "", "namespace" -> "")
 
   private def day(month: Int, day: Int, hour: Int = 0): Instant =
     Instant.parse(f"2025-$month%02d-$day%02dT$hour%02d:00:00Z")
@@ -27,8 +37,10 @@ class EditIndexSpec extends AnyFlatSpec with Matchers:
   private val May = Period(day(5, 1), day(6, 1))
   private val Year = Period(day(1, 1), Instant.parse("2026-01-01T00:00:00Z"))
 
-  private def pages(period: Period, pages: PageId*): Wanted = Wanted(period, pages.toSet, Set.empty)
-  private def tags(period: Period, tags: Hashtag*): Wanted = Wanted(period, Set.empty, tags.toSet)
+  private def pages(period: Period, pages: PageId*): Wanted =
+    Wanted(period, pages.toSet, Set.empty, Set.empty)
+  private def tags(period: Period, tags: Hashtag*): Wanted =
+    Wanted(period, Set.empty, tags.toSet, Set.empty)
 
   /** An edit of `page` at `at` with the tag in its summary. */
   private def withTag(page: PageId, at: Instant, changes: (String, String)*): Array[Byte] =
@@ -40,7 +52,7 @@ class EditIndexSpec extends AnyFlatSpec with Matchers:
   /** What an index of one file of 2025 with `lines` keeps for `wanted`. */
   private def index(wanted: Wanted*)(lines: Array[Byte]*): EditIndex =
     temporary { folder =>
-      EditIndex.read(Vector(HistoryLines.part(folder, 2025)(lines*)), wanted.toVector)
+      picked(Vector(HistoryLines.part(folder, 2025)(lines*)), wanted.toVector)
     }
 
   private def times(index: EditIndex, page: PageId, period: Period): Vector[Instant] =
@@ -67,7 +79,7 @@ class EditIndexSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be kept once when two activities want them" in {
-    val read = index(pages(March, Page), Wanted(MidMarch, Set(Page), Set(Tag)))(
+    val read = index(pages(March, Page), Wanted(MidMarch, Set(Page), Set(Tag), Set.empty))(
       edit(Page, day(3, 5)),
       withTag(Page, day(3, 12)),
       edit(Page, day(3, 25))
@@ -135,7 +147,8 @@ class EditIndexSpec extends AnyFlatSpec with Matchers:
     val period = Period(from, day(2, 1))
     val newer = HistoryLines.part(folder, 2025)(withTag(Page, day(1, 5)))
     val older = HistoryLines.part(folder, 2024)(withTag(Page, from.plusSeconds(1)))
-    val read = EditIndex.read(Vector(newer, older), Vector(Wanted(period, Set(Page), Set(Tag))))
+    val read =
+      picked(Vector(newer, older), Vector(Wanted(period, Set(Page), Set(Tag), Set.empty)))
     times(read, Page, period) shouldBe Vector(from.plusSeconds(1), day(1, 5))
     taggedAt(read, period) shouldBe Vector(from.plusSeconds(1), day(1, 5))
   }
@@ -144,14 +157,14 @@ class EditIndexSpec extends AnyFlatSpec with Matchers:
     val older = HistoryLines.part(folder, 2024)(edit(Page, day(3, 5)))
     Files.delete(folder.resolve(older.name.fileName))
     val part = HistoryLines.part(folder, 2025)(edit(Page, day(3, 5)))
-    val read = EditIndex.read(Vector(older, part), Vector(pages(March, Page)))
+    val read = picked(Vector(older, part), Vector(pages(March, Page)))
     times(read, Page, March) shouldBe Vector(day(3, 5))
   }
 
   "An index of nothing wanted" should "read no file and keep nothing" in temporary { folder =>
     val part = HistoryLines.part(folder, 2025)(edit(Page, day(3, 5)))
     Files.delete(folder.resolve(part.name.fileName))
-    EditIndex.read(Vector(part), Vector.empty).size shouldBe 0
+    picked(Vector(part), Vector.empty).size shouldBe 0
   }
 
   /** What the refusal of files with the names `parts` says; none of them is there to be opened. */
@@ -161,7 +174,7 @@ class EditIndexSpec extends AnyFlatSpec with Matchers:
       Files.delete(folder.resolve(name.fileName))
       part
     }
-    refusal(EditIndex.read(gone, Vector(pages(March, Page))))
+    refusal(picked(gone, Vector(pages(March, Page))))
   }
 
   private val Year2025 = HistoryLines.name(PartSpan.OfYear(2025))
@@ -197,7 +210,7 @@ class EditIndexSpec extends AnyFlatSpec with Matchers:
       HistoryLines.part(folder, month)(edit(Page, day(3, 5))),
       HistoryLines.part(folder, 2024)()
     )
-    times(EditIndex.read(parts, Vector(pages(March, Page))), Page, March) shouldBe
+    times(picked(parts, Vector(pages(March, Page))), Page, March) shouldBe
       Vector(day(3, 5))
   }
 
@@ -342,3 +355,362 @@ class EditIndexSpec extends AnyFlatSpec with Matchers:
     refusal(read.tagged(OtherTag, MidMarch)) should include(OtherTag.text)
     refusal(read.tagged(Tag, March)) should include(Tag.text)
   }
+
+  private val User = UserId(1001)
+  private val OtherUser = UserId(1002)
+
+  private def accounts(period: Period, accounts: UserId*): Wanted =
+    Wanted(period, Set.empty, Set.empty, accounts.toSet)
+
+  private def by(user: UserId) = "userId" -> user.value.toString
+
+  private val Scans = Namespace(250)
+  private val Work = "Example.djvu"
+  private def works(titles: String*) = WantedWorks(WorksRead(Scans, titles.toSet), all = false)
+  private val AllWorks = WantedWorks(WorksRead(Scans, Set.empty), all = true)
+
+  private def scanned(period: Period, of: WantedWorks, users: UserId*): Wanted =
+    accounts(period, users*).copy(works = Some(of))
+
+  /** An edit by `user` that leaves a scanned page at `level`. */
+  private def leveled(
+      page: PageId,
+      at: Instant,
+      user: UserId,
+      level: Int,
+      more: (String, String)*
+  ) =
+    val tags = "tags" -> s"proofreadpage-quality$level,visualeditor"
+    scan(page, at, user, (tags +: more)*)
+
+  private def scan(page: PageId, at: Instant, user: UserId, more: (String, String)*) =
+    val on = Seq("namespace" -> "250", "title" -> s"$Work/${page.value.toString}", by(user))
+    edit(page, at, (on ++ more)*)
+
+  /** The first edit of a page. */
+  private val First = "parent" -> ""
+
+  private def raised(read: EditIndex, period: Period, users: UserId*): ProofreadRead =
+    read.proofread(works(Work), users.toSet, period)
+
+  "The pages proofread" should "each count once, however often the page is raised" in {
+    val read = index(scanned(March, works(Work)))(
+      leveled(Page, day(3, 2), User, 3, First),
+      leveled(Page, day(3, 3), User, 1),
+      leveled(Page, day(3, 4), User, 3),
+      leveled(OtherPage, day(3, 5), User, 1, First),
+      leveled(OtherPage, day(3, 6), OtherUser, 3)
+    )
+    raised(read, March, User) shouldBe ProofreadRead(Set(Page), Set.empty, 0, Set.empty, Set.empty)
+    raised(read, March, User, OtherUser).proofread shouldBe Set(Page, OtherPage)
+    raised(read, March) shouldBe ProofreadRead(Set.empty, Set.empty, 0, Set.empty, Set.empty)
+  }
+
+  it should "be those of whoever raised them, also after another and lowered in between" in {
+    val read = index(scanned(March, works(Work)))(
+      leveled(Page, day(3, 2), OtherUser, 3, First),
+      leveled(Page, day(3, 3), OtherUser, 1),
+      leveled(Page, day(3, 4), User, 3),
+      leveled(OtherPage, day(3, 5), OtherUser, 3, First),
+      leveled(OtherPage, day(3, 6), User, 3)
+    )
+    withClue("the level saved again raises nothing: ") {
+      raised(read, March, User).proofread shouldBe Set(Page)
+    }
+  }
+
+  it should "take the level before from the days before the period, without counting these" in {
+    val read = index(scanned(March, works(Work)))(
+      leveled(Page, day(1, 2), OtherUser, 3, First),
+      leveled(OtherPage, day(1, 3), User, 1, First),
+      leveled(PageId(103), day(1, 4), User, 3, First),
+      leveled(Page, day(3, 3), User, 3),
+      leveled(OtherPage, day(3, 4), User, 3),
+      leveled(PageId(104), March.until, User, 3, First)
+    )
+    raised(read, March, User) shouldBe ProofreadRead(
+      Set(OtherPage),
+      Set.empty,
+      0,
+      Set.empty,
+      Set.empty
+    )
+  }
+
+  it should "take the level before from the file of an earlier year too" in {
+    val read = temporary { folder =>
+      val before = leveled(Page, Instant.parse("2024-05-01T00:00:00Z"), OtherUser, 3, First)
+      val parts = Vector(
+        HistoryLines.part(folder, 2024)(before),
+        HistoryLines.part(folder, 2025)(leveled(Page, day(3, 3), User, 3))
+      )
+      picked(parts, Vector(scanned(March, works(Work))))
+    }
+    raised(read, March, User) shouldBe ProofreadRead(Set.empty, Set.empty, 0, Set.empty, Set.empty)
+  }
+
+  it should "tell the pages whose earlier edits show no level" in {
+    val read = index(scanned(March, works(Work)))(
+      scan(Page, day(1, 2), OtherUser, First),
+      leveled(Page, day(3, 3), User, 3),
+      leveled(OtherPage, day(3, 4), User, 4)
+    )
+    raised(read, March, User) shouldBe ProofreadRead(
+      Set(Page),
+      Set.empty,
+      1,
+      Set(OtherPage),
+      Set.empty
+    )
+  }
+
+  it should "tell a page that its first edit leaves validated with those of no level known" in {
+    val read = index(scanned(March, works(Work)))(
+      leveled(Page, day(3, 2), User, 4, First),
+      leveled(OtherPage, day(3, 3), User, 4, First),
+      leveled(OtherPage, day(3, 4), User, 1),
+      leveled(OtherPage, day(3, 5), User, 4)
+    )
+    raised(read, March, User) shouldBe ProofreadRead(
+      Set.empty,
+      Set(OtherPage),
+      0,
+      Set(Page),
+      Set.empty
+    )
+  }
+
+  it should "be apart from those validated, which had another level before" in {
+    val read = index(scanned(March, works(Work)))(
+      leveled(Page, day(3, 2), User, 3, First),
+      leveled(Page, day(3, 3), OtherUser, 4),
+      leveled(Page, day(3, 4), User, 4),
+      leveled(Page, day(3, 5), User, 3)
+    )
+    raised(read, March, User) shouldBe ProofreadRead(Set(Page), Set.empty, 0, Set.empty, Set.empty)
+    raised(read, March, OtherUser) shouldBe ProofreadRead(
+      Set.empty,
+      Set(Page),
+      0,
+      Set.empty,
+      Set.empty
+    )
+  }
+
+  it should "hold a level whose author is hidden, and the highest of two marks" in {
+    val two = "tags" -> "proofreadpage-quality1,proofreadpage-quality3"
+    val read = index(scanned(March, works(Work)))(
+      leveled(Page, day(3, 2), User, 3, First, "userId" -> "", "hidden" -> "user"),
+      leveled(Page, day(3, 3), User, 3),
+      scan(OtherPage, day(3, 4), User, First, two)
+    )
+    raised(read, March, User).proofread shouldBe Set(OtherPage)
+  }
+
+  it should "be those of the works asked, by the title up to its last slash" in {
+    val read = index(scanned(March, works(Work, "Single.jpg", "A/B.djvu")))(
+      leveled(Page, day(3, 2), User, 3, First),
+      leveled(OtherPage, day(3, 3), User, 3, First, "title" -> "Other.djvu/1"),
+      leveled(PageId(103), day(3, 4), User, 3, First, "title" -> "Single.jpg"),
+      leveled(PageId(104), day(3, 5), User, 3, First, "title" -> "A/B.djvu/7"),
+      leveled(PageId(105), day(3, 6), User, 3, First, "namespace" -> "0")
+    )
+    raised(read, March, User).proofread shouldBe Set(Page)
+    read.proofread(works("Single.jpg", "A/B.djvu"), Set(User), March).proofread shouldBe
+      Set(PageId(103), PageId(104))
+    refusal(read.proofread(works("Other.djvu"), Set(User), March)) should include("a work")
+    refusal(read.proofread(AllWorks, Set(User), March)) should include("a work")
+    refusal(raised(read, May, User)) should include("a work")
+  }
+
+  it should "be of any work when all are wanted" in {
+    val read = index(scanned(March, AllWorks))(
+      leveled(Page, day(3, 2), User, 3, First),
+      leveled(OtherPage, day(3, 3), User, 3, First, "title" -> "Other.djvu/1")
+    )
+    read.proofread(AllWorks, Set(User), March).proofread shouldBe Set(Page, OtherPage)
+    raised(read, March, User).proofread shouldBe Set(Page)
+  }
+
+  "Who edited a work" should "be told of the accounts wanted, by any edit of its pages" in {
+    val read = index(scanned(March, works(Work), User, OtherUser))(
+      scan(Page, day(2, 2), OtherUser, First),
+      scan(Page, day(3, 2), User),
+      edit(OtherPage, day(3, 3), by(OtherUser))
+    )
+    read.editorsOf(works(Work), Set(User, OtherUser), March) shouldBe
+      WorksEditors(Set(User), Set.empty)
+    refusal(read.editorsOf(works(Work), Set(UserId(1003)), March)) should include("the account")
+    refusal(read.editorsOf(works("Other.djvu"), Set(User), March)) should include("a work")
+  }
+
+  it should "tell apart whose only pages were deleted since, by the titles of these" in {
+    val third = UserId(1003)
+    val read = index(scanned(March, works(Work), User, OtherUser, third))(
+      scan(Page, day(2, 2), third, Gone*),
+      scan(Page, day(3, 2), User, Gone*),
+      scan(Page, day(3, 3), OtherUser, Gone*),
+      scan(PageId(103), day(3, 4), third, (Gone :+ "title" -> "Other.djvu/1")*),
+      scan(PageId(104), day(3, 5), third, (Gone ++ Untitled)*),
+      scan(OtherPage, day(3, 6), OtherUser)
+    )
+    read.editorsOf(works(Work), Set(User, OtherUser, third), March) shouldBe
+      WorksEditors(Set(OtherUser), Set(User))
+  }
+
+  it should "know a deleted page by its title of then where the files have no other" in {
+    val before = Untitled ++ Vector("titleThen" -> s"$Work/7", "namespaceThen" -> "250")
+    val read = index(scanned(March, works(Work), User))(
+      scan(Page, day(3, 2), User, (Gone ++ before)*)
+    )
+    read.editorsOf(works(Work), Set(User), March) shouldBe WorksEditors(Set.empty, Set(User))
+  }
+
+  it should "be told from files whose old deleted edits have no page id" in {
+    val nameless = Gone ++ Untitled :+ "page" -> ""
+    val read = index(scanned(March, works(Work), User, OtherUser))(
+      scan(Page, day(1, 2), User, nameless*),
+      scan(Page, day(3, 2), OtherUser, nameless*),
+      scan(Page, day(3, 3), OtherUser, nameless*),
+      scan(Page, day(3, 4), OtherUser, Gone*),
+      leveled(Page, day(3, 5), User, 3, First)
+    )
+    raised(read, March, User).proofread shouldBe Set(Page)
+    read.pagesEditedBy(Set(User, OtherUser), March) shouldBe
+      Map(User -> EditedPages(1, 0), OtherUser -> EditedPages(0, 2))
+  }
+
+  it should "not have the levels of pages deleted since" in {
+    val read = index(scanned(March, works(Work)))(
+      leveled(Page, day(3, 2), User, 3, Gone*),
+      leveled(OtherPage, day(3, 3), OtherUser, 3, Gone*),
+      leveled(OtherPage, day(3, 4), User, 3, First)
+    )
+    raised(read, March, User) shouldBe ProofreadRead(
+      Set(OtherPage),
+      Set.empty,
+      0,
+      Set.empty,
+      Set.empty
+    )
+  }
+
+  "The pages left at problematic" should "be those that an account brought there" in {
+    val third = PageId(103)
+    val read = index(scanned(March, works(Work)))(
+      leveled(third, day(1, 2), OtherUser, 2, First),
+      leveled(PageId(104), day(1, 3), User, 2, First),
+      leveled(Page, day(3, 2), User, 2, First),
+      leveled(OtherPage, day(3, 3), OtherUser, 3, First),
+      leveled(OtherPage, day(3, 4), User, 2),
+      leveled(Page, day(3, 5), OtherUser, 2),
+      scan(Page, day(3, 6), OtherUser),
+      leveled(third, day(3, 7), User, 2),
+      leveled(PageId(105), day(3, 8), User, 2, First, "title" -> "Other.djvu/1")
+    )
+    withClue("saved again at the same level by another, or there before the period: ") {
+      raised(read, March, User).problematic shouldBe Set(Page, OtherPage)
+      raised(read, March, OtherUser).problematic shouldBe Set.empty
+    }
+  }
+
+  they should "be those still there at the period's end, whoever moved them" in {
+    val hidden = Seq("userId" -> "", "hidden" -> "user")
+    val read = index(scanned(March, works(Work)), scanned(Year, works(Work)))(
+      leveled(Page, day(3, 2), User, 2, First),
+      leveled(Page, day(3, 3), User, 3),
+      leveled(OtherPage, day(3, 4), User, 2, First),
+      leveled(OtherPage, day(3, 5), OtherUser, 3),
+      leveled(PageId(103), day(3, 6), User, 2, First),
+      leveled(PageId(103), day(3, 7), OtherUser, 3),
+      leveled(PageId(103), day(3, 8), User, 2, hidden*),
+      leveled(PageId(104), day(3, 9), User, 2, First),
+      leveled(PageId(105), day(3, 10), User, 2, First),
+      leveled(PageId(104), March.until, OtherUser, 3),
+      leveled(PageId(105), day(5, 2), OtherUser, 1)
+    )
+    val march = raised(read, March, User)
+    march.problematic shouldBe Set(PageId(103), PageId(104), PageId(105))
+    march.proofread shouldBe Set(Page)
+    raised(read, Year, User).problematic shouldBe Set(PageId(103))
+    withClue("a time inside a wanted one: ") {
+      raised(read, Period(day(3, 1), day(3, 5)), User).problematic shouldBe Set(OtherPage)
+    }
+  }
+
+  they should "be told by the time that an earlier file's levels leave, and by later edits" in {
+    val read = temporary { folder =>
+      val before = leveled(Page, Instant.parse("2024-12-30T00:00:00Z"), User, 2, First)
+      val winter = Period(Instant.parse("2024-12-01T00:00:00Z"), day(1, 1))
+      val parts = Vector(
+        HistoryLines.part(folder, 2024)(before),
+        HistoryLines.part(folder, 2025)(leveled(Page, day(1, 3), User, 3))
+      )
+      picked(parts, Vector(scanned(winter, works(Work)), scanned(Year, works(Work)))) -> winter
+    }
+    read match
+      case (index, winter) =>
+        raised(index, winter, User).problematic shouldBe Set(Page)
+        raised(index, Year, User).problematic shouldBe Set.empty
+        raised(index, Year, User).proofread shouldBe Set(Page)
+  }
+
+  "The pages that an account edited" should "be those of its period, once, in any namespace" in {
+    val read = index(accounts(March, User, OtherUser), accounts(MidMarch, User))(
+      edit(Page, March.from.minusSeconds(1), by(OtherUser)),
+      edit(Page, March.from, by(User)),
+      edit(Page, day(3, 12), by(User)),
+      edit(OtherPage, day(3, 25), by(User), "namespace" -> "3"),
+      edit(PageId(103), day(3, 26), by(UserId(1003))),
+      edit(PageId(104), day(3, 27), "userId" -> "", "hidden" -> "user"),
+      edit(Page, March.until, by(OtherUser))
+    )
+    read.pagesEditedBy(Set(User, OtherUser), March) shouldBe
+      Map(User -> EditedPages(2, 0), OtherUser -> EditedPages.Nothing)
+    read.pagesEditedBy(Set(User), MidMarch) shouldBe Map(User -> EditedPages(1, 0))
+    withClue("none of the edits themselves is kept: ")(read.size shouldBe 0)
+  }
+
+  it should "tell those deleted since apart, but where an edit of the account stands" in {
+    val read = index(accounts(March, User, OtherUser), accounts(MidMarch, User))(
+      edit(Page, day(3, 5), (by(User) +: Gone)*),
+      edit(Page, day(3, 6), by(User)),
+      edit(OtherPage, day(3, 7), (by(User) +: Gone)*),
+      edit(OtherPage, day(3, 12), (by(User) +: Gone)*),
+      edit(OtherPage, day(3, 13), (Gone :+ "userId" -> "" :+ "hidden" -> "user")*),
+      edit(OtherPage, March.until, (by(OtherUser) +: Gone)*)
+    )
+    read.pagesEditedBy(Set(User, OtherUser), March) shouldBe
+      Map(User -> EditedPages(1, 1), OtherUser -> EditedPages.Nothing)
+    read.pagesEditedBy(Set(User), MidMarch) shouldBe Map(User -> EditedPages(0, 1))
+  }
+
+  it should "be all that is known of the edits deleted since" in {
+    val read = index(pages(March, Page), tags(March, Tag))(
+      withTag(Page, day(3, 5), Gone*),
+      edit(Page, day(3, 6), Gone*)
+    )
+    times(read, Page, March) shouldBe empty
+    read.begun(Set(Page), March) shouldBe empty
+    taggedAt(read, March) shouldBe empty
+  }
+
+  it should "be refused for an account or a period that was not wanted" in {
+    val read = index(accounts(March, User), accounts(May, OtherUser))(
+      edit(Page, day(3, 12), by(User))
+    )
+    refusal(read.pagesEditedBy(Set(User, OtherUser), March)) should include("the account 1002")
+    refusal(read.pagesEditedBy(Set(User), MidMarch)) should include("the account 1001")
+  }
+
+/** An index as the files give it. */
+class EditIndexSpec extends EditIndexBehaviours:
+
+  private[metrics] def picked(parts: Vector[HistoryPart], wanted: Vector[Wanted]): EditIndex =
+    EditIndex.read(parts, wanted)
+
+/** An index that was kept and read back: it answers and refuses all that the other does. */
+class EditIndexKeptSpec extends EditIndexBehaviours:
+
+  private[metrics] def picked(parts: Vector[HistoryPart], wanted: Vector[Wanted]): EditIndex =
+    KeptEditsSpec.readBack(EditIndex.read(parts, wanted), wanted)

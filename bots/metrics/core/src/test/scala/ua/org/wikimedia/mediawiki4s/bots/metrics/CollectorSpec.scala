@@ -53,7 +53,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   private def rules(rows: String*): RuleBook =
     val file = write(folder().resolve("rules.tsv"), "rule\tvalue\tcompare" +: rows)
-    RuleBook.read(file, Set("contest"), Set("contests")).toOption.get
+    RuleBook.read(file, Set("contest"), Set("contests"), Map.empty).toOption.get
 
   private def collect(
       wikis: Wikis,
@@ -712,7 +712,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     count.editors shouldBe found.namedEditors
     count.newEditors shouldBe Set("OtherUser")
     count.value(Metric.NonEditors) shouldBe None
-    count.notes shouldBe Vector(Note.NamedEditors(3))
+    count.notes shouldBe Vector(Note.NamedEditors(3), Note.NamedUnchecked(3, all = true))
   }
 
   it should "look editors named up on their row's wiki and on those of the pages and files" in {
@@ -742,7 +742,11 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     val nowhere = "" -> Reading.Accounts(Guests, Vector("ExampleUser"), PeopleAs.Editors)
     val found = collect(wikis, Seq(nowhere), rules("new\tglobal:0\tno-edits-before:0"))
     wikis.calls shouldBe empty
-    counted(found).notes shouldBe Vector(Note.NewnessUnknown(1), Note.NamedEditors(1))
+    counted(found).notes shouldBe Vector(
+      Note.NewnessUnknown(1),
+      Note.NamedEditors(1),
+      Note.NamedUnchecked(1, all = true)
+    )
   }
 
   it should "leave out of the editors named those who are no people, each told once" in {
@@ -753,8 +757,45 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     val count = counted(found)
     count.editors shouldBe Set("ExampleUser")
     count.signedUp shouldBe empty
-    count.notes shouldBe
-      Vector(Note.Bots(2), Note.Unregistered(2), Note.NamedEditors(1))
+    count.notes shouldBe Vector(
+      Note.Bots(2),
+      Note.Unregistered(2),
+      Note.NamedEditors(1),
+      Note.NamedUnchecked(1, all = true)
+    )
+  }
+
+  it should "look up at once the editors named, those that are people, and want their edits" in {
+    val wikis = FakeReads(users =
+      Map(
+        account(Wikipedia, "ExampleUser"),
+        account(Wikipedia, "OtherUser"),
+        account(Wikipedia, "Listed"),
+        bot(Wikipedia, "ExampleBot"),
+        account(Quotes, "ExampleUser")
+      )
+    )
+    val onQuotes = Quotes -> Reading.Accounts(Guests, Vector("ExampleUser"), PeopleAs.Editors)
+    val signedUp = Wikipedia -> Reading.Accounts(Guests, Vector("SignedUp"))
+    val rows = Seq(
+      named("ExampleUser", "ExampleBot", "192.0.2.1", "Listed"),
+      named("OtherUser", "Unknown"),
+      onQuotes,
+      signedUp
+    )
+    val on = Collector(wikis, RuleBook.BuiltIn, Vector.empty, Set("Listed"), Zone)
+    on.gather(activity(rows*), _ => false).wanted shouldBe empty
+    wikis.calls shouldBe empty
+    val gathered = on.gather(activity(rows*), _ => true)
+    wikis.calls shouldBe Vector(
+      Call.Accounts(Wikipedia, Vector("ExampleBot", "ExampleUser", "OtherUser", "Unknown")),
+      Call.Accounts(Quotes, Vector("ExampleUser"))
+    )
+    def ids(names: String*) = names.map(Example.account(_, None).id).toSet
+    gathered.wanted shouldBe Map(
+      Wikipedia -> Wanted(Dates, Set.empty, Set.empty, ids("ExampleUser", "OtherUser")),
+      Quotes -> Wanted(Dates, Set.empty, Set.empty, ids("ExampleUser"))
+    )
   }
 
   it should "tell a row that names no editor, whose figure is 0" in {

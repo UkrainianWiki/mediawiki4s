@@ -65,6 +65,7 @@ private[metrics] final class WikiReport(
       Some(meaning(Label.NotKnownMeans, Label.NotKnown)),
       failed,
       about(Label.PartlyMeans, Label.IncompleteMark, lacks.inPart),
+      about(Label.NotProofreadMeans, Label.IncompleteMark, lacks.notProofread),
       about(Label.NotFinalMeans, Label.SoFar, lacks.notFinal),
       about(Label.NotBegunMeans, Label.SoFar, lacks.notBegun),
       Option.when(doubts)(meaning(Label.SeeNotesMeans, Label.SeeNotes)),
@@ -337,7 +338,9 @@ private[metrics] final class WikiReport(
 
   private def held: String =
     val rows = counted.counts.map(count =>
-      val partly = Option.when(count.activity.isCountedInPart)(Label.IncompleteMark)
+      val partly = Option.when(count.activity.isCountedInPart || count.notProofread)(
+        Label.IncompleteMark
+      )
       val open = Option.when(counted.notFinal.contains(count.activity.id))(Label.SoFar)
       Held(count.activity, Some(count), partly.toVector ++ open)
     ) ++ year.incomplete.failed.map(Held(_, None, Vector(Label.NotCounted))) ++
@@ -355,7 +358,7 @@ private[metrics] final class WikiReport(
       ),
       Some(
         Column.text[Held](labels(Label.DaysColumn))(row =>
-          s"${row.activity.start.toString} – ${row.activity.end.toString}"
+          s"${row.activity.firstCounted.toString} – ${row.activity.lastCounted.toString}"
         )
       ),
       Option.when(rows.exists(_.activity.within.nonEmpty))(
@@ -423,7 +426,10 @@ private[metrics] final class WikiReport(
         quoted(number.activity.name)
       )
     )
-    val own = metrics.collect { case own @ (Metric.Other(_) | Metric.Edits) => written(own) }
+    val own = metrics.collect {
+      case own @ (Metric.Other(_) | Metric.Edits | Metric.PagesValidated(_)) =>
+        written(own)
+    }
     val measures = Option.when(own.nonEmpty)(
       labels(Label.OwnMeasures, own.mkString(ListSeparator))
     )
@@ -462,13 +468,16 @@ private[metrics] final class WikiReport(
 
   /** The settings of this year's activities. */
   private def settings: String =
-    val scopes =
-      programmeNames ++ activityNames + (RuleBook.Everything -> labels(Label.Everything))
+    val leftOut = counted.leftOut.map((activity, _) => activity.id -> activity.name).toMap
+    val scopes = programmeNames ++ activityNames +
+      (RuleBook.Everything -> labels(Label.Everything))
     val rows = for
       (scope, id, value, builtIn) <- rules.used
       rule <- RuleName.of(id)
+      if rule != RuleName.Year || counted.isAcrossYears
       what <- RuleText.of(rule, labels)
-      of <- scopes.get(scope)
+      // Of an activity left out no other rule was used.
+      of <- scopes.get(scope).orElse(leftOut.get(scope).filter(_ => rule == RuleName.Year))
     yield SettingRow(of, what, RuleText.of(rule, value, labels).getOrElse(value), builtIn)
     val columns = Vector(
       Column.text[SettingRow](labels(Label.ScopeColumn))(_.of),
@@ -479,6 +488,9 @@ private[metrics] final class WikiReport(
     val (inFiles, byTool) =
       activities.filter(_.hasHashtag).partition(counted.findsTagsInFiles)
     val named = activities.filter(_.hasNamedEditors)
+    val divided = activities.filter(_.lacksDays)
+    val proofread =
+      counted.counts.filterNot(_.notProofread).map(_.activity).filter(_.proofreadWikis.nonEmpty)
     section(
       Label.RulesHeading,
       table(rows, columns)(row => Option.when(!row.builtIn)(labels(Label.Changed)).toVector),
@@ -487,11 +499,17 @@ private[metrics] final class WikiReport(
           labels(Label.ByHashtagInFiles, quoted(inFiles.map(_.name)))
         ) ++
         Option.when(byTool.nonEmpty)(labels(Label.ByHashtag, quoted(byTool.map(_.name)))) ++
-        Option.when(named.nonEmpty)(labels(Label.ByName, quoted(named.map(_.name))))
+        Option.when(named.nonEmpty)(labels(Label.ByName, quoted(named.map(_.name)))) ++
+        Option.when(proofread.nonEmpty)(
+          labels(Label.ByProofreading, quoted(proofread.map(_.name)))
+        ) ++
+        Option.when(divided.nonEmpty)(labels(Label.OnlyTheirDays, quoted(divided.map(_.name))))
     )
 
   private def end: String =
     val zone = counted.zone.getOrElse(ZoneOffset.UTC)
+    val ofOtherDays =
+      counted.counts.flatMap(_.notes).collect { case Note.DecisionsOfOtherDays(n) => n }.sum
     val lines = Vector(
       Some(
         labels(
@@ -500,6 +518,7 @@ private[metrics] final class WikiReport(
           counted.counts.map(_.decisionsIdle).sum
         )
       ),
+      Option.when(ofOtherDays > 0)(labels(Label.DecisionsOfOtherDays, ofOtherDays)),
       Some(
         labels(
           Label.CountedOn,
@@ -550,20 +569,21 @@ private[metrics] final class WikiReport(
     )
 
   private def name(metric: Metric): String = metric match
-    case Metric.Participants           => labels(Label.Participants)
-    case Metric.Editors                => labels(Label.Editors)
-    case Metric.NewEditors             => labels(Label.NewEditors)
-    case Metric.ReturningEditors       => labels(Label.ReturningEditors)
-    case Metric.NonEditors             => labels(Label.NonEditors)
-    case Metric.Files                  => labels(Label.Files)
-    case Metric.Objects                => labels(Label.Objects)
-    case Metric.ObjectsFirst           => labels(Label.ObjectsFirst)
-    case Metric.Organisers             => labels(Label.Organisers)
-    case Metric.Partnerships           => labels(Label.Partnerships)
-    case Metric.Edits                  => labels(Label.HashtagEdits)
-    case Metric.PagesCreated(project)  => labels(Label.PagesCreated, named(project))
-    case Metric.PagesImproved(project) => labels(Label.PagesImproved, named(project))
-    case Metric.Other(id)              => id
+    case Metric.Participants            => labels(Label.Participants)
+    case Metric.Editors                 => labels(Label.Editors)
+    case Metric.NewEditors              => labels(Label.NewEditors)
+    case Metric.ReturningEditors        => labels(Label.ReturningEditors)
+    case Metric.NonEditors              => labels(Label.NonEditors)
+    case Metric.Files                   => labels(Label.Files)
+    case Metric.Objects                 => labels(Label.Objects)
+    case Metric.ObjectsFirst            => labels(Label.ObjectsFirst)
+    case Metric.Organisers              => labels(Label.Organisers)
+    case Metric.Partnerships            => labels(Label.Partnerships)
+    case Metric.Edits                   => labels(Label.HashtagEdits)
+    case Metric.PagesCreated(project)   => labels(Label.PagesCreated, named(project))
+    case Metric.PagesImproved(project)  => labels(Label.PagesImproved, named(project))
+    case Metric.PagesValidated(project) => labels(Label.PagesValidated, named(project))
+    case Metric.Other(id)               => id
 
   /** The name for a text outside a table, whose cells are made safe by the table. */
   private def written(metric: Metric): String = WikiTable.plain(name(metric))

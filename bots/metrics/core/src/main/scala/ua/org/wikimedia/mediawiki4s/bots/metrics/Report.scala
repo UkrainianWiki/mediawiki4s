@@ -9,12 +9,12 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
 
 /** What a run of `year` counted, the register's days in `zone` or, without one, in UTC: the
   * activities' counts in the register's order, the activities that failed, each with why, and those
-  * that had not begun. `notFinal` has, by id, the activities that had not ended when they were
-  * counted or when an answer used for them was read, each with when the oldest was.
-  * `unknownDecisions` is how many decisions are on no activity of the register, and
-  * `uncountedDecisions` how many on one of it that was not counted. `rules` are the settings used,
-  * as [[RuleBook.used]] gives them, and `oldestAnswer` is when the oldest answer of a wiki that was
-  * used was read.
+  * that had not begun. `leftOut` have days in the year and count whole in another, which each has
+  * beside it. `notFinal` has, by id, the activities that had not ended when they were counted or
+  * when an answer used for them was read, each with when the oldest was. `unknownDecisions` is how
+  * many decisions are on no activity of the register, and `uncountedDecisions` how many on one of
+  * it that was not counted. `rules` are the settings used, as [[RuleBook.used]] gives them, and
+  * `oldestAnswer` is when the oldest answer of a wiki that was used was read.
   *
   * `history` is the version of the edit history files when the run had some to read, also when no
   * activity that needs them could be counted. `ofFiles` are then the ids of the activities whose
@@ -27,6 +27,7 @@ final case class Counted(
     counts: Vector[ActivityCount],
     failed: Vector[(Activity, String)],
     notBegun: Vector[Activity],
+    leftOut: Vector[(Activity, Int)],
     notFinal: Map[String, Option[Instant]],
     unknownDecisions: Int,
     uncountedDecisions: Int,
@@ -37,6 +38,15 @@ final case class Counted(
     ofFiles: Set[String],
     ofWikis: Map[String, Vector[String]]
 ):
+
+  /** Whether the rule `year` says something of the year's activities: one of them crosses the new
+    * year, or is a part of one that does.
+    */
+  private[metrics] def isAcrossYears: Boolean =
+    val chosen = counts.map(_.activity) ++ failed.map((activity, _) => activity) ++ notBegun
+    leftOut.nonEmpty || chosen.exists(activity =>
+      activity.crossesNewYear || activity.share.nonEmpty || !activity.touches(year)
+    )
 
   /** Whether every edit with a hashtag of `activity` was looked for in the files. */
   private[metrics] def findsTagsInFiles(activity: Activity): Boolean =
@@ -53,7 +63,8 @@ final case class Counted(
     failed.map((activity, _) => activity),
     notBegun,
     counts.map(_.activity).filter(activity => notFinal.contains(activity.id)),
-    counts.map(_.activity).filter(_.isCountedInPart)
+    counts.map(_.activity).filter(_.isCountedInPart),
+    counts.filter(_.notProofread).map(_.activity)
   )
 
 /** The report's texts. Only [[people]] names accounts. */
@@ -105,16 +116,16 @@ object Report:
   ) ++ Decisions.ColumnNames
 
   /** One row for each activity counted: what was counted and what was typed, together, and an empty
-    * cell where a figure is not known. The column `final` says whether the activity was over when
-    * it was read, and `typed` which part was typed.
+    * cell where a figure is not known. The days are those counted. The column `final` says whether
+    * the activity was over when it was read, and `typed` which part was typed.
     */
   def activities(counted: Counted): String =
     val columns = Vector(
       Column.text[ActivityCount](ActivityColumn)(_.activity.id),
       Column.text[ActivityCount](NameColumn)(_.activity.name),
       Column.text[ActivityCount](ProgrammeColumn)(_.activity.programme),
-      Column.text[ActivityCount](StartColumn)(_.activity.start.toString),
-      Column.text[ActivityCount](EndColumn)(_.activity.end.toString),
+      Column.text[ActivityCount](StartColumn)(_.activity.firstCounted.toString),
+      Column.text[ActivityCount](EndColumn)(_.activity.lastCounted.toString),
       Column.optionalText[ActivityCount](WithinColumn)(_.activity.within),
       Column.text[ActivityCount](FinalColumn)(count =>
         if counted.notFinal.contains(count.activity.id) then InputFile.No else InputFile.Yes
@@ -166,25 +177,36 @@ object Report:
         "The earlier local/differences.tsv held decisions or notes that this run does not " +
           s"have as they were. It is kept as $name."
       )
-    val rules = "Rules used:" +: counted.rules.map { (scope, rule, value, builtIn) =>
+    val leftOut = Option
+      .when(counted.leftOut.nonEmpty)(
+        "With days in this year and counted whole in another, by the rule year:" +:
+          counted.leftOut.map { (activity, year) =>
+            val whole = activity.within.fold("")(id => s", with $id, of which it is a part")
+            s"- ${activity.id}: ${year.toString}$whole"
+          }
+      )
+      .toVector
+      .flatten
+    val used = counted.rules
+      .filter((_, rule, _, _) => rule != RuleName.Year.id || counted.isAcrossYears)
+    val rules = "Rules used:" +: used.map { (scope, rule, value, builtIn) =>
       val of = if scope.isEmpty then "" else s" ($scope)"
       val changed = if builtIn then "" else ", not the built-in value"
       s"- $rule$of = $value$changed"
     }
     val notBegun = Option
       .when(counted.notBegun.nonEmpty)(
-        s"Not begun yet, so not counted: ${counted.notBegun.map(_.id).mkString(", ")}"
+        s"Not begun yet, so not counted: ${counted.notBegun.map(notBegunName).mkString(", ")}"
       )
       .toVector
     val counts = counted.counts.map(count =>
       val open = counted.notFinal.get(count.activity.id).map(notFinal(count.activity, _))
-      heading(count.activity) +: (open.toVector ++ editsFrom(counted, count.activity) ++ said(
-        count
-      ))
+      val edits = editsFrom(counted, count.activity) ++ proofreadFrom(counted, count)
+      heading(count.activity) +: (acrossYears(counted, count) ++ open ++ edits ++ said(count))
     )
     val failed =
       counted.failed.map((activity, why) => Vector(heading(activity), s"- Not counted: $why"))
-    val blocks = Vector(when, rules, notBegun).filter(_.nonEmpty) ++ counts ++ failed
+    val blocks = Vector(when, leftOut, rules, notBegun).filter(_.nonEmpty) ++ counts ++ failed
     counted.mark + blocks.map(_.map(_ + "\n").mkString).mkString("\n")
 
   private final case class Person(activity: String, account: String, as: Metric)
@@ -197,7 +219,55 @@ object Report:
     val why = oldest.fold("after this count.")(at =>
       s"and the oldest answer used for it was read on ${second(at)}."
     )
-    s"- Not final: it ends on ${activity.end.toString}, $why"
+    val end = if activity.lastCounted == activity.end then "it ends" else "the days counted end"
+    s"- Not final: $end on ${activity.lastCounted.toString}, $why"
+
+  private def notBegunName(activity: Activity): String =
+    val days = activity.share
+      .filter(_ => activity.lacksDays)
+      .fold("")(share => s" (its days of ${share.year.toString})")
+    activity.id + days
+
+  /** How an activity across the new year, or a part of one, is counted, and by what other rule it
+    * would be otherwise.
+    */
+  private def acrossYears(counted: Counted, count: ActivityCount): Vector[String] =
+    val activity = count.activity
+    val ofEnd = "With end it counts whole in the year of its last day"
+    val ofStart = "start it counts whole in the year of its first day"
+    val byDays = "and with days in each year by its days there."
+    def whole(day: String, rule: YearRule) =
+      s"- Across the new year: counted whole here, in the year of its $day day, by the rule year " +
+        s"= ${rule.text}."
+    def inPart =
+      val otherwise =
+        if activity.within.isEmpty then s" $ofEnd, and with start in that of its first." else ""
+      val of = activity.within.fold("")(id => s" of $id")
+      s"- Across the new year: only its days from ${activity.firstCounted.toString} to " +
+        s"${activity.lastCounted.toString} are counted here, by the rule year = " +
+        s"${YearRule.Days.text}$of; the notes below mean these days. Who is new is told by its " +
+        s"first day, ${activity.start.toString}. What each person did is judged in each year by " +
+        "itself, so somebody who added 600 bytes to an article in each of two years passes " +
+        s"added:1000 in neither.$otherwise"
+    val how =
+      if activity.lacksDays then Some(inPart)
+      else if activity.share.nonEmpty then None
+      else if !activity.crossesNewYear && activity.touches(counted.year) then None
+      else
+        val ofWhole = activity.within.map(id =>
+          s"- A part of $id: it is counted whole here, in the year of that activity."
+        )
+        ofWhole.orElse(
+          Some(
+            if activity.end.getYear == counted.year then
+              s"${whole("last", YearRule.End)} With $ofStart, $byDays"
+            else s"${whole("first", YearRule.Start)} $ofEnd, $byDays"
+          )
+        )
+    val typed = Option.when(activity.lacksDays && count.typed.nonEmpty)(
+      "- Numbers typed in for it are taken as typed, not divided among its years."
+    )
+    Vector(how, typed).flatten
 
   /** Where the activity's edits come from; nothing when the run read no files. */
   private def editsFrom(counted: Counted, activity: Activity): Vector[String] =
@@ -210,6 +280,15 @@ object Report:
         s"- Edits on ${of.mkString(", ")}: read from the wiki, not from the edit history files."
       )
     files.toVector ++ wikis
+
+  /** Which files the pages proofread come from, and what is not among them. */
+  private def proofreadFrom(counted: Counted, count: ActivityCount): Option[String] =
+    counted.history
+      .filter(_ => count.activity.proofreadWikis.nonEmpty && !count.notProofread)
+      .map(version =>
+        s"- Pages proofread: from the edit history files of version ${version.text}, without " +
+          "pages deleted since and hidden names."
+      )
 
   private def said(count: ActivityCount): Vector[String] =
     val decisions = Vector(s"- Decisions applied: ${count.decisionsApplied.toString}") ++
@@ -266,6 +345,15 @@ object Report:
     case Note.ImprovedUnedited(n) =>
       "Articles counted as improved without an edit in the activity's days, reverted edits and " +
         s"undos aside: ${n.toString}"
+    case Note.ArticlesOfOtherYears(n) =>
+      "Listed articles that nobody created or improved on the days counted here, not counted (they " +
+        s"may count in another year): ${n.toString}"
+    case Note.FilesOfOtherYears(n) =>
+      "Files dated in another year, not counted here (they may count in that year): " +
+        n.toString
+    case Note.DecisionsOfOtherDays(n) =>
+      "Decisions to count somebody, not applied, as they have no edit on the days counted here " +
+        s"and no work that counts here: ${n.toString}"
     case Note.UndatedFiles(n) =>
       s"Files without a date, counted as files but making nobody an editor: ${n.toString}"
     case Note.FilesOutsidePeriod(n) =>
@@ -279,6 +367,38 @@ object Report:
         s"new: ${n.toString}"
     case Note.NamedEditors(n) =>
       s"Editors named by the register, whatever is found of their work: ${n.toString}"
+    case Note.NamedWithoutEdit(n) =>
+      s"Named as editors and without an edit on the wiki ${activity.onDays}, " +
+        s"${NamedEdits.AsFar}: ${n.toString}"
+    case Note.NamedOnlyDeleted(n) =>
+      s"Named as editors, whose only edits on the wiki ${activity.onDays} ${NamedEdits.Deleted}: " +
+        n.toString
+    case Note.NamedUnchecked(n, all) =>
+      val whom = if all then "" else s" for some of them: ${n.toString}"
+      s"Whether those named as editors edited was not checked$whom"
+    case Note.NamedOutsideWorks(n) =>
+      s"Named as editors and without an edit on a page of the works ${activity.onDays}, " +
+        s"${NamedEdits.AsFarOnWorks}: ${n.toString}"
+    case Note.NamedWorksDeleted(n) =>
+      s"Named as editors, whose only edits on pages of the works ${activity.onDays} " +
+        s"${NamedEdits.Deleted}: ${n.toString}"
+    case Note.NotProofread =>
+      "Pages proofread were not counted: only the edit history files tell of them, and they were " +
+        "not read for this activity"
+    case Note.LevelUnknown(n) =>
+      "Pages counted as proofread whose earlier edits tell no level, so that they may have been " +
+        s"proofread before the activity: ${n.toString}"
+    case Note.ValidatedUnknown(n) =>
+      "Pages saved as validated with no level known before, by their first edit or after edits " +
+        s"that tell none, not counted as validated: ${n.toString}"
+    case Note.LeftProblematic(n) =>
+      s"Pages that editors left at \"problematic\", not counted as proofread: ${n.toString}"
+    case Note.RaisedBySignedUp(proofread, validated) =>
+      "Pages raised only by people who signed up and are no editors by another row, not counted: " +
+        s"${proofread.toString} proofread, ${validated.toString} validated"
+    case Note.WorksBots(n, pages) =>
+      s"Editors who are bots on the Wikisource: ${n.toString}. Pages that only they proofread or " +
+        s"validated, not counted: ${pages.toString}"
     case Note.SignedUpOnly(n) =>
       "Accounts that signed up and made no article, file or tagged edit that counts: " +
         n.toString

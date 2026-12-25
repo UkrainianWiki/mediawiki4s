@@ -388,7 +388,11 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "name an activity of another year that one is a part of" in {
     val older = row("older", Commons, "category", "Example photos").replace("2025-", "2024-")
     val fixture = Fixture(Seq(older, Photos.stripSuffix("\t") + "\tolder"))
-    fixture.run(fixture.yearly) shouldBe Outcome.Done
+    withClue("a part counts in the year of its whole, but by its own days: ") {
+      fixture.run(fixture.yearly) shouldBe a[Outcome.Refused]
+    }
+    val byDays = fixture.file("by-days.tsv", "rule\tvalue", "year\tdays")
+    fixture.run(fixture.yearly.copy(rules = Some(byDays))) shouldBe Outcome.Done
     val report = fixture.text("report.wiki")
     report should include("2025-03-20 || older name ||")
     report should include("is a part of “older name”")

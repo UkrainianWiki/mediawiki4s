@@ -103,13 +103,14 @@ One row per **source**; an activity with several sources has several rows with t
 | `start`, `end` | first and last day, both included, in `--zone` (default UTC) |
 | `wiki` | `en.wikipedia`, `commons.wikimedia`, … (`Site.wikimediaWiki`) |
 | `source`, `value` | what to read, below |
-| `counts` | `created`, `improved` or `auto` for pages; empty (signed up) or `editors` for people; the metric's id (below) for a typed number |
+| `counts` | `created`, `improved` or `auto` for pages; empty for `hashtag` and `proofread`; empty (signed up) or `editors` for people; the metric's id (below) for a typed number |
 | `cohort` | `yes` to follow this activity's editors for retention |
 | `within` | the activity this one is a part of (a contest's national part): shown, but not added to the sums again. When no activity that it is within is among the year's counts, it is added, and told |
 
 `name`, `programme`, `start`, `end`, `cohort` and `within` may be left empty after an activity's
 first row; two rows that disagree are an error naming both lines. A register may hold several years:
-an activity belongs to the year of its `start`, and `--year` picks the year counted.
+`--year` picks the year counted, and the rule `year` below says in which one an activity across the new year
+counts: in that of its last day unless set otherwise.
 
 | `source` | `value` | gives |
 |---|---|---|
@@ -118,6 +119,7 @@ an activity belongs to the year of its `start`, and `--year` picks the year coun
 | `people-category` | a category of user pages | accounts that signed up, or editors when `counts` is `editors` |
 | `people-page` | a page | accounts whose user or talk page it links to: signed up, or editors when `counts` is `editors` |
 | `hashtag` | a hashtag, `#ExampleWeek2026` | the edits whose summary has it, their accounts and articles |
+| `proofread` | a page of a Wikisource that links to the works, or `*` for any work | the scanned pages that the activity's editors by its other rows raised to proofread ([design](2026-12-24-edit-history-files-design.md#pages-proofread-on-wikisource)) |
 | `accounts` | a file beside the register, one name a line | accounts that signed up, or editors when `counts` is `editors`: then its `wiki`, if given, is where they are looked up |
 | `typed` | a whole number | a count entered by hand, for the metric in `counts` |
 | `wlx` | a wlx cache folder and campaign, `{folder}:{campaign}`; the year is the activity's | objects pictured, and for the first time |
@@ -152,6 +154,7 @@ id; the narrowest wins), `value`, and `compare`, other values to count beside it
 | `photo-person` | `uploader`: the account that uploaded the file's first version; `author`: the account that the file page's author field links to, and the uploader where it links to none | `uploader` |
 | `new` | `wiki:{days}`: registered on the activity's wiki on or after its first day less so many days; `global:{days}`: the same for the unified account's registration; `no-edits-before:{days}`: no edit on any wiki before that day | `wiki:0` |
 | `improved` | `added:{bytes}`: the sum of the positive size changes of the person's edits is at least so much; `net:{bytes}`: the sum of all their size changes is; `edits:{n}`: at least so many edits. Reverted edits never count, nor do edits that only bring an earlier text back (the wiki tags them as an undo, a rollback or a manual revert) | `added:1000`, measured in step 1 |
+| `year` | `end`, `start`: an activity across the new year counts whole in the year of its last or first day; `days`: in each year by its days there. A part goes with its whole ([design](2026-12-24-edit-history-files-design.md#the-year-of-an-activity-across-the-new-year)) | `end` |
 | `small-group` | the least number of people a retention group must have for its windows to be shown; `1` shows all | `10` |
 
 For example, the photo contests by uploader with the author beside, and one marathon that had registration
@@ -166,9 +169,9 @@ new           marathon-2025   wiki:2
 
 - Every report prints the settings it used and marks those that are not built in. An unknown rule, scope or
   value is an error of step 1 of the run. `small-group` takes no `compare`, since showing the other value
-  would show what it hides.
+  would show what it hides, and neither does `year`, whose values are of different years' reports.
 - **The differences.** For each `compare` value, `report.wiki` has the activity's people or new editors by
-  both ("265 by uploader, 264 by author"), and `local/differences.tsv` has a row for each account on which
+  both ("120 by uploader, 119 by author"), and `local/differences.tsv` has a row for each account on which
   they disagree: `activity`, `rule`, `account`, `value`, `compare` (the two settings), `by_value`, `by_compare` (`yes` or `no`), `detail` (the files or
   articles, at most ten and how many more; the dates), `decision` and `reason`.
 - **Acting on them.** A person fills `decision` (`count` or `leave-out`) and `reason`, and passes the file to the
@@ -190,7 +193,8 @@ new           marathon-2025   wiki:2
 | `new_editors` | counted | yes, with `editors` |
 | `returning_editors` | `editors` less `new_editors` | no |
 | `non_editors` | accounts that signed up and did not edit | yes, the usual case |
-| `pages_created`, `pages_improved`, each with a project (`pages_created:wikipedia`) | counted for Wikipedia, Wikiquote and Wikivoyage | yes |
+| `pages_created`, `pages_improved`, each with a project (`pages_created:wikipedia`) | counted for Wikipedia, Wikiquote and Wikivoyage, and `pages_created:wikisource` by a `proofread` row | yes, but not beside a `proofread` row of the activity |
+| `pages_validated:wikisource` | counted for a `proofread` row only; shown for its activity, never added up | no |
 | `files` | counted | yes |
 | `edits` | counted for a `hashtag` only; shown for its activity, never added up | no |
 | `objects`, `objects_first` | wlx | yes |
@@ -211,7 +215,8 @@ Printed in the report beside the numbers.
   improved an article listed as improved, by the rule `improved`, whose threshold keeps out patrollers who
   only touched the page. An article listed as created counts for its creator only.
   An account that the register names as an editor is one whatever was found of its work: the rule
-  `improved` is not asked, and the notes tell how many there are.
+  `improved` is not asked, and the notes tell how many there are. Whether they edited at all is looked up in the edit
+  history files and told, and changes no figure.
 - **Participant.** An editor, one named by the register too, or an account that signed up. Typed participants are added on a line
   of their own, "not matched to accounts", and never enter a unique count.
 - **New editor.** An editor who is new by the rule `new`. The built-in value is the rule of the Wiki Loves

@@ -113,13 +113,15 @@ final case class Exact(
 
 /** The activities that a year's totals lack or may still change by: those that failed, those that
   * had not begun, and those counted before they were over. The totals lack also the files, the
-  * objects they picture and the people who made them, of some sources of those counted `inPart`.
+  * objects they picture and the people who made them, of some sources of those counted `inPart`,
+  * and the pages proofread of those in `notProofread`.
   */
 final case class Incomplete(
     failed: Vector[Activity],
     notBegun: Vector[Activity],
     notFinal: Vector[Activity],
-    inPart: Vector[Activity]
+    inPart: Vector[Activity],
+    notProofread: Vector[Activity]
 ):
 
   /** Those of one programme. */
@@ -128,10 +130,11 @@ final case class Incomplete(
   private[metrics] def of(programmes: Set[String]): Incomplete =
     def own(activities: Vector[Activity]) =
       activities.filter(activity => programmes(activity.programme))
-    Incomplete(own(failed), own(notBegun), own(notFinal), own(inPart))
+    Incomplete(own(failed), own(notBegun), own(notFinal), own(inPart), own(notProofread))
 
 object Incomplete:
-  val Nothing: Incomplete = Incomplete(Vector.empty, Vector.empty, Vector.empty, Vector.empty)
+  val Nothing: Incomplete =
+    Incomplete(Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty)
 
 /** What a number of the content is made of. */
 enum Origin:
@@ -250,17 +253,19 @@ final case class YearCount(
     */
   private[metrics] def isIncomplete(of: Option[Set[String]], metrics: Set[Metric]): Boolean =
     val lacks = lacking(of)
-    lacks.failed.nonEmpty || (lacks.inPart.nonEmpty && metrics.exists(YearCount.OfPhotos))
+    lacks.failed.nonEmpty || (lacks.inPart.nonEmpty && metrics.exists(YearCount.OfPhotos)) ||
+    (lacks.notProofread.nonEmpty && metrics(YearCount.Proofread))
 
   /** The metrics of the content that a programme, or the whole year, has or should have: the files
-    * too where an activity's are not counted yet.
+    * too where an activity's are not counted yet, and the pages proofread where they could not be.
     */
   private[metrics] def contentMetrics(programme: Option[String]): Set[Metric] =
     val found = programme.fold(content)(id =>
       programmes.find(_.programme.id == id).fold(Map.empty)(_.content)
     )
-    val lacksFiles = lacking(programme.map(Set(_))).inPart.nonEmpty
-    found.keySet ++ Option.when(lacksFiles)(Metric.Files)
+    val lacks = lacking(programme.map(Set(_)))
+    found.keySet ++ Option.when(lacks.inPart.nonEmpty)(Metric.Files) ++
+      Option.when(lacks.notProofread.nonEmpty)(YearCount.Proofread)
 
   /** Whether such a figure may still change, as an activity has not begun or was not over. */
   private[metrics] def isOpen(of: Option[Set[String]]): Boolean =
@@ -294,6 +299,9 @@ final case class YearCount(
     (notAdded ++ people ++ tooLow ++ low).flatMap(YearCount.madeOf).toSet ++ elsewhere
 
 private object YearCount:
+
+  /** What pages proofread count as. */
+  private val Proofread: Metric = Metric.PagesCreated(PageKey.Wikisource)
 
   /** What the photos of a contest change: whoever took one may be among the non-editors now. */
   private val OfPhotos: Set[Metric] =
@@ -597,8 +605,8 @@ object Year:
 
   /** Whether a year adds the metric up. */
   private def isAdded(metric: Metric): Boolean = metric match
-    case Metric.Other(_) | Metric.Edits => false
-    case _                              => true
+    case Metric.Other(_) | Metric.Edits | Metric.PagesValidated(_) => false
+    case _                                                         => true
 
   private def isContent(metric: Metric): Boolean = metric match
     case Metric.PagesCreated(_) | Metric.PagesImproved(_) | Metric.Files | Metric.Objects |

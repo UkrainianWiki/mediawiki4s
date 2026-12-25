@@ -57,7 +57,8 @@ private[metrics] final class HistoryReads(
       linkedUsers,
       pages,
       tagged,
-      template
+      template,
+      works
     }
 
     def pagesById(ids: Vector[PageId]): PagesRead =
@@ -109,6 +110,31 @@ private[metrics] final class HistoryReads(
         }
         AllTagged(edits, made.filterNot(of => pages.contains(of.page)).distinctBy(_.page).map(gone))
       }
+
+    def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] =
+      Option.when(usedFor(wiki, period))(
+        index.pagesEditedBy(accounts, period)
+      )
+
+    def proofread(
+        works: WorksRead,
+        all: Boolean,
+        accounts: Set[UserId],
+        period: Period
+    ): Option[ProofreadRead] =
+      Option.when(usedFor(wiki, period))(
+        index.proofread(WantedWorks(works, all), accounts, period)
+      )
+
+    def editedWorks(
+        works: WorksRead,
+        all: Boolean,
+        accounts: Set[UserId],
+        period: Period
+    ): Option[WorksEditors] =
+      Option.when(usedFor(wiki, period))(
+        index.editorsOf(WantedWorks(works, all), accounts, period)
+      )
 
     private def gone(of: IndexedTag): GonePage =
       val title = for

@@ -16,7 +16,7 @@ class RuleBookSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
 
   private def read(rows: String*): Checked[RuleBook] =
     val file = write(folder().resolve("rules.tsv"), Header +: rows)
-    RuleBook.read(file, Set("marathon", "contest", "shared"), Set("content", "shared"))
+    RuleBook.read(file, Set("marathon", "contest", "shared"), Set("content", "shared"), Map.empty)
 
   private def book(rows: String*): RuleBook = read(rows*).value
 
@@ -34,13 +34,15 @@ class RuleBookSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
       Setting(PhotoPerson.Uploader, Vector.empty, builtIn = true),
       Setting(NewRule.Wiki(0), Vector.empty, builtIn = true),
       Setting(ImprovedRule.Added(RuleSet.CalibratedBytes), Vector.empty, builtIn = true),
-      10
+      10,
+      YearRule.End
     )
     RuleBook.BuiltIn.used shouldBe Vector(
       ("", "photo-person", "uploader", true),
       ("", "new", "wiki:0", true),
       ("", "improved", "added:1000", true),
-      ("", "small-group", "10", true)
+      ("", "small-group", "10", true),
+      ("", "year", "end", true)
     )
   }
 
@@ -99,6 +101,7 @@ class RuleBookSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
       ("", "new", "wiki:0", true),
       ("", "improved", "added:1000", true),
       ("", "small-group", "10", true),
+      ("", "year", "end", true),
       ("content", "small-group", "10", true),
       ("marathon", "improved", "edits:2", false)
     )
@@ -112,17 +115,44 @@ class RuleBookSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
       Vector("added:1", "net:2", "edits:3")
   }
 
+  it should "take the year that an activity counts in from the narrowest row" in {
+    val rules = book(
+      row("year", "marathon", "days"),
+      row("year", "", "start"),
+      row("year", "content", "end")
+    )
+
+    rules.of(activity("marathon", "content")).year shouldBe YearRule.Days
+    rules.of(activity("contest", "content")).year shouldBe YearRule.End
+    rules.of(activity("contest", "community")).year shouldBe YearRule.Start
+    rules.used.filter((_, rule, _, _) => rule == "year") shouldBe Vector(
+      ("", "year", "start", false),
+      ("marathon", "year", "days", false),
+      ("content", "year", "end", true)
+    )
+  }
+
+  it should "refuse another year than those there are, and to compare two" in {
+    val problems = errors(row("year", "", "both"), row("year", "marathon", "end", "days"))
+
+    places(problems) shouldBe Vector(Some(2L) -> Some("value"), Some(3L) -> Some("compare"))
+    problems.map(_.message) shouldBe Vector(
+      "year is end, start or days",
+      "year takes no compare: run the bot again with the other value and compare the two reports"
+    )
+  }
+
   it should "need no scope or compare column" in {
     val file = write(folder().resolve("rules.tsv"), Vector("rule\tvalue", "new\twiki:1"))
 
-    val rules = RuleBook.read(file, Set.empty, Set.empty).value
+    val rules = RuleBook.read(file, Set.empty, Set.empty, Map.empty).value
 
     rules.of(activity("marathon", "content")).newEditor.value shouldBe NewRule.Wiki(1)
   }
 
   it should "tell every problem at once, by line and column" in {
     val problems = errors(
-      row("newest", "", "wiki:0"),
+      row("named", "", "wiki:0"),
       row("new", "nothing", "wiki:-1"),
       row("small-group", "", "0", "1"),
       row("improved", "shared", "added:many", "net:1,size:2"),
@@ -167,7 +197,8 @@ class RuleBookSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
   }
 
   it should "say that it cannot be read" in {
-    val problems = RuleBook.read(folder().resolve("rules.tsv"), Set.empty, Set.empty).left.value
+    val problems =
+      RuleBook.read(folder().resolve("rules.tsv"), Set.empty, Set.empty, Map.empty).left.value
 
     places(problems) shouldBe Vector(None -> None)
   }
@@ -175,6 +206,6 @@ class RuleBookSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
   it should "stop at a header without a column it needs" in {
     val file = write(folder().resolve("rules.tsv"), Vector("rule\tscope", "new\t"))
 
-    RuleBook.read(file, Set.empty, Set.empty).left.value.map(_.column) shouldBe
+    RuleBook.read(file, Set.empty, Set.empty, Map.empty).left.value.map(_.column) shouldBe
       Vector(Some("value"))
   }

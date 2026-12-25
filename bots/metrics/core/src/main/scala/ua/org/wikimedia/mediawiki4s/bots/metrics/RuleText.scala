@@ -10,8 +10,10 @@ private[metrics] object RuleText:
     case RuleName.PhotoPerson => Some(labels(Label.PhotoPerson))
     case RuleName.New         => Some(labels(Label.NewRuleName))
     case RuleName.Improved    => Some(labels(Label.ImprovedRuleName))
+    case RuleName.Year        => Some(labels(Label.YearRuleName))
     // It hides small groups of the retention, which the report does not have.
     case RuleName.SmallGroup => None
+    case RuleName.Named      => None
 
   /** What the rule's `value`, as the rules file writes it, says; `None` when it is none of it. */
   def of(rule: RuleName, value: String, labels: Messages): Option[String] = rule match
@@ -34,4 +36,10 @@ private[metrics] object RuleText:
         case ImprovedRule.Net(bytes)   => labels(Label.Net, bytes)
         case ImprovedRule.Edits(n)     => labels(Label.Edits, n)
       }
-    case RuleName.SmallGroup => None
+    case RuleName.Year =>
+      YearRule.of(value).map {
+        case YearRule.End   => labels(Label.YearOfEnd)
+        case YearRule.Start => labels(Label.YearOfStart)
+        case YearRule.Days  => labels(Label.YearByDays)
+      }
+    case RuleName.SmallGroup | RuleName.Named => None

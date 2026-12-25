@@ -26,8 +26,10 @@ private[history] object RowReader:
   enum Line:
     case Revision(row: RevisionRow)
 
-    /** A revision of a deleted page, or one deleted with its page. */
-    case Deleted(at: Instant)
+    /** A revision of a deleted page, or one deleted with its page. `row` reads its values, from the
+      * line's own bytes, so only while these are there.
+      */
+    case Deleted(at: Instant, row: () => DeletedRow)
 
     /** An event of a page or of a user, which may have no time. */
     case Other(at: Option[Instant])
@@ -37,10 +39,10 @@ private[history] object RowReader:
 
     /** The time of the event. */
     def time: Option[Instant] = this match
-      case Revision(row) => Some(row.at)
-      case Deleted(at)   => Some(at)
-      case Other(at)     => at
-      case Outside(at)   => Some(at)
+      case Revision(row)  => Some(row.at)
+      case Deleted(at, _) => Some(at)
+      case Other(at)      => at
+      case Outside(at)    => Some(at)
 
   /** Reads the bytes of `buffer` from `from` to `until`, a row without its line end; `number` is
     * the row's in the file `name`. A row whose time is not `inside` is not read further.
@@ -118,7 +120,9 @@ private[history] object RowReader:
     case Anonymous extends Column(19, "event_user_is_anonymous")
     case Temporary extends Column(20, "event_user_is_temporary")
     case Page extends Column(28, "page_id")
+    case TitleThen extends Column(29, "page_title_historical")
     case Title extends Column(30, "page_title")
+    case NamespaceThen extends Column(31, "page_namespace_historical")
     case PageNamespace extends Column(33, "page_namespace")
     case PageDeleted extends Column(36, "page_is_deleted")
     case PageBegun extends Column(38, "page_first_edit_timestamp")
@@ -131,24 +135,23 @@ private[history] object RowReader:
     case Tags extends Column(77, "revision_tags")
 
   private def edit(row: Row, at: Instant): Line =
-    if row.flag(Column.PageDeleted) || row.flag(Column.DeletedWithPage) then Line.Deleted(at)
+    if row.flag(Column.PageDeleted) || row.flag(Column.DeletedWithPage) then
+      Line.Deleted(at, () => deleted(row, at))
     else Line.Revision(revision(row, at))
 
   private def revision(row: Row, at: Instant): RevisionRow =
-    val hidden =
-      row.list(Column.Hidden).map(part => row.required(Column.Hidden, HiddenParts.get(part)))
-    val userHidden = hidden.contains(HiddenPart.User)
+    val hidden = hiddenIn(row)
     val tags = row.list(Column.Tags)
     RevisionRow(
       at = at,
       revision = RevisionId(row.required(Column.Revision, row.id(Column.Revision))),
       parent = row.id(Column.Parent).map(RevisionId(_)),
-      page = PageId(row.required(Column.Page, row.id(Column.Page))),
-      namespace = row.value(Column.PageNamespace, _.toIntOption).map(Namespace(_)),
-      title = row.text(Column.Title).map(TitleText(_)),
+      page = page(row),
+      namespace = namespace(row),
+      title = title(row),
       pageBegun = row.time(Column.PageBegun),
-      user = if userHidden then None else row.text(Column.UserText).map(actor(row, _)),
-      userId = if userHidden then None else row.id(Column.User).map(UserId(_)),
+      user = user(row, hidden),
+      userId = userId(row, hidden),
       summary =
         if hidden.contains(HiddenPart.Summary) then None
         else row.text(Column.Summary).map(unescaped),
@@ -158,6 +161,47 @@ private[history] object RowReader:
       reverted = tags.contains(RevertedTag),
       hidden = hidden
     )
+
+  private def deleted(row: Row, at: Instant): DeletedRow =
+    val hidden = hiddenIn(row)
+    val titled = title(row)
+    // The two go together: a namespace of one time with a title of another could be no page's.
+    val (inNamespace, named) =
+      if titled.nonEmpty then (namespace(row), titled)
+      else (namespace(row, Column.NamespaceThen), title(row, Column.TitleThen))
+    DeletedRow(
+      at = at,
+      revision = RevisionId(row.required(Column.Revision, row.id(Column.Revision))),
+      parent = row.id(Column.Parent).map(RevisionId(_)),
+      page = row.id(Column.Page).map(PageId(_)),
+      namespace = inNamespace,
+      title = named,
+      titleIsOfEditTime = titled.isEmpty && (inNamespace.nonEmpty || named.nonEmpty),
+      pageBegun = row.time(Column.PageBegun),
+      user = user(row, hidden),
+      userId = userId(row, hidden),
+      bytes = row.number(Column.Bytes),
+      delta = row.number(Column.Delta),
+      tags = row.list(Column.Tags),
+      hidden = hidden
+    )
+
+  private def hiddenIn(row: Row): Set[HiddenPart] =
+    row.list(Column.Hidden).map(part => row.required(Column.Hidden, HiddenParts.get(part)))
+
+  private def page(row: Row): PageId = PageId(row.required(Column.Page, row.id(Column.Page)))
+
+  private def namespace(row: Row, column: Column = Column.PageNamespace): Option[Namespace] =
+    row.value(column, _.toIntOption).map(Namespace(_))
+
+  private def title(row: Row, column: Column = Column.Title): Option[TitleText] =
+    row.text(column).map(TitleText(_))
+
+  private def user(row: Row, hidden: Set[HiddenPart]): Option[UserTarget.Actor] =
+    if hidden(HiddenPart.User) then None else row.text(Column.UserText).map(actor(row, _))
+
+  private def userId(row: Row, hidden: Set[HiddenPart]): Option[UserId] =
+    if hidden(HiddenPart.User) then None else row.id(Column.User).map(UserId(_))
 
   private def actor(row: Row, name: String): UserTarget.Actor =
     if name.contains(ImportMark) then UserTarget.Interwiki(name)
