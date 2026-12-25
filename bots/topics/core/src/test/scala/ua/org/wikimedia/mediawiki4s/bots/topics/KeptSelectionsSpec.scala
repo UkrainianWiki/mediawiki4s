@@ -199,3 +199,22 @@ class KeptSelectionsSpec extends AnyFlatSpec with Matchers with ComparedWithJena
       preparation.selections(Wiki)
       fx.names shouldBe empty
   }
+
+  it should "go on when one cannot be removed, and tell it" in fixture(7) { fx =>
+    val told = ArrayBuffer.empty[Preparing]
+    val preparation = Preparation(fx.kept, step => told += step)
+    fx.runs(fx.now.get, rules): Unit
+    // A folder that is not empty cannot be removed as a file is.
+    val stuck = fx.kept.folder.resolve(fx.names.head)
+    Files.delete(stuck)
+    Files.createDirectory(stuck)
+    Files.writeString(stuck.resolve("inside"), "a test")
+    Files.delete(fx.statements)
+    preparation.selections(Wiki)
+    fx.names shouldBe Vector(stuck.getFileName.toString)
+    told.map {
+      case Preparing.SelectionsRemoved(size)  => s"removed ${size.files.toString}"
+      case Preparing.SelectionsLeft(count, _) => s"left ${count.toString}"
+      case other                              => other.toString
+    } shouldBe Vector(s"removed ${(fx.all - 1).toString}", "left 1")
+  }

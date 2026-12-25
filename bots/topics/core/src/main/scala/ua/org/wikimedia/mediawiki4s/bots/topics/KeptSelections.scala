@@ -99,18 +99,32 @@ object KeptSelections:
   /** What the kept selections of `wiki` take. */
   def size(kept: Kept, wiki: String): Size = sizeOf(files(kept, wiki))
 
-  /** Removes the selections of `wiki` that are of a graph or of statements that are not kept any
-    * more, or not as they were, and gives what these took.
+  /** What [[clean]] did.
+    *
+    * @param removed
+    *   what the files took that it removed
+    * @param left
+    *   why each of the others could not be removed
     */
-  private[topics] def clean(kept: Kept, wiki: String): Size =
+  private[topics] final case class Cleaned(removed: Size, left: Vector[IOException])
+
+  /** Removes the selections of `wiki` that are of a graph or of statements that are not kept any
+    * more, or not as they were. One that cannot be removed stays: nothing reads it.
+    */
+  private[topics] def clean(kept: Kept, wiki: String): Cleaned =
     val graphs = kept.graphs(wiki).map(kept.graphFile(wiki, _)).flatMap(named).toSet
     val statements = kept.statements(wiki).map(kept.statementsFile(wiki, _)).flatMap(named).toSet
     val gone = files(kept, wiki).filterNot { file =>
       graphs(file.graph) && statements(file.statements)
     }
-    val size = sizeOf(gone)
-    gone.foreach(file => Files.deleteIfExists(file.path): Unit)
-    size
+    val (left, removed) = gone.partitionMap { file =>
+      val size = sizeOf(Vector(file))
+      try
+        Files.deleteIfExists(file.path): Unit
+        Right(size)
+      catch case error: IOException => Left(error)
+    }
+    Cleaned(Size(removed.map(_.files).sum, removed.map(_.bytes).sum), left)
 
   /** A file of the folder, by the parts of its name. */
   private final case class Found(path: Path, graph: String, statements: String)

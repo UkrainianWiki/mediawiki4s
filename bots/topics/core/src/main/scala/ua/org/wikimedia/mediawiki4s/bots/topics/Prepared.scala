@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics
 
+import java.io.IOException
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit.DAYS
@@ -89,6 +90,11 @@ enum Preparing:
   /** Kept selections were removed, whose graph or statements are not kept any more. */
   case SelectionsRemoved(size: KeptSelections.Size)
 
+  /** So many of them could not be removed, the first of them for the reason `why`; no command reads
+    * them, so nothing else fails.
+    */
+  case SelectionsLeft(files: Int, why: IOException)
+
 /** Makes the graph of a run and the statements, once, and keeps them in `kept`. `tell` is given
   * each step.
   */
@@ -161,10 +167,13 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
           tell(Preparing.StatementsLack(file, lacking))
           fetch(wanted ++ sets.diff(wanted))
 
-  /** Removes the kept selections of rules whose graph or statements are not there any more. */
+  /** Removes the kept selections of rules whose graph or statements are not there any more, and
+    * tells of those that cannot be removed.
+    */
   def selections(wiki: String): Unit =
-    val removed = KeptSelections.clean(kept, wiki)
-    if removed.files > 0 then tell(Preparing.SelectionsRemoved(removed))
+    val cleaned = KeptSelections.clean(kept, wiki)
+    if cleaned.removed.files > 0 then tell(Preparing.SelectionsRemoved(cleaned.removed))
+    cleaned.left.headOption.foreach(why => tell(Preparing.SelectionsLeft(cleaned.left.size, why)))
 
 /** The graph and the statements that a command works on.
   *

@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 import java.time.LocalDate
 import java.util.Locale
 
+import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Statement}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Behind as BehindArticles, BehindLink}
@@ -110,6 +111,9 @@ private[cli] object PrepareText:
     case Preparing.SelectionsRemoved(size) =>
       s"removed ${Words.selections(size)}: the graph or the statements they are of are not kept " +
         "any more"
+    case Preparing.SelectionsLeft(count, why) =>
+      s"${Words.counted(count, "file")} of selected links that nothing reads any more could not be " +
+        s"removed (${SafeError.describe(why)}); they can be deleted by hand"
 
   private def set(wanted: Wanted): String = s"${wanted.property.text}, ${scope(wanted.scope)}"
 
