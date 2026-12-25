@@ -639,6 +639,11 @@ def nativeKit(): File =
     )
   }
 
+/** The manifest linked into the executable for Windows, as native.yml does it too. */
+def windowsOptions(manifest: File): Seq[String] =
+  Seq("/MANIFEST:EMBED", s"/MANIFESTINPUT:${manifest.getPath}")
+    .map(option => s"-H:NativeLinkerOption=$option")
+
 /** The popular bot's native executable (`nativeImage`), the metadata it needs (`nativeTrace`, whose
   * file is committed) and the jar of its check (`Test/assembly`), which CI runs beside each
   * target's executable.
@@ -651,7 +656,8 @@ lazy val nativeExecutable: Seq[Setting[?]] = Seq(
     val windows = scala.util.Properties.isWin
     val command = Seq(
       (nativeKit() / "bin" / (if (windows) "native-image.cmd" else "native-image")).getPath,
-      s"@${(baseDirectory.value / "native-image.args").getPath}",
+      s"@${(baseDirectory.value / "native-image.args").getPath}"
+    ) ++ (if (windows) windowsOptions(baseDirectory.value / "windows.manifest") else Nil) ++ Seq(
       "-jar",
       assembly.value.getPath,
       "-o",
@@ -670,7 +676,7 @@ lazy val nativeExecutable: Seq[Setting[?]] = Seq(
       assembly.value,
       cache / "mediawiki4s" / "pageviews" / "fonts",
       metadata
-    ).map(_.getPath).mkString(" ")
+    ).map(path => '"' + path.getPath + '"').mkString(" ")
     (Test / runMain).toTask(
       s" ua.org.wikimedia.mediawiki4s.bots.popular.cli.offline.NativeTrace $words"
     )

@@ -508,12 +508,17 @@ java -jar bots/popular/cli/target/popular-native-check.jar bots/popular/cli/targ
 ```
 
 CI's workflow `Native` does so on Linux (x64 and arm64), Windows (x64) and macOS (Apple silicon and
-Intel), and keeps each executable for 7 days. They are not signed and not released yet.
+Intel), and keeps each executable for 7 days; a downloaded one for Linux or macOS needs `chmod +x` first. They
+are not signed and not released yet.
 
 ## Known gaps
 
-- The native executable's check does not log in or send a confirmed publication: what only those reach
-  by name would show up as a failure when they run. There is no executable for Windows on ARM.
+- The native executable's check does not log in, send a confirmed publication or read the database
+  dump: what only those reach by name would show up as a failure when they run (each was run by hand
+  on Linux, on 2026-12-25). There is no executable for Windows on ARM.
+- On Windows the executable writes UTF-8: a console of an older code page shows a Cyrillic list
+  broken until `chcp 65001`; a file named by `--out` is not affected. Before Windows 10 of 2019
+  (1903) the words of its command line must be in the system's own encoding.
 
 - The dumps come a day or two late, a month's file on the first days of the next month.
 - A page deleted since the period is listed in the notes, not in the list, and is not joined to the

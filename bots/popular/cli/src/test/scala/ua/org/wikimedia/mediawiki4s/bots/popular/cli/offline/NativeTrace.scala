@@ -23,7 +23,7 @@ object NativeTrace:
       // Recorded apart and copied when whole, so that a failed run leaves the old file.
       val recorded = folder.resolve("metadata")
       val program = Program.traced(kit, jar, recorded)
-      val outputs = NativeCheck.offline(fonts, folder)(Scenarios.run(program, _, folder))
+      val outputs = NativeCheck.outputs(program, fonts)
       if outputs.problems.isEmpty then
         Files.write(
           metadata.resolve(MetadataFile),

@@ -6,7 +6,8 @@ import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.net.{URI, URLEncoder}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.util.concurrent.TimeUnit
+import java.time.Duration
+import java.util.concurrent.{CompletableFuture, TimeUnit}
 
 import scala.annotation.tailrec
 import scala.util.Using
@@ -27,7 +28,9 @@ object Scenarios:
   private val RunSeconds = 120L
   private val StopSeconds = 20L
   private val PollMillis = 100L
+  private val IdleMillis = 1000L
   private val Ok = 200
+  private val AddressLine = "popular ui: "
 
   /** What `java` and a native executable print when a library uses what Java is to remove. */
   private val Warning = "WARNING"
@@ -40,7 +43,8 @@ object Scenarios:
       "help" -> (() => runs.help()),
       "count" -> (() => runs.count()),
       "reviewed" -> (() => runs.reviewed()),
-      "ui" -> (() => runs.ui())
+      "ui" -> (() => runs.ui()),
+      "service" -> (() => runs.service())
     ).flatMap { (name, scenario) =>
       Files.createDirectory(base.resolve(name))
       val found =
@@ -71,6 +75,7 @@ object Scenarios:
       environment.put("MEDIAWIKI4S_USER_AGENT", "Example/1.0 (https://example.org)")
       // The bot's default cache, which the UI uses.
       environment.put("XDG_CACHE_HOME", cache.toString)
+      if scenario == "service" then environment.put("PATH", "/nonexistent")
       stdout.foreach(name => builder.redirectOutput(folder.resolve(name).toFile))
       builder.redirectError(folder.resolve(Runs.Said).toFile).start()
 
@@ -157,8 +162,7 @@ object Scenarios:
         table.toString,
         "--format",
         "wiki",
-        "--out",
-        at("reviewed", "list.wiki"),
+        "--all-traffic",
         "--cards",
         at("reviewed", "cards"),
         "--publish-list",
@@ -166,16 +170,19 @@ object Scenarios:
         "--publish-cards"
       )
       whole("reviewed", "out.txt", words*) { said =>
-        val list = text("reviewed", "list.wiki")
+        // The list goes to the standard output, as it does unless a file is named.
+        val list = text("reviewed", "out.txt")
+        val page =
+          if program.readsAnyWord then Vector(OfflineSites.ListPage, "Вступ") else Vector.empty
         lacks("the list", list, "Зразок", "Річка") ++
           Option.when(list.contains("Приклад"))("the list holds the article left out") ++
-          lacks("the dry run", said, "{{Information", "+ ")
+          lacks("the dry run", said, Vector("{{Information", "+ ") ++ page*)
       }
 
     def ui(): Vector[String] =
       val process = start("ui", None, Vector("ui", "--no-browser"))
       try
-        Option(process.inputReader(UTF_8).readLine()) match
+        Option(firstLine(process)) match
           case None          => Vector(s"no address: ${said("ui")}")
           case Some(address) =>
             val found = Using.resource(HttpClient.newHttpClient()) { client =>
@@ -183,6 +190,39 @@ object Scenarios:
             }
             found ++ stopped(process)
       finally process.destroyForcibly(): Unit
+
+    /** The first line of the program's output; one that says none in time is a problem. */
+    private def firstLine(process: Process): String =
+      CompletableFuture
+        .supplyAsync(() => process.inputReader(UTF_8).readLine())
+        .get(RunSeconds, TimeUnit.SECONDS)
+
+    /** Without `--no-browser` the UI serves on when its input has ended, as a service's has, and a
+      * system without a browser to open is no failure. On Windows the opener is always found and
+      * would open one.
+      */
+    def service(): Vector[String] =
+      if System.getProperty("os.name").startsWith("Windows") then Vector.empty
+      else
+        val process = start("service", Some("out.txt"), Vector("ui"))
+        try
+          process.getOutputStream.close()
+          address(System.nanoTime + TimeUnit.SECONDS.toNanos(RunSeconds)) match
+            case None         => Vector(s"no address: ${said("service")}")
+            case Some(served) =>
+              Thread.sleep(IdleMillis)
+              Using.resource(HttpClient.newHttpClient()) { client =>
+                val ui = Page(client, URI.create(served))
+                ui.refused("", ui.get(""))
+              }
+        finally process.destroyForcibly(): Unit
+
+    @tailrec private def address(until: Long): Option[String] =
+      val line = said("service").linesIterator.find(_.startsWith(AddressLine))
+      if line.nonEmpty || System.nanoTime > until then line.map(_.stripPrefix(AddressLine))
+      else
+        Thread.sleep(PollMillis)
+        address(until)
 
     private def page(ui: Page): Vector[String] =
       val review = at("ui", "review.tsv")
@@ -227,10 +267,11 @@ object Scenarios:
 
   /** The UI's page as a browser asks for it. */
   private final class Page(client: HttpClient, address: URI):
+    private val Patience = Duration.ofSeconds(RunSeconds)
 
     def get(path: String): HttpResponse[String] =
       client.send(
-        HttpRequest.newBuilder(address.resolve(path)).build(),
+        HttpRequest.newBuilder(address.resolve(path)).timeout(Patience).build(),
         BodyHandlers.ofString(UTF_8)
       )
 
@@ -241,6 +282,7 @@ object Scenarios:
       val request = HttpRequest
         .newBuilder(address.resolve(path))
         .header("Content-Type", "application/x-www-form-urlencoded")
+        .timeout(Patience)
         .POST(BodyPublishers.ofString(body, UTF_8))
         .build()
       client.send(request, BodyHandlers.ofString(UTF_8))

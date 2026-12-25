@@ -10,29 +10,21 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.cards.TestFonts
 class OfflineRunSpec extends AnyFlatSpec with Matchers:
 
   "The bot" should "go through its whole runs without the network" in {
-    val fonts = TestFonts.require()
-    Folders.temporary { folder =>
-      OfflineProxy.using(OfflineSites(fonts), folder) { proxy =>
-        val classes = Program.classes(System.getProperty("java.class.path"))
-        val outputs = Scenarios.run(classes, proxy, folder)
-        withClue(proxy.unanswered.mkString("unanswered:\n", "\n", "\n")) {
-          outputs.problems shouldBe empty
-        }
-        proxy.unanswered shouldBe empty
-        outputs.files.keySet should contain allOf (
-          "help/help.txt",
-          "count/list.txt",
-          "count/review.tsv",
-          "reviewed/list.wiki",
-          "ui/review.tsv",
-          "ui/list.txt"
-        )
-        for folder <- Vector("count/cards", "ui/cards") do
-          outputs.files.keySet.count(name =>
-            name.startsWith(folder) && name.endsWith(".svg")
-          ) shouldBe 4
-      }
-    }
+    val classes = Program.classes(System.getProperty("java.class.path"))
+    val outputs = NativeCheck.outputs(classes, TestFonts.require())
+    outputs.problems shouldBe empty
+    outputs.files.keySet should contain allOf (
+      "help/help.txt",
+      "count/list.txt",
+      "count/review.tsv",
+      "reviewed/out.txt",
+      "ui/review.tsv",
+      "ui/list.txt"
+    )
+    for folder <- Vector("count/cards", "ui/cards") do
+      outputs.files.keySet.count(name =>
+        name.startsWith(folder) && name.endsWith(".svg")
+      ) shouldBe 4
   }
 
   "The check" should "name each file that differs or that one program alone wrote" in {

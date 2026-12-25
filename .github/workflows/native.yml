@@ -20,6 +20,8 @@ on:
       - "model/src/main/**"
       - "pageviews/**"
       - "tables/**"
+      - "testkit/**"
+      - "core/src/test/**"
   push:
     branches: [main]
   workflow_dispatch:
@@ -52,7 +54,10 @@ jobs:
         run: |
           sbt -Dsbt.color=false botsPopularCli/assembly botsPopularCli/Test/assembly
           mkdir native
-          cp bots/popular/cli/target/*.jar bots/popular/cli/native-image.args native
+          cp bots/popular/cli/target/*.jar \
+            bots/popular/cli/native-image.args bots/popular/cli/windows.manifest \
+            bots/popular/core/src/main/scala/ua/org/wikimedia/mediawiki4s/bots/popular/cards/Fonts.scala \
+            native
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: popular-jars
@@ -105,26 +110,37 @@ jobs:
           SHA256: ${{ matrix.sha256 }}
         run: |
           curl --silent --show-error --fail --location --retry 3 --output kit.archive "$RELEASE/$KIT"
-          if command -v sha256sum > /dev/null; then sum=sha256sum; else sum="shasum -a 256"; fi
-          echo "$SHA256  kit.archive" | $sum --check
+          # openssl is on every runner; macOS's sha256sum takes other options than Linux's
+          test "$(openssl dgst -sha256 -r kit.archive | cut -d ' ' -f 1)" = "$SHA256"
           mkdir kit
           case "$KIT" in
-            *.zip) unzip -q kit.archive -d kit ;;
+            *.zip) 7z x -okit kit.archive > /dev/null ;;
             *) tar -xzf kit.archive -C kit ;;
           esac
           rm kit.archive
-          java="$(find kit -path '*/bin/native-image*' | head -1)"
+          # The one folder with java in it (macOS nests it deeper); lib/svm/bin has native-image alone
+          java="$(find kit -path '*/bin/java' -o -path '*/bin/java.exe')"
+          test "$(echo "$java" | wc -l)" -eq 1
           echo "KIT_BIN=$(dirname "$java")" >> "$GITHUB_ENV"
       - name: Fonts
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: fonts
-          key: popular-native-fonts-v1
+          key: popular-native-fonts-${{ hashFiles('Fonts.scala') }}
           enableCrossOsArchive: true
       - name: Executable
         run: |
           mkdir out
-          "$KIT_BIN/native-image" @native-image.args -jar mediawiki4s-popular.jar -o out/popular
+          native_image="$KIT_BIN/native-image"
+          touch windows.args
+          if [ "$RUNNER_OS" = Windows ]; then
+            native_image="$native_image.cmd"
+            # As the sbt task does (windowsOptions in build.sbt)
+            echo "-H:NativeLinkerOption=/MANIFEST:EMBED" >> windows.args
+            manifest="$(cygpath -m "$PWD/windows.manifest")"
+            echo "-H:NativeLinkerOption=/MANIFESTINPUT:$manifest" >> windows.args
+          fi
+          "$native_image" @native-image.args @windows.args -jar mediawiki4s-popular.jar -o out/popular
           ls -l out
       - name: Check
         run: |

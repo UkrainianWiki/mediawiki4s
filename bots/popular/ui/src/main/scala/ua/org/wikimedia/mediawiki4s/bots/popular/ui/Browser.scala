@@ -14,15 +14,23 @@ import ua.org.wikimedia.mediawiki4s.bots.SafeError
 object Browser:
 
   /** The command that opens `address` in the default browser of the system `osName` (the `os.name`
-    * property). No shell reads the address.
+    * property); none on another system than Windows and macOS whose environment (`variables`, the
+    * names set) has no display, where `xdg-open` would start a browser of the terminal. No shell
+    * reads the address.
     */
-  private[ui] def command(osName: String, address: URI): Vector[String] =
+  private[ui] def command(
+      osName: String,
+      variables: Set[String],
+      address: URI
+  ): Option[Vector[String]] =
     val name = osName.toLowerCase(Locale.ROOT)
     val opener =
-      if name.startsWith("windows") then Vector("rundll32", "url.dll,FileProtocolHandler")
-      else if name.startsWith("mac") then Vector("open")
-      else Vector("xdg-open")
-    opener :+ address.toString
+      if name.startsWith("windows") then Some(Vector("rundll32", "url.dll,FileProtocolHandler"))
+      else if name.startsWith("mac") then Some(Vector("open"))
+      else Option.when(Displays.exists(variables.contains))(Vector("xdg-open"))
+    opener.map(_ :+ address.toString)
+
+  private val Displays = Vector("DISPLAY", "WAYLAND_DISPLAY")
 
   /** Opens an address in the default browser. A system without the command is told through `tell`
     * in one line, the printed address being enough; what the command says itself is not shown.
@@ -30,10 +38,12 @@ object Browser:
   def system(tell: String => Unit): URI => Unit =
     open(
       address =>
-        ProcessBuilder(command(System.getProperty("os.name"), address)*)
-          .redirectOutput(Redirect.DISCARD)
-          .redirectError(Redirect.DISCARD)
-          .start(): Unit,
+        command(System.getProperty("os.name"), sys.env.keySet, address).foreach { words =>
+          ProcessBuilder(words*)
+            .redirectOutput(Redirect.DISCARD)
+            .redirectError(Redirect.DISCARD)
+            .start()
+        },
       tell
     )
 

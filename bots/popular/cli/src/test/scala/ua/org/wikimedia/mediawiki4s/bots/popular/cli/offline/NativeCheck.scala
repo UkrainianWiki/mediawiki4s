@@ -5,7 +5,7 @@ import java.util.Arrays
 
 import sttp.client4.DefaultSyncBackend
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Fonts, HttpFetch}
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Face, Fonts, HttpFetch}
 
 /** Compares the native executable with the jar it was made from: both go through every scenario,
   * and the executable must leave the same files byte for byte, warn of nothing and need no library
@@ -24,15 +24,11 @@ object NativeCheck:
 
   private def problems(executable: Path, jar: Path, fonts: Path): Vector[String] =
     val beside = Folders.files(executable.getParent).keySet - executable.getFileName.toString
+    val expected = outputs(Program.jar(jar), fonts)
+    val native = outputs(Program.native(executable), fonts)
     beside.toVector.map(name => s"beside the executable: $name") ++
-      Folders.temporary { folder =>
-        offline(fonts, folder) { proxy =>
-          val expected = Scenarios.run(Program.jar(jar), proxy, folder)
-          val native = Scenarios.run(Program.native(executable), proxy, folder)
-          expected.problems ++ native.problems ++ native.warnings ++
-            differences(expected.files, native.files)
-        }
-      }
+      expected.problems ++ native.problems ++ native.warnings ++
+      differences(expected.files, native.files)
 
   /** Ends the program: with 1 and the `problems` told, else with 0 and `well`. */
   private[offline] def exit(problems: Vector[String], well: String): Nothing =
@@ -40,15 +36,20 @@ object NativeCheck:
     if problems.isEmpty then System.out.print(well + "\n")
     sys.exit(if problems.isEmpty then 0 else 1)
 
-  /** Gives `use` the stand-in for the sites, with the bot's fonts from the folder `fonts`, fetched
-    * there when they are not; what was asked in vain is a failure.
+  /** What the scenarios of `program` leave, over a stand-in for the sites of its own, with the
+    * bot's fonts from the folder `fonts`, fetched there when they are not; what was asked in vain
+    * is a problem too.
     */
-  def offline[A](fonts: Path, folder: Path)(use: OfflineProxy => A): A =
-    val faces = Fonts.load(fonts, HttpFetch(DefaultSyncBackend(), UserAgent.Default))
-    OfflineProxy.using(OfflineSites(faces), folder) { proxy =>
-      val used = use(proxy)
-      if proxy.unanswered.isEmpty then used
-      else throw IllegalStateException(proxy.unanswered.mkString("unanswered:\n", "\n", ""))
+  def outputs(program: Program, fonts: Path): Outputs =
+    outputs(program, Fonts.load(fonts, HttpFetch(DefaultSyncBackend(), UserAgent.Default)))
+
+  def outputs(program: Program, fonts: Map[Face, Array[Byte]]): Outputs =
+    Folders.temporary { folder =>
+      OfflineProxy.using(OfflineSites(fonts), folder) { proxy =>
+        val left = Scenarios.run(program, proxy, folder)
+        val vain = proxy.unanswered.map(asked => s"${program.name}: unanswered: $asked")
+        left.copy(problems = left.problems ++ vain)
+      }
     }
 
   /** The files only one of the two has, and those whose bytes differ. */

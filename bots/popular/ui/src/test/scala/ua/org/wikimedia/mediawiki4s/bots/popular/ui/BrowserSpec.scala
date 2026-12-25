@@ -20,8 +20,15 @@ class BrowserSpec extends AnyFlatSpec with Matchers with TableDrivenPropertyChec
       ("FreeBSD", Vector("xdg-open"))
     )
     forAll(systems) { (name, opener) =>
-      Browser.command(name, address) shouldBe opener :+ address.toString
+      Browser.command(name, Set("DISPLAY"), address) shouldBe Some(opener :+ address.toString)
     }
+  }
+
+  it should "be none on a system whose terminal has no display" in {
+    Browser.command("Linux", Set("PATH"), address) shouldBe None
+    Browser.command("Linux", Set("WAYLAND_DISPLAY"), address) should not be None
+    Browser.command("Mac OS X", Set.empty, address) should not be None
+    Browser.command("Windows 11", Set.empty, address) should not be None
   }
 
   "open" should "tell a browser that cannot be opened in one line" in {

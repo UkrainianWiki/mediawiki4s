@@ -75,9 +75,16 @@ final class OfflineSites(fonts: Map[Face, Array[Byte]]):
       case _ => Answer(200, tag, Dump)
 
   private def views(asked: Asked): Option[Answer] =
-    Option.when(asked.path.startsWith(s"$RestRoot/aggregate/$WikiName/"))(
-      json(ujson.Obj("items" -> ujson.Arr(ujson.Obj("views" -> Total))))
-    )
+    def items(views: Int) = json(ujson.Obj("items" -> ujson.Arr(ujson.Obj("views" -> views))))
+    if asked.path.startsWith(s"$RestRoot/aggregate/$WikiName/") then Some(items(Total))
+    else
+      // Every agent's views of a title: its people's and as many again.
+      Known
+        .find(page =>
+          asked.path
+            .startsWith(s"$RestRoot/per-article/$WikiName/all-access/all-agents/${page.title}/")
+        )
+        .map(page => items(2 * (page.desktop + page.mobile)))
 
   private def font(asked: Asked): Option[Answer] =
     Fonts.All
