@@ -67,9 +67,11 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     val dir: Path = folder()
     val out: Path = dir.resolve("report")
     private val lines = ConcurrentLinkedQueue[String]()
+    private val heard = ConcurrentLinkedQueue[RunEvent]()
     val reads: FakeReads = wikis()
 
     def told: Vector[String] = lines.asScala.toVector
+    def events: Vector[RunEvent] = heard.asScala.toVector
 
     val options: Options = Options(
       2025,
@@ -99,9 +101,12 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
 
     def file(name: String, content: String*): Path = write(dir.resolve(name), content)
 
-    private def told(line: String): Unit =
-      lines.add(line): Unit
-      onTell(out, line)
+    private def told(event: RunEvent): Unit =
+      heard.add(event): Unit
+      event.line.foreach { line =>
+        lines.add(line): Unit
+        onTell(out, line)
+      }
 
     def run(of: Options = options, at: Instant = Now): Outcome =
       val store = HistoryStore(dir.resolve("history"))
@@ -267,6 +272,17 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.told should contain("week: not counted: HashtagToolNotAnswering(502)")
     fixture.text("notes.txt") should include("Not counted: HashtagToolNotAnswering(502)")
     fixture.text(Figures) should (include("\nphotos\t") and not include "\nweek\t")
+  }
+
+  it should "tell once, before any count, the activities that are to be counted" in {
+    val later = "later\tLater\tcontests\t2025-07-01\t2025-07-02\t\ttyped\t1\tfiles\t\t"
+    val fixture = Fixture(Seq(later, Photos))
+    fixture.run() shouldBe Outcome.Done
+    val events = fixture.events
+    events.collect { case begun: RunEvent.Begun => begun } shouldBe
+      Vector(RunEvent.Begun(Vector("photos" -> "photos name")))
+    events.indexWhere(_.isInstanceOf[RunEvent.Begun]) should be <
+      events.indexOf(RunEvent.Counted("photos"))
   }
 
   it should "not count an activity that has not begun, and say so" in {
@@ -521,9 +537,9 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
   }
 
   it should "name the file kept aside when it could not be put back" in {
-    Engine.unwritten(IOException("a path")) shouldBe
+    Engine.unwritten(IOException("a path")).flatMap(_.line) shouldBe
       Vector("the report cannot be written: IOException")
-    Engine.unwritten(NotPutBack(Aside, IOException("a path"))) shouldBe Vector(
+    Engine.unwritten(NotPutBack(Aside, IOException("a path"))).flatMap(_.line) shouldBe Vector(
       "the report cannot be written: IOException",
       s"local/differences.tsv could not be put back: it is kept as $Aside"
     )
@@ -630,7 +646,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture(
       Seq(Photos),
       (out, line) =>
-        if edit.get && line == Engine.Writing then write(differencesOf(out), saved): Unit
+        if edit.get && RunEvent.Writing.line.contains(line) then
+          write(differencesOf(out), saved): Unit
     )
     fixture.run() shouldBe Outcome.Done
     edit.set(true)

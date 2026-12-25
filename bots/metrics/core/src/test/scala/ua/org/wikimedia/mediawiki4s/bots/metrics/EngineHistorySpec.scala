@@ -143,8 +143,9 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
 
     def run(of: Options = options, at: Instant = Now): Outcome =
       val store = HistoryStore(kept)
-      val source = HistorySource(HistoryFiles(site.http, store), store, lines.add(_): Unit)
-      Engine(reads, source, lines.add(_): Unit, () => at).run(of)
+      val told: RunEvent => Unit = _.line.foreach(lines.add(_): Unit)
+      val source = HistorySource(HistoryFiles(site.http, store), store, told)
+      Engine(reads, source, told, () => at).run(of)
 
     /** The names of the files in the cache folder. */
     def cached: Vector[String] =

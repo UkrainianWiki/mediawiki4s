@@ -29,12 +29,12 @@ enum Outcome:
 
 /** A run of the bot over `wikis`: reads the input files, counts each activity of the year and
   * writes the report. The edits come from the files of `history` where it has them. It tells what
-  * happens through `tell`, from several threads at once, and no line of it names an account.
+  * happens through `tell`, from several threads at once, and no event of it names an account.
   */
 final class Engine(
     wikis: Wikis,
     history: HistorySource,
-    tell: String => Unit,
+    tell: RunEvent => Unit,
     now: () => Instant
 ):
   import Engine.*
@@ -43,7 +43,7 @@ final class Engine(
     inputs(options) match
       case Left(errors) =>
         val named = errors.map(error => error.copy(file = nameOf(Path.of(error.file))))
-        named.foreach(error => tell(error.text))
+        named.foreach(error => tell(RunEvent.Problem(error)))
         Outcome.Refused(named)
       case Right(read) => counted(options, read)
 
@@ -52,6 +52,7 @@ final class Engine(
     val (begun, later) = inputs.activities.partition(activity =>
       !Period.of(activity, options.days).from.isAfter(started)
     )
+    tell(RunEvent.Begun(begun.map(activity => activity.id -> activity.name)))
     try
       // Before any wiki is asked, so that a run that cannot have its files stops early.
       val plan = history.plan(
@@ -64,7 +65,7 @@ final class Engine(
       written(options, reported(options, inputs, plan, started, results, later), inputs)
     catch
       case refused: HistoryRefused =>
-        tell(refused.line)
+        tell(RunEvent.NoHistory(refused.line))
         Outcome.NoHistory(refused.line)
 
   /** The periods whose edits the history files may have, by wiki: those of the activities that are
@@ -98,7 +99,7 @@ final class Engine(
       catch
         case NonFatal(e) =>
           val why = SafeError.describe(e)
-          tell(s"${activity.id}: not counted: $why")
+          tell(RunEvent.NotCounted(activity.id, why))
           Left(Uncounted(activity, why))
 
     // One for each activity, so that it knows the oldest answer used for that activity alone.
@@ -107,14 +108,14 @@ final class Engine(
       Collector(of, inputs.rules, inputs.decisions, inputs.notPeople, options.days)
     def count(activity: Activity, cached: CachedReads)(collected: => Collected) =
       val counts = Rules.count(collected, inputs.rules.of(activity), inputs.decisions)
-      tell(s"${activity.id}: counted")
+      tell(RunEvent.Counted(activity.id))
       Answered(counts, cached.oldestRead)
 
     def listsOf(files: HistoryPlan)(activity: Activity) = attempt(activity) {
       val cached = answers()
       val gathered =
         collector(cached).gather(activity, files.covers(_, Period.of(activity, options.days)))
-      tell(s"${activity.id}: its lists are read")
+      tell(RunEvent.ListsRead(activity.id))
       Listed(cached, gathered)
     }
     val lists = plan.fold(Map.empty)(files =>
@@ -239,30 +240,15 @@ final class Engine(
       val (name, seen) =
         if changed then (ReportFiles.freeName(out, NewDifferences), None)
         else (DifferencesFile, earlier)
-      tell(Writing)
+      tell(RunEvent.Writing)
       val written =
         ReportFiles.write(out, files, SharedTable(name, table, seen, before, NewDifferences))
-      if written.name != DifferencesFile then
-        tell(
-          s"$DifferencesFile changed during the run: it is kept as it is, " +
-            s"and the new table is ${written.name}"
-        )
-      written.kept.foreach(aside =>
-        tell(
-          s"$DifferencesFile was saved while the report was being written: what was saved is " +
-            s"kept as $aside"
-        )
-      )
-      kept.foreach(aside =>
-        tell(
-          s"$DifferencesFile held decisions or notes that this run does not have as they " +
-            s"were: it is kept as $aside"
-        )
-      )
+      if written.name != DifferencesFile then tell(RunEvent.DifferencesChanged(written.name))
+      written.kept.foreach(aside => tell(RunEvent.SavedMeanwhile(aside)))
+      kept.foreach(aside => tell(RunEvent.DecisionsKept(aside)))
       val old = OfTheYear.filter(name => !files.contains(name) && Files.exists(out.resolve(name)))
-      if old.nonEmpty then
-        tell(s"${old.mkString(", ")}: of an earlier run, as this one was given no programmes")
-      tell("the report is written")
+      if old.nonEmpty then tell(RunEvent.OfEarlierRun(old))
+      tell(RunEvent.Written)
       if report.failed.isEmpty then Outcome.Done else Outcome.Incomplete
     catch
       case e: IOException =>
@@ -280,7 +266,7 @@ object Engine:
   /** The files that only a run with the affiliate's files writes. */
   private val OfTheYear = Vector(ReportFile, TotalsFile)
   private val PeopleFile = "local/people.tsv"
-  private val DifferencesFile = "local/differences.tsv"
+  private[metrics] val DifferencesFile = "local/differences.tsv"
   private val NewDifferences = "local/differences-new"
   private val EarlierDifferences = "local/differences-before"
 
@@ -289,19 +275,12 @@ object Engine:
   private val FileTime =
     DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC)
 
-  /** Told once the report is put together, before its files are replaced. */
-  private[metrics] val Writing = "writing the report"
-
   /** What is told of a report that could not be written. */
-  private[metrics] def unwritten(error: IOException): Vector[String] =
-    def because(why: IOException) = s"the report cannot be written: ${SafeError.describe(why)}"
+  private[metrics] def unwritten(error: IOException): Vector[RunEvent] =
+    def because(why: IOException) = RunEvent.NotWritten(SafeError.describe(why))
     error match
-      case NotPutBack(aside, why) =>
-        Vector(
-          because(why),
-          s"$DifferencesFile could not be put back: it is kept as $aside"
-        )
-      case other => Vector(because(other))
+      case NotPutBack(aside, why) => Vector(because(why), RunEvent.NotPutBack(aside))
+      case other                  => Vector(because(other))
 
   /** What the files of a run hold: the activities are the year's, `leftOut` are those with days in
     * it that count in another, and `register` has all. `earlier` is the report folder's differences

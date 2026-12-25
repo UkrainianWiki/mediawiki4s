@@ -69,9 +69,10 @@ object Main:
         val http = Http(connected, userAgent, wait => Thread.sleep(wait.toMillis))
         val tool = HashtagTool(http)
         val store = HistoryStore(HistoryStore.defaultFolder(env))
-        val history = HistorySource(HistoryFiles(http, store), store, tell)
+        val events: RunEvent => Unit = _.line.foreach(tell)
+        val history = HistorySource(HistoryFiles(http, store), store, events)
         val reads = LiveReads(opening(credentials, userAgent, connected, tell), tool)
-        try status(Engine(reads, history, tell, () => Instant.now()).run(options))
+        try status(Engine(reads, history, events, () => Instant.now()).run(options))
         finally reads.close()
       finally connected.close()
     catch

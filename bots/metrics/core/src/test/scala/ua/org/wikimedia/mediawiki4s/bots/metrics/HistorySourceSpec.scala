@@ -47,7 +47,7 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     private val lines = ConcurrentLinkedQueue[String]()
     private val store = HistoryStore(folder)
     val source: HistorySource =
-      HistorySource(HistoryFiles(site.http, store), store, lines.add(_): Unit)
+      HistorySource(HistoryFiles(site.http, store), store, _.line.foreach(lines.add(_): Unit))
 
     def requests: Vector[String] = site.requests
     def told: Vector[String] = lines.asScala.toVector
@@ -352,7 +352,7 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     val source = HistorySource(
       HistoryFiles(HistoryLines.site(Map.empty).http, store),
       store,
-      line => if line.startsWith("reading ") then interrupt()
+      event => if event.line.exists(_.startsWith("reading ")) then interrupt()
     )
     val plan = source.plan(Given, Map(Wikipedia -> Vector(March)), Set(Wikipedia), Set.empty).get
     try
@@ -506,10 +506,11 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
       val source = HistorySource(
         HistoryFiles(HistoryLines.site(Map.empty).http, store),
         store,
-        line =>
+        _.line.foreach { line =>
           told.add(line): Unit
           if line.startsWith("reading ") then
             HistoryLines.part(folder, year(2025))(edit, edit, edit, edit): Unit
+        }
       )
       val plan = source.plan(Given, Map(Wikipedia -> Vector(March)), Set.empty, Set.empty).get
       val cache = folder.resolve("cache")
@@ -528,10 +529,11 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     val source = HistorySource(
       HistoryFiles(HistoryLines.site(Map.empty).http, store),
       store,
-      line =>
+      _.line.foreach { line =>
         told.add(line): Unit
         if line.startsWith(s"reading ${files.last.fileName}") then
           Files.deleteIfExists(folder.resolve(files.head.fileName)): Unit
+      }
     )
     val plan = HistoryPlan(November, Map(Wikipedia -> parts))
     val cache = folder.resolve("cache")

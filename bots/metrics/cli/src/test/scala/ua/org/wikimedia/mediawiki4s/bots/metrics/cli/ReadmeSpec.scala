@@ -75,10 +75,10 @@ class ReadmeSpec extends AnyFlatSpec with Matchers:
     )
     val told = ConcurrentLinkedQueue[String]()
     val store = HistoryStore(dir.resolve("history"))
-    val history =
-      HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, told.add(_): Unit)
+    val tell: RunEvent => Unit = _.line.foreach(told.add(_): Unit)
+    val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, tell)
     val later = Instant.parse("2027-01-01T00:00:00Z")
-    val outcome = Engine(FakeReads(), history, told.add(_): Unit, () => later).run(moved)
+    val outcome = Engine(FakeReads(), history, tell, () => later).run(moved)
     withClue(told.asScala.mkString("\n"))(outcome shouldBe Outcome.Done)
     Files.exists(moved.out.resolve("report.wiki")) shouldBe true
     val notes = Files.readString(moved.out.resolve("notes.txt"), UTF_8)
