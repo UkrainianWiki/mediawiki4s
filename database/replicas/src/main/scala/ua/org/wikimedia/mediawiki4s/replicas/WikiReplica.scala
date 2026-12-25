@@ -9,7 +9,8 @@ import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpTable, RowView, TableFields}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.record.FileSummary
+import ua.org.wikimedia.mediawiki4s.title.{CategoryForm, FileName, Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The replica of one wiki, from [[Replicas.wiki]].
@@ -83,6 +84,9 @@ final class WikiReplica private[replicas] (
   /** The tags of `revisions`, such as `mw-reverted`, by revision. A revision without a tag is not
     * in the map, nor is one that does not exist. The tags that MediaWiki keeps private
     * (`mw-private-…`) are left out.
+    *
+    * MediaWiki keeps the tags of a deleted revision, so they are given too, unlike anything else of
+    * it: a revision in the map may be one that the other lookups do not find.
     */
   def tagsOf(revisions: Seq[RevisionId]): Map[RevisionId, Set[String]] =
     TagLookups.ofRevisions(this, revisions)
@@ -128,14 +132,83 @@ final class WikiReplica private[replicas] (
     * searched.
     *
     * The server reads every revision of the period, since summaries have no index, so ask for
-    * months, not for a wiki's whole history: 30 days of `ukwiki`, about 171,000 revisions, took it
-    * about 3 s with a simpler comparison.
+    * months, not for a wiki's whole history: 30 days of `ukwiki`, with 8,308 revisions found, took
+    * 3.8 s, the opening of the connection included.
     *
     * @throws IllegalArgumentException
     *   for an empty `text`, and as [[revisionsOf]]
     */
   def revisionsMentioning(text: String, from: Instant, until: Instant): Rows[Revision] =
     RevisionLookups.mentioning(this, text, from, until)
+
+  /** The members of `category`: pages, files and subcategories, each once. The category needs no
+    * page of its own; one without members, or that does not exist, has no rows.
+    *
+    * Its name is looked for as it is, so write it as the wiki does, its first letter's case too. A
+    * redirect page that is in the category is a member. A page belongs to the categories that its
+    * text, or a template in it, names: one that names a redirect to `category` is not among the
+    * members, and asking by a redirect's name is not turned into asking for its target. Neither the
+    * members of the subcategories nor deleted pages are given.
+    */
+  def categoryMembers[A](category: A)(using form: CategoryForm[A]): Rows[Page] =
+    MemberLookups.ofCategory(this, form.name(category), None)
+
+  /** The members of `category` in `namespace`, as the other form gives them: its files in
+    * `Namespace.File`, its subcategories in `Namespace.Category`.
+    */
+  def categoryMembers[A](category: A, namespace: Namespace)(using
+      form: CategoryForm[A]
+  ): Rows[Page] = MemberLookups.ofCategory(this, form.name(category), Some(namespace))
+
+  /** The pages that show `page`, mostly a template, in their text, each once: directly or through
+    * another template.
+    *
+    * The title is looked for as it is, so write it as the wiki does, its first letter's case too.
+    * Its fragment is no part of the question, and a title of another wiki has no rows. A redirect
+    * page with the template is a row. So is a page that calls the template by the name of a
+    * redirect to it, since the wiki notes both names; asking by a redirect's name is not turned
+    * into asking for its target. Deleted pages are not given.
+    *
+    * A widely used template can take many seconds when it is asked for first.
+    */
+  def embeddedIn(page: Title): Rows[Page] = MemberLookups.withTemplate(this, page, None)
+
+  /** The pages of `namespace` that show `page`, as the other form gives them.
+    *
+    * The wiki notes a page's namespace beside its links too, and corrects it by an update that runs
+    * after a move. Until then a page moved to another namespace is found in neither, while the
+    * other form gives it. Should that update fail, this lasts until the wiki notes the page's use
+    * of the template anew.
+    */
+  def embeddedIn(page: Title, namespace: Namespace): Rows[Page] =
+    MemberLookups.withTemplate(this, page, Some(namespace))
+
+  /** The first and the latest version of each of `files` and how many there are, by name as asked:
+    * who uploaded it, when, the summary, the size, the dimensions, the hash and the type.
+    *
+    * A name is looked for as it is, so write it as the wiki does, its first letter's case too. A
+    * file that is not found, a deleted one too, is not in the map, nor is one of Commons that
+    * another wiki only shows: ask Commons for it. `pageId` is `None` for a file without a page.
+    *
+    * Deleted versions are missing, and nothing tells that there were any: `first` is the earliest
+    * version that is left, and `versions` counts those that are left. So of a file that was deleted
+    * and uploaded again, `first` is by who uploaded it again, not by who did so originally.
+    *
+    * `archiveName` is `None` for the file's current version alone. An old version whose archive
+    * name the wiki lost has an empty one, as in the API's answer. Of versions made in one second
+    * the latest is the current one, and then the one with the highest id.
+    *
+    * A hidden version counts as any other. Of one whose file is hidden the size, the dimensions and
+    * the hash are `None`; a hidden summary is `None`, and a user who is hidden or cannot be read is
+    * `Contributor.Hidden`. As in [[Revision]], a version's `visibility` is the wiki's flags alone:
+    * a user or a summary for which the replica has no row is `Hidden` or `None` without a flag. And
+    * an account that a block hides may still be named, as `Contributor.Named` also when it is a
+    * temporary one. Without being hidden, a hash is `None` when the wiki did not note one, and
+    * `mime` when it does not know the file's type; `mime` is the file's, the same for each version.
+    * A width and a height of 0 are given as they are: a sound has them. `url` is always `None`.
+    */
+  def uploads(files: Seq[FileName]): Map[FileName, FileSummary] =
+    UploadLookups.ofFiles(this, files)
 
   /** How far the replica is behind the wiki. */
   def lag: FiniteDuration = main(WikiReplica.lagOf)
@@ -147,7 +220,8 @@ final class WikiReplica private[replicas] (
 
   /** Connections to the wiki's database for the caller's own SQL, by any library over JDBC. They
     * are set up as the lookups' are: read only, times in UTC, and with the time limit of
-    * [[Replicas.within]].
+    * [[Replicas.within]], after which and half a minute more a silent server ends the connection.
+    * For a longer limit of your own in the session, raise the connection's `setNetworkTimeout` too.
     *
     * They do not count toward the lookups' number, and the caller closes each. Two things are the
     * caller's to set: a fetch size, without which the driver holds an answer in memory whole, and

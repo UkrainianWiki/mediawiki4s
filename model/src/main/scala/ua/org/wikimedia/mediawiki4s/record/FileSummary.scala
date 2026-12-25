@@ -5,7 +5,9 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.title.Title
 
-/** A file as a whole, as opposed to one of its versions. `first` is the original upload. */
+/** A file as a whole, as opposed to one of its versions. `first` is the earliest version given: the
+  * original upload only when the source gives every version.
+  */
 final case class FileSummary(
     file: Title,
     pageId: Option[PageId] = None,
