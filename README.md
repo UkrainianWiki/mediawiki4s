@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Eighteen artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Nineteen artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -22,6 +22,7 @@ Eighteen artifacts, all under the organization `ua.org.wikimedia` and all at one
 | `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read by typed columns |
 | `mediawiki4s-dumps-categories` | the category graph of a wiki, read from a run of its database dumps |
 | `mediawiki4s-dumps-history` | every edit of a wiki without its text, read from Wikimedia's monthly edit history files |
+| `mediawiki4s-replicas` | the live copies of Wikimedia wikis' databases, read by typed columns, and a tool's own database on Toolforge |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
@@ -284,6 +285,66 @@ files.versions.headOption.foreach { version =>
 - **Files.** The site splits the largest wikis by month, others by year, and gives the rest [one file for all years](https://dumps.wikimedia.org/other/mediawiki_history/readme.html); `parts` reads the split from the site's listing, and `PartSpan.overlaps` tells which of them may hold the edits of a time. A file can be large: in the version 2026-11 the year 2025 of Ukrainian Wikipedia had 240 MB, and the one month 2026-11 of Wikimedia Commons 1.3 GB. `PartFile.size` tells it before the download.
 - **The folder.** A file is downloaded once into the store's folder (`$XDG_CACHE_HOME/mediawiki4s/history`, else `~/.cache/mediawiki4s/history`) and stays there until you delete it. Keep it if you need the same figures later, since the site drops old versions. `HistoryStore` lists and opens the files of its folder without the site, also ones you put there by hand. A download is checked by its length, and `HistoryFiles.file` downloads a kept file again when its size is not the listed one. Opened from the folder alone, a file is not checked for its size, one put there by hand included: a damaged one fails each time it is read until somebody deletes it, and one cut exactly between two of its bzip2 streams is not noticed. The files hold account names.
 - **Rows.** `namespace` and `title` are `None` together for a few edits whose page the files give by its id only. `hidden` names the hidden parts of an edit (text, summary, user), so a hidden `user` or `summary`, which is `None`, is told from one the files do not give. `revisions` counts the deleted edits (`HistoryRead.deleted`) and does not give them; `HistoryPart.edits` gives them too, as `DeletedRow`s in the same order of time, which have no summary and, for many edits of 2004 to 2007, no page id; `titleIsOfEditTime` tells when a title and its namespace are not the version's. A file cut short, or a row of another layout, stops the read with `DumpError.Damaged`.
+
+## The wiki replicas
+
+`mediawiki4s-replicas` reads the [wiki replicas](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas), Wikimedia's live copies of every wiki's database, which show what anybody may see: hidden and deleted things are left out or empty. They can be reached from [Toolforge](https://wikitech.wikimedia.org/wiki/Help:Toolforge), or from your own machine through an SSH tunnel, with a Toolforge account. `read` gives the columns you select of a table that the [database dumps](#database-dumps) have too, as the same typed rows, but as the wiki is now. It is blocking code, as the dumps' is.
+
+```scala
+import scala.concurrent.duration.*
+import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
+import ua.org.wikimedia.mediawiki4s.replicas.Replicas
+
+val wiki = Replicas.fromEnv().within(10.minutes).wiki("uk.wikiquote")
+println(s"the copy is ${wiki.lag.toSeconds} s behind the wiki")
+
+val fields = PageTable.namespace ++ PageTable.title ++ PageTable.isRedirect
+val pages = wiki.read(PageTable)(fields)
+pages.take(10).foreach(page => println(s"${page.namespace.value}: ${page.title}"))
+val redirects = pages.foldLeft(0)((sum, page) => if page.isRedirect then sum + 1 else sum)
+println(s"$redirects redirects")
+```
+
+- **Rows.** `read` asks nothing yet. Each `foreach`, `foldLeft`, `take` or `toVector` of its `Rows` opens a connection, asks and closes it. `take` stops without reading the rest; the others read the whole table, so for a large wiki use the dumps. The order of the rows is not promised.
+- **Connections.** There is no pool: Wikimedia [does not allow one](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas) that keeps unused connections open. One `Replicas` has at most 4 connections open at once, and more lookups wait. `within` sets a time limit for each query.
+- **Commons.** Its links tables, such as `categorylinks`, are [on a host of their own](https://wikitech.wikimedia.org/wiki/News/2026_Commons_links_tables_database_split); `read` picks the host by the table.
+- **Your own SQL.** `wiki.dataSource` and `wiki.linksDataSource` are plain `javax.sql.DataSource`s for any library over JDBC.
+- **Errors** are `ReplicaError`s. They name hosts, tables and columns, never a value, the account or the SQL.
+
+**The account** is taken from the variables `TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, else from the file `replica.my.cnf` in `$TOOL_DATA_DIR` or the home folder, where [Toolforge puts it](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Database). Never copy `replica.my.cnf`, or the name and password in it, into code or a repository.
+
+**The driver logs refused logins.** MariaDB's driver writes the text of each error of the server to the console, and for a refused login that text holds the account's name. Run the JVM with `-Dmariadb.logging.disable=true` to stop it, or have `slf4j` in your program and configure it: the driver then logs there.
+
+**Through a tunnel**, open one port for each host you need, and name the ports in `MEDIAWIKI4S_REPLICA_TUNNEL`:
+
+```sh
+ssh -N {shell-name}@login.toolforge.org \
+  -L 3307:ukwikiquote.analytics.db.svc.wikimedia.cloud:3306 \
+  -L 3308:tools.db.svc.wikimedia.cloud:3306
+
+export MEDIAWIKI4S_REPLICA_TUNNEL=ukwikiquote=3307,toolsdb=3308
+```
+
+A wiki's host is named by its database; that of Commons' links tables is `links.commonswiki`. A host that has no port fails with the `-L` option it needs. Without the variable the replicas are asked by their own names, which works on Toolforge only.
+
+### A tool's own database
+
+`ToolsDb` opens a database of your tool on [ToolsDB](https://wikitech.wikimedia.org/wiki/Help:Toolforge/ToolsDB), for any library over JDBC:
+
+```scala
+import scala.util.Using
+import ua.org.wikimedia.mediawiki4s.replicas.ToolsDb
+
+val notes = ToolsDb.fromEnv().dataSource("notes")
+Using.resource(notes.getConnection) { connection =>
+  Using.resource(connection.prepareStatement("INSERT INTO note (body) VALUES (?)")) { insert =>
+    insert.setString(1, "Example")
+    println(s"${insert.executeUpdate()} row written")
+  }
+}
+```
+
+The account is that of `TOOL_TOOLSDB_USER` and `TOOL_TOOLSDB_PASSWORD`, else of `replica.my.cnf`. The database's full name is [the account's name, `__` and yours](https://wikitech.wikimedia.org/wiki/Help:Toolforge/ToolsDB); `databaseName("notes")` gives it. Create the database once yourself, and its tables. There is no pool here either: close each connection when its work is done.
 
 ## API help and request checks
 

@@ -339,6 +339,7 @@ lazy val examples = project
     pageviews,
     dumpsCategories,
     dumpsHistory,
+    replicas,
     apidocs,
     // MwxReadmeSpec runs the tool on cli's recording streams
     cli % "compile->compile;test->test"

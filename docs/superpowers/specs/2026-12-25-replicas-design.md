@@ -127,8 +127,9 @@ The database is `{name}_p`, on a server of one's own `{name}` unless the caller 
 - **A lookup inside the `foreach` of another**, on the same thread, goes through without waiting, else
   threads that each hold one connection could wait for each other for ever. Lookups that such a
   `foreach` starts on other threads do wait; the scaladoc says to collect a batch first.
-- **Stopping early:** when the caller stops before the last row, or fails, the connection is aborted,
-  not closed. Closing reads the rest of the answer (about 2 s of 3,000,000 rows, against 0.05 s).
+- **Stopping early:** when the caller stops before the last row, or fails, the connection is aborted
+  and the statement left open. In Connector/J 3.5.3 closing the statement reads the rest of the answer
+  (about 2 s of 3,000,000 rows, against 0.05 s); closing or aborting the connection does not.
 - **Time limit:** the cluster's own by default (3 hours, 5 minutes), a shorter one by
   `replicas.within(duration)`, sent as `max_statement_time`.
 - Each session is read only, with `time_zone = '+00:00'`, since a `TIMESTAMP` column is given in the
@@ -303,7 +304,8 @@ The plans: [the replicas](../plans/2026-12-25-replicas.md) and
 [the dump files](../plans/2026-12-25-dump-sources.md).
 
 1. **A check on the real replicas**: done on 25 December 2026, below.
-2. `replicas`: connections, the runner, typed tables, `ToolsDb`, the container.
+2. `replicas`: connections, the runner, typed tables, `ToolsDb`, the container. Pull request 1 of the
+   plan, built on 25 December 2026.
 3. The lookups of pages, revisions, tags and accounts.
 4. The lookups of categories, templates and files.
 
