@@ -487,6 +487,33 @@ The generation stops when:
   are compared: not their types, nor their order;
 - a column's Scala name is reserved, or is another's too.
 
+### The wiki replicas' views
+
+`docker/replicas/views.sql` holds the views of the local replicas ([Tests that write](#tests-that-write)),
+made from Wikimedia's own definitions. Nothing of the library is generated from them. The folder
+`snapshots/replicas/` holds:
+
+- `sources.tsv`, kept by hand: the three files below, each with its repository, commit, path and
+  licence;
+- `maintain-views.yaml`: the views that hide something;
+- `tables-catalog.yaml`: which tables are public whole;
+- `tables-generated.sql`: MediaWiki's own tables.
+
+A maintainer refreshes them by hand, never from a workflow:
+
+1. Copy each file unchanged from GitHub at a newer commit (`sources.tsv` gives the address), and set
+   that commit, and the licence if it changed, in `sources.tsv`.
+2. `python3 scripts/replica-views.py --self-test`, then
+   `python3 scripts/replica-views.py > docker/replicas/views.sql`. The script stops at anything in the
+   files that it does not read, so that no condition of a view is left out: teach it the new form, with
+   a case in its self-test.
+3. Read the diff of `views.sql`: a condition that is gone shows what was hidden.
+4. `sbt "replicas/test"`, whose `ReplicaViewsSpec` compares `views.sql` with the recorded files, then
+   the container specs of the module.
+
+`views.sql` is never edited by hand. A view that a test needs and the file lacks goes in the script's
+`WANTED`, and its made-up rows in `docker/replicas/rows.sql`.
+
 ### Adding a field to a selection
 
 A response type never uses `Option` to mean "this prop was not requested": a module with selectable
@@ -589,7 +616,26 @@ The output of `env` contains a generated password: do not print or save it. The 
 - `MEDIAWIKI4S_CONTAINER_ORACLE_USER`, `MEDIAWIKI4S_CONTAINER_ORACLE_BLOCKED_USER` and `MEDIAWIKI4S_CONTAINER_ORACLE_HIDDEN_USER`, each with its `_PASSWORD`: the bot passwords of the response oracle's accounts, which seed its states.
 - `MEDIAWIKI4S_BOT_USER`, `MEDIAWIKI4S_BOT_PASSWORD`, `MEDIAWIKI4S_OAUTH2_TOKEN`, `MEDIAWIKI4S_ACCOUNT_USER` and `MEDIAWIKI4S_ACCOUNT_PASSWORD` (the last two pair the account's own login with `clientlogin`): what `Credentials.fromEnv` reads for a program that uses the library, in that order of preference. No test reads them from the environment.
 
-A pull request that changes a typed core read binding, its model, `snapshots/core/` or `docker/` runs the response oracle locally, with the container up and its variables set (`sbt "core/testOnly *oracle.ResponseOracleSpec"`), and says so in its description: a new difference is fixed in the binding or entered in `OracleTable` with its reason, and a new refusal of the server in `OracleRefusals` with its reason.
+The specs of `mediawiki4s-replicas` that need a database run on two MariaDB servers of their own, also on the loopback interface and with made-up rows:
+
+```bash
+scripts/replica-container.sh up                  # start both servers and fill them
+eval "$(scripts/replica-container.sh env)"       # export the variables below
+sbt "replicas/testOnly *ContainerSpec"
+scripts/replica-container.sh down                # remove the servers and their data
+```
+
+The output of this `env` contains a generated password too: do not print or save it. `docker/replicas/setup.sh` fills each server inside its container from the recorded tables, `views.sql` and `rows.sql`. The server `main` lacks Commons' links tables and the server `links` has only these with `page` and `redirect`, so that a query on the wrong host fails as it does at Wikimedia; `main` also has one database of a tool's own. When the split of the tables changes, change `LINKS_TABLES` of `setup.sh` and `Host.LinksTables` together.
+
+- `MEDIAWIKI4S_CONTAINER`: `1`, as above. The specs of the replicas cancel when the variables below are not set, so the MediaWiki container alone does not fail them.
+- `MEDIAWIKI4S_REPLICA_MAIN_PORT` and `MEDIAWIKI4S_REPLICA_LINKS_PORT`: the servers' ports (13306 and 13307), also read by `up`.
+- `MEDIAWIKI4S_REPLICA_USER` and `MEDIAWIKI4S_REPLICA_PASSWORD`: the account of the tests, which may read the views and write only in its own database.
+
+When `env` fails, because a server is not running or its set-up did not finish, `eval` sets nothing and `sbt` passes with these specs silently excluded: check that they ran.
+
+No test asks Wikimedia's replicas.
+
+A pull request that changes a typed core read binding, its model, `snapshots/core/` or `docker/mediawiki/` runs the response oracle locally, with the container up and its variables set (`sbt "core/testOnly *oracle.ResponseOracleSpec"`), and says so in its description: a new difference is fixed in the binding or entered in `OracleTable` with its reason, and a new refusal of the server in `OracleRefusals` with its reason.
 
 ## The version scan
 
