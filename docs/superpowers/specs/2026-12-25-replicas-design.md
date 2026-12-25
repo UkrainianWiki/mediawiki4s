@@ -80,7 +80,10 @@ uk.read(PageTable)(PageTable.id ++ PageTable.title).foreach(row => …)
 ```
 
 `wiki` takes a wiki's id as `DatabaseDumps.database` does (`uk.wikipedia`) or the database's name
-(`ukwiki`).
+(`ukwiki`). The name may come from a tool's user and becomes a part of a server's name, so one whose
+database would have anything but `a` to `z`, digits and `_` in its name is refused before anything opens.
+The other parts of the driver's address are checked too: the host, the port and the database, whose
+suffix or account the caller gives. No message repeats what was refused.
 
 **`Rows[A]`** is what a lookup of unknown size gives. Nothing runs until `foreach` (which gives the
 count), `foldLeft`, `take(n)` or `toVector` is called, and each call asks again. A lookup keyed by a

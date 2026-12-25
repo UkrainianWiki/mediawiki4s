@@ -35,7 +35,13 @@ final class Replicas private (
 ):
 
   /** The replica of a wiki, named by its id (`uk.wikipedia`) or its database's name (`ukwiki`).
-    * Nothing is opened yet.
+    * Nothing is opened yet. The name may come from a user of a tool: one that is no wiki's name is
+    * refused and never leads to another server, and one of a wiki that does not exist fails at the
+    * first question.
+    *
+    * @throws IllegalArgumentException
+    *   for a name whose database would have anything but `a` to `z`, digits and `_` in its name;
+    *   the message does not repeat it
     */
   def wiki(name: String): WikiReplica =
     WikiReplica(Host.main(name), Host.links(name), access.address(_, cluster), connections, seconds)

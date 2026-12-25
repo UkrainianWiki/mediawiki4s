@@ -27,11 +27,22 @@ private[replicas] object Host:
   /** The databases whose links tables are on a host of their own. */
   private val SplitDatabases = Set("commonswiki", "testcommonswiki")
 
+  /** The name of a wiki's database. */
+  private val Database = "[a-z0-9_]+".r
+
   /** The host of most of a wiki's tables. `wiki` is a wiki's id (`uk.wikipedia`) or its database's
-    * name (`ukwiki`).
+    * name (`ukwiki`). Every wiki's name comes through here, maybe from somebody's request, and
+    * becomes a part of a server's name: so one with any other sign is refused.
+    *
+    * @throws IllegalArgumentException
+    *   for what is no wiki's name, which the message does not repeat
     */
   def main(wiki: String): Host =
     val database = DatabaseDumps.database(wiki)
+    require(
+      Database.matches(database),
+      "a wiki is named by its id, such as uk.wikipedia, or its database's name, such as ukwiki"
+    )
     Host(database, database)
 
   /** The host of the wiki's links tables, which is the main host for most wikis. */
@@ -43,11 +54,34 @@ private[replicas] object Host:
   def of(wiki: String, table: String): Host =
     if LinksTables(table) then links(wiki) else main(wiki)
 
-/** Where a connection goes: the server and the database on it. */
+/** Where a connection goes: the server and the database on it. The parts are joined into the
+  * driver's address, so a sign that has a meaning there is refused.
+  *
+  * @throws IllegalArgumentException
+  *   for a part that cannot be one, which the message does not repeat
+  */
 private[replicas] final case class Address(host: String, port: Int, database: String):
+
+  require(
+    Address.Server.matches(host),
+    "a server is named by its host's name or address, an IPv6 one in brackets"
+  )
+  require(port >= 1 && port <= Address.MaxPort, s"a port is a number from 1 to ${Address.MaxPort}")
+  require(
+    Address.Database.matches(database),
+    "a database's name takes Latin letters, digits, _, $ and - only"
+  )
 
   /** The server's host and port. */
   def server: String = s"$host:$port"
+
+private[replicas] object Address:
+
+  /** The highest port. */
+  val MaxPort: Int = 65535
+
+  private val Server = """[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\]""".r
+  private val Database = "[A-Za-z0-9_$-]+".r
 
 private val DatabasePort = 3306
 private val LocalHost = "127.0.0.1"
@@ -59,6 +93,8 @@ extension (access: Access)
     *
     * @throws ReplicaError.NoPort
     *   when the tunnel has no port for the host
+    * @throws IllegalArgumentException
+    *   as [[Address]]
     */
   private[replicas] def address(host: Host, cluster: Cluster): Address =
     val views = host.database + ViewsSuffix
