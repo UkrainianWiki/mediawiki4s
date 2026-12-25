@@ -25,9 +25,15 @@ private[cli] object Barred:
   private val All = "To accept it all the same, say why with --reason"
 
   /** What bars an entry of the verdict `verdict`, which takes the place of `replaced`, and for
-    * which a person gives `reason` or none.
+    * which a person gives `reason` or none. Of the articles that come or go with it `unjudged` are
+    * behind links to discuss, so the verdict does not speak of them.
     */
-  def by(verdict: Verdict, replaced: Option[String], reason: Option[String]): Option[String] =
+  def by(
+      verdict: Verdict,
+      unjudged: Int,
+      replaced: Option[String],
+      reason: Option[String]
+  ): Option[String] =
     val against = verdict match
       case Verdict.Refuse(why, _)      => Some(s"the numbers refuse it: $why")
       case Verdict.Reject(why, _, _)   => Some(s"the numbers reject it: $why")
@@ -39,7 +45,11 @@ private[cli] object Barred:
         against.map(_ + rest)
       case _ =>
         val old = replaced.map(text => s"it replaces $text")
-        val both = (against ++ old).mkString("; and ")
+        val silent = Option.when(unjudged > 0) {
+          s"${Words.number(unjudged)} of the articles that come or go are behind links to discuss, " +
+            "so the numbers do not judge them"
+        }
+        val both = (against ++ silent ++ old).mkString("; and ")
         Option.when(both.nonEmpty && reason.isEmpty)(s"$both. $All")
 
 /** The commands that try an entry of the rulebook, and that accept or reject it. */
@@ -91,7 +101,7 @@ private[cli] final class Trying(
       val verdict = tested.trial.verdict
       val text = TestText(Names(work.graph), tested)
       val old = asked.replaced.map(TestText.old)
-      Barred.by(verdict, old, reason) match
+      Barred.by(verdict, tested.trial.unjudged, old, reason) match
         case Some(why) =>
           refuse(work, asked, (s"not accepted: $why" +: about(asked)) ++ text)
         case None =>

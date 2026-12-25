@@ -101,6 +101,40 @@ class TestedSpec extends AnyFlatSpec with Matchers:
     tested(lock).discussed shouldBe None
   }
 
+  // The songs are certain over a link to discuss, and undecided over Verse too.
+  private val songs = MadeTopic(
+    Vector(Filled("Topic", 60, 0, 0), Filled("Songs", 0, 0, 9), Filled("Verse", 5, 0, 0)),
+    Vector("Topic" -> "Songs", "Topic" -> "Verse", "Verse" -> "Songs"),
+    Vector.empty
+  )
+  private val question = Mark.Discuss("Topic", "Songs", "every song?")
+
+  "An entry that opens another way to what is to be discussed" should "carry a warning" in {
+    val asked = songs.decider(
+      Vector[Mark](question) ++
+        MadeTopic.marks(Direction.Follow, Vector("Verse" -> "Songs"))
+    )
+    def tried(direction: Direction) =
+      val mark = Mark.Link(direction, "Topic", "Verse", "made up")
+      Tested.of(asked, Entry.OfMark(mark), songs.judges, Run, Shown)
+    // The songs become certain with it, or leave the undecided part.
+    Vector(Direction.Follow, Direction.Stop).foreach { direction =>
+      val of = tried(direction)
+      of.topics.map(_.toDiscuss) shouldBe Vector(9)
+      of.trial.unjudged shouldBe 9
+      of.trial.verdict.note.get should startWith(
+        "warning: 9 of the articles that come or go are behind links to discuss, so nobody judges " +
+          "them here"
+      )
+    }
+    // Without a link to discuss there is none, nor for the question itself.
+    val plain = songs.decider(Vector.empty[Mark])
+    val mark = Entry.OfMark(Mark.Link(Direction.Follow, "Topic", "Verse", "made up"))
+    Tested.of(plain, mark, songs.judges, Run, Shown).trial.unjudged shouldBe 0
+    val own = Tested.of(plain, Entry.OfMark(question), songs.judges, Run, Shown)
+    (own.trial.unjudged, own.trial.verdict) shouldBe ((0, Verdict.ToDiscuss))
+  }
+
   "The links behind it" should "be those of the lists that judge its direction" in {
     val of = tested(lock)
     of.leading.take(1).map(led => (made.name(led.cause.link), led.opened)) shouldBe

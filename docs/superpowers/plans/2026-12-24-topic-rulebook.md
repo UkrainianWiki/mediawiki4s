@@ -679,7 +679,7 @@ many findings it left out.
 - Commands added: `leaks`, `gaps`, `overlaps`, `cuts`, `test ENTRY`, `accept ENTRY`, `reject ENTRY --reason TEXT`. `ENTRY` is a
   `.rq` file or a line of `marks.tsv` in quotes.
 - `log.tsv`: `date`, `run`, `rulebook`, `verdict`, `entry`, `sha256`, `right`, `found`, `score`, `reach`, `overlap`,
-  `settled`, `reason`; written only by `accept` and `reject`, a line added, none changed.
+  `settled`, `left_out` (Task 16b), `reason`; written only by `accept` and `reject`, a line added, none changed.
 
 - [x] **Step 1: Failing tests:** `test` writes nothing; `accept` adds the entry to its file and one log line, or neither
   when one of them cannot be written; it refuses an entry the verdict refuses, and one the verdict rejects or leaves out, or that
@@ -713,6 +713,9 @@ A link whose question is what a topic covers stops until the wiki has decided, a
   made at random against plain walks.
 - [x] **Step 2 to 5:** run, implement, measure on ukwiki with six lines as a trial (the first lines come in Task 17), commit
   `Topics: links to discuss stop until they are decided`
+- [x] **Step 6: After the review:** `wrongs` and `gaps` do not judge what is behind such a link and undecided another way too; the two splits of
+  the numbers told apart; `left_out` in the log; a warning and `--reason` for an entry that moves such articles (`Trial.unjudged`); the
+  address in a question a link in the wiki table (`cli/WikiQuestion.scala`)
 
 ### Task 17: The first turn on ukwiki, and the documents
 

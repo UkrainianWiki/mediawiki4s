@@ -26,6 +26,9 @@ final case class DiscussedIn(
 
   def articles: Int = certain + undecided
 
+  /** How many are in no part of the list now. */
+  def onlyBehind: Int = articles - undecidedNow
+
 /** A link to discuss.
   *
   * @param topics

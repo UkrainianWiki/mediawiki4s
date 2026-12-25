@@ -181,8 +181,8 @@ private[cli] enum ToDiscuss:
   /** They stop, and keep these articles out. */
   case Behind(of: BehindArticles)
 
-  /** They are followed, as was asked for. */
-  case Followed
+  /** They are followed, as was asked for; there are `links` of them. */
+  case Followed(links: Int)
 
 /** What `list` tells of a list, on the standard error and in the file beside it. */
 private[cli] object ListText:
@@ -214,7 +214,7 @@ private[cli] object ListText:
           s"(${number(summary.contradictory)} of them contradictory), " +
           s"${number(summary.outside)} left out by outside"
       )
-    ) ++ discussed(toDiscuss).map(Words.line("to discuss", _)) ++ Vector(
+    ) ++ labelled(discussed(toDiscuss)) ++ Vector(
       Words.line(
         "categories",
         s"${number(summary.categoriesFollowed)} over followed links, " +
@@ -232,30 +232,48 @@ private[cli] object ListText:
       Words.notes(notes) ++
       warnings(prepared)
 
-  /** The line about the articles that wait for a decision. */
-  private def discussed(toDiscuss: ToDiscuss): Option[String] = toDiscuss match
-    case ToDiscuss.Followed   => Some("the links to discuss are followed in this list")
-    case ToDiscuss.Behind(of) =>
-      Option.when(of.all.size > 0) {
-        s"${Words.counted(of.all.size, "article")} behind links to discuss: " +
-          s"${Words.number(of.certain.size)} would be certain and " +
-          s"${Words.number(of.undecided.size)} undecided; " +
-          s"${Words.number(of.undecidedNow.size)} of them are undecided already, the others in " +
-          "neither part"
-      }
+  private def labelled(lines: Vector[String]): Vector[String] =
+    lines.zipWithIndex.map((line, at) => Words.line(if at == 0 then "to discuss" else "", line))
+
+  /** The lines about the articles that wait for a decision. */
+  private def discussed(toDiscuss: ToDiscuss): Vector[String] = toDiscuss match
+    case ToDiscuss.Followed(0) =>
+      Vector("the rulebook has no link to discuss for this topic: --past-discussed changes nothing")
+    case ToDiscuss.Followed(_) => Vector("the links to discuss are followed in this list")
+    case ToDiscuss.Behind(of)  =>
+      if of.all.size == 0 then Vector.empty
+      else
+        Vector(
+          s"${Words.counted(of.all.size, "article")} behind links to discuss; " +
+            split(of.all.size, of.undecidedNow.size),
+          s"followed, ${Words.number(of.certain.size)} would be certain and " +
+            s"${Words.number(of.undecided.size)} undecided"
+        )
+
+  /** Of `all` articles, those that nothing else brings and the others. */
+  private def split(all: Int, undecidedNow: Int): String =
+    s"only behind: ${Words.number(all - undecidedNow)}; also undecided another way: " +
+      Words.number(undecidedNow)
 
   private def behind(toDiscuss: ToDiscuss, name: LinkId => String): Vector[String] =
     toDiscuss match
-      case ToDiscuss.Followed   => Vector.empty
-      case ToDiscuss.Behind(of) =>
+      case ToDiscuss.Followed(_) => Vector.empty
+      case ToDiscuss.Behind(of)  =>
         val links = of.links.filter(_.articles > 0)
         val width = links.map(link => Words.number(link.articles).length).maxOption.getOrElse(0)
         val lines = links.map { link =>
           val articles = Words.number(link.articles)
-          s"  ${" " * (width - articles.length)}$articles  ${name(link.link)}: ${link.mark.reason}"
+          val parts = split(link.articles, link.certain.shared(of.undecidedNow))
+          s"  ${" " * (width - articles.length)}$articles  ${name(link.link)} ($parts): " +
+            link.mark.reason
         }
         if lines.isEmpty then lines
-        else Vector("", "behind links to discuss, which stop until the wiki has decided:") ++ lines
+        else
+          Vector(
+            "",
+            "behind links to discuss, which stop until the wiki has decided; an article may be " +
+              "behind several of these links:"
+          ) ++ lines
 
   private def warnings(prepared: Prepared): Vector[String] =
     val warnings = Warnings.of(prepared)

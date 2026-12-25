@@ -36,6 +36,7 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
       None,
       None,
       0,
+      0,
       0
     )
   }

@@ -97,6 +97,8 @@ object Voted:
   * @param leftOut
   *   how many articles are behind links to discuss ([[Behind]]), on either side of a trial: whether
   *   they belong is not known, so all that the judges say here is said without them
+  * @param leftOutJudged
+  *   how many of these the joined judges would judge
   */
 final case class TopicScore(
     topic: CategoryNode,
@@ -110,7 +112,8 @@ final case class TopicScore(
     wikidata: Option[Voted],
     wikis: Option[Voted],
     contradicted: Int,
-    leftOut: Int
+    leftOut: Int,
+    leftOutJudged: Int
 )
 
 /** A subject that lies inside another over followed links, both by their titles. */
@@ -158,6 +161,12 @@ final case class Scores(
   def general: Option[Voted] = mean(perTopic.filterNot(_.local))
 
   def local: Option[Voted] = mean(perTopic.filter(_.local))
+
+  /** How many judged articles are left out of [[general]], being behind links to discuss, one for
+    * each general topic it is left out of. The numbers of two rulebooks are to be compared only
+    * when the same are left out of both, as [[Trial]] does.
+    */
+  def leftOutJudged: Int = perTopic.filterNot(_.local).map(_.leftOutJudged).sum
 
   /** The judged topic with the lowest score. */
   def worst: Option[TopicScore] =
@@ -243,5 +252,6 @@ object Scores:
         wikidata = voted(Judge.Wikidata),
         wikis = voted(Judge.Wikis),
         contradicted = judges.contradicted(at),
-        leftOut = out(at).size
+        leftOut = out(at).size,
+        leftOutJudged = judges.of(Judge.Joined, at).fold(0)(says => out(at).shared(says.judged))
       )

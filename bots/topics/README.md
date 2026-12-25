@@ -161,9 +161,10 @@ categories from the topic to the article) and `entries` (what decided each link 
 1273218	Анна Моффо	Q235105	certain	Музика > Музика за країною > Опера за країною > Оперні співаки за країною > Італійські оперні співаки	head-follow | split-follow | split-follow | head-follow
 ```
 
-When a [link to discuss](#discuss) keeps articles out, a line `to discuss` tells how many would be certain and how many
-undecided without it, each article once, and the links follow at the end with what is behind each and the question. An article that
-an undecided link brings too stays in the undecided part. `--past-discussed` gives the wider list.
+When a [link to discuss](#discuss) keeps articles out, `to discuss` tells how many, each article once: those that are only behind
+such links, and so in no part of the list, and those that an undecided link brings too, which stay in the undecided part. The line below it tells
+how many of them all would be certain and how many undecided if the links were followed. The links stand at the end, each with its own numbers and its
+question; an article may be behind several of them. `--past-discussed` gives the wider list, and says so when there is no such link.
 
 A file that is there already is replaced whole or not at all. The undecided part of a topic can be
 large: that of "Фізика" takes over 700 MB, for each row has its way. An
@@ -237,6 +238,8 @@ says so.
   what is behind them comes by other ways too, and the places without a mark.
 - `gaps` ranks by size, and a large gap is no advice to follow it: look at how many of its articles
   belong and how many are clearly wrong.
+- An article behind a [link to discuss](#discuss) is not judged, whatever other way brings it: `wrongs` leaves it out and says how many
+  it left out, and `gaps` counts it as not judged and says how many of those there are.
 - `leaks` can find nothing while `foreign.tsv` is empty. It says so; that does not mean that there are no leaks.
 
 ### discuss
@@ -250,19 +253,24 @@ and `gaps` do not list it as a mistake, and the judges are not asked about what 
 judges say of it:
 
 ```text
-topic     link                                    articles  certain  undecided now  belong  differ  wrong  question
---------  --------------------------------------  --------  -------  -------------  ------  ------  -----  --------
-Біологія  Історія біології > Види за роком опису    43,393   43,393         43,393  43,302       1      1  …
-Біологія  Біологія > Організми                      36,715   36,715         36,523  36,132      56     57  …
+topic       link                                    articles  only behind  also undecided another way  would be certain  would be undecided  belong  differ  wrong  question
+----------  --------------------------------------  --------  -----------  --------------------------  ----------------  ------------------  ------  ------  -----  --------
+Біологія    Історія біології > Види за роком опису    43,393            0                      43,393            43,393                   0  43,302       1      1  …
+Біологія    Біологія > Організми                      36,715          192                      36,523            36,715                   0  36,132      56     57  …
+Література  Література > Пісні                         5,352        4,033                       1,319             4,595                 757     380       5  4,777  …
 ```
 
-All the links to discuss are taken as open for these counts, so an article behind two of them is counted for both. `certain` would
-be certain then; those of `undecided now` are in the undecided part of the list already, by another way. A link that brings nothing to any
-topic is listed without one. `--wikitext` gives a table to paste into a wiki page; its headers are English. The tool posts nothing.
+All the links to discuss are taken as open for these counts, so an article may be behind several of them and is counted for each. `articles` is split
+twice: into those `only behind` such links and those `also undecided another way`, which are in the undecided part of the list
+already; and into those that `would be certain` and those that `would be undecided`. A link by which no topic would gain anything has "nothing comes over it today" in the place of a
+topic: no topic comes to its category, or other ways bring the same articles as well already. `--wikitext` gives a table to paste into a
+wiki page: an `http` or `https` address in a question is a link there, and everything else of it plain text; the headers are English. The tool posts nothing.
 
 When the wiki has decided, accept the line with `follow` or `stop` in the place of `discuss`, with the discussion's address as its reason:
 `accept` needs `--reason` too, since the line replaces another, and the log keeps both. The numbers do not help there: what is behind the
-link is left out on both sides.
+link is left out on both sides. A decision to follow may need a `share` line first: when the articles that come would put two subjects above
+the share they may have in common, the answer is `not accepted: the numbers refuse it: … share …%, and may share …%`, and no reason changes that.
+Accept `share | first | second | percentage | reason` for the two subjects that it names, then the link.
 
 ### test, accept and reject
 
@@ -300,6 +308,12 @@ can be tried too. An entry may take the place of another: a rule of the one of i
 `share` of the one of the same pair with another percentage. `test` then says `replaces: …` with the old reason, and `accept` needs
 `--reason`. The two texts of a rule are compared by `diff`.
 
+**Links to discuss.** What is behind them is judged on neither side, and `test` tells for which topics and how many articles. Leaving
+them out moves the numbers by itself, so scores with links to discuss are not to be compared with scores without them, or with others: biology's
+`score` is 0.329 with six such lines and 0.209 without them, and its list is no better for it. An entry can open or close another way to such
+articles. Then a `warning:` says how many of the articles that come or go nobody has judged, a line below the table says it by
+subject, and `accept` needs `--reason`.
+
 | Answer | Meaning | `accept` |
 |---|---|---|
 | accepted | it does what it is for, and harms nothing; a `warning:` below names a subject that falls all the same | writes it |
@@ -326,7 +340,8 @@ Two commands never write to one rulebook at a time: one waits, up to 30 seconds,
 
 `log.tsv` has a line for each entry accepted or rejected, and none is ever changed: `date`, `run`, `rulebook` (the
 version it was tried on), `verdict`, `entry`, `sha256`, then `right`, `found`, `score`, `reach`, `overlap` and `settled`, each
-without the entry and with it, and `reason`: yours, what the entry replaced or where it was moved to, what the numbers said, and the first three links behind the
+without the entry and with it, `left_out`, how many judged articles of the general topics are behind links to discuss and so left out of `right`, `found` and
+`score` (lines with another number there are not to be compared), and `reason`: yours, what the entry replaced or where it was moved to, what the numbers said, and the first three links behind the
 change, with the count of all that are decided otherwise. The
 log is in the repository, so name nobody in a reason.
 

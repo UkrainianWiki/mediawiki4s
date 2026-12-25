@@ -10,7 +10,11 @@ import ua.org.wikimedia.mediawiki4s.title.Namespace
 /** What `discuss` prints: the links whose question the wiki is to decide. */
 private[cli] object DiscussText:
 
+  /** What is said of a link that brings nothing to any topic. */
+  val Nothing: String = "nothing comes over it today"
+
   private val NoNumber = "-"
+  private val Several = "An article may be behind several of these links"
 
   /** A link and one topic that something is behind it for, `None` when there is no such topic. */
   private final case class Row(of: Discussed, in: Option[DiscussedIn])
@@ -25,10 +29,11 @@ private[cli] object DiscussText:
       Vector(
         s"${Words.counted(found.size, "link")} to discuss; $stop until the wiki has decided. " +
           "What is behind each, by topic, all of them open:",
+        s"$Several.",
         ""
       ) ++ table(
         Vector(
-          Column.text[Row]("topic")(_.in.fold(NoNumber)(in => names.title(in.topic))),
+          Column.text[Row]("topic")(_.in.fold(Nothing)(in => names.title(in.topic))),
           Column.text[Row]("link")(row => names.link(row.of.link))
         ) ++ counts[Row](_.in) :+ Column.text[Row]("question")(_.of.mark.reason),
         rows(found, most)
@@ -38,7 +43,7 @@ private[cli] object DiscussText:
   def wikitext(graph: CategoryGraph, found: Vector[Discussed], most: Int): String =
     def linked(header: String)(node: Row => Option[CategoryNode]): Column[Row] =
       Column.cell(header, Align.Left) { row =>
-        node(row).fold(Cell.Empty) { category =>
+        node(row).fold(Cell.Text(Nothing)) { category =>
           val title = Titles.spaced(graph.title(category))
           Cell.PageLink(
             Namespace.Category,
@@ -51,6 +56,8 @@ private[cli] object DiscussText:
       Column.optionalInt(header)(_.in.flatMap(of))
     val numbers = Vector(
       number("Articles")(in => Some(in.articles)),
+      number("Only behind")(in => Some(in.onlyBehind)),
+      number("Also undecided another way")(in => Some(in.undecidedNow)),
       number("Belong")(_.judged.map(_.belong)),
       number("Differ")(_.judged.map(_.differ)),
       number("Clearly wrong")(_.judged.map(_.wrong))
@@ -59,9 +66,12 @@ private[cli] object DiscussText:
       linked("Topic")(_.in.map(_.topic)),
       linked("Category")(row => Some(graph.parent(row.of.link))),
       linked("Subcategory")(row => Some(graph.child(row.of.link))),
-      Column.text[Row]("Question")(_.of.mark.reason)
+      Column.markup[Row]("Question", row => Cell.Text(row.of.mark.reason)) { row =>
+        WikiQuestion(row.of.mark.reason)
+      }
     ) ++ numbers
-    val options = WikiTable.Options.Default.copy(formatnum = numbers.map(_.header).toSet)
+    val options = WikiTable.Options.Default
+      .copy(caption = Some(Several), formatnum = numbers.map(_.header).toSet)
     WikiTable(options).text(Columns(columns*), rows(found, most))
 
   /** What is behind one link, by topic. */
@@ -87,8 +97,10 @@ private[cli] object DiscussText:
     def judged(header: String)(of: Judged => Int): Column[R] = right(header)(_.judged.map(of))
     Vector(
       right("articles")(in => Some(in.articles)),
-      right("certain")(in => Some(in.certain)),
-      right("undecided now")(in => Some(in.undecidedNow)),
+      right("only behind")(in => Some(in.onlyBehind)),
+      right("also undecided another way")(in => Some(in.undecidedNow)),
+      right("would be certain")(in => Some(in.certain)),
+      right("would be undecided")(in => Some(in.undecided)),
       judged("belong")(_.belong),
       judged("differ")(_.differ),
       judged("wrong")(_.wrong)

@@ -66,7 +66,8 @@ final case class Gaps(findings: Vector[Gap], leftOut: Int)
   * undecided, and the articles that become certain are counted: exactly, loops and all. So an
   * article that two of the links bring counts once, and what one link opens to another of the group
   * counts too. An article that a line of a topic's file puts inside or outside is not counted: no
-  * link decides it.
+  * link decides it. One that is behind a link to discuss as well counts, but the judges are not
+  * asked about it.
   *
   * The gaps are ranked by all their articles, so what the judges say of these is to be read before
   * anything is followed.
@@ -127,8 +128,11 @@ object Gaps:
   private final class OfTopic(
       graph: CategoryGraph,
       list: SubjectList,
-      judgement: Option[Judgement]
+      says: Option[Judgement]
   ):
+
+    private val behind = list.behind.all
+    private val judgement = says.map(_.without(behind))
 
     private val decisions = list.decisions
     private val beyond = Beyond(graph, list.certainWalk, list.spoken)
@@ -147,7 +151,10 @@ object Gaps:
     def gains(group: Group, isIn: LinkId => Boolean): Int = followed(group, isIn)(_.articles)
 
     def judged(group: Group, isIn: LinkId => Boolean): PerTopic =
-      PerTopic(list.topic, followed(group, isIn)(size => Judged.of(beyond.found(size), judgement)))
+      followed(group, isIn) { size =>
+        val judged = Judged.of(beyond.found(size), judgement)
+        PerTopic(list.topic, judged, beyond.found(size).count(behind.contains))
+      }
 
     private def followed[A](group: Group, isIn: LinkId => Boolean)(read: Beyond.Size => A): A =
       def undecided(link: LinkId): Boolean = !decisions.stopped.contains(link)

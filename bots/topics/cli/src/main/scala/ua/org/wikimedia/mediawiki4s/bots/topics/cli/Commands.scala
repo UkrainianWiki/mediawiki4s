@@ -128,7 +128,8 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val list =
       TopicList.of(work.graph, work.statements, decisions, topic, work.file(topic))
     val behind =
-      if asked.pastDiscussed then ToDiscuss.Followed else ToDiscuss.Behind(work.behind(topic))
+      if asked.pastDiscussed then ToDiscuss.Followed(decided.discussed.size)
+      else ToDiscuss.Behind(work.behind(topic))
     val about = ListText(
       work.prepared,
       work.book.version,

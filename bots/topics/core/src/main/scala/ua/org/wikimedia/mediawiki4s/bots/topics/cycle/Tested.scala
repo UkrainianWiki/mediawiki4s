@@ -23,8 +23,18 @@ final case class Against(entry: String, links: Int)
 /** How many articles are in a list without the entry and with it, how many come and how many go. */
 final case class ListChange(before: Int, after: Int, gained: Int, lost: Int)
 
-/** What an entry does to the lists of one subject. */
-final case class SubjectChange(topic: CategoryNode, certain: ListChange, possible: ListChange):
+/** What an entry does to the lists of one subject.
+  *
+  * @param toDiscuss
+  *   how many of the articles that come or go, in either list, are behind a link to discuss: no
+  *   judge is asked about them
+  */
+final case class SubjectChange(
+    topic: CategoryNode,
+    certain: ListChange,
+    possible: ListChange,
+    toDiscuss: Int
+):
 
   def isNone: Boolean = Vector(certain, possible).forall(of => of.gained == 0 && of.lost == 0)
 
@@ -32,7 +42,12 @@ object SubjectChange:
 
   /** What differs between two lists of one topic. */
   private[topics] def of(was: SubjectList, is: SubjectList): SubjectChange =
-    SubjectChange(is.topic, change(was.certain, is.certain), change(was.possible, is.possible))
+    SubjectChange(
+      is.topic,
+      change(was.certain, is.certain),
+      change(was.possible, is.possible),
+      SubjectList.unjudged(was, is).size
+    )
 
   private def change(before: ArticleSet, after: ArticleSet): ListChange =
     val both = before.shared(after)

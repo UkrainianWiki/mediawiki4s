@@ -62,7 +62,9 @@ private[cli] object GapsText:
     val (judged, others) = gap.topics.partition(of => isJudged(of.topic))
     val without = others.map(_.judged.articles).sum
     val told = gap.topics.take(Topics).map { of =>
-      val says = if isJudged(of.topic) then Findings.judged(of.judged) else "no judge"
+      val says =
+        if isJudged(of.topic) then Findings.judged(of.judged) + toDiscuss(of.toDiscuss)
+        else "no judge"
       s"  ${names.title(of.topic)}: ${Words.number(of.judged.articles)}: $says"
     }
     val links = gap.links.map { link =>
@@ -71,12 +73,16 @@ private[cli] object GapsText:
     Vector(
       s"${common(names, gap.common)}: ${Words.counted(gap.links.size + gap.linksLeftOut, "link")}, " +
         Words.counted(gap.articles, "article"),
-      s"${Findings.judged(judged.map(_.judged).foldLeft(Judged.none)(_ + _))}" +
+      Findings.judged(judged.map(_.judged).foldLeft(Judged.none)(_ + _)) +
+        toDiscuss(judged.map(_.toDiscuss).sum) +
         (if without == 0 then "" else s", ${Words.number(without)} in topics without a judge"),
       "by topic:"
     ) ++ told ++ Findings.more(gap.topics.size - Topics, "topic", "").map("  " + _) ++
       ("what a link settles alone, and the line to follow it:" +: links) ++
       Findings.more(gap.linksLeftOut, "link", "").map("  " + _)
+
+  private def toDiscuss(count: Int): String =
+    if count == 0 then "" else s" (${Words.number(count)} of them behind links to discuss)"
 
   private def common(names: Names, common: Common): String = common match
     case Common.Word(word)                  => s"both names have the word «${Shown.line(word)}»"

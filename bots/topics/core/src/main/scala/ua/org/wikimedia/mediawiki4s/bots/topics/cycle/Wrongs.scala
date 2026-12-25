@@ -106,6 +106,9 @@ final case class Silent(
   *   with the most wrong articles of their own first. The topic's own category may be one
   * @param unmarkedHold
   *   how many wrong articles those places hold themselves, each counted once
+  * @param toDiscuss
+  *   how many further clearly wrong articles of the list are behind a link to discuss as well, and
+  *   are left out of all the other numbers
   */
 final case class Wrongs(
     whole: Int,
@@ -114,7 +117,8 @@ final case class Wrongs(
     silent: Vector[Silent],
     silentHold: Int,
     unmarked: Vector[Vector[Tally]],
-    unmarkedHold: Int
+    unmarkedHold: Int,
+    toDiscuss: Int
 ):
 
   /** How many wrong articles are left once all the findings are stopped. */
@@ -136,7 +140,8 @@ final case class Wrongs(
   * left that come by two ways or more; the marked links on their ways are told apart ([[Silent]]).
   *
   * An article that a line of the topic's file puts inside or outside is not counted: no link
-  * decides it.
+  * decides it. Nor is one that is behind a link to discuss, whatever other way brings it: whether
+  * it is wrong is the question.
   */
 object Wrongs:
 
@@ -144,7 +149,7 @@ object Wrongs:
   val Examples: Int = 3
 
   /** What is said of a topic that the judges do not judge: nothing. */
-  val Nothing: Wrongs = Wrongs(0, Vector.empty, 0, Vector.empty, 0, Vector.empty, 0)
+  val Nothing: Wrongs = Wrongs(0, Vector.empty, 0, Vector.empty, 0, Vector.empty, 0, 0)
 
   /** How many ways a thread reads in one go. */
   private val ReadAtOnce = 500
@@ -200,21 +205,20 @@ object Wrongs:
       decider: Decider,
       judges: Judges,
       topic: Int,
-      judgement: Judgement,
+      says: Judgement,
       slide: Slide
   ):
 
     private val graph = decider.facts.graph
     private val subject = decider.book.subjects(topic)
     private val walks = Walks(graph)
-    private val spoken = Lined.of(decider, subject).map(_.all)
-
-    private def free(set: ArticleSet): ArticleSet = spoken.fold(set)(set - _)
-
-    private val belonging = free(judgement.belonging)
-    private val wrong = free(judgement.wrong)
+    private val list = SubjectList.of(decider, walks, subject)
+    private val behind = list.behind.all
+    private val judgement = says.without(behind)
+    private val belonging = list.free(judgement.belonging)
+    private val wrong = list.free(judgement.wrong)
     private val tallies: Array[Tally] =
-      val differing = free(judgement.judged) - belonging - wrong
+      val differing = list.free(judgement.judged) - belonging - wrong
       graph.allCategories.map(tally(_, differing)).toArray
 
     private def tally(node: CategoryNode, differing: ArticleSet): Tally =
@@ -229,8 +233,10 @@ object Wrongs:
       )
 
     def first(count: Int): Wrongs =
-      val open = LinkSet.all(graph.links) - decider.topic(subject).stopped
-      val whole = walks.articles(subject, open).shared(wrong)
+      val open = list.notStopped
+      val reachable = list.possibleWalk.articles
+      val whole = reachable.shared(wrong)
+      val toDiscuss = (reachable & behind).shared(says.wrong)
 
       @tailrec def next(
           over: LinkSet,
@@ -263,7 +269,8 @@ object Wrongs:
                 .sortBy(one => (-one.holds, one.way.size, one.link.value)),
               holding(silent.flatMap(_.places).map(_.end)),
               without.values.toVector.sortBy(way => (-way.last.wrong, way.last.category.value)),
-              holding(without.values.map(_.last).toVector)
+              holding(without.values.map(_.last).toVector),
+              toDiscuss
             )
       next(open, Vector.empty, Map.empty)
 

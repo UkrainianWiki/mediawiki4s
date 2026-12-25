@@ -393,7 +393,7 @@ A topic is a category and, optionally, a file with entries that hold only for it
 
 **Behind a link to discuss** are the articles that stand otherwise than they would if exactly these links were followed:
 those that would be certain and are not, and those that would be undecided and are in no part. They are told as a number of their own, by
-link and each article once in the total. One that an undecided link brings too stays in the undecided part, and is told among them: most species
+link and each article once in the total; an article may be behind several of these links. One that an undecided link brings too stays in the undecided part, and is told among them: most species
 are undecided in biology today (36,523 of the 36,715 behind "Біологія > Організми"). `--past-discussed` gives the list with the links followed.
 
 A topic's first link matters most: while "Фізика > Розділи фізики" is undecided, nothing below it is
@@ -777,6 +777,14 @@ is in reach's unit, so the tenth below compares like with like.
 topic, both when the entry on trial is such a link and when it is another. Else biology would be punished for 36,132 species it was told not to
 hold, or paid for them. With six such links as a trial biology's `found` is 9.5% where it was 5.2%, its `score` 0.329 for 0.209; `right` is the same,
 0.864. Literature, whose songs are mostly clearly wrong, stays at 0.756 (0.754). The entry itself has no verdict by numbers.
+
+**Scores with such links are not to be compared with scores without them.** Biology's list is no better at 0.329 than at 0.209: fewer
+articles are asked about. A trial compares like with like, for both its sides leave out the same; two rulebooks, or two lines of the log,
+do so only when they leave out the same. So `test` says it, and the log has a column `left_out`, the number of judged articles left out.
+
+An entry may open or close another way to such articles. Then the numbers do not speak of all that it does: the verdict carries a warning with how many of the
+articles that come or go are behind links to discuss, `test` tells it by subject, and `accept` needs a reason. `wrongs` and `gaps` do not judge
+them either, whatever other way brings them, and say how many they left out.
 
 **The general topics judge.** `right`, `score`, `kept`, `wrong` and the halves are taken over the general topics that
 the joined judges judge; the local ones are printed beside. Without a judged general topic reach and overlap alone

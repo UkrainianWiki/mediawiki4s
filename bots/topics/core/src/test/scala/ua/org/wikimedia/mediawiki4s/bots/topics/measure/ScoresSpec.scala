@@ -275,7 +275,8 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     val expected = Trial(
       Scores.of(without, judges),
       Scores.of(withEntry, judges),
-      Verdict.of(entry, Scores.of(without, judges), Scores.of(withEntry, judges))
+      Verdict.of(entry, Scores.of(without, judges), Scores.of(withEntry, judges)),
+      0
     )
     Trial.of(without, entry, judges) shouldBe expected
     Trial.of(withEntry, entry, judges) shouldBe expected
@@ -318,10 +319,11 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     )
     val says = MadeJudges.of(
       4,
-      Vector(made.node("Physics") -> MadeJudgement(Set(0, 1, 2, 3), Set.empty, Set.empty))
+      Vector(made.node("Physics") -> MadeJudgement(Set(0, 1, 3), Set.empty, Set.empty))
     )
     val score = Scores.of(MadeBook.of(Vector("Physics"), Vector(asked)).decider(made), says)
-    score.perTopic(0).leftOut shouldBe 3
+    // One of the three is not judged at all.
+    (score.perTopic(0).leftOut, score.leftOutJudged) shouldBe ((3, 2))
     score.perTopic(0).voted.map(_.found) shouldBe Some(1.0)
   }
 

@@ -28,7 +28,8 @@ class VerdictLogSpec extends AnyFlatSpec with Matchers:
         "",
         "0.4 to 0.5",
         "0.8 to 0.7",
-        "0.6 to 0.7"
+        "0.6 to 0.7",
+        "1234"
       ),
       reason
     )
@@ -43,7 +44,7 @@ class VerdictLogSpec extends AnyFlatSpec with Matchers:
     val one = VerdictLog.added("", first)
     one.linesIterator
       .next() shouldBe "date\trun\trulebook\tverdict\tentry\tsha256\tright\tfound\t" +
-      "score\treach\toverlap\tsettled\treason"
+      "score\treach\toverlap\tsettled\tleft_out\treason"
     val both = VerdictLog.added(one, second)
     both should startWith(one)
     both.linesIterator should have size 3

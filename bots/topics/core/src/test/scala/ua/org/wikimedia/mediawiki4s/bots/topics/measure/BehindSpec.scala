@@ -139,15 +139,19 @@ class BehindSpec extends AnyFlatSpec with Matchers:
     numbers(behind(decider, made.node("Biology")).all) shouldBe Vector(2)
   }
 
-  /** The articles that steps from link to link reach. */
-  private def reached(made: MadeGraph, from: CategoryNode, open: Set[LinkId]): Set[Int] =
+  /** The categories that steps from link to link reach. */
+  private def below(made: MadeGraph, from: CategoryNode, open: Set[LinkId]): Set[CategoryNode] =
     val graph = made.graph
     @annotation.tailrec
     def grown(nodes: Set[CategoryNode]): Set[CategoryNode] =
       val next =
         nodes ++ open.filter(link => nodes(graph.parent(link))).map(graph.child(_))
       if next == nodes then nodes else grown(next)
-    grown(Set(from)).flatMap { node =>
+    grown(Set(from))
+
+  /** The articles of these categories. */
+  private def reached(made: MadeGraph, from: CategoryNode, open: Set[LinkId]): Set[Int] =
+    below(made, from, open).flatMap { node =>
       made.articles.zipWithIndex.collect {
         case (in, at) if in.contains(made.categories(node.value)) => at
       }
@@ -180,9 +184,11 @@ class BehindSpec extends AnyFlatSpec with Matchers:
         numbers(found.undecided).toSet shouldBe undecided
         numbers(found.undecidedNow).toSet shouldBe (certain & now)
         found.links.foreach { of =>
-          val below = reached(made, made.graph.child(of.link), open ++ asked)
-          numbers(of.undecided).toSet shouldBe (below & undecided)
-          numbers(of.certain).toSet.subsetOf(below & certain) shouldBe true
+          val child = made.graph.child(of.link)
+          numbers(of.undecided).toSet shouldBe (reached(made, child, open ++ asked) & undecided)
+          val surely = below(made, node, followed ++ asked).contains(made.graph.parent(of.link))
+          numbers(of.certain).toSet shouldBe
+            (if surely then reached(made, child, followed ++ asked) & certain else Set.empty)
         }
         found.links.flatMap(of => numbers(of.certain) ++ numbers(of.undecided)).toSet shouldBe all
       }

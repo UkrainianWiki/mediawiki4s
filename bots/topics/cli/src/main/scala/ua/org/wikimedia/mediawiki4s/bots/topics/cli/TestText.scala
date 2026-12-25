@@ -97,7 +97,7 @@ private[cli] object TestText:
 
   private def behind(names: Names, tested: Tested): Vector[String] =
     tested.discussed.toVector.flatMap { of =>
-      if of.topics.isEmpty then Vector("", "nothing is behind it for any subject")
+      if of.topics.isEmpty then Vector("", s"${DiscussText.Nothing}, for any subject")
       else Vector("", "what is behind it, by subject:") ++ DiscussText.topics(names, of)
     }
 
@@ -111,7 +111,10 @@ private[cli] object TestText:
     else
       Vector(
         "",
-        "articles behind links to discuss, not judged on either side: " + topics.mkString(", ")
+        "articles behind links to discuss, not judged on either side: " + topics.mkString(", "),
+        "Leaving them out moves the numbers by itself. So the numbers here are the same without and " +
+          "with the entry in that, but not to be compared with those of a rulebook without links to " +
+          "discuss, or with others."
       )
 
   private def numbers(tested: Tested): Vector[String] =
@@ -160,7 +163,15 @@ private[cli] object ListsText:
       ),
       changed
     )
-    table.linesIterator.toVector
+    table.linesIterator.toVector ++ toDiscuss(names, changed)
+
+  private def toDiscuss(names: Names, changed: Vector[SubjectChange]): Option[String] =
+    val some = changed.filter(_.toDiscuss > 0).map { of =>
+      s"${names.title(of.topic)} ${Words.number(of.toDiscuss)}"
+    }
+    Option.when(some.nonEmpty) {
+      s"of those that come or go, behind links to discuss and so not judged: ${some.mkString(", ")}"
+    }
 
 /** What is decided of a link, and by what. */
 private[cli] object DecidedText:

@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Judges, MadeGraph, WhyWrong}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{
   Property,
@@ -67,6 +68,22 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
     // With Sight stopped, the painters come by Teams alone.
     found(physics).map(one => (physics.name(one.link), one.brings)) shouldBe
       Vector("Optics > Sight" -> 50, "Optics > Teams" -> 35)
+  }
+
+  it should "not be made of what is behind a link to discuss, also when another way brings it" in {
+    val made = MadeTopic(
+      Vector(Filled("Topic", 40, 0, 0), Filled("Songs", 0, 0, 30), Filled("Verse", 5, 0, 12)),
+      Vector("Topic" -> "Songs", "Topic" -> "Verse", "Verse" -> "Songs"),
+      Vector.empty
+    )
+    // Verse is undecided, and so are the songs that it brings too.
+    val asked = made.decider(Vector(Mark.Discuss("Topic", "Songs", "every song?")))
+    val of = Wrongs.of(asked, made.judges, 0, Many)
+    (of.whole, of.toDiscuss) shouldBe ((12, 30))
+    of.findings.map(one => (made.name(one.link), one.brings)) shouldBe
+      Vector("Topic > Verse" -> 12)
+    of.findings.flatMap(_.examples).map(_.article.value).forall(_ >= 70) shouldBe true
+    Wrongs.of(made.decider(), made.judges, 0, Many).whole shouldBe 42
   }
 
   it should "be ranked by that, not by what it brought at first" in {

@@ -50,5 +50,9 @@ object Judged:
       }
     }
 
-/** The articles that a finding is about, in one topic. */
-final case class PerTopic(topic: CategoryNode, judged: Judged)
+/** The articles that a finding is about, in one topic.
+  *
+  * @param toDiscuss
+  *   how many of them are behind a link to discuss, of which the judges are not asked
+  */
+final case class PerTopic(topic: CategoryNode, judged: Judged, toDiscuss: Int)

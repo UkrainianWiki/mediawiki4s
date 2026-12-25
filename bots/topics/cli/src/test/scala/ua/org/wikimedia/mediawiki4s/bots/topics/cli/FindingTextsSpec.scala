@@ -4,8 +4,10 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.Decider
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Judge
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 
 class FindingTextsSpec extends AnyFlatSpec with Matchers:
 
@@ -79,6 +81,20 @@ class FindingTextsSpec extends AnyFlatSpec with Matchers:
 
   it should "say that a topic has no judge" in {
     WrongsText.unjudged("Topic").head should startWith("Topic has no judge")
+  }
+
+  private val asked = made.decider(
+    // Power is undecided over State too, so what is below it stays in the list.
+    Mark.Discuss("Topic", "Power", "is it?") +:
+      MadeTopic.marks(Direction.Follow, Vector("Power" -> "Rulers"))
+  )
+
+  it should "say how many it leaves out, being behind links to discuss" in {
+    val text = wrongs(asked, Many)
+    text should include(
+      "37 further clearly wrong articles are left out, since they are behind links to discuss"
+    )
+    wrongs(made.decider(), Many) should not include "discuss"
   }
 
   "leaks" should "say that nothing is declared, not that there are none" in {

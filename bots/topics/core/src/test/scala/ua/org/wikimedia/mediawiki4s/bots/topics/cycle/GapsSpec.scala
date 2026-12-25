@@ -82,11 +82,25 @@ class GapsSpec extends AnyFlatSpec with Matchers:
       Vector((Common.Word("songs"), Vector("Songs > Old_songs" -> 9), 9))
   }
 
+  private val behind = MadeGraph(
+    Vector("Topic", "Songs", "Verse"),
+    Vector("Topic" -> "Songs", "Topic" -> "Verse", "Verse" -> "Songs"),
+    MadeGraph.in(4, "Songs") ++ MadeGraph.in(2, "Verse")
+  )
+
+  it should "not have the judges speak of what is behind a link to discuss" in {
+    val marks = Mark.Discuss("Topic", "Songs", "every song?") +: follow("Verse" -> "Songs")
+    val says = MadeJudgement(Set(0, 4), Set(1), Set(2, 3, 5))
+    val judges = MadeJudges.of(behind.graph.articles, Vector(CategoryNode(0) -> says))
+    val found = Gaps.of(decider(behind, Vector("Topic"), marks*), judges, Many, Many).findings
+    found.flatMap(_.topics) shouldBe Vector(PerTopic(CategoryNode(0), Judged(6, 1, 0, 1), 4))
+  }
+
   it should "say what the judges say of its articles" in {
     val says = MadeJudgement(Set(0, 1), Set(2), Set(3))
     val judges = MadeJudges.of(songs.graph.articles, Vector(CategoryNode(0) -> says))
     Gaps.of(decider(songs, Vector("Songs")), judges, Many, Many).findings.head.topics shouldBe
-      Vector(PerTopic(CategoryNode(0), Judged(5, 2, 1, 1)))
+      Vector(PerTopic(CategoryNode(0), Judged(5, 2, 1, 1), 0))
   }
 
   it should "offer the lines that follow its links" in {

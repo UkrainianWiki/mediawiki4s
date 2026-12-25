@@ -30,6 +30,10 @@ enum Ruling(val word: String):
   *   too
   * @param settled
   *   the share of the links that are followed or stopped
+  * @param leftOut
+  *   how many judged articles are left out of `right`, `found` and `score` on both sides, being
+  *   behind links to discuss ([[measure.Scores.leftOutJudged]]): lines with another number here are
+  *   not to be compared
   */
 final case class LogNumbers(
     right: String,
@@ -37,7 +41,8 @@ final case class LogNumbers(
     score: String,
     reach: String,
     overlap: String,
-    settled: String
+    settled: String,
+    leftOut: String
 )
 
 object LogNumbers:
@@ -52,7 +57,8 @@ object LogNumbers:
       score = voted(_.score),
       reach = told(scores => scores.reachCertain.subjects.orElse(Some(scores.reachCertain.root))),
       overlap = told(scores => Some(scores.overlapPossible.ofAll)),
-      settled = told(scores => Some(scores.settled))
+      settled = told(scores => Some(scores.settled)),
+      leftOut = after.leftOutJudged.toString
     )
 
   private def number(value: Double): String = String.format(Locale.ROOT, "%.4f", value)
@@ -107,6 +113,7 @@ object VerdictLog:
     Column.text("reach")(_.numbers.reach),
     Column.text("overlap")(_.numbers.overlap),
     Column.text("settled")(_.numbers.settled),
+    Column.text("left_out")(_.numbers.leftOut),
     Column.text("reason")(line => plain(line.reason))
   )
 
@@ -119,7 +126,7 @@ object VerdictLog:
     val sha256: Field[String] = Field.text("sha256")
     val reason: Field[String] = Field.text("reason")
     val numbers: Vector[Field[String]] =
-      Vector("right", "found", "score", "reach", "overlap", "settled").map(any)
+      Vector("right", "found", "score", "reach", "overlap", "settled", "left_out").map(any)
     val all: Vector[Field[?]] =
       Vector(date, run, rulebook, ruling, entry, sha256, reason) ++ numbers
 
@@ -186,7 +193,8 @@ object VerdictLog:
       reach <- number("reach")
       overlap <- number("overlap")
       settled <- number("settled")
-    yield LogNumbers(right, found, score, reach, overlap, settled)
+      leftOut <- number("left_out")
+    yield LogNumbers(right, found, score, reach, overlap, settled, leftOut)
 
   /** A column that must be there and whose cell may be empty. */
   private def any(header: String): Field[String] = Field(header, true, Right(_), None)

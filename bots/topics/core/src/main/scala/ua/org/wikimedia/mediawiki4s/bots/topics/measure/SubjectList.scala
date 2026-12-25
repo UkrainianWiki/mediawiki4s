@@ -38,6 +38,16 @@ private[topics] final case class SubjectList(
 
 private[topics] object SubjectList:
 
+  /** The articles that come into either part of a topic's list or go out of it, from `was` to `is`,
+    * and are behind a link to discuss on one of the two sides: no judge is asked about them.
+    */
+  def unjudged(was: SubjectList, is: SubjectList): ArticleSet =
+    def moved(before: ArticleSet, after: ArticleSet) = (before - after) | (after - before)
+    (moved(was.certain, is.certain) | moved(was.possible, is.possible)) & behind(was, is)
+
+  /** The articles behind a link to discuss on one of the two sides. */
+  def behind(was: SubjectList, is: SubjectList): ArticleSet = was.behind.all | is.behind.all
+
   /** The list of the category `topic` by the rulebook of `decider`. */
   def of(decider: Decider, walks: Walks, topic: CategoryNode): SubjectList =
     val decisions = decider.topic(topic)

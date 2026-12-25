@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
+import java.util.Locale
+
 import ua.org.wikimedia.mediawiki4s.bots.topics.Decider
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
@@ -52,6 +54,17 @@ enum Verdict(val reason: String, val numbers: Vector[String], val note: Option[S
         Vector.empty,
         None
       )
+
+  /** The same with `text` before what stands beside it; a refusal, and what has no verdict by
+    * numbers, are as they were.
+    */
+  private[measure] def warned(text: String): Verdict =
+    val said = Some((text +: note.toVector).mkString("; "))
+    this match
+      case accept: Accept     => accept.copy(note = said)
+      case reject: Reject     => reject.copy(note = said)
+      case leaveOut: LeaveOut => leaveOut.copy(note = said)
+      case other              => other
 
   /** The reason and the numbers in one text. */
   def why: String =
@@ -190,8 +203,14 @@ object Verdict:
   /** Why an entry is accepted, and a note on it. */
   private final case class Gain(reason: String, note: Option[String])
 
-/** An entry tried: the numbers of the rulebook without it and with it, and the verdict. */
-final case class Trial(before: Scores, after: Scores, verdict: Verdict)
+/** An entry tried: the numbers of the rulebook without it and with it, and the verdict.
+  *
+  * @param unjudged
+  *   how many of the articles that come or go, those of all subjects together, are behind links to
+  *   discuss, so that the numbers and the verdict do not speak of them; the verdict's note warns of
+  *   it. 0 for a link to discuss itself
+  */
+final case class Trial(before: Scores, after: Scores, verdict: Verdict, unjudged: Int)
 
 object Trial:
 
@@ -214,7 +233,19 @@ object Trial:
       entry: Entry,
       judges: Judges
   ): Trial =
-    val out = before.all.zip(after.all).map((was, is) => was.behind.all | is.behind.all)
+    val lists = before.all.zip(after.all)
+    val out = lists.map(SubjectList.behind)
     val was = Scores.of(before, judges, out)
     val is = Scores.of(after, judges, out)
-    Trial(was, is, Verdict.of(entry, was, is))
+    val verdict = Verdict.of(entry, was, is)
+    val unjudged =
+      if verdict == Verdict.ToDiscuss then 0 else lists.map(SubjectList.unjudged(_, _).size).sum
+    val told =
+      if unjudged == 0 then verdict
+      else
+        val count = String.format(Locale.ROOT, "%,d", unjudged)
+        verdict.warned(
+          s"warning: $count of the articles that come or go are behind links to discuss, so nobody " +
+            "judges them here"
+        )
+    Trial(was, is, told, unjudged)

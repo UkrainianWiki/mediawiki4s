@@ -33,7 +33,7 @@ private[cli] object WrongsText:
     )
 
     def lines: Vector[String] =
-      Vector(answer) ++ legend ++ Findings.numbered(wrongs.findings.map(finding)) ++
+      (answer +: toDiscuss.toVector) ++ legend ++ Findings.numbered(wrongs.findings.map(finding)) ++
         Findings
           .more(
             wrongs.further,
@@ -51,6 +51,15 @@ private[cli] object WrongsText:
       else
         s"$all; stopping ${these(wrongs.findings.size)} takes ${Words.number(gone)} " +
           s"(${Words.percent(gone, wrongs.whole)}) of them away and leaves ${Words.number(wrongs.left)}"
+
+    private def toDiscuss: Option[String] =
+      Option.when(wrongs.toDiscuss > 0) {
+        val (article, are) =
+          if wrongs.toDiscuss == 1 then ("article", "is") else ("articles", "are")
+        val them = if wrongs.toDiscuss == 1 then "it is" else "they are"
+        s"${Words.number(wrongs.toDiscuss)} further clearly wrong $article $are left out, since " +
+          s"$them behind links to discuss"
+      }
 
     private def these(count: Int): String =
       if count == 1 then "the link below" else s"the ${count.toString} links below, in their order,"

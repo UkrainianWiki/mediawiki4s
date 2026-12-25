@@ -618,13 +618,14 @@ class MainSpec extends AnyFlatSpec with Matchers:
         "articles    3 certain, 0 undecided (0 of them contradictory), 1 left out"
       )
       about should include(
-        s"""to discuss  1 article behind links to discuss: 1 would be certain and 0 undecided; 0 of them are undecided already, the others in neither part
+        s"""to discuss  1 article behind links to discuss; only behind: 1; also undecided another way: 0
+           |            followed, 1 would be certain and 0 undecided
            |""".stripMargin
       )
       about should include(
         s"""
-           |behind links to discuss, which stop until the wiki has decided:
-           |  1  Physics > Optics: $Question
+           |behind links to discuss, which stop until the wiki has decided; an article may be behind several of these links:
+           |  1  Physics > Optics (only behind: 1; also undecided another way: 0): $Question
            |""".stripMargin
       )
       Files.readString(fx.folder.resolve("f")) should not include "Lens"
@@ -643,6 +644,11 @@ class MainSpec extends AnyFlatSpec with Matchers:
       fx.write(book)
       fx.offline("list", args*) shouldBe ExitStatus.Ok
       Files.readString(fx.folder.resolve("f.about.txt")) should not include "discuss"
+      fx.offline("list", (args :+ "--past-discussed")*) shouldBe ExitStatus.Ok
+      Files.readString(fx.folder.resolve("f.about.txt")) should include(
+        "to discuss  the rulebook has no link to discuss for this topic: --past-discussed changes " +
+          "nothing\n"
+      )
     }
 
   it should "refuse a topic that is not there, naming those that are near" in fixture { fx =>
@@ -860,41 +866,46 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.offline("discuss") shouldBe ExitStatus.Ok
     val lines = fx.stdout.toString.linesIterator.toVector
     lines.head should startWith("1 link to discuss; it stops until the wiki has decided")
+    lines should contain("An article may be behind several of these links.")
     lines.map(_.split(" {2,}").toVector) should contain allOf (
-      Vector(
-        "topic",
-        "link",
-        "articles",
-        "certain",
-        "undecided now",
-        "belong",
-        "differ",
-        "wrong",
-        "question"
-      ),
-      Vector("Physics", "Physics > Optics", "1", "1", "0", "-", "-", "-", Question)
+      Vector("topic", "link", "articles", "only behind", "also undecided another way") ++
+        Vector("would be certain", "would be undecided", "belong", "differ", "wrong", "question"),
+      Vector("Physics", "Physics > Optics", "1", "1", "0", "1", "0", "-", "-", "-", Question)
     )
     files(fx.rules) shouldBe before
   }
 
-  it should "write a wiki table with links and an escaped question" in fixture { fx =>
+  private val Table =
+    """{| class="wikitable sortable"
+      ||+ An article may be behind several of these links
+      |! Topic !! Category !! Subcategory !! Question !! Articles !! Only behind !! Also undecided another way !! Belong !! Differ !! Clearly wrong
+      ||-
+      |""".stripMargin
+  private val Ends =
+    "[[:Category:Physics|Physics]] || [[:Category:Optics|Optics]]"
+
+  it should "write a wiki table with links and the address of the discussion" in fixture { fx =>
     ask(fx)
     fx.offline("discuss", "--wikitext") shouldBe ExitStatus.Ok
-    fx.stdout.toString shouldBe
-      s"""{| class="wikitable sortable"
-         |! Topic !! Category !! Subcategory !! Question !! Articles !! Belong !! Differ !! Clearly wrong
-         ||-
-         || [[:Category:Physics|Physics]] || [[:Category:Physics|Physics]] || [[:Category:Optics|Optics]] || <nowiki>$Question</nowiki> || {{formatnum:1}} ||  ||  ||
-         ||}
-         |""".stripMargin
+    fx.stdout.toString shouldBe Table +
+      s"| [[:Category:Physics|Physics]] || $Ends || $Question || {{formatnum:1}} || " +
+      "{{formatnum:1}} || {{formatnum:0}} ||  ||  ||\n|}\n"
   }
 
-  it should "say that there is none, and give one that no subject comes to" in fixture { fx =>
+  it should "say that there is none, and of a link that nothing comes over" in fixture { fx =>
     fx.offline("discuss") shouldBe ExitStatus.Ok
     fx.stdout.toString shouldBe "no link is to be discussed\n"
-    fx.write(Map("marks.tsv" -> AskLine))
+    // No topic comes to Science.
+    fx.write(
+      Map("marks.tsv" -> s"link\tdiscuss\tCategory:Science\tCategory:Physics\t$Question\n")
+    )
     fx.offline("discuss") shouldBe ExitStatus.Ok
-    fx.stdout.toString should include("Physics > Optics")
+    fx.stdout.toString.linesIterator.map(_.split(" {2,}").toVector).toVector.last.take(2) shouldBe
+      Vector("nothing comes over it today", "Science > Physics")
+    fx.offline("discuss", "--wikitext") shouldBe ExitStatus.Ok
+    fx.stdout.toString shouldBe Table +
+      "| nothing comes over it today || [[:Category:Science|Science]] || " +
+      s"[[:Category:Physics|Physics]] || $Question ||  ||  ||  ||  ||  ||\n|}\n"
   }
 
   "wrongs" should "refuse a topic that is no subject, naming the subjects" in fixture { fx =>
@@ -1219,7 +1230,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
         "neither take it nor refuse it"
       lines should contain("what is behind it, by subject:")
       lines.map(_.trim.split(" {2,}").toVector) should contain(
-        Vector("Physics", "1", "1", "0", "-", "-", "-")
+        Vector("Physics", "1", "1", "0", "1", "0", "-", "-", "-")
       )
       files(fx.rules) shouldBe before
   }
@@ -1238,7 +1249,13 @@ class MainSpec extends AnyFlatSpec with Matchers:
     answered(fx, ExitStatus.Usage, "accept", follow).head should
       include("it replaces link discuss Physics > Optics, with the reason: " + Question)
     val decided = answered(fx, ExitStatus.Ok, "accept", follow, "--reason", "it was discussed")
-    decided.mkString("\n") should include("not judged on either side")
+    decided should contain("articles behind links to discuss, not judged on either side: Physics 1")
+    decided.mkString("\n") should include(
+      "not to be compared with those of a rulebook without links to discuss"
+    )
+    decided should contain(
+      "of those that come or go, behind links to discuss and so not judged: Physics 1"
+    )
     marks(fx) should not include "discuss"
     log(fx).last.last should startWith(
       s"it was discussed | replaced: link discuss Physics > Optics, with the reason: $Question"
