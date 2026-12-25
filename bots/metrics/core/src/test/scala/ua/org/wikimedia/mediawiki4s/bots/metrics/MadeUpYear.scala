@@ -111,7 +111,8 @@ trait MadeUpYear extends InputFiles with EitherValues:
     Vector.empty,
     0,
     0,
-    Vector.empty
+    Vector.empty,
+    Set.empty
   )
 
   /** One of the decisions leaves an uploader out of the photos, so the rule alone gives 101 and the
@@ -180,7 +181,8 @@ trait MadeUpYear extends InputFiles with EitherValues:
     Some(Instant.parse("2025-06-30T09:00:00Z")),
     None,
     Set.empty,
-    Map.empty
+    Map.empty,
+    Cohorts.Nobody
   )
 
   protected val Whole: Counted = counted(Counts*).copy(

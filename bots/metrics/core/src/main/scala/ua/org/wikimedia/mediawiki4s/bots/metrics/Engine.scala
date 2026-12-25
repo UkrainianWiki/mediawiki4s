@@ -10,6 +10,7 @@ import scala.util.Using
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.{FanOut, SafeError}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 /** How a run ended. */
@@ -53,16 +54,29 @@ final class Engine(
       !Period.of(activity, options.days).from.isAfter(started)
     )
     tell(RunEvent.Begun(begun.map(activity => activity.id -> activity.name)))
+    val cohorts = Retention
+      .cohorts(inputs.register, options.year)
+      .filterNot(Period.of(_, options.days).from.isAfter(started))
+    // Those that the year does not count, or not whole: they are counted for their cohort alone.
+    val apart = cohorts.filterNot(begun.toSet)
     try
+      val all = begun ++ apart
+      val needed = needs(all, options, started)(_.historyWikis)
       // Before any wiki is asked, so that a run that cannot have its files stops early.
       val plan = history.plan(
         options.history,
-        needs(begun, options, started)(_.historyWikis),
-        needs(begun, options, started)(_.editWikis).keySet,
-        needs(begun, options, started)(_.proofreadWikis).keySet
+        needed,
+        needs(all, options, started)(_.editWikis).keySet,
+        needs(all, options, started)(_.proofreadWikis).keySet,
+        Retention.windows(cohorts, options.days, started)
       )
-      val results = countedOnes(begun, plan, options, inputs)
-      written(options, reported(options, inputs, plan, started, results, later), inputs)
+      val (each, indexes) = countedOnes(all, apart.toSet, plan, options, inputs)
+      val (results, ofCohorts) = each.splitAt(begun.size)
+      val counts = all.zip(results ++ ofCohorts).toMap
+      val files = plan.map(_.version -> indexes)
+      val retention = followed(cohorts.map(counts), apart, files, options, inputs, started)
+      val report = reported(options, inputs, plan, started, results, later, retention)
+      written(options, report, inputs)
     catch
       case refused: HistoryRefused =>
         tell(RunEvent.NoHistory(refused.line))
@@ -87,50 +101,52 @@ final class Engine(
 
   /** Each activity's counts or why it has none, in the order of `activities`. The lists of those
     * that read files come first, then each file is read once for all of them, then all are counted.
+    * Of those `apart` it is told that they are counted for their retention. The same pass finds who
+    * edited in the plan's windows; what was picked of the files is given too.
     */
   private def countedOnes(
       activities: Vector[Activity],
+      apart: Set[Activity],
       plan: Option[HistoryPlan],
       options: Options,
       inputs: Inputs
-  ): Vector[Either[Uncounted, Answered]] =
-    def attempt[A](activity: Activity)(act: => A): Either[Uncounted, A] =
-      try Right(act)
-      catch
-        case NonFatal(e) =>
-          val why = SafeError.describe(e)
-          tell(RunEvent.NotCounted(activity.id, why))
-          Left(Uncounted(activity, why))
-
-    // One for each activity, so that it knows the oldest answer used for that activity alone.
-    def answers() = CachedReads(wikis, options.cache, now, options.keep)
+  ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
+    def attempt[A](activity: Activity)(act: => A) = attempted(activity, apart(activity))(act)
+    def answers() = answersFor(options)
     def collector(of: Wikis) =
       Collector(of, inputs.rules, inputs.decisions, inputs.notPeople, options.days)
     def count(activity: Activity, cached: CachedReads)(collected: => Collected) =
       val counts = Rules.count(collected, inputs.rules.of(activity), inputs.decisions)
-      tell(RunEvent.Counted(activity.id))
+      tell(
+        if apart(activity) then RunEvent.CohortCounted(activity.id)
+        else RunEvent.Counted(activity.id)
+      )
       Answered(counts, cached.oldestRead)
 
     def listsOf(files: HistoryPlan)(activity: Activity) = attempt(activity) {
       val cached = answers()
       val gathered =
         collector(cached).gather(activity, files.covers(_, Period.of(activity, options.days)))
-      tell(RunEvent.ListsRead(activity.id))
+      tell(
+        if apart(activity) then RunEvent.CohortListsRead(activity.id)
+        else RunEvent.ListsRead(activity.id)
+      )
       Listed(cached, gathered)
     }
     val lists = plan.fold(Map.empty)(files =>
       byActivity(activities.filter(usesFiles(files, _, options.days)))(listsOf(files))
     )
-    val indexes = plan.fold(Map.empty)(
-      history.read(
-        _,
-        lists.values.flatMap(_.toOption).map(_.gathered.wanted).toVector,
-        options.cache
-      )
-    )
+    val indexes = plan.fold(Map.empty) { files =>
+      val editors = for
+        (wiki, periods) <- files.windows.toVector
+        period <- periods
+      yield Map(wiki -> Wanted.editorsIn(period))
+      val wanted = lists.values.flatMap(_.toOption).map(_.gathered.wanted).toVector
+      history.read(files, wanted ++ editors, options.cache)
+    }
 
     def one(activity: Activity): Either[Uncounted, Answered] =
-      (plan, lists.get(activity.id)) match
+      (plan, lists.get(activity)) match
         case (Some(files), Some(listed)) =>
           listed.flatMap(of =>
             attempt(activity)(count(activity, of.cached) {
@@ -146,12 +162,72 @@ final class Engine(
             count(activity, cached)(collector(cached).collect(activity))
           }
     val results = byActivity(activities)(one)
-    activities.map(activity => results(activity.id))
+    (activities.map(results), indexes)
 
-  /** What `act` gives for each of `activities`, by its id: at once for those that share no wiki. */
-  private def byActivity[A](activities: Vector[Activity])(act: Activity => A): Map[String, A] =
+  /** What `act` gives, or why it fails, which is told of the activity or, when `apart`, of its
+    * cohort alone.
+    */
+  private def attempted[A](activity: Activity, apart: Boolean)(act: => A): Either[Uncounted, A] =
+    try Right(act)
+    catch
+      case NonFatal(e) =>
+        val why = SafeError.describe(e)
+        tell(
+          if apart then RunEvent.CohortNotCounted(activity.id, why)
+          else RunEvent.NotCounted(activity.id, why)
+        )
+        Left(Uncounted(activity, why))
+
+  /** The kept answers, one for each activity, so that it knows the oldest used for that activity
+    * alone.
+    */
+  private def answersFor(options: Options): CachedReads =
+    CachedReads(wikis, options.cache, now, options.keep)
+
+  /** The cohorts of the activities in `counts`: who edited later is told by what was picked of the
+    * edit history `files`, and by the wikis for the rest.
+    */
+  private def followed(
+      counts: Vector[Either[Uncounted, Answered]],
+      apart: Vector[Activity],
+      files: Option[(HistoryVersion, Map[String, EditIndex])],
+      options: Options,
+      inputs: Inputs,
+      started: Instant
+  ): Followed =
+    val (uncounted, answered) = counts.partitionMap(identity)
+    val following = Following(
+      inputs.register,
+      inputs.rules,
+      () => answersFor(options),
+      files,
+      options.days,
+      started,
+      tell
+    )
+    val (cohorts, oldest) = following.follow(
+      answered.map(_.count),
+      uncounted.map(of => of.activity -> of.why),
+      apart.toSet,
+      answered.filter(isOpen(_, options, started)).map(_.count.activity.id).toSet
+    )
+    Followed(
+      cohorts,
+      answered.map(_.count.activity.id).toSet,
+      (answered.flatMap(_.oldest) ++ oldest).minOption
+    )
+
+  /** Whether the activity was not over at `started`, or when an answer used for it was read. */
+  private def isOpen(one: Answered, options: Options, started: Instant): Boolean =
+    val until = Period.of(one.count.activity, options.days).until
+    until.isAfter(started) || one.oldest.exists(until.isAfter)
+
+  /** What `act` gives for each of `activities`: at once for those that share no wiki. */
+  private def byActivity[A](activities: Vector[Activity])(
+      act: Activity => A
+  ): Map[Activity, A] =
     FanOut
-      .each(sharingWikis(activities), None)(_.map(activity => activity.id -> act(activity)))
+      .each(sharingWikis(activities), None)(_.map(activity => activity -> act(activity)))
       .flatMap(_.fold(error => throw error, identity))
       .toMap
 
@@ -161,15 +237,13 @@ final class Engine(
       plan: Option[HistoryPlan],
       started: Instant,
       results: Vector[Either[Uncounted, Answered]],
-      later: Vector[Activity]
+      later: Vector[Activity],
+      retention: Followed
   ): Counted =
     val answered = results.flatMap(_.toOption)
-    val notFinal = answered.filter(one =>
-      val until = Period.of(one.count.activity, options.days).until
-      until.isAfter(started) || one.oldest.exists(until.isAfter)
-    )
+    val notFinal = answered.filter(isOpen(_, options, started))
     val registered = inputs.register.activities.map(_.id).toSet
-    val uncounted = registered -- answered.map(_.count.activity.id)
+    val uncounted = registered -- answered.map(_.count.activity.id) -- retention.counted
     def decisionsOn(is: String => Boolean): Int =
       inputs.decisions.count(decision => decision.verdict.nonEmpty && is(decision.activity))
     val activities = answered.map(_.count.activity)
@@ -198,10 +272,11 @@ final class Engine(
       decisionsOn(uncounted),
       inputs.rules.used,
       started,
-      answered.flatMap(_.oldest).minOption,
+      (answered.flatMap(_.oldest) ++ retention.oldest).minOption,
       plan.map(_.version),
       byFiles.toSet,
-      ofWikis.toMap
+      ofWikis.toMap,
+      retention.cohorts
     )
 
   /** The text of the report as data, and the files of the year as a whole; none of these when the
@@ -246,7 +321,8 @@ final class Engine(
       val files = Map(
         ActivitiesFile -> Report.activities(report),
         NotesFile -> Report.notes(report, kept),
-        PeopleFile -> Report.people(report)
+        PeopleFile -> Report.people(report),
+        RetentionFile -> Report.retention(report.retention)
       ) ++ ofYear
       val (name, seen) =
         if changed then (ReportFiles.freeName(out, NewDifferences), None)
@@ -259,7 +335,8 @@ final class Engine(
       val old = OfTheYear.filter(name => !files.contains(name) && Files.exists(out.resolve(name)))
       if old.nonEmpty then tell(RunEvent.OfEarlierRun(old))
       tell(RunEvent.Written)
-      if report.failed.isEmpty then Outcome.Done else Outcome.Incomplete
+      if report.failed.isEmpty && report.retention.failed.isEmpty then Outcome.Done
+      else Outcome.Incomplete
     catch
       case e: IOException =>
         unwritten(e).foreach(tell)
@@ -270,6 +347,7 @@ object Engine:
   /** Not the register's usual name, so that both may be in one folder. */
   private val ActivitiesFile = "activity-figures.tsv"
   private val NotesFile = "notes.txt"
+  private val RetentionFile = "retention.tsv"
   private val ReportFile = "report.wiki"
   private val TotalsFile = "totals.tsv"
 
@@ -325,6 +403,15 @@ object Engine:
 
   /** An activity's lists, and the kept answers they came from, which its counting uses on. */
   private final case class Listed(cached: CachedReads, gathered: Collector.Gathered)
+
+  /** The cohorts, the ids of the activities counted for them, and when the oldest answer used was
+    * read.
+    */
+  private final case class Followed(
+      cohorts: Cohorts,
+      counted: Set[String],
+      oldest: Option[Instant]
+  )
 
   /** Whether the files of `plan` have some of the activity's edits, or tell of editors it names or
     * of pages proofread.
@@ -469,8 +556,9 @@ object Engine:
       .flatMap(files => Vector(files.programmes, files.directions) ++ files.targets)
     val others =
       options.register +: (options.rules.toVector ++ options.notPeople ++ affiliate ++ accounts)
-    val replaced = Vector(ActivitiesFile, NotesFile, PeopleFile, ReportData.FileName) ++
-      options.affiliate.toVector.flatMap(_ => OfTheYear)
+    val replaced =
+      Vector(ActivitiesFile, NotesFile, PeopleFile, RetentionFile, ReportData.FileName) ++
+        options.affiliate.toVector.flatMap(_ => OfTheYear)
     val lost = others.filter(written(replaced :+ DifferencesFile)) ++
       options.decisions.filter(written(replaced))
     lost.distinct.map(

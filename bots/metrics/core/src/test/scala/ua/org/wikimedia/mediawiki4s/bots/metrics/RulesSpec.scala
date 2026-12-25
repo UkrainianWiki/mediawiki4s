@@ -259,10 +259,30 @@ class RulesSpec extends AnyFlatSpec with Matchers:
     newcomer(Some(early), NewRule.Wiki(1)).newEditors shouldBe Set("ExampleUser")
   }
 
-  it should "not take an account without a date, and tell it" in {
-    val counted = newcomer(None, NewRule.Wiki(0))
-    counted.editors shouldBe Set("ExampleUser")
+  it should "take an account without a date for an old one, as the wiki has none of old ones" in {
+    for days <- Vector(0, 2) do
+      val counted = newcomer(None, NewRule.Wiki(days))
+      counted.editors shouldBe Set("ExampleUser")
+      counted.newEditors shouldBe empty
+      counted.newnessUnknown shouldBe empty
+      counted.notes shouldBe empty
+  }
+
+  it should "say so of it in the differences" in {
+    val of = collected(
+      photos = Vector(file("A", "ExampleUser")),
+      evidence = known(registered(Commons, "ExampleUser", None))
+        .copy(global = Map("ExampleUser" -> Some(Inside))),
+      activity = Example.activity(Photos)
+    )
+    count(of, newBy(NewRule.Wiki(0), NewRule.Global(0))).differences.map(_.detail) shouldBe
+      Vector("registered on an unknown date, so long ago; unified account registered 2025-03-15")
+  }
+
+  it should "not know one whose unified account has no date" in {
+    val counted = newcomer(None, NewRule.Global(0))
     counted.newEditors shouldBe empty
+    counted.newnessUnknown shouldBe Set("ExampleUser")
     counted.notes shouldBe Vector(Note.NewnessUnknown(1))
   }
 
@@ -281,7 +301,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
     on(Some(Inside), Some(Before)).newEditors shouldBe empty
     on(Some(Inside), Some(First)).newEditors shouldBe Set("ExampleUser")
     on(Some(Inside), None).newEditors shouldBe empty
-    on(Some(Inside), None).notes shouldBe Vector(Note.NewnessUnknown(1))
+    on(Some(Inside), None).notes shouldBe empty
     on(Some(Before), None).notes shouldBe empty
   }
 

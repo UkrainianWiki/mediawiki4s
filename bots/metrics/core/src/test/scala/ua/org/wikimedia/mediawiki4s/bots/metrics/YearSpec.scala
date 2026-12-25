@@ -91,7 +91,8 @@ class YearSpec extends AnyFlatSpec with Matchers:
     Vector.empty,
     0,
     0,
-    Vector.empty
+    Vector.empty,
+    Set.empty
   )
 
   private def accounts(n: Int): Set[String] = (1 to n).map(at => s"ExampleUser$at").toSet

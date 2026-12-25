@@ -22,12 +22,12 @@ object Main:
   /** A wiki id of the register that leads elsewhere: a slip in it must not send the credentials to
     * whoever has that address.
     */
-  private final class NotAWikimediaWiki extends IllegalArgumentException
+  private final class NotAWikimediaWiki extends WikiRefused
 
   /** An address, which the unified accounts give for each of their wikis, that would carry the
     * credentials in the clear.
     */
-  private final class NotHttps extends IllegalArgumentException
+  private final class NotHttps extends WikiRefused
 
   private val SecureScheme = "https"
   private val CacheName = "metrics"

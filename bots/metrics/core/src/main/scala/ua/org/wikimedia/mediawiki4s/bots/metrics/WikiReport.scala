@@ -32,7 +32,18 @@ private[metrics] final class WikiReport(
     year.programmes.map(row => row.programme.id -> row.programme.name).toMap
 
   def text: String =
-    val parts = Vector(intro, totals, people, programmes, directions, held, compared, settings, end)
+    val parts = Vector(
+      intro,
+      totals,
+      people,
+      programmes,
+      directions,
+      held,
+      retention,
+      compared,
+      settings,
+      end
+    )
     parts.filter(_.nonEmpty).mkString(LineEnd)
 
   // What the marks mean, and what the totals lack.
@@ -347,6 +358,20 @@ private[metrics] final class WikiReport(
       .map(metric => s"${name(metric)}: ${count.typed(metric).toString}")
       .mkString(NumberSeparator)
 
+  // The retention.
+
+  /** Nothing when there is no cohort. */
+  private def retention: String =
+    val cohorts = counted.retention
+    val text = RetentionText(cohorts, labels, today)
+    if cohorts.followed.isEmpty && cohorts.failed.isEmpty then ""
+    else
+      section(
+        Label.RetentionHeading,
+        if text.rows.isEmpty then "" else table(text.rows, text.columns)(text.remarks),
+        text.notes(of => quoted(of.map(_.name)))
+      )
+
   // The rules.
 
   private def compared: String =
@@ -447,15 +472,17 @@ private[metrics] final class WikiReport(
     )
 
   /** The version of the edit history files, and the activities whose edits do not come from them,
-    * or not all; nothing when the run read no files.
+    * or not all; nothing when no activity's edits come from them.
     */
   private def editsFrom: Vector[String] =
     val ofWikis =
       counted.counts.map(_.activity).filter(activity => counted.ofWikis.contains(activity.id))
     val (partly, wholly) = ofWikis.partition(activity => counted.ofFiles(activity.id))
-    counted.history.toVector.map(version => labels(Label.FromHistory, version.text)) ++
-      Option.when(wholly.nonEmpty)(labels(Label.OfWikis, quoted(wholly.map(_.name)))) ++
-      Option.when(partly.nonEmpty)(labels(Label.PartlyOfWikis, quoted(partly.map(_.name))))
+    counted.historyOfYear.toVector.flatMap(version =>
+      Vector(labels(Label.FromHistory, version.text)) ++
+        Option.when(wholly.nonEmpty)(labels(Label.OfWikis, quoted(wholly.map(_.name)))) ++
+        Option.when(partly.nonEmpty)(labels(Label.PartlyOfWikis, quoted(partly.map(_.name))))
+    )
 
   // What the sections share.
 
