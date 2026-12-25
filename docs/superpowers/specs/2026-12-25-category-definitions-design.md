@@ -88,9 +88,24 @@ others are chance ("Футболісти «Галларатезе»", died in on
 
 **Links are explained, not condemned.** Of 1,069 links between categories with confirmed definitions, 629 (59%) keep every condition of the parent.
 Reading 20 of the rest showed sound links nearly all through: "Актори США > Американські актори", "Уродженці Польщі > Уродженці
-Галичини", "Поховані в Уфі > Поховані на Південному кладовищі (Уфа)". A fact was missing somewhere.
+Галичини" (within P131 alone; more below), "Поховані в Уфі > Поховані на Південному кладовищі (Уфа)". A fact was missing somewhere.
 And one of 8 links read as "explained" was not: "Журналісти XX століття > Югославські журналісти" passed since nothing had read the century.
 **So a definition must know what it leaves out.**
+
+**Where a place lies, and where it once lay** (the owner's distinction). 10,487 links join two categories of a birthplace with different places. Wikidata's statements
+on them (P131, P17, P361, P3842, with their end dates) explain:
+
+| | Links | |
+|---|---|---|
+| **lies there today** | 8,940 | 85.2% |
+| **lay there once**, the parent's place is gone or was replaced ("Уродженці Снятинського району > Уродженці Заболотова") | 752 | 7.2% |
+| **lay there once**, the parent's place still exists ("Уродженці Алматинської області > Уродженці Талдикоргана") | 125 | 1.2% |
+| joined only by "replaced by" (P1366): Prussia and Germany, Königsberg and Kaliningrad | 15 | 0.1% |
+| nothing explains it | 655 | 6.2% |
+
+A state of the past is an item of its own, with dates: Lviv lay in the Second Polish Republic (Q207272) from 11 November 1918 to 22 September 1939. The 655 are mostly
+facts missing on Wikidata, and so a list to clean up: a continent (P30) that was not asked for, and villages of today's Ukrainian communities
+("Уродженці Бучацької міської громади", 24 links) that do not say so. "Уродженці Польщі > Уродженці Галичини" counts as today only because one statement on Galicia has no end date.
 
 **Local topics.** Joining a field with Ukraine by P17 and P27 gives 2,342 articles for "Українська музика", 3,041 for "Українська література", 12,259 for "Спорт в
 Україні", 4,597 for "Релігія в Україні" and 24,019 for "Архітектура України", where the first plan's judge has 5 to 198.
@@ -115,14 +130,14 @@ A file per class, for all wikis at once, since it speaks of items and properties
 class	Q5
 dimension	occupation	P106	within P279	many	-	what people are filed by most
 dimension	country	P27	exact	many	-	citizenship
-dimension	born	P19	within P131	one	P1464	place of birth
+dimension	born	P19	within place	one	P1464	place of birth
 dimension	team	P54	exact	many	P6112	a club or national team
 dimension	award	P166	within P279	many	P2517	an order, a prize
 dimension	born-year	P569	year	one	-	gives decade and century too
 leave	P735	a given name is no reason for a category here
 ```
 
-- **A dimension** names a property, how its values lie within one another (`exact`, `within` a property, or `year`, which also gives decade and century), whether a
+- **A dimension** names a property, how its values lie within one another (`exact`; `within` a property; `within place`, today or once, as below; or `year`, which also gives decade and century), whether a
   subject has `one` value or `many`, and the property that leads from a value to its category, if there is one.
 - **A dimension may read several properties**, written `P17|P495`: a value of any of them counts.
 - **A few dimensions belong to no class** and stand in `classes/common.tsv`: `country` (P27, P17, P495) and `field`, which is what the first plan's judge reads
@@ -173,8 +188,12 @@ tested, logged and blamed as every rule is.
 
 - `topics:refines` holds when the parent's definition is whole and the child has each condition of it, or a value within it. `explain` prints the difference: "adds citizenship: Ukraine".
 - `topics:class` gives a category's class, so that a rule can be tried for people alone.
-- **No stop rule.** Two different birthplaces look like a contradiction, but "Уродженці Польщі > Уродженці Галичини" is sound: past states and historical regions
-  overlap, and no statement says so reliably. Such pairs are listed for a person. Everything else is silent.
+- **A place within a place has two cases, and the reason names which.** *Today*: a chain of statements without an end date. *Once*: a chain with an ended one; the reason then
+  gives the state or region of that time and the dates ("in the Second Polish Republic, 1918 to 1939"), never just "Poland". A state of the past counts as an instance of today's
+  only by a line in the scheme that says so with a reason; "replaced by" is not followed from state to state, since it leads from Austria-Hungary to half of Europe.
+- **What "once" is worth.** When the parent's place or the child's no longer exists, the link holds whole, and it refines. When both exist and have parted (Lviv and Poland), only the people born within the
+  dates belong: the link does not refine, and `topics:refinesOnce` says so to whoever asks; P569 decides for each person.
+- **No stop rule.** What no case explains is not wrong, it is a **clean-up list**: the link, both definitions and the statement that would explain it, if it were there.
 
 **A topic as an intersection**, for the judge, in the wiki's `concepts.tsv`, where the first plan keeps what the judge is told:
 
@@ -191,7 +210,8 @@ what meets it and is not reached by the topic is a list of its own ("fits, but n
 **Articles.** Two lists per category, for people:
 
 - *fits and is absent*: meets a whole definition and is in neither the category nor anything below it;
-- *is there and contradicts it*: only for dimensions of `one` value, places only when neither lies within the other by any known P131. A hint: the category, the article or Wikidata is wrong; the list does not say which.
+- *is there and contradicts it*: only for dimensions of `one` value. For a birthplace: the place lay in the category's place neither today nor on the day the person was born. A hint: the category,
+  the article or Wikidata is wrong; the list does not say which.
 
 **Other wikis.** Categories of two wikis with the same definition are the same category, also without a shared item. The report on differences between wikis (step 3 of
 the whole work) starts there.
@@ -226,7 +246,7 @@ Each step is of use alone and is a pull request.
 **Statements.** The first plan's file holds plain statements from item to item, about 12 million for ukwiki with the class tree. This needs more:
 
 - nine more properties (P19, P20, P21, P39, P54, P69, P131, P166, P495), about 2.3 million statements on ukwiki's pages, in the present form;
-- **P4224 with its qualifiers** and **years** (P569, P570, P577), which that form cannot hold: a second kept file, with its own version, fetched one qualifier at a time (asked for at once it timed out);
+- **P4224 with its qualifiers**, **dates** (P569, P570, P577) and **where places lay, with end dates** (P131, P17, P361, P3842; P30 for continents), which that form cannot hold: a second kept file, with its own version, fetched one qualifier at a time (asked for at once it timed out);
 - no names: a value's name is the title of its article on the wiki, which the graph of the run has; redirects to it come from the `redirect` and `page` tables of the same run. A value without an article has no name, and the name cannot testify.
 
 With works, places and taxa for several wikis the query service is no longer the right source: the reader of Wikidata's dump, already foreseen in the `dumps` group, should come before step 3.
@@ -239,7 +259,8 @@ With works, places and taxa for several wikis the query service is no longer the
 ## Risks and open points
 
 - **The key has gaps too.** Editors left out what seemed plain (the citizenship of Mexico's producers). "Extra" is not "wrong", which is why a person reads 100.
-- **Places move.** Lviv lay in several states. P131 and P27 carry dates; the first step reads all values without them, and says so for each stop.
+- **Dates have gaps.** Some statements on places lack an end date, or say "country: Poland" where a state of the past is meant. A chain is only as good as its
+  weakest statement, so the reason prints all of them.
 - **The rest may stay large** where names say what no statement does ("Діячі", "Персоналії:Макіївка"). Then few definitions are whole and few links are decided. Step 1 shows
   it before anything is built upon it.
 - **Loops of meaning.** A bot may have written a statement because of the category. Then category and statement agree and prove nothing. P887 (based on heuristic) in a reference would show some; not measured.
@@ -247,7 +268,8 @@ With works, places and taxa for several wikis the query service is no longer the
 ## Settled by the author, for the owner to check
 
 - The intersection line changes the judge and not the topic's list.
-- Definitions only follow links; they never stop one.
+- Definitions only follow links; they never stop one. What they cannot explain becomes a clean-up list.
+- A link that holds only for a time does not count as whole.
 - Only a category's own articles testify.
 - Step 2 has a condition for going on: an accepted rule, or 90 of 100 read articles right.
 
