@@ -18,6 +18,7 @@ const metrics = computed(() => metricsOf(props.directions.map((row) => row.figur
     <thead>
       <tr>
         <th scope="col">{{ msg('column-direction') }}</th>
+        <th scope="col">{{ msg('role-programmes') }}</th>
         <th scope="col">{{ msg('column-people-by') }}</th>
         <th scope="col">{{ msg('column-organisers-by') }}</th>
         <th scope="col">{{ msg('column-partnerships-by') }}</th>
@@ -28,6 +29,7 @@ const metrics = computed(() => metricsOf(props.directions.map((row) => row.figur
     <tbody>
       <tr v-for="row in directions" :key="row.id">
         <th scope="row">{{ row.name }}</th>
+        <td>{{ row.programmes.join(', ') }}</td>
         <td>{{ decimalText(row.people) }}</td>
         <td>{{ decimalText(row.organisers) }}</td>
         <td>{{ decimalText(row.partnerships) }}</td>

@@ -260,10 +260,11 @@ export interface ProgrammeData {
   figures: FigureData[]
 }
 
-/** A direction, its coefficients as decimals. */
+/** A direction, the names of its programmes, and its coefficients as decimals. */
 export interface DirectionData {
   id: string
   name: string
+  programmes: string[]
   people: string
   organisers: string
   partnerships: string

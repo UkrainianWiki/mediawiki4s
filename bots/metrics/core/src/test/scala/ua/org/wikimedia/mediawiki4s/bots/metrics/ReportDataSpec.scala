@@ -291,6 +291,8 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       ("talks", "Talks", "1")
     )
     val (content, learning) = (whole.directions.head, whole.directions.last)
+    (content.programmes, learning.programmes) shouldBe
+      (Vector("Contests", "Community"), Vector("Education", "Talks"))
     (content.people, content.organisers, content.partnerships, content.partnershipsTo) shouldBe
       ("0.9", "0.5", "0.5", "10")
     content.figures.map(_.value) shouldBe

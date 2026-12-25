@@ -1,4 +1,5 @@
 import type { FigureData, Input, Mark, PeopleCountAs, ReportFile } from '../api/types'
+import { numberText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 
 /*
@@ -126,7 +127,32 @@ export function valueText(rule: string, value: string): string {
   const plain = keyOf(values, `${rule} ${value}`)
   if (plain) return msg(plain)
   const counted = keyOf(values, `${rule} ${value.replace(/\d+$/, 'n')}`)
-  return counted && number !== undefined ? msg(counted, Number(number)) : value
+  return counted && number !== undefined
+    ? msg(counted, numberText(number), Number(number))
+    : value
+}
+
+/** How `SafeError` names a failure, perhaps after the wiki it was on: `HttpError(503)`. */
+const failure = /^(on \S+: )?([A-Za-z]\w*)(\(.*\))?$/
+
+/** The failures of reading a wiki, by the names of their classes. */
+const ofAWiki = [
+  'ApiError',
+  'ConnectException',
+  'DecodeError',
+  'HttpError',
+  'NotAWikimediaWiki',
+  'NotHttps',
+  'ReadException',
+  'RetriesExhausted',
+  'TimeoutException'
+]
+
+/** What says what `why` means, when it is the name of a failure and no sentence. */
+export function failureText(why: string): MessageKey | undefined {
+  const [, onWiki, name] = failure.exec(why) ?? []
+  if (name === undefined) return undefined
+  return onWiki || ofAWiki.includes(name) ? 'failed-on-wiki' : 'failed-otherwise'
 }
 
 function keyOf(texts: Record<string, MessageKey>, id: string): MessageKey | undefined {

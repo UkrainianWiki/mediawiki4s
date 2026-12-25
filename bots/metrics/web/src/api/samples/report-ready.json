@@ -360,6 +360,10 @@
         {
           "id": "content",
           "name": "Content",
+          "programmes": [
+            "Contests",
+            "Training"
+          ],
           "people": "0.9",
           "organisers": "0.5",
           "partnerships": "0.5",

@@ -631,6 +631,14 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
           Vector(id -> "ExampleUser1")
   }
 
+  it should "be read behind a byte-order mark, which an editor may have put there" in {
+    val file = folder().resolve("people.tsv")
+    val people = counted(count(Contest, accounts(1)))
+    for of <- Vector(people, people.copy(failed = Vector(Lost -> "IOException"))) do
+      write(file, ("\uFEFF" + Report.people(of)).linesIterator.toSeq)
+      Report.readPeople(file).get.map(_.account) shouldBe Vector("ExampleUser1")
+  }
+
   it should "not be read from another table" in {
     val file = folder().resolve("people.tsv")
     val header = "activity\taccount\tcounts_as"

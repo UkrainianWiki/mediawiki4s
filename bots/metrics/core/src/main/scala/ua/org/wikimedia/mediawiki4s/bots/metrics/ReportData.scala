@@ -89,10 +89,13 @@ final case class ProgrammeData(
     figures: Vector[FigureData]
 ) derives ReadWriter
 
-/** A direction with its coefficients, as decimals, and its figures after them. */
+/** A direction with the names of its programmes, its coefficients, as decimals, and its figures
+  * after them.
+  */
 final case class DirectionData(
     id: String,
     name: String,
+    programmes: Vector[String],
     people: String,
     organisers: String,
     partnerships: String,
@@ -284,10 +287,11 @@ object ReportData:
     }
     val directions = year.directions.map { row =>
       val of = row.direction
-      val own = Shown.programmesOf(year, row).map(_.id).toSet
+      val own = Shown.programmesOf(year, row)
       DirectionData(
         of.id,
         of.name,
+        own.map(_.name),
         Shown.coefficient(of.people),
         Shown.coefficient(of.organisers),
         Shown.coefficient(of.partnerships),
@@ -296,7 +300,7 @@ object ReportData:
           .ofDirections(year)
           .map(metric =>
             val bound = Bound.of(metric, row.newUnknown)
-            figure(Some(own), bound)(metric, row.figures.of(metric))
+            figure(Some(own.map(_.id).toSet), bound)(metric, row.figures.of(metric))
           )
       )
     }

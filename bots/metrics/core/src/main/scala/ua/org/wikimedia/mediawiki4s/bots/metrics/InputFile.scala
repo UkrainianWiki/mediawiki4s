@@ -98,7 +98,7 @@ private[metrics] object InputFile:
     val columns = required.map(Field.optionalText(_).requireColumn)
     for
       read <- lines(file, TheFile, "").toOption
-      table = if read.headOption.exists(_.startsWith(mark)) then read.drop(1) else read
+      table = if read.headOption.exists(unmarked(_).startsWith(mark)) then read.drop(1) else read
       if table.exists(!_.isBlank)
       records <- Tsv
         .records(table.iterator, file.toString, columns, ReadOptions(None, true))

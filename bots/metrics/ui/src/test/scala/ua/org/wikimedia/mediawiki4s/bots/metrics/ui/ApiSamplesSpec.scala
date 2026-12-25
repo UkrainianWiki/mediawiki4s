@@ -333,6 +333,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       DirectionData(
         "content",
         "Content",
+        Vector("Contests", "Training"),
         "0.9",
         "0.5",
         "0.5",

@@ -175,10 +175,25 @@ describe('The report', () => {
     expect(bot.count(report)).toBe(2)
   })
 
-  it('stays when the bot is gone, and is read when it is back if there was none', async () => {
+  it('stays when the bot is gone', async () => {
     await opened()
     bot.running = false
     await visibility('visible')
+    expect(headings()).toContain('Activities')
+  })
+
+  it('is read when the bot is back if there was none', async () => {
+    history.replaceState(null, '', '#check')
+    await opened()
+    const again = byRole('button', 'Check again')
+    bot.running = false
+    location.hash = '#results'
+    await vi.waitFor(() => expect(bot.count(report)).toBe(1))
+    await flushPromises()
+    expect(headings()).not.toContain('Activities')
+    bot.running = true
+    // Any answer tells that it is back.
+    await click(again)
     expect(headings()).toContain('Activities')
   })
 
@@ -216,11 +231,11 @@ describe('The figures', () => {
     await opened()
     const [participants, newEditors, files] = [...byRole('list', 'Targets').children].map(text)
     expect(participants).toContain('Participants')
-    expect(participants).toContain('whole organisation')
+    expect(participants).toContain('whole affiliate')
     expect(participants).toContain('104 incomplete, so far')
     expect(participants).toContain('Target: 200')
     expect(participants).toContain('Reached: 51%, on day 152 of 365')
-    expect(participants).toContain('By the organisation’s method, an estimate')
+    expect(participants).toContain('By the affiliate’s method, an estimate')
     expect(participants).toContain('Exact count: 110')
     expect(newEditors).toContain('Training')
     expect(newEditors).toContain('not known')
@@ -252,7 +267,7 @@ describe('The figures', () => {
   it('of people have three columns, and the other totals one', async () => {
     await opened()
     expect(rows('People, counted in three ways')).toEqual([
-      ['Figure', 'Sum of the activities', 'Organisation’s method (estimate)', 'Exact count'],
+      ['Figure', 'Sum of the activities', 'Affiliate’s method (estimate)', 'Exact count'],
       [
         'Participants',
         '115 incomplete, so far',
@@ -282,6 +297,7 @@ describe('The figures', () => {
     ])
     expect(rows('Напрями')[1]).toEqual([
       'Content',
+      'Contests, Training',
       '0,9',
       '0,5',
       '0,5',
@@ -517,18 +533,56 @@ describe('Above the figures', () => {
 })
 
 describe('Below the figures', () => {
+  it.each([
+    ['HttpError(503)', true],
+    ['RetriesExhausted(4, HttpError(503))', true],
+    ['ConnectException', true],
+    ['on xx.wikipedia: NotHttps', true],
+    ['IOException', false],
+    ['HashtagToolNotAnswering(503)', false]
+  ])('the reason %s stands in brackets after what it means', async (why, ofAWiki) => {
+    calmReport((view) => (view.report.notCounted = [{ id: 'lost', name: 'Lost', why }]))
+    await opened()
+    const [lost] = byRole('list', 'Activities that were not counted').children
+    const means = ofAWiki
+      ? 'A wiki could not be read or did not answer'
+      : 'Counting failed because of an error'
+    expect(text(lost!)).toBe(`Lost: ${means} (${why})`)
+    expect(text(lost!.querySelector('[lang=en]')!)).toBe(why)
+  })
+
+  it('a reason that is a sentence stands as it is', async () => {
+    const why = 'the page is not there'
+    calmReport((view) => (view.report.notCounted = [{ id: 'lost', name: 'Lost', why }]))
+    await opened()
+    expect(text(byRole('list', 'Activities that were not counted'))).toBe(`Lost: ${why}`)
+  })
+
+  it('the numbers of a rule are written as the page writes numbers', async () => {
+    calmReport((view) => {
+      view.report.rules = [
+        { scope: '', rule: 'improved', value: 'added:1000', builtIn: true },
+        { scope: '', rule: 'small-group', value: '1', builtIn: false }
+      ]
+    })
+    await opened()
+    const cells = [...panel().querySelectorAll('details td')].map(text)
+    expect(cells).toContain('whoever added at least 1,000 bytes of text to it')
+    expect(cells).toContain('1 person')
+  })
+
   it('stand the activities that are not in them, with the reasons', async () => {
     await opened()
     const failed = [...byRole('list', 'Activities that were not counted').children].map(text)
     expect(failed).toEqual([
-      'Example lost contest: HttpError(503)',
+      'Example lost contest: A wiki could not be read or did not answer (HttpError(503))',
       'Example autumn contest: has not begun'
     ])
     expect(text(byRole('list', 'Counted in another year'))).toBe(
       'Example winter contest: counted whole in 2026'
     )
     expect(text(byRole('list', 'Activities whose editors could not be followed'))).toBe(
-      'Example photos: HttpError(503)'
+      'Example photos: A wiki could not be read or did not answer (HttpError(503))'
     )
   })
 
@@ -643,6 +697,36 @@ describe('Copying', () => {
     expect(shown()).not.toContain('Copied.')
   })
 
+  it.each([
+    ['said to be done', async () => undefined, 'Copied.'],
+    ['to be done by hand', undefined, 'It is selected below']
+  ])('%s is of one report, and not of the next', async (_, write, words) => {
+    clipboard(write)
+    bot.replies[wikitext] = () => [200, '== Report ==\n']
+    await opened()
+    await click(byRole('button', 'Copy the wikitext'))
+    expect(shown()).toContain(words)
+    await visibility('visible')
+    expect(shown()).toContain(words)
+    changedReport((view) => (view.report.countedOn = '2025-06-02T12:00:00Z'))
+    await visibility('visible')
+    expect(shown()).not.toContain(words)
+    expect(allByRole('textbox')).toEqual([])
+  })
+
+  it('that ends beside another report says nothing there', async () => {
+    let answer: (reply: [number, string]) => void = () => undefined
+    clipboard(async () => undefined)
+    bot.replies[wikitext] = () => new Promise((resolve) => (answer = resolve))
+    await opened()
+    await click(byRole('button', 'Copy the wikitext'))
+    changedReport((view) => (view.report.countedOn = '2025-06-02T12:00:00Z'))
+    await visibility('visible')
+    answer([200, '== Report ==\n'])
+    await flushPromises()
+    expect(shown()).not.toContain('Copied.')
+  })
+
   it('says why the text could not be had', async () => {
     clipboard(async () => undefined)
     bot.replies[wikitext] = () => [404, { why: 'the report has no such file' }]
@@ -734,6 +818,69 @@ describe('Recount', () => {
     await opened()
     await click(byRole('button', 'Recount'))
     message('The count did not start: something is being saved')
+  })
+
+  it('counts too when a newer check took the place of its own', async () => {
+    const answers: ((reply: [number, object]) => void)[] = []
+    await opened()
+    bot.replies['POST api/check'] = () => new Promise((resolve) => answers.push(resolve))
+    bot.replies[start] = () => [200, runCounting]
+    await click(byRole('button', 'Recount'))
+    await visibility('visible')
+    expect(answers).toHaveLength(2)
+    bot.replies['POST api/check'] = () => [200, checkNone]
+    for (const answer of answers) answer([200, checkNone])
+    await flushPromises()
+    expect(bot.count(start)).toBe(1)
+  })
+
+  it('is given up when the bot is gone', async () => {
+    await opened()
+    bot.running = false
+    await click(byRole('button', 'Recount'))
+    bot.running = true
+    await visibility('visible')
+    expect(bot.count(start)).toBe(0)
+    byRole('button', 'Recount')
+  })
+
+  it('that did not start is told of its own year alone', async () => {
+    let answer: (reply: [number, object]) => void = () => undefined
+    bot.replies['GET api/project'] = () => [200, project]
+    bot.replies['GET api/reports/2024'] = () => [200, old]
+    bot.replies[start] = () => new Promise((resolve) => (answer = resolve))
+    await opened()
+    await click(byRole('button', 'Recount'))
+    await click(byRole('combobox', 'Year'))
+    await new DOMWrapper(byRole('option', '2024')).trigger('mousedown')
+    await click(byRole('option', '2024'))
+    answer([409, { why: 'something is being saved' }])
+    await flushPromises()
+    expect(headings()).toContain('Results of 2024')
+    expect(shown()).not.toContain('something is being saved')
+  })
+
+  it('that was started here leaves what the bot said in it, beside the new report', async () => {
+    vi.useFakeTimers()
+    const said = 'the differences held decisions: they are kept as differences-before-example.tsv'
+    const done = { ...runCounting, state: 'ended', ended: 'done', written: true, messages: [said] }
+    await opened()
+    bot.replies[start] = () => [200, runCounting]
+    bot.replies[current] = () => [200, done]
+    await click(byRole('button', 'Recount'))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(allByRole('progressbar')).toEqual([])
+    const list = byRole('list', 'What the bot said, in English')
+    expect(list.lang).toBe('en')
+    expect([...list.children].map(text)).toEqual([said])
+  })
+
+  it('of before leaves nothing of what the bot said', async () => {
+    const done = { ...runCounting, state: 'ended', ended: 'done', written: true, messages: ['x'] }
+    bot.replies[current] = () => [200, done]
+    await opened()
+    expect(headings()).toContain('Activities')
+    expect(headings()).not.toContain('What the bot said, in English')
   })
 
   it('that ended without a report says so, and the old one stays', async () => {

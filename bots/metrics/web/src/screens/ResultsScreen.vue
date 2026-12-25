@@ -15,9 +15,11 @@ import type { NotCountedData, ProjectView, ReportData, Role } from '../api/types
 import { instantText, knownZone, listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import ActivityTable from '../parts/ActivityTable.vue'
+import BotMessages from '../parts/BotMessages.vue'
 import ComparisonTable from '../parts/ComparisonTable.vue'
 import CopyReport from '../parts/CopyReport.vue'
 import DirectionTable from '../parts/DirectionTable.vue'
+import FailureReason from '../parts/FailureReason.vue'
 import NoteText from '../parts/NoteText.vue'
 import PeopleTable from '../parts/PeopleTable.vue'
 import ProgrammeTable from '../parts/ProgrammeTable.vue'
@@ -62,6 +64,8 @@ const progress = useTemplateRef('progress')
 const heading = useTemplateRef('heading')
 
 const notStarted = ref<string>()
+/** When the last count that was started here began. */
+const startedHere = ref<string | null>()
 let starting = false
 /** What a screen reader is told of a change; nothing of what was so when the tab was opened. */
 const told = ref('')
@@ -76,6 +80,16 @@ const shownRun = computed(() => {
   if (!run.value || gone.value) return undefined
   return going.value || (run.value.state === 'ended' && !run.value.written) ? run.value : undefined
 })
+
+/** What the bot said in a count that was started here and wrote its report. */
+const saidHere = computed(() => {
+  const { value } = run
+  const isShown = value?.written && value.year === year.value && value.startedAt === startedHere.value
+  return isShown && !going.value ? value.messages : []
+})
+
+/** Tells one report from another, for the parts that keep something of the one they show. */
+const reportKey = computed(() => `${year.value} ${report.value?.countedOn}`)
 
 const incomplete = computed(() => report.value !== undefined && isIncomplete(report.value))
 
@@ -157,12 +171,16 @@ async function checkAndCount(): Promise<void> {
   const of = year.value
   if (of === undefined) return
   if (props.project.cannotCount !== null) return leadToCheck()
-  // Not when no bot answered, or when another year was chosen meanwhile.
-  if (!(await checkFiles()) || year.value !== of) return
+  // Once more when a newer check took the place of this one.
+  while (!(await checkFiles())) {
+    if (gone.value || year.value !== of) return
+  }
+  if (year.value !== of) return
   if (checkRefused.value !== undefined || checked.value?.problems.length) return leadToCheck()
   const why = await start(of, false, true)
+  if (why === undefined) startedHere.value = run.value?.startedAt
   // When one runs already, it is shown instead.
-  if (!going.value) notStarted.value = why
+  if (!going.value && year.value === of) notStarted.value = why
   await nextTick()
   // The button went.
   if (going.value) progress.value?.focus()
@@ -231,6 +249,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
     </template>
 
     <template v-if="view">
+      <bot-messages v-if="saidHere.length" :messages="saidHere" />
       <cdx-message
         v-for="notice in notices"
         :key="notice.name"
@@ -298,9 +317,9 @@ function notBegun({ why }: NotCountedData): string | undefined {
 
         <section v-if="report.activities.length">
           <h3 :id="`${id}-activities`">{{ msg('activities') }}</h3>
-          <!-- Another report is another table, in which nothing is open. -->
+          <!-- In that of another report nothing is open. -->
           <activity-table
-            :key="`${year} ${report.countedOn}`"
+            :key="reportKey"
             :report="report"
             :labelledby="`${id}-activities`"
           />
@@ -312,7 +331,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
             <li v-for="one in report.notCounted" :key="one.id">
               {{ one.name }}:{{ ' ' }}
               <template v-if="notBegun(one)">{{ notBegun(one) }}</template>
-              <span v-else lang="en"><note-text :note="one.why ?? ''" /></span>
+              <failure-reason v-else :why="one.why ?? ''" />
             </li>
           </ul>
         </section>
@@ -333,7 +352,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
           <ul class="results__list" :aria-labelledby="`${id}-not-followed`">
             <li v-for="one in report.notFollowed" :key="one.id">
               {{ one.name }}:{{ ' ' }}
-              <span lang="en"><note-text :note="one.why ?? ''" /></span>
+              <failure-reason :why="one.why ?? ''" />
             </li>
           </ul>
         </section>
@@ -347,7 +366,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
         <h3 :id="`${id}-files`">{{ msg('heading-files') }}</h3>
         <copy-report
           v-if="view.files.includes('report.wiki')"
-          :key="year"
+          :key="reportKey"
           :year="year!"
           :incomplete="incomplete"
         />

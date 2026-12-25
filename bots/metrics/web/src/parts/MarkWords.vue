@@ -19,8 +19,4 @@ defineProps<{ marks: (keyof typeof markTexts)[] }>()
 .mark-words__one {
   white-space: nowrap;
 }
-
-.mark-words__one :deep(.cdx-popover) {
-  white-space: normal;
-}
 </style>
