@@ -40,8 +40,9 @@ object ReplicaTables:
     println(s"${tagged.size} edits with the hashtag")
 
     val members = wiki.categoryMembers(CategoryName("Example category"), Namespace.Main).toVector
-    val users = wiki.embeddedIn(Title(Namespace.Template, TitleText("Example"))).foreach(_ => ())
-    println(s"${members.size} articles in the category, $users pages with the template")
+    val template = Title(Namespace.Template, TitleText("Example"))
+    val withTemplate = wiki.embeddedIn(template).foreach(_ => ())
+    println(s"${members.size} articles in the category, $withTemplate pages with the template")
 
   def notes(): Unit =
     import scala.util.Using

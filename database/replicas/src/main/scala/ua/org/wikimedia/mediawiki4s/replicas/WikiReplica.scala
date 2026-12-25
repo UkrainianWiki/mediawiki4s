@@ -141,8 +141,10 @@ final class WikiReplica private[replicas] (
     * page of its own; one without members, or that does not exist, has no rows.
     *
     * Its name is looked for as it is, so write it as the wiki does, its first letter's case too. A
-    * redirect page that is in the category is a member; a redirect of the category itself is not
-    * followed. Neither the members of the subcategories nor deleted pages are given.
+    * redirect page that is in the category is a member. A page belongs to the category that its
+    * text names: one that names a redirect to `category` is not among the members, and asking by a
+    * redirect's name is not turned into asking for its target. Neither the members of the
+    * subcategories nor deleted pages are given.
     */
   def categoryMembers[A](category: A)(using form: CategoryForm[A]): Rows[Page] =
     MemberLookups.ofCategory(this, form.name(category), None)
@@ -159,8 +161,9 @@ final class WikiReplica private[replicas] (
     *
     * The title is looked for as it is, so write it as the wiki does, its first letter's case too.
     * Its fragment is no part of the question, and a title of another wiki has no rows. A redirect
-    * page with the template is a row; a redirect of the template itself is not followed. Deleted
-    * pages are not given.
+    * page with the template is a row. So is a page that calls the template by the name of a
+    * redirect to it, since the wiki notes both names; asking by a redirect's name is not turned
+    * into asking for its target. Deleted pages are not given.
     */
   def embeddedIn(page: Title): Rows[Page] = MemberLookups.withTemplate(this, page, None)
 

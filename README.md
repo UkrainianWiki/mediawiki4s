@@ -22,7 +22,7 @@ Nineteen artifacts, all under the organization `ua.org.wikimedia` and all at one
 | `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read by typed columns |
 | `mediawiki4s-dumps-categories` | the category graph of a wiki, read from a run of its database dumps |
 | `mediawiki4s-dumps-history` | every edit of a wiki without its text, read from Wikimedia's monthly edit history files |
-| `mediawiki4s-replicas` | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions, accounts and the members of a category, and a tool's own database on Toolforge |
+| `mediawiki4s-replicas` | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions, accounts, the members of a category and the pages with a template, and a tool's own database on Toolforge |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
@@ -330,11 +330,13 @@ val tagged = wiki.revisionsMentioning("#example", from, until).toVector
 println(s"${tagged.size} edits with the hashtag")
 
 val members = wiki.categoryMembers(CategoryName("Example category"), Namespace.Main).toVector
-val users = wiki.embeddedIn(Title(Namespace.Template, TitleText("Example"))).foreach(_ => ())
-println(s"${members.size} articles in the category, $users pages with the template")
+val template = Title(Namespace.Template, TitleText("Example"))
+val withTemplate = wiki.embeddedIn(template).foreach(_ => ())
+println(s"${members.size} articles in the category, $withTemplate pages with the template")
 ```
 
-- **Lookups.** `pages`, `pagesByTitle`, `accounts`, `accountsById`, `tagsOf` and `firstRevisions` give a `Map`, in which what was not found has no entry. `revisionsOf` (of pages), `revisionsBy` (by accounts, addresses or imported authors) and `revisionsMentioning` (a text in the summary, in any case) give `Rows` of the revisions from the first instant on and before the second. The last reads every revision of the period, so ask it for months, not for years. `categoryMembers` and `embeddedIn` (the pages with a template) give `Rows` of `Page`s, of all namespaces or of the one you name; a redirect of the category or the template is not followed. A list can have any length: it goes out 500 values at a time.
+- **Lookups.** `pages`, `pagesByTitle`, `accounts`, `accountsById`, `tagsOf` and `firstRevisions` give a `Map`, in which what was not found has no entry. `revisionsOf` (of pages), `revisionsBy` (by accounts, addresses or imported authors) and `revisionsMentioning` (a text in the summary, in any case) give `Rows` of the revisions from the first instant on and before the second. The last reads every revision of the period, so ask it for months, not for years. `categoryMembers` and `embeddedIn` (the pages with a template) give `Rows` of `Page`s, of all namespaces or of the one you name. A list can have any length: it goes out 500 values at a time.
+- **Redirects.** `embeddedIn` finds also the pages that call the template by the name of a redirect to it. A category has only the pages whose text names it, not those that name a redirect to it. Asking either lookup by a redirect's name is not turned into asking for its target.
 - **Revisions.** A `Revision` has the shared `record.RevisionRecord` and its `parent`, so `delta`, the change in bytes, needs no second question; it is `None` where a length is not known. A hidden user is `Contributor.Hidden`, a hidden summary or length `None`. The replicas have no page text.
 - **Rows.** `read` and the lookups that give `Rows` ask nothing yet. Each `foreach`, `foldLeft`, `take` or `toVector` of the `Rows` opens a connection, asks and closes it. `take` stops without reading the rest; the others read the whole answer, which for `read` is the whole table, so for a large wiki use the dumps. The order of the rows is not promised.
 - **Connections.** There is no pool: Wikimedia [does not allow one](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas) that keeps unused connections open. The lookups of one `Replicas` have at most 4 connections open at once, and more lookups wait. A lookup inside another on the same thread does not wait and is open beyond the 4. The connections of your own data sources are not counted. `within` sets a time limit for each query.
