@@ -20,6 +20,8 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
   * activity that needs them could be counted. `ofFiles` are then the ids of the activities whose
   * edits were read from them, and `ofWikis` has, by id, the wikis whose edits an activity counted
   * was given by the wiki itself or the hashtag tool: all its wikis, or those without files.
+  * `retention` has the cohorts, of this year's activities and of last year's, which are in none of
+  * the figures.
   */
 final case class Counted(
     year: Int,
@@ -36,7 +38,8 @@ final case class Counted(
     oldestAnswer: Option[Instant],
     history: Option[HistoryVersion],
     ofFiles: Set[String],
-    ofWikis: Map[String, Vector[String]]
+    ofWikis: Map[String, Vector[String]],
+    retention: Cohorts
 ):
 
   /** Whether the rule `year` says something of the year's activities: one of them crosses the new
@@ -89,6 +92,12 @@ object Report:
   /** The totals of the year and of its programmes as data. */
   def totals(year: YearCount): String =
     mark(year.incomplete.failed) + Tsv.text(Totals.columns(year), Totals.of(year))
+
+  /** Two rows for each cohort, its new editors and the others: how many they are, and how many of
+    * them edited in each window. A small group has neither. It names no account.
+    */
+  def retention(cohorts: Cohorts): String =
+    mark(cohorts.failed.map((activity, _) => activity)) + RetentionText.table(cohorts)
 
   private val ActivityColumn = "activity"
   private val NameColumn = "name"
@@ -206,7 +215,9 @@ object Report:
     )
     val failed =
       counted.failed.map((activity, why) => Vector(heading(activity), s"- Not counted: $why"))
-    val blocks = Vector(when, leftOut, rules, notBegun).filter(_.nonEmpty) ++ counts ++ failed
+    val retention = RetentionText.notes(counted.retention)
+    val blocks =
+      Vector(when, leftOut, rules, notBegun, retention).filter(_.nonEmpty) ++ counts ++ failed
     counted.mark + blocks.map(_.map(_ + "\n").mkString).mkString("\n")
 
   private final case class Person(activity: String, account: String, as: Metric)

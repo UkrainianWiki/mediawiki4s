@@ -329,6 +329,28 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       Vector(s"reading ${Year.fileName}", s"reading ${Quoted.fileName}")
   }
 
+  it should "count last year's cohort from the files, in the same reading of them" in {
+    val early = Instant.parse("2025-10-12T12:00:00Z")
+    val lines = Seq("user" -> Early, "userId" -> Early.hashCode.abs.toString)
+    val edits =
+      Seq("wiki" -> "ukwikiquote", "delta" -> "2000", "pageBegun" -> HistoryLines.time(Before))
+    val file = HistoryLines.packed(
+      HistoryLines.edit(1, early, (lines ++ edits)*),
+      line("wiki" -> "ukwikiquote")
+    )
+    val last = dated("last", "2025-10-10", "2025-10-20")(Quotes, "category", "Example articles")
+    val cohort = last.stripSuffix("\t\t") + "\tyes\t"
+    val fixture = Fixture(HistoryLines.site(Map(Quoted -> file)), Seq(Quoting, cohort))
+    val rules = write(fixture.dir.resolve("rules.tsv"), Seq("rule\tvalue", "small-group\t1"))
+    fixture.run(fixture.options.copy(rules = Some(rules))) shouldBe Outcome.Done
+    fixture.editors shouldBe Set("quoting" -> InFiles)
+    fixture.askedForEdits shouldBe empty
+    fixture.told.filter(_.startsWith("reading ")) should have size 1
+    val followed = fixture.reads.calls.collect { case Call.EditedIn(_, name, _) => name }
+    followed.distinct shouldBe Vector(Early)
+    fixture.text("notes.txt") should not include "last: last name"
+  }
+
   it should "leave out an activity whose list fails, and count the others from the files" in {
     val fixture = Fixture(both(), Seq(Quoting, Contest), broken = Some(Quotes))
     fixture.run() shouldBe Outcome.Incomplete

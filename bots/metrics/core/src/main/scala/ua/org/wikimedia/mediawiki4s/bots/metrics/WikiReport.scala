@@ -30,7 +30,18 @@ private[metrics] final class WikiReport(
     year.programmes.map(row => row.programme.id -> row.programme.name).toMap
 
   def text: String =
-    val parts = Vector(intro, totals, people, programmes, directions, held, compared, settings, end)
+    val parts = Vector(
+      intro,
+      totals,
+      people,
+      programmes,
+      directions,
+      held,
+      retention,
+      compared,
+      settings,
+      end
+    )
     parts.filter(_.nonEmpty).mkString(LineEnd)
 
   // What the marks mean, and what the totals lack.
@@ -434,6 +445,20 @@ private[metrics] final class WikiReport(
       labels(Label.OwnMeasures, own.mkString(ListSeparator))
     )
     parts.toVector ++ added ++ notAdded ++ people ++ tooLow ++ measures
+
+  // The retention.
+
+  /** Nothing when there is no cohort. */
+  private def retention: String =
+    val cohorts = counted.retention
+    val text = RetentionText(cohorts, labels, today)
+    if cohorts.followed.isEmpty && cohorts.failed.isEmpty then ""
+    else
+      section(
+        Label.RetentionHeading,
+        if text.rows.isEmpty then "" else table(text.rows, text.columns)(text.remarks),
+        text.notes(of => quoted(of.map(_.name)))
+      )
 
   // The rules.
 

@@ -259,8 +259,12 @@ Printed in the report beside the numbers.
   activity's end (N = 1, 3, 6, 12). A window not yet over reads "not yet", never a partial figure,
   so a result does not depend on the day of the run. The month-1 window is the one that the General
   Support Fund asks for, "at least a month after the activities". New and
-  returning editors are shown apart. The report has the cohorts of its year and of the year before,
-  whose later windows have only now closed.
+  returning editors are shown apart; one of whom it is not known whether they are new is in neither, and
+  the notes tell how many. The report has the cohorts of its year and of the year before,
+  whose later windows have only now closed. The year is that of the activity's last day and the cohort that of
+  the whole activity, whatever the rule `year` says; an activity that the report does not count, or not
+  whole, is counted once more for its cohort alone. The wikis are asked, not the edit history files, which
+  end at their version.
 
 ## Three figures for people
 
@@ -323,7 +327,8 @@ and writes neither `report.wiki` nor `totals.tsv`.
 
 - `report.wiki` and the TSVs show a retention group (the new, or the returning, editors of a cohort)
   smaller than `small-group` as "fewer than {n}", without its windows, since such a row can point at a
-  person. The activities' own counts are shown whatever their size: the affiliate already publishes them.
+  person; its people are not asked about. The activities' own counts are shown whatever their size: the
+  affiliate already publishes them.
 - An activity that had not ended when it was counted, or when an answer used for it was read, is marked
   not final in `activity-figures.tsv` (the column `final`) and in `notes.txt`; one that has not begun is
   left out and told.

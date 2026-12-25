@@ -9,7 +9,8 @@ account and each page once for each activity. You keep one table of the year's a
 Given also your programmes and their directions, it adds the year up, compares it with your targets
 and writes a report ready to paste into a wiki page.
 
-It does not count retention yet, nor contest objects (`wlx` rows).
+For the activities you choose it also tells [who still edits](#who-still-edits) 1, 3, 6 and 12 months
+later. It does not count contest objects (`wlx` rows) yet.
 
 ## Running it
 
@@ -208,7 +209,7 @@ first row.
 | `wiki` | `en.wikipedia`, `commons.wikimedia`, … |
 | `source`, `value` | what to read, below |
 | `counts` | for pages `created`, `improved` or `auto` (empty is `auto`); empty for `hashtag` and `proofread`; for people empty when they signed up, `editors` when they are [known to have edited](#a-contest-with-a-results-table); for a typed number what it counts |
-| `cohort` | `yes` to follow this activity's editors later (not used yet) |
+| `cohort` | `yes` to tell [how many of its editors still edit](#who-still-edits) months later |
 | `within` | the activity this one is a part of |
 
 | `source` | `value` | gives |
@@ -473,7 +474,7 @@ year	winter	days
 | `new` | `wiki:{days}`: registered on the activity's wiki on or after its first day less so many days; `global:{days}`: the same for the unified account; `no-edits-before:{days}`: no edit on any wiki before that day | `wiki:0` |
 | `improved` | `added:{bytes}`, `net:{bytes}` or `edits:{n}`: what it takes to have improved an article | `added:1000` |
 | `year` | `end`, `start` or `days`: which year [an activity across the new year](#an-activity-across-the-new-year) counts in; it takes no `compare` | `end` |
-| `small-group` | the least number of people a retention group must have to be shown (retention is not counted yet) | `10` |
+| `small-group` | the least number of people a group must have to be shown in the table of [who still edits](#who-still-edits); `1` shows all | `10` |
 
 ### An activity across the new year
 
@@ -586,13 +587,54 @@ a work that counts there. The decisions not applied for this reason have a line 
 validated is seen as something done. Where the pages proofread were not read, the bot cannot tell who did
 nothing, and your `count` holds.
 
+## Who still edits
+
+Write `yes` in the column `cohort` of an activity, and the bot follows its editors after it: how many of
+them made an edit 1, 3, 6 and 12 months later. A made-up example, counted on 1 September 2025 for the
+marathon that ended on 31 January:
+
+| Activity | Days | Group | People | After 1 month | After 3 months | After 6 months | After 12 months |
+|---|---|---|---|---|---|---|---|
+| Example marathon | 2025-01-25 – 2025-01-31 | New editors | 24 | 5 | 3 | 2 | not yet |
+| Example marathon | 2025-01-25 – 2025-01-31 | Returning editors | fewer than 10 | – | – | – | – |
+
+- **After 3 months** means: at least one edit in the 30 days that begin three calendar months after the last
+  day, here from 30 April to 29 May. The day is the last one of the month where the month is shorter. The
+  numbers are not shares, and each window is looked at by itself: somebody may be missing after 1 month
+  and be there after 6.
+- An edit on any wiki that your register names will do, in a row of whatever activity and year, on any page.
+  To look on one more wiki, name it in some row. An edit deleted since is not seen.
+- **not yet**: the 30 days were not over when the run began.
+- **The people** are the activity's editors as it counts them, with your decisions, without bots and the names
+  of `--not-people`. Whoever only signed up is not followed. The editors of whom it is not known whether
+  they are new, and those you typed as a number, are in neither group; `notes.txt` tells how many. An
+  activity whose editors are all typed has no rows, and `notes.txt` says so.
+- **fewer than 10**: a small group is not shown, as its numbers could point at a single person. The rule
+  `small-group` sets the least size.
+
+A report has the activities that ended in its year **and in the year before**, whose later windows have only
+now closed. So keep last year's rows in the register. The bot reads last year's activities again, by the
+rules and decisions you give it now, for this table alone: they are in no other figure or file. If you
+decided on some of their accounts, copy those rows into the decisions you give.
+
+An activity [across the new year](#an-activity-across-the-new-year) is followed whole, from its last day,
+whatever the rule `year` says.
+
+The bot asks the wikis about each person and each window, one after another, so an activity with hundreds
+of editors takes a while. When a wiki does not answer, that activity has no rows, the run says so and
+ends with status 1; the other figures are not touched.
+
+In `retention.tsv` the column `group` is `new_editors` or `returning_editors`, and `final` is `no` while the
+activity was not over. The windows of a small group are empty.
+
 ## What the bot writes
 
 | file | holds | account names |
 |---|---|---|
 | `activity-figures.tsv` | one row for each activity with the days counted and its figures; the column `final` says whether it was over when it was read, and `typed` which part you typed | none |
-| `report.wiki` | the report of the year, wikitext to paste into a page: the totals against the targets, the people in three figures, the programmes, the directions with their coefficients, the activities, what other rules would give, the rules, the number of decisions and the date | none |
+| `report.wiki` | the report of the year, wikitext to paste into a page: the totals against the targets, the people in three figures, the programmes, the directions with their coefficients, the activities, who still edits, what other rules would give, the rules, the number of decisions and the date | none |
 | `totals.tsv` | the totals of the year and of each programme as data | none |
+| `retention.tsv` | [who still edits](#who-still-edits), two rows for each activity with `cohort` `yes`; the header alone when there is none | none |
 | `notes.txt` | the year and the time zone, when it was counted, the rules used, and for each activity what was left out and why, the decisions applied and the compared figures | none |
 | `local/people.tsv` | each account of each activity and what it counts as (`new_editors`, `returning_editors`, `non_editors`), to check a figure | **yes** |
 | `local/differences.tsv` | the accounts on which two values of a rule disagree, for your decisions, and the people you named whose edits were not found | **yes** |
@@ -664,7 +706,8 @@ show: the bot cannot know of an article that somebody forgot to put into the cat
 template.
 
 When an activity could not be counted, every file but `report.wiki` begins with a line
-`# incomplete: …`, and `report.wiki` names the activity at its top; run again.
+`# incomplete: …`, and `report.wiki` names the activity at its top; run again. `retention.tsv` has a line
+of its own, which names only the activities whose editors could not be followed.
 
 **Do not publish `local/`, the cache folder or the files of edit history: they hold account names.** Unless
 `--cache` says otherwise, the cache is `$XDG_CACHE_HOME/mediawiki4s/metrics`, or

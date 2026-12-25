@@ -1,0 +1,318 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
+import java.time.Instant
+import java.util.concurrent.ConcurrentLinkedQueue
+
+import scala.jdk.CollectionConverters.*
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+
+/** Whole runs for 2025 with cohorts, on 1 June 2025: photo contests, whose uploaders are their
+  * editors.
+  */
+class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
+
+  import Example.{Commons, Wikipedia}
+
+  private val Broken = "yy.wikipedia"
+  private val Now = Instant.parse("2025-06-01T12:00:00Z")
+  private val Header =
+    "activity\tname\tprogramme\tstart\tend\twiki\tsource\tvalue\tcounts\tcohort\twithin"
+
+  private def photos(id: String, start: String, end: String, cohort: String = "yes") =
+    s"$id\t$id name\tcontests\t$start\t$end\t$Commons\tcategory\tOf $id\t\t$cohort\t"
+
+  /** Ended last year: its windows after 1 and 3 months are over, the others are not. */
+  private val Autumn = photos("autumn", "2024-11-01", "2024-11-30")
+  private val Spring = photos("spring", "2025-03-10", "2025-03-20")
+
+  /** Across the new year. */
+  private val Winter = photos("winter", "2024-12-20", "2025-01-10")
+
+  /** Makes the bot know a second wiki to look on. */
+  private val Quiz =
+    s"quiz\tQuiz\tcontests\t2025-02-01\t2025-02-02\t$Wikipedia\tpeople-page\tExample sign-up\t\t\t"
+
+  private val InMonth = Instant.parse("2025-01-05T12:00:00Z")
+
+  private def wikis(): FakeReads =
+    def file(title: String, by: String, at: String) =
+      Example.file(title, by, None, Instant.parse(at))
+    val files = Map(
+      "autumn" -> Vector(
+        file("A", "ExampleNewer", "2024-11-05T12:00:00Z"),
+        file("B", "ExampleOlder", "2024-11-06T12:00:00Z"),
+        file("C", "ExampleUndated", "2024-11-07T12:00:00Z"),
+        file("D", "ExampleRobot", "2024-11-08T12:00:00Z"),
+        file("E", "ExampleHelper", "2024-11-08T12:00:00Z"),
+        // An account that the wiki does not have.
+        file("I", "ExampleGone", "2024-11-09T12:00:00Z")
+      ),
+      "spring" -> Vector(file("F", "ExampleOlder", "2025-03-15T12:00:00Z")),
+      "winter" -> Vector(
+        file("G", "ExampleOlder", "2024-12-25T12:00:00Z"),
+        file("H", "ExampleHelper", "2025-01-05T12:00:00Z")
+      )
+    )
+    def account(name: String, registered: Option[String], bot: Boolean = false) =
+      (Commons, name) -> Example.account(name, registered.map(Instant.parse(_)), bot)
+    FakeReads(
+      categories = files.map((id, of) =>
+        (Commons, s"Of $id") ->
+          CategoryRead(of.map(one => PageRef(Namespace.File, one.title)), 0)
+      ),
+      uploads = files.map((id, of) => (Commons, s"Of $id") -> of),
+      users = Map(
+        account("ExampleNewer", Some("2024-11-04T12:00:00Z")),
+        account("ExampleOlder", Some("2020-01-01T12:00:00Z")),
+        account("ExampleUndated", None),
+        account("ExampleHelper", Some("2020-01-01T12:00:00Z")),
+        account("ExampleRobot", Some("2020-01-01T12:00:00Z"), bot = true)
+      ),
+      activity = Map(
+        (Wikipedia, "ExampleNewer") -> Vector(InMonth),
+        (Commons, "ExampleOlder") -> Vector(InMonth, Instant.parse("2025-04-25T12:00:00Z"))
+      ),
+      broken = Some(Broken)
+    )
+
+  private final class Fixture(register: String*):
+    val dir: Path = folder()
+    val out: Path = dir.resolve("report")
+    val reads: FakeReads = wikis()
+    private val lines = ConcurrentLinkedQueue[String]()
+    def told: Vector[String] = lines.asScala.toVector
+
+    def file(name: String, content: String*): Path = write(dir.resolve(name), content)
+
+    /** Every group is shown. */
+    val options: Options = Options(
+      2025,
+      file("activities.tsv", Header +: register*),
+      Some(file("rules.tsv", "rule\tvalue", "small-group\t1")),
+      None,
+      None,
+      Some(Example.Zone),
+      out,
+      dir.resolve("cache"),
+      keep = false,
+      Some(
+        AffiliateFiles(
+          file("p.tsv", "programme\tname\tdirection\toverlap", "contests\tContests\tc\t"),
+          file(
+            "d.tsv",
+            "direction\tname\tpeople\torganisers\tpartnerships\tpartnerships_to",
+            "c\tContent\t\t\t\t"
+          ),
+          None
+        )
+      ),
+      Labels.English,
+      HistoryChoice.Off
+    )
+
+    def run(of: Options = options): Outcome =
+      val store = HistoryStore(dir.resolve("history"))
+      val history =
+        HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, lines.add(_): Unit)
+      Engine(reads, history, lines.add(_): Unit, () => Now).run(of)
+
+    def text(name: String): String = Files.readString(out.resolve(name), UTF_8)
+
+    /** The rows of retention.tsv: the activity, the group, its people and its windows. */
+    def groups: Vector[Vector[String]] =
+      text("retention.tsv").linesIterator
+        .filterNot(_.startsWith("#"))
+        .drop(1)
+        .map(_.split("\t", -1).toVector)
+        .map(row => row.head +: row.drop(5))
+        .toVector
+
+    def followed: Set[String] =
+      reads.calls.collect { case Call.EditedIn(_, name, _) => name }.toSet
+
+  private val AutumnsNew =
+    Vector("autumn", "new_editors", "1", "1", "0", "not yet", "not yet")
+  private val AutumnsOthers =
+    Vector("autumn", "returning_editors", "2", "1", "0", "not yet", "not yet")
+
+  "The report of a year" should "have the cohort of the year before, and no figure of it" in {
+    val fixture = Fixture(Autumn, Spring, Quiz)
+    fixture.run() shouldBe Outcome.Done
+    fixture.groups shouldBe Vector(
+      AutumnsNew,
+      AutumnsOthers,
+      Vector("spring", "new_editors", "0", "0", "not yet", "not yet", "not yet"),
+      Vector("spring", "returning_editors", "1", "1", "not yet", "not yet", "not yet")
+    )
+    val report = fixture.text("report.wiki")
+    report should include("== Who still edits ==\n")
+    report should include("| autumn name || 2024-11-01 – 2024-11-30 || New editors || 1 || 1 ||")
+    for name <- Vector("activity-figures.tsv", "local/people.tsv", "local/differences.tsv") do
+      withClue(s"$name: ")(fixture.text(name) should not include "autumn")
+    val without = Fixture(Spring, Quiz)
+    without.run() shouldBe Outcome.Done
+    for name <- Vector("activity-figures.tsv", "totals.tsv", "local/people.tsv") do
+      withClue(s"$name: ")(fixture.text(name) shouldBe without.text(name))
+  }
+
+  it should "say what it does for a cohort, without names" in {
+    val fixture = Fixture(Autumn, Spring)
+    fixture.run() shouldBe Outcome.Done
+    fixture.told should contain allOf (
+      "autumn, for its retention: counted",
+      "autumn, for its retention: asking about later edits. Editors: 3, windows over: 2 of 4",
+      "spring, for its retention: asking about later edits. Editors: 1, windows over: 1 of 4",
+      "spring: counted"
+    )
+    val said = fixture.told.mkString + fixture.text("notes.txt") + fixture.text("retention.tsv") +
+      fixture.text("report.wiki")
+    said should not include "ExampleN"
+    said should not include "ExampleO"
+  }
+
+  it should "tell how many editors are in neither group, and follow no bot" in {
+    val fixture = Fixture(Autumn, Spring)
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("notes.txt") should include(
+      "- autumn: editors in neither group, as they were typed as a number or it is not known " +
+        "whether they are new: 2\n"
+    )
+    fixture.followed shouldBe Set("ExampleNewer", "ExampleOlder", "ExampleHelper")
+  }
+
+  it should "follow the editors as the decisions and the list of others have them" in {
+    val fixture = Fixture(Autumn, Spring)
+    val decisions = fixture.file(
+      "decisions.tsv",
+      "activity\trule\taccount\tdecision\treason",
+      "autumn\tnew\tExampleNewer\tleave-out\t",
+      "autumn\tnew\tExampleUndated\tleave-out\t",
+      "older\tnew\tExampleUndated\tleave-out\t"
+    )
+    val others = fixture.file("others.txt", "ExampleHelper")
+    val options = fixture.options.copy(decisions = Some(decisions), notPeople = Some(others))
+    fixture.run(options) shouldBe Outcome.Done
+    fixture.groups.take(2).map(_.take(3)) shouldBe
+      Vector(Vector("autumn", "new_editors", "0"), Vector("autumn", "returning_editors", "3"))
+    fixture.followed shouldBe Set("ExampleNewer", "ExampleOlder", "ExampleUndated")
+    val notes = fixture.text("notes.txt")
+    notes should include("whether they are new: 1\n")
+    notes should not include "that this run did not count"
+    notes should include("Decisions for an activity that the register does not have: 1")
+  }
+
+  it should "follow all the editors of an activity of which it counts some days" in {
+    def run(rule: String) =
+      val fixture = Fixture(Winter, Spring)
+      val rules = fixture.file("days.tsv", "rule\tvalue", "small-group\t1", s"year\t$rule")
+      fixture.run(fixture.options.copy(rules = Some(rules))) shouldBe Outcome.Done
+      fixture
+    val divided = run("days")
+    divided.text("local/people.tsv") should not include "winter\tExampleOlder"
+    divided.text("local/people.tsv") should include("winter\tExampleHelper")
+    val whole =
+      Vector("winter", "returning_editors", "2", "0", "1", "not yet", "not yet")
+    divided.groups(1) shouldBe whole
+    withClue("counted in the year of its first day: ") {
+      val elsewhere = run("start")
+      elsewhere.text("activity-figures.tsv") should not include "winter"
+      elsewhere.groups(1) shouldBe whole
+    }
+  }
+
+  it should "not count again an activity that it counts whole" in {
+    val fixture = Fixture(Spring)
+    fixture.run() shouldBe Outcome.Done
+    val plain = Fixture(Spring.replace("\tyes\t", "\t\t"))
+    plain.run() shouldBe Outcome.Done
+    fixture.reads.calls.filter {
+      case Call.EditedIn(_, _, _) => false
+      case _                      => true
+    } shouldBe plain.reads.calls
+    fixture.told should not contain "spring, for its retention: counted"
+  }
+
+  it should "go on without a cohort that cannot be counted, and say so" in {
+    val lost = Autumn.replace("autumn", "lost").replace(Commons, Broken)
+    val alone = Fixture(lost, Spring)
+    alone.run() shouldBe Outcome.Incomplete
+    val why = "IOException"
+    alone.text("retention.tsv") should startWith("# incomplete: not counted: lost")
+    alone.text("notes.txt") should include(s"- lost: not counted: $why")
+    alone.text("report.wiki") should include(
+      "* The editors of these activities could not be followed: “lost name”."
+    )
+    alone.groups.map(_.head).distinct shouldBe Vector("spring")
+    for name <- Vector("activity-figures.tsv", "totals.tsv", "local/people.tsv", "notes.txt") do
+      withClue(s"$name: ")(alone.text(name) should not startWith "#")
+    alone.text("activity-figures.tsv") should include("spring name")
+  }
+
+  it should "go on without a cohort for which a wiki of another activity does not answer" in {
+    val older = photos("older", "2023-05-01", "2023-05-31", cohort = "").replace(Commons, Broken)
+    val fixture = Fixture(Spring, Autumn, older)
+    fixture.run() shouldBe Outcome.Incomplete
+    fixture.text("retention.tsv") should startWith("# incomplete: not counted: autumn\n")
+    // Its one editor edited on the activity's own wiki.
+    fixture.groups.map(_.head).distinct shouldBe Vector("spring")
+    fixture.told should contain("autumn, for its retention: not counted: IOException")
+  }
+
+  it should "have no cohort of an activity whose people are only typed" in {
+    val typed = "talk\tTalk\tcontests\t2025-02-01\t2025-02-01\t\ttyped\t12\teditors\tyes\t"
+    val fixture = Fixture(typed, Spring.replace("\tyes\t", "\t\t"))
+    fixture.run() shouldBe Outcome.Done
+    fixture.groups shouldBe empty
+    fixture.text("notes.txt") should include(
+      "- talk: nobody to follow: its editors are only typed as a number\n"
+    )
+    fixture.text("report.wiki") should not include "Who still edits"
+  }
+
+  it should "say so of an activity that has no editors, or none counted yet" in {
+    val signed = Quiz.replace("\t\t\t", "\t\tyes\t")
+    val wlx = "wlx\tWlx\tcontests\t2025-02-01\t2025-02-01\t\twlx\tcache:example\t\tyes\t"
+    val fixture = Fixture(signed, wlx)
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("notes.txt") should include(
+      "- quiz: nobody to follow: it has no editors\n" +
+        "- wlx: nobody to follow: its editors are those of a wlx row, which is not counted yet\n"
+    )
+  }
+
+  it should "hide the groups smaller than the rule of their activity says" in {
+    val fixture = Fixture(Autumn, Spring)
+    val rules = fixture.file(
+      "small.tsv",
+      "rule\tscope\tvalue",
+      "small-group\t\t1",
+      "small-group\tautumn\t2"
+    )
+    fixture.run(fixture.options.copy(rules = Some(rules))) shouldBe Outcome.Done
+    fixture.groups.head shouldBe Vector("autumn", "new_editors", "fewer than 2", "", "", "", "")
+    fixture.groups(1) shouldBe AutumnsOthers
+    fixture.followed should not contain "ExampleNewer"
+  }
+
+  it should "have the header of retention.tsv alone, and no word of it, without cohorts" in {
+    val fixture = Fixture(Spring.replace("\tyes\t", "\t\t"))
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("retention.tsv").linesIterator.toVector should have size 1
+    fixture.text("notes.txt") should not include "etention"
+    fixture.text("report.wiki") should not include "Who still edits"
+  }
+
+  it should "not be written over a register called retention.tsv" in {
+    val fixture = Fixture(Spring)
+    val register = Files.copy(fixture.options.register, fixture.dir.resolve("retention.tsv"))
+    val before = Files.readString(register)
+    fixture.run(fixture.options.copy(register = register, out = fixture.dir)) should
+      matchPattern { case Outcome.Refused(_) => }
+    Files.readString(register) shouldBe before
+  }

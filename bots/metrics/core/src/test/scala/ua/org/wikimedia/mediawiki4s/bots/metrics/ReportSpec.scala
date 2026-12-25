@@ -118,7 +118,8 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     Vector.empty,
     0,
     0,
-    Vector.empty
+    Vector.empty,
+    Set.empty
   )
 
   /** One of the decisions leaves an uploader out of the photos, so the rule alone gives 101 and the
@@ -187,7 +188,8 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     Some(Instant.parse("2025-06-30T09:00:00Z")),
     None,
     Set.empty,
-    Map.empty
+    Map.empty,
+    Cohorts.Nobody
   )
 
   private val Whole: Counted = counted(Counts*).copy(
@@ -717,4 +719,84 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
       "1: whoever edited it at least 2 times"
     )
     rows.map(row => row(2)).distinct shouldBe Vector("Editors", "New editors")
+  }
+
+  private val Followed =
+    Vector(1 -> Kept.Of(3), 3 -> Kept.Of(0), 6 -> Kept.NotYet, 12 -> Kept.NotYet)
+
+  private def cohorts(of: Cohort*): Cohorts =
+    Cohorts(of.toVector, Vector.empty, Vector.empty, Set.empty)
+
+  private val Still = "Who still edits"
+
+  "The section on retention" should "show a group of the least size, and hide a smaller one" in {
+    val cohort = Cohort(Marathon, CohortGroup(9, Followed), CohortGroup(10, Followed), 10, 0)
+    val text = wiki(counted(OfMarathon).copy(retention = cohorts(cohort)), today = Today)
+    val (header, rows) = table(text, Still)
+    header shouldBe Vector(
+      "Activity",
+      "Days",
+      "Group",
+      "People",
+      "After 1 month",
+      "After 3 months",
+      "After 6 months",
+      "After 12 months"
+    )
+    val of = Vector("Example marathon", "2025-01-25 – 2025-01-31")
+    rows shouldBe Vector(
+      of ++ Vector("New editors", "fewer than 10", "–", "–", "–", "–"),
+      of ++ Vector("Returning editors", "10", "3", "0", "not yet", "not yet")
+    )
+    text should include("30 days that begin that many months after the activity’s last day")
+    text should include("as of 2025-07-01")
+    text should include("* “not yet”: these 30 days were not over on that day.")
+    text should include("* The numbers of a small group are not shown")
+  }
+
+  it should "explain only what it shows" in {
+    val over = Retention.Months.map(_ -> Kept.Of(1))
+    val cohort = Cohort(Marathon, CohortGroup(10, over), CohortGroup(10, over), 10, 0)
+    val text = wiki(counted(OfMarathon).copy(retention = cohorts(cohort)))
+    text should include(Still)
+    for word <- Vector("not yet", "small group", "in neither group", "could not be followed") do
+      text should not include word
+    text.linesIterator.find(_.startsWith("! Activity !! Days !! Group")).get should
+      not include "Remarks"
+  }
+
+  it should "say of whom it is not known whether they are new, and what may still change" in {
+    val wlx =
+      Contest.copy(sources = Vector(Source(2, "", Reading.Wlx(Path.of("cache"), "example"))))
+    val of = Vector(
+      Cohort(wlx, CohortGroup(10, Followed), CohortGroup(10, Followed), 10, 4),
+      Cohort(Summer, CohortGroup(10, Followed), CohortGroup(10, Followed), 10, 0)
+    )
+    val all = cohorts(of*).copy(
+      failed = Vector(Lost -> "IOException"),
+      open = Set("summer")
+    )
+    val text = wiki(counted(OfMarathon).copy(retention = all))
+    val (_, rows) = table(text, Still)
+    rows.map(_.last) shouldBe Vector("incomplete", "incomplete", "so far", "so far")
+    text should include(
+      "* Editors of “Example photo contest” in neither group, as it is not known whether they " +
+        "are new: 4."
+    )
+    text should include(
+      "* The editors of these activities could not be followed: “Example lost contest”."
+    )
+  }
+
+  it should "be written in Ukrainian too" in {
+    val cohort = Cohort(Marathon, CohortGroup(9, Followed), CohortGroup(10, Followed), 10, 2)
+    val text = wiki(
+      counted(OfMarathon).copy(retention = cohorts(cohort)),
+      labels = Labels.of("uk").value
+    )
+    val (header, rows) = table(text, "Хто редагує й далі")
+    header.drop(4) shouldBe
+      Vector("Через 1 місяць", "Через 3 місяці", "Через 6 місяців", "Через 12 місяців")
+    rows.map(_(3)) shouldBe Vector("менше ніж 10", "10")
+    LeftOver.findFirstIn(text) shouldBe None
   }
