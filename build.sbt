@@ -651,11 +651,7 @@ lazy val nativeExecutable: Seq[Setting[?]] = Seq(
     val windows = scala.util.Properties.isWin
     val command = Seq(
       (nativeKit() / "bin" / (if (windows) "native-image.cmd" else "native-image")).getPath,
-      "--no-fallback",
-      // Starts on any 64-bit machine of its target, not only on those like the one it is built on.
-      "-march=compatibility",
-      // The cards write dates and numbers in the language of whichever wiki was counted.
-      "-H:+IncludeAllLocales",
+      s"@${(baseDirectory.value / "native-image.args").getPath}",
       "-jar",
       assembly.value.getPath,
       "-o",

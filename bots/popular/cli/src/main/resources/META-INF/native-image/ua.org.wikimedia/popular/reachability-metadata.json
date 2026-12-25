@@ -1,0 +1,1251 @@
+{
+  "reflection": [
+    {
+      "type": "byte[]"
+    },
+    {
+      "type": "byte[][]"
+    },
+    {
+      "type": "cats.Later",
+      "fields": [
+        {
+          "name": "value$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.monovore.decline.Help",
+      "fields": [
+        {
+          "name": "plainRendered$lzy1"
+        },
+        {
+          "name": "renderedUsages$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.softwaremill.jox.Channel",
+      "fields": [
+        {
+          "name": "bufferEnd"
+        },
+        {
+          "name": "bufferEndSegment"
+        },
+        {
+          "name": "closedReason"
+        },
+        {
+          "name": "receiveSegment"
+        },
+        {
+          "name": "receivers"
+        },
+        {
+          "name": "sendSegment"
+        },
+        {
+          "name": "sendersAndClosedFlag"
+        }
+      ]
+    },
+    {
+      "type": "com.softwaremill.jox.Continuation",
+      "fields": [
+        {
+          "name": "data"
+        }
+      ]
+    },
+    {
+      "type": "com.softwaremill.jox.Segment",
+      "fields": [
+        {
+          "name": "next"
+        },
+        {
+          "name": "pointers_notProcessed_notInterrupted"
+        },
+        {
+          "name": "prev"
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.AESCipher$General",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.ARCFOURCipher",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.ChaCha20Cipher$ChaCha20Poly1305",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.DESCipher",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.DESedeCipher",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.DHParameters",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.GaloisCounterMode$AESGCM",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.HKDFKeyDerivation$HKDFSHA384",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "javax.crypto.KDFParameters"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.HmacCore$HmacSHA256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.HmacCore$HmacSHA384",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.HmacPKCS12PBECore$HmacPKCS12PBE_SHA256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.ML_KEM_Impls$KF3",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.ML_KEM_Impls$KF5",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.ML_KEM_Impls$KPG3",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.PBEKeyFactory$PBEWithMD5AndDES",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.PBES2Core$HmacSHA256AndAES_256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.PBES2Parameters$General",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.TlsMasterSecretGenerator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.xml.internal.stream.XMLOutputFactoryImpl",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Boolean",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getBoolean",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.ClassValue"
+    },
+    {
+      "type": "java.lang.Object[]"
+    },
+    {
+      "type": "java.lang.Object[][]"
+    },
+    {
+      "type": "java.lang.String[]"
+    },
+    {
+      "type": "java.security.AlgorithmParametersSpi"
+    },
+    {
+      "type": "java.security.KeyStoreSpi"
+    },
+    {
+      "type": "java.security.interfaces.ECPrivateKey"
+    },
+    {
+      "type": "java.security.interfaces.ECPublicKey"
+    },
+    {
+      "type": "org.apache.commons.logging.LogFactory"
+    },
+    {
+      "type": "org.apache.commons.logging.impl.Jdk14Logger",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.apache.commons.logging.impl.Log4jApiLogFactory"
+    },
+    {
+      "type": "org.apache.commons.logging.impl.LogFactoryImpl",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.commons.logging.impl.Slf4jLogFactory"
+    },
+    {
+      "type": "org.apache.commons.logging.impl.WeakHashtable",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.slf4j.SLF4JProvider"
+    },
+    {
+      "type": "ox.NonEmptyChunk",
+      "fields": [
+        {
+          "name": "_length$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ox.OxError",
+      "fields": [
+        {
+          "name": "runInScopeActor$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ox.channels.BufferCapacity$package$BufferCapacity$",
+      "fields": [
+        {
+          "name": "default$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ox.channels.Channel",
+      "fields": [
+        {
+          "name": "Receive$lzy1"
+        },
+        {
+          "name": "Received$lzy1"
+        },
+        {
+          "name": "Send$lzy1"
+        },
+        {
+          "name": "Sent$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ox.flow.FlowOps",
+      "fields": [
+        {
+          "name": "NotSent$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ox.oxThreadFactory$package$",
+      "fields": [
+        {
+          "name": "oxThreadFactory$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.Option[]"
+    },
+    {
+      "type": "scala.StringContext",
+      "fields": [
+        {
+          "name": "s$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.Tuple$",
+      "fields": [
+        {
+          "name": "canEqualEmptyTuple$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.collection.immutable.ArraySeq$",
+      "fields": [
+        {
+          "name": "emptyImpl$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.collection.immutable.NumericRange",
+      "fields": [
+        {
+          "name": "hashCode$lzy1"
+        },
+        {
+          "name": "isEmpty$lzy1"
+        },
+        {
+          "name": "length$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.math.BigDecimal$",
+      "fields": [
+        {
+          "name": "cache$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.util.matching.Regex$Match",
+      "fields": [
+        {
+          "name": "ends$lzy1"
+        },
+        {
+          "name": "scala$util$matching$Regex$MatchData$$nameToIndex$lzy1"
+        },
+        {
+          "name": "starts$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.util.matching.Regex$MatchIterator",
+      "fields": [
+        {
+          "name": "scala$util$matching$Regex$MatchData$$nameToIndex$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "sttp.client4.httpclient.HttpClientBackend",
+      "fields": [
+        {
+          "name": "wsIllegalHeaders$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.client4.httpclient.HttpClientSyncBackend$$anon$3",
+      "fields": [
+        {
+          "name": "bodyFromResponseAs$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.model.Header$",
+      "fields": [
+        {
+          "name": "GMT$lzy1"
+        },
+        {
+          "name": "Rfc850DatetimeFormat$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.model.UriInterpolator$Token[]"
+    },
+    {
+      "type": "sun.misc.Unsafe",
+      "fields": [
+        {
+          "name": "theUnsafe"
+        }
+      ]
+    },
+    {
+      "type": "sun.security.pkcs12.PKCS12KeyStore",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.pkcs12.PKCS12KeyStore$DualFormatPKCS12",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.DSA$SHA224withDSA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.DSA$SHA256withDSA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.JavaKeyStore$DualFormatJKS",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.JavaKeyStore$JKS",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.NativePRNG",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.security.SecureRandomParameters"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA2$SHA224",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA2$SHA256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA3$SHA256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA3$SHA512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA5$SHA384",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA5$SHA512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.X509Factory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.rsa.PSSParameters",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.rsa.RSAKeyFactory$Legacy",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.rsa.RSAPSSSignature",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.rsa.RSASignature$SHA224withRSA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.ssl.KeyManagerFactoryImpl$SunX509",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.ssl.SSLContextImpl$DefaultSSLContext",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.ssl.TrustManagerFactoryImpl$PKIXFactory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.AuthorityInfoAccessExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.AuthorityKeyIdentifierExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.BasicConstraintsExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.CRLDistributionPointsExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.CertificatePoliciesExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.KeyUsageExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.NetscapeCertTypeExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.PrivateKeyUsageExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.SubjectAlternativeNameExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.SubjectKeyIdentifierExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.text.resources.FormatData"
+    },
+    {
+      "type": "sun.text.resources.FormatData_en"
+    },
+    {
+      "type": "sun.text.resources.FormatData_en_US"
+    },
+    {
+      "type": "sun.text.resources.JavaTimeSupplementary"
+    },
+    {
+      "type": "sun.text.resources.cldr.FormatData"
+    },
+    {
+      "type": "sun.text.resources.cldr.FormatData_en"
+    },
+    {
+      "type": "sun.text.resources.cldr.FormatData_en_US"
+    },
+    {
+      "type": "sun.util.resources.cldr.CalendarData"
+    },
+    {
+      "type": "sun.util.resources.cldr.TimeZoneNames"
+    },
+    {
+      "type": "sun.util.resources.cldr.TimeZoneNames_en"
+    },
+    {
+      "type": "sun.util.resources.cldr.TimeZoneNames_en_US"
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.PageOps",
+      "fields": [
+        {
+          "name": "given_MonadError_F$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.SiteOps",
+      "fields": [
+        {
+          "name": "cell$lzy1"
+        },
+        {
+          "name": "given_MonadError_F$lzy1"
+        },
+        {
+          "name": "known$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.api.ApiRuntime$",
+      "fields": [
+        {
+          "name": "identityRuntime$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.bots.popular.CachedDirectory",
+      "fields": [
+        {
+          "name": "redirects$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.bots.popular.Labels$",
+      "fields": [
+        {
+          "name": "English$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.bots.popular.WikiPageDirectory",
+      "fields": [
+        {
+          "name": "mainPage$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.id.PageId$package$PageId$",
+      "fields": [
+        {
+          "name": "given_CanEqual_PageId_PageId$lzy1"
+        },
+        {
+          "name": "given_Ordering_PageId$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.id.RevisionId$package$RevisionId$",
+      "fields": [
+        {
+          "name": "given_CanEqual_RevisionId_RevisionId$lzy1"
+        },
+        {
+          "name": "given_Ordering_RevisionId$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.json.IdCodecs$",
+      "fields": [
+        {
+          "name": "given_ReadWriter_AbuseFilterId$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_AbuseLogId$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_BlockId$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_CategoryName$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_CategoryTitle$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_FileArchiveId$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_FileName$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_FileTitle$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_GlobalUserId$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_LogId$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_Namespace$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_PageId$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_PageTitle$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_RecentChangeId$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_RevisionId$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_TitleText$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_UserId$lzy1"
+        },
+        {
+          "name": "given_ReadWriter_UserName$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.model.Protection$",
+      "fields": [
+        {
+          "name": "given_Reader_Protection$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.model.RevisionSlot$",
+      "fields": [
+        {
+          "name": "given_Reader_RevisionSlot$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.model.imageinfo.MetadataItem$",
+      "fields": [
+        {
+          "name": "given_Reader_MetadataItem$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.query.FieldReader$",
+      "fields": [
+        {
+          "name": "instant$lzy1"
+        },
+        {
+          "name": "json$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.query.IdNumber$",
+      "fields": [
+        {
+          "name": "given_IdNumber_AbuseFilterId$lzy1"
+        },
+        {
+          "name": "given_IdNumber_AbuseLogId$lzy1"
+        },
+        {
+          "name": "given_IdNumber_BlockId$lzy1"
+        },
+        {
+          "name": "given_IdNumber_FileArchiveId$lzy1"
+        },
+        {
+          "name": "given_IdNumber_GlobalUserId$lzy1"
+        },
+        {
+          "name": "given_IdNumber_LogId$lzy1"
+        },
+        {
+          "name": "given_IdNumber_Long$lzy1"
+        },
+        {
+          "name": "given_IdNumber_PageId$lzy1"
+        },
+        {
+          "name": "given_IdNumber_RecentChangeId$lzy1"
+        },
+        {
+          "name": "given_IdNumber_RevisionId$lzy1"
+        },
+        {
+          "name": "given_IdNumber_UserId$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.query.ValueKind$",
+      "fields": [
+        {
+          "name": "given_ValueKind_AbuseFilterId$lzy1"
+        },
+        {
+          "name": "given_ValueKind_AbuseLogId$lzy1"
+        },
+        {
+          "name": "given_ValueKind_BlockId$lzy1"
+        },
+        {
+          "name": "given_ValueKind_CategoryName$lzy1"
+        },
+        {
+          "name": "given_ValueKind_CategoryTitle$lzy1"
+        },
+        {
+          "name": "given_ValueKind_FileArchiveId$lzy1"
+        },
+        {
+          "name": "given_ValueKind_FileName$lzy1"
+        },
+        {
+          "name": "given_ValueKind_FileTitle$lzy1"
+        },
+        {
+          "name": "given_ValueKind_GlobalUserId$lzy1"
+        },
+        {
+          "name": "given_ValueKind_LogId$lzy1"
+        },
+        {
+          "name": "given_ValueKind_Namespace$lzy1"
+        },
+        {
+          "name": "given_ValueKind_PageId$lzy1"
+        },
+        {
+          "name": "given_ValueKind_PageTitle$lzy1"
+        },
+        {
+          "name": "given_ValueKind_RecentChangeId$lzy1"
+        },
+        {
+          "name": "given_ValueKind_RevisionId$lzy1"
+        },
+        {
+          "name": "given_ValueKind_TitleText$lzy1"
+        },
+        {
+          "name": "given_ValueKind_UserId$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.title.Namespace$package$Namespace$",
+      "fields": [
+        {
+          "name": "given_CanEqual_Namespace_Namespace$lzy1"
+        },
+        {
+          "name": "given_Ordering_Namespace$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.title.PageForm$",
+      "fields": [
+        {
+          "name": "given_PageForm_CategoryName$lzy1"
+        },
+        {
+          "name": "given_PageForm_FileName$lzy1"
+        },
+        {
+          "name": "given_PageForm_PageTitle$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.title.Titles$package$FileName$",
+      "fields": [
+        {
+          "name": "given_CanEqual_FileName_FileName$lzy1"
+        },
+        {
+          "name": "given_Ordering_FileName$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.title.Titles$package$FileTitle$",
+      "fields": [
+        {
+          "name": "given_Ordering_FileTitle$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.title.Titles$package$PageTitle$",
+      "fields": [
+        {
+          "name": "given_CanEqual_PageTitle_PageTitle$lzy1"
+        },
+        {
+          "name": "given_Ordering_PageTitle$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "upickle.default$",
+      "fields": [
+        {
+          "name": "ReadWriter$lzy1"
+        },
+        {
+          "name": "Reader$lzy1"
+        },
+        {
+          "name": "TaggedReadWriter$lzy1"
+        },
+        {
+          "name": "TaggedReader$lzy1"
+        },
+        {
+          "name": "TaggedWriter$lzy1"
+        },
+        {
+          "name": "Writer$lzy1"
+        },
+        {
+          "name": "transform$lzy1"
+        },
+        {
+          "name": "upickle$implicits$Readers$$JavaReader$lzy1"
+        },
+        {
+          "name": "upickle$implicits$Writers$$JavaWriter$lzy1"
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "glob": "META-INF/services/com.sun.net.httpserver.spi.HttpServerProvider"
+    },
+    {
+      "glob": "META-INF/services/java.net.spi.URLStreamHandlerProvider"
+    },
+    {
+      "glob": "META-INF/services/java.nio.channels.spi.SelectorProvider"
+    },
+    {
+      "glob": "META-INF/services/java.time.zone.ZoneRulesProvider"
+    },
+    {
+      "glob": "META-INF/services/javax.xml.stream.XMLOutputFactory"
+    },
+    {
+      "glob": "META-INF/services/org.apache.commons.logging.LogFactory"
+    },
+    {
+      "glob": "commons-logging.properties"
+    },
+    {
+      "glob": "ua/org/wikimedia/mediawiki4s/bots/popular/i18n/en.json"
+    },
+    {
+      "glob": "ua/org/wikimedia/mediawiki4s/bots/popular/i18n/uk.json"
+    },
+    {
+      "glob": "ua/org/wikimedia/mediawiki4s/bots/popular/ui/assets/codex.style.css"
+    },
+    {
+      "glob": "ua/org/wikimedia/mediawiki4s/bots/popular/ui/assets/htmx.min.js"
+    },
+    {
+      "glob": "ua/org/wikimedia/mediawiki4s/bots/popular/ui/assets/page.css"
+    },
+    {
+      "module": "java.base",
+      "glob": "jdk/internal/icu/impl/data/icudt76b/nfc.nrm"
+    },
+    {
+      "module": "java.base",
+      "glob": "jdk/internal/icu/impl/data/icudt76b/nfkc.nrm"
+    },
+    {
+      "module": "java.base",
+      "glob": "jdk/internal/icu/impl/data/icudt76b/uprops.icu"
+    },
+    {
+      "module": "java.base",
+      "glob": "sun/net/idn/uidna.spp"
+    }
+  ]
+}
