@@ -275,6 +275,7 @@ can be tried too. An entry may take the place of another: a rule of the one of i
 
 `accept` writes the entry into the rulebook, a rule under the name of its file, and a line into the
 rulebook's log, `log.tsv`: both files or neither. An entry that is there already gets only the line in the log, and keeps the reason it has.
+The old text of a rule that it replaces is kept in `rejected/`, as by `reject`, and the answer and the log say under which name.
 When it does not accept, it says why, writes nothing and ends with status 2. Whatever keeps it from writing is told
 after `nothing is written:`, such as a file that is read-only or that somebody changed while the entry was tried.
 
@@ -359,7 +360,7 @@ tables and the first of each rule file, and nothing else is done until they are 
 | `subjects.tsv` | `general` or `local`, category: the topics that the checks are made on. `main`, category: a main subject, under one of which every article should be; a category may be both |
 | `topics/{name}.tsv` | what holds for one topic only |
 | `log.tsv` | what was accepted and rejected; written by the tool alone |
-| `rejected/{name}.rq` | rules that `reject` took out; not read |
+| `rejected/{name}.rq` | rules that `reject` took out, and old texts that `accept` replaced; not read |
 | `foreign.tsv` | subject, category plainly not of it: for the checks |
 | `concepts.tsv` | for the checks, which judge articles by Wikidata: `lock`, item, reason. `topic`, category, `in` or `out`, item, reason ([below](#concepts)) |
 

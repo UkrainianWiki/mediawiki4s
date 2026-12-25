@@ -1002,6 +1002,29 @@ class MainSpec extends AnyFlatSpec with Matchers:
     Files.readString(bookOf(fx).resolve("rules/light-stop.rq")) shouldBe Files.readString(file)
   }
 
+  it should "keep the text of a rule that it replaces, as reject keeps one" in fixture { fx =>
+    fx.write(Map("rules/light-stop.rq" -> Rule))
+    val file = fx.folder.resolve("light-stop.rq")
+    def accepted(text: String): Vector[String] =
+      Files.writeString(file, text)
+      answered(fx, ExitStatus.Ok, "accept", file.toString, "--reason", "better words")
+    val second = Rule.replace("another matter", "no topic")
+    accepted(second) should contain(
+      "written: rules/light-stop.rq, and a line in log.tsv; the text that was there is now " +
+        "rejected/light-stop.rq, which no command reads"
+    )
+    log(fx).head.last should include("; it is now rejected/light-stop.rq | ")
+    val kept = bookOf(fx).resolve("rejected")
+    Files.readString(kept.resolve("light-stop.rq")) shouldBe Rule
+    // What is there already is never written over.
+    accepted(Rule)
+    names(kept) shouldBe Vector("light-stop-20261224.rq", "light-stop.rq")
+    Files.readString(kept.resolve("light-stop-20261224.rq")) shouldBe second
+    // The same text again replaces nothing.
+    accepted(Rule)
+    names(kept) should have size 2
+  }
+
   it should "need a reason for what the numbers would leave out" in fixture { fx =>
     val before = files(fx.rules)
     val barred = answered(fx, ExitStatus.Usage, "accept", Idle)

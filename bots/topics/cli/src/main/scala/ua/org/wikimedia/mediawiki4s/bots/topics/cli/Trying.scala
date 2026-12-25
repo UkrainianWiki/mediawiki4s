@@ -99,15 +99,22 @@ private[cli] final class Trying(
           val said = reason.getOrElse(unsaid(verdict, asked.entry))
           val date = today()
           val line = lineOf(work, tested, Ruling.Accepted, date)(said, _)
-          write(work, folder, log) {
-            val change = Option.when(!asked.held)(added(folder, work.book, asked.entry))
-            Planned(change.toVector, line(replaced), None)
-          }: Unit
           val file = Rulebook.fileOf(asked.entry)
+          val plan = write(work, folder, log) {
+            val kept = replacedText(folder, asked, date)
+            val change = Option.when(!asked.held)(added(folder, work.book, asked.entry))
+            Planned(
+              kept.map(_.change).toVector ++ change,
+              line(replaced.map(text => text + kept.fold("")(of => s"; it is now ${of.path}"))),
+              kept.map(of => s"the text that was there is now ${of.path}, which no command reads")
+            )
+          }
           val written =
             if asked.held then
               s"it was in $file already: only a line in ${VerdictLog.Name} is written"
-            else s"written: $file, and a line in ${VerdictLog.Name}"
+            else
+              s"written: $file, and a line in ${VerdictLog.Name}" +
+                plan.told.fold("")(told => s"; $told")
           val took = TestText.accepted(verdict, reason) +: TestText.warning(verdict)
           answer(
             (took :+ written) ++ replaced ++ (named(asked.entry) +: unused(asked).toVector) ++ text
@@ -292,8 +299,17 @@ private[cli] final class Trying(
     val was = Outputs.textOf(file)
     Vector(Change(folder.resolve(kept), None, was), Change(file, was, None))
 
-  /** Where the rejected rule named `name` is kept: under its name, with the day when that is there
-    * already, and with a number when this is too.
+  /** The text of the rule's file that the rule asked for replaces, to be kept as a rejected one. */
+  private def replacedText(folder: Path, asked: Asked, date: LocalDate): Option[KeptText] =
+    (asked.entry, asked.replaced) match
+      case (Entry.OfRule(rule), Some(_)) =>
+        val path = free(folder, rule.name, date)
+        val was = Outputs.textOf(folder.resolve(Rulebook.fileOf(asked.entry)))
+        Some(KeptText(path, Change(folder.resolve(path), None, was)))
+      case _ => None
+
+  /** Where a text of the rule named `name` that leaves the rulebook is kept: under its name, with
+    * the day when that is there already, and with a number when this is too.
     */
   private def free(folder: Path, name: String, date: LocalDate): String =
     val dated = s"$name-${Kept.stamp(date)}"
@@ -361,6 +377,9 @@ private[cli] object Trying:
 
   /** Why a log cannot be read, and what ends a command that has to write to it. */
   private final case class Unread(why: String, error: RuntimeException)
+
+  /** A text that is kept at `path` in the rulebook's folder, and the change that puts it there. */
+  private final case class KeptText(path: String, change: Change)
 
   /** What a command writes besides the log, its line there, and what is told of the first. */
   private final case class Planned(

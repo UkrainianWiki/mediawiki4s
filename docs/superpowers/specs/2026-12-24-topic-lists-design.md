@@ -237,7 +237,7 @@ bots/topics/rules/uk.wikipedia/
   topics/kozatstvo.tsv      what holds for one topic only
   concepts.tsv              where Wikidata's statements mislead when articles are judged by them
   log.tsv                   written by the tool alone
-  rejected/{name}.rq        rules that `reject` took out; not read
+  rejected/{name}.rq        rules that `reject` took out, old texts that `accept` replaced; not read
 ```
 
 `marks.tsv`, tab-separated, the last field always the reason:
