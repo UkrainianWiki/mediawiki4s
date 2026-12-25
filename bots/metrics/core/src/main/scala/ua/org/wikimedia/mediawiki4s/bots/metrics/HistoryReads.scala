@@ -71,6 +71,7 @@ private[metrics] final class HistoryReads(
       pages,
       tagged,
       template,
+      userPages,
       works
     }
 
