@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 class YearSpec extends AnyFlatSpec with Matchers:
 
@@ -85,6 +85,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
     Set.empty,
     false,
     files,
+    Pictured.Nothing,
     0,
     typed,
     Vector.empty,
@@ -889,22 +890,148 @@ class YearSpec extends AnyFlatSpec with Matchers:
     lacking.isIncomplete(None, Set(Metric.PagesCreated("wikipedia"))) shouldBe false
   }
 
+  /** The numbers of a contest on `page`, by its `revision`. */
+  private def pictured(
+      objects: Long,
+      first: Long,
+      page: Long = 1,
+      revision: Long = 7,
+      of: Int = 2026
+  ): Pictured =
+    val contest = ContestKey(Commons, PageId(page), of)
+    def number(n: Long) = Some(Set(ContestNumber(contest, RevisionId(revision), n)))
+    Pictured(number(objects), number(first), None)
+
+  "The objects of a contest" should "count once for its page, and be added over pages" in {
+    val aim = Usual.copy(
+      programmes = Vector(Contests, programme("courses")),
+      targets = Vector(target(Metric.Objects), target(Metric.ObjectsFirst, Some("courses")))
+    )
+    val a = count(named("a")).copy(pictured = pictured(61, 11))
+    val same = count(named("b", "courses")).copy(pictured = pictured(61, 11))
+    val part = count(named("part", within = "a")).copy(pictured = pictured(61, 11))
+    val other = count(named("c")).copy(pictured = pictured(5, 2, page = 2))
+    val of = year(aim, a, same, part, other)
+    def numbers(content: Map[Metric, Long]) =
+      Vector(Metric.Objects, Metric.ObjectsFirst).map(content.get)
+    numbers(of.content) shouldBe Vector(Some(66), Some(13))
+    of.programmes.map(row => numbers(row.content)) shouldBe
+      Vector(Vector(Some(66), Some(13)), Vector(Some(61), Some(11)))
+    of.targets.map(_.reached) shouldBe Vector(Some(66), Some(11))
+  }
+
+  /** The objects and the first ones of the year, then those of each programme. */
+  private def objectsOf(of: YearCount): Vector[Vector[Option[Long]]] =
+    (of.content +: of.programmes.map(_.content))
+      .map(content => Vector(Metric.Objects, Metric.ObjectsFirst).map(content.get))
+
+  private val WithCourses = Usual.copy(programmes = Vector(Contests, programme("courses")))
+
+  private def notAdded(of: YearCount): Vector[(String, String, Metric)] =
+    of.contestsNotAdded.map(one => (one.part.id, one.whole.id, one.metric))
+
+  it should "not be added to those of its whole, from another page or another year" in {
+    val whole = count(named("whole")).copy(pictured = pictured(61, 11))
+    for own <- Vector(pictured(5, 2, page = 2), pictured(5, 2, of = 2025)) do
+      val part = count(named("part", within = "whole")).copy(pictured = own)
+      val inner = count(named("inner", within = "part")).copy(pictured = pictured(3, 1, page = 3))
+      val of = year(WithCourses, inner, part, whole)
+      objectsOf(of).take(2) shouldBe Vector.fill(2)(Vector(Some(61), Some(11)))
+      notAdded(of) shouldBe Vector(
+        ("inner", "whole", Metric.Objects),
+        ("inner", "whole", Metric.ObjectsFirst),
+        ("part", "whole", Metric.Objects),
+        ("part", "whole", Metric.ObjectsFirst)
+      )
+      of.doubtful(None) shouldBe Set(Metric.Objects, Metric.ObjectsFirst)
+  }
+
+  it should "be in the row of a part's own programme, which lacks the whole" in {
+    val whole = count(named("whole")).copy(pictured = pictured(61, 11))
+    val part =
+      count(named("part", "courses", within = "whole")).copy(pictured = pictured(5, 2, page = 2))
+    val of = year(WithCourses, whole, part)
+    objectsOf(of) shouldBe Vector(
+      Vector(Some(61), Some(11)),
+      Vector(Some(61), Some(11)),
+      Vector(Some(5), Some(2))
+    )
+    of.doubtful(Some(Set("contests"))) shouldBe Set(Metric.Objects, Metric.ObjectsFirst)
+    of.doubtful(Some(Set("courses"))) should contain noneOf (Metric.Objects, Metric.ObjectsFirst)
+  }
+
+  it should "be added for the parts where the whole has none, each metric by itself" in {
+    val one = count(named("one", within = "whole")).copy(pictured = pictured(5, 2, page = 2))
+    val two = count(named("two", within = "whole")).copy(pictured = pictured(3, 1, page = 3))
+    val bare = year(Usual, count(named("whole")), one, two)
+    objectsOf(bare).head shouldBe Vector(Some(8), Some(3))
+    notAdded(bare) shouldBe empty
+    // The first ones of the whole are not known, so the year lacks them.
+    val older = count(named("whole")).copy(pictured = pictured(61, 11).copy(first = None))
+    val lacks = Incomplete.Nothing.copy(firstUnknown = Vector(older.activity))
+    val of = yearOf(Usual, lacks, older, one, two)
+    of.content(Metric.Objects) shouldBe 61
+    notAdded(of).map((_, _, metric) => metric).distinct shouldBe Vector(Metric.Objects)
+    of.isIncomplete(None, Set(Metric.Objects)) shouldBe false
+    of.isIncomplete(None, Set(Metric.ObjectsFirst)) shouldBe true
+  }
+
+  it should "not be told where a part has the number of its whole, or none" in {
+    val whole = count(named("whole")).copy(pictured = pictured(61, 11))
+    val same = count(named("same", within = "whole")).copy(pictured = pictured(61, 11))
+    val none = count(named("none", within = "whole")).copy(pictured = pictured(0, 0, page = 2))
+    val of = year(Usual, whole, same, none)
+    objectsOf(of).head shouldBe Vector(Some(61), Some(11))
+    notAdded(of) shouldBe empty
+    of.doubtful(None) shouldBe empty
+  }
+
+  it should "be those of the newest revision where two were read" in {
+    val older = count(named("a")).copy(pictured = pictured(61, 11))
+    val newer = count(named("b")).copy(pictured = pictured(60, 10, revision = 8))
+    year(Usual, older, newer).content(Metric.Objects) shouldBe 60
+    year(Usual, newer, older).content(Metric.Objects) shouldBe 60
+  }
+
+  it should "be held by the number typed for a whole, which may be too low for them" in {
+    def whole(n: Long) = count(named("whole"), typed = Map(Metric.Objects -> n))
+    val part = count(named("part", within = "whole")).copy(pictured = pictured(61, 11))
+    val held = year(Usual, whole(70), part)
+    held.content(Metric.Objects) shouldBe 70
+    held.typedTooLow shouldBe empty
+    year(Usual, whole(60), part).typedTooLow.map(_.metric) shouldBe Vector(Metric.Objects)
+    // What is within the part is not added to it.
+    val inner = count(named("inner", within = "part")).copy(pictured = pictured(20, 2, page = 2))
+    year(Usual, whole(70), part, inner).typedTooLow shouldBe empty
+  }
+
+  "Objects not known" should "leave the year incomplete in both numbers of objects" in {
+    val lacks = Incomplete.Nothing.copy(objectsUnknown = Vector(named("a")))
+    val of = yearOf(Usual, lacks, count(named("b"), Set(One)))
+    for metric <- Vector(Metric.Objects, Metric.ObjectsFirst) do
+      of.isIncomplete(None, Set(metric)) shouldBe true
+      of.contentMetrics(None) should contain(metric)
+      of.contentMetrics(Some("contests")) should contain(metric)
+    of.isIncomplete(None, Set(Metric.Editors)) shouldBe false
+  }
+
   "What the year lacks" should "be kept by activity, each kind apart, for a programme too" in {
     val incomplete = Incomplete(
       failed = Vector(named("failed"), named("other", "courses")),
       notBegun = Vector(named("later")),
       notFinal = Vector(named("a")),
-      inPart = Vector(named("photos", "courses")),
+      objectsUnknown = Vector(named("objects")),
+      firstUnknown = Vector(named("photos", "courses")),
       notProofread = Vector(named("scans"))
     )
     val counted = yearOf(Usual, incomplete, count(named("a"), Set(One)))
     counted.incomplete shouldBe incomplete
     counted.sum.people shouldBe People(1, 0, 0)
     counted.incomplete.of("contests") shouldBe
-      incomplete.copy(failed = Vector(named("failed")), inPart = Vector.empty)
+      incomplete.copy(failed = Vector(named("failed")), firstUnknown = Vector.empty)
     counted.incomplete.of("courses") shouldBe
       Incomplete.Nothing.copy(
         failed = Vector(named("other", "courses")),
-        inPart = Vector(named("photos", "courses"))
+        firstUnknown = Vector(named("photos", "courses"))
       )
   }

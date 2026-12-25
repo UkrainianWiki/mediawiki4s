@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 import upickle.default.{ReadWriter, readwriter}
@@ -34,6 +34,10 @@ final case class CategoryRead(pages: Vector[PageRef], subcategories: Int) derive
   * namespace's prefix, and whether it is a redirect.
   */
 final case class PageFacts(id: PageId, ns: Namespace, title: PageTitle, redirect: Boolean)
+    derives ReadWriter
+
+/** The wikitext of a page in its latest revision, `revision`, which was saved `at`. */
+final case class PageText(id: PageId, revision: RevisionId, at: Instant, text: String)
     derives ReadWriter
 
 /** The pages found among those asked for, each once, and how many of the others there are: distinct
@@ -175,6 +179,11 @@ trait WikiReads:
     * to, each once. A redirect is followed, so a page that was moved still gives them.
     */
   def linkedUsers(page: String): Vector[String]
+
+  /** The text of the page `title` now, a redirect followed; `None` for a page that the wiki does
+    * not have or whose text it hides.
+    */
+  def pageText(title: String): Option[PageText]
 
   /** The pages of `titles` that exist, in no particular order; the others are counted in `missing`.
     * A redirect is not followed: it is a page of its own.

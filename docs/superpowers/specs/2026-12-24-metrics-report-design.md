@@ -1,7 +1,8 @@
 # The metrics bot: an affiliate's yearly report, counted
 
-Date: 2026-12-24. Status: the owner chose the approach (a new layer here, wlx's caches read as they
-are). Step 1 is built.
+Date: 2026-12-24. Status: the owner chose the approach (a new layer here) and, on 2026-12-25,
+that contest objects are read from the page that wlx publishes, not from its cache files, which other operators
+do not have. Step 1 is built.
 
 ## Intent
 
@@ -65,7 +66,7 @@ explained (`bots/metrics/README.md`, "Checked against 2025").
   file of accounts and typed numbers, so nothing here has to change for them.
 - **Contribution per participant and contest points.** The next design: scalawiki's `ArticleStatBot`
   (the text of each person still in the article) moved here.
-- **Porting wlx.** It moves by its own design. This bot reads its cache files.
+- **Porting wlx.** It moves by its own design. This bot reads a page that it publishes.
 - Counting partnerships, organisers, course completion, satisfaction, volunteer hours or social media:
   they are typed in. So, at first, are Wikisource pages and Wikidata items.
 - Writing to a wiki: a run writes files, and a person pastes the wikitable. (A web page was a non-goal too;
@@ -79,8 +80,9 @@ explained (`bots/metrics/README.md`, "Checked against 2025").
 
 ## Approaches
 
-1. **A new layer here, wlx's caches read as they are (chosen by the owner).** No code is written twice,
-   and scalawiki's bots have one place to move to. It depends on the format of wlx's cache files.
+1. **A new layer here, wlx's published page read as it is (chosen by the owner).** No code is written twice,
+   and scalawiki's bots have one place to move to. It depends on the layout of the page that wlx's report
+   `MonumentsPicturedByRegion` writes.
 2. **Extend scalawiki.** `ArticleStatBot` and wlx are there, so it may be quicker for the first report,
    but the work would be ported within months. Not chosen.
 3. **SQL on Quarry.** A query reads one wiki, so people cannot be compared across wikis, and each
@@ -123,7 +125,7 @@ counts: in that of its last day unless set otherwise.
 | `proofread` | a page of a Wikisource that links to the works, or `*` for any work | the scanned pages that the activity's editors by its other rows raised to proofread ([design](2026-12-24-edit-history-files-design.md#pages-proofread-on-wikisource)) |
 | `accounts` | a file beside the register, one name a line | accounts that signed up, or editors when `counts` is `editors`: then its `wiki`, if given, is where they are looked up |
 | `typed` | a whole number | a count entered by hand, for the metric in `counts` |
-| `wlx` | a wlx cache folder and campaign, `{folder}:{campaign}`; the year is the activity's | objects pictured, and for the first time |
+| `wlx` | the page of the contest's statistics on Commons that wlx writes; the year is that of the activity's last day | objects pictured, and for the first time |
 
 A category that has subcategories is told in the notes, since their pages are not counted.
 
@@ -198,7 +200,7 @@ new           marathon-2025   wiki:2
 | `pages_validated:wikisource` | counted for a `proofread` row only; shown for its activity, never added up | no |
 | `files` | counted | yes |
 | `edits` | counted for a `hashtag` only; shown for its activity, never added up | no |
-| `objects`, `objects_first` | wlx | yes |
+| `objects`, `objects_first` | the totals on wlx's page, once for a page and a year; a part's are not added to its whole's | yes, but not beside a `wlx` row of the activity |
 | `organisers`, `partnerships` | – | only typed |
 
 Any other id may be typed (`course_completed`): it is shown for its activity and never added up. Typed
@@ -289,7 +291,8 @@ year's new are then at least, and its returning at most, so many.
 
 The accounts, pages and files of an activity `within` another are joined into the exact figure and the
 content, but not for a metric that the other types: that number has them already. What a third activity
-has too stays in through that one. A typed number of the other that cannot hold what was counted for its
+has too stays in through that one. Nor are the objects of its contests joined where the other has its own number
+of them, since a page's number does not tell which are the same: that is told. A typed number of the other that cannot hold what was counted for its
 part is told, and so is a number typed for the part of which the other has none, or fewer, since no
 total has it. The sum and the method take the other's own people alone, so people counted for the part
 whom the other lacks, where it does not type how many it has, are only in the exact figure: they are told
@@ -335,8 +338,8 @@ and writes neither `report.wiki` nor `totals.tsv`.
   person; its people are not asked about. The activities' own counts are shown whatever their size: the
   affiliate already publishes them.
 - An activity that had not ended when it was counted, or when an answer used for it was read, is marked
-  not final in `activity-figures.tsv` (the column `final`) and in `notes.txt`; one that has not begun is
-  left out and told.
+  not final in `activity-figures.tsv` (the column `final`) and in `notes.txt`, and so is one whose
+  contest's page was last saved before its end; one that has not begun is left out and told.
 - A run without `--decisions` is refused over a folder whose `local/differences.tsv` holds a decision or
   a note. With it, a file there that says what the given one lacks is kept beside, and one changed during
   the run is kept, the new table written beside it.
@@ -377,7 +380,8 @@ that contest is not a default cohort.
 - `HashtagTool`: the accounts the hashtag tool has for a tag, with their numbers of edits, from its CSV of users; it is sent the tag, the wiki and
   the days, nothing else.
 - `Retention`: cohorts and windows over the same port.
-- `WlxCache`: wlx's cached CSV files by column name. When wlx moves here, only this part changes.
+- `ContestPage`: the totals of a year on the page that wlx publishes, by the names of the columns; pure, and never a guess: whatever is
+  not as wlx writes it makes the number not known. When wlx moves here, only this part changes.
 - `Report` and `ReportFiles`: the files, through `tables`; `Engine`: the run.
 
 It follows the bots' rules: direct style, bindings and no raw calls, `FanOut` across wikis.
@@ -396,7 +400,7 @@ Each step is a pull request and useful alone.
 3. Retention. **Check: Wikimarathon 2025.** In the trial, of 45 newcomers who created an article, 3
    edited Ukrainian Wikipedia in the window at 3 months, 2 at 6 and 2 at 12. The check repeats it with a
    register that names that wiki alone and `new` set to `wiki:2`.
-4. Contest objects from wlx's cache.
+4. Contest objects from wlx's published page.
 
 If time runs short before the report, step 4 is postponed first, then step 3.
 

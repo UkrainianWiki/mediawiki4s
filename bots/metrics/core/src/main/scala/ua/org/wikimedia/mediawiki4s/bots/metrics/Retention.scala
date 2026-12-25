@@ -90,9 +90,11 @@ object Retention:
     val years = Set(year - 1, year)
     register.activities.filter(activity => activity.cohort && years(activity.end.getYear))
 
-  /** The wikis that the rows of `activity` name, those that tell who is new first. */
+  /** The wikis that the rows of `activity` name, those that tell who is new first; not one that
+    * `wlx` rows alone name.
+    */
   private def ownWikis(activity: Activity): Vector[String] =
-    (activity.wikis ++ activity.sources.map(_.wiki)).filter(_.nonEmpty).distinct
+    (activity.wikis ++ activity.workWikis).distinct
 
   /** The windows of `activity` that were over at `now`, by their months. */
   private[metrics] def over(activity: Activity, zone: ZoneId, now: Instant): Vector[(Int, Period)] =
@@ -192,7 +194,7 @@ private[metrics] final class Following(
     now: Instant,
     tell: RunEvent => Unit
 ):
-  private val wikis = register.activities.flatMap(_.sources).map(_.wiki)
+  private val wikis = register.activities.flatMap(_.workWikis)
 
   /** The cohorts of the activities in `counts`, those `apart` counted for their cohort alone, and
     * when the oldest answer used to follow them was read. `open` are the ids of those not over.
