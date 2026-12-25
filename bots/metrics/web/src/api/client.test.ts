@@ -5,7 +5,10 @@ import {
   check,
   getDocument,
   getNames,
+  getPeople,
   getProject,
+  getReport,
+  getReportFile,
   getRun,
   putSettings,
   startRun,
@@ -121,6 +124,7 @@ describe('The client', () => {
       'api/runs',
       '{"year":2025,"keep":true,"history":false}'
     ])
+    expect(await asked(() => getReport(2025))).toEqual(['GET', 'api/reports/2025', undefined])
     expect(await asked(getRun)).toEqual(['GET', 'api/runs/current', undefined])
     expect(await asked(stopRun)).toEqual(['POST', 'api/runs/current/stop', undefined])
   })
@@ -131,6 +135,33 @@ describe('The client', () => {
     expect(fetched.mock.calls[0]![0]).toBe(
       `api/names/${encodeURIComponent('списки')}%2Fa%20b%23%3F.txt`
     )
+  })
+
+  it('sends the id of an activity as one segment', async () => {
+    answers(200, '{}')
+    await getPeople(2025, 'photos/2025 100%')
+    expect(fetched.mock.calls[0]![0]).toBe('api/reports/2025/people/photos%2F2025%20100%25')
+  })
+
+  it('gives the text of a file of a report as it is, also one that reads as JSON', async () => {
+    for (const text of ['{{table}}\n', '{}', '']) {
+      answers(200, text, plain)
+      expect(await getReportFile(2025, 'report.wiki')).toBe(text)
+    }
+    expect(fetched.mock.calls[0]![0]).toBe('api/reports/2025/files/report.wiki')
+  })
+
+  it('takes a file that is not given as refused, and another kind of answer as gone', async () => {
+    answers(404, '{"why":"the report has no such file"}')
+    expect(await failure(getReportFile(2025, 'totals.tsv'))).toMatchObject({
+      kind: 'refused',
+      status: 404,
+      why: 'the report has no such file'
+    })
+    answers(404, 'not found', plain)
+    expect((await failure(getReportFile(2025, 'totals.tsv'))).kind).toBe('gone')
+    answers(200, '<p>something else</p>', 'text/html')
+    expect((await failure(getReportFile(2025, 'totals.tsv'))).kind).toBe('gone')
   })
 
   it('marks every changing request as JSON, a stop without a body too', async () => {

@@ -156,8 +156,8 @@ it does not open it. The engine and the command line do not change.
 | `POST api/runs` | starts a count: the year, whether to use kept answers, whether to use the history files; 409 while one runs |
 | `GET api/runs/current` | the count's state, asked once a second while it runs |
 | `POST api/runs/current/stop` | stops it |
-| `GET api/reports/{year}` | `report.json`, and whether the inputs have changed since |
-| `GET api/reports/{year}/files/{name}` | `report.wiki`, `totals.tsv`, `activity-figures.tsv` or `notes.txt` |
+| `GET api/reports/{year}` | `report.json`; `changed`, the inputs and settings that are not as they were counted; `files`, the names that can be fetched now; `newer`, the report's files changed after `report.json`, `people.tsv` among them |
+| `GET api/reports/{year}/files/{name}` | `report.wiki`, `totals.tsv`, `activity-figures.tsv`, `retention.tsv` or `notes.txt`, when `files` has it; the first two only for a report of the year as a whole |
 | `GET api/reports/{year}/people/{activity}` | who an activity counted, and as what, from `local/people.tsv`; **names accounts** |
 | `GET api/reports/{year}/decisions` | the differences and decisions; **names accounts** |
 | `PUT api/reports/{year}/decisions` | one account's decision |

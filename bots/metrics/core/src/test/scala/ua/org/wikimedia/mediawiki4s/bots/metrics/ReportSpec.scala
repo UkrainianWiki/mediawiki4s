@@ -636,3 +636,27 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     text should include("і бот не знає, хто вони: 45.\n")
     LeftOver.findFirstIn(text) shouldBe None
   }
+
+  "The people of a report" should "be read as they were written, comments left out" in {
+    val file = folder().resolve("people.tsv")
+    write(file, Report.people(Whole).linesIterator.toSeq)
+    val people = Report.readPeople(file).get
+    people.map(_.activity).distinct shouldBe Vector("photos", "national", "marathon", "summer")
+    people.filter(_.activity == "summer").map(of => of.account -> of.as.id) shouldBe
+      ((1 to 5).map(_ -> "returning_editors") ++ (161 to 165).map(_ -> "new_editors"))
+        .map((n, as) => s"ExampleUser$n" -> as)
+        .sortBy((account, _) => account)
+  }
+
+  it should "not be read from another table" in {
+    val file = folder().resolve("people.tsv")
+    val header = "activity\taccount\tcounts_as"
+    Report.readPeople(file) shouldBe None
+    for lines <- Vector(
+        Seq("activity\taccount"),
+        Seq(header, "photos\tExampleUser\tfiles"),
+        Seq(header, "photos\t\tnew_editors")
+      )
+    do withClue(lines)(Report.readPeople(write(file, lines)) shouldBe None)
+    Report.readPeople(write(file, Seq(header))) shouldBe Some(Vector.empty)
+  }

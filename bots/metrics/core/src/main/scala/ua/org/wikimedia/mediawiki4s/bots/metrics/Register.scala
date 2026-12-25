@@ -398,6 +398,11 @@ object Register:
       }
       .distinct
 
+  /** Whether the file can be read as a table with the register's columns, whatever is wrong with
+    * its rows: only then are the files of accounts known.
+    */
+  private[metrics] def isTable(file: Path): Boolean = records(file).isRight
+
   private def records(file: Path): Checked[Vector[Record]] =
     InputFile.records(file, Required, Optional, "the register cannot be read")
 

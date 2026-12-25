@@ -4,6 +4,7 @@ import java.io.{IOException, UncheckedIOException}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
+import java.nio.file.attribute.FileTime
 import java.nio.file.{Files, InvalidPathException, Path}
 import java.time.{Instant, LocalDate, ZoneId, ZoneOffset}
 import java.util.UUID
@@ -51,6 +52,16 @@ enum NamesFile:
 
 /** The files of a project that a count does not use until those of `missing` are there too. */
 final case class NotUsed(files: Vector[Role], missing: Vector[Role])
+
+/** What a project's folder has of a year's report. `data` is `None` when its `report.json` is not
+  * there or cannot be read; [[ReportView]] tells of the others.
+  */
+final case class YearReport(
+    data: Option[ReportData],
+    changed: Vector[String],
+    files: Vector[String],
+    newer: Vector[String]
+)
 
 /** The folder of a project: the one place that knows where its files are. A count keeps the wikis'
   * answers in `cache`.
@@ -168,6 +179,29 @@ final class ProjectFolder(folder: Path, cache: Path):
       .flatMap(bytes)
       .map(_.toVector)
 
+  /** The report of `year` as it is now; `None` for a year that [[reports]] lacks. */
+  def yearReport(year: Int): Option[YearReport] =
+    Option.when(reports.contains(year)) {
+      val data = dataOf(year)
+      val files = filesOf(year, data)
+      YearReport(
+        data,
+        data.fold(Vector.empty)(of => changedSince(year, of.from)),
+        files,
+        data.fold(Vector.empty)(_ => newerOf(year, files))
+      )
+    }
+
+  /** One of the `files` of [[yearReport]], by its name; `None` for any other name. */
+  def reportFile(year: Int, name: String): Option[Vector[Byte]] =
+    Some(name).filter(filesOf(year, dataOf(year)).contains).flatMap(report(year, _))
+
+  /** Whom the activity `id` of the year's report counted; `None` when the table of its people is
+    * not there or cannot be read.
+    */
+  def people(year: Int, id: String): Option[Vector[Report.Person]] =
+    ownFile(year, Engine.PeopleFile).flatMap(Report.readPeople).map(_.filter(_.activity == id))
+
   /** What a count of `year` is given: every file that is there, the year's own decisions among
     * them. Or why there can be none: the settings are wrong, or the report's folder is a link, so
     * that the report would be written where the page does not open it.
@@ -182,7 +216,10 @@ final class ProjectFolder(folder: Path, cache: Path):
         s"${nameOf(year)} is a link, so a count would write its report where the page does not " +
           "open it: put a folder in its place"
       )
-    yield Options(
+    yield optionsWith(year, usable, keep, history)
+
+  private def optionsWith(year: Int, usable: Usable, keep: Boolean, history: Boolean): Options =
+    Options(
       year,
       pathOf(Role.Register),
       ifThere(pathOf(Role.Rules)),
@@ -220,6 +257,47 @@ final class ProjectFolder(folder: Path, cache: Path):
     cells
       .find(!Path.of(_).isAbsolute)
       .orElse(cells.headOption.map(_ => Option(path.getFileName).fold("")(_.toString)))
+
+  private def dataOf(year: Int): Option[ReportData] =
+    report(year, ReportData.FileName).flatMap(bytes =>
+      ReportData.read(String(bytes.toArray, UTF_8))
+    )
+
+  /** The files of the report that a person may open, those that are there. Beside a report without
+    * the year as a whole, the files of the year are left from an earlier count.
+    */
+  private def filesOf(year: Int, data: Option[ReportData]): Vector[String] =
+    val ofEarlier = if data.exists(_.whole.isEmpty) then Engine.OfTheYear else Vector.empty
+    Engine.OpenFiles
+      .filterNot(name => name == ReportData.FileName || ofEarlier.contains(name))
+      .filter(ownFile(year, _).nonEmpty)
+
+  /** Those of `files`, and the table of people, that were changed after `report.json`, which a
+    * count writes last. The differences are left out, since a person writes in them.
+    */
+  private def newerOf(year: Int, files: Vector[String]): Vector[String] =
+    def changedAt(name: String) = ownFile(year, name).flatMap(timeOf)
+    changedAt(ReportData.FileName).fold(Vector.empty) { counted =>
+      (files :+ Engine.PeopleFile)
+        .filter(changedAt(_).exists(_.compareTo(counted) > 0))
+        .map(Path.of(_).getFileName.toString)
+    }
+
+  /** The keys of what is not as in `counted`, the fingerprint of the year's report. For a register
+    * that is no table it is the register alone, as the files of accounts are not known then. When
+    * the settings cannot be used, both of them are told.
+    */
+  private def changedSince(year: Int, counted: Map[String, String]): Vector[String] =
+    if !ofRegister(file => Some(Register.isTable(file))).contains(true) then
+      Vector(Fingerprint.RegisterKey)
+    else
+      // How a count would use answers and history files is not in the fingerprint.
+      def now(settings: Usable) =
+        Fingerprint.of(optionsWith(year, settings, keep = false, history = true))
+      val present = kept
+        .flatMap(of => usable(of.settings))
+        .fold(_ => now(Usable.Default) -- Fingerprint.SettingsKeys, now)
+      Fingerprint.changed(present, counted)
 
   private def pathOf(role: Role): Path = root.resolve(role.file)
 
@@ -301,6 +379,11 @@ object ProjectFolder:
   /** What a count uses of the settings. */
   private final case class Usable(zone: ZoneId, labels: Messages)
 
+  private object Usable:
+
+    /** Of [[Settings.Default]]. */
+    val Default: Usable = Usable(ZoneOffset.UTC, Labels.English)
+
   private def usable(settings: Settings): Either[String, Usable] =
     for
       zone <- Try(ZoneId.of(settings.zone)).toOption
@@ -312,6 +395,11 @@ object ProjectFolder:
   private def isThere(file: Path): Boolean = Files.exists(file, NOFOLLOW_LINKS)
 
   private def ifThere(file: Path): Option[Path] = Option.when(isThere(file))(file)
+
+  /** When the file was last changed. */
+  private def timeOf(file: Path): Option[FileTime] =
+    try Some(Files.getLastModifiedTime(file))
+    catch case _: IOException => None
 
   private def bytes(file: Path): Option[Array[Byte]] =
     try Option.when(Files.isRegularFile(file))(Files.readAllBytes(file))

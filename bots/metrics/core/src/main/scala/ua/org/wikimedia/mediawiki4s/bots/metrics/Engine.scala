@@ -360,12 +360,12 @@ object Engine:
   private val TotalsFile = "totals.tsv"
 
   /** The files that only a run with the affiliate's files writes. */
-  private val OfTheYear = Vector(ReportFile, TotalsFile)
+  private[metrics] val OfTheYear: Vector[String] = Vector(ReportFile, TotalsFile)
 
   /** The files of a report that name no account. */
   private[metrics] val OpenFiles: Vector[String] =
     ReportData.FileName +: OfTheYear :++ Vector(ActivitiesFile, RetentionFile, NotesFile)
-  private val PeopleFile = "local/people.tsv"
+  private[metrics] val PeopleFile = "local/people.tsv"
 
   /** The problems that advise the command line's options, so that another front end can tell them
     * and give its own advice.

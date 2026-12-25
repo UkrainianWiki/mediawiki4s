@@ -550,8 +550,8 @@ line's `CommandLine.scala`, `Main.scala` and their specs, `build.sbt`, `.github/
 
 | route | answer |
 |---|---|
-| `GET api/reports/{year}` | `ReportView(state: "ready" \| "old", report: Option[ReportData], changed: Vector[String])`; `old` for a folder without a `report.json` that can be read; 404 without a folder |
-| `GET api/reports/{year}/files/{name}` | the file as `text/plain; charset=utf-8`; only `report.wiki`, `totals.tsv`, `activity-figures.tsv`, `notes.txt` |
+| `GET api/reports/{year}` | `ReportView(state: "ready" \| "old", report: Option[ReportData], changed: Vector[String], files: Vector[String], newer: Vector[String])`: `files` the names that can be fetched now, `newer` the report's files changed after `report.json`, `people.tsv` among them; `old` for a folder without a `report.json` that can be read; 404 without a folder |
+| `GET api/reports/{year}/files/{name}` | the file as `text/plain; charset=utf-8`; only `report.wiki`, `totals.tsv`, `activity-figures.tsv`, `retention.tsv`, `notes.txt`, and of these only what `files` has |
 | `GET api/reports/{year}/people/{activity}` | `PeopleView(activity, people: Vector[PersonView(account, countsAs)])` from `local/people.tsv` |
 
   `client.ts` gets `getReport(year)`, `getReportFile(year, name)`

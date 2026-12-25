@@ -1,11 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.nio.file.Path
 import java.time.temporal.ChronoUnit.SECONDS
 import java.time.{Instant, LocalDate, ZoneId}
 
 import ua.org.wikimedia.mediawiki4s.bots.Messages
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
-import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
+import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Record, Tsv}
 
 /** What a run of `year` counted, the register's days in `zone` or, without one, in UTC: the
   * activities' counts in the register's order, the activities that failed, each with why, and those
@@ -184,6 +185,27 @@ object Report:
     )
     counted.mark + Tsv.text(columns, rows)
 
+  /** What an account of an activity may count as. */
+  private[metrics] val PeopleCountAs: Vector[Metric] =
+    Vector(Metric.NewEditors, Metric.ReturningEditors, Metric.NonEditors)
+
+  /** The rows that [[people]] wrote to `file`; `None` when they cannot be read. */
+  private[metrics] def readPeople(file: Path): Option[Vector[Person]] =
+    val columns = Vector(ActivityColumn, AccountColumn, CountsAsColumn)
+    InputFile
+      .records(file, columns, Vector.empty, "the people cannot be read")
+      .toOption
+      .map(_.map(person))
+      .filter(_.forall(_.nonEmpty))
+      .map(_.flatten)
+
+  private def person(record: Record): Option[Person] =
+    for
+      activity <- InputFile.filled(record, ActivityColumn).toOption
+      account <- InputFile.filled(record, AccountColumn).toOption
+      as <- PeopleCountAs.find(_.id == InputFile.cell(record, CountsAsColumn))
+    yield Person(activity, account, as)
+
   /** What a person needs to read the figures by: when they were counted, by which rules, and what
     * was left out of each activity. It names no account.
     */
@@ -244,7 +266,8 @@ object Report:
     val edits = editsFrom(counted, count.activity) ++ proofreadFrom(counted, count)
     acrossYears(counted, count) ++ open ++ edits ++ said(count)
 
-  private final case class Person(activity: String, account: String, as: Metric)
+  /** An account of an activity, and the metric it counts as. */
+  private[metrics] final case class Person(activity: String, account: String, as: Metric)
 
   private def second(at: Instant): String = at.truncatedTo(SECONDS).toString
 

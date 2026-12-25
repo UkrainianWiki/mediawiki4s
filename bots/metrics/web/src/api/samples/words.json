@@ -45,5 +45,40 @@
     "no-history",
     "stopped",
     "failed"
+  ],
+  "reportStates": [
+    "ready",
+    "old"
+  ],
+  "reportFiles": [
+    "report.wiki",
+    "totals.tsv",
+    "activity-figures.tsv",
+    "retention.tsv",
+    "notes.txt"
+  ],
+  "inputs": [
+    "register",
+    "accounts",
+    "rules",
+    "not-people",
+    "programmes",
+    "directions",
+    "targets",
+    "decisions",
+    "zone",
+    "language"
+  ],
+  "marks": [
+    "incomplete",
+    "so-far",
+    "at-least",
+    "at-most",
+    "see-notes"
+  ],
+  "peopleCountAs": [
+    "new_editors",
+    "returning_editors",
+    "non_editors"
   ]
 }
