@@ -1,0 +1,59 @@
+# The metrics bot's page
+
+The page that `metrics ui` serves: Vue 3 with [Wikimedia Codex](https://doc.wikimedia.org/codex/latest/), built by
+Vite and written in TypeScript. It counts and checks nothing itself: it shows what the bot's JSON API answers
+(`Api.scala` and `Handlers.scala` in `bots/metrics/ui`). [The design](../../../docs/superpowers/specs/2026-12-25-metrics-ui-design.md)
+says why it is made so.
+
+## Developing
+
+Node 26 is needed, 26.12.1 or newer (`.node-version`). In this folder:
+
+```bash
+npm ci --ignore-scripts   # the packages of package-lock.json
+npm run check             # the types, the templates included
+npm test                  # the tests
+npm run build             # the page, into dist/
+```
+
+To see a change at once, start `metrics ui` on a project, copy the address that it prints, its token included, and give
+it to Vite's server, which passes the API's requests on to the bot:
+
+```bash
+METRICS_UI='http://127.0.0.1:{port}/{token}/' npm run dev
+```
+
+The address holds for one start of the bot, so never write it in a file. Vite's page is open without a token to every
+program on this computer: stop it when you are done.
+
+## How it is kept
+
+- `src/api/types.ts` has the API's answers field for field. `bots/metrics/ui`'s `ApiSamplesSpec` writes a sample of each
+  into `src/api/samples` (with `METRICS_SAMPLES_WRITE=1`), and `samples.test.ts` reads them through the types, so a
+  change on one side fails on the other. `words.json` does the same for the states, kinds and roles. The samples are not
+  in the built page.
+- The texts are in `src/i18n`, in MediaWiki's format: `en.json`, `uk.json` and `qqq.json`, which explains each text to
+  translators. A new text goes in all three. `msg` gives plain text: never show it with `v-html`.
+- The chosen language is kept in the cookie `metrics-language`, not in the browser's storage: storage is kept for each
+  port, and the bot takes another port at each start.
+- The bot sends the page with a policy (`Assets.scala`) that allows no request to another host, no script or style
+  written in `index.html` and no `eval`. So templates are compiled by the build, and a style goes in a component's
+  `<style>` or through a binding (`:style`).
+- From Codex import only the components that are used. Styles of our own are for layout, by Codex's tokens with their
+  values: `var(--color-base, #202122)`.
+- `dist/` is not committed. Its files lie in the folders in which the bot looks for its resources.
+
+## Updating a package
+
+`package.json` has exact versions, without `^` or `~`, and `package-lock.json` is committed.
+
+1. Read what changed, then `npm install --ignore-scripts --save-exact {package}@{version}` (with `--save-dev` for one
+   that only the build or the tests use).
+2. `npm run check && npm test && npm run build`, and look at the page in both languages.
+3. Remove the `funding` and `deprecated` fields that npm adds to `package-lock.json` for a new package: they name
+   people, some with an address, and `npm ci` does not need them. `lock.test.ts` fails while one is there. Read a
+   `deprecated` text first: it says why the package should be replaced.
+4. Commit `package.json` and `package-lock.json` together.
+
+`@wikimedia/codex` and `@wikimedia/codex-icons` go to the same version. TypeScript stays at 6 until `vue-tsc` works with
+7: version 3.4.4 looks for a file that TypeScript 7 does not have.

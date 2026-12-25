@@ -448,7 +448,8 @@ it should "end as failed, with the class only, when the run throws"
     relative addresses, each path segment through `encodeURIComponent`
   - `types.ts`: an interface for each view of `Api.scala`, field for field, the states as string unions
   - `messages.ts`: `msg(key: MessageKey, ...values: (string | number)[]): string`, `setLanguage(code)`, `language`; the first
-    language is the browser's when it is `uk`, else `en`, and the choice is kept in `localStorage`
+    language is the browser's when it is `uk`, else `en`, and the choice is kept in the
+    cookie `metrics-language`, since `localStorage` is kept for each port and the bot takes a new one at each start
   - `App.vue`: the project's name, the language's `CdxSelect`, `CdxTabs` with the tab in the address's hash
 
 - [ ] **Step 1: Write the tests.** `samples.test.ts` assigns each sample, imported as JSON, to its type and checks the

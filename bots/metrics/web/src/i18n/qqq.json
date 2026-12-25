@@ -1,0 +1,13 @@
+{
+	"@metadata": {
+		"authors": []
+	},
+	"page-title": "The title of the page in the browser until the project's name is known: the page of a bot that counts the yearly figures (metrics) of a Wikimedia affiliate.",
+	"page-language": "The name, read out by screen readers, of the list in which a person chooses the language of the page itself, not that of the report.",
+	"tab-check": "The name of the first tab, where a person checks the project's files for mistakes and starts the count of a year.",
+	"tab-results": "The name of the tab with the figures of a counted year.",
+	"bot-gone": "An error: the program on the person's own computer that serves this page has ended, or was started again at another address, which it prints in the terminal.",
+	"project-not-opened": "An error when the page opens. $1 is the reason, in English as the bot gives it, without a full stop.",
+	"results-not-shown": "Shown in the tab {{msg-mw|tab-results}} until the page can show results. report-{year} is the name of a folder, such as report-2025; translate only the word in the braces.",
+	"problems-in-file": "A heading above the mistakes found in one file. $1 is their number, also for PLURAL; $2 is the file's name, such as activities.tsv."
+}

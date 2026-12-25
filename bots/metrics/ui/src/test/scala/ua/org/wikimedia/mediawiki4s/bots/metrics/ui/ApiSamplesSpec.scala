@@ -8,6 +8,16 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import upickle.default.Writer
 
+/** The words that stand for something in the answers, by the names of the web project's lists. */
+private final case class Words(
+    roles: Vector[String],
+    problemRoles: Vector[String],
+    runStates: Vector[String],
+    activityStates: Vector[String],
+    stepKinds: Vector[String],
+    runEnds: Vector[String]
+) derives Writer
+
 /** The answers of the API as the web project reads them: each sample is rendered from made-up
   * values and compared with the committed file, or written with `METRICS_SAMPLES_WRITE=1`.
   */
@@ -156,3 +166,45 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
   )
 
   sample("refusal", Refusal("a count is running, or something is being saved"))
+
+  private val RoleIds = Role.values.toVector.map(_.id)
+
+  sample(
+    "words",
+    Words(
+      roles = RoleIds,
+      problemRoles = (RoleIds ++ Vector(
+        ProblemView.Report,
+        ProblemView.Names,
+        ProblemView.Other
+      )),
+      runStates = Vector(
+        RunView.Idle,
+        RunView.Counting,
+        RunView.Stopping,
+        RunView.Writing,
+        RunView.Ended
+      ),
+      activityStates = Vector(
+        RunActivity.Waiting,
+        RunActivity.Listed,
+        RunActivity.Counted,
+        RunActivity.Failed
+      ),
+      stepKinds = Vector(
+        StepView.Lists,
+        StepView.Download,
+        StepView.Read,
+        StepView.Count,
+        StepView.LaterEdits
+      ),
+      runEnds = Vector(
+        RunView.Done,
+        RunView.Incomplete,
+        RunView.Refused,
+        RunView.NoHistory,
+        RunView.Stopped,
+        RunView.Failed
+      )
+    )
+  )

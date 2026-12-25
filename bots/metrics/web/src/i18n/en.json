@@ -1,0 +1,13 @@
+{
+	"@metadata": {
+		"authors": []
+	},
+	"page-title": "Metrics",
+	"page-language": "Language of the page",
+	"tab-check": "Check and count",
+	"tab-results": "Results",
+	"bot-gone": "The bot is not running. Start it again and open the address that it prints.",
+	"project-not-opened": "The project could not be opened: $1",
+	"results-not-shown": "This page does not show results yet. The report of a year is in the project's folder, in the folder report-{year}.",
+	"problems-in-file": "$1 {{PLURAL:$1|problem|problems}} in $2"
+}

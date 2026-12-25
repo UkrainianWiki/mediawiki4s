@@ -171,7 +171,8 @@ So a change on one side fails a test on the other.
 ## The screens
 
 One page with three tabs, later four. The interface is in English and Ukrainian from the start, its texts
-in MediaWiki's JSON format (`en.json`, `uk.json`, `qqq.json`) read with Wikimedia's `banana-i18n`. The
+in MediaWiki's JSON format (`en.json`, `uk.json`, `qqq.json`) read with Wikimedia's `banana-i18n`. The chosen
+language is kept in a cookie, which the ports of 127.0.0.1 share, since the bot takes a new port at each start. The
 problems and the notes come from the engine and are in English at first (see "Known limits").
 
 ### 1. Check and count
