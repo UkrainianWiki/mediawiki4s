@@ -5,3 +5,33 @@ lock	Категорія:Класифікація	holds the sorting of anything, 
 lock	Категорія:Процеси	holds anything that happens or is done, from behaviour to random processes
 lock	Категорія:Час	holds anything that has a time, from rhythm to the future and planning
 nested	Категорія:Птахи	Категорія:Біологія	birds are a part of biology
+
+# What two subjects may both hold: the part that Wikidata gives to both, of the smaller one.
+share	Категорія:Фізика	Категорія:Математика	19%	mathematical physics, and people who worked in both fields
+share	Категорія:Фізика	Категорія:Біологія	7%	biophysics, and people who worked in both fields
+share	Категорія:Фізика	Категорія:Хімія	11%	physical chemistry, spectroscopy, and people who worked in both fields
+share	Категорія:Фізика	Категорія:Медицина	5%	medical physics, and people who worked in both fields
+share	Категорія:Фізика	Категорія:Астрономія	17%	astrophysics and cosmology
+share	Категорія:Фізика	Категорія:Філософія	5%	people who worked in both fields
+share	Категорія:Фізика	Категорія:Література	8%	physicists who are writers too, and books on physics
+share	Категорія:Математика	Категорія:Біологія	3%	mathematical biology and statistics
+share	Категорія:Математика	Категорія:Шахи	5%	chess problems in mathematics, and mathematicians who played
+share	Категорія:Математика	Категорія:Астрономія	5%	astronomers who were mathematicians
+share	Категорія:Математика	Категорія:Філософія	12%	logic, and people who worked in both fields
+share	Категорія:Математика	Категорія:Література	4%	mathematicians who are writers too, and books on mathematics
+share	Категорія:Біологія	Категорія:Хімія	25%	biochemistry: proteins and other substances of living things
+share	Категорія:Біологія	Категорія:Медицина	25%	physiology, microbiology and the proteins that medicine studies
+share	Категорія:Біологія	Категорія:Філософія	10%	people who worked in both fields
+share	Категорія:Біологія	Категорія:Література	2%	biologists who are writers too, and books on biology
+share	Категорія:Хімія	Категорія:Медицина	11%	medicines are chemical compounds
+share	Категорія:Хімія	Категорія:Філософія	2%	alchemists, and people who worked in both fields
+share	Категорія:Хімія	Категорія:Література	3%	chemists who are writers too, and books on chemistry
+share	Категорія:Медицина	Категорія:Філософія	10%	physicians who were philosophers, and questions of mind and ethics
+share	Категорія:Медицина	Категорія:Література	9%	physicians who are writers too, and books on medicine
+share	Категорія:Музика	Категорія:Філософія	3%	people who worked in both fields
+share	Категорія:Музика	Категорія:Література	10%	authors of songs, librettos and musical plays
+share	Категорія:Шахи	Категорія:Література	4%	books on chess, and chess players who wrote them
+share	Категорія:Астрономія	Категорія:Філософія	4%	astronomers of antiquity who were philosophers
+share	Категорія:Філософія	Категорія:Література	41%	philosophers are writers too, and their works are books
+nested	Категорія:Українська музика	Категорія:Музика	a part of the subject
+nested	Категорія:Українська література	Категорія:Література	a part of the subject
