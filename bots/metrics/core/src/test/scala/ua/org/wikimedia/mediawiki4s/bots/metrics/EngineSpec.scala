@@ -58,6 +58,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
         account(Wikipedia, "ExampleSigner", Before)
       ),
       texts = contests.map((title, page) => (Commons, title) -> page),
+      userPrefixes = Map(Wikipedia -> Vector("Користувач", "Користувачка")),
       toolDown = true,
       broken = Some(Broken)
     )
@@ -143,6 +144,70 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
   private def differencesOf(dir: Path): Path = dir.resolve("local/differences.tsv")
 
   private val Kept = "activity\trule\taccount\tdecision\treason"
+
+  private val NamesOfWikis = "Names in the input files with a colon"
+  private val Listed = row("photos", "", "accounts", "guests.txt")
+
+  "A name typed with a prefix" should "be read by what the register's wikis call user pages" in {
+    val fixture = Fixture(Vector(Photos, SignUp, Listed))
+    fixture.file("guests.txt", "Користувачка:exampleSigner", "КОРИСТУВАЧ : Guest"): Unit
+    val excluded = fixture.file("not-people.txt", "Користувач:ExampleUploader")
+    fixture.run(fixture.options.copy(notPeople = Some(excluded))) shouldBe Outcome.Done
+    val people = fixture.text("local/people.tsv")
+    people should include("\tExampleSigner\t")
+    people should include("\tGuest\t")
+    people should not include "ExampleUploader"
+    people should not include ":"
+    fixture.text("notes.txt") should not include NamesOfWikis
+    fixture.reads.calls.count(_ == Call.UserPages(Wikipedia)) shouldBe 1
+  }
+
+  it should "stay as typed, and be told without its name, when no wiki knows the prefix" in {
+    val fixture = Fixture(Vector(Photos, SignUp, Listed, Lost))
+    fixture.file("guests.txt", "Benutzer:Guest", "2001:db8::1", "User:Other"): Unit
+    fixture.run() shouldBe Outcome.Incomplete
+    val notes = fixture.text("notes.txt")
+    notes should include(NamesOfWikis)
+    notes should include("looked for as written: 1\n")
+    notes should include(s"not learnt from: $Broken\n")
+    notes should not include "Guest"
+    fixture.text("local/people.tsv") should include("\tBenutzer:Guest\t")
+  }
+
+  it should "make no wiki be asked when no name has one" in {
+    val fixture = Fixture(Vector(Photos, SignUp, Listed))
+    fixture.file("guests.txt", "Guest", "User:Other", "2001:db8::1"): Unit
+    fixture.run() shouldBe Outcome.Done
+    fixture.reads.calls.collect { case Call.UserPages(wiki) => wiki } shouldBe empty
+  }
+
+  it should "refuse decisions that contradict one another once it is read" in {
+    val fixture = Fixture(Vector(Photos, SignUp))
+    val decisions = fixture.file(
+      "decisions.tsv",
+      Kept,
+      "photos\tnew\tExampleSigner\tcount\t",
+      "photos\tnew\tКористувач:ExampleSigner\tleave-out\t"
+    )
+    val errors = refused(fixture.run(fixture.options.copy(decisions = Some(decisions))))
+    errors.map(_.file) shouldBe Vector("decisions.tsv")
+    val message = errors.map(_.message).mkString
+    message should include("photos")
+    message should not include "ExampleSigner"
+    Files.exists(fixture.out) shouldBe false
+  }
+
+  it should "leave a decision in the report's folder known to the next run" in {
+    val fixture = Fixture(Vector(Photos, SignUp))
+    val own = differencesOf(fixture.out)
+    Files.createDirectories(own.getParent): Unit
+    write(own, Vector(Kept, "photos\tnew\tКористувач:ExampleSigner\tcount\tasked")): Unit
+    fixture.run(fixture.options.copy(decisions = Some(own))) shouldBe Outcome.Done
+    fixture.events.collect { case RunEvent.DecisionsKept(name) => name } shouldBe empty
+    val written = fixture.text("local/differences.tsv")
+    written should include("photos\tnew\tExampleSigner\t")
+    written should not include "Користувач"
+  }
 
   "A check" should "give the problems a run refuses with, by whole path, and write nothing" in {
     val fixture = Fixture(Vector(row("photos", Commons, "categry", "Example photos")))

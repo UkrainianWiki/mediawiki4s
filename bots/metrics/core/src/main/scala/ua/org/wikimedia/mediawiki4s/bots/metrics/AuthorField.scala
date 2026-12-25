@@ -11,14 +11,16 @@ object AuthorField:
     * first `{{Information}}`; `None` when there is no such parameter or it names no account.
     *
     * A link may lead to a subpage or to another wiki (`[[:de:Benutzer:…]]`). A user page
-    * transcluded as a credit (`{{User:…/Credit}}`) names its user.
+    * transcluded as a credit (`{{User:…/Credit}}`) names its user. `userOf` gives the account whose
+    * page a link's target, or a template's name, is: only the wikis know what they call those
+    * pages. It is asked of one target after another, up to the first that is one.
     */
-  def account(wikitext: String): Option[String] =
+  def account(wikitext: String)(userOf: String => Option[String]): Option[String] =
     val text = Comment.replaceAllIn(wikitext, "")
     for
       start <- Information.findFirstMatchIn(text)
       author <- parameter(text.substring(start.end), Author)
-      name <- Mention.findAllMatchIn(author).flatMap(mentioned).nextOption()
+      name <- Mention.findAllMatchIn(author).flatMap(mentioned(_, userOf)).nextOption()
     yield name
 
   private val Author = "author"
@@ -62,33 +64,23 @@ object AuthorField:
 
   private val NotInNames = "[]{}".toSet
 
-  private def mentioned(mention: Regex.Match): Option[String] =
+  private def mentioned(
+      mention: Regex.Match,
+      userOf: String => Option[String]
+  ): Option[String] =
     Option(mention.group("link")).orElse(Option(mention.group("template"))).flatMap { target =>
       if UserTemplates(TemplatePrefix.replaceFirstIn(folded(target), "")) then
         Option(mention.group("argument"))
           .map(FirstArgument.replaceFirstIn(_, ""))
           .flatMap(AccountName.normal)
-      else linked(target)
+      else userOf(target)
     }
 
   private val TemplatePrefix = """^template\s*:\s*""".r
   private val FirstArgument = """^\s*1\s*=""".r
-
-  /** The account whose page a link leads to, here or on another wiki, or a template is. */
-  private def linked(target: String): Option[String] =
-    val parts = target.trim.stripPrefix(":").split(':').toVector
-    val (before, page) = parts.span(part => !AccountName.isUserNamespace(part))
-    if before.forall(part => Interwiki.matches(folded(part))) then
-      AccountName.normal(page.drop(1).mkString(":").takeWhile(c => c != '/' && c != '#'))
-    else None
 
   private def folded(name: String): String =
     name.replace('_', ' ').trim.toLowerCase(Locale.ROOT)
 
   /** The templates of Commons whose first argument is an account's name. */
   private val UserTemplates = Set("u", "ul", "user", "user2", "user at project")
-
-  /** A language's code, a project's short prefix or its name. */
-  private val Interwiki =
-    ("[a-z]{1,3}(?:-[a-z]+)*|simple|commons|meta|species|wikidata|wikimedia|wikipedia|" +
-      "wiktionary|wikt|wikisource|wikibooks|wikinews|wikiquote|wikiversity|wikivoyage|voy").r

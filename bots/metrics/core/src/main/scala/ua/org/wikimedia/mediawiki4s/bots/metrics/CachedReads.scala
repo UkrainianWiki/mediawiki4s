@@ -39,6 +39,8 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     private def of[A: ReadWriter](method: String, args: String*)(ask: WikiReads => A): A =
       cached(Some(wiki), method, args)(ask(under(wiki)))
 
+    def userPages: Vector[String] = of("userPages")(_.userPages)
+
     def category(title: String): CategoryRead = of("category", title)(_.category(title))
 
     def template(title: String): Vector[PageRef] = of("template", title)(_.template(title))
@@ -209,9 +211,10 @@ object CachedReads:
   /** The number of the stored form. A change of the form, or of what an answer means, takes a new
     * one, so that no file of an earlier form is read. Since 8 pages are asked for by themselves,
     * what is asked of a page is kept by its id, one file a page, accounts and tagged edits have
-    * ids, and a file's title has the canonical prefix.
+    * ids, and a file's title has the canonical prefix. Since 9 a file's author is told by what the
+    * wiki that the link leads to calls its user pages.
     */
-  private val Format = 8
+  private val Format = 9
 
   /** How many pages' edits or creators are read before they are kept, so that a run that is stopped
     * loses no more. The wiki is asked about each page by itself, so it costs no request.

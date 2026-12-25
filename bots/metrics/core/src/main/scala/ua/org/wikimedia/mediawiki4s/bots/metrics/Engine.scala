@@ -44,12 +44,40 @@ final class Engine(
     val started = now()
     // Taken before the files are read, so that no later change of them goes unseen.
     val fingerprint = Fingerprint.of(options)
-    inputs(options) match
+    inputs(options).flatMap(named(_, options)) match
       case Left(errors) =>
         val named = errors.map(error => error.copy(file = nameOf(Path.of(error.file))))
         named.foreach(error => tell(RunEvent.Problem(error)))
         Outcome.Refused(named)
       case Right(read) => counted(options, read, started, fingerprint)
+
+  /** The inputs with the names of accounts read by what the register's wikis call their user pages.
+    * They are asked only when a name has a prefix, and one that does not answer keeps nobody from
+    * being counted. Or the decisions that then turn out to contradict one another.
+    */
+  private def named(inputs: Inputs, options: Options): Checked[Inputs] =
+    if !inputs.names.exists(TypedNames.isPrefixed) then Right(inputs)
+    else
+      val asked = inputs.register.activities.flatMap(_.workWikis).distinct
+      val reads = answersFor(options)
+      val answers = asked.zip(FanOut.each(asked, None)(reads(_).userPages))
+      val names = TypedNames.of(answers.flatMap((_, answer) => answer.getOrElse(Vector.empty)))
+      val silent = answers.collect { case (wiki, Left(_)) => wiki }
+      Decisions
+        .named(inputs.decisions, names)
+        .left
+        .map(contradicting(options, _))
+        .map { decisions =>
+          val read = inputs.copy(
+            activities = inputs.activities.map(names.activity),
+            leftOut = inputs.leftOut.map((activity, year) => (names.activity(activity), year)),
+            register = names.register(inputs.register),
+            decisions = decisions,
+            notPeople = inputs.notPeople.flatMap(names.name),
+            typedNames = names
+          )
+          read.copy(prefixesLeft = PrefixesLeft(read.names.count(TypedNames.isPrefixed), silent))
+        }
 
   private def counted(
       options: Options,
@@ -285,7 +313,8 @@ final class Engine(
       plan.map(_.version),
       byFiles.toSet,
       ofWikis.toMap,
-      retention.cohorts
+      retention.cohorts,
+      inputs.prefixesLeft
     )
 
   /** The text of the report as data, and the files of the year as a whole; none of these when the
@@ -324,7 +353,7 @@ final class Engine(
       val earlier = earlierDifferences(out)
       val changed = earlier.nonEmpty && earlier != inputs.earlier
       val lost = !changed && earlier.nonEmpty &&
-        !holdsOnly(out.resolve(DifferencesFile), inputs.decisions)
+        !holdsOnly(out.resolve(DifferencesFile), inputs.decisions, inputs.typedNames)
       val before = s"$EarlierDifferences-${FileTime.format(report.countedOn)}"
       val kept = Option.when(lost) {
         val aside = ReportFiles.freeName(out, before)
@@ -419,7 +448,7 @@ object Engine:
 
   /** What the files of a run hold: the activities are the year's, `leftOut` are those with days in
     * it that count in another, and `register` has all. `earlier` is the report folder's differences
-    * as [[earlierDifferences]] found them.
+    * as [[earlierDifferences]] found them, and `typedNames` is how the accounts' names were read.
     */
   private final case class Inputs(
       activities: Vector[Activity],
@@ -429,8 +458,17 @@ object Engine:
       rules: RuleBook,
       decisions: Vector[Decision],
       notPeople: Set[String],
-      earlier: Option[ReportFiles.Content]
-  )
+      earlier: Option[ReportFiles.Content],
+      typedNames: TypedNames,
+      prefixesLeft: PrefixesLeft
+  ):
+
+    /** Every account that a file names. */
+    def names: Set[String] =
+      val listed = register.activities.flatMap(_.sources).map(_.reading).collect {
+        case Reading.Accounts(_, names, _) => names
+      }
+      notPeople ++ listed.flatten ++ decisions.map(_.account)
 
   /** An activity's counts, and when the oldest answer used for them was read. */
   private final case class Answered(count: ActivityCount, oldest: Option[Instant])
@@ -487,11 +525,29 @@ object Engine:
     groups.map((_, members) => members.sorted.map(activities))
 
   /** Whether every decision and note of `file` is among `decisions`; not so for a file that cannot
-    * be read.
+    * be read. The file's accounts are read by `names`, as those of `decisions` were.
     */
-  private def holdsOnly(file: Path, decisions: Vector[Decision]): Boolean =
+  private def holdsOnly(file: Path, decisions: Vector[Decision], names: TypedNames): Boolean =
     val known = decisions.toSet
-    Decisions.read(file).exists(_.forall(known))
+    Decisions
+      .read(file)
+      .toOption
+      .flatMap(Decisions.named(_, names).toOption)
+      .exists(_.forall(known))
+
+  /** The problems of the file of decisions, which name no account. */
+  private def contradicting(
+      options: Options,
+      on: Vector[(String, RuleName)]
+  ): Vector[ReadError] =
+    for
+      file <- options.decisions.toVector
+      (activity, rule) <- on
+    yield problem(
+      file,
+      s"two rows on $activity and ${rule.id} decide differently for one account, whose name is " +
+        "written with and without a prefix"
+    )
 
   private def nameOf(file: Path): String = Option(file.getFileName).fold("")(_.toString)
 
@@ -573,7 +629,9 @@ object Engine:
       book,
       decided,
       excluded,
-      earlier
+      earlier,
+      TypedNames.of(Vector.empty),
+      PrefixesLeft.Nothing
     )
     if problems.isEmpty then read else Left(problems)
 
@@ -629,6 +687,12 @@ object Engine:
       Vector(problem(options.out, "the report's folder is a file"))
     else
       lastDifferences(options.out)
-        .filter(earlier => options.decisions.isEmpty && !holdsOnly(earlier, Vector.empty))
+        .filter(earlier =>
+          options.decisions.isEmpty && !holdsOnly(
+            earlier,
+            Vector.empty,
+            TypedNames.of(Vector.empty)
+          )
+        )
         .map(problem(_, WouldLose))
         .toVector

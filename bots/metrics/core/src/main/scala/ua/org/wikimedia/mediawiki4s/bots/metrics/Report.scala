@@ -22,7 +22,7 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
   * edits were read from them, and `ofWikis` has, by id, the wikis whose edits an activity counted
   * was given by the wiki itself or the hashtag tool: all its wikis, or those without files.
   * `retention` has the cohorts, of this year's activities and of last year's, which are in none of
-  * the figures.
+  * the figures. `prefixesLeft` is what is not known of the names in the input files.
   */
 final case class Counted(
     year: Int,
@@ -40,7 +40,8 @@ final case class Counted(
     history: Option[HistoryVersion],
     ofFiles: Set[String],
     ofWikis: Map[String, Vector[String]],
-    retention: Cohorts
+    retention: Cohorts,
+    prefixesLeft: PrefixesLeft
 ):
 
   /** Whether the rule `year` says something of the year's activities: one of them crosses the new
@@ -213,6 +214,7 @@ object Report:
         "Decisions for an activity of the register that this run did not count (it failed, has " +
           s"not begun or is of another year): ${counted.uncountedDecisions.toString}"
       ) ++
+      prefixesLeft(counted.prefixesLeft) ++
       keptEarlier.map(name =>
         "The earlier local/differences.tsv held decisions or notes that this run does not " +
           s"have as they were. It is kept as $name."
@@ -247,6 +249,18 @@ object Report:
     val blocks =
       Vector(when, leftOut, rules, notBegun, retention).filter(_.nonEmpty) ++ counts ++ failed
     counted.mark + blocks.map(_.map(_ + "\n").mkString).mkString("\n")
+
+  /** What is told of the names in the input files whose prefix is not known. */
+  private def prefixesLeft(left: PrefixesLeft): Vector[String] =
+    Option
+      .when(left.names > 0)(
+        "Names in the input files with a colon, whose beginning no wiki asked calls its user pages " +
+          s"by, so they were looked for as written: ${left.names.toString}"
+      )
+      .toVector ++
+      Option.when(left.names > 0 && left.silent.nonEmpty)(
+        s"What they call their user pages was not learnt from: ${left.silent.mkString(", ")}"
+      )
 
   /** What is told of an activity that was counted, a line each. It names no account. */
   private[metrics] def notesOf(counted: Counted, count: ActivityCount): Vector[String] =

@@ -63,6 +63,31 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     "siprop" -> "general|namespaces|namespacealiases|interwikimap|extensions"
   )(Reply.fixture("/siteinfo", "site"))
 
+  /** A wiki that calls its user pages `user`, and `{user}in` too, with these interwiki prefixes. */
+  private def siteOf(user: String, interwiki: (String, String)*): Step =
+    val site = ujson.read(Fixtures.load("/siteinfo", "site"))
+    val query = site("query")
+    query("namespaces")("2") = ujson.Obj(
+      "id" -> 2,
+      "case" -> "first-letter",
+      "name" -> user,
+      "canonical" -> "User",
+      "subpages" -> true,
+      "content" -> false
+    )
+    query("namespacealiases") = ujson.Arr(ujson.Obj("id" -> 2, "alias" -> s"${user}in"))
+    query("interwikimap") =
+      interwiki.map((prefix, url) => ujson.Obj("prefix" -> prefix, "url" -> url))
+    Step.api(
+      "action" -> "query",
+      "meta" -> "siteinfo",
+      "siprop" -> "general|namespaces|namespacealiases|interwikimap|extensions"
+    )(Reply.json(ujson.write(site)))
+
+  "userPages" should "give every name of the namespace, those for a gender too" in {
+    wiki(siteOf("Benutzer"))(_.userPages) shouldBe Vector("Benutzer", "User", "Benutzerin")
+  }
+
   // category
 
   private val categoryRequest =
@@ -658,6 +683,39 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
         file(2, s"$Second,$First", ""","redirect":true""")
       )
     )(_.files("Example", false)).map(_.title) shouldBe Vector(PageTitle("File:Example 1.jpg"))
+  }
+
+  it should "tell an author on another wiki by what that wiki calls its user pages" in {
+    def content(link: String) =
+      s""","revisions":[{"slots":{"main":{"contentmodel":"wikitext","contentformat":"text/x-wiki",
+         |"content":"{{Information|author=$link}}"}}}]""".stripMargin
+    val toGerman = Seq("de" -> "https://de.wikipedia.org/wiki/$1")
+    val others = Seq(
+      "w" -> "https://en.wikipedia.org/wiki/$1",
+      "phab" -> "https://phabricator.wikimedia.org/$1",
+      "other" -> "https://example.org/wiki/$1"
+    )
+    val (files, hosts) = over(
+      siteOf("User", others*),
+      pages(
+        (("prop" -> "info|imageinfo|revisions") +: filesRequest) ++
+          Seq("rvprop" -> "content", "rvslots" -> "main")*
+      )(
+        file(1, First, content("[[:w:de:Benutzerin:exampleUser/Photos|Example]]")),
+        file(2, First, content("[[W:User:Author]]")),
+        file(3, First, content("[[Benutzer:Author]]")),
+        file(4, First, content("[[w:Example Author]] [[phab:User:Author]] [[other:User:Author]]"))
+      ),
+      siteOf("User", toGerman*),
+      siteOf("Benutzer")
+    )(_("commons.wikimedia").files("Example", true))
+    files.map(_.author) shouldBe Vector(Some("ExampleUser"), Some("Author"), None, None)
+    hosts shouldBe Vector(
+      "commons.wikimedia.org",
+      "commons.wikimedia.org",
+      "en.wikipedia.org",
+      "de.wikipedia.org"
+    )
   }
 
   it should "read the authors only when asked" in {

@@ -511,6 +511,11 @@ ExampleUser
 User:Another example
 ```
 
+A name may be written with or without the prefix of a user page, here, among the names that are not people
+and in your decisions. `User:` is always understood. When a name has another prefix (`Benutzer:`,
+`Користувачка:`), the bot asks the wikis of the register what they call their user pages and takes it off.
+`notes.txt` says how many names still have a prefix that none of them knows: these are looked for as written.
+
 And the names that are not people, for `--not-people` (bots with a bot flag are left out anyway):
 
 ```text not-people.txt
@@ -662,7 +667,8 @@ Some more things to know:
 - An edit that only undoes another adds nothing, and an edit that undoes something and adds text in
   the same save is not counted either. Edits that were reverted never count.
 - A photo's author is read from the `{{Information}}` template of the file page, from links to user
-  pages and user templates in the languages the bot knows. Otherwise the uploader counts.
+  pages and user templates. A link to another Wikimedia wiki (`[[:de:Benutzer:…]]`) is read by what that wiki
+  calls its user pages, so the bot asks it. Otherwise the uploader counts.
 - An account that the activity's wikis do not know is not new: an author who has no account on them
   is not new.
 - An account that a wiki has without a date of registration is not new either. MediaWiki keeps these

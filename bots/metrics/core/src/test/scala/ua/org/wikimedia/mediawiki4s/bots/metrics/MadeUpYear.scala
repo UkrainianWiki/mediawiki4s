@@ -183,7 +183,8 @@ trait MadeUpYear extends InputFiles with EitherValues:
     None,
     Set.empty,
     Map.empty,
-    Cohorts.Nobody
+    Cohorts.Nobody,
+    PrefixesLeft.Nothing
   )
 
   protected val Whole: Counted = counted(Counts*).copy(

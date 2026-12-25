@@ -677,7 +677,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       Seq(
         Wikipedia -> Reading.PeopleCategory("People"),
         Wikipedia -> Reading.PeoplePage(SignUp),
-        "" -> Reading.Accounts(Guests, Vector("Користувач:third_User", "ThirdUser"))
+        "" -> Reading.Accounts(Guests, Vector("user:third_User", "ThirdUser"))
       )
     )
     found.signedUp shouldBe Set("ExampleUser", "Other User", "ThirdUser", "Third User")
