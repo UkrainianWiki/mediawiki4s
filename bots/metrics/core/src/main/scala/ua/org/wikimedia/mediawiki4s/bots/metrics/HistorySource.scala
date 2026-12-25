@@ -39,7 +39,7 @@ private[metrics] final class HistoryRefused(val line: String) extends RuntimeExc
   * and `tell` is told of each download and each read before it begins. A file or a listing that
   * cannot be had or read is a [[HistoryRefused]]; an interrupt stays what it is.
   */
-final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String => Unit):
+final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: RunEvent => Unit):
   import HistorySource.*
 
   /** The files for the periods that `needs` has by wiki, downloaded where the folder lacks them.
@@ -102,34 +102,23 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
     val asked = question
     kept.find(asked) match
       case Some(index) =>
-        tell(s"$wiki: the edits that an earlier run picked from the history files are used")
+        tell(RunEvent.PickedUsed(wiki))
         index
       case None =>
         val index = EditIndex.read(parts, wanted)(readOne)
         // Not of a file that another run replaced meanwhile: its size is then another.
         try
           if question == asked then kept.keep(asked, index)
-          else
-            tell(
-              s"$wiki: a history file changed while the files were read, so the edits picked from " +
-                "them are not kept: the next run reads the files again"
-            )
+          else tell(RunEvent.PickedOfChangedFile(wiki))
         catch
-          case _: HistoryRefused =>
-            tell(
-              s"$wiki: a history file is gone or cannot be looked at since the files were read, " +
-                "so the edits picked from them are not kept: the next run needs all the files again"
-            )
+          case _: HistoryRefused                   => tell(RunEvent.PickedOfMissingFile(wiki))
           case NonFatal(e) if !Http.interrupted(e) =>
-            tell(
-              s"$wiki: the edits picked from the history files cannot be kept: " +
-                s"${SafeError.describe(e)}: the next run reads the files again"
-            )
+            tell(RunEvent.PickedNotKept(wiki, SafeError.describe(e)))
         index
 
   private[metrics] def readOne(name: PartName, read: () => Unit): Unit =
     val file = name.fileName
-    tell(s"reading $file: a year of a large wiki takes a minute or more")
+    tell(RunEvent.Reading(file))
     try orRefused(file)(read())
     catch
       case e: DumpError.Damaged =>
@@ -191,10 +180,8 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
       case found => found
 
   private def nothingCovered(version: HistoryVersion, without: Without): Option[Chosen] =
-    tell(
-      s"no activity was over by the end of the history files of version ${version.text}: " +
-        without.on(_ => true, "the edits are asked of the wikis")
-    )
+    val instead = without.on(_ => true, "the edits are asked of the wikis")
+    tell(RunEvent.HistoryNotCovering(version.text, instead))
     None
 
   /** `chosen`, refused when it lacks a wiki's files. */
@@ -211,12 +198,12 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
     splits.foreach {
       case (wiki, Split.Monthly) =>
         val instead = without.on(_ == wiki, "its edits are asked of the wiki")
-        tell(s"$wiki: its history files are split by month, so $instead")
+        tell(RunEvent.HistoryByMonth(wiki, instead))
       case _ => ()
     }
     val wanted = splits.collect { case (wiki, Split.Files(parts)) => wiki -> parts }
     Option.when(wanted.nonEmpty) {
-      tell(s"edits are read from the history files of version ${chosen.version.text}")
+      tell(RunEvent.HistoryUsed(chosen.version.text))
       HistoryPlan(
         chosen.version,
         wanted.map((wiki, parts) => wiki -> parts.map(download)).toMap
@@ -225,8 +212,7 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
 
   private def download(part: PartFile): HistoryPart =
     val file = part.name.fileName
-    if !ofFolder(store.has(part)) then
-      tell(s"downloading $file${part.size.fold("")(size => s", ${megabytes(size)} MB")}")
+    if !ofFolder(store.has(part)) then tell(RunEvent.Downloading(file, part.size))
     orAgain(file)(written(file)(files.file(part)))
 
   /** The site's versions, the newest first; none also when it has no listing of them. */
@@ -263,11 +249,6 @@ private[metrics] object HistorySource:
         Option.when(proofread.exists(are))(NotProofread)
       ).flatten
       if said.isEmpty then NotChecked else said.mkString(", and ")
-
-  private val Megabyte = 1000000L
-
-  /** Rounded up, so that no file is of 0 MB. */
-  private def megabytes(bytes: Long): String = ((bytes + Megabyte - 1) / Megabyte).toString
 
   /** The periods of `needs` that were over by the end of `version`, without the wikis that have
     * none.

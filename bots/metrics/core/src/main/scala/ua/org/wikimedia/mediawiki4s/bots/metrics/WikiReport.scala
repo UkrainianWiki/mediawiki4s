@@ -18,11 +18,13 @@ private[metrics] final class WikiReport(
 ):
   import WikiReport.*
 
-  private val during = today.getYear == counted.year
+  private val during = Shown.dayOf(counted.year, today).nonEmpty
   private val before = today.getYear < counted.year
 
   private val activities: Vector[Activity] =
     counted.counts.map(_.activity) ++ year.incomplete.failed ++ year.incomplete.notBegun
+
+  private val told = YearNotes(year, counted, labels, WikiTable.plain(_))
 
   private val activityNames = activities.map(activity => activity.id -> activity.name).toMap
 
@@ -106,11 +108,10 @@ private[metrics] final class WikiReport(
       )
     )
     val withTarget = aimed.filter(_.programme.isEmpty).map(_.metric).toSet
-    val others = Metric
-      .inOrder(OfEveryYear ++ year.contentMetrics(None))
+    val others = (Shown.OfPeople ++ Shown.ofYear(year))
       .filterNot(withTarget)
       .map(metric =>
-        val reached = year.method.of(metric).orElse(year.content.get(metric))
+        val reached = Shown.value(year, metric)
         val bound = Bound.of(metric, year.newUnknown)
         val figure = Totals.figureOf(metric, Basis.Method)
         TotalRow(metric, None, None, figure, reached, year.exact.of(metric), bound)
@@ -152,16 +153,12 @@ private[metrics] final class WikiReport(
       notes.flatten
     )
 
-  /** The part of the target reached, in whole percents, rounded down; rounded up for a figure that
-    * is at most so much, so that the share is too.
-    */
   private def share(row: TotalRow): String =
     row.target
       .filter(_ > 0)
       .fold(NoFigure)(target =>
-        val up = if row.bound.contains(Bound.AtMost) then target - 1 else 0L
-        val percent = row.reached.map(n => ((BigInt(n) * Percent + up) / target).toString + "%")
-        bounded(percent, row.bound)
+        val percent = Shown.percent(target, row.reached, row.bound)
+        bounded(percent.map(n => s"${n.toString}%"), row.bound)
       )
 
   private def basis(row: TotalRow): String =
@@ -208,7 +205,7 @@ private[metrics] final class WikiReport(
     )
     section(
       Label.PeopleHeading,
-      table(OfPeople, columns)(metric => remarks(None, Set(metric))),
+      table(Shown.OfPeople, columns)(metric => remarks(None, Set(metric))),
       means ++ typedInExact ++ newUnknown
     )
 
@@ -236,41 +233,16 @@ private[metrics] final class WikiReport(
 
   private def programmes: String =
     val rows = year.programmes
-    val others = Metric.inOrder(
-      typedOnly.toSet ++ rows.flatMap(row => year.contentMetrics(Some(row.programme.id)))
-    )
+    val metrics = Shown.ofProgrammes(year)
     val columns = Vector(
       Column.text[ProgrammeRow](labels(Label.ProgrammeColumn))(_.programme.name),
-      Column.text[ProgrammeRow](labels(Label.OverlapColumn))(row => plain(row.programme.overlap))
-    ) ++ (OfPeople ++ others).map(metric =>
+      Column.text[ProgrammeRow](labels(Label.OverlapColumn))(row =>
+        Shown.coefficient(row.programme.overlap)
+      )
+    ) ++ metrics.map(metric =>
       Column.text[ProgrammeRow](name(metric))(row =>
-        val value = row.figures.of(metric).orElse(row.content.get(metric))
-        number(value, Bound.of(metric, row.newUnknown))
+        number(Shown.value(row, metric), Bound.of(metric, row.newUnknown))
       )
-    )
-    val elsewhere = year.partsElsewhere.map(of =>
-      labels(
-        Label.PartElsewhere,
-        quoted(of.part.name),
-        quoted(of.whole.name),
-        quoted(programmeName(of.whole.programme))
-      )
-    )
-    val people = for
-      row <- rows
-      of <- row.peopleNotAdded
-      // What the year lacks too is told below the activities.
-      if !year.peopleNotAdded.contains(of)
-    yield labels(
-      Label.PeopleNotInRow,
-      written(of.metric),
-      quoted(row.programme.name),
-      of.n,
-      quoted(of.whole.name),
-      quoted(of.parts.map(_.name))
-    )
-    val tooLow = Option.when(year.overlapTooLow.nonEmpty)(
-      labels(Label.OverlapTooLow, quoted(year.overlapTooLow.map(_.name)))
     )
     section(
       Label.ProgrammesHeading,
@@ -279,39 +251,35 @@ private[metrics] final class WikiReport(
         val empty = Option.when(!counted.counts.exists(_.activity.programme == id))(
           labels(Label.NoActivity)
         )
-        empty.toVector ++ remarks(Some(Set(id)), OfPeople.toSet ++ others)
+        empty.toVector ++ remarks(Some(Set(id)), metrics.toSet)
       ),
-      Vector(labels(Label.RowsMean), labels(Label.RowsDoNotAdd)) ++ tooLow ++ elsewhere ++ people
-    )
-
-  /** The organisers and the partnerships, those that some programme has. */
-  private def typedOnly: Vector[Metric] =
-    Vector(Metric.Organisers, Metric.Partnerships).filter(metric =>
-      year.programmes.exists(_.figures.of(metric).nonEmpty)
+      Vector(labels(Label.RowsMean), labels(Label.RowsDoNotAdd)) ++ told.ofProgrammes
     )
 
   /** The coefficients of each direction and what they give, so that a reader can work the method
     * out from the programmes.
     */
   private def directions: String =
-    def own(row: DirectionRow) =
-      year.programmes.map(_.programme).filter(_.direction == row.direction.id)
+    val metrics = Shown.ofDirections(year)
+    def own(row: DirectionRow) = Shown.programmesOf(year, row)
     val columns = Vector(
       Column.text[DirectionRow](labels(Label.DirectionColumn))(_.direction.name),
       Column.text[DirectionRow](labels(Label.ProgrammesColumn))(
         own(_).map(_.name).mkString(ListSeparator)
       ),
-      Column.text[DirectionRow](labels(Label.PeopleByColumn))(row => plain(row.direction.people)),
+      Column.text[DirectionRow](labels(Label.PeopleByColumn))(row =>
+        Shown.coefficient(row.direction.people)
+      ),
       Column.text[DirectionRow](labels(Label.OrganisersByColumn))(row =>
-        plain(row.direction.organisers)
+        Shown.coefficient(row.direction.organisers)
       ),
       Column.text[DirectionRow](labels(Label.PartnershipsByColumn))(row =>
-        plain(row.direction.partnerships)
+        Shown.coefficient(row.direction.partnerships)
       ),
       Column.text[DirectionRow](labels(Label.PartnershipsToColumn))(
         _.direction.partnershipsTo.toString
       )
-    ) ++ (OfPeople ++ typedOnly).map(metric =>
+    ) ++ metrics.map(metric =>
       Column.text[DirectionRow](name(metric))(row =>
         number(row.figures.of(metric), Bound.of(metric, row.newUnknown))
       )
@@ -319,13 +287,10 @@ private[metrics] final class WikiReport(
     section(
       Label.DirectionsHeading,
       table(year.directions, columns)(row =>
-        remarks(Some(own(row).map(_.id).toSet), OfPeople.toSet ++ typedOnly)
+        remarks(Some(own(row).map(_.id).toSet), metrics.toSet)
       ),
       Vector(labels(Label.DirectionsMean), labels(Label.DirectionsAdd))
     )
-
-  private def plain(coefficient: BigDecimal): String =
-    coefficient.bigDecimal.stripTrailingZeros.toPlainString
 
   // The activities.
 
@@ -338,17 +303,10 @@ private[metrics] final class WikiReport(
 
   private def held: String =
     val rows = counted.counts.map(count =>
-      val partly = Option.when(count.activity.isCountedInPart || count.notProofread)(
-        Label.IncompleteMark
-      )
-      val open = Option.when(counted.notFinal.contains(count.activity.id))(Label.SoFar)
-      Held(count.activity, Some(count), partly.toVector ++ open)
+      Held(count.activity, Some(count), words(Marks.ofActivity(counted, count)))
     ) ++ year.incomplete.failed.map(Held(_, None, Vector(Label.NotCounted))) ++
       year.incomplete.notBegun.map(Held(_, None, Vector(Label.NotBegun)))
-    val found = counted.counts.flatMap(count =>
-      (count.metrics + Metric.Files).filter(count.value(_).nonEmpty)
-    )
-    val metrics = Metric.inOrder(People.Metrics ++ found)
+    val metrics = Shown.inActivities(counted.counts)
     val columns = Vector(
       Some(Column.text[Held](labels(Label.ActivityColumn))(_.activity.name)),
       Some(
@@ -375,65 +333,19 @@ private[metrics] final class WikiReport(
     section(
       Label.ActivitiesHeading,
       table(rows, columns)(_.mark.map(labels(_))),
-      empty.toVector ++ none ++ heldNotes(metrics)
+      empty.toVector ++ none ++ told.ofActivities
     )
 
   /** Nothing for a figure that the activity's rows do not give. */
   private def figure(row: Held, metric: Metric): String =
     val value = row.count.flatMap(_.value(metric))
-    if value.isEmpty && !ActivityCount.isAsked(row.activity, metric) then ""
-    else number(value, None)
+    if Shown.applies(row.activity, metric, value) then number(value, None) else ""
 
   private def typedPart(count: ActivityCount): String =
     Metric
       .inOrder(count.typed.keySet)
       .map(metric => s"${name(metric)}: ${count.typed(metric).toString}")
       .mkString(NumberSeparator)
-
-  private def heldNotes(metrics: Vector[Metric]): Vector[String] =
-    val parts =
-      Option.when(activities.filter(_.within.nonEmpty).exists(!year.partsAdded.contains(_)))(
-        labels(Label.PartsMean)
-      )
-    val added = year.partsAdded.map(part =>
-      labels(
-        Label.PartAdded,
-        quoted(part.name),
-        quoted(part.within.fold("")(activityName))
-      )
-    )
-    val notAdded = year.partsNotAdded.map(number =>
-      labels(
-        Label.PartNotAdded,
-        written(number.metric),
-        quoted(number.part.name),
-        number.n
-      )
-    )
-    val people = year.peopleNotAdded.map(of =>
-      labels(
-        Label.PeopleNotAdded,
-        written(of.metric),
-        of.n,
-        quoted(of.whole.name),
-        quoted(of.parts.map(_.name))
-      )
-    )
-    val tooLow = year.typedTooLow.map(number =>
-      labels(
-        Label.TypedTooLow,
-        written(number.metric),
-        quoted(number.activity.name)
-      )
-    )
-    val own = metrics.collect {
-      case own @ (Metric.Other(_) | Metric.Edits | Metric.PagesValidated(_)) =>
-        written(own)
-    }
-    val measures = Option.when(own.nonEmpty)(
-      labels(Label.OwnMeasures, own.mkString(ListSeparator))
-    )
-    parts.toVector ++ added ++ notAdded ++ people ++ tooLow ++ measures
 
   // The rules.
 
@@ -474,7 +386,7 @@ private[metrics] final class WikiReport(
     val rows = for
       (scope, id, value, builtIn) <- rules.used
       rule <- RuleName.of(id)
-      if rule != RuleName.Year || counted.isAcrossYears
+      if counted.tellsRule(id)
       what <- RuleText.of(rule, labels)
       // Of an activity left out no other rule was used.
       of <- scopes.get(scope).orElse(leftOut.get(scope).filter(_ => rule == RuleName.Year))
@@ -551,11 +463,14 @@ private[metrics] final class WikiReport(
     * given.
     */
   private def remarks(of: Option[Set[String]], metrics: Set[Metric]): Vector[String] =
-    Vector(
-      Option.when(year.isIncomplete(of, metrics))(Label.IncompleteMark),
-      Option.when(year.isOpen(of))(Label.SoFar),
-      Option.when(year.doubtful(of).exists(metrics))(Label.SeeNotes)
-    ).flatten.map(labels(_))
+    words(Marks.of(year, of, metrics, None)).map(labels(_))
+
+  /** The words for the marks that stand among the remarks: a bound stands with its number. */
+  private def words(marks: Vector[Mark]): Vector[Label] = marks.collect {
+    case Mark.Incomplete => Label.IncompleteMark
+    case Mark.SoFar      => Label.SoFar
+    case Mark.SeeNotes   => Label.SeeNotes
+  }
 
   private def number(value: Option[Long], bound: Option[Bound]): String =
     bounded(value.map(_.toString), bound)
@@ -568,28 +483,7 @@ private[metrics] final class WikiReport(
         case None                => n
     )
 
-  private def name(metric: Metric): String = metric match
-    case Metric.Participants            => labels(Label.Participants)
-    case Metric.Editors                 => labels(Label.Editors)
-    case Metric.NewEditors              => labels(Label.NewEditors)
-    case Metric.ReturningEditors        => labels(Label.ReturningEditors)
-    case Metric.NonEditors              => labels(Label.NonEditors)
-    case Metric.Files                   => labels(Label.Files)
-    case Metric.Objects                 => labels(Label.Objects)
-    case Metric.ObjectsFirst            => labels(Label.ObjectsFirst)
-    case Metric.Organisers              => labels(Label.Organisers)
-    case Metric.Partnerships            => labels(Label.Partnerships)
-    case Metric.Edits                   => labels(Label.HashtagEdits)
-    case Metric.PagesCreated(project)   => labels(Label.PagesCreated, named(project))
-    case Metric.PagesImproved(project)  => labels(Label.PagesImproved, named(project))
-    case Metric.PagesValidated(project) => labels(Label.PagesValidated, named(project))
-    case Metric.Other(id)               => id
-
-  /** The name for a text outside a table, whose cells are made safe by the table. */
-  private def written(metric: Metric): String = WikiTable.plain(name(metric))
-
-  private def named(project: String): String =
-    Label.values.find(_.key == s"$ProjectKey$project").fold(project)(labels(_))
+  private def name(metric: Metric): String = MetricText.of(metric, labels)
 
   private def programmeName(id: String): String = programmeNames.getOrElse(id, id)
 
@@ -626,16 +520,7 @@ private object WikiReport:
   /** Where a figure has no meaning: a target there is none of, or the exact count of pages. */
   private val NoFigure = "–"
 
-  private val Percent = 100
-  private val ProjectKey = "metrics-project-"
-
   /** Not sortable, as some cells hold words. */
   private val Style = WikiTable.Options("wikitable", None, Set.empty)
-
-  private val OfPeople = Metric.inOrder(People.Metrics)
-
-  /** What a year shows also when it is not known. */
-  private val OfEveryYear: Set[Metric] =
-    People.Metrics + Metric.Organisers + Metric.Partnerships
 
   private def day(at: Instant, zone: ZoneId): String = LocalDate.ofInstant(at, zone).toString

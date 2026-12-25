@@ -117,17 +117,19 @@ it should "not read the body of a request without the token or with another Host
 
 **Files:** Create `RunEvent.scala`, `RunEventSpec.scala`. Modify `Engine.scala`, `HistorySource.scala`,
 `bots/metrics/cli/…/Main.scala`, and the specs that build an `Engine` (`EngineSpec`, `EngineHistorySpec`,
-`HistorySourceSpec`, `ReadmeSpec`).
+`AcrossYearsSpec`, `HistorySourceSpec`, `ReadmeSpec`).
 
 **Interfaces:**
 - Produces: `enum RunEvent { def line: Option[String] }` with
   `Problem(error: ReadError)`, `Begun(activities: Vector[(String, String)])` (id and name of those to be counted;
-  `line` is `None`), `HistoryUsed(version: String)`, `HistoryNotCovering(version: String)`, `HistoryByMonth(wiki: String)`,
+  `line` is `None`), `HistoryUsed(version: String)`, `HistoryNotCovering(version: String, instead: String)`,
+  `HistoryByMonth(wiki: String, instead: String)` (`instead` is the end of today's line, what the run goes without),
+  `PickedUsed(wiki: String)`, `PickedOfChangedFile(wiki: String)`, `PickedOfMissingFile(wiki: String)`,
+  `PickedNotKept(wiki: String, why: String)` (the four lines on the edits that an earlier run picked),
   `Downloading(file: String, size: Option[Long])`, `Reading(file: String)`, `NoHistory(why: String)`,
   `ListsRead(activity: String)`, `Counted(activity: String)`, `NotCounted(activity: String, why: String)`,
   `Writing`, `DifferencesChanged(newName: String)`, `SavedMeanwhile(aside: String)`, `DecisionsKept(aside: String)`,
-  `OfEarlierRun(files: Vector[String])`, `Written`, `NotWritten(why: String)`, `NotPutBack(aside: String)`;
-  and one more for any line that the third history pull request added.
+  `OfEarlierRun(files: Vector[String])`, `Written`, `NotWritten(why: String)`, `NotPutBack(aside: String)`.
 - `Engine(wikis, history, tell: RunEvent => Unit, now)` and `HistorySource(files, store, tell: RunEvent => Unit)`.
   `Main` prints `event.line`.
 
@@ -146,7 +148,8 @@ it should "not read the body of a request without the token or with another Host
 
 **Interfaces:**
 - Produces: `Engine.check(options: Options): Vector[ReadError]` in the companion, each `file` the whole path;
-  `Register.years: Vector[Int]`, every year that an activity's days touch, ascending;
+  `Register.years(rules: RuleBook): Vector[Int]`, every year in which `Register.of` counts an activity, ascending: one
+  across the new year is in the years that the rule `year` gives it;
   `Engine.lastDifferences(out: Path): Option[Path]` becomes `private[metrics]`.
 
 - [ ] **Step 1: Write the tests:**
@@ -163,7 +166,8 @@ it should "not read the body of a request without the token or with another Host
 it should "give none for files that a run takes" // empty, also with the affiliate's files
 ```
 
-  `RegisterSpec`: activities of 2024-12-20 to 2025-01-10 and of 2026 give `Vector(2024, 2025, 2026)`.
+  `RegisterSpec`: activities of 2024-12-20 to 2025-01-10 and of 2026 give `Vector(2025, 2026)` by the built-in rules,
+  `Vector(2024, 2026)` by `year = start` and `Vector(2024, 2025, 2026)` by `year = days`; a part goes with its whole.
 - [ ] **Step 2:** `sbt "botsMetrics/testOnly *EngineSpec *RegisterSpec"`. Expected: does not compile.
 - [ ] **Step 3: Implement** over the private `inputs`. **Step 4:** the same command passes.
 - [ ] **Step 5:** Commit: `Metrics bot: the input files checked without a count`.
@@ -211,6 +215,7 @@ final case class ActivityData(id: String, name: String, programme: String, start
     within: Option[String], wikis: Vector[String], figures: Vector[FigureData], typed: Map[String, Long],
     marks: Vector[Mark], notes: Vector[String])
 final case class NotCountedData(id: String, name: String, why: Option[String]) // None: not begun
+final case class ElsewhereData(id: String, name: String, year: Int) // Counted.leftOut: whole in another year
 final case class TargetData(metric: String, programme: Option[String], target: Long, basis: String,
     reached: FigureData, exact: Option[FigureData], percent: Option[Long])
 final case class PeopleData(metric: String, sum: FigureData, method: FigureData, exact: FigureData)
@@ -224,7 +229,8 @@ final case class YearData(day: Option[Int], days: Int, targets: Vector[TargetDat
     marks: Vector[Mark], notes: Vector[String])
 final case class ReportData(format: Int, year: Int, countedOn: Instant, oldestAnswer: Option[Instant],
     keptAnswers: Boolean, historyVersion: Option[String], from: Map[String, String],
-    activities: Vector[ActivityData], notCounted: Vector[NotCountedData], comparisons: Vector[ComparisonData],
+    activities: Vector[ActivityData], notCounted: Vector[NotCountedData],
+    elsewhere: Vector[ElsewhereData], comparisons: Vector[ComparisonData],
     rules: Vector[RuleData], whole: Option[YearData])
 
 object ReportData:
@@ -236,6 +242,9 @@ object Fingerprint:
   def changed(now: Map[String, String], counted: Map[String, String]): Vector[String] // the keys, sorted
 ```
 
+  An activity's `start` and `end` are the days counted (`firstCounted`, `lastCounted`). Its `marks` are those that the
+  table of activities in `report.wiki` gives it: `Incomplete` also when its pages proofread were not counted, `SoFar`
+  when it is not final. `rules` leaves out the rule `year` where `notes.txt` does (`Counted.isAcrossYears`).
   Each derives a `ReadWriter`; an `Option` is `null` when empty, an enum its `id`, a date ISO text.
 - `Marks.of(year: YearCount, programmes: Option[Set[String]], metrics: Set[Metric], bound: Option[Bound]): Vector[Mark]`
   replaces the rules inside `WikiReport.remarks` and `bounded`. `YearNotes.of(year, counted, labels, name: String => String)`
@@ -262,6 +271,8 @@ it should "be read back as it was written, and not when its format is another"
 it should "have no year without the affiliate's files" // whole is null
 ```
 
+  Over a year with an activity across the new year: by `days` its `start` and `end` are the days counted, and by `end`
+  the earlier year has it in `elsewhere` with its year. One whose pages proofread were not counted is `Incomplete`.
   `EngineSpec`: the file is written beside the others, and is one of the names that an input file may not have
   (`overwritten`); a failed activity is in `notCounted` with its code, one that has not begun without.
   `FingerprintSpec`: nothing changed gives `Vector.empty`, also after a run that made `differences.tsv` and is given

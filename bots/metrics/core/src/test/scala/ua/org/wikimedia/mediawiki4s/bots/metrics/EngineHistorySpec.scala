@@ -143,8 +143,9 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
 
     def run(of: Options = options, at: Instant = Now): Outcome =
       val store = HistoryStore(kept)
-      val source = HistorySource(HistoryFiles(site.http, store), store, lines.add(_): Unit)
-      Engine(reads, source, lines.add(_): Unit, () => at).run(of)
+      val told: RunEvent => Unit = _.line.foreach(lines.add(_): Unit)
+      val source = HistorySource(HistoryFiles(site.http, store), store, told)
+      Engine(reads, source, told, () => at).run(of)
 
     /** The names of the files in the cache folder. */
     def cached: Vector[String] =
@@ -1047,6 +1048,28 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     figure(fixture, Created) shouldBe Map("results" -> "1")
     fixture.text("notes.txt") should include(s"${Outside}1\n")
     fixture.text("notes.txt") should not include "Accounts the activity's wikis do not know"
+  }
+
+  it should "name nobody in the data: no editor, named, decided on or without an edit" in {
+    val site = HistoryLines.site(Map(Year -> WikipediasFile, Quoted -> QuotesFile))
+    val fixture =
+      Fixture(site, Seq(Contest, Naming, Quoting), broken = Some(Quotes)).naming(InFiles, Early)
+    val decisions = write(
+      fixture.dir.resolve("decided.tsv"),
+      Seq(
+        "activity\trule\taccount\tdecision\treason",
+        s"contest\tnew\t$InFiles\tcount\tExampleReason"
+      )
+    )
+    fixture.run(fixture.options.copy(decisions = Some(decisions))) shouldBe Outcome.Incomplete
+    fixture.differences.map(_.lift(2)) should contain(Some(Early))
+    val text = fixture.text("report.json")
+    val data = ReportData.read(text).get
+    data.historyVersion shouldBe Some("2026-11")
+    data.notCounted.map(_.id) shouldBe Vector("quoting")
+    data.activities.flatMap(_.notes) should contain("Decisions applied: 1")
+    data.activities.last.notes.mkString should include("Named as editors and without an edit")
+    text should not include regex("Example(Filed|Live|Early|Founder|Reason)")
   }
 
   private val NotCounted = "pages proofread are not counted"
