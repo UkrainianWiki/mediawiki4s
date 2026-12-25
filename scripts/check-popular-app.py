@@ -141,7 +141,9 @@ def check_runtime(bot, folder):
     """The Visual C++ runtime is no part of Windows, but a build machine has it: the bot must take the
     one beside it."""
     modules = powershell(f"ConvertTo-Json -Compress @((Get-Process -Id {bot}).Modules.FileName)")
-    runtime = [m for m in modules if re.match(r"(vcruntime|msvcp|concrt)", os.path.basename(m), re.I)]
+    # Its files carry their version; msvcp_win.dll is Windows' own
+    versioned = re.compile(r"(vcruntime|msvcp|concrt)\d", re.I)
+    runtime = [m for m in modules if versioned.match(os.path.basename(m))]
     if not modules:
         raise Failed("the bot's libraries cannot be listed")
     folder = os.path.normcase(os.path.abspath(folder))
