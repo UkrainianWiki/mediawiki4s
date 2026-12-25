@@ -146,9 +146,17 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       HistoryChoice.Newest
     )
 
+    private val heard = ConcurrentLinkedQueue[RunEvent]()
+
+    /** What was told of the lists of each activity. */
+    def listed: Map[String, ListedSizes] =
+      heard.asScala.collect { case RunEvent.ListsRead(id, sizes) => id -> sizes }.toMap
+
     def run(of: Options = options, at: Instant = Now): Outcome =
       val store = HistoryStore(kept)
-      val told: RunEvent => Unit = _.line.foreach(lines.add(_): Unit)
+      val told: RunEvent => Unit = event =>
+        event.line.foreach(lines.add(_): Unit)
+        heard.add(event): Unit
       val source = HistorySource(HistoryFiles(site.http, store), store, told)
       Engine(reads, source, told, () => at).run(of)
 
@@ -324,6 +332,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture(both(), Seq(Tagged))
     fixture.run() shouldBe Outcome.Done
     fixture.editors shouldBe Set("week" -> InFiles)
+    fixture.listed.view.mapValues(_.hashtags).toMap shouldBe Map("week" -> Vector("#ExampleWeek"))
     fixture.reads.calls.collect { case call: Call.HashtagTool => call } shouldBe empty
     val report = fixture.text("report.wiki")
     report should include("so people who did not sign up are found too")

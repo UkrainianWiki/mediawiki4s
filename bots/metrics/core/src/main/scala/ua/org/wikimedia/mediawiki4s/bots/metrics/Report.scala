@@ -62,7 +62,7 @@ final case class Counted(
     * when something used for it was made.
     */
   private[metrics] def isNotFinal(count: ActivityCount): Boolean =
-    notFinal.contains(count.activity.id) || count.pictured.beforeEnd.nonEmpty
+    notFinal.contains(count.activity.id) || count.pictured.isOfBeforeEnd
 
   /** Whether the pages that the editors of `count` proofread were looked for in the files. */
   private[metrics] def isProofreadFromFiles(count: ActivityCount): Boolean =

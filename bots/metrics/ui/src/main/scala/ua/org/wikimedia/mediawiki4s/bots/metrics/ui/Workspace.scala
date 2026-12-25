@@ -23,7 +23,9 @@ object StepView:
 
 /** An activity of a count, `programme` the id of its programme: how far it is (a constant of
   * [[RunActivity$ RunActivity]]) and, when it failed, why and what was at fault, `wiki` or `other`
-  * as in `report.json`.
+  * as in `report.json`. `listed` is there once its lists are read, which is told only of a count
+  * with the edit history files, and `figures` once it is counted, as the report has them, with
+  * `notFinal`, whether they may still change.
   */
 final case class RunActivity(
     id: String,
@@ -31,7 +33,10 @@ final case class RunActivity(
     programme: String,
     state: String,
     why: Option[String],
-    failure: Option[String]
+    failure: Option[String],
+    listed: Option[ListedSizes],
+    figures: Option[Vector[FigureData]],
+    notFinal: Boolean
 )
 
 object RunActivity:
@@ -197,16 +202,8 @@ object Workspace:
   private def after(view: RunView, event: RunEvent, options: Options): RunView =
     def at(step: StepView) = view.copy(step = Some(step))
     def said = view.copy(messages = view.messages ++ event.line)
-    def activity(id: String, state: String, failure: Option[Failure]) =
-      view.copy(activities = view.activities.map { one =>
-        if one.id == id then
-          one.copy(
-            state = state,
-            why = failure.map(_.why),
-            failure = failure.map(_.kind.id)
-          )
-        else one
-      })
+    def activity(id: String)(to: RunActivity => RunActivity) =
+      view.copy(activities = view.activities.map(one => if one.id == id then to(one) else one))
     event match
       case RunEvent.Begun(activities, programmes) =>
         // With history files the lists are read first, without them each activity is counted whole.
@@ -214,7 +211,17 @@ object Workspace:
           if options.history == HistoryChoice.Off then StepView.Count else StepView.Lists
         at(StepView.of(first)).copy(
           activities = activities.map(one =>
-            RunActivity(one.id, one.name, one.programme, RunActivity.Waiting, None, None)
+            RunActivity(
+              one.id,
+              one.name,
+              one.programme,
+              RunActivity.Waiting,
+              None,
+              None,
+              None,
+              None,
+              false
+            )
           ),
           programmes = programmes
         )
@@ -222,11 +229,17 @@ object Workspace:
       case RunEvent.HistoryNotCovering(_, _) => said.copy(step = Some(StepView.of(StepView.Count)))
       case RunEvent.Downloading(file, size)  => at(StepView(StepView.Download, Some(file), size))
       case RunEvent.Reading(file)            => at(StepView(StepView.Read, Some(file), None))
-      case RunEvent.ListsRead(id)            =>
-        activity(id, RunActivity.Listed, None).copy(step = Some(StepView.of(StepView.Lists)))
-      case RunEvent.Counted(id) =>
-        activity(id, RunActivity.Counted, None).copy(step = Some(StepView.of(StepView.Count)))
-      case RunEvent.NotCounted(id, failure)   => activity(id, RunActivity.Failed, Some(failure))
+      case RunEvent.ListsRead(id, listed)    =>
+        activity(id)(_.copy(state = RunActivity.Listed, listed = Some(listed)))
+          .copy(step = Some(StepView.of(StepView.Lists)))
+      case RunEvent.Counted(id, figures, notFinal) =>
+        activity(id)(
+          _.copy(state = RunActivity.Counted, figures = Some(figures), notFinal = notFinal)
+        ).copy(step = Some(StepView.of(StepView.Count)))
+      case RunEvent.NotCounted(id, Failure(why, kind)) =>
+        activity(id)(
+          _.copy(state = RunActivity.Failed, why = Some(why), failure = Some(kind.id))
+        )
       case RunEvent.CohortListsRead(_)        => at(StepView.of(StepView.Lists))
       case RunEvent.CohortCounted(_)          => at(StepView.of(StepView.Count))
       case RunEvent.LaterEdits(_, _, _, _)    => at(StepView.of(StepView.LaterEdits))

@@ -797,6 +797,79 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     )
   }
 
+  /** What is told of the lists of an activity with `readings`, as of a day after its end. */
+  private def listed(wikis: Wikis, readings: (String, Reading)*): ListedSizes =
+    Collector(wikis, RuleBook.BuiltIn, Vector.empty, Set.empty, Some(After), Zone)
+      .gather(activity(readings*), _ => true)
+      .listed
+
+  "What the lists gave" should "be the articles, files and people, each once" in {
+    val (categories, uploads) = photos(file("A", "ExampleUser"), file("B", "ExampleUser"))
+    val wikis = FakeReads(
+      categories =
+        categories ++ category(Articles, article("Example"), talk("Example"), article("Lost")),
+      templates = Map((Wikipedia, "Example") -> Vector(article("Example"), article("Other"))),
+      uploads = uploads
+    )
+    def names(as: PeopleAs, of: String*) =
+      Wikipedia -> Reading.Accounts(Guests, of.toVector, as)
+    listed(
+      wikis,
+      pages(Listed.Auto),
+      Wikipedia -> Reading.Template("Example", Listed.Improved),
+      PhotoRow,
+      PhotoRow,
+      names(PeopleAs.SignedUp, "ExampleUser", "example User", "OtherUser"),
+      names(PeopleAs.SignedUp, "OtherUser"),
+      names(PeopleAs.Editors, "ExampleUser")
+    ) shouldBe ListedSizes(3, 2, 3, 1, None, Vector.empty, Vector.empty, nothing = false)
+  }
+
+  it should "have the objects of a contest's page, and none where it does not tell them" in {
+    val year = Example.activity().end.getYear
+    val contest = Commons -> Reading.Wlx("Example")
+    val other = Commons -> Reading.Wlx("Other")
+    val page = Example.contestPage(1, After, (year, 61, 11))
+    val wikis = FakeReads(texts = Map((Commons, "Example") -> page))
+    val all = listed(wikis, contest)
+    (all.objects, all.nothing) shouldBe (Some(61L), false)
+    listed(wikis, contest, other).objects shouldBe None
+    val lost = listed(wikis, other)
+    (lost.objects, lost.nothing) shouldBe (None, false)
+  }
+
+  it should "name the hashtags and the wikis whose pages are still to be looked for" in {
+    val source = "uk.wikisource"
+    val works = WorksRead(Namespace(250), Set("Example.djvu"))
+    val wikis = FakeReads(works = Map((source, Some("Project:Example")) -> works))
+    val tag = Reading.Hashtag(Hashtag.of("#ExampleWeek").get)
+    val found = listed(
+      wikis,
+      Wikipedia -> tag,
+      Quotes -> tag,
+      source -> Reading.Proofread(Some("Project:Example"))
+    )
+    found shouldBe
+      ListedSizes(0, 0, 0, 0, None, Vector("#ExampleWeek"), Vector(source), nothing = false)
+  }
+
+  it should "be nothing only where lists were read and all are empty" in {
+    val empty = FakeReads(categories = category(Articles))
+    val typed = Wikipedia -> Reading.Typed(Metric.Organisers, 3)
+    listed(empty, pages(Listed.Auto)).nothing shouldBe true
+    listed(empty, pages(Listed.Auto), typed).nothing shouldBe true
+    listed(empty, typed).nothing shouldBe false
+    val tag = Wikipedia -> Reading.Hashtag(Hashtag.of("#ExampleWeek").get)
+    listed(empty, pages(Listed.Auto), tag).nothing shouldBe false
+    val works = WorksRead(Namespace(250), Set("A"))
+    val scans = "uk.wikisource" -> Reading.Proofread(Some("Project:Example"))
+    val withWorks = FakeReads(
+      categories = category(Articles),
+      works = Map(("uk.wikisource", Some("Project:Example")) -> works)
+    )
+    listed(withWorks, pages(Listed.Auto), scans).nothing shouldBe false
+  }
+
   it should "tell a row that names no editor, whose figure is 0" in {
     val found = collect(FakeReads(), Seq(named()))
     found.notes shouldBe Vector(Note.NothingFound(2))

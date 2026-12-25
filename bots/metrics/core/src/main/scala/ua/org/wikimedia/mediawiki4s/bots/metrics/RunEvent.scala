@@ -55,11 +55,13 @@ enum RunEvent:
   /** The history files cannot be had or read, so the run stops: `why` says it and what to do. */
   case NoHistory(why: String)
 
-  /** The lists of an activity that reads history files are read. */
-  case ListsRead(activity: String)
+  /** The lists of an activity that reads history files are read, and have as much as `listed`. */
+  case ListsRead(activity: String, listed: ListedSizes)
 
-  /** An activity is counted. */
-  case Counted(activity: String)
+  /** An activity is counted: `figures` are those of the report, and `notFinal` tells whether they
+    * may still change, as it was not over.
+    */
+  case Counted(activity: String, figures: Vector[FigureData], notFinal: Boolean)
 
   /** An activity cannot be counted, because of `failure`. */
   case NotCounted(activity: String, failure: Failure)
@@ -144,8 +146,8 @@ enum RunEvent:
     case Reading(file) =>
       Some(s"reading $file: a year of a large wiki takes a minute or more")
     case NoHistory(why)            => Some(why)
-    case ListsRead(activity)       => Some(s"$activity: its lists are read")
-    case Counted(activity)         => Some(s"$activity: counted")
+    case ListsRead(activity, _)    => Some(s"$activity: its lists are read")
+    case Counted(activity, _, _)   => Some(s"$activity: counted")
     case NotCounted(activity, of)  => Some(s"$activity: not counted: ${of.why}")
     case CohortListsRead(activity) =>
       Some(s"${RunEvent.cohortOf(activity)}: its lists are read")

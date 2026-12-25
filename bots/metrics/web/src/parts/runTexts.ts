@@ -1,5 +1,7 @@
-import type { RunEnd, RunView } from '../api/types'
+import type { FigureData, ListedSizes, Long, RunEnd, RunView } from '../api/types'
+import { numberText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
+import { metricText } from './reportTexts'
 
 /** How the end of a count is told: in which words, and as what kind of message. */
 interface EndText {
@@ -37,4 +39,54 @@ export function runText(run: RunView): string {
     case 'ended':
       return msg(endOf(run)?.key ?? 'run-ended', of)
   }
+}
+
+/** The metrics in the line of an activity that is counted, each also with its projects. */
+const mainMetrics = new Set(['editors', 'new_editors', 'pages_created', 'pages_improved', 'files'])
+
+/** The main ones of `figures` in a line, or all when none of them is. */
+export function mainFigures(figures: FigureData[]): string {
+  const main = figures.filter(({ metric }) => mainMetrics.has(metric.split(':')[0] ?? ''))
+  return (main.length ? main : figures)
+    .map(({ metric, value }) =>
+      msg(
+        'metric-number',
+        metricText(metric),
+        value === null ? msg('mark-not-known') : numberText(value)
+      )
+    )
+    .join(' · ')
+}
+
+/** What the lists of an activity have, then what is still to be looked for. */
+export function listedTexts(listed: ListedSizes): string[] {
+  const toFind = toFindText(listed)
+  return toFind === undefined ? sizeTexts(listed) : [...sizeTexts(listed), toFind]
+}
+
+/** The same in a line. */
+export function listedLine(listed: ListedSizes): string {
+  if (listed.nothing) return msg('listed-nothing')
+  const sizes = sizeTexts(listed)
+  const parts = [sizes.length ? msg('listed', sizes.join(', ')) : undefined, toFindText(listed)]
+  return parts.filter((part) => part !== undefined).join('. ')
+}
+
+function sizeTexts({ articles, files, signedUp, named, objects }: ListedSizes): string[] {
+  const sizes: [MessageKey, Long | null][] = [
+    ['listed-articles', articles],
+    ['listed-files', files],
+    ['listed-signed-up', signedUp],
+    ['listed-named', named],
+    ['listed-objects', objects]
+  ]
+  return sizes.flatMap(([key, size]) => (size ? [msg(key, numberText(size), Number(size))] : []))
+}
+
+function toFindText({ hashtags, proofread }: ListedSizes): string | undefined {
+  const all = [
+    ...hashtags.map((tag) => msg('find-hashtag', tag)),
+    ...proofread.map((wiki) => msg('find-proofread', wiki))
+  ]
+  return all.length ? msg('still-to-find', all.join(', ')) : undefined
 }

@@ -37,6 +37,12 @@ private[metrics] object ReportCodecs:
 final case class FigureData(metric: String, value: Option[Long], marks: Vector[Mark])
     derives ReadWriter
 
+object FigureData:
+
+  /** The figures shown of an activity, whose marks stand beside it and not beside each. */
+  private[metrics] def of(count: ActivityCount): Vector[FigureData] =
+    Shown.ofActivity(count).map(metric => FigureData(metric.id, count.value(metric), Vector.empty))
+
 /** An activity that was counted, `start` and `end` the days counted. `figures` lacks those that its
   * rows do not ask for; they have no marks of their own, as `marks` are those of the activity.
   * `wikis` are those whose accounts tell who is new, so not one that `proofread` rows alone name.
@@ -310,9 +316,7 @@ object ReportData:
       of.lastCounted,
       of.within,
       of.wikis,
-      Shown
-        .ofActivity(count)
-        .map(metric => FigureData(metric.id, count.value(metric), Vector.empty)),
+      FigureData.of(count),
       count.typed.map((metric, n) => metric.id -> n),
       Marks.ofActivity(counted, count),
       Report.notesOf(counted, count)

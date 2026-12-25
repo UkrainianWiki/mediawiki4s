@@ -39,6 +39,10 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     Vector(ProgrammePlace("contests", "Contests", "Content", Some("Campaigns")))
   )
 
+  private val Lists =
+    ListedSizes(3, 0, 2, 0, None, Vector("#ExampleWeek"), Vector.empty, nothing = false)
+  private val Figures = Vector(FigureData("files", Some(4), Vector.empty))
+
   private val NotRead = Failure("HttpError(503)", FailureKind.Wiki)
 
   private def reached(gate: CountDownLatch): Assertion =
@@ -202,7 +206,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     )
     workspace.start(counted.options) shouldBe true
     ended(workspace, "stopped")
-    heard.get.drop(1) shouldBe Vector(RunEvent.Counted("photos"))
+    heard.get.drop(1).map(_.line) shouldBe Vector(Some("photos: counted"))
     counted.project.reports shouldBe empty
   }
 
@@ -298,10 +302,10 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
 
   it should "tell that an activity's editors were not followed, and leave its state counted" in {
     val lost = RunEvent.CohortNotCounted("photos", "HttpError(500)")
-    val view = viewAfter(options, Begun, RunEvent.Counted("photos"), lost)
+    val view = viewAfter(options, Begun, RunEvent.Counted("photos", Figures, notFinal = true), lost)
     view.activities shouldBe Vector(
-      RunActivity("photos", "Photos", "contests", "counted", None, None),
-      RunActivity("contest", "Contest", "contests", "waiting", None, None)
+      RunActivity("photos", "Photos", "contests", "counted", None, None, None, Some(Figures), true),
+      RunActivity("contest", "Contest", "contests", "waiting", None, None, None, None, false)
     )
     view.messages shouldBe lost.line.toVector
   }
@@ -311,16 +315,40 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       viewAfter(
         options,
         Begun,
-        RunEvent.ListsRead("photos"),
+        RunEvent.ListsRead("photos", Lists),
         RunEvent.NotCounted("contest", NotRead)
       )
     view.state shouldBe "counting"
     view.activities shouldBe Vector(
-      RunActivity("photos", "Photos", "contests", "listed", None, None),
-      RunActivity("contest", "Contest", "contests", "failed", Some("HttpError(503)"), Some("wiki"))
+      RunActivity("photos", "Photos", "contests", "listed", None, None, Some(Lists), None, false),
+      RunActivity(
+        "contest",
+        "Contest",
+        "contests",
+        "failed",
+        Some("HttpError(503)"),
+        Some("wiki"),
+        None,
+        None,
+        false
+      )
     )
     view.programmes shouldBe
       Vector(ProgrammePlace("contests", "Contests", "Content", Some("Campaigns")))
+  }
+
+  it should "keep the figures of what was counted when it ends without a report" in {
+    val workspace = running { tell =>
+      tell(Begun)
+      tell(RunEvent.ListsRead("photos", Lists))
+      tell(RunEvent.Counted("photos", Figures, notFinal = false))
+      throw IOException("no luck")
+    }
+    workspace.start(options) shouldBe true
+    ended(workspace, "failed")
+    val photos = workspace.view.activities.head
+    (photos.listed, photos.figures) shouldBe (Some(Lists), Some(Figures))
+    workspace.view.written shouldBe false
   }
 
   it should "leave the activities as they are for one counted only for its retention" in {
@@ -340,9 +368,11 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     step(RunEvent.Downloading("example.tsv.bz2", None)) shouldBe
       Some(StepView("download", Some("example.tsv.bz2"), None))
     step(RunEvent.HistoryUsed("2025-05")) shouldBe Some(StepView("lists", None, None))
-    step(reading, RunEvent.ListsRead("photos")) shouldBe Some(StepView("lists", None, None))
+    step(reading, RunEvent.ListsRead("photos", Lists)) shouldBe Some(StepView("lists", None, None))
     step(reading) shouldBe Some(StepView("read", Some("example.tsv.bz2"), None))
-    step(reading, RunEvent.Counted("photos")) shouldBe Some(StepView("count", None, None))
+    step(reading, RunEvent.Counted("photos", Figures, notFinal = true)) shouldBe Some(
+      StepView("count", None, None)
+    )
     step(RunEvent.LaterEdits("photos", 1, 1, 2)) shouldBe Some(StepView("later-edits", None, None))
     step(reading, RunEvent.Writing) shouldBe None
     viewAfter(options.copy(history = HistoryChoice.Off), Begun).step shouldBe
@@ -372,8 +402,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       RunEvent.PickedUsed("en.wikipedia"),
       RunEvent.Downloading("example.tsv.bz2", None),
       RunEvent.Reading("example.tsv.bz2"),
-      RunEvent.ListsRead("photos"),
-      RunEvent.Counted("photos"),
+      RunEvent.ListsRead("photos", Lists),
+      RunEvent.Counted("photos", Figures, notFinal = true),
       RunEvent.NotCounted("contest", NotRead),
       RunEvent.CohortListsRead("old"),
       RunEvent.CohortCounted("old"),
@@ -392,7 +422,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       val threads = ids.map(id =>
         Thread.ofVirtual.start { () =>
           go.await()
-          tell(RunEvent.Counted(id))
+          tell(RunEvent.Counted(id, Vector.empty, notFinal = false))
           tell(RunEvent.CohortNotCounted(id, "IOException"))
         }
       )

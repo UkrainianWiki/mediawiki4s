@@ -91,11 +91,18 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
   }
 
   "The line of an event of counting" should "tell that an activity's lists are read" in {
-    ListsRead("a").line shouldBe Some("a: its lists are read")
+    ListsRead(
+      "a",
+      ListedSizes(1, 2, 3, 4, None, Vector.empty, Vector.empty, false)
+    ).line shouldBe Some("a: its lists are read")
   }
 
   it should "tell that an activity is counted" in {
-    Counted("a").line shouldBe Some("a: counted")
+    Counted(
+      "a",
+      Vector(FigureData("files", Some(1), Vector.empty)),
+      notFinal = true
+    ).line shouldBe Some("a: counted")
   }
 
   it should "tell why an activity is not counted" in {

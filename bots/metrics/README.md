@@ -59,7 +59,9 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    in the file `project.json` in your folder.
 3. When there are no problems, press *Count*. The first count of a year downloads
    [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes; the page says
-   what it is doing. *Stop* ends it, and the last report stays as it was.
+   what it is doing. Below each activity it shows how much its lists have and, once the activity is counted,
+   its figures; *Nothing listed* may mean a wrong category or template in the register. *Stop* ends the count,
+   and the last report stays as it was: the figures shown until then are not saved.
 4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
    people. A dotted word beside a number, such as *incomplete*, opens what it means. *Copy the wikitext* gives
    you the report for a wiki page. When you change your files afterwards, the page says so and offers

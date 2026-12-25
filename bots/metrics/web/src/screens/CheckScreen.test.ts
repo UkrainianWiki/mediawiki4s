@@ -727,10 +727,67 @@ describe('A count', () => {
       'Training 0 of 1 counted'
     ])
     expect(items('Contests and campaigns 1 of 2 counted')).toEqual([
-      'Example photos counted',
-      'Example contest lists read'
+      'Example photos counted so far Editors: 100 · New editors: not known · Files: 400',
+      'Example contest in progress Listed: 1,240 articles, 35 people signed up. ' +
+        'Still to be looked for: edits with #ExampleWeek, proofread pages of uk.wikisource'
     ])
     expect(items('Training 0 of 1 counted')).toEqual(['Example training waiting'])
+  })
+
+  it('shows all the figures of an activity that is opened, whatever its state is then', async () => {
+    const contest = runCounting.activities[1]!
+    runs(runCounting)
+    await openedAt()
+    const name = byRole('button', 'Example contest')
+    await click(name)
+    expect(items('Example contest')).toEqual([
+      '1,240 articles',
+      '35 people signed up',
+      'Still to be looked for: edits with #ExampleWeek, proofread pages of uk.wikisource'
+    ])
+    const figures = [
+      { metric: 'organisers', value: 3, marks: [] },
+      { metric: 'pages_created:wikipedia', value: 1200, marks: [] },
+      { metric: 'editors', value: 20, marks: [] }
+    ]
+    const counted = { ...contest, state: 'counted', figures }
+    runs({ ...runCounting, activities: [counted] })
+    await aSecond()
+    expect(name.isConnected).toBe(true)
+    expect(items('Example contest')).toEqual([
+      'Editors: 20',
+      'Organisers: 3',
+      'Pages created, Wikipedia: 1,200'
+    ])
+    expect(shown()).toContain('Editors: 20 · Pages created, Wikipedia: 1,200')
+  })
+
+  it.each([
+    [{ articles: 1, files: 2, signedUp: 1, named: 1, objects: 61 }, 'Listed: 1 article, 2 files, 1 person signed up, 1 person named, 61 objects'],
+    [{ hashtags: ['#ExampleWeek'] }, 'Still to be looked for: edits with #ExampleWeek'],
+    [{ nothing: true }, 'Nothing listed'],
+    [{}, '']
+  ])('whose lists gave %o says so', async (sizes, words) => {
+    const none = { articles: 0, files: 0, signedUp: 0, named: 0, objects: null }
+    const listed = { ...none, hashtags: [], proofread: [], nothing: false, ...sizes }
+    const activities = [{ ...runCounting.activities[1]!, listed }]
+    runs({ ...runCounting, activities, programmes: [] })
+    await openedAt()
+    expect(items('Activities')).toEqual([`Example contest in progress ${words}`.trim()])
+  })
+
+  it.each([
+    ['stopped', false, true],
+    ['failed', false, true],
+    ['incomplete', false, true],
+    ['incomplete', true, false]
+  ])('that ends as %s, written: %s, keeps its figures: %s', async (ended, written, kept) => {
+    runs({ ...runCounting, state: 'ended', step: null, ended, written })
+    await opened()
+    expect(shown().includes('These figures are not saved')).toBe(kept)
+    expect(shown().includes('Editors: 100')).toBe(kept)
+    expect(shown()).not.toContain('Example training')
+    if (kept) byRole('heading', 'Contests and campaigns 1 activity')
   })
 
   it('without the affiliate’s files shows its activities in one list', async () => {

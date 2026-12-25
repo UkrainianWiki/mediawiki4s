@@ -203,7 +203,7 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run() shouldBe Outcome.Done
     fixture.events.collect { case RunEvent.Begun(activities, _) => activities.map(_.id) } shouldBe
       Vector(Vector("spring"))
-    fixture.events.collect { case RunEvent.Counted(id) => id } shouldBe Vector("spring")
+    fixture.events.collect { case RunEvent.Counted(id, _, _) => id } shouldBe Vector("spring")
     fixture.events.collect { case RunEvent.CohortCounted(id) => id } shouldBe Vector("autumn")
     val lost = Fixture(Autumn.replace("autumn", "lost").replace(Commons, Broken), Spring)
     lost.run() shouldBe Outcome.Incomplete

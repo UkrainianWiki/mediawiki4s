@@ -161,6 +161,24 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   private val Started = Some(Instant.parse("2025-06-01T12:00:00Z"))
 
+  private def figure(metric: String, value: Long, marks: Mark*): FigureData =
+    FigureData(metric, Some(value), marks.toVector)
+
+  private def notKnown(metric: String, marks: Mark*): FigureData =
+    FigureData(metric, None, marks.toVector)
+
+  private val CountedPhotos = RunActivity(
+    "photos",
+    "Example photos",
+    "contests",
+    RunActivity.Counted,
+    None,
+    None,
+    Some(ListedSizes(0, 400, 0, 0, Some(61), Vector.empty, Vector.empty, nothing = false)),
+    Some(Vector(figure("editors", 100), notKnown("new_editors"), figure("files", 400))),
+    true
+  )
+
   sample(
     "run-counting",
     RunView(
@@ -169,9 +187,40 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Started,
       Some(StepView(StepView.Download, Some("example.tsv.bz2"), Some(240000000L))),
       Vector(
-        RunActivity("photos", "Example photos", "contests", RunActivity.Counted, None, None),
-        RunActivity("contest", "Example contest", "contests", RunActivity.Listed, None, None),
-        RunActivity("training", "Example training", "training", RunActivity.Waiting, None, None)
+        CountedPhotos,
+        RunActivity(
+          "contest",
+          "Example contest",
+          "contests",
+          RunActivity.Listed,
+          None,
+          None,
+          Some(
+            ListedSizes(
+              1240,
+              0,
+              35,
+              0,
+              None,
+              Vector("#ExampleWeek"),
+              Vector("uk.wikisource"),
+              nothing = false
+            )
+          ),
+          None,
+          false
+        ),
+        RunActivity(
+          "training",
+          "Example training",
+          "training",
+          RunActivity.Waiting,
+          None,
+          None,
+          None,
+          None,
+          false
+        )
       ),
       Places,
       None,
@@ -188,14 +237,17 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Started,
       None,
       Vector(
-        RunActivity("photos", "Example photos", "contests", RunActivity.Counted, None, None),
+        CountedPhotos,
         RunActivity(
           "contest",
           "Example contest",
           "contests",
           RunActivity.Failed,
           Some("HttpError(503)"),
-          Some(FailureKind.Wiki.id)
+          Some(FailureKind.Wiki.id),
+          None,
+          None,
+          false
         )
       ),
       Places,
@@ -206,12 +258,6 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
   )
 
   sample("refusal", Refusal("a count is running, or something is being saved"))
-
-  private def figure(metric: String, value: Long, marks: Mark*): FigureData =
-    FigureData(metric, Some(value), marks.toVector)
-
-  private def notKnown(metric: String, marks: Mark*): FigureData =
-    FigureData(metric, None, marks.toVector)
 
   private val Photos = ActivityData(
     "photos",

@@ -197,6 +197,23 @@ export interface ProgrammePlace {
   section: string | null
 }
 
+/** How much the lists of an activity have, before any of it is counted. */
+export interface ListedSizes {
+  articles: number
+  files: number
+  signedUp: number
+  /** The people whom the lists name as editors. */
+  named: number
+  /** Of a contest's page; `null` without one, or where it does not tell. */
+  objects: Long | null
+  /** Whose edits are still to be looked for. */
+  hashtags: string[]
+  /** The wikis whose proofread pages are still to be looked for. */
+  proofread: string[]
+  /** Whether there were lists to read and all were empty. */
+  nothing: boolean
+}
+
 export interface RunActivity {
   id: string
   name: string
@@ -206,6 +223,12 @@ export interface RunActivity {
   why: string | null
   /** There with `why`. */
   failure: Failure | null
+  /** Told only of a count with the edit history files. */
+  listed: ListedSizes | null
+  /** Those of the report, once the activity is counted. */
+  figures: FigureData[] | null
+  /** Whether the figures may still change. */
+  notFinal: boolean
 }
 
 export interface RunView {

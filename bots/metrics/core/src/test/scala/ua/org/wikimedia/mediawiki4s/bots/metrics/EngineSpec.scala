@@ -411,7 +411,28 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
         RunEvent.Begun(Vector(BegunActivity("photos", "photos name", "contests")), Vector.empty)
       )
     events.indexWhere(_.isInstanceOf[RunEvent.Begun]) should be <
-      events.indexOf(RunEvent.Counted("photos"))
+      events.indexWhere(_.isInstanceOf[RunEvent.Counted])
+  }
+
+  it should "tell of a counted activity the figures that the report has" in {
+    val open = "open\tOpen\tcontests\t2025-05-20\t2025-06-10\t\ttyped\t5\torganisers\t\t"
+    val contests = Map(Monuments -> page((2025, 61, 11)))
+    val rows = Seq(Photos, SignUp, Typed, open, wlx("lost", "Commons:Lost"), wlx("won"))
+    val fixture = Fixture(contests, rows*)
+    fixture.run() shouldBe Outcome.Done
+    val told = fixture.events.collect { case counted: RunEvent.Counted => counted }
+    val report = ReportData.read(fixture.text("report.json")).get.activities
+    told.map(of => of.activity -> of.figures).toMap shouldBe
+      report.map(of => of.id -> of.figures).toMap
+    told.filter(_.notFinal).map(_.activity) shouldBe Vector("open")
+    report.filter(_.marks.contains(Mark.SoFar)).map(_.id) shouldBe Vector("open")
+  }
+
+  it should "tell that figures from a contest's page of before its end are not final" in {
+    val early = Example.contestPage(1, Inside, (2025, 61, 11))
+    val fixture = Fixture(Map(Monuments -> early), wlx("one"))
+    fixture.run() shouldBe Outcome.Done
+    fixture.events.collect { case of: RunEvent.Counted => of.notFinal } shouldBe Vector(true)
   }
 
   it should "not count an activity that has not begun, and say so" in {

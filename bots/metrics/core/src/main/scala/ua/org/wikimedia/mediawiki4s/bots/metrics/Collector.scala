@@ -385,7 +385,8 @@ final case class Pictured(
     objects: Option[Set[ContestNumber]],
     first: Option[Set[ContestNumber]],
     beforeEnd: Option[Instant]
-)
+):
+  def isOfBeforeEnd: Boolean = beforeEnd.nonEmpty
 
 object Pictured:
 
@@ -544,7 +545,7 @@ final class Collector(
       proofread,
       evidence,
       atWork,
-      picturedIn(gathered),
+      gathered.pictured,
       notes
     )
 
@@ -555,19 +556,6 @@ final class Collector(
       activity.sources.collect { case Source(line, wiki, Reading.Wlx(title)) =>
         ContestRead(line, wiki, activity.end.getYear, wikis(wiki).pageText(title))
       }
-
-  private def picturedIn(gathered: Gathered): Pictured =
-    val contests = gathered.contests
-
-    /** One for all the contests, where each tells it. */
-    def all(number: ContestTotal => Option[Long]): Option[Set[ContestNumber]] =
-      val each = contests.map(of => of.total.toOption.flatMap(number).flatMap(of.number))
-      Option.when(each.forall(_.nonEmpty))(each.flatten.toSet)
-    Pictured(
-      all(total => Some(total.objects)),
-      all(_.first.toOption),
-      contests.flatMap(_.page).map(_.at).filter(_.isBefore(gathered.period.until)).minOption
-    )
 
   /** What is told of the contests, by the lines of their rows. */
   private def ofObjects(gathered: Gathered): Vector[Note] =
@@ -1048,6 +1036,38 @@ private object Collector:
       activity.sources.collect { case Source(line, wiki, Reading.Hashtag(tag)) =>
         (line, wiki, tag)
       }
+
+    /** What the pages of the contests tell. */
+    private[Collector] def pictured: Pictured =
+
+      /** One for all the contests, where each tells it. */
+      def all(number: ContestTotal => Option[Long]): Option[Set[ContestNumber]] =
+        val each = contests.map(of => of.total.toOption.flatMap(number).flatMap(of.number))
+        Option.when(each.forall(_.nonEmpty))(each.flatten.toSet)
+      Pictured(
+        all(total => Some(total.objects)),
+        all(_.first.toOption),
+        contests.flatMap(_.page).map(_.at).filter(_.isBefore(period.until)).minOption
+      )
+
+    /** How much the lists have. */
+    def listed: ListedSizes =
+      val lists = rows.filterNot(_.apart)
+      val files = rows.flatMap(_.photos).map(photo => FileKey.of(photo.wiki, photo.facts.title))
+      def people(as: PeopleAs) = rows.filter(_.as == as).flatMap(_.people).distinct.size
+      val objects =
+        if contests.isEmpty then None else pictured.objects.map(ContestNumber.sum)
+      ListedSizes(
+        pages.map(_.titles.size).sum,
+        files.distinct.size,
+        people(PeopleAs.SignedUp),
+        people(PeopleAs.Editors),
+        objects,
+        tags.map((_, _, tag) => tag.text).distinct,
+        works.map((wiki, _) => wiki),
+        nothing = (lists.nonEmpty || contests.nonEmpty) && lists.forall(_.isEmpty) &&
+          (contests.isEmpty || objects.contains(0)) && tags.isEmpty && works.isEmpty
+      )
 
     /** The articles listed that do not exist, by wiki and title. */
     private[Collector] def missing: Set[(String, PageTitle)] =

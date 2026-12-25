@@ -226,6 +226,7 @@ object Api:
   given ReadWriter[DocumentView] = macroRW
   given ReadWriter[StepView] = macroRW
   given ReadWriter[ProgrammePlace] = macroRW
+  given ReadWriter[ListedSizes] = macroRW
   given ReadWriter[RunActivity] = macroRW
   given ReadWriter[RunView] = macroRW
   given ReadWriter[ReportView] = macroRW

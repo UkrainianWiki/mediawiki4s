@@ -130,11 +130,14 @@ final class Engine(
       Collector(of, inputs.rules, inputs.decisions, inputs.notPeople, contestsAt, options.days)
     def count(activity: Activity, cached: CachedReads)(collected: => Collected) =
       val counts = Rules.count(collected, inputs.rules.of(activity), inputs.decisions)
+      val answered = Answered(counts, cached.oldestRead)
       tell(
         if apart(activity) then RunEvent.CohortCounted(activity.id)
-        else RunEvent.Counted(activity.id)
+        else
+          val notFinal = isOpen(answered, options, started) || counts.pictured.isOfBeforeEnd
+          RunEvent.Counted(activity.id, FigureData.of(counts), notFinal)
       )
-      Answered(counts, cached.oldestRead)
+      answered
 
     def listsOf(files: HistoryPlan)(activity: Activity) = attempt(activity) {
       val cached = answers()
@@ -143,7 +146,7 @@ final class Engine(
           .gather(activity, files.covers(_, Period.of(activity, options.days)))
       tell(
         if apart(activity) then RunEvent.CohortListsRead(activity.id)
-        else RunEvent.ListsRead(activity.id)
+        else RunEvent.ListsRead(activity.id, gathered.listed)
       )
       Listed(cached, gathered)
     }

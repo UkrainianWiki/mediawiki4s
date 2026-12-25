@@ -2,14 +2,12 @@
 import { CdxButton, CdxMessage, CdxProgressBar } from '@wikimedia/codex'
 import { computed, onBeforeUpdate, onUpdated, useId, useTemplateRef } from 'vue'
 
-import type { RunActivity, RunView, StepView } from '../api/types'
+import type { RunView, StepView } from '../api/types'
 import { language, msg } from '../i18n/messages'
-import { useClosed } from '../state/useClosed'
 import { isGoing } from '../state/useRun'
 import BotMessages from './BotMessages.vue'
-import { groupsOf } from './groups'
-import GroupToggle from './GroupToggle.vue'
 import RunActivities from './RunActivities.vue'
+import RunGroups from './RunGroups.vue'
 import { endOf, runText } from './runTexts'
 
 /** A count that goes on or has ended. */
@@ -22,7 +20,6 @@ const aMegabyte = 1_000_000
 const id = useId()
 const heading = useTemplateRef('heading')
 const stopButton = useTemplateRef('stopButton')
-const { isOpen, toggle } = useClosed()
 
 const going = computed(() => isGoing(props.run))
 const year = computed(() => props.run.year ?? '')
@@ -35,15 +32,15 @@ const minutes = computed(() => {
 
 const step = computed(() => (props.run.step ? stepText(props.run.step) : undefined))
 
-const groups = computed(() => groupsOf(props.run.activities, props.run.programmes))
 const failed = computed(() => props.run.activities.filter((one) => one.state === 'failed'))
+/** Those whose figures are nowhere but here, as the count ended without a report. */
+const notSaved = computed(() =>
+  going.value || props.run.written
+    ? []
+    : props.run.activities.filter((one) => one.state === 'counted')
+)
 
 const end = computed(() => endOf(props.run))
-
-function countedText(items: RunActivity[]): string {
-  const counted = items.filter((one) => one.state === 'counted').length
-  return msg('group-counted', counted, items.length)
-}
 
 function stepText({ kind, file, size }: StepView): string {
   switch (kind) {
@@ -115,43 +112,28 @@ defineExpose({ focus: () => heading.value?.focus() })
       <p>{{ msg(end.key, year) }}</p>
       <p v-if="run.written"><a class="page__link" href="#results">{{ msg('see-results') }}</a></p>
     </cdx-message>
-    <template v-if="going && groups.length">
+    <template v-if="going && run.activities.length">
       <h3 :id="`${id}-activities`">{{ msg('activities') }}</h3>
-      <run-activities
-        v-if="!run.programmes.length"
+      <run-groups
         :activities="run.activities"
+        :places="run.programmes"
+        going
         :labelledby="`${id}-activities`"
       />
-      <template v-for="(group, at) in run.programmes.length ? groups : []" :key="group.key">
-        <h4 v-if="group.name !== null" class="run__group">
-          <group-toggle :name="group.name" :open="isOpen(group.key)" @toggle="toggle(group.key)">
-            <span class="run__counted">
-              {{ countedText(group.parts.flatMap((part) => part.items)) }}
-            </span>
-          </group-toggle>
-        </h4>
-        <div v-for="(part, of) in isOpen(group.key) ? group.parts : []" :key="part.key">
-          <h5 :id="`${id}-${at}-${of}`" class="run__part">
-            <group-toggle
-              :name="part.name ?? msg('no-programme')"
-              :open="isOpen(part.key)"
-              @toggle="toggle(part.key)"
-            >
-              <span class="run__counted">{{ countedText(part.items) }}</span>
-            </group-toggle>
-          </h5>
-          <run-activities
-            v-if="isOpen(part.key)"
-            class="run__items"
-            :activities="part.items"
-            :labelledby="`${id}-${at}-${of}`"
-          />
-        </div>
-      </template>
     </template>
     <template v-if="!going && failed.length">
       <h3 :id="`${id}-failed`">{{ msg('activities-failed') }}</h3>
       <run-activities :activities="failed" :labelledby="`${id}-failed`" />
+    </template>
+    <template v-if="notSaved.length">
+      <h3 :id="`${id}-not-saved`">{{ msg('counted-not-saved') }}</h3>
+      <p>{{ msg('counted-not-saved-means') }}</p>
+      <run-groups
+        :activities="notSaved"
+        :places="run.programmes"
+        :going="false"
+        :labelledby="`${id}-not-saved`"
+      />
     </template>
     <bot-messages v-if="run.messages.length" :messages="run.messages" />
   </section>
@@ -188,25 +170,5 @@ defineExpose({ focus: () => heading.value?.focus() })
 .run :deep(h3) {
   margin: 1rem 0 0.5rem;
   font-size: var(--font-size-medium, 1rem);
-}
-
-.run__group,
-.run__part {
-  margin: 0.5rem 0 0.25rem;
-  font-size: var(--font-size-medium, 1rem);
-}
-
-.run__part {
-  margin-inline-start: 1.25rem;
-}
-
-.run__items {
-  margin-inline-start: 2.5rem;
-}
-
-.run__counted {
-  flex: none;
-  color: var(--color-subtle, #54595d);
-  font-weight: var(--font-weight-normal, 400);
 }
 </style>

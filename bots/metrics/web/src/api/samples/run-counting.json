@@ -14,7 +14,35 @@
       "programme": "contests",
       "state": "counted",
       "why": null,
-      "failure": null
+      "failure": null,
+      "listed": {
+        "articles": 0,
+        "files": 400,
+        "signedUp": 0,
+        "named": 0,
+        "objects": 61,
+        "hashtags": [],
+        "proofread": [],
+        "nothing": false
+      },
+      "figures": [
+        {
+          "metric": "editors",
+          "value": 100,
+          "marks": []
+        },
+        {
+          "metric": "new_editors",
+          "value": null,
+          "marks": []
+        },
+        {
+          "metric": "files",
+          "value": 400,
+          "marks": []
+        }
+      ],
+      "notFinal": true
     },
     {
       "id": "contest",
@@ -22,7 +50,23 @@
       "programme": "contests",
       "state": "listed",
       "why": null,
-      "failure": null
+      "failure": null,
+      "listed": {
+        "articles": 1240,
+        "files": 0,
+        "signedUp": 35,
+        "named": 0,
+        "objects": null,
+        "hashtags": [
+          "#ExampleWeek"
+        ],
+        "proofread": [
+          "uk.wikisource"
+        ],
+        "nothing": false
+      },
+      "figures": null,
+      "notFinal": false
     },
     {
       "id": "training",
@@ -30,7 +74,10 @@
       "programme": "training",
       "state": "waiting",
       "why": null,
-      "failure": null
+      "failure": null,
+      "listed": null,
+      "figures": null,
+      "notFinal": false
     }
   ],
   "programmes": [
