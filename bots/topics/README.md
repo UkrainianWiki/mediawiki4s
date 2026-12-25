@@ -320,10 +320,12 @@ certain and undecided articles: 1,164,386 come and 0 go
 
 - Of two rules it tells the links that only one selects, in SPARQL `A MINUS { B }` and the other way round,
   without a topic.
-- Of two rulebooks it tells the links that are followed or stopped in only one of them, and by what in each. A
+- Of two rulebooks it tells the links that are followed or stopped in only one of them, and by what in each; the lists that
+  differ, of the subjects and of every topic that has a file in either, by a link or by an `inside` or `outside` line; and
+  every line and rule that only one of them has, also one that changes neither. A
   rule beside a rulebook stands for the rulebook as it is now with that rule.
 - `--blame` tells which links move the most articles on the way from A to B. Two rules are each put into
-  the rulebook as it is now, without the other.
+  the rulebook as it is now, without the other, and their lists are compared too.
 
 ## What the words mean
 

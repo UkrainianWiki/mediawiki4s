@@ -215,7 +215,10 @@ class BlameSpec extends AnyFlatSpec with Matchers:
       MadeGraph.in(3, "Goal", "Back") ++ MadeGraph.in(4, "Goal")
     )
     val shut = loop.allBut("Topic" -> "Goal", "Far" -> "Back")
-    val opening = Openings(loop.graph, Vector(Turn(loop.node("Topic"), shut, loop.all, None)))
+    val opening = Openings(
+      loop.graph,
+      Vector(Turn.walked(loop.graph, loop.node("Topic"), shut, loop.all, None))
+    )
     val farBack = loop.graph.linksFrom(loop.node("Far")).map(LinkId(_)).head
     val afterwards = opening.done(farBack).best
     afterwards.map(_.articles) shouldBe Some(7)
@@ -230,10 +233,16 @@ class BlameSpec extends AnyFlatSpec with Matchers:
     val shut = line.allBut("Topic" -> "Goal")
     val spoken = Some(ArticleSet.where(10)(_.value < 4))
     val opening =
-      Openings(line.graph, Vector(Turn(line.node("Topic"), shut, line.all, spoken)))
+      Openings(
+        line.graph,
+        Vector(Turn.walked(line.graph, line.node("Topic"), shut, line.all, spoken))
+      )
     (opening.whole, opening.leftOut) shouldBe ((6, 4))
     val closing =
-      Closings(line.graph, Vector(Turn(line.node("Topic"), line.all, shut, spoken)))
+      Closings(
+        line.graph,
+        Vector(Turn.walked(line.graph, line.node("Topic"), line.all, shut, spoken))
+      )
     (closing.whole, closing.leftOut) shouldBe ((6, 4))
   }
 
@@ -279,7 +288,7 @@ class BlameSpec extends AnyFlatSpec with Matchers:
         val left = Vector.newBuilder[LinkId]
         every.foreach(link => if random.nextInt(3) > 0 then left += link)
         LinkSet.of(graph.links, left.result())
-      val turns = Vector(0, 1).map(at => Turn(CategoryNode(at), some(), some(), None))
+      val turns = Vector(0, 1).map(at => Turn.walked(graph, CategoryNode(at), some(), some(), None))
       test(graph, turns, random)
     }
 

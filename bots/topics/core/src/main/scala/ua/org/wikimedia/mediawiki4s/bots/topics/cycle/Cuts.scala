@@ -147,7 +147,7 @@ object Cuts:
     def told(count: Int): Cut =
       // Only what belongs is counted, so the best link is the one that loses the most of it.
       val others = ArticleSet.all(graph.articles) - list.free(judgement.belonging)
-      val turn = Turn(topic, list.notStopped, list.notStopped | opened, Some(others))
+      val turn = Turn.walked(graph, topic, list.notStopped, list.notStopped | opened, Some(others))
       val beyond = Beyond(graph, list.possibleWalk, list.spoken)
 
       @tailrec def next(at: Openings, before: Opened): Opened =

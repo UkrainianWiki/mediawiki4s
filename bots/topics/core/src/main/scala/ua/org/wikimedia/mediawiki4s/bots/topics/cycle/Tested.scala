@@ -7,7 +7,13 @@ import scala.util.Random
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, Judges, Subjects, Trial}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{
+  ArticleSet,
+  Judges,
+  SubjectList,
+  Subjects,
+  Trial
+}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 
@@ -21,6 +27,16 @@ final case class ListChange(before: Int, after: Int, gained: Int, lost: Int)
 final case class SubjectChange(topic: CategoryNode, certain: ListChange, possible: ListChange):
 
   def isNone: Boolean = Vector(certain, possible).forall(of => of.gained == 0 && of.lost == 0)
+
+object SubjectChange:
+
+  /** What differs between two lists of one topic. */
+  private[topics] def of(was: SubjectList, is: SubjectList): SubjectChange =
+    SubjectChange(is.topic, change(was.certain, is.certain), change(was.possible, is.possible))
+
+  private def change(before: ArticleSet, after: ArticleSet): ListChange =
+    val both = before.shared(after)
+    ListChange(before.size, after.size, after.size - both, before.size - both)
 
 /** A link that the entry selects, with what the rulebook that has the entry says of it. */
 final case class ShownLink(link: LinkId, now: Decided)
@@ -106,16 +122,10 @@ object Tested:
       against = against(rest, entry, selected),
       trial = trial,
       blame = blame,
-      topics = before.all.zip(after.all).map { (was, is) =>
-        SubjectChange(is.topic, change(was.certain, is.certain), change(was.possible, is.possible))
-      },
+      topics = before.all.zip(after.all).map(SubjectChange.of),
       shown = Drawn(links, s"${VerdictLog.sha256(entry)} ${run.format(BASIC_ISO_DATE)}", shown)
         .map(link => ShownLink(link, Decided(is.state(link), is.by(link))))
     )
-
-  private def change(before: ArticleSet, after: ArticleSet): ListChange =
-    val both = before.shared(after)
-    ListChange(before.size, after.size, after.size - both, before.size - both)
 
   /** Whether an entry follows links or stops them, `None` when it decides none. */
   private def direction(entry: Entry): Option[Direction] = entry match

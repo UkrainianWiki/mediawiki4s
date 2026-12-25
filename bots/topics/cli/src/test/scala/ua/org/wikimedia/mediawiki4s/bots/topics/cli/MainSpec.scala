@@ -1171,7 +1171,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
 
   it should "say so when there is no difference" in fixture { fx =>
     answered(fx, ExitStatus.Ok, "diff", "now", "now").head shouldBe
-      "A and B decide every link alike"
+      "A and B say the same: every link, every list and every line"
     val rule = twoRules(fx).head
     answered(fx, ExitStatus.Ok, "diff", rule, rule).head shouldBe
       "A and B select the same links: 1 link"
@@ -1182,15 +1182,80 @@ class MainSpec extends AnyFlatSpec with Matchers:
     Files.createDirectories(other)
     Files.copy(fx.rules.resolve(Wiki).resolve("wiki.tsv"), other.resolve("wiki.tsv"))
     val lines = answered(fx, ExitStatus.Ok, "diff", "now", other.toString)
-    lines.head shouldBe "A and B decide 2 links otherwise"
+    // The rule and the link are gone, and the file of Physics with its two lines.
+    lines.head shouldBe "A and B decide 2 links otherwise; the list of 1 subject differs; " +
+      "5 lines are only in A"
     lines should contain("stopped in A and not in B, 1 link:")
     lines should contain(
       "  Physics > Isaac Newton: stopped by link stop Physics > Isaac Newton in A, undecided in B"
     )
     val ruled = answered(fx, ExitStatus.Ok, "diff", "now", twoRules(fx).last, "--blame")
-    ruled.head shouldBe "A and B decide 2 links otherwise"
+    ruled.head shouldBe "A and B decide 2 links otherwise; the list of 1 subject differs; " +
+      "1 line is only in B"
+    ruled should contain("  rules/wide.rq, a rule: light is another matter")
     ruled should contain("stopped in B and not in A, 2 links:")
     ruled should contain("the links behind what comes and goes from A to B, all subjects together:")
+  }
+
+  /** The rulebook's copy with some files otherwise, compared with it. */
+  private def against(fx: Fixture, files: Map[String, String], args: String*): Vector[String] =
+    val other = fx.folder.resolve("other")
+    (book ++ files).foreach { (name, text) =>
+      val file = other.resolve(name)
+      Files.createDirectories(file.getParent)
+      Files.writeString(file, text)
+    }
+    answered(fx, ExitStatus.Ok, (Vector("diff", "now", other.toString) ++ args)*)
+
+  it should "tell what the file of a topic changes that is no subject" in fixture { fx =>
+    val topic = "topic\tCategory:Physics\nexcept\tname-follow\tnot so\n"
+    val lines = against(fx, Map("topics/physics.tsv" -> topic))
+    lines.head shouldBe "A and B decide no link otherwise, and 1 link for a single subject; the " +
+      "list of 1 subject differs; 2 lines are only in A, and 1 only in B"
+    lines should contain("for a single subject, 1 link:")
+    lines should contain("  topic Physics: except name-follow, not so")
+  }
+
+  it should "tell the lists that a line changes and no link" in fixture { fx =>
+    val topic = "topic\tCategory:Physics\ninside\tP641\tQ2\ta game of physics\n"
+    val lines = against(fx, Map("topics/physics.tsv" -> topic), "--blame")
+    lines.head shouldBe "A and B decide every link alike; the list of 1 subject differs; 1 line " +
+      "is only in A"
+    lines should contain inOrder ("only in A, 1 line:", "  topic Physics: outside P641 Q1, a game")
+    // Atom, Light ray and Quantum chess, and in B also Chess.
+    lines.filter(_.startsWith("Physics ")).map(_.split(" +").toVector) shouldBe
+      Vector(Vector("Physics", "4", "+1", "0", "5", "+1", "0"))
+    lines should contain("no link is behind it: lines of the topics' files are")
+    lines.mkString("\n") should not include "no list"
+  }
+
+  it should "name the lines that change neither a link nor a list" in fixture { fx =>
+    val lines = against(
+      fx,
+      Map(
+        "subjects.tsv" -> "general\tCategory:Physics\nlocal\tCategory:Lone\nmain\tCategory:Lone\n",
+        "marks.tsv" -> (book("marks.tsv") + "share\tCategory:Physics\tCategory:Lone\t5%\tclose\n" +
+          "nested\tCategory:Optics\tCategory:Physics\ta part\navoid\tP47\tnear\n"),
+        "foreign.tsv" -> "Category:Physics\tCategory:Lone\n",
+        "concepts.tsv" -> "lock\tQ5\tvague\ntopic\tCategory:Physics\tin\tQ7\tso it is\n",
+        "wiki.tsv" -> book("wiki.tsv").replace("Category:Science", "Category:Lone")
+      )
+    )
+    lines.head shouldBe "A and B decide every link alike; 1 line is only in A, and 10 only in B"
+    lines should contain inOrder ("only in A, 1 line:", "  wiki.tsv: root Science")
+    lines should contain inOrder (
+      "only in B, 10 lines:",
+      "  wiki.tsv: root Lone",
+      "  share Lone, Physics 5%: close",
+      "  nested Optics in Physics: a part",
+      "  avoid P47: near",
+      "  general subject Physics",
+      "  local subject Lone",
+      "  main subject Lone",
+      "  foreign to Physics: Lone",
+      "  concept lock Q5: vague",
+      "  concept of Physics: in Q7: so it is"
+    )
   }
 
   it should "refuse what is neither a rule, a rulebook nor now" in fixture { fx =>

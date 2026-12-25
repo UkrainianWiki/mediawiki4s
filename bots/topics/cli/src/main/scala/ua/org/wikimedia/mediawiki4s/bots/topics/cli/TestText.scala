@@ -100,24 +100,7 @@ private[cli] object TestText:
     val (same, changed) = tested.topics.partition(_.isNone)
     val rest = s"${Words.counted(same.size, "subject")} without a change"
     if changed.isEmpty then Vector("", s"no list of a subject changes ($rest)")
-    else
-      def right(header: String)(of: SubjectChange => String): Column[SubjectChange] =
-        Column.cell(header, Align.Right)(row => Cell.Text(of(row)))
-      def signed(sign: String, count: Int) =
-        if count == 0 then "0" else s"$sign${Words.number(count)}"
-      val table = TextTable(None).text(
-        Columns[SubjectChange](
-          Column.text("articles of")(row => names.title(row.topic)),
-          right("certain")(row => Words.number(row.certain.after)),
-          right("come")(row => signed("+", row.certain.gained)),
-          right("go")(row => signed("-", row.certain.lost)),
-          right("with undecided")(row => Words.number(row.possible.after)),
-          right(" come")(row => signed("+", row.possible.gained)),
-          right(" go")(row => signed("-", row.possible.lost))
-        ),
-        changed
-      )
-      ("" +: table.linesIterator.toVector) :+ rest
+    else ("" +: ListsText(names, changed)) :+ rest
 
   private def shown(names: Names, tested: Tested): Vector[String] =
     if tested.shown.isEmpty then Vector.empty
@@ -131,6 +114,28 @@ private[cli] object TestText:
       Vector("", head) ++ tested.shown.map { shown =>
         s"  ${names.link(shown.link)}: ${DecidedText(shown.now)}"
       }
+
+/** What comes into the lists of some topics and what goes, as a table. */
+private[cli] object ListsText:
+
+  def apply(names: Names, changed: Vector[SubjectChange]): Vector[String] =
+    def right(header: String)(of: SubjectChange => String): Column[SubjectChange] =
+      Column.cell(header, Align.Right)(row => Cell.Text(of(row)))
+    def signed(sign: String, count: Int) =
+      if count == 0 then "0" else s"$sign${Words.number(count)}"
+    val table = TextTable(None).text(
+      Columns[SubjectChange](
+        Column.text("articles of")(row => names.title(row.topic)),
+        right("certain")(row => Words.number(row.certain.after)),
+        right("come")(row => signed("+", row.certain.gained)),
+        right("go")(row => signed("-", row.certain.lost)),
+        right("with undecided")(row => Words.number(row.possible.after)),
+        right(" come")(row => signed("+", row.possible.gained)),
+        right(" go")(row => signed("-", row.possible.lost))
+      ),
+      changed
+    )
+    table.linesIterator.toVector
 
 /** What is decided of a link, and by what. */
 private[cli] object DecidedText:

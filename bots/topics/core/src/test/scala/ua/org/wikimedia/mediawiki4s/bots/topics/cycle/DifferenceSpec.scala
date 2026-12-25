@@ -8,7 +8,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, TopicFile}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.MadeGraph
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{
   ComparedWithJena,
   Direction,
@@ -67,4 +68,39 @@ class DifferenceSpec extends AnyFlatSpec with Matchers with ComparedWithJena:
     changed.map(of => (made.name(of.link), of.before.state, of.after.state)) shouldBe
       Vector(("Light > Ray", State.Undecided, State.Stopped))
     Blame.changed(before, before) shouldBe empty
+  }
+
+  "The difference of two rulebooks" should "tell two texts of a rule that are shown alike" in {
+    val made = MadeTopic(Vector(Filled("Physics", 1, 0, 0)), Vector.empty, Vector.empty)
+    val one = MadeBook.stopsNamed("Light")
+    val other = one.copy(text = one.text + "# the same\n")
+    val before = made.decider(Vector.empty, "Light")
+    val difference =
+      BookDifference.of(before, before.withEntry(Entry.OfRule(other)))
+    val shown = Vector("rules/Light-stop.rq, a rule: made up, with another text on the other side")
+    (difference.onlyBefore, difference.onlyAfter) shouldBe ((shown, shown))
+    (difference.changed, difference.lists) shouldBe ((Vector.empty, Vector.empty))
+  }
+
+  it should "compare the topics that only have a file" in {
+    val made = MadeGraph(
+      Vector("Physics", "Light"),
+      Vector("Physics" -> "Light"),
+      MadeGraph.in(3, "Light")
+    )
+    def of(files: TopicFile*): Decider = MadeTopic.decider(
+      made,
+      Vector.empty,
+      Vector("Physics" -> "Light"),
+      Vector.empty,
+      files.toVector
+    )
+    val own = Mark.Link(Direction.Follow, "Physics", "Light", "made up")
+    val file = TopicFile("Physics", Vector.empty, Vector.empty, Vector.empty, Vector(own))
+    val difference = BookDifference.of(of(), of(file))
+    difference.changed.map(_.topic) shouldBe Vector(Some(made.node("Physics")))
+    difference.lists.map(_.certain) shouldBe Vector(ListChange(0, 3, 3, 0))
+    difference.blame.certain.opened.causes.map(_.articles) shouldBe Vector(3)
+    difference.onlyAfter shouldBe
+      Vector("topic Physics: link follow Physics > Light, made up")
   }

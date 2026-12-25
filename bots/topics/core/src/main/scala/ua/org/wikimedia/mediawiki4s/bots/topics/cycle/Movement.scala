@@ -8,34 +8,77 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNod
   *
   * @param spoken
   *   the articles that no link decides, which are not counted
+  * @param overBefore
+  *   the articles that the topic reaches over the links `before`
+  * @param overAfter
+  *   those that it reaches over the links `after`
   */
-private[cycle] final case class Turn(
-    topic: CategoryNode,
-    before: LinkSet,
-    after: LinkSet,
-    spoken: Option[ArticleSet]
+private[cycle] final class Turn(
+    walks: Walks,
+    val topic: CategoryNode,
+    val before: LinkSet,
+    val after: LinkSet,
+    val spoken: Option[ArticleSet],
+    overBefore: => ArticleSet,
+    overAfter: => ArticleSet
 ):
 
+  private lazy val reachedBefore: ArticleSet = overBefore
+  private lazy val reachedAfter: ArticleSet = overAfter
+
   /** The links of both: where the closing ends and the opening starts. */
-  def common: LinkSet = before & after
+  lazy val common: LinkSet = before & after
 
-  def closed: LinkSet = before - after
+  lazy val closed: LinkSet = before - after
 
-  def opened: LinkSet = after - before
+  lazy val opened: LinkSet = after - before
 
-  /** The articles that the topic reaches over `more` and not over the links of both. */
-  def between(walks: Walks, more: LinkSet): Between = apart(walks, more, common)
+  private lazy val reachedCommon: ArticleSet =
+    if closed.size == 0 then reachedBefore
+    else if opened.size == 0 then reachedAfter
+    else walks.articles(topic, common)
+
+  /** The articles that the topic reaches after the change and not over the links of both. */
+  def gains: Between = apart(opened, reachedAfter, reachedCommon)
+
+  /** The articles that the topic reached before the change and does not over the links of both. */
+  def losses: Between = apart(closed, reachedBefore, reachedCommon)
 
   /** How many counted articles are reached after the change and not before it, and the reverse. */
-  def net(walks: Walks): (Int, Int) =
-    (apart(walks, after, before).counted, apart(walks, before, after).counted)
+  def net: (Int, Int) =
+    (
+      apart(opened, reachedAfter, reachedBefore).counted,
+      apart(closed, reachedBefore, reachedAfter).counted
+    )
 
-  private def apart(walks: Walks, over: LinkSet, without: LinkSet): Between =
-    if (over - without).size == 0 then Between(0, 0)
+  /** The articles of `one` that `other` lacks, which needs one of the links `by`. */
+  private def apart(by: LinkSet, one: => ArticleSet, other: => ArticleSet): Between =
+    if by.size == 0 then Between(0, 0)
     else
-      val moved = walks.articles(topic, over) - walks.articles(topic, without)
+      val moved = one - other
       val counted = spoken.fold(moved)(moved - _).size
       Between(counted, moved.size - counted)
+
+private[cycle] object Turn:
+
+  /** The turn of links alone, whose articles are walked to when they are asked for. */
+  def walked(
+      graph: CategoryGraph,
+      topic: CategoryNode,
+      before: LinkSet,
+      after: LinkSet,
+      spoken: Option[ArticleSet]
+  ): Turn =
+    val walks = Walks(graph)
+    Turn(
+      walks,
+      topic,
+      before,
+      after,
+      spoken,
+      walks.articles(topic, before),
+      walks.articles(topic, after)
+    )
 
 /** Articles that a topic has by some links and not by others: those counted, and those that no link
   * decides.
@@ -102,8 +145,7 @@ private[cycle] final class Closings private (
 private[cycle] object Closings:
 
   def apply(graph: CategoryGraph, turns: Vector[Turn]): Closings =
-    val walks = Walks(graph)
-    val lost = AtOnce(turns)(turn => turn.between(walks, turn.before))
+    val lost = AtOnce(turns)(_.losses)
     // A topic whose links stay open loses nothing.
     val closing = turns.filter(_.closed.size > 0)
     new Closings(

@@ -3,7 +3,13 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, Lined, Shares, Subjects, Walks}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{
+  Shares,
+  SubjectList,
+  Subjects,
+  Walked,
+  Walks
+}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 
 /** A link's state, and what decides it, `None` when nothing does. */
@@ -101,42 +107,59 @@ object Blame:
   /** So many links are named at most. */
   val Most: Int = 10
 
+  /** The topics that two rulebooks may have different lists of: the subjects of either, and those
+    * that have a file in either.
+    */
+  def topics(before: Decider, after: Decider): Vector[CategoryNode] =
+    val books = Vector(after, before).map(_.book)
+    val filed = books.flatMap(_.topics.keys).distinct.sortBy(_.value)
+    (books.flatMap(_.subjects) ++ filed).distinct
+
   /** The links that `before` and `after`, two rulebooks of the same facts, decide otherwise, for
-    * the wiki and then for each subject of either: [[Blame.changed]] without what is behind it.
+    * the wiki and then for each of the [[topics]]: [[Blame.changed]] without what is behind it.
     */
   def changed(before: Decider, after: Decider): Vector[ChangedLink] =
-    val topics = AtOnce((after.book.subjects ++ before.book.subjects).distinct) { topic =>
-      Compared(topic, before.topic(topic), after.topic(topic), None)
+    val compared = AtOnce(topics(before, after)) { topic =>
+      Compared(topic, before.topic(topic), after.topic(topic))
     }
-    changed(before.wiki, after.wiki, topics)
+    changed(before.wiki, after.wiki, compared)
 
   /** What is behind the change from `before` to `after`, two rulebooks of the same facts, for the
     * subjects of `after`.
     */
-  def of(before: Decider, after: Decider): Blame = of(Subjects(before), Subjects(after))
+  def of(before: Decider, after: Decider): Blame =
+    of(Subjects(before, after.book.subjects), Subjects(after))
 
-  /** The same of rulebooks whose decisions may be worked out already. */
+  /** The same of the topics of `is`, which are those of `was`. */
   private[topics] def of(was: Subjects, is: Subjects): Blame =
-    val before = was.decider
-    val after = is.decider
-    val graph = after.facts.graph
-    require(before.facts.graph eq graph, "the rulebooks are not of one graph")
-    val topics = AtOnce(after.book.subjects) { topic =>
-      val spoken = Vector(before, after).flatMap(Lined.of(_, topic)).map(_.all)
-      Compared(topic, before.topic(topic), after.topic(topic), spoken.reduceOption(_ | _))
-    }
-    val every = LinkSet.all(graph.links)
-    val (certain, possible) =
-      AtOnce.both(moved(graph, topics)(_.followed), moved(graph, topics)(every - _.stopped))
-    Blame(changed(before.wiki, after.wiki, topics), certain, possible)
+    val graph = is.decider.facts.graph
+    require(was.decider.facts.graph eq graph, "the rulebooks are not of one graph")
+    require(was.topics == is.topics, "the lists are not of the same topics")
+    val lists = was.all.zip(is.all)
+    val compared = lists.map((was, is) => Compared(is.topic, was.decisions, is.decisions))
+    val (certain, possible) = AtOnce.both(
+      moved(graph, lists.map(turn(is.walks, _.decisions.followed, _.certainWalk))),
+      moved(graph, lists.map(turn(is.walks, _.notStopped, _.possibleWalk)))
+    )
+    Blame(changed(was.decider.wiki, is.decider.wiki, compared), certain, possible)
 
-  /** What the two rulebooks say for one topic, and the articles that no link decides. */
-  private final case class Compared(
-      topic: CategoryNode,
-      before: Decisions,
-      after: Decisions,
-      spoken: Option[ArticleSet]
-  )
+  private def turn(walks: Walks, over: SubjectList => LinkSet, walk: SubjectList => Walked)(
+      was: SubjectList,
+      is: SubjectList
+  ): Turn =
+    val spoken = (was.spoken ++ is.spoken).reduceOption(_ | _)
+    Turn(
+      walks,
+      is.topic,
+      over(was),
+      over(is),
+      spoken,
+      walk(was).articles,
+      walk(is).articles
+    )
+
+  /** What the two rulebooks say for one topic. */
+  private final case class Compared(topic: CategoryNode, before: Decisions, after: Decisions)
 
   private def changed(
       before: Decisions,
@@ -162,12 +185,8 @@ object Blame:
     def decided(by: Decisions): Decided = Decided(by.state(link), by.by(link))
     ChangedLink(link, topic, decided(before), decided(after))
 
-  private def moved(graph: CategoryGraph, topics: Vector[Compared])(
-      over: Decisions => LinkSet
-  ): Moved =
-    val turns = topics.map(of => Turn(of.topic, over(of.before), over(of.after), of.spoken))
-    val walks = Walks(graph)
-    val (gained, lost) = AtOnce(turns)(_.net(walks)).unzip
+  private def moved(graph: CategoryGraph, turns: Vector[Turn]): Moved =
+    val (gained, lost) = AtOnce(turns)(_.net).unzip
     val (opened, closed) =
       AtOnce.both(shift(Openings(graph, turns)), shift(Closings(graph, turns)))
     Moved(opened, closed, gained.sum, lost.sum)

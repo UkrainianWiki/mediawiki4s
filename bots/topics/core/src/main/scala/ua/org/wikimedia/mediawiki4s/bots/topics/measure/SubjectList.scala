@@ -54,11 +54,14 @@ private[topics] object SubjectList:
       lined
     )
 
-/** The lists of all the subjects of a rulebook, worked out once, all at the same time. */
-private[topics] final class Subjects(val decider: Decider):
+/** The lists of `topics` by the rulebook of `decider`, worked out once, all at the same time. */
+private[topics] final class Subjects(val decider: Decider, val topics: Vector[CategoryNode]):
+
+  /** The lists of all the subjects of the rulebook. */
+  def this(decider: Decider) = this(decider, decider.book.subjects)
 
   val walks: Walks = Walks(decider.facts.graph)
 
-  /** In the order of `subjects.tsv`. */
+  /** In the order of `topics`, for the subjects that of `subjects.tsv`. */
   lazy val all: Vector[SubjectList] =
-    AtOnce(decider.book.subjects)(SubjectList.of(decider, walks, _))
+    AtOnce(topics)(SubjectList.of(decider, walks, _))

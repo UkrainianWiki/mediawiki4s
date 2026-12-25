@@ -87,7 +87,7 @@ private final class Opening(graph: CategoryGraph, turn: Turn):
   private val walks = Walks(graph)
 
   /** What the topic gains when every link is open. */
-  val gains: Between = turn.between(walks, turn.after)
+  val gains: Between = turn.gains
 
   private val opened = turn.opened
   private val common = turn.common

@@ -675,7 +675,7 @@ many findings it left out.
 
 **Interfaces:**
 - Command added: `diff A B [--blame]`: A and B are a rule file, a rulebook's folder, or `now`; the links only in A and only in B
-  (for two rules this is `A MINUS { B }`), then the links to blame. `test` ends with its blame, and the log keeps an entry's first three.
+  (for two rules this is `A MINUS { B }`), of two rulebooks also the lists that differ and the lines that only one has, then the links to blame. `test` ends with its blame, and the log keeps an entry's first three.
 - Commands added: `leaks`, `gaps`, `overlaps`, `cuts`, `test ENTRY`, `accept ENTRY`, `reject ENTRY --reason TEXT`. `ENTRY` is a
   `.rq` file or a line of `marks.tsv` in quotes.
 - `log.tsv`: `date`, `run`, `rulebook`, `verdict`, `entry`, `sha256`, `right`, `found`, `score`, `reach`, `overlap`,
