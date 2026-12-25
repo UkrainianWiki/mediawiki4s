@@ -367,9 +367,11 @@ photos					commons.wikimedia	wlx	Commons:Wiki Loves Monuments in Exampleland/Sta
 - The page has numbers and not the objects themselves. So one page and year is counted once in a total,
   however many activities have it, and the numbers of two pages are added: an object on both counts twice.
 - An activity `within` another is not added to it here either, since a page's number does not tell which
-  objects are the same. Where the whole has a number from its own `wlx` row, the total has that one alone. The part's own
-  line, and the row of its programme when the whole is in another, keep the part's. The report names the numbers that were not
-  added. Where the whole has no `wlx` row, the numbers of its parts are added.
+  objects are the same. Where the whole has a number of its own, from its `wlx` row or typed, the total has
+  that one alone; the part's own line, and the row of its programme when the whole is in another, keep the
+  part's. The report names a part's number that was not added to one from a `wlx` row. Where the whole has no
+  number, the numbers of its parts are added, and marked incomplete when its page does not tell its own. This
+  goes for `objects` and for `objects_first`, each by itself.
 - The row gives no files and no editors. Those come from the contest's category on Commons, in a row of its
   own.
 
