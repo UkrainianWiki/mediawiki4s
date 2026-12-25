@@ -1,5 +1,6 @@
 package smoke
 
+import java.nio.file.Path
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.Wiki
@@ -117,7 +118,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
 
   // mediawiki4s-replicas: a tool's own database by its name, with nothing opened
   val toolEnv = Map("TOOL_TOOLSDB_USER" -> "s1", "TOOL_TOOLSDB_PASSWORD" -> "p1")
-  val tools = ToolsDb.fromEnv(toolEnv, java.nio.file.Path.of("no-such-folder"))
+  val tools = ToolsDb.fromEnv(toolEnv, Path.of("no-such-folder"))
   require(tools.databaseName("wlx") == "s1__wlx", "replicas: a database's name")
   require(tools.dataSource("wlx").toString.endsWith("/wlx)"), "replicas: a data source")
 

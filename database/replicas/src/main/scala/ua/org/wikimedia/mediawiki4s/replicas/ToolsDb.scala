@@ -6,7 +6,8 @@ import javax.sql.DataSource
 
 /** A tool's own databases on Toolforge's
   * [[https://wikitech.wikimedia.org/wiki/Help:Toolforge/ToolsDB ToolsDB]], from
-  * [[ToolsDb.fromEnv]]. The tool makes a database once, with its own SQL, under the name that
+  * [[ToolsDb.fromEnv]]. A database is made once, by the steps of that page: on Toolforge's login
+  * host `become {tool}`, then `sql tools`, and there `CREATE DATABASE` with the name that
   * [[databaseName]] gives.
   */
 final class ToolsDb private (
@@ -24,6 +25,11 @@ final class ToolsDb private (
     * that cannot be opened is an `SQLException` with a [[ReplicaError]] as its cause; when it fails
     * because the thread was interrupted, `getConnection` throws an `InterruptedException` in its
     * place and clears the thread's flag.
+    *
+    * The errors of the caller's own SQL are the driver's, whose messages may hold the SQL, values
+    * and the account's name: do not publish them. When the database is missing or forbidden the
+    * driver also logs a text with its full name, which holds the account's, unless the JVM runs
+    * with `-Dmariadb.logging.disable=true`.
     *
     * @throws IllegalArgumentException
     *   for a name with anything but Latin letters, digits and `_`

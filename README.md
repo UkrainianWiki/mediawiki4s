@@ -306,10 +306,10 @@ println(s"$redirects redirects")
 ```
 
 - **Rows.** `read` asks nothing yet. Each `foreach`, `foldLeft`, `take` or `toVector` of its `Rows` opens a connection, asks and closes it. `take` stops without reading the rest; the others read the whole table, so for a large wiki use the dumps. The order of the rows is not promised.
-- **Connections.** There is no pool: Wikimedia [does not allow one](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas) that keeps unused connections open. One `Replicas` has at most 4 connections open at once, and more lookups wait. `within` sets a time limit for each query.
+- **Connections.** There is no pool: Wikimedia [does not allow one](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas) that keeps unused connections open. The lookups of one `Replicas` have at most 4 connections open at once, and more lookups wait. A lookup inside another on the same thread does not wait and is open beyond the 4. The connections of your own data sources are not counted. `within` sets a time limit for each query.
 - **Commons.** Its links tables, such as `categorylinks`, are [on a host of their own](https://wikitech.wikimedia.org/wiki/News/2026_Commons_links_tables_database_split); `read` picks the host by the table.
 - **Your own SQL.** `wiki.dataSource` and `wiki.linksDataSource` are plain `javax.sql.DataSource`s for any library over JDBC.
-- **Errors** are `ReplicaError`s. They name hosts, tables and columns, never a value, the account or the SQL.
+- **Errors.** The lookups (`read`, `lag`, `linksLag`) fail with a `ReplicaError`, which names hosts, tables and columns, never a value, the account or the SQL. A data source's connection that cannot be opened is an `SQLException` with a `ReplicaError` as its cause, and holds none of these either. The errors of your own SQL are the driver's own `SQLException`s: their messages may hold the SQL, values and the account's name, so do not publish them.
 
 **The account** is taken from the variables `TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, else from the file `replica.my.cnf` in `$TOOL_DATA_DIR` or the home folder, where [Toolforge puts it](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Database). Never copy `replica.my.cnf`, or the name and password in it, into code or a repository.
 
@@ -344,7 +344,9 @@ Using.resource(notes.getConnection) { connection =>
 }
 ```
 
-The account is that of `TOOL_TOOLSDB_USER` and `TOOL_TOOLSDB_PASSWORD`, else of `replica.my.cnf`. The database's full name is [the account's name, `__` and yours](https://wikitech.wikimedia.org/wiki/Help:Toolforge/ToolsDB); `databaseName("notes")` gives it. Create the database once yourself, and its tables. There is no pool here either: close each connection when its work is done.
+The account is that of `TOOL_TOOLSDB_USER` and `TOOL_TOOLSDB_PASSWORD`, else of `replica.my.cnf`. The database's full name is [the account's name, `__` and yours](https://wikitech.wikimedia.org/wiki/Help:Toolforge/ToolsDB); `databaseName("notes")` gives it. Create the database once yourself, by [the steps of its help page](https://wikitech.wikimedia.org/wiki/Help:Toolforge/ToolsDB): on Toolforge's login host run `become {tool}`, then `sql tools`, and there `CREATE DATABASE {account}__notes;`, where `{account}` is the `user` of the tool's `replica.my.cnf`. Then create its tables. There is no pool here either: close each connection when its work is done.
+
+A connection that cannot be opened is an `SQLException` with a `ReplicaError` as its cause. Every error of your SQL is the driver's own, whose message may hold the SQL, values and the account's name: do not publish it. When the database is missing or not yours, the driver also logs a text with its full name, and so the account's, unless its log is off (`-Dmariadb.logging.disable=true`).
 
 ## API help and request checks
 

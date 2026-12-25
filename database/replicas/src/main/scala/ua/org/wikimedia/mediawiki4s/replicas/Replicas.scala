@@ -20,10 +20,10 @@ import scala.concurrent.duration.{Duration, DurationLong, FiniteDuration}
   * flag is cleared: at once on a virtual thread, but on a platform thread only when the server has
   * answered or given the next rows, so there use [[within]] too.
   *
-  * '''Errors''' are [[ReplicaError]]s, which hold no value, no account and no SQL. The driver
-  * itself logs the text of each error that a server sends, which names the account when a login is
-  * refused and may hold a piece of a query, unless the JVM runs with
-  * `-Dmariadb.logging.disable=true`.
+  * '''Errors''' of the lookups are [[ReplicaError]]s, which hold no value, no account and no SQL;
+  * those of a caller's own SQL are the driver's, see [[WikiReplica.dataSource]]. The driver itself
+  * logs the text of each error that a server sends, which names the account when a login is refused
+  * and may hold a piece of a query, unless the JVM runs with `-Dmariadb.logging.disable=true`.
   */
 final class Replicas private (
     access: Access,

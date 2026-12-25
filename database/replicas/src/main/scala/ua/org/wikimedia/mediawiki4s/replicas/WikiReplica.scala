@@ -71,10 +71,13 @@ final class WikiReplica private[replicas] (
     * reads the rest into memory. A connection that cannot be opened is an `SQLException` with a
     * [[ReplicaError]] as its cause; when it fails because the thread was interrupted,
     * `getConnection` throws an `InterruptedException` in its place and clears the thread's flag.
+    *
+    * The errors of the caller's own SQL are the driver's, whose messages may hold the SQL, values
+    * and the account's name: do not publish them.
     */
   def dataSource: DataSource = connections.dataSource(address(mainHost), seconds)
 
-  /** As [[dataSource]], to the host of the wiki's links tables. */
+  /** As [[dataSource]], its errors too, to the host of the wiki's links tables. */
   def linksDataSource: DataSource = connections.dataSource(address(linksHost), seconds)
 
   /** Runs `f` over a session on the host of most tables. */
