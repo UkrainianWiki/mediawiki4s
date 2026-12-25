@@ -2,8 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import java.util.concurrent.atomic.AtomicLong
 
-/** The parts of a count that take long, in their order. */
-enum Part:
+/** The phases of a count that take long, in their order. */
+enum Phase:
   /** The page views of each month and day are fetched. */
   case Views
 
@@ -21,7 +21,7 @@ enum Part:
 
 /** How far a part of a count is: `done` of `total`, `None` when it is not known how much there is.
   */
-final case class Progress(part: Part, done: Long, total: Option[Long]):
+final case class Progress(phase: Phase, done: Long, total: Option[Long]):
 
   /** The whole percent done, at most 100; `None` without a total. */
   def percent: Option[Int] =
@@ -30,10 +30,11 @@ final case class Progress(part: Part, done: Long, total: Option[Long]):
 object Progress:
   private val All = 100L
 
-  /** Tells `advanced` how much of `part`'s `total` is done, only when its whole percent changes. */
-  def meter(part: Part, total: Long, advanced: Progress => Unit): Long => Unit =
+  /** Tells `advanced` how much of `phase`'s `total` is done, only when its whole percent changes.
+    */
+  def meter(phase: Phase, total: Long, advanced: Progress => Unit): Long => Unit =
     val last = AtomicLong(-1)
     done =>
-      val progress = Progress(part, done, Some(total))
+      val progress = Progress(phase, done, Some(total))
       val percent = progress.percent.fold(0L)(_.toLong)
       if last.getAndSet(percent) != percent then advanced(progress)

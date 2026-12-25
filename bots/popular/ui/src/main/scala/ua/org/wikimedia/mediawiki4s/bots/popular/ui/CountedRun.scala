@@ -46,8 +46,11 @@ enum Stage:
   /** No count has started. */
   case Idle
 
-  /** A count runs: `done` dump files counted of `total` (both 0 before the first is counted). */
-  case Counting(done: Int, total: Int)
+  /** A count runs. */
+  case Counting(count: Ongoing)
+
+  /** A person stopped the count. */
+  case Stopped
 
   /** The count stopped; `why` tells it as the command line does. */
   case Failed(why: String)

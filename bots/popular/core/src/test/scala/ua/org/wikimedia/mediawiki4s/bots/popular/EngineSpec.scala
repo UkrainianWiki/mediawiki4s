@@ -481,5 +481,5 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     val fx = Fixture(FakeSources(names))
     val options = publishing(fx, list = true, None).copy(cards = None)
     engine.run(options, Right(Vector.empty), _ => ()) shouldBe Outcome.Incomplete
-    told.last.text shouldBe "nothing published: this run cannot publish"
+    told.last.line shouldBe Some("nothing published: this run cannot publish")
   }

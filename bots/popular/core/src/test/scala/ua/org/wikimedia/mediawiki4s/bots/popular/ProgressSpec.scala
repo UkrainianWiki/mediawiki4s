@@ -16,7 +16,7 @@ class ProgressSpec extends AnyFlatSpec with Matchers:
     Event.Counted(November, 11, 12).line shouldBe
       Some("page views of November 2026 (11 of 12)")
     Event.Counted(Day, 12, 12).line shouldBe Some("page views of 7 December 2026 (12 of 12)")
-    Event.Advanced(Progress(Part.Changes, 3, Some(9))).line shouldBe None
+    Event.Advanced(Progress(Phase.Changes, 3, Some(9))).line shouldBe None
   }
 
   "Spans.fetching" should "say how many months and days are fetched" in {
@@ -27,17 +27,17 @@ class ProgressSpec extends AnyFlatSpec with Matchers:
   }
 
   "Progress.percent" should "be the whole part done, none without a total" in {
-    Progress(Part.Views, 1, Some(3)).percent shouldBe Some(33)
-    Progress(Part.Views, 3, Some(3)).percent shouldBe Some(100)
+    Progress(Phase.Views, 1, Some(3)).percent shouldBe Some(33)
+    Progress(Phase.Views, 3, Some(3)).percent shouldBe Some(100)
     // The last id is a guess of the end: what goes past it is no more than all.
-    Progress(Part.Redirects, 12, Some(10)).percent shouldBe Some(100)
-    Progress(Part.Articles, 500, None).percent shouldBe None
-    Progress(Part.Targets, 0, Some(0)).percent shouldBe None
+    Progress(Phase.Redirects, 12, Some(10)).percent shouldBe Some(100)
+    Progress(Phase.Articles, 500, None).percent shouldBe None
+    Progress(Phase.Targets, 0, Some(0)).percent shouldBe None
   }
 
   "Progress.meter" should "tell a step only when the whole percent has changed" in {
     val told = Vector.newBuilder[Long]
-    val meter = Progress.meter(Part.Redirects, 1000, progress => (told += progress.done): Unit)
+    val meter = Progress.meter(Phase.Redirects, 1000, progress => (told += progress.done): Unit)
     (1L to 30L).foreach(meter)
     told.result() shouldBe Vector(1L, 10L, 20L, 30L)
   }

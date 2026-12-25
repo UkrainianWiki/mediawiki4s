@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Path
+import java.time.Instant
 import java.util.Base64
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.Field
@@ -76,7 +77,7 @@ $publish
     * could be chosen before are not sent, so the chosen one stays.
     */
   def opened(publishes: Boolean): Html =
-    val before = Step.ready(Stage.Counting(0, 0))
+    val before = Step.ready(Stage.Counting(Ongoing(Instant.EPOCH)))
     Html.join(shownSteps(publishes).filterNot(before.contains).map(tab(_, false, true, true)))
 
   private def shownSteps(publishes: Boolean): Vector[Step] =
@@ -92,20 +93,31 @@ $publish
   /** The Run step's form with the values `fields` hold, each refusal in its field's validation
     * message and `message` above the button. It posts to `count`: a started count's progress
     * replaces the progress fragment, a refused form (a 4xx answer) replaces the form, and the bot's
-    * failure (a 5xx answer) goes to the message's place, never over the Progress step.
+    * failure (a 5xx answer) goes to the message's place, never over the Progress step. While a
+    * count runs (`counting`) its button is off.
     */
   def form(
       fields: Vector[(String, String)],
       refusals: Vector[(Field, String)],
-      message: Option[String]
-  ): Html = formWith(fields, refusals, message, html"")
+      message: Option[String],
+      counting: Boolean
+  ): Html = formWith(fields, refusals, message, counting, html"")
 
   /** The form with the values `fields` hold and nothing refused, marked to replace the page's form
     * out of band (htmx's `hx-swap-oob`, outerHTML of the element with its id): sent beside the
     * progress of a count it started, so no earlier refusal stays on the page.
     */
-  def taken(fields: Vector[(String, String)]): Html =
-    formWith(fields, Vector.empty, None, html""" hx-swap-oob="true"""")
+  def taken(fields: Vector[(String, String)], counting: Boolean): Html =
+    formWith(fields, Vector.empty, None, counting, html""" hx-swap-oob="true"""")
+
+  /** The form's button; off while a count runs, which the Progress step can stop. */
+  def countButton(counting: Boolean, oob: Boolean): Html =
+    val (off, why) =
+      if counting then (html""" disabled="disabled"""", " A count is running: see Progress.")
+      else (html"", "")
+    html"""<p id="count-place"${outOfBand(
+        oob
+      )}><button id="count-button" type="submit" class="cdx-button cdx-button--action-progressive cdx-button--weight-primary"$off>Count</button>$why</p>"""
 
   /** The fields under "More settings", which opens when one of them is refused. */
   private val Seldom = Vector("connections", "review")
@@ -114,6 +126,7 @@ $publish
       fields: Vector[(String, String)],
       refusals: Vector[(Field, String)],
       message: Option[String],
+      counting: Boolean,
       extra: Html
   ): Html =
     val byName =
@@ -162,19 +175,19 @@ ${input("connections", RunForm.label(Field.Connections), "number")}
 ${input("review", RunForm.label(Field.ReviewIn), "text")}
 </div></details>
 $note
-<button type="submit" class="cdx-button cdx-button--action-progressive cdx-button--weight-primary">Count</button>
+${countButton(counting, false)}
 </form>
 """
 
-  /** Where the run is and its lines. While a count runs it asks for itself again every second, and
-    * a poll the bot fails to answer (a 5xx answer) leaves it as it is, to ask again; otherwise it
-    * stays as it is.
+  /** Where the run is at `now` and its lines. While a count runs it asks for itself again every
+    * second, and a poll the bot fails to answer (a 5xx answer) leaves it as it is, to ask again;
+    * otherwise it stays as it is. The button that stops a count stands beside what each poll
+    * replaces, so that no click is lost to a poll; the page's CSS shows it while there is one.
     */
-  def progress(stage: Stage, lines: Vector[String]): Html =
-    html"""<div id="progress-fragment">${progressStatus(
-        stage,
-        lines
-      )}<pre id="progress-lines">${told(lines)}</pre></div>
+  def progress(stage: Stage, lines: Vector[String], now: Instant): Html =
+    html"""<div id="progress-fragment">${progressStatus(stage, lines, now)}
+<button id="stop-count" type="button" class="cdx-button cdx-button--action-destructive" hx-post="count/stop" hx-swap="none">Stop</button>
+<pre id="progress-lines">${told(lines)}</pre></div>
 """
 
   /** `lines` as the progress shows them, each ended, so that more can follow. */
@@ -182,30 +195,32 @@ $note
 
   /** `lines` to stand after those the page shows, which stay as they are. */
   def newLines(lines: Vector[String]): Html =
-    html"""<pre hx-swap-oob="beforeend:#progress-lines">${told(lines)}</pre>"""
+    if lines.isEmpty then html""
+    else html"""<pre hx-swap-oob="beforeend:#progress-lines">${told(lines)}</pre>"""
 
   /** All of a run's `lines`, in the place of those the page shows. */
   def allLines(lines: Vector[String]): Html =
     html"""<pre id="progress-lines" hx-swap-oob="true">${told(lines)}</pre>"""
 
-  /** Where the run is, above its `lines`. While it counts it polls every second with what the page
-    * shows ([[ProgressMark]]), and is replaced only when that has changed.
+  /** Where the run is at `now`, above its `lines`. While it counts it polls every second with the
+    * lines the page shows ([[ProgressMark]]).
     */
-  def progressStatus(stage: Stage, lines: Vector[String]): Html =
+  def progressStatus(stage: Stage, lines: Vector[String], now: Instant): Html =
     val polling = stage match
-      case Stage.Counting(_, _) =>
+      case Stage.Counting(_) =>
         html""" hx-get="progress/${ProgressMark.of(
-            stage,
             lines
           )}" hx-trigger="every 1s" hx-swap="outerHTML" hx-status:5xx="swap:none""""
       case _ => html""
     val status = stage match
-      case Stage.Idle                  => html"<p>No count yet.</p>"
-      case Stage.Counting(done, total) =>
-        val counted =
-          if total == 0 then html"<p>Counting: reading the dumps' files.</p>"
-          else html"<p>Counting: $done of $total files.</p>"
-        html"""$counted<div class="cdx-progress-bar cdx-progress-bar--inline" role="progressbar" aria-label="Counting"><div class="cdx-progress-bar__bar"></div></div>"""
+      case Stage.Idle            => html"<p>No count yet.</p>"
+      case Stage.Counting(count) => ProgressBar(count, now)
+      case Stage.Stopped         =>
+        message(
+          "notice",
+          "status",
+          "Stopped. The months and days fetched whole are kept, so counting them again is quicker."
+        )
       case Stage.Failed(why)  => alert(why)
       case Stage.Counted(run) =>
         val options = run.options

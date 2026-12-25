@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.time.LocalDate
+import java.time.{Instant, LocalDate}
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 
@@ -138,7 +138,10 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
       body => body()
     )
     workspace.count(options, absent) shouldBe Right(())
-    seen.result().take(2) shouldBe Vector(Stage.Counting(1, 2), Stage.Counting(2, 2))
+    seen.result().take(2).map(reached) shouldBe Vector(
+      Some(Progress(Phase.Views, 1, Some(2))),
+      Some(Progress(Phase.Views, 2, Some(2)))
+    )
   }
 
   it should "refuse a second count while one runs" in {
@@ -152,14 +155,106 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
     )
     workspace.count(options, absent) shouldBe Right(())
     entered.await()
-    workspace.stage shouldBe Stage.Counting(0, 0)
+    workspace.stage shouldBe a[Stage.Counting]
+    reached(workspace.stage) shouldBe None
     workspace.count(options, absent) shouldBe Left("a count is running")
     open.countDown()
     threads.result().foreach(_.join())
     workspace.stage shouldBe a[Stage.Counted]
   }
 
-  it should "end failed with the error's description, and take a later count" in {
+  /** How far the count of `stage` is. */
+  private def reached(stage: Stage): Option[Progress] = stage match
+    case Stage.Counting(count) => count.reached.map(_.progress)
+    case _                     => None
+
+  /** A workspace whose count runs `body` on a thread of its own, and that thread, once started. */
+  private def threaded(
+      body: (Event => Unit) => Unit
+  ): (workspace: Workspace, thread: () => Thread) =
+    val started = AtomicReference(Option.empty[Thread])
+    val inner = FakeSources(names)
+    val sources = new Sources:
+      def count(options: Options, tell: Event => Unit): Report =
+        body(tell)
+        inner.count(options, tell)
+      def names(wiki: String, rows: Vector[Ranked], tell: Event => Unit): Map[PageId, DisplayName] =
+        inner.names(wiki, rows, tell)
+      def cardAssets(cache: Path, tell: Event => Unit): CardAssets = inner.cardAssets(cache, tell)
+    val workspace = Workspace(
+      tell => Engine(sources, tell),
+      run => started.set(Some(Thread.ofPlatform().start(() => run())))
+    )
+    (workspace = workspace, thread = () => started.get.getOrElse(fail("no thread")))
+
+  "stop" should "end a count that waits, and leave the workspace free for another" in {
+    val entered = CountDownLatch(1)
+    val never = CountDownLatch(1)
+    val waiting = threaded { _ =>
+      entered.countDown()
+      never.await()
+    }
+    waiting.workspace.count(options, absent) shouldBe Right(())
+    entered.await()
+    waiting.workspace.stop()
+    waiting.thread().join()
+    waiting.workspace.stage shouldBe Stage.Stopped
+    never.countDown()
+    waiting.workspace.count(options, absent) shouldBe Right(())
+    waiting.thread().join()
+    waiting.workspace.stage shouldBe a[Stage.Counted]
+  }
+
+  it should "end a count that lost the interrupt at the next thing it tells" in {
+    val entered = CountDownLatch(1)
+    val stopped = CountDownLatch(1)
+    val further = AtomicBoolean(false)
+    val deaf = threaded { tell =>
+      entered.countDown()
+      while stopped.getCount > 0 do
+        try stopped.await()
+        catch case _: InterruptedException => ()
+      tell(Event.Line("reading on"))
+      further.set(true)
+    }
+    deaf.workspace.count(options, absent) shouldBe Right(())
+    entered.await()
+    deaf.workspace.stop()
+    deaf.workspace.stage match
+      case Stage.Counting(count) => count.stopping shouldBe true
+      case other                 => fail(s"not counting: $other")
+    stopped.countDown()
+    deaf.thread().join()
+    further.get shouldBe false
+    deaf.workspace.stage shouldBe Stage.Stopped
+  }
+
+  it should "tell a failure that the stop brought about as a stop" in {
+    val entered = CountDownLatch(1)
+    val never = CountDownLatch(1)
+    val failing = threaded { _ =>
+      entered.countDown()
+      try never.await()
+      catch case e: InterruptedException => throw IOException("closed", e)
+    }
+    failing.workspace.count(options, absent) shouldBe Right(())
+    entered.await()
+    failing.workspace.stop()
+    failing.thread().join()
+    failing.workspace.stage shouldBe Stage.Stopped
+  }
+
+  it should "leave an ended count as it is" in {
+    val workspace = synchronous(FakeSources(names))
+    workspace.stop()
+    workspace.stage shouldBe Stage.Idle
+    workspace.count(options, absent) shouldBe Right(())
+    workspace.stop()
+    workspace.stage shouldBe a[Stage.Counted]
+    Thread.currentThread.isInterrupted shouldBe false
+  }
+
+  "count" should "end failed with the error's description, and take a later count" in {
     val failing = synchronous(Failing(IOException("/a/private/path")))
     failing.count(options, absent) shouldBe Right(())
     failing.stage shouldBe Stage.Failed("a file could not be read or written: IOException")
@@ -243,7 +338,11 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
 
   "unclaimed" should "give back the run as it was, with the lines told since the claim" in {
     val before = Snapshot(Stage.Idle, Vector("an earlier line"), Some("not saved"))
-    val claimed = Snapshot(Stage.Counting(0, 0), Vector("logo not found on Commons: x.png"), None)
+    val claimed = Snapshot(
+      Stage.Counting(Ongoing(Instant.EPOCH)),
+      Vector("logo not found on Commons: x.png"),
+      None
+    )
     Workspace.unclaimed(before, claimed) shouldBe
       Snapshot(
         Stage.Idle,

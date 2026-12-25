@@ -88,8 +88,8 @@ enum RedirectStep:
   * taken in its place), or with a dump that cannot be read (its site failing or out of reach
   * included), `directory`'s own list is read, with the changes since [[RedirectChanges.Overlap]]
   * before its read began, and every title is asked. A change hidden from the reader is not read and
-  * is counted. Each step is told to `told`, and how far the
-  * dump's tables are read to `advanced`; `mainPage` is the wiki's main page, as it names it.
+  * is counted. Each step is told to `told`, and how far the dump's tables are read to `advanced`;
+  * `mainPage` is the wiki's main page, as it names it.
   */
 final class DumpedRedirects(
     directory: PageDirectory,
@@ -152,7 +152,7 @@ final class DumpedRedirects(
         case Some(run) =>
           val builder = RedirectTargets.builder(readAt, RedirectSource.Dump(run))
           val index = PageIndex.builder()
-          advanced(Progress(Part.Redirects, 0, None))
+          advanced(Progress(Phase.Redirects, 0, None))
           val last = AtomicLong(0)
           val redirects = tables.redirects(run) { row =>
             index.addRedirect(row)
@@ -162,7 +162,7 @@ final class DumpedRedirects(
           }
           // The page table comes in the order of its ids, and redirects are made all the time, so
           // the last redirect's id is close to the last page's.
-          val read = Progress.meter(Part.Redirects, last.get, advanced)
+          val read = Progress.meter(Phase.Redirects, last.get, advanced)
           val pages = tables.pages(run) { row =>
             read(row.id.value)
             if row.namespace == Namespace.Main then index.addPage(row)

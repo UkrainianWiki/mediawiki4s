@@ -130,10 +130,10 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
     val read = Read(DumpTables(site.dumps, Wiki), Site(RedirectChanges.None))
     listed(read.redirects).size shouldBe 2
     read.advanced.get shouldBe Vector(
-      Progress(Part.Redirects, 0, None),
-      Progress(Part.Redirects, 5, Some(8)),
-      Progress(Part.Redirects, 6, Some(8)),
-      Progress(Part.Redirects, 11, Some(8))
+      Progress(Phase.Redirects, 0, None),
+      Progress(Phase.Redirects, 5, Some(8)),
+      Progress(Phase.Redirects, 6, Some(8)),
+      Progress(Phase.Redirects, 11, Some(8))
     )
   }
 

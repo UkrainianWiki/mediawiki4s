@@ -188,7 +188,7 @@ object Main:
       // Ctrl-C inside a write lets it finish and starts no other; elsewhere it quits at once.
       if options.publish.exists(_.confirm) then wiring.installCtrlC(stop)
       val sources = wiring.sources(userAgent, credentials)
-      val engine = Engine(sources, event => wiring.tell(event.text), publishing)
+      val engine = Engine(sources, event => event.line.foreach(wiring.tell), publishing)
       // A failure is told here, so a stop asked for during the write that failed keeps its status.
       val outcome =
         try status(engine.run(options, decisions, wiring.stdout), wiring.tell)

@@ -480,8 +480,11 @@ Progress opens when a count starts:
    again: the bot keeps it in `review-{language}.{project}.tsv` in the folder it was started in, or in
    the file given under "More settings". A path that names nothing (or an empty file) starts a new
    table; the progress's first line says so, or how many decisions the table held.
-2. **Progress:** the count's lines and the dump files counted so far. One count runs at a time;
-   closing the tab does not stop it, and the page shows where it is when opened again.
+2. **Progress:** which of the count's five steps runs, how much of it is done, the time so far and,
+   once the step has gone on for a few seconds, about how long it still takes; below it, the count's
+   lines. One count runs at a time; closing the tab does not stop it, and the page shows where it is
+   when opened again. **Stop** ends it: the months and days fetched whole stay on the disk, so the
+   next count is quicker, and no list is made.
 3. **Review:** every counted article with its numbers and flag, and the fields `leave_out` and
    `card_name`. Each decision is saved into the review table as it is made, so the table on disk
    stays the record and a spreadsheet can still edit it between sessions. The limits of the mobile

@@ -187,9 +187,9 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
     val told = Vector.newBuilder[Progress]
     telling(answer(0, 50), answer(50, 60))(_.resolve(titles), told += _).size shouldBe 60
     told.result() shouldBe Vector(
-      Progress(Part.Targets, 0, Some(60)),
-      Progress(Part.Targets, 50, Some(60)),
-      Progress(Part.Targets, 60, Some(60))
+      Progress(Phase.Targets, 0, Some(60)),
+      Progress(Phase.Targets, 50, Some(60)),
+      Progress(Phase.Targets, 60, Some(60))
     )
   }
 
@@ -236,7 +236,7 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
     )
     telling((changed ++ logs)*)(_.redirectChangesSince(Instant.parse(Since)), told += _)
     told.result() shouldBe
-      Vector.tabulate(10)(n => Progress(Part.Changes, n.toLong, Some(9)))
+      Vector.tabulate(10)(n => Progress(Phase.Changes, n.toLong, Some(9)))
   }
 
   it should "read every change since that can make or unmake a redirect" in {

@@ -7,6 +7,20 @@ body {
   font-family: sans-serif;
 }
 
+/* A count under way; its Stop button is there only while there is one. */
+.count-progress {
+  max-width: 40rem;
+  margin-block: 1rem;
+}
+
+#stop-count {
+  margin-bottom: 1rem;
+}
+
+#progress-status:not([hx-get]) + #stop-count {
+  display: none;
+}
+
 /* The steps as tabs: each a radio button that shows its section. */
 #steps {
   margin: 1.5rem 0 1rem;

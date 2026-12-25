@@ -47,7 +47,7 @@ final class LiveSources(
         api.total(options.wiki, Agent.User, options.from, options.to)
     def counts(files: Vector[DumpFile], use: SliceCounts => Unit): Unit =
       line(Spans.fetching(files.map(_.span)))
-      tell(Event.Advanced(Progress(Part.Views, 0, Some(files.size.toLong))))
+      tell(Event.Advanced(Progress(Phase.Views, 0, Some(files.size.toLong))))
       val done = AtomicInteger()
       dumps.counts(options.wiki, files) { slice =>
         tell(Event.Counted(slice.file.span, done.incrementAndGet(), files.size))
@@ -117,7 +117,7 @@ object LiveSources:
         directory.redirectsOf(ids)
       def redirectTargets(): RedirectTargets =
         line("asking the wiki for its redirects")
-        advanced(Progress(Part.Redirects, 0, None))
+        advanced(Progress(Phase.Redirects, 0, None))
         val redirects = directory.redirectTargets()
         line(s"${redirects.size.toString} redirects")
         redirects

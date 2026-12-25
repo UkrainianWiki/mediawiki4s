@@ -29,12 +29,12 @@ final class WikiPageDirectory(
   private lazy val mainPage: PageTitle = wiki.site.info.general.mainpage
 
   def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
-    advanced(Progress(Part.Articles, looked.get, None))
+    advanced(Progress(Phase.Articles, looked.get, None))
     val pages = wiki.query.pageIds(ids).prop(Info()).pages.all
     val redirects = pages.collect {
       case PageResult.Found(id, _, title, props, _) if props.info.redirect => id -> title
     }.toMap
-    advanced(Progress(Part.Articles, looked.addAndGet(ids.size.toLong), None))
+    advanced(Progress(Phase.Articles, looked.addAndGet(ids.size.toLong), None))
     val targets = targetsOf(redirects.values.toVector)
     val found = pages.collect { case PageResult.Found(id, ns, title, _, _) =>
       id -> redirects
@@ -49,7 +49,9 @@ final class WikiPageDirectory(
 
   /** The articles that redirects lead to, by the redirect's title. */
   private def targetsOf(titles: Vector[PageTitle]): Map[PageTitle, Article] =
-    resolvedBy(titles, _ => ()).collect { case (title, Resolution(Some(article), _)) => title -> article }
+    resolvedBy(titles, _ => ()).collect { case (title, Resolution(Some(article), _)) =>
+      title -> article
+    }
 
   /** Where the titles one batch was asked lead: those it normalized, converted or followed, and the
     * pages it found; so no title is matched against another batch's pages. A way that ends at a
@@ -69,7 +71,7 @@ final class WikiPageDirectory(
     }
 
   def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
-    resolvedBy(titles, done => advanced(Progress(Part.Targets, done, Some(titles.size.toLong))))
+    resolvedBy(titles, done => advanced(Progress(Phase.Targets, done, Some(titles.size.toLong))))
 
   /** [[resolve]], telling `done` how many of the titles the answers so far cover. */
   private def resolvedBy(
@@ -82,18 +84,20 @@ final class WikiPageDirectory(
       // The titles are asked in their order, so the last one an answer names tells how far it is.
       val places = titles.zipWithIndex.toMap
       val pager = wiki.query.titles(titles).redirects().prop(Info()).batches
-      val resolved = pager.foldLeft(Vector.empty[(PageTitle, Resolution)]) { (before, batch) =>
-        val named = batch.titles.normalized.keySet ++ batch.titles.converted.keySet ++
-          batch.titles.redirects.keySet ++ batch.pages.flatMap(_.title)
-        named.flatMap(places.get).maxOption.foreach(last => done(last + 1L))
-        before ++ resolvedIn(
-          batch.titles,
-          batch.pages.collect {
-            case PageResult.Found(id, ns, title, props, _) if !props.info.redirect =>
-              title -> current(id, ns, title)
-          }
-        )
-      }.toMap
+      val resolved = pager
+        .foldLeft(Vector.empty[(PageTitle, Resolution)]) { (before, batch) =>
+          val named = batch.titles.normalized.keySet ++ batch.titles.converted.keySet ++
+            batch.titles.redirects.keySet ++ batch.pages.flatMap(_.title)
+          named.flatMap(places.get).maxOption.foreach(last => done(last + 1L))
+          before ++ resolvedIn(
+            batch.titles,
+            batch.pages.collect {
+              case PageResult.Found(id, ns, title, props, _) if !props.info.redirect =>
+                title -> current(id, ns, title)
+            }
+          )
+        }
+        .toMap
       titles.map(title => title -> resolved.getOrElse(title, Resolution(None, Vector.empty))).toMap
 
   /** Read from the wiki's recent changes and logs since `since` (MediaWiki core's rules, which the
@@ -111,9 +115,9 @@ final class WikiPageDirectory(
     val lists = AtomicLong(0)
     def read[A](list: => A): A =
       val found = list
-      advanced(Progress(Part.Changes, lists.incrementAndGet(), Some(ChangeLists)))
+      advanced(Progress(Phase.Changes, lists.incrementAndGet(), Some(ChangeLists)))
       found
-    advanced(Progress(Part.Changes, 0, Some(ChangeLists)))
+    advanced(Progress(Phase.Changes, 0, Some(ChangeLists)))
     val redirectsNow = read(changed(recent.show(Show.Redirect).`type`(Type.Edit, Type.New)))
     val unredirected = ChangeTags.flatMap(tag => read(changed(recent.tag(tag).`type`(Type.Edit))))
     val created = read(createdSince(recent))
