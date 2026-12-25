@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.{Instant, LocalDate, ZoneId}
 
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** The made-up activity that the specs of the counting share: held on 10 to 20 March 2025, in a
   * zone two hours ahead of UTC.
@@ -40,7 +41,12 @@ object Example:
     )
 
   def facts(id: Int, title: String, creator: String, created: Instant): ArticleFacts =
-    ArticleFacts(PageId(id), title, redirect = false, Actor.Account(creator), created)
+    val page = PageFacts(PageId(id), Namespace.Main, PageTitle(title), redirect = false)
+    ArticleFacts(page, created, Some(Actor.Account(creator)))
+
+  /** An account whose id goes with its name. */
+  def account(name: String, registered: Option[Instant], bot: Boolean = false): AccountFacts =
+    AccountFacts(UserId(name.hashCode.abs), name, registered, bot)
 
   def edit(
       by: String,
@@ -57,7 +63,7 @@ object Example:
       author: Option[String] = None,
       at: Instant = Inside
   ): FileFacts =
-    FileFacts(s"File:$title.jpg", Actor.Account(uploader), Some(at), author)
+    FileFacts(PageTitle(s"File:$title.jpg"), Actor.Account(uploader), Some(at), author)
 
   def decision(rule: RuleName, account: String, verdict: Verdict): Decision =
     Decision("contest", rule, account, Some(verdict), "")

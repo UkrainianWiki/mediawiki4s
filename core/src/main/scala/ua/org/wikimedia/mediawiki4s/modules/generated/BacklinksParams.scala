@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
 
 /** Find all pages that link to the given page.
   *
@@ -36,9 +36,10 @@ final class BacklinksParams private (private val underlying: Vector[(String, Par
 
   /** Title to search. Cannot be used together with `blpageid`.
     *
-    * `bltitle`: string.
+    * `bltitle`: string; title form `page`.
     */
-  def title(value: String): BacklinksParams = withParam("bltitle", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): BacklinksParams =
+    withParam("bltitle", ParamValue.Single(form.title(value).value))
 
   /** Page ID to search. Cannot be used together with `bltitle`.
     *

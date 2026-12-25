@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.pageviews
 import java.util.SplittableRandom
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Rows shaped like one wiki's rows of a `pageview_complete` dump, made up from a fixed seed:
   * titles in Cyrillic and Latin, most with a page id, some with `null` and a few without the
@@ -56,7 +57,7 @@ object DumpRows:
       val id = random.nextInt(idsBelow).toLong
       PageViews(
         PageId(id),
-        s"${Words(random.nextInt(Words.size))}_${id.toString}",
+        PageTitle(s"${Words(random.nextInt(Words.size))}_${id.toString}"),
         Views(random.nextInt(MostViews), random.nextInt(MostViews))
       )
     }

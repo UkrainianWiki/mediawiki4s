@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Enumerate recent changes.
@@ -136,9 +136,10 @@ final class RecentChangesParams private (private val underlying: Vector[(String,
 
   /** Filter entries to those related to a page.
     *
-    * `rctitle`: string.
+    * `rctitle`: string; title form `page`.
     */
-  def title(value: String): RecentChangesParams = withParam("rctitle", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): RecentChangesParams =
+    withParam("rctitle", ParamValue.Single(form.title(value).value))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on

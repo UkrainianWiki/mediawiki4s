@@ -5,20 +5,27 @@ import scala.compiletime.testing.typeCheckErrors
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 class PageTableSpec extends AnyFlatSpec with Matchers:
 
   private val table = PageTable(
     Vector(
-      PageViews(PageId(9), "Дев'ять", Views(1, 2)),
-      PageViews(PageId(3), "Три", Views(30, 0)),
-      PageViews(PageId(5), "П'ять", Views(10, 20))
+      PageViews(PageId(9), PageTitle("Дев'ять"), Views(1, 2)),
+      PageViews(PageId(3), PageTitle("Три"), Views(30, 0)),
+      PageViews(PageId(5), PageTitle("П'ять"), Views(10, 20))
     )
   )
 
-  "PageTable" should "find a page by its id, with its title and views" in {
+  "PageTable" should "give a title as a page's title, an underscore as a space" in {
+    val builder = PageTable.Builder()
+    builder.add(PageId(1), "Main_Page", Views(1, 1))
+    builder.result().top(1).map(_.title) shouldBe Vector(PageTitle("Main Page"))
+  }
+
+  it should "find a page by its id, with its title and views" in {
     table.size shouldBe 3
-    table.find(PageId(5)) shouldBe Some(PageViews(PageId(5), "П'ять", Views(10, 20)))
+    table.find(PageId(5)) shouldBe Some(PageViews(PageId(5), PageTitle("П'ять"), Views(10, 20)))
     table.viewsOf(PageId(9)) shouldBe Some(Views(1, 2))
     table.find(PageId(4)) shouldBe None
     table.viewsOf(PageId(10)) shouldBe None
@@ -28,8 +35,8 @@ class PageTableSpec extends AnyFlatSpec with Matchers:
   it should "list the most viewed first, then by page id" in {
     val tied = PageTable(
       Vector(
-        PageViews(PageId(8), "b", Views(5, 0)),
-        PageViews(PageId(2), "a", Views(0, 5)),
+        PageViews(PageId(8), PageTitle("b"), Views(5, 0)),
+        PageViews(PageId(2), PageTitle("a"), Views(0, 5)),
         table.find(PageId(9)).get
       )
     )
@@ -40,8 +47,8 @@ class PageTableSpec extends AnyFlatSpec with Matchers:
 
   it should "give the most viewed pages, as many as asked and as there are" in {
     table.top(2) shouldBe Vector(
-      PageViews(PageId(3), "Три", Views(30, 0)),
-      PageViews(PageId(5), "П'ять", Views(10, 20))
+      PageViews(PageId(3), PageTitle("Три"), Views(30, 0)),
+      PageViews(PageId(5), PageTitle("П'ять"), Views(10, 20))
     )
     table.top(10) shouldBe table.toVector
     table.top(0) shouldBe Vector.empty
@@ -56,26 +63,29 @@ class PageTableSpec extends AnyFlatSpec with Matchers:
   it should "sum a page given twice, under its later title" in {
     val twice = PageTable(
       Vector(
-        PageViews(PageId(1), "Old", Views(1, 2)),
-        PageViews(PageId(2), "x", Views(1, 0)),
-        PageViews(PageId(1), "New", Views(10, 20))
+        PageViews(PageId(1), PageTitle("Old"), Views(1, 2)),
+        PageViews(PageId(2), PageTitle("x"), Views(1, 0)),
+        PageViews(PageId(1), PageTitle("New"), Views(10, 20))
       )
     )
     twice.size shouldBe 2
-    twice.find(PageId(1)) shouldBe Some(PageViews(PageId(1), "New", Views(11, 22)))
+    twice.find(PageId(1)) shouldBe Some(PageViews(PageId(1), PageTitle("New"), Views(11, 22)))
   }
 
   it should "merge a newer table: views summed, the newer title kept" in {
     val newer =
       PageTable(
-        Vector(PageViews(PageId(5), "Нова", Views(1, 1)), PageViews(PageId(1), "Один", Views(7, 0)))
+        Vector(
+          PageViews(PageId(5), PageTitle("Нова"), Views(1, 1)),
+          PageViews(PageId(1), PageTitle("Один"), Views(7, 0))
+        )
       )
     val merged = table.merge(newer)
     merged.toVector shouldBe Vector(
-      PageViews(PageId(5), "Нова", Views(11, 21)),
-      PageViews(PageId(3), "Три", Views(30, 0)),
-      PageViews(PageId(1), "Один", Views(7, 0)),
-      PageViews(PageId(9), "Дев'ять", Views(1, 2))
+      PageViews(PageId(5), PageTitle("Нова"), Views(11, 21)),
+      PageViews(PageId(3), PageTitle("Три"), Views(30, 0)),
+      PageViews(PageId(1), PageTitle("Один"), Views(7, 0)),
+      PageViews(PageId(9), PageTitle("Дев'ять"), Views(1, 2))
     )
     PageTable.Empty.merge(table) shouldBe table
     table.merge(PageTable.Empty) shouldBe table
@@ -85,8 +95,8 @@ class PageTableSpec extends AnyFlatSpec with Matchers:
     val newer =
       PageTable(
         Vector(
-          PageViews(PageId(5), "Нова", Views(1, 1)),
-          PageViews(PageId(4), "Чотири", Views(2, 0))
+          PageViews(PageId(5), PageTitle("Нова"), Views(1, 1)),
+          PageViews(PageId(4), PageTitle("Чотири"), Views(2, 0))
         )
       )
     table.merge(newer) shouldBe PageTable(table.toVector ++ newer.toVector)
@@ -112,13 +122,16 @@ class PageTableSpec extends AnyFlatSpec with Matchers:
     val tables = Vector(
       table,
       PageTable(
-        Vector(PageViews(PageId(5), "Нова", Views(1, 1)), PageViews(PageId(1), "Один", Views(7, 0)))
+        Vector(
+          PageViews(PageId(5), PageTitle("Нова"), Views(1, 1)),
+          PageViews(PageId(1), PageTitle("Один"), Views(7, 0))
+        )
       ),
       PageTable.Empty,
       PageTable(
         Vector(
-          PageViews(PageId(9), "Дев'ять", Views(4, 4)),
-          PageViews(PageId(20), "Двадцять", Views(0, 1))
+          PageViews(PageId(9), PageTitle("Дев'ять"), Views(4, 4)),
+          PageViews(PageId(20), PageTitle("Двадцять"), Views(0, 1))
         )
       )
     )
@@ -131,7 +144,9 @@ class PageTableSpec extends AnyFlatSpec with Matchers:
   it should "grow its arrays when a sum outgrows them" in {
     val days = (1 to 20).map { day =>
       PageTable(
-        (1 to day * 7).map(id => PageViews(PageId(id.toLong * day), s"Сторінка $id", Views(day, 1)))
+        (1 to day * 7).map(id =>
+          PageViews(PageId(id.toLong * day), PageTitle(s"Сторінка $id"), Views(day, 1))
+        )
       )
     }
     val sum = PageTable.Sum(2, 3)
@@ -143,16 +158,18 @@ class PageTableSpec extends AnyFlatSpec with Matchers:
     val sum = PageTable.Sum()
     sum.add(table)
     val first = sum.result()
-    sum.add(PageTable(Vector(PageViews(PageId(3), "Інша", Views(1, 1)))))
-    sum.add(PageTable(Vector(PageViews(PageId(4), "Чотири", Views(1, 1)))))
+    sum.add(PageTable(Vector(PageViews(PageId(3), PageTitle("Інша"), Views(1, 1)))))
+    sum.add(PageTable(Vector(PageViews(PageId(4), PageTitle("Чотири"), Views(1, 1)))))
     first shouldBe table
   }
 
   it should "equal a table of the same pages, whatever order they were given in" in {
     PageTable(table.toVector.reverse) shouldBe table
     PageTable(table.toVector.reverse).hashCode shouldBe table.hashCode
-    PageTable(Vector(PageViews(PageId(3), "Інша", Views(30, 0)))) should not be PageTable(
-      Vector(PageViews(PageId(3), "Три", Views(30, 0)))
+    PageTable(
+      Vector(PageViews(PageId(3), PageTitle("Інша"), Views(30, 0)))
+    ) should not be PageTable(
+      Vector(PageViews(PageId(3), PageTitle("Три"), Views(30, 0)))
     )
   }
 

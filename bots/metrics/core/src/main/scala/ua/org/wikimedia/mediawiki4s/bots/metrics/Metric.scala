@@ -13,31 +13,35 @@ enum Metric:
   case PagesCreated(project: String)
   case PagesImproved(project: String)
 
+  /** The pages of a Wikisource validated, shown for their activity and never added up. */
+  case PagesValidated(project: String)
+
   /** A metric of the register's own, shown for its activity and never added up. */
   case Other(name: String)
 
   def id: String = this match
-    case Participants           => "participants"
-    case Editors                => "editors"
-    case NewEditors             => "new_editors"
-    case ReturningEditors       => "returning_editors"
-    case NonEditors             => "non_editors"
-    case Files                  => "files"
-    case Objects                => "objects"
-    case ObjectsFirst           => "objects_first"
-    case Organisers             => "organisers"
-    case Partnerships           => "partnerships"
-    case Edits                  => "edits"
-    case PagesCreated(project)  => s"${Metric.PagesCreatedName}:$project"
-    case PagesImproved(project) => s"${Metric.PagesImprovedName}:$project"
-    case Other(name)            => name
+    case Participants            => "participants"
+    case Editors                 => "editors"
+    case NewEditors              => "new_editors"
+    case ReturningEditors        => "returning_editors"
+    case NonEditors              => "non_editors"
+    case Files                   => "files"
+    case Objects                 => "objects"
+    case ObjectsFirst            => "objects_first"
+    case Organisers              => "organisers"
+    case Partnerships            => "partnerships"
+    case Edits                   => "edits"
+    case PagesCreated(project)   => s"${Metric.PagesCreatedName}:$project"
+    case PagesImproved(project)  => s"${Metric.PagesImprovedName}:$project"
+    case PagesValidated(project) => s"${Metric.PagesValidatedName}:$project"
+    case Other(name)             => name
 
   /** Whether a register may type a value for it: not for a sum of other metrics, nor for the edits,
-    * which only a hashtag gives.
+    * which only a hashtag gives, nor for the pages validated, which only a `proofread` row does.
     */
   def mayBeTyped: Boolean = this match
-    case Participants | ReturningEditors | Edits => false
-    case _                                       => true
+    case Participants | ReturningEditors | Edits | PagesValidated(_) => false
+    case _                                                           => true
 
 object Metric:
 
@@ -62,11 +66,13 @@ object Metric:
     OfPeople.filter(metrics) ++
       byId.collect { case created: PagesCreated => created } ++
       byId.collect { case improved: PagesImproved => improved } ++
+      byId.collect { case validated: PagesValidated => validated } ++
       OfFiles.filter(metrics) ++
       byId.collect { case other: Other => other }
 
   private val PagesCreatedName = "pages_created"
   private val PagesImprovedName = "pages_improved"
+  private val PagesValidatedName = "pages_validated"
 
   /** A name, then for pages a colon and the project. */
   private val Id = "([a-z][a-z0-9_]*)(?::([a-z][a-z0-9_]*))?".r
@@ -86,7 +92,11 @@ object Metric:
   ).map(metric => metric.id -> metric).toMap
 
   private val OfProject: Map[String, String => Metric] =
-    Map(PagesCreatedName -> PagesCreated.apply, PagesImprovedName -> PagesImproved.apply)
+    Map(
+      PagesCreatedName -> PagesCreated.apply,
+      PagesImprovedName -> PagesImproved.apply,
+      PagesValidatedName -> PagesValidated.apply
+    )
 
   /** The metric an id names, or why it names none. A name that is not known here is [[Other]]. */
   def of(id: String): Either[String, Metric] = id match

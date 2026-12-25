@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.time.{Instant, YearMonth}
 import java.util.concurrent.atomic.AtomicReference
 
@@ -46,12 +47,12 @@ class RankerSpec extends AnyFlatSpec with Matchers:
       ids.flatMap(id => Redirected.get(id.value).map(id -> _)).toMap
     def redirectTargets(): RedirectTargets =
       val builder = RedirectTargets.builder(ListedAt, RedirectSource.Api)
-      list.foreach((id, target) => builder.add(PageId(id), target))
+      list.foreach((id, target) => builder.add(PageId(id), PageTitle(target)))
       builder.result()
     def redirectChangesSince(since: Instant): RedirectChanges = RedirectChanges.None
-    def resolve(titles: Vector[String]): Map[String, Resolution] =
-      titlesAsked.updateAndGet(_ ++ titles)
-      titles.map(title => title -> Resolution(resolve(title), Vector.empty)).toMap
+    def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
+      titlesAsked.updateAndGet(_ ++ titles.map(_.value))
+      titles.map(title => title -> Resolution(resolve(title.value), Vector.empty)).toMap
     private def resolve(title: String): Option[Article] =
       resolves.getOrElse(
         title,
@@ -72,22 +73,24 @@ class RankerSpec extends AnyFlatSpec with Matchers:
     */
   private val many = (1L to 600L).map(id => id -> 100L)
 
-  private def article(id: Long) = Article(PageId(id), s"Article $id")
+  private def article(id: Long) = Article(PageId(id), PageTitle(s"Article $id"))
 
   /** The redirects the fake wiki has: 7003, a merged article, now leads to 7002. */
   private val Redirected: Map[Long, Vector[RedirectPage]] =
     Map(
-      7002L -> Vector(RedirectPage(PageId(7003), "Merged into 7002")),
-      7101L -> Vector(RedirectPage(PageId(7103), "Retargeted from 7101 to 7102")),
-      7301L -> Vector(RedirectPage(PageId(7303), "Retargeted from 7302 to 7301"))
+      7002L -> Vector(RedirectPage(PageId(7003), PageTitle("Merged into 7002"))),
+      7101L -> Vector(RedirectPage(PageId(7103), PageTitle("Retargeted from 7101 to 7102"))),
+      7301L -> Vector(RedirectPage(PageId(7303), PageTitle("Retargeted from 7302 to 7301")))
     )
 
   private def tally(views: (Long, Long)*): Tally =
-    val pages = views.map((id, n) => PageViews(PageId(id), s"Read_as_$id", Views(n - n / 2, n / 2)))
+    val pages = views.map((id, n) =>
+      PageViews(PageId(id), PageTitle(s"Read_as_$id"), Views(n - n / 2, n / 2))
+    )
     Tally.of(Vector(SliceCounts("xx.wiki", RankerSpec.File, "v", PageTable(pages), 3)).foreach)
 
   private def titles(ranking: Ranking) =
-    ranking.rows.map(row => row.article.title -> row.views.total)
+    ranking.rows.map(row => row.article.title.value -> row.views.total)
 
   "rank" should "take the most viewed articles and pass over other pages" in {
     val wiki = plain(1L -> PageNow.NotArticle)
@@ -119,9 +122,9 @@ class RankerSpec extends AnyFlatSpec with Matchers:
     titles(ranking).head shouldBe ("Article 1001" -> 120)
     ranking.combined(PageId(1001)) shouldBe Combined(
       Vector(
-        Part(PageId(1001), "Read as 1001", 40),
-        Part(PageId(1002), "Read as 1002", 40),
-        Part(PageId(1003), "Read as 1003", 40)
+        Part(PageId(1001), PageTitle("Read as 1001"), 40),
+        Part(PageId(1002), PageTitle("Read as 1002"), 40),
+        Part(PageId(1003), PageTitle("Read as 1003"), 40)
       ),
       0
     )
@@ -144,7 +147,7 @@ class RankerSpec extends AnyFlatSpec with Matchers:
     titles(ranking) shouldBe Vector("Article 30" -> 1050)
     wiki.titlesAsked.get shouldBe Vector("Article 30")
     ranking.combined(PageId(30)).parts.size shouldBe 10
-    ranking.combined(PageId(30)).parts.head shouldBe Part(PageId(30), "Read as 30", 50)
+    ranking.combined(PageId(30)).parts.head shouldBe Part(PageId(30), PageTitle("Read as 30"), 50)
     ranking.combined(PageId(30)).more shouldBe 991
   }
 
@@ -169,7 +172,7 @@ class RankerSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "count a page renamed between two lookups once" in {
-    val wiki = plain(1L -> PageNow.Redirect(Some(Article(PageId(2), "New name"))))
+    val wiki = plain(1L -> PageNow.Redirect(Some(Article(PageId(2), PageTitle("New name")))))
     val ranking = Ranker(tally(1L -> 40, 2L -> 90), wiki).rank(Selection.Top(5))
     ranking.rows.map(row => row.article.pageId -> row.views.total) shouldBe Vector(
       PageId(2) -> 130L
@@ -184,9 +187,9 @@ class RankerSpec extends AnyFlatSpec with Matchers:
         val before = asked.getAndUpdate(_ ++ ids.map(_.value))
         ids.map { id =>
           id -> (id.value match
-            case 1L               => PageNow.Redirect(Some(Article(PageId(2), "New name")))
-            case 2L if before(2L) => PageNow.Current(Article(PageId(2), "New name"))
-            case 2L               => PageNow.Current(Article(PageId(2), "Old name"))
+            case 1L => PageNow.Redirect(Some(Article(PageId(2), PageTitle("New name"))))
+            case 2L if before(2L) => PageNow.Current(Article(PageId(2), PageTitle("New name")))
+            case 2L               => PageNow.Current(Article(PageId(2), PageTitle("Old name")))
             case other            => PageNow.Current(article(other)))
         }.toMap
       def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] = Map.empty
@@ -264,7 +267,7 @@ class RankerSpec extends AnyFlatSpec with Matchers:
       Ranker(tally(1L -> 100, 2L -> 90, 3L -> 80, 4L -> 1), plain(2L -> PageNow.Gone))
         .rank(Selection.Top(2))
     titles(ranking) shouldBe Vector("Article 1" -> 100, "Article 3" -> 80)
-    ranking.deleted shouldBe Vector(LeftOut("Read as 2", 90, Reason.Deleted))
+    ranking.deleted shouldBe Vector(LeftOut(PageTitle("Read as 2"), 90, Reason.Deleted))
   }
 
   it should "give what there is when the wiki has fewer articles" in {
@@ -278,12 +281,13 @@ class RankerSpec extends AnyFlatSpec with Matchers:
         "xx.wiki",
         RankerSpec.File,
         "v",
-        PageTable(Vector(PageViews(PageId(1), "Old", Views(1, 2)))),
+        PageTable(Vector(PageViews(PageId(1), PageTitle("Old"), Views(1, 2)))),
         4
       )
-    val next = slice.copy(pages = PageTable(Vector(PageViews(PageId(1), "New", Views(10, 20)))))
+    val next =
+      slice.copy(pages = PageTable(Vector(PageViews(PageId(1), PageTitle("New"), Views(10, 20)))))
     val sum = Tally.of(Vector(slice, next).foreach)
-    sum.pages.find(PageId(1)) shouldBe Some(PageViews(PageId(1), "New", Views(11, 22)))
+    sum.pages.find(PageId(1)) shouldBe Some(PageViews(PageId(1), PageTitle("New"), Views(11, 22)))
     sum.total shouldBe 41
   }
 

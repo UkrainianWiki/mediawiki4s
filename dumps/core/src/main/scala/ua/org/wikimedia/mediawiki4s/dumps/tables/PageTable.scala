@@ -6,7 +6,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.dumps.{ColumnType, DumpTable}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 
 /** Core of the wiki: each page has an entry here which identifies it by title and contains some
   * essential metadata.
@@ -35,8 +35,8 @@ object PageTable extends DumpTable("page", "pagetable"):
     *
     * The column `page_title`.
     */
-  val title: DumpTable.Column[PageTable.type, "title", String] =
-    column("title", "page_title", ColumnType.text)
+  val title: DumpTable.Column[PageTable.type, "title", TitleText] =
+    column("title", "page_title", ColumnType.titleText)
 
   /** 1 indicates the article is a redirect. If so, there is a row in the &#96;redirect&#96; table
     * with rd_from=page_id, which contains the redirect target.

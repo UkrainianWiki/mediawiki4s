@@ -24,6 +24,8 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   private val ImportEdit = "// import ua.org.wikimedia.mediawiki4s.modules.Edit"
   private val ImportPurge = "// import ua.org.wikimedia.mediawiki4s.modules.Purge"
   private val ImportParamValue = "// import ua.org.wikimedia.mediawiki4s.api.ParamValue"
+  private val ImportCategory = "// import ua.org.wikimedia.mediawiki4s.title.Category"
+  private val ImportTitle = "// import ua.org.wikimedia.mediawiki4s.title.PageTitle"
 
   private def request(query: String): ApiRequest = Query.request(query, docs).get
 
@@ -71,20 +73,29 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   "Snippet.typed" should "write one list module as a pager" in {
     val code = typed(listQuery).toOption.get
     code.linesIterator.toVector.last shouldBe
-      "wiki.pager(CategoryMembers(CategoryMembersParams().title(\"Category:Physics\"))).all"
+      "wiki.pager(CategoryMembers(CategoryMembersParams().title(Category(\"Physics\")))).all"
     code.linesIterator.toVector should contain(ImportCategoryMembers)
   }
 
   it should "write a page set with a selection of the prop's values in request order" in {
     call(revisionsQuery) shouldBe
-      "wiki.query.titles(Seq(\"API\", \"Main Page\")).prop(Revisions(Revisions.timestamp ++ " +
+      "wiki.query.titles(Seq(PageTitle(\"API\"), PageTitle(\"Main Page\"))).prop(Revisions(Revisions.timestamp ++ " +
       "Revisions.user ++ Revisions.comment ++ Revisions.content, RevisionsParams().slotsAll()))" +
       ".pages.all"
   }
 
+  it should "write a page set of titles, and leave a title with an underscore raw" in {
+    val code = typed("action=query&titles=Main%20Page&prop=info").toOption.get
+    code.linesIterator.toVector.last shouldBe
+      "wiki.query.titles(Seq(PageTitle(\"Main Page\"))).prop(Info()).pages.all"
+    code.linesIterator.toVector should contain(ImportTitle)
+    typed("action=query&titles=Main_Page&prop=info") shouldBe
+      Left(NotTyped.Changed("query", "titles"))
+  }
+
   it should "write a generator with a prop module" in {
     call(generatorQuery) shouldBe
-      "wiki.query.generator(CategoryMembers(CategoryMembersParams().title(\"Category:Physics\")))" +
+      "wiki.query.generator(CategoryMembers(CategoryMembersParams().title(Category(\"Physics\"))))" +
       ".prop(Info()).pages.all"
   }
 
@@ -188,23 +199,23 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
 
   it should "keep the order prop= names its modules in" in {
     call("action=query&prop=info|categories&titles=X") shouldBe
-      "wiki.query.titles(Seq(\"X\")).prop(Info()).prop(Categories()).pages.all"
+      "wiki.query.titles(Seq(PageTitle(\"X\"))).prop(Info()).prop(Categories()).pages.all"
     call("action=query&prop=categories|info&titles=X") shouldBe
-      "wiki.query.titles(Seq(\"X\")).prop(Categories()).prop(Info()).pages.all"
+      "wiki.query.titles(Seq(PageTitle(\"X\"))).prop(Categories()).prop(Info()).pages.all"
   }
 
   it should "leave rvslots=main with content to the binding, which sends it itself" in {
     call("action=query&prop=revisions&titles=X&rvprop=content&rvslots=main") shouldBe
-      "wiki.query.titles(Seq(\"X\")).prop(Revisions(Revisions.content)).pages.all"
+      "wiki.query.titles(Seq(PageTitle(\"X\"))).prop(Revisions(Revisions.content)).pages.all"
   }
 
   it should "have no typed form for slots without the main slot, which content reads alone" in {
     typed("action=query&prop=revisions&titles=X&rvprop=content&rvslots=aux") shouldBe
       Left(NotTyped.Unreadable("query+revisions"))
     call("action=query&prop=revisions&titles=X&rvprop=content&rvslots=*") should
-      startWith("wiki.query.titles(Seq(\"X\")).prop(Revisions(")
+      startWith("wiki.query.titles(Seq(PageTitle(\"X\"))).prop(Revisions(")
     call("action=query&prop=revisions&titles=X&rvprop=content&rvslots=aux|main") should
-      startWith("wiki.query.titles(Seq(\"X\")).prop(Revisions(")
+      startWith("wiki.query.titles(Seq(PageTitle(\"X\"))).prop(Revisions(")
     typed("action=query&list=allrevisions&arvprop=content&arvslots=aux") shouldBe
       Left(NotTyped.Unreadable("query+allrevisions"))
     call("action=query&list=allrevisions&arvprop=content&arvslots=main") should
@@ -251,12 +262,13 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       Snippet.typed(request(generatorQuery), docs, commented).toOption.get.linesIterator.toVector
     lines.head shouldBe ImportCategoryMembers
     lines.tail.head shouldBe "// import ua.org.wikimedia.mediawiki4s.modules.Info"
-    lines(2) shouldBe "wiki.query"
-    lines(3) should startWith(
-      "  .generator(CategoryMembers(CategoryMembersParams().title(\"Category:Physics\"))) // "
+    lines(2) shouldBe ImportCategory
+    lines(3) shouldBe "wiki.query"
+    lines(4) should startWith(
+      "  .generator(CategoryMembers(CategoryMembersParams().title(Category(\"Physics\")))) // "
     )
-    lines(4) should startWith("  .prop(Info()) // ")
-    lines.drop(5) shouldBe Vector("  .pages", "  .all")
+    lines(5) should startWith("  .prop(Info()) // ")
+    lines.drop(6) shouldBe Vector("  .pages", "  .all")
     val list =
       Snippet.typed(request(listQuery), docs, commented).toOption.get.linesIterator.toVector
     list.takeRight(2).head should startWith("wiki.pager(CategoryMembers(")
@@ -327,20 +339,20 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       "action=edit&title=Test&summary=test%20summary&text=article%20content&baserevid=1234567" +
         "&token=123ABC"
     ) shouldBe
-      "wiki.call(Edit(EditParams().title(\"Test\").summary(\"test summary\")" +
+      "wiki.call(Edit(EditParams().title(PageTitle(\"Test\")).summary(\"test summary\")" +
       ".text(\"article content\").baserevid(RevisionId(1234567))))"
     typed("action=edit&title=Test&text=x&token=123ABC").map(_.linesIterator.toVector.head) shouldBe
       Right(ImportEdit)
     call(
       "action=move&from=Badtitle&to=Goodtitle&token=123ABC&reason=Misspelled%20title&movetalk="
     ) shouldBe
-      "wiki.call(Move(MoveParams(\"Goodtitle\").from(\"Badtitle\").reason(\"Misspelled title\")" +
+      "wiki.call(Move(MoveParams(PageTitle(\"Goodtitle\")).from(PageTitle(\"Badtitle\")).reason(\"Misspelled title\")" +
       ".movetalk()))"
   }
 
   it should "write a purge's titles with the variadic setter, and no typed generator" in {
     call("action=purge&titles=Main%20Page|API") shouldBe
-      "wiki.call(Purge(PurgeParams().titles(\"Main Page\", \"API\")))"
+      "wiki.call(Purge(PurgeParams().titles(PageTitle(\"Main Page\"), PageTitle(\"API\"))))"
     typed("action=purge&generator=allpages&gapnamespace=0&gaplimit=10") shouldBe
       Left(NotTyped.Mixed)
     typed("action=purge&generator=allpages") shouldBe Left(NotTyped.Mixed)
@@ -349,7 +361,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   it should "publish a stashed upload, and have no typed form for an upload from a url" in {
     // `Query.request` reads a boolean's `1` as the flag, which MediaWiki reads alike.
     call("action=upload&filename=Wiki.png&filekey=filekey&ignorewarnings=1&token=123ABC") shouldBe
-      "wiki.call(Upload.publish(UploadParams().filename(\"Wiki.png\").filekey(\"filekey\")" +
+      "wiki.call(Upload.publish(UploadParams().filename(FileName(\"Wiki.png\")).filekey(\"filekey\")" +
       ".ignorewarnings()))"
     typed(
       "action=upload&filename=Wiki.png&url=http%3A//upload.example.org/Wiki.png&token=123ABC"
@@ -363,7 +375,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       "wiki.call(Compare(Compare.default, CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2))))"
     call("action=parse&page=Example&prop=text|categories") shouldBe
       "wiki.call(Parse(Parse.title ++ Parse.visibility ++ Parse.text ++ Parse.categories, " +
-      "ParseParams().page(\"Example\")))"
+      "ParseParams().page(PageTitle(\"Example\"))))"
     call("action=expandtemplates&text=%7B%7BExample%7D%7D&prop=wikitext") shouldBe
       "wiki.call(ExpandTemplates(ExpandTemplates.wikitext, " +
       "ExpandTemplatesParams(\"{{Example}}\")))"
@@ -371,10 +383,10 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
 
   it should "carry a name the docs lack in an action's request with param, not drop it" in {
     call("action=edit&title=X&foo=bar&token=123ABC") shouldBe
-      "wiki.call(Edit(EditParams().title(\"X\").param(\"foo\", ParamValue.Single(\"bar\"))))"
+      "wiki.call(Edit(EditParams().title(PageTitle(\"X\")).param(\"foo\", ParamValue.Single(\"bar\"))))"
     typed("action=edit&title=X&foo=bar").map(
       _.linesIterator.toVector.takeWhile(_.startsWith(Snippet.ImportLine))
-    ) shouldBe Right(Vector(ImportEdit, ImportParamValue))
+    ) shouldBe Right(Vector(ImportEdit, ImportParamValue, ImportTitle))
   }
 
   it should "give the reason an action's call stays raw" in {
@@ -419,7 +431,8 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     Snippet.typed(request("action=edit&title=Test&text=x&token=s3cr3t"), docs, kept) shouldBe
       Right(
         "// import ua.org.wikimedia.mediawiki4s.modules.Edit\n" +
-          "wiki.call(Edit(EditParams().title(\"Test\").text(\"x\")))"
+          ImportTitle + "\n" +
+          "wiki.call(Edit(EditParams().title(PageTitle(\"Test\")).text(\"x\")))"
       )
     val other = request("action=edit&title=Test&text=x&password=s3cr3t&token=s3cr3t")
     Snippet.typed(other, docs, kept) shouldBe Left(NotTyped.Secret("password"))
@@ -435,10 +448,12 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       .get
       .linesIterator
       .toVector
-    lines should have size 2
-    lines.head shouldBe ImportPurge
-    lines.last should startWith("wiki.call(Purge(PurgeParams().titles(\"Main Page\"))) // ")
-    lines.last.length should be > "wiki.call(Purge(PurgeParams().titles(\"Main Page\"))) // ".length
+    lines should have size 3
+    lines.take(2) shouldBe Vector(ImportPurge, ImportTitle)
+    lines.last should startWith(
+      "wiki.call(Purge(PurgeParams().titles(PageTitle(\"Main Page\")))) // "
+    )
+    lines.last.length should be > "wiki.call(Purge(PurgeParams().titles(PageTitle(\"Main Page\")))) // ".length
   }
 
   "NotTyped" should "say each reason in one line" in {
@@ -477,12 +492,12 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
 
   "Snippet.render" should "write the raw form as before without typed" in {
     val rawOff = typedOn.copy(typed = false)
-    Snippet.render(request(listQuery), docs, rawOff) shouldBe
+    Snippet.render(request(listQuery), docs, rawOff) shouldBe ImportCategory + "\n" +
       "QueryParams.meta.request(QueryParams().list(QueryParams.List.Categorymembers).toParams ++ " +
-      "CategoryMembersParams().title(\"Category:Physics\").toParams)"
-    Snippet.render(request(revisionsQuery), docs, rawOff) shouldBe
+      "CategoryMembersParams().title(Category(\"Physics\")).toParams)"
+    Snippet.render(request(revisionsQuery), docs, rawOff) shouldBe ImportTitle + "\n" +
       "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions)" +
-      ".titles(\"API\", \"Main Page\").toParams ++ RevisionsParams().slotsAll()" +
+      ".titles(PageTitle(\"API\"), PageTitle(\"Main Page\")).toParams ++ RevisionsParams().slotsAll()" +
       ".prop(RevisionsParams.Prop.Timestamp, RevisionsParams.Prop.User, " +
       "RevisionsParams.Prop.Comment, RevisionsParams.Prop.Content).toParams)"
     SnippetOptions(comments = false).typed shouldBe false

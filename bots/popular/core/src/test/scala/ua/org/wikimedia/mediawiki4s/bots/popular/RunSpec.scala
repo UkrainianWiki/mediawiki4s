@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.nio.file.Path
 import java.time.{Instant, LocalDate}
 
@@ -34,8 +35,8 @@ class RunSpec extends AnyFlatSpec with Matchers:
 
   "report" should "count the spare rows, sum months and days, and count redirects in all traffic" in {
     report(165).ranking.rows shouldBe Vector(
-      Ranked(Article(PageId(1), "One"), Views(30, 70), Some(157)),
-      Ranked(Article(PageId(2), "Two"), Views(45, 0), Some(46))
+      Ranked(Article(PageId(1), PageTitle("One")), Views(30, 70), Some(157)),
+      Ranked(Article(PageId(2), PageTitle("Two")), Views(45, 0), Some(46))
     )
   }
 
@@ -65,7 +66,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "link a title with a colon as the wiki's editors write it" in {
-    val row = Ranked(Article(PageId(3), "Star Wars: Episode IV"), Views(5, 5), None)
+    val row = Ranked(Article(PageId(3), PageTitle("Star Wars: Episode IV")), Views(5, 5), None)
     Render.list(Vector(row), Format.Wiki, Labels.English, MobileFlag.Default) should
       include("| 1 || [[Star Wars: Episode IV]] || {{formatnum:10}}")
   }
@@ -105,7 +106,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
 
   they should "name what the review left out, and the deleted pages" in {
     val counted = report(165)
-    val decisions = Vector(Decision(Some(PageId(1)), "One", None, Some("technical")))
+    val decisions = Vector(Decision(Some(PageId(1)), PageTitle("One"), None, Some("technical")))
     val reviewed = Review(counted.ranking.rows, decisions, Selection.Top(1))
     Render.notes(counted, reviewed, Selection.Top(1), MobileFlag.Default) should contain allOf (
       "xx.wiki, 2026-01-01 to 2026-02-01: 1 articles, ranked by readers' views",
@@ -115,9 +116,9 @@ class RunSpec extends AnyFlatSpec with Matchers:
   }
 
   they should "say which ids an article's views came from, and when the redirects were read" in {
-    def part(id: Long, views: Long) = Part(PageId(id), s"Read as ${id.toString}", views)
+    def part(id: Long, views: Long) = Part(PageId(id), PageTitle(s"Read as ${id.toString}"), views)
     def row(id: Long, views: Long) =
-      Ranked(Article(PageId(id), s"Article ${id.toString}"), Views(views, 0), None)
+      Ranked(Article(PageId(id), PageTitle(s"Article ${id.toString}")), Views(views, 0), None)
     val rows = Vector(row(30, 1050), row(10, 120), row(20, 100))
     val ranking = Ranking(
       rows,

@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 class EditSpec extends AnyFlatSpec with Matchers:
 
   private val t = Instant.parse("2026-01-01T00:00:00Z")
-  private val call = Edit(EditParams().title("Sandbox").text("new"))
+  private val call = Edit(EditParams().title(PageTitle("Sandbox")).text("new"))
 
   private def err(code: String) =
     Reply.json(s"""{"errors":[{"code":"$code","text":"$code","module":"main"}]}""")
@@ -39,7 +40,7 @@ class EditSpec extends AnyFlatSpec with Matchers:
 
   "EditParams" should "yield wire names in call order" in {
     EditParams()
-      .title("Sandbox")
+      .title(PageTitle("Sandbox"))
       .text("new")
       .summary("s")
       .baserevid(RevisionId(10))
@@ -94,15 +95,18 @@ class EditSpec extends AnyFlatSpec with Matchers:
     run(Reply.fixture("/edit", "saved")) shouldBe
       EditResult.Saved(
         PageId(7L),
-        "Sandbox",
+        PageTitle("Sandbox"),
         Some(RevisionId(10)),
         RevisionId(11),
         at,
         created = false
       )
     run(Reply.fixture("/edit", "created")) shouldBe
-      EditResult.Saved(PageId(8L), "New page", None, RevisionId(12), at, created = true)
-    run(Reply.fixture("/edit", "nochange")) shouldBe EditResult.Unchanged(PageId(7L), "Sandbox")
+      EditResult.Saved(PageId(8L), PageTitle("New page"), None, RevisionId(12), at, created = true)
+    run(Reply.fixture("/edit", "nochange")) shouldBe EditResult.Unchanged(
+      PageId(7L),
+      PageTitle("Sandbox")
+    )
   }
 
   it should "turn a result other than Success into EditError.Other" in {

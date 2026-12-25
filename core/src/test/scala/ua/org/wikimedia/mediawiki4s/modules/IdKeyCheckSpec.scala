@@ -58,6 +58,28 @@ class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
     IdKeyCheck.mismatches(fields, table, Vector.empty) should have size 2
   }
 
+  it should "find a title key read as a plain value, naming the key and PageTitle" in {
+    val titles = Vector(IdKeyCheck.Line("query+search", "title", "PageTitle"))
+    val plain = Vector(
+      IdKeyCheck.Keyed("query+search", "title", "title", None),
+      IdKeyCheck.Keyed("compare", "fromtitle", "fromtitle", None)
+    )
+    val found = IdKeyCheck.mismatches(plain, titles, Vector.empty)
+    found should have size 2
+    found.head should (include("title") and include("PageTitle"))
+    found.last should (include("fromtitle") and include("looks like a title"))
+    IdKeyCheck.mismatches(
+      Vector(IdKeyCheck.Keyed("query+search", "title", "title", Some("PageTitle"))),
+      titles,
+      Vector.empty
+    ) shouldBe empty
+    IdKeyCheck.mismatches(
+      Vector(IdKeyCheck.Keyed("query+search", "sectiontitle", "sectiontitle", None)),
+      titles,
+      Vector(("query+search", "sectiontitle", "a section heading"))
+    ) shouldBe empty
+  }
+
   it should "check a field by its key, not its label" in {
     val fields =
       Vector(IdKeyCheck.Keyed("query+revisions", "parent", "parentid", Some("RevisionId")))

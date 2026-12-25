@@ -5,7 +5,7 @@ import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.{PurgeResult, PurgedPage}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 import BindingSupport.{flagOf, objectOf, requiredKey}
 
@@ -24,7 +24,7 @@ export generated.PurgeParams
   * One answer is read: the `continue` of a generator whose pages do not fit in one request is not
   * followed (send the request again with `wiki.request`, or purge by `titles`).
   * {{{
-  * wiki.call(Purge.titles(Seq("Example page", "Another page")))
+  * wiki.call(Purge.titles(Seq(PageTitle("Example page"), PageTitle("Another page"))))
   * }}}
   */
 object Purge:
@@ -43,13 +43,14 @@ object Purge:
     }
 
   /** Purges the pages `titles`: `PurgeParams().titles(titles*)`. */
-  def titles(titles: Seq[String]): ApiCall[PurgeResult] = apply(PurgeParams().titles(titles*))
+  def titles(titles: Seq[PageTitle]): ApiCall[PurgeResult] =
+    apply(PurgeParams().titles(titles*))
 
   /** One page as `ApiPurge::execute` reports it: an invalid title with its reason, a special page,
     * a missing id, revision or title, an interwiki title, or an existing page.
     */
   private def page(page: ujson.Obj): PurgedPage =
-    def title = requiredKey[String](page, "purge", "title")
+    def title = requiredKey[PageTitle](page, "purge", "title")
     def ns = requiredKey[Namespace](page, "purge", "ns")
     if flagOf(page, "invalid") then PurgedPage.Invalid(title, reason(page))
     else if flagOf(page, "special") then PurgedPage.Special(title)

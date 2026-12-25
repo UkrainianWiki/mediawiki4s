@@ -6,6 +6,7 @@ import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parameters of `wblmergelexemes`. */
 final class WblMergeLexemesParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -30,9 +31,9 @@ final class WblMergeLexemesParams private (private val underlying: Vector[(Strin
   def bot(on: Boolean): WblMergeLexemesParams =
     if on then withParam("bot", ParamValue.Flag) else without("bot")
 
-  /** `returnto`: title. */
-  def returnto(value: String): WblMergeLexemesParams =
-    withParam("returnto", ParamValue.Single(value))
+  /** `returnto`: title; title form `page`. */
+  def returnto[A](value: A)(using form: PageForm[A]): WblMergeLexemesParams =
+    withParam("returnto", ParamValue.Single(form.title(value).value))
 
   /** `returntoquery`: string; default empty. */
   def returntoquery(value: String): WblMergeLexemesParams =

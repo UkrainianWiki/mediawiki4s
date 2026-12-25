@@ -17,6 +17,7 @@ import sttp.model.{Header, Method, StatusCode}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.dumps.Http
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The dumps and the REST API over a stubbed backend. */
 class ServicesSpec extends AnyFlatSpec with Matchers:
@@ -211,7 +212,7 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
     val server = Server { case _ => replies.next() }
     val api = PageviewsApi(server.http, uri"https://example.org/views")
     val day = LocalDate.of(2026, 1, 2)
-    api.article("xx.wiki", "Приклад / 1", Agent.All, day, day.plusDays(1)) shouldBe 7
+    api.article("xx.wiki", PageTitle("Приклад / 1"), Agent.All, day, day.plusDays(1)) shouldBe 7
     server.waits.asScala.toVector shouldBe Vector(7.seconds, 4.seconds)
     server.sent.peek.uri.toString shouldBe
       "https://example.org/views/per-article/xx.wiki/all-access/all-agents/" +
@@ -253,6 +254,6 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
         failure(StatusCode.NotFound)
     }
     val api = PageviewsApi(server.http, uri"https://example.org")
-    api.top("xx.wiki", day) shouldBe Some(Vector(TopPage("Приклад 1", 5, 1)))
+    api.top("xx.wiki", day) shouldBe Some(Vector(TopPage(PageTitle("Приклад 1"), 5, 1)))
     api.top("xx.wiki", YearMonth.from(day)) shouldBe None
   }

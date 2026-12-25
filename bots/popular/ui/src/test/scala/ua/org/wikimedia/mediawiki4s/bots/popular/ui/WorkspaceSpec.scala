@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
@@ -332,7 +333,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
       case Stage.Counted(run) =>
         // The saved table has a row per counted article; the decision is in it.
         run.decisions.find(_.pageId.contains(PageId(1))) shouldBe
-          Some(Decision(Some(PageId(1)), "One", None, Some("a duplicate")))
+          Some(Decision(Some(PageId(1)), PageTitle("One"), None, Some("a duplicate")))
       case other => fail(s"not counted: ${other.toString}")
   }
 

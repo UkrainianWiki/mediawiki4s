@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.tables
 
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** One column of a table of rows of type `R`.
   *
@@ -59,11 +59,11 @@ object Column:
     plain(header, Align.Right)(row => get(row).fold(Cell.Empty)(Cell.Decimal(_)))
 
   /** A column of links to pages of the main namespace, by title. */
-  def page[R](header: String)(title: R => String): Column[R] =
+  def page[R](header: String)(title: R => PageTitle): Column[R] =
     pageIn(header)(_ => Namespace.Main, title)
 
   /** A column of links to wiki pages of any namespace, by namespace id and prefixed title. */
-  def pageIn[R](header: String)(namespace: R => Namespace, title: R => String): Column[R] =
+  def pageIn[R](header: String)(namespace: R => Namespace, title: R => PageTitle): Column[R] =
     plain(header, Align.Left)(row => Cell.PageLink(namespace(row), title(row), None))
 
   /** A column of any cells, aligned as given. */

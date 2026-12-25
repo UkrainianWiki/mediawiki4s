@@ -19,7 +19,8 @@ import sttp.client4.testing.{BackendStub, ResponseStub, StubBody}
 import sttp.model.StatusCode
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{sha1, temporary}
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{SiteInfo, sha1, temporary}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, TitleText}
 
 class DumpStoreSpec extends AnyFlatSpec with Matchers:
 
@@ -241,6 +242,51 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
       names(folder) should contain theSameElementsAs
         Vector(keptName(table), "xxwiki-20261201-dumpstatus.json")
     }
+
+  it should "download a run's site info once, check its SHA-1 and keep it under it" in temporary {
+    folder =>
+      val info = "xxwiki-20261201-siteinfo-namespaces.json.gz"
+      def status(sum: String) =
+        s"""{"jobs": {"namespaces": {"status": "done", "files":
+           |{"$info": {"size": ${SiteInfo.length}, "sha1": "$sum"}}}}}""".stripMargin
+      def site(sum: String): (DatabaseDumps, ConcurrentLinkedQueue[String]) =
+        val sent = ConcurrentLinkedQueue[String]()
+        val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
+          .thenRespondF { (request: GenericRequest[?, ?]) =>
+            val address = request.uri.toString
+            sent.add(address)
+            if address.endsWith("dumpstatus.json") then
+              ResponseStub.adjust(status(sum).getBytes(UTF_8))
+            else ResponseStub.adjust(ByteArrayInputStream(SiteInfo))
+          }
+        val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
+        (DatabaseDumps(http, uri"https://example.org/mirror", DumpStore(folder)), sent)
+      val date = LocalDate.of(2026, 12, 1)
+      val portal = PageTitle("Портал:Приклад")
+
+      val (wrong, _) = site("ab01" * 10)
+      a[DumpError.Mismatch] should be thrownBy wrong.run("xx.wikipedia", date).titleCodec
+      names(folder) shouldBe Vector("xxwiki-20261201-dumpstatus.json")
+
+      val (dumps, sent) = site(sha1(SiteInfo))
+      dumps
+        .run("xx.wikipedia", date)
+        .titleCodec
+        .title(Namespace(100), TitleText("Приклад")) shouldBe
+        Some(portal)
+      dumps
+        .run("xx.wikipedia", date)
+        .titleCodec
+        .title(Namespace(100), TitleText("Приклад")) shouldBe
+        Some(portal)
+      val stamped = "https://example.org/mirror/xxwiki/20261201"
+      sent.asScala.toVector shouldBe
+        Vector(s"$stamped/dumpstatus.json", s"$stamped/$info", s"$stamped/dumpstatus.json")
+      names(folder) should contain theSameElementsAs Vector(
+        s"xxwiki-20261201-siteinfo-namespaces.${sha1(SiteInfo)}.json.gz",
+        "xxwiki-20261201-dumpstatus.json"
+      )
+  }
 
   it should "hand its store on to the runs it reads" in temporary { folder =>
     val status = """{"jobs": {}}""".getBytes(UTF_8)

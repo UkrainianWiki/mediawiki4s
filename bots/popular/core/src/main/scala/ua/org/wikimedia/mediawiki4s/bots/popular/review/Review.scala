@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.review
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** A count with the review table's decisions applied.
   *
@@ -28,7 +29,7 @@ final case class Reviewed(
     kept: Vector[Decision],
     shortBy: Int,
     spareUnused: Int,
-    conflicts: Vector[String]
+    conflicts: Vector[PageTitle]
 )
 
 /** Applies a review table to a count. The numbers always come from the count. */
@@ -118,7 +119,7 @@ object Review:
     val names = reviewed.list.flatMap(row =>
       reviewed.cardNames
         .get(row.article.pageId)
-        .map(name => s"card name: ${row.article.title} -> $name")
+        .map(name => s"card name: ${row.article.title.value} -> $name")
     )
     val kept = Option.when(reviewed.kept.nonEmpty)(
       s"rows of the review not in this count: ${reviewed.kept.size.toString}"

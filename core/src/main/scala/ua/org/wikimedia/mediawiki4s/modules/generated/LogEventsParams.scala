@@ -15,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Get events from logs.
@@ -96,9 +96,10 @@ final class LogEventsParams private (private val underlying: Vector[(String, Par
 
   /** Filter entries to those related to a page.
     *
-    * `letitle`: string.
+    * `letitle`: string; title form `page`.
     */
-  def title(value: String): LogEventsParams = withParam("letitle", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): LogEventsParams =
+    withParam("letitle", ParamValue.Single(form.title(value).value))
 
   /** Filter entries to those in the given namespace.
     *

@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.review
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
@@ -13,7 +14,7 @@ class ReviewFilesSpec extends AnyFlatSpec with Matchers:
     val file = Files.createTempFile("review", ".tsv")
     Files.writeString(file, "title\tleave_out\nExample Page\ttechnical\n", UTF_8)
     ReviewFiles.read(file) shouldBe
-      Right(Vector(Decision(None, "Example Page", None, Some("technical"))))
+      Right(Vector(Decision(None, PageTitle("Example Page"), None, Some("technical"))))
   }
 
   it should "name a file it cannot read" in {

@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parameters of `wbsetsitelink`. */
 final class WbSetSiteLinkParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -33,8 +34,9 @@ final class WbSetSiteLinkParams private (private val underlying: Vector[(String,
   /** `site`: string. */
   def site(value: String): WbSetSiteLinkParams = withParam("site", ParamValue.Single(value))
 
-  /** `title`: string. */
-  def title(value: String): WbSetSiteLinkParams = withParam("title", ParamValue.Single(value))
+  /** `title`: string; title form `page`. */
+  def title[A](value: A)(using form: PageForm[A]): WbSetSiteLinkParams =
+    withParam("title", ParamValue.Single(form.title(value).value))
 
   /** `baserevid`: integer; a `RevisionId`. */
   def baserevid(value: RevisionId): WbSetSiteLinkParams =
@@ -57,8 +59,9 @@ final class WbSetSiteLinkParams private (private val underlying: Vector[(String,
   def bot(on: Boolean): WbSetSiteLinkParams =
     if on then withParam("bot", ParamValue.Flag) else without("bot")
 
-  /** `returnto`: title. */
-  def returnto(value: String): WbSetSiteLinkParams = withParam("returnto", ParamValue.Single(value))
+  /** `returnto`: title; title form `page`. */
+  def returnto[A](value: A)(using form: PageForm[A]): WbSetSiteLinkParams =
+    withParam("returnto", ParamValue.Single(form.title(value).value))
 
   /** `returntoquery`: string; default empty. */
   def returntoquery(value: String): WbSetSiteLinkParams =
@@ -68,9 +71,9 @@ final class WbSetSiteLinkParams private (private val underlying: Vector[(String,
   def returntoanchor(value: String): WbSetSiteLinkParams =
     withParam("returntoanchor", ParamValue.Single(value))
 
-  /** `linktitle`: string. */
-  def linktitle(value: String): WbSetSiteLinkParams =
-    withParam("linktitle", ParamValue.Single(value))
+  /** `linktitle`: string; title form `page`. */
+  def linktitle[A](value: A)(using form: PageForm[A]): WbSetSiteLinkParams =
+    withParam("linktitle", ParamValue.Single(form.title(value).value))
 
   /** `badges`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
   @varargs

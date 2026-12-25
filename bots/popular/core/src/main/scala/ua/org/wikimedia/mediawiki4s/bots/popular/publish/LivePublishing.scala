@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.cli.{StopSignal, UsageError}
 import ua.org.wikimedia.mediawiki4s.model.{EditResult, UploadResult, UploadWarning}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.session.{Credentials, UserRight}
+import ua.org.wikimedia.mediawiki4s.title.{File, FileName, FileTitle, PageTitle}
 import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent, Wiki, WikiConfig}
 
 /** Publishing on the counted wiki and on Wikimedia Commons, through the library's writes: the list
@@ -43,7 +44,7 @@ final class LivePublishing private (
   private def saved(target: Wiki[Identity], page: String, list: String, summary: String) =
     val edited = AtomicReference[Option[Edited]](None)
     try
-      val result = target.pages.edit(page, summary) { current =>
+      val result = target.pages.edit(PageTitle(page), summary) { current =>
         ListPage.replaced(current, list) match
           case Right(text) =>
             edited.set(Some(Edited(current, text)))
@@ -65,7 +66,7 @@ final class LivePublishing private (
   /** The list on a new page, which `createonly` keeps from replacing one made since the read. */
   private def created(target: Wiki[Identity], page: String, list: String, summary: String) =
     val text = ListPage.created(list)
-    val params = EditParams().title(page).text(text).summary(summary).createonly()
+    val params = EditParams().title(PageTitle(page)).text(text).summary(summary).createonly()
     try
       target.call(Edit(params)) match
         case _: EditResult.Saved     => ListSaved.Saved
@@ -101,7 +102,7 @@ final class LivePublishing private (
       try
         // One request whatever the size: a chunked upload's warnings would leave no file key.
         val options = UploadOptions(chunkSize = math.max(Upload.ChunkSize, svg.length))
-        files.pages.upload(file.name, svg, file.description, comment, options) match
+        files.pages.upload(FileName(file.name), svg, file.description, comment, options) match
           case _: UploadResult.Uploaded          => CardUploaded.Uploaded
           case _: UploadResult.DryRun            => CardUploaded.DryRun
           case UploadResult.Warnings(found, key) => warned(file, found, key, replace)
@@ -124,7 +125,11 @@ final class LivePublishing private (
       case _ if warnings.contains(UploadWarning.NoChange)            => CardUploaded.Unchanged
       case (List(UploadWarning.Exists(_)), Some(stashed)) if replace =>
         val params =
-          UploadParams().filename(file.name).filekey(stashed).comment(comment).ignorewarnings()
+          UploadParams()
+            .filename(FileName(file.name))
+            .filekey(stashed)
+            .comment(comment)
+            .ignorewarnings()
         files.call(Upload.publish(params)) match
           case _: UploadResult.Uploaded       => CardUploaded.Uploaded
           case _: UploadResult.DryRun         => CardUploaded.DryRun
@@ -159,9 +164,7 @@ object LivePublishing:
     */
   private val InternalError = "internal_api_error_"
 
-  private val FilePrefix = "File:"
-
-  private def fileTitle(name: String): String = FilePrefix + name
+  private def fileTitle(name: String): FileTitle = File(name)
 
   /** The page's text as read and as it would be saved. */
   private final case class Edited(before: String, after: String)
@@ -252,7 +255,7 @@ object LivePublishing:
           val onWiki = publish.listPage.map { page =>
             val open = logIn(wikis.wiki, wikiConfig)
             checked(open, ToEdit)
-            if !open.wiki.pages.exists(Seq(page)).getOrElse(page, false) then
+            if !open.wiki.pages.exists(Seq(PageTitle(page))).getOrElse(PageTitle(page), false) then
               checked(open, ToCreate)
             open
           }

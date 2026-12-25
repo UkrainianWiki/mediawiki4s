@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 
 /** List all redirects to a namespace.
   *
@@ -46,15 +46,16 @@ final class AllRedirectsParams private (private val underlying: Vector[(String, 
 
   /** The title of the redirect to start enumerating from.
     *
-    * `arfrom`: string.
+    * `arfrom`: string; title form `text`.
     */
-  def from(value: String): AllRedirectsParams = withParam("arfrom", ParamValue.Single(value))
+  def from(value: TitleText): AllRedirectsParams =
+    withParam("arfrom", ParamValue.Single(value.value))
 
   /** The title of the redirect to stop enumerating at.
     *
-    * `arto`: string.
+    * `arto`: string; title form `text`.
     */
-  def to(value: String): AllRedirectsParams = withParam("arto", ParamValue.Single(value))
+  def to(value: TitleText): AllRedirectsParams = withParam("arto", ParamValue.Single(value.value))
 
   /** Search for all target pages that begin with this value.
     *

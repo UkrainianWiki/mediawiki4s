@@ -8,7 +8,7 @@ import scala.annotation.nowarn
 
 import ua.org.wikimedia.mediawiki4s.id.{AbuseFilterId, AbuseLogId, GlobalUserId, RecentChangeId}
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** One example per module of the set wikimedia, in path order: its class built with every setter
@@ -145,7 +145,7 @@ object WikimediaRegistryExamples:
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(AbuseLogParams.Dir.Newer)
           .user("x")
-          .title("x")
+          .title(PageTitle("x"))
           .filter("x")
           .limit(7)
           .prop(AbuseLogParams.Prop.Action)
@@ -199,7 +199,7 @@ object WikimediaRegistryExamples:
       () =>
         (GeoSearchParams()
           .coord("x")
-          .page("x")
+          .page(PageTitle("x"))
           .bbox("x")
           .radius(7L)
           .maxdim(7L)

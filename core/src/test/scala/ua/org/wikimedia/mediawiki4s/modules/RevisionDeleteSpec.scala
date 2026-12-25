@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.net.URLDecoder
 import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
@@ -16,7 +17,7 @@ import scala.compiletime.testing.typeCheckErrors
 class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
 
   private val params = RevisionDeleteParams(Type.Revision, Seq("7001", "7002"))
-    .target("Example page")
+    .target(PageTitle("Example page"))
     .hide(Hide.Content, Hide.Comment)
     .suppress(Suppress.Yes)
     .reason("Personal data")
@@ -99,7 +100,7 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
   }
 
   private def runAs(kind: Type, target: String, id: String, fixture: String) =
-    val params = RevisionDeleteParams(kind, Seq(id)).target(target).hide(Hide.Content)
+    val params = RevisionDeleteParams(kind, Seq(id)).target(PageTitle(target)).hide(Hide.Content)
     val step = Step.write(
       "action" -> "revisiondelete",
       "type" -> kind.wire,
@@ -146,7 +147,7 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
 
   "RevisionDelete.revisions" should "send type=revision and give revision ids" in {
     val call = RevisionDelete.revisions(
-      Some("Example page"),
+      Some(PageTitle("Example page")),
       Seq(RevisionId(7001), RevisionId(7002)),
       Seq(Hide.Content, Hide.Comment),
       Seq.empty,
@@ -187,7 +188,7 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
       "reason" -> "Personal data"
     )(Reply.fixture("/oversight", "revisiondelete-archive"))
     val call = RevisionDelete.archived(
-      "Example page",
+      PageTitle("Example page"),
       Seq(at),
       Seq(Hide.Content, Hide.Comment),
       Seq.empty,
@@ -247,7 +248,7 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
   private val fraction = Instant.parse("2026-12-01T12:00:00.500Z")
 
   private def archivedFraction =
-    RevisionDelete.archived("Example", Seq(fraction), Nil, Nil, Suppress.Yes, "r")
+    RevisionDelete.archived(PageTitle("Example"), Seq(fraction), Nil, Nil, Suppress.Yes, "r")
 
   it should "refuse an instant with a fraction of a second inside F, sending nothing" in {
     val fx = TestSession.loggedIn()
@@ -259,7 +260,7 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse a fraction of a second in a lazy sequence before sending, a dry run too" in {
     def lazyFraction =
-      RevisionDelete.archived("Example", LazyList(fraction), Nil, Nil, Suppress.Yes, "r")
+      RevisionDelete.archived(PageTitle("Example"), LazyList(fraction), Nil, Nil, Suppress.Yes, "r")
     val fx = TestSession.loggedIn()
     intercept[IllegalArgumentException](fx.wiki.call(lazyFraction))
     fx.backend.assertExhausted()

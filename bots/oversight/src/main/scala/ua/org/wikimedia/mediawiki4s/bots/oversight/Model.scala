@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 /** Which parts of a revision or log entry are hidden (`suppressed`: from administrators too). */
@@ -16,7 +16,7 @@ object Hidden:
 final case class Rev(
     pageId: PageId,
     ns: Namespace,
-    title: String,
+    title: PageTitle,
     revId: RevisionId,
     parentId: Option[RevisionId],
     timestamp: Instant,
@@ -28,7 +28,7 @@ final case class Rev(
 
 final case class ArchivedRev(
     ns: Namespace,
-    title: String,
+    title: PageTitle,
     revId: RevisionId,
     timestamp: Instant,
     user: Option[UserTarget.Actor],
@@ -46,7 +46,7 @@ final case class Log(
     logType: String,
     action: String,
     ns: Namespace,
-    title: Option[String],
+    title: Option[PageTitle],
     user: Option[UserTarget.Actor],
     comment: Option[String],
     params: Vector[String],
@@ -61,7 +61,7 @@ final case class Log(
 final case class Change(
     kind: String,
     ns: Namespace,
-    title: String,
+    title: PageTitle,
     pageId: Option[PageId],
     revId: Option[RevisionId],
     oldRevId: Option[RevisionId],
@@ -83,10 +83,10 @@ final case class Diff(
     context: Vector[String] = Vector.empty
 )
 
-final case class PageRef(pageId: PageId, ns: Namespace, title: String)
+final case class PageRef(pageId: PageId, ns: Namespace, title: PageTitle)
 
 /** A prefixed title with its namespace, whether or not a page has it now. */
-final case class TitleRef(ns: Namespace, title: String)
+final case class TitleRef(ns: Namespace, title: PageTitle)
 
 /** A local account. `blocked`: any block in force (partial, finite or infinite), so CentralAuth's
   * local suppression of a global hide cannot place its block here and leaves the name visible.
@@ -135,7 +135,7 @@ final case class ItemRef[Id](
     kind: Kind[Id],
     id: Id,
     pageId: Option[PageId],
-    target: Option[String]
+    target: Option[PageTitle]
 ):
   /** The item without its site, page and target: what a wiki's answer names it by. */
   def key: ItemKey[Id] = ItemKey(kind, id)
@@ -169,7 +169,7 @@ final case class CleanOutcome(edit: CleanEdit, outcome: Outcome)
 final case class Suppression[Id](
     site: Site,
     kind: Kind[Id],
-    target: Option[String],
+    target: Option[PageTitle],
     ids: Vector[Id],
     hide: Set[Part],
     pageId: Option[PageId] = None
@@ -185,7 +185,7 @@ enum CleanKind:
 final case class CleanEdit(
     site: Site,
     pageId: PageId,
-    title: String,
+    title: PageTitle,
     baseRevId: RevisionId,
     kind: CleanKind,
     preview: String

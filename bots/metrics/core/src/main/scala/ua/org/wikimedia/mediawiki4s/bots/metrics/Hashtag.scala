@@ -17,12 +17,16 @@ final case class Hashtag private (text: String):
 
   /** Whether `summary` has the tag, outside what is no hashtag: the edited section's heading, which
     * the wiki writes as a comment by itself, the target of a link, a section's too, and an address.
+    *
+    * It decides what a pass over the history files picks: another rule here, or in what is no
+    * hashtag, needs another [[KeptEdits.Format]].
     */
   def isIn(summary: String): Boolean =
-    val typed = Hashtag.NoTags.foldLeft(Hashtag.composed(summary)) { (text, noTag) =>
+    def typed = Hashtag.NoTags.foldLeft(Hashtag.composed(summary)) { (text, noTag) =>
       noTag.replaceAllIn(text, " ")
     }
-    whole.matcher(typed).find()
+    // Most summaries have no sign at all, and nothing composes to one.
+    summary.contains(Hashtag.Sign) && whole.matcher(typed).find()
 
 object Hashtag:
 
@@ -39,6 +43,7 @@ object Hashtag:
   private val LinkTarget = """\[\[[^\[\]|]*(?=\||\]\])""".r
   private val Address = """//[\p{L}\p{N}][^\s\[\]<>"|]*""".r
 
+  /** Another one needs another [[KeptEdits.Format]] too. */
   private val NoTags = Vector(Heading, LinkTarget, Address)
 
   /** The hashtag `text` is: `#`, then letters, digits or `_`, not digits alone; else `None`. */

@@ -7,6 +7,7 @@ import scala.annotation.varargs
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parameters of `wbremoveclaims`. */
 final class WbRemoveClaimsParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -38,9 +39,9 @@ final class WbRemoveClaimsParams private (private val underlying: Vector[(String
   def bot(on: Boolean): WbRemoveClaimsParams =
     if on then withParam("bot", ParamValue.Flag) else without("bot")
 
-  /** `returnto`: title. */
-  def returnto(value: String): WbRemoveClaimsParams =
-    withParam("returnto", ParamValue.Single(value))
+  /** `returnto`: title; title form `page`. */
+  def returnto[A](value: A)(using form: PageForm[A]): WbRemoveClaimsParams =
+    withParam("returnto", ParamValue.Single(form.title(value).value))
 
   /** `returntoquery`: string; default empty. */
   def returntoquery(value: String): WbRemoveClaimsParams =

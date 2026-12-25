@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
 
 /** Parameters of `query+geosearch` (prefix `gs`). */
 final class GeoSearchParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -26,8 +26,9 @@ final class GeoSearchParams private (private val underlying: Vector[(String, Par
   /** `gscoord`: string. */
   def coord(value: String): GeoSearchParams = withParam("gscoord", ParamValue.Single(value))
 
-  /** `gspage`: string. */
-  def page(value: String): GeoSearchParams = withParam("gspage", ParamValue.Single(value))
+  /** `gspage`: string; title form `page`. */
+  def page[A](value: A)(using form: PageForm[A]): GeoSearchParams =
+    withParam("gspage", ParamValue.Single(form.title(value).value))
 
   /** `gsbbox`: string. */
   def bbox(value: String): GeoSearchParams = withParam("gsbbox", ParamValue.Single(value))

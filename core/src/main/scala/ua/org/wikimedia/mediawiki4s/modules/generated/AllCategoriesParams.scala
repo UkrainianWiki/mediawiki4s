@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.CategoryForm
 
 /** Enumerate all categories.
   *
@@ -31,9 +32,10 @@ final class AllCategoriesParams private (private val underlying: Vector[(String,
 
   /** The category to start enumerating from.
     *
-    * `acfrom`: string.
+    * `acfrom`: string; title form `category-name`.
     */
-  def from(value: String): AllCategoriesParams = withParam("acfrom", ParamValue.Single(value))
+  def from[A](value: A)(using form: CategoryForm[A]): AllCategoriesParams =
+    withParam("acfrom", ParamValue.Single(form.name(value).value))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on
@@ -46,9 +48,10 @@ final class AllCategoriesParams private (private val underlying: Vector[(String,
 
   /** The category to stop enumerating at.
     *
-    * `acto`: string.
+    * `acto`: string; title form `category-name`.
     */
-  def to(value: String): AllCategoriesParams = withParam("acto", ParamValue.Single(value))
+  def to[A](value: A)(using form: CategoryForm[A]): AllCategoriesParams =
+    withParam("acto", ParamValue.Single(form.name(value).value))
 
   /** Search for all category titles that begin with this value.
     *

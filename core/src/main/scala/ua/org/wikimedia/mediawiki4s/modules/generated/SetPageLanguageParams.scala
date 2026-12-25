@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Change the language of a page.
   *
@@ -37,9 +38,10 @@ final class SetPageLanguageParams private (private val underlying: Vector[(Strin
 
   /** Title of the page whose language you wish to change. Cannot be used together with `pageid`.
     *
-    * `title`: string.
+    * `title`: string; title form `page`.
     */
-  def title(value: String): SetPageLanguageParams = withParam("title", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): SetPageLanguageParams =
+    withParam("title", ParamValue.Single(form.title(value).value))
 
   /** Page ID of the page whose language you wish to change. Cannot be used together with `title`.
     *

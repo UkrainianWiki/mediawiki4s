@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.query
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 class TitleMapSpec extends AnyFlatSpec with Matchers:
 
@@ -13,10 +14,22 @@ class TitleMapSpec extends AnyFlatSpec with Matchers:
       .obj
   )
 
-  "resolve" should "walk normalized, then redirects" in {
-    m.resolve("main_Page") shouldBe "Example Home"
-    m.resolve("Other") shouldBe "Other"
-    m.redirects("Main Page") shouldBe TitleMap.Redirect("Example Home", Some("Top"), None)
+  "resolve" should "take and give typed titles" in {
+    m.resolve(PageTitle("main_Page")) shouldBe PageTitle("Example Home")
+    m.path(PageTitle("Main Page")) shouldBe Vector(
+      PageTitle("Main Page"),
+      PageTitle("Example Home")
+    )
+  }
+
+  it should "walk normalized, then redirects" in {
+    m.resolve(PageTitle("main_Page")) shouldBe PageTitle("Example Home")
+    m.resolve(PageTitle("Other")) shouldBe PageTitle("Other")
+    m.redirects(PageTitle("Main Page")) shouldBe TitleMap.Redirect(
+      PageTitle("Example Home"),
+      Some("Top"),
+      None
+    )
   }
 
   it should "apply converted after normalized" in {
@@ -27,14 +40,18 @@ class TitleMapSpec extends AnyFlatSpec with Matchers:
         )
         .obj
     )
-    c.resolve("a") shouldBe "b"
-    c.redirects("b") shouldBe TitleMap.Redirect("c", None, Some("fr"))
+    c.resolve(PageTitle("a")) shouldBe PageTitle("b")
+    c.redirects(PageTitle("b")) shouldBe TitleMap.Redirect(PageTitle("c"), None, Some("fr"))
   }
 
   it should "keep the converted title when it is the title asked, normalized away and back" in {
-    val back = TitleMap(Map("A" -> "B"), Map("B" -> "A"), Map.empty)
-    back.path("A") shouldBe Vector("A", "B", "A")
-    back.resolve("A") shouldBe "A"
+    val back = TitleMap(
+      Map(PageTitle("A") -> PageTitle("B")),
+      Map(PageTitle("B") -> PageTitle("A")),
+      Map.empty
+    )
+    back.path(PageTitle("A")) shouldBe Vector(PageTitle("A"), PageTitle("B"), PageTitle("A"))
+    back.resolve(PageTitle("A")) shouldBe PageTitle("A")
   }
 
   it should "stop on a redirect loop" in {
@@ -43,12 +60,16 @@ class TitleMapSpec extends AnyFlatSpec with Matchers:
         .read("""{"redirects":[{"from":"A","to":"B"},{"from":"B","to":"A"}]}""")
         .obj
     )
-    loop.resolve("A") shouldBe "B"
+    loop.resolve(PageTitle("A")) shouldBe PageTitle("B")
   }
 
   "path" should "give every title resolve passes through, the asked one first" in {
-    m.path("main_Page") shouldBe Vector("main_Page", "Main Page", "Example Home")
-    m.path("Other") shouldBe Vector("Other")
+    m.path(PageTitle("main_Page")) shouldBe Vector(
+      PageTitle("main_Page"),
+      PageTitle("Main Page"),
+      PageTitle("Example Home")
+    )
+    m.path(PageTitle("Other")) shouldBe Vector(PageTitle("Other"))
     val c = TitleMap.fromQuery(
       ujson
         .read(
@@ -56,12 +77,17 @@ class TitleMapSpec extends AnyFlatSpec with Matchers:
         )
         .obj
     )
-    c.path("a_1") shouldBe Vector("a_1", "A 1", "B 1", "C")
-    c.path("a_1").last shouldBe c.resolve("a_1")
+    c.path(PageTitle("a_1")) shouldBe Vector(
+      PageTitle("a_1"),
+      PageTitle("A 1"),
+      PageTitle("B 1"),
+      PageTitle("C")
+    )
+    c.path(PageTitle("a_1")).last shouldBe c.resolve(PageTitle("a_1"))
     val loop = TitleMap.fromQuery(
       ujson.read("""{"redirects":[{"from":"A","to":"B"},{"from":"B","to":"A"}]}""").obj
     )
-    loop.path("A") shouldBe Vector("A", "B")
+    loop.path(PageTitle("A")) shouldBe Vector(PageTitle("A"), PageTitle("B"))
   }
 
   "fromQuery" should "treat absent sections as empty" in {
@@ -73,33 +99,34 @@ class TitleMapSpec extends AnyFlatSpec with Matchers:
     (m ++ TitleMap.empty) shouldBe m
   }
 
-  private def redirects(entries: (String, TitleMap.Redirect)*) =
+  private def redirects(entries: (PageTitle, TitleMap.Redirect)*) =
     TitleMap(Map.empty, Map.empty, entries.toMap)
 
   "resolve" should "not follow a redirect to another wiki" in {
     val t = redirects(
-      "X" -> TitleMap.Redirect("Foo", None, Some("fr")),
-      "Foo" -> TitleMap.Redirect("Bar", None, None)
+      PageTitle("X") -> TitleMap.Redirect(PageTitle("Foo"), None, Some("fr")),
+      PageTitle("Foo") -> TitleMap.Redirect(PageTitle("Bar"), None, None)
     )
-    t.resolve("X") shouldBe "X"
+    t.resolve(PageTitle("X")) shouldBe PageTitle("X")
   }
 
   it should "stop before an interwiki hop of a local chain" in {
     val t = redirects(
-      "a" -> TitleMap.Redirect("b", None, None),
-      "b" -> TitleMap.Redirect("c", None, Some("fr"))
+      PageTitle("a") -> TitleMap.Redirect(PageTitle("b"), None, None),
+      PageTitle("b") -> TitleMap.Redirect(PageTitle("c"), None, Some("fr"))
     )
-    t.resolve("a") shouldBe "b"
+    t.resolve(PageTitle("a")) shouldBe PageTitle("b")
   }
 
   it should "resolve a title that maps to itself to itself" in {
-    redirects("a" -> TitleMap.Redirect("a", None, None)).resolve("a") shouldBe "a"
+    redirects(PageTitle("a") -> TitleMap.Redirect(PageTitle("a"), None, None))
+      .resolve(PageTitle("a")) shouldBe PageTitle("a")
   }
 
   "++" should "let the later batch win when both name a key" in {
-    val earlier = TitleMap(Map("a" -> "A1"), Map.empty, Map.empty)
-    val later = TitleMap(Map("a" -> "A2"), Map.empty, Map.empty)
-    (earlier ++ later).normalized shouldBe Map("a" -> "A2")
+    val earlier = TitleMap(Map(PageTitle("a") -> PageTitle("A1")), Map.empty, Map.empty)
+    val later = TitleMap(Map(PageTitle("a") -> PageTitle("A2")), Map.empty, Map.empty)
+    (earlier ++ later).normalized shouldBe Map(PageTitle("a") -> PageTitle("A2"))
   }
 
   "fromQuery" should "decode a percent-encoded from when the entry says fromencoded" in {
@@ -111,6 +138,6 @@ class TitleMapSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    encoded.resolve("Caf\u00e9_x") shouldBe "Caf\u00e9 x"
-    encoded.normalized.keySet shouldBe Set("Caf\u00e9_x", "a%20b")
+    encoded.resolve(PageTitle("Caf\u00e9_x")) shouldBe PageTitle("Caf\u00e9 x")
+    encoded.normalized.keySet shouldBe Set(PageTitle("Caf\u00e9_x"), PageTitle("a%20b"))
   }

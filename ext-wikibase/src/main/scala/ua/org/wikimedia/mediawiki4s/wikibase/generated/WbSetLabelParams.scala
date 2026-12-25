@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parameters of `wbsetlabel`. */
 final class WbSetLabelParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -33,8 +34,9 @@ final class WbSetLabelParams private (private val underlying: Vector[(String, Pa
   /** `site`: string. */
   def site(value: String): WbSetLabelParams = withParam("site", ParamValue.Single(value))
 
-  /** `title`: string. */
-  def title(value: String): WbSetLabelParams = withParam("title", ParamValue.Single(value))
+  /** `title`: string; title form `page`. */
+  def title[A](value: A)(using form: PageForm[A]): WbSetLabelParams =
+    withParam("title", ParamValue.Single(form.title(value).value))
 
   /** `baserevid`: integer; a `RevisionId`. */
   def baserevid(value: RevisionId): WbSetLabelParams =
@@ -57,8 +59,9 @@ final class WbSetLabelParams private (private val underlying: Vector[(String, Pa
   def bot(on: Boolean): WbSetLabelParams =
     if on then withParam("bot", ParamValue.Flag) else without("bot")
 
-  /** `returnto`: title. */
-  def returnto(value: String): WbSetLabelParams = withParam("returnto", ParamValue.Single(value))
+  /** `returnto`: title; title form `page`. */
+  def returnto[A](value: A)(using form: PageForm[A]): WbSetLabelParams =
+    withParam("returnto", ParamValue.Single(form.title(value).value))
 
   /** `returntoquery`: string; default empty. */
   def returntoquery(value: String): WbSetLabelParams =

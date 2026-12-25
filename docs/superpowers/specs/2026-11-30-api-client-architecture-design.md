@@ -398,7 +398,8 @@ Module binding shape (layer 4). Since project 4 every request side is generated 
   `offset-dir` is `offsetDir`); `toParams: Vector[(String, ParamValue)]` yields prefixed wire names
   in the order the parameters were first set. Adding a parameter upstream adds a method and breaks
   nothing. A boolean is two overloads, `x()` and `x(on: Boolean)`; a variadic setter carries
-  `@varargs`; no generated method has a default argument; `integer` is `Long`; a limit also has
+  `@varargs`, but for a title setter, whose repeated parameter is followed by the form's `using`
+  clause, which Scala 3.9.0 refuses with it (the titles design, 2026-12-24); no generated method has a default argument; `integer` is `Long`; a limit also has
   `limitMax()`, and a parameter with an all specifier `{name}All()` (`namespaceAll()`); a
   templated setter takes its variables first. A closed enumeration is an `enum` of its values;
   an open one (listed in `open-enums.tsv`, selecting submodules, or without values) adds

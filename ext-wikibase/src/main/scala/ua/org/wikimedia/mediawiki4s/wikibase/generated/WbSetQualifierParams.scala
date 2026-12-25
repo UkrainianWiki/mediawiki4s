@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parameters of `wbsetqualifier`. */
 final class WbSetQualifierParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -59,9 +60,9 @@ final class WbSetQualifierParams private (private val underlying: Vector[(String
   def bot(on: Boolean): WbSetQualifierParams =
     if on then withParam("bot", ParamValue.Flag) else without("bot")
 
-  /** `returnto`: title. */
-  def returnto(value: String): WbSetQualifierParams =
-    withParam("returnto", ParamValue.Single(value))
+  /** `returnto`: title; title form `page`. */
+  def returnto[A](value: A)(using form: PageForm[A]): WbSetQualifierParams =
+    withParam("returnto", ParamValue.Single(form.title(value).value))
 
   /** `returntoquery`: string; default empty. */
   def returntoquery(value: String): WbSetQualifierParams =

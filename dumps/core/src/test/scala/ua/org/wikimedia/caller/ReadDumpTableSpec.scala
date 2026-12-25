@@ -8,6 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
 import ua.org.wikimedia.mediawiki4s.dumps.{TableFile, TableReader}
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.TitleText
 
 /** A caller of the library reads a dump's table by its columns. This spec's package is outside
   * `mediawiki4s`, so it sees only what a user of the library sees: it compiles only while
@@ -42,14 +43,14 @@ class ReadDumpTableSpec extends AnyFlatSpec with Matchers:
   private val NoPages = Lengths(0, 0L, None, 0L)
 
   "foreach" should "give a caller the selected columns of every row" in {
-    val rows = Vector.newBuilder[(PageId, String, Long)]
+    val rows = Vector.newBuilder[(PageId, TitleText, Long)]
     val count =
       dump.foreach(PageTable)(fields)(page => rows += ((page.id, page.title, page.length)))
     count shouldBe 3L
     rows.result() shouldBe Vector(
-      (PageId(101), "Example_page", 20L),
-      (PageId(102), "It's", 5L),
-      (PageId(103), "Another_page", 7L)
+      (PageId(101), TitleText("Example page"), 20L),
+      (PageId(102), TitleText("It's"), 5L),
+      (PageId(103), TitleText("Another page"), 7L)
     )
   }
 

@@ -7,6 +7,7 @@ import java.time.LocalDate
 import scala.util.Using
 
 import sttp.model.Uri
+import ua.org.wikimedia.mediawiki4s.title.TitleCodec
 
 /** One dated run of a wiki's database dumps: as its `dumpstatus.json` had it when it was read
   * ([[DatabaseDumps.run]], [[DatabaseDumps.latest]]), or as the files of a folder give it
@@ -26,14 +27,25 @@ final class DumpRun private[dumps] (
     files: RunFiles
 ) extends TableReader:
 
-  /** A run of the site, with the tables its status lists as `finished`. */
+  /** A run of the site, with the tables its status lists as `finished` and its site info. */
   private[dumps] def this(
       wiki: String,
       date: LocalDate,
       http: Http,
       store: Option[DumpStore],
-      finished: Map[String, TableDump]
-  ) = this(wiki, date, SiteFiles(DatabaseDumps.runName(wiki, date), http, store, finished))
+      status: RunStatus
+  ) = this(
+    wiki,
+    date,
+    SiteFiles(
+      DatabaseDumps.runName(wiki, date),
+      DatabaseDumps.filePrefix(wiki, date),
+      http,
+      store,
+      status.finished,
+      status.siteInfo
+    )
+  )
 
   /** The tables that can be opened, by table name: of the site those whose files are complete, of a
     * folder those whose files are in it (and, with a status, are listed there as finished).
@@ -44,6 +56,18 @@ final class DumpRun private[dumps] (
     * always has. `false` for a folder without the run's status: nothing of its files is checked.
     */
   def described: Boolean = files.described
+
+  /** The run's own titles: the namespaces and aliases of its `namespaces` job's file
+    * (`{db}-{date}-siteinfo-namespaces.json.gz`), with which the titles of its tables are written
+    * as the wiki wrote them when the run was made ([[TitleCodec.title]]). It is read when first
+    * asked for, once: a run whose job is not done, or a folder without the file, is
+    * [[DumpError.NoFile]] then and never before, so the tables of such a run are read all the same;
+    * a file that does not read is [[DumpError.Damaged]], naming it. [[DatabaseDumps.latest]] picks
+    * a run by its tables and does not wait for this job.
+    */
+  lazy val titleCodec: TitleCodec =
+    val source = files.siteInfoPlace
+    files.siteInfo(source)(SiteInfoFile.read(_, source))
 
   private[dumps] def store: Option[DumpStore] = files.store
 
@@ -75,12 +99,22 @@ private[dumps] trait RunFiles:
   /** Gives `use` the unpacked SQL of `table`, whose breaking off is told of `source`. */
   def open[A](table: String, source: String)(use: InputStream => A): A
 
+  /** The address or name of the site info's file, for a failure to name. */
+  def siteInfoPlace: String
+
+  /** Gives `use` the unpacked site info ([[SiteInfoFile]]), whose breaking off is told of `source`;
+    * [[DumpError.NoFile]] when the run has none.
+    */
+  def siteInfo[A](source: String)(use: InputStream => A): A
+
 /** The files of a run at the site: downloaded into `store`, or without one read as they stream. */
 private[dumps] final class SiteFiles(
     run: String,
+    prefix: String,
     http: Http,
     val store: Option[DumpStore],
-    finished: Map[String, TableDump]
+    finished: Map[String, TableDump],
+    siteInfoDump: Option[TableDump]
 ) extends RunFiles:
 
   def tables: Set[String] = finished.keySet
@@ -90,7 +124,17 @@ private[dumps] final class SiteFiles(
   def place(table: String): String = dumpOf(table).address.toString
 
   def open[A](table: String, source: String)(use: InputStream => A): A =
-    val dump = dumpOf(table)
+    read(dumpOf(table), source)(use)
+
+  def siteInfoPlace: String =
+    siteInfoDump.fold(RunStatus.siteInfoName(prefix))(_.address.toString)
+
+  def siteInfo[A](source: String)(use: InputStream => A): A =
+    read(siteInfoDump.getOrElse(throw DumpError.NoFile(RunStatus.siteInfoName(prefix))), source)(
+      use
+    )
+
+  private def read[A](dump: TableDump, source: String)(use: InputStream => A): A =
     store match
       case Some(kept) =>
         Using.resource(Files.newInputStream(kept.file(http, dump))) { in =>

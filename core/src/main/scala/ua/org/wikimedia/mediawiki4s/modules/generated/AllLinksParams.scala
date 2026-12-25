@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 
 /** Enumerate all links that point to a given namespace.
   *
@@ -45,15 +45,15 @@ final class AllLinksParams private (private val underlying: Vector[(String, Para
 
   /** The title of the link to start enumerating from.
     *
-    * `alfrom`: string.
+    * `alfrom`: string; title form `text`.
     */
-  def from(value: String): AllLinksParams = withParam("alfrom", ParamValue.Single(value))
+  def from(value: TitleText): AllLinksParams = withParam("alfrom", ParamValue.Single(value.value))
 
   /** The title of the link to stop enumerating at.
     *
-    * `alto`: string.
+    * `alto`: string; title form `text`.
     */
-  def to(value: String): AllLinksParams = withParam("alto", ParamValue.Single(value))
+  def to(value: TitleText): AllLinksParams = withParam("alto", ParamValue.Single(value.value))
 
   /** Search for all linked titles that begin with this value.
     *

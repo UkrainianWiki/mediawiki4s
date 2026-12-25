@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Update the notification timestamp for watched pages.
   *
@@ -86,11 +87,11 @@ final class SetNotificationTimestampParams private (
 
   /** A list of titles to work on.
     *
-    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
+    * `page`.
     */
-  @varargs
-  def titles(values: String*): SetNotificationTimestampParams =
-    withParam("titles", ParamValue.Multi(values))
+  def titles[A](values: A*)(using form: PageForm[A]): SetNotificationTimestampParams =
+    withParam("titles", ParamValue.Multi(values.map(v => form.title(v).value)))
 
   /** A list of page IDs to work on.
     *

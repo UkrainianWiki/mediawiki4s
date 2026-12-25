@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.session
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -38,10 +39,10 @@ abstract class SessionEffectBehaviours[F[_]] extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)(using VirtualTime[F](using runtime))
     run(wiki.session.login(TestSession.credentials)) shouldBe TestSession.user
-    run(wiki.call(Edit(EditParams().title("Sandbox").text("new")))) should matchPattern {
+    run(wiki.call(Edit(EditParams().title(PageTitle("Sandbox")).text("new")))) should matchPattern {
       case EditResult.Saved(
             PageId(7L),
-            "Sandbox",
+            PageTitle("Sandbox"),
             Some(RevisionId(10L)),
             RevisionId(11L),
             _,
@@ -79,8 +80,8 @@ abstract class SessionEffectBehaviours[F[_]] extends AnyFlatSpec with Matchers:
     val backend = EditTesting.Timed(scripted, time)
     val wiki = Wiki(TestWiki.config, backend)(using time)
     run(wiki.session.login(TestSession.credentials))
-    run(wiki.pages.save("Sandbox", "a", "s")) shouldBe a[EditResult.Saved]
-    run(wiki.pages.save("Sandbox", "b", "s")) shouldBe a[EditResult.Saved]
+    run(wiki.pages.save(PageTitle("Sandbox"), "a", "s")) shouldBe a[EditResult.Saved]
+    run(wiki.pages.save(PageTitle("Sandbox"), "b", "s")) shouldBe a[EditResult.Saved]
     backend.timeline.drop(TestSession.login().size) shouldBe Vector(
       "read" -> 0.seconds,
       "token/csrf" -> 0.seconds,
@@ -112,4 +113,6 @@ abstract class SessionEffectBehaviours[F[_]] extends AnyFlatSpec with Matchers:
   protected val CancelledRead: Int = TestSession.login().size + 4
 
   /** The raw edit a cancellation case sends after the cancellation. */
-  protected def rawEdit: ApiCall[EditResult] = Edit(EditParams().title("Sandbox").text("raw"))
+  protected def rawEdit: ApiCall[EditResult] = Edit(
+    EditParams().title(PageTitle("Sandbox")).text("raw")
+  )

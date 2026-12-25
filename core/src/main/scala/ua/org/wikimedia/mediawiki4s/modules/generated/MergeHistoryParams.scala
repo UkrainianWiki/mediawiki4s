@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Merge page histories.
   *
@@ -24,9 +25,10 @@ final class MergeHistoryParams private (private val underlying: Vector[(String, 
 
   /** Title of the page from which history will be merged. Cannot be used together with `fromid`.
     *
-    * `from`: string.
+    * `from`: string; title form `page`.
     */
-  def from(value: String): MergeHistoryParams = withParam("from", ParamValue.Single(value))
+  def from[A](value: A)(using form: PageForm[A]): MergeHistoryParams =
+    withParam("from", ParamValue.Single(form.title(value).value))
 
   /** Page ID of the page from which history will be merged. Cannot be used together with `from`.
     *
@@ -37,9 +39,10 @@ final class MergeHistoryParams private (private val underlying: Vector[(String, 
 
   /** Title of the page to which history will be merged. Cannot be used together with `toid`.
     *
-    * `to`: string.
+    * `to`: string; title form `page`.
     */
-  def to(value: String): MergeHistoryParams = withParam("to", ParamValue.Single(value))
+  def to[A](value: A)(using form: PageForm[A]): MergeHistoryParams =
+    withParam("to", ParamValue.Single(form.title(value).value))
 
   /** Page ID of the page to which history will be merged. Cannot be used together with `to`.
     *

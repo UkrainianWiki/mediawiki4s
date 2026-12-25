@@ -147,7 +147,8 @@ private[apidocs] object DocsReader:
         },
         idType = optional(p, "idType")(v => IdType.of(v.str)),
         userTypes =
-          p.get("userTypes").fold(Vector.empty)(_.arr.toVector.map(v => UserType.of(v.str)))
+          p.get("userTypes").fold(Vector.empty)(_.arr.toVector.map(v => UserType.of(v.str))),
+        titleForm = p.get("titleForm").filterNot(_.isNull).map(v => TitleForm.of(v.str))
       )
     catch
       case NonFatal(e) =>

@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{BlockResult, EditResult, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, PageOps, RetriesExhausted, Wiki}
 
@@ -71,7 +72,11 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
     val yes = RevisionDeleteParams.Suppress.Yes
     s.kind match
       case Kind.Revision =>
-        each(outcomes(RevisionDelete.revisions(s.target, s.ids, hide, Vector.empty, yes, reason)))
+        each(
+          outcomes(
+            RevisionDelete.revisions(s.target, s.ids, hide, Vector.empty, yes, reason)
+          )
+        )
       case Kind.Logging =>
         each(outcomes(RevisionDelete.logEntries(s.ids, hide, Vector.empty, yes, reason)))
       case Kind.Archive =>
@@ -99,18 +104,18 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
     * of a refused read.
     */
   private def archived(
-      target: Option[String]
+      target: Option[PageTitle]
   ): Either[String, Vector[Stamped]] =
     target match
       case None        => Right(Vector.empty)
       case Some(title) =>
         try
-          wiki.site.titleCodec.parse(title) match
+          wiki.site.titleCodec.parse(title.value) match
             case Left(_)       => Right(Vector.empty)
             case Right(parsed) =>
               val list = AllDeletedRevisions.ofPage(
                 parsed.ns,
-                title,
+                parsed.text,
                 Revisions.ids ++ Revisions.timestamp
               )
               val pages = wiki.pager(list).all

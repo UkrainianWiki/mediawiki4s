@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
 
 /** Returns a recent changes feed.
   *
@@ -178,9 +178,10 @@ final class FeedRecentChangesParams private (private val underlying: Vector[(Str
 
   /** Show only changes on pages linked from this page.
     *
-    * `target`: string.
+    * `target`: string; title form `page`.
     */
-  def target(value: String): FeedRecentChangesParams = withParam("target", ParamValue.Single(value))
+  def target[A](value: A)(using form: PageForm[A]): FeedRecentChangesParams =
+    withParam("target", ParamValue.Single(form.title(value).value))
 
   /** Show changes on pages linked to the selected page instead.
     *

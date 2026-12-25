@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
 
 /** Returns all links from the given pages.
   *
@@ -62,10 +62,11 @@ final class LinksParams private (private val underlying: Vector[(String, ParamVa
   /** Only list links to these titles. Useful for checking whether a certain page links to a certain
     * title.
     *
-    * `pltitles`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `pltitles`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
+    * `page`.
     */
-  @varargs
-  def titles(values: String*): LinksParams = withParam("pltitles", ParamValue.Multi(values))
+  def titles[A](values: A*)(using form: PageForm[A]): LinksParams =
+    withParam("pltitles", ParamValue.Multi(values.map(v => form.title(v).value)))
 
   /** The direction in which to list.
     *

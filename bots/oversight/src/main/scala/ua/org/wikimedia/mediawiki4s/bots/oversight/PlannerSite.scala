@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import ua.org.wikimedia.mediawiki4s.cli.Masking
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.session.UserRight
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The planner's rules for one wiki. `lock` is the global lock when it covers this wiki.
@@ -146,12 +147,12 @@ private[oversight] final class PlannerSite(
       .flatMap { case ((kind, target, parts, page), fs) =>
         suppressions(kind, target, parts, page, fs)
       }
-      .sortBy(s => (s.kind.ordinal, s.target.isDefined, s.target.getOrElse(""), first(s)))
+      .sortBy(s => (s.kind.ordinal, s.target.isDefined, s.target.fold("")(_.value), first(s)))
 
   /** The findings `fs`, all of `kind`, as its suppressions of at most `idsPerRequest` ids each. */
   private def suppressions[Id](
       kind: Kind[Id],
-      target: Option[String],
+      target: Option[PageTitle],
       parts: Set[Part],
       page: Option[PageId],
       fs: Vector[Finding]

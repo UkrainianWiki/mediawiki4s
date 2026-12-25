@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
 
 /** Returns all pages transcluded on the given pages.
   *
@@ -61,11 +61,11 @@ final class TemplatesParams private (private val underlying: Vector[(String, Par
 
   /** Only list these templates. Useful for checking whether a certain page uses a certain template.
     *
-    * `tltemplates`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `tltemplates`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
+    * `page`.
     */
-  @varargs
-  def templates(values: String*): TemplatesParams =
-    withParam("tltemplates", ParamValue.Multi(values))
+  def templates[A](values: A*)(using form: PageForm[A]): TemplatesParams =
+    withParam("tltemplates", ParamValue.Multi(values.map(v => form.title(v).value)))
 
   /** The direction in which to list.
     *

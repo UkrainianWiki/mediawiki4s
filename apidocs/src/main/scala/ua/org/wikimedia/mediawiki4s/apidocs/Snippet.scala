@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.generated.QueryParams
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Category, File, Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 /** How a snippet is written.
@@ -465,9 +465,11 @@ object Snippet:
   private def one(cls: String, doc: ParamDoc, wire: String): Option[Value] =
     def plain(text: String) = Value(text, Set.empty)
     doc.kind match
-      case ParamKind.Text(_) if doc.userTypes.nonEmpty => userValue(doc.userTypes, wire)
-      case ParamKind.Text(_) | ParamKind.Expiry        => Some(plain(literal(wire)))
-      case ParamKind.Integer                           =>
+      case ParamKind.Text(_) if doc.userTypes.nonEmpty  => userValue(doc.userTypes, wire)
+      case ParamKind.Text(_) if doc.titleForm.isDefined =>
+        doc.titleForm.flatMap(titleValue(_, wire))
+      case ParamKind.Text(_) | ParamKind.Expiry => Some(plain(literal(wire)))
+      case ParamKind.Integer                    =>
         wire.toLongOption
           .filter(_.toString == wire)
           .map(n => doc.idType.fold(plain(s"${n}L"))(t => Value(idText(t, n), Set(idImport(t)))))
@@ -512,6 +514,34 @@ object Snippet:
         Some(target(s"Id(${idText(IdType.UserId, id.value)})", idImport(IdType.UserId)))
       case _ => None
     made.filter(_ => parsed.wire == wire)
+
+  /** A title value as the literal of its form whose sent text is the wire value exactly: any page a
+    * `PageTitle`, a file's or a category's prefixed title `File(…)` or `Category(…)` when it starts
+    * with the canonical prefix, a name `FileName(…)` or `CategoryName(…)`, a text without its
+    * namespace `TitleText(…)`; `None` when no literal sends that text (a title with `_`, which the
+    * title types read as a space; a file's title under another prefix), so the value is kept as it
+    * is.
+    */
+  private def titleValue(form: TitleForm, wire: String): Option[Value] =
+    def made(name: String, text: String) =
+      Value(s"$name(${literal(text)})", Set(s"$TitlePackage.$name"))
+    def prefixed(prefix: String, name: String) =
+      Option.when(wire.startsWith(prefix))(made(name, wire.stripPrefix(prefix)))
+    val value = form match
+      case TitleForm.Page          => Some(made("PageTitle", wire))
+      case TitleForm.FileTitle     => prefixed(FileTitlePrefix, "File")
+      case TitleForm.CategoryTitle => prefixed(CategoryTitlePrefix, "Category")
+      case TitleForm.FileName      => Some(made("FileName", wire))
+      case TitleForm.CategoryName  => Some(made("CategoryName", wire))
+      case TitleForm.Text          => Some(made("TitleText", wire))
+    value.filter(_ => PageTitle(wire).value == wire)
+
+  /** The package of the title types. */
+  private[apidocs] val TitlePackage: String = Namespace.getClass.getPackageName
+
+  /** The canonical prefixes `File(…)` and `Category(…)` write. */
+  private val FileTitlePrefix: String = File("").value
+  private val CategoryTitlePrefix: String = Category("").value
 
   /** The imports of the types a user setter takes. */
   private val UserNameImport: String = s"${UserTarget.getClass.getPackageName}.UserName"

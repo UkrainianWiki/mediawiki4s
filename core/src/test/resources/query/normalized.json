@@ -1,1 +1,1 @@
-{"batchcomplete":true,"query":{"normalized":[{"fromencoded":false,"from":"Main_Page","to":"Main Page"}],"redirects":[{"from":"Main Page","to":"Example Home"}],"pages":[{"pageid":1,"ns":0,"title":"Example Home","alpha":[1]}]}}
+{"batchcomplete":true,"query":{"normalized":[{"fromencoded":false,"from":"main Page","to":"Main Page"}],"redirects":[{"from":"Main Page","to":"Example Home"}],"pages":[{"pageid":1,"ns":0,"title":"Example Home","alpha":[1]}]}}

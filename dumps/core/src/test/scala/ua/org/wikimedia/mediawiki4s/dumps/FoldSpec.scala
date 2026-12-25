@@ -16,6 +16,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.TitleText
 
 class FoldSpec extends AnyFlatSpec with Matchers:
 
@@ -50,7 +51,7 @@ class FoldSpec extends AnyFlatSpec with Matchers:
 
   private val Fields = PageTable.id ++ PageTable.title
 
-  private type Page = (PageId, String)
+  private type Page = (PageId, TitleText)
 
   /** A statement with a row on each line, as current dumps have them. */
   private def insert(rows: Seq[String]): String =

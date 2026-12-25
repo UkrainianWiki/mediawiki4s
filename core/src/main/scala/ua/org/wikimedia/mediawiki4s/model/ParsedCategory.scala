@@ -1,12 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 import upickle.default.*
 
 /** A category of a parsed text (`action=parse`, `prop=categories`), as
   * `ApiParse::formatCategoryLinks` builds it.
   *
   * @param category
-  *   the category's name without the namespace, in its database form (underscores for spaces)
+  *   the category's name without the namespace (the server writes it in its database form, with
+  *   underscores, which the name reads as spaces)
   * @param sortKey
   *   the sort key the text gives, `None` when it gives none (the server sends `""`, and the page's
   *   default sort key applies)
@@ -18,7 +20,7 @@ import upickle.default.*
   *   a missing category page is known all the same (an extension provides it)
   */
 final case class ParsedCategory(
-    category: String,
+    category: CategoryName,
     sortKey: Option[String],
     hidden: Boolean,
     missing: Boolean,
@@ -32,7 +34,7 @@ object ParsedCategory:
       case _                        => true
     }
     ParsedCategory(
-      obj("category").str,
+      CategoryName(obj("category").str),
       Option(obj("sortkey").str).filter(_.nonEmpty),
       hidden = flag("hidden"),
       missing = flag("missing"),

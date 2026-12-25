@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parameters of `wbeditentity`. */
 final class WbEditEntityParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -33,8 +34,9 @@ final class WbEditEntityParams private (private val underlying: Vector[(String, 
   /** `site`: string. */
   def site(value: String): WbEditEntityParams = withParam("site", ParamValue.Single(value))
 
-  /** `title`: string. */
-  def title(value: String): WbEditEntityParams = withParam("title", ParamValue.Single(value))
+  /** `title`: string; title form `page`. */
+  def title[A](value: A)(using form: PageForm[A]): WbEditEntityParams =
+    withParam("title", ParamValue.Single(form.title(value).value))
 
   /** `baserevid`: integer; a `RevisionId`. */
   def baserevid(value: RevisionId): WbEditEntityParams =
@@ -57,8 +59,9 @@ final class WbEditEntityParams private (private val underlying: Vector[(String, 
   def bot(on: Boolean): WbEditEntityParams =
     if on then withParam("bot", ParamValue.Flag) else without("bot")
 
-  /** `returnto`: title. */
-  def returnto(value: String): WbEditEntityParams = withParam("returnto", ParamValue.Single(value))
+  /** `returnto`: title; title form `page`. */
+  def returnto[A](value: A)(using form: PageForm[A]): WbEditEntityParams =
+    withParam("returnto", ParamValue.Single(form.title(value).value))
 
   /** `returntoquery`: string; default empty. */
   def returntoquery(value: String): WbEditEntityParams =

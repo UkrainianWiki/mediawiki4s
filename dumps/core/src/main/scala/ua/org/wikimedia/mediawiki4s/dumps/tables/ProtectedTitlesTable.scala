@@ -6,7 +6,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.dumps.{ColumnType, DumpTable}
 import ua.org.wikimedia.mediawiki4s.id.UserId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 
 /** Used for storing nonexistent pages that have been protected
   *
@@ -19,8 +19,8 @@ object ProtectedTitlesTable extends DumpTable("protected_titles", "protectedtitl
     column("namespace", "pt_namespace", ColumnType.namespace)
 
   /** The column `pt_title`. */
-  val title: DumpTable.Column[ProtectedTitlesTable.type, "title", String] =
-    column("title", "pt_title", ColumnType.text)
+  val title: DumpTable.Column[ProtectedTitlesTable.type, "title", TitleText] =
+    column("title", "pt_title", ColumnType.titleText)
 
   /** The column `pt_user`, an id of `user.user_id`. */
   val user: DumpTable.Column[ProtectedTitlesTable.type, "user", UserId] =

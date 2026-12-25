@@ -4,13 +4,22 @@ import java.nio.file.Path
 
 import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Record}
 
-/** A rule of who counts that the rules file sets and a person may decide on, named by its [[id]].
+/** A rule of who counts, named by its [[id]]. The rules file sets all but [[Named]], and a person
+  * may decide on those that say whom to count.
   */
 enum RuleName(val id: String):
   case PhotoPerson extends RuleName("photo-person")
   case New extends RuleName("new")
   case Improved extends RuleName("improved")
   case SmallGroup extends RuleName("small-group")
+
+  /** Which year an activity across the new year counts in. */
+  case Year extends RuleName("year")
+
+  /** That whoever the register names as an editor is one: nothing sets it, and only the register
+    * changes whom it counts.
+    */
+  case Named extends RuleName("named")
 
 object RuleName:
 
@@ -104,6 +113,26 @@ object ImprovedRule:
     case Numbered(EditsWord, n)     => n.toIntOption.filter(_ >= 1).map(Edits(_))
     case _                          => None
 
+/** Which year an activity across the new year counts in. One within a year counts in that year by
+  * each of them.
+  */
+enum YearRule(val text: String):
+  /** Whole, in the year of its last day. */
+  case End extends YearRule("end")
+
+  /** Whole, in the year of its first day. */
+  case Start extends YearRule("start")
+
+  /** In each year that it touches, by its days in that year alone. */
+  case Days extends YearRule("days")
+
+object YearRule:
+
+  private[metrics] val Forms = "end, start or days"
+
+  /** The value written as [[YearRule.text]] writes it. */
+  def of(text: String): Option[YearRule] = values.find(_.text == text)
+
 /** A rule's value, the other values to count beside it, and whether the value is the built-in one.
   */
 final case class Setting[A](value: A, compare: Vector[A], builtIn: Boolean):
@@ -118,7 +147,8 @@ final case class RuleSet(
     photoPerson: Setting[PhotoPerson],
     newEditor: Setting[NewRule],
     improved: Setting[ImprovedRule],
-    smallGroup: Int
+    smallGroup: Int,
+    year: YearRule
 )
 
 object RuleSet:
@@ -136,7 +166,8 @@ object RuleSet:
     Setting(PhotoPerson.Uploader, Vector.empty, builtIn = true),
     Setting(NewRule.Wiki(0), Vector.empty, builtIn = true),
     Setting(ImprovedRule.Added(CalibratedBytes), Vector.empty, builtIn = true),
-    BuiltInSmallGroup
+    BuiltInSmallGroup,
+    YearRule.End
   )
 
 /** One rule set for one scope: its value as written, and what it changes in a [[RuleSet]]. */
@@ -166,10 +197,10 @@ final class RuleBook private (rows: Vector[Row]):
     * rule for everything, then the rows of a scope in the file's order.
     */
   def used: Vector[(String, String, String, Boolean)] =
-    val everything = RuleName.values.toVector.map(rule =>
+    val everything = RuleName.values.toVector.flatMap(rule =>
       rows
         .find(row => row.scope == RuleBook.Everything && row.rule == rule)
-        .getOrElse(RuleBook.builtInRow(rule))
+        .orElse(RuleBook.builtInRow(rule))
     )
     val scoped = rows.filter(_.scope != RuleBook.Everything)
     (everything ++ scoped).map(row => (row.scope, row.rule.id, row.value, row.builtIn))
@@ -196,13 +227,20 @@ object RuleBook:
   val BuiltIn: RuleBook = RuleBook(Vector.empty)
 
   /** The rules of `file`, or why it cannot be read. A scope must be one of `activities` or
-    * `programmes`, and not both.
+    * `programmes`, and not both. Those of the activities that are `parts` of others, each with the
+    * outermost of these, have no rule `year` of their own.
     */
-  def read(file: Path, activities: Set[String], programmes: Set[String]): Checked[RuleBook] =
+  def read(
+      file: Path,
+      activities: Set[String],
+      programmes: Set[String],
+      parts: Map[String, String]
+  ): Checked[RuleBook] =
     InputFile.records(file, Required, Optional, "the rules cannot be read").flatMap { records =>
       val rows = records.map(row)
       val problems = Vector(
         records.flatMap(badScope(_, activities, programmes)),
+        records.flatMap(yearOfPart(_, parts)),
         rows.flatMap(_.left.getOrElse(Vector.empty)),
         setAgain(records)
       ).flatten
@@ -210,14 +248,17 @@ object RuleBook:
       else Left(problems.sortBy(_.line))
     }
 
-  private def builtInRow(rule: RuleName): Row =
+  /** The built-in value of `rule`; `None` for one that the rules file does not set. */
+  private def builtInRow(rule: RuleName): Option[Row] =
     val rules = RuleSet.BuiltIn
     val value = rule match
-      case RuleName.PhotoPerson => rules.photoPerson.value.text
-      case RuleName.New         => rules.newEditor.value.text
-      case RuleName.Improved    => rules.improved.value.text
-      case RuleName.SmallGroup  => rules.smallGroup.toString
-    Row(Everything, rule, value, builtIn = true, identity)
+      case RuleName.PhotoPerson => Some(rules.photoPerson.value.text)
+      case RuleName.New         => Some(rules.newEditor.value.text)
+      case RuleName.Improved    => Some(rules.improved.value.text)
+      case RuleName.SmallGroup  => Some(rules.smallGroup.toString)
+      case RuleName.Year        => Some(rules.year.text)
+      case RuleName.Named       => None
+    value.map(Row(Everything, rule, _, builtIn = true, identity))
 
   private def row(record: Record): Checked[Row] =
     RuleName.of(cell(record, RuleColumn)) match
@@ -236,9 +277,10 @@ object RuleBook:
           RuleSet.BuiltIn.improved.value,
           (rules, setting) => rules.copy(improved = setting)
         )
-      case Some(RuleName.SmallGroup) => smallGroup(record)
-      case None                      =>
-        val known = RuleName.values.map(_.id).mkString(", ")
+      case Some(RuleName.SmallGroup)   => smallGroup(record)
+      case Some(RuleName.Year)         => year(record)
+      case Some(RuleName.Named) | None =>
+        val known = RuleName.values.filter(builtInRow(_).nonEmpty).map(_.id).mkString(", ")
         Left(Vector(problem(record, RuleColumn, s"rule is one of $known")))
 
   /** The row of a rule that has values to compare. */
@@ -293,6 +335,25 @@ object RuleBook:
         Right(Row(scope, RuleName.SmallGroup, least.toString, unchanged, set))
       case _ => Left(Vector(value.left.toOption, compare).flatten)
 
+  private def year(record: Record): Checked[Row] =
+    val id = RuleName.Year.id
+    val value = YearRule
+      .of(cell(record, ValueColumn))
+      .toRight(problem(record, ValueColumn, s"$id is ${YearRule.Forms}"))
+    val compare = Option.when(cell(record, CompareColumn).nonEmpty)(
+      problem(
+        record,
+        CompareColumn,
+        s"$id takes no compare: run the bot again with the other value and compare the two reports"
+      )
+    )
+    (value, compare) match
+      case (Right(chosen), None) =>
+        val unchanged = chosen == RuleSet.BuiltIn.year
+        val set: RuleSet => RuleSet = _.copy(year = chosen)
+        Right(Row(cell(record, ScopeColumn), RuleName.Year, chosen.text, unchanged, set))
+      case _ => Left(Vector(value.left.toOption, compare).flatten)
+
   private def badScope(
       record: Record,
       activities: Set[String],
@@ -306,6 +367,19 @@ object RuleBook:
       else if activities(scope) || programmes(scope) then None
       else Some("the scope is no activity's or programme's id")
     message.map(problem(record, ScopeColumn, _))
+
+  private def yearOfPart(record: Record, parts: Map[String, String]): Option[ReadError] =
+    val scope = cell(record, ScopeColumn)
+    parts
+      .get(scope)
+      .filter(_ => cell(record, RuleColumn) == RuleName.Year.id)
+      .map(whole =>
+        problem(
+          record,
+          ScopeColumn,
+          s"$scope is a part of $whole: it counts in the year of the whole"
+        )
+      )
 
   /** The rows that set a rule again for a scope that has it. */
   private def setAgain(records: Vector[Record]): Vector[ReadError] =

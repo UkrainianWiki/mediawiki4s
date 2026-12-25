@@ -2,14 +2,14 @@ package ua.org.wikimedia.mediawiki4s.query
 
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** How one page of a `query` response is classified. `R` is the row of a found page, read from
   * everything its batch brought; `P` the slice row of a page that does not exist here but is known
   * to the wiki, whose fields may each be absent.
   */
 sealed trait PageResult[+R, +P]:
-  def title: Option[String]
+  def title: Option[PageTitle]
 
   /** The row of a found page changed by `f`; every other case is kept as it is. */
   def map[B](f: R => B): PageResult[B, P]
@@ -20,40 +20,41 @@ object PageResult:
   final case class Found[+R](
       pageId: PageId,
       ns: Namespace,
-      title0: String,
+      title0: PageTitle,
       props: R,
       raw: ujson.Obj
   ) extends PageResult[R, Nothing]:
-    def title: Option[String] = Some(title0)
+    def title: Option[PageTitle] = Some(title0)
     def map[B](f: R => B): PageResult[B, Nothing] = copy(props = f(props))
 
   /** A page with no row on this wiki that is still readable (a file from a shared repository): its
     * props are the slice row, since the page fields an existing page always has are absent.
     */
-  final case class Known[+P](ns: Namespace, title0: String, props: P, raw: ujson.Obj)
+  final case class Known[+P](ns: Namespace, title0: PageTitle, props: P, raw: ujson.Obj)
       extends PageResult[Nothing, P]:
-    def title: Option[String] = Some(title0)
+    def title: Option[PageTitle] = Some(title0)
     def map[B](f: Nothing => B): PageResult[B, P] = this
 
-  final case class Missing(title0: Option[String], pageId: Option[PageId])
+  final case class Missing(title0: Option[PageTitle], pageId: Option[PageId])
       extends PageResult[Nothing, Nothing]:
-    def title: Option[String] = title0
+    def title: Option[PageTitle] = title0
     def map[B](f: Nothing => B): PageResult[B, Nothing] = this
 
   /** A title that names no page; `reason` is the text of the server's `invalidreason`, when it
     * sends one.
     */
-  final case class Invalid(title0: String, reason: Option[String])
+  final case class Invalid(title0: PageTitle, reason: Option[String])
       extends PageResult[Nothing, Nothing]:
-    def title: Option[String] = Some(title0)
+    def title: Option[PageTitle] = Some(title0)
     def map[B](f: Nothing => B): PageResult[B, Nothing] = this
 
-  final case class Special(title0: String) extends PageResult[Nothing, Nothing]:
-    def title: Option[String] = Some(title0)
+  final case class Special(title0: PageTitle) extends PageResult[Nothing, Nothing]:
+    def title: Option[PageTitle] = Some(title0)
     def map[B](f: Nothing => B): PageResult[B, Nothing] = this
 
-  final case class Interwiki(title0: String, prefix: String) extends PageResult[Nothing, Nothing]:
-    def title: Option[String] = Some(title0)
+  final case class Interwiki(title0: PageTitle, prefix: String)
+      extends PageResult[Nothing, Nothing]:
+    def title: Option[PageTitle] = Some(title0)
     def map[B](f: Nothing => B): PageResult[B, Nothing] = this
 
   private def flag(page: ujson.Obj, key: String): Boolean =
@@ -85,7 +86,7 @@ object PageResult:
   )(found: => R, known: => P): PageResult[R, P] =
     def fail(what: String) =
       throw new NoSuchElementException(s"page without $what: ${ApiResponse.shown(page)}")
-    def title = str(page, "title")
+    def title = str(page, "title").map(PageTitle(_))
     def required = title.getOrElse(fail("title"))
     def ns =
       page.value.get("ns").collect { case ujson.Num(n) => Namespace(n.toInt) }.getOrElse(fail("ns"))

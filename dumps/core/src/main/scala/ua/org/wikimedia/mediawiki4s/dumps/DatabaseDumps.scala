@@ -45,9 +45,9 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
   /** The days of the runs in `wiki`'s listing, the newest first; none for a wiki without dumps. */
   def runs(wiki: String): Vector[LocalDate] =
     val address = root.addPath(database(wiki), "")
-    body(address).fold(Vector.empty) { listing =>
+    listing(http, address).fold(Vector.empty) { bytes =>
       RunFolder
-        .findAllMatchIn(String(listing, UTF_8))
+        .findAllMatchIn(String(bytes, UTF_8))
         .flatMap(found => date(found.group(1)))
         .toVector
         .distinct
@@ -57,7 +57,7 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
   /** `wiki`'s run of `date`; [[DumpError.NoFile]] when it has no `dumpstatus.json`. */
   def run(wiki: String, date: LocalDate): DumpRun =
     statusOf(wiki, date) match
-      case Some(status) => DumpRun(wiki, date, http, store, status.finished)
+      case Some(status) => DumpRun(wiki, date, http, store, status)
       case None         => throw DumpError.NoFile(statusAddress(wiki, date).toString)
 
   /** The newest run of `wiki` that has finished every one of `tables`; `None` for a wiki without a
@@ -76,7 +76,7 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
         status <- statusOf(wiki, date)
         _ = requirePublished(status, wanted, wiki, date)
         if wanted.forall(status.hasFinished)
-      yield DumpRun(wiki, date, http, store, status.finished)
+      yield DumpRun(wiki, date, http, store, status)
     finished.nextOption()
 
   private def requirePublished(
@@ -97,7 +97,7 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
     val stamp = date.format(BASIC_ISO_DATE)
     val prefix = filePrefix(wiki, date)
     val address = statusAddress(wiki, date)
-    body(address).map { bytes =>
+    listing(http, address).map { bytes =>
       val status = RunStatus.read(bytes, address.toString, prefix, root.addPath(db, stamp, _))
       store.foreach(keep(_, statusName(prefix), bytes))
       status
@@ -113,18 +113,6 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
   private def statusAddress(wiki: String, date: LocalDate): Uri =
     root.addPath(database(wiki), date.format(BASIC_ISO_DATE), "dumpstatus.json")
 
-  /** The listing or status at `address`, `None` for a 404. One longer than [[RunBytes]] fails,
-    * since what is cut off could be the newest run or a table.
-    */
-  private def body(address: Uri): Option[Array[Byte]] =
-    val response = http.get(address, Map.empty, RunBytes + 1)
-    if response.code == StatusCode.NotFound then None
-    else
-      succeeded(response, address)
-      if response.body.length > RunBytes then
-        throw DumpError.Damaged(s"$address: longer than $RunBytes bytes")
-      Some(response.body)
-
 object DatabaseDumps:
 
   /** Where Wikimedia's database dumps are. */
@@ -139,16 +127,44 @@ object DatabaseDumps:
   /** The languages whose databases are still named after an older code. */
   private val RenamedLanguages = Map("be-tarask" -> "be_x_old")
 
+  /** The wikis under `wikimedia.org` that are no chapter's, whose databases are named as a
+    * Wikipedia's. Every other one is taken for a chapter's, so one that is not has to be added. The
+    * names are those of https://meta.wikimedia.org/w/api.php?action=sitematrix.
+    */
+  private val SharedWikis = Set(
+    "advisory",
+    "commons",
+    "donate",
+    "foundation",
+    "incubator",
+    "login",
+    "meta",
+    "outreach",
+    "quality",
+    "species",
+    "strategy",
+    "usability",
+    "vote"
+  )
+
+  /** Wikimania's wiki and those of its single years, `wikimania2012`. */
+  private val Wikimania = "wikimania([0-9]{4})?".r
+
   /** The database name of `wiki` (`{language}.{project}`), as the dumps name their folders:
     * `ukwiki` for `uk.wikipedia`, `commonswiki` for `commons.wikimedia`, `ukwikisource` for
-    * `uk.wikisource`, a `-` in the language written `_`, and a renamed language by its old code
+    * `uk.wikisource`, `wikidatawiki` for `www.wikidata`, `uawikimedia` for a chapter's
+    * `ua.wikimedia`, a `-` in the language written `_`, and a renamed language by its old code
     * (`be_x_oldwiki` for `be-tarask.wikipedia`).
     */
   def database(wiki: String): String = wiki match
+    // Estonia's chapter: its address has the country's code, its database the language's.
+    case "ee.wikimedia"        => "etwikimedia"
+    case s"www.$project"       => project + "wiki"
     case s"$language.$project" =>
       val suffix = project match
-        case "wikipedia" | "wikimedia" => "wiki"
-        case other                     => other
+        case "wikipedia"                                                         => "wiki"
+        case "wikimedia" if SharedWikis(language) || Wikimania.matches(language) => "wiki"
+        case other                                                               => other
       RenamedLanguages.getOrElse(language, language.replace('-', '_')) + suffix
     case other => other
 
@@ -162,6 +178,18 @@ object DatabaseDumps:
   /** How [[DumpError.NoTable]] names a run. */
   private[dumps] def runName(wiki: String, date: LocalDate): String =
     s"${database(wiki)} ${date.format(BASIC_ISO_DATE)}"
+
+  /** The listing or status at `address`, `None` for a 404. One longer than [[RunBytes]] fails,
+    * since what is cut off could be the newest run or a file.
+    */
+  private[dumps] def listing(http: Http, address: Uri): Option[Array[Byte]] =
+    val response = http.get(address, Map.empty, RunBytes + 1)
+    if response.code == StatusCode.NotFound then None
+    else
+      succeeded(response, address)
+      if response.body.length > RunBytes then
+        throw DumpError.Damaged(s"$address: longer than $RunBytes bytes")
+      Some(response.body)
 
   /** What was made of the streamed body of the file at `address`; [[DumpError.NoFile]] for a 404,
     * [[DumpError.Http]] for any other answer without one.

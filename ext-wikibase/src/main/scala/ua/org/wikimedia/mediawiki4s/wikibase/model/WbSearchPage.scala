@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikibase.model
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** One hit of `action=wbsearchentities`, decided from Wikibase's `SearchEntities` (master,
   * `buildTermSearchMatchPageEntry` and `buildTermSearchMatchDisplayEntry`) and its search
@@ -34,7 +35,7 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
   */
 final case class WbSearchHit(
     id: String,
-    title: String,
+    title: PageTitle,
     pageId: Option[PageId],
     conceptUri: String,
     url: String,

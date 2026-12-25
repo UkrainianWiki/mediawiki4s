@@ -1,9 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
 import ua.org.wikimedia.mediawiki4s.query.Fields.optional
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.title.FileName
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.ImageSource
 
 import BindingSupport.*
@@ -28,16 +30,19 @@ export generated.PageImagesParams
   * the file is found (`thumbnail` also only when a thumbnail with an address could be made). An
   * image whose `source` the server sends as null (`UrlUtils::expand` failed) reads as `None` too.
   * {{{
-  * wiki.query.titles(Seq("Example")).prop(PageImages(PageImages.name ++ PageImages.original)).pages
+  * wiki.query
+  *   .titles(Seq(PageTitle("Example")))
+  *   .prop(PageImages(PageImages.name ++ PageImages.original))
+  *   .pages
   * }}}
   */
 object PageImages:
 
-  /** `piprop=name`: the image's file name, without the namespace (the key `pageimage`); `None` for
-    * a page without a page image.
+  /** `piprop=name`: the image's file name, without the namespace (the key `pageimage`, an
+    * underscore read as a space); `None` for a page without a page image.
     */
-  val name: Fields["pageimage" *: EmptyTuple, Option[String] *: EmptyTuple] =
-    optional[String]("pageimage", Gate.anyOf("name"), "pageimage")
+  val name: Fields["pageimage" *: EmptyTuple, Option[FileName] *: EmptyTuple] =
+    optional[FileName]("pageimage", Gate.anyOf("name"), "pageimage")
 
   /** `piprop=thumbnail`: a thumbnail `PageImagesParams.thumbsize` pixels wide (50 by default);
     * `None` for a page without an image, a file that is not found, one no thumbnail can be made of,
@@ -55,7 +60,7 @@ object PageImages:
   /** What the server sends without `piprop` (its default is `thumbnail|name`); sent explicitly. */
   val default: Fields[
     "thumbnail" *: "pageimage" *: EmptyTuple,
-    Option[ImageSource] *: Option[String] *: EmptyTuple
+    Option[ImageSource] *: Option[FileName] *: EmptyTuple
   ] = thumbnail ++ name
 
   def apply(): PropModule["pageimages", default.Row, default.Row] =

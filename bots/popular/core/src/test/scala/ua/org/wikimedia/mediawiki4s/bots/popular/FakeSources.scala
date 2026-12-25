@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.nio.file.Path
 
 import scala.collection.mutable.ArrayBuffer
@@ -60,8 +61,8 @@ object FakeSources:
         "v",
         PageTable(
           Vector(
-            PageViews(PageId(1), "One", Views(30, 70)),
-            PageViews(PageId(2), "Two", Views(40, 0))
+            PageViews(PageId(1), PageTitle("One"), Views(30, 70)),
+            PageViews(PageId(2), PageTitle("Two"), Views(40, 0))
           )
         ),
         10
@@ -73,8 +74,8 @@ object FakeSources:
         "v",
         PageTable(
           Vector(
-            PageViews(PageId(2), "Two", Views(5, 0)),
-            PageViews(PageId(3), "Three", Views(4, 0))
+            PageViews(PageId(2), PageTitle("Two"), Views(5, 0)),
+            PageViews(PageId(3), PageTitle("Three"), Views(4, 0))
           )
         ),
         6
@@ -90,17 +91,24 @@ object FakeSources:
   object Directory extends NoRedirectList:
     def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
       ids
-        .flatMap(id => titles.get(id).map(title => id -> PageNow.Current(Article(id, title))))
+        .flatMap(id =>
+          titles.get(id).map(title => id -> PageNow.Current(Article(id, PageTitle(title))))
+        )
         .toMap
     def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] =
       // "One" also redirects: the stored title of an article renamed since, counted once.
       ids
         .filter(_ == PageId(1))
-        .map(id => id -> Vector(RedirectPage(PageId(9), "Uno"), RedirectPage(PageId(10), "One")))
+        .map(id =>
+          id -> Vector(
+            RedirectPage(PageId(9), PageTitle("Uno")),
+            RedirectPage(PageId(10), PageTitle("One"))
+          )
+        )
         .toMap
 
   /** All traffic by title, and `total` as the REST API's total of people's views. */
   def views(total: Long): ViewSource = new ViewSource:
-    def allTraffic(title: String): Long =
-      Map("One" -> 150L, "Uno" -> 7L, "Two" -> 46L, "Three" -> 4L)(title)
+    def allTraffic(title: PageTitle): Long =
+      Map("One" -> 150L, "Uno" -> 7L, "Two" -> 46L, "Three" -> 4L)(title.value)
     def wikiTotal: Long = total

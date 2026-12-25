@@ -8,11 +8,12 @@ import sttp.model.Uri
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site}
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.{Edit as _, *}
-import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.query.{ListModule, PageResult}
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 
@@ -31,16 +32,18 @@ final class LiveReads(open: Site => ReadingSite, tool: HashtagTool) extends Wiki
 
   /** A lazy value of its own for each wiki, so that opening one keeps no other waiting. */
   private final class OnFirstRead(site: Site):
-    lazy val wiki: Wiki[Identity] =
+    lazy val reading: ReadingSite =
       val reading = open(site)
       opened.add(reading): Unit
-      reading.wiki
+      reading
 
   /** The wiki by its address, so that it is one wiki whatever id it is asked by. */
-  private def wikiOf(site: Site): Wiki[Identity] =
-    wikis.computeIfAbsent(site.endpoint, _ => OnFirstRead(site)).wiki
+  private def readingOf(site: Site): ReadingSite =
+    wikis.computeIfAbsent(site.endpoint, _ => OnFirstRead(site)).reading
 
-  def apply(wiki: String): WikiReads = LiveWiki(() => wikiOf(Site.wikimediaWiki(wiki)))
+  private def wikiOf(site: Site): Wiki[Identity] = readingOf(site).wiki
+
+  def apply(wiki: String): WikiReads = LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)))
 
   def registeredGlobally(name: String): Option[Instant] =
     val started = Instant.now()
@@ -89,10 +92,18 @@ private object LiveReads:
   private val RollbackTag = "mw-rollback"
   private val ManualRevertTag = "mw-manual-revert"
 
-  /** The tags of an edit that brings back an earlier text. */
-  private val RestoringTags = Set(UndoTag, RollbackTag, ManualRevertTag)
+  /** The tags of an edit that brings back an earlier text. Other ones need another
+    * [[KeptEdits.Format]].
+    */
+  val RestoringTags: Set[String] = Set(UndoTag, RollbackTag, ManualRevertTag)
 
   private val BotGroup = "bot"
+
+  /** The canonical names of the namespaces of ProofreadPage: a work's scanned pages, and the page
+    * that lists them.
+    */
+  private val ScannedPages = "Page"
+  private val IndexPages = "Index"
 
   /** Enough versions to tell that the latest is not the first. */
   private val TwoVersions = 2
@@ -105,15 +116,13 @@ private object LiveReads:
     LogEvents.userhidden
   private val VersionFields = ImageInfo.timestamp ++ ImageInfo.user ++ ImageInfo.userhidden
   private val SummaryFields =
-    UserContribs.title ++ UserContribs.timestamp ++ UserContribs.comment ++ UserContribs.tags
+    UserContribs.ids ++ UserContribs.title ++ UserContribs.timestamp ++ UserContribs.comment ++
+      UserContribs.tags
   private val AccountFields = Users.identity ++ Users.registration ++ Users.groups
-
-  /** Who made a page, and when. */
-  private final case class Creation(by: Actor, at: Instant)
 
   /** A file as its category lists it: its versions, the latest first, two at most. */
   private final case class ListedFile(
-      title: String,
+      title: FileTitle,
       versions: Vector[VersionFields.Row],
       author: Option[String]
   )
@@ -138,32 +147,38 @@ private object LiveReads:
     * see it. An imported name without an account here is an account's all the same: also one
     * without the other wiki's prefix, which the library gives as an address.
     */
-  private def actor(user: Option[UserTarget.Actor], hidden: Boolean): Actor =
+  def actor(user: Option[UserTarget.Actor], hidden: Boolean): Actor =
     user.filterNot(_ => hidden) match
       case None                                                           => Actor.Hidden
       case Some(UserTarget.Temp(_))                                       => Actor.Temporary
       case Some(UserTarget.Ip(address)) if AccountName.isAddress(address) => Actor.Ip
       case Some(other) => Actor.Account(other.wire)
 
-  /** The reads of one wiki; `connect` gives it, the same one each time. */
-  private final class LiveWiki(connect: () => Wiki[Identity]) extends WikiReads:
+  /** The page of an answer when it exists; `redirect` tells whether its row is a redirect's. */
+  private def pageFacts[R](page: PageResult[R, ?])(redirect: R => Boolean): Option[PageFacts] =
+    page match
+      case PageResult.Found(id, ns, title, props, _) =>
+        Some(PageFacts(id, ns, title, redirect(props)))
+      case _ => None
 
-    private def wiki: Wiki[Identity] = connect()
+  /** The reads of one wiki; `connect` gives it, the same one each time. */
+  private final class LiveWiki(connect: () => ReadingSite) extends WikiReads:
+
+    private def wiki: Wiki[Identity] = connect().wiki
 
     /** `title` with the canonical prefix of `ns`, which every wiki takes. A prefix of another
       * namespace is a part of the name.
       */
-    private def titleIn(ns: Namespace, title: String): String =
-      val name = wiki.site.titleCodec
-        .parse(title)
-        .toOption
-        .filter(_.ns == ns)
-        .fold(title)(_.text)
-      s"${Namespace.CanonicalNames(ns)}:$name"
+    private def titleIn(ns: Namespace, title: String): PageTitle =
+      PageTitle(s"${Namespace.CanonicalNames(ns)}:${nameIn(ns, title)}")
+
+    /** `title` without the prefix of `ns`, written with or without it. */
+    private def nameIn(ns: Namespace, title: String): String =
+      wiki.site.titleCodec.parse(title).toOption.filter(_.ns == ns).fold(title)(_.text.value)
 
     def category(title: String): CategoryRead =
       wiki
-        .pager(CategoryMembers(titleIn(Namespace.Category, title)))
+        .pager(CategoryMembers(Category(nameIn(Namespace.Category, title))))
         .foldLeft(CategoryRead(Vector.empty, 0)) { (read, member) =>
           if member.ns == Namespace.Category then read.copy(subcategories = read.subcategories + 1)
           else read.copy(pages = read.pages :+ PageRef(member.ns, member.title))
@@ -178,40 +193,47 @@ private object LiveReads:
     def linkedUsers(page: String): Vector[String] =
       val links = Links(LinksParams().namespace(Namespace.User, Namespace.UserTalk))
       wiki.query
-        .titles(Vector(page))
+        .titles(Vector(PageTitle(page)))
         .redirects()
         .prop(links)
         .pages
         .all
         .collect { case PageResult.Found(_, _, _, props, _) => props.links }
         .flatten
-        .map(link => Title.fromPrefixed(link.ns, link.title).text.takeWhile(_ != '/'))
+        .map(link => Title.fromPrefixed(link.ns, link.title.value).text.value.takeWhile(_ != '/'))
         .distinct
 
-    def articles(titles: Vector[String], period: Period): ArticlesRead =
-      val pages = wiki.query.titles(titles).prop(Info()).pages.all
-      val existing = pages
-        .collect { case PageResult.Found(id, _, title, props, _) =>
-          (id, title, props.info.redirect)
-        }
-        .distinctBy((id, _, _) => id)
-      val absent = pages.filter {
+    def pages(titles: Vector[PageTitle]): PagesRead =
+      val all = wiki.query.titles(titles).prop(Info()).pages.all
+      val absent = all.filter {
         case PageResult.Found(_, _, _, _, _) => false
         case _                               => true
       }
-      val logged = creationsIn(period, existing.map((id, _, _) => id).toSet)
+      PagesRead(
+        all.flatMap(page => pageFacts(page)(_.info.redirect)).distinctBy(_.id),
+        absent.flatMap(_.title).distinct.size
+      )
+
+    def pagesById(ids: Vector[PageId]): PagesRead =
+      val asked = ids.distinct
+      val all = wiki.query.pageIds(asked).prop(Info()).pages.all
+      val found = all.flatMap(page => pageFacts(page)(_.info.redirect))
+      PagesRead(found, asked.size - found.size)
+
+    def begun(pages: Vector[PageFacts], period: Period): Map[PageId, Begun] =
+      val ids = pages.map(_.id).distinct
+      val logged = creationsIn(period, ids.toSet)
       val found = for
-        (id, title, redirect) <- existing
-        creation <- logged.get(id).orElse(firstRevision(id))
-      yield ArticleFacts(id, title, redirect, creation.by, creation.at)
-      // A page deleted since it was found has no first revision.
-      ArticlesRead(found, absent.flatMap(_.title).distinct.size + existing.size - found.size)
+        id <- ids
+        begun <- logged.get(id).orElse(firstRevision(id))
+      yield id -> begun
+      found.toMap
 
     /** The creations of `pages` the wiki logged in `period`, by the page's id, which a move keeps;
       * none for a period too long to read its log. A creation that is hidden, older than the log or
       * made without an entry (an import) is not there.
       */
-    private def creationsIn(period: Period, pages: Set[PageId]): Map[PageId, Creation] =
+    private def creationsIn(period: Period, pages: Set[PageId]): Map[PageId, Begun] =
       val days = Duration.between(period.from, period.until).toDays
       if pages.isEmpty || days > LoggedDays then Map.empty
       else
@@ -223,25 +245,36 @@ private object LiveReads:
           .dir(LogEventsParams.Dir.Newer)
         wiki
           .pager(LogEvents(CreationFields, params))
-          .foldLeft(Map.empty[PageId, Creation]) { (seen, entry) =>
+          .foldLeft(Map.empty[PageId, Begun]) { (seen, entry) =>
             entry.logpage.filter(id => pages(id) && !seen.contains(id)).fold(seen) { id =>
               val by = actor(entry.user, entry.userhidden)
-              seen.updated(id, Creation(by, entry.timestamp))
+              seen.updated(id, Begun(entry.timestamp, Some(by)))
             }
           }
 
-    private def firstRevision(page: PageId): Option[Creation] =
+    private def firstRevision(page: PageId): Option[Begun] =
       val params = RevisionsParams().dir(RevisionsParams.Dir.Newer).limit(1)
       wiki.pager(Revisions.historyById(page, FirstRevision, params)).take(1).headOption.map { row =>
-        Creation(actor(row.user, row.userhidden), row.timestamp)
+        Begun(row.timestamp, Some(actor(row.user, row.userhidden)))
       }
 
-    def edits(article: String, period: Period): Vector[Edit] =
+    def creators(pages: Vector[PageFacts]): Map[PageId, Actor] =
+      val made = for
+        id <- pages.map(_.id).distinct
+        first <- firstRevision(id)
+        by <- first.by
+      yield id -> by
+      made.toMap
+
+    def edits(pages: Vector[PageFacts], period: Period): Map[PageId, Vector[Edit]] =
+      pages.map(_.id).distinct.map(id => id -> editsOf(id, period)).toMap
+
+    private def editsOf(page: PageId, period: Period): Vector[Edit] =
       val params = RevisionsParams()
         .start(period.from)
         .end(lastSecondBefore(period.until))
         .dir(RevisionsParams.Dir.Newer)
-      val rows = wiki.pager(Revisions.history(article, EditFields, params)).all
+      val rows = wiki.pager(Revisions.historyById(page, EditFields, params)).all
       val read = rows.map(row => row.revid -> row.bytes).toMap
       val sizes = read ++ sizesOf(rows.flatMap(_.parentid).filterNot(read.contains))
       rows.map { row =>
@@ -271,7 +304,7 @@ private object LiveReads:
 
     def files(category: String, withAuthor: Boolean): Vector[FileFacts] =
       for
-        file <- listed(titleIn(Namespace.Category, category), withAuthor)
+        file <- listed(Category(nameIn(Namespace.Category, category)), withAuthor)
         first <- firstVersion(file)
       yield FileFacts(
         file.title,
@@ -283,7 +316,7 @@ private object LiveReads:
     /** The category's files. A redirect to a file is left out: the wiki answers it with its
       * target's versions, so it would count the target again.
       */
-    private def listed(category: String, withAuthor: Boolean): Vector[ListedFile] =
+    private def listed(category: CategoryTitle, withAuthor: Boolean): Vector[ListedFile] =
       val members =
         CategoryMembersParams().title(category).`type`(CategoryMembersParams.Type.File)
       val files = wiki.query
@@ -294,15 +327,17 @@ private object LiveReads:
       val answers =
         if withAuthor then
           files.prop(Revisions(Revisions.content)).pages.map {
-            case PageResult.Found(_, _, title, props, _) if !props.info.redirect =>
+            case PageResult.Found(_, ns, title, props, _) if !props.info.redirect =>
               val text = props.revisions.headOption.flatMap(_.content)
-              Some(ListedFile(title, props.imageinfo, text.flatMap(AuthorField.account)))
+              title
+                .asFile(ns)
+                .map(ListedFile(_, props.imageinfo, text.flatMap(AuthorField.account)))
             case _ => None
           }
         else
           files.pages.map {
-            case PageResult.Found(_, _, title, props, _) if !props.info.redirect =>
-              Some(ListedFile(title, props.imageinfo, None))
+            case PageResult.Found(_, ns, title, props, _) if !props.info.redirect =>
+              title.asFile(ns).map(ListedFile(_, props.imageinfo, None))
             case _ => None
           }
       answers.all.flatten
@@ -319,14 +354,8 @@ private object LiveReads:
     def accounts(names: Vector[String]): Map[String, AccountFacts] =
       val found = names
         .grouped(Users.MaxNames)
-        .flatMap(asked => wiki.pager(Users.byNames(asked.map(UserName(_)), AccountFields)).all)
-        .collect { case UserLookup.Found(row) =>
-          row.name.value -> AccountFacts(
-            row.name.value,
-            row.registration,
-            row.groups.contains(BotGroup)
-          )
-        }
+        .flatMap(asked => accountsOf(Users.byNames(asked.map(UserName(_)), AccountFields)))
+        .map(account => account.name -> account)
         .toMap
       val answered = for
         name <- names
@@ -334,6 +363,28 @@ private object LiveReads:
         account <- found.get(written)
       yield name -> account
       answered.toMap
+
+    def accountsById(ids: Vector[UserId]): Map[UserId, AccountFacts] =
+      if ids.isEmpty then Map.empty
+      else
+        val limit = connect().user.fold(UserInfo.MultiValueLimit)(_.multiValueLimit)
+        ids.distinct
+          .grouped(limit)
+          .flatMap(asked => accountsOf(Users(AccountFields, UsersParams().userids(asked*))))
+          .map(account => account.id -> account)
+          .toMap
+
+    private def accountsOf(
+        users: ListModule[UserLookup[AccountFields.Row]]
+    ): Vector[AccountFacts] =
+      wiki.pager(users).all.collect { case UserLookup.Found(row) =>
+        AccountFacts(
+          row.userid,
+          row.name.value,
+          row.registration,
+          row.groups.contains(BotGroup)
+        )
+      }
 
     def editedIn(name: String, period: Period): Boolean =
       hasEdit(wiki, contributions(name, period))
@@ -343,8 +394,60 @@ private object LiveReads:
         edit <- wiki.pager(UserContribs(SummaryFields, contributions(account, period))).all
         if !edit.commenthidden && edit.comment.exists(tag.isIn)
       yield TaggedEdit(
+        Some(edit.pageid),
         PageRef(edit.ns, edit.title),
         edit.timestamp,
         edit.tags.contains(RevertedTag),
         edit.tags.exists(RestoringTags)
       )
+
+    /** The wiki finds an edit by its summary only among an account's contributions. */
+    def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = None
+
+    /** It would take the contributions of each account; only the history files are asked. */
+    def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] = None
+
+    def works(page: Option[String]): Option[WorksRead] =
+      def namespace(canonical: String): Option[Namespace] =
+        wiki.site.info.namespaces.find(_.canonical.contains(canonical)).map(_.id)
+      for
+        scanned <- namespace(ScannedPages)
+        index <- namespace(IndexPages)
+      yield WorksRead(scanned, page.fold(Set.empty)(worksOf(_, index)))
+
+    /** The works whose pages of the namespace `index` `page` links to. */
+    private def worksOf(page: String, index: Namespace): Set[String] =
+      val linked = wiki.query
+        .titles(Vector(PageTitle(page)))
+        .redirects()
+        .prop(Links(LinksParams().namespace(index)))
+        .pages
+        .all
+        .collect { case PageResult.Found(_, _, _, props, _) => props.links.map(_.title) }
+        .flatten
+        .distinct
+      if linked.isEmpty then Set.empty
+      else
+        val led = wiki.query.titles(linked).redirects().titleMap
+        val titles = for
+          link <- linked
+          title <- led.path(link)
+          of <- wiki.site.titleCodec.parse(title.value).toOption
+          if of.ns == index
+        yield of.text.value
+        titles.toSet
+
+    /** The levels are told by the marks of every edit of the works; only the files are asked. */
+    def proofread(
+        works: WorksRead,
+        all: Boolean,
+        accounts: Set[UserId],
+        period: Period
+    ): Option[ProofreadRead] = None
+
+    def editedWorks(
+        works: WorksRead,
+        all: Boolean,
+        accounts: Set[UserId],
+        period: Period
+    ): Option[WorksEditors] = None

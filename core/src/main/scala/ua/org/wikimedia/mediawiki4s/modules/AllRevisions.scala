@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.PageRevisions
 import ua.org.wikimedia.mediawiki4s.query.{Fields, GeneratorModule, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 import BindingSupport.*
@@ -58,7 +58,7 @@ object AllRevisions:
       PageRevisions(
         pageId = PageId(page("pageid").num.toLong),
         ns = Namespace(page("ns").num.toInt),
-        title = page("title").str,
+        title = PageTitle(page("title").str),
         revisions = fields.decodeArray(page, "revisions")
       )
     }

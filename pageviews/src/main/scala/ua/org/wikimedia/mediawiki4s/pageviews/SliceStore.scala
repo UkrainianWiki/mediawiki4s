@@ -45,7 +45,10 @@ final class SliceStore(folder: Path):
       val out = OutputStreamWriter(GZIPOutputStream(raw), UTF_8)
       def line(cells: Any*): Unit = out.write(cells.mkString("", "\t", "\n"))
       line(Format, counts.version, counts.pages.size, counts.unattributed)
-      counts.pages.foreach(p => line(p.pageId.value, p.views.desktop, p.views.mobile, p.title))
+      // A dump's title has no space, so the dump's form is the title with its spaces as `_`.
+      counts.pages.foreach(p =>
+        line(p.pageId.value, p.views.desktop, p.views.mobile, p.title.value.replace(' ', '_'))
+      )
       // Ends the gzip stream; a failure before this leaves only the partial file, removed below.
       out.close()
     }

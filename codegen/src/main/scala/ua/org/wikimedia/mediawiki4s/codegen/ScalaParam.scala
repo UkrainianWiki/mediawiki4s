@@ -8,7 +8,8 @@ import ScalaText.{code, define}
 private[codegen] final case class ApplyArgument(
     declaration: String,
     entry: String,
-    doc: Option[String]
+    doc: Option[String],
+    evidence: Option[String]
 )
 
 /** The Scala form of one parameter of a generated class `cls`: its setters (or its argument of
@@ -67,20 +68,37 @@ private[codegen] final class ScalaParam(
   /** Whether the setter takes the cases of `UserTarget` its `subtypes` allow. */
   private def isUser: Boolean = api.userForms.nonEmpty
 
+  /** The type class of `title.TitleForms` the setter asks for, for a title parameter that takes any
+    * of several forms; `None` for any other parameter (a `text` one takes a `TitleText`).
+    */
+  private def titleClass: Option[String] = api.titleForm.flatMap(_.formType)
+
+  /** Whether the parameter takes a title in any of the forms of a type class: its setter, or its
+    * argument of `apply`, has a type parameter of its own.
+    */
+  def takesTitleForm: Boolean = titleClass.isDefined
+
+  /** The wire text of the title `x` given through the evidence `form`. */
+  private def titleWire(form: String, x: String): String = api.titleForm match
+    case Some(TitleForm.FileName | TitleForm.CategoryName) => s"$form.name($x).value"
+    case _                                                 => s"$form.title($x).value"
+
   /** The type of one value, as a setter takes it. */
   private def valueType: String = (api.kind, enumeration) match
-    case _ if isUser              => ScalaParam.userUnion(api.userForms)
-    case (ParamKind.Integer, _)   => api.idKind.fold("Long")(_.modelName)
-    case (ParamKind.Namespace, _) => "Namespace"
-    case (ParamKind.Limit, _)     => "Int"
-    case (ParamKind.Timestamp, _) => "Instant"
-    case (_, Some(e)) if e.open   => s"String | $cls.${e.typeName}"
-    case (_, Some(e))             => s"$cls.${e.typeName}"
-    case _                        => "String"
+    case _ if isUser                                 => ScalaParam.userUnion(api.userForms)
+    case _ if api.titleForm.contains(TitleForm.Text) => "TitleText"
+    case (ParamKind.Integer, _)                      => api.idKind.fold("Long")(_.modelName)
+    case (ParamKind.Namespace, _)                    => "Namespace"
+    case (ParamKind.Limit, _)                        => "Int"
+    case (ParamKind.Timestamp, _)                    => "Instant"
+    case (_, Some(e)) if e.open                      => s"String | $cls.${e.typeName}"
+    case (_, Some(e))                                => s"$cls.${e.typeName}"
+    case _                                           => "String"
 
   /** The wire text of one value `x`. */
   private def single(x: String): String = (api.kind, enumeration) match
     case _ if isUser                                    => s"UserTarget.wire($x)"
+    case _ if api.titleForm.contains(TitleForm.Text)    => s"$x.value"
     case (ParamKind.Integer, _) if api.idKind.isDefined => s"$x.value.toString"
     case (ParamKind.Integer | ParamKind.Limit, _)       => s"$x.toString"
     case (ParamKind.Namespace, _)                       => s"$x.value.toString"
@@ -92,6 +110,7 @@ private[codegen] final class ScalaParam(
   /** The wire texts of the values `xs`. */
   private def multi(xs: String): String = (api.kind, enumeration) match
     case _ if isUser                                    => s"$xs.map(UserTarget.wire)"
+    case _ if api.titleForm.contains(TitleForm.Text)    => s"$xs.map(_.value)"
     case (ParamKind.Integer, _) if api.idKind.isDefined => s"$xs.map(_.value.toString)"
     case (ParamKind.Integer, _)                         => s"$xs.map(_.toString)"
     case (ParamKind.Namespace, _)                       => s"$xs.map(_.value.toString)"
@@ -109,7 +128,8 @@ private[codegen] final class ScalaParam(
 
   /** The qualified names of the types of the shared model the setter or argument takes. */
   def typeImports: Vector[String] =
-    api.idKind.map(ScalaParam.idType).toVector ++
+    api.titleForm.map(f => ScalaParam.titleType(f.formType.getOrElse("TitleText"))).toVector ++
+      api.idKind.map(ScalaParam.idType).toVector ++
       Option.when(api.kind == ParamKind.Namespace)(ScalaParam.NamespaceType) ++
       Option.when(api.userForms.contains(UserForm.Name))(ScalaParam.UserNameType) ++
       Option.when(isUser)(ScalaParam.UserTargetType)
@@ -119,10 +139,11 @@ private[codegen] final class ScalaParam(
     */
   def sampleImports: Vector[String] =
     if sampleCall.isEmpty && sampleArgument.isEmpty then Vector.empty
-    else if !isUser then typeImports
-    else ScalaParam.userSampleImports(api.userForms)
+    else if isUser then ScalaParam.userSampleImports(api.userForms)
+    else
+      api.titleForm.fold(typeImports)(f => Vector(ScalaParam.titleType(ScalaParam.titleSample(f))))
 
-  def usesVarargs: Boolean = !isArgument && isMultiSetter
+  def usesVarargs: Boolean = !isArgument && isMultiSetter && !takesTitleForm
 
   def isFlag: Boolean = !isArgument && api.kind == ParamKind.Bool
 
@@ -156,7 +177,11 @@ private[codegen] final class ScalaParam(
       variadic: Boolean = false
   ): String =
     val all = variables.map(v => s"$v: String") ++ args
-    val definition = define("  ", s"def $method(${all.mkString(", ")}): $cls", body)
+    val generic = titleClass.filter(_ => args.nonEmpty)
+    val typeParameter = generic.fold("")(_ => s"[${ScalaParam.TitleTypeParameter}]")
+    val evidence = generic.fold("")(c => s"(using form: $c[${ScalaParam.TitleTypeParameter}])")
+    val definition =
+      define("  ", s"def $method$typeParameter(${all.mkString(", ")})$evidence: $cls", body)
     (Vector(ScalaText.doc("  ", doc)) ++
       Option.when(api.deprecated)(s"  ${ScalaText.Deprecated}") ++
       Option.when(variadic)("  @varargs") :+ definition).mkString("\n")
@@ -197,6 +222,23 @@ private[codegen] final class ScalaParam(
               s"${code(api.wireName)} at a time, in whole seconds.",
               Seq("at: Instant"),
               put("ParamValue.Single(ParamsSupport.instant(at))")
+            )
+          )
+        case _ if takesTitleForm && isMultiSetter =>
+          val a = ScalaParam.TitleTypeParameter
+          Vector(
+            setter(
+              describe,
+              Seq(s"values: $a*"),
+              put(s"ParamValue.Multi(values.map(v => ${titleWire("form", "v")}))")
+            )
+          )
+        case _ if takesTitleForm =>
+          Vector(
+            setter(
+              describe,
+              Seq(s"value: ${ScalaParam.TitleTypeParameter}"),
+              put(s"ParamValue.Single(${titleWire("form", "value")})")
             )
           )
         case _ if isMultiSetter =>
@@ -285,6 +327,7 @@ private[codegen] final class ScalaParam(
     api.idKind.foreach { k =>
       parts += (if api.multi then s"each a ${code(k.modelName)}" else s"a ${code(k.modelName)}")
     }
+    api.titleForm.foreach(f => parts += s"title form ${code(f.wire)}")
     if api.sensitive then parts += "sensitive"
     if api.role == ParamRole.FilledBySession then
       parts += "the session supplies it when it is not set"
@@ -297,13 +340,46 @@ private[codegen] final class ScalaParam(
 
   // The argument of `apply`
 
-  /** For a required argument: its declaration and its entry in the initial parameters. */
-  def argument: Option[ApplyArgument] =
+  /** For a required argument: its declaration and its entry in the initial parameters. An argument
+    * that takes a title in any of several forms is of the type parameter `typeParameter` of
+    * `apply`, with its evidence `{name}Form` in the `using` clause.
+    */
+  def argument(typeParameter: String): Option[ApplyArgument] =
     Option.when(isArgument) {
       val a = argumentIdent
-      if api.multi then
-        ApplyArgument(s"$a: Seq[$valueType]", s"$wire -> ParamValue.Multi(${multi(a)})", paramDoc)
-      else ApplyArgument(s"$a: $valueType", s"$wire -> ParamValue.Single(${single(a)})", paramDoc)
+      titleClass match
+        case Some(c) =>
+          val form = Naming.identifier(name + ScalaParam.EvidenceSuffix)
+          val evidence = Some(s"$form: $c[$typeParameter]")
+          if api.multi then
+            ApplyArgument(
+              s"$a: Seq[$typeParameter]",
+              s"$wire -> ParamValue.Multi($a.map(v => ${titleWire(form, "v")}))",
+              paramDoc,
+              evidence
+            )
+          else
+            ApplyArgument(
+              s"$a: $typeParameter",
+              s"$wire -> ParamValue.Single(${titleWire(form, a)})",
+              paramDoc,
+              evidence
+            )
+        case None =>
+          if api.multi then
+            ApplyArgument(
+              s"$a: Seq[$valueType]",
+              s"$wire -> ParamValue.Multi(${multi(a)})",
+              paramDoc,
+              None
+            )
+          else
+            ApplyArgument(
+              s"$a: $valueType",
+              s"$wire -> ParamValue.Single(${single(a)})",
+              paramDoc,
+              None
+            )
     }
 
   /** `@param {name} {text}`: the first block of the help's description, so that it stays one tag; a
@@ -348,6 +424,8 @@ private[codegen] final class ScalaParam(
 
   private def sampleValue: Option[String] = api.kind match
     case _ if isUser                 => Some(ScalaParam.userSample(api.userForms))
+    case _ if api.titleForm.nonEmpty =>
+      api.titleForm.map(f => s"${ScalaParam.titleSample(f)}(\"x\")")
     case ParamKind.Integer           => Some(api.idKind.fold("7L")(k => s"${k.modelName}(7)"))
     case ParamKind.Namespace         => Some(ScalaParam.SampleNamespace)
     case ParamKind.Limit             => Some("7")
@@ -438,6 +516,27 @@ private[codegen] object ScalaParam:
       case UserForm.Cidr      => "UserTarget.Range(\"192.0.2.0/24\")"
       case UserForm.Id        => "UserTarget.Id(UserId(7))"
 
+  /** The type parameter of a setter that takes a title in any of several forms. */
+  val TitleTypeParameter: String = "A"
+
+  /** What the name of an argument of `apply` takes to name its title form's evidence. */
+  val EvidenceSuffix: String = "Form"
+
+  /** The package of the shared model's titles. */
+  val TitlePackage: String = "ua.org.wikimedia.mediawiki4s.title"
+
+  /** The qualified name of a type of the titles' package. */
+  def titleType(name: String): String = s"$TitlePackage.$name"
+
+  /** The type the example of a title parameter passes: a `PageTitle` for any page, the name for a
+    * file or a category, a `TitleText` for a title's text.
+    */
+  def titleSample(form: TitleForm): String = form match
+    case TitleForm.Page                                   => "PageTitle"
+    case TitleForm.FileTitle | TitleForm.FileName         => "FileName"
+    case TitleForm.CategoryTitle | TitleForm.CategoryName => "CategoryName"
+    case TitleForm.Text                                   => "TitleText"
+
   /** The package of the shared model's ids. */
   val IdPackage: String = "ua.org.wikimedia.mediawiki4s.id"
 
@@ -462,5 +561,8 @@ private[codegen] object ScalaParam:
     "ParamsSupport",
     "FilePart",
     "UserTarget",
+    "form",
+    "v",
+    TitleTypeParameter,
     cls
   )

@@ -1,0 +1,14 @@
+{
+  "batchcomplete": "",
+  "query": {
+    "namespaces": {
+      "-1": {"id": -1, "case": "first-letter", "canonical": "Special", "*": "Спеціальна"},
+      "0": {"id": 0, "case": "first-letter", "content": "", "*": ""},
+      "6": {"id": 6, "case": "first-letter", "canonical": "File", "*": "Файл"},
+      "14": {"id": 14, "case": "first-letter", "subpages": "", "canonical": "Category", "*": "Категорія"},
+      "100": {"id": 100, "case": "case-sensitive", "subpages": "", "canonical": "Портал", "*": "Портал"}
+    },
+    "namespacealiases": [{"id": 6, "*": "Зображення"}],
+    "general": {"sitename": "ExampleWiki", "case": "first-letter", "lang": "uk"}
+  }
+}

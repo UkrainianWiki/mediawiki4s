@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Get the difference between two pages.
   *
@@ -37,9 +38,10 @@ final class CompareParams private (private val underlying: Vector[(String, Param
 
   /** First title to compare.
     *
-    * `fromtitle`: string.
+    * `fromtitle`: string; title form `page`.
     */
-  def fromtitle(value: String): CompareParams = withParam("fromtitle", ParamValue.Single(value))
+  def fromtitle[A](value: A)(using form: PageForm[A]): CompareParams =
+    withParam("fromtitle", ParamValue.Single(form.title(value).value))
 
   /** First page ID to compare.
     *
@@ -108,9 +110,10 @@ final class CompareParams private (private val underlying: Vector[(String, Param
 
   /** Second title to compare.
     *
-    * `totitle`: string.
+    * `totitle`: string; title form `page`.
     */
-  def totitle(value: String): CompareParams = withParam("totitle", ParamValue.Single(value))
+  def totitle[A](value: A)(using form: PageForm[A]): CompareParams =
+    withParam("totitle", ParamValue.Single(form.title(value).value))
 
   /** Second page ID to compare.
     *

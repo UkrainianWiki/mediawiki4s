@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.concurrent.duration.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 class SiteOpsSpec extends AnyFlatSpec with Matchers:
 
@@ -27,6 +28,8 @@ class SiteOpsSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, backend)
     wiki.site.info.general.sitename shouldBe "Example Wiki"
     wiki.site.info.general.sitename shouldBe "Example Wiki"
+    val main: PageTitle = wiki.site.info.general.mainpage
+    main shouldBe PageTitle("Main Page")
     // The recorded site is case-sensitive; alias "Image" is the file namespace, "Файл".
     wiki.site.titleCodec.normalize("image:example.jpg") shouldBe Right("Файл:example.jpg")
     backend.sent should have size 1

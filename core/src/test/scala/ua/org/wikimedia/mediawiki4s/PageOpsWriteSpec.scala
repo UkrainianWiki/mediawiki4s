@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.io.IOException
 import java.time.Instant
 import scala.collection.mutable.ListBuffer
@@ -40,10 +41,12 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
   "a write on a wiki that never logged in" should "be refused after the read, sending no token request and no edit" in {
     val (wiki, backend) =
       anonymous(TestWiki.config, read(10, "old").anonymous, read(10, "old").anonymous)
-    intercept[IllegalStateException](wiki.pages.save("Sandbox", "new", "s")).getMessage shouldBe
+    intercept[IllegalStateException](
+      wiki.pages.save(PageTitle("Sandbox"), "new", "s")
+    ).getMessage shouldBe
       NoLogin
     intercept[IllegalStateException](
-      wiki.pages.edit("Sandbox", "s")(_ + "!")
+      wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!")
     ).getMessage shouldBe NoLogin
     // Each read was sent; no token request and no edit.
     backend.sent.map(_.params("action")) shouldBe Vector("query", "query")
@@ -58,7 +61,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
       csrf.anonymous,
       write(10, "new")(saved).anonymous
     )
-    wiki.pages.save("Sandbox", "new", "s") shouldBe a[EditResult.Saved]
+    wiki.pages.save(PageTitle("Sandbox"), "new", "s") shouldBe a[EditResult.Saved]
     backend.sent.foreach(_.params.get("assert") shouldBe None)
     backend.assertExhausted()
   }
@@ -71,16 +74,18 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
     )
     fx.wiki.session.logout
     exhausted(fx) {
-      intercept[IllegalStateException](fx.wiki.pages.save("Sandbox", "new", "s")).getMessage
+      intercept[IllegalStateException](
+        fx.wiki.pages.save(PageTitle("Sandbox"), "new", "s")
+      ).getMessage
     } shouldBe NoLogin
     edits(fx) shouldBe 0
   }
 
   "save" should "guard an existing page with baserevid, starttimestamp and nocreate" in {
     val fx = logged(read(10, "old"), csrf, write(10, "new")(saved))
-    exhausted(fx)(fx.wiki.pages.save("Sandbox", "new", "s")) shouldBe EditResult.Saved(
+    exhausted(fx)(fx.wiki.pages.save(PageTitle("Sandbox"), "new", "s")) shouldBe EditResult.Saved(
       PageId(7L),
-      "Sandbox",
+      PageTitle("Sandbox"),
       Some(RevisionId(10)),
       RevisionId(11),
       Instant.parse("2026-01-02T03:04:05Z"),
@@ -100,34 +105,38 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
         "createonly" -> ""
       )(Reply.fixture("/edit", "created"))
     )
-    val result = exhausted(fx)(fx.wiki.pages.save("Sandbox", "new", "s"))
+    val result = exhausted(fx)(fx.wiki.pages.save(PageTitle("Sandbox"), "new", "s"))
     result should matchPattern { case EditResult.Saved(_, _, _, _, _, true) => }
   }
 
   it should "fail with EditError.Conflict and not try again" in {
     val fx = logged(read(10, "old"), csrf, write(10, "new")(conflict))
     exhausted(fx) {
-      an[EditError.Conflict] should be thrownBy fx.wiki.pages.save("Sandbox", "new", "s")
+      an[EditError.Conflict] should be thrownBy fx.wiki.pages.save(PageTitle("Sandbox"), "new", "s")
     }
     edits(fx) shouldBe 1
   }
 
   "edit" should "read, transform and save" in {
     val fx = logged(read(10, "old"), csrf, write(10, "old!")(saved))
-    exhausted(fx)(fx.wiki.pages.edit("Sandbox", "s")(_ + "!")) shouldBe a[EditResult.Saved]
+    exhausted(fx)(fx.wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!")) shouldBe a[
+      EditResult.Saved
+    ]
   }
 
   it should "send nothing and say so when the transform returns the same text" in {
     val fx = logged(read(10, "old"))
-    exhausted(fx)(fx.wiki.pages.edit("Sandbox", "s")(identity)) shouldBe
-      EditResult.Unchanged(PageId(7L), "Sandbox")
+    exhausted(fx)(fx.wiki.pages.edit(PageTitle("Sandbox"), "s")(identity)) shouldBe
+      EditResult.Unchanged(PageId(7L), PageTitle("Sandbox"))
     fx.sent should have size 1
   }
 
   it should "fail with EditError.Missing for a page that does not exist" in {
     val fx = logged(missing)
     exhausted(fx) {
-      an[EditError.Missing] should be thrownBy fx.wiki.pages.edit("Sandbox", "s")(_ + "!")
+      an[EditError.Missing] should be thrownBy fx.wiki.pages.edit(PageTitle("Sandbox"), "s")(
+        _ + "!"
+      )
     }
     edits(fx) shouldBe 0
   }
@@ -141,7 +150,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
       read(11, "other"),
       write(11, "other!")(saved)
     )
-    val result = exhausted(fx)(fx.wiki.pages.edit("Sandbox", "s") { text =>
+    val result = exhausted(fx)(fx.wiki.pages.edit(PageTitle("Sandbox"), "s") { text =>
       seen += text
       text + "!"
     })
@@ -158,9 +167,10 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
     }
     val fx = logged(pairs*)
     exhausted(fx) {
-      an[EditError.Conflict] should be thrownBy fx.wiki.pages.edit("Sandbox", "s") { text =>
-        seen += text
-        text + "!"
+      an[EditError.Conflict] should be thrownBy fx.wiki.pages.edit(PageTitle("Sandbox"), "s") {
+        text =>
+          seen += text
+          text + "!"
       }
     }
     PageOps.ConflictRetries shouldBe 3
@@ -176,7 +186,9 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
       write(10, "old!")(Reply.fail(new IOException("read timed out")))
     )
     exhausted(fx) {
-      a[SttpClientException] should be thrownBy fx.wiki.pages.edit("Sandbox", "s")(_ + "!")
+      a[SttpClientException] should be thrownBy fx.wiki.pages.edit(PageTitle("Sandbox"), "s")(
+        _ + "!"
+      )
     }
     edits(fx) shouldBe 1
     fx.sent should have size 3
@@ -191,7 +203,8 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
     )
     for (reply, expected) <- failures do
       val fx = logged(read(10, "old"), csrf, write(10, "old!")(reply))
-      val e = exhausted(fx)(intercept[Throwable](fx.wiki.pages.edit("Sandbox", "s")(_ + "!")))
+      val e =
+        exhausted(fx)(intercept[Throwable](fx.wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!")))
       withClue(e.toString)(expected(e) shouldBe true)
       edits(fx) shouldBe 1
       fx.sent should have size 3
@@ -200,9 +213,11 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
   it should "return Unchanged, sending nothing more, when the read after a conflict has the change" in {
     val fx = logged(read(10, "old"), csrf, write(10, "old!")(conflict), read(11, "old!"))
     val result = exhausted(fx) {
-      fx.wiki.pages.edit("Sandbox", "s")(text => if text.endsWith("!") then text else text + "!")
+      fx.wiki.pages.edit(PageTitle("Sandbox"), "s")(text =>
+        if text.endsWith("!") then text else text + "!"
+      )
     }
-    result shouldBe EditResult.Unchanged(PageId(7L), "Sandbox")
+    result shouldBe EditResult.Unchanged(PageId(7L), PageTitle("Sandbox"))
     edits(fx) shouldBe 1
   }
 
@@ -220,7 +235,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
     val time = VirtualTime[Future]
     val wiki = Wiki(TestWiki.config.copy(anonymousWrites = true), backend)(using time)
     val seen = ListBuffer.empty[String]
-    val result = wiki.pages.edit("Sandbox", "s") { text =>
+    val result = wiki.pages.edit(PageTitle("Sandbox"), "s") { text =>
       synchronized(seen += text)
       text + "!"
     }
@@ -233,7 +248,9 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
   it should "fail with EditError.Missing when the page is gone at the read after a conflict" in {
     val fx = logged(read(10, "old"), csrf, write(10, "old!")(conflict), missing)
     exhausted(fx) {
-      an[EditError.Missing] should be thrownBy fx.wiki.pages.edit("Sandbox", "s")(_ + "!")
+      an[EditError.Missing] should be thrownBy fx.wiki.pages.edit(PageTitle("Sandbox"), "s")(
+        _ + "!"
+      )
     }
     edits(fx) shouldBe 1
   }
@@ -242,7 +259,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
     val fx = logged(read(10, "old"))
     exhausted(fx) {
       an[IllegalStateException] should be thrownBy
-        fx.wiki.pages.edit("Sandbox", "s")(_ => throw new IllegalStateException("x"))
+        fx.wiki.pages.edit(PageTitle("Sandbox"), "s")(_ => throw new IllegalStateException("x"))
     }
     edits(fx) shouldBe 0
   }
@@ -252,7 +269,8 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
     val step = read(10, "old")
     val backend = ScriptedBackend.future(step.anonymous)
     val wiki = Wiki(TestWiki.config, backend)
-    val result = wiki.pages.edit("Sandbox", "s")(_ => throw new IllegalStateException("x"))
+    val result =
+      wiki.pages.edit(PageTitle("Sandbox"), "s")(_ => throw new IllegalStateException("x"))
     Await.ready(result, 10.seconds).value should matchPattern {
       case Some(Failure(_: IllegalStateException)) =>
     }
@@ -262,7 +280,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
   "a failure of the session" should "pass through edit unchanged: a refused re-login of the repair, the conflict loop not continuing" in {
     val fx = logged((Seq(read(10, "old"), csrf, write(10, "old!")(lost)) ++ refusedLogin)*)
     exhausted(fx) {
-      intercept[LoginFailed](fx.wiki.pages.edit("Sandbox", "s")(_ + "!"))
+      intercept[LoginFailed](fx.wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!"))
     } shouldBe refused
     edits(fx) shouldBe 1
     fx.sent should have size 5
@@ -270,7 +288,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
 
   it should "pass the restart error through edit unchanged, sending no edit" in {
     val (wiki, backend) = loggedOutDuringToken(read(10, "old"), csrf)
-    val failure = intercept[RetriesExhausted](wiki.pages.edit("Sandbox", "s")(_ + "!"))
+    val failure = intercept[RetriesExhausted](wiki.pages.edit(PageTitle("Sandbox"), "s")(_ + "!"))
     isRestartError(failure) shouldBe true
     failure.attempts shouldBe 1
     edits(backend.sent) shouldBe 0
@@ -290,7 +308,9 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
         "summary" -> "s"
       )(saved)
     )
-    exhausted(fx)(fx.wiki.pages.addSection("Talk:Sandbox", "Heading", "body", "s")) shouldBe
+    exhausted(fx)(
+      fx.wiki.pages.addSection(PageTitle("Talk:Sandbox"), "Heading", "body", "s")
+    ) shouldBe
       a[EditResult.Saved]
     fx.sent should have size 2
   }
@@ -304,8 +324,8 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
       write(11, "b")(saved)
     )
     exhausted(fx) {
-      fx.wiki.pages.save("Sandbox", "a", "s")
-      fx.wiki.pages.save("Sandbox", "b", "s")
+      fx.wiki.pages.save(PageTitle("Sandbox"), "a", "s")
+      fx.wiki.pages.save(PageTitle("Sandbox"), "b", "s")
     }
     fx.time.slept shouldBe Vector(10.seconds)
   }
@@ -315,7 +335,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
     val fx = TestSession.loggedIn(TestWiki.config.copy(dryRun = true, onDryRun = seen += _))(
       read(10, "old")
     )
-    val result = exhausted(fx)(fx.wiki.pages.save("Sandbox", "new", "s"))
+    val result = exhausted(fx)(fx.wiki.pages.save(PageTitle("Sandbox"), "new", "s"))
     val r = result match
       case EditResult.DryRun(request) => request
       case other                      => fail(s"not a dry run: $other")
@@ -331,7 +351,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
     val fx = TestSession.loggedIn(TestWiki.config.copy(dryRun = true, onDryRun = seen += _))(
       read(10, "old")
     )
-    val result = exhausted(fx)(fx.wiki.pages.edit("Sandbox", "s") { text =>
+    val result = exhausted(fx)(fx.wiki.pages.edit(PageTitle("Sandbox"), "s") { text =>
       calls += text
       text + "!"
     })
@@ -347,7 +367,8 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
   it should "send nothing for addSection and return the would-be request" in {
     val seen = ListBuffer.empty[ApiRequest]
     val fx = TestSession.loggedIn(TestWiki.config.copy(dryRun = true, onDryRun = seen += _))()
-    val result = exhausted(fx)(fx.wiki.pages.addSection("Talk:Sandbox", "Heading", "body", "s"))
+    val result =
+      exhausted(fx)(fx.wiki.pages.addSection(PageTitle("Talk:Sandbox"), "Heading", "body", "s"))
     val r = result match
       case EditResult.DryRun(request) => request
       case other                      => fail(s"not a dry run: $other")

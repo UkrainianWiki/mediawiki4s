@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.FileForm
 
 /** Upload a file, or get the status of pending uploads.
   *
@@ -48,9 +49,10 @@ final class UploadParams private (
 
   /** Target filename. If not set, and `file` is used, then the filename from that will be used.
     *
-    * `filename`: string.
+    * `filename`: string; title form `file-name`.
     */
-  def filename(value: String): UploadParams = withParam("filename", ParamValue.Single(value))
+  def filename[A](value: A)(using form: FileForm[A]): UploadParams =
+    withParam("filename", ParamValue.Single(form.name(value).value))
 
   /** Upload comment. Also used as the initial page text for new files if `text` is not set.
     *

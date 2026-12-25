@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The [[PageDirectory]] the bot runs on: `directory`'s redirect list and the titles resolved from
   * it kept in `store` for `wiki`, for [[RedirectStore.MaxAge]]; the lookups of pages go to
@@ -48,7 +49,7 @@ final class CachedDirectory(
   /** The titles the store resolved for this redirect list from the store, the rest from the wiki,
     * then all of them saved.
     */
-  def resolve(titles: Vector[String]): Map[String, Resolution] =
+  def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
     val kept = store.loadArticles(wiki, redirects.readAt)
     val asked = titles.distinct.filterNot(kept.contains)
     val fresh = if asked.isEmpty then Map.empty else directory.resolve(asked)

@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Get basic page information.
   *
@@ -43,9 +44,10 @@ final class InfoParams private (private val underlying: Vector[(String, ParamVal
   /** The context title to use when determining extra CSS classes (e.g. link colors) when `inprop`
     * contains `linkclasses`.
     *
-    * `inlinkcontext`: title; default `Main Page`.
+    * `inlinkcontext`: title; default `Main Page`; title form `page`.
     */
-  def linkcontext(value: String): InfoParams = withParam("inlinkcontext", ParamValue.Single(value))
+  def linkcontext[A](value: A)(using form: PageForm[A]): InfoParams =
+    withParam("inlinkcontext", ParamValue.Single(form.title(value).value))
 
   /** Whether to consider the links as having a default caption (caption is a suffix of link target
     * and preceded by slash, colon or start-of-string). It can have impact on the returned link

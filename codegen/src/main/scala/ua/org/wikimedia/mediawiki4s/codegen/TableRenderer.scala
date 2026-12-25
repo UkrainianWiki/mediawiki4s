@@ -130,8 +130,18 @@ object TableRenderer:
     "bytes" -> Reading.plain("Array[Byte]", "bytes"),
     "boolean" -> Reading.plain("Boolean", "boolean"),
     "namespace" -> Reading.imported(s"$Root.title", "Namespace", "namespace"),
-    "expiry" -> Expiry
+    "expiry" -> Expiry,
+    "title-text" -> titleType("TitleText"),
+    "file-name" -> titleType("FileName"),
+    "category-name" -> titleType("CategoryName"),
+    "page-title" -> titleType("PageTitle")
   )
+
+  /** A title type of the shared model; its `ColumnType` has the type's name with a small first
+    * letter.
+    */
+  private def titleType(name: String): Reading =
+    Reading.imported(s"$Root.title", name, s"${name.head.toLower}${name.tail}")
 
   /** The schema's types that tell by themselves how a value is read. */
   private val Types: Map[String, Reading] = Map(

@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.popular.ui
+package ua.org.wikimedia.mediawiki4s.bots.ui
 
 import java.net.{ConnectException, Socket, URI}
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
@@ -20,8 +20,10 @@ class ServerSpec extends AnyFlatSpec with Matchers:
       def apply(request: Request): Response =
         request.path match
           case Vector("fail") => throw IllegalStateException("a secret detail")
-          case Vector("form") => Response.refused(200, request.field("a").getOrElse(""))
-          case _              => Response.page(200, html"<p>port ${port}</p>")
+          case Vector("echo") =>
+            val kind = request.contentType.getOrElse("")
+            Response.asset(kind, request.body.toArray)
+          case _ => Response.html(200, s"<p>port $port</p>")
       def allowed(path: Vector[String]): Vector[Method] = Method.values.toVector
 
   private val answerMillis = 10000
@@ -41,11 +43,20 @@ class ServerSpec extends AnyFlatSpec with Matchers:
   private def get(client: HttpClient, address: URI): HttpResponse[String] =
     client.send(HttpRequest.newBuilder(address).build(), BodyHandlers.ofString(UTF_8))
 
-  private def post(client: HttpClient, address: URI, body: Array[Byte]): HttpResponse[String] =
-    val request = HttpRequest.newBuilder(address).POST(BodyPublishers.ofByteArray(body)).build()
-    client.send(request, BodyHandlers.ofString(UTF_8))
+  private def sending(
+      client: HttpClient,
+      method: String,
+      address: URI,
+      body: Array[Byte]
+  ): HttpResponse[Array[Byte]] =
+    val request = HttpRequest
+      .newBuilder(address)
+      .header("Content-Type", "application/json")
+      .method(method, BodyPublishers.ofByteArray(body))
+      .build()
+    client.send(request, BodyHandlers.ofByteArray)
 
-  private def guarded(response: HttpResponse[String]): Unit =
+  private def guarded(response: HttpResponse[?]): Unit =
     val headers = response.headers
     headers.firstValue("Cache-Control").toScala shouldBe Some("no-store")
     headers.firstValue("X-Content-Type-Options").toScala shouldBe Some("nosniff")
@@ -110,14 +121,25 @@ class ServerSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  it should "take a body of MaxBody and refuse a larger one with 413" in {
+  it should "take a body of MaxBody and refuse a larger one with 413, for a POST and a PUT" in {
     serving { (server, client) =>
-      val form = server.address.resolve("form")
-      val whole = ("a=" + "x" * (Server.MaxBody - 2)).getBytes(UTF_8)
-      post(client, form, whole).statusCode shouldBe 200
-      val refused = post(client, form, whole :+ 'x'.toByte)
-      refused.statusCode shouldBe 413
-      guarded(refused)
+      val echo = server.address.resolve("echo")
+      val whole = Array.fill(Server.MaxBody)('x'.toByte)
+      for method <- Vector("POST", "PUT") do
+        sending(client, method, echo, whole).statusCode shouldBe 200
+        val refused = sending(client, method, echo, whole :+ 'x'.toByte)
+        refused.statusCode shouldBe 413
+        guarded(refused)
+    }
+  }
+
+  it should "give the routes a PUT's JSON body byte for byte, with its content type" in {
+    serving { (server, client) =>
+      val body = "{\"reason\":\"причина\"}".getBytes(UTF_8)
+      val response = sending(client, "PUT", server.address.resolve("echo"), body)
+      response.statusCode shouldBe 200
+      response.body shouldBe body
+      response.headers.firstValue("Content-Type").toScala shouldBe Some("application/json")
     }
   }
 
@@ -135,14 +157,6 @@ class ServerSpec extends AnyFlatSpec with Matchers:
           String(socket.getInputStream.readNBytes(statusLine.length), ISO_8859_1)
         finally socket.close()
       answer shouldBe statusLine
-    }
-  }
-
-  it should "read a body's bytes as UTF-8, escaped or not, and refuse others with 400" in {
-    serving { (server, client) =>
-      val form = server.address.resolve("form")
-      post(client, form, "a=é+%C3%A9".getBytes(UTF_8)).body shouldBe "é é"
-      post(client, form, "a=é".getBytes(ISO_8859_1)).statusCode shouldBe 400
     }
   }
 

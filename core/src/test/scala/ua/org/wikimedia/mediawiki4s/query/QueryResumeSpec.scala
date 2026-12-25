@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.query
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.Wiki
@@ -33,7 +34,11 @@ class QueryResumeSpec extends AnyFlatSpec with Matchers:
 
   "A stored continuation" should "resume a batched title query in a fresh pager" in {
     val (backend1, wiki1) = setup(titlesStep(numbered.take(50)))
-    val first = wiki1.query.titles(numbered).prop(QueryTestKit.counter("alpha")).batches.step(None)
+    val first = wiki1.query
+      .titles(numbered.map(PageTitle(_)))
+      .prop(QueryTestKit.counter("alpha"))
+      .batches
+      .step(None)
     val saved: Map[String, String] = first.next.get.params
     saved shouldBe Map(Key -> "50")
     backend1.assertExhausted()
@@ -41,7 +46,8 @@ class QueryResumeSpec extends AnyFlatSpec with Matchers:
 
     val (backend2, wiki2) =
       setup(titlesStep(numbered.slice(50, 100)), titlesStep(numbered.drop(100)))
-    val pager = wiki2.query.titles(numbered).prop(QueryTestKit.counter("alpha")).batches
+    val pager =
+      wiki2.query.titles(numbered.map(PageTitle(_))).prop(QueryTestKit.counter("alpha")).batches
     val second = pager.step(Some(Continuation(saved)))
     second.items.head.pages.flatMap(_.title) shouldBe numbered.slice(50, 100)
     val third = pager.step(second.next)

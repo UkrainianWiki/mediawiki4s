@@ -2,7 +2,7 @@
   "batchcomplete": true,
   "query": {
     "normalized": [
-      { "fromencoded": false, "from": "Main_Page", "to": "Main Page" }
+      { "fromencoded": false, "from": "main Page", "to": "Main Page" }
     ],
     "pages": [
       {

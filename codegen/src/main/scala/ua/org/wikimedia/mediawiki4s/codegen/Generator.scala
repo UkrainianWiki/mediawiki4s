@@ -47,12 +47,25 @@ object Generator:
       ids: IdParams,
       linked: Map[String, String]
   ): Generated =
+    generate(set, names, open, ids, TitleParams.Empty, linked)
+
+  /** File name to content for one set, as the overload with `ids`; the `string` and `title`
+    * parameters `titles` names also take their forms of a title.
+    */
+  def generate(
+      set: SnapshotSet,
+      names: ModuleNames,
+      open: OpenEnums,
+      ids: IdParams,
+      titles: TitleParams,
+      linked: Map[String, String]
+  ): Generated =
     val config = set.config
     val models =
       set.modules
         .filter(ApiModel.isGenerated)
         .sortBy(_.path)
-        .map(m => ApiModel.module(m, open, ids, set.help.get(m.path)))
+        .map(m => ApiModel.module(m, open, ids, titles, set.help.get(m.path)))
     if models.isEmpty then Generated(Map.empty, Map.empty, Vector.empty, None)
     else
       val classes = classNames(models, names)

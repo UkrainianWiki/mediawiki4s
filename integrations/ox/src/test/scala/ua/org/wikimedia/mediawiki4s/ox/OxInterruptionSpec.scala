@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.ox
 
+import ua.org.wikimedia.mediawiki4s.title.{Category, PageTitle}
 import _root_.ox.{CancellableFork, Ox, fork, forkCancellable, forkDiscard, supervised, timeout}
 import com.sun.net.httpserver.HttpServer
 import java.io.IOException
@@ -43,7 +44,7 @@ class OxInterruptionSpec extends AnyFlatSpec with Matchers:
   private val plain = ApiRequest("query")
   private val plainStep = Step.api("action" -> "query")(Reply.json("{}"))
 
-  private def members(wiki: Wiki[Identity]) = wiki.pager(CategoryMembers("Category:Test")).flow
+  private def members(wiki: Wiki[Identity]) = wiki.pager(CategoryMembers(Category("Test"))).flow
 
   private def awaitOpen(latch: CountDownLatch, what: String): Unit =
     assert(latch.await(5, TimeUnit.SECONDS), s"timed out waiting until $what")
@@ -168,7 +169,7 @@ class OxInterruptionSpec extends AnyFlatSpec with Matchers:
     val script = ScriptedBackend.sync(purgeStep, purgeStep)
     val held = HeldBackend(script, holdFirst = 1)
     val wiki = Wiki(config.copy(anonymousWrites = true), held)
-    val purge = Purge.titles(Seq("Example one"))
+    val purge = Purge.titles(Seq(PageTitle("Example one")))
     supervised {
       val running = forkCancellable(wiki.call(purge))
       awaitOpen(held.entered, "the write's reply is held")

@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
@@ -147,7 +148,7 @@ object ContainerWiki:
     logged
 
   /** A page title no earlier run has used. */
-  def uniqueTitle(prefix: String): String = s"$prefix ${System.nanoTime}"
+  def uniqueTitle(prefix: String): PageTitle = PageTitle(s"$prefix ${System.nanoTime}")
 
   /** A PNG of `side` x `side` random RGB pixels, built in memory: about 12 kB for the default side,
     * and different on every call.
@@ -160,7 +161,7 @@ object ContainerWiki:
     out.toByteArray
 
   /** A file name no earlier run has used, which MediaWiki keeps as it is. */
-  def name(): String = s"Example${System.nanoTime}.png"
+  def name(): FileName = FileName(s"Example${System.nanoTime}.png")
 
   /** The lower-case hex SHA-1 of `bytes`, as `action=upload` reports it. */
   def sha1(bytes: Array[Byte]): String =

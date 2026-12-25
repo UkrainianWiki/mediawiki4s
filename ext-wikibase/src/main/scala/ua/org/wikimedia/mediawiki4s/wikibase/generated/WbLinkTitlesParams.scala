@@ -4,6 +4,7 @@ package ua.org.wikimedia.mediawiki4s.wikibase.generated
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parameters of `wblinktitles`. */
 final class WbLinkTitlesParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -14,8 +15,9 @@ final class WbLinkTitlesParams private (private val underlying: Vector[(String, 
   private def without(name: String): WbLinkTitlesParams =
     new WbLinkTitlesParams(ParamsSupport.drop(underlying, name))
 
-  /** `returnto`: title. */
-  def returnto(value: String): WbLinkTitlesParams = withParam("returnto", ParamValue.Single(value))
+  /** `returnto`: title; title form `page`. */
+  def returnto[A](value: A)(using form: PageForm[A]): WbLinkTitlesParams =
+    withParam("returnto", ParamValue.Single(form.title(value).value))
 
   /** `returntoquery`: string; default empty. */
   def returntoquery(value: String): WbLinkTitlesParams =
@@ -54,18 +56,16 @@ final class WbLinkTitlesParams private (private val underlying: Vector[(String, 
 object WbLinkTitlesParams:
 
   /** The required parameters; the others are set by the methods of the class. */
-  def apply(
-      tosite: String,
-      totitle: String,
-      fromsite: String,
-      fromtitle: String
+  def apply[A, B](tosite: String, totitle: A, fromsite: String, fromtitle: B)(using
+      totitleForm: PageForm[A],
+      fromtitleForm: PageForm[B]
   ): WbLinkTitlesParams =
     new WbLinkTitlesParams(
       Vector(
         "tosite" -> ParamValue.Single(tosite),
-        "totitle" -> ParamValue.Single(totitle),
+        "totitle" -> ParamValue.Single(totitleForm.title(totitle).value),
         "fromsite" -> ParamValue.Single(fromsite),
-        "fromtitle" -> ParamValue.Single(fromtitle)
+        "fromtitle" -> ParamValue.Single(fromtitleForm.title(fromtitle).value)
       )
     )
 

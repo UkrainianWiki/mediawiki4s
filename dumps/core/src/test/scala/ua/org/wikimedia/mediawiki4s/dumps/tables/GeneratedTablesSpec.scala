@@ -20,7 +20,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.{
 }
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, TitleText}
 
 /** The generated tables against the recorded `CREATE TABLE`s (`snapshots/tables`) and the files of
   * the generator, both on the test classpath.
@@ -206,7 +206,7 @@ class GeneratedTablesSpec extends AnyFlatSpec with Matchers:
     )
     page.id shouldBe PageId(7)
     page.namespace shouldBe Namespace.Category
-    page.title shouldBe "Приклад_'а'"
+    page.title shouldBe TitleText("Приклад 'а'")
     page.isRedirect shouldBe true
     page.isNew shouldBe false
     page.random shouldBe 0.25
@@ -268,7 +268,7 @@ class GeneratedTablesSpec extends AnyFlatSpec with Matchers:
       "img_timestamp" -> "'20261201010203'"
     )
     val bare = image("0", "''", "NULL", "'unknown'")
-    bare.name shouldBe "Example.svg"
+    bare.name shouldBe FileName("Example.svg")
     bare.bytes shouldBe 1234L
     bare.width shouldBe None
     bare.bits shouldBe None

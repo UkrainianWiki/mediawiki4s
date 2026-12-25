@@ -4,6 +4,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.title.FileForm
 
 /** Revert a file to an old version.
   *
@@ -57,10 +58,12 @@ object FileRevertParams:
     * @param archivename
     *   Archive name of the revision to revert to.
     */
-  def apply(filename: String, archivename: String): FileRevertParams =
+  def apply[A](filename: A, archivename: String)(using
+      filenameForm: FileForm[A]
+  ): FileRevertParams =
     new FileRevertParams(
       Vector(
-        "filename" -> ParamValue.Single(filename),
+        "filename" -> ParamValue.Single(filenameForm.name(filename).value),
         "archivename" -> ParamValue.Single(archivename)
       )
     )

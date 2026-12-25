@@ -24,7 +24,10 @@ export generated.ExtractsParams
   * for a missing page, and for an empty extract, which the server sends for a file page and for a
   * page whose text gives none.
   * {{{
-  * wiki.query.titles(Seq("Example")).prop(Extracts(ExtractsParams().intro().plaintext())).pages
+  * wiki.query
+  *   .titles(Seq(PageTitle("Example")))
+  *   .prop(Extracts(ExtractsParams().intro().plaintext()))
+  *   .pages
   * }}}
   */
 object Extracts:

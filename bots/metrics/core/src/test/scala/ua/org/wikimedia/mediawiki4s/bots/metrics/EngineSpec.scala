@@ -12,6 +12,7 @@ import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -43,7 +44,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
   private def wikis(): FakeReads =
     val photo = Example.file("A", "ExampleUploader", Some("ExampleAuthor"))
     def account(wiki: String, name: String, at: Instant) =
-      (wiki, name) -> AccountFacts(name, Some(at), bot = false)
+      (wiki, name) -> Example.account(name, Some(at))
     FakeReads(
       categories = Map(
         (Commons, "Example photos") ->
@@ -81,7 +82,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
       dir.resolve("cache"),
       keep = false,
       None,
-      Labels.English
+      Labels.English,
+      HistoryChoice.Off
     )
 
     /** The options with the affiliate's files, whose one programme is that of the activities. */
@@ -102,7 +104,9 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
       onTell(out, line)
 
     def run(of: Options = options, at: Instant = Now): Outcome =
-      Engine(reads, told, () => at).run(of)
+      val store = HistoryStore(dir.resolve("history"))
+      val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, told)
+      Engine(reads, history, told, () => at).run(of)
 
     def text(name: String): String = Files.readString(out.resolve(name), UTF_8)
 
@@ -384,7 +388,11 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "name an activity of another year that one is a part of" in {
     val older = row("older", Commons, "category", "Example photos").replace("2025-", "2024-")
     val fixture = Fixture(Seq(older, Photos.stripSuffix("\t") + "\tolder"))
-    fixture.run(fixture.yearly) shouldBe Outcome.Done
+    withClue("a part counts in the year of its whole, but by its own days: ") {
+      fixture.run(fixture.yearly) shouldBe a[Outcome.Refused]
+    }
+    val byDays = fixture.file("by-days.tsv", "rule\tvalue", "year\tdays")
+    fixture.run(fixture.yearly.copy(rules = Some(byDays))) shouldBe Outcome.Done
     val report = fixture.text("report.wiki")
     report should include("2025-03-20 || older name ||")
     report should include("is a part of “older name”")
@@ -736,6 +744,27 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
       "activity's editors are new or returning: 5"
     fixture.text("notes.txt").linesIterator.count(_ == told) shouldBe 1
     fixture.text("notes.txt").split("typed without new_editors") should have size 2
+  }
+
+  it should "count the editors that a row names, and tell how many they are without names" in {
+    def named(counts: String) =
+      val results = s"photos\t\t\t\t\t$Wikipedia\taccounts\tresults.txt\t$counts\t\t"
+      val fixture = Fixture(Seq(Photos, results))
+      fixture.file("results.txt", "ExampleSigner", "ExampleUploader")
+      fixture
+    val fixture = named("editors")
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("local/people.tsv").linesIterator.drop(1).toVector shouldBe Vector(
+      "photos\tExampleSigner\treturning_editors",
+      "photos\tExampleUploader\tnew_editors"
+    )
+    val notes = fixture.text("notes.txt")
+    notes should include("- Editors named by the register, whatever is found of their work: 2\n")
+    notes should not include "ExampleSigner"
+
+    val refused = named("new_editors")
+    refused.run() should matchPattern { case Outcome.Refused(_) => }
+    refused.reads.calls shouldBe empty
   }
 
   it should "give the year and the time zone, and say when UTC was taken" in {

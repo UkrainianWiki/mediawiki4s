@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.apidocs
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.ApiError
@@ -322,7 +323,10 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave the session's token to the session" in {
-    Explain.check(EditParams().title("Example").text("Text").toRequest, docs) shouldBe empty
+    Explain.check(
+      EditParams().title(PageTitle("Example")).text("Text").toRequest,
+      docs
+    ) shouldBe empty
     Explain.check(ApiRequest("edit", "title" -> Single("Example")), docs) shouldBe
       Vector(Finding.MissingRequired("token", "edit", param("edit", "token")))
   }

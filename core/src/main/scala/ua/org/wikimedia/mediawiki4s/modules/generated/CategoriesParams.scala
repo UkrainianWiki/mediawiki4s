@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.CategoryForm
 
 /** List all categories the pages belong to.
   *
@@ -65,11 +66,11 @@ final class CategoriesParams private (private val underlying: Vector[(String, Pa
   /** Only list these categories. Useful for checking whether a certain page is in a certain
     * category.
     *
-    * `clcategories`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `clcategories`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
+    * `category-title`.
     */
-  @varargs
-  def categories(values: String*): CategoriesParams =
-    withParam("clcategories", ParamValue.Multi(values))
+  def categories[A](values: A*)(using form: CategoryForm[A]): CategoriesParams =
+    withParam("clcategories", ParamValue.Multi(values.map(v => form.title(v).value)))
 
   /** The direction in which to list.
     *

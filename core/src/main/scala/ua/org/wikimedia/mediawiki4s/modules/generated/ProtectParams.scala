@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Change the protection level of a page.
   *
@@ -36,9 +37,10 @@ final class ProtectParams private (private val underlying: Vector[(String, Param
 
   /** Title of the page to (un)protect. Cannot be used together with pageid.
     *
-    * `title`: string.
+    * `title`: string; title form `page`.
     */
-  def title(value: String): ProtectParams = withParam("title", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): ProtectParams =
+    withParam("title", ParamValue.Single(form.title(value).value))
 
   /** ID of the page to (un)protect. Cannot be used together with title.
     *

@@ -22,7 +22,7 @@ object SiteInfo:
     */
   final case class General(
       sitename: String,
-      mainpage: String,
+      mainpage: PageTitle,
       base: String,
       generator: String,
       caseRule: NamespaceInfo.Case,

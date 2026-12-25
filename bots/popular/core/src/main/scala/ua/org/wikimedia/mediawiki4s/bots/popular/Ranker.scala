@@ -4,6 +4,7 @@ import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.Views
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Turns the views of page ids into a list of today's articles.
   *
@@ -75,7 +76,7 @@ final class Ranker(tally: Tally, directory: PageDirectory):
 
   /** The redirects of `listed` with views in the tally, each leading where its target resolves. */
   private def joinedThrough(listed: RedirectTargets): Map[PageId, PageNow] =
-    val viewed = Vector.newBuilder[(PageId, String)]
+    val viewed = Vector.newBuilder[(PageId, PageTitle)]
     listed.foreach((id, target) =>
       if tally.pages.viewsOf(id).nonEmpty then viewed.addOne(id -> target): Unit
     )
@@ -186,7 +187,7 @@ final class Ranker(tally: Tally, directory: PageDirectory):
   private def combinedOf(article: Merged): Option[Combined] =
     val pageId = article.ranked.article.pageId
     val parts = article.ids.flatMap(id =>
-      tally.pages.find(id).map(page => Part(id, page.title.replace('_', ' '), page.views.total))
+      tally.pages.find(id).map(page => Part(id, page.title, page.views.total))
     )
     Option.when(parts.size > 1) {
       val (own, others) = parts.partition(_.pageId == pageId)
@@ -208,9 +209,9 @@ final class Ranker(tally: Tally, directory: PageDirectory):
       .collect { case (id, PageNow.Gone) => id }
       .flatMap(tally.pages.find)
       .filter(_.views.total >= floor)
-      .map(p => LeftOut(p.title.replace('_', ' '), p.views.total, Reason.Deleted))
+      .map(p => LeftOut(p.title, p.views.total, Reason.Deleted))
       .toVector
-      .sortBy(out => (-out.views, out.title))
+      .sortBy(out => (-out.views, out.title.value))
     val combined =
       kept.flatMap(article => combinedOf(article).map(article.ranked.article.pageId -> _)).toMap
     Ranking(kept.map(_.ranked), deleted, combined, listed.readAt, listed.source)

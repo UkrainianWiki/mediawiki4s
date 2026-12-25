@@ -7,9 +7,10 @@ import java.time.{LocalDate, YearMonth}
 import sttp.client4.*
 import sttp.model.{StatusCode, Uri}
 import ua.org.wikimedia.mediawiki4s.dumps.Http
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** A row of a [[PageviewsApi.top]] list: a title as it was read, redirects apart. */
-final case class TopPage(title: String, views: Long, rank: Int)
+final case class TopPage(title: PageTitle, views: Long, rank: Int)
 
 /** The page view part of Wikimedia's analytics API. A wiki is named by its language code and its
   * project, `{language}.{project}`.
@@ -35,15 +36,15 @@ final class PageviewsApi(http: Http, root: Uri):
     val year = month.getYear.toString
     items(uri"$root/top/$wiki/all-access/$year/${month.format(TwoDigitMonth)}/$day").map(
       _.flatMap(_("articles").arr).map(row =>
-        TopPage(spaced(row("article").str), row("views").num.toLong, row("rank").num.toInt)
+        TopPage(PageTitle(row("article").str), row("views").num.toLong, row("rank").num.toInt)
       )
     )
 
   /** The views of one title from `from` to `to`, both included; 0 when none is recorded. Views
     * through a redirect count for the redirect's own title.
     */
-  def article(wiki: String, title: String, agent: Agent, from: LocalDate, to: LocalDate): Long =
-    val name = title.replace(' ', '_')
+  def article(wiki: String, title: PageTitle, agent: Agent, from: LocalDate, to: LocalDate): Long =
+    val name = title.value.replace(' ', '_')
     val (first, last) = (from.format(Digits), to.format(Digits))
     sum(uri"$root/per-article/$wiki/all-access/${agent.wire}/$name/daily/$first/$last")
 
@@ -72,5 +73,3 @@ object PageviewsApi:
 
   /** Far over any answer: eleven years of days are under 1 MB. */
   private val LongestAnswer = 16 * 1024 * 1024
-
-  private def spaced(title: String): String = title.replace('_', ' ')

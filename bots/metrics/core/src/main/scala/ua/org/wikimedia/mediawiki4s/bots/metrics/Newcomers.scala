@@ -9,7 +9,7 @@ private[metrics] final class Newcomers(collected: Collected):
   import collected.{activity, evidence, zone}
 
   /** Every wiki that was asked about the activity's people. */
-  val askedWikis: Vector[String] = activity.sources.map(_.wiki).filter(_.nonEmpty).distinct
+  val askedWikis: Vector[String] = activity.peopleWikis
 
   /** Whether any of the wikis asked has the account `name`. */
   def isKnown(name: String): Boolean =
@@ -19,11 +19,12 @@ private[metrics] final class Newcomers(collected: Collected):
   def among(names: Set[String], rule: NewRule): Set[String] =
     names.filter(isNew(_, rule).contains(true))
 
-  /** Whether the account is new; `None` when that needs a date or edits that are not known. An
-    * account that the wikis do not know is not new.
+  /** Whether the account is new; `None` when that needs a date or edits that are not known, or when
+    * the activity has no wiki to ask. An account that the wikis do not know is not new.
     */
   def isNew(name: String, rule: NewRule): Option[Boolean] =
-    if !isKnown(name) then Some(false)
+    if askedWikis.isEmpty then None
+    else if !isKnown(name) then Some(false)
     else
       rule match
         case NewRule.Wiki(days)          => registeredSince(registrations(name), days)

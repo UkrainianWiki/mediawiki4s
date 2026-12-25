@@ -105,6 +105,20 @@ class LabelsSpec extends AnyFlatSpec with MessagesBehaviours:
       "5 рішень не мали наслідків."
   }
 
+  "The decisions not applied" should "agree with their number" in {
+    def begins(labels: Messages, n: Int) = labels(Label.DecisionsOfOtherDays, n).split(": ").head
+    Vector(1, 2).map(begins(Labels.English, _)) shouldBe Vector(
+      "1 decision to count somebody was not applied",
+      "2 decisions to count somebody were not applied"
+    )
+    Vector(1, 2, 5, 21).map(begins(ukrainian, _)) shouldBe Vector(
+      "Одне рішення зарахувати людину не застосовано",
+      "2 рішення зарахувати людину не застосовано",
+      "5 рішень зарахувати людину не застосовано",
+      "21 рішення зарахувати людину не застосовано"
+    )
+  }
+
   "A name" should "be filled in as it is" in {
     Labels.English(Label.PartAdded, "$2 {{PLURAL:$1|a}} | b", "W") should
       startWith("$2 {{PLURAL:$1|a}} | b is a part of W,")

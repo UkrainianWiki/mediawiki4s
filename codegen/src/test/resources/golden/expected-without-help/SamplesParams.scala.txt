@@ -9,7 +9,7 @@ import scala.annotation.varargs
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport, WireValue}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Parameters of `query+samples` (prefix `sm`). */
@@ -21,8 +21,9 @@ final class SamplesParams private (private val underlying: Vector[(String, Param
   private def without(name: String): SamplesParams =
     new SamplesParams(ParamsSupport.drop(underlying, name))
 
-  /** `smtitle`: string; at most 255 bytes. */
-  def title(value: String): SamplesParams = withParam("smtitle", ParamValue.Single(value))
+  /** `smtitle`: string; at most 255 bytes; title form `page`. */
+  def title[A](value: A)(using form: PageForm[A]): SamplesParams =
+    withParam("smtitle", ParamValue.Single(form.title(value).value))
 
   /** `smpageid`: integer; at least 1; a `PageId`. */
   def pageid(value: PageId): SamplesParams =

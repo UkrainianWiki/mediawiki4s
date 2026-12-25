@@ -1,11 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.WikiFile
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{Discussed, DiscussedIn, Judged}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode}
 import ua.org.wikimedia.mediawiki4s.tables.*
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Category, Namespace}
 
 /** What `discuss` prints: the links whose question the wiki is to decide. */
 private[cli] object DiscussText:
@@ -47,7 +46,7 @@ private[cli] object DiscussText:
           val title = Titles.spaced(graph.title(category))
           Cell.PageLink(
             Namespace.Category,
-            s"${WikiFile.CanonicalPrefix}:$title",
+            Category(title),
             Some(Cell.Text(title))
           )
         }

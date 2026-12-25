@@ -2,9 +2,9 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 import upickle.default.{ReadWriter, readwriter}
 
 /** How the values of the port, and what is kept of them, write an instant: as ISO-8601 text. */
@@ -23,28 +23,31 @@ enum Actor derives ReadWriter:
   case Hidden
 
 /** A page's namespace and its title as the wiki writes it, the namespace's prefix included. */
-final case class PageRef(ns: Namespace, title: String) derives ReadWriter
+final case class PageRef(ns: Namespace, title: PageTitle) derives ReadWriter
 
 /** A category's members now: its pages, and how many subcategories it has. The subcategories are
   * not among `pages`, and their own members are not read.
   */
 final case class CategoryRead(pages: Vector[PageRef], subcategories: Int) derives ReadWriter
 
-/** An existing page: its title as the wiki writes it, whether it is a redirect, and who made its
-  * first revision and when.
+/** An existing page, its namespace and title as the wiki has them now, the title with the
+  * namespace's prefix, and whether it is a redirect.
   */
-final case class ArticleFacts(
-    id: PageId,
-    title: String,
-    redirect: Boolean,
-    creator: Actor,
-    created: Instant
-) derives ReadWriter
+final case class PageFacts(id: PageId, ns: Namespace, title: PageTitle, redirect: Boolean)
+    derives ReadWriter
 
 /** The pages found among those asked for, each once, and how many of the others there are: distinct
-  * titles, as the wiki writes them, that name no page there.
+  * titles, as the wiki writes them, or ids that name no page there.
   */
-final case class ArticlesRead(found: Vector[ArticleFacts], missing: Int) derives ReadWriter
+final case class PagesRead(found: Vector[PageFacts], missing: Int) derives ReadWriter
+
+/** When a page was begun, and by whom: `None` when the source of the time does not tell. */
+final case class Begun(at: Instant, by: Option[Actor]) derives ReadWriter
+
+/** An article, when it was begun and by whom: `None` when that was not read, since nothing depends
+  * on it.
+  */
+final case class ArticleFacts(page: PageFacts, created: Instant, creator: Option[Actor])
 
 /** One revision of a page: `delta` is its size in bytes less its parent's, the revision it was made
   * from: the whole size for one without a parent, and 0 when the parent cannot be read; `reverted`
@@ -58,7 +61,10 @@ final case class Edit(
     delta: Long,
     reverted: Boolean,
     restores: Boolean
-) derives ReadWriter
+) derives ReadWriter:
+
+  /** Whether it may count: not one that was reverted or that restores an earlier text. */
+  private[metrics] def isKept: Boolean = !reverted && !restores
 
 /** A file: its title, who uploaded its first version and when, and the account its description
   * names as the author, when that was asked for and it names one. The uploader and the time are of
@@ -66,33 +72,94 @@ final case class Edit(
   * the oldest version's.
   */
 final case class FileFacts(
-    title: String,
+    title: PageTitle,
     uploader: Actor,
     uploaded: Option[Instant],
     author: Option[String]
 ) derives ReadWriter
 
-/** An account of one wiki: when it was registered there, `None` when the wiki has no date, and
-  * whether it is in the group of bots.
+/** An account of one wiki, by its id and name there: when it was registered there, `None` when the
+  * wiki has no date, and whether it is in the group of bots.
   */
-final case class AccountFacts(name: String, registered: Option[Instant], bot: Boolean)
+final case class AccountFacts(id: UserId, name: String, registered: Option[Instant], bot: Boolean)
     derives ReadWriter
 
-/** An edit whose summary has a hashtag: its page and time, and `reverted` and `restores` as in
-  * [[Edit]].
+/** An edit whose summary has a hashtag: its page's id, `None` when the source does not give it, the
+  * page and the time, and `reverted` and `restores` as in [[Edit]]. The namespace of `page` has to
+  * be today's, since it tells first whether the page is an article. Its title may be an earlier one
+  * when `pageId` is set, and is relied on only without an id.
   */
-final case class TaggedEdit(page: PageRef, at: Instant, reverted: Boolean, restores: Boolean)
-    derives ReadWriter
+final case class TaggedEdit(
+    pageId: Option[PageId],
+    page: PageRef,
+    at: Instant,
+    reverted: Boolean,
+    restores: Boolean
+) derives ReadWriter
+
+/** A page with a tagged edit that is gone from the wiki by now: its id, and the title that the
+  * source of the edit has for it, `None` when that gives none.
+  */
+final case class GonePage(id: PageId, title: Option[Title])
+
+/** Every edit of a period with a hashtag, oldest first, and who made it. Its pages are looked up on
+  * the wiki, so each edit's page has its id and today's namespace and title. The edits of a page
+  * that is gone are left out, and `gone` has the page, once. An edit imported from another wiki is
+  * left out as well: nobody made it here.
+  */
+final case class AllTagged(edits: Vector[(Actor, TaggedEdit)], gone: Vector[GonePage])
 
 /** What the hashtag tool has for a tag: how many edits of each account, its name as
   * [[AccountName.normal]] writes it.
   */
 final case class ToolRead(edits: Map[String, Int]) derives ReadWriter
 
+/** Works of a Wikisource by their titles, without a namespace, and the namespace `pages` of their
+  * scanned pages.
+  */
+final case class WorksRead(pages: Namespace, titles: Set[String]) derives ReadWriter
+
+/** Scanned pages by the level that an edit brought them to.
+  *
+  * @param proofread
+  *   those raised to "proofread" from a lower level or from none
+  * @param validated
+  *   those raised to "validated" from another level
+  * @param levelUnknown
+  *   how many of `proofread` had earlier edits of which none tells a level: they are older than the
+  *   files read, or than the marks of levels, so the page may have been proofread before
+  * @param validatedUnknown
+  *   those saved as validated with no level known before, by their first edit or for the same
+  *   reason, and not among `validated`
+  * @param problematic
+  *   those brought to "problematic" from another level or from none, whose last level by the end of
+  *   the time asked about is still that, whoever saved them last
+  */
+final case class ProofreadRead(
+    proofread: Set[PageId],
+    validated: Set[PageId],
+    levelUnknown: Int,
+    validatedUnknown: Set[PageId],
+    problematic: Set[PageId]
+)
+
+/** On how many pages somebody made an edit: those that are `standing`, and those `deleted` since on
+  * which no edit of theirs stands. Of the deleted ones those without an id are counted as one.
+  */
+final case class EditedPages(standing: Int, deleted: Int)
+
+object EditedPages:
+  val Nothing: EditedPages = EditedPages(0, 0)
+
+/** Who edited a page of some works: those with a `standing` one, and those whose only such pages
+  * were deleted since.
+  */
+final case class WorksEditors(standing: Set[UserId], onlyDeleted: Set[UserId])
+
 /** What the bot reads from one wiki. A page given by its title may be written with or without the
   * prefix of the namespace the method expects. A category, a template, a page or an account the
-  * wiki does not have gives an empty answer. A [[Period]]'s end is not in it. A read that fails
-  * throws.
+  * wiki does not have gives an empty answer, and an empty list asks nothing of the wiki. A
+  * [[Period]]'s end is not in it. A read that fails throws.
   */
 trait WikiReads:
 
@@ -109,22 +176,35 @@ trait WikiReads:
     */
   def linkedUsers(page: String): Vector[String]
 
-  /** The articles of `titles` that exist, whenever they were created, in no particular order; the
-    * others are counted in `missing`. A redirect is not followed: it is a page of its own.
+  /** The pages of `titles` that exist, in no particular order; the others are counted in `missing`.
+    * A redirect is not followed: it is a page of its own.
+    */
+  def pages(titles: Vector[PageTitle]): PagesRead
+
+  /** The pages of `ids`, as [[pages]] gives them: a page keeps its id when it is moved. */
+  def pagesById(ids: Vector[PageId]): PagesRead
+
+  /** When each of `pages` was begun, whenever that was; a page that is gone by now is left out.
     *
-    * `period` is the activity's. The creator and the time of a page made inside a short one are
+    * `period` is the activity's. The creator and the time of an article made inside a short one are
     * those of the wiki's creation log, else those of the page's first revision. The two differ only
     * for a page that was given older revisions after it was made, by a merge of histories or a
     * partial restore.
     */
-  def articles(titles: Vector[String], period: Period): ArticlesRead
+  def begun(pages: Vector[PageFacts], period: Period): Map[PageId, Begun]
 
-  /** The revisions of `article` made in `period`, oldest first. Each one's `delta` is against its
-    * own parent, which may be older than the period or, where histories were merged, not the
-    * revision listed before it. An edit that restores an earlier text is among them, its `delta`
-    * the size it brought back.
+  /** Who made the first revision of each of `pages`, for those that [[begun]] gives without a
+    * creator; a page that is gone by now is left out.
     */
-  def edits(article: String, period: Period): Vector[Edit]
+  def creators(pages: Vector[PageFacts]): Map[PageId, Actor]
+
+  /** The revisions of each of `pages` made in `period`, oldest first: every page has an entry, an
+    * empty one when there are none or the page is gone. Each one's `delta` is against its own
+    * parent, which may be older than the period or, where histories were merged, not the revision
+    * listed before it. An edit that restores an earlier text is among them, its `delta` the size it
+    * brought back.
+    */
+  def edits(pages: Vector[PageFacts], period: Period): Map[PageId, Vector[Edit]]
 
   /** The files in the category `category` now, whenever they were uploaded; a redirect to a file is
     * none. Each has the uploader and the time of its first version. Its `author` is read only
@@ -137,6 +217,9 @@ trait WikiReads:
     */
   def accounts(names: Vector[String]): Map[String, AccountFacts]
 
+  /** The accounts of `ids` that the wiki has, each under its name of today. */
+  def accountsById(ids: Vector[UserId]): Map[UserId, AccountFacts]
+
   /** Whether the account `name` made at least one edit on this wiki in `period`. */
   def editedIn(name: String, period: Period): Boolean
 
@@ -144,6 +227,45 @@ trait WikiReads:
     * contributions on this wiki. A summary that the wiki hides has no tag.
     */
   def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit]
+
+  /** Every edit in `period` whose summary has `tag`, in any namespace, when the source knows them
+    * all by itself; `None` when it can only tell those of an account, by [[tagged]].
+    */
+  def allTagged(tag: Hashtag, period: Period): Option[AllTagged]
+
+  /** How many pages of the wiki, in any namespace, each of `accounts` edited in `period`: every
+    * account has an entry. The pages deleted since are told apart. Edits whose author's name is
+    * hidden are not known. `None` when the source cannot tell.
+    */
+  def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]]
+
+  /** The works whose index pages `page` links to, by their titles without the namespace, redirects
+    * followed, and the wiki's namespace of scanned pages; `None` on a wiki without ProofreadPage.
+    * Without a page only the namespace is told. A title that is a redirect today is given beside
+    * the one it leads to, since the edit history files may have the pages under either.
+    */
+  def works(page: Option[String]): Option[WorksRead]
+
+  /** The pages of `works`, or of `all` works, that `accounts` raised to a level in `period`; `None`
+    * when the source cannot tell. Pages deleted since are not among them, nor is what somebody
+    * raised whose name is hidden.
+    */
+  def proofread(
+      works: WorksRead,
+      all: Boolean,
+      accounts: Set[UserId],
+      period: Period
+  ): Option[ProofreadRead]
+
+  /** Those of `accounts` who edited a page of `works`, or of `all` works, in `period`, a page
+    * deleted since by its title too; `None` when the source cannot tell.
+    */
+  def editedWorks(
+      works: WorksRead,
+      all: Boolean,
+      accounts: Set[UserId],
+      period: Period
+  ): Option[WorksEditors]
 
 /** What the bot reads from the wikis, and from the hashtag tool. */
 trait Wikis:

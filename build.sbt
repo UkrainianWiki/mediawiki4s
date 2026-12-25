@@ -337,6 +337,7 @@ lazy val examples = project
     extWikimedia,
     pageviews,
     dumpsCategories,
+    dumpsHistory,
     apidocs,
     // MwxReadmeSpec runs the tool on cli's recording streams
     cli % "compile->compile;test->test"
@@ -485,9 +486,23 @@ lazy val dumpsCategories = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+lazy val dumpsHistory = project
+  .in(file("dumps/history"))
+  .dependsOn(dumpsCore % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-dumps-history",
+    description := "The edits of a wiki, read from Wikimedia's monthly edit history files, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "org.apache.commons" % "commons-compress" % CommonsCompressVersion,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
 lazy val dumps = project
   .in(file("dumps"))
-  .aggregate(dumpsCore, dumpsCategories)
+  .aggregate(dumpsCore, dumpsCategories, dumpsHistory)
   .settings(compatNotPublished, publish / skip := true)
 
 // Page views: Wikimedia's analytics API and one wiki's part of the pageview dumps, in direct style.
@@ -531,10 +546,25 @@ lazy val botsPopular = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+// The local web server of the bots that have a page: the guard, the requests and answers, and the
+// desktop's browser.
+lazy val botsUi = project
+  .in(file("bots/ui"))
+  .dependsOn(botsCommon % "compile->compile;test->test")
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-ui",
+    publish / skip := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 // The popular bot's local web UI, on the engine.
 lazy val botsPopularUi = project
   .in(file("bots/popular/ui"))
-  .dependsOn(botsPopular % "compile->compile;test->test")
+  .dependsOn(botsPopular % "compile->compile;test->test", botsUi % "compile->compile;test->test")
   .settings(
     compatNotPublished,
     integrationSettings,
@@ -564,12 +594,14 @@ lazy val botsPopularCli = project
   )
 
 // The metrics bot: an affiliate's year counted from a register of its activities. It only reads. The
-// engine, without a `main`, argument reading or console; dumpsCore for the client of the hashtag tool.
+// engine, without a `main`, argument reading or console; dumpsCore for the client of the hashtag tool,
+// dumpsHistory for the edits, read from the monthly files in one pass and not page by page.
 lazy val botsMetrics = project
   .in(file("bots/metrics/core"))
   .dependsOn(
     botsCommon % "compile->compile;test->test",
     dumpsCore,
+    dumpsHistory % "compile->compile;test->test",
     extWikimedia,
     tablesCore,
     tablesCsv
@@ -702,6 +734,7 @@ lazy val bots = project
   .aggregate(
     botsCommon,
     botsOversight,
+    botsUi,
     botsPopular,
     botsPopularUi,
     botsPopularCli,

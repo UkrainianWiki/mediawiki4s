@@ -66,6 +66,34 @@ object UserForm:
   /** The form whose `subtypes` name is `wire`. */
   def byWire(wire: String): Option[UserForm] = values.find(_.wire == wire)
 
+/** The form a parameter that `title-params.tsv` names takes a title in, by its name in the file
+  * (`wire`): `formType` is the type class of `title.TitleForms` its setter asks for, `None` for
+  * `text`, which takes a `TitleText` itself.
+  */
+enum TitleForm(val wire: String, val formType: Option[String]):
+  /** Any page, given as a `PageTitle`, a `FileName` or a `CategoryName`; sent as its title. */
+  case Page extends TitleForm("page", Some("PageForm"))
+
+  /** A file in either form; sent as its prefixed title. */
+  case FileTitle extends TitleForm("file-title", Some("FileForm"))
+
+  /** A category in either form; sent as its prefixed title. */
+  case CategoryTitle extends TitleForm("category-title", Some("CategoryForm"))
+
+  /** A file in either form; sent as its name without the prefix. */
+  case FileName extends TitleForm("file-name", Some("FileForm"))
+
+  /** A category in either form; sent as its name without the prefix. */
+  case CategoryName extends TitleForm("category-name", Some("CategoryForm"))
+
+  /** A title's text without its namespace, a `TitleText`; sent as it is. */
+  case Text extends TitleForm("text", None)
+
+object TitleForm:
+
+  /** The form the file names `wire`, `None` for a name it does not know. */
+  def byWire(wire: String): Option[TitleForm] = values.find(_.wire == wire)
+
 /** One value of an enumeration, as sent. */
 final case class ApiValue(wire: String, deprecated: Boolean)
 
@@ -120,6 +148,9 @@ final case class ApiExample(query: String, description: Option[DocText])
   *   for an `integer` parameter that `id-params.tsv` names, the id it holds; `None` for any other
   * @param userForms
   *   for a `user` parameter, the forms its `subtypes` name, in their order; empty for any other
+  * @param titleForm
+  *   for a `string` or `title` parameter that `title-params.tsv` names, the form it takes a title
+  *   in; `None` for any other
   */
 final case class ApiParam(
     index: Int,
@@ -151,7 +182,8 @@ final case class ApiParam(
     info: Vector[ApiInfo],
     valueText: Map[String, DocText],
     idKind: Option[IdKind],
-    userForms: Vector[UserForm]
+    userForms: Vector[UserForm],
+    titleForm: Option[TitleForm]
 ):
 
   /** The paraminfo type name; `enum` for a list of values. */
@@ -241,6 +273,20 @@ object ApiModel:
       ids: IdParams,
       help: Option[ModuleHelp]
   ): ApiModule =
+    module(snapshot, open, ids, TitleParams.Empty, help)
+
+  /** The model of a module whose `integer` parameters `ids` names hold those ids and whose `string`
+    * or `title` parameters `titles` names take those forms of a title. A line of `titles` that
+    * matches a parameter of another type is a `GenerationError` naming the module, the parameter
+    * and its type.
+    */
+  def module(
+      snapshot: SnapshotModule,
+      open: OpenEnums,
+      ids: IdParams,
+      titles: TitleParams,
+      help: Option[ModuleHelp]
+  ): ApiModule =
     val warnings = Vector.newBuilder[String]
     val sessionAction = isSessionAction(snapshot)
     help.flatMap(Snapshot.helpDisagreement(_, snapshot)).foreach { problem =>
@@ -291,7 +337,8 @@ object ApiModel:
           .toMap,
         idKind = if kind == ParamKind.Integer then ids.kindOf(snapshot.path, p.name) else None,
         userForms =
-          if kind == ParamKind.Text(UserType) then userFormsOf(snapshot.path, p) else Vector.empty
+          if kind == ParamKind.Text(UserType) then userFormsOf(snapshot.path, p) else Vector.empty,
+        titleForm = titleFormOf(snapshot.path, p, titles)
       )
     val parameters = snapshot.parameters.map(build(_, templated = false))
     val templated = snapshot.templated.map(build(_, templated = true))
@@ -319,6 +366,19 @@ object ApiModel:
         _.examples.map(e => ApiExample(e.query, docOf(e.description)))
       )
     )
+
+  /** The form `titles` gives a parameter; a form given to a parameter that is neither a `string`
+    * nor a `title` fails the generation, naming the module, the parameter and its type.
+    */
+  private def titleFormOf(path: String, p: SnapshotParam, titles: TitleParams): Option[TitleForm] =
+    titles.formOf(path, p.name).map { form =>
+      if !TitleParams.TitleTypes(p.typeName) then
+        throw GenerationError(
+          s"${Shown(path)}: parameter ${quote(p.name)} of type ${quote(p.typeName)} is given the " +
+            s"title form ${form.wire}; only a string or a title takes one"
+        )
+      form
+    }
 
   /** The `paraminfo` type of a parameter that names a user. */
   val UserType: String = "user"

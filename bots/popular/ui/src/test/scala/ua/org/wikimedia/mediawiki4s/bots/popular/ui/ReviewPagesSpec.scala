@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.io.{IOException, StringReader}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
@@ -17,6 +18,7 @@ import org.xml.sax.InputSource
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.DisplayName
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Review, ReviewTable}
+import ua.org.wikimedia.mediawiki4s.bots.ui.{Response, Routes}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class ReviewPagesSpec extends AnyFlatSpec with Matchers:
@@ -54,10 +56,10 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
   private def counted(sources: Sources): Fixture = counted(sources, freshReview)
 
   private def get(routes: Routes, path: String*): Response =
-    routes(Request(Method.Get, path.toVector, None, Vector.empty))
+    routes(Sent.get(path))
 
   private def post(routes: Routes, fields: Vector[(String, String)], path: String*): Response =
-    routes(Request(Method.Post, path.toVector, None, fields))
+    routes(Sent.post(fields, path))
 
   private def decide(fixture: Fixture, id: String, leaveOut: String, cardName: String): Response =
     post(fixture.routes, Vector("leave_out" -> leaveOut, "card_name" -> cardName), "review", id)
@@ -186,7 +188,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     val first = svg(previews(markup).head).getTextContent
     first should include("Two")
     first should not include "First"
-    val decisions = Vector(Decision(Some(PageId(1)), "One", None, Some("a duplicate")))
+    val decisions = Vector(Decision(Some(PageId(1)), PageTitle("One"), None, Some("a duplicate")))
     Files.readString(fixture.review, UTF_8) shouldBe table(fixture, decisions)
     run(fixture.workspace).decisions shouldBe decisions
     fixture.workspace.reviewed.map(_.list.map(_.article.title)) shouldBe Some(Vector("Two"))
@@ -206,7 +208,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     markup should include("""value="A &amp; &lt;B&gt; C"""")
     element(markup, "input-card_name-1").getAttribute("value") shouldBe "A & <B> C"
     svg(previews(markup).head).getTextContent should include("A & <B> C")
-    val decisions = Vector(Decision(Some(PageId(1)), "One", Some("A & <B> C"), None))
+    val decisions = Vector(Decision(Some(PageId(1)), PageTitle("One"), Some("A & <B> C"), None))
     val written = Files.readString(fixture.review, UTF_8)
     written shouldBe table(fixture, decisions)
     val one = written.linesIterator.find(_.contains("\tOne\t")).getOrElse(fail("no row for One"))
@@ -219,13 +221,13 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     val fixture = counted(FakeSources(suggested), review)
     decide(fixture, "1", "", "Uno").status shouldBe 200
     run(fixture.workspace).decisions shouldBe Vector(
-      Decision(None, "Two", Some("Second one"), None),
-      Decision(Some(PageId(1)), "One", Some("Uno"), None)
+      Decision(None, PageTitle("Two"), Some("Second one"), None),
+      Decision(Some(PageId(1)), PageTitle("One"), Some("Uno"), None)
     )
     decide(fixture, "2", "", "Deux").status shouldBe 200
     run(fixture.workspace).decisions shouldBe Vector(
-      Decision(Some(PageId(2)), "Two", Some("Deux"), None),
-      Decision(Some(PageId(1)), "One", Some("Uno"), None)
+      Decision(Some(PageId(2)), PageTitle("Two"), Some("Deux"), None),
+      Decision(Some(PageId(1)), PageTitle("One"), Some("Uno"), None)
     )
   }
 
@@ -247,8 +249,8 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     val fixture = counted(FakeSources(suggested), review)
     decide(fixture, "1", "", "Uno").status shouldBe 200
     val decisions = Vector(
-      Decision(Some(PageId(9)), "Nine", None, Some("gone")),
-      Decision(Some(PageId(1)), "One", Some("Uno"), None)
+      Decision(Some(PageId(9)), PageTitle("Nine"), None, Some("gone")),
+      Decision(Some(PageId(1)), PageTitle("One"), Some("Uno"), None)
     )
     run(fixture.workspace).decisions shouldBe decisions
     val written = Files.readString(review, UTF_8)
@@ -314,7 +316,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     Files.writeString(review, "page_id\ttitle\tleave_out\n1\tOne\t\n\tOne\told\n", UTF_8)
     val fixture = counted(FakeSources(suggested), review)
     // The engine's line, and the UI's clause about the decisions it saves.
-    val conflict = Engine.conflict(review.toString, "One") +
+    val conflict = Engine.conflict(review.toString, PageTitle("One")) +
       ", then count again; a decision saved before that writes both back"
     element(text(get(fixture.routes)), "summary").getTextContent should include(conflict)
     element(text(decide(fixture, "2", "", "")), "summary").getTextContent should include(conflict)
@@ -333,7 +335,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     fixture.workspace.unsaved.map(_.startsWith("the review table could not be written:")) shouldBe
       Some(true)
     run(fixture.workspace).decisions shouldBe Vector(
-      Decision(Some(PageId(1)), "One", None, Some("a duplicate"))
+      Decision(Some(PageId(1)), PageTitle("One"), None, Some("a duplicate"))
     )
   }
 

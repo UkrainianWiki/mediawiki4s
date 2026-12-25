@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.popular.ui
+package ua.org.wikimedia.mediawiki4s.bots.ui
 
 import java.net.{InetAddress, InetSocketAddress, URI}
 import java.security.SecureRandom
@@ -9,7 +9,7 @@ import scala.util.control.NonFatal
 
 import com.sun.net.httpserver.{HttpExchange, HttpServer}
 
-/** The UI's HTTP server, listening until [[stop]]; `address` is the one page to open, its token
+/** A bot's HTTP server, listening until [[stop]]; `address` is the one page to open, its token
   * included.
   */
 final class Server private (http: HttpServer, executor: ExecutorService, val address: URI):
@@ -31,8 +31,6 @@ object Server:
   private val TooLarge = 413
   private val Failed = 500
   private val NoBody = -1L
-  private val AsciiEnd = 0x80
-  private val ByteMask = 0xff
 
   /** The token is in every address: nothing is to store a page or pass its address on. */
   private val Headers = Vector(
@@ -81,27 +79,16 @@ object Server:
       exchange.getRequestMethod,
       exchange.getRequestURI.getRawPath,
       Option(exchange.getRequestHeaders.getFirst("Host")),
+      Option(exchange.getRequestHeaders.getFirst("Content-Type")),
       body(exchange)
     )
 
-  /** The body's text, or 413 for one larger than [[MaxBody]]. */
-  private def body(exchange: HttpExchange): Either[Response, String] =
+  /** The body's bytes, or 413 for one larger than [[MaxBody]]. */
+  private def body(exchange: HttpExchange): Either[Response, Vector[Byte]] =
     // One byte more than allowed tells a larger body without reading it whole.
     val bytes = exchange.getRequestBody.readNBytes(MaxBody + 1)
     if bytes.length > MaxBody then Left(Response.refused(TooLarge, "the form is too large"))
-    else Right(ascii(bytes))
-
-  /** The body as text with every byte beyond ASCII percent-encoded, so that [[Form.read]] judges
-    * whether the bytes are UTF-8, those a client left unescaped too.
-    */
-  private def ascii(body: Array[Byte]): String =
-    val text = StringBuilder(body.length)
-    body.foreach { byte =>
-      val value = byte & ByteMask
-      if value < AsciiEnd then text.append(value.toChar)
-      else text.append('%').append(HexFormat.of.toHexDigits(byte))
-    }
-    text.toString
+    else Right(bytes.toVector)
 
   private def send(exchange: HttpExchange, response: Response): Unit =
     val headers = exchange.getResponseHeaders

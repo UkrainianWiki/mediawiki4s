@@ -1,17 +1,18 @@
 # {table}.{column}<TAB>{Scala name}<TAB>{kind}<TAB>{the id it holds}<TAB>{the value that means none}<TAB>{remark}, sorted; - for an empty field.
 # - Scala name: only where the column's name without its prefix is wrong (`size` is a member of every named tuple).
-# - Kind: text or bytes for every column of a binary, blob or string type; boolean; namespace; expiry (a timestamp or infinity).
+# - Kind: text or bytes for every column of a binary, blob or string type; boolean; namespace; expiry (a timestamp or infinity);
+#   for a title, title-text (without its namespace), file-name, category-name or page-title (with its prefix).
 # - The id it holds: as {table}.{column}, also of a table that is not published; a table's own id refers to itself.
 # - The value that means none: '' or 0, only where MediaWiki's code or the schema's comment says so.
 # - Remark: one or two plain sentences that a reader of the column has to know, written at the end of its scaladoc.
 # Bytes, because the values are not always UTF-8: cl_sortkey (a collation's key), img_metadata (serialised PHP or JSON),
 # pp_value (TemplateData stores gzip), site_data and site_config (serialised PHP).
 # A text value may be cut at 255 bytes in the middle of a character (seen in gt_name, ll_title and el_to_domain_index) and is
-# read with a replacement character, so those stay text.
+# read with a replacement character, so those are read as text, never as bytes.
 babel.babel_lang	-	text	-	-	-
 babel.babel_level	-	text	-	-	-
 babel.babel_user	-	-	user.user_id	-	-
-category.cat_title	-	text	-	-	-
+category.cat_title	-	category-name	-	-	-
 categorylinks.cl_collation_id	-	-	collation.collation_id	-	-
 categorylinks.cl_from	-	-	page.page_id	-	-
 categorylinks.cl_sortkey	-	bytes	-	-	-
@@ -52,8 +53,8 @@ geo_tags.gt_type	-	text	-	-	-
 globalimagelinks.gil_page	-	-	page.page_id	0	The page is of the wiki in gil_wiki, not of Commons, so it does not join with the page table of Commons' dumps.
 globalimagelinks.gil_page_namespace	pageNamespaceName	text	-	-	-
 globalimagelinks.gil_page_namespace_id	-	namespace	-	-	-
-globalimagelinks.gil_page_title	-	text	-	-	-
-globalimagelinks.gil_to	-	text	-	-	-
+globalimagelinks.gil_page_title	-	title-text	-	-	-
+globalimagelinks.gil_to	-	file-name	-	-	-
 globalimagelinks.gil_wiki	-	text	-	-	-
 image.img_actor	-	-	actor.actor_id	-	-
 image.img_bits	-	-	-	0	-
@@ -61,7 +62,7 @@ image.img_description_id	-	-	comment.comment_id	-	-
 image.img_height	-	-	-	0	-
 image.img_metadata	-	bytes	-	''	-
 image.img_minor_mime	-	text	-	-	-
-image.img_name	-	text	-	-	-
+image.img_name	-	file-name	-	-	-
 image.img_sha1	-	text	-	-	-
 image.img_size	bytes	-	-	-	-
 image.img_width	-	-	-	0	-
@@ -70,13 +71,13 @@ imagelinks.il_from_namespace	-	namespace	-	-	-
 imagelinks.il_target_id	-	-	linktarget.lt_id	-	-
 iwlinks.iwl_from	-	-	page.page_id	-	-
 iwlinks.iwl_prefix	-	text	-	-	-
-iwlinks.iwl_title	-	text	-	-	-
+iwlinks.iwl_title	-	text	-	-	The title as the link was written, with underscores, a page of the wiki its prefix names.
 langlinks.ll_from	-	-	page.page_id	-	-
 langlinks.ll_lang	-	text	-	-	-
-langlinks.ll_title	-	text	-	-	-
+langlinks.ll_title	-	page-title	-	-	-
 linktarget.lt_id	-	-	linktarget.lt_id	-	-
 linktarget.lt_namespace	-	namespace	-	-	-
-linktarget.lt_title	-	text	-	-	-
+linktarget.lt_title	-	title-text	-	-	-
 page.page_content_model	-	text	-	-	-
 page.page_id	-	-	page.page_id	-	-
 page.page_is_new	-	boolean	-	-	-
@@ -85,7 +86,7 @@ page.page_lang	-	text	-	-	-
 page.page_latest	-	-	revision.rev_id	0	-
 page.page_len	length	-	-	-	-
 page.page_namespace	-	namespace	-	-	-
-page.page_title	-	text	-	-	-
+page.page_title	-	title-text	-	-	-
 page_props.pp_page	-	-	page.page_id	-	-
 page_props.pp_propname	name	text	-	-	-
 page_props.pp_value	-	bytes	-	-	The bytes are UTF-8 text for most properties; TemplateData stores gzip, which is why the column is not text.
@@ -101,13 +102,13 @@ protected_titles.pt_create_perm	-	text	-	-	-
 protected_titles.pt_expiry	-	expiry	-	-	-
 protected_titles.pt_namespace	-	namespace	-	-	-
 protected_titles.pt_reason_id	-	-	comment.comment_id	-	-
-protected_titles.pt_title	-	text	-	-	-
+protected_titles.pt_title	-	title-text	-	-	-
 protected_titles.pt_user	-	-	user.user_id	-	-
 redirect.rd_fragment	-	text	-	''	-
 redirect.rd_from	-	-	page.page_id	-	-
 redirect.rd_interwiki	-	text	-	''	-
 redirect.rd_namespace	-	namespace	-	-	-
-redirect.rd_title	-	text	-	-	-
+redirect.rd_title	-	title-text	-	-	-
 sites.site_config	-	bytes	-	-	-
 sites.site_data	-	bytes	-	-	-
 sites.site_domain	-	text	-	-	-

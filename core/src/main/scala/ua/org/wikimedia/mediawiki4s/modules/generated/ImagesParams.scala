@@ -2,8 +2,6 @@
 // Do not edit: change the snapshot or the generator, then regenerate.
 package ua.org.wikimedia.mediawiki4s.modules.generated
 
-import scala.annotation.varargs
-
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
@@ -12,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.FileForm
 
 /** Returns all files contained on the given pages.
   *
@@ -48,10 +47,11 @@ final class ImagesParams private (private val underlying: Vector[(String, ParamV
 
   /** Only list these files. Useful for checking whether a certain page has a certain file.
     *
-    * `imimages`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `imimages`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
+    * `file-title`.
     */
-  @varargs
-  def images(values: String*): ImagesParams = withParam("imimages", ParamValue.Multi(values))
+  def images[A](values: A*)(using form: FileForm[A]): ImagesParams =
+    withParam("imimages", ParamValue.Multi(values.map(v => form.title(v).value)))
 
   /** The direction in which to list.
     *

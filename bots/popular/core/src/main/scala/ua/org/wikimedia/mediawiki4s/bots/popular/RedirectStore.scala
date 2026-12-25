@@ -13,6 +13,7 @@ import scala.annotation.tailrec
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** A wiki's redirects ([[RedirectTargets]]) and the titles resolved from them, kept for a day in
   * `folder`, one pair of files per wiki.
@@ -43,7 +44,7 @@ final class RedirectStore(folder: Path):
         val builder = RedirectTargets.builder(readAt, whole, stamp.source)
         lines.foreach { line =>
           val (id, target) = split(line)
-          builder.add(PageId(id.toLong), target)
+          builder.add(PageId(id.toLong), PageTitle(target))
         }
         builder.result()
       }
@@ -52,13 +53,13 @@ final class RedirectStore(folder: Path):
   def saveRedirects(wiki: String, redirects: RedirectTargets): Unit =
     val stamp = Stamp(redirects.readAt, redirects.firstReadAt, redirects.source)
     write(redirectsPath(wiki), RedirectsKind, wiki, stamp) { line =>
-      redirects.foreach((id, target) => line(s"${id.value.toString}\t$target"))
+      redirects.foreach((id, target) => line(s"${id.value.toString}\t${target.value}"))
     }
 
   /** The titles resolved for the redirects read at `redirectsReadAt`; empty when none are kept for
     * that list.
     */
-  def loadArticles(wiki: String, redirectsReadAt: Instant): Map[String, Resolution] =
+  def loadArticles(wiki: String, redirectsReadAt: Instant): Map[PageTitle, Resolution] =
     read(targetsPath(wiki), TargetsKind, wiki) { (stamp, lines) =>
       Option.when(stamp.readAt == redirectsReadAt)(lines.map(resolutionOf).toMap)
     }.flatten.getOrElse(Map.empty)
@@ -66,14 +67,14 @@ final class RedirectStore(folder: Path):
   def saveArticles(
       wiki: String,
       redirectsReadAt: Instant,
-      articles: Map[String, Resolution]
+      articles: Map[PageTitle, Resolution]
   ): Unit =
     val stamp = Stamp(redirectsReadAt, redirectsReadAt, RedirectSource.Api)
     write(targetsPath(wiki), TargetsKind, wiki, stamp) { line =>
       articles.foreach { (title, resolution) =>
         val id = resolution.article.fold("")(_.pageId.value.toString)
-        val article = resolution.article.fold("")(_.title)
-        line((Vector(title, id, article) ++ resolution.via).mkString("\t"))
+        val article = resolution.article.fold("")(_.title.value)
+        line((Vector(title.value, id, article) ++ resolution.via.map(_.value)).mkString("\t"))
       }
     }
 
@@ -201,9 +202,11 @@ object RedirectStore:
   /** A line of the resolved titles: the title, the article's id and title (both empty for none),
     * then the titles passed.
     */
-  private def resolutionOf(line: String): (String, Resolution) =
+  private def resolutionOf(line: String): (PageTitle, Resolution) =
     line.split("\t", -1).toVector match
-      case title +: "" +: "" +: via      => title -> Resolution(None, via)
+      case title +: "" +: "" +: via =>
+        PageTitle(title) -> Resolution(None, via.map(PageTitle(_)))
       case title +: id +: article +: via =>
-        title -> Resolution(Some(Article(PageId(id.toLong), article)), via)
+        val found = Article(PageId(id.toLong), PageTitle(article))
+        PageTitle(title) -> Resolution(Some(found), via.map(PageTitle(_)))
       case _ => throw IllegalArgumentException("a resolved title without its article's fields")

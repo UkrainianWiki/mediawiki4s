@@ -7,10 +7,11 @@ object QuickStart:
     import ua.org.wikimedia.mediawiki4s.Wiki
     import ua.org.wikimedia.mediawiki4s.modules.*
     import ua.org.wikimedia.mediawiki4s.query.PageResult
+    import ua.org.wikimedia.mediawiki4s.title.{Category, PageTitle}
 
     val wiki = Wiki("commons.wikimedia.org")
     val pages = wiki.query
-      .generator(CategoryMembers("Category:Example files"))
+      .generator(CategoryMembers(Category("Example files")))
       .prop(Info())
       .prop(Revisions(Revisions.ids ++ Revisions.timestamp))
       .pages
@@ -21,4 +22,4 @@ object QuickStart:
         println(s"$title: revision $revision, ${row.revisions.head.timestamp}")
       case _ => ()
     }
-    println(wiki.pages.text("Commons:Sandbox"))
+    println(wiki.pages.text(PageTitle("Commons:Sandbox")))

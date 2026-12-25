@@ -5,7 +5,7 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, PropModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{CategoryTitle, Namespace}
 
 import BindingSupport.{SelectedRows, propGenerator, propParameter, sized}
 
@@ -24,14 +24,14 @@ export generated.CategoriesParams
   * Rows are the categories of a page, with the selected fields, in a page's row as
   * `(categories: Vector[row])`, empty for a page without any. `limit` defaults to `max`.
   * {{{
-  * wiki.query.titles(Seq("Example")).prop(Categories(Categories.title ++ Categories.hidden)).pages
+  * wiki.query.titles(Seq(PageTitle("Example"))).prop(Categories(Categories.title ++ Categories.hidden)).pages
   * }}}
   */
 object Categories:
 
   /** Always sent: the category's namespace and prefixed title. */
-  val title: Fields["ns" *: "title" *: EmptyTuple, Namespace *: String *: EmptyTuple] =
-    required[Namespace]("ns", Gate.Always) ++ required[String]("title", Gate.Always)
+  val title: Fields["ns" *: "title" *: EmptyTuple, Namespace *: CategoryTitle *: EmptyTuple] =
+    required[Namespace]("ns", Gate.Always) ++ required[CategoryTitle]("title", Gate.Always)
 
   /** `clprop=sortkey`: the hexadecimal sort key and the prefix the page gave (possibly empty). */
   val sortkey: Fields["sortkey" *: "sortkeyprefix" *: EmptyTuple, String *: String *: EmptyTuple] =

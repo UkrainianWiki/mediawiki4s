@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Block a user.
@@ -189,11 +189,11 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
 
   /** List of titles to block the user from editing. Only applies when `partial` is set to true.
     *
-    * `pagerestrictions`: title, multi-value; at most 10 values (10 with `apihighlimits`).
+    * `pagerestrictions`: title, multi-value; at most 10 values (10 with `apihighlimits`); title
+    * form `page`.
     */
-  @varargs
-  def pagerestrictions(values: String*): BlockParams =
-    withParam("pagerestrictions", ParamValue.Multi(values))
+  def pagerestrictions[A](values: A*)(using form: PageForm[A]): BlockParams =
+    withParam("pagerestrictions", ParamValue.Multi(values.map(v => form.title(v).value)))
 
   /** List of namespace IDs to block the user from editing. Only applies when `partial` is set to
     * true.

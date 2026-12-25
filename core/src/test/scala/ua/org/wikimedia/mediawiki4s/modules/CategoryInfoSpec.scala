@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.Wiki
@@ -19,12 +20,14 @@ class CategoryInfoSpec extends AnyFlatSpec with Matchers:
       )(Reply.fixture("/info", "pages"))
     )
     val results = Wiki(TestWiki.config, backend).query
-      .titles(Seq("Main Page", "Category:Example", "NoSuchPageXyz123"))
+      .titles(
+        Seq(PageTitle("Main Page"), PageTitle("Category:Example"), PageTitle("NoSuchPageXyz123"))
+      )
       .prop(Info())
       .prop(CategoryInfo())
       .pages
       .all
-    def of(title: String) = results.collectFirst { case Found(_, _, `title`, p, _) =>
+    def of(title: String) = results.collectFirst { case Found(_, _, PageTitle(`title`), p, _) =>
       p.categoryinfo
     }
     of("Category:Example") shouldBe Some(Some(model.CategoryInfo(3, 1, 1, 1)))
@@ -78,9 +81,9 @@ class CategoryInfoSpec extends AnyFlatSpec with Matchers:
       .prop(CategoryInfo())
       .pages
       .all shouldBe Vector(
-      Missing(Some("Example A"), None),
-      Missing(Some("Example B"), None),
-      Missing(Some("Example C"), None)
+      Missing(Some(PageTitle("Example A")), None),
+      Missing(Some(PageTitle("Example B")), None),
+      Missing(Some(PageTitle("Example C")), None)
     )
     backend.assertExhausted()
   }
@@ -88,7 +91,7 @@ class CategoryInfoSpec extends AnyFlatSpec with Matchers:
   it should "refuse a caller's cicontinue inside F, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val query = Wiki(TestWiki.config, backend).query
-      .titles(Seq("Category:Example"))
+      .titles(Seq(PageTitle("Category:Example")))
       .prop(CategoryInfo(CategoryInfoParams().continue("Example")))
       .pages
     (the[IllegalArgumentException] thrownBy query.all).getMessage shouldBe

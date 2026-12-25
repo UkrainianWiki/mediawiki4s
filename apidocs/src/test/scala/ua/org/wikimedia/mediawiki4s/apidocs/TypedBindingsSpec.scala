@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.apidocs
 
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
@@ -263,15 +264,15 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
       () => ExpandTemplatesParams("{{Example}}"),
       "text is a required argument"
     ),
-    "Move" -> (() => MoveParams("Example 2"), "to is a required argument"),
-    "Undelete" -> (() => UndeleteParams("Example"), "title is a required argument"),
+    "Move" -> (() => MoveParams(PageTitle("Example 2")), "to is a required argument"),
+    "Undelete" -> (() => UndeleteParams(PageTitle("Example")), "title is a required argument"),
     "Protect" -> (() => ProtectParams(Seq("edit=sysop")), "protections is a required argument"),
     "RevisionDelete" -> (
       () => RevisionDeleteParams(RevisionDeleteParams.Type.Revision, Seq("1")),
       "type and ids are required arguments"
     ),
     "Upload" -> (
-      () => UploadParams().filename("Example.png").filekey("example-key"),
+      () => UploadParams().filename(FileName("Example.png")).filekey("example-key"),
       "Upload.publish refuses params without a filename, and publishes a stashed file by its key"
     )
   )

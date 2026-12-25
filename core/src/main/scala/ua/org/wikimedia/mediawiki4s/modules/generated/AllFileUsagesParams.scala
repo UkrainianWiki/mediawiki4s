@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.FileForm
 
 /** List all file usages, including non-existing.
   *
@@ -45,15 +46,17 @@ final class AllFileUsagesParams private (private val underlying: Vector[(String,
 
   /** The title of the file to start enumerating from.
     *
-    * `affrom`: string.
+    * `affrom`: string; title form `file-name`.
     */
-  def from(value: String): AllFileUsagesParams = withParam("affrom", ParamValue.Single(value))
+  def from[A](value: A)(using form: FileForm[A]): AllFileUsagesParams =
+    withParam("affrom", ParamValue.Single(form.name(value).value))
 
   /** The title of the file to stop enumerating at.
     *
-    * `afto`: string.
+    * `afto`: string; title form `file-name`.
     */
-  def to(value: String): AllFileUsagesParams = withParam("afto", ParamValue.Single(value))
+  def to[A](value: A)(using form: FileForm[A]): AllFileUsagesParams =
+    withParam("afto", ParamValue.Single(form.name(value).value))
 
   /** Search for all file titles that begin with this value.
     *

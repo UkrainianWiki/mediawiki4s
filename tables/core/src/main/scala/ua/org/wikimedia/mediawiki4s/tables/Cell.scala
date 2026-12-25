@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.tables
 
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** One cell of a table, typed, so that each format writes it as it should: a number as a JSON
   * number and right-aligned in a text table, an empty cell as `null` in JSON and nothing elsewhere.
@@ -24,7 +24,7 @@ enum Cell:
     * HTML when the writer knows the wiki's page address, and elsewhere the label when there is one
     * (so a count stays a number in JSON and CSV), else the title.
     */
-  case PageLink(namespace: Namespace, title: String, label: Option[Cell])
+  case PageLink(namespace: Namespace, title: PageTitle, label: Option[Cell])
 
 /** Which side of its column a cell keeps in a text table. */
 enum Align:

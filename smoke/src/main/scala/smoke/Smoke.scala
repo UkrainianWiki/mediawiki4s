@@ -1,5 +1,7 @@
 package smoke
 
+import java.time.Instant
+
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.apidocs.{ApiDocs, Explain, Snippet, SnippetOptions}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
@@ -9,12 +11,13 @@ import ua.org.wikimedia.mediawiki4s.modules.{Info, Move}
 import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
 import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, TableFile}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpFile, DumpSpan}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
-import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+import ua.org.wikimedia.mediawiki4s.title.{PageTitle, TitleCodec}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
@@ -29,14 +32,14 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
     Step.api("action" -> "query", "prop" -> "info", "titles" -> "Example page")(reply)
   )
   val wiki = Wiki(TestWiki.config, backend)
-  val rows = wiki.query.titles(Seq("Example page")).prop(Info()).pages.all
+  val rows = wiki.query.titles(Seq(PageTitle("Example page"))).prop(Info()).pages.all
   val revisions = rows.collect { case PageResult.Found(_, _, _, props, _) => props.info.lastrevid }
   require(revisions == Vector(RevisionId(5001)), s"unexpected rows: $revisions")
   backend.assertExhausted()
 
   // requests built and not run
   val _ = (
-    Move("A", "B", "r"),
+    Move(PageTitle("A"), PageTitle("B"), "r"),
     GlobalUserInfo.byName(UserName("ExampleUser")),
     WbGetEntities.byIds(Seq("Q101"))
   )
@@ -105,6 +108,11 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
   val graph = builder.result()
   require(graph.categories == 1 && graph.articles == 1, "dumps-categories: the graph")
   require(ItemId.parse("Q101") == Some(ItemId(101)), "dumps-categories: an item's id")
+
+  // mediawiki4s-dumps-history: a version of the edit history files by its name, offline
+  val version = HistoryVersion.parse("2026-11")
+  val end = Instant.parse("2026-12-01T00:00:00Z")
+  require(version.map(_.until) == Some(end), s"dumps-history: $version")
 
   // the effect adapters compile against the published artifacts
   locally:

@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Undo the last edit to the page.
@@ -38,9 +39,10 @@ final class RollbackParams private (private val underlying: Vector[(String, Para
 
   /** Title of the page to roll back. Cannot be used together with `pageid`.
     *
-    * `title`: string.
+    * `title`: string; title form `page`.
     */
-  def title(value: String): RollbackParams = withParam("title", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): RollbackParams =
+    withParam("title", ParamValue.Single(form.title(value).value))
 
   /** Page ID of the page to roll back. Cannot be used together with `title`.
     *

@@ -23,6 +23,7 @@ class MetricSpec extends AnyFlatSpec with Matchers with EitherValues:
     Metric.Partnerships -> "partnerships",
     Metric.PagesCreated("wikipedia") -> "pages_created:wikipedia",
     Metric.PagesImproved("wikipedia") -> "pages_improved:wikipedia",
+    Metric.PagesValidated("wikisource") -> "pages_validated:wikisource",
     Metric.Other("course_completed") -> "course_completed"
   )
 
@@ -41,7 +42,7 @@ class MetricSpec extends AnyFlatSpec with Matchers with EitherValues:
   }
 
   "An id" should "need a project for pages" in {
-    for id <- Vector("pages_created", "pages_improved") do
+    for id <- Vector("pages_created", "pages_improved", "pages_validated") do
       Metric.of(id).left.value should include("needs a project")
   }
 
@@ -55,7 +56,12 @@ class MetricSpec extends AnyFlatSpec with Matchers with EitherValues:
       Metric.of(id).left.value should include("not a metric's id")
   }
 
-  it should "be typed in the register unless it is a sum or the edits with a hashtag" in {
-    val not = Set[Metric](Metric.Participants, Metric.ReturningEditors, Metric.Edits)
+  it should "be typed in the register unless it is a sum or only a row counts it" in {
+    val not = Set[Metric](
+      Metric.Participants,
+      Metric.ReturningEditors,
+      Metric.Edits,
+      Metric.PagesValidated("wikisource")
+    )
     for (metric, _) <- ids do metric.mayBeTyped shouldBe !not.contains(metric)
   }

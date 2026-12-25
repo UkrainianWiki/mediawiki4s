@@ -11,7 +11,7 @@ private[tables] object Plain:
     case Cell.Whole(value)              => value.toString
     case Cell.Decimal(value)            => value.bigDecimal.toPlainString
     case Cell.Empty                     => ""
-    case Cell.PageLink(_, title, label) => label.fold(title)(text)
+    case Cell.PageLink(_, title, label) => label.fold(title.value)(text)
 
   /** The text on one line: every control character as a space. */
   def oneLine(text: String): String = text.map(c => if c.isControl then ' ' else c)

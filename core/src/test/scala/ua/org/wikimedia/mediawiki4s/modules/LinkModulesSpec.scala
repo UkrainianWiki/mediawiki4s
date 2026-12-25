@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.PageLink
 import ua.org.wikimedia.mediawiki4s.query.{PageResult, PropModule}
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Category, File, Namespace, PageTitle}
 
 class LinkModulesSpec extends AnyFlatSpec with Matchers:
 
@@ -41,7 +41,10 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
 
   it should "decode links, and none for a page without the key" in {
     Links().decode(page("full")) shouldBe
-      Vector(PageLink(Namespace.Main, "Example one"), PageLink(Namespace.Help, "Help:Example two"))
+      Vector(
+        PageLink(Namespace.Main, PageTitle("Example one")),
+        PageLink(Namespace.Help, PageTitle("Help:Example two"))
+      )
     Links().decode(missing("full")) shouldBe empty
   }
 
@@ -93,10 +96,10 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
     Templates().decode(missing("full")) shouldBe empty
     Images().name shouldBe "images"
     Images().decode(page("full")) shouldBe
-      Vector(
-        PageLink(Namespace.File, "File:Example one.png"),
-        PageLink(Namespace.File, "File:Example two.png")
-      )
+      Vector(File("Example one.png"), File("Example two.png"))
+    Images().decode(
+      ujson.Obj("images" -> ujson.Arr(ujson.Obj("ns" -> 6, "title" -> "Файл:Приклад.jpg")))
+    ) shouldBe Vector(File("Приклад.jpg"))
     Templates.generator().generatorParams.head shouldBe "generator" -> Single("templates")
     Images.generator().generatorParams.head shouldBe "generator" -> Single("images")
     Templates().params shouldBe Vector("tllimit" -> Single("max"))
@@ -111,7 +114,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
       Vector(
         (
           Namespace.Category,
-          "Category:Example one",
+          Category("Example one"),
           "4558414d504c45",
           "",
           Instant.parse("2026-01-02T03:04:05Z"),
@@ -119,7 +122,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
         ),
         (
           Namespace.Category,
-          "Category:Example two",
+          Category("Example two"),
           "4558414d504c45",
           "",
           Instant.parse("2026-01-02T03:04:05Z"),
@@ -128,10 +131,22 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
       )
     Categories().decode(page("plain")).map(r => (r.ns, r.title)) shouldBe
       Vector(
-        (Namespace.Category, "Category:Example one"),
-        (Namespace.Category, "Category:Example two")
+        (Namespace.Category, Category("Example one")),
+        (Namespace.Category, Category("Example two"))
       )
     Categories().decode(missing("full")) shouldBe empty
+  }
+
+  it should "read a localised category's title into the canonical prefix, the same map key" in {
+    val localised = ujson.Obj(
+      "pageid" -> 101,
+      "ns" -> 0,
+      "title" -> "Приклад",
+      "categories" -> ujson.Arr(ujson.Obj("ns" -> 14, "title" -> "Категорія:Приклад_один"))
+    )
+    val rows = Categories().decode(localised)
+    rows.map(_.title) shouldBe Vector(Category("Приклад один"))
+    Map(rows.head.title -> 1).get(Category("Приклад один")) shouldBe Some(1)
   }
 
   it should "ask for the props its selection needs and no other" in {
@@ -178,13 +193,13 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
       .head shouldBe
       (
         "de",
-        "Hilfe:Beispiel",
+        PageTitle("Hilfe:Beispiel"),
         Some("https://de.example.org/wiki/Hilfe:Beispiel"),
         Some("German"),
         Some("Deutsch")
       )
     LangLinks().decode(page("plain")).map(r => (r.lang, r.title)) shouldBe
-      Vector(("de", "Hilfe:Beispiel"), ("fr", "Aide:Exemple"))
+      Vector(("de", PageTitle("Hilfe:Beispiel")), ("fr", PageTitle("Aide:Exemple")))
     LangLinks().decode(missing("full")) shouldBe empty
   }
 
@@ -268,10 +283,14 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
       )
     )
     val wiki = Wiki(TestWiki.config, backend)
-    val r = wiki.query.titles(Seq("Help:Example", "Missing page")).prop(Links()).pages.all
+    val r = wiki.query
+      .titles(Seq(PageTitle("Help:Example"), PageTitle("Missing page")))
+      .prop(Links())
+      .pages
+      .all
     r.collect { case PageResult.Found(id, _, title, p, _) => (id, title, p.links) } shouldBe
-      Vector((101L, "Help:Example", Vector(PageLink(Namespace.Main, "Example one"))))
-    r should contain(PageResult.Missing(Some("Missing page"), None))
+      Vector((101L, "Help:Example", Vector(PageLink(Namespace.Main, PageTitle("Example one")))))
+    r should contain(PageResult.Missing(Some(PageTitle("Missing page")), None))
     backend.assertExhausted()
   }
 
@@ -289,7 +308,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, backend)
     def failure[R, P](module: PropModule[?, R, P]): String =
       (the[IllegalArgumentException] thrownBy
-        wiki.query.titles(Seq("A")).prop(module).pages.all).getMessage
+        wiki.query.titles(Seq(PageTitle("A"))).prop(module).pages.all).getMessage
     failure(Links(LinksParams().continue("1|0|A"))) should
       startWith("plcontinue is set: the query engine continues prop=links itself")
     failure(Templates(TemplatesParams().continue("1|10|A"))) should

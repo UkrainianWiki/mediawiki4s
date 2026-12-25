@@ -18,6 +18,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.DisplayName
+import ua.org.wikimedia.mediawiki4s.bots.ui.Server
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class UiSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
@@ -66,17 +67,6 @@ class UiSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       ui.lines shouldBe Vector(s"popular ui: $address")
       ui.opened shouldBe Vector(address)
     }
-  }
-
-  "Ui.guardedBrowse" should "tell a browser that cannot be opened, a linkage error too" in {
-    val failures: Vector[Throwable] =
-      Vector(UnsatisfiedLinkError("no awt"), IllegalStateException("headless"))
-    for failure <- failures do
-      val lines = Vector.newBuilder[String]
-      Ui.guardedBrowse(_ => throw failure, line => (lines += line): Unit)(URI.create("http://x/"))
-      lines.result() shouldBe Vector(
-        s"the browser could not be opened (${failure.getClass.getSimpleName}): open the address"
-      )
   }
 
   "Ui.start" should "answer the printed address with the page" in {

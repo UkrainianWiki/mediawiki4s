@@ -5,7 +5,7 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{AbuseLogId, LogId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** What the engine reads from one wiki. Every method blocks until the wiki has answered; a read
@@ -22,9 +22,9 @@ trait SiteReader:
   /** Oldest first. */
   def contributions(name: UserName): Vector[Rev]
   def deletedContributions(name: UserName): Vector[ArchivedRev]
-  def deletedOf(ns: Namespace, title: String): Vector[ArchivedRev]
+  def deletedOf(ns: Namespace, title: PageTitle): Vector[ArchivedRev]
   def logsBy(name: UserName): Vector[Log]
-  def logsAbout(title: String): Vector[Log]
+  def logsAbout(title: PageTitle): Vector[Log]
 
   /** Every change since `since`, all types, folded into `zero` one answer of the wiki at a time by
     * `step`, which may read from the wiki itself; the window is never held whole. The batches come
@@ -42,8 +42,8 @@ trait SiteReader:
 
   /** `None`: the reader may not see one side. */
   def diff(from: RevisionId, to: RevisionId): Option[Diff]
-  def backlinks(title: String): Vector[PageRef]
-  def subpages(ns: Namespace, prefix: String): Vector[PageRef]
+  def backlinks(title: PageTitle): Vector[PageRef]
+  def subpages(ns: Namespace, prefix: PageTitle): Vector[PageRef]
   def search(query: String): Vector[PageRef]
 
   /** Empty without AbuseFilter. */
@@ -56,7 +56,7 @@ trait SiteReader:
   def existing(pageIds: Seq[PageId]): Set[PageId]
 
   /** Those of `titles` (prefixed) that are pages now. */
-  def pages(titles: Seq[String]): Vector[PageRef]
+  def pages(titles: Seq[PageTitle]): Vector[PageRef]
 
 trait SiteWriter:
   def site: Site

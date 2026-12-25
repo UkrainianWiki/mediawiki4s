@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Move a page.
   *
@@ -34,9 +35,10 @@ final class MoveParams private (private val underlying: Vector[(String, ParamVal
 
   /** Title of the page to rename. Cannot be used together with `fromid`.
     *
-    * `from`: string.
+    * `from`: string; title form `page`.
     */
-  def from(value: String): MoveParams = withParam("from", ParamValue.Single(value))
+  def from[A](value: A)(using form: PageForm[A]): MoveParams =
+    withParam("from", ParamValue.Single(form.title(value).value))
 
   /** Page ID of the page to rename. Cannot be used together with `from`.
     *
@@ -137,10 +139,10 @@ object MoveParams:
     * @param to
     *   Title to rename the page to.
     */
-  def apply(to: String): MoveParams =
+  def apply[A](to: A)(using toForm: PageForm[A]): MoveParams =
     new MoveParams(
       Vector(
-        "to" -> ParamValue.Single(to)
+        "to" -> ParamValue.Single(toForm.title(to).value)
       )
     )
 

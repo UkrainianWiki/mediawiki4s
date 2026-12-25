@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.time.Instant
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -71,8 +72,8 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
       ),
       siteinfo
     )(_.lookup(Vector(1L, 2L, 3L, 4L, 5L, 6L).map(PageId(_)))) shouldBe Map(
-      PageId(1) -> PageNow.Current(Article(PageId(1), "One")),
-      PageId(2) -> PageNow.Redirect(Some(Article(PageId(7), "New"))),
+      PageId(1) -> PageNow.Current(Article(PageId(1), PageTitle("One"))),
+      PageId(2) -> PageNow.Redirect(Some(Article(PageId(7), PageTitle("New")))),
       PageId(3) -> PageNow.NotArticle,
       PageId(4) -> PageNow.Gone,
       PageId(5) -> PageNow.NotArticle,
@@ -94,7 +95,10 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
           |{"pageid":8,"ns":0,"title":"Other"}]}}""".stripMargin
       )
     )(_.redirectsOf(Vector(PageId(7), PageId(8)))) shouldBe Map(
-      PageId(7) -> Vector(RedirectPage(PageId(2), "Old"), RedirectPage(PageId(3), "Alias")),
+      PageId(7) -> Vector(
+        RedirectPage(PageId(2), PageTitle("Old")),
+        RedirectPage(PageId(3), PageTitle("Alias"))
+      ),
       PageId(8) -> Vector.empty
     )
   }
@@ -136,12 +140,19 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
           |{"ns":0,"title":"D","missing":true},{"pageid":5,"ns":0,"title":"E2"}]}}""".stripMargin
       ),
       siteinfo
-    )(_.resolve(Vector("A", "B", "C", "D", "E"))) shouldBe Map(
-      "A" -> Resolution(Some(Article(PageId(1), "A")), Vector.empty),
-      "B" -> Resolution(Some(Article(PageId(1), "A")), Vector("B2", "A")),
-      "C" -> Resolution(None, Vector("Project:C")),
+    )(
+      _.resolve(
+        Vector(PageTitle("A"), PageTitle("B"), PageTitle("C"), PageTitle("D"), PageTitle("E"))
+      )
+    ) shouldBe Map(
+      "A" -> Resolution(Some(Article(PageId(1), PageTitle("A"))), Vector.empty),
+      "B" -> Resolution(
+        Some(Article(PageId(1), PageTitle("A"))),
+        Vector(PageTitle("B2"), PageTitle("A"))
+      ),
+      "C" -> Resolution(None, Vector(PageTitle("Project:C"))),
       "D" -> Resolution(None, Vector.empty),
-      "E" -> Resolution(Some(Article(PageId(5), "E2")), Vector("E2"))
+      "E" -> Resolution(Some(Article(PageId(5), PageTitle("E2"))), Vector(PageTitle("E2")))
     )
   }
 
@@ -153,9 +164,9 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
           |"pages":[{"pageid":11,"ns":0,"title":"Loop A","redirect":true},
           |{"pageid":12,"ns":0,"title":"Loop B","redirect":true}]}}""".stripMargin
       )
-    )(_.resolve(Vector("Loop A", "Loop B"))) shouldBe Map(
-      "Loop A" -> Resolution(None, Vector("Loop B")),
-      "Loop B" -> Resolution(None, Vector("Loop A"))
+    )(_.resolve(Vector(PageTitle("Loop A"), PageTitle("Loop B")))) shouldBe Map(
+      "Loop A" -> Resolution(None, Vector(PageTitle("Loop B"))),
+      "Loop B" -> Resolution(None, Vector(PageTitle("Loop A")))
     )
   }
 
@@ -236,29 +247,29 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
     )(_.redirectChangesSince(Instant.parse(Since))) shouldBe RedirectChanges(
       removed = Set(20L, 21L, 30L, 32L, 40L, 44L).map(PageId(_)),
       redirects = Vector(
-        RedirectPage(PageId(8), "Renamed"),
-        RedirectPage(PageId(7), "Project:B"),
-        RedirectPage(PageId(31), "Restored"),
-        RedirectPage(PageId(42), "Before move"),
-        RedirectPage(PageId(41), "Quiet target"),
-        RedirectPage(PageId(43), "Merge source")
+        RedirectPage(PageId(8), PageTitle("Renamed")),
+        RedirectPage(PageId(7), PageTitle("Project:B")),
+        RedirectPage(PageId(31), PageTitle("Restored")),
+        RedirectPage(PageId(42), PageTitle("Before move")),
+        RedirectPage(PageId(41), PageTitle("Quiet target")),
+        RedirectPage(PageId(43), PageTitle("Merge source"))
       ),
       touched = Set(
-        "Old",
-        "Renamed",
-        "Project:B",
-        "Unredirected",
-        "Blanked",
-        "Fresh article",
-        "Gone redirect",
-        "Restored",
-        "Overwritten",
-        "Before move",
-        "After move",
-        "Quiet move",
-        "Quiet target",
-        "Merge source",
-        "Merge dest"
+        PageTitle("Old"),
+        PageTitle("Renamed"),
+        PageTitle("Project:B"),
+        PageTitle("Unredirected"),
+        PageTitle("Blanked"),
+        PageTitle("Fresh article"),
+        PageTitle("Gone redirect"),
+        PageTitle("Restored"),
+        PageTitle("Overwritten"),
+        PageTitle("Before move"),
+        PageTitle("After move"),
+        PageTitle("Quiet move"),
+        PageTitle("Quiet target"),
+        PageTitle("Merge source"),
+        PageTitle("Merge dest")
       ),
       hidden = 1
     )

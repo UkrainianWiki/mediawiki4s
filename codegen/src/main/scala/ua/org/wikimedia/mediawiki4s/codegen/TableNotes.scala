@@ -193,7 +193,11 @@ object TableNotes:
     Bytes -> TextTypes,
     "boolean" -> Set("mwtinyint"),
     "namespace" -> WholeNumbers,
-    "expiry" -> Set("mwtimestamp", "datetimetz")
+    "expiry" -> Set("mwtimestamp", "datetimetz"),
+    "title-text" -> TextTypes,
+    "file-name" -> TextTypes,
+    "category-name" -> TextTypes,
+    "page-title" -> TextTypes
   )
 
   /** The values that may mean none, each with the schema's types it is for. */

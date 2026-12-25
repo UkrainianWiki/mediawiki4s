@@ -10,14 +10,16 @@ import scala.collection.immutable.ArraySeq
 import scala.collection.mutable.ArrayBuilder
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Pages with their views and titles, one row per page id, sorted by page id.
   *
   * The rows are held in a few arrays (the ids, the desktop and the mobile views, the titles' UTF-8
   * bytes end to end and where each ends) rather than as an object per page: a year of a large wiki
   * is millions of pages, which as objects a garbage collector would walk again at every full
-  * collection, while an array of numbers or bytes it does not look into. A title is decoded when it
-  * is asked for. The arrays are never changed once the table is made.
+  * collection, while an array of numbers or bytes it does not look into. A title is kept as the
+  * dump spells it, with underscores, and decoded when it is asked for, as a page's title (an
+  * underscore read as a space). The arrays are never changed once the table is made.
   */
 final class PageTable private (
     private val ids: Array[Long],
@@ -88,14 +90,23 @@ final class PageTable private (
   private def titleStart(row: Int): Int = if row == 0 then 0 else titleEnds(row - 1)
 
   private def page(row: Int): PageViews =
-    val start = titleStart(row)
-    PageViews(
-      PageId(ids(row)),
-      String(titleBytes, start, titleEnds(row) - start, UTF_8),
-      Views(desktop(row), mobile(row))
+    PageViews(PageId(ids(row)), titleOf(row), Views(desktop(row), mobile(row)))
+
+  /** The row's title, its underscores made spaces in a copy of its bytes, so that decoding them
+    * makes the one string the title costs.
+    */
+  private def titleOf(row: Int): PageTitle =
+    val bytes = Arrays.copyOfRange(titleBytes, titleStart(row), titleEnds(row))
+    bytes.indices.foreach(at =>
+      if bytes(at) == PageTable.Underscore then bytes(at) = PageTable.Space
     )
+    PageTitle(String(bytes, UTF_8))
 
 object PageTable:
+
+  /** An underscore and a space in UTF-8, each one byte that no longer character contains. */
+  private val Underscore: Byte = '_'.toByte
+  private val Space: Byte = ' '.toByte
 
   val Empty: PageTable = Builder().result()
 
@@ -226,11 +237,11 @@ object PageTable:
       byteAt + length
 
   /** The pages as a table; a page id given twice is one row, its views summed and its title the
-    * later one.
+    * later one, kept in the dump's form (its spaces as underscores).
     */
   def apply(pages: Seq[PageViews]): PageTable =
     val builder = Builder()
-    pages.foreach(page => builder.add(page.pageId, page.title, page.views))
+    pages.foreach(page => builder.add(page.pageId, page.title.value.replace(' ', '_'), page.views))
     builder.result()
 
   /** Rows added in any order, made into a table sorted by page id. Told how many rows and title

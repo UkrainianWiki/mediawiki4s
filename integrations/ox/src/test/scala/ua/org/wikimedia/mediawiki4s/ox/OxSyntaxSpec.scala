@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.ox
 
+import ua.org.wikimedia.mediawiki4s.title.Category
 import _root_.ox.flow.Flow
 import sttp.monad.{IdentityMonad, MonadError}
 import sttp.shared.Identity
@@ -39,7 +40,7 @@ class OxSyntaxSpec extends PagerAdapterBehaviours[Identity]:
   private def page(name: String) = Reply.fixture("/categorymembers", name)
 
   private def members(backend: ScriptedBackend[Identity]) =
-    Wiki(TestWiki.config, backend).pager(CategoryMembers("Category:Test")).flow
+    Wiki(TestWiki.config, backend).pager(CategoryMembers(Category("Test"))).flow
 
   "pager.flow" should "start over when it is run again" in {
     val backend = ScriptedBackend.sync(

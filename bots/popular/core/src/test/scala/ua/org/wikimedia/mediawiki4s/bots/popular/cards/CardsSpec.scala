@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cards
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
@@ -26,7 +27,11 @@ class CardsSpec extends AnyFlatSpec with Matchers:
       to,
       Ranking(
         Vector.tabulate(rows)(i =>
-          Ranked(Article(PageId(i + 1L), s"Стаття ${i + 1}"), Views(1000L - i, 2000L - i), None)
+          Ranked(
+            Article(PageId(i + 1L), PageTitle(s"Стаття ${i + 1}")),
+            Views(1000L - i, 2000L - i),
+            None
+          )
         ),
         Vector.empty,
         Map.empty,

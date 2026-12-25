@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Find all pages that link to the given language link.
   *
@@ -42,9 +43,10 @@ final class LangBacklinksParams private (private val underlying: Vector[(String,
 
   /** Language link to search for. Must be used with lbllang.
     *
-    * `lbltitle`: string.
+    * `lbltitle`: string; title form `page`.
     */
-  def title(value: String): LangBacklinksParams = withParam("lbltitle", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): LangBacklinksParams =
+    withParam("lbltitle", ParamValue.Single(form.title(value).value))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on

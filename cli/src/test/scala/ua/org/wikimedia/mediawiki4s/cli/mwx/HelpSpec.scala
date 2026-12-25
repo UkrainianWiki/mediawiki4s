@@ -173,7 +173,9 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
   it should "show the raw code of each example with --print-code=raw" in {
     val lines = Help.examples("query+allpages", facts, Some(Help.RawCodeOptions), width).value
     lines.mkString("\n") should include("AllPagesParams")
-    lines should contain("      .from(\"B\") // The page title to start enumerating from.")
+    lines should contain(
+      "      .from(TitleText(\"B\")) // The page title to start enumerating from."
+    )
   }
 
   it should "show the typed code of an example with --print-code where a binding writes it" in {

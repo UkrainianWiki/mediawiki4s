@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.api
 
+import ua.org.wikimedia.mediawiki4s.title.Category
 import java.util.concurrent.atomic.AtomicInteger
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -54,7 +55,7 @@ abstract class PagerAdapterBehaviours[F[_]] extends AnyFlatSpec with Matchers:
 
   "the adapter" should "emit every item across the continuation in order" in {
     val backend = script(first(page("page1")), second(page("page2")))
-    collect(adapt(wiki(backend).pager(CategoryMembers("Category:Test")))).map(_.title) shouldBe
+    collect(adapt(wiki(backend).pager(CategoryMembers(Category("Test"))))).map(_.title) shouldBe
       List("Article One", "Article Two", "Article Three", "Category:Subcategory")
     backend.assertExhausted()
 
@@ -64,7 +65,7 @@ abstract class PagerAdapterBehaviours[F[_]] extends AnyFlatSpec with Matchers:
       List("Article One", "Article Two") -> 1,
       List("Article Three", "Category:Subcategory") -> 2
     )
-    emissions(adapt(wiki(again).pager(CategoryMembers("Category:Test"))), () => again.sent.size)
+    emissions(adapt(wiki(again).pager(CategoryMembers(Category("Test")))), () => again.sent.size)
       .map((members, sent) => (members.map(_.title), sent)) shouldBe
       (if emitsBatches then batches
        else batches.flatMap((titles, sent) => titles.map(title => (List(title), sent))))
@@ -72,7 +73,7 @@ abstract class PagerAdapterBehaviours[F[_]] extends AnyFlatSpec with Matchers:
 
   it should "not request a page that is not consumed" in {
     val backend = script(first(page("page1")))
-    val stream = take(adapt(wiki(backend).pager(CategoryMembers("Category:Test"))), 2)
+    val stream = take(adapt(wiki(backend).pager(CategoryMembers(Category("Test")))), 2)
     backend.sent shouldBe empty
     collect(stream).map(_.title) shouldBe List("Article One", "Article Two")
     backend.sent should have size 1
@@ -104,7 +105,7 @@ abstract class PagerAdapterBehaviours[F[_]] extends AnyFlatSpec with Matchers:
   it should "surface an API error as the stream's failure" in {
     val backend = script(first(Reply.fixture("/errors", "invalidcategory")))
     val error =
-      intercept[ApiError](collect(adapt(wiki(backend).pager(CategoryMembers("Category:Test")))))
+      intercept[ApiError](collect(adapt(wiki(backend).pager(CategoryMembers(Category("Test"))))))
     error.code shouldBe "invalidcategory"
   }
 
