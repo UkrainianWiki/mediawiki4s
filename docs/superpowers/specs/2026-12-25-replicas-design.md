@@ -336,8 +336,8 @@ set in the session.
 | All revisions of 500 pages with user, summary and parent | 17,290 | 1.9 s |
 | 30 days of one account, by `actor_revision` (chosen) | 15,575 | 50 ms |
 | The same by `actor_user` | 15,575 | 84 ms |
-| Revisions with `#` in the summary, 1 day | 313 | 0.2 s |
-| The same, 30 days (a simpler comparison than the lookup's, without `LOWER` and `COLLATE`) | 9,824 | 3.0 s |
+| Revisions with `#` in the summary, 1 day (compared by `CONVERT(comment_text USING utf8mb4) LIKE '%#%'`, simpler than the lookup's) | 313 | 0.2 s |
+| The same, 30 days, compared the same way | 9,824 | 3.0 s |
 | Tags of 500 revisions | 180 | 25 ms |
 | Members of a Commons category, links host | 23,021 | 0.7 s |
 | 500 files' versions with users, `file` and `filerevision` (chosen) | 965 | 0.4 s |

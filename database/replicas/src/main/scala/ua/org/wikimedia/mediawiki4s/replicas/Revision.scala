@@ -8,11 +8,11 @@ import ua.org.wikimedia.mediawiki4s.record.RevisionRecord
   * @param record
   *   the revision itself. A hidden user is `Contributor.Hidden`, a hidden summary or length `None`.
   *   Its `visibility` is the wiki's flags alone: a user or a summary for which the replica has no
-  *   row is `Hidden` or `None` without a flag, so look at `contributor`, not at the flag. An old
-  *   revision may lack a length without being hidden. An account that a block hides is still named
-  *   by a revision that does not hide its user, but as `Contributor.Named` also when it is a
-  *   temporary one, since its kind is not shown. The text, hash and content model are `None`: the
-  *   lookups do not read them.
+  *   row is `Hidden` or `None` without a flag, so look at `contributor` and `comment`, not at the
+  *   flags. An old revision may lack a length without being hidden. An account that a block hides
+  *   is still named by a revision that does not hide its user, but as `Contributor.Named` also when
+  *   it is a temporary one, since its kind is not shown. The text, hash and content model are
+  *   `None`: the lookups do not read them.
   */
 final case class Revision(record: RevisionRecord, parent: Revision.Parent):
 

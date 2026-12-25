@@ -89,9 +89,9 @@ final class WikiReplica private[replicas] (
 
   /** The first revision of each of `pages`, by page: the earliest by time, and of several in one
     * second the one with the lowest id. A page that is not found, a deleted one too, is not in the
-    * map, nor is one whose first revision is deleted, or moved to a page that was not asked,
-    * between the lookup's two queries. After a merge of histories the first revision may have a
-    * higher id than later ones.
+    * map, nor is one whose first revision is deleted, or moved to another page, between the
+    * lookup's two queries. After a merge of histories the first revision may have a higher id than
+    * later ones.
     */
   def firstRevisions(pages: Seq[PageId]): Map[PageId, Revision] =
     RevisionLookups.first(this, pages)
