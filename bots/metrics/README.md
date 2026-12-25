@@ -12,13 +12,90 @@ and writes a report ready to paste into a wiki page.
 For the activities you choose it also tells [who still edits](#who-still-edits) 1, 3, 6 and 12 months
 later. It does not count contest objects (`wlx` rows) yet.
 
+## The page
+
+The bot has a page of its own, in English and Ukrainian. It opens in your browser and runs on your
+computer only: it shows the mistakes in your files beside the rows they are in, and counts a year. This
+is the easiest way to use the bot. You type two lines, once each time you start it.
+
+**What you need.** Java 21 or newer, and the file `mediawiki4s-metrics.jar`. Someone who
+[builds the project](#running-it) makes that file for you. Java is free: download the installer for your
+system from [Adoptium](https://adoptium.net/) and run it. To check which Java you have, type
+`java -version` in a terminal: the number in the first line must be 21 or more.
+
+**Your folder.** Make a folder for your reports and put `mediawiki4s-metrics.jar` and your tables in it.
+The page finds the tables by these names:
+
+| file | |
+|---|---|
+| `activities.tsv` | [the register](#the-register) of activities, the one file you must have |
+| `programmes.tsv`, `directions.tsv` | [for the report of the year](#programmes-directions-and-targets), both or neither: the page warns when one is missing |
+| `targets.tsv` | your targets, if you have any |
+| `rules.tsv` | [other rules](#who-counts-rules-compared-values-and-decisions) than the built-in ones |
+| `not-people.txt` | names of accounts that are not people, one a line |
+
+Files of accounts that the register names go in the same folder. The page opens no list that is outside
+it, though the bot still counts from one.
+
+**Starting it.** Open a terminal in the folder. On Windows, right-click in the folder and choose *Open in
+Terminal*; on a Mac, right-click the folder and choose *Services*, *New Terminal at Folder*; on Linux,
+right-click in the folder and choose *Open in Terminal*.
+
+First say who runs the bot, which Wikimedia asks of every program. Write a name for your tool, its
+version, and a page or an address where you can be reached, in the place of the words in braces. On a Mac
+or Linux:
+
+```bash
+export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
+```
+
+On Windows:
+
+```powershell
+$env:MEDIAWIKI4S_USER_AGENT = "{tool}/{version} ({contact page or address})"
+```
+
+Then start the page:
+
+```bash
+java -jar mediawiki4s-metrics.jar ui
+```
+
+The browser opens it. If it does not, copy the address after `metrics ui:` from the terminal into the
+browser. The address is new each time, so do not bookmark it, and do not give it to anyone while the bot
+runs: whoever uses your computer with it can open your files' tables and lists of names.
+
+**Using it.**
+
+1. Choose the year. The page has checked the files already. Under *problems* it shows each mistake with its
+   row: correct it in your spreadsheet or text editor, save, come back to the page and press *Check again*.
+2. Under *Settings* choose the time zone of the register's days and the language of the report. They are kept
+   in the file `project.json` in your folder.
+3. When there are no problems, press *Count*. The first count of a year downloads
+   [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes; the page says
+   what it is doing. *Stop* ends it, and the last report stays as it was.
+4. The report is in the folder `report-{year}` in your folder, with the files that
+   [are described below](#what-to-look-at-first). The page does not show them yet.
+
+You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
+the terminal or close the terminal; a count that is running then ends without a report.
+
+Without the contact the page opens and checks your files, but does not count. It counts as the command below
+does, with the decisions from `report-{year}/local/differences.tsv` when that file is there, so you can use
+either on the same folder. To open another folder than the one you are in, give its path after `ui`.
+
+(For a program that shows the page itself there is `ui --no-browser`: no browser is opened, the address
+stands alone on the first line of the standard output, everything else goes to the standard error, and the
+bot stops with status 0 when its standard input closes, also while a count runs.)
+
 ## Running it
 
-You need Java 21 or newer and the bot's jar, which someone who builds the project makes with
-`sbt botsMetricsCli/assembly` (`bots/metrics/cli/target/mediawiki4s-metrics.jar`).
+This is the bot as a command, without the page. You need Java 21 or newer and the bot's jar, which someone
+who builds the project makes with `sbt botsMetricsCli/assembly`
+(`bots/metrics/cli/target/mediawiki4s-metrics.jar`). Building it also needs Node 26 and npm, for the page.
 
 Wikimedia asks every program to say who runs it. Set this once in the terminal, with your own
-contact; without it the bot does not start:
+contact; without it the bot does not count:
 
 ```bash
 export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
@@ -184,6 +261,8 @@ These only tell you something, and the count goes on:
 
 A table with tabs between the columns, saved from a spreadsheet as TSV (tab-separated values). The
 bot finds the columns by their names in the first line, so you may reorder them or add your own.
+Save this file, and every other that you give the bot, as UTF-8: it refuses one that is not and says so.
+Where your spreadsheet offers no such choice, open the saved file in a text editor and save it as UTF-8.
 Lines that start with `#` are skipped. A made-up year:
 
 ```tsv activities.tsv
@@ -670,7 +749,7 @@ activity was not over. The windows of a small group are empty.
 | `totals.tsv` | the totals of the year and of each programme as data | none |
 | `retention.tsv` | [who still edits](#who-still-edits), two rows for each activity with `cohort` `yes`; the header alone when there is none | none |
 | `notes.txt` | the year and the time zone, when it was counted, the rules used, and for each activity what was left out and why, the decisions applied and the compared figures | none |
-| `report.json` | the same report, without who still edits, as data for a program that shows it: the figures with their marks, the notes, the activities not counted, and a fingerprint of your files, which tells whether they have changed since the count; for the local page, not for publishing | none |
+| `report.json` | the same report, without the figures of who still edits, as data for a program that shows it: the figures with their marks, the notes, the activities not counted, those whose editors could not be followed, and a fingerprint of your files, which tells whether they have changed since the count; for the local page, not for publishing | none |
 | `local/people.tsv` | each account of each activity and what it counts as (`new_editors`, `returning_editors`, `non_editors`), to check a figure | **yes** |
 | `local/differences.tsv` | the accounts on which two values of a rule disagree, for your decisions, and the people you named whose edits were not found | **yes** |
 
@@ -747,7 +826,7 @@ template.
 When an activity could not be counted, every file but `report.wiki` and `report.json` begins with a line
 `# incomplete: …`. `report.wiki` names the activity at its top, and `report.json` has it under `notCounted`
 with the reason; run again. `retention.tsv` has a line of its own, which names only the activities
-whose editors could not be followed; `report.json` does not have these.
+whose editors could not be followed; `report.json` has them under `notFollowed`, each with the reason.
 
 **Do not publish `local/`, the cache folder or the files of edit history: they hold account names.** Unless
 `--cache` says otherwise, the cache is `$XDG_CACHE_HOME/mediawiki4s/metrics`, or

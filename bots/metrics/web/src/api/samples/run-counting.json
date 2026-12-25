@@ -1,0 +1,33 @@
+{
+  "state": "counting",
+  "year": 2025,
+  "startedAt": "2025-06-01T12:00:00Z",
+  "step": {
+    "kind": "download",
+    "file": "example.tsv.bz2",
+    "size": 240000000
+  },
+  "activities": [
+    {
+      "id": "photos",
+      "name": "Example photos",
+      "state": "counted",
+      "why": null
+    },
+    {
+      "id": "contest",
+      "name": "Example contest",
+      "state": "listed",
+      "why": null
+    },
+    {
+      "id": "training",
+      "name": "Example training",
+      "state": "waiting",
+      "why": null
+    }
+  ],
+  "ended": null,
+  "written": false,
+  "messages": []
+}

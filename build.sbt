@@ -650,10 +650,25 @@ lazy val botsMetrics = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
-// The metrics bot's command line: decline, `Main` and the one jar; dumpsCore for the cache's folder.
+// The metrics bot's local page, on the engine: the project's folder and the run in progress.
+lazy val botsMetricsUi = project
+  .in(file("bots/metrics/ui"))
+  .dependsOn(botsMetrics % "compile->compile;test->test", botsUi % "compile->compile;test->test")
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-metrics-ui",
+    publish / skip := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+// The metrics bot's command line: decline, `Main` and the one jar with the page (`metricsPage`);
+// dumpsCore for the cache's folder.
 lazy val botsMetricsCli = project
   .in(file("bots/metrics/cli"))
-  .dependsOn(botsMetrics % "compile->compile;test->test", cli, dumpsCore)
+  .dependsOn(botsMetrics % "compile->compile;test->test", botsMetricsUi, cli, dumpsCore)
   .settings(
     compatNotPublished,
     integrationSettings,
@@ -665,8 +680,59 @@ lazy val botsMetricsCli = project
     run / fork := true,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
     botJar,
-    assembly / assemblyJarName := "mediawiki4s-metrics.jar"
+    assembly / assemblyJarName := "mediawiki4s-metrics.jar",
+    pageOfMetrics
   )
+
+lazy val metricsPage =
+  taskKey[File]("The metrics bot's page, built by npm: the folder to put on a class path")
+
+/** The metrics bot's page (`bots/metrics/web`), built only for the jar and for `run`, so that
+  * nothing else needs Node, and only when a file of it changed since it was built last.
+  */
+lazy val pageOfMetrics: Seq[Setting[?]] = Seq(
+  metricsPage := {
+    val web = (ThisBuild / baseDirectory).value / "bots" / "metrics" / "web"
+    val dist = web / "dist"
+    val log = streams.value.log
+    val built = FileFunction.cached(
+      streams.value.cacheDirectory / "page",
+      FilesInfo.hash,
+      FilesInfo.hash
+    ) { _ =>
+      npm(web, log, "ci", "--ignore-scripts", "--no-fund", "--no-audit")
+      npm(web, log, "run", "build")
+      dist.allPaths.filter(_.isFile).get().toSet
+    }
+    val sources = IO.listFiles(web).toSet -- Set(dist, web / "node_modules")
+    built(sources.flatMap(_.allPaths.filter(_.isFile).get()))
+    dist
+  },
+  assembly / fullClasspath += Attributed.blank(metricsPage.value),
+  Compile / run / fullClasspath := (Runtime / fullClasspath).value :+
+    Attributed.blank(metricsPage.value),
+  Compile / run := Defaults
+    .runTask(
+      Compile / run / fullClasspath,
+      Compile / run / mainClass,
+      Compile / run / runner
+    )
+    .evaluated
+)
+
+/** Runs npm in `folder`. */
+def npm(folder: File, log: Logger, words: String*): Unit = {
+  import scala.sys.process.{Process, ProcessLogger}
+  val program = if (scala.util.Properties.isWin) "npm.cmd" else "npm"
+  val status =
+    try Process(program +: words, folder) ! ProcessLogger(line => log.info(line))
+    catch {
+      case _: java.io.IOException =>
+        throw new MessageOnlyException("the metrics page needs Node 26 and npm")
+    }
+  if (status != 0)
+    throw new MessageOnlyException(s"npm ${words.mkString(" ")} failed ($status)")
+}
 
 lazy val nativeImage = taskKey[File]("The popular bot as an executable that needs no Java")
 lazy val nativeTrace = taskKey[Unit]("Record the executable's reachability metadata")
@@ -834,6 +900,7 @@ lazy val bots = project
     botsPopularUi,
     botsPopularCli,
     botsMetrics,
+    botsMetricsUi,
     botsMetricsCli,
     botsTopics,
     botsTopicsCli

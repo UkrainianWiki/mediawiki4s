@@ -1,0 +1,49 @@
+{
+  "roles": [
+    "register",
+    "programmes",
+    "directions",
+    "targets",
+    "rules",
+    "not-people"
+  ],
+  "problemRoles": [
+    "register",
+    "programmes",
+    "directions",
+    "targets",
+    "rules",
+    "not-people",
+    "report",
+    "names",
+    "other"
+  ],
+  "runStates": [
+    "idle",
+    "counting",
+    "stopping",
+    "writing",
+    "ended"
+  ],
+  "activityStates": [
+    "waiting",
+    "listed",
+    "counted",
+    "failed"
+  ],
+  "stepKinds": [
+    "lists",
+    "download",
+    "read",
+    "count",
+    "later-edits"
+  ],
+  "runEnds": [
+    "done",
+    "incomplete",
+    "refused",
+    "no-history",
+    "stopped",
+    "failed"
+  ]
+}

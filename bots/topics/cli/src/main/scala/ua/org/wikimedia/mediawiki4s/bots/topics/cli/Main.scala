@@ -9,7 +9,6 @@ import scala.util.control.NonFatal
 
 import sttp.client4.DefaultSyncBackend
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{RuleFailed, RuleTimeout}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{
   PrepareError,
@@ -17,6 +16,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.{
   StatementSource,
   StatementsError
 }
+import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpError, DumpStore, Http}
 

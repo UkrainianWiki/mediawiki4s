@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest'
+
+import checkNone from './samples/check-none.json'
+import checkNotUsed from './samples/check-not-used.json'
+import checkProblems from './samples/check-problems.json'
+import documentRegister from './samples/document-register.json'
+import names from './samples/names.json'
+import projectEmpty from './samples/project-empty.json'
+import project from './samples/project.json'
+import refusal from './samples/refusal.json'
+import runCounting from './samples/run-counting.json'
+import runEndedIncomplete from './samples/run-ended-incomplete.json'
+import runIdle from './samples/run-idle.json'
+import words from './samples/words.json'
+import {
+  activityStates,
+  problemRoles,
+  roles,
+  runEnds,
+  runStates,
+  stepKinds,
+  type CheckView,
+  type DocumentView,
+  type NamesView,
+  type ProjectView,
+  type Refusal,
+  type RunView
+} from './types'
+
+/** `T` as TypeScript types a JSON file: a union of strings is any string. */
+type Json<T> = T extends string
+  ? string
+  : T extends readonly (infer A)[]
+    ? Json<A>[]
+    : T extends object
+      ? { [K in keyof T]: Json<T[K]> }
+      : T
+
+/** The names of the fields of a sample, at any depth, that its type `T` lacks. */
+type Unknown<S, T> = S extends readonly (infer A)[]
+  ? Unknown<A, T extends readonly (infer B)[] ? B : never>
+  : S extends object
+    ? {
+        [K in keyof S]: K extends keyof NonNullable<T> ? Unknown<S[K], NonNullable<T>[K]> : K
+      }[keyof S]
+    : never
+
+type NoneOf<T> = [T] extends [never] ? true : { unknown: T }
+
+// `npm run check` fails here when a sample has a field that its type lacks; one that the type has
+// and the sample lacks fails at its `satisfies` below.
+const nothingUnknown: true[] = [
+  true satisfies NoneOf<Unknown<typeof project, ProjectView>>,
+  true satisfies NoneOf<Unknown<typeof projectEmpty, ProjectView>>,
+  true satisfies NoneOf<Unknown<typeof documentRegister, DocumentView>>,
+  true satisfies NoneOf<Unknown<typeof names, NamesView>>,
+  true satisfies NoneOf<Unknown<typeof checkNone, CheckView>>,
+  true satisfies NoneOf<Unknown<typeof checkNotUsed, CheckView>>,
+  true satisfies NoneOf<Unknown<typeof checkProblems, CheckView>>,
+  true satisfies NoneOf<Unknown<typeof runIdle, RunView>>,
+  true satisfies NoneOf<Unknown<typeof runCounting, RunView>>,
+  true satisfies NoneOf<Unknown<typeof runEndedIncomplete, RunView>>,
+  true satisfies NoneOf<Unknown<typeof refusal, Refusal>>
+]
+
+describe('The samples of the API', () => {
+  it('have no field that the types lack', () => {
+    expect(nothingUnknown).not.toContain(false)
+  })
+
+  it('of a project have the files by their roles, in the order of the types', () => {
+    for (const sample of [
+      project satisfies Json<ProjectView>,
+      projectEmpty satisfies Json<ProjectView>
+    ]) {
+      expect(sample.files.map((file) => file.role)).toEqual(roles)
+    }
+    expect(project.cannotCount).toBeNull()
+    expect(projectEmpty.cannotCount).toBeTypeOf('string')
+    expect(projectEmpty.settingsProblem).toBeTypeOf('string')
+  })
+
+  it('of a document have a cell for each column', () => {
+    const sample = documentRegister satisfies Json<DocumentView>
+    expect(roles).toContain(sample.role)
+    for (const row of sample.rows) expect(row.cells).toHaveLength(sample.columns.length)
+  })
+
+  it('of a list of names have its text', () => {
+    expect((names satisfies Json<NamesView>).text).toContain('ExampleUser')
+  })
+
+  it('of a check have problems of known roles', () => {
+    expect((checkNone satisfies Json<CheckView>).problems).toEqual([])
+    expect((checkNotUsed satisfies Json<CheckView>).notUsed.missing).toEqual(['directions.tsv'])
+    const sample = checkProblems satisfies Json<CheckView>
+    for (const problem of sample.problems) expect(problemRoles).toContain(problem.role)
+  })
+
+  it('of a run have known states', () => {
+    for (const sample of [
+      runIdle satisfies Json<RunView>,
+      runCounting satisfies Json<RunView>,
+      runEndedIncomplete satisfies Json<RunView>
+    ]) {
+      expect(runStates).toContain(sample.state)
+      if (sample.step) expect(stepKinds).toContain(sample.step.kind)
+      if (sample.ended) expect(runEnds).toContain(sample.ended)
+      for (const activity of sample.activities) expect(activityStates).toContain(activity.state)
+    }
+    expect(runIdle.state).toBe('idle')
+    expect(runCounting.step.kind).toBe('download')
+    expect(runEndedIncomplete.ended).toBe('incomplete')
+  })
+
+  it('of its words are those of the types, none more and none less', () => {
+    expect(words).toEqual({
+      roles,
+      problemRoles,
+      runStates,
+      activityStates,
+      stepKinds,
+      runEnds
+    })
+  })
+
+  it('of a refusal say why', () => {
+    expect((refusal satisfies Json<Refusal>).why).not.toBe('')
+  })
+})

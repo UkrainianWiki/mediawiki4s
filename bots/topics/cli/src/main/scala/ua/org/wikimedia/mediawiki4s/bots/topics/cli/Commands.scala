@@ -6,6 +6,7 @@ import java.time.LocalDate
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.bots.Shown
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, ResolvedTopic, Rulebook}
 import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
