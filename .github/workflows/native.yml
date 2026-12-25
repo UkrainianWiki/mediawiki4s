@@ -201,6 +201,18 @@ jobs:
           bot="$bot-$(rustc --print host-tuple)$extension"
           mv "executable/popular$extension" "$bot"
           chmod +x "$bot"
+      # The bot needs it and a clean Windows lacks it; Microsoft lets an app carry it beside itself
+      - name: Visual C++ runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+          $studio = & $vswhere -latest -products * -property installationPath
+          $runtime = Get-Item "$studio/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" |
+            Sort-Object { [version]$_.Parent.Parent.Name } | Select-Object -Last 1
+          foreach ($file in "vcruntime140.dll", "vcruntime140_1.dll") {
+            Copy-Item "$($runtime.FullName)/$file" apps/popular-desktop/src-tauri/binaries -ErrorAction Stop
+          }
       - name: Tests
         working-directory: apps/popular-desktop/src-tauri
         run: |
@@ -243,7 +255,16 @@ jobs:
           $installer = (Get-Item apps/popular-desktop/installers/*.msi).FullName
           $done = Start-Process msiexec -ArgumentList "/i `"$installer`" /qn" -Wait -PassThru
           if ($done.ExitCode -ne 0) { throw "msiexec: $($done.ExitCode)" }
-          python scripts/check-popular-app.py "$env:ProgramFiles/Popular articles/mediawiki4s-popular.exe"
+          $installed = "$env:ProgramFiles/Popular articles"
+          python scripts/check-popular-app.py "$installed/mediawiki4s-popular.exe"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # This runner has the Visual C++ runtime, so see that the check misses it beside the app
+          Copy-Item $installed "$env:RUNNER_TEMP/bare" -Recurse
+          Remove-Item "$env:RUNNER_TEMP/bare/vcruntime*.dll"
+          $said = python scripts/check-popular-app.py "$env:RUNNER_TEMP/bare/mediawiki4s-popular.exe" 2>&1
+          "without the runtime: $said"
+          if ("$said" -notmatch "a clean Windows lacks") { exit 1 }
+          exit 0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: popular-app-${{ matrix.target }}

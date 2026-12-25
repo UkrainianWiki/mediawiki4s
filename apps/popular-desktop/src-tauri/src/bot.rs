@@ -167,7 +167,6 @@ fn hide_console(_: &mut Command) {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Instant;
 
     const PAGE: &str = "http://127.0.0.1:40123/0123abcd/";
 

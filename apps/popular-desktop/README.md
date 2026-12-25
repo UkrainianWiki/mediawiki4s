@@ -54,7 +54,9 @@ npm ci
 npx tauri build    # the installers, in src-tauri/target/release/bundle/
 ```
 
-On Windows both names end in `.exe`. `cargo test` in `src-tauri` runs the app's tests, and
+On Windows both names end in `.exe`, and `vcruntime140.dll` and `vcruntime140_1.dll` of Visual Studio's
+`VC/Redist/MSVC/{version}/x64/Microsoft.VC143.CRT` go into `binaries` too: the bot needs them, and a clean
+Windows lacks them. `cargo test` in `src-tauri` runs the app's tests, and
 `scripts/check-popular-app.py {the app's executable}` starts a built app and checks that its window
 opens the bot's page and that no bot stays behind (on Linux under `xvfb-run -a`, with `xdotool`).
 
