@@ -36,7 +36,8 @@ val Slf4jVersion = "2.0.18"
 lazy val integrationSettings = Seq(
   Test / testOptions ++= Seq(
     "MEDIAWIKI4S_INTEGRATION" -> "ua.org.wikimedia.mediawiki4s.Integration",
-    "MEDIAWIKI4S_CONTAINER" -> "ua.org.wikimedia.mediawiki4s.Container"
+    "MEDIAWIKI4S_CONTAINER" -> "ua.org.wikimedia.mediawiki4s.Container",
+    "MEDIAWIKI4S_REPLICA" -> "ua.org.wikimedia.mediawiki4s.Replica"
   ).collect {
     case (variable, tag) if !sys.env.get(variable).contains("1") =>
       Tests.Argument(TestFrameworks.ScalaTest, "-l", tag)
