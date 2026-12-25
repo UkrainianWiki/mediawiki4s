@@ -6,7 +6,7 @@ import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
 import java.nio.file.{Files, Path}
 import java.security.{KeyStore, SecureRandom}
 import java.util.UUID
-import java.util.concurrent.Executors
+import java.util.concurrent.{Executors, ThreadFactory}
 import javax.net.ssl.{KeyManagerFactory, SSLContext, TrustManager}
 
 import scala.annotation.tailrec
@@ -58,7 +58,7 @@ final class OfflineProxy private (
     client match
       case None         => ()
       case Some(socket) =>
-        Thread.ofVirtual.start(() => tunnel(socket)): Unit
+        OfflineProxy.Threads.newThread(() => tunnel(socket)).start()
         accept()
 
   /** Joins a `CONNECT` to the server here; the host it names is read from the request inside. */
@@ -69,7 +69,8 @@ final class OfflineProxy private (
           val head = OfflineProxy.head(client.getInputStream)
           if head.startsWith("CONNECT ") then
             client.getOutputStream.write("HTTP/1.1 200 OK\r\n\r\n".getBytes(ISO_8859_1))
-            val back = Thread.ofVirtual.start(() => copy(inside, client))
+            val back = OfflineProxy.Threads.newThread(() => copy(inside, client))
+            back.start()
             copy(client, inside)
             back.join()
           else client.getOutputStream.write("HTTP/1.1 405 No\r\n\r\n".getBytes(ISO_8859_1))
@@ -85,6 +86,12 @@ final class OfflineProxy private (
 object OfflineProxy:
 
   private val StoreType = "PKCS12"
+
+  /** Platform threads: the JDK's server blocks inside `synchronized`, where Java 21 holds a virtual
+    * thread's carrier, and with few cores the answers and the copies that drain them wait for each
+    * other.
+    */
+  private val Threads: ThreadFactory = Thread.ofPlatform.daemon.factory()
 
   /** The sites a run may ask, in the certificate. */
   private val Names =
@@ -104,12 +111,12 @@ object OfflineProxy:
     val loopback = InetAddress.getLoopbackAddress
     val server = HttpsServer.create(InetSocketAddress(loopback, 0), 0)
     server.setHttpsConfigurator(HttpsConfigurator(context(store, password)))
-    server.setExecutor(Executors.newVirtualThreadPerTaskExecutor())
+    server.setExecutor(Executors.newCachedThreadPool(Threads))
     server.createContext("/", exchange => respond(sites, exchange))
     server.start()
     val listener = ServerSocket(0, 50, loopback)
     val proxy = OfflineProxy(sites, server, listener, store, password)
-    Thread.ofVirtual.start(() => proxy.accept()): Unit
+    Threads.newThread(() => proxy.accept()).start()
     try use(proxy)
     finally
       sites.release()
