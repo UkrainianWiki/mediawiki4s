@@ -34,6 +34,10 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   private val facts = ArticleFacts(page, Start, Some(Actor.Account(User)))
   private val second = PageFacts(PageId(102), Namespace.Main, PageTitle("Second article"), false)
   private val gone = PageFacts(PageId(109), Namespace.Main, PageTitle("Gone"), false)
+  private val byIp = PageFacts(PageId(103), Namespace.Main, PageTitle("By an address"), false)
+  private val byTemporary =
+    PageFacts(PageId(104), Namespace.Main, PageTitle("By a temporary account"), false)
+  private val byNobody = PageFacts(PageId(105), Namespace.Main, PageTitle("By nobody"), false)
   private val edits = Vector(
     Edit(Actor.Account(User), Start, 120, false, false),
     Edit(Actor.Ip, Start.plusSeconds(1), -40, true, false),
@@ -48,6 +52,9 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       Some(User)
     )
   private val undatedFile = FileFacts(PageTitle("File:Undated.jpg"), Actor.Hidden, None, None)
+  private val ipFile = FileFacts(PageTitle("File:Ip.jpg"), Actor.Ip, Some(Start), None)
+  private val temporaryFile =
+    FileFacts(PageTitle("File:Temporary.jpg"), Actor.Temporary, Some(Start), None)
   private val account = AccountFacts(UserId(1001), User, Some(Start), false)
   private val Tag = Hashtag.of("#ExampleWeek").get
   private val tagged =
@@ -55,6 +62,9 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   private val undated = AccountFacts(UserId(1002), "ExampleBot", None, true)
 
   private val text = PageText(page.id, RevisionId(7001), Start, "{|\n| Total || 5\n|}")
+
+  private def begunBy(page: PageFacts, by: Option[Actor]) =
+    (Wiki, page.title) -> ArticleFacts(page, Start.plusSeconds(9), by)
 
   private def fake(broken: Option[String] = None): FakeReads = FakeReads(
     categories = Map((Wiki, "Example category") -> category),
@@ -64,15 +74,24 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     works = Map((Wiki, Some("Project:Example")) -> WorksRead(Namespace(250), Set("Example.djvu"))),
     pages = Map(
       (Wiki, Title) -> facts,
-      (Wiki, second.title) -> ArticleFacts(second, Start.plusSeconds(9), Some(Actor.Hidden))
+      begunBy(second, Some(Actor.Hidden)),
+      begunBy(byIp, Some(Actor.Ip)),
+      begunBy(byTemporary, Some(Actor.Temporary)),
+      begunBy(byNobody, None)
     ),
     history = Map((Wiki, Title) -> edits),
-    uploads = Map((Wiki, "Example files") -> Vector(file, undatedFile)),
+    uploads = Map(
+      (Wiki, "Example files") -> Vector(file, undatedFile),
+      (Wiki, "Files of others") -> Vector(ipFile, temporaryFile)
+    ),
     users = Map((Wiki, User) -> account, (Wiki, "ExampleBot") -> undated),
     activity = Map((Wiki, User) -> Vector(Start)),
     registrations = Map(User -> Start),
     firstEdits = Map(User -> Some(Start)),
-    hashtagged = Map((Wiki, User) -> Vector(tagged)),
+    hashtagged = Map(
+      (Wiki, User) -> Vector(tagged),
+      (Wiki, "ExampleBot") -> Vector(tagged.copy(pageId = None))
+    ),
     tool = Map(Wiki -> ToolRead(Map(User -> 3))),
     broken = broken
   )
@@ -469,9 +488,10 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       s"""{"at":"2025-03-01T10:00:00Z","value":${answer.stripMargin.replace("\n", "")}}"""
 
   /** A failure over these means that the name or the form of what is kept changed. For another form
-    * give that kind, and each other kind that fails, a new number in `CachedReads.Versions`, and
-    * write it here with the new name; else a run takes the answers of the earlier program for its
-    * own. A name must not change without its number: every file kept so far would be lost.
+    * give every kind that keeps the type a new number in `CachedReads.Versions`, one whose spec
+    * still passes too, and write it here with the new name; else a run takes the answers of the
+    * earlier program for its own. A name must not change without its number: every file kept so far
+    * would be lost.
     */
   private val Forms = Vector(
     Form(
@@ -541,11 +561,60 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       """null"""
     ),
     Form(
+      "begun",
+      8,
+      _(Wiki).begun(Vector(byIp), March),
+      "d14ce73e46add36617be3aa8f59ab5989a63e6b5038b8668df84c89db597c2e1",
+      """{"at":"2025-03-01T10:00:09Z","by":"Ip"}"""
+    ),
+    Form(
+      "begun",
+      8,
+      _(Wiki).begun(Vector(byTemporary), March),
+      "7bfea322f8f8e446d483a9f1d986929236126302d0d1d70d3530f3c4bc26a3e2",
+      """{"at":"2025-03-01T10:00:09Z","by":"Temporary"}"""
+    ),
+    Form(
+      "begun",
+      8,
+      _(Wiki).begun(Vector(second), March),
+      "57505fa77b107d0a53be5371ad9e7188094771cee20b655eea6befffa7bd7dcc",
+      """{"at":"2025-03-01T10:00:09Z","by":"Hidden"}"""
+    ),
+    Form(
+      "begun",
+      8,
+      _(Wiki).begun(Vector(byNobody), March),
+      "22c0d681510629577af882bae1ef44da75907a0463fb138579daf336cec580c8",
+      """{"at":"2025-03-01T10:00:09Z","by":null}"""
+    ),
+    Form(
       "creators",
       8,
       _(Wiki).creators(Vector(page)),
       "f661ad89d87e07167bd09099b2b80119cc3f3e919b81b99ca9248ca7674cb26f",
       """{"$type":"Account","name":"ExampleUser"}"""
+    ),
+    Form(
+      "creators",
+      8,
+      _(Wiki).creators(Vector(byIp)),
+      "6da332761a821c48e1cc2f5d46272bf584c1d2e3db01299a7a28eca8655f7570",
+      """"Ip""""
+    ),
+    Form(
+      "creators",
+      8,
+      _(Wiki).creators(Vector(byTemporary)),
+      "b2362ff995de8844c252a8510eee719901ac2449262958c5255f3416354187b4",
+      """"Temporary""""
+    ),
+    Form(
+      "creators",
+      8,
+      _(Wiki).creators(Vector(second)),
+      "2d5ea2d056e56fcb8561860d07da10aea95e23f8fcb236c1073a0cb7e1c01a04",
+      """"Hidden""""
     ),
     Form(
       "edits",
@@ -570,6 +639,15 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
         |"uploaded":null,"author":null}]"""
     ),
     Form(
+      "files",
+      8,
+      _(Wiki).files("Files of others", true),
+      "03cdaca56e6425b31fd81b62f1215674f89cddbbbd748b692803cde8903add03",
+      """[{"title":"File:Ip.jpg","uploader":"Ip","uploaded":"2025-03-01T10:00:00Z",
+        |"author":null},{"title":"File:Temporary.jpg","uploader":"Temporary",
+        |"uploaded":"2025-03-01T10:00:00Z","author":null}]"""
+    ),
+    Form(
       "accounts",
       8,
       _(Wiki).accounts(Vector("ExampleBot", User, "Nobody")),
@@ -587,6 +665,13 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
         |"bot":false}]]"""
     ),
     Form(
+      "accountsById",
+      8,
+      _(Wiki).accountsById(Vector(undated.id)),
+      "f6fe3cd92314cdf5f97ca1629f6ca56bc7752433f4583efa3d0b16c894a69746",
+      """[[1002,{"id":1002,"name":"ExampleBot","registered":null,"bot":true}]]"""
+    ),
+    Form(
       "editedIn",
       8,
       _(Wiki).editedIn(Set(User), March),
@@ -599,6 +684,14 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       _(Wiki).tagged(User, Tag, March),
       "46786c213dc46b1ddb69cd1f8d3a9b9d0d2b71f4d70700105be058fa3d3b53ce",
       """[{"pageId":101,"page":{"ns":0,"title":"Example article"},
+        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}]"""
+    ),
+    Form(
+      "tagged",
+      8,
+      _(Wiki).tagged("ExampleBot", Tag, March),
+      "835d850a8e6ff5b347540a02a13778c241c6b72aeecad8b167d2123476316de7",
+      """[{"pageId":null,"page":{"ns":0,"title":"Example article"},
         |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}]"""
     ),
     Form(
@@ -647,7 +740,8 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     under.calls shouldBe empty
   }
 
-  // A spec for each kind, so that a changed type fails for all the kinds that keep it.
+  // A spec for each kind. The forms have every case of a type that several kinds keep, so that a
+  // change of one fails for each of them; raise every kind that keeps the type all the same.
   Forms.map(_.kind).distinct.foreach { kind =>
     it should s"have the name and the form of its number for $kind" in {
       Forms.filter(_.kind == kind).foreach { form =>
@@ -670,6 +764,18 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val kinds = methods.map(_.getName).toSet -- NotKept
     CachedReads.Versions.keySet shouldBe kinds
     Forms.map(_.kind).toSet shouldBe kinds
+  }
+
+  it should "be nothing of what is only passed on" in {
+    val in = folder()
+    val reads = cached(fake(), in, Clock())(Wiki)
+    val works = WorksRead(Namespace(250), Set("Example.djvu"))
+    reads.allTagged(Tag, March) shouldBe None
+    reads.editedPages(Set(account.id), March) shouldBe None
+    reads.proofread(works, false, Set(account.id), March) shouldBe None
+    reads.editedWorks(works, false, Set(account.id), March) shouldBe None
+    reads.namesAtOnce shouldBe 50
+    names(in) shouldBe empty
   }
 
   it should "need no other number for a new field that may be missing" in {
