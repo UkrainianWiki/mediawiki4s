@@ -226,10 +226,8 @@ object RunForm:
   )
 
   /** The period the fields ask for, last year's first or last day standing in for a day that does
-    * not parse.
-    */
-  /** The current year ends yesterday, the last day whose views are counted; on its first day it has
-    * none, and the whole year is left for the rules to refuse.
+    * not parse. The current year ends yesterday, the last day whose views are counted; on its first
+    * day it has none, and the whole year is left for the rules to refuse.
     */
   private def periodOf(
       fields: Vector[(String, String)],
