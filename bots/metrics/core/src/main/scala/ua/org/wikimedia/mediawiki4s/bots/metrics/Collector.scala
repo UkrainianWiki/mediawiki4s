@@ -4,6 +4,7 @@ import java.time.{Instant, ZoneId}
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** A page of a wiki, the wiki by its id as the register writes it. */
 final case class PageKey(wiki: String, id: PageId):
@@ -76,13 +77,15 @@ object ByHashtag:
   * `accounts` are by wiki and name. `global` has the registration of the unified account, and
   * `editedBefore`, by name and days, whether the person had edited any wiki before the day so many
   * days before the first one, `None` where that is not known; each only when a rule asks for it.
-  * `notPeople` are the names that count nowhere: bots, IP addresses and temporary accounts.
+  * `notPeople` are the names that count nowhere: bots, IP addresses and temporary accounts;
+  * `nameless` are the addresses and the temporary accounts among them.
   */
 final case class Evidence(
     accounts: Map[(String, String), AccountFacts],
     global: Map[String, Option[Instant]],
     editedBefore: Map[(String, Int), Option[Boolean]],
-    notPeople: Set[String]
+    notPeople: Set[String],
+    nameless: Set[String]
 )
 
 /** On how many pages the editors that the register names made an edit in the activity's days: by
@@ -437,6 +440,13 @@ final class Collector(
 
   private val excluded = notPeople.flatMap(AccountName.normal)
 
+  /** Whether a name is an IP address or a temporary account's on one of `on`, which are asked how
+    * they name those when there is a name to tell.
+    */
+  private def unregistered(on: Iterable[String]): String => Boolean =
+    lazy val temporary = on.toVector.distinct.map(wikis(_).temporaryNames)
+    name => AccountName.isAddress(name) || temporary.exists(_.matches(UserName(name)))
+
   def collect(activity: Activity): Collected = collect(gather(activity, _ => false))
 
   /** Reads what the rows of `activity` list and finds the articles among it, and asks nothing of
@@ -501,7 +511,8 @@ final class Collector(
     val chosen = credits.byChosenOf(ruleSet)
     val named = Credits.accounts(chosen) ++ byHand ++ signedUp ++ taggers ++ namedEditors
     val goneBesides = goneOnly(gone, found.gone, gathered.missing)
-    val notCounted = evidence.notPeople.intersect(named) ++ tags.flatMap(_.nameless)
+    val tagging = tags.flatMap(_.nameless).toSet
+    val notCounted = evidence.notPeople.intersect(named) ++ tagging
     val notes = Vector(
       rows.flatMap(_.notes),
       tags.flatMap(_.notes),
@@ -520,7 +531,7 @@ final class Collector(
       Note.told(photos.count(_.facts.uploaded.exists(at => !period.contains(at))))(
         Note.FilesOutsidePeriod(_)
       ),
-      leftOut(notCounted, chosen ++ tags.flatMap(_.unnamed)),
+      leftOut(notCounted, evidence.nameless ++ tagging, chosen ++ tags.flatMap(_.unnamed)),
       ofObjects(gathered)
     ).flatten
     val byHashtag = ByHashtag(edits, more.articles)
@@ -640,12 +651,13 @@ final class Collector(
       people: Set[String],
       period: Period
   ): Tagged =
+    val isUnregistered = unregistered(Vector(wiki))
     wikis(wiki)
       .allTagged(tag, period)
       .fold(taggedBy(line, wiki, tag, people, period)) { all =>
         val by = all.edits.map((actor, edit) => Credits.named(actor) -> edit)
         val edits = by.collect { case (Actor.Account(name), edit) => HashtagEdit(wiki, name, edit) }
-        val (addresses, named) = edits.partition(of => AccountName.isUnregistered(of.account))
+        val (addresses, named) = edits.partition(of => isUnregistered(of.account))
         Tagged(
           // As they come account by account from the wiki.
           named.sortBy(_.account),
@@ -669,8 +681,9 @@ final class Collector(
       period: Period
   ): Tagged =
     val tool = wikis.hashtagTool(wiki, tag, period)
-    val (unregistered, named) = tool.edits.keySet.partition(AccountName.isUnregistered)
-    val asked = (named ++ people.filterNot(AccountName.isUnregistered)).toVector.sorted
+    val isUnregistered = unregistered(Vector(wiki))
+    val (withoutAccount, named) = tool.edits.keySet.partition(isUnregistered)
+    val asked = (named ++ people.filterNot(isUnregistered)).toVector.sorted
     // Only of an account that the wiki has: it refuses a name that can be nobody's.
     val known = if asked.isEmpty then Map.empty else wikis(wiki).accounts(asked)
     val edits = for
@@ -679,7 +692,7 @@ final class Collector(
       edit <- wikis(wiki).tagged(account, tag, period)
     yield HashtagEdit(wiki, account, edit)
     // The tool answers for a day more at each end, so only the wiki tells who edited in the period.
-    val nameless = unregistered.filter(wikis(wiki).tagged(_, tag, period).nonEmpty)
+    val nameless = withoutAccount.filter(wikis(wiki).tagged(_, tag, period).nonEmpty)
     // By account, so that what the tool has of one does not hide what it lacks of another. It keeps
     // no edits of bots.
     val lacking = edits
@@ -863,7 +876,7 @@ final class Collector(
     for
       (wiki, naming) <- byKey(rows.filter(_.as == PeopleAs.Editors))(_.wiki)
       if wiki.nonEmpty && inFiles(wiki)
-      names = naming.flatMap(_.people).toSet.filterNot(AccountName.isUnregistered) -- excluded
+      names = naming.flatMap(_.people).toSet.filterNot(unregistered(Vector(wiki))) -- excluded
       if names.nonEmpty
       known = wikis(wiki).accounts(names.toVector.sorted).filterNot((_, facts) => facts.bot)
     yield wiki -> known.map((name, facts) => name -> facts.id)
@@ -881,7 +894,7 @@ final class Collector(
       Workers(named.collectFirst { case (`wiki`, ids) => ids }.getOrElse(Map.empty), Map.empty)
     else
       val names =
-        naming.flatMap(_.people).toSet.filterNot(AccountName.isUnregistered) -- excluded
+        naming.flatMap(_.people).toSet.filterNot(unregistered(Vector(wiki))) -- excluded
       if names.isEmpty then Workers.None
       else Workers.of(wikis(wiki).accounts(names.toVector.sorted))
 
@@ -895,7 +908,7 @@ final class Collector(
       evidence: Evidence
   ): Proofreading =
     import gathered.{activity, period, works}
-    val asked = people.filterNot(AccountName.isUnregistered) -- evidence.notPeople
+    val asked = people -- evidence.notPeople
     def workers(wiki: String): Workers =
       gathered.workers.collectFirst { case (`wiki`, of) => of }.getOrElse(Workers.None)
     val raised = for
@@ -983,7 +996,8 @@ final class Collector(
       rows: Vector[Row]
   ): Evidence =
     val everyone = mayEdit ++ rows.flatMap(_.people)
-    val nameless = everyone.filter(AccountName.isUnregistered)
+    val naming = rows.filter(row => row.wiki.nonEmpty && row.people.nonEmpty).map(_.wiki)
+    val nameless = everyone.filter(unregistered(activity.wikis ++ naming))
     val asked = everyone -- nameless -- excluded
     val elsewhere = rows
       .filter(row => row.wiki.nonEmpty && !activity.wikis.contains(row.wiki))
@@ -1007,7 +1021,7 @@ final class Collector(
       first = Period.daysBefore(activity, days, zone)
       name <- editors
     yield (name, days) -> wikis.editedAnywhereBefore(name, first)
-    Evidence(accounts.toMap, global.toMap, editedBefore.toMap, notPeople)
+    Evidence(accounts.toMap, global.toMap, editedBefore.toMap, notPeople, nameless)
 
 private object Collector:
 
@@ -1204,11 +1218,15 @@ private object Collector:
       else if auto && !at.isBefore(days.whole.until) then After
       else OtherYear
 
-  /** How many were left out: the names in `notPeople`, each once, and the works of `credits` by
-    * someone without a name.
+  /** How many were left out: the names in `notPeople`, those that are `nameless` apart, and the
+    * works of `credits` by someone without a name.
     */
-  private def leftOut(notPeople: Set[String], credits: Vector[Credit]): Vector[Note] =
-    val (addresses, bots) = notPeople.partition(AccountName.isUnregistered)
+  private def leftOut(
+      notPeople: Set[String],
+      nameless: Set[String],
+      credits: Vector[Credit]
+  ): Vector[Note] =
+    val (addresses, bots) = notPeople.partition(nameless)
     def works(by: Actor*) =
       credits
         .filter(credit => by.contains(credit.by))

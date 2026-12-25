@@ -5,6 +5,7 @@ import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, Cell}
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleUnavailable, ParamInfo}
 import ua.org.wikimedia.mediawiki4s.title.{SiteInfo, TitleCodec}
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
 /** What a wiki says about itself, fetched with `meta=siteinfo` on first use and kept for the life
   * of the `Wiki`. A failed fetch keeps nothing, so the next call fetches again; two first calls
@@ -21,6 +22,22 @@ final class SiteOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
 
   /** Title normalisation for this wiki, built from [[info]]. */
   def titleCodec: F[TitleCodec] = wiki.monad.map(loaded)(_.codec)
+
+  private lazy val temporary: Cell[F, Option[TemporaryNames]] = wiki.runtime.unsafeCell(None)
+
+  /** How this wiki names its temporary accounts, asked by itself on first use and kept as [[info]]
+    * is; `TemporaryNames.None` for a wiki that has none or is older than MediaWiki 1.41.
+    */
+  def temporaryNames: F[TemporaryNames] =
+    val monad = wiki.monad
+    monad.flatMap(monad.suspend(temporary.get)) {
+      case Some(names) => monad.unit(names)
+      case None        =>
+        for
+          names <- wiki.call(modules.SiteInfo.temporaryNames())
+          kept <- temporary.modify(_ => (Some(names), names))
+        yield kept
+    }
 
   private lazy val known: Cell[F, Map[String, Boolean]] = wiki.runtime.unsafeCell(Map.empty)
 

@@ -92,10 +92,9 @@ object UserTarget:
     * `#` and digits an id ([[Id]]), a text with `>` an imported author ([[Interwiki]],
     * `ExternalUserNames::isExternal`), a range ([[Range.parse]]), an address ([[Ip.parse]]), else a
     * name ([[Name]], an underscore read as a space). Read as text alone: a temporary account's
-    * name, which only the wiki's own pattern tells apart (`$wgAutoCreateTempUser['matchPattern']`),
-    * reads as a [[Name]], sent the same; a name the wiki would refuse is still a [[Name]], refused
-    * when sent. For text that comes untyped (a command line, a form, a file); code that knows the
-    * form builds it.
+    * name, which only the wiki's own patterns tell apart ([[TemporaryNames]]), reads as a [[Name]],
+    * sent the same; a name the wiki would refuse is still a [[Name]], refused when sent. For text
+    * that comes untyped (a command line, a form, a file); code that knows the form builds it.
     */
   def parse(text: String): UserTarget =
     idOf(text)

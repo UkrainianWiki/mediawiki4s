@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 import upickle.default.{ReadWriter, read, write}
 
 import InstantCodec.given
@@ -44,6 +45,9 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       cached(Some(wiki), method, args)(ask(under(wiki)))
 
     def userPages: Vector[String] = of("userPages")(_.userPages)
+
+    /** Not kept here, since its age would count as that of an answer about an activity. */
+    def temporaryNames: TemporaryNames = under(wiki).temporaryNames
 
     def category(title: String): CategoryRead = of("category", title)(_.category(title))
 

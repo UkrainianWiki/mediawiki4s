@@ -5,6 +5,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.title
 import ua.org.wikimedia.mediawiki4s.title.SiteInfo.{Extension, General, Interwiki, NamespaceAlias}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, PageTitle}
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
 /** The parameters of `meta=siteinfo`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Siteinfo
@@ -25,6 +26,22 @@ object SiteInfo:
   def apply(): ApiCall[title.SiteInfo] = apply(
     SiteInfoParams().param("siprop", Multi(DefaultProps))
   )
+
+  /** How the wiki names its temporary accounts (`siprop=autocreatetempuser`):
+    * `ApiQuerySiteinfo::appendAutoCreateTempUser` gives the patterns of a wiki that has such
+    * accounts or had them. One without them, and one before MediaWiki 1.41, which does not know the
+    * value and answers with a warning, gives `TemporaryNames.None`.
+    */
+  def temporaryNames(): ApiCall[TemporaryNames] =
+    val params = SiteInfoParams().prop(SiteInfoParams.Prop.Autocreatetempuser)
+    ApiCall(ApiRequest("query", ("meta" -> Single("siteinfo")) +: params.toParams)) { response =>
+      val patterns = for
+        query <- response.body.obj.get("query")
+        section <- query.obj.get("autocreatetempuser")
+        listed <- section.obj.get("matchPatterns")
+      yield listed.arr.map(_.str).toVector
+      patterns.fold(TemporaryNames.None)(TemporaryNames(_))
+    }
 
   /** `query` is the `query` object of a `meta=siteinfo` response. `general` is required (a missing
     * one is a `NoSuchElementException`); a section that was not requested is empty. A malformed
