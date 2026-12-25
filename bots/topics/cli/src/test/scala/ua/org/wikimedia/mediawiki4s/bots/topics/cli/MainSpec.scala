@@ -543,14 +543,14 @@ class MainSpec extends AnyFlatSpec with Matchers:
       val follow = book("rules/name-follow.rq")
       fx.write(Map("rules/again-follow.rq" -> follow, "rules/light-stop.rq" -> Rule))
       answered(fx, ExitStatus.Ok, "rules") shouldBe Vector(
-        "rule          says    selects  decides  alone  alone in topics",
-        "------------  ------  -------  -------  -----  ---------------",
-        "again-follow  follow        1        0      0                0",
-        "light-stop    stop          1        1      1                0",
-        "name-follow   follow        1        0      0                0",
+        "rule          says    selects  decides  alone  alone in topics  contested alone",
+        "------------  ------  -------  -------  -----  ---------------  ---------------",
+        "again-follow  follow        1        0      0                0                0",
+        "light-stop    stop          1        1      1                0                0",
+        "name-follow   follow        1        0      0                0                0",
         "",
-        "without one of these every link is as it is: again-follow, name-follow; of two that say " +
-          "the same take out one, then look again",
+        "without one of these every link is as it is, and as contested: again-follow, " +
+          "name-follow; of two that say the same take out one, then look again",
         "",
         "rule          other rule   both select  of the rule's  of the other's  they say",
         "------------  -----------  -----------  -------------  --------------  ------------",

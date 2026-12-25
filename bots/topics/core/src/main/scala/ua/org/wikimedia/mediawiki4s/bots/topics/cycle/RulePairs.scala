@@ -20,11 +20,14 @@ final case class RulePair(one: EntryCount, other: EntryCount, both: Int):
   *   how many links are followed, stopped or undecided only because of the rule, for the wiki
   * @param inTopics
   *   how many others are so for a subject or a topic with a file, though not for the wiki
+  * @param contested
+  *   how many links that no topic and not the wiki would have in another state would no longer be
+  *   told as contested, or would be anew
   */
-final case class RuleNeed(rule: EntryCount, alone: Int, inTopics: Int):
+final case class RuleNeed(rule: EntryCount, alone: Int, inTopics: Int, contested: Int):
 
-  /** Whether no link would be in another state without it. */
-  def isIdle: Boolean = alone == 0 && inTopics == 0
+  /** Whether every link would be as it is without it, and as disputed. */
+  def isIdle: Boolean = alone == 0 && inTopics == 0 && contested == 0
 
 /** The rules of a rulebook beside each other.
   *
@@ -58,12 +61,26 @@ object RulePairs:
 
   private def need(decider: Decider, rule: Rule, count: EntryCount): RuleNeed =
     val without = decider.without(Entry.OfRule(rule))
-    val wiki = differing(without.wiki, decider.wiki)
+    val wiki = Differing.of(without.wiki, decider.wiki)
     val topics = AtOnce(Blame.topics(without, decider)) { topic =>
-      differing(without.topic(topic), decider.topic(topic)) - wiki
+      Differing.of(without.topic(topic), decider.topic(topic))
     }
-    RuleNeed(count, wiki.size, topics.reduceOption(_ | _).fold(0)(_.size))
+    val all = topics.foldLeft(wiki)(_ | _)
+    RuleNeed(
+      count,
+      alone = wiki.state.size,
+      inTopics = (all.state - wiki.state).size,
+      contested = (all.contested - all.state).size
+    )
 
-  /** The links that are in another state. */
-  private def differing(one: Decisions, other: Decisions): LinkSet =
-    one.followed.apart(other.followed) | one.stopped.apart(other.stopped)
+  /** The links that are in another state, and those that are contested by one side alone. */
+  private final case class Differing(state: LinkSet, contested: LinkSet):
+    def |(other: Differing): Differing =
+      Differing(state | other.state, contested | other.contested)
+
+  private object Differing:
+    def of(one: Decisions, other: Decisions): Differing =
+      Differing(
+        one.followed.apart(other.followed) | one.stopped.apart(other.stopped),
+        one.contested.apart(other.contested)
+      )

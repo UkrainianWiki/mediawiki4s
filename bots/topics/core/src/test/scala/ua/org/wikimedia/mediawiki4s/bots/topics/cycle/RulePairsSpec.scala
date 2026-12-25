@@ -38,6 +38,9 @@ class RulePairsSpec extends AnyFlatSpec with Matchers:
   private def needs(of: RulePairs): Vector[(String, Int, Int)] =
     of.needs.map(need => (need.rule.name, need.alone, need.inTopics))
 
+  private def contested(of: RulePairs): Vector[(String, Int)] =
+    of.needs.map(need => need.rule.name -> need.contested)
+
   "The pairs of rules" should "tell how many links both select and whether they agree" in {
     val found = of(
       Vector.empty,
@@ -55,15 +58,29 @@ class RulePairsSpec extends AnyFlatSpec with Matchers:
     found.apart shouldBe 3
   }
 
-  it should "find the rules without which every link is as it is" in {
+  it should "find the rules without which every link is as it is, and as contested" in {
     val red = rule("red", "follow", named("Red"))
     val door = rule("door", "follow", named("door"))
     val lamp = rule("lamp", "stop", named("lamp"))
     val found = of(Vector.empty, red, door, lamp)
     // Red lamp is stopped, for the two disagree, whether red is there or not.
     needs(found) shouldBe Vector(("door", 0, 0), ("lamp", 2, 0), ("red", 0, 0))
-    found.needs.filter(_.isIdle).map(_.rule.name) shouldBe Vector("door", "red")
+    // Without red nothing would say that Red lamp is contested; the door is followed by both.
+    contested(found) shouldBe Vector("door" -> 0, "lamp" -> 0, "red" -> 1)
+    found.needs.filter(_.isIdle).map(_.rule.name) shouldBe Vector("door")
     needs(of(Vector.empty, red, lamp)) shouldBe Vector(("lamp", 2, 0), ("red", 1, 0))
+  }
+
+  it should "keep a rule that only shows that another is disputed" in {
+    val hill = rule("hill", "follow", named("Hill"))
+    val stop = rule("stop", "stop", named("Hil"))
+    val found = of(Vector.empty, hill, stop)
+    // Hill is stopped with and without the rule that would follow it, but nobody would be told.
+    needs(found) shouldBe Vector(("hill", 0, 0), ("stop", 1, 0))
+    contested(found) shouldBe Vector("hill" -> 1, "stop" -> 0)
+    found.needs.filter(_.isIdle) shouldBe empty
+    val ofTopic = rule("topic", "follow", s"${named("Hill")}\n?topic rdfs:label ?t .")
+    contested(of(Vector("Root"), ofTopic, stop)) shouldBe Vector("stop" -> 0, "topic" -> 1)
   }
 
   it should "count a rule that speaks for a topic only as needed there" in {
@@ -95,6 +112,15 @@ class RulePairsSpec extends AnyFlatSpec with Matchers:
         val without = rest.decider(decider.facts)
         need.alone shouldBe
           links.count(link => without.wiki.state(link) != decider.wiki.state(link))
+        val topics = book.subjects.flatMap(decider.facts.graph.category).distinct
+        val both = (without.wiki, decider.wiki) +:
+          topics.map(topic => (without.topic(topic), decider.topic(topic)))
+        need.contested shouldBe links.count { link =>
+          both.exists { (one, other) =>
+            one.state(link) == other.state(link) &&
+            one.contested.contains(link) != other.contested.contains(link)
+          } && both.forall((one, other) => one.state(link) == other.state(link))
+        }
       }
     }
   }

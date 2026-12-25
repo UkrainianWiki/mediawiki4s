@@ -142,13 +142,13 @@ rulebook speaks of and the graph or the statements lack.
 Which rules overlap, which contradict each other, and which are of no use any more:
 
 ```text
-rule                  says    selects  decides    alone  alone in topics
---------------------  ------  -------  -------  -------  ---------------
-head-follow           follow  215,999  182,246   49,003              512
-occupation-follow     follow      691      283      279                0
+rule                  says    selects  decides    alone  alone in topics  contested alone
+--------------------  ------  -------  -------  -------  ---------------  ---------------
+head-follow           follow  215,999  182,246   49,003              512              748
+occupation-follow     follow      691      283      279                0                0
 …
 
-every rule decides a link that the others leave otherwise
+every rule decides a link that the others leave otherwise, or shows that one is contested
 
 rule                  other rule            both select  of the rule's  of the other's  they say
 --------------------  --------------------  -----------  -------------  --------------  ------------
@@ -159,8 +159,8 @@ split-follow          time-stop                   2,471           0.8%          
 ```
 
 **alone** is how many links would be in another state without the rule: undecided instead of followed, say, or followed instead of stopped.
-**alone in topics** counts the links for which that is so only for a subject or a topic with a file. A rule with 0 in both decides
-nothing that another entry does not, and is named below the table. Of two rules that say the same neither is needed while the other is
+**alone in topics** counts the links for which that is so only for a subject or a topic with a file. **contested alone** counts the other
+links that only the rule shows to be contested, or keeps from being so. A rule with 0 in all three changes nothing, and is named below the table. Of two rules that say the same neither is needed while the other is
 there, so take out one and look again. The second table has every pair that selects links in common, the most first. It counts what
 the rules select without a topic, so `NOT EXISTS` about `?topic` keeps nothing out there.
 

@@ -11,10 +11,11 @@ private[cli] object RulesText:
   def apply(found: RulePairs): Vector[String] =
     val idle = found.needs.filter(_.isIdle).map(_.rule.name)
     val none =
-      if idle.isEmpty then "every rule decides a link that the others leave otherwise"
+      if idle.isEmpty then
+        "every rule decides a link that the others leave otherwise, or shows that one is contested"
       else
-        s"without one of these every link is as it is: ${idle.mkString(", ")}; of two that say " +
-          "the same take out one, then look again"
+        s"without one of these every link is as it is, and as contested: ${idle.mkString(", ")}; " +
+          "of two that say the same take out one, then look again"
     needs(found.needs) ++ Vector("", none, "") ++ pairs(found.pairs) ++
       Vector("", s"${Words.counted(found.apart, "pair")} of rules with no link in common")
 
@@ -25,7 +26,8 @@ private[cli] object RulesText:
       number("selects")(_.rule.selects),
       number("decides")(_.rule.decides),
       number("alone")(_.alone),
-      number("alone in topics")(_.inTopics)
+      number("alone in topics")(_.inTopics),
+      number("contested alone")(_.contested)
     ),
     all
   )
