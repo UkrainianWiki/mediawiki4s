@@ -87,10 +87,13 @@ fn lock<A>(value: &Mutex<A>) -> MutexGuard<'_, A> {
     value.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Whether the window may go to `url`: the app's own page, or anything under the bot's address.
+/// Whether the window may go to `url`: anything under the bot's address while it serves, else the
+/// app's own page, so that the window's "back" does not lead from the bot to "Starting…".
 pub fn may_open(url: &Url, bot: Option<&Url>) -> bool {
-    same_place(url, &start())
-        || bot.is_some_and(|bot| same_place(url, bot) && url.path().starts_with(bot.path()))
+    match bot {
+        Some(bot) => same_place(url, bot) && url.path().starts_with(bot.path()),
+        None => same_place(url, &start()),
+    }
 }
 
 fn same_place(one: &Url, other: &Url) -> bool {
@@ -137,14 +140,13 @@ mod tests {
     }
 
     #[test]
-    fn the_window_opens_the_apps_page_and_the_bots_only() {
+    fn while_the_bot_serves_only_its_pages_open() {
         let bot = url(BOT);
-        for own in [start(), told("broken"), bot.clone()] {
-            assert!(may_open(&own, Some(&bot)), "{own}");
-        }
-        for page in ["review/7", "assets/htmx.js", "?step=2#top"] {
+        for page in ["", "review/7", "assets/htmx.js", "?step=2#top"] {
             assert!(may_open(&bot.join(page).unwrap(), Some(&bot)), "{page}");
         }
+        // The window's "back" would leave the person at "Starting…"
+        assert!(!may_open(&start(), Some(&bot)));
         for other in [
             "http://127.0.0.1:40124/0123abcd/",
             "http://127.0.0.1:40123/0123abce/",
@@ -164,8 +166,9 @@ mod tests {
     }
 
     #[test]
-    fn before_the_bots_address_only_the_apps_page_opens() {
+    fn without_a_bot_only_the_apps_page_opens() {
         assert!(may_open(&start(), None));
+        assert!(may_open(&told("broken"), None));
         assert!(!may_open(&url(BOT), None));
     }
 

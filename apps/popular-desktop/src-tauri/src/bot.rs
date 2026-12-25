@@ -24,7 +24,7 @@ pub enum Event {
     /// The bot serves its page here.
     Address(Url),
     /// The bot has ended, whatever the reason, or gives something else than an address; its last
-    /// lines.
+    /// lines and its exit status.
     Ended(String),
 }
 
@@ -62,7 +62,7 @@ impl Bot {
     pub fn stop(self) {
         drop(lock(&self.child).stdin.take());
         let until = Instant::now() + PATIENCE;
-        while !ended(&self.child) {
+        while end(&self.child).is_none() {
             if Instant::now() >= until {
                 let mut child = lock(&self.child);
                 // Both fail only for a program that has ended meanwhile.
@@ -110,10 +110,14 @@ fn watch(
         }
     }
     let last = said.join().unwrap_or_default();
-    while !ended(child) {
-        thread::sleep(POLL);
-    }
-    let _ = events.send(Event::Ended(last));
+    let how = loop {
+        match end(child) {
+            Some(how) => break how,
+            None => thread::sleep(POLL),
+        }
+    };
+    let told = format!("{last}\n({how})");
+    let _ = events.send(Event::Ended(told.trim_start().to_string()));
 }
 
 fn last_lines(from: Option<impl Read>) -> String {
@@ -136,9 +140,13 @@ fn lines(from: Option<impl Read>) -> impl Iterator<Item = String> {
         .map(|line| String::from_utf8_lossy(&line).trim_end().to_string())
 }
 
-fn ended(child: &Mutex<Child>) -> bool {
-    // An error means that there is no such process to wait for.
-    !matches!(lock(child).try_wait(), Ok(None))
+/// How the program ended, `None` while it runs.
+fn end(child: &Mutex<Child>) -> Option<String> {
+    match lock(child).try_wait() {
+        Ok(status) => status.map(|status| status.to_string()),
+        // There is no such process to wait for.
+        Err(error) => Some(error.to_string()),
+    }
 }
 
 fn lock(child: &Mutex<Child>) -> MutexGuard<'_, Child> {
@@ -267,7 +275,8 @@ mod tests {
             );
             match next(&events) {
                 Event::Ended(said) => {
-                    assert!(said.ends_with("line 9\nno contact"), "{said}");
+                    assert!(said.contains("line 9\nno contact\n"), "{said}");
+                    assert!(said.ends_with("(exit status: 2)"), "{said}");
                     assert!(!said.contains("line 1\n"), "{said}");
                 }
                 Event::Address(url) => panic!("{url}"),
@@ -279,7 +288,15 @@ mod tests {
             let (_bot, events, _) =
                 started("later", &format!("echo {PAGE}; echo broken >&2; exit 1"));
             assert!(matches!(next(&events), Event::Address(_)));
-            assert!(matches!(next(&events), Event::Ended(said) if said == "broken"));
+            assert!(
+                matches!(next(&events), Event::Ended(said) if said == "broken\n(exit status: 1)")
+            );
+        }
+
+        #[test]
+        fn one_that_ends_without_a_word_is_told_by_its_status() {
+            let (_bot, events, _) = started("silent", "exit 53");
+            assert!(matches!(next(&events), Event::Ended(said) if said == "(exit status: 53)"));
         }
 
         #[test]

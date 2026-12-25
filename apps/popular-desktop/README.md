@@ -8,7 +8,8 @@ files the bot writes, are described there.
 ## Installing
 
 CI's workflow `Native` makes an installer for each system and keeps it for 7 days (the artifacts
-`popular-app-{target}` of a run); no release carries one yet.
+`popular-app-{target}` of a run), the one for Apple silicon only when a maintainer starts the workflow
+by hand; no release carries one yet.
 
 | System | File | Needs |
 | --- | --- | --- |
@@ -39,7 +40,7 @@ The app does not update itself: install a newer one over it.
 
 ## Building
 
-It needs Rust 1.84 or newer, Node.js and
+It needs Rust 1.97 or newer, Node.js and
 [Tauri's system packages](https://v2.tauri.app/start/prerequisites/), and the bot's native executable
 ([how to build it](../../bots/popular/README.md#the-native-executable)), put here under the name of
 the Rust target:

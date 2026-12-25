@@ -222,6 +222,10 @@ jobs:
         run: |
           sudo apt-get install --yes ./apps/popular-desktop/installers/*.deb
           xvfb-run --auto-servernum python3 scripts/check-popular-app.py /usr/bin/mediawiki4s-popular
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE"/apps/popular-desktop/installers/*.AppImage --appimage-extract > /dev/null
+          xvfb-run --auto-servernum python3 "$GITHUB_WORKSPACE/scripts/check-popular-app.py" \
+            squashfs-root/AppRun
       - name: Check of the installed app (macOS)
         if: runner.os == 'macOS'
         run: |

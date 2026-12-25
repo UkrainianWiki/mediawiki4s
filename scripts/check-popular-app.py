@@ -30,16 +30,29 @@ class Failed(Exception):
 
 
 def output(*command):
+    """What the command prints; lsof and xdotool also fail when they find nothing."""
     done = subprocess.run(command, capture_output=True, text=True, errors="replace")
     return done.stdout
 
 
+def powershell(query):
+    return json.loads(output("powershell", "-NoProfile", "-Command", query) or "[]")
+
+
 def processes():
     """Every process as (pid, parent's pid, command)."""
+    known = list_processes()
+    # An empty list would read as "the bot has ended"
+    if not any(pid == os.getpid() for pid, _, _ in known):
+        raise Failed("the processes cannot be listed")
+    return known
+
+
+def list_processes():
     if WINDOWS:
         query = "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name"
-        text = output("powershell", "-NoProfile", "-Command", query + " | ConvertTo-Json -Compress")
-        return [(p["ProcessId"], p["ParentProcessId"], p["Name"]) for p in json.loads(text or "[]")]
+        rows = powershell(query + " | ConvertTo-Json -Compress")
+        return [(p["ProcessId"], p["ParentProcessId"], p["Name"]) for p in rows]
     rows = (line.split(None, 3) for line in output("ps", "-axo", "pid=,ppid=,stat=,args=").splitlines())
     # A zombie has ended; only its parent has not asked yet.
     return [(int(r[0]), int(r[1]), r[3]) for r in rows if len(r) == 4 and not r[2].startswith("Z")]
@@ -124,6 +137,19 @@ def answers(port):
     return False
 
 
+def check_runtime(bot, folder):
+    """The Visual C++ runtime is no part of Windows, but a build machine has it: the bot must take the
+    one beside it."""
+    modules = powershell(f"ConvertTo-Json -Compress @((Get-Process -Id {bot}).Modules.FileName)")
+    runtime = [m for m in modules if re.match(r"(vcruntime|msvcp|concrt)", os.path.basename(m), re.I)]
+    if not modules:
+        raise Failed("the bot's libraries cannot be listed")
+    folder = os.path.normcase(os.path.abspath(folder))
+    foreign = [m for m in runtime if os.path.normcase(os.path.dirname(m)) != folder]
+    if foreign:
+        raise Failed("the bot needs libraries that a clean Windows lacks: " + ", ".join(foreign))
+
+
 def close(app):
     """Asks the window to close, as its close button does."""
     if WINDOWS:
@@ -198,6 +224,8 @@ def check(program, end):
         )
         if not answers(port):
             raise Failed("the bot's server does not answer")
+        if WINDOWS:
+            check_runtime(bot, os.path.dirname(program))
         end(app)
         until(END_SECONDS, "the bot is still running after the app's end", lambda: not alive(bot))
         until(END_SECONDS, "the app is still running", lambda: app.poll() is not None)
