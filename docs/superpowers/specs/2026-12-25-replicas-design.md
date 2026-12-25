@@ -337,9 +337,12 @@ set in the session.
 Both ways to a file's versions gave the same number. The newer tables were chosen for being one query
 and for marking hidden versions of every kind.
 
+The Java driver was tried on the same day through an SSH tunnel to `ukwiki`, with Connector/J 3.5.3,
+`sslMode=disable` and the module's session settings: connected in 981 ms, and 100,000 page ids read in
+993 ms.
+
 ## Not established
 
-- The Java driver on the real replicas, through a tunnel: the first thing pull request 2 tries.
 - Why TLS failed: the script printed only the error's number.
 - Whether `/public/dumps` is there in a Toolforge job's container.
 - The memory a JVM tool needs in a Toolforge container.
