@@ -1,0 +1,139 @@
+# The popular bot's native executable (bots/popular/README.md): one job builds the bot's jar and the
+# jar of the check, and one job for each target compiles that jar with the pinned Liberica Native
+# Image Kit and runs the executable through a count, the cards and the UI against an offline stand-in
+# for the sites; its files must be the jar's byte for byte. No secret, and no request to a wiki.
+name: Native
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/native.yml"
+      - "build.sbt"
+      - "project/**"
+      - "bots/common/**"
+      - "bots/popular/**"
+      - "cli/**"
+      - "core/src/main/**"
+      - "dumps/core/src/main/**"
+      - "ext-wikibase/src/main/**"
+      - "integrations/ox/src/main/**"
+      - "model/src/main/**"
+      - "pageviews/**"
+      - "tables/**"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  jar:
+    name: native jar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SBT_OPTS: -Xmx4g
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: sbt
+      - uses: sbt/setup-sbt@20cf087132cf939c160f0e53f87ba33634003e3e # v1.5.16
+      - name: Jars
+        run: |
+          sbt -Dsbt.color=false botsPopularCli/assembly botsPopularCli/Test/assembly
+          mkdir native
+          cp bots/popular/cli/target/*.jar bots/popular/cli/native-image.args native
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: popular-jars
+          path: native
+          retention-days: 1
+          if-no-files-found: error
+
+  native:
+    name: native ${{ matrix.target }}
+    needs: jar
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Linux offered, whose glibc every newer one has.
+        include:
+          - runner: ubuntu-22.04
+            target: linux-x64
+            kit: linux-amd64.tar.gz
+            sha256: c1a45472d2b05c0a543e63f0ea60c77bbcd52ff81cb9187f9a315ed42a3b526a
+          - runner: ubuntu-22.04-arm
+            target: linux-arm64
+            kit: linux-aarch64.tar.gz
+            sha256: 069305cde4bbf40b56cf7e4eeebbf33d58cab07fc4ea0e0ffdf83baf4aac532f
+          - runner: windows-2022
+            target: windows-x64
+            kit: windows-amd64.zip
+            sha256: 098ec951ab177f63da5bd4d01b44012540adb5de56d01db2d777e9a588db5c7d
+          - runner: macos-15
+            target: macos-arm64
+            kit: macos-aarch64.tar.gz
+            sha256: 80cf7d46681940c1592daa3f42ed359cd67d33c03b481274f6572ba1a43b3644
+          - runner: macos-15-intel
+            target: macos-x64
+            kit: macos-amd64.tar.gz
+            sha256: a9a650335e3e39ae50c544495b38eee85576f3122d8f386da74bad1bf7392fef
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: popular-jars
+      # By address and checksum: graalvm/setup-graalvm does not read the kit's four-part version
+      - name: Native Image Kit
+        env:
+          KIT: bellsoft-liberica-vm-openjdk25.0.5.1%2B6-25.0.5.1%2B1-${{ matrix.kit }}
+          RELEASE: https://github.com/bell-sw/LibericaNIK/releases/download/25.0.5.1%2B1-25.0.5.1%2B6
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          curl --silent --show-error --fail --location --retry 3 --output kit.archive "$RELEASE/$KIT"
+          if command -v sha256sum > /dev/null; then sum=sha256sum; else sum="shasum -a 256"; fi
+          echo "$SHA256  kit.archive" | $sum --check
+          mkdir kit
+          case "$KIT" in
+            *.zip) unzip -q kit.archive -d kit ;;
+            *) tar -xzf kit.archive -C kit ;;
+          esac
+          rm kit.archive
+          java="$(find kit -path '*/bin/native-image*' | head -1)"
+          echo "KIT_BIN=$(dirname "$java")" >> "$GITHUB_ENV"
+      - name: Fonts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fonts
+          key: popular-native-fonts-v1
+          enableCrossOsArchive: true
+      - name: Executable
+        run: |
+          mkdir out
+          "$KIT_BIN/native-image" @native-image.args -jar mediawiki4s-popular.jar -o out/popular
+          ls -l out
+      - name: Check
+        run: |
+          executable=out/popular
+          if [ "$RUNNER_OS" = Windows ]; then executable=out/popular.exe; fi
+          "$KIT_BIN/java" -jar popular-native-check.jar "$executable" mediawiki4s-popular.jar fonts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: popular-${{ matrix.target }}
+          path: out
+          retention-days: 7
+          if-no-files-found: error
