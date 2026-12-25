@@ -80,7 +80,8 @@ describe('The page', () => {
   it('says in the tab of results where a report is', async () => {
     history.replaceState(null, '', '#results')
     await opened()
-    expect(page.get('main p').text()).toContain('in the folder report-{year}.')
+    const panel = page.get('[role=tabpanel]:not([aria-hidden=true])')
+    expect(panel.get('p').text()).toContain('in the folder report-{year}.')
   })
 
   it('changes its language by a list with a name', async () => {

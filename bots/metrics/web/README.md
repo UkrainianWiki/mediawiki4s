@@ -30,8 +30,9 @@ program on this computer: stop it when you are done.
 
 - `src/api/types.ts` has the API's answers field for field. `bots/metrics/ui`'s `ApiSamplesSpec` writes a sample of each
   into `src/api/samples` (with `METRICS_SAMPLES_WRITE=1`), and `samples.test.ts` reads them through the types, so a
-  change on one side fails on the other. `words.json` does the same for the states, kinds and roles. The samples are not
-  in the built page.
+  change on one side fails on the other. `words.json` does the same for the states, kinds and roles. A new state or
+  kind must be added to the lists in `ApiSamplesSpec`: only a renamed or removed one fails by itself. The samples are
+  not in the built page.
 - The texts are in `src/i18n`, in MediaWiki's format: `en.json`, `uk.json` and `qqq.json`, which explains each text to
   translators. A new text goes in all three. `msg` gives plain text: never show it with `v-html`.
 - The chosen language is kept in the cookie `metrics-language`, not in the browser's storage: storage is kept for each

@@ -1,23 +1,29 @@
 <script setup lang="ts">
 import { CdxMessage, CdxSelect, CdxTab, CdxTabs } from '@wikimedia/codex'
-import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watchEffect } from 'vue'
 
-import { ApiFailure, getProject } from './api/client'
-import type { ProjectView } from './api/types'
 import { language, languages, msg, setLanguage } from './i18n/messages'
+import CheckScreen from './screens/CheckScreen.vue'
+import { botKey, newBot } from './state/bot'
+import { newProject, projectKey } from './state/useProject'
+import { newRun, runKey } from './state/useRun'
 
 const tabs = ['check', 'results'] as const
 type Tab = (typeof tabs)[number]
 
-const project = ref<ProjectView>()
-const failure = ref<ApiFailure>()
+const bot = newBot()
+const projectState = newProject(bot)
+const runState = newRun(bot)
+provide(botKey, bot)
+provide(projectKey, projectState)
+provide(runKey, runState)
+
+const { project, problem } = projectState
 const tab = ref(tabOfAddress())
 
 const failureText = computed(() => {
-  if (!failure.value) return undefined
-  return failure.value.kind === 'gone'
-    ? msg('bot-gone')
-    : msg('project-not-opened', failure.value.message)
+  if (bot.gone.value) return msg('bot-gone')
+  return problem.value === undefined ? undefined : msg('project-not-opened', problem.value)
 })
 
 // Each name is marked as in its own language, for a screen reader to read it so.
@@ -38,22 +44,14 @@ function open(name: string): void {
   followAddress()
 }
 
-async function load(): Promise<void> {
-  try {
-    project.value = await getProject()
-  } catch (error) {
-    if (!(error instanceof ApiFailure)) throw error
-    failure.value = error
-  }
-}
-
 watchEffect(() => {
   document.title = project.value?.name ?? msg('page-title')
 })
 
 onMounted(() => {
   window.addEventListener('hashchange', followAddress)
-  void load()
+  void projectState.reload()
+  void runState.refresh()
 })
 onBeforeUnmount(() => window.removeEventListener('hashchange', followAddress))
 </script>
@@ -69,10 +67,14 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', followAddress))
         @update:selected="setLanguage"
       />
     </header>
-    <cdx-message v-if="failureText" type="error">{{ failureText }}</cdx-message>
+    <cdx-message v-if="failureText" type="error" class="page__failure">
+      {{ failureText }}
+    </cdx-message>
     <main>
       <cdx-tabs :active="tab" @update:active="open">
-        <cdx-tab name="check" :label="msg('tab-check')" />
+        <cdx-tab name="check" :label="msg('tab-check')">
+          <check-screen v-if="project" :project="project" />
+        </cdx-tab>
         <cdx-tab name="results" :label="msg('tab-results')">
           <p>{{ msg('results-not-shown') }}</p>
         </cdx-tab>
@@ -112,5 +114,24 @@ body {
   font-size: var(--font-size-x-large, 1.25rem);
   line-height: var(--line-height-x-large, 1.875rem);
   overflow-wrap: anywhere;
+}
+
+.page__failure {
+  margin-bottom: 1rem;
+}
+
+.page__link {
+  color: var(--color-progressive, #36c);
+}
+
+/* For a screen reader only. */
+.page__unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 </style>
