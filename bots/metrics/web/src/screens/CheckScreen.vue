@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CdxButton, CdxCheckbox, CdxField, CdxIcon, CdxMessage, CdxSelect } from '@wikimedia/codex'
+import { CdxButton, CdxCheckbox, CdxIcon, CdxMessage } from '@wikimedia/codex'
 import { cdxIconCheck, cdxIconSubtract } from '@wikimedia/codex-icons'
 import {
   computed,
@@ -22,6 +22,7 @@ import RunProgress from '../parts/RunProgress.vue'
 import { endOf, runText } from '../parts/runTexts'
 import SettingsDialog from '../parts/SettingsDialog.vue'
 import WithReason from '../parts/WithReason.vue'
+import YearSelect from '../parts/YearSelect.vue'
 import { useCheck } from '../state/useCheck'
 import { useProject } from '../state/useProject'
 import { isGoing, useRun } from '../state/useRun'
@@ -42,7 +43,7 @@ const roleTexts: Record<Role, MessageKey> = {
 
 const { year, reload } = useProject()
 const { run, start, stop, refresh, gone } = useRun()
-const { checked, refused, again } = useCheck(year)
+const { checked, refused, again } = useCheck()
 
 const id = useId()
 const problemsHeading = useTemplateRef('problemsHeading')
@@ -61,9 +62,6 @@ const told = ref('')
 
 const hasRegister = computed(() =>
   props.project.files.some((file) => file.role === 'register' && file.there)
-)
-const years = computed(() =>
-  props.project.years.toReversed().map((value) => ({ value, label: String(value) }))
 )
 const reportFolder = computed(() => `report-${year.value}`)
 const going = computed(() => isGoing(run.value))
@@ -249,7 +247,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
       </ul>
     </section>
 
-    <cdx-message v-if="!years.length" class="check__message">
+    <cdx-message v-if="!project.years.length" class="check__message">
       <p>{{ hasRegister ? msg('no-activities') : msg('no-register', project.name) }}</p>
       <p>
         <a class="page__link" :href="registerColumns" target="_blank" rel="noreferrer noopener">{{
@@ -259,19 +257,11 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
     </cdx-message>
 
     <div class="check__line check__line--year">
-      <cdx-field v-if="years.length" class="check__year">
-        <template #label>{{ msg('year') }}</template>
-        <cdx-select
-          :selected="year ?? null"
-          :menu-items="years"
-          :aria-label="msg('year')"
-          @update:selected="year = $event"
-        />
-      </cdx-field>
+      <year-select v-if="project.years.length" />
       <cdx-button ref="checkButton" @click="checkAgain">{{ msg('check-again') }}</cdx-button>
     </div>
 
-    <template v-if="years.length">
+    <template v-if="project.years.length">
       <section v-if="checked && !gone" :aria-labelledby="`${id}-problems`">
         <template v-if="byFile.length">
           <h2

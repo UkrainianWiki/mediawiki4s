@@ -26,6 +26,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
 import sttp.capabilities.Effect
 import sttp.client4.{Backend, GenericRequest, Response}
+import sttp.model.HeaderNames
 import sttp.monad.{IdentityMonad, MonadError}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
@@ -44,6 +45,9 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
 
   private val Contact =
     Map("MEDIAWIKI4S_USER_AGENT" -> "ExampleBot/1.0 (https://example.org/ExampleBot)")
+
+  /** A User-Agent that somebody set without a way to reach them. */
+  private val NoContact = Map("MEDIAWIKI4S_USER_AGENT" -> "ExampleBot/1.0")
 
   /** A register whose one activity names a wiki that is not Wikimedia's. */
   private def options(): Options =
@@ -125,9 +129,9 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
       SafeError.describe(refused) shouldBe "NotHttps"
   }
 
-  "A run" should "be refused without an operator contact, writing nothing" in {
+  "A run" should "be refused for a User-Agent without a contact, writing nothing" in {
     val asked = options()
-    val (status, told) = run(asked, Map.empty)
+    val (status, told) = run(asked, NoContact)
     status shouldBe ExitStatus.Usage
     told.mkString should include("MEDIAWIKI4S_USER_AGENT")
     Files.exists(asked.out) shouldBe false
@@ -145,7 +149,9 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     val asked: CountDownLatch = CountDownLatch(1)
     val closed: CountDownLatch = CountDownLatch(1)
     val monad: MonadError[Identity] = IdentityMonad
+    val agents: ConcurrentLinkedQueue[String] = ConcurrentLinkedQueue()
     def send[T](request: GenericRequest[T, Any & Effect[Identity]]): Response[T] =
+      agents.addAll(request.headers(HeaderNames.UserAgent).asJava): Unit
       asked.countDown()
       Thread.sleep(Long.MaxValue)
       throw IllegalStateException("it waits for ever")
@@ -220,19 +226,52 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     "activity\tname\tprogramme\tstart\tend\twiki\tsource\tvalue\n" +
       "a\tA\tp\t2025-01-01\t2025-01-02\txx.wikipedia\tcategory\tExample\n"
 
-  "The page" should "open without an operator contact, and say that it cannot count" in {
-    val page = Page(Map.empty, browser = true, ended, () => fail("a backend was made"))
+  "The page" should "count without a contact, with the project's page as one" in {
+    for unset <- Vector(Map.empty, Map("MEDIAWIKI4S_USER_AGENT" -> " ")) do
+      val page = Page(unset, browser = true, ended, () => fail("a backend was made"))
+      page.json("api/project")("cannotCount") shouldBe ujson.Null
+      page.exit()
+      page.status shouldBe None
+      val agent = Counting.agent(unset)
+      agent.hasContact shouldBe true
+      agent.value should fullyMatch regex
+        """mediawiki4s-metrics/\S+ \(https://github\.com/UkrainianWiki/mediawiki4s\)"""
+  }
+
+  it should "name the project's page to the wikis that such a count asks" in {
+    val waiting = Waiting()
+    val page = Page(Map.empty, browser = true, ended, () => waiting)
+    page.address
+    Files.writeString(page.dir.resolve("activities.tsv"), OfAWiki, UTF_8)
+    page.post("api/runs", """{"year": 2025, "keep": false, "history": false}""")
+    waiting.asked.await(WaitSeconds, TimeUnit.SECONDS) shouldBe true
+    page.post("api/runs/current/stop", "{}")
+    waiting.closed.await(WaitSeconds, TimeUnit.SECONDS) shouldBe true
+    waiting.agents.asScala.toVector.distinct shouldBe
+      Vector(Counting.agent(Map.empty).value)
+    page.exit()
+    page.status shouldBe None
+  }
+
+  it should "keep a User-Agent that the person set" in {
+    Counting.agent(Contact) shouldBe UserAgent.from(Contact)
+  }
+
+  it should "open with a User-Agent that has no contact, and say that it cannot count" in {
+    val named = Map("MEDIAWIKI4S_USER_AGENT" -> "ExampleBot/1.0")
+    val page = Page(named, browser = true, ended, () => fail("a backend was made"))
     page.json("api/project")("cannotCount").str shouldBe
       "set MEDIAWIKI4S_USER_AGENT with an operator contact"
     page.exit()
     page.status shouldBe None
   }
 
-  it should "count with a contact" in {
-    val page = Page(Contact, browser = true, ended, () => fail("a backend was made"))
-    page.json("api/project")("cannotCount") shouldBe ujson.Null
-    page.exit()
-    page.status shouldBe None
+  it should "count with a contact, and with the project's when none is set" in {
+    for env <- Vector(Contact, Map.empty[String, String]) do
+      val page = Page(env, browser = true, ended, () => fail("a backend was made"))
+      page.json("api/project")("cannotCount") shouldBe ujson.Null
+      page.exit()
+      page.status shouldBe None
   }
 
   it should "be opened in the browser and outlast an input at its end" in {

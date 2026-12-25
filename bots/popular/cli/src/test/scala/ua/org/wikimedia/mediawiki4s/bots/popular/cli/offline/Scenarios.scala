@@ -75,7 +75,6 @@ object Scenarios:
       val builder = ProcessBuilder((program.command(proxy.settings) ++ words)*)
       val environment = builder.environment
       environment.keySet.removeIf(_.startsWith("MEDIAWIKI4S_"))
-      environment.put("MEDIAWIKI4S_USER_AGENT", "Example/1.0 (https://example.org)")
       // The bot's default cache, which the UI uses.
       environment.put("XDG_CACHE_HOME", cache.toString)
       environment.put("MEDIAWIKI4S_OAUTH2_CLIENT_ID", OfflineSites.ClientId)

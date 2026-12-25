@@ -43,6 +43,55 @@ export type ActivityState = (typeof activityStates)[number]
 export const stepKinds = ['lists', 'download', 'read', 'count', 'later-edits'] as const
 export type StepKind = (typeof stepKinds)[number]
 
+/** `ready`, or `old` for one without a `report.json` of its year that can be read. */
+export const reportStates = ['ready', 'old'] as const
+export type ReportState = (typeof reportStates)[number]
+
+/** The files of a report that can be fetched, those that name no account. */
+export const reportFiles = [
+  'report.wiki',
+  'totals.tsv',
+  'activity-figures.tsv',
+  'retention.tsv',
+  'notes.txt'
+] as const
+export type ReportFile = (typeof reportFiles)[number]
+
+/** What a report is counted from: the files by their roles, `accounts` all the register's lists of
+ * accounts together, and the settings. */
+export const inputs = [
+  'register',
+  'accounts',
+  'rules',
+  'not-people',
+  'programmes',
+  'directions',
+  'targets',
+  'decisions',
+  'zone',
+  'language'
+] as const
+export type Input = (typeof inputs)[number]
+
+/** What stands beside a figure that is not a plain count, or beside an activity. */
+export const marks = ['incomplete', 'so-far', 'at-least', 'at-most', 'see-notes'] as const
+export type Mark = (typeof marks)[number]
+
+/**
+ * What a report lacks: nothing; something that a new count may lack too (`gaps`); or something that
+ * failed, so that a new count may give it.
+ */
+export const completeness = ['complete', 'gaps', 'count-again'] as const
+export type Completeness = (typeof completeness)[number]
+
+/** What was at fault when something was not counted: a wiki, or something else. */
+export const failures = ['wiki', 'other'] as const
+export type Failure = (typeof failures)[number]
+
+/** The metrics that an account of an activity may count as. */
+export const peopleCountAs = ['new_editors', 'returning_editors', 'non_editors'] as const
+export type PeopleCountAs = (typeof peopleCountAs)[number]
+
 /** Why a request was not done. */
 export interface Refusal {
   why: string
@@ -91,7 +140,7 @@ export interface DocumentView {
   rows: TableRow[]
 }
 
-/** A list of names: the one answer that holds accounts. */
+/** A list of names. It holds accounts. */
 export interface NamesView {
   file: string
   text: string
@@ -135,6 +184,8 @@ export interface RunActivity {
   name: string
   state: ActivityState
   why: string | null
+  /** There with `why`. */
+  failure: Failure | null
 }
 
 export interface RunView {
@@ -149,4 +200,173 @@ export interface RunView {
   written: boolean
   /** What went otherwise than asked. */
   messages: string[]
+}
+
+export interface FigureData {
+  /** The metric's id, as `files` or `pages_created:wikipedia`, or a measure of the register's own. */
+  metric: string
+  /** `null` when it is not known, which is not 0. */
+  value: Long | null
+  marks: Mark[]
+}
+
+export interface ActivityData {
+  id: string
+  name: string
+  programme: string
+  /** The first and the last day counted, as `2025-01-31`. */
+  start: string
+  end: string
+  /** The activity that this one is a part of. */
+  within: string | null
+  wikis: string[]
+  /** Without those that its rows do not ask for. They have no marks: `marks` are the activity's. */
+  figures: FigureData[]
+  /** The part of the figures that was typed, by the metric's id. */
+  typed: { [metric: string]: Long | undefined }
+  marks: Mark[]
+  /** Sentences in English. One may hold an address: of the revision that a contest's objects are
+   * read from. */
+  notes: string[]
+}
+
+export interface NotCountedData {
+  id: string
+  name: string
+  /** `null` for one that had not begun. */
+  why: string | null
+  /** There when `why` is the name of a failure. */
+  failure: Failure | null
+}
+
+/** An activity with days in the year that counts whole in another. */
+export interface ElsewhereData {
+  id: string
+  name: string
+  year: number
+}
+
+export interface TargetData {
+  metric: string
+  /** `null` for a target of the whole year. */
+  programme: string | null
+  target: Long
+  /** The id of the figure that `reached` is. */
+  basis: string
+  reached: FigureData
+  /** The exact count, for a metric of people. */
+  exact: FigureData | null
+  /** The share reached; `null` when it is not known, and for a target of 0. */
+  percent: Long | null
+}
+
+/** A metric of people for the whole year, counted in three ways. */
+export interface PeopleData {
+  metric: string
+  sum: FigureData
+  method: FigureData
+  exact: FigureData
+}
+
+export interface ProgrammeData {
+  id: string
+  name: string
+  overlap: string
+  figures: FigureData[]
+}
+
+/** A direction, the names of its programmes, and its coefficients as decimals. */
+export interface DirectionData {
+  id: string
+  name: string
+  programmes: string[]
+  people: string
+  organisers: string
+  partnerships: string
+  partnershipsTo: string
+  figures: FigureData[]
+}
+
+/** What another value of a rule, `compare`, would give for an activity. */
+export interface ComparisonData {
+  activity: string
+  rule: string
+  value: string
+  compare: string
+  byValue: number
+  byCompare: number
+}
+
+export interface RuleData {
+  /** An activity or a programme; empty for all. */
+  scope: string
+  rule: string
+  value: string
+  builtIn: boolean
+}
+
+export interface YearData {
+  /** The day of the year on which it was counted; `null` when that was in another year. */
+  day: number | null
+  days: number
+  targets: TargetData[]
+  people: PeopleData[]
+  programmes: ProgrammeData[]
+  directions: DirectionData[]
+  /** The organisers, the partnerships, the pages, the files and the objects of contests. */
+  content: FigureData[]
+  marks: Mark[]
+  notes: string[]
+}
+
+/** `report.json`, as `ReportData.scala` of `bots/metrics/core` writes it. */
+export interface ReportData {
+  format: number
+  year: number
+  /** An instant, as is `oldestAnswer`. */
+  countedOn: string
+  oldestAnswer: string | null
+  /** Whether kept answers of any age were used. */
+  keptAnswers: boolean
+  /** Whether one of them was more than a day old at the count. */
+  oldAnswers: boolean
+  completeness: Completeness
+  /** Whether the count might use the edit history files. */
+  historyAllowed: boolean
+  /** The version of the edit history files, when they were read. */
+  historyVersion: string | null
+  /** A hash of each input, and the settings. */
+  from: { [K in Input]?: string }
+  activities: ActivityData[]
+  notCounted: NotCountedData[]
+  elsewhere: ElsewhereData[]
+  /** The activities whose editors could not be followed. */
+  notFollowed: NotCountedData[]
+  comparisons: ComparisonData[]
+  rules: RuleData[]
+  /** `null` for a count without the programmes and the directions. */
+  whole: YearData | null
+}
+
+export interface ReportView {
+  state: ReportState
+  /** There when `state` is `ready`. */
+  report: ReportData | null
+  /** What is not as it was counted. */
+  changed: Input[]
+  /** Those that `getReportFile` gives now. */
+  files: ReportFile[]
+  /** The files changed after the report was counted, which may say something else. */
+  newer: (ReportFile | 'people.tsv')[]
+}
+
+export interface PersonView {
+  account: string
+  countsAs: PeopleCountAs
+}
+
+/** Whom an activity counted. It holds accounts. */
+export interface PeopleView {
+  activity: string
+  people: PersonView[]
 }

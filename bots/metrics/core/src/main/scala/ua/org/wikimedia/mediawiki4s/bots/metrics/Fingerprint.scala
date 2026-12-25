@@ -16,7 +16,7 @@ import upickle.default.write
   */
 object Fingerprint:
 
-  private val RegisterKey = "register"
+  private[metrics] val RegisterKey = "register"
   private val AccountsKey = "accounts"
   private val RulesKey = "rules"
   private val NotPeopleKey = "not-people"
@@ -26,6 +26,23 @@ object Fingerprint:
   private val DecisionsKey = "decisions"
   private val ZoneKey = "zone"
   private val LanguageKey = "language"
+
+  /** Every key there may be. */
+  private[metrics] val Keys: Vector[String] = Vector(
+    RegisterKey,
+    AccountsKey,
+    RulesKey,
+    NotPeopleKey,
+    ProgrammesKey,
+    DirectionsKey,
+    TargetsKey,
+    DecisionsKey,
+    ZoneKey,
+    LanguageKey
+  )
+
+  /** The keys of what is no file. */
+  private[metrics] val SettingsKeys: Vector[String] = Vector(ZoneKey, LanguageKey)
 
   private val Utc = "UTC"
 
