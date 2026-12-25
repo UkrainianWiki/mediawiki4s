@@ -4,6 +4,7 @@ import java.io.IOException
 import java.nio.file.{Files, Path}
 
 import scala.jdk.CollectionConverters.*
+import scala.util.matching.Regex
 
 /** Which of the two clusters of wiki replicas answers, on Toolforge and through a tunnel. */
 enum Cluster:
@@ -19,6 +20,21 @@ final class DbAccount(val user: String, private[mediawiki4s] val password: Strin
 
   override def toString: String = "DbAccount(<redacted>)"
 
+/** Whether a connection to a server of one's own is encrypted. */
+enum Tls:
+
+  /** Not encrypted, and the server not checked: only for a server on this machine or on a network
+    * one trusts.
+    */
+  case Off
+
+  /** Encrypted, and refused as [[ReplicaError.Unreachable]] unless the server has a certificate for
+    * its host's name that the JVM trusts. A certificate that no public authority signed goes in a
+    * trust store of one's own, named by the JVM's option `-Djavax.net.ssl.trustStore` (with
+    * `javax.net.ssl.trustStorePassword`); it then replaces the JVM's.
+    */
+  case Verified
+
 /** How a replica is reached, and with which account. */
 enum Access:
 
@@ -31,9 +47,10 @@ enum Access:
   case Tunnel(ports: Map[String, Int], account: DbAccount)
 
   /** A server of one's own, for every host. A database is named by the wiki's database name and
-    * then `suffix`.
+    * then `suffix`. The replicas themselves take no TLS, and a tunnel is encrypted by SSH, so only
+    * here is there a choice.
     */
-  case Server(host: String, port: Int, account: DbAccount, suffix: String)
+  case Server(host: String, port: Int, account: DbAccount, suffix: String, tls: Tls)
 
 object Access:
 
@@ -48,6 +65,8 @@ object Access:
   private val Section = """\[(.*)\]""".r
   private val Setting = """([^=]+)=(.*)""".r
   private val Quoted = """'(.*)'|"(.*)"""".r
+  private val Escape = """\\([btnrs\\"'])""".r
+  private val Escaped = Map("b" -> "\b", "t" -> "\t", "n" -> "\n", "r" -> "\r", "s" -> " ")
   private val Forward = """\s*([^=\s]+)\s*=\s*([0-9]{1,5})\s*""".r
 
   /** The access that `env` describes. It is a tunnel when `MEDIAWIKI4S_REPLICA_TUNNEL` is set, such
@@ -134,10 +153,20 @@ object Access:
           case Section(name)       => (name.trim, read.settings)
           case Setting(key, value) =>
             if read.section != AccountSection then read
-            else (read.section, read.settings.updated(key.trim, unquoted(value.trim)))
+            else (read.section, read.settings.updated(key.trim, decoded(unquoted(value.trim))))
           case _ => read
       }
       .settings
+
+  /** `value` with the escapes of an
+    * [[https://mariadb.com/docs/server/server-management/install-and-upgrade-mariadb/configuring-mariadb/configuring-mariadb-with-option-files option file]]
+    * decoded; a backslash before any other character stays.
+    */
+  private def decoded(value: String): String =
+    Escape.replaceAllIn(
+      value,
+      found => Regex.quoteReplacement(Escaped.getOrElse(found.group(1), found.group(1)))
+    )
 
   private def unquoted(value: String): String = value match
     case Quoted(single, double) => Option(single).getOrElse(double)

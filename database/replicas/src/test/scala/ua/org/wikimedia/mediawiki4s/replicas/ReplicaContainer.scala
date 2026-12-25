@@ -28,6 +28,10 @@ object ReplicaContainer:
       account
     )
 
+  /** The main server as one of the caller's own, for the tests' account. */
+  def server(tls: Tls): Access.Server =
+    Access.Server("127.0.0.1", variable(MainPort).toInt, account, "_p", tls)
+
   /** The environment of a tool whose own databases are on the main server. */
   def tool: Map[String, String] = Map(
     "MEDIAWIKI4S_REPLICA_TUNNEL" -> s"toolsdb=${variable(MainPort)}",

@@ -64,10 +64,10 @@ class HostSpec extends AnyFlatSpec with Matchers:
 
   it should "be the one server, with the caller's suffix" in:
     Access
-      .Server("db.example.org", 3306, account, "")
+      .Server("db.example.org", 3306, account, "", Tls.Off)
       .address(Host.links("commonswiki"), Cluster.Web) shouldBe
       Address("db.example.org", 3306, "commonswiki")
     Access
-      .Server("db.example.org", 3310, account, "_copy")
+      .Server("db.example.org", 3310, account, "_copy", Tls.Verified)
       .address(Host.main("ukwiki"), Cluster.Analytics) shouldBe
       Address("db.example.org", 3310, "ukwiki_copy")

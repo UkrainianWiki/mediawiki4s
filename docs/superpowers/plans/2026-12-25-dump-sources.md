@@ -109,9 +109,9 @@ object DumpSource:
 
 **Interfaces:**
 - Consumes: `trait RangeSource { def path: String; def version: String; def size: Long; def read(from: Long, length: Int): Array[Byte] }`
-- Produces: `Dumps(http: Http, store: SliceStore, source: DumpSource)`, `Dumps(http, store, source, connections: Int)`; `Dumps(http, store)` stays Wikimedia's site; `private[pageviews] final class LocalFile(root: Path, val path: String) extends RangeSource`, its `version` `{size}-{time of the last change in seconds}`
+- Produces: `Dumps(http: Http, store: SliceStore, source: DumpSource)`, `Dumps(http, store, source, connections: Int)`; `Dumps(http, store)` stays Wikimedia's site; `private[pageviews] final class LocalFile(root: Path, val path: String) extends RangeSource`, its `version` made of the file's size, its file key (the inode) where the file system gives one, and the time of its last change in the full precision that the file system keeps
 
-- [ ] **Step 1: Write the failing tests:** the counts of a made-up file are the same from a folder and from the site's fake; a missing file is `PageviewsError.NoFile`; a file changed between two reads of one count is `PageviewsError.Replaced`; a read at the end of the file gives what is left; the kept slices are written to the `SliceStore` and used the second time; more connections than the site allows are refused for the site only.
+- [ ] **Step 1: Write the failing tests:** the counts of a made-up file are the same from a folder and from the site's fake; a missing file is `PageviewsError.NoFile`; a file changed between two reads of one count is `PageviewsError.Replaced`; a file replaced by another of the same size, with the same time of change, has another version where the file system gives a file key, so the count is `Replaced` and its kept slices are not used; a read at the end of the file gives what is left; the kept slices are written to the `SliceStore` and used the second time; more connections than the site allows are refused for the site only.
 - [ ] **Step 2: Run** `sbt pageviews/test` (fails), **implement** with a `FileChannel` opened per read, **run again** (PASS). **Commit** `pageviews: count from a folder of the dumps`.
 
 ### Task 5: The bots

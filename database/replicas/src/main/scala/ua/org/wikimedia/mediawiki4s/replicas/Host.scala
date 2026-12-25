@@ -66,8 +66,13 @@ extension (access: Access)
       case Access.Toolforge(_)     => Address(service(host, cluster), DatabasePort, views)
       case Access.Tunnel(ports, _) =>
         Address(LocalHost, forwarded(ports, host.key, service(host, cluster)), views)
-      case Access.Server(server, port, _, suffix) =>
+      case Access.Server(server, port, _, suffix, _) =>
         Address(server, port, host.database + suffix)
+
+  /** The TLS of the access's connections. */
+  private[replicas] def tls: Tls = access match
+    case Access.Toolforge(_) | Access.Tunnel(_, _) => Tls.Off
+    case Access.Server(_, _, _, _, chosen)         => chosen
 
 /** The tunnel's local port for `key`, whose server is `service`. */
 private def forwarded(ports: Map[String, Int], key: String, service: String): Int =

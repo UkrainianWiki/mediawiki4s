@@ -61,8 +61,8 @@ A group `database/`, laid out as `dumps/` and `tables/` are:
 
 `replicas` is written in direct style, as `dumps` is: calls block, and a caller with an effect library
 runs them on its blocking pool or on virtual threads. Driver 4.0.0 asks for TLS by default, and a
-connection with TLS failed on the replicas (error 2026), so the module stays on 3.5.x without it; over a
-tunnel SSH encrypts.
+connection with TLS failed on the replicas (error 2026), so the module stays on 3.5.x without it there;
+over a tunnel SSH encrypts.
 
 ## What a caller writes
 
@@ -108,6 +108,13 @@ prefix in the wiki's language needs a `TitleCodec`, which the caller has from `w
 | `Access.toolforge` | `{name}.{cluster}.db.svc.wikimedia.cloud:3306` | `TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, else `replica.my.cnf` in `$TOOL_DATA_DIR` or the home folder |
 | `Access.tunnel` | `127.0.0.1` with a port for each host name | the same |
 | `Access.server` | one address for every name | given by the caller |
+
+**TLS** is off on Toolforge, where the replicas refused it, and through a tunnel, which SSH encrypts;
+`ToolsDb` has it off too. For a server of one's own the caller chooses, without a default: `Tls.Off`, for
+a server on the same machine or on a network one trusts, or `Tls.Verified` (the driver's `verify-full`),
+which needs a certificate for the host's name that the JVM's trust store holds. The module names that
+store to the driver: without a name Connector/J 3.5.3 logs in on an unknown certificate first and checks
+it by the password afterwards, when it may have sent the password in clear.
 
 The database is `{name}_p`, on a server of one's own `{name}` unless the caller gives another suffix.
 

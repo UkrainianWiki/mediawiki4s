@@ -4,10 +4,13 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.net.{InetAddress, ServerSocket}
+import java.nio.file.Files
 import java.sql.{Connection, SQLException}
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.{CountDownLatch, CyclicBarrier, FutureTask, Semaphore, TimeUnit}
 
+import scala.collection.mutable
+import scala.concurrent.duration.*
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.dumps.RowView
@@ -30,7 +33,7 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
   private def fake(rows: => Vector[Vector[AnyRef]]): FakeJdbc =
     FakeJdbc(text => if text.startsWith("SET ") then Vector.empty else rows)
 
-  private def over(jdbc: FakeJdbc): Connections = Connections(1, _ => jdbc.connection)
+  private def over(jdbc: FakeJdbc): Connections = Connections(1, (_, _) => jdbc.connection)
 
   private def read(connections: Connections): Vector[Long] =
     connections.use(Place, None)(_.all(Query, About)(_.long(0)))
@@ -71,9 +74,47 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     jdbc.prepared shouldBe
       Vector(Names, Zone, ReadOnly, "SET SESSION max_statement_time = 30", Query.text)
 
-  it should "be named without the account" in:
-    Connections.url(Place) shouldBe "jdbc:mariadb://db.example.org:3307/ukwiki_p" +
-      "?sslMode=disable&connectTimeout=10000&tinyInt1isBit=false"
+  it should "be named without the account, with TLS as its access says" in:
+    val account = DbAccount("s1", "p1")
+    def url(access: Access): String =
+      val address = access.address(Host.main("ukwiki"), Cluster.Analytics)
+      Connections.url(address, access.tls, 10.seconds)
+    def named(server: String, mode: String): String =
+      s"jdbc:mariadb://$server?sslMode=$mode&connectTimeout=10000&tinyInt1isBit=false"
+
+    url(Access.Toolforge(account)) shouldBe
+      named("ukwiki.analytics.db.svc.wikimedia.cloud:3306/ukwiki_p", "disable")
+    url(Access.Tunnel(Map("ukwiki" -> 3307), account)) shouldBe
+      named("127.0.0.1:3307/ukwiki_p", "disable")
+    url(Access.Server("db.example.org", 3310, account, "", Tls.Off)) shouldBe
+      named("db.example.org:3310/ukwiki", "disable")
+    url(Access.Server("db.example.org", 3310, account, "", Tls.Verified)) shouldBe
+      named("db.example.org:3310/ukwiki", "verify-full")
+
+  it should "name the JVM's trust store, without which the driver takes any certificate" in:
+    val own = Map(
+      "javax.net.ssl.trustStore" -> "example.p12",
+      "javax.net.ssl.trustStorePassword" -> "p2",
+      "javax.net.ssl.trustStoreType" -> "PKCS12",
+      "java.home" -> "no-such-folder"
+    )
+    Connections.trustStore(own) shouldBe Map(
+      "trustStore" -> "example.p12",
+      "trustStorePassword" -> "p2",
+      "trustStoreType" -> "PKCS12"
+    )
+
+    val home = Files.createTempDirectory("jvm")
+    val security = Files.createDirectories(home.resolve("lib/security"))
+    val stock = security.resolve("cacerts")
+    val local = security.resolve("jssecacerts")
+    def found = Connections.trustStore(Map("java.home" -> home.toString))
+    try
+      found shouldBe Map("trustStore" -> stock.toString)
+      Files.createFile(local)
+      found shouldBe Map("trustStore" -> local.toString)
+    finally
+      Vector(local, security, home.resolve("lib"), home).foreach(path => Files.deleteIfExists(path))
 
   it should "bind the values of a query and serve several" in:
     val jdbc = fake(numbers(1, 2))
@@ -123,12 +164,29 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     )
     val permits = Semaphore(1)
     val refused = the[ReplicaError.Refused] thrownBy
-      read(new Connections(permits, _ => jdbc.connection))
+      read(new Connections(permits, (_, _) => jdbc.connection))
 
     refused.code shouldBe 1193
     refused.getMessage should not include "secret"
     jdbc.ended shouldBe Vector("abort")
     permits.availablePermits shouldBe 1
+
+  it should "keep the answer and the flag when the interrupt comes with the last row wanted" in:
+    val jdbc = fake(numbers(1, 2))
+    val connections = over(jdbc)
+    val rows = Rows[Long](step =>
+      connections.use(Place, None)(_.rows(Query, About)(row => step(row.long(0))))
+    )
+    try
+      rows
+        .map { number =>
+          Thread.currentThread.interrupt()
+          number
+        }
+        .take(1) shouldBe Vector(1L)
+      Thread.currentThread.isInterrupted shouldBe true
+    finally Thread.interrupted(): Unit
+    jdbc.ended shouldBe Vector("abort")
 
   "connections" should "let no more than the limit be open" in:
     val permits = Watched(2)
@@ -137,7 +195,7 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     val gates = Vector.fill(2)(CountDownLatch(1))
     val connections = new Connections(
       permits,
-      _ =>
+      (_, _) =>
         opened.incrementAndGet(): Unit
         fake(numbers(1)).connection
     )
@@ -159,11 +217,11 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     permits.availablePermits shouldBe 2
 
   it should "let a lookup inside another go through" in:
-    val single = Connections(1, _ => fake(numbers(1)).connection)
+    val single = Connections(1, (_, _) => fake(numbers(1)).connection)
     ended(started(single.use(Place, None)(_ => read(single)))) shouldBe Vector(1L)
 
     val permits = Semaphore(2)
-    val double = new Connections(permits, _ => fake(numbers(1)).connection)
+    val double = new Connections(permits, (_, _) => fake(numbers(1)).connection)
     val both = CyclicBarrier(2)
     val nesting = Vector.fill(2):
       started:
@@ -178,7 +236,7 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     val opened = AtomicInteger()
     val connections = new Connections(
       permits,
-      _ =>
+      (_, _) =>
         opened.incrementAndGet(): Unit
         fake(numbers(1)).connection
     )
@@ -198,7 +256,7 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     val tries = AtomicInteger()
     val connections = new Connections(
       permits,
-      _ => if tries.incrementAndGet() <= 2 then throw lost() else fake(numbers(1)).connection
+      (_, _) => if tries.incrementAndGet() <= 2 then throw lost() else fake(numbers(1)).connection
     )
 
     a[ReplicaError.Unreachable] should be thrownBy read(connections)
@@ -211,7 +269,7 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     val opened = AtomicInteger()
     val connections = new Connections(
       permits,
-      _ => if opened.incrementAndGet() == 2 then throw lost() else fake(numbers(1)).connection
+      (_, _) => if opened.incrementAndGet() == 2 then throw lost() else fake(numbers(1)).connection
     )
     connections.use(Place, None): _ =>
       a[ReplicaError.Unreachable] should be thrownBy read(connections)
@@ -221,7 +279,7 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     permits.availablePermits shouldBe 1
 
   it should "refuse a limit that lets none through" in:
-    an[IllegalArgumentException] should be thrownBy Connections(0, _ => fail("opened"))
+    an[IllegalArgumentException] should be thrownBy Connections(0, (_, _) => fail("opened"))
 
   "a failure" should "be an InterruptedException when the thread was interrupted" in:
     val jdbc = fake:
@@ -270,7 +328,7 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     jdbc.ended shouldBe Vector("abort")
 
   it should "be Unreachable until the session is set up" in:
-    val closed = Connections(1, _ => throw lost())
+    val closed = Connections(1, (_, _) => throw lost())
     the[ReplicaError] thrownBy read(closed) shouldBe ReplicaError.Unreachable(Server)
 
     val unset = FakeJdbc(text => if text == Zone then throw lost() else Vector.empty)
@@ -303,7 +361,7 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
   it should "be Unreachable when the driver finds nobody listening" in:
     val port = Using.resource(ServerSocket(0, 1, InetAddress.getLoopbackAddress))(_.getLocalPort)
     val closed = Address("127.0.0.1", port, "ukwiki_p")
-    val connections = Connections(1, Connections.driver(DbAccount("s1", "p1")))
+    val connections = Connections(1, Connections.driver(DbAccount("s1", "p1"), Tls.Off))
 
     the[ReplicaError] thrownBy connections.use(closed, None)(_ => ()) shouldBe
       ReplicaError.Unreachable(closed.server)
@@ -311,7 +369,11 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
   "a data source" should "set a connection up, without a permit and with no fetch size" in:
     val jdbc = fake(numbers(1))
     val source =
-      Connections.dataSource(_ => jdbc.connection, Place, Settings(Some(30L), readOnly = false))
+      Connections.dataSource(
+        (_, _) => jdbc.connection,
+        Place,
+        Settings(Some(30L), readOnly = false)
+      )
 
     val connection: Connection = source.getConnection
     connection.close()
@@ -319,10 +381,40 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     jdbc.fetchSizes shouldBe Vector.empty
     source.toString shouldBe s"DataSource($Server/ukwiki_p)"
 
+  it should "open a connection within the login timeout, 10 s at most" in:
+    val waits = mutable.ArrayBuffer.empty[FiniteDuration]
+    val source = Connections.dataSource(
+      (_, wait) =>
+        waits += wait
+        fake(numbers(1)).connection
+      ,
+      Place,
+      Settings(None, readOnly = true)
+    )
+    source.getLoginTimeout shouldBe 0
+    source.getConnection.close()
+    for seconds <- Vector(3, 30, Int.MaxValue, 0) do
+      source.setLoginTimeout(seconds)
+      source.getLoginTimeout shouldBe seconds
+      source.getConnection.close()
+
+    waits.toVector shouldBe Vector(10, 3, 10, 10, 10).map(_.seconds)
+    Connections.url(Place, Tls.Off, 3.seconds) should include("connectTimeout=3000&")
+
+  it should "refuse a login timeout below 0, and keep the one it has" in:
+    val source = Connections.dataSource(
+      (_, _) => fail("opened"),
+      Place,
+      Settings(None, readOnly = true)
+    )
+    source.setLoginTimeout(3)
+    an[SQLException] should be thrownBy source.setLoginTimeout(-1)
+    source.getLoginTimeout shouldBe 3
+
   it should "fail as an SQLException that holds no account" in:
     val refusal = SQLException("Access denied for user 's1'", "28000", 1045)
     val source =
-      Connections.dataSource(_ => throw refusal, Place, Settings(None, readOnly = true))
+      Connections.dataSource((_, _) => throw refusal, Place, Settings(None, readOnly = true))
     val failure = the[SQLException] thrownBy source.getConnection
 
     failure.getMessage should not include "s1"

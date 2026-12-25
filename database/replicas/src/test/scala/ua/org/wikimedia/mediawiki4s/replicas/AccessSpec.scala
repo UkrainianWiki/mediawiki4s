@@ -70,6 +70,24 @@ class AccessSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       val data = withFile(s"[client]\n$settings\n")
       found(Access.fromEnv(Map("TOOL_DATA_DIR" -> data.toString), home)) shouldBe ("s3", "p3")
 
+  it should "decode the escapes of a value in the file, and only there" in:
+    def password(line: String): String =
+      val (_, word) = found(Access.fromEnv(Map.empty, withFile(s"[client]\nuser=s1\n$line\n")))
+      word
+    val all = """a\b\t\n\r\s\\\"\'z"""
+    val decoded = "a\b\t\n\r \\\"'z"
+
+    password(s"password=$all") shouldBe decoded
+    password(s"password='$all'") shouldBe decoded
+    password(s"password = \"$all\"") shouldBe decoded
+    // A pair of backslashes is one, so what follows it is no escape; another letter is none either.
+    password("""password=a\\nb""") shouldBe """a\nb"""
+    password("""password=a\qb$1\""") shouldBe """a\qb$1\"""
+    password("""password=\sa\s""") shouldBe " a "
+
+    val env = Map("TOOL_REPLICA_USER" -> "s1", "TOOL_REPLICA_PASSWORD" -> all)
+    found(Access.fromEnv(env, folder())) shouldBe ("s1", all)
+
   it should "be a tunnel when MEDIAWIKI4S_REPLICA_TUNNEL is set" in:
     val env = account +
       ("MEDIAWIKI4S_REPLICA_TUNNEL" -> "ukwiki=3307, links.commonswiki=3309")
@@ -100,7 +118,7 @@ class AccessSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       secret.toString,
       Access.Toolforge(secret).toString,
       Access.Tunnel(Map.empty, secret).toString,
-      Access.Server("db.example.org", 3306, secret, "").toString
+      Access.Server("db.example.org", 3306, secret, "", Tls.Verified).toString
     )
 
     for text <- shown do text should (not include "s1" and not include "p1")

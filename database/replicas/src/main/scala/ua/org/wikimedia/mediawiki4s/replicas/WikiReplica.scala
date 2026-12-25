@@ -72,6 +72,10 @@ final class WikiReplica private[replicas] (
     * [[ReplicaError]] as its cause; when it fails because the thread was interrupted,
     * `getConnection` throws an `InterruptedException` in its place and clears the thread's flag.
     *
+    * The source's login timeout is 10 s, or less when `setLoginTimeout` says so. It limits the
+    * connecting and then each wait for the server until the login is done, not their sum, and
+    * neither the look-up of the host's name nor the session's settings after the login.
+    *
     * The errors of the caller's own SQL are the driver's, whose messages may hold the SQL, values
     * and the account's name: do not publish them.
     */

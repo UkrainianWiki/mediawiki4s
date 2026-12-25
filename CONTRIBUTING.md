@@ -631,6 +631,8 @@ The output of this `env` contains a generated password too: do not print or save
 - `MEDIAWIKI4S_REPLICA_MAIN_PORT` and `MEDIAWIKI4S_REPLICA_LINKS_PORT`: the servers' ports (13306 and 13307), also read by `up`.
 - `MEDIAWIKI4S_REPLICA_USER` and `MEDIAWIKI4S_REPLICA_PASSWORD`: the account of the tests, which may read the views and write only in its own database.
 
+When `env` fails, because a server is not running or its set-up did not finish, `eval` sets nothing and `sbt` passes with these specs silently excluded: check that they ran.
+
 No test asks Wikimedia's replicas.
 
 A pull request that changes a typed core read binding, its model, `snapshots/core/` or `docker/mediawiki/` runs the response oracle locally, with the container up and its variables set (`sbt "core/testOnly *oracle.ResponseOracleSpec"`), and says so in its description: a new difference is fixed in the binding or entered in `OracleTable` with its reason, and a new refusal of the server in `OracleRefusals` with its reason.

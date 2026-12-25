@@ -19,22 +19,27 @@ class ReplicaScriptSpec extends AnyFlatSpec with Matchers with NeedsHostBash:
 
   private final case class Ended(exit: Int, out: String, err: String)
 
-  /** Answers as compose does with both servers up; for the port of `links` it runs `links`. */
-  private def docker(links: String): String =
+  /** Answers as compose does with both servers up; for the port of `links` it runs `links`, and the
+    * server `unready` has no password file, since its set-up did not finish.
+    */
+  private def docker(links: String, unready: String): String =
     s"""#!/usr/bin/env bash
        |case "$$*" in
        |  *" port main 3306") echo 127.0.0.1:13306 ;;
        |  *" port links 3306") $links ;;
+       |  *" $unready cat /root/replica.password") exit 1 ;;
        |  *" cat /root/replica.password") echo example ;;
        |esac
        |""".stripMargin
 
-  private def run(command: String, links: String): Ended =
+  private def run(command: String, links: String): Ended = run(command, links, "none")
+
+  private def run(command: String, links: String, unready: String): Ended =
     val folder = Files.createTempDirectory("replica-script")
     val stub = folder.resolve("docker")
     val errors = folder.resolve("errors")
     try
-      Files.writeString(stub, docker(links))
+      Files.writeString(stub, docker(links, unready))
       Files.setPosixFilePermissions(stub, PosixFilePermissions.fromString("rwx------"))
       val builder = ProcessBuilder("bash", "scripts/replica-container.sh", command)
       builder.directory(RepositoryRoot.find().toFile)
@@ -67,6 +72,12 @@ class ReplicaScriptSpec extends AnyFlatSpec with Matchers with NeedsHostBash:
       val ended = run("env", links)
       withClue(links)((ended.exit, ended.out) shouldBe (1, ""))
       ended.err should include("the servers are not running")
+
+  it should "fail and print none when the set-up of a server did not finish" in:
+    for server <- Vector("main", "links") do
+      val ended = run("env", Up, server)
+      withClue(server)((ended.exit, ended.out) shouldBe (1, ""))
+      ended.err should include("not set up")
 
   "up" should "print where both servers are" in:
     val ended = run("up", Up)

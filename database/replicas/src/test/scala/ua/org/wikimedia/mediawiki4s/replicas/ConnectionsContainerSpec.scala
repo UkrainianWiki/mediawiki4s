@@ -26,6 +26,7 @@ class ConnectionsContainerSpec extends AnyFlatSpec with Matchers with NeedsRepli
   private val About = "a made-up query"
   private val BrokenView = 1356
   private val AccessDenied = 1045
+  private val UntrustedCertificate = -1
   private val CommandDenied = 1142
   private val ReadOnlyTransaction = 1792
 
@@ -212,6 +213,16 @@ class ConnectionsContainerSpec extends AnyFlatSpec with Matchers with NeedsRepli
     refused.getErrorCode shouldBe AccessDenied
     refused.getCause shouldBe a[ReplicaError.Refused]
     refused.getMessage should (not include "wrong-word" and not include "'replica'")
+
+  "a server of one's own" should "be reached with TLS only when its certificate is trusted" taggedAs
+    Container in:
+      // The local servers have certificates that no trust store holds.
+      val untrusted = Replicas(ReplicaContainer.server(Tls.Verified)).wiki("ukwiki")
+      the[ReplicaError] thrownBy untrusted.lag shouldBe a[ReplicaError.Unreachable]
+      val refused = the[SQLException] thrownBy untrusted.dataSource.getConnection
+      (refused.getErrorCode, refused.getSQLState) shouldBe (UntrustedCertificate, "08000")
+
+      Replicas(ReplicaContainer.server(Tls.Off)).wiki("ukwiki").lag shouldBe 2250.millis
 
   "a data source" should "give sessions set up as the lookups' are" taggedAs Container in:
     val source = ReplicaContainer.replicas.within(30.seconds).wiki("ukwiki").dataSource

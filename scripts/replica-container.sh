@@ -79,12 +79,18 @@ port() {
 }
 
 env_lines() {
-  local main links password
-  if ! main="$(port main 2> /dev/null)" || ! links="$(port links 2> /dev/null)" ||
-    ! password="$(compose exec -T main cat /root/replica.password 2> /dev/null)"; then
+  local main links password server
+  if ! main="$(port main 2> /dev/null)" || ! links="$(port links 2> /dev/null)"; then
     echo "replica-container: the servers are not running: run $SELF up" >&2
     exit 1
   fi
+  # setup.sh writes the password last, so a server without it is not set up.
+  for server in "${SERVERS[@]}"; do
+    if ! password="$(compose exec -T "$server" cat /root/replica.password 2> /dev/null)" ||
+      [ -z "$password" ]; then
+      incomplete "the server $server is not set up"
+    fi
+  done
   echo "export MEDIAWIKI4S_CONTAINER=1"
   echo "export MEDIAWIKI4S_REPLICA_MAIN_PORT=$main"
   echo "export MEDIAWIKI4S_REPLICA_LINKS_PORT=$links"

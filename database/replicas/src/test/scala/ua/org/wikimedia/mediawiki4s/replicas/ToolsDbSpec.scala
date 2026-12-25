@@ -20,7 +20,7 @@ class ToolsDbSpec extends AnyFlatSpec with Matchers:
   private final class Asked(answer: => Connection):
     val seen: mutable.ArrayBuffer[(String, String, Address)] = mutable.ArrayBuffer.empty
 
-    def open(account: DbAccount)(address: Address): Connection =
+    def open(account: DbAccount): Open = (address, _) =>
       seen += ((account.user, account.password, address))
       answer
 
@@ -84,7 +84,7 @@ class ToolsDbSpec extends AnyFlatSpec with Matchers:
 
   "a session" should "have utf8mb4 and UTC, and may write" in:
     val jdbc = silent
-    val source = ToolsDb.over(Variables, NoHome, _ => _ => jdbc.connection).dataSource("wlx")
+    val source = ToolsDb.over(Variables, NoHome, _ => (_, _) => jdbc.connection).dataSource("wlx")
     Using.resource(source.getConnection)(_ => ())
 
     jdbc.prepared shouldBe Vector(
@@ -94,7 +94,7 @@ class ToolsDbSpec extends AnyFlatSpec with Matchers:
 
   "the account" should "be in no text and no failure" in:
     val refusal = SQLException("Access denied for user 's1' to database 's1__wlx'", "42000", 1044)
-    val tools = ToolsDb.over(Variables, NoHome, _ => _ => throw refusal)
+    val tools = ToolsDb.over(Variables, NoHome, _ => (_, _) => throw refusal)
     val source = tools.dataSource("wlx")
     val failure = the[SQLException] thrownBy source.getConnection
     val cause = Option(failure.getCause).getOrElse(fail("no cause"))

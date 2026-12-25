@@ -18,7 +18,9 @@ import scala.concurrent.duration.{Duration, DurationLong, FiniteDuration}
   * '''Time limits.''' The cluster stops a long query by its own limit, or by a shorter one given
   * with [[within]]. An interrupt ends a lookup with an `InterruptedException`, and the thread's
   * flag is cleared: at once on a virtual thread, but on a platform thread only when the server has
-  * answered or given the next rows, so there use [[within]] too.
+  * answered or given the next rows, so there use [[within]] too. An interrupt that comes when the
+  * caller has already stopped the answer, as [[Rows.take]] does at its last row, ends nothing: the
+  * answer is given, and the flag stays set.
   *
   * '''Errors''' of the lookups are [[ReplicaError]]s, which hold no value, no account and no SQL;
   * those of a caller's own SQL are the driver's, see [[WikiReplica.dataSource]]. The driver itself
@@ -70,7 +72,11 @@ object Replicas:
     *   when `connections` is less than 1
     */
   def apply(access: Access, cluster: Cluster, connections: Int): Replicas =
-    over(access, cluster, Connections(connections, Connections.driver(accountOf(access))))
+    over(
+      access,
+      cluster,
+      Connections(connections, Connections.driver(accountOf(access), access.tls))
+    )
 
   /** The replicas as the environment describes them, see [[Access.fromEnv]], with `replica.my.cnf`
     * looked for in `$TOOL_DATA_DIR` and the user's home folder.
@@ -90,6 +96,6 @@ object Replicas:
   ): Replicas = new Replicas(access, cluster, connections, None)
 
   private def accountOf(access: Access): DbAccount = access match
-    case Access.Toolforge(account)       => account
-    case Access.Tunnel(_, account)       => account
-    case Access.Server(_, _, account, _) => account
+    case Access.Toolforge(account)          => account
+    case Access.Tunnel(_, account)          => account
+    case Access.Server(_, _, account, _, _) => account

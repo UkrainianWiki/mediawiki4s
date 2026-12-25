@@ -55,9 +55,7 @@ else
 fi
 
 # The account of the tests: of the wikis the views alone (heartbeat_p ends in _p too), and as many
-# connections as the replicas allow. The file is what `replica-container.sh env` reads.
-umask 077
-echo "$PASSWORD" > /root/replica.password
+# connections as the replicas allow.
 sql <<SQL
 CREATE USER replica@'%' IDENTIFIED BY '$PASSWORD' WITH MAX_USER_CONNECTIONS 10;
 GRANT SELECT ON \`%\\_p\`.* TO replica@'%';
@@ -70,3 +68,7 @@ CREATE DATABASE replica__example CHARACTER SET utf8mb4;
 GRANT ALL ON `replica\_\_%`.* TO replica@'%';
 SQL
 fi
+
+# Last, since `replica-container.sh env` reads the file and takes a server without it as not set up.
+umask 077
+echo "$PASSWORD" > /root/replica.password

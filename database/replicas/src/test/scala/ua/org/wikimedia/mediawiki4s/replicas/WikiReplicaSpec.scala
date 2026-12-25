@@ -29,7 +29,7 @@ class WikiReplicaSpec extends AnyFlatSpec with Matchers:
       Cluster.Analytics,
       Connections(
         1,
-        address =>
+        (address, _) =>
           hosts += address
           jdbc.connection
       )
@@ -103,7 +103,7 @@ class WikiReplicaSpec extends AnyFlatSpec with Matchers:
       Cluster.Analytics,
       new Connections(
         permits,
-        _ =>
+        (_, _) =>
           FakeJdbc(text =>
             if text.startsWith("SET ") then Vector.empty else Vector(Vector(Long.box(101)))
           ).connection
@@ -154,7 +154,7 @@ class WikiReplicaSpec extends AnyFlatSpec with Matchers:
       Cluster.Analytics,
       new Connections(
         permits,
-        _ =>
+        (_, _) =>
           permits.availablePermits shouldBe 0
           fixture.jdbc.connection
       )

@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.replicas
 
 import java.nio.file.Path
-import java.sql.Connection
 import javax.sql.DataSource
 
 /** A tool's own databases on Toolforge's
@@ -13,11 +12,12 @@ import javax.sql.DataSource
 final class ToolsDb private (
     account: DbAccount,
     ports: Option[Map[String, Int]],
-    open: Address => Connection
+    open: Open
 ):
 
   /** Connections to the tool's database `name` (`wlx` for `s1__wlx`), which has to be there, for
-    * any library over JDBC. They may write, and take text as `utf8mb4` and times in UTC.
+    * any library over JDBC. They may write, and take text as `utf8mb4` and times in UTC. Their
+    * login timeout is that of [[WikiReplica.dataSource]].
     *
     * There is no pool, and ToolsDB
     * [[https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas allows none]] that keeps unused
@@ -93,13 +93,13 @@ object ToolsDb:
     *   when there is no account
     */
   def fromEnv(env: Map[String, String], home: Path): ToolsDb =
-    over(env, home, Connections.driver)
+    over(env, home, Connections.driver(_, Tls.Off))
 
   /** ToolsDB over the connections that `open` gives for the account found. */
   private[replicas] def over(
       env: Map[String, String],
       home: Path,
-      open: DbAccount => Address => Connection
+      open: DbAccount => Open
   ): ToolsDb =
     val ports = Access.tunnel(env)
     val account = Access.account(env, home, UserVariable, PasswordVariable)
