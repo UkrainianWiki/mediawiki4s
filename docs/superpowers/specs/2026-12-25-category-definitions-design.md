@@ -107,6 +107,11 @@ A state of the past is an item of its own, with dates: Lviv lay in the Second Po
 facts missing on Wikidata, and so a list to clean up: a continent (P30) that was not asked for, and villages of today's Ukrainian communities
 ("Уродженці Бучацької міської громади", 24 links) that do not say so. "Уродженці Польщі > Уродженці Галичини" counts as today only because one statement on Galicia has no end date.
 
+**One place, many states** (raised by the owner). Of 2,132 people born in Lviv with an article and a date of birth, the date picks the state of that day: Soviet Union 1,117,
+Austria-Hungary 471, Second Polish Republic 172, Ukraine 162, Austrian Empire 121, Polish-Lithuanian Commonwealth 49, others 17. For 23, born from 1941 to 1944, two states are
+given at once; 207 have 1 January as their date, which may mean that only the year is known. Wikidata's data also has a mistake that a plain reading would trip over: "Kievan Rus' since 1086" has no end
+date, so all 2,132 would be born there too. 1,318 of the 10,608 birthplaces with a category here have several states without an end date, some truly divided, many only lacking the date.
+
 **Local topics.** Joining a field with Ukraine by P17 and P27 gives 2,342 articles for "Українська музика", 3,041 for "Українська література", 12,259 for "Спорт в
 Україні", 4,597 for "Релігія в Україні" and 24,019 for "Архітектура України", where the first plan's judge has 5 to 198.
 With country of origin (P495) as well, another cut of music gave 2,688. Nobody has read these articles yet.
@@ -191,7 +196,15 @@ tested, logged and blamed as every rule is.
 - **A place within a place has two cases, and the reason names which.** *Today*: a chain of statements without an end date. *Once*: a chain with an ended one; the reason then
   gives the state or region of that time and the dates ("in the Second Polish Republic, 1918 to 1939"), never just "Poland". A state of the past counts as an instance of today's
   only by a line in the scheme that says so with a reason; "replaced by" is not followed from state to state, since it leads from Austria-Hungary to half of Europe.
-- **What "once" is worth.** When the parent's place or the child's no longer exists, the link holds whole, and it refines. When both exist and have parted (Lviv and Poland), only the people born within the
+- **A region may belong to several states, and there are two ways to** (decided by the owner as a distinction; the treatment is proposed):
+  - *in different states at different times* (Lviv): **the date decides**. Between place and state nothing is said of the category as a whole; each person's date of birth picks the state;
+  - *divided at one time* (Galicia, today in Poland and Ukraine): the region has no state at all, so **the narrower place decides**: the town of birth, then its state on that day. Of
+    somebody whose birthplace is known only as "Galicia" nothing is said.
+  So a divided region refines no state, today's included, and "Уродженці Галичини" gets no state from any single statement. It is a dimension of its own, beside the state, not below it.
+- **A state inside a state is no conflict**: the Ukrainian SSR lies in the Soviet Union, and a person is born in both. Two states of one day of which neither holds the other (occupation, a
+  contested border) are both told and neither is used.
+- **A statement lasts no longer than the state it names.** Kievan Rus' has ended, so a statement on it without an end date has ended too. Such statements go to the clean-up list.
+- **What "once" is worth.** When the parent's place or the child's no longer exists, the link holds whole, and it refines. When both exist and have parted, or the place has had several states (Lviv and Poland), only the people born within the
   dates belong: the link does not refine, and `topics:refinesOnce` says so to whoever asks; P569 decides for each person.
 - **No stop rule.** What no case explains is not wrong, it is a **clean-up list**: the link, both definitions and the statement that would explain it, if it were there.
 
@@ -275,6 +288,9 @@ With works, places and taxa for several wikis the query service is no longer the
 
 ## Questions for the owner
 
-1. **"Українська музика": who belongs?** Proposed: citizenship *or* country of origin Ukraine, without place of birth. Somebody born in Ukraine who made music only elsewhere would then not be put in by the definition.
-2. **Is the order right**: people, then links and intersections, then works and places?
-3. **Reading by a person**: 100 conditions once per class, and 100 articles once for the two Ukrainian topics. Is that acceptable?
+1. **Which state counts for "born in Ukraine"?** Ukrainian Wikipedia files people born in Lviv in 1900 below Ukraine, by today's borders; by the day's state they were born in Austria-Hungary.
+   Proposed: a category named after a *place or region* goes by where the place lies today; one named after a *state of the past* goes by the date. Both are kept for each person, and neither is called wrong.
+
+2. **"Українська музика": who belongs?** Proposed: citizenship *or* country of origin Ukraine, without place of birth. Somebody born in Ukraine who made music only elsewhere would then not be put in by the definition.
+3. **Is the order right**: people, then links and intersections, then works and places?
+4. **Reading by a person**: 100 conditions once per class, and 100 articles once for the two Ukrainian topics. Is that acceptable?
