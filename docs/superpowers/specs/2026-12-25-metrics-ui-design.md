@@ -38,7 +38,7 @@ the register and prepares the yearly report (an assumption, stated to the owner 
 - A screen for retention, which the bot counts since #102: the page offers `retention.tsv` and says whose editors could
   not be followed.
 - Changing the popular bot's page, but for the server code that both use.
-- A desktop app in the seven pull requests: it comes after them (see "After the seven pull requests"). `metrics ui
+- A desktop app in the eight pull requests: it comes after them (see "After the eight pull requests"). `metrics ui
   --no-browser` is there for it (asked for by the owner, 2026-12-25): no browser is opened, the address is printed
   alone on the standard output, and the bot stops when its standard input closes.
 
@@ -203,7 +203,7 @@ problems and the notes come from the engine and are in English at first (see "Kn
   problem of a whole file (a missing column) stands above it. An accounts file that cannot be read is a
   problem of the register's row that names it, as now.
 - `Count` is off while there are problems, and says why.
-- "Use kept answers" is the command line's `--keep`: answers of any age are used. Without it those of up to a
+- "Use saved answers, however old" is the command line's `--keep`: answers of any age are used. Without it those of up to a
   day are, as now, and the page says so. It is on for a recount from the decisions, which change nothing on
   the wikis, and off for every other count. The results say how old the oldest answer is and, after a count
   with kept answers older than a day, that the last count before publishing is better made without them.
@@ -267,6 +267,21 @@ Decided by the owner on 2026-12-25, after trying the page.
 - The whole count shows its step, a percentage that never goes back, the time so far and, once something supports it,
   about how long is left. A measured part is told as measured, an estimate as an estimate.
 - In plain words: no megabytes, file names or words of the engine; those are behind "Details".
+
+Added by the owner on 26 December 2026:
+
+- One activity can be skipped, or put off until the others are done, and taken up again. A report without the skipped
+  ones is marked incomplete.
+- Results can be opened at any moment of a count and show what is there so far, with the targets from the start. Nothing
+  is saved by it, and a partial report never replaces a fuller one unless a person says so.
+- Targets are of a year, which `targets.tsv` must name. Those of another year are used only when chosen, and are marked.
+- Targets are shown as a tree: the whole year, then direction, section and programme. A programme's target is compared
+  with all who took part in it, those counted in a larger activity of another programme too, with a note; the
+  year's totals do not change.
+- Each measure has a hint: what it counts, and what the grant calls it, with links to the grant request and the
+  year's report, set in the project's settings.
+- The page is light, dark or as the system is, in Codex's own colours.
+- Each kind of kept answer has its own version, so that a change of one asks the wikis only for that kind.
 
 ### 3. Decisions
 
@@ -337,7 +352,7 @@ Decided by the owner on 2026-12-25, after trying the page: every file of the pro
 - A programme or direction that is still named elsewhere can be removed only after the page says where.
 - After a save the results say, as today, that the settings have changed since the count.
 
-## After the seven pull requests: a desktop app
+## After the eight pull requests: a desktop app
 
 Decided by the owner on 2026-12-25: once the page is complete, the metrics bot gets a desktop app as the popular
 bot has (`apps/popular-desktop`, [its design](2026-12-22-popular-desktop-design.md)), so that a person installs it
@@ -406,9 +421,10 @@ Each is a pull request that can be merged by itself, on the owner's approval.
 2. The engine's events, check, `report.json` and reader of differences.
 3. The web project, `metrics ui`, check and count.
 4. Results.
-5. Decisions.
-6. Editing the register.
-7. Editing the rules, programmes, directions and targets.
+5. The API of the decisions, groups, progress, targets by year, hints, results during a count, a dark theme.
+6. The screen for decisions.
+7. Editing the register.
+8. Editing the rules, programmes, directions and targets.
 
 The bot's README, `CLAUDE.md` and the metrics design's non-goal are changed with the pull request that makes
 each of them untrue.
