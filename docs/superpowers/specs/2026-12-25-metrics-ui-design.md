@@ -377,6 +377,8 @@ each of them untrue.
 - Java 21 and a terminal are still needed to start it.
 - The page does not hold the folder against other programs: a save is refused when a file changed, but two
   saves at the same instant are not told apart.
+- The people of an activity whose id is exactly `.` or `..` cannot be listed on the page, since a browser
+  resolves such a part of an address; `local/people.tsv` has them.
 
 ## Calls made here, for the owner to check
 

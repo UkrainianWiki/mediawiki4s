@@ -646,11 +646,14 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     for lines <- Vector(
         Seq.empty,
         Seq(""),
+        Seq("\uFEFF"),
+        Seq("\uFEFF", ""),
         Seq("# incomplete: not counted: lost"),
         Seq("activity\taccount"),
         Seq(header, "photos\tExampleUser\tfiles"),
         Seq(header, "photos\t\tnew_editors")
       )
     do withClue(lines)(Report.readPeople(write(file, lines)) shouldBe None)
-    Report.readPeople(write(file, Seq(header))) shouldBe Some(Vector.empty)
+    for mark <- Vector("", "\uFEFF") do
+      Report.readPeople(write(file, Seq(mark + header))) shouldBe Some(Vector.empty)
   }

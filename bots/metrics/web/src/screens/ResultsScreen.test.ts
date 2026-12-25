@@ -827,6 +827,33 @@ describe('Copying', () => {
     expect(shown()).not.toContain('Copied.')
   })
 
+  it.each(['at once', 'when it is there'])(
+    'that ends beside another report leaves the clipboard alone, given the text %s',
+    async (way) => {
+      let answer: (reply: [number, string]) => void = () => undefined
+      const written: string[] = []
+      let writeText = vi.fn(async () => undefined)
+      if (way === 'when it is there') clipboard(writeText)
+      else {
+        const write = async ([item]: { text: Promise<Blob> }[]): Promise<void> => {
+          written.push(await (await item!.text).text())
+        }
+        writeText = promised(write).writeText as typeof writeText
+      }
+      bot.replies[wikitext] = () => new Promise((resolve) => (answer = resolve))
+      await opened()
+      await click(byRole('button', 'Copy the wikitext'))
+      changedReport((view) => (view.report.countedOn = '2025-06-02T12:00:00Z'))
+      await visibility('visible')
+      answer([200, '== Report ==\n'])
+      await flushPromises()
+      // A blob is read in its own time.
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(written).toEqual([])
+      expect(writeText).not.toHaveBeenCalled()
+    }
+  )
+
   it('says why the text could not be had', async () => {
     clipboard(async () => undefined)
     bot.replies[wikitext] = () => [404, { why: 'the report has no such file' }]

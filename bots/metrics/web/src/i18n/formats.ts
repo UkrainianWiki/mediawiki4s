@@ -6,9 +6,6 @@ import { language } from './messages'
  * again when the language changes.
  */
 
-/** Every digit of a coefficient. */
-const allDigits = { maximumFractionDigits: 20 }
-
 export function numberText(value: Long): string {
   return new Intl.NumberFormat(language.value).format(exact(value))
 }
@@ -19,9 +16,18 @@ export function percentText(value: Long): string {
   )
 }
 
-/** A decimal as the API writes it, such as `0.8`. */
+/**
+ * A decimal that is not negative, as the API writes it, such as `0.8`, with every digit. The older
+ * browsers that the page is built for would round it: they format numbers only, with 20 digits
+ * after the point at most.
+ */
 export function decimalText(value: string): string {
-  return new Intl.NumberFormat(language.value, allDigits).format(Number(value))
+  const format = new Intl.NumberFormat(language.value)
+  const [whole = '', fraction] = value.split('.')
+  const text = format.format(BigInt(whole))
+  if (fraction === undefined) return text
+  const point = format.formatToParts(0.5).find(({ type }) => type === 'decimal')?.value ?? '.'
+  return text + point + fraction
 }
 
 /** Two days as `2025-01-31`, or one when they are the same. */

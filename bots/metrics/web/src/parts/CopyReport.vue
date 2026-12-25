@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CdxButton, CdxMessage, CdxTextArea } from '@wikimedia/codex'
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 
 import { getReportFile } from '../api/client'
 import type { Completeness } from '../api/types'
@@ -18,6 +18,9 @@ const byHand = ref<string>()
 const problem = ref<string>()
 
 let copying = false
+/** Whether another year or report took the place of this one: its text is wanted no more. */
+let left = false
+onBeforeUnmount(() => (left = true))
 
 async function copy(): Promise<void> {
   if (copying) return
@@ -35,6 +38,7 @@ async function copyReport(): Promise<void> {
   const asked = ask(() => getReportFile(props.year, 'report.wiki'))
   const waited = await copyWhenThere(asked.then(({ answer }) => answer))
   const { answer, why } = await asked
+  if (left) return
   problem.value = why
   if (answer === undefined) return
   try {
@@ -58,7 +62,7 @@ async function copyReport(): Promise<void> {
 async function copyWhenThere(answer: Promise<string | undefined>): Promise<boolean> {
   if (typeof ClipboardItem === 'undefined') return false
   const text = answer.then((found) => {
-    if (found === undefined) throw new Error('there is no text')
+    if (found === undefined || left) throw new Error('there is no text')
     return new Blob([found], { type: 'text/plain' })
   })
   // It may fail with nobody left who waits for it.
