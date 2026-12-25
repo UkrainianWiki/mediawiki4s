@@ -133,12 +133,13 @@ object Main:
       status
     error match
       case usage: UsageError  => ended(usage.render, ExitStatus.Usage)
+      case e: NotAccepted     => ended(e.getMessage, ExitStatus.Usage)
       case BookErrors(errors) =>
         errors.foreach(error => tell(error.text))
         ExitStatus.Usage
       case e: PrepareError                     => ended(e.getMessage, ExitStatus.Usage)
       case e: StatementsError if e.unreachable => ended(e.getMessage, ExitStatus.Transport)
-      case e: (DumpError | StatementsError | RuleTimeout | RuleFailed | OutputLost) =>
+      case e: (DumpError | StatementsError | RuleTimeout | RuleFailed | OutputLost | Undone) =>
         ended(e.getMessage, ExitStatus.Failed)
       case e: FileSystemException if Option(e.getFile).isDefined =>
         ended(

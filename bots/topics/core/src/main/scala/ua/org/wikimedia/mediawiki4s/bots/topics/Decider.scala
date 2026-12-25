@@ -19,7 +19,8 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
   *
   * A rule is run once, however often it is asked for, and what it says of the topic alone is judged
   * once for each topic; only a rule that joins `?topic` to the link is run again for each. A
-  * decider made by [[withEntry]] or [[without]] shares the runs. Several threads may ask at once.
+  * decider made by [[withEntry]], [[without]] or [[of]] shares the runs. The decisions are kept
+  * too. Several threads may ask at once.
   */
 final class Decider private[topics] (
     private[topics] val facts: Facts,
@@ -44,11 +45,18 @@ final class Decider private[topics] (
   /** The decisions for the topic of the category `topic`. */
   def topic(topic: CategoryNode): Decisions = decisions(Some(topic))
 
+  private val decided = Once[Option[CategoryNode], Decisions]()
+
+  private def decisions(topic: Option[CategoryNode]): Decisions = decided(topic)(decide(topic))
+
   /** The links that `rule` selects without a topic, whatever decides them. */
   def selects(rule: Rule): LinkSet = selected(rule, None)
 
   /** A decider of the rulebook with `entry` in it ([[book.Rulebook.withEntry]]). */
   def withEntry(entry: Entry): Decider = Decider(facts, rulebook.withEntry(entry), selected)
+
+  /** A decider of `other`, a rulebook of the same wiki. */
+  def of(other: Rulebook): Decider = Decider(facts, other, selected)
 
   /** A decider of the rulebook without `entry` ([[book.Rulebook.without]]). */
   def without(entry: Entry): Decider = Decider(facts, rulebook.without(entry), selected)
@@ -60,7 +68,7 @@ final class Decider private[topics] (
       rule.name -> names.toSet
     }.toMap
 
-  private def decisions(topic: Option[CategoryNode]): Decisions =
+  private def decide(topic: Option[CategoryNode]): Decisions =
     val file = topic.flatMap(resolved.topics.get)
     // The topic's links take the place of the wiki's.
     val marks = resolved.links ++ file.fold(Map.empty[LinkId, Mark.Link])(_.links)

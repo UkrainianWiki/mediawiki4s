@@ -6,31 +6,48 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 
 /** What the numbers propose for an entry of a rulebook; a person confirms it.
   *
-  * @param why
-  *   the reason in plain words, with the numbers it rests on
+  * @param reason
+  *   why, in plain words
+  * @param numbers
+  *   the numbers it rests on and what else changes, each with its change; empty for an entry that
+  *   is not judged
   * @param note
   *   what stands beside the verdict and did not decide it: a warning of one topic that falls, and
   *   of an accepted entry what the verdict could not take into account
   */
-enum Verdict(val why: String, val note: Option[String]):
+enum Verdict(val reason: String, val numbers: Vector[String], val note: Option[String]):
 
   /** It improves its own metric and harms no other. */
-  case Accept(override val why: String, override val note: Option[String])
-      extends Verdict(why, note)
+  case Accept(
+      override val reason: String,
+      override val numbers: Vector[String],
+      override val note: Option[String]
+  ) extends Verdict(reason, numbers, note)
 
   /** It breaks a rule that has no exceptions. */
-  case Refuse(override val why: String) extends Verdict(why, None)
+  case Refuse(override val reason: String, override val numbers: Vector[String])
+      extends Verdict(reason, numbers, None)
 
   /** It makes its own metric, or the score, worse. */
-  case Reject(override val why: String, override val note: Option[String])
-      extends Verdict(why, note)
+  case Reject(
+      override val reason: String,
+      override val numbers: Vector[String],
+      override val note: Option[String]
+  ) extends Verdict(reason, numbers, note)
 
   /** It cannot be shown to help, and so is only something to maintain. */
-  case LeaveOut(override val why: String, override val note: Option[String])
-      extends Verdict(why, note)
+  case LeaveOut(
+      override val reason: String,
+      override val numbers: Vector[String],
+      override val note: Option[String]
+  ) extends Verdict(reason, numbers, note)
 
   /** It decides no link, so there is nothing to judge: what it changes is told. */
-  case Unjudged(override val why: String) extends Verdict(why, None)
+  case Unjudged(override val reason: String) extends Verdict(reason, Vector.empty, None)
+
+  /** The reason and the numbers in one text. */
+  def why: String =
+    if numbers.isEmpty then reason else s"$reason: ${numbers.mkString("; ")}"
 
 object Verdict:
 
@@ -79,11 +96,11 @@ object Verdict:
       val broken = text.broken
       val rises = compared.reachCertain.exists(_ > Comparison.Step)
       val falls = compared.reachCertain.exists(_ < -Comparison.Step)
-      def because(reason: String): String = s"$reason: ${text.certain}"
-      if broken.nonEmpty then Refuse(because(broken.mkString("; ")))
-      else if falls && !rises then Reject(because("certain reach falls"), warning)
+      val numbers = text.certain
+      if broken.nonEmpty then Refuse(broken.mkString("; "), numbers)
+      else if falls && !rises then Reject("certain reach falls", numbers, warning)
       else
-        weighed(because, spoils) {
+        weighed(numbers, spoils) {
           if falls then Left("certain reach rises from one side and falls from the other")
           else if rightFalls then Left("right falls")
           else if rises then Right(Gain("certain reach rises and right does not fall", None))
@@ -93,10 +110,10 @@ object Verdict:
     def stop: Verdict =
       val gained = -compared.overlapPossible
       val most = gained * Cost
-      def because(reason: String): String = s"$reason: ${text.possible}"
-      if gained < -Comparison.Step then Reject(because("possible overlap rises"), warning)
+      val numbers = text.possible
+      if gained < -Comparison.Step then Reject("possible overlap rises", numbers, warning)
       else
-        weighed(because, cuts) {
+        weighed(numbers, cuts) {
           if gained <= Comparison.Step then
             val harmless = compared.reachLost <= 0 && compared.keptLost <= 0 && !rightFalls
             settles(harmless, "possible overlap does not fall")
@@ -137,19 +154,19 @@ object Verdict:
     /** What holds for every entry that decides links, then the harm to `one` topic, then its `own`
       * reason to be left out or accepted.
       */
-    private def weighed(because: String => String, one: Option[String])(
+    private def weighed(numbers: Vector[String], one: Option[String])(
         own: => Either[String, Gain]
     ): Verdict =
-      if compared.score.exists(_.falls) then Reject(because("the score falls"), warning)
-      else if one.isDefined then LeaveOut(because(one.mkString), warning)
+      if compared.score.exists(_.falls) then Reject("the score falls", numbers, warning)
+      else if one.isDefined then LeaveOut(one.mkString, numbers, warning)
       else if compared.helpsOneHalf then
-        LeaveOut(because("it helps one half of the topics only and harms the other"), warning)
+        LeaveOut("it helps one half of the topics only and harms the other", numbers, warning)
       else
         own match
-          case Left(reason) => LeaveOut(because(reason), warning)
+          case Left(reason) => LeaveOut(reason, numbers, warning)
           case Right(gain)  =>
             val notes = gain.note ++ warning ++ judgesNote
-            Accept(because(gain.reason), Option.when(notes.nonEmpty)(notes.mkString("; ")))
+            Accept(gain.reason, numbers, Option.when(notes.nonEmpty)(notes.mkString("; ")))
 
     private def judgesNote: Option[String] =
       val topics = compared.general.size
@@ -175,6 +192,15 @@ object Trial:
     *   does not change what is out of a topic
     */
   def of(decider: Decider, entry: Entry, judges: Judges): Trial =
-    val before = Scores.of(decider.without(entry), judges)
-    val after = Scores.of(decider.withEntry(entry), judges)
-    Trial(before, after, Verdict.of(entry, before, after))
+    of(Subjects(decider.without(entry)), Subjects(decider.withEntry(entry)), entry, judges)
+
+  /** The same of the rulebooks without the entry, `before`, and with it, `after`. */
+  private[topics] def of(
+      before: Subjects,
+      after: Subjects,
+      entry: Entry,
+      judges: Judges
+  ): Trial =
+    val was = Scores.of(before, judges)
+    val is = Scores.of(after, judges)
+    Trial(was, is, Verdict.of(entry, was, is))

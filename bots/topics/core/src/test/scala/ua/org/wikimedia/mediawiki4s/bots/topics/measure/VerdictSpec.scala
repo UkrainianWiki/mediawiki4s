@@ -57,20 +57,20 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
   private val better = risen(0.02)
 
   private def refusal(after: Scores): String = Verdict.of(follow, before, after) match
-    case Verdict.Refuse(why) => why
-    case other               => fail(s"not refused: ${other.toString}")
+    case refused: Verdict.Refuse => refused.why
+    case other                   => fail(s"not refused: ${other.toString}")
 
   private def left(verdict: Verdict): String = verdict match
-    case Verdict.LeaveOut(why, _) => why
-    case other                    => fail(s"not left out: ${other.toString}")
+    case left: Verdict.LeaveOut => left.why
+    case other                  => fail(s"not left out: ${other.toString}")
 
   private def rejection(verdict: Verdict): String = verdict match
-    case Verdict.Reject(why, _) => why
-    case other                  => fail(s"not rejected: ${other.toString}")
+    case rejected: Verdict.Reject => rejected.why
+    case other                    => fail(s"not rejected: ${other.toString}")
 
   private def acceptance(verdict: Verdict): Option[String] = verdict match
-    case Verdict.Accept(_, note) => note
-    case other                   => fail(s"not accepted: ${other.toString}")
+    case accepted: Verdict.Accept => accepted.note
+    case other                    => fail(s"not accepted: ${other.toString}")
 
   "A follow entry" should "be refused when it adds a loop, which is named" in {
     refusal(better.copy(loops = before.loops :+ Vector("Optics", "Vision"))) should

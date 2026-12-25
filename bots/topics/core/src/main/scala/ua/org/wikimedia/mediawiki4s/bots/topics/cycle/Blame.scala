@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, Lined, Shares, Walks}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, Lined, Shares, Subjects, Walks}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 
 /** A link's state, and what decides it, `None` when nothing does. */
@@ -104,7 +104,12 @@ object Blame:
   /** What is behind the change from `before` to `after`, two rulebooks of the same facts, for the
     * subjects of `after`.
     */
-  def of(before: Decider, after: Decider): Blame =
+  def of(before: Decider, after: Decider): Blame = of(Subjects(before), Subjects(after))
+
+  /** The same of rulebooks whose decisions may be worked out already. */
+  private[topics] def of(was: Subjects, is: Subjects): Blame =
+    val before = was.decider
+    val after = is.decider
     val graph = after.facts.graph
     require(before.facts.graph eq graph, "the rulebooks are not of one graph")
     val topics = AtOnce(after.book.subjects) { topic =>
@@ -112,11 +117,9 @@ object Blame:
       Compared(topic, before.topic(topic), after.topic(topic), spoken.reduceOption(_ | _))
     }
     val every = LinkSet.all(graph.links)
-    Blame(
-      changed(before.wiki, after.wiki, topics),
-      moved(graph, topics)(_.followed),
-      moved(graph, topics)(every - _.stopped)
-    )
+    val (certain, possible) =
+      AtOnce.both(moved(graph, topics)(_.followed), moved(graph, topics)(every - _.stopped))
+    Blame(changed(before.wiki, after.wiki, topics), certain, possible)
 
   /** What the two rulebooks say for one topic, and the articles that no link decides. */
   private final case class Compared(
@@ -161,12 +164,9 @@ object Blame:
     val turns = topics.map(of => Turn(of.topic, over(of.before), over(of.after), of.spoken))
     val walks = Walks(graph)
     val (gained, lost) = AtOnce(turns)(_.net(walks)).unzip
-    Moved(
-      opened = shift(Openings(graph, turns)),
-      closed = shift(Closings(graph, turns)),
-      gained = gained.sum,
-      lost = lost.sum
-    )
+    val (opened, closed) =
+      AtOnce.both(shift(Openings(graph, turns)), shift(Closings(graph, turns)))
+    Moved(opened, closed, gained.sum, lost.sum)
 
   private def shift(movement: Movement): Shift =
     val whole = movement.whole

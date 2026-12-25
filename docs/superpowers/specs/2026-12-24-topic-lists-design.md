@@ -265,7 +265,9 @@ topic	Категорія:Астрономія	out	Q22719	spaceflight: engineerin
 
 **The log** has a line for every entry accepted or rejected: the date, the dump, the entry with its text's SHA-256, the
 verdict, and the metrics before and after. The rulebook stays short and the evidence is not lost. A rejected rule is only
-in the log, which `test` looks into before it tries one again.
+in the log, which `test` looks into before it tries one again. Its reason holds the person's words, the verdict of the numbers and
+the first three links behind the change. `accept` and `reject` write the entry's file and the log together, or neither, and none when the
+rulebook could not be read with the change.
 
 ## The cycle
 

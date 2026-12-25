@@ -14,3 +14,10 @@ class AtOnceSpec extends AnyFlatSpec with Matchers:
     the[IllegalStateException] thrownBy
       AtOnce(Vector(1, 2))(at => if at == 2 then throw failure else at) shouldBe failure
   }
+
+  "Two at once" should "give both, or fail with the first one's failure" in {
+    AtOnce.both(1, "one") shouldBe ((1, "one"))
+    val first = IllegalStateException("made up")
+    the[IllegalStateException] thrownBy
+      AtOnce.both(throw first, throw IllegalArgumentException("other")) shouldBe first
+  }

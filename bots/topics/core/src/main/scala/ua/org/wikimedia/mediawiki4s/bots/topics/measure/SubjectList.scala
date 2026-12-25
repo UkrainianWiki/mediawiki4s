@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Decider, Decisions, LinkSet}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Decider, Decisions, LinkSet}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** A subject's list as numbers: what its links reach, and what the lines of its file make of that.
@@ -53,3 +53,12 @@ private[topics] object SubjectList:
       lined.fold(possible.articles)(of => (possible.articles - of.outside) | of.inside),
       lined
     )
+
+/** The lists of all the subjects of a rulebook, worked out once, all at the same time. */
+private[topics] final class Subjects(val decider: Decider):
+
+  val walks: Walks = Walks(decider.facts.graph)
+
+  /** In the order of `subjects.tsv`. */
+  lazy val all: Vector[SubjectList] =
+    AtOnce(decider.book.subjects)(SubjectList.of(decider, walks, _))

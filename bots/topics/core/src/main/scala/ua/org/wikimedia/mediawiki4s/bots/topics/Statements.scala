@@ -143,14 +143,14 @@ object Statements:
         pairs.clear()
         pairs.addAll(byItem)
         val byValue = byItem.map(p => pair(p & LowerHalf, p >>> HalfBits))
-        Arrays.sort(byValue)
+        Arrays.parallelSort(byValue)
         property -> Index(byItem, byValue)
       }
       Statements(wiki, date, fetched, indexes.toMap)
 
     /** `pairs` sorted, each once, in an array of its own; `pairs` is sorted in place. */
     private def distinct(pairs: Array[Long]): Array[Long] =
-      Arrays.sort(pairs)
+      Arrays.parallelSort(pairs)
       val kept = pairs.indices.foldLeft(0) { (count, at) =>
         if count > 0 && pairs(count - 1) == pairs(at) then count
         else

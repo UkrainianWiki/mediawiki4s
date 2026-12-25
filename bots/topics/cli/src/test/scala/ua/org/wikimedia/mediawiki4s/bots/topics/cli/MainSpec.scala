@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import java.io.ByteArrayOutputStream
 import java.net.ConnectException
-import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
 import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
@@ -780,12 +780,190 @@ class MainSpec extends AnyFlatSpec with Matchers:
       "Optics is no subject of subjects.tsv, and the judges judge only these: Physics"
   }
 
+  // test, accept, reject
+
+  private val Follow = "link | follow | Science | Physics | a field of it"
+  private val FollowLine = "link\tfollow\tCategory:Science\tCategory:Physics\ta field of it\n"
+  private val Idle = "lock | Lone | made up"
+  private val Rule = """# stop
+                       |# reason: light is another matter
+                       |?child mediawiki:isInCategory ?parent .
+                       |?child rdfs:label ?name .
+                       |FILTER(CONTAINS(?name, "light"))
+                       |""".stripMargin
+
+  private def answered(fx: Fixture, status: ExitStatus, args: String*): Vector[String] =
+    val ended = fx.offline(args.head, args.tail*)
+    withClue(fx.told.mkString("\n"))(ended shouldBe status)
+    fx.stdout.toString.linesIterator.toVector
+
+  private def log(fx: Fixture): Vector[Vector[String]] =
+    val file = fx.rules.resolve(Wiki).resolve("log.tsv")
+    if !Files.exists(file) then Vector.empty
+    else Files.readString(file).linesIterator.drop(1).map(_.split("\t", -1).toVector).toVector
+
+  private def marks(fx: Fixture): String =
+    Files.readString(fx.rules.resolve(Wiki).resolve("marks.tsv"))
+
+  "test" should "answer first, and write nothing" in fixture { fx =>
+    val before = files(fx.folder)
+    val lines = answered(fx, ExitStatus.Ok, "test", Follow)
+    lines.head should startWith("would be accepted: certain reach rises")
+    lines should contain("entry       link follow Science > Physics")
+    lines should contain("  Science > Physics: followed by link follow Science > Physics")
+    files(fx.folder) shouldBe before
+  }
+
+  it should "say that an entry gains nothing, and that it is there already" in fixture { fx =>
+    answered(fx, ExitStatus.Ok, "test", Idle).head should startWith("would be left out: ")
+    val held = "link | stop | Physics | Isaac Newton | other words"
+    answered(fx, ExitStatus.Ok, "test", held) should
+      contain("it is in marks.tsv already, with the reason: a person")
+  }
+
+  it should "show the same links each time" in fixture { fx =>
+    val first = answered(fx, ExitStatus.Ok, "test", Follow)
+    answered(fx, ExitStatus.Ok, "test", Follow) shouldBe first
+  }
+
+  it should "refuse what is no entry, or names what the run lacks" in fixture { fx =>
+    def refused(entry: String): String =
+      answered(fx, ExitStatus.Usage, "test", entry) shouldBe empty
+      fx.told.last
+    refused("lock") shouldBe "the entry cannot be read: a line is: lock, category, reason"
+    refused("lock | Nowhere | made up") shouldBe "no category Nowhere in the run"
+    refused(fx.path("none.rq")) shouldBe s"no such file: ${fx.path("none.rq")}"
+    Files.writeString(fx.folder.resolve("bad.rq"), "# stop\n")
+    refused(fx.path("bad.rq")) should startWith("bad.rq")
+  }
+
+  "accept" should "add a mark to its file and a line to the log" in fixture { fx =>
+    fx.write(Map("subjects.tsv" -> "general\tCategory:Science\n"))
+    val before = marks(fx)
+    val lines = answered(fx, ExitStatus.Ok, "accept", Follow)
+    lines.head should startWith("accepted: certain reach rises")
+    lines should contain("written: marks.tsv, and a line in log.tsv")
+    marks(fx) shouldBe before + FollowLine
+    val row = log(fx).head
+    row.take(5) should contain theSameElementsInOrderAs
+      Vector("20261224", "20261201", row(2), "accepted", "link follow Science > Physics")
+    row(2) should fullyMatch regex "[0-9a-f]{12}"
+    row.last should endWith("| links: Science > Physics +3")
+    // It is there now: only the log gets a line, and its first one stays.
+    val again = answered(fx, ExitStatus.Ok, "accept", Follow)
+    again should contain("it was in marks.tsv already: only a line in log.tsv is written")
+    marks(fx) shouldBe before + FollowLine
+    log(fx) should have size 2
+    log(fx).head shouldBe row
+  }
+
+  it should "copy a rule to the rulebook, and log it by its name there" in fixture { fx =>
+    Files.writeString(fx.folder.resolve("light-stop.rq"), Rule)
+    val path = fx.path("light-stop.rq")
+    answered(fx, ExitStatus.Ok, "accept", path, "--reason", "it is so")
+    Files.readString(fx.rules.resolve(Wiki).resolve("rules/light-stop.rq")) shouldBe Rule
+    log(fx).head(4) shouldBe "rules/light-stop.rq"
+    log(fx).flatten.mkString should not include fx.folder.toString
+  }
+
+  it should "refuse what the numbers refuse, whatever the reason" in fixture { fx =>
+    fx.write(Map("subjects.tsv" -> "general\tCategory:Physics\ngeneral\tCategory:Science\n"))
+    val before = files(fx.rules)
+    val args = Vector("accept", Follow, "--reason", "all the same")
+    val lines = answered(fx, ExitStatus.Usage, args*)
+    lines.head should startWith("not accepted: the numbers refuse it: Physics lies inside Science")
+    fx.told.last shouldBe "nothing is written"
+    files(fx.rules) shouldBe before
+  }
+
+  it should "refuse what the rulebook's own lines forbid" in fixture { fx =>
+    fx.write(Map("marks.tsv" -> "avoid\tP31\tmade up\n"))
+    Files.writeString(
+      fx.folder.resolve("class-stop.rq"),
+      "# stop\n# reason: made up\n?child mediawiki:isInCategory ?parent .\n" +
+        "?child schema:about/wdt:P31 wd:Q5 .\n"
+    )
+    val before = files(fx.rules)
+    val lines = answered(fx, ExitStatus.Usage, "accept", fx.path("class-stop.rq"))
+    lines.head should startWith("not accepted: the rulebook's own lines forbid it: ")
+    files(fx.rules) shouldBe before
+  }
+
+  it should "write neither file when one of them cannot be written" in fixture { fx =>
+    val folder = fx.rules.resolve(Wiki)
+    Files.createDirectory(folder.resolve("log.tsv"))
+    val before = marks(fx)
+    answered(fx, ExitStatus.Failed, "accept", Follow)
+    marks(fx) shouldBe before
+    Files.delete(folder.resolve("log.tsv"))
+    // The rule's own folder takes files, the log's does not.
+    Files.writeString(fx.folder.resolve("light-stop.rq"), Rule)
+    Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("r-xr-xr-x"))
+    try
+      assume(!Files.isWritable(folder), "this account writes anywhere")
+      val path = fx.path("light-stop.rq")
+      answered(fx, ExitStatus.Failed, "accept", path, "--reason", "it is so")
+      fx.told.last should endWith("the files are as they were")
+    finally Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"))
+    names(folder.resolve("rules")) shouldBe Vector("name-follow.rq")
+    log(fx) shouldBe empty
+  }
+
+  it should "leave a log that it cannot read alone" in fixture { fx =>
+    fx.write(Map("log.tsv" -> "something else\n"))
+    answered(fx, ExitStatus.Usage, "accept", Follow)
+    fx.told.last should startWith("log.tsv: the header has no date column")
+    marks(fx) should not include "Science"
+  }
+
+  "reject" should "take the entry out when it is there, whatever its reason" in fixture { fx =>
+    val stop = "link | stop | Physics | Isaac Newton | other words"
+    val lines = answered(fx, ExitStatus.Ok, "reject", stop, "--reason", "Newton is physics")
+    lines.head shouldBe "rejected: Newton is physics"
+    lines should contain("taken out of marks.tsv, and a line in log.tsv is written")
+    marks(fx) shouldBe "lock\tCategory:Gone\tmade up\n"
+    log(fx).head(3) shouldBe "rejected"
+    log(fx).head.last should startWith("Newton is physics")
+  }
+
+  it should "take out a rule by its file" in fixture { fx =>
+    val rules = fx.rules.resolve(Wiki).resolve("rules")
+    val rule = Files.copy(rules.resolve("name-follow.rq"), fx.folder.resolve("name-follow.rq"))
+    answered(fx, ExitStatus.Ok, "reject", rule.toString, "--reason", "made up")
+    names(rules) shouldBe empty
+    Files.exists(rule) shouldBe true
+  }
+
+  it should "leave the rulebook alone when the entry is not there" in fixture { fx =>
+    val before = files(fx.rules)
+    val lines = answered(fx, ExitStatus.Ok, "reject", Follow, "--reason", "too wide")
+    lines should contain("it was not in the rulebook: only a line in log.tsv is written")
+    files(fx.rules).filterNot((name, _) => name.endsWith("log.tsv")) shouldBe before
+    // From now on a test begins with that.
+    val tested = answered(fx, ExitStatus.Ok, "test", Follow)
+    tested.head should startWith("rejected before, on 20261224, with the run 20261201: too wide")
+    tested(1) should startWith("would be accepted: ")
+  }
+
+  it should "leave all as it was when the rulebook needs the entry" in fixture { fx =>
+    fx.write(
+      Map("topics/science.tsv" -> "topic\tCategory:Science\nexcept\tname-follow\tmade up\n")
+    )
+    val before = files(fx.rules)
+    val rule = fx.rules.resolve(Wiki).resolve("rules/name-follow.rq").toString
+    answered(fx, ExitStatus.Usage, "reject", rule, "--reason", "made up")
+    fx.told.mkString("\n") should include("topics/science.tsv:2")
+    files(fx.rules) shouldBe before
+  }
+
   /** Every file under `folder` with its text. */
   private def files(folder: Path): Map[String, String] =
     Using.resource(Files.walk(folder)) { all =>
       all.iterator.asScala
         .filter(Files.isRegularFile(_))
-        .map(file => folder.relativize(file).toString -> Files.readString(file))
+        .map(file =>
+          folder.relativize(file).toString -> String(Files.readAllBytes(file), ISO_8859_1)
+        )
         .toMap
     }
 

@@ -188,17 +188,31 @@ private[book] object BookReader:
   private def ruleName(path: String): String =
     path.substring(path.lastIndexOf('/') + 1).stripSuffix(RuleEnding)
 
+  private def parsed(file: BookFile): Either[ReadError, Rule] =
+    file.text.flatMap { text =>
+      RuleParser
+        .parse(ruleName(file.path), text)
+        .left
+        .map(e => BookFiles.error(file.path, e.line.map(_.toLong), e.message))
+    }
+
+  /** The rule in `file`, which need not stand in a rulebook. */
+  def rule(file: Path): Either[ReadError, Rule] =
+    val whole = file.toAbsolutePath
+    val name = whole.getFileName.toString
+    // The reader of a rulebook passes over the first, and no line could name the second.
+    if name.startsWith(".") || name.exists(c => c.isControl || c.isWhitespace) then
+      Left(BookFiles.error(name, None, "a rule's name has no spaces and starts with no dot"))
+    else
+      BookFiles
+        .file(whole.getParent, name)
+        .flatMap(_.toRight(BookFiles.error(name, None, "is not there")))
+        .flatMap(parsed)
+
   private def ruleFiles(folder: Path): Rules =
     val found = BookFiles.all(folder, RulesFolder, RuleEnding)
     val files = found.collect { case Right(file) => file }
-    val read = files.map { file =>
-      file.text.flatMap { text =>
-        RuleParser
-          .parse(ruleName(file.path), text)
-          .left
-          .map(e => BookFiles.error(file.path, e.line.map(_.toLong), e.message))
-      }
-    }
+    val read = files.map(parsed)
     val part = Part(
       read.collect { case Right(rule) => rule },
       found.collect { case Left(error) => error } ++ read.collect { case Left(error) => error },

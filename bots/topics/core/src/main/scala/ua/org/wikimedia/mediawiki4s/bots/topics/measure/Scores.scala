@@ -171,13 +171,18 @@ object Scores:
     * @param judges
     *   the judges for the book's subjects in their order ([[References.vote]], [[Typed.of]])
     */
-  def of(decider: Decider, judges: Judges): Scores = Scoring(decider, judges).result()
+  def of(decider: Decider, judges: Judges): Scores = of(Subjects(decider), judges)
 
-  private final class Scoring(decider: Decider, judges: Judges):
+  /** The numbers of the rulebook whose subjects' lists are worked out already. */
+  private[topics] def of(lists: Subjects, judges: Judges): Scores =
+    Scoring(lists, judges).result()
 
+  private final class Scoring(lists: Subjects, judges: Judges):
+
+    private val decider = lists.decider
     private val graph = decider.facts.graph
     private val book = decider.book
-    private val walks = Walks(graph)
+    private val walks = lists.walks
     private val every = LinkSet.all(graph.links)
 
     def result(): Scores =
@@ -187,7 +192,7 @@ object Scores:
       )
       val wiki = decider.wiki
       val notStopped = every - wiki.stopped
-      val subjects = book.subjects.map(SubjectList.of(decider, walks, _))
+      val subjects = lists.all
       val general = subjects.filterNot(subject => book.local(subject.topic))
       Scores(
         settled = Shares.of(wiki.followed.size + wiki.stopped.size, graph.links),

@@ -80,7 +80,10 @@ enum Mark(val reason: String):
   /** The line of `marks.tsv` that reads back as the same mark, without a line break. A tab or a
     * line break in the reason, which no reason read from a file has, becomes a space.
     */
-  def line: String =
+  def line: String = s"$claim\t${reason.replaceAll("[\t\r\n]", " ")}"
+
+  /** The same line without its reason: what the mark says. */
+  def claim: String =
     val cells = this match
       case Lock(category, _)                 => Vector(Word.Lock, Mark.cell(category))
       case Link(direction, parent, child, _) =>
@@ -89,7 +92,7 @@ enum Mark(val reason: String):
         Vector(Word.Share, Mark.cell(a), Mark.cell(b), ceiling.text)
       case Nested(inner, outer, _) => Vector(Word.Nested, Mark.cell(inner), Mark.cell(outer))
       case Avoid(property, _)      => Vector(Word.Avoid, property)
-    (cells :+ reason.replaceAll("[\t\r\n]", " ")).mkString("\t")
+    cells.mkString("\t")
 
 object Mark:
 

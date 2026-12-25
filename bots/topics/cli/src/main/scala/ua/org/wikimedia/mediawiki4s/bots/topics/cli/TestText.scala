@@ -1,0 +1,176 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.cli
+
+import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Verdict
+import ua.org.wikimedia.mediawiki4s.bots.topics.{Kept, State}
+import ua.org.wikimedia.mediawiki4s.tables.{Align, Cell, Column, Columns, TextTable}
+
+/** What `test`, `accept` and `reject` print of an entry that was tried. */
+private[cli] object TestText:
+
+  /** How many links behind the change the log keeps. */
+  private val Logged = 3
+
+  /** The line of the log about an entry that was rejected before. */
+  def before(line: LogLine): String =
+    s"rejected before, on ${Kept.stamp(line.date)}, with the run ${Kept.stamp(line.run)}: " +
+      line.reason
+
+  /** The answer of `test`. */
+  def would(verdict: Verdict): String = verdict match
+    case Verdict.Accept(reason, _, _)   => s"would be accepted: $reason"
+    case Verdict.Refuse(reason, _)      => s"would be refused: $reason"
+    case Verdict.Reject(reason, _, _)   => s"would be rejected: $reason"
+    case Verdict.LeaveOut(reason, _, _) => s"would be left out: $reason"
+    case Verdict.Unjudged(reason)       => s"no verdict, since it decides no link: $reason"
+
+  /** The answer of `accept`, which `reason` may have brought about against the numbers. */
+  def accepted(verdict: Verdict, reason: Option[String]): String =
+    val said = reason.fold("")(text => s"; your reason: $text")
+    verdict match
+      case Verdict.Accept(why, _, _) => s"accepted: $why$said"
+      case Verdict.Unjudged(why)     => s"accepted, without a verdict: $why$said"
+      case other                     => s"accepted, though by the numbers it ${would(other)}$said"
+
+  /** What stands beside a verdict. */
+  def warning(verdict: Verdict): Vector[String] =
+    verdict.note
+      .map(note => if note.startsWith("warning") then note else s"note: $note")
+      .toVector
+
+  /** What the log keeps: the person's words, the verdict and the first links behind it. */
+  def logged(names: Names, tested: Tested, reason: String): String =
+    val verdict = tested.trial.verdict
+    val numbers =
+      s"by the numbers it ${would(verdict)}${verdict.note.fold("")(note => s"; $note")}"
+    val links = tested.leading.take(Logged).map { led =>
+      val sign = if led.opened then "+" else "-"
+      s"${names.link(led.cause.link)} $sign${Words.number(led.cause.articles)}"
+    }
+    val behind = if links.isEmpty then "" else s" | links: ${links.mkString("; ")}"
+    s"$reason | $numbers$behind"
+
+  /** The lines below the answer. */
+  def apply(names: Names, tested: Tested): Vector[String] =
+    does(tested) ++ numbers(tested) ++ topics(names, tested) ++ BlameText(names, tested.blame) ++
+      shown(names, tested)
+
+  private def does(tested: Tested): Vector[String] =
+    if tested.selects == 0 then Vector.empty
+    else
+      val decides = s"it speaks of ${Words.counted(tested.selects, "link")} and decides " +
+        s"${Words.number(tested.decides)} of them, ${Words.number(tested.settles)} of which " +
+        "nothing else decides"
+      val against =
+        if tested.against.isEmpty then
+          Vector("no other entry says the opposite of one of its links")
+        else
+          "other entries say the opposite of some of its links:" +: tested.against.map { other =>
+            s"  ${Shown.line(other.entry)}: ${Words.counted(other.links, "link")}"
+          }
+      Vector("", decides) ++ against
+
+  private def numbers(tested: Tested): Vector[String] =
+    val numbers = tested.trial.verdict.numbers
+    if numbers.isEmpty then Vector.empty
+    else
+      Vector("", "the numbers with it, each with its change and the 90% interval of that:") ++
+        numbers.map(number => s"  ${Shown.line(number)}")
+
+  private def topics(names: Names, tested: Tested): Vector[String] =
+    val (same, changed) = tested.topics.partition(_.isNone)
+    val rest = s"${Words.counted(same.size, "subject")} without a change"
+    if changed.isEmpty then Vector("", s"no list of a subject changes ($rest)")
+    else
+      def right(header: String)(of: SubjectChange => String): Column[SubjectChange] =
+        Column.cell(header, Align.Right)(row => Cell.Text(of(row)))
+      def signed(sign: String, count: Int) =
+        if count == 0 then "0" else s"$sign${Words.number(count)}"
+      val table = TextTable(None).text(
+        Columns[SubjectChange](
+          Column.text("articles of")(row => names.title(row.topic)),
+          right("certain")(row => Words.number(row.certain.after)),
+          right("come")(row => signed("+", row.certain.gained)),
+          right("go")(row => signed("-", row.certain.lost)),
+          right("with undecided")(row => Words.number(row.possible.after)),
+          right(" come")(row => signed("+", row.possible.gained)),
+          right(" go")(row => signed("-", row.possible.lost))
+        ),
+        changed
+      )
+      ("" +: table.linesIterator.toVector) :+ rest
+
+  private def shown(names: Names, tested: Tested): Vector[String] =
+    if tested.shown.isEmpty then Vector.empty
+    else
+      val count = Words.counted(tested.selects, "link")
+      val head =
+        if tested.shown.size == tested.selects then s"all it speaks of, $count, to read:"
+        else
+          s"${tested.shown.size.toString} of the $count, to read, drawn at random and the same each " +
+            "time:"
+      Vector("", head) ++ tested.shown.map { shown =>
+        s"  ${names.link(shown.link)}: ${DecidedText(shown.now)}"
+      }
+
+/** What is decided of a link, and by what. */
+private[cli] object DecidedText:
+
+  def apply(decided: Decided): String = decided.by match
+    case None     => "undecided"
+    case Some(by) =>
+      val state = if decided.state == State.Followed then "followed" else "stopped"
+      val contested = if by.contested then " (contested)" else ""
+      s"$state by ${Shown.line(by.entry)}$contested"
+
+/** The links behind a change. */
+private[cli] object BlameText:
+
+  /** How many topics of a link are named. */
+  private val Topics = 3
+
+  def apply(names: Names, blame: Blame): Vector[String] =
+    if blame.changed.isEmpty then Vector("", "no link is decided otherwise")
+    else
+      val are = if blame.changed.size == 1 then "is" else "are"
+      val count = s"${Words.counted(blame.changed.size, "link")} $are decided otherwise"
+      Vector("", s"$count; the links behind what comes and goes, all subjects together:") ++
+        moved(names, "certain articles", blame.certain) ++
+        moved(names, "certain and undecided articles", blame.possible)
+
+  private def moved(names: Names, what: String, of: Moved): Vector[String] =
+    if of.opened.whole == 0 && of.closed.whole == 0 then Vector("", s"$what: none comes or goes")
+    else
+      Vector("", s"$what: ${Words.number(of.gained)} come and ${Words.number(of.lost)} go") ++
+        shift(names, "opening", "bring", of.opened) ++ shift(
+          names,
+          "closing",
+          "take away",
+          of.closed
+        )
+
+  private def shift(names: Names, how: String, does: String, of: Shift): Vector[String] =
+    if of.whole == 0 then Vector.empty
+    else
+      val head = s"  links by $how $does ${Words.number(of.whole)}:"
+      val causes = of.causes.zipWithIndex.flatMap { (cause, at) =>
+        val parts = cause.parts.take(Topics).map { part =>
+          s"${names.title(part.topic)} ${Words.number(part.articles)}"
+        }
+        val more = cause.parts.size - Topics
+        val rest = if more > 0 then s" and ${Words.counted(more, "further subject")}" else ""
+        Vector(
+          s"  ${(at + 1).toString}. ${names.link(cause.link)}: ${Words.number(cause.articles)} " +
+            s"(${Words.share(cause.soFar)} so far)",
+          s"     of ${parts.mkString(", ")}$rest",
+          s"     way: ${names.way(cause.way)}"
+        )
+      }
+      val remainder = Option.when(of.remainder > 0) {
+        s"  ${Words.number(of.remainder)} by none of these: by other links that move little each, or " +
+          "by several only together"
+      }
+      val lined = Option.when(of.leftOut > 0) {
+        s"  ${Words.number(of.leftOut)} not counted: a line of a topic's file decides them"
+      }
+      (head +: causes) ++ remainder ++ lined

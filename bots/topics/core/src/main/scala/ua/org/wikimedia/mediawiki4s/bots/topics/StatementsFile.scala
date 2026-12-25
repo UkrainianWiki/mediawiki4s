@@ -94,28 +94,44 @@ private[topics] object StatementsFile:
       catch case _: ZipException | _: EOFException => reading.error("the file is cut or corrupt")
     }
 
+  /** How many lines are read before they are taken apart, and how many of them a thread takes. */
+  private val ReadLines = 1 << 19
+  private val BatchLines = 1 << 15
+
+  private final case class Statement(property: Property, item: ItemId, value: ItemId)
+
+  /** What a batch of lines holds: its statements, up to the first line that is none, and that line,
+    * its number and its cells.
+    */
+  private final case class Batch(statements: Vector[Statement], other: Option[Other])
+
+  private final case class Other(line: Long, cells: Vector[String])
+
   /** One reading of the file named `file`, which knows the line it is at. */
   private final class Reading(file: String):
 
-    // The number of the line last asked for, from 1; an error tells it.
+    // The number of the line last read, from 1; an error tells it.
     private var line = 0L // scalafix:ok DisableSyntax.var
 
-    def error[A](message: String): Either[ReadError, A] = failure(None, message)
+    def error[A](message: String): Either[ReadError, A] = failure(line, None, message)
 
-    private def failure[A](column: Option[String], message: String): Either[ReadError, A] =
-      Left(ReadError(file, Some(line).filter(_ > 0), column, message))
-
-    private def next(in: BufferedReader): Option[Vector[String]] =
-      line += 1
-      Option(in.readLine()).map(_.split(Tab, -1).toVector)
+    private def failure[A](
+        at: Long,
+        column: Option[String],
+        message: String
+    ): Either[ReadError, A] =
+      Left(ReadError(file, Some(at).filter(_ > 0), column, message))
 
     def statements(in: BufferedReader): Either[ReadError, Statements] =
-      next(in) match
+      line += 1
+      Option(in.readLine()).map(cells) match
         case Some(Magic +: Version +: wiki +: date +: sets) =>
           builder(wiki, date, sets).flatMap(rows(in, _, 0))
         case Some(Magic +: Unnamed +: _) =>
           error(s"a statements file of version $Unnamed, which does not name its wiki")
         case _ => error(s"not a statements file of version $Version")
+
+    private def cells(text: String): Vector[String] = text.split(Tab, -1).toVector
 
     private def builder(
         wiki: String,
@@ -131,50 +147,83 @@ private[topics] object StatementsFile:
           else error("not a property and its scope")
       yield Statements.builder(wiki, day, fetched)
 
-    /** The lines from the first statement on, `read` statements having been added to `builder`. */
+    /** The lines from the first statement on, `read` statements having been added to `builder`.
+      * Several batches are read, then taken apart at once: that is most of the work.
+      */
     @tailrec
     private def rows(
         in: BufferedReader,
         builder: Statements.Builder,
         read: Long
     ): Either[ReadError, Statements] =
-      next(in) match
-        case None                                          => error("no end line")
-        case Some(cells) if cells.headOption.contains(End) => end(in, cells, builder, read)
-        case Some(Vector(property, item, value))           =>
-          statement(builder, property, item, value) match
-            case Left(refused) => Left(refused)
-            case Right(())     => rows(in, builder, read + 1)
-        case Some(_) => error("not three cells")
+      val before = line
+      val lines = next(in, ReadLines)
+      line += lines.size
+      val starts = lines.indices.by(BatchLines).toVector
+      val batches = AtOnce(starts)(from => batch(lines, from, before + 1))
+      val until = batches.indexWhere(_.other.isDefined)
+      val whole = if until < 0 then batches else batches.take(until + 1)
+      whole.foreach(_.statements.foreach(of => builder.add(of.property, of.item, of.value)))
+      val count = read + whole.map(_.statements.size.toLong).sum
+      whole.lastOption.flatMap(_.other) match
+        case Some(other)           => end(in, other, builder, count)
+        case None if lines.isEmpty =>
+          line += 1
+          error("no end line")
+        case None => rows(in, builder, count)
 
-    private def statement(
-        builder: Statements.Builder,
-        property: String,
-        item: String,
-        value: String
-    ): Either[ReadError, Unit] =
-      for
-        parsed <- Property
-          .parse(property)
-          .fold(failure[Property](Some("property"), "not a property"))(Right(_))
-        subject <- itemOf("item", item)
-        target <- itemOf("value", value)
-      yield builder.add(parsed, subject, target)
+    private def next(in: BufferedReader, count: Int): Array[String] =
+      Iterator.continually(in.readLine()).takeWhile(Option(_).isDefined).take(count).toArray
 
-    private def itemOf(column: String, text: String): Either[ReadError, ItemId] =
-      ItemId
-        .parse(text)
-        .filter(Statements.holds)
-        .fold(failure[ItemId](Some(column), "not an item"))(Right(_))
+    /** The batch of `lines` that starts at `from`; the first of the lines has the number `first`.
+      */
+    private def batch(lines: Array[String], from: Int, first: Long): Batch =
+      val held = Vector.newBuilder[Statement]
+      val until = math.min(from + BatchLines, lines.length)
+      @tailrec def next(at: Int): Option[Other] =
+        if at == until then None
+        else
+          statement(lines(at)) match
+            case Some(found) =>
+              held += found
+              next(at + 1)
+            case None => Some(Other(first + at, cells(lines(at))))
+      val other = next(from)
+      Batch(held.result(), other)
 
+    /** The statement of a line, `None` when it holds none. */
+    private def statement(text: String): Option[Statement] =
+      text.split(Tab, -1) match
+        case Array(property, item, value) =>
+          for
+            parsed <- Property.parse(property)
+            subject <- itemOf(item)
+            target <- itemOf(value)
+          yield Statement(parsed, subject, target)
+        case _ => None
+
+    private def itemOf(text: String): Option[ItemId] = ItemId.parse(text).filter(Statements.holds)
+
+    /** What a line that holds no statement ends the reading with: the statements when it is the
+      * last line and counts them, else why it is wrong.
+      */
     private def end(
         in: BufferedReader,
-        cells: Vector[String],
+        other: Other,
         builder: Statements.Builder,
         read: Long
     ): Either[ReadError, Statements] =
-      if cells != Vector(End, read.toString) then
-        error(s"the end line does not count ${read.toString} rows")
-      // Reading on also has the gzip stream check the file's checksum.
-      else if next(in).isDefined then error("a line after the end line")
-      else Right(builder.result())
+      def wrong(column: String, message: String) = failure(other.line, Some(column), message)
+      other.cells match
+        case End +: count =>
+          if count != Vector(read.toString) then
+            failure(other.line, None, s"the end line does not count ${read.toString} rows")
+          // Reading on also has the gzip stream check the file's checksum.
+          else if other.line < line || Option(in.readLine()).isDefined then
+            failure(other.line + 1, None, "a line after the end line")
+          else Right(builder.result())
+        case Vector(property, item, _) =>
+          if Property.parse(property).isEmpty then wrong("property", "not a property")
+          else if itemOf(item).isEmpty then wrong("item", "not an item")
+          else wrong("value", "not an item")
+        case _ => failure(other.line, None, "not three cells")

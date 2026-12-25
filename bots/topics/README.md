@@ -62,7 +62,7 @@ in the file about a list, as escapes such as `\u202e`; a list itself keeps title
 Exit statuses:
 
 - 0: done;
-- 2: a wrong option, a mistake in the rulebook, a topic, article or run that is not there, a wiki
+- 2: a wrong option, a mistake in the rulebook, an entry that `accept` does not take, a topic, article or run that is not there, a wiki
   without a complete run, a graph or statements that must be prepared first, or a statements' file that
   is damaged, of an older form or another wiki's;
 - 1: a dump, the service's answer or the reading or writing of a file failed, a rule failed or took too
@@ -227,6 +227,60 @@ says so.
   belong and how many are clearly wrong.
 - `leaks` can find nothing while `foreign.tsv` is empty. It says so; that does not mean that there are no leaks.
 
+### test, accept and reject
+
+They try one **entry** of the rulebook: a rule, given as its `.rq` file, or a line of `marks.tsv`, in quotes and with ` | `
+between its cells. `test` writes nothing:
+
+```bash
+java -Xmx4g -jar "$JAR" test --wiki uk.wikipedia 'link | stop | Методологія філософії | Аналіз | leads out of the topic'
+```
+
+```text
+would be accepted: possible overlap falls and hardly anything is lost
+entry       link stop Методологія філософії > Аналіз
+
+it speaks of 1 link and decides 1 of them, 1 of which nothing else decides
+no other entry says the opposite of one of its links
+…
+articles of  certain  come  go  with undecided   come       go
+-----------  -------  ----  --  --------------  -----  -------
+Філософія      5,545     0   0       1,034,514      0  -17,193
+23 subjects without a change
+…
+certain and undecided articles: 0 come and 17,193 go
+  links by closing take away 17,193:
+  1. Методологія філософії > Аналіз: 17,193 (100.0% so far)
+     of Філософія 17,193
+     way: Філософія > Методологія філософії > Аналіз
+…
+```
+
+The first line is the answer, by the measures. Below it stand the numbers, what each subject gains and loses, the links that
+caused it, and 20 of the entry's links to read, always the same ones for the same entry and run. The
+rulebook without the entry is compared with the rulebook that has it, so an entry that is there already
+can be tried too. When the rulebook has a rule of the same name with another text, `diff` compares the two.
+
+| Answer | Meaning | `accept` |
+|---|---|---|
+| accepted | it does what it is for, and harms nothing; a `warning:` below names a subject that falls all the same | writes it |
+| left out | it harms nothing, or little, and gains too little | writes it, and says so |
+| rejected | its own measure or the score falls | writes it only with `--reason` |
+| refused | it adds a loop, or puts two subjects above the share they may have in common, or a line of `marks.tsv` forbids it | never writes it |
+
+`accept` writes the entry into the rulebook, a rule under the name of its file, and a line into the
+rulebook's log, `log.tsv`: both files or neither. An entry that is there already gets only the line in the log.
+When it does not accept, it says why, writes nothing and ends with status 2.
+
+`reject … --reason TEXT` takes the entry out of the rulebook when it is there, and writes the line into the log. The next
+`test` of the same entry begins with that line. A rule counts as the same when its text is, a mark when it
+says the same, whatever its reason.
+
+`log.tsv` has a line for each entry accepted or rejected, and none is ever changed: `date`, `run`, `rulebook` (the
+version it was tried on), `verdict`, `entry`, `sha256`, then `right`, `found`, `score`, `reach`, `overlap` and `settled`, each
+without the entry and with it, and `reason`: yours, what the numbers said, and the first three links behind the change. The
+log is in the repository, so name nobody in a reason.
+
 ## What the words mean
 
 | Word | Of | Meaning |
@@ -258,6 +312,7 @@ tables and the first of each rule file, and nothing else is done until they are 
 | `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: for the checks. `avoid`, property, reason: no rule may use it |
 | `subjects.tsv` | `general` or `local`, category: the topics that the checks are made on. `main`, category: a main subject, under one of which every article should be; a category may be both |
 | `topics/{name}.tsv` | what holds for one topic only |
+| `log.tsv` | what was accepted and rejected; written by the tool alone |
 | `foreign.tsv` | subject, category plainly not of it: for the checks |
 | `concepts.tsv` | for the checks, which judge articles by Wikidata: `lock`, item, reason. `topic`, category, `in` or `out`, item, reason ([below](#concepts)) |
 
@@ -401,7 +456,6 @@ files. The newest run of a folder is the newest with all four tables; an older r
 
 ## What is not there yet
 
-- The commands that test new entries (`test`, `accept`, `reject`) and the log of what was tried.
 - Only ukwiki has a rulebook. Rules on Wikidata's statements carry over to another wiki; those on
   names, and the locks, do not.
 - Its rules were chosen by measurement, but no person has judged their links yet. Lists on Ukrainian

@@ -179,6 +179,14 @@ final case class Rulebook(
         yield BookFiles.error(placed(Entered.OfTopic(topic.topic)).file, None, message)
       avoided.errors(rules) ++ lines
 
+  /** The rulebook's own entry that says what `entry` says, `None` when there is none: a rule of the
+    * same name and text, or a mark of the same claim, whatever its reason.
+    */
+  def held(entry: Entry): Option[Entry] = entry match
+    case Entry.OfRule(rule) =>
+      rules.find(own => own.name == rule.name && own.text == rule.text).map(Entry.OfRule(_))
+    case Entry.OfMark(mark) => marks.find(_.claim == mark.claim).map(Entry.OfMark(_))
+
   /** The rulebook without `entry`, equal to this one when it is not there: without the rule of its
     * name, whatever that says, or without that very mark.
     */
@@ -192,10 +200,20 @@ object Rulebook:
   private[topics] val Folders: Vector[String] =
     Vector(BookReader.RulesFolder, BookReader.TopicsFolder)
 
+  /** The rule in `file`, which may stand anywhere, named by the file as one of the rulebook's is;
+    * the error names the file without its folder.
+    */
+  def rule(file: Path): Either[ReadError, Rule] = BookReader.rule(file)
+
+  /** The file that holds `entry` in a rulebook, as a path inside the folder. */
+  private[topics] def fileOf(entry: Entry): String = entry match
+    case Entry.OfRule(rule) => BookReader.ruleFile(rule.name)
+    case Entry.OfMark(_)    => BookReader.MarksName
+
   /** What a mark speaks of, of which a book has one mark: a link whatever its direction, a pair of
     * categories whatever is said of it, else what the mark's name says.
     */
-  private def subject(mark: Mark): Vector[String] = mark match
+  private[book] def subject(mark: Mark): Vector[String] = mark match
     case Mark.Link(_, parent, child, _) => Vector(Word.Link, parent, child)
     case Mark.Share(a, b, _, _)         => pair(a, b)
     case Mark.Nested(inner, outer, _)   => pair(inner, outer)

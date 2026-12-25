@@ -247,7 +247,7 @@ object Typed:
 
     def typed: Typed =
       val values = ArticleValues.of(graph, statements, Read)
-      val inside = book.subjects.map(subject(values, _))
+      val inside = AtOnce(book.subjects)(subject(values, _))
       val subjects = inside.map { subject =>
         val rivals = inside.indices.toVector.filter(at => apart(subject.topic, inside(at).topic))
         val elsewhere = rivals.map(inside(_).in)

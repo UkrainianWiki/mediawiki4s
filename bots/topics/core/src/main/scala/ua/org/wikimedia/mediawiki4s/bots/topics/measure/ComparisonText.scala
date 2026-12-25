@@ -26,20 +26,20 @@ private[measure] final class ComparisonText(compared: Comparison):
     loops ++ compared.newInside.map(inside) ++ pairs
 
   /** The numbers a follow entry rests on, and what else it changes. */
-  def certain: String =
+  def certain: Vector[String] =
     val overlap = Option.when(compared.overlapPossible != 0)(overlapText)
     val wrong = voted("clearly wrong of the certain", _.wrongCertain)
     written(reachText("certain", _.reachCertain), wrong.toVector, overlap ++ leaks)
 
   /** The numbers a stop entry rests on, and what else it changes. */
-  def possible: String =
+  def possible: Vector[String] =
     val reach =
       if compared.reachCertain.exists(_ != 0) then reachText("certain", _.reachCertain)
       else Vector.empty
     val wrong = voted("clearly wrong of the possible", _.wrongPossible).toVector :+ {
       val now = general.map(_.wrongAfter).sum
       val change = signedCount(now - general.map(_.wrongBefore).sum)
-      s"${now.toString} such articles in the general topics' lists ($change)"
+      s"${String.format(Locale.ROOT, "%,d", now)} such articles in the general topics' lists ($change)"
     }
     written(overlapText +: reachText("possible", _.reachPossible), wrong, reach ++ leaks)
 
@@ -70,7 +70,7 @@ private[measure] final class ComparisonText(compared: Comparison):
       own: Vector[String],
       wrong: Vector[String],
       side: IterableOnce[String]
-  ): String =
+  ): Vector[String] =
     val vote =
       if general.isEmpty then Vector("no general topic is judged")
       else
@@ -81,7 +81,7 @@ private[measure] final class ComparisonText(compared: Comparison):
     val changed =
       s"${compared.changed.toString} of ${after.perTopic.size.toString} topics changed"
     val apart = alone("Wikidata", compared.byWikidata) ++ alone("the wikis", compared.byWikis)
-    (own ++ vote ++ apart ++ locals :+ changed).concat(side).mkString("; ")
+    (own ++ vote ++ apart ++ locals :+ changed).concat(side)
 
   /** What one of the judges says alone of the general topics. */
   private def alone(judge: String, topics: Vector[Compared]): Option[String] =

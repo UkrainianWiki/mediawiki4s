@@ -5,7 +5,7 @@ import java.util.Arrays
 import scala.annotation.tailrec
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, Statements}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Property, Statements}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryGraph, ItemId}
 
 /** The articles of a graph by their items and by what their statements name, whatever the property:
@@ -72,15 +72,20 @@ private[measure] object ArticleValues:
       properties: Vector[Property]
   ): ArticleValues =
     val own = mutable.ArrayBuilder.ofLong()
-    val named = mutable.ArrayBuilder.ofLong()
-    def add(article: ArticleNode, item: ItemId): Unit =
-      own += pair(item, article)
-      properties.foreach { property =>
-        statements.values(property, item).foreach(value => named += pair(value, article))
+    graph.allArticles.foreach { article =>
+      graph.articleItem(article).foreach(item => own += pair(item, article))
+    }
+    val about = sorted(own.result())
+    val named = AtOnce(properties) { property =>
+      val pairs = mutable.ArrayBuilder.ofLong()
+      about.foreach { of =>
+        val values = statements.values(property, ItemId(item(of)))
+        values.foreach(value => pairs += pair(value, article(of)))
       }
-    graph.allArticles.foreach(article => graph.articleItem(article).foreach(add(article, _)))
-    ArticleValues(graph.articles, sorted(own.result()), sorted(named.result()))
+      pairs.result()
+    }
+    ArticleValues(graph.articles, about, sorted(Array.concat(named*)))
 
   private def sorted(pairs: Array[Long]): Array[Long] =
-    Arrays.sort(pairs)
+    Arrays.parallelSort(pairs)
     pairs

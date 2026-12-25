@@ -196,17 +196,18 @@ object Prepared:
       statements: Option[Path],
       kept: Kept
   ): Prepared =
-    // The statements first: a folder's run takes long to read.
-    val facts = statements.fold(newest(wiki, kept))(asked(wiki, _))
+    def facts = statements.fold(newest(wiki, kept))(asked(wiki, _))
     folder.map(Runs.in) match
       case Some(runs) =>
+        // The statements first: a folder's run takes long to read.
+        val held = facts
         val found = run match
           case None      => runs.newest(wiki).getOrElse(throw PrepareError.NoRuns(wiki))
           case Some(day) => finished(runs, wiki, day)
-        Prepared(read(runs, found), facts, found.described)
+        Prepared(read(runs, found), held, found.described)
       case None =>
-        val found = graph(wiki, run, kept)
-        Prepared(found, facts, kept.isChecked(wiki, found.date))
+        val (held, found) = AtOnce.both(facts, graph(wiki, run, kept))
+        Prepared(found, held, kept.isChecked(wiki, found.date))
 
   /** The kept graph of `wiki` alone, of the run of the day `run`, else of the newest one: for a
     * wiki without statements or a rulebook. [[Kept.isChecked]] tells whether its run's files were

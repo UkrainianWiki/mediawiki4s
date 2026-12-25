@@ -6,7 +6,9 @@ import java.nio.file.{Files, Path}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
+import scala.util.control.NonFatal
 
+import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.topics.Replacement
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
@@ -14,7 +16,81 @@ import ua.org.wikimedia.mediawiki4s.cli.UsageError
 /** A file to write, and what writes it. */
 private[cli] final case class Output(file: Path, write: Writer => Unit)
 
+/** The new text of a file, `None` to remove it. */
+private[cli] final case class Change(file: Path, text: Option[String])
+
+/** Several files could not all be changed. */
+private[cli] final class Undone(message: String, cause: Throwable)
+    extends RuntimeException(message, cause)
+
 private[cli] object Outputs:
+
+  /** Makes all of `changes`, in their order, and then `check`; when one of them or the check fails,
+    * those made are taken back, and all files are as they were. Each file is replaced whole or not
+    * at all. A file that is a link stays one: what it leads to is changed. One that cannot be taken
+    * back is told, with the place where its old text is kept.
+    */
+  def together(changes: Vector[Change])(check: => Unit): Unit =
+    val steps = changes.map(Step(_))
+    try
+      steps.foreach(step => step.tried(step.prepare()))
+      steps.indices.foreach { at =>
+        try steps(at).tried(steps(at).place())
+        catch
+          case error: Undone =>
+            back(steps.take(at), error)
+            throw error
+      }
+      try check
+      catch
+        case NonFatal(error) =>
+          back(steps, error)
+          throw error
+    finally steps.foreach(_.drop())
+
+  private def back(steps: Vector[Step], error: Throwable): Unit =
+    val left = steps.reverse.flatMap(_.back())
+    if left.nonEmpty then throw Undone(left.mkString("; "), error)
+
+  /** One of several changes, with what is needed to take it back beside its file. */
+  private final class Step(change: Change):
+    Files.createDirectories(change.file.toAbsolutePath.getParent): Unit
+    private val file = real(change.file)
+    private val part = Replacement.of(file)
+    private val old = Replacement.of(file)
+    private val held = Files.exists(file)
+
+    // Whether the old text is still needed when all is over.
+    private var stuck = false // scalafix:ok DisableSyntax.var
+
+    def prepare(): Unit =
+      if held then Files.copy(file, old.part): Unit
+      change.text.foreach(Files.writeString(part.part, _, CREATE_NEW, WRITE))
+
+    def place(): Unit =
+      if change.text.isDefined then part.place() else Files.deleteIfExists(file): Unit
+
+    /** Takes the change back, or says what could not be. */
+    def back(): Option[String] =
+      try
+        if held then old.place() else Files.deleteIfExists(file): Unit
+        None
+      catch
+        case _: IOException =>
+          stuck = true
+          val kept = if held then s"its old text is in ${old.part.toString}" else "it is new"
+          Some(s"${change.file.toString} could not be put back: $kept")
+
+    def drop(): Unit =
+      part.drop()
+      if !stuck then old.drop()
+
+    def tried(run: => Unit): Unit =
+      try run
+      catch
+        case error: IOException =>
+          val why = s"${change.file.toString} could not be written (${SafeError.describe(error)})"
+          throw Undone(s"$why: the files are as they were", error)
 
   /** The file that tells about the list in `out`. */
   def about(out: Path): Path = out.resolveSibling(s"${out.getFileName.toString}.about.txt")

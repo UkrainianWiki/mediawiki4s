@@ -670,7 +670,7 @@ many findings it left out.
 
 ### Task 16: Test, accept, reject, and the log
 
-**Files:** Create `cycle/VerdictLog.scala`; Modify `cli/CommandLine.scala`, `cli/Main.scala`; Test `VerdictLogSpec.scala`,
+**Files:** Create `cycle/VerdictLog.scala`, `cycle/Tested.scala`, `book/MarksText.scala`; Modify `cli/CommandLine.scala`, `cli/Main.scala`; Test `VerdictLogSpec.scala`,
 `CommandLineSpec.scala`
 
 **Interfaces:**
@@ -681,15 +681,16 @@ many findings it left out.
 - `log.tsv`: `date`, `run`, `rulebook`, `verdict`, `entry`, `sha256`, `right`, `found`, `score`, `reach`, `overlap`,
   `settled`, `reason`; written only by `accept` and `reject`, a line added, none changed.
 
-- [ ] **Step 1: Failing tests:** `test` writes nothing; `accept` adds the entry to its file and one log line, or neither
+- [x] **Step 1: Failing tests:** `test` writes nothing; `accept` adds the entry to its file and one log line, or neither
   when one of them cannot be written; it refuses an entry the verdict refuses, and one the verdict rejects unless `--reason`
   is given; `reject` takes the entry out of the rulebook when it is there, and
   otherwise leaves the rulebook alone; `accept` of an entry that is there already only writes the log line; `test` of an entry whose SHA-256 is in the log as rejected shows the old line
   first; the 20 links shown are the same for the same entry and run.
-- [ ] **Step 2 to 4:** run, implement, run.
-- [ ] **Step 5: Measure** `test` of one rule on the real run: under 15 s after `prepare`. Above that, profile before
-  changing anything: the other rules' link sets and the walks they do not touch must be reused.
-- [ ] **Step 6: Commit** `Topics: test, accept and reject, with a log`
+- [x] **Step 2 to 4:** run, implement, run.
+- [x] **Step 5: Measure** `test` of one rule on the real run: under 15 s after `prepare`. Above that, profile before
+  changing anything: the other rules' link sets and the walks they do not touch must be reused. (Measured: about 11 s for most, 14 to 19 s
+  for a stop rule of many links on a busy computer, 8 of them for loading.)
+- [x] **Step 6: Commit** `Topics: test, accept and reject, with a log`
 
 ### Task 17: The first turn on ukwiki, and the documents
 

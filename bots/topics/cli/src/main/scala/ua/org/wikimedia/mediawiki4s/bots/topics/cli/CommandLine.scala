@@ -68,6 +68,15 @@ enum Invocation:
   /** Give at most `most` entries that cut a topic's own articles off. */
   case Cuts(common: Common, statements: Option[Path], most: Int)
 
+  /** Try an entry, a rule's file or a line of `marks.tsv`, and write nothing. */
+  case Test(common: Common, statements: Option[Path], entry: String)
+
+  /** Write an entry into the rulebook and its log. */
+  case Accept(common: Common, statements: Option[Path], entry: String, reason: Option[String])
+
+  /** Take an entry out of the rulebook, when it is there, and write that into its log. */
+  case Reject(common: Common, statements: Option[Path], entry: String, reason: String)
+
 /** The command line: the arguments read into an [[Invocation]]. */
 object CommandLine:
 
@@ -206,5 +215,28 @@ object CommandLine:
     )
   )
 
+  private val entry: Opts[String] = Opts.argument[String]("entry")
+
+  private val reason: Opts[String] =
+    Opts
+      .option[String]("reason", "why, in one line, for the rulebook's log", metavar = "text")
+      .map(_.trim)
+      .validate("--reason is one line without tabs, and says something") { text =>
+        text.nonEmpty && Shown.line(text) == text
+      }
+
+  private val trying: Vector[Opts[Invocation]] = Vector(
+    Opts.subcommand(
+      "test",
+      "what an entry, a rule's .rq file or a line of marks.tsv in quotes, would change"
+    )((common, statements, entry).mapN(Invocation.Test(_, _, _))),
+    Opts.subcommand("accept", "write an entry into the rulebook, and into its log")(
+      (common, statements, entry, reason.orNone).mapN(Invocation.Accept(_, _, _, _))
+    ),
+    Opts.subcommand("reject", "take an entry out of the rulebook, and write why into its log")(
+      (common, statements, entry, reason).mapN(Invocation.Reject(_, _, _, _))
+    )
+  )
+
   private val commands: Opts[Invocation] =
-    (Vector(status, list, explain) ++ finders).foldLeft(prepare)(_ orElse _)
+    (Vector(status, list, explain) ++ finders ++ trying).foldLeft(prepare)(_ orElse _)
