@@ -192,8 +192,9 @@ export interface StepView {
 export interface ProgrammePlace {
   id: string
   name: string
-  /** The direction's name. */
+  /** The direction's id; two directions may have one name. */
   direction: string
+  directionName: string
   section: string | null
 }
 

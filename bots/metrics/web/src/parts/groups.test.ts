@@ -5,7 +5,7 @@ import type { ProgrammePlace, YearData } from '../api/types'
 import { groupsOf, placesOf } from './groups'
 
 function place(id: string, direction: string, section: string | null = null): ProgrammePlace {
-  return { id, name: `${id} name`, direction, section }
+  return { id, name: `${id} name`, direction, directionName: `${direction} name`, section }
 }
 
 /** The groups of activities named by their programmes. */
@@ -24,7 +24,7 @@ describe('The groups of the activities', () => {
   it('are the programmes where no programme of the direction has a section', () => {
     expect(grouped(['b', 'a', 'b'], [place('a', 'One'), place('b', 'One')])).toEqual([
       [
-        'One',
+        'One name',
         3,
         [
           ['a name', ['a']],
@@ -43,7 +43,7 @@ describe('The groups of the activities', () => {
     ]
     expect(grouped(['alone', 'late-too', 'early', 'late'], places)).toEqual([
       [
-        'One',
+        'One name',
         4,
         [
           ['Late', ['late-too', 'late']],
@@ -57,10 +57,23 @@ describe('The groups of the activities', () => {
   it('leave out what has no activity, and have last those of no known programme', () => {
     const places = [place('a', 'One', 'Same'), place('b', 'Two', 'Same'), place('c', 'Three')]
     expect(grouped(['x', 'b', 'a'], places)).toEqual([
-      ['One', 1, [['Same', ['a']]]],
-      ['Two', 1, [['Same', ['b']]]],
+      ['One name', 1, [['Same', ['a']]]],
+      ['Two name', 1, [['Same', ['b']]]],
       [null, 1, [[null, ['x']]]]
     ])
+  })
+
+  it('are apart for two directions of one name', () => {
+    const places = [place('a', 'one'), place('b', 'two')].map((of) => ({
+      ...of,
+      directionName: 'Same'
+    }))
+    const groups = groupsOf([{ programme: 'a' }, { programme: 'b' }], places)
+    expect(groups.map(({ name, count }) => [name, count])).toEqual([
+      ['Same', 1],
+      ['Same', 1]
+    ])
+    expect(new Set(groups.map(({ key }) => key)).size).toBe(2)
   })
 
   it('are one without a name where there are no programmes', () => {
@@ -84,10 +97,17 @@ describe('The places of the programmes of a report', () => {
       {
         id: 'contests',
         name: 'Contests',
-        direction: 'Content',
+        direction: 'content',
+        directionName: 'Content',
         section: 'Contests and campaigns'
       },
-      { id: 'training', name: 'Training', direction: 'Content', section: null }
+      {
+        id: 'training',
+        name: 'Training',
+        direction: 'content',
+        directionName: 'Content',
+        section: null
+      }
     ])
     expect(placesOf(null)).toEqual([])
   })
@@ -95,8 +115,35 @@ describe('The places of the programmes of a report', () => {
   it('go by the names of the programmes in one written before it had them', () => {
     const programmes = whole.programmes.map((one) => ({ ...one, direction: null, section: null }))
     expect(placesOf({ ...whole, programmes })).toEqual([
-      { id: 'contests', name: 'Contests', direction: 'Content', section: null },
-      { id: 'training', name: 'Training', direction: 'Content', section: null }
+      {
+        id: 'contests',
+        name: 'Contests',
+        direction: 'content',
+        directionName: 'Content',
+        section: null
+      },
+      {
+        id: 'training',
+        name: 'Training',
+        direction: 'content',
+        directionName: 'Content',
+        section: null
+      }
     ])
+  })
+  it('are not told in an older one where a name is in two directions', () => {
+    const [one, two] = whole.programmes
+    const programmes = [one!, { ...two!, name: one!.name }].map((of) => ({
+      ...of,
+      direction: null,
+      section: null
+    }))
+    const [content] = whole.directions
+    const directions = ['content', 'other'].map((id) => ({
+      ...content!,
+      id,
+      programmes: [one!.name]
+    }))
+    expect(placesOf({ ...whole, programmes, directions })).toEqual([])
   })
 })

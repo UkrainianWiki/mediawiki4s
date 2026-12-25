@@ -27,8 +27,8 @@ export function groupsOf<T extends { programme: string }>(
   items: T[],
   places: ProgrammePlace[]
 ): Group<T>[] {
-  const directions = [...new Set(places.map((place) => place.direction))]
-  const groups = directions.map((direction) => {
+  const directions = new Map(places.map((place) => [place.direction, place.directionName]))
+  const groups = [...directions].map(([direction, name]) => {
     const own = places.filter((place) => place.direction === direction)
     const sections = [...new Set(own.flatMap((place) => place.section ?? []))].map((section) => ({
       key: keyOf(direction, 'section', section),
@@ -42,7 +42,7 @@ export function groupsOf<T extends { programme: string }>(
         name: place.name,
         items: itemsOf([place])
       }))
-    return group(keyOf(direction), direction, [...sections, ...alone])
+    return group(keyOf(direction), name, [...sections, ...alone])
   })
   const known = new Set(places.map((place) => place.id))
   const others = items.filter((item) => !known.has(item.programme))
@@ -55,18 +55,28 @@ export function groupsOf<T extends { programme: string }>(
   }
 }
 
-/** Where the programmes of a report stand; those of an older one are found by their names. */
+/**
+ * Where the programmes of a report stand. Those of an older one are found by their names, and none
+ * is told when a name is in two directions, as nothing says which of them a programme is of.
+ */
 export function placesOf(whole: YearData | null): ProgrammePlace[] {
   if (whole === null) return []
-  return whole.directions.flatMap((direction) =>
+  const places = whole.directions.flatMap((direction) =>
     whole.programmes
       .filter((programme) =>
         programme.direction === null
           ? direction.programmes.includes(programme.name)
           : programme.direction === direction.id
       )
-      .map(({ id, name, section }) => ({ id, name, direction: direction.name, section }))
+      .map(({ id, name, section }) => ({
+        id,
+        name,
+        direction: direction.id,
+        directionName: direction.name,
+        section
+      }))
   )
+  return new Set(places.map(({ id }) => id)).size === places.length ? places : []
 }
 
 function group<T>(key: string, name: string | null, parts: Part<T>[]): Group<T> {

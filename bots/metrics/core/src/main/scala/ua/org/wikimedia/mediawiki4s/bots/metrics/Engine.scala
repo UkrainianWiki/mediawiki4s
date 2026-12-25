@@ -134,7 +134,7 @@ final class Engine(
       tell(
         if apart(activity) then RunEvent.CohortCounted(activity.id)
         else
-          val notFinal = isOpen(answered, options, started) || counts.pictured.isOfBeforeEnd
+          val notFinal = counts.isNotFinal(isOpen(answered, options, started))
           RunEvent.Counted(activity.id, FigureData.of(counts), notFinal)
       )
       answered

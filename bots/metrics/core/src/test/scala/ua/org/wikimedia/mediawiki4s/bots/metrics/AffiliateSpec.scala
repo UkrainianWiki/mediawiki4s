@@ -157,8 +157,8 @@ class AffiliateSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     )
 
     affiliate.places shouldBe Vector(
-      ProgrammePlace("a", "A", "First", Some("Meetings")),
-      ProgrammePlace("b", "B", "Second", None)
+      ProgrammePlace("a", "A", "first", "First", Some("Meetings")),
+      ProgrammePlace("b", "B", "second", "Second", None)
     )
   }
 

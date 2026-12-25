@@ -84,13 +84,15 @@
     {
       "id": "contests",
       "name": "Contests",
-      "direction": "Content",
+      "direction": "content",
+      "directionName": "Content",
       "section": "Contests and campaigns"
     },
     {
       "id": "training",
       "name": "Training",
-      "direction": "Content",
+      "direction": "content",
+      "directionName": "Content",
       "section": null
     }
   ],

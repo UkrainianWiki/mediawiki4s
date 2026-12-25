@@ -1066,7 +1066,7 @@ private object Collector:
         tags.map((_, _, tag) => tag.text).distinct,
         works.map((wiki, _) => wiki),
         nothing = (lists.nonEmpty || contests.nonEmpty) && lists.forall(_.isEmpty) &&
-          (contests.isEmpty || objects.contains(0)) && tags.isEmpty && works.isEmpty
+          (contests.isEmpty || objects.contains(0)) && tags.isEmpty
       )
 
     /** The articles listed that do not exist, by wiki and title. */

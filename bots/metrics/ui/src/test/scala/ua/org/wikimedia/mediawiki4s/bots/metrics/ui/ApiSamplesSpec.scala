@@ -155,8 +155,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
   sample("run-idle", RunView.NoCount)
 
   private val Places = Vector(
-    ProgrammePlace("contests", "Contests", "Content", Some("Contests and campaigns")),
-    ProgrammePlace("training", "Training", "Content", None)
+    ProgrammePlace("contests", "Contests", "content", "Content", Some("Contests and campaigns")),
+    ProgrammePlace("training", "Training", "content", "Content", None)
   )
 
   private val Started = Some(Instant.parse("2025-06-01T12:00:00Z"))

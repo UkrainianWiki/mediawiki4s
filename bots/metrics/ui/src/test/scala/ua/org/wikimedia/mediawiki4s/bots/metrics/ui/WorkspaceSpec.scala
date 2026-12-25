@@ -36,7 +36,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       BegunActivity("photos", "Photos", "contests"),
       BegunActivity("contest", "Contest", "contests")
     ),
-    Vector(ProgrammePlace("contests", "Contests", "Content", Some("Campaigns")))
+    Vector(ProgrammePlace("contests", "Contests", "content", "Content", Some("Campaigns")))
   )
 
   private val Lists =
@@ -334,7 +334,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       )
     )
     view.programmes shouldBe
-      Vector(ProgrammePlace("contests", "Contests", "Content", Some("Campaigns")))
+      Vector(ProgrammePlace("contests", "Contests", "content", "Content", Some("Campaigns")))
   }
 
   it should "keep the figures of what was counted when it ends without a report" in {

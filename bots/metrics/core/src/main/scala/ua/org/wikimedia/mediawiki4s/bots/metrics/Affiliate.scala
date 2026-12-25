@@ -17,12 +17,13 @@ final case class Programme(
 )
 
 /** Where the activities of a programme stand in the affiliate's report: `direction` is the
-  * direction's name.
+  * direction's id, since two directions may have one name.
   */
 final case class ProgrammePlace(
     id: String,
     name: String,
     direction: String,
+    directionName: String,
     section: Option[String]
 )
 
@@ -58,7 +59,13 @@ final case class Affiliate(
       direction <- directions
       programme <- programmes
       if programme.direction == direction.id
-    yield ProgrammePlace(programme.id, programme.name, direction.name, programme.section)
+    yield ProgrammePlace(
+      programme.id,
+      programme.name,
+      direction.id,
+      direction.name,
+      programme.section
+    )
 
 /** The three files of an affiliate, TSV files that staff edit, the columns found by their header. A
   * header must have every column of its file, so that a misspelt one is not read as empty; a cell
