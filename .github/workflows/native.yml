@@ -161,6 +161,8 @@ jobs:
   app:
     name: app ${{ matrix.target }}
     needs: [jar, native]
+    # A target without its executable (GitHub may have no free macOS runner) fails alone, at its download
+    if: ${{ !cancelled() && needs.jar.result == 'success' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     strategy:
