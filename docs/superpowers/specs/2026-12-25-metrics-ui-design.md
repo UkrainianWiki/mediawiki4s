@@ -36,7 +36,9 @@ the register and prepares the yearly report (an assumption, stated to the owner 
 - Publishing to a wiki: the page gives the wikitext to copy.
 - Retention and `wlx` rows, which the bot does not count yet.
 - Changing the popular bot's page, but for the server code that both use.
-- A desktop program. The popular bot's desktop design could wrap this page in the same way later.
+- A desktop program. The popular bot's desktop design could wrap this page in the same way later; `metrics ui
+  --no-browser` is there for it (asked for by the owner, 2026-12-25): no browser is opened, the address is printed
+  alone on the standard output, and the bot stops when its standard input closes.
 
 ## Anti-goals
 

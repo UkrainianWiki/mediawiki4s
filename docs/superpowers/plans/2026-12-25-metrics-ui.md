@@ -456,16 +456,25 @@ line's `CommandLine.scala`, `Main.scala` and their specs, `build.sbt`, `.github/
 `bots/metrics/README.md`, `CLAUDE.md`, the metrics design's non-goal "a web page".
 
 **Interfaces:**
-- Produces: `enum Invocation { case Count(options: Options); case Ui(folder: Path) }`, `CommandLine.parse(…): Either[Stop, Invocation]`
-  (`ui` as the first word, then at most one folder, `.` without it; every other line is a count's as before);
+- Produces: `enum Invocation { case Count(options: Options); case Ui(folder: Path, browser: Boolean) }`, `CommandLine.parse(…): Either[Stop, Invocation]`
+  (`ui` as the first word, then at most one folder, `.` without it, and the option `--no-browser`, which makes `browser`
+  false; every other line is a count's as before);
   `Counting.run(options, env, backend, tell: RunEvent => Unit, warn: String => Unit): Outcome`, the wiring now in
   `Main.run`, used by both; `Ui.start(project, run, cannotCount, tell, browse): Server`.
+- `metrics ui --no-browser` is for a program that shows the page itself, as the popular bot's desktop design has it: it opens
+  no browser, prints the address, with its token, alone on a line of the standard output, and stops with status 0 when
+  its standard input closes, whether or not a count runs. Every other line goes to the standard error. Without the
+  option a closed standard input ends nothing, so that `nohup` or a service keeps serving.
+- If the popular bot's own `--no-browser` (the branch `popular-native`) is on `main` by then, what the two bots share of it,
+  the wait for the end of the input and the shutdown hook, moves to `botsUi` and both use it; else it is written there.
 - The jar holds the built page and `web/licences.txt`; `botsMetricsCli/run` serves it too.
 
-- [ ] **Step 1: Write the tests:** `ui` and `ui report-files` parse; `ui a b` and `ui --year 2025` are refused; the count's
+- [ ] **Step 1: Write the tests:** `ui` and `ui report-files` parse; `ui --no-browser` and `ui report-files --no-browser` give `browser = false`; `ui a b` and `ui --year 2025` are refused; the count's
   help and errors are unchanged but for naming `ui`. `UiSpec`: over loopback the page is served, a check and a count
   run through with `FakeReads` and leave a `report.json`, and a missing folder is a usage error. `MainSpec`: without a
-  contact `ui` starts and `cannotCount` is set; with one it is not.
+  contact `ui` starts and `cannotCount` is set; with one it is not. With `--no-browser` nothing is opened, the standard
+  output holds the address and its line end and nothing more, and the server stops when the input ends, also while a
+  count runs; without the option an input already at its end stops nothing.
 - [ ] **Step 2:** `sbt botsMetricsUi/test botsMetricsCli/test` fails to compile. **Step 3: Implement.** In `build.sbt` a task
   `metricsPage: File` runs `npm ci --ignore-scripts` and `npm run build` in `bots/metrics/web` when a file there, other than
   `node_modules` and `dist`, is newer than the last build, and fails with `the metrics page needs Node 26 and npm` when
@@ -476,8 +485,9 @@ line's `CommandLine.scala`, `Main.scala` and their specs, `build.sbt`, `.github/
   `licences.txt`.
 - [ ] **Step 5: CI.** The job `build` gets `actions/setup-node`, pinned by commit as its neighbours, with
   `node-version-file: bots/metrics/web/.node-version` and npm's cache; a step runs `npm ci --ignore-scripts`,
-  `npm run check` and `npm test`; the step "Bot jar" starts `ui` on an empty folder, reads the address from its line,
-  gets the page and the script it names with 200, and stops it.
+  `npm run check` and `npm test`; the step "Bot jar" starts `ui --no-browser` on an empty folder with its input held
+  open, reads the address from its standard output, gets the page and the script it names with 200, then closes the input
+  and checks that it ends with status 0.
 - [ ] **Step 6: By hand,** on a made-up project: a mistake corrected in an editor while the page is open, a count, a stop
   in a download, the keyboard alone, both languages, a window 400 px wide. The README has a section "The page" at its
   start, for a reader who knows no command line but that one.
