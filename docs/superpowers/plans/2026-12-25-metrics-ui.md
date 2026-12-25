@@ -352,7 +352,7 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
   def saving[A](act: => A): Option[A]  // None while a count runs
 ```
 
-  `RunView(state, year, startedAt, step: Option[StepView(kind, file, size)], activities: Vector[RunActivity(id, name, state, why)], ended: Option[String], messages: Vector[String])`;
+  `RunView(state, year, startedAt, step: Option[StepView(kind, file, size)], activities: Vector[RunActivity(id, name, state, why)], ended: Option[String], written: Boolean, messages: Vector[String])`;
   `state` is `idle`, `counting`, `stopping`, `writing` or `ended`; an activity's is `waiting`, `listed`, `counted` or
   `failed`; `ended` is `done`, `incomplete`, `refused`, `no-history`, `stopped` or `failed` (a throwable, told as
   `SafeError.describe` in `messages`).
@@ -411,7 +411,7 @@ it should "end as failed, with the class only, when the run throws"
 | `PUT api/project/settings` | `Settings` in, `ProjectView` out; 422 with `Refusal(why)` |
 | `GET api/documents/{role}` | `DocumentView(role, file, columns, rows)`; 404 for an unknown role, a missing file and `not-people`, which is a list of names |
 | `GET api/names/{file}` | `NamesView(file, text)`, for an accounts file of the register and for `not-people.txt`; 404; 403 with `Refusal` when it lies elsewhere |
-| `POST api/check` | `{year}` in, `CheckView(problems: Vector[ProblemView(role, file, line, column, message)], keptAside: Boolean)` |
+| `POST api/check` | `{year}` in, `CheckView(problems: Vector[ProblemView(role, file, folder, line, column, message)], keptAside: Boolean, notUsed: Option[NotUsedView(files, missing)])` |
 | `POST api/runs` | `{year, keep, history}` in, 202 with `RunView`; 409 while one runs; 422 when it cannot start |
 | `GET api/runs/current` | `RunView` |
 | `POST api/runs/current/stop` | `RunView`; 409 when it cannot be stopped |
