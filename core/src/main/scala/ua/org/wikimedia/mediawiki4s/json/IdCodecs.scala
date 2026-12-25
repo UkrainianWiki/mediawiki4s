@@ -72,6 +72,8 @@ object IdCodecs:
   /** A title's text without its namespace, as its text. */
   given ReadWriter[TitleText] = readwriter[String].bimap[TitleText](_.value, TitleText(_))
 
+  // A key read as a file's or a category's title holds only titles of that namespace, which is
+  // given here, so `asFile` and `asCategory` are always `Some`: the fallback is never taken.
   private def fileTitle(title: PageTitle): FileTitle =
     title.asFile(Namespace.File).getOrElse(File(title.value))
 

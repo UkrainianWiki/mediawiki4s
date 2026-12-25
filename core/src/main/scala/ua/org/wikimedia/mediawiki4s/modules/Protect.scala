@@ -50,7 +50,7 @@ object Protect:
   ): ApiCall[ProtectResult] =
     apply(
       ProtectParams(protections.map((action, level) => s"$action=$level"))
-        .title(title.value)
+        .title(title)
         .expiry(expiry)
         .reason(reason)
     )

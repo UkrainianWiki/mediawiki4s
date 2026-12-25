@@ -5,13 +5,13 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.dumps.tables.{PageTable, RedirectTable}
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, TitleCodec, TitleText}
 
 /** A wiki's pages and its redirects' targets as one run of its database dumps has them: a page
   * found by its namespace and title or by its id, and a title followed through its redirects to the
-  * page they lead to, offline. A title is written as the tables keep it, with underscores and
-  * without the namespace's prefix (`Головна_сторінка` in `Namespace.Main`). It tells the wiki as it
-  * was when the run read it; what changed since is not in it.
+  * page they lead to, offline. A title is its text without the namespace's prefix
+  * (`TitleText("Головна сторінка")` in `Namespace.Main`), the tables' underscores read as spaces.
+  * It tells the wiki as it was when the run read it; what changed since is not in it.
   */
 final class PageIndex private (
     byTitle: collection.Map[PageIndex.Key, PageRow],
@@ -23,7 +23,7 @@ final class PageIndex private (
   def size: Int = byId.size
 
   /** The page of `title` in `namespace`. */
-  def page(namespace: Namespace, title: String): Option[PageRow] =
+  def page(namespace: Namespace, title: TitleText): Option[PageRow] =
     byTitle.get(PageIndex.Key(namespace, title))
 
   /** The page of `id`. */
@@ -37,7 +37,7 @@ final class PageIndex private (
     * is on another wiki, has no page, is a page already passed, or the redirect table has no row
     * for it). Empty when `title` has no page.
     */
-  def path(namespace: Namespace, title: String): Vector[PageRow] =
+  def path(namespace: Namespace, title: TitleText): Vector[PageRow] =
     @tailrec
     def follow(from: PageRow, done: Vector[PageRow]): Vector[PageRow] =
       val passed = done :+ from
@@ -57,12 +57,12 @@ final class PageIndex private (
   /** The page `title` leads to: its own page, or the page at the end of its redirects; `None` when
     * it has no page or its redirects end at a redirect ([[path]]).
     */
-  def resolve(namespace: Namespace, title: String): Option[PageRow] =
+  def resolve(namespace: Namespace, title: TitleText): Option[PageRow] =
     path(namespace, title).lastOption.filterNot(_.redirect)
 
 object PageIndex:
 
-  private final case class Key(namespace: Namespace, title: String)
+  private final case class Key(namespace: Namespace, title: TitleText)
 
   /** Collects the rows of a `page` and a `redirect` table, in any order. */
   final class Builder private[PageIndex] ():
@@ -84,6 +84,12 @@ object PageIndex:
   /** An empty builder. */
   def builder(): Builder = Builder()
 
+  /** The title of `row` as the wiki writes it, with the local name of its namespace that `codec`
+    * gives ([[TitleCodec.title]]); `None` for a namespace `codec` does not list.
+    */
+  def title(row: PageRow, codec: TitleCodec): Option[PageTitle] =
+    codec.title(row.namespace, row.title)
+
   /** The newest run of `wiki` that has finished both its `page` and its `redirect` table
     * ([[DatabaseDumps.latest]]): `None` for a wiki without one, and [[DumpError.NoTable]] when a
     * newer run does not list one of them at all.
@@ -101,13 +107,15 @@ object PageIndex:
   /** Gives `use` every row of the `page` table of `run`, and gives their count. */
   private[mediawiki4s] def pages(run: DumpRun)(use: PageRow => Unit): Long =
     import PageTable.*
-    run.foreach(PageTable)(id ++ namespace ++ title ++ isRedirect) { row =>
+    run.foreach(PageTable)(id ++ namespace ++ PageTable.title ++ isRedirect) { row =>
       use(PageRow(row.id, row.namespace, row.title, row.isRedirect))
     }
 
   /** Gives `use` every row of the `redirect` table of `run`, and gives their count. */
   private[mediawiki4s] def redirects(run: DumpRun)(use: RedirectRow => Unit): Long =
     import RedirectTable.*
-    run.foreach(RedirectTable)(from ++ namespace ++ title ++ interwiki ++ fragment) { row =>
+    run.foreach(RedirectTable)(
+      from ++ namespace ++ RedirectTable.title ++ interwiki ++ fragment
+    ) { row =>
       use(RedirectRow(row.from, row.namespace, row.title, row.interwiki, row.fragment))
     }

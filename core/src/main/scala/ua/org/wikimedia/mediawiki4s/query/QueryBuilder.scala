@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi}
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, Pager, ParamValue}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** One composed `action=query` request: a page set, the prop modules in call order and whether
   * redirects are resolved. `N` and `V` are the labels and types of a found page's row, one per prop
@@ -21,8 +22,11 @@ final class QueryBuilder[F[_], N <: Tuple, V <: Tuple, S <: Tuple] private[media
   type Row = RowOf[N, V]
   type Slice = RowOf[N, S]
 
-  /** Replaces the page set. */
-  def titles(titles: Seq[String]): QueryBuilder[F, N, V, S] = withPageSet(PageSet.Titles(titles))
+  /** Replaces the page set with these pages, each in any form of a page's title (a `PageTitle`, a
+    * `FileName` or a `CategoryName`), sent as its title.
+    */
+  def titles[A](titles: Seq[A])(using form: PageForm[A]): QueryBuilder[F, N, V, S] =
+    withPageSet(PageSet.Titles(titles.map(t => form.title(t).value)))
 
   /** Replaces the page set. */
   def pageIds(ids: Seq[PageId]): QueryBuilder[F, N, V, S] = withPageSet(PageSet.PageIds(ids))

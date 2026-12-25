@@ -25,7 +25,7 @@ export generated.RedirectsParams
   * interwiki redirects. `limit` defaults to `max`; the rows of all the pages of a request share it,
   * and the query engine follows the rest.
   * {{{
-  * wiki.query.titles(Seq("Example")).prop(Redirects()).pages
+  * wiki.query.titles(Seq(PageTitle("Example"))).prop(Redirects()).pages
   * }}}
   */
 object Redirects:

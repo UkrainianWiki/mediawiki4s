@@ -40,7 +40,11 @@ class EditContainerSpec extends AnyFlatSpec with Matchers:
       case EditResult.Saved(_, title, None, _, _, true) if title == PageTitle(s"Ґанок $run") =>
     }
     wiki.pages.text(PageTitle(s"Ґанок $run")).map(_.content) shouldBe Some(text)
-    wiki.query.titles(Seq(s"Ґанок $run")).prop(Revisions(Revisions.comment)).pages.all match
+    wiki.query
+      .titles(Seq(PageTitle(s"Ґанок $run")))
+      .prop(Revisions(Revisions.comment))
+      .pages
+      .all match
       case Vector(PageResult.Found(_, _, title, props, _)) =>
         title shouldBe PageTitle(s"Ґанок $run")
         props.revisions.map(_.comment) shouldBe Vector(Some(summary))
@@ -66,7 +70,7 @@ class EditContainerSpec extends AnyFlatSpec with Matchers:
     other.pages.save(title, "line B", "s")
     an[EditError.Conflict] should be thrownBy
       wiki.call(
-        Edit(EditParams().title(title.value).text("line C").baserevid(base.revId).nocreate())
+        Edit(EditParams().title(title).text("line C").baserevid(base.revId).nocreate())
       )
   }
 

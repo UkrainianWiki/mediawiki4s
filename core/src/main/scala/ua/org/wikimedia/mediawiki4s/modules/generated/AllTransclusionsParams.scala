@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 
 /** List all transclusions (pages embedded using {{x}}), including non-existing.
   *
@@ -46,15 +46,17 @@ final class AllTransclusionsParams private (private val underlying: Vector[(Stri
 
   /** The title of the transclusion to start enumerating from.
     *
-    * `atfrom`: string.
+    * `atfrom`: string; title form `text`.
     */
-  def from(value: String): AllTransclusionsParams = withParam("atfrom", ParamValue.Single(value))
+  def from(value: TitleText): AllTransclusionsParams =
+    withParam("atfrom", ParamValue.Single(value.value))
 
   /** The title of the transclusion to stop enumerating at.
     *
-    * `atto`: string.
+    * `atto`: string; title form `text`.
     */
-  def to(value: String): AllTransclusionsParams = withParam("atto", ParamValue.Single(value))
+  def to(value: TitleText): AllTransclusionsParams =
+    withParam("atto", ParamValue.Single(value.value))
 
   /** Search for all transcluded titles that begin with this value.
     *

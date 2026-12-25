@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{FileForm, Namespace}
 
 /** Find all pages that use the given image title.
   *
@@ -36,9 +36,10 @@ final class ImageUsageParams private (private val underlying: Vector[(String, Pa
 
   /** Title to search. Cannot be used together with iupageid.
     *
-    * `iutitle`: string.
+    * `iutitle`: string; title form `file-title`.
     */
-  def title(value: String): ImageUsageParams = withParam("iutitle", ParamValue.Single(value))
+  def title[A](value: A)(using form: FileForm[A]): ImageUsageParams =
+    withParam("iutitle", ParamValue.Single(form.title(value).value))
 
   /** Page ID to search. Cannot be used together with iutitle.
     *

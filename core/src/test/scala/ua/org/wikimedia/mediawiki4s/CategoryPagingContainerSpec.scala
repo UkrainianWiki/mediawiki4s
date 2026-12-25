@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{Category, CategoryTitle, PageTitle}
 import java.util.concurrent.atomic.AtomicInteger
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -39,18 +39,18 @@ class CategoryPagingContainerSpec extends AnyFlatSpec with Matchers:
       delegate.send(request)
 
   /** A new category and its members' titles, in the order the wiki sorts them (zero-padded). */
-  private lazy val seeded: (String, Vector[String]) = seed(ContainerWiki.loggedIn())
+  private lazy val seeded: (CategoryTitle, Vector[PageTitle]) = seed(ContainerWiki.loggedIn())
 
-  private def seed(wiki: Wiki[Identity]): (String, Vector[String]) =
+  private def seed(wiki: Wiki[Identity]): (CategoryTitle, Vector[PageTitle]) =
     val run = System.nanoTime
-    val category = s"Category:Paging $run"
-    val titles = (1 to Members).map(i => f"Paging $run member $i%03d").toVector
-    titles.foreach(title => wiki.pages.save(PageTitle(title), s"[[$category]]", "s"))
+    val category = Category(s"Paging $run")
+    val titles = (1 to Members).map(i => PageTitle(f"Paging $run member $i%03d")).toVector
+    titles.foreach(title => wiki.pages.save(title, s"[[${category.value}]]", "s"))
     // The members' category links now, not after the deferred updates of their saves.
     wiki.call(Purge(PurgeParams().titles(titles*).forcelinkupdate()))
     (category, titles)
 
-  private def members(category: String) =
+  private def members(category: CategoryTitle) =
     CategoryMembers(CategoryMembersParams().title(category).limit(Limit))
 
   "a category's member list" should "give every member once, in order, over several answers" taggedAs Container in {
@@ -66,7 +66,9 @@ class CategoryPagingContainerSpec extends AnyFlatSpec with Matchers:
     val (category, titles) = seeded
     val wiki = ContainerWiki.loggedIn(counting)
     val pages = wiki.query.generator(members(category)).prop(Info()).pages.all
-    pages.collect { case PageResult.Found(_, _, title, _, _) => title }.sorted shouldBe titles
+    pages
+      .collect { case PageResult.Found(_, _, title, _, _) => title }
+      .sortBy(_.value) shouldBe titles
     pages should have size Members.toLong
     counting.count.get shouldBe Answers
   }

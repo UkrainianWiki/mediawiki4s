@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 class EditSpec extends AnyFlatSpec with Matchers:
 
   private val t = Instant.parse("2026-01-01T00:00:00Z")
-  private val call = Edit(EditParams().title("Sandbox").text("new"))
+  private val call = Edit(EditParams().title(PageTitle("Sandbox")).text("new"))
 
   private def err(code: String) =
     Reply.json(s"""{"errors":[{"code":"$code","text":"$code","module":"main"}]}""")
@@ -40,7 +40,7 @@ class EditSpec extends AnyFlatSpec with Matchers:
 
   "EditParams" should "yield wire names in call order" in {
     EditParams()
-      .title("Sandbox")
+      .title(PageTitle("Sandbox"))
       .text("new")
       .summary("s")
       .baserevid(RevisionId(10))

@@ -36,7 +36,7 @@ import ua.org.wikimedia.mediawiki4s.id.{
   RevisionId,
   UserId
 }
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The response sides of the Wikimedia pack, scripted on hand-built answers whose keys follow the
@@ -295,7 +295,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       )(Reply.fixture("/wikimedia", "pageprops"))
     )
     val results = wiki(backend).query
-      .titles(propTitles)
+      .titles(propTitles.map(PageTitle(_)))
       .prop(PageImages(everyImage, PageImagesParams().thumbsize(100L)))
       .prop(Extracts(ExtractsParams().intro().plaintext()))
       .prop(GlobalUsage(everyUse))
@@ -305,7 +305,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     val file = rows(PageId(101))
     (file.pageimages.pageimage, file.pageimages.thumbnail, file.pageimages.original) shouldBe
       (
-        Some("Example.jpg"),
+        Some(FileName("Example.jpg")),
         Some(
           ImageSource(
             "https://upload.example.org/thumb/Example.jpg/100px-Example.jpg",
@@ -366,12 +366,15 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       """"pageimage":"Example.ogg","original":{"source":"https://upload.example.org/Example.ogg","width":0,"height":0}"""
     )
     (sound.pageimage, sound.original) shouldBe
-      (Some("Example.ogg"), Some(ImageSource("https://upload.example.org/Example.ogg", None, None)))
+      (
+        Some(FileName("Example.ogg")),
+        Some(ImageSource("https://upload.example.org/Example.ogg", None, None))
+      )
     val unexpanded = page(
       """"pageimage":"Example.ogg","thumbnail":{"source":null,"width":50,"height":50},"original":{"source":null,"width":0,"height":0}"""
     )
     (unexpanded.pageimage, unexpanded.thumbnail, unexpanded.original) shouldBe
-      (Some("Example.ogg"), None, None)
+      (Some(FileName("Example.ogg")), None, None)
   }
 
   it should "fail with ModuleUnavailable on a wiki without GlobalUsage" in {
@@ -384,7 +387,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         "gulimit" -> "max"
       )(Reply.json(unrecognized.format("globalusage")))
     )
-    val pages = wiki(backend).query.titles(propTitles).prop(GlobalUsage()).pages
+    val pages = wiki(backend).query.titles(propTitles.map(PageTitle(_))).prop(GlobalUsage()).pages
     the[ModuleUnavailable] thrownBy pages.all shouldBe ModuleUnavailable("query+globalusage")
     backend.assertExhausted()
   }
@@ -427,7 +430,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         )
       )
       wiki(backend).query
-        .titles(Seq("File:Example.jpg"))
+        .titles(Seq(PageTitle("File:Example.jpg")))
         .prop(GlobalUsage(GlobalUsage.page ++ GlobalUsage.pageid))
         .pages
         .all
@@ -488,7 +491,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         Reply.json(ujson.write(completed))
       )
     )
-    val pages = wiki(backend).query.titles(Seq(JoinTitle)).prop(module).pages.all
+    val pages = wiki(backend).query.titles(Seq(PageTitle(JoinTitle))).prop(module).pages.all
     backend.assertExhausted()
     pages
 
@@ -520,7 +523,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       case Vector(PageResult.Found(_, _, _, p, _)) =>
         (p.pageimages.pageimage, p.pageimages.thumbnail, p.pageimages.original) shouldBe
           (
-            Some("A.jpg"),
+            Some(FileName("A.jpg")),
             None,
             Some(ImageSource("https://upload.example.org/A.jpg", Some(800), Some(600)))
           )
@@ -839,7 +842,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       "query+abuselog",
       AbuseLog(
         AbuseLog.default ++ AbuseLog.filter ++ AbuseLog.details,
-        AbuseLogParams().user("ExampleVandal").title("Example").limit(10)
+        AbuseLogParams().user("ExampleVandal").title(PageTitle("Example")).limit(10)
       ).params
     )
     withClue("sitematrix")(
@@ -917,7 +920,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     "AbuseLog.apply()" -> (() => AbuseLog().params),
     "AbuseLog.apply(Fields)" -> (() => AbuseLog(AbuseLog.ids).params),
     "AbuseLog.apply(Fields, AbuseLogParams)" ->
-      (() => AbuseLog(AbuseLog.ids, AbuseLogParams().title("Example")).params),
+      (() => AbuseLog(AbuseLog.ids, AbuseLogParams().title(PageTitle("Example"))).params),
     "AbuseLog.byUser(Serializable)" -> (() => AbuseLog.byUser(UserName("ExampleUser")).params),
     "AbuseLog.byUser(Serializable, Fields)" -> (() =>
       AbuseLog.byUser(UserName("ExampleUser"), AbuseLog.ids).params

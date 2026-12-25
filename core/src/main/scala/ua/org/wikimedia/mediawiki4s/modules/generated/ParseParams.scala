@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parses content and returns parser output.
   *
@@ -47,9 +48,10 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
   /** Title of page the text belongs to. If omitted, `contentmodel` must be specified, and `API`
     * will be used as the title.
     *
-    * `title`: string.
+    * `title`: string; title form `page`.
     */
-  def title(value: String): ParseParams = withParam("title", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): ParseParams =
+    withParam("title", ParamValue.Single(form.title(value).value))
 
   /** Text to parse. Use `title` or `contentmodel` to control the content model.
     *
@@ -72,9 +74,10 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
 
   /** Parse the content of this page. Cannot be used together with `text` and `title`.
     *
-    * `page`: string.
+    * `page`: string; title form `page`.
     */
-  def page(value: String): ParseParams = withParam("page", ParamValue.Single(value))
+  def page[A](value: A)(using form: PageForm[A]): ParseParams =
+    withParam("page", ParamValue.Single(form.title(value).value))
 
   /** Parse the content of this page. Overrides `page`.
     *

@@ -338,7 +338,11 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
       )
     )
     val wiki = Wiki(TestWiki.config, backend)
-    wiki.query.titles(Seq("Example")).prop(Revisions(Revisions.recordFields)).pages.all match
+    wiki.query
+      .titles(Seq(PageTitle("Example")))
+      .prop(Revisions(Revisions.recordFields))
+      .pages
+      .all match
       case Vector(Found(pageId, Namespace.Main, PageTitle("Example"), page, _)) =>
         Revisions.toRecord(
           page.revisions.head,

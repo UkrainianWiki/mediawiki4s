@@ -216,6 +216,92 @@ object IdParams:
 
   def load(): IdParams = parse(TsvFile.read("/id-params.tsv"))
 
+/** The `string` and `title` parameters that take a title of the shared model, by module path (or
+  * `*`, every module) and unprefixed name, with the form they take it in: `title-params.tsv`.
+  */
+final class TitleParams(rules: Vector[TitleParams.Rule]):
+
+  private def matching(modulePath: String, parameterName: String): Vector[TitleParams.Rule] =
+    rules.filter(r =>
+      (r.module == TitleParams.AnyModule || r.module == modulePath) && r.parameter == parameterName
+    )
+
+  /** The form the parameter takes a title in, `None` when no line names it. */
+  def formOf(modulePath: String, parameterName: String): Option[TitleForm] =
+    matching(modulePath, parameterName).headOption.map(_.form)
+
+  /** What is wrong with the file against the sets, one message each: a line that matches no
+    * parameter of any set, then the `typeProblems`.
+    */
+  def problems(sets: Seq[SnapshotSet]): Vector[String] =
+    val params = parameters(sets)
+    rules
+      .filterNot(r => params.exists((path, p) => matching(path, p.name).contains(r)))
+      .map(r => s"${r.line}: matches no parameter of any set") ++ typeProblems(params)
+
+  /** What `generate` refuses, whatever sets it reads: a parameter a line matches that is neither a
+    * `string` nor a `title`, and a parameter that two lines match.
+    */
+  def typeProblems(sets: Seq[SnapshotSet]): Vector[String] = typeProblems(parameters(sets))
+
+  private def parameters(sets: Seq[SnapshotSet]): Vector[(String, SnapshotParam)] =
+    for
+      set <- sets.toVector
+      module <- set.modules
+      param <- module.parameters ++ module.templated
+    yield (module.path, param)
+
+  private def typeProblems(params: Vector[(String, SnapshotParam)]): Vector[String] =
+    val notTitle = for
+      (path, p) <- params
+      rule <- matching(path, p.name)
+      if !TitleParams.TitleTypes(p.typeName)
+    yield s"${rule.line}: $path has ${p.name} of type ${p.typeName}"
+    val conflicts = params.collect {
+      case (path, p) if matching(path, p.name).size > 1 =>
+        s"$path: ${p.name} is matched by more than one line: " +
+          matching(path, p.name).map(_.line).mkString(", ")
+    }
+    notTitle ++ conflicts.distinct
+
+object TitleParams:
+
+  /** A line of title-params.tsv: the module path or `*`, the unprefixed name and the form. */
+  private val Fields = 3
+
+  /** The module field of a line that applies to every module. */
+  val AnyModule: String = "*"
+
+  /** The `paraminfo` types a line may name: a title is a `string` or a `title`. */
+  val TitleTypes: Set[String] = Set("string", "title")
+
+  final case class Rule(module: String, parameter: String, form: TitleForm):
+    /** The line as the file writes it. */
+    def line: String = s"$module\t$parameter\t${form.wire}"
+
+  val Empty: TitleParams = TitleParams(Vector.empty)
+
+  def parse(text: String): TitleParams =
+    TitleParams(TsvFile.entries(text, Fields).map {
+      case TsvFile.Entry(number, line, Vector(module, parameter, formName)) =>
+        if module != AnyModule && module.exists(c => c == '*' || c == '?') then
+          throw TsvFile.bad(number, s"a module is a path or `*` alone, not a pattern: $line")
+        val form = TitleForm
+          .byWire(formName)
+          .getOrElse(
+            throw TsvFile.bad(
+              number,
+              s"unknown title form $formName (one of ${TitleForm.values.map(_.wire).mkString(", ")})"
+            )
+          )
+        Rule(module, parameter, form)
+      // entries has checked the count; never reached.
+      case TsvFile.Entry(number, line, _) =>
+        throw TsvFile.bad(number, s"expected $Fields fields: $line")
+    })
+
+  def load(): TitleParams = parse(TsvFile.read("/title-params.tsv"))
+
 /** The response keys that hold an id of the shared model or a namespace, by module path (or `*`,
   * every module) and key path in the answer object a selection reads (`merged[].id` for a key of
   * the objects of an array): `id-keys.tsv`. Its kinds are `id-params.tsv`'s type names and

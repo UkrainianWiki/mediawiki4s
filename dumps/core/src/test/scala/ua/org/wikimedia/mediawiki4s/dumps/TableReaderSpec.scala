@@ -30,6 +30,7 @@ import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{sha1, temporary}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.{PageTable, RedirectTable}
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.TitleText
 
 class TableReaderSpec extends AnyFlatSpec with Matchers:
 
@@ -86,7 +87,8 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     def run(file: Array[Byte], store: Option[DumpStore]): DumpRun =
       val hash = sha1(file)
       val dump = TableDump("page", Address, file.length.toLong, hash)
-      DumpRun("xx.wikipedia", LocalDate.of(2026, 12, 1), http, store, Map("page" -> dump))
+      val status = RunStatus(Map("pagetable" -> Map("page" -> dump)), None)
+      DumpRun("xx.wikipedia", LocalDate.of(2026, 12, 1), http, store, status)
 
     def run: DumpRun = run(Array.emptyByteArray, None)
 
@@ -330,22 +332,22 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     TableFile(() => ByteArrayInputStream(sql.getBytes(UTF_8)))
 
   "foreach" should "give the selected columns of every row in the dump's order, and their count" in {
-    val rows = ArrayBuffer.empty[(PageId, String, Long)]
+    val rows = ArrayBuffer.empty[(PageId, TitleText, Long)]
     val count = textOf(Sized).foreach(PageTable)(SizedFields) { page =>
       rows += ((page.id, page.title, page.length))
     }
     count shouldBe 3L
     rows.toVector shouldBe Vector(
-      (PageId(103), "Example_page", 2048L),
-      (PageId(101), "It's", 0L),
-      (PageId(102), "", 7L)
+      (PageId(103), TitleText("Example page"), 2048L),
+      (PageId(101), TitleText("It's"), 0L),
+      (PageId(102), TitleText(""), 7L)
     )
   }
 
   it should "give rows that stay as they are when the next one is read" in {
     val kept = ArrayBuffer.empty[SizedFields.Row]
     textOf(Sized).foreach(PageTable)(SizedFields)(kept += _)
-    kept.map(_.title).toVector shouldBe Vector("Example_page", "It's", "")
+    kept.map(_.title).toVector shouldBe Vector("Example page", "It's", "").map(TitleText(_))
     kept.map(_.length).toVector shouldBe Vector(2048L, 0L, 7L)
   }
 
@@ -412,7 +414,13 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse a run without the table before any request" in {
     val site = serving(gzip(Small))
-    val run = DumpRun("xx.wikipedia", LocalDate.of(2026, 12, 1), site.http, None, Map.empty)
+    val run = DumpRun(
+      "xx.wikipedia",
+      LocalDate.of(2026, 12, 1),
+      site.http,
+      None,
+      RunStatus(Map.empty, None)
+    )
     a[DumpError.NoTable] should be thrownBy run.foreach(PageTable)(PageTable.id)(_ => ())
     site.requests shouldBe empty
   }

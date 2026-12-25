@@ -135,7 +135,7 @@ final class DumpedRedirects(
           val redirects = tables.redirects(run) { row =>
             index.addRedirect(row)
             if row.namespace == Namespace.Main && row.interwiki.isEmpty then
-              builder.add(row.from, PageTitle(row.title))
+              builder.add(row.from, row.title.inMain)
           }
           val pages = tables.pages(run) { row =>
             if row.namespace == Namespace.Main then index.addPage(row)

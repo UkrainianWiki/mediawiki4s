@@ -12,7 +12,14 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.{FileArchiveId, PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.{Category, File, Namespace, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{
+  Category,
+  File,
+  FileName,
+  Namespace,
+  PageTitle,
+  TitleText
+}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 class BindingsOracleSpec extends AnyFlatSpec with Matchers:
@@ -36,7 +43,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     val categoryMembers = Seq(
       CategoryMembers(
         CategoryMembersParams()
-          .title("Category:Example")
+          .title(Category("Example"))
           .limit(10)
           .namespace(Namespace.Main, Namespace.Category)
           .`type`(
@@ -58,7 +65,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Revisions.commenthidden ++ Revisions.slots
     val revisions = Seq(
       wiki.query
-        .titles(Seq("A"))
+        .titles(Seq(PageTitle("A")))
         .prop(
           Revisions(
             meta ++ Revisions.content ++ Revisions.size ++ Revisions.sha1 ++ Revisions.flags ++
@@ -95,7 +102,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
     val imageInfo = Seq(
       wiki.query
-        .titles(Seq("File:Example.jpg"))
+        .titles(Seq(PageTitle("File:Example.jpg")))
         .prop(
           ImageInfo(
             ImageInfo.all ++ ImageInfo.userhidden ++ ImageInfo.commenthidden,
@@ -106,7 +113,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
         .head
         .continued(c("iicontinue")),
       wiki.query
-        .titles(Seq("File:Example.jpg"))
+        .titles(Seq(PageTitle("File:Example.jpg")))
         .prop(ImageInfo(ImageInfo.url, ImageInfoParams().limitMax()))
         .requests(50)
         .head,
@@ -127,7 +134,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
         )
         .request,
       wiki.query
-        .titles(Seq("File:Example.jpg"))
+        .titles(Seq(PageTitle("File:Example.jpg")))
         .prop(ImageInfo(ImageInfo.thumb, ImageInfoParams().urlwidth(320).urlheight(200)))
         .requests(50)
         .head
@@ -150,7 +157,11 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     imageInfo(2).params.toMap.get("titles") shouldBe Some(Multi(Seq("File:Example.jpg")))
 
     val records = Seq(
-      wiki.query.titles(Seq("A")).prop(Revisions(Revisions.recordFields)).requests(50).head,
+      wiki.query
+        .titles(Seq(PageTitle("A")))
+        .prop(Revisions(Revisions.recordFields))
+        .requests(50)
+        .head,
       Revisions.history(PageTitle("A"), Revisions.recordFields).request,
       Revisions.history(PageTitle("A"), Revisions.recordFieldsWithContent).request
     )
@@ -162,9 +173,9 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     ) shouldBe empty
 
     val infoCalls = Seq(
-      wiki.query.titles(Seq("A")).prop(Info()).requests(50).head,
+      wiki.query.titles(Seq(PageTitle("A"))).prop(Info()).requests(50).head,
       wiki.query
-        .titles(Seq("A"))
+        .titles(Seq(PageTitle("A")))
         .prop(
           Info(Info.default ++ Info.url ++ Info.protection ++ Info.talkid ++ Info.displaytitle)
         )
@@ -177,7 +188,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Multi(Seq("displaytitle", "protection", "talkid", "url"))
     )
     val categoryInfoCall = wiki.query
-      .titles(Seq("Category:A"))
+      .titles(Seq(PageTitle("Category:A")))
       .prop(CategoryInfo())
       .requests(50)
       .head
@@ -247,8 +258,8 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     ).foreach((r, name) => check(r, "query", name) shouldBe empty)
 
     val everyAllPages = AllPagesParams()
-      .from("A")
-      .to("Z")
+      .from(TitleText("A"))
+      .to(TitleText("Z"))
       .prefix("Example")
       .namespace(Namespace.User)
       .filterredir(AllPagesParams.Filterredir.Nonredirects)
@@ -262,8 +273,8 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       .limit(5)
       .dir(AllPagesParams.Dir.Descending)
     val everyAllRedirects = AllRedirectsParams()
-      .from("A")
-      .to("Z")
+      .from(TitleText("A"))
+      .to(TitleText("Z"))
       .prefix("Example")
       .namespace(Namespace.User)
       .limit(5)
@@ -331,7 +342,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
             .dir(LogEventsParams.Dir.Newer)
             .start(start)
             .user(UserName("ExampleUser"))
-            .title("Example page")
+            .title(PageTitle("Example page"))
             .`type`(LogEventsParams.Type.Move)
         ).request,
         "logevents"
@@ -411,7 +422,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       ExpandTemplates(
         everyExpandField,
         ExpandTemplatesParams("{{PAGENAME}} {{#expr:1+1}}")
-          .title("Example page")
+          .title(PageTitle("Example page"))
           .revid(RevisionId(5001))
       ).request,
       ExpandTemplates("x").request
@@ -434,7 +445,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Compare(
         everyCompareField,
         CompareParams()
-          .fromtitle("Example page")
+          .fromtitle(PageTitle("Example page"))
           .torelative(CompareParams.Torelative.Prev)
           .difftype(CompareParams.Difftype.Unified)
       ).request
@@ -482,7 +493,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
     val generator = CategoryMembers(
       CategoryMembersParams()
-        .title("Category:Example")
+        .title(Category("Example"))
         .limit(10)
         .namespace(Namespace.Main, Namespace.Category)
         .`type`(CategoryMembersParams.Type.Page)
@@ -496,7 +507,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     val flagship = wiki.query
       .generator(
         CategoryMembers(
-          CategoryMembersParams().title("Category:Example").namespace(Namespace.File).limitMax()
+          CategoryMembersParams().title(Category("Example")).namespace(Namespace.File).limitMax()
         )
       )
       .prop(Info(Info.default ++ Info.url ++ Info.protection ++ Info.talkid ++ Info.displaytitle))
@@ -527,7 +538,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     check(
       EmbeddedIn(
         EmbeddedInParams()
-          .title("Template:Example")
+          .title(PageTitle("Template:Example"))
           .namespace(Namespace.Main, Namespace.File)
           .limit(10)
           .filterredir(EmbeddedInParams.Filterredir.Nonredirects)
@@ -636,14 +647,16 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Seq("all", "nonredirects", "redirects")
     EmbeddedInParams.Filterredir.values.foreach { v =>
       check(
-        EmbeddedIn(EmbeddedInParams().title("Template:Example").filterredir(v)).request,
+        EmbeddedIn(EmbeddedInParams().title(PageTitle("Template:Example")).filterredir(v)).request,
         "query",
         "embeddedin"
       ) shouldBe empty
     }
     check(
       EmbeddedIn(
-        EmbeddedInParams().title("Template:Example").param("eifilterredir", Single("bogus"))
+        EmbeddedInParams()
+          .title(PageTitle("Template:Example"))
+          .param("eifilterredir", Single("bogus"))
       ).request,
       "query",
       "embeddedin"
@@ -669,12 +682,12 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
   "the write and session requests" should "send only parameters and values that paraminfo lists" in {
     val t = Instant.parse("2026-01-01T00:00:00Z")
-    val p = UploadParams().filename("Example.png")
+    val p = UploadParams().filename(FileName("Example.png"))
     // `tags` is left out of these checks: a stock wiki defines no tag, so its enum is empty.
     val edits = Seq(
       Edit(
         EditParams()
-          .title("A")
+          .title(PageTitle("A"))
           .text("x")
           .summary("s")
           .baserevid(RevisionId(1))
@@ -705,7 +718,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       asSent(
         RevisionDelete(
           RevisionDeleteParams(RevisionDeleteParams.Type.Revision, Seq("1", "2"))
-            .target("A")
+            .target(PageTitle("A"))
             .hide(RevisionDeleteParams.Hide.Content, RevisionDeleteParams.Hide.Comment)
             .show(RevisionDeleteParams.Show.User)
             .suppress(RevisionDeleteParams.Suppress.Yes)
@@ -790,16 +803,23 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     val t = Instant.parse("2026-01-01T00:00:00Z")
     // `tags` is left out, as above: a stock wiki defines no tag.
     val requests = Seq(
-      Move(MoveParams("B").from("A").reason("r").movetalk().movesubpages().noredirect()).request ->
+      Move(
+        MoveParams(PageTitle("B"))
+          .from(PageTitle("A"))
+          .reason("r")
+          .movetalk()
+          .movesubpages()
+          .noredirect()
+      ).request ->
         "move",
       Move(
-        MoveParams("B")
+        MoveParams(PageTitle("B"))
           .fromid(PageId(1))
           .ignorewarnings()
           .watchlist(MoveParams.Watchlist.Nochange)
       ).request -> "move",
       Move(PageTitle("A"), PageTitle("B"), "r").request -> "move",
-      Delete(DeleteParams().title("A").reason("r").deletetalk()).request -> "delete",
+      Delete(DeleteParams().title(PageTitle("A")).reason("r").deletetalk()).request -> "delete",
       Delete(
         DeleteParams()
           .pageid(PageId(1))
@@ -809,7 +829,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Delete(PageTitle("A"), "r").request -> "delete",
       Undelete(PageTitle("A"), "r").request -> "undelete",
       Undelete(
-        UndeleteParams("A")
+        UndeleteParams(PageTitle("A"))
           .timestamps(t)
           .fileids(FileArchiveId(1))
           .undeletetalk()
@@ -823,7 +843,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           .cascade()
           .watchlist(ProtectParams.Watchlist.Nochange)
       ).request -> "protect",
-      Purge(PurgeParams().titles("A").forcelinkupdate()).request -> "purge",
+      Purge(PurgeParams().titles(PageTitle("A")).forcelinkupdate()).request -> "purge",
       Purge(PurgeParams().pageids(PageId(1)).forcerecursivelinkupdate()).request -> "purge",
       Purge(PurgeParams().revids(RevisionId(1)).redirects().converttitles()).request -> "purge",
       Purge.titles(Seq(PageTitle("A"), PageTitle("B"))).request -> "purge"
@@ -845,8 +865,8 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
   it should "know the tags parameter and report any tag, as a stock wiki lists none" in {
     val tagged = Seq(
-      Edit(EditParams().title("A").tags("example")).request,
-      Upload.publish(UploadParams().filename("Example.png").tags("example")).request
+      Edit(EditParams().title(PageTitle("A")).tags("example")).request,
+      Upload.publish(UploadParams().filename(FileName("Example.png")).tags("example")).request
     )
     tagged.zip(Seq("edit", "upload")).foreach { (r, m) =>
       val found = check(asSent(r), m)
@@ -856,16 +876,22 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "report an unknown parameter, value or flag of each module family" in {
-    check(asSent(Edit(EditParams().title("A")).request.param("bogus", Single("x"))), "edit") should
+    check(
+      asSent(Edit(EditParams().title(PageTitle("A"))).request.param("bogus", Single("x"))),
+      "edit"
+    ) should
       have size 1
     check(
-      asSent(Edit(EditParams().title("A")).request.param("text", ParamValue.Flag)),
+      asSent(Edit(EditParams().title(PageTitle("A"))).request.param("text", ParamValue.Flag)),
       "edit"
     ) should
       have size 1
     check(
       asSent(
-        Upload.publish(UploadParams().filename("Example.png")).request.param("bogus", Single("x"))
+        Upload
+          .publish(UploadParams().filename(FileName("Example.png")))
+          .request
+          .param("bogus", Single("x"))
       ),
       "upload"
     ) should have size 1

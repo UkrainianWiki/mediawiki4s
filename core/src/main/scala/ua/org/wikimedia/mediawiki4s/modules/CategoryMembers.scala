@@ -31,4 +31,4 @@ object CategoryMembers:
   def apply[A](category: A)(using
       form: CategoryForm[A]
   ): ListModule[CategoryMember] & GeneratorModule =
-    apply(CategoryMembersParams().title(form.title(category).value))
+    apply(CategoryMembersParams().title(category))

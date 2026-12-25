@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Category, FileName, Namespace, PageTitle}
 
 /** The names a generator has to get right, read from the real generated classes. */
 class GeneratedNamesSpec extends AnyFlatSpec with Matchers:
@@ -57,12 +57,18 @@ class GeneratedNamesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "drop a flag that is turned off and replace a value set twice" in {
-    EditParams().bot().minor().bot(false).title("A").title("B").toParams shouldBe
+    EditParams()
+      .bot()
+      .minor()
+      .bot(false)
+      .title(PageTitle("A"))
+      .title(PageTitle("B"))
+      .toParams shouldBe
       Vector("minor" -> Flag, "title" -> Single("B"))
   }
 
   it should "derive the request of an action module and the parameters of a generator" in {
-    EditParams().title("A").toRequest shouldBe
+    EditParams().title(PageTitle("A")).toRequest shouldBe
       ApiRequest(
         "edit",
         Vector("title" -> Single("A")),
@@ -74,11 +80,13 @@ class GeneratedNamesSpec extends AnyFlatSpec with Matchers:
     ParseParams().text("x").toRequest.post shouldBe false
     LoginParams().password("x").toRequest.post shouldBe true
     val u =
-      UploadParams().filename("Example.png").file("Example.png", "image/png", Array[Byte](1, 2))
+      UploadParams()
+        .filename(FileName("Example.png"))
+        .file("Example.png", "image/png", Array[Byte](1, 2))
     u.toFiles.map(f => (f.name, f.fileName, f.contentType)) shouldBe
       Vector(("file", "Example.png", "image/png"))
     u.toRequest.files should have size 1
-    CategoryMembersParams().title("Category:Example").toGeneratorParams shouldBe
+    CategoryMembersParams().title(Category("Example")).toGeneratorParams shouldBe
       Vector("generator" -> Single("categorymembers"), "gcmtitle" -> Single("Category:Example"))
   }
 
@@ -88,7 +96,7 @@ class GeneratedNamesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "look a value up by wire name" in {
-    val params = EditParams().title("A")
+    val params = EditParams().title(PageTitle("A"))
     params.get("title") shouldBe Some(Single("A"))
     params.get("summary") shouldBe None
     params.contains("title") shouldBe true

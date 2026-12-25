@@ -17,6 +17,9 @@ object TestModules:
   val sampleIds: IdParams =
     IdParams.parse("query+samples\tpageid\tPageId\nsampleedit\tids\tRevisionId\n")
 
+  /** The title parameter of the golden set: `query+samples`' `title`, any page. */
+  val sampleTitles: TitleParams = TitleParams.parse("query+samples\ttitle\tpage\n")
+
   def module(path: String): SnapshotModule =
     sample.modules.find(_.path == path).getOrElse(throw new NoSuchElementException(path))
 

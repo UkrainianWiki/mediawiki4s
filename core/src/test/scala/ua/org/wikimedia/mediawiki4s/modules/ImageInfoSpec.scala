@@ -32,9 +32,9 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
   private def at(s: String) = Some(Instant.parse(s))
 
   private def first[N <: Tuple, V <: Tuple](fields: Fields[N, V], iiprop: String): RowOf[N, V] =
-    val title = "File:Albert_Einstein_Head.jpg"
+    val title = "File:Albert Einstein Head.jpg"
     val backend = ScriptedBackend.sync(ii(title, "iiprop" -> iiprop)(fixture("basic")))
-    val found = wiki(backend).query.titles(Seq(title)).prop(ImageInfo(fields)).pages.all
+    val found = wiki(backend).query.titles(Seq(PageTitle(title))).prop(ImageInfo(fields)).pages.all
     backend.assertExhausted()
     found.collectFirst { case Found(_, _, _, p, _) => p.imageinfo.head }.get
 
@@ -47,7 +47,11 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     )
     val module = ImageInfo(ImageInfo.timestamp, ImageInfoParams().limit(3))
     val result =
-      wiki(backend).query.titles(Seq("File:A.jpg", "File:Missing.jpg")).prop(module).pages.all
+      wiki(backend).query
+        .titles(Seq(PageTitle("File:A.jpg"), PageTitle("File:Missing.jpg")))
+        .prop(module)
+        .pages
+        .all
     result should have size 2
     result(0) match
       case Found(PageId(1001L), Namespace.File, PageTitle("File:A.jpg"), p, _) =>
@@ -70,7 +74,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     )
     val module = ImageInfo(ImageInfo.timestamp, ImageInfoParams().limit(3))
     val result = wiki(backend).query
-      .titles(Seq("File:A.jpg", "File:Missing.jpg", "File:B.jpg"))
+      .titles(Seq(PageTitle("File:A.jpg"), PageTitle("File:Missing.jpg"), PageTitle("File:B.jpg")))
       .prop(module)
       .pages
       .all
@@ -85,7 +89,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
   it should "report a file from a shared repository as Known with its info" in {
     val backend = ScriptedBackend.sync(ii("File:Shared.jpg", "iiprop" -> "user")(fixture("shared")))
     wiki(backend).query
-      .titles(Seq("File:Shared.jpg"))
+      .titles(Seq(PageTitle("File:Shared.jpg")))
       .prop(ImageInfo(ImageInfo.user))
       .pages
       .all
@@ -157,7 +161,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       ii("File:Anon.jpg", "iiprop" -> "user|userid")(fixture("anonymous"))
     )
     val module = ImageInfo(ImageInfo.user ++ ImageInfo.userid)
-    wiki(backend).query.titles(Seq("File:Anon.jpg")).prop(module).pages.all match
+    wiki(backend).query.titles(Seq(PageTitle("File:Anon.jpg"))).prop(module).pages.all match
       case Vector(Found(_, _, _, p, _)) =>
         p.imageinfo.map(i => (i.user, i.userid)) shouldBe
           Vector(
@@ -202,7 +206,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki(backend).query
-      .titles(Seq("File:A.jpg"))
+      .titles(Seq(PageTitle("File:A.jpg")))
       .prop(ImageInfo(ImageInfo.extmetadata))
       .pages
       .all
@@ -227,7 +231,10 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       ii(title, "iiprop" -> "uploadwarning")(fixture("uploadwarning"))
     )
     val found =
-      wiki(backend).query.titles(Seq(title)).prop(ImageInfo(ImageInfo.uploadwarning)).pages
+      wiki(backend).query
+        .titles(Seq(PageTitle(title)))
+        .prop(ImageInfo(ImageInfo.uploadwarning))
+        .pages
     found.all.collectFirst { case Found(_, _, _, p, _) => p.imageinfo.head.uploadwarning } match
       case Some(Some(html)) => html should include("A file with this name exists already")
       case other            => fail(s"no upload warning: $other")
@@ -334,7 +341,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       ii("File:A.jpg", "iiprop" -> "timestamp")(versionOf(olderHead, "2024-03-01T00:00:00Z"))
     )
     wiki(backend).query
-      .titles(Seq("File:A.jpg"))
+      .titles(Seq(PageTitle("File:A.jpg")))
       .prop(ImageInfo(ImageInfo.timestamp))
       .pages
       .all
@@ -430,7 +437,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       ii(titles.mkString("|"), "iiprop" -> "url", "iiurlwidth" -> "320")(fixture("thumb_1_47"))
     )
     val module = ImageInfo(ImageInfo.thumb, ImageInfoParams().urlwidth(320))
-    val found = wiki(backend).query.titles(titles).prop(module).pages.all
+    val found = wiki(backend).query.titles(titles.map(PageTitle(_))).prop(module).pages.all
     val thumbs = found.collect { case Found(_, _, _, p, _) => p.imageinfo }.flatten
     val thumb = "https://example.org/images/thumb/7/70/Example.png/"
     thumbs.map(_.thumbattribs) shouldBe Vector(
@@ -463,7 +470,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     )
     val module =
       ImageInfo(ImageInfo.thumb, ImageInfoParams().urlwidth(320).urlheight(200))
-    val found = wiki(backend).query.titles(Seq(title)).prop(module).pages.all
+    val found = wiki(backend).query.titles(Seq(PageTitle(title))).prop(module).pages.all
     found.collectFirst { case Found(_, _, _, p, _) => p.imageinfo.map(_.thumburl) } shouldBe
       Some(Vector(Some("https://example.org/thumb/Example.png/320px-Example.png")))
     backend.assertExhausted()
@@ -472,7 +479,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
   it should "refuse a width or height below 1 inside F, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val query = wiki(backend).query
-      .titles(Seq("File:A.jpg"))
+      .titles(Seq(PageTitle("File:A.jpg")))
       .prop(ImageInfo(ImageInfo.thumb, ImageInfoParams().urlwidth(0)))
       .pages
     the[IllegalArgumentException] thrownBy query.all should
@@ -493,7 +500,10 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     val backend = ScriptedBackend.sync()
     def refused(params: ImageInfoParams): String =
       val query =
-        wiki(backend).query.titles(Seq("File:A.jpg")).prop(ImageInfo(ImageInfo.thumb, params)).pages
+        wiki(backend).query
+          .titles(Seq(PageTitle("File:A.jpg")))
+          .prop(ImageInfo(ImageInfo.thumb, params))
+          .pages
       (the[IllegalArgumentException] thrownBy query.all).getMessage
     refused(ImageInfoParams().param("iiurlwidth", Multi(Seq("0")))) shouldBe
       "iiurlwidth must be at least 1 pixel, not 0"
@@ -512,7 +522,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
   it should "refuse a caller's iicontinue in the prop form inside F, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val module = ImageInfo(ImageInfo.url, ImageInfoParams().continue("Example.png|20260101000000"))
-    val query = wiki(backend).query.titles(Seq("File:A.jpg")).prop(module).pages
+    val query = wiki(backend).query.titles(Seq(PageTitle("File:A.jpg"))).prop(module).pages
     (the[IllegalArgumentException] thrownBy query.all).getMessage shouldBe
       "iicontinue is set: the query engine continues prop=imageinfo itself; resume a query from " +
       "its pager's continuation instead"

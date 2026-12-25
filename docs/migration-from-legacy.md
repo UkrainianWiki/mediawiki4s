@@ -127,7 +127,7 @@ println(wiki.call(GlobalUserInfo.byName(UserName("ExampleUser"))))
 
 ```scala
 val params = CategoryMembersParams()
-  .title("Category:Example files")
+  .title(Category("Example files"))
   .`type`(CategoryMembersParams.Type.Subcat)
 println(wiki.pager(CategoryMembers(params)).all)
 ```
@@ -144,7 +144,7 @@ Props of a query, next to the others:
 
 ```scala
 val rows = wiki.query
-  .titles(Seq("Commons:Sandbox"))
+  .titles(Seq(PageTitle("Commons:Sandbox")))
   .prop(Links())
   .prop(LangLinks())
   .pages

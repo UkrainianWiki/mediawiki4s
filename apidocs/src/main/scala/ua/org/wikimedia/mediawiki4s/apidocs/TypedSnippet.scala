@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.apidocs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.apidocs.Snippet.NotTyped
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** What a typed snippet takes as the library's. */
 private[apidocs] object Typed:
@@ -238,7 +239,7 @@ private[apidocs] object TypedSnippet:
     case Vector((name, value)) =>
       val values = valuesOf(value)
       val items =
-        if name == Titles then Some(values.map(Snippet.literal))
+        if name == Titles then Some(values.map(v => s"PageTitle(${Snippet.literal(v)})"))
         else
           val numbers = values.map(v => v.toLongOption.filter(_.toString == v))
           val ids = numbers.map(_.map(n => Snippet.idText(IdTypes(name), n)))
@@ -246,17 +247,22 @@ private[apidocs] object TypedSnippet:
       // The engine sends no page set of no pages, and each page of a page set once
       // (`QueryBuilder.plan` takes its values `distinct`): an empty page set or a repeated value
       // would not be sent as the request sends it.
-      items
-        .filter(_ => Wire.of(value).isDefined && values.nonEmpty && values.distinct == values)
-        .map(list =>
-          Written(
-            s".${PageSets(name)}(${list.mkString("Seq(", ", ", ")")})",
-            None,
-            Vector.empty,
-            IdTypes.get(name).map(Snippet.idImport).toVector
+      // A title with `_` would be sent with a space: `PageTitle` reads `_` as one.
+      if name == Titles && values.exists(v => PageTitle(v).value != v) then
+        Left(NotTyped.Changed(QueryAction, Titles))
+      else
+        items
+          .filter(_ => Wire.of(value).isDefined && values.nonEmpty && values.distinct == values)
+          .map(list =>
+            Written(
+              s".${PageSets(name)}(${list.mkString("Seq(", ", ", ")")})",
+              None,
+              Vector.empty,
+              IdTypes.get(name).map(Snippet.idImport).toVector ++
+                Option.when(name == Titles)(s"${Snippet.TitlePackage}.PageTitle")
+            )
           )
-        )
-        .toRight(NotTyped.StrayParameter(name))
+          .toRight(NotTyped.StrayParameter(name))
     case _ =>
       Left(NotTyped.StrayParameter(pageSet.drop(1).headOption.fold(Titles)((name, _) => name)))
 

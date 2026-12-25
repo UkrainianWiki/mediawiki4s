@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Expands all templates within wikitext.
   *
@@ -34,9 +35,10 @@ final class ExpandTemplatesParams private (private val underlying: Vector[(Strin
 
   /** Title of the page.
     *
-    * `title`: string.
+    * `title`: string; title form `page`.
     */
-  def title(value: String): ExpandTemplatesParams = withParam("title", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): ExpandTemplatesParams =
+    withParam("title", ParamValue.Single(form.title(value).value))
 
   /** Revision ID, for `{{REVISIONID}}` and similar variables.
     *

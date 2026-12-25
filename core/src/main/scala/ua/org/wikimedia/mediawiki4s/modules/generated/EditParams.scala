@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Create and edit pages.
   *
@@ -38,9 +39,10 @@ final class EditParams private (private val underlying: Vector[(String, ParamVal
 
   /** Title of the page to edit. Cannot be used together with `pageid`.
     *
-    * `title`: string.
+    * `title`: string; title form `page`.
     */
-  def title(value: String): EditParams = withParam("title", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): EditParams =
+    withParam("title", ParamValue.Single(form.title(value).value))
 
   /** Page ID of the page to edit. Cannot be used together with `title`.
     *
@@ -277,9 +279,10 @@ final class EditParams private (private val underlying: Vector[(String, ParamVal
     * that the client should visit to complete logging in. If this parameter is provided, the URL
     * will redirect to the given page, instead of the page that was edited.
     *
-    * `returnto`: title.
+    * `returnto`: title; title form `page`.
     */
-  def returnto(value: String): EditParams = withParam("returnto", ParamValue.Single(value))
+  def returnto[A](value: A)(using form: PageForm[A]): EditParams =
+    withParam("returnto", ParamValue.Single(form.title(value).value))
 
   /** URL query parameters (with leading `?`). If saving the edit created a temporary account, the
     * API may respond with an URL that the client should visit to complete logging in. If this

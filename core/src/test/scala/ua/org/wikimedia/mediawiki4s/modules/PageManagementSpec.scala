@@ -100,7 +100,9 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
 
   it should "read the talk subpages as not attempted when the target has no talk namespace" in {
     // ApiMove sends subpages-talk only with movetalk and a talk page of the target
-    val call = Move(MoveParams("Example two").from("Example one").movetalk().movesubpages())
+    val call = Move(
+      MoveParams(PageTitle("Example two")).from(PageTitle("Example one")).movetalk().movesubpages()
+    )
     val step = Step.write(
       "action" -> "move",
       "to" -> "Example two",
@@ -137,7 +139,9 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "decode a failed talk move and the outcome of each subpage" in {
-    val call = Move(MoveParams("Example two").from("Example one").movetalk().movesubpages())
+    val call = Move(
+      MoveParams(PageTitle("Example two")).from(PageTitle("Example one")).movetalk().movesubpages()
+    )
     val step = Step.write(
       "action" -> "move",
       "to" -> "Example two",
@@ -199,7 +203,7 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep missingtitle and nosuchpageid as Other for a move by page id" in {
-    val call = Move(MoveParams("Example two").fromid(PageId(7)))
+    val call = Move(MoveParams(PageTitle("Example two")).fromid(PageId(7)))
     for code <- Seq("missingtitle", "nosuchpageid") do
       val step = Step.write("action" -> "move", "to" -> "Example two", "fromid" -> "7")(err(code))
       val e = intercept[MoveError.Other](run(call, step))
@@ -487,11 +491,14 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
 
   "the convenience forms" should "build the requests of their params" in {
     mv.request shouldBe
-      Move(MoveParams("Example two").from("Example one").reason("r")).request
-    del.request shouldBe Delete(DeleteParams().title("Example one").reason("r")).request
-    undel.request shouldBe Undelete(UndeleteParams("Example one").reason("r")).request
+      Move(MoveParams(PageTitle("Example two")).from(PageTitle("Example one")).reason("r")).request
+    del.request shouldBe Delete(DeleteParams().title(PageTitle("Example one")).reason("r")).request
+    undel.request shouldBe Undelete(UndeleteParams(PageTitle("Example one")).reason("r")).request
     prot.request shouldBe Protect(
-      ProtectParams(Seq("edit=sysop")).title("Example one").expiry("infinite").reason("r")
+      ProtectParams(Seq("edit=sysop"))
+        .title(PageTitle("Example one"))
+        .expiry("infinite")
+        .reason("r")
     ).request
-    purge.request shouldBe Purge(PurgeParams().titles(purgeTitles*)).request
+    purge.request shouldBe Purge(PurgeParams().titles(purgeTitles.map(PageTitle(_))*)).request
   }

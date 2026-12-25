@@ -54,7 +54,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
         Reply.json(ujson.write(answer))
       )
     )
-    val results = wiki(backend).query.titles(Seq("Example page")).prop(Info()).pages.all
+    val results = wiki(backend).query.titles(Seq(PageTitle("Example page"))).prop(Info()).pages.all
     backend.assertExhausted()
     results match
       case Vector(Found(_, _, _, props, _)) => props
@@ -83,7 +83,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
 
   "Info" should "send no inprop by default and read the always-present fields" in {
     val backend = ScriptedBackend.sync(info("prop" -> "info")(pages))
-    val results = wiki(backend).query.titles(titles).prop(Info()).pages.all
+    val results = wiki(backend).query.titles(titles.map(PageTitle(_))).prop(Info()).pages.all
     byTitle(results, "Main Page") match
       case Found(PageId(101L), Namespace.Main, PageTitle("Main Page"), p, _) =>
         (
@@ -108,7 +108,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
     val backend =
       ScriptedBackend.sync(info("prop" -> "info", "inprop" -> "protection|talkid|url")(pages))
     val module = Info(Info.default ++ Info.url ++ Info.protection ++ Info.talkid)
-    val results = wiki(backend).query.titles(titles).prop(module).pages.all
+    val results = wiki(backend).query.titles(titles.map(PageTitle(_))).prop(module).pages.all
     byTitle(results, "Main Page") match
       case Found(_, _, _, p, _) =>
         p.info.fullurl shouldBe "https://example.org/wiki/Main_Page"
@@ -116,6 +116,15 @@ class InfoSpec extends AnyFlatSpec with Matchers:
         p.info.talkid shouldBe Some(PageId(102))
       case other => fail(s"not the found page: $other")
     backend.assertExhausted()
+  }
+
+  it should "read a cascading protection's source as the page it comes from" in {
+    val text =
+      """{"type": "edit", "level": "sysop", "expiry": "infinity", "cascade": true, "source": "Main_Page"}"""
+    val protection = upickle.default.read[Protection](text)
+    val source: Option[PageTitle] = protection.source
+    source shouldBe Some(PageTitle("Main Page"))
+    protection.cascade shouldBe true
   }
 
   it should "read nothing for the missing pages of a generator" in {
@@ -158,14 +167,17 @@ class InfoSpec extends AnyFlatSpec with Matchers:
       )
     ]
     typeCheckErrors(
-      "Wiki(TestWiki.config, ScriptedBackend.sync()).query.titles(Seq(\"A\")).prop(Info()).pages.all.collect { case Found(_, _, _, p, _) => p.revisions }"
+      "Wiki(TestWiki.config, ScriptedBackend.sync()).query.titles(Seq(PageTitle(\"A\"))).prop(Info()).pages.all.collect { case Found(_, _, _, p, _) => p.revisions }"
     ).head.message should include("value revisions is not a member of")
   }
 
   it should "refuse a caller's incontinue inside F, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val query =
-      wiki(backend).query.titles(Seq("A")).prop(Info(Info.url, InfoParams().continue("7"))).pages
+      wiki(backend).query
+        .titles(Seq(PageTitle("A")))
+        .prop(Info(Info.url, InfoParams().continue("7")))
+        .pages
     (the[IllegalArgumentException] thrownBy query.all).getMessage shouldBe
       "incontinue is set: the query engine continues prop=info itself; resume a query from its " +
       "pager's continuation instead"

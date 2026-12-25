@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Purge the cache for the given titles.
   *
@@ -66,10 +67,11 @@ final class PurgeParams private (private val underlying: Vector[(String, ParamVa
 
   /** A list of titles to work on.
     *
-    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
+    * `page`.
     */
-  @varargs
-  def titles(values: String*): PurgeParams = withParam("titles", ParamValue.Multi(values))
+  def titles[A](values: A*)(using form: PageForm[A]): PurgeParams =
+    withParam("titles", ParamValue.Multi(values.map(v => form.title(v).value)))
 
   /** A list of page IDs to work on.
     *

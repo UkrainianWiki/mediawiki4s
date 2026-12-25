@@ -13,6 +13,7 @@ import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.model.StatusCode
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, TitleText}
 
 class DumpRunSpec extends AnyFlatSpec with Matchers:
 
@@ -53,7 +54,13 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
       "categorylinkstable" -> done(date, "categorylinks")
     )
 
-  private final class Server(pages: Map[String, String], refused: Set[String]):
+  private final class Server(
+      pages: Map[String, String],
+      refused: Set[String],
+      files: Map[String, Array[Byte]]
+  ):
+    def this(pages: Map[String, String], refused: Set[String]) =
+      this(pages, refused, Map.empty[String, Array[Byte]])
     def this(pages: Map[String, String]) = this(pages, Set.empty[String])
     val sent = ConcurrentLinkedQueue[String]()
     private val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
@@ -64,7 +71,12 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
           case _ if refused(address) =>
             ResponseStub.adjust(Array.emptyByteArray, StatusCode.Forbidden)
           case Some(text) => ResponseStub.adjust(text.getBytes(UTF_8))
-          case None       => ResponseStub.adjust(Array.emptyByteArray, StatusCode.NotFound)
+          case None       =>
+            files
+              .get(address)
+              .fold(
+                ResponseStub.adjust(Array.emptyByteArray, StatusCode.NotFound)
+              )(ResponseStub.adjust(_))
       }
     val dumps = DatabaseDumps(
       Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ()),
@@ -197,10 +209,65 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
     error.getMessage should include("xxwiki-20261201-page.sql.gz")
   }
 
+  private val SiteInfoName = "xxwiki-20261201-siteinfo-namespaces.json.gz"
+  private val SiteInfoAddress = s"${Listing}20261201/$SiteInfoName"
+
+  private val SiteInfoDone =
+    s"""{"status": "done", "files": {"$SiteInfoName": {"size": 1, "sha1": "$Sum"}}}"""
+
+  "A run of the site" should "read its own site info as it streams, once and only when asked" in {
+    val site = Server(
+      Map(
+        DecemberStatus -> status(
+          "pagetable" -> done("20261201", "page"),
+          "namespaces" -> SiteInfoDone
+        )
+      ),
+      Set.empty[String],
+      Map(SiteInfoAddress -> DumpTesting.SiteInfo)
+    )
+    val run = site.dumps.run("xx.wikipedia", December)
+    site.requests shouldBe Vector(DecemberStatus)
+    run.titleCodec.title(Namespace(100), TitleText("Приклад")) shouldBe
+      Some(PageTitle("Портал:Приклад"))
+    run.titleCodec.title(Namespace.File, TitleText("Приклад.jpg")) shouldBe
+      Some(PageTitle("Файл:Приклад.jpg"))
+    site.requests shouldBe Vector(DecemberStatus, SiteInfoAddress)
+  }
+
+  it should "tell its site info missing, when asked, while the namespaces job is not done" in {
+    val site = server(
+      status("pagetable" -> done("20261201", "page"), "namespaces" -> """{"status": "waiting"}""")
+    )
+    val run = site.dumps.run("xx.wikipedia", December)
+    run.tables shouldBe Set("page")
+    (the[DumpError.NoFile] thrownBy run.titleCodec) shouldBe DumpError.NoFile(SiteInfoName)
+    site.requests shouldBe Vector(DecemberStatus)
+  }
+
+  it should "tell a site info that does not read as damaged, naming it" in {
+    val site = Server(
+      Map(DecemberStatus -> status("namespaces" -> SiteInfoDone)),
+      Set.empty[String],
+      Map(SiteInfoAddress -> "not gzip".getBytes(UTF_8))
+    )
+    val run = site.dumps.run("xx.wikipedia", December)
+    (the[DumpError.Damaged] thrownBy run.titleCodec).getMessage should include(SiteInfoName)
+  }
+
   "DatabaseDumps.latest" should "give the newest run that has the tables" in {
     val site = server(complete("20261201"))
     site.dumps.latest("xx.wikipedia", Both).map(_.date) shouldBe Some(December)
     site.requests shouldBe Vector(Listing, DecemberStatus)
+  }
+
+  it should "not wait for the namespaces job" in {
+    val waiting = status(
+      "pagetable" -> done("20261201", "page"),
+      "categorylinkstable" -> done("20261201", "categorylinks"),
+      "namespaces" -> """{"status": "waiting"}"""
+    )
+    server(waiting).dumps.latest("xx.wikipedia", Both).map(_.date) shouldBe Some(December)
   }
 
   it should "pass over a run that still has a wanted table to finish" in {

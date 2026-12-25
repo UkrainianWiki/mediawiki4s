@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
 
 /** Find all pages that embed (transclude) the given title.
   *
@@ -33,9 +33,10 @@ final class EmbeddedInParams private (private val underlying: Vector[(String, Pa
 
   /** Title to search. Cannot be used together with eipageid.
     *
-    * `eititle`: string.
+    * `eititle`: string; title form `page`.
     */
-  def title(value: String): EmbeddedInParams = withParam("eititle", ParamValue.Single(value))
+  def title[A](value: A)(using form: PageForm[A]): EmbeddedInParams =
+    withParam("eititle", ParamValue.Single(form.title(value).value))
 
   /** Page ID to search. Cannot be used together with eititle.
     *

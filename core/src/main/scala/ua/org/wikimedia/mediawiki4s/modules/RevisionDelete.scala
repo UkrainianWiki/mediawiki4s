@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{RevDelItem, RevisionDeleteResult}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The parameters of `action=revisiondelete`, generated from the snapshot, in the order they were
   * set. The required `type` and `ids` go to `apply`. The token is the session's.
@@ -36,7 +37,7 @@ object RevisionDelete:
     * the ids. Hides and shows the parts named, sets `suppress` and gives the log `reason`.
     */
   def revisions(
-      target: Option[String],
+      target: Option[PageTitle],
       ids: Seq[RevisionId],
       hide: Seq[RevisionDeleteParams.Hide],
       show: Seq[RevisionDeleteParams.Show],
@@ -44,7 +45,7 @@ object RevisionDelete:
       reason: String
   ): ApiCall[RevisionDeleteResult[RevisionId]] =
     val chosen = RevisionDeleteParams(RevisionDeleteParams.Type.Revision, ids.map(_.value.toString))
-    val targeted = target.fold(chosen)(chosen.target)
+    val targeted = target.fold(chosen)(t => chosen.target(t))
     typed(change(targeted, hide, show, suppress, reason))(RevisionId(_))
 
   /** The deleted revisions of `target` saved at `at` (`type=archive`). The wiki names a deleted
@@ -54,7 +55,7 @@ object RevisionDelete:
     * is sent) with an `IllegalArgumentException`: it would otherwise name the whole second.
     */
   def archived(
-      target: String,
+      target: PageTitle,
       at: Seq[Instant],
       hide: Seq[RevisionDeleteParams.Hide],
       show: Seq[RevisionDeleteParams.Show],

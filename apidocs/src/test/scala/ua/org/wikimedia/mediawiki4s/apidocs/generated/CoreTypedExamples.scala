@@ -8,7 +8,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.*
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Category, FileName, Namespace, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** MediaWiki's examples of the set core that a typed binding writes, in path order: each as its
@@ -42,13 +42,14 @@ object CoreTypedExamples:
       "delete",
       0,
       "action=delete&title=Main%20Page&token=123ABC",
-      wiki => wiki.call(Delete(DeleteParams().title("Main Page")))
+      wiki => wiki.call(Delete(DeleteParams().title(PageTitle("Main Page"))))
     ),
     (
       "delete",
       1,
       "action=delete&title=Main%20Page&token=123ABC&reason=Preparing%20for%20move",
-      wiki => wiki.call(Delete(DeleteParams().title("Main Page").reason("Preparing for move")))
+      wiki =>
+        wiki.call(Delete(DeleteParams().title(PageTitle("Main Page")).reason("Preparing for move")))
     ),
     (
       "edit",
@@ -58,7 +59,7 @@ object CoreTypedExamples:
         wiki.call(
           Edit(
             EditParams()
-              .title("Test")
+              .title(PageTitle("Test"))
               .summary("test summary")
               .text("article content")
               .baserevid(RevisionId(1234567))
@@ -73,7 +74,7 @@ object CoreTypedExamples:
         wiki.call(
           Edit(
             EditParams()
-              .title("Test")
+              .title(PageTitle("Test"))
               .summary("NOTOC")
               .minor()
               .prependtext("__NOTOC__\u000a")
@@ -89,7 +90,7 @@ object CoreTypedExamples:
         wiki.call(
           Edit(
             EditParams()
-              .title("Test")
+              .title(PageTitle("Test"))
               .undo(RevisionId(13585))
               .undoafter(RevisionId(13579))
               .basetimestamp(Instant.parse("2007-08-24T12:34:54Z"))
@@ -103,8 +104,8 @@ object CoreTypedExamples:
       wiki =>
         wiki.call(
           Move(
-            MoveParams("Goodtitle")
-              .from("Badtitle")
+            MoveParams(PageTitle("Goodtitle"))
+              .from(PageTitle("Badtitle"))
               .reason("Misspelled title")
               .movetalk()
               .noredirect()
@@ -134,7 +135,7 @@ object CoreTypedExamples:
         wiki.call(
           Protect(
             ProtectParams(Seq("edit=sysop", "move=sysop"))
-              .title("Main Page")
+              .title(PageTitle("Main Page"))
               .cascade()
               .expiry("20070901163000", "never")
           )
@@ -148,7 +149,7 @@ object CoreTypedExamples:
         wiki.call(
           Protect(
             ProtectParams(Seq("edit=all", "move=all"))
-              .title("Main Page")
+              .title(PageTitle("Main Page"))
               .reason("Lifting restrictions")
           )
         )
@@ -158,26 +159,32 @@ object CoreTypedExamples:
       2,
       "action=protect&title=Main%20Page&token=123ABC&protections=&reason=Lifting%20restrictions",
       wiki =>
-        wiki.call(Protect(ProtectParams(Seq()).title("Main Page").reason("Lifting restrictions")))
+        wiki.call(
+          Protect(ProtectParams(Seq()).title(PageTitle("Main Page")).reason("Lifting restrictions"))
+        )
     ),
     (
       "purge",
       0,
       "action=purge&titles=Main%20Page|API",
-      wiki => wiki.call(Purge(PurgeParams().titles("Main Page", "API")))
+      wiki => wiki.call(Purge(PurgeParams().titles(PageTitle("Main Page"), PageTitle("API"))))
     ),
     (
       "query+allpages",
       0,
       "action=query&list=allpages&apfrom=B",
-      wiki => wiki.pager(AllPages(AllPagesParams().from("B"))).all
+      wiki => wiki.pager(AllPages(AllPagesParams().from(TitleText("B")))).all
     ),
     (
       "query+allpages",
       1,
       "action=query&generator=allpages&gaplimit=4&gapfrom=T&prop=info",
       wiki =>
-        wiki.query.generator(AllPages(AllPagesParams().limit(4).from("T"))).prop(Info()).pages.all
+        wiki.query
+          .generator(AllPages(AllPagesParams().limit(4).from(TitleText("T"))))
+          .prop(Info())
+          .pages
+          .all
     ),
     (
       "query+allpages",
@@ -190,7 +197,7 @@ object CoreTypedExamples:
               AllPagesParams()
                 .limit(2)
                 .filterredir(AllPagesParams.Filterredir.Nonredirects)
-                .from("Re")
+                .from(TitleText("Re"))
             )
           )
           .prop(Revisions(Revisions.content))
@@ -204,7 +211,10 @@ object CoreTypedExamples:
       wiki =>
         wiki
           .pager(
-            AllRedirects(AllRedirects.ids ++ AllRedirects.title, AllRedirectsParams().from("B"))
+            AllRedirects(
+              AllRedirects.ids ++ AllRedirects.title,
+              AllRedirectsParams().from(TitleText("B"))
+            )
           )
           .all
     ),
@@ -213,7 +223,11 @@ object CoreTypedExamples:
       1,
       "action=query&list=allredirects&arunique=&arfrom=B",
       wiki =>
-        wiki.pager(AllRedirects(AllRedirects.default, AllRedirectsParams().unique().from("B"))).all
+        wiki
+          .pager(
+            AllRedirects(AllRedirects.default, AllRedirectsParams().unique().from(TitleText("B")))
+          )
+          .all
     ),
     (
       "query+allredirects",
@@ -221,7 +235,9 @@ object CoreTypedExamples:
       "action=query&generator=allredirects&garunique=&garfrom=B",
       wiki =>
         wiki.query
-          .generator(AllRedirects(AllRedirects.default, AllRedirectsParams().unique().from("B")))
+          .generator(
+            AllRedirects(AllRedirects.default, AllRedirectsParams().unique().from(TitleText("B")))
+          )
           .pages
           .all
     ),
@@ -231,7 +247,7 @@ object CoreTypedExamples:
       "action=query&generator=allredirects&garfrom=B",
       wiki =>
         wiki.query
-          .generator(AllRedirects(AllRedirects.default, AllRedirectsParams().from("B")))
+          .generator(AllRedirects(AllRedirects.default, AllRedirectsParams().from(TitleText("B"))))
           .pages
           .all
     ),
@@ -245,32 +261,41 @@ object CoreTypedExamples:
       "query+backlinks",
       0,
       "action=query&list=backlinks&bltitle=Main%20Page",
-      wiki => wiki.pager(Backlinks(BacklinksParams().title("Main Page"))).all
+      wiki => wiki.pager(Backlinks(BacklinksParams().title(PageTitle("Main Page")))).all
     ),
     (
       "query+backlinks",
       1,
       "action=query&generator=backlinks&gbltitle=Main%20Page&prop=info",
       wiki =>
-        wiki.query.generator(Backlinks(BacklinksParams().title("Main Page"))).prop(Info()).pages.all
+        wiki.query
+          .generator(Backlinks(BacklinksParams().title(PageTitle("Main Page"))))
+          .prop(Info())
+          .pages
+          .all
     ),
     (
       "query+categories",
       0,
       "action=query&prop=categories&titles=Albert%20Einstein",
-      wiki => wiki.query.titles(Seq("Albert Einstein")).prop(Categories()).pages.all
+      wiki => wiki.query.titles(Seq(PageTitle("Albert Einstein"))).prop(Categories()).pages.all
     ),
     (
       "query+categoryinfo",
       0,
       "action=query&prop=categoryinfo&titles=Category:Foo|Category:Bar",
-      wiki => wiki.query.titles(Seq("Category:Foo", "Category:Bar")).prop(CategoryInfo()).pages.all
+      wiki =>
+        wiki.query
+          .titles(Seq(PageTitle("Category:Foo"), PageTitle("Category:Bar")))
+          .prop(CategoryInfo())
+          .pages
+          .all
     ),
     (
       "query+categorymembers",
       0,
       "action=query&list=categorymembers&cmtitle=Category:Physics",
-      wiki => wiki.pager(CategoryMembers(CategoryMembersParams().title("Category:Physics"))).all
+      wiki => wiki.pager(CategoryMembers(CategoryMembersParams().title(Category("Physics")))).all
     ),
     (
       "query+categorymembers",
@@ -278,7 +303,7 @@ object CoreTypedExamples:
       "action=query&generator=categorymembers&gcmtitle=Category:Physics&prop=info",
       wiki =>
         wiki.query
-          .generator(CategoryMembers(CategoryMembersParams().title("Category:Physics")))
+          .generator(CategoryMembers(CategoryMembersParams().title(Category("Physics"))))
           .prop(Info())
           .pages
           .all
@@ -287,7 +312,7 @@ object CoreTypedExamples:
       "query+embeddedin",
       0,
       "action=query&list=embeddedin&eititle=Template:Stub",
-      wiki => wiki.pager(EmbeddedIn(EmbeddedInParams().title("Template:Stub"))).all
+      wiki => wiki.pager(EmbeddedIn(EmbeddedInParams().title(PageTitle("Template:Stub")))).all
     ),
     (
       "query+embeddedin",
@@ -295,7 +320,7 @@ object CoreTypedExamples:
       "action=query&generator=embeddedin&geititle=Template:Stub&prop=info",
       wiki =>
         wiki.query
-          .generator(EmbeddedIn(EmbeddedInParams().title("Template:Stub")))
+          .generator(EmbeddedIn(EmbeddedInParams().title(PageTitle("Template:Stub"))))
           .prop(Info())
           .pages
           .all
@@ -306,7 +331,7 @@ object CoreTypedExamples:
       "action=query&titles=File:Test.jpg&prop=imageinfo&iilimit=50&iiend=2007-12-31T23:59:59Z&iiprop=timestamp|user|url",
       wiki =>
         wiki.query
-          .titles(Seq("File:Test.jpg"))
+          .titles(Seq(PageTitle("File:Test.jpg")))
           .prop(
             ImageInfo(
               ImageInfo.filehidden ++ ImageInfo.timestamp ++ ImageInfo.user ++ ImageInfo.url,
@@ -320,32 +345,36 @@ object CoreTypedExamples:
       "query+images",
       0,
       "action=query&prop=images&titles=Main%20Page",
-      wiki => wiki.query.titles(Seq("Main Page")).prop(Images()).pages.all
+      wiki => wiki.query.titles(Seq(PageTitle("Main Page"))).prop(Images()).pages.all
     ),
     (
       "query+info",
       0,
       "action=query&prop=info&titles=Main%20Page",
-      wiki => wiki.query.titles(Seq("Main Page")).prop(Info()).pages.all
+      wiki => wiki.query.titles(Seq(PageTitle("Main Page"))).prop(Info()).pages.all
     ),
     (
       "query+info",
       1,
       "action=query&prop=info&inprop=protection&titles=Main%20Page",
       wiki =>
-        wiki.query.titles(Seq("Main Page")).prop(Info(Info.default ++ Info.protection)).pages.all
+        wiki.query
+          .titles(Seq(PageTitle("Main Page")))
+          .prop(Info(Info.default ++ Info.protection))
+          .pages
+          .all
     ),
     (
       "query+langlinks",
       0,
       "action=query&prop=langlinks&titles=Main%20Page&redirects=",
-      wiki => wiki.query.titles(Seq("Main Page")).prop(LangLinks()).redirects().pages.all
+      wiki => wiki.query.titles(Seq(PageTitle("Main Page"))).prop(LangLinks()).redirects().pages.all
     ),
     (
       "query+links",
       0,
       "action=query&prop=links&titles=Main%20Page",
-      wiki => wiki.query.titles(Seq("Main Page")).prop(Links()).pages.all
+      wiki => wiki.query.titles(Seq(PageTitle("Main Page"))).prop(Links()).pages.all
     ),
     (
       "query+links",
@@ -353,7 +382,7 @@ object CoreTypedExamples:
       "action=query&prop=links&titles=Main%20Page&plnamespace=2|10",
       wiki =>
         wiki.query
-          .titles(Seq("Main Page"))
+          .titles(Seq(PageTitle("Main Page")))
           .prop(Links(LinksParams().namespace(Namespace.User, Namespace.Template)))
           .pages
           .all
@@ -390,7 +419,7 @@ object CoreTypedExamples:
       "query+redirects",
       0,
       "action=query&prop=redirects&titles=Main%20Page",
-      wiki => wiki.query.titles(Seq("Main Page")).prop(Redirects()).pages.all
+      wiki => wiki.query.titles(Seq(PageTitle("Main Page"))).prop(Redirects()).pages.all
     ),
     (
       "query+revisions",
@@ -398,7 +427,7 @@ object CoreTypedExamples:
       "action=query&prop=revisions&titles=API|Main%20Page&rvslots=*&rvprop=timestamp|user|comment|content",
       wiki =>
         wiki.query
-          .titles(Seq("API", "Main Page"))
+          .titles(Seq(PageTitle("API"), PageTitle("Main Page")))
           .prop(
             Revisions(
               Revisions.timestamp ++ Revisions.user ++ Revisions.comment ++ Revisions.content,
@@ -448,7 +477,7 @@ object CoreTypedExamples:
       "query+templates",
       0,
       "action=query&prop=templates&titles=Main%20Page",
-      wiki => wiki.query.titles(Seq("Main Page")).prop(Templates()).pages.all
+      wiki => wiki.query.titles(Seq(PageTitle("Main Page"))).prop(Templates()).pages.all
     ),
     (
       "query+templates",
@@ -456,7 +485,7 @@ object CoreTypedExamples:
       "action=query&prop=templates&titles=Main%20Page&tlnamespace=2|10",
       wiki =>
         wiki.query
-          .titles(Seq("Main Page"))
+          .titles(Seq(PageTitle("Main Page")))
           .prop(Templates(TemplatesParams().namespace(Namespace.User, Namespace.Template)))
           .pages
           .all
@@ -507,7 +536,7 @@ object CoreTypedExamples:
         wiki.call(
           RevisionDelete(
             RevisionDeleteParams(RevisionDeleteParams.Type.Revision, Seq("12345"))
-              .target("Main Page")
+              .target(PageTitle("Main Page"))
               .hide(RevisionDeleteParams.Hide.Content)
           )
         )
@@ -533,7 +562,8 @@ object CoreTypedExamples:
       "undelete",
       0,
       "action=undelete&title=Main%20Page&token=123ABC&reason=Restoring%20Main%20Page",
-      wiki => wiki.call(Undelete(UndeleteParams("Main Page").reason("Restoring Main Page")))
+      wiki =>
+        wiki.call(Undelete(UndeleteParams(PageTitle("Main Page")).reason("Restoring Main Page")))
     ),
     (
       "undelete",
@@ -542,7 +572,7 @@ object CoreTypedExamples:
       wiki =>
         wiki.call(
           Undelete(
-            UndeleteParams("Main Page").timestamps(
+            UndeleteParams(PageTitle("Main Page")).timestamps(
               Instant.parse("2007-07-03T22:00:45Z"),
               Instant.parse("2007-07-02T19:48:56Z")
             )
@@ -555,7 +585,9 @@ object CoreTypedExamples:
       "action=upload&filename=Wiki.png&filekey=filekey&ignorewarnings=1&token=123ABC",
       wiki =>
         wiki.call(
-          Upload.publish(UploadParams().filename("Wiki.png").filekey("filekey").ignorewarnings())
+          Upload.publish(
+            UploadParams().filename(FileName("Wiki.png")).filekey("filekey").ignorewarnings()
+          )
         )
     )
   )

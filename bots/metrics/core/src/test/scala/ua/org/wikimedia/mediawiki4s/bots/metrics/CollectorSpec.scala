@@ -453,7 +453,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     val local = Wikipedia -> Reading.Category(Photos, Listed.Auto)
     val found = collect(wikis, Seq(PhotoRow, local, PhotoRow))
     Rules.count(found, RuleSet.BuiltIn, Vector.empty).files shouldBe
-      Set(FileKey(Commons, "File:A.jpg"), FileKey(Wikipedia, "File:A.jpg"))
+      Set(FileKey(Commons, "A.jpg"), FileKey(Wikipedia, "A.jpg"))
   }
 
   private def filePage(title: String) = PageRef(Namespace.File, PageTitle(title))

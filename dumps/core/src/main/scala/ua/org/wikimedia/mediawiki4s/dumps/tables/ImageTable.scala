@@ -6,6 +6,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.dumps.{ColumnType, DumpTable}
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
+import ua.org.wikimedia.mediawiki4s.title.FileName
 
 /** Uploaded images and other files.
   *
@@ -18,8 +19,8 @@ object ImageTable extends DumpTable("image", "imagetable"):
     *
     * The column `img_name`.
     */
-  val name: DumpTable.Column[ImageTable.type, "name", String] =
-    column("name", "img_name", ColumnType.text)
+  val name: DumpTable.Column[ImageTable.type, "name", FileName] =
+    column("name", "img_name", ColumnType.fileName)
 
   /** File size in bytes.
     *

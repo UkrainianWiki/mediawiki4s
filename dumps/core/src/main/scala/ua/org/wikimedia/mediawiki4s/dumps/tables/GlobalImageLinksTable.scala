@@ -4,7 +4,7 @@ package ua.org.wikimedia.mediawiki4s.dumps.tables
 
 import ua.org.wikimedia.mediawiki4s.dumps.{ColumnType, DumpTable}
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, TitleText}
 
 /** The table `globalimagelinks`. It was recorded from Commons' run of `20261001`; later runs may
   * lack it, and an ordinary wiki does not have it.
@@ -45,12 +45,12 @@ object GlobalImageLinksTable extends DumpTable("globalimagelinks", "globalimagel
     *
     * The column `gil_page_title`. `None` for `NULL`.
     */
-  val pageTitle: DumpTable.Column[GlobalImageLinksTable.type, "pageTitle", Option[String]] =
-    column("pageTitle", "gil_page_title", ColumnType.nullable(ColumnType.text))
+  val pageTitle: DumpTable.Column[GlobalImageLinksTable.type, "pageTitle", Option[TitleText]] =
+    column("pageTitle", "gil_page_title", ColumnType.nullable(ColumnType.titleText))
 
   /** Image name
     *
     * The column `gil_to`. `None` for `NULL`.
     */
-  val to: DumpTable.Column[GlobalImageLinksTable.type, "to", Option[String]] =
-    column("to", "gil_to", ColumnType.nullable(ColumnType.text))
+  val to: DumpTable.Column[GlobalImageLinksTable.type, "to", Option[FileName]] =
+    column("to", "gil_to", ColumnType.nullable(ColumnType.fileName))

@@ -15,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{CategoryForm, Namespace}
 
 /** List all pages in a given category.
   *
@@ -36,9 +36,10 @@ final class CategoryMembersParams private (private val underlying: Vector[(Strin
   /** Which category to enumerate (required). Must include the `Category:` prefix. Cannot be used
     * together with `cmpageid`.
     *
-    * `cmtitle`: string.
+    * `cmtitle`: string; title form `category-title`.
     */
-  def title(value: String): CategoryMembersParams = withParam("cmtitle", ParamValue.Single(value))
+  def title[A](value: A)(using form: CategoryForm[A]): CategoryMembersParams =
+    withParam("cmtitle", ParamValue.Single(form.title(value).value))
 
   /** Page ID of the category to enumerate. Cannot be used together with `cmtitle`.
     *

@@ -61,7 +61,8 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    val pages = Wiki(TestWiki.config, backend).query.titles(Seq(Title)).prop(module).pages.all
+    val pages =
+      Wiki(TestWiki.config, backend).query.titles(Seq(PageTitle(Title))).prop(module).pages.all
     backend.assertExhausted()
     pages
 

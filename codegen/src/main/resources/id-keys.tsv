@@ -32,6 +32,7 @@ query+info	talkid	PageId
 query+langlinks	title	PageTitle
 query+logevents	logpage	PageId
 query+logevents	title	PageTitle
+query+pageimages	pageimage	FileName
 query+recentchanges	old_revid	RevisionId
 query+recentchanges	rcid	RecentChangeId
 query+recentchanges	title	PageTitle

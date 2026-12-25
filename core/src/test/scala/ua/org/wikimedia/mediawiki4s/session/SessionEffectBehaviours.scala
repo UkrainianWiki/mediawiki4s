@@ -39,7 +39,7 @@ abstract class SessionEffectBehaviours[F[_]] extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)(using VirtualTime[F](using runtime))
     run(wiki.session.login(TestSession.credentials)) shouldBe TestSession.user
-    run(wiki.call(Edit(EditParams().title("Sandbox").text("new")))) should matchPattern {
+    run(wiki.call(Edit(EditParams().title(PageTitle("Sandbox")).text("new")))) should matchPattern {
       case EditResult.Saved(
             PageId(7L),
             PageTitle("Sandbox"),
@@ -113,4 +113,6 @@ abstract class SessionEffectBehaviours[F[_]] extends AnyFlatSpec with Matchers:
   protected val CancelledRead: Int = TestSession.login().size + 4
 
   /** The raw edit a cancellation case sends after the cancellation. */
-  protected def rawEdit: ApiCall[EditResult] = Edit(EditParams().title("Sandbox").text("raw"))
+  protected def rawEdit: ApiCall[EditResult] = Edit(
+    EditParams().title(PageTitle("Sandbox")).text("raw")
+  )

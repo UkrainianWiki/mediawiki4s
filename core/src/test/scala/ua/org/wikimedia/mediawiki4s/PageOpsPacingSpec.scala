@@ -35,7 +35,7 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
   private val purgeStep = Step.user("action" -> "purge")(PipelineTesting.ok)
 
   /** A raw edit of `Sandbox` to `text` with `wiki.call`. */
-  private def rawEdit(text: String) = Edit(EditParams().title("Sandbox").text(text))
+  private def rawEdit(text: String) = Edit(EditParams().title(PageTitle("Sandbox")).text(text))
   private def rawEditStep(text: String)(reply: Reply) =
     Step.write("action" -> "edit", "title" -> "Sandbox", "text" -> text)(reply)
 

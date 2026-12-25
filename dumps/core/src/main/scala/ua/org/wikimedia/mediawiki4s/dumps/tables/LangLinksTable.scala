@@ -4,6 +4,7 @@ package ua.org.wikimedia.mediawiki4s.dumps.tables
 
 import ua.org.wikimedia.mediawiki4s.dumps.{ColumnType, DumpTable}
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Track interlanguage links.
   *
@@ -29,5 +30,5 @@ object LangLinksTable extends DumpTable("langlinks", "langlinkstable"):
     *
     * The column `ll_title`.
     */
-  val title: DumpTable.Column[LangLinksTable.type, "title", String] =
-    column("title", "ll_title", ColumnType.text)
+  val title: DumpTable.Column[LangLinksTable.type, "title", PageTitle] =
+    column("title", "ll_title", ColumnType.pageTitle)

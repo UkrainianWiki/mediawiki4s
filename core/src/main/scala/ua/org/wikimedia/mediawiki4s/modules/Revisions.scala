@@ -30,7 +30,7 @@ export generated.RevisionsParams
   * A row holds exactly the fields that were selected, combined with `++`:
   * {{{
   * val meta = Revisions.ids ++ Revisions.timestamp ++ Revisions.user
-  * wiki.query.titles(Seq("Main Page")).prop(Revisions(meta)).pages   // the latest revision
+  * wiki.query.titles(Seq(PageTitle("Main Page"))).prop(Revisions(meta)).pages   // the latest revision
   * wiki.pager(Revisions.history("Main Page", meta)).take(100)        // the 100 latest revisions
   * }}}
   * A history has three limits: `take(n)` on its pager is the total cap, `RevisionsParams.limit(n)`

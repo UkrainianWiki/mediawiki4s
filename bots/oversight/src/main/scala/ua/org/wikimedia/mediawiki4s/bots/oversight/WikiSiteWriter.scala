@@ -38,7 +38,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
     val me = wiki.session.userInfo
     val params = LogEventsParams()
       .`type`(LogEventsParams.Type.Block)
-      .title(AccountPages(name).user.title.value)
+      .title(AccountPages(name).user.title)
       .user(me.user)
       .dir(LogEventsParams.Dir.Older)
       .limit(1)
@@ -74,7 +74,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
       case Kind.Revision =>
         each(
           outcomes(
-            RevisionDelete.revisions(s.target.map(_.value), s.ids, hide, Vector.empty, yes, reason)
+            RevisionDelete.revisions(s.target, s.ids, hide, Vector.empty, yes, reason)
           )
         )
       case Kind.Logging =>
@@ -90,7 +90,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
             val sent = s.target.filter(_ => sendable.nonEmpty)
             val answer = sent.fold(Right((_: Instant) => Outcome.Refused(NotInAnswer))) { target =>
               val at = sendable.map(stamps).distinct
-              outcomes(RevisionDelete.archived(target.value, at, hide, Vector.empty, yes, reason))
+              outcomes(RevisionDelete.archived(target, at, hide, Vector.empty, yes, reason))
             }
             s.ids.map { id =>
               val outcome =

@@ -66,7 +66,7 @@ class CategoryMembersSpec extends AnyFlatSpec with Matchers:
 
   it should "give its parameters a g prefix as a generator" in {
     CategoryMembers(
-      CategoryMembersParams().title("Category:Example").namespace(Namespace.File).limitMax()
+      CategoryMembersParams().title(Category("Example")).namespace(Namespace.File).limitMax()
     ).generatorParams.toMap shouldBe Map(
       "generator" -> Single("categorymembers"),
       "gcmtitle" -> Single("Category:Example"),
@@ -137,7 +137,7 @@ class CategoryMembersSpec extends AnyFlatSpec with Matchers:
 
   "CategoryMembersParams" should "yield prefixed wire names" in {
     CategoryMembersParams()
-      .title("Category:Test")
+      .title(Category("Test"))
       .limit(10)
       .namespace(Namespace.Main, Namespace.Category)
       .`type`(CategoryMembersParams.Type.Page, CategoryMembersParams.Type.Subcat)

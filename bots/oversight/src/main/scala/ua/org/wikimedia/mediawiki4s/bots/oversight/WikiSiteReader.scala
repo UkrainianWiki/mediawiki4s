@@ -72,12 +72,12 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
 
   /** `title` is prefixed; the namespace's name is cut off for `adrfrom` and `adrto`. */
   def deletedOf(ns: Namespace, title: PageTitle): Vector[ArchivedRev] =
-    val bare = unprefixed(ns, title).value
+    val bare = unprefixed(ns, title)
     deleted(AllDeletedRevisionsParams().namespace(ns).from(bare).to(bare))
 
   def logsBy(name: UserName): Vector[Log] = logs(LogEventsParams().user(name))
 
-  def logsAbout(title: PageTitle): Vector[Log] = logs(LogEventsParams().title(title.value))
+  def logsAbout(title: PageTitle): Vector[Log] = logs(LogEventsParams().title(title))
 
   /** Every change since `since`, folded one answer at a time; a log entry's action hidden from this
     * reader reads with no title, page, log id, type, action or parameters. Recent changes keep only
@@ -295,7 +295,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
     if titles.isEmpty then Vector.empty
     else
       wiki.query
-        .titles(titles.distinct.map(_.value))
+        .titles(titles.distinct)
         .pages
         .all
         .collect { case PageResult.Found(id, ns, title, _, _) =>

@@ -10,8 +10,13 @@ import ua.org.wikimedia.mediawiki4s.record.Sha1
   * @param jobs
   *   every job of the run by name, with the tables it has finished by table name: none for a job
   *   that is not `done`
+  * @param siteInfo
+  *   the file of the job `namespaces` ([[SiteInfoFile]]), when that job is done and lists it
   */
-private[dumps] final case class RunStatus(jobs: Map[String, Map[String, TableDump]]):
+private[dumps] final case class RunStatus(
+    jobs: Map[String, Map[String, TableDump]],
+    siteInfo: Option[TableDump]
+):
 
   /** The finished tables of all jobs, by table name. */
   def finished: Map[String, TableDump] = jobs.values.flatten.toMap
@@ -25,7 +30,8 @@ private[dumps] final case class RunStatus(jobs: Map[String, Map[String, TableDum
 
 private[dumps] object RunStatus:
 
-  /** Reads the status of one run. A table's file is one named `{prefix}{table}.sql.gz`, found at
+  /** Reads the status of one run. A table's file is one named `{prefix}{table}.sql.gz`, and the
+    * site info's `{prefix}siteinfo-namespaces.json.gz` of the job `namespaces`, each found at
     * `address` of its name; other files are ignored. What has another shape fails as
     * [[DumpError.Damaged]], which names `source` and never quotes the text.
     */
@@ -54,7 +60,8 @@ private[dumps] object RunStatus:
         .getOrElse(damaged(s"no sha1 of $file"))
       TableDump(table, address(file), size.toLong, sha1)
 
-    def tables(name: String, job: ujson.Value): Map[String, TableDump] =
+    /** The files of a job that is done, by name; none for another job. */
+    def doneFiles(name: String, job: ujson.Value): collection.Map[String, ujson.Value] =
       val described = fields(Some(job), s"the job $name")
       val status = described
         .get("status")
@@ -64,17 +71,32 @@ private[dumps] object RunStatus:
       else
         described
           .get("files")
-          .fold(Map.empty[String, TableDump]) { files =>
-            fields(Some(files), s"the files of the job $name").flatMap { (file, entry) =>
-              tableOf(file, prefix).map(table => table -> dump(table, file, entry))
-            }.toMap
+          .fold(collection.Map.empty[String, ujson.Value]) { files =>
+            fields(Some(files), s"the files of the job $name")
           }
+
+    def tables(name: String, job: ujson.Value): Map[String, TableDump] =
+      doneFiles(name, job).flatMap { (file, entry) =>
+        tableOf(file, prefix).map(table => table -> dump(table, file, entry))
+      }.toMap
 
     val json =
       try ujson.read(bytes)
       catch case NonFatal(_) => damaged("not JSON")
     val jobs = fields(fields(Some(json), "the status").get("jobs"), "jobs")
-    RunStatus(jobs.map((name, job) => name -> tables(name, job)).toMap)
+    val siteInfoFile = siteInfoName(prefix)
+    val siteInfo = jobs.get(SiteInfoJob).flatMap { job =>
+      doneFiles(SiteInfoJob, job)
+        .get(siteInfoFile)
+        .map(dump(SiteInfoFile.Name, siteInfoFile, _))
+    }
+    RunStatus(jobs.map((name, job) => name -> tables(name, job)).toMap, siteInfo)
+
+  /** The name of the site info's file of the run whose files start with `prefix`. */
+  def siteInfoName(prefix: String): String = s"$prefix${SiteInfoFile.Name}${SiteInfoFile.Suffix}"
+
+  /** The job that writes the site info. */
+  private val SiteInfoJob = "namespaces"
 
   /** The status of a job whose files are complete. */
   private val Done = "done"

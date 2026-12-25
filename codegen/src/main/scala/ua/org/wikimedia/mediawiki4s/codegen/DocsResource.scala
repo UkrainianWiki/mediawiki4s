@@ -32,7 +32,10 @@ package ua.org.wikimedia.mediawiki4s.codegen
   *     `GlobalUserId`, `LogId`, `RecentChangeId`, `BlockId`, `AbuseLogId`, `AbuseFilterId` or
   *     `FileArchiveId`; `null` for any other), `userTypes` (for a `user` parameter, the forms its
   *     `subtypes` name, `name`, `ip`, `temp`, `interwiki`, `cidr` or `id`, in their order; empty
-  *     for any other), `description` and `info` (`name` and `text`).
+  *     for any other), `titleForm` (for a `string` or `title` parameter that `title-params.tsv`
+  *     names, the form it takes a title in, `page`, `file-title`, `category-title`, `file-name`,
+  *     `category-name` or `text`; `null` for any other), `description` and `info` (`name` and
+  *     `text`).
   *
   * The names of code (`className`, `setter`, `maxSetter`, `allSetter`, an enum's `type` and each
   * value's `case`) are written bare, never in backticks: a consumer that writes code from them puts
@@ -139,6 +142,7 @@ object DocsResource:
         "sensitive" -> ujson.Bool(api.sensitive),
         "setter" -> ujson.Str(p.name),
         "templateVars" -> ujson.Arr.from(api.templateVars.map(ujson.Str(_))),
+        "titleForm" -> string(api.titleForm.map(_.wire)),
         "userTypes" -> ujson.Arr.from(api.userForms.map(f => ujson.Str(f.wire))),
         "wireName" -> ujson.Str(api.wireName),
         number("highLimit", api.highLimit.map(_.toLong)),

@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.FileForm
 
 /** Enumerate all deleted files sequentially.
   *
@@ -30,15 +31,17 @@ final class FileArchiveParams private (private val underlying: Vector[(String, P
 
   /** The image title to start enumerating from.
     *
-    * `fafrom`: string.
+    * `fafrom`: string; title form `file-name`.
     */
-  def from(value: String): FileArchiveParams = withParam("fafrom", ParamValue.Single(value))
+  def from[A](value: A)(using form: FileForm[A]): FileArchiveParams =
+    withParam("fafrom", ParamValue.Single(form.name(value).value))
 
   /** The image title to stop enumerating at.
     *
-    * `fato`: string.
+    * `fato`: string; title form `file-name`.
     */
-  def to(value: String): FileArchiveParams = withParam("fato", ParamValue.Single(value))
+  def to[A](value: A)(using form: FileForm[A]): FileArchiveParams =
+    withParam("fato", ParamValue.Single(form.name(value).value))
 
   /** Search for all image titles that begin with this value.
     *

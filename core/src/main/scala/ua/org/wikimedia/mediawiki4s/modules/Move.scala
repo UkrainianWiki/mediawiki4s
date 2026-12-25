@@ -38,7 +38,7 @@ object Move:
   /** Moves the page `from` to `to`, leaving a redirect: `MoveParams(to).from(from).reason(reason)`.
     */
   def apply(from: PageTitle, to: PageTitle, reason: String): ApiCall[MoveResult] =
-    apply(MoveParams(to.value).from(from.value).reason(reason))
+    apply(MoveParams(to).from(from).reason(reason))
 
   private def read(move: ujson.Obj): MoveResult =
     MoveResult.Moved(

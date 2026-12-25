@@ -74,7 +74,7 @@ class PageManagementContainerSpec extends AnyFlatSpec with Matchers:
     wiki.pages.save(PageTitle(s"$a/Sub"), "text", "s")
     wiki.pages.save(talkA, "text", "s")
     val result =
-      wiki.call(Move(MoveParams(b.value).from(a.value).reason("r").movetalk().movesubpages()))
+      wiki.call(Move(MoveParams(b).from(a).reason("r").movetalk().movesubpages()))
     result shouldBe MoveResult.Moved(
       a,
       b,

@@ -34,7 +34,7 @@ class RevisionsIntegrationSpec extends AnyFlatSpec with Matchers:
 
   "Revisions" should "return the latest content of several pages" taggedAs Integration in {
     val pages = Wiki(host).query
-      .titles(Seq(title.value, "Main Page"))
+      .titles(Seq(title, PageTitle("Main Page")))
       .prop(Revisions(meta ++ Revisions.content))
       .pages
       .all

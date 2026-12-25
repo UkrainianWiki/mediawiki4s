@@ -15,7 +15,7 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
   private val site = SiteInfo(
     SiteInfo.General(
       sitename = "Example Wiki",
-      mainpage = "Main Page",
+      mainpage = PageTitle("Main Page"),
       base = "https://example.org/wiki/Main_Page",
       generator = "MediaWiki 1.43.0",
       caseRule = FirstLetter,
@@ -274,10 +274,18 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
   )
 
   "title" should "write a namespace's text with the wiki's local prefix" in {
-    localised.title(Namespace.File, TitleText("Приклад.jpg")) shouldBe PageTitle("Файл:Приклад.jpg")
-    localised.title(Namespace(100), TitleText("Приклад")) shouldBe PageTitle("Портал:Приклад")
-    localised.title(Namespace.Main, TitleText("A:B")) shouldBe PageTitle("A:B")
-    localised.title(Namespace.Main, TitleText("A_B")) shouldBe PageTitle("A B")
+    localised.title(Namespace.File, TitleText("Приклад.jpg")) shouldBe
+      Some(PageTitle("Файл:Приклад.jpg"))
+    localised.title(Namespace(100), TitleText("Приклад")) shouldBe Some(PageTitle("Портал:Приклад"))
+    localised.title(Namespace.Main, TitleText("A:B")) shouldBe Some(PageTitle("A:B"))
+    localised.title(Namespace.Main, TitleText("A_B")) shouldBe Some(PageTitle("A B"))
+  }
+
+  it should "give no title for a namespace it does not list, but the main namespace has no prefix" in {
+    localised.title(Namespace(2600), TitleText("Example")) shouldBe None
+    TitleCodec(Vector.empty, Vector.empty).title(Namespace.Main, TitleText("Example")) shouldBe
+      Some(PageTitle("Example"))
+    TitleCodec(Vector.empty, Vector.empty).title(Namespace.File, TitleText("Example")) shouldBe None
   }
 
   "asFile and asCategory" should "read a local, canonical or alias prefix" in {

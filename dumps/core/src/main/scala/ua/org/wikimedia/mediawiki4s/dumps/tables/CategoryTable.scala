@@ -3,6 +3,7 @@
 package ua.org.wikimedia.mediawiki4s.dumps.tables
 
 import ua.org.wikimedia.mediawiki4s.dumps.{ColumnType, DumpTable}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** Track all existing categories. Something is a category if 1) it has an entry somewhere in
   * categorylinks, or 2) it has a description page. Categories might not have corresponding pages,
@@ -27,8 +28,8 @@ object CategoryTable extends DumpTable("category", "categorytable"):
     *
     * The column `cat_title`.
     */
-  val title: DumpTable.Column[CategoryTable.type, "title", String] =
-    column("title", "cat_title", ColumnType.text)
+  val title: DumpTable.Column[CategoryTable.type, "title", CategoryName] =
+    column("title", "cat_title", ColumnType.categoryName)
 
   /** The column `cat_pages`. */
   val pages: DumpTable.Column[CategoryTable.type, "pages", Long] =

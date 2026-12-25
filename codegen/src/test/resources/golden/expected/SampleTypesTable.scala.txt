@@ -7,7 +7,7 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.dumps.{ColumnType, DumpTable, LinkTargetId}
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 
 /** Holds one column of every type. It is made up
   *
@@ -110,8 +110,8 @@ object SampleTypesTable extends DumpTable("sample_types", "sampletypestable"):
     column("state", "st_state", ColumnType.nullable(ColumnType.enumeration(State.of)))
 
   /** The column `st_title`. */
-  val title: DumpTable.Column[SampleTypesTable.type, "title", String] =
-    column("title", "st_title", ColumnType.text)
+  val title: DumpTable.Column[SampleTypesTable.type, "title", TitleText] =
+    column("title", "st_title", ColumnType.titleText)
 
   /** The column `st_size`. `None` for an empty value. */
   val length: DumpTable.Column[SampleTypesTable.type, "length", Option[String]] =

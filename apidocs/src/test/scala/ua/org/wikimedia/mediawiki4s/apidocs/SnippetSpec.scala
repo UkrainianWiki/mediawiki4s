@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.api.Pipeline
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId}
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Category, Namespace, PageTitle}
 
 class SnippetSpec extends AnyFlatSpec with Matchers:
 
@@ -28,6 +28,8 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
   private val ImportPageId = "// import ua.org.wikimedia.mediawiki4s.id.PageId"
   private val ImportRevisionId = "// import ua.org.wikimedia.mediawiki4s.id.RevisionId"
   private val ImportLogId = "// import ua.org.wikimedia.mediawiki4s.id.LogId"
+  private val ImportCategory = "// import ua.org.wikimedia.mediawiki4s.title.Category"
+  private val ImportTitle = "// import ua.org.wikimedia.mediawiki4s.title.PageTitle"
 
   private def importsOf(text: String, line: String): Int = text.linesIterator.count(_ == line)
 
@@ -133,16 +135,18 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
       docs,
       off
     ) shouldBe
+      ImportCategory + "\n" +
       "QueryParams.meta.request(QueryParams().list(QueryParams.List.Categorymembers).prop(QueryParams.Prop.Info).toParams ++ " +
-      "CategoryMembersParams().title(\"Category:Physics\").limitMax().toParams)"
+      "CategoryMembersParams().title(Category(\"Physics\")).limitMax().toParams)"
   }
 
   it should "use toGeneratorParams for a generator and not call generator(...)" in {
     val code = query("action=query&generator=categorymembers&gcmtitle=Category:Physics&prop=info")
     code should include("toGeneratorParams")
     code should not include ".generator("
-    code shouldBe "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Info).toParams ++ " +
-      "CategoryMembersParams().title(\"Category:Physics\").toGeneratorParams)"
+    code shouldBe ImportCategory + "\n" +
+      "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Info).toParams ++ " +
+      "CategoryMembersParams().title(Category(\"Physics\")).toGeneratorParams)"
   }
 
   it should "give a generator its segment also without parameters of its own" in {
@@ -163,13 +167,13 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     val rotate =
       "action=imagerotate&generator=categorymembers&gcmtitle=Category:Flip&rotation=180" +
         "&token=123ABC"
-    query(rotate) shouldBe
+    query(rotate) shouldBe ImportCategory + "\n" +
       "ImageRotateParams.meta.request(ImageRotateParams(ImageRotateParams.Rotation.V180)" +
-      ".token(\"123ABC\").toParams ++ CategoryMembersParams().title(\"Category:Flip\")" +
+      ".token(\"123ABC\").toParams ++ CategoryMembersParams().title(Category(\"Flip\"))" +
       ".toGeneratorParams)"
     val rotated: ApiRequest = ImageRotateParams.meta.request(
       ImageRotateParams(ImageRotateParams.Rotation.V180).token("123ABC").toParams ++
-        CategoryMembersParams().title("Category:Flip").toGeneratorParams
+        CategoryMembersParams().title(Category("Flip")).toGeneratorParams
     )
     rotated.write shouldBe true
     rotated.token should not be empty
@@ -202,12 +206,13 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
   it should "lay a combined request out over lines with comments" in {
     val params = Query.parse("list=categorymembers&cmtitle=Category:Physics&cmlimit=max", docs)
     Snippet.render("query", params, docs, on) shouldBe
-      """|QueryParams.meta.request(
+      """|// import ua.org.wikimedia.mediawiki4s.title.Category
+         |QueryParams.meta.request(
          |  QueryParams() // Fetch data from and about MediaWiki.
          |    .list(QueryParams.List.Categorymembers)
          |    .toParams ++
          |  CategoryMembersParams() // List all pages in a given category.
-         |    .title("Category:Physics") // Which category to enumerate (required).
+         |    .title(Category("Physics")) // Which category to enumerate (required).
          |    .limitMax() // The maximum number of pages to return.
          |    .toParams
          |)""".stripMargin
@@ -226,9 +231,10 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "write a Scala hard keyword in backticks" in {
-    query("action=query&list=categorymembers&cmtitle=C&cmtype=page&export=") shouldBe
+    query("action=query&list=categorymembers&cmtitle=Category:C&cmtype=page&export=") shouldBe
+      ImportCategory + "\n" +
       "QueryParams.meta.request(QueryParams().list(QueryParams.List.Categorymembers).`export`().toParams ++ " +
-      "CategoryMembersParams().title(\"C\").`type`(CategoryMembersParams.Type.Page).toParams)"
+      "CategoryMembersParams().title(Category(\"C\")).`type`(CategoryMembersParams.Type.Page).toParams)"
     query("action=checktoken&type=csrf&token=123ABC") shouldBe
       "CheckTokenParams(CheckTokenParams.Type.Csrf, \"123ABC\").toRequest"
   }
@@ -296,6 +302,25 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     text should not include ImportNamespace
   }
 
+  it should "write a title value as the literal of its form, one no literal sends as a pair" in {
+    query("action=query&list=categorymembers&cmtitle=Category:Example%20files") should include(
+      ".title(Category(\"Example files\"))"
+    )
+    query("action=query&list=categorymembers&cmtitle=Kategorie:Example") should include(
+      ".param(\"cmtitle\", ParamValue.Single(\"Kategorie:Example\"))"
+    )
+    query("action=upload&filename=Example.jpg") should include(
+      "UploadParams().filename(FileName(\"Example.jpg\"))"
+    )
+    query("action=query&list=allpages&apfrom=B") should include(".from(TitleText(\"B\"))")
+    val pages = query("action=query&titles=Main%20Page|API")
+    pages should include(".titles(PageTitle(\"Main Page\"), PageTitle(\"API\"))")
+    importsOf(pages, ImportTitle) shouldBe 1
+    val spaced = query("action=query&titles=Main_Page")
+    spaced should include(".param(\"titles\", ParamValue.Multi(Seq(\"Main_Page\")))")
+    spaced should not include ImportTitle
+  }
+
   it should "write a user value as the case of its form, a form the parameter lacks as a pair" in {
     val ImportUserName = "// import ua.org.wikimedia.mediawiki4s.user.UserName"
     val ImportUserTarget = "// import ua.org.wikimedia.mediawiki4s.user.UserTarget"
@@ -356,24 +381,25 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
 
   it should "write the values of each kind" in {
     query(
-      "action=query&pageids=1|2&list=categorymembers&cmtitle=C&cmnamespace=0|-1&cmlimit=20"
+      "action=query&pageids=1|2&list=categorymembers&cmtitle=Category:C&cmnamespace=0|-1&cmlimit=20"
     ) shouldBe
-      ImportPageId + "\n" + ImportNamespace + "\n" +
+      ImportPageId + "\n" + ImportCategory + "\n" + ImportNamespace + "\n" +
       "QueryParams.meta.request(QueryParams().pageids(PageId(1), PageId(2)).list(QueryParams.List.Categorymembers).toParams ++ " +
-      "CategoryMembersParams().title(\"C\").namespace(Namespace.Main, Namespace.Special).limit(20).toParams)"
+      "CategoryMembersParams().title(Category(\"C\")).namespace(Namespace.Main, Namespace.Special).limit(20).toParams)"
     query("action=opensearch&search=x&namespace=*") shouldBe
       "OpenSearchParams(\"x\").namespaceAll().toRequest"
     query("action=undelete&title=T&timestamps=2007-07-03T22:00:45Z|2007-07-02T19:48:56Z") shouldBe
-      ImportInstant + "\n" +
-      "UndeleteParams(\"T\").timestamps(Instant.parse(\"2007-07-03T22:00:45Z\"), " +
+      ImportInstant + "\n" + ImportTitle + "\n" +
+      "UndeleteParams(PageTitle(\"T\")).timestamps(Instant.parse(\"2007-07-03T22:00:45Z\"), " +
       "Instant.parse(\"2007-07-02T19:48:56Z\")).toRequest"
-    query("action=query&titles=%1FA|B%1FC&redirects=1") shouldBe
-      "QueryParams().titles(\"A|B\", \"C\").redirects().toRequest"
+    query("action=query&titles=%1FA|B%1FC&redirects=1") shouldBe ImportTitle + "\n" +
+      "QueryParams().titles(PageTitle(\"A|B\"), PageTitle(\"C\")).redirects().toRequest"
   }
 
   it should "write an open enumeration's unknown value as a string" in {
     query("action=query&prop=revisions&titles=T&rvslots=main|extra") shouldBe
-      "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions).titles(\"T\").toParams ++ " +
+      ImportTitle + "\n" +
+      "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions).titles(PageTitle(\"T\")).toParams ++ " +
       "RevisionsParams().slots(RevisionsParams.Slots.Main, \"extra\").toParams)"
   }
 
@@ -384,8 +410,8 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "fall back to param for an unknown parameter, a dynamic one and a malformed value" in {
-    query("action=query&list=categorymembers&cmtitle=C&cmfoo=1") should include(
-      "CategoryMembersParams().title(\"C\").param(\"cmfoo\", ParamValue.Single(\"1\"))"
+    query("action=query&list=categorymembers&cmtitle=Category:C&cmfoo=1") should include(
+      "CategoryMembersParams().title(Category(\"C\")).param(\"cmfoo\", ParamValue.Single(\"1\"))"
     )
     query(
       "action=clientlogin&username=Example&logintoken=123ABC&loginreturnurl=http://example.org/"
@@ -415,9 +441,9 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     ) should include(s"\"protections\" -> ParamValue.Single($separator)")
     // A value the setter sends as it is keeps the typed form.
     Snippet.render(ApiRequest("query", "titles" -> Single("\u001fA|B")), docs, off) shouldBe
-      "QueryParams().titles(\"A|B\").toRequest"
+      ImportTitle + "\n" + "QueryParams().titles(PageTitle(\"A|B\")).toRequest"
     Snippet.render(ApiRequest("query", "titles" -> Single("A|")), docs, off) shouldBe
-      "QueryParams().titles(\"A\", \"\").toRequest"
+      ImportTitle + "\n" + "QueryParams().titles(PageTitle(\"A\"), PageTitle(\"\")).toRequest"
   }
 
   it should "fall back to param for an internal value of an enumeration" in {
@@ -473,8 +499,9 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
       "WbGetEntitiesParams().ids(\"Q1\", \"Q2\").props(WbGetEntitiesParams.Props.Labels)" +
       ".languagefallback().toRequest"
     query("action=query&prop=globalusage&titles=File:Example.jpg&gulimit=5&guprop=url") shouldBe
+      ImportTitle + "\n" +
       "// import ua.org.wikimedia.mediawiki4s.wikimedia.generated.GlobalUsageParams\n" +
-      "QueryParams.meta.request(QueryParams().prop(\"globalusage\").titles(\"File:Example.jpg\").toParams ++ " +
+      "QueryParams.meta.request(QueryParams().prop(\"globalusage\").titles(PageTitle(\"File:Example.jpg\")).toParams ++ " +
       "GlobalUsageParams().limit(5).prop(GlobalUsageParams.Prop.Url).toParams)"
   }
 
@@ -505,19 +532,21 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
       docs,
       off
     )
-    one shouldBe ImportInstant + "\n" +
-      "UndeleteParams(\"T\").timestamps(Instant.parse(\"2007-07-03T22:00:45Z\")).toRequest"
+    one shouldBe ImportInstant + "\n" + ImportTitle + "\n" +
+      "UndeleteParams(PageTitle(\"T\")).timestamps(Instant.parse(\"2007-07-03T22:00:45Z\")).toRequest"
     val built: ApiRequest =
-      UndeleteParams("T").timestamps(Instant.parse("2007-07-03T22:00:45Z")).toRequest
+      UndeleteParams(PageTitle("T")).timestamps(Instant.parse("2007-07-03T22:00:45Z")).toRequest
     wire(built.params) shouldBe Map("title" -> "T", "timestamps" -> "2007-07-03T22:00:45Z")
 
-    val q = "action=query&generator=categorymembers&gcmtitle=C&gcmtype=page|bogus&prop=revisions" +
-      "&rvslots=main|extra&rvcontentformat-main=text/x-wiki&export=&pageids=7&titles=%1FA|B%1FC" +
-      "&uselang=de&gcmnamespace=*"
+    val q =
+      "action=query&generator=categorymembers&gcmtitle=Category:C&gcmtype=page|bogus&prop=revisions" +
+        "&rvslots=main|extra&rvcontentformat-main=text/x-wiki&export=&pageids=7&titles=%1FA|B%1FC" +
+        "&uselang=de&gcmnamespace=*"
     val params = Query.parse(q, docs)
-    query(q) shouldBe ImportParamValue + "\n" + ImportPageId + "\n" +
+    query(q) shouldBe ImportParamValue + "\n" + ImportPageId + "\n" + ImportCategory + "\n" +
+      ImportTitle + "\n" +
       "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions).`export`().pageids(PageId(7))" +
-      ".titles(\"A|B\", \"C\").toParams ++ CategoryMembersParams().title(\"C\")" +
+      ".titles(PageTitle(\"A|B\"), PageTitle(\"C\")).toParams ++ CategoryMembersParams().title(Category(\"C\"))" +
       ".param(\"cmtype\", ParamValue.Multi(Seq(\"page\", \"bogus\"))).namespaceAll().toGeneratorParams ++ " +
       "RevisionsParams().slots(RevisionsParams.Slots.Main, \"extra\")" +
       ".contentformatSlot(\"main\", RevisionsParams.ContentformatSlot.TextXWiki).toParams ++ " +
@@ -527,9 +556,9 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
         .prop(QueryParams.Prop.Revisions)
         .`export`()
         .pageids(PageId(7))
-        .titles("A|B", "C")
+        .titles(PageTitle("A|B"), PageTitle("C"))
         .toParams ++ CategoryMembersParams()
-        .title("C")
+        .title(Category("C"))
         .param("cmtype", ParamValue.Multi(Seq("page", "bogus")))
         .namespaceAll()
         .toGeneratorParams ++ RevisionsParams()
@@ -563,7 +592,7 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
         .list(QueryParams.List.Categorymembers)
         .toParams ++
         CategoryMembersParams() // List all pages in a given category.
-          .title("Category:Physics") // Which category to enumerate (required).
+          .title(Category("Physics")) // Which category to enumerate (required).
           .toParams
     )
     wire(commented.params) shouldBe Map(

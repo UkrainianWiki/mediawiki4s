@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.tables.{
 }
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpRun, PageIndex, RawRow}
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 
 /** Reads the [[CategoryGraph]] of a run from its tables. */
 private[dumps] object CategoryGraphRun:
@@ -35,11 +35,17 @@ private[dumps] object CategoryGraphRun:
     memberships(run, builder)
     builder.result()
 
+  /** A title as the graph keeps it: as the tables write it, with underscores, which the topics
+    * tool's rulebooks and the graph's file read; the graph's titles become the title types once
+    * that tool takes them.
+    */
+  private def stored(title: TitleText): String = title.value.replace(' ', '_')
+
   private def pages(run: DumpRun, builder: CategoryGraph.Builder): Unit =
     PageIndex.pages(run) { page =>
-      if page.namespace == Namespace.Category then builder.category(page.id, page.title)
+      if page.namespace == Namespace.Category then builder.category(page.id, stored(page.title))
       else if page.namespace == Namespace.Main && !page.redirect then
-        builder.article(page.id, page.title)
+        builder.article(page.id, stored(page.title))
     }: Unit
 
   private def properties(run: DumpRun, builder: CategoryGraph.Builder): Unit =
@@ -70,7 +76,7 @@ private[dumps] object CategoryGraphRun:
     import LinkTargetTable.*
     val titles = mutable.LongMap.empty[String]
     run.foreach(LinkTargetTable)(id ++ namespace ++ title) { row =>
-      if row.namespace == Namespace.Category then titles.update(row.id.value, row.title)
+      if row.namespace == Namespace.Category then titles.update(row.id.value, stored(row.title))
     }: Unit
     titles
 

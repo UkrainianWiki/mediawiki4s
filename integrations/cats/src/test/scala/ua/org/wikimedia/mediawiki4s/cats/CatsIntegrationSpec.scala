@@ -39,7 +39,7 @@ class CatsIntegrationSpec extends AnyFlatSpec with Matchers:
       .use { backend =>
         val wiki = Wiki("test.wikipedia.org", backend)
         wiki.query
-          .titles(Seq(title.value))
+          .titles(Seq(PageTitle(title.value)))
           .prop(Revisions(Revisions.ids ++ Revisions.timestamp))
           .pages
           .stream

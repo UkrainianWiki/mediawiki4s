@@ -28,7 +28,7 @@ export generated.InfoParams
   * The fields are read from the page object itself, so a page's row is `(info: row)`, read from the
   * page's answers merged; a fragment or a known page has the slice row, every field an `Option`.
   * {{{
-  * wiki.query.titles(Seq("Example")).prop(Info(Info.default ++ Info.url)).pages
+  * wiki.query.titles(Seq(PageTitle("Example"))).prop(Info(Info.default ++ Info.url)).pages
   * }}}
   */
 object Info:

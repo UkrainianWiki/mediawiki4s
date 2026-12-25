@@ -6,16 +6,18 @@ import java.util.{HexFormat, Locale}
 
 /** Keeps downloaded dump files in `folder`, so that a table read again is not downloaded again.
   * Each is named by the site's name for it and its published SHA-1
-  * (`{db}-{date}-{table}.{sha1}.sql.gz`, the SHA-1 in lower case), so that one name is only ever
-  * one content: a file the site makes again under its name, or another of a mirror sharing the
-  * folder, is kept beside the older one, which stays until its owner deletes it. A download goes to
-  * a temporary file of its own in the same folder (`.mediawiki4s-*.part`), is checked against the
-  * size and SHA-1 of the run's status and only then renamed, so a file under a dump's name is
-  * complete; a kept file is checked by its size only. A download that fails is removed and starts
-  * over the next time: none is resumed. Nothing else is ever removed automatically, so the folder
-  * grows with every file read until its owner clears it. A kept file is readable by its owner only
-  * (it is made with `Files.createTempFile`), so a folder is not shared between accounts. A process
-  * that is killed can leave its temporary `.part` file, which is never read and is safe to delete.
+  * (`{db}-{date}-{table}.{sha1}.sql.gz`, the site info's
+  * `{db}-{date}-siteinfo-namespaces.{sha1}.json.gz`, the SHA-1 in lower case), so that one name is
+  * only ever one content: a file the site makes again under its name, or another of a mirror
+  * sharing the folder, is kept beside the older one, which stays until its owner deletes it. A
+  * download goes to a temporary file of its own in the same folder (`.mediawiki4s-*.part`), is
+  * checked against the size and SHA-1 of the run's status and only then renamed, so a file under a
+  * dump's name is complete; a kept file is checked by its size only. A download that fails is
+  * removed and starts over the next time: none is resumed. Nothing else is ever removed
+  * automatically, so the folder grows with every file read until its owner clears it. A kept file
+  * is readable by its owner only (it is made with `Files.createTempFile`), so a folder is not
+  * shared between accounts. A process that is killed can leave its temporary `.part` file, which is
+  * never read and is safe to delete.
   *
   * The status of each run that its [[DatabaseDumps]] reads is kept too, as
   * `{db}-{date}-dumpstatus.json`, replaced when it is read again: [[DumpFolder]] opens the runs of
@@ -40,7 +42,8 @@ final class DumpStore(folder: Path):
   private[dumps] def file(http: Http, dump: TableDump): Path =
     val name = fileName(dump)
     val hash = dump.sha1.toLowerCase(Locale.ROOT)
-    val kept = s"${name.stripSuffix(Suffix)}.$hash$Suffix"
+    val suffix = Suffixes.find(name.endsWith).getOrElse(Suffix)
+    val kept = s"${name.stripSuffix(suffix)}.$hash$suffix"
     val file = folder.resolve(kept)
     if !(Files.isRegularFile(file) && Files.size(file) == dump.size) then
       download(http, dump, name, kept)
@@ -73,6 +76,9 @@ object DumpStore:
   def default: DumpStore = DumpStore(defaultFolder(sys.env))
 
   private val Suffix = ".sql.gz"
+
+  /** The ends of the names of the files kept: a table's, and the site info's. */
+  private val Suffixes = Vector(Suffix, SiteInfoFile.Suffix)
 
   /** The name of `dump`'s file, the last part of its address. The name comes from the site's
     * status, so one that would lead out of the folder is refused.

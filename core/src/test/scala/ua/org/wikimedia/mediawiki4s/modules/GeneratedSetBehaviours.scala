@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue, Pipeline}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.{ModuleInfo, ParameterInfo, ParameterType}
 import ua.org.wikimedia.mediawiki4s.testkit.ParamInfoOracle
+import ua.org.wikimedia.mediawiki4s.title.{CategoryForm, FileForm, PageForm}
 
 import scala.jdk.CollectionConverters.*
 
@@ -39,7 +40,14 @@ abstract class GeneratedSetBehaviours(
 ) extends AnyFlatSpec
     with Matchers:
 
-  import GeneratedSetBehaviours.{parametersOf, options}
+  import GeneratedSetBehaviours.{
+    parametersOf,
+    options,
+    titleForm,
+    FileTitleForm,
+    CategoryTitleForm,
+    FormClasses
+  }
 
   private val snapshot = SetSnapshot(set)
   private val generatedPaths = snapshot.generatedPaths
@@ -59,13 +67,15 @@ abstract class GeneratedSetBehaviours(
     case ParameterType.OneOf(options) => options.forall(p.internalvalues.contains)
     case _                            => false
 
-  private def expected(p: ParameterInfo): ParamValue =
+  private def expected(path: String, p: ParameterInfo): ParamValue =
     val one = p.`type` match
-      case ParameterType.Named("boolean")           => None
-      case ParameterType.Named("integer" | "limit") => Some("7")
-      case ParameterType.Named("namespace")         => Some("0")
-      case ParameterType.Named("timestamp")         => Some("2026-01-02T03:04:05Z")
-      case _                                        => Some("x")
+      case ParameterType.Named("boolean")                           => None
+      case _ if titleForm(path, p.name).contains(FileTitleForm)     => Some("File:x")
+      case _ if titleForm(path, p.name).contains(CategoryTitleForm) => Some("Category:x")
+      case ParameterType.Named("integer" | "limit")                 => Some("7")
+      case ParameterType.Named("namespace")                         => Some("0")
+      case ParameterType.Named("timestamp")                         => Some("2026-01-02T03:04:05Z")
+      case _                                                        => Some("x")
     one match
       case None    => Flag
       case Some(v) => if p.multi then Multi(Seq(v)) else Single(v)
@@ -167,7 +177,12 @@ abstract class GeneratedSetBehaviours(
       // A static field: reflection reads it with no receiver.
       val companion = cls.getField("MODULE$").get(null) // scalafix:ok DisableSyntax.null
       val meta = cls.getMethod("meta").invoke(companion).asInstanceOf[ModuleMeta]
-      meta -> cls.getMethods.filter(_.getName == "apply").map(_.getParameterCount).max
+      // A title argument's evidence (`using form: PageForm[A]`) is a parameter of the method too.
+      val width = cls.getMethods
+        .filter(_.getName == "apply")
+        .map(_.getParameterTypes.count(t => !FormClasses(t)))
+        .max
+      meta -> width
     }
 
   /** A required parameter that is an argument of `apply` unless the session fills it. */
@@ -256,7 +271,7 @@ abstract class GeneratedSetBehaviours(
                   case Multi(Seq(v)) if p.multi => Seq(v)
                   case other                    => fail(s"unexpected $other")
                 options(p) should contain allElementsOf picked
-              case _ => value shouldBe expected(p)
+              case _ => value shouldBe expected(example.path, p)
           }
         }
       }
@@ -327,6 +342,40 @@ object GeneratedSetBehaviours:
   private[modules] def options(p: ParameterInfo): List[String] = p.`type` match
     case ParameterType.OneOf(os) => os.filterNot(p.internalvalues.contains)
     case _                       => Nil
+
+  /** The classes of a title argument's evidence. */
+  private[modules] val FormClasses: Set[Class[?]] =
+    Set(classOf[PageForm[?]], classOf[FileForm[?]], classOf[CategoryForm[?]])
+
+  /** The forms of `title-params.tsv` whose sample (`FileName("x")`, `CategoryName("x")`) is sent as
+    * its prefixed title.
+    */
+  private[modules] val FileTitleForm = "file-title"
+  private[modules] val CategoryTitleForm = "category-title"
+
+  /** The title form `title-params.tsv` (on the test classpath) gives a parameter: its module's
+    * line, else the `*` line.
+    */
+  private[modules] def titleForm(path: String, name: String): Option[String] =
+    titleLines.get(path -> name).orElse(titleLines.get(AnyModule -> name))
+
+  private val AnyModule = "*"
+
+  private lazy val titleLines: Map[(String, String), String] =
+    val found = Option(getClass.getResourceAsStream("/title-params.tsv"))
+    require(found.isDefined, "title-params.tsv is not on the test classpath")
+    val stream = found.get
+    val text =
+      try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
+      finally stream.close()
+    text.linesIterator
+      .filter(line => !line.isBlank && !line.startsWith("#"))
+      .map(_.split("\t", -1).toVector)
+      .map {
+        case Vector(module, parameter, form) => (module, parameter) -> form
+        case other => throw IllegalArgumentException(s"title-params.tsv: not three fields: $other")
+      }
+      .toMap
 
   /** The lines of the generator's `open-enums.tsv` (on the test classpath), each a pair of anchored
     * globs on the module path and the unprefixed parameter name: `*` any run of characters, `?` one

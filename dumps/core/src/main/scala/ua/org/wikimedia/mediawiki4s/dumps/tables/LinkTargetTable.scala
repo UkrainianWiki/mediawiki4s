@@ -3,7 +3,7 @@
 package ua.org.wikimedia.mediawiki4s.dumps.tables
 
 import ua.org.wikimedia.mediawiki4s.dumps.{ColumnType, DumpTable, LinkTargetId}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 
 /** Holds immutable records of link targets, used mostly for links tables.
   *
@@ -29,5 +29,5 @@ object LinkTargetTable extends DumpTable("linktarget", "linktargettable"):
     *
     * The column `lt_title`.
     */
-  val title: DumpTable.Column[LinkTargetTable.type, "title", String] =
-    column("title", "lt_title", ColumnType.text)
+  val title: DumpTable.Column[LinkTargetTable.type, "title", TitleText] =
+    column("title", "lt_title", ColumnType.titleText)

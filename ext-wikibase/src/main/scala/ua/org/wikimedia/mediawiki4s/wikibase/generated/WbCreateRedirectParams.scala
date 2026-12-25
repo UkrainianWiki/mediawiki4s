@@ -4,6 +4,7 @@ package ua.org.wikimedia.mediawiki4s.wikibase.generated
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parameters of `wbcreateredirect`. */
 final class WbCreateRedirectParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -24,9 +25,9 @@ final class WbCreateRedirectParams private (private val underlying: Vector[(Stri
   def bot(on: Boolean): WbCreateRedirectParams =
     if on then withParam("bot", ParamValue.Flag) else without("bot")
 
-  /** `returnto`: title. */
-  def returnto(value: String): WbCreateRedirectParams =
-    withParam("returnto", ParamValue.Single(value))
+  /** `returnto`: title; title form `page`. */
+  def returnto[A](value: A)(using form: PageForm[A]): WbCreateRedirectParams =
+    withParam("returnto", ParamValue.Single(form.title(value).value))
 
   /** `returntoquery`: string; default empty. */
   def returntoquery(value: String): WbCreateRedirectParams =

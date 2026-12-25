@@ -233,7 +233,7 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, backend)
     val bogus = Fields.optional[String]("bogus", Gate.anyOf("nosuchprop"))
     def pages[R, P](module: PropModule[?, R, P]) =
-      () => wiki.query.titles(Seq("File:A.png")).prop(module).pages.all
+      () => wiki.query.titles(Seq(PageTitle("File:A.png"))).prop(module).pages.all
     val paths: Seq[(String, () => Any)] = Seq(
       "categories" -> pages(Categories(bogus)),
       "langlinks" -> pages(LangLinks(bogus)),
@@ -429,7 +429,7 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
   }
 
   "singleValue" should "give the single value of a parameter, if set" in {
-    val params = DeleteParams().title("A").deletetalk().toParams
+    val params = DeleteParams().title(PageTitle("A")).deletetalk().toParams
     BindingSupport.singleValue(params, "title") shouldBe Some("A")
     BindingSupport.singleValue(params, "deletetalk") shouldBe None
     BindingSupport.singleValue(params, "pageid") shouldBe None

@@ -102,6 +102,32 @@ object UserType:
         throw IllegalArgumentException(s"a user type of unknown name: ${Snippet.literal(wire)}")
       )
 
+/** The form a `string` or `title` parameter takes a title in, as `title-params.tsv` names it
+  * (`wire`): `Page` any page (a `title.PageTitle`, `FileName` or `CategoryName`, sent as its
+  * title), `FileTitle` and `CategoryTitle` a file or a category in either form sent as its prefixed
+  * title, `FileName` and `CategoryName` the same sent as its name without the prefix, `Text` a
+  * `title.TitleText`.
+  */
+enum TitleForm(val wire: String):
+  case Page extends TitleForm("page")
+  case FileTitle extends TitleForm("file-title")
+  case CategoryTitle extends TitleForm("category-title")
+  case FileName extends TitleForm("file-name")
+  case CategoryName extends TitleForm("category-name")
+  case Text extends TitleForm("text")
+
+object TitleForm:
+
+  /** The title form of a name as the docs resource writes it (`page`, …); throws
+    * `IllegalArgumentException` for another.
+    */
+  private[apidocs] def of(wire: String): TitleForm =
+    values
+      .find(_.wire == wire)
+      .getOrElse(
+        throw IllegalArgumentException(s"a title form of unknown name: ${Snippet.literal(wire)}")
+      )
+
 /** One value of an enumeration: its wire form, the name of its case in the generated enum, and its
   * help text, `None` when the help gives none.
   */
@@ -159,6 +185,9 @@ final case class InfoDoc(name: String, text: DocText)
   * @param userTypes
   *   for a `user` parameter, the forms it takes, in the order of its `subtypes`; empty for any
   *   other
+  * @param titleForm
+  *   for a parameter that takes a title of the shared model, the form it takes it in; `None` for
+  *   any other
   */
 final case class ParamDoc(
     name: String,
@@ -189,7 +218,8 @@ final case class ParamDoc(
     description: Option[DocText],
     info: Vector[InfoDoc],
     idType: Option[IdType],
-    userTypes: Vector[UserType]
+    userTypes: Vector[UserType],
+    titleForm: Option[TitleForm]
 )
 
 /** An example of the help: its query string and its text, `None` when the help gives none. */

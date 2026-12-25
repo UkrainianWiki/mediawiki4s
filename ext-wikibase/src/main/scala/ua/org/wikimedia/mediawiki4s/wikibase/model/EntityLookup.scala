@@ -15,7 +15,7 @@ enum EntityLookup[+R]:
   case MissingId(id: String)
 
   /** The entity was asked for by a sitelink (`sites` and `titles`) and no entity has it; `title` is
-    * the title as asked for, as the server echoes it; a normalised form, if the wiki gives one, is
-    * not read.
+    * the title as the server echoes it, its underscores read as spaces; a normalised form, if the
+    * wiki gives one, is not read.
     */
   case MissingTitle(site: String, title: PageTitle)

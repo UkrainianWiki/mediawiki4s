@@ -6,6 +6,7 @@ import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.Collected as Facts
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 class RulesSpec extends AnyFlatSpec with Matchers:
 
@@ -100,7 +101,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
     )
     counted.editors shouldBe Set("ExampleUser")
     counted.files shouldBe
-      Set("File:A.jpg", "File:B.jpg", "File:C.jpg").map(FileKey(Commons, _))
+      Set("A.jpg", "B.jpg", "C.jpg").map(FileKey(Commons, _))
     counted.value(Metric.Files) shouldBe Some(3)
   }
 
@@ -108,8 +109,17 @@ class RulesSpec extends AnyFlatSpec with Matchers:
     val twice = collected(photos = Vector(file("A", "ExampleUser")))
     val both = twice.copy(photos = twice.photos :+ Photo(Wikipedia, file("A", "ExampleUser")))
     count(both).files shouldBe
-      Set(FileKey(Commons, "File:A.jpg"), FileKey(Wikipedia, "File:A.jpg"))
+      Set(FileKey(Commons, "A.jpg"), FileKey(Wikipedia, "A.jpg"))
     count(both).value(Metric.Files) shouldBe Some(2)
+  }
+
+  they should "be one when one file is read with the wiki's local prefix and with File:" in {
+    val canonical = file("A", "ExampleUser")
+    val local = canonical.copy(title = PageTitle("Файл:A.jpg"))
+    val read = collected(photos = Vector(canonical))
+    val both = read.copy(photos = read.photos :+ Photo(Commons, local))
+    count(both).files shouldBe Set(FileKey(Commons, "A.jpg"))
+    count(both).value(Metric.Files) shouldBe Some(1)
   }
 
   "An uploader of a contest" should "not be an editor by a file without a date, which still counts" in {

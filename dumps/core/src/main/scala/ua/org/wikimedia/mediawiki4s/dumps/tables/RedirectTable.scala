@@ -4,7 +4,7 @@ package ua.org.wikimedia.mediawiki4s.dumps.tables
 
 import ua.org.wikimedia.mediawiki4s.dumps.{ColumnType, DumpTable}
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 
 /** For each redirect, this table contains exactly one row defining its target. Redirect targets are
   * key to page_namespace/page_title of the target page. The target page may or may not exist, and
@@ -26,8 +26,8 @@ object RedirectTable extends DumpTable("redirect", "redirecttable"):
     column("namespace", "rd_namespace", ColumnType.namespace)
 
   /** The column `rd_title`. */
-  val title: DumpTable.Column[RedirectTable.type, "title", String] =
-    column("title", "rd_title", ColumnType.text)
+  val title: DumpTable.Column[RedirectTable.type, "title", TitleText] =
+    column("title", "rd_title", ColumnType.titleText)
 
   /** After T346290 all values have been computed and this field is never null. TODO: Mark as not
     * null (T348029).

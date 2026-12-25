@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.tags.Slow
@@ -26,7 +27,7 @@ class ListModulesIntegrationSpec extends AnyFlatSpec with Matchers:
   }
 
   "Links" should "give the links of the main page" taggedAs Integration in {
-    val pages = wiki.query.titles(Seq("Main Page")).prop(Links()).pages.take(1)
+    val pages = wiki.query.titles(Seq(PageTitle("Main Page"))).prop(Links()).pages.take(1)
     pages should have size 1
     pages.head match
       case PageResult.Found(_, _, _, props, _) => props.links should not be empty
@@ -40,7 +41,8 @@ class ListModulesIntegrationSpec extends AnyFlatSpec with Matchers:
   }
 
   "Backlinks" should "list the pages that link to the main page" taggedAs Integration in {
-    val pages = wiki.pager(Backlinks(BacklinksParams().title("Main Page").limit(2))).take(2)
+    val pages =
+      wiki.pager(Backlinks(BacklinksParams().title(PageTitle("Main Page")).limit(2))).take(2)
     pages should have size 2
     pages.foreach(_.pageId.value should be > 0L)
   }

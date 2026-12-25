@@ -20,7 +20,9 @@ class CategoryInfoSpec extends AnyFlatSpec with Matchers:
       )(Reply.fixture("/info", "pages"))
     )
     val results = Wiki(TestWiki.config, backend).query
-      .titles(Seq("Main Page", "Category:Example", "NoSuchPageXyz123"))
+      .titles(
+        Seq(PageTitle("Main Page"), PageTitle("Category:Example"), PageTitle("NoSuchPageXyz123"))
+      )
       .prop(Info())
       .prop(CategoryInfo())
       .pages
@@ -89,7 +91,7 @@ class CategoryInfoSpec extends AnyFlatSpec with Matchers:
   it should "refuse a caller's cicontinue inside F, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val query = Wiki(TestWiki.config, backend).query
-      .titles(Seq("Category:Example"))
+      .titles(Seq(PageTitle("Category:Example")))
       .prop(CategoryInfo(CategoryInfoParams().continue("Example")))
       .pages
     (the[IllegalArgumentException] thrownBy query.all).getMessage shouldBe

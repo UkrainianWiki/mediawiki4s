@@ -7,6 +7,7 @@ import scala.annotation.varargs
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Parameters of `wbsetclaim`. */
 final class WbSetClaimParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -50,8 +51,9 @@ final class WbSetClaimParams private (private val underlying: Vector[(String, Pa
     if on then withParam("ignoreduplicatemainsnak", ParamValue.Flag)
     else without("ignoreduplicatemainsnak")
 
-  /** `returnto`: title. */
-  def returnto(value: String): WbSetClaimParams = withParam("returnto", ParamValue.Single(value))
+  /** `returnto`: title; title form `page`. */
+  def returnto[A](value: A)(using form: PageForm[A]): WbSetClaimParams =
+    withParam("returnto", ParamValue.Single(form.title(value).value))
 
   /** `returntoquery`: string; default empty. */
   def returntoquery(value: String): WbSetClaimParams =

@@ -12,14 +12,15 @@ import TestModules.{
   module,
   param,
   sample,
-  sampleIds
+  sampleIds,
+  sampleTitles
 }
 
 class GeneratorSpec extends AnyFlatSpec with Matchers:
 
   private val open = OpenEnums.load()
   private val names = ModuleNames.parse("")
-  private val g = Generator.generate(sample, names, open, sampleIds, Map.empty)
+  private val g = Generator.generate(sample, names, open, sampleIds, sampleTitles, Map.empty)
 
   private def failure(set: SnapshotSet, names: ModuleNames = names): String =
     (the[GenerationError] thrownBy Generator.generate(
@@ -27,6 +28,7 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
       names,
       open,
       sampleIds,
+      sampleTitles,
       Map.empty
     )).getMessage
 
@@ -75,10 +77,14 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
       Some(HelpEntry("See [[Special:ApiHelp/query+elsewhere|elsewhere]].", Vector.empty))
     )
     val set = sample.copy(help = sample.help + ("query+samples" -> linking))
-    Generator.generate(set, names, open, sampleIds, Map.empty).main("SamplesParams.scala") should
+    Generator
+      .generate(set, names, open, sampleIds, sampleTitles, Map.empty)
+      .main("SamplesParams.scala") should
       include("/** See `query+elsewhere`.")
     val linked = Map("query+elsewhere" -> "example.core.ElsewhereParams")
-    Generator.generate(set, names, open, sampleIds, linked).main("SamplesParams.scala") should
+    Generator
+      .generate(set, names, open, sampleIds, sampleTitles, linked)
+      .main("SamplesParams.scala") should
       include("/** See [[example.core.ElsewhereParams]].")
   }
 
@@ -89,7 +95,14 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "render a set without help exactly as before" in {
-    val bare = Generator.generate(sample.copy(help = Map.empty), names, open, sampleIds, Map.empty)
+    val bare = Generator.generate(
+      sample.copy(help = Map.empty),
+      names,
+      open,
+      sampleIds,
+      sampleTitles,
+      Map.empty
+    )
     Vector("SamplesParams", "SampleeditParams", "OldlistParams").foreach { name =>
       withClue(name)(bare.main(s"$name.scala") shouldBe goldenWithoutHelp(name))
     }
@@ -115,7 +128,14 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "close every comment of every file once, with no opener or terminator inside" in {
-    val bare = Generator.generate(sample.copy(help = Map.empty), names, open, sampleIds, Map.empty)
+    val bare = Generator.generate(
+      sample.copy(help = Map.empty),
+      names,
+      open,
+      sampleIds,
+      sampleTitles,
+      Map.empty
+    )
     (g.main ++ g.test ++ bare.main.map((name, text) => s"bare $name" -> text)).foreach {
       (name, text) => withClue(name)(commentProblems(text) shouldBe empty)
     }
@@ -179,9 +199,10 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
       names,
       open,
       sampleIds,
+      sampleTitles,
       Map.empty
     ) shouldBe g
-    Generator.generate(sample, names, open, sampleIds, Map.empty) shouldBe g
+    Generator.generate(sample, names, open, sampleIds, sampleTitles, Map.empty) shouldBe g
   }
 
   it should "carry no timestamp, host, user or absolute path" in {
@@ -212,7 +233,7 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
 
   it should "write nothing for a set with no generated module" in {
     val none = sample.copy(modules = sample.modules.filterNot(ApiModel.isGenerated))
-    Generator.generate(none, names, open, sampleIds, Map.empty) shouldBe
+    Generator.generate(none, names, open, sampleIds, sampleTitles, Map.empty) shouldBe
       Generated(Map.empty, Map.empty, Vector.empty, None)
   }
 
@@ -220,7 +241,14 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
     val odd = action("oddaction", param(1, "x", typeName = "quantum"))
     val warnings =
       Generator
-        .generate(sample.copy(modules = sample.modules :+ odd), names, open, sampleIds, Map.empty)
+        .generate(
+          sample.copy(modules = sample.modules :+ odd),
+          names,
+          open,
+          sampleIds,
+          sampleTitles,
+          Map.empty
+        )
         .warnings
     warnings.size shouldBe 1
     warnings.head should (startWith("oddaction: ") and include("quantum"))
@@ -234,7 +262,7 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
         .filterNot(_.deprecated)
         .map(m => m.copy(parameters = m.parameters.map(plain), templated = m.templated.map(plain)))
     )
-    val out = Generator.generate(current, names, open, sampleIds, Map.empty)
+    val out = Generator.generate(current, names, open, sampleIds, sampleTitles, Map.empty)
     // An unused @nowarn is itself a warning under -Wunused, fatal with -Werror.
     out.main("SampleRegistry.scala") should not include "nowarn"
     out.test("SampleRegistryExamples.scala") should not include "nowarn"
@@ -258,7 +286,7 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
           )
       )
       Generator
-        .generate(set, names, open, sampleIds, Map.empty)
+        .generate(set, names, open, sampleIds, sampleTitles, Map.empty)
         .test("SampleRegistryExamples.scala")
     // The example of `format` calls its first value that is not deprecated: `old` stays unused.
     examples(Set("old")) should not include "nowarn"

@@ -15,7 +15,14 @@ import ua.org.wikimedia.mediawiki4s.id.{
   RevisionId
 }
 import ua.org.wikimedia.mediawiki4s.modules.generated.{ModuleRegistry, ModuleRegistryExamples}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{
+  Category,
+  CategoryName,
+  File,
+  FileName,
+  Namespace,
+  PageTitle
+}
 
 /** Every generated class of the core set, checked against the snapshot it was generated from: the
   * cases every set shares (`GeneratedSetBehaviours`), and those that name a core module or its
@@ -58,7 +65,10 @@ class GeneratedParamsSpec
     generated.BlocksParams().ids(BlockId(1), BlockId(2)).toParams shouldBe
       Vector("bkids" -> ParamValue.Multi(Vector("1", "2")))
     generated.UnblockParams().id(BlockId(3)).toParams shouldBe Vector("id" -> Single("3"))
-    generated.UndeleteParams("Example").fileids(FileArchiveId(4)).toParams should contain(
+    generated
+      .UndeleteParams(PageTitle("Example"))
+      .fileids(FileArchiveId(4))
+      .toParams should contain(
       "fileids" -> ParamValue.Multi(Vector("4"))
     )
     typeCheckErrors("generated.TagParams().rcid(AbuseLogId(1))") should not be empty
@@ -103,6 +113,28 @@ class GeneratedParamsSpec
     m.copy(parameters = m.parameters.map { p =>
       if p.wireName == wireName then p.copy(open = !p.open) else p
     })
+
+  "a link filter" should "take its titles typed and send them with their prefixes" in {
+    generated.TemplatesParams().templates(PageTitle("Template:Example_one")).toParams shouldBe
+      Vector("tltemplates" -> ParamValue.Multi(Vector("Template:Example one")))
+    generated.ImagesParams().images(File("Example.jpg"), File("Other.png")).toParams shouldBe
+      Vector("imimages" -> ParamValue.Multi(Vector("File:Example.jpg", "File:Other.png")))
+    generated.ImagesParams().images(FileName("Other.png")).toParams shouldBe
+      Vector("imimages" -> ParamValue.Multi(Vector("File:Other.png")))
+    generated.CategoriesParams().categories(Category("Example")).toParams shouldBe
+      Vector("clcategories" -> ParamValue.Multi(Vector("Category:Example")))
+    generated.CategoriesParams().categories(CategoryName("Other")).toParams shouldBe
+      Vector("clcategories" -> ParamValue.Multi(Vector("Category:Other")))
+    typeCheckErrors("""generated.CategoriesParams().categories("Category:Example")""") should
+      not be empty
+  }
+
+  "an interwiki title" should "go out as written, underscores kept, since the wiki compares it so" in {
+    val back = generated.IwBacklinksParams().prefix("wikibooks").title("Main_Page").toParams
+    back should contain("iwbltitle" -> Single("Main_Page"))
+    val links = generated.IwLinksParams().prefix("wikibooks").title("Main_Page").toParams
+    links should contain("iwtitle" -> Single("Main_Page"))
+  }
 
   "ParamMeta.open" should "fail the pin when a closed enumeration is generated open" in {
     val mismatches = GeneratedSetBehaviours.openMismatches(

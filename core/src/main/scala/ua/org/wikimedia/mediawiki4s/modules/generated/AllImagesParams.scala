@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.FileForm
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Enumerate all images sequentially.
@@ -50,15 +51,17 @@ final class AllImagesParams private (private val underlying: Vector[(String, Par
 
   /** The image title to start enumerating from. Can only be used with aisort=name.
     *
-    * `aifrom`: string.
+    * `aifrom`: string; title form `file-name`.
     */
-  def from(value: String): AllImagesParams = withParam("aifrom", ParamValue.Single(value))
+  def from[A](value: A)(using form: FileForm[A]): AllImagesParams =
+    withParam("aifrom", ParamValue.Single(form.name(value).value))
 
   /** The image title to stop enumerating at. Can only be used with aisort=name.
     *
-    * `aito`: string.
+    * `aito`: string; title form `file-name`.
     */
-  def to(value: String): AllImagesParams = withParam("aito", ParamValue.Single(value))
+  def to[A](value: A)(using form: FileForm[A]): AllImagesParams =
+    withParam("aito", ParamValue.Single(form.name(value).value))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on

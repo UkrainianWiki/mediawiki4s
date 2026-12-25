@@ -83,7 +83,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
 
   "Backlinks" should "decode a redirect and a plain page" in {
     val rows = one(
-      Backlinks(BacklinksParams().title("Example page").limit(2)),
+      Backlinks(BacklinksParams().title(PageTitle("Example page")).limit(2)),
       (backlinks :+ ("bllimit" -> "2"))*
     )(fixture("backlinks"))
     rows shouldBe Vector(
@@ -100,7 +100,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
   it should "refuse blredirect inside the pager and the query, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val wiki = Wiki(TestWiki.config, backend)
-    val params = BacklinksParams().title("Example page").redirect()
+    val params = BacklinksParams().title(PageTitle("Example page")).redirect()
     val fromPager = the[IllegalArgumentException] thrownBy wiki.pager(Backlinks(params)).all
     val fromQuery =
       the[IllegalArgumentException] thrownBy wiki.query.generator(Backlinks(params)).pages.all
@@ -154,14 +154,16 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send blredirect in place when the params set it, and the limit max" in {
-    Backlinks.throughRedirects(BacklinksParams().redirect().title("Example page")).params shouldBe
+    Backlinks
+      .throughRedirects(BacklinksParams().redirect().title(PageTitle("Example page")))
+      .params shouldBe
       Vector(
         "blredirect" -> Flag,
         "bltitle" -> Single("Example page"),
         "bllimit" -> Single("max")
       )
     Backlinks
-      .throughRedirects(BacklinksParams().title("Example page").redirect(false).limit(7))
+      .throughRedirects(BacklinksParams().title(PageTitle("Example page")).redirect(false).limit(7))
       .params shouldBe
       Vector("bltitle" -> Single("Example page"), "bllimit" -> Single("7"), "blredirect" -> Flag)
   }

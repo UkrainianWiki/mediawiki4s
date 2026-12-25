@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.cli.{StopSignal, UsageError}
 import ua.org.wikimedia.mediawiki4s.model.{EditResult, UploadResult, UploadWarning}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.session.{Credentials, UserRight}
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{File, FileName, FileTitle, PageTitle}
 import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent, Wiki, WikiConfig}
 
 /** Publishing on the counted wiki and on Wikimedia Commons, through the library's writes: the list
@@ -66,7 +66,7 @@ final class LivePublishing private (
   /** The list on a new page, which `createonly` keeps from replacing one made since the read. */
   private def created(target: Wiki[Identity], page: String, list: String, summary: String) =
     val text = ListPage.created(list)
-    val params = EditParams().title(page).text(text).summary(summary).createonly()
+    val params = EditParams().title(PageTitle(page)).text(text).summary(summary).createonly()
     try
       target.call(Edit(params)) match
         case _: EditResult.Saved     => ListSaved.Saved
@@ -125,7 +125,11 @@ final class LivePublishing private (
       case _ if warnings.contains(UploadWarning.NoChange)            => CardUploaded.Unchanged
       case (List(UploadWarning.Exists(_)), Some(stashed)) if replace =>
         val params =
-          UploadParams().filename(file.name).filekey(stashed).comment(comment).ignorewarnings()
+          UploadParams()
+            .filename(FileName(file.name))
+            .filekey(stashed)
+            .comment(comment)
+            .ignorewarnings()
         files.call(Upload.publish(params)) match
           case _: UploadResult.Uploaded       => CardUploaded.Uploaded
           case _: UploadResult.DryRun         => CardUploaded.DryRun
@@ -160,9 +164,7 @@ object LivePublishing:
     */
   private val InternalError = "internal_api_error_"
 
-  private val FilePrefix = "File:"
-
-  private def fileTitle(name: String): PageTitle = PageTitle(FilePrefix + name)
+  private def fileTitle(name: String): FileTitle = File(name)
 
   /** The page's text as read and as it would be saved. */
   private final case class Edited(before: String, after: String)

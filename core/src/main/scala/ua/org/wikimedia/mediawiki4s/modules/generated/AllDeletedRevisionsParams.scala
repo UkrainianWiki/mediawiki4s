@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** List all deleted revisions by a user or in a namespace.
@@ -213,20 +213,21 @@ final class AllDeletedRevisionsParams private (
 
   /** Start listing at this title.
     *
-    * `adrfrom`: string.
+    * `adrfrom`: string; title form `text`.
     *
     * Cannot be used with `adruser`.
     */
-  def from(value: String): AllDeletedRevisionsParams =
-    withParam("adrfrom", ParamValue.Single(value))
+  def from(value: TitleText): AllDeletedRevisionsParams =
+    withParam("adrfrom", ParamValue.Single(value.value))
 
   /** Stop listing at this title.
     *
-    * `adrto`: string.
+    * `adrto`: string; title form `text`.
     *
     * Cannot be used with `adruser`.
     */
-  def to(value: String): AllDeletedRevisionsParams = withParam("adrto", ParamValue.Single(value))
+  def to(value: TitleText): AllDeletedRevisionsParams =
+    withParam("adrto", ParamValue.Single(value.value))
 
   /** Search for all page titles that begin with this value.
     *

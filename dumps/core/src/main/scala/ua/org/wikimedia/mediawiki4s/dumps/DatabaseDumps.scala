@@ -57,7 +57,7 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
   /** `wiki`'s run of `date`; [[DumpError.NoFile]] when it has no `dumpstatus.json`. */
   def run(wiki: String, date: LocalDate): DumpRun =
     statusOf(wiki, date) match
-      case Some(status) => DumpRun(wiki, date, http, store, status.finished)
+      case Some(status) => DumpRun(wiki, date, http, store, status)
       case None         => throw DumpError.NoFile(statusAddress(wiki, date).toString)
 
   /** The newest run of `wiki` that has finished every one of `tables`; `None` for a wiki without a
@@ -76,7 +76,7 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
         status <- statusOf(wiki, date)
         _ = requirePublished(status, wanted, wiki, date)
         if wanted.forall(status.hasFinished)
-      yield DumpRun(wiki, date, http, store, status.finished)
+      yield DumpRun(wiki, date, http, store, status)
     finished.nextOption()
 
   private def requirePublished(

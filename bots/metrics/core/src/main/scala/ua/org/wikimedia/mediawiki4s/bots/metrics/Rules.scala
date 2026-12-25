@@ -299,7 +299,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
       signedUp,
       createdPages,
       improved.map(key).toSet -- createdPages,
-      collected.photos.map(photo => FileKey(photo.wiki, photo.facts.title.value)).toSet,
+      collected.photos.map(photo => FileKey.of(photo.wiki, photo.facts.title)).toSet,
       collected.byHashtag.edits.count(of => !evidence.notPeople(of.account)),
       typed(activity),
       beside.map((comparison, _) => comparison),

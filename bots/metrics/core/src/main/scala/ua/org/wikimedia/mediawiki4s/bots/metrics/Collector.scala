@@ -25,8 +25,16 @@ private object PageKey:
     val parts = wiki.split('.').toVector
     if parts.last == Wikimedia then parts.head else parts.last
 
-/** A file of a wiki: its title as the wiki writes it, since one title on two wikis is two files. */
+/** A file of a wiki: its name without the namespace's prefix, since one name on two wikis is two
+  * files, and one file read once with the wiki's local prefix and once with `File:` is one.
+  */
 final case class FileKey(wiki: String, title: String)
+
+object FileKey:
+
+  /** The key of the file whose page is `title` on `wiki`, by any prefix of the file namespace. */
+  def of(wiki: String, title: PageTitle): FileKey =
+    FileKey(wiki, Title.fromPrefixed(Namespace.File, title.value).text.value)
 
 /** An article of an activity: whether it counts as created, else it is improved, and its edits in
   * the period. The edits are left out when nothing depends on them: for a created article that was
@@ -274,7 +282,7 @@ final class Collector(
         Row(
           listings = listings(category.pages, listed),
           photos = files.map(Photo(source.wiki, _)),
-          filePages = filePages.map(ref => bareKey(source.wiki, ref.title)),
+          filePages = filePages.map(ref => FileKey.of(source.wiki, ref.title)),
           others = outside(category.pages, Articles + Namespace.File),
           notes = nested(category)
         )
@@ -449,12 +457,9 @@ private object Collector:
   /** A file by its title without the namespace's prefix, so that a title from a list of pages and
     * one from a list of files are in one form.
     */
-  private def bareKey(wiki: String, title: PageTitle): FileKey =
-    FileKey(wiki, Title.fromPrefixed(Namespace.File, title.value).text.value)
-
   /** How many pages of files the rows list that are the page of no file they give. */
   private def withoutFile(rows: Vector[Row]): Int =
-    val files = rows.flatMap(_.photos).map(photo => bareKey(photo.wiki, photo.facts.title))
+    val files = rows.flatMap(_.photos).map(photo => FileKey.of(photo.wiki, photo.facts.title))
     (rows.flatMap(_.filePages).toSet -- files).size
 
   /** What one row of the register gives. `filePages` are the pages in the namespace of files that

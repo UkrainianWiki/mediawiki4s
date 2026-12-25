@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.{Edit as _, *}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.title.{Category, FileTitle, Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 
@@ -170,14 +170,14 @@ private object LiveReads:
 
     def template(title: String): Vector[PageRef] =
       val params = EmbeddedInParams()
-        .title(titleIn(Namespace.Template, title).value)
+        .title(titleIn(Namespace.Template, title))
         .namespace(Namespace.Main, Namespace.Talk)
       wiki.pager(EmbeddedIn(params)).map(page => PageRef(page.ns, page.title)).all
 
     def linkedUsers(page: String): Vector[String] =
       val links = Links(LinksParams().namespace(Namespace.User, Namespace.UserTalk))
       wiki.query
-        .titles(Vector(page))
+        .titles(Vector(PageTitle(page)))
         .redirects()
         .prop(links)
         .pages
@@ -188,7 +188,7 @@ private object LiveReads:
         .distinct
 
     def articles(titles: Vector[PageTitle], period: Period): ArticlesRead =
-      val pages = wiki.query.titles(titles.map(_.value)).prop(Info()).pages.all
+      val pages = wiki.query.titles(titles).prop(Info()).pages.all
       val existing = pages
         .collect { case PageResult.Found(id, _, title, props, _) =>
           (id, title, props.info.redirect)
@@ -270,7 +270,7 @@ private object LiveReads:
 
     def files(category: String, withAuthor: Boolean): Vector[FileFacts] =
       for
-        file <- listed(titleIn(Namespace.Category, category), withAuthor)
+        file <- listed(Category(nameIn(Namespace.Category, category)), withAuthor)
         first <- firstVersion(file)
       yield FileFacts(
         file.title,
@@ -282,9 +282,9 @@ private object LiveReads:
     /** The category's files. A redirect to a file is left out: the wiki answers it with its
       * target's versions, so it would count the target again.
       */
-    private def listed(category: PageTitle, withAuthor: Boolean): Vector[ListedFile] =
+    private def listed(category: CategoryTitle, withAuthor: Boolean): Vector[ListedFile] =
       val members =
-        CategoryMembersParams().title(category.value).`type`(CategoryMembersParams.Type.File)
+        CategoryMembersParams().title(category).`type`(CategoryMembersParams.Type.File)
       val files = wiki.query
         .generator(CategoryMembers(members))
         .prop(Info())
