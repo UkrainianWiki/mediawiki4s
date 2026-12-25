@@ -4,7 +4,6 @@ import java.util.Locale
 
 import org.sweble.wikitext.engine.EngineException
 import org.sweble.wikitext.parser.nodes.{WtInternalLink, WtTemplate}
-
 import ua.org.wikimedia.mediawiki4s.wikitext.{Template, TemplateName, TemplateParser}
 
 /** The account that a file's description page names as its author. */
