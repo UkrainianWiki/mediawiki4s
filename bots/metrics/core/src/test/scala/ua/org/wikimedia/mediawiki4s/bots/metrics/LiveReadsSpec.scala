@@ -11,7 +11,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.dumps.Http
-import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.session.UserRight
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
@@ -180,6 +180,35 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     wiki(pages(linksRequest*)("""{"ns":4,"title":"Project:Example","missing":true}"""))(
       _.linkedUsers("Project:Example")
     ) shouldBe empty
+  }
+
+  // pageText
+
+  private val textRequest = Seq(
+    "prop" -> "revisions",
+    "titles" -> "Project:Example",
+    "redirects" -> "",
+    "rvprop" -> "content|ids|timestamp",
+    "rvslots" -> "main"
+  )
+
+  "pageText" should "give the latest text, its revision and when that was saved" in {
+    wiki(
+      query(textRequest*)(
+        """{"batchcomplete":true,"query":{
+          |"redirects":[{"from":"Project:Example","to":"Project:Moved"}],"pages":[
+          |{"pageid":2,"ns":4,"title":"Project:Moved","revisions":[
+          |{"revid":7001,"parentid":7000,"timestamp":"2025-03-05T10:00:00Z","slots":{"main":
+          |{"contentmodel":"wikitext","contentformat":"text/x-wiki","content":"Some text"}}}]}]}}"""
+      )
+    )(_.pageText("Project:Example")) shouldBe
+      Some(PageText(PageId(2), RevisionId(7001), Created, "Some text"))
+  }
+
+  it should "give nothing for a missing page" in {
+    wiki(pages(textRequest*)("""{"ns":4,"title":"Project:Example","missing":true}"""))(
+      _.pageText("Project:Example")
+    ) shouldBe None
   }
 
   // works

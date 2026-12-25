@@ -62,7 +62,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       decisions: Vector[Decision] = Vector.empty,
       notPeople: Set[String] = Set.empty
   ): Facts =
-    Collector(wikis, rules, decisions, notPeople, Map.empty, Zone).collect(activity(readings*))
+    Collector(wikis, rules, decisions, notPeople, None, Zone).collect(activity(readings*))
 
   private def pages(listed: Listed) = Wikipedia -> Reading.Category(Articles, listed)
   private val PhotoRow = Commons -> Reading.Category(Photos, Listed.Auto)
@@ -782,7 +782,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       onQuotes,
       signedUp
     )
-    val on = Collector(wikis, RuleBook.BuiltIn, Vector.empty, Set("Listed"), Map.empty, Zone)
+    val on = Collector(wikis, RuleBook.BuiltIn, Vector.empty, Set("Listed"), None, Zone)
     on.gather(activity(rows*), _ => false).wanted shouldBe empty
     wikis.calls shouldBe empty
     val gathered = on.gather(activity(rows*), _ => true)

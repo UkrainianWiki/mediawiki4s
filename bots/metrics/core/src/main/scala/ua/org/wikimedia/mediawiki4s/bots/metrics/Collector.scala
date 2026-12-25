@@ -346,20 +346,20 @@ enum Note:
   /** It is not known which objects of the contest of this line were pictured for the first time,
     * for `why`.
     */
-  case FirstUnknown(line: Long, why: String)
+  case FirstUnknown(line: Long, why: ContestGap)
 
-  /** The years before the contest of this line that wlx's cache has no file of, though it has one
-    * of an earlier year: what was pictured in them may be among the objects pictured first.
+  /** The objects of the contest of this line are not known, for `why`. */
+  case ObjectsUnknown(line: Long, why: ContestGap)
+
+  /** The page of the contest of this line has nothing of `year` yet, as the contest is not over:
+    * its objects are not known.
     */
-  case YearsMissing(line: Long, years: Vector[Int])
+  case ObjectsNotYet(line: Long, year: Int)
 
-  /** wlx has no file yet of the photos of the contest of this line, which is not over: its objects
-    * are not known.
+  /** The page that tells the objects of the contest of this line, a `link` to the revision that was
+    * read, and when that was saved.
     */
-  case ObjectsUnknown(line: Long)
-
-  /** wlx's file of the contest of this line has no object. */
-  case NoObjects(line: Long)
+  case ObjectsFrom(line: Long, link: String, at: Instant)
 
   /** The objects of the contest of this line count in `year` and not here, as the activity is
     * divided among years.
@@ -376,22 +376,21 @@ private object Note:
   /** The note on `n` of something; `None` for 0. */
   def told(n: Int)(note: Int => Note): Option[Note] = Option.when(n > 0)(note(n))
 
-/** The objects that the photos of an activity's contests show, and the `first` of them, those that
-  * no earlier photo does; each `None` where it is not known. They are `firstAtMost` where wlx lacks
-  * the photos of some earlier year, so that some may have been pictured then. `beforeEnd` is when
-  * the oldest file was written that wlx made before its contest was over.
+/** How many objects an activity's contests pictured, and how many of them for the `first` time, a
+  * number for each contest; each `None` where that of some contest is not known. `beforeEnd` is
+  * when the oldest revision read of a contest's page was saved, of those saved before its contest
+  * was over.
   */
 final case class Pictured(
-    objects: Option[Set[ObjectKey]],
-    first: Option[Set[ObjectKey]],
-    firstAtMost: Boolean,
+    objects: Option[Set[ContestNumber]],
+    first: Option[Set[ContestNumber]],
     beforeEnd: Option[Instant]
 )
 
 object Pictured:
 
   /** That of an activity without a contest. */
-  val Nothing: Pictured = Pictured(Some(Set.empty), Some(Set.empty), false, None)
+  val Nothing: Pictured = Pictured(Some(Set.empty), Some(Set.empty), None)
 
 /** An activity's facts, before any rule. `signedUp` and `namedEditors`, whom the register names as
   * editors, have the names as [[AccountName.normal]] gives them, those that are not people
@@ -422,16 +421,16 @@ final case class Collected(
 /** Reads an activity's facts through `wikis`: its articles, files, tagged edits and sign-ups, then
   * the accounts of everyone whom a value of its rules, chosen or compared, or a decision may count.
   * The edits come from the edit history files where `wikis` has them, else from the wikis. The
-  * names in `notPeople` are left out as bots are. The objects of the contests in `contests` are
-  * taken as they are, `None` where wlx has no file of the contest yet; those of another contest are
-  * not asked for, and nothing is told of them.
+  * names in `notPeople` are left out as bots are. The pages of its contests are read as of
+  * `contestsAt`, when the run began, by which a contest is over or not; `None` leaves them unread,
+  * and nothing is told of them.
   */
 final class Collector(
     wikis: Wikis,
     rules: RuleBook,
     decisions: Vector[Decision],
     notPeople: Set[String],
-    contests: Map[Campaign, Option[Objects]],
+    contestsAt: Option[Instant],
     zone: ZoneId
 ):
   import Collector.*
@@ -463,7 +462,8 @@ final class Collector(
       named,
       works,
       works.map((wiki, _) => wiki -> namedAsEditors(wiki, rows, named)),
-      activity.proofreadWikis.exists(wiki => !inFiles(wiki))
+      activity.proofreadWikis.exists(wiki => !inFiles(wiki)),
+      contestsOf(activity)
     )
 
   /** The facts of the activity whose rows gave `gathered`, by this collector or by one that differs
@@ -521,7 +521,7 @@ final class Collector(
         Note.FilesOutsidePeriod(_)
       ),
       leftOut(notCounted, chosen ++ tags.flatMap(_.unnamed)),
-      ofObjects(activity)
+      ofObjects(gathered)
     ).flatten
     val byHashtag = ByHashtag(edits, more.articles)
     val proofread =
@@ -544,48 +544,40 @@ final class Collector(
       proofread,
       evidence,
       atWork,
-      picturedIn(activity, period),
+      picturedIn(gathered),
       notes
     )
 
-  private def picturedIn(activity: Activity, period: Period): Pictured =
-    val asked = if activity.countsObjects then activity.campaigns else Vector.empty
-    val read = for
-      (_, campaign) <- asked
-      of <- contests.get(campaign)
-    yield campaign.name -> of
-    val known = read.collect { case (name, Some(of)) => name -> of }
+  /** The contests whose objects count for `activity`, each with its page. */
+  private def contestsOf(activity: Activity): Vector[ContestRead] =
+    if contestsAt.isEmpty || !activity.countsObjects then Vector.empty
+    else
+      activity.sources.collect { case Source(line, wiki, Reading.Wlx(title)) =>
+        ContestRead(line, wiki, activity.end.getYear, wikis(wiki).pageText(title))
+      }
+
+  private def picturedIn(gathered: Gathered): Pictured =
+    val contests = gathered.contests
 
     /** One for all the contests, where each tells it. */
-    def all(ids: Objects => Option[Set[String]]): Option[Set[ObjectKey]] =
-      val each = read.map((name, of) => of.flatMap(ids).map(_.map(ObjectKey(name, _))))
-      Option.when(each.forall(_.nonEmpty))(each.flatten.flatten.toSet)
-    val first = all(_.first.toOption)
-    val isAtMost = known.exists((_, of) => of.missing.nonEmpty && of.first.exists(_.nonEmpty))
+    def all(number: ContestTotal => Option[Long]): Option[Set[ContestNumber]] =
+      val each = contests.map(of => of.total.toOption.flatMap(number).flatMap(of.number))
+      Option.when(each.forall(_.nonEmpty))(each.flatten.toSet)
     Pictured(
-      all(of => Some(of.pictured)),
-      first,
-      first.nonEmpty && isAtMost,
-      known.map((_, of) => of.written).filter(_.isBefore(period.until)).minOption
+      all(total => Some(total.objects)),
+      all(_.first.toOption),
+      contests.flatMap(_.page).map(_.at).filter(_.isBefore(gathered.period.until)).minOption
     )
 
   /** What is told of the contests, by the lines of their rows. */
-  private def ofObjects(activity: Activity): Vector[Note] =
-    if !activity.countsObjects then
-      activity.campaigns.map((line, of) => Note.ObjectsOfOtherYear(line, of.year))
+  private def ofObjects(gathered: Gathered): Vector[Note] =
+    val activity = gathered.activity
+    val isOver = contestsAt.exists(gathered.period.isOverBy)
+    if activity.countsObjects then gathered.contests.flatMap(_.notes(isOver))
     else
-      for
-        (line, campaign) <- activity.campaigns
-        read <- contests.get(campaign).toVector
-        note <- read.fold(Vector(Note.ObjectsUnknown(line)))(ofContest(line, _))
-      yield note
-
-  private def ofContest(line: Long, of: Objects): Vector[Note] =
-    Vector(
-      Option.when(of.pictured.isEmpty)(Note.NoObjects(line)),
-      of.first.left.toOption.map(why => Note.FirstUnknown(line, WlxCache.byName(why).text)),
-      Option.when(of.missing.nonEmpty)(Note.YearsMissing(line, of.missing))
-    ).flatten
+      activity.sources.collect { case Source(line, _, Reading.Wlx(_)) =>
+        Note.ObjectsOfOtherYear(line, activity.end.getYear)
+      }
 
   private def read(source: Source, withAuthors: Boolean, inFiles: String => Boolean): Row =
     def wiki = wikis(source.wiki)
@@ -633,8 +625,8 @@ final class Collector(
       case Reading.Proofread(_) if !inFiles(source.wiki) => Row(apart = true)
       case Reading.Proofread(page)                       =>
         Row(works = wiki.works(page).map(WantedWorks(_, all = page.isEmpty)))
-      // Its objects were read with the input files.
-      case Reading.Wlx(_, _) => Row(apart = true)
+      // Its page is read by `contestsOf`.
+      case Reading.Wlx(_) => Row(apart = true)
     val on = row.copy(wiki = source.wiki)
     if on.isEmpty then on.copy(notes = on.notes :+ Note.NothingFound(source.line)) else on
 
@@ -1047,7 +1039,8 @@ private object Collector:
       private[Collector] val named: Vector[(String, Map[String, UserId])],
       private[Collector] val works: Vector[(String, WantedWorks)],
       private[Collector] val workers: Vector[(String, Workers)],
-      private[Collector] val unread: Boolean
+      private[Collector] val unread: Boolean,
+      private[Collector] val contests: Vector[ContestRead]
   ):
 
     /** The hashtags, each with its row's line and wiki. */

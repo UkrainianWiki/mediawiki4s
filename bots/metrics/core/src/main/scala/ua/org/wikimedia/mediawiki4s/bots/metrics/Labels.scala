@@ -23,7 +23,6 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case NotKnownMeans extends Label("metrics-intro-not-known", Text)
   case IncompleteMeans extends Label("metrics-intro-incomplete", Text, Text, Number)
   case ObjectsUnknownMeans extends Label("metrics-intro-objects", Text, Text)
-  case FirstAtMostMeans extends Label("metrics-intro-objects-first-at-most", Text)
   case FirstUnknownMeans extends Label("metrics-intro-objects-first", Text, Text)
   case NotProofreadMeans extends Label("metrics-intro-not-proofread", Text, Text)
   case NotFinalMeans extends Label("metrics-intro-not-final", Text, Text)

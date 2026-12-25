@@ -20,7 +20,6 @@
 	"metrics-intro-not-known": "Explains the remark {{msg-mw|metrics-mark-not-known}}. $1 is that remark.",
 	"metrics-intro-incomplete": "Explains the remark {{msg-mw|metrics-mark-incomplete}}. $1 is that remark, $2 is a list of the activities' names in quotation marks, $3 is how many they are, for PLURAL.",
 	"metrics-intro-objects": "Explains another use of the remark {{msg-mw|metrics-mark-incomplete}}, beside the numbers of all objects (monuments, natural sites) pictured in a photo contest and of those pictured for the first time. $1 is that remark, $2 is a list of the activities' names in quotation marks.",
-	"metrics-intro-objects-first-at-most": "Explains why a number of objects (monuments, natural sites) pictured for the first time is an upper bound. The words in quotation marks are from {{msg-mw|metrics-mark-at-most}}. $1 is a list of the activities' names in quotation marks.",
 	"metrics-intro-objects-first": "Explains another use of the remark {{msg-mw|metrics-mark-incomplete}}. $1 is that remark, $2 is a list of the activities' names in quotation marks.",
 	"metrics-intro-not-proofread": "Explains another use of the remark {{msg-mw|metrics-mark-incomplete}}. $1 is that remark, $2 is a list of the activities' names in quotation marks. Proofread is a level that a scanned page has on Wikisource.",
 	"metrics-intro-not-final": "Explains the remark {{msg-mw|metrics-mark-so-far}}. $1 is that remark, $2 is a list of the activities' names in quotation marks.",

@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 class YearSpec extends AnyFlatSpec with Matchers:
 
@@ -197,7 +197,6 @@ class YearSpec extends AnyFlatSpec with Matchers:
       Map.empty,
       Map.empty,
       0,
-      false,
       Vector.empty
     )
   }
@@ -891,40 +890,44 @@ class YearSpec extends AnyFlatSpec with Matchers:
     lacking.isIncomplete(None, Set(Metric.PagesCreated("wikipedia"))) shouldBe false
   }
 
-  private def pictured(first: Int, atMost: Boolean): Pictured =
-    val keys = (1 to first).map(n => ObjectKey("wlm-XX", n.toString)).toSet
-    Pictured(Some(keys), Some(keys), atMost, None)
+  /** The numbers of a contest on `page`, by its `revision`. */
+  private def pictured(objects: Long, first: Long, page: Long = 1, revision: Long = 7): Pictured =
+    val contest = ContestKey(Commons, PageId(page), 2026)
+    def number(n: Long) = Some(Set(ContestNumber(contest, RevisionId(revision), n)))
+    Pictured(number(objects), number(first), None)
 
-  "Objects pictured first" should "be at most so many where an activity lacks earlier years" in {
-    val first = Metric.ObjectsFirst
+  "The objects of a contest" should "count once for its page, and be added over pages" in {
     val aim = Usual.copy(
       programmes = Vector(Contests, programme("courses")),
-      targets = Vector(target(first), target(first, Some("courses")))
+      targets = Vector(target(Metric.Objects), target(Metric.ObjectsFirst, Some("courses")))
     )
-    val bounded = count(named("a")).copy(pictured = pictured(2, atMost = true))
-    val exact = count(named("b", "courses")).copy(pictured = pictured(1, atMost = false))
-    val unknown = count(named("c")).copy(pictured = Pictured(Some(Set.empty), None, false, None))
-    val of = year(aim, bounded, exact)
-    of.bound(first) shouldBe Some(Bound.AtMost)
-    of.bound(Metric.Objects) shouldBe None
-    of.programmes.map(row => row.programme.id -> row.bound(first)).toMap should contain allOf (
-      "contests" -> Some(Bound.AtMost),
-      "courses" -> None
-    )
-    of.targets.map(_.bound) shouldBe Vector(Some(Bound.AtMost), None)
-    // A total that leaves some out is no upper bound.
-    val without = Incomplete.Nothing.copy(firstUnknown = Vector(unknown.activity))
-    val failed = Incomplete.Nothing.copy(failed = Vector(named("d")))
-    val later = Incomplete.Nothing.copy(objectsUnknown = Vector(named("d")))
-    for lacks <- Vector(without, failed, later) do
-      val less = yearOf(aim, lacks, bounded, exact)
-      less.bound(first) shouldBe None
-      less.targets.map(_.bound) shouldBe Vector(None, None)
-      less.isIncomplete(None, Set(first)) shouldBe true
-    // The number typed for the whole is taken as it is.
-    val whole = count(named("whole"), typed = Map(first -> 9))
-    val part = count(named("part", within = "whole")).copy(pictured = pictured(2, atMost = true))
-    year(aim, whole, part).bound(first) shouldBe None
+    val a = count(named("a")).copy(pictured = pictured(61, 11))
+    val same = count(named("b", "courses")).copy(pictured = pictured(61, 11))
+    val part = count(named("part", within = "a")).copy(pictured = pictured(61, 11))
+    val other = count(named("c")).copy(pictured = pictured(5, 2, page = 2))
+    val of = year(aim, a, same, part, other)
+    def numbers(content: Map[Metric, Long]) =
+      Vector(Metric.Objects, Metric.ObjectsFirst).map(content.get)
+    numbers(of.content) shouldBe Vector(Some(66), Some(13))
+    of.programmes.map(row => numbers(row.content)) shouldBe
+      Vector(Vector(Some(66), Some(13)), Vector(Some(61), Some(11)))
+    of.targets.map(_.reached) shouldBe Vector(Some(66), Some(11))
+  }
+
+  it should "be those of the newest revision where two were read" in {
+    val older = count(named("a")).copy(pictured = pictured(61, 11))
+    val newer = count(named("b")).copy(pictured = pictured(60, 10, revision = 8))
+    year(Usual, older, newer).content(Metric.Objects) shouldBe 60
+    year(Usual, newer, older).content(Metric.Objects) shouldBe 60
+  }
+
+  it should "be held by the number typed for a whole, which may be too low for them" in {
+    def whole(n: Long) = count(named("whole"), typed = Map(Metric.Objects -> n))
+    val part = count(named("part", within = "whole")).copy(pictured = pictured(61, 11))
+    val held = year(Usual, whole(70), part)
+    held.content(Metric.Objects) shouldBe 70
+    held.typedTooLow shouldBe empty
+    year(Usual, whole(60), part).typedTooLow.map(_.metric) shouldBe Vector(Metric.Objects)
   }
 
   "Objects not known" should "leave the year incomplete in both numbers of objects" in {

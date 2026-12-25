@@ -44,7 +44,7 @@ final class Engine(
     val started = now()
     // Taken before the files are read, so that no later change of them goes unseen.
     val fingerprint = Fingerprint.of(options)
-    inputs(options, started) match
+    inputs(options) match
       case Left(errors) =>
         val named = errors.map(error => error.copy(file = nameOf(Path.of(error.file))))
         named.foreach(error => tell(RunEvent.Problem(error)))
@@ -62,12 +62,6 @@ final class Engine(
     val cohorts = Retention
       .cohorts(inputs.register, options.year)
       .filter(hasBegun(_, options, started))
-    // Before the activities are counted at once, as the cache is for one thread.
-    val contests =
-      contestsOf(begun)
-        .map((_, of) => of)
-        .distinct
-        .flatMap(of => inputs.wlx.objects(of).toOption.map(of -> _))
     // Those that the year does not count, or not whole: they are counted for their cohort alone.
     val apart = cohorts.filterNot(begun.toSet)
     try
@@ -81,7 +75,7 @@ final class Engine(
         needs(all, options, started)(_.proofreadWikis).keySet,
         Retention.windows(cohorts, options.days, started)
       )
-      val (each, indexes) = countedOnes(all, apart.toSet, plan, options, inputs, contests.toMap)
+      val (each, indexes) = countedOnes(all, apart.toSet, plan, options, inputs, started)
       val (results, ofCohorts) = each.splitAt(begun.size)
       val counts = all.zip(results ++ ofCohorts).toMap
       val files = plan.map(_.version -> indexes)
@@ -121,12 +115,14 @@ final class Engine(
       plan: Option[HistoryPlan],
       options: Options,
       inputs: Inputs,
-      contests: Map[Campaign, Option[Objects]]
+      started: Instant
   ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
     def attempt[A](activity: Activity)(act: => A) = attempted(activity, apart(activity))(act)
     def answers() = answersFor(options)
-    def collector(of: Wikis) =
-      Collector(of, inputs.rules, inputs.decisions, inputs.notPeople, contests, options.days)
+    // Who is followed for a cohort alone needs no contest's page.
+    def collector(of: Wikis, activity: Activity) =
+      val contestsAt = Option.when(!apart(activity))(started)
+      Collector(of, inputs.rules, inputs.decisions, inputs.notPeople, contestsAt, options.days)
     def count(activity: Activity, cached: CachedReads)(collected: => Collected) =
       val counts = Rules.count(collected, inputs.rules.of(activity), inputs.decisions)
       tell(
@@ -138,7 +134,8 @@ final class Engine(
     def listsOf(files: HistoryPlan)(activity: Activity) = attempt(activity) {
       val cached = answers()
       val gathered =
-        collector(cached).gather(activity, files.covers(_, Period.of(activity, options.days)))
+        collector(cached, activity)
+          .gather(activity, files.covers(_, Period.of(activity, options.days)))
       tell(
         if apart(activity) then RunEvent.CohortListsRead(activity.id)
         else RunEvent.ListsRead(activity.id)
@@ -163,7 +160,7 @@ final class Engine(
           listed.flatMap(of =>
             attempt(activity)(count(activity, of.cached) {
               val reads = HistoryReads(of.cached, indexes, files.version.until)
-              val collected = collector(reads).collect(of.gathered)
+              val collected = collector(reads, activity).collect(of.gathered)
               val unsized = Note.told(reads.articlesAskedOfWiki)(Note.Unsized(_))
               collected.copy(notes = collected.notes ++ unsized)
             })
@@ -171,7 +168,7 @@ final class Engine(
         case _ =>
           attempt(activity) {
             val cached = answers()
-            count(activity, cached)(collector(cached).collect(activity))
+            count(activity, cached)(collector(cached, activity).collect(activity))
           }
     val results = byActivity(activities)(one)
     (activities.map(results), indexes)
@@ -398,7 +395,7 @@ object Engine:
 
   /** What the files of a run hold: the activities are the year's, `leftOut` are those with days in
     * it that count in another, and `register` has all. `earlier` is the report folder's differences
-    * as [[earlierDifferences]] found them, and `wlx` has read the photos of the contests' year.
+    * as [[earlierDifferences]] found them.
     */
   private final case class Inputs(
       activities: Vector[Activity],
@@ -408,7 +405,6 @@ object Engine:
       rules: RuleBook,
       decisions: Vector[Decision],
       notPeople: Set[String],
-      wlx: WlxCache,
       earlier: Option[ReportFiles.Content]
   )
 
@@ -443,12 +439,12 @@ object Engine:
   private def earlierDifferences(out: Path): Option[ReportFiles.Content] =
     ReportFiles.content(out.resolve(DifferencesFile))
 
-  /** Every problem for which a run with `options` at `now` would refuse, in the run's order, each
-    * with the whole path of its file; none when the run would count. It asks no wiki, tells nothing
-    * and writes nothing.
+  /** Every problem for which a run with `options` would refuse, in the run's order, each with the
+    * whole path of its file; none when the run would count. It asks no wiki, tells nothing and
+    * writes nothing.
     */
-  def check(options: Options, now: Instant): Vector[ReadError] =
-    inputs(options, now).left.getOrElse(Vector.empty)
+  def check(options: Options): Vector[ReadError] =
+    inputs(options).left.getOrElse(Vector.empty)
 
   /** The activities in groups that share no wiki with one another, directly or through a third, so
     * that the groups may be counted at once and each wiki is still asked by one activity at a time.
@@ -500,18 +496,8 @@ object Engine:
       )
     else Right(of)
 
-  /** The contests whose objects count for `activities`, each beside its activity. */
-  private def contestsOf(activities: Vector[Activity]): Vector[(Activity, Campaign)] =
-    for
-      activity <- activities.filter(_.countsObjects)
-      (_, campaign) <- activity.campaigns
-    yield activity -> campaign
-
-  /** Every input of a run that began at `started`, or every problem of every file. A contest that
-    * had not begun has no photos yet, so its file is not asked for, and one that is not over may
-    * have none yet.
-    */
-  private def inputs(options: Options, started: Instant): Checked[Inputs] =
+  /** Every input of a run, or every problem of every file. */
+  private def inputs(options: Options): Checked[Inputs] =
     // Taken before the files are read, so that no later change of it goes unseen.
     val earlier = earlierDifferences(options.out)
     val register = Register.read(options.register)
@@ -538,15 +524,8 @@ object Engine:
     val accounts = all.flatMap(_.sources).map(_.reading).collect {
       case Reading.Accounts(file, _, _) => file
     }
-    val wlx = WlxCache()
-    val begun = year.fold(_ => Vector.empty, _.activities).filter(hasBegun(_, options, started))
     val problems = Vector(
       year.left.getOrElse(Vector.empty),
-      contestsOf(begun)
-        .flatMap((activity, campaign) =>
-          wlx.refusal(campaign, Period.of(activity, options.days).isOverBy(started))
-        )
-        .distinct,
       unknownProgrammes,
       affiliate.left.getOrElse(Vector.empty),
       rules.left.getOrElse(Vector.empty),
@@ -570,7 +549,6 @@ object Engine:
       book,
       decided,
       excluded,
-      wlx,
       earlier
     )
     if problems.isEmpty then read else Left(problems)

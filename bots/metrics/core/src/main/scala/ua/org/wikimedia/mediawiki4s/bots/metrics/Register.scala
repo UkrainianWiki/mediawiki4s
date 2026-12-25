@@ -45,8 +45,10 @@ enum Reading:
     */
   case Proofread(works: Option[String])
 
-  /** A campaign in a wlx cache folder; its year is that of the activity's last day. */
-  case Wlx(folder: Path, campaign: String)
+  /** The page of a contest's statistics that wlx writes; its year is that of the activity's last
+    * day.
+    */
+  case Wlx(page: String)
 
 object Reading:
 
@@ -56,6 +58,10 @@ object Reading:
     case Reading.PeoplePage(_, as)     => as == PeopleAs.Editors
     case Reading.Accounts(_, _, as)    => as == PeopleAs.Editors
     case _                             => false
+
+  private[metrics] def isWlx(reading: Reading): Boolean = reading match
+    case Reading.Wlx(_) => true
+    case _              => false
 
   private[metrics] def isProofread(reading: Reading): Boolean = reading match
     case Reading.Proofread(_) => true
@@ -134,7 +140,13 @@ final case class Activity(
 
   /** The wikis of the rows that give people. */
   private[metrics] def peopleWikis: Vector[String] =
-    wikisOf(sources.filterNot(source => Reading.isProofread(source.reading)))
+    wikisOf(rowsOfWork.filterNot(source => Reading.isProofread(source.reading)))
+
+  /** The wikis of the rows but of `wlx`, whose page has numbers and nobody's work. */
+  private[metrics] def workWikis: Vector[String] = wikisOf(rowsOfWork)
+
+  private def rowsOfWork: Vector[Source] =
+    sources.filterNot(source => Reading.isWlx(source.reading))
 
   /** The wikis whose scanned pages count for the activity when its editors proofread them. */
   private[metrics] def proofreadWikis: Vector[String] =
@@ -142,12 +154,6 @@ final case class Activity(
 
   private def wikisOf(of: Vector[Source]): Vector[String] =
     of.map(_.wiki).filter(_.nonEmpty).distinct
-
-  /** The contests whose objects are counted for it, each with its row's line. */
-  private[metrics] def campaigns: Vector[(Long, Campaign)] =
-    sources.collect { case Source(line, _, Reading.Wlx(folder, campaign)) =>
-      line -> Campaign(folder, campaign, end.getYear)
-    }
 
   /** Whether the objects of its contests count here: they have no day, so of an activity divided
     * among years they count whole in the year of its last day.
@@ -339,9 +345,10 @@ object Register:
       PeopleCategorySource,
       PeoplePageSource,
       HashtagSource,
-      ProofreadSource
+      ProofreadSource,
+      WlxSource
     )
-  private val Sources = OfAWiki ++ Vector(AccountsSource, TypedSource, WlxSource)
+  private val Sources = OfAWiki ++ Vector(AccountsSource, TypedSource)
 
   private val AutoCounts = "auto"
   private val CreatedCounts = "created"
@@ -391,30 +398,6 @@ object Register:
       .filter(_.nonEmpty)
       .map(file.resolveSibling(_))
       .distinct
-
-  /** The contests that the register of `file` names for its activities that may count in `year`: by
-    * any rule only one with a day in it, or a part whose outermost whole has one. They are as
-    * [[Activity.campaigns]] has them; none for a file without a register's columns. Nothing but the
-    * register is opened.
-    */
-  private[metrics] def campaigns(file: Path, year: Int): Vector[Campaign] =
-    val rows = records(file).getOrElse(Vector.empty)
-    val firsts = rows.groupMapReduce(cell(_, ActivityColumn))(identity)((first, _) => first)
-    // The register may have activities within one another, for which it is refused.
-    def outermost(first: Record, seen: Set[String]): Record =
-      val whole = cell(first, WithinColumn)
-      firsts.get(whole).filterNot(_ => seen(whole)).fold(first)(outermost(_, seen + whole))
-    def touches(first: Record): Boolean =
-      def in(column: String) = date(first, column).toOption.map(_.getYear)
-      in(StartColumn).exists(_ <= year) && in(EndColumn).exists(_ >= year)
-    val found = for
-      row <- rows.filter(cell(_, SourceColumn) == WlxSource)
-      first <- firsts.get(cell(row, ActivityColumn))
-      if touches(first) || touches(outermost(first, Set.empty))
-      last <- date(first, EndColumn).toOption
-      reading <- wlx(file, row, cell(row, ValueColumn)).toOption
-    yield Campaign(reading.folder, reading.campaign, last.getYear)
-    found.distinct
 
   private def records(file: Path): Checked[Vector[Record]] =
     InputFile.records(file, Required, Optional, "the register cannot be read")
@@ -547,7 +530,7 @@ object Register:
         )
       alone.toVector ++ twice
 
-  /** The objects of a contest are counted from wlx's cache, so they are not typed too. */
+  /** The objects of a contest are read from its page, so they are not typed too. */
   private def badObjects(rows: Vector[Record]): Vector[ReadError] =
     val counted = Set(Metric.Objects, Metric.ObjectsFirst).map(_.id)
     if !rows.exists(cell(_, SourceColumn) == WlxSource) then Vector.empty
@@ -624,7 +607,7 @@ object Register:
       case HashtagSource        => hashtag(record)
       case AccountsSource       => people(title.flatMap(accounts(file, record, _)))
       case TypedSource          => typed(record)
-      case WlxSource            => one(title.flatMap(wlx(file, record, _)))
+      case WlxSource            => one(title.map(Reading.Wlx(_)))
       case ProofreadSource      => proofread(record)
       case _                    =>
         one(Left(problem(record, SourceColumn, s"source is one of ${Sources.mkString(", ")}")))
@@ -719,12 +702,3 @@ object Register:
     names(beside)
       .toRight(problem(record, ValueColumn, "the accounts file cannot be read"))
       .map(listed => Reading.Accounts(beside, listed, _))
-
-  private def wlx(file: Path, record: Record, value: String): Either[ReadError, Reading.Wlx] =
-    val colon = value.lastIndexOf(':')
-    val (folder, campaign) = (value.take(colon.max(0)), value.drop(colon + 1))
-    Either.cond(
-      folder.nonEmpty && campaign.nonEmpty,
-      new Reading.Wlx(file.resolveSibling(folder), campaign),
-      problem(record, ValueColumn, "wlx needs {folder}:{campaign}")
-    )

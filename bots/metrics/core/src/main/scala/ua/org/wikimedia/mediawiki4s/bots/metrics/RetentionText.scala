@@ -159,6 +159,6 @@ private[metrics] object RetentionText:
         Note.ArticlesOfOtherYears(_) | Note.FilesOfOtherYears(_) | Note.NotProofread |
         Note.LevelUnknown(_) | Note.ValidatedUnknown(_) | Note.LeftProblematic(_) |
         Note.RaisedBySignedUp(_, _) | Note.TaggedElsewhere(_) | Note.Unsized(_) |
-        Note.ObjectsUnknown(_) | Note.NoObjects(_) | Note.FirstUnknown(_, _) |
-        Note.YearsMissing(_, _) | Note.ObjectsOfOtherYear(_, _) =>
+        Note.ObjectsUnknown(_, _) | Note.ObjectsNotYet(_, _) | Note.FirstUnknown(_, _) |
+        Note.ObjectsFrom(_, _, _) | Note.ObjectsOfOtherYear(_, _) =>
       false

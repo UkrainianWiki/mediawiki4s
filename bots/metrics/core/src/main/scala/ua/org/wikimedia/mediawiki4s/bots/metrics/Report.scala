@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
   * that had not begun. `leftOut` have days in the year and count whole in another, which each has
   * beside it. `notFinal` has, by id, the activities that had not ended when they were counted or
   * when an answer used for them was read, each with when the oldest was; one whose objects are by a
-  * file that wlx wrote before its end is not final either ([[isNotFinal]]). `unknownDecisions` is
+  * page that wlx wrote before its end is not final either ([[isNotFinal]]). `unknownDecisions` is
   * how many decisions are on no activity of the register, and `uncountedDecisions` how many on one
   * of it that was not counted. `rules` are the settings used, as [[RuleBook.used]] gives them, and
   * `oldestAnswer` is when the oldest answer of a wiki that was used was read.
@@ -252,11 +252,11 @@ object Report:
   private[metrics] def notesOf(counted: Counted, count: ActivityCount): Vector[String] =
     val open = counted.notFinal.get(count.activity.id).map(notFinal(count.activity, _))
     val written = count.pictured.beforeEnd.map(at =>
-      s"Not final: it ends on ${count.activity.end.toString}, and wlx's file of its photos is of " +
-        s"${second(at)}."
+      s"Not final: it ends on ${count.activity.end.toString}, and the revision of its contest's " +
+        s"page is of ${second(at)}."
     )
     val edits = editsFrom(counted, count.activity) ++ proofreadFrom(counted, count)
-    acrossYears(counted, count) ++ open ++ written ++ edits ++ said(count)
+    acrossYears(counted, count) ++ open.orElse(written) ++ edits ++ said(count)
 
   private final case class Person(activity: String, account: String, as: Metric)
 
@@ -462,16 +462,15 @@ object Report:
         n.toString
     case Note.FirstUnknown(line, why) =>
       s"Line ${line.toString} of the register: which objects were pictured for the first time is " +
-        s"not known: $why"
-    case Note.YearsMissing(line, years) =>
-      s"Line ${line.toString} of the register: wlx's cache has no objects of some earlier years " +
-        s"(${years.map(_.toString).mkString(", ")}), so an object pictured only then is counted " +
-        "as pictured for the first time"
-    case Note.ObjectsUnknown(line) =>
-      s"Line ${line.toString} of the register: wlx has no file of the contest's year yet, so its " +
-        "objects are not known"
-    case Note.NoObjects(line) =>
-      s"Line ${line.toString} of the register gave no objects: check wlx's cache and the campaign."
+        s"not known: ${firstUnknown(why)}"
+    case Note.ObjectsUnknown(line, why) =>
+      s"Line ${line.toString} of the register: its objects are not known: ${why.text}"
+    case Note.ObjectsNotYet(line, year) =>
+      s"Line ${line.toString} of the register: the contest is not over and its page has no " +
+        s"objects of ${year.toString} yet, so they are not known"
+    case Note.ObjectsFrom(line, link, at) =>
+      s"Line ${line.toString} of the register: its objects are read from $link, the page's " +
+        s"revision of ${second(at)}"
     case Note.ObjectsOfOtherYear(line, year) =>
       s"Line ${line.toString} of the register: its objects count whole in ${year.toString}, the " +
         "year of the last day, and not here"
@@ -481,6 +480,10 @@ object Report:
     case Note.TaggedUndone(n) =>
       "Edits with a hashtag that were reverted or restore an earlier text, among the edits but " +
         s"making nobody an editor and no article: ${n.toString}"
+
+  private def firstUnknown(why: ContestGap): String = why match
+    case ContestGap.NoColumn(_) => s"${why.text}, which it has for its newest year only"
+    case _                      => why.text
 
   /** The metrics that have a column: the usual ones, and what an activity types or counts beside
     * them.

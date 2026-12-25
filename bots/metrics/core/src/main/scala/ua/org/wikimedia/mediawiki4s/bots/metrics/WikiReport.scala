@@ -71,7 +71,6 @@ private[metrics] final class WikiReport(
         lacks.failed.size
       )
     )
-    val atMost = counted.counts.filter(_.pictured.firstAtMost).map(_.activity.name)
     val lines = Vector(
       Some(labels(Label.Intro, counted.year)),
       day,
@@ -83,7 +82,6 @@ private[metrics] final class WikiReport(
       about(Label.NotProofreadMeans, Label.IncompleteMark, lacks.notProofread),
       about(Label.NotFinalMeans, Label.SoFar, lacks.notFinal),
       about(Label.NotBegunMeans, Label.SoFar, lacks.notBegun),
-      Option.when(atMost.nonEmpty)(labels(Label.FirstAtMostMeans, quoted(atMost))),
       Option.when(doubts)(meaning(Label.SeeNotesMeans, Label.SeeNotes)),
       Option.when(typed)(labels(Label.TypedMeans))
     )
@@ -126,7 +124,7 @@ private[metrics] final class WikiReport(
       .filterNot(withTarget)
       .map(metric =>
         val reached = Shown.value(year, metric)
-        val bound = year.bound(metric)
+        val bound = Bound.of(metric, year.newUnknown)
         val figure = Totals.figureOf(metric, Basis.Method)
         TotalRow(metric, None, None, figure, reached, year.exact.of(metric), bound)
       )
@@ -255,7 +253,7 @@ private[metrics] final class WikiReport(
       )
     ) ++ metrics.map(metric =>
       Column.text[ProgrammeRow](name(metric))(row =>
-        number(Shown.value(row, metric), row.bound(metric))
+        number(Shown.value(row, metric), Bound.of(metric, row.newUnknown))
       )
     )
     section(
@@ -353,8 +351,7 @@ private[metrics] final class WikiReport(
   /** Nothing for a figure that the activity's rows do not give. */
   private def figure(row: Held, metric: Metric): String =
     val value = row.count.flatMap(_.value(metric))
-    if Shown.applies(row.activity, metric, value) then
-      number(value, row.count.flatMap(_.bound(metric)))
+    if Shown.applies(row.activity, metric, value) then number(value, None)
     else ""
 
   private def typedPart(count: ActivityCount): String =

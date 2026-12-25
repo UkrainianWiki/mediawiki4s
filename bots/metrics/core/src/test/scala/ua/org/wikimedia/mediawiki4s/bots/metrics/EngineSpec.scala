@@ -2,7 +2,6 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.attribute.FileTime
 import java.nio.file.{Files, Path}
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -42,7 +41,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
 
   private val Accounts = Vector("ExampleUploader", "ExampleAuthor", "ExampleSigner")
 
-  private def wikis(): FakeReads =
+  private def wikis(contests: Map[String, PageText]): FakeReads =
     val photo = Example.file("A", "ExampleUploader", Some("ExampleAuthor"))
     def account(wiki: String, name: String, at: Instant) =
       (wiki, name) -> Example.account(name, Some(at))
@@ -58,18 +57,27 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
         account(Commons, "ExampleAuthor", Before),
         account(Wikipedia, "ExampleSigner", Before)
       ),
+      texts = contests.map((title, page) => (Commons, title) -> page),
       toolDown = true,
       broken = Some(Broken)
     )
 
   /** A folder of input files and what a run over them told. */
-  private final class Fixture(register: Seq[String], onTell: (Path, String) => Unit):
+  private final class Fixture(
+      register: Seq[String],
+      onTell: (Path, String) => Unit,
+      contests: Map[String, PageText]
+  ):
+    def this(register: Seq[String], onTell: (Path, String) => Unit) =
+      this(register, onTell, Map.empty)
     def this(register: Seq[String]) = this(register, (_, _) => ())
+    def this(contests: Map[String, PageText], register: String*) =
+      this(register, (_, _) => (), contests)
     val dir: Path = folder()
     val out: Path = dir.resolve("report")
     private val lines = ConcurrentLinkedQueue[String]()
     private val heard = ConcurrentLinkedQueue[RunEvent]()
-    val reads: FakeReads = wikis()
+    val reads: FakeReads = wikis(contests)
 
     def told: Vector[String] = lines.asScala.toVector
     def events: Vector[RunEvent] = heard.asScala.toVector
@@ -138,7 +146,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
 
   "A check" should "give the problems a run refuses with, by whole path, and write nothing" in {
     val fixture = Fixture(Vector(row("photos", Commons, "categry", "Example photos")))
-    val found = Engine.check(fixture.options, Now)
+    val found = Engine.check(fixture.options)
     found.map(_.file).distinct shouldBe Vector(fixture.options.register.toString)
     found.map(_.line) shouldBe Vector(Some(2L))
     Files.exists(fixture.out) shouldBe false
@@ -149,8 +157,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
   it should "give none for files that a run takes" in {
     val fixture = Fixture(Seq(Photos, SignUp, Typed))
     val yearly = fixture.yearly
-    Engine.check(fixture.options, Now) shouldBe empty
-    Engine.check(yearly, Now) shouldBe empty
+    Engine.check(fixture.options) shouldBe empty
+    Engine.check(yearly) shouldBe empty
     Files.exists(fixture.out) shouldBe false
     fixture.run(yearly) shouldBe Outcome.Done
   }
@@ -920,14 +928,13 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       Vector(Vector("typed"), Vector("a", "b", "c", "d"), Vector("e"), Vector("other"))
   }
 
-  private def wlx(id: String, campaign: String = "wlm-XX") = row(id, "", "wlx", s"cache:$campaign")
+  private val Monuments = "Commons:Wiki Loves Monuments in Exampleland/Statistics"
+  private val Earth = "Commons:Wiki Loves Earth in Exampleland/Statistics"
+  private val After = Instant.parse("2025-04-02T09:30:15Z")
 
-  private def photographed(fixture: Fixture, campaign: String, year: Int, ids: String*): Path =
-    val folder = Files.createDirectories(fixture.dir.resolve("cache"))
-    write(
-      folder.resolve(s"$campaign-${year.toString}-images.csv"),
-      "title,author,monument_id" +: ids.map(id => s"File:A.jpg,ExampleHidden,$id")
-    )
+  private def wlx(id: String, page: String = Monuments) = row(id, Commons, "wlx", page)
+
+  private def page(years: (Int, Long, Long)*): PageText = Example.contestPage(1, After, years*)
 
   private def column(fixture: Fixture, name: String): Vector[String] =
     val rows = fixture.text(Figures).linesIterator.map(_.split("\t", -1).toVector).toVector
@@ -939,46 +946,64 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     val found = rows.find(row => row.head.isEmpty && row(1) == metric).get
     (found(rows.head.indexOf("value")), found(rows.head.indexOf("incomplete")))
 
-  "The objects of a contest" should "be counted from wlx's cache, each once in the year" in {
-    val fixture = Fixture(Seq(wlx("one"), wlx("two"), wlx("three", "wle-XX")))
-    photographed(fixture, "wlm-XX", 2024, "1"): Unit
-    photographed(fixture, "wlm-XX", 2025, "1", "2;3"): Unit
-    photographed(fixture, "wle-XX", 2024, "9"): Unit
-    photographed(fixture, "wle-XX", 2025, "1", "2"): Unit
+  "The objects of a contest" should "be read from its page, once for a page and a year" in {
+    val fixture = Fixture(
+      Map(
+        Monuments -> page((2025, 61, 11), (2024, 65, 0)),
+        // The same page by another title.
+        "Commons:WLM Exampleland" -> page((2025, 61, 11), (2024, 65, 0)),
+        Earth -> Example.contestPage(2, After, (2025, 5, 2))
+      ),
+      wlx("one"),
+      wlx("two", "Commons:WLM Exampleland"),
+      wlx("part") + "one",
+      wlx("three", Earth)
+    )
     fixture.run(fixture.yearly) shouldBe Outcome.Done
-    column(fixture, "objects") shouldBe Vector("3", "3", "2")
-    column(fixture, "objects_first") shouldBe Vector("2", "2", "2")
-    column(fixture, "editors") shouldBe Vector("", "", "")
-    column(fixture, "files") shouldBe Vector("", "", "")
-    total(fixture, "objects") shouldBe ("5", "no")
-    total(fixture, "objects_first") shouldBe ("4", "no")
+    column(fixture, "objects") shouldBe Vector("61", "61", "61", "5")
+    column(fixture, "objects_first") shouldBe Vector("11", "11", "11", "2")
+    column(fixture, "editors") shouldBe Vector("", "", "", "")
+    column(fixture, "files") shouldBe Vector("", "", "", "")
+    column(fixture, "final") shouldBe Vector("yes", "yes", "yes", "yes")
+    total(fixture, "objects") shouldBe ("66", "no")
+    total(fixture, "objects_first") shouldBe ("13", "no")
     fixture.text("report.wiki") should include("Objects pictured for the first time")
     val data = ReportData.read(fixture.text(ReportData.FileName)).get
     data.activities.head.figures.map(of => of.metric -> of.value) should contain allOf (
-      "objects" -> Some(3L),
-      "objects_first" -> Some(2L)
+      "objects" -> Some(61L),
+      "objects_first" -> Some(11L)
     )
     data.activities.flatMap(_.marks) shouldBe empty
     data.whole.get.content.map(of => of.metric -> of.value) should contain allOf (
-      "objects" -> Some(5L),
-      "objects_first" -> Some(4L)
+      "objects" -> Some(66L),
+      "objects_first" -> Some(13L)
     )
-    for name <- Written ++ Vector("report.wiki", "totals.tsv", ReportData.FileName) do
-      fixture.text(name) should not include "ExampleHidden"
   }
 
-  it should "leave alone the first ones where no earlier year tells them" in {
-    val fixture = Fixture(Seq(wlx("one")))
-    photographed(fixture, "wlm-XX", 2025, "1", "2"): Unit
+  it should "name the revision they are from, in the notes and the data" in {
+    val fixture = Fixture(Map(Monuments -> page((2025, 61, 11))), wlx("one"))
+    fixture.run() shouldBe Outcome.Done
+    val from = "Line 2 of the register: its objects are read from " +
+      "https://commons.wikimedia.org/w/index.php?oldid=7001, the page's revision of " +
+      "2025-04-02T09:30:15Z"
+    fixture.text("notes.txt") should include(s"- $from\n")
+    ReportData.read(fixture.text(ReportData.FileName)).get.activities.head.notes should
+      contain(from)
+  }
+
+  it should "leave alone the first ones of a year that is not the page's newest" in {
+    val pages = Map(Monuments -> page((2026, 70, 3), (2025, 61, 11)))
+    val fixture = Fixture(pages, wlx("one"))
     fixture.run(fixture.yearly) shouldBe Outcome.Done
-    column(fixture, "objects") shouldBe Vector("2")
+    column(fixture, "objects") shouldBe Vector("61")
     column(fixture, "objects_first") shouldBe Vector("")
-    total(fixture, "objects") shouldBe ("2", "no")
+    total(fixture, "objects") shouldBe ("61", "no")
     total(fixture, "objects_first") shouldBe ("", "yes")
     total(fixture, "participants")(1) shouldBe "no"
     fixture.text("notes.txt") should include(
       "- Line 2 of the register: which objects were pictured for the first time is not known: " +
-        "cache: no file with objects of wlm-XX for a year before 2025\n"
+        "the page has no table with a column \"2025 newly pictured\", which it has for its " +
+        "newest year only\n"
     )
     fixture.text("report.wiki") should include(
       "“incomplete” also stands beside numbers of objects pictured for the first time"
@@ -991,162 +1016,135 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     )
   }
 
-  it should "tell the earlier years that the cache lacks, and a cache without objects" in {
-    val fixture = Fixture(Seq(wlx("one"), wlx("two", "wle-XX")))
-    photographed(fixture, "wlm-XX", 2022, "1"): Unit
-    photographed(fixture, "wlm-XX", 2025, "1", "2"): Unit
-    photographed(fixture, "wle-XX", 2024, "1"): Unit
-    photographed(fixture, "wle-XX", 2025, ""): Unit
-    fixture.run(fixture.yearly) shouldBe Outcome.Done
-    column(fixture, "objects") shouldBe Vector("2", "0")
-    column(fixture, "objects_first") shouldBe Vector("1", "0")
-    val notes = fixture.text("notes.txt")
-    notes should include("(2023, 2024)")
-    notes should include(
-      "- Line 3 of the register gave no objects: check wlx's cache and the campaign.\n"
+  it should "not be known where the wiki lacks the page or the page does not tell them" in {
+    def unknown(pages: Map[String, PageText], why: String) =
+      val fixture = Fixture(pages, wlx("one"), wlx("two", Earth))
+      fixture.run(fixture.yearly) shouldBe Outcome.Done
+      column(fixture, "objects") shouldBe Vector("", "5")
+      column(fixture, "objects_first") shouldBe Vector("", "2")
+      total(fixture, "objects") shouldBe ("5", "yes")
+      total(fixture, "objects_first") shouldBe ("2", "yes")
+      total(fixture, "participants")(1) shouldBe "no"
+      fixture.text("notes.txt") should include(
+        s"- Line 2 of the register: its objects are not known: $why\n"
+      )
+      val data = ReportData.read(fixture.text(ReportData.FileName)).get
+      data.activities.map(_.marks) shouldBe Vector(Vector(Mark.Incomplete), Vector.empty)
+    val other = Map(Earth -> Example.contestPage(2, After, (2025, 5, 2)))
+    val good = page((2025, 61, 11))
+    def text(change: String => String) =
+      other.updated(Monuments, good.copy(text = change(good.text)))
+    unknown(other, "the wiki has no such page")
+    unknown(
+      other.updated(Monuments, page((2024, 65, 1))),
+      "the page has no table with a column \"2025 Objects\""
     )
-    val data = ReportData.read(fixture.text(ReportData.FileName)).get
-    data.activities.map(_.figures.filter(_.metric == "objects_first")) shouldBe Vector(
-      Vector(FigureData("objects_first", Some(1), Vector(Mark.AtMost))),
-      Vector(FigureData("objects_first", Some(0), Vector.empty))
+    unknown(text(_.replace("Total", "All")), "the table has no row \"Total\"")
+    unknown(
+      text(_.replace("|| 61 ||", "|| 6l ||")),
+      "the total of \"2025 Objects\" is not a whole number"
     )
-    data.whole.get.content.filter(_.metric == "objects_first") shouldBe
-      Vector(FigureData("objects_first", Some(1), Vector(Mark.AtMost)))
   }
 
-  it should "not be at most where another contest of the activity tells no first ones" in {
-    val second = "one\t\t\t\t\t\twlx\tcache:wle-XX\t\t\t"
-    val fixture = Fixture(Seq(wlx("one"), second))
-    photographed(fixture, "wlm-XX", 2022, "1"): Unit
-    photographed(fixture, "wlm-XX", 2025, "1", "2"): Unit
-    photographed(fixture, "wle-XX", 2025, "1"): Unit
+  it should "be 0 where the page says so" in {
+    val fixture = Fixture(Map(Monuments -> page((2025, 0, 0))), wlx("one"))
     fixture.run(fixture.yearly) shouldBe Outcome.Done
-    val data = ReportData.read(fixture.text(ReportData.FileName)).get
-    data.activities.head.figures.filter(_.metric == "objects_first") shouldBe
-      Vector(FigureData("objects_first", None, Vector.empty))
-    data.activities.head.marks shouldBe Vector(Mark.Incomplete)
-    fixture.text("report.wiki") should not include "may be too high"
+    column(fixture, "objects") shouldBe Vector("0")
+    total(fixture, "objects") shouldBe ("0", "no")
+    total(fixture, "objects_first") shouldBe ("0", "no")
   }
 
-  it should "not tell the years that the cache lacks where an earlier file cannot be read" in {
-    val fixture = Fixture(Seq(wlx("one")))
-    photographed(fixture, "wlm-XX", 2022, "1"): Unit
-    photographed(fixture, "wlm-XX", 2025, "1", "2"): Unit
-    write(fixture.dir.resolve("cache/wlm-XX-2024-images.csv"), Seq("title,author")): Unit
-    fixture.run() shouldBe Outcome.Done
-    val notes = fixture.text("notes.txt")
-    notes should include("is not known: wlm-XX-2024-images.csv")
-    notes should not include "(2023)"
-  }
-
-  it should "refuse a run, and be told by the check, when the year's file cannot be had" in {
-    val fixture = Fixture(Seq(wlx("one")))
-    photographed(fixture, "wlm-XX", 2024, "1"): Unit
-    val file = fixture.dir.resolve("cache/wlm-XX-2025-images.csv")
-    refused(fixture.run()).map(_.file) shouldBe Vector("wlm-XX-2025-images.csv")
-    Files.exists(fixture.out) shouldBe false
-    Engine.check(fixture.options, Now).map(_.file) shouldBe Vector(file.toString)
-    write(file, Seq("title,author", "A,ExampleHidden")): Unit
-    val told = refused(fixture.run())
-    told.map(_.column) shouldBe Vector(Some("monument_id"))
-    fixture.told.mkString should not include "ExampleHidden"
-    photographed(fixture, "wlm-XX", 2025, "1"): Unit
-    Engine.check(fixture.options, Now) shouldBe empty
-  }
-
-  it should "be incomplete while the contest goes on and wlx has no file of it" in {
+  it should "be incomplete while the contest goes on and its page has no such year" in {
     val open = wlx("open").replace("2025-03-20", "2025-06-30")
-    val fixture = Fixture(Seq(open))
-    photographed(fixture, "wlm-XX", 2024, "1"): Unit
-    Engine.check(fixture.options, Now) shouldBe empty
+    val pages = Map(Monuments -> page((2024, 65, 1)))
+    val fixture = Fixture(pages, open)
     fixture.run(fixture.yearly) shouldBe Outcome.Done
     column(fixture, "objects") shouldBe Vector("")
     column(fixture, "objects_first") shouldBe Vector("")
     column(fixture, "final") shouldBe Vector("no")
     total(fixture, "objects") shouldBe ("", "yes")
     total(fixture, "objects_first") shouldBe ("", "yes")
-    total(fixture, "participants")(1) shouldBe "no"
-    fixture.text("notes.txt") should include(
-      "- Line 2 of the register: wlx has no file of the contest's year yet, so its objects are " +
-        "not known\n"
+    val notes = fixture.text("notes.txt")
+    notes should include(
+      "- Line 2 of the register: the contest is not over and its page has no objects of 2025 yet, " +
+        "so they are not known\n"
     )
+    notes.split("Not final") should have size 2
     val data = ReportData.read(fixture.text(ReportData.FileName)).get
     data.activities.head.marks shouldBe Vector(Mark.Incomplete, Mark.SoFar)
-    val over = Instant.parse("2025-07-01T12:00:00Z")
-    Engine.check(fixture.options, over) should have size 1
-    refused(fixture.run(at = over)) should have size 1
-    // One that is there has to be right, over or not.
-    write(fixture.dir.resolve("cache/wlm-XX-2025-images.csv"), Seq("title,author")): Unit
-    refused(fixture.run()).map(_.column) shouldBe Vector(Some("monument_id"))
+    val over = Fixture(pages, open)
+    over.run(at = Instant.parse("2025-07-01T12:00:00Z")) shouldBe Outcome.Done
+    over.text("notes.txt") should include("its objects are not known: the page has no table")
   }
 
-  it should "not be final by a file that wlx wrote before the contest was over" in {
-    val fixture = Fixture(Seq(wlx("one")))
-    photographed(fixture, "wlm-XX", 2024, "1"): Unit
-    val file = photographed(fixture, "wlm-XX", 2025, "1", "2")
-    def written(at: String): Unit =
-      Files.setLastModifiedTime(file, FileTime.from(Instant.parse(at))): Unit
+  it should "not be final by a revision that was saved before the contest was over" in {
+    def run(saved: String): Fixture =
+      val contest = Example.contestPage(1, Instant.parse(saved), (2025, 61, 11))
+      val fixture = Fixture(Map(Monuments -> contest), wlx("one"))
       fixture.run(fixture.yearly) shouldBe Outcome.Done
+      column(fixture, "objects") shouldBe Vector("61")
+      fixture
     // Its last day ends at 22:00 by UTC.
-    written("2025-03-20T21:59:59Z")
-    column(fixture, "final") shouldBe Vector("no")
-    column(fixture, "objects") shouldBe Vector("2")
-    val early = fixture.text("notes.txt")
-    early should include(
-      "- Not final: it ends on 2025-03-20, and wlx's file of its photos is of " +
+    val early = run("2025-03-20T21:59:59Z")
+    column(early, "final") shouldBe Vector("no")
+    val notes = early.text("notes.txt")
+    notes should include(
+      "- Not final: it ends on 2025-03-20, and the revision of its contest's page is of " +
         "2025-03-20T21:59:59Z.\n"
     )
-    early should not include "after this count"
-    early should not include "oldest answer"
-    val data = ReportData.read(fixture.text(ReportData.FileName)).get
+    notes should not include "after this count"
+    val data = ReportData.read(early.text(ReportData.FileName)).get
     data.activities.head.marks shouldBe Vector(Mark.SoFar)
-    written("2025-03-20T22:00:00Z")
-    column(fixture, "final") shouldBe Vector("yes")
-    fixture.text("notes.txt") should not include "Not final"
+    val late = run("2025-03-20T22:00:00Z")
+    column(late, "final") shouldBe Vector("yes")
+    late.text("notes.txt") should not include "Not final"
   }
 
   it should "not be asked for before the contest begins" in {
     val fixture = Fixture(Seq(Photos, wlx("later").replace("2025-03", "2025-09")))
     fixture.run() shouldBe Outcome.Done
+    fixture.reads.calls should not contain Call.PageText(Commons, Monuments)
+  }
+
+  it should "leave an activity uncounted when its page cannot be read" in {
+    val fixture = Fixture(Seq(Photos, row("one", Broken, "wlx", Monuments)))
+    fixture.run() shouldBe Outcome.Incomplete
+    fixture.text("notes.txt") should include("- Not counted: IOException")
   }
 
   it should "count whole in the year of the last day alone" in {
     val across = wlx("winter").replace("2025-03-10\t2025-03-20", "2024-12-20\t2025-01-10")
-    val fixture = Fixture(Seq(across))
-    photographed(fixture, "wlm-XX", 2023, "1"): Unit
-    photographed(fixture, "wlm-XX", 2024, "1", "7", "8"): Unit
-    photographed(fixture, "wlm-XX", 2025, "1", "2"): Unit
+    val fixture = Fixture(Map(Monuments -> page((2025, 61, 11), (2024, 65, 0))), across)
     val rules = fixture.file("rules.tsv", "rule\tvalue", "year\tdays")
     val of = fixture.options.copy(rules = Some(rules))
-    fixture.run(of) shouldBe Outcome.Done
-    column(fixture, "objects") shouldBe Vector("2")
-    column(fixture, "objects_first") shouldBe Vector("1")
     fixture.run(of.copy(year = 2024)) shouldBe Outcome.Done
+    fixture.reads.calls shouldBe empty
     fixture.text(Figures).linesIterator.next() should not include "objects"
     fixture.text("notes.txt") should include(
       "- Line 2 of the register: its objects count whole in 2025, the year of the last day, and " +
         "not here\n"
     )
+    fixture.run(of) shouldBe Outcome.Done
+    column(fixture, "objects") shouldBe Vector("61")
+    column(fixture, "objects_first") shouldBe Vector("11")
     val start = fixture.file("start.tsv", "rule\tvalue", "year\tstart")
     fixture.run(of.copy(year = 2024, rules = Some(start))) shouldBe Outcome.Done
-    column(fixture, "objects") shouldBe Vector("2")
+    column(fixture, "objects") shouldBe Vector("61")
   }
 
   it should "be added to those typed elsewhere, and be held by a number typed for the whole" in {
-    val part = wlx("part") + "whole"
     val fixture = Fixture(
-      Seq(
-        wlx("one"),
-        row("other", "", "typed", "10").replace("\t10\t\t", "\t10\tobjects\t"),
-        row("whole", "", "typed", "50").replace("\t50\t\t", "\t50\tobjects\t"),
-        part.replace("wlm-XX", "wle-XX")
-      )
+      Map(
+        Monuments -> page((2025, 61, 11)),
+        Earth -> Example.contestPage(2, After, (2025, 5, 2))
+      ),
+      wlx("one"),
+      row("other", "", "typed", "10").replace("\t10\t\t", "\t10\tobjects\t"),
+      row("whole", "", "typed", "50").replace("\t50\t\t", "\t50\tobjects\t"),
+      wlx("part", Earth) + "whole"
     )
-    for campaign <- Vector("wlm-XX", "wle-XX") do
-      photographed(fixture, campaign, 2024, "1"): Unit
-      photographed(fixture, campaign, 2025, "1", "2"): Unit
     fixture.run(fixture.yearly) shouldBe Outcome.Done
-    column(fixture, "objects") shouldBe Vector("2", "10", "50", "2")
-    total(fixture, "objects") shouldBe ("62", "no")
-    total(fixture, "objects_first") shouldBe ("2", "no")
+    column(fixture, "objects") shouldBe Vector("61", "10", "50", "5")
+    total(fixture, "objects") shouldBe ("121", "no")
+    total(fixture, "objects_first") shouldBe ("13", "no")
   }

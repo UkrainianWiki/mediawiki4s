@@ -49,13 +49,9 @@ final case class ActivityCount(
     case _ if !has(metric)                                             => None
     case Metric.Files | Metric.Objects | Metric.ObjectsFirst | Metric.PagesCreated(_) |
         Metric.PagesImproved(_) | Metric.PagesValidated(_) =>
-      Some(found(metric).size + typedOf(metric))
+      Some(ActivityCount.sizeOf(found(metric)) + typedOf(metric))
     case Metric.Edits => Some(taggedEdits.toLong)
     case _            => people.of(metric).orElse(typed.get(metric))
-
-  /** The bound that its figure of `metric` is, where it is one. */
-  private[metrics] def bound(metric: Metric): Option[Bound] =
-    Bound.ofFirst(metric, pictured.firstAtMost)
 
   /** How many editors were typed without how many of them are new. */
   def newUnknown: Long = if typed.contains(Metric.NewEditors) then 0 else typedOf(Metric.Editors)
@@ -72,8 +68,8 @@ final case class ActivityCount(
 
   private def typedOf(metric: Metric): Long = typed.getOrElse(metric, 0L)
 
-  /** The accounts, pages, files or objects counted for `metric`; none for one that is a sum or only
-    * typed.
+  /** The accounts, pages, files or numbers of objects counted for `metric`; none for one that is a
+    * sum or only typed.
     */
   private[metrics] def found(metric: Metric): Set[ActivityCount.Found] = metric match
     case Metric.Editors                 => editors.toSet
@@ -107,7 +103,7 @@ final case class ActivityCount(
   /** What the activity's rows look for on a wiki, so that finding nothing is a count of 0: on
     * Commons files, which only a category gives, on another wiki articles, and with either their
     * editors; for a hashtag its edits, their editors and, but on Commons, the articles; for people
-    * named the editors, or those who signed up; for a contest in wlx's cache its objects and those
+    * named the editors, or those who signed up; for a contest on wlx's page its objects and those
     * pictured for the first time, where they can be told; and on a Wikisource the pages proofread,
     * where they could be counted.
     */
@@ -128,8 +124,16 @@ final case class ActivityCount(
 
 private object ActivityCount:
 
-  /** What an activity counts, each once. */
-  type Found = String | PageKey | FileKey | ObjectKey
+  /** What an activity counts, each once; the objects by a number for each contest. */
+  type Found = String | PageKey | FileKey | ContestNumber
+
+  /** How many `found` is. */
+  def sizeOf(found: Set[Found]): Long =
+    val (numbers, each) = found.partitionMap {
+      case number: ContestNumber             => Left(number)
+      case one: (String | PageKey | FileKey) => Right(one)
+    }
+    each.size + ContestNumber.sum(numbers)
 
   /** What a `proofread` row counts. */
   private val OfProofread: Set[Metric] =
@@ -161,9 +165,9 @@ private object ActivityCount:
           case Reading.PeopleCategory(_, as) => Vector(people(as))
           case Reading.PeoplePage(_, as)     => Vector(people(as))
           case Reading.Accounts(_, _, as)    => Vector(people(as))
-          case Reading.Wlx(_, _) if activity.countsObjects =>
+          case Reading.Wlx(_) if activity.countsObjects =>
             Vector(Metric.Objects, Metric.ObjectsFirst)
-          case Reading.Typed(_, _) | Reading.Wlx(_, _) | Reading.Proofread(_) => Vector.empty
+          case Reading.Typed(_, _) | Reading.Wlx(_) | Reading.Proofread(_) => Vector.empty
       )
       .toSet
 

@@ -176,60 +176,6 @@ class FingerprintSpec
     unopened(accounts)(Fingerprint.of(options)).keySet should not contain "accounts"
   }
 
-  it should "tell a wlx cache changed, of the campaign's year and those before" in {
-    val options = inputs()
-    changedBy(options, options) {
-      write(
-        options.register,
-        Seq(
-          Header,
-          "photos\tPhotos\ttalks\t2025-03-10\t2025-03-20\t\ttyped\t3\torganisers",
-          "photos\t\t\t\t\t\twlx\tcache:wlm-XX\t"
-        )
-      )
-    } shouldBe Vector("accounts", "register")
-    val cache = Files.createDirectories(beside(options, "cache"))
-    def photos(year: String, id: String): Unit =
-      write(cache.resolve(s"wlm-XX-$year-images.csv"), Seq("monument_id", id)): Unit
-    changedBy(options, options)(photos("2025", "1")) shouldBe Vector("wlx")
-    changedBy(options, options)(photos("2024", "1")) shouldBe Vector("wlx")
-    changedBy(options, options)(photos("2024", "2")) shouldBe Vector("wlx")
-    changedBy(options, options)(()) shouldBe empty
-    changedBy(options, options)(photos("2026", "1")) shouldBe empty
-    changedBy(options, options)(photos("all", "1")) shouldBe empty
-  }
-
-  it should "take the wlx caches of the year's activities alone, a part's by its outermost whole" in {
-    val options = inputs()
-    def contest(id: String, start: String, end: String, campaign: String, within: String) =
-      s"$id\t$id\ttalks\t$start\t$end\t\twlx\tcache:$campaign\t\t$within"
-    write(
-      options.register,
-      Seq(
-        s"$Header\twithin",
-        contest("old", "2024-03-10", "2024-03-20", "wle-XX", ""),
-        contest("now", "2025-03-10", "2025-03-20", "wlm-XX", ""),
-        contest("part", "2024-12-10", "2024-12-20", "wlp-XX", "middle"),
-        contest("middle", "2024-11-10", "2024-11-20", "wlq-XX", "now"),
-        contest("oldPart", "2024-03-11", "2024-03-12", "wlr-XX", "old"),
-        // By the rule `days` a part counts by its own days.
-        contest("ownDays", "2025-01-10", "2025-01-11", "wls-XX", "old"),
-        // The register is refused for these two, and is not followed for ever.
-        contest("one", "2024-01-10", "2024-01-11", "wlt-XX", "two"),
-        contest("two", "2024-01-10", "2024-01-11", "wlt-XX", "one")
-      )
-    ): Unit
-    val cache = Files.createDirectories(beside(options, "cache"))
-    def photos(name: String): Unit =
-      write(cache.resolve(s"$name-images.csv"), Seq("monument_id", "1")): Unit
-    changedBy(options, options)(photos("wle-XX-2024")) shouldBe empty
-    changedBy(options, options)(photos("wlm-XX-2025")) shouldBe Vector("wlx")
-    for of <- Vector("wlp-XX-2024", "wlq-XX-2024", "wls-XX-2025") do
-      withClue(of)(changedBy(options, options)(photos(of)) shouldBe Vector("wlx"))
-    for of <- Vector("wlr-XX-2024", "wlt-XX-2024") do
-      withClue(of)(changedBy(options, options)(photos(of)) shouldBe empty)
-  }
-
   it should "tell which file changed" in {
     val changes = Vector(
       "one.txt" -> "accounts",

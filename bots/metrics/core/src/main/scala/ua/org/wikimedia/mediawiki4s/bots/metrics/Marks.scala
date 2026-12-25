@@ -31,13 +31,12 @@ private[metrics] object Marks:
     Vector(
       Option.when(year.isIncomplete(programmes, metrics))(Mark.Incomplete),
       Option.when(year.isOpen(programmes))(Mark.SoFar),
-      bound.map(ofBound),
+      bound.map {
+        case Bound.AtLeast => Mark.AtLeast
+        case Bound.AtMost  => Mark.AtMost
+      },
       Option.when(year.doubtful(programmes).exists(metrics))(Mark.SeeNotes)
     ).flatten
-
-  def ofBound(bound: Bound): Mark = bound match
-    case Bound.AtLeast => Mark.AtLeast
-    case Bound.AtMost  => Mark.AtMost
 
   /** The marks of an activity that was counted. */
   def ofActivity(counted: Counted, count: ActivityCount): Vector[Mark] =

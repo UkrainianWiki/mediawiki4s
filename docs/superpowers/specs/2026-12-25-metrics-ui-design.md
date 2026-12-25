@@ -96,7 +96,7 @@ hold.
    (file, size), an activity's lists are read, it is counted or failed (id, code), the report is being
    written, what was kept aside. `RunEvent.line` gives the text of today, so the command line prints what
    it does now. No event names an account.
-2. **A check without a count.** `Engine.check(options, now)` reads every input as a run does and gives the
+2. **A check without a count.** `Engine.check(options)` reads every input as a run does and gives the
    problems (`ReadError`: file, line, column, message), asking no wiki and writing nothing. Each keeps its
    file's whole path, which a run cuts to the name, so that the page can tell the document's role.
 3. **`report.json`.** Written in the same step as the report's other files, naming no account. It has a
