@@ -22,10 +22,12 @@ class ReportFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
   private val Table =
     SharedTable("local/b.tsv", "new b\n", None, "local/b-before", "local/b-new")
 
-  /** Writes a file, and the table over one that held `seen`. */
+  private val Last = "z.json" -> "new z\n"
+
+  /** Writes two files, and the table over one that held `seen`. */
   private def put(out: Path, seen: Option[String] = None): TableWritten =
     val held = seen.map(text => Some(ArraySeq.unsafeWrapArray(text.getBytes(UTF_8))))
-    ReportFiles.write(out, Map("a.tsv" -> "new a\n"), Table.copy(seen = held))
+    ReportFiles.write(out, Map("a.tsv" -> "new a\n"), Last, Table.copy(seen = held))
 
   /** A folder whose table holds `text`. */
   private def holding(text: String): Path =
@@ -37,7 +39,7 @@ class ReportFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
   "Report files" should "be written under the folder, which is made" in {
     val out = folder().resolve("report")
     put(out)
-    all(out).sorted shouldBe Vector("a.tsv", "local/b.tsv")
+    all(out).sorted shouldBe Vector("a.tsv", "local/b.tsv", "z.json")
     Files.readString(out.resolve("local/b.tsv")) shouldBe "new b\n"
   }
 
@@ -54,16 +56,17 @@ class ReportFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     val out = folder()
     write(out.resolve(".a.tsv.part"), Seq("a register"))
     put(out)
-    all(out).sorted shouldBe Vector(".a.tsv.part", "a.tsv", "local/b.tsv")
+    all(out).sorted shouldBe Vector(".a.tsv.part", "a.tsv", "local/b.tsv", "z.json")
     Files.readString(out.resolve(".a.tsv.part")) shouldBe "a register\n"
   }
 
   it should "be written in the current folder when the folder's path is empty" in {
     val name = s"report-files-spec-${UUID.randomUUID.toString}.tsv"
+    val last = s"$name.json"
     try
-      ReportFiles.write(Path.of(""), Map.empty, Table.copy(name = name)): Unit
+      ReportFiles.write(Path.of(""), Map.empty, last -> "", Table.copy(name = name)): Unit
       Files.readString(Path.of(name)) shouldBe "new b\n"
-    finally Files.deleteIfExists(Path.of(name)): Unit
+    finally for made <- Vector(name, last) do Files.deleteIfExists(Path.of(made)): Unit
   }
 
   it should "move nothing when a file's place is taken by a folder" in {
@@ -84,10 +87,31 @@ class ReportFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
         Files.getPosixFilePermissions(plain)
   }
 
+  "The last file" should "stay the old one when the table cannot be put in its place" in {
+    val out = holding("a person's")
+    write(out.resolve("z.json"), Seq("old z"))
+    val nowhere = Table.copy(aside = "missing/b-before", instead = "missing/b-new")
+    an[IOException] should be thrownBy
+      ReportFiles.write(out, Map("a.tsv" -> "new a\n"), Last, nowhere)
+    Files.readString(out.resolve("a.tsv")) shouldBe "new a\n"
+    Files.readString(out.resolve(Table.name)) shouldBe "a person's"
+    all(out).sorted shouldBe Vector("a.tsv", Table.name, "z.json")
+    Files.readString(out.resolve("z.json")) shouldBe "old z\n"
+  }
+
+  it should "not hide how the table was written when it cannot be moved itself" in {
+    // The table's folder comes into its place while the files are written.
+    val out = folder()
+    val failure = the[LastNotMoved] thrownBy
+      ReportFiles.write(out, Map.empty, "local" -> "new z\n", Table)
+    failure.table shouldBe TableWritten(Table.name, None)
+    all(out) shouldBe Vector(Table.name)
+  }
+
   "The table" should "replace the file that was seen, leaving nothing beside" in {
     val out = holding("old b")
     put(out, Some("old b")) shouldBe TableWritten(Table.name, None)
-    all(out).sorted shouldBe Vector("a.tsv", Table.name)
+    all(out).sorted shouldBe Vector("a.tsv", Table.name, "z.json")
     Files.readString(out.resolve(Table.name)) shouldBe "new b\n"
   }
 

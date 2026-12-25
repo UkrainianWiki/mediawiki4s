@@ -166,17 +166,13 @@ object Retention:
       smallGroup: Int,
       zone: ZoneId,
       now: Instant
-  ): String =
+  ): RunEvent =
     val people = Vector(count.newEditors, returning(count))
       .map(_.size)
       .filterNot(isSmall(_, smallGroup))
       .sum
     val windows = over(count.activity, zone, now).size
-    s"asking about later edits. Editors: ${people.toString}, windows over: ${windows.toString} of " +
-      Months.size.toString
-
-  /** How what is done for the activity's cohort alone is told. */
-  private[metrics] def said(activity: Activity): String = s"${activity.id}, for its retention"
+    RunEvent.LaterEdits(count.activity.id, people, windows, Months.size)
 
 /** Follows the cohorts of a run that began at `now`, one after another, over all the wikis of the
   * register. `answers` gives the kept answers anew for each cohort, so that the age of those of one
@@ -190,7 +186,7 @@ private[metrics] final class Following(
     files: Option[(HistoryVersion, Map[String, EditIndex])],
     zone: ZoneId,
     now: Instant,
-    tell: String => Unit
+    tell: RunEvent => Unit
 ):
   private val wikis = register.activities.flatMap(_.sources).map(_.wiki)
 
@@ -223,8 +219,7 @@ private[metrics] final class Following(
     try
       val kept = answers()
       // Told once, and only when the files leave something to ask.
-      lazy val asking: Unit =
-        tell(s"${Retention.said(activity)}: ${Retention.asking(count, smallGroup, zone, now)}")
+      lazy val asking: Unit = tell(Retention.asking(count, smallGroup, zone, now))
       val live = Telling(kept, () => asking)
       val cohort = files match
         case None                     => Retention.follow(count, smallGroup, wikis, live, zone, now)
@@ -237,7 +232,7 @@ private[metrics] final class Following(
     catch
       case failure: NotAnswering =>
         val why = s"on ${failure.wiki}: ${SafeError.describe(failure.error)}"
-        tell(s"${Retention.said(activity)}: not counted: $why")
+        tell(RunEvent.CohortNotCounted(activity.id, why))
         Left(activity -> why)
 
   /** The windows of `activity` for which `reads` was asked and had the answer in the files, by the

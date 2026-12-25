@@ -102,8 +102,8 @@ hold.
 3. **`report.json`.** Written in the same step as the report's other files, naming no account. It has a
    format version, the year, when it was counted and the oldest answer used; the activities with their
    figures, whether each figure is typed, the marks and the notes; with programmes given, the targets, the
-   people in three figures, the programmes, the directions and the comparison of the rules; the activities that failed or
-   have not begun; and a fingerprint of what was counted from. A figure that is not known is `null`,
+   people in three figures, the programmes, the directions and the comparison of the rules; the activities that failed,
+   have not begun or count in another year; and a fingerprint of what was counted from. A figure that is not known is `null`,
    never 0.
 4. **The fingerprint** is a SHA-256 of each input file, and of the decisions as they are read rather than
    of their file, because a run writes `differences.tsv` again; beside them the time zone and the report's

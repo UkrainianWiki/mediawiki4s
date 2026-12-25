@@ -627,6 +627,19 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     )
   }
 
+  it should "give the years in which it counts an activity, a part with its whole" in {
+    val read = activities(
+      row("new-year", start = "2024-12-20", end = "2025-01-10"),
+      row("part", start = "2024-12-20", end = "2024-12-31", within = "new-year"),
+      row("spring", start = "2026-03-01", end = "2026-03-31")
+    )
+    val whole = Register(read)
+    whole.years(RuleBook.BuiltIn) shouldBe Vector(2025, 2026)
+    whole.years(byYear("start")) shouldBe Vector(2024, 2026)
+    whole.years(byYear("days")) shouldBe Vector(2024, 2025, 2026)
+    Register(Vector.empty).years(RuleBook.BuiltIn) shouldBe empty
+  }
+
   "A period" should "hold the activity's days in the zone, the last one included" in {
     val activity = activities(row("october", start = "2025-10-01", end = "2025-10-31")).head
 

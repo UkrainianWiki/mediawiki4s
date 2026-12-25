@@ -663,6 +663,7 @@ activity was not over. The windows of a small group are empty.
 | `totals.tsv` | the totals of the year and of each programme as data | none |
 | `retention.tsv` | [who still edits](#who-still-edits), two rows for each activity with `cohort` `yes`; the header alone when there is none | none |
 | `notes.txt` | the year and the time zone, when it was counted, the rules used, and for each activity what was left out and why, the decisions applied and the compared figures | none |
+| `report.json` | the same report as data for a program that shows it: the figures with their marks, the notes, the activities not counted, and a fingerprint of your files, which tells whether they have changed since the count; for the local page, not for publishing | none |
 | `local/people.tsv` | each account of each activity and what it counts as (`new_editors`, `returning_editors`, `non_editors`), to check a figure | **yes** |
 | `local/differences.tsv` | the accounts on which two values of a rule disagree, for your decisions, and the people you named whose edits were not found | **yes** |
 
@@ -680,6 +681,10 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 | so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
 | at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new |
 | see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, people of a part whom the whole activity lacks, or a coefficient that leaves fewer editors than are new |
+
+In `report.json` a figure that is not known is `null`, and the other marks are `incomplete`, `so-far`,
+`at-least`, `at-most` and `see-notes`. The file is for the local page, not for publishing: it names no
+account, but whoever has it can test a guess at whom your decisions are about.
 
 In the report's table of activities an empty cell is a figure that the activity's rows do not give, such as
 the files of a training.
@@ -732,9 +737,10 @@ So do a row that gave nothing, accounts that the wikis do not know, and
 show: the bot cannot know of an article that somebody forgot to put into the category or to give the
 template.
 
-When an activity could not be counted, every file but `report.wiki` begins with a line
-`# incomplete: …`, and `report.wiki` names the activity at its top; run again. `retention.tsv` has a line
-of its own, which names only the activities whose editors could not be followed.
+When an activity could not be counted, every file but `report.wiki` and `report.json` begins with a line
+`# incomplete: …`. `report.wiki` names the activity at its top, and `report.json` has it under `notCounted`
+with the reason; run again. `retention.tsv` has a line of its own, which names only the activities
+whose editors could not be followed; `report.json` does not have these.
 
 **Do not publish `local/`, the cache folder or the files of edit history: they hold account names.** Unless
 `--cache` says otherwise, the cache is `$XDG_CACHE_HOME/mediawiki4s/metrics`, or

@@ -61,3 +61,9 @@ class InputFileSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
       val missing = read(headed(required.tail :+ Account)).left.value
       missing.map(_.text).mkString should not include Account
   }
+
+  it should "drop one byte-order mark, not two" in {
+    for (read, required, _) <- Readers do
+      val file = write(folder().resolve("input.tsv"), Seq("\uFEFF\uFEFF" + required.mkString("\t")))
+      read(file).left.value.map(_.column) should contain(required.headOption)
+  }

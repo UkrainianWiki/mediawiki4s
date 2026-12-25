@@ -1,5 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
+import java.time.LocalDate
+
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -216,4 +220,251 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     val table = Decisions.table(differences, decisions)
 
     readText(table.linesIterator.toVector).value shouldBe decisions
+  }
+
+  private val Day = LocalDate.parse("2025-03-01")
+  private val Failed =
+    Activity("other-contest", "Example", "contests", Day, Day, cohort = false, None, Vector.empty)
+  private val Mark = Report.mark(Vector(Failed))
+  private val WholeHeader =
+    "activity\trule\taccount\tvalue\tcompare\tby_value\tby_compare\tdetail\tdecision\treason"
+
+  private val TwoValues = Vector(
+    difference("ExampleUser"),
+    difference("ExampleUser", "no-edits-before:0"),
+    difference("Other User").copy(detail = "")
+  )
+
+  private def fileOf(text: String): Path =
+    Files.writeString(folder().resolve("differences.tsv"), text, UTF_8)
+
+  private def contents(text: String): DifferencesFile = Decisions.contents(fileOf(text)).value
+
+  private def lines(all: String*): String = all.map(_ + "\n").mkString
+
+  private def whole(account: String, cells: String*): String =
+    (Vector("contest", "new", account) ++ cells).mkString("\t")
+
+  private def cellsOf(file: DifferencesFile): Vector[Vector[String]] =
+    file.text.linesIterator.toVector.drop(2).map(_.split("\t", -1).toVector)
+
+  "The differences read whole" should "give a table of the bot back byte for byte" in {
+    val written = Mark + Decisions.table(
+      TwoValues,
+      Vector(decision("ExampleUser", Verdict.Count), decision("Gone", Verdict.LeaveOut, "a bot"))
+    )
+
+    val file = contents(written)
+
+    file.text shouldBe written
+    file.mark shouldBe Mark
+    file.differences shouldBe TwoValues
+    file.decisions shouldBe Vector(
+      decision("ExampleUser", Verdict.Count),
+      decision("Gone", Verdict.LeaveOut, "a bot")
+    )
+    file.hasMore shouldBe false
+  }
+
+  it should "have no mark for a table without one" in {
+    val written = Decisions.table(TwoValues, Vector.empty)
+
+    val file = contents(written)
+
+    file.mark shouldBe ""
+    file.text shouldBe written
+  }
+
+  it should "take a file with only the columns it needs" in {
+    val file = contents(
+      lines("activity\trule\taccount\tdecision", "contest\tnew\texampleUser\tcount")
+    )
+
+    file.differences shouldBe empty
+    file.decisions shouldBe Vector(decision("ExampleUser", Verdict.Count))
+    file.hasMore shouldBe false
+  }
+
+  it should "read its accounts as the wiki writes them, in differences as in decisions" in {
+    val file = contents(
+      lines(
+        WholeHeader,
+        whole("User:example_user", "wiki:0", "global:0", "yes", "no", "", "count", "")
+      )
+    )
+
+    file.differences.map(_.account) shouldBe Vector("Example user")
+    file.decisions.map(_.account) shouldBe Vector("Example user")
+  }
+
+  it should "give no difference for a row that is no whole one, and say there is more" in {
+    val rows = Vector(
+      whole("ExampleUser", "wiki:0", "global:0", "perhaps", "no", "", "", ""),
+      whole("ExampleUser", "wiki:0", "global:0", "yes", "", "", "count", ""),
+      whole("ExampleUser", "", "global:0", "yes", "no", "", "", ""),
+      whole("ExampleUser", "", "", "", "", "a detail alone", "", ""),
+      whole("", "wiki:0", "global:0", "yes", "no", "", "", "")
+    )
+
+    for row <- rows do
+      val file = contents(lines(WholeHeader, row))
+      file.differences shouldBe empty
+      file.hasMore shouldBe true
+  }
+
+  it should "keep the decision of a row whose difference is broken" in {
+    val file = contents(
+      lines(WholeHeader, whole("ExampleUser", "wiki:0", "", "", "", "", "count", "a course"))
+    )
+
+    file.decisions shouldBe Vector(decision("ExampleUser", Verdict.Count, "a course"))
+  }
+
+  it should "say there is more of a comment or a column of a person's own" in {
+    val row = whole("ExampleUser", "wiki:0", "global:0", "yes", "no", "", "", "")
+    val commented = lines(WholeHeader, "# mine", row)
+    val noted = lines("# mine", WholeHeader, row)
+    val second = lines(Mark.stripLineEnd, Mark.stripLineEnd, WholeHeader, row)
+    val column = lines(s"$WholeHeader\tmine", s"$row\tx")
+    val emptyColumn = lines(s"$WholeHeader\tmine")
+    val unnamed = lines(WholeHeader, s"$row\tx")
+
+    for text <- Vector(commented, noted, second, column, emptyColumn, unnamed) do
+      contents(text).hasMore shouldBe true
+    contents(lines(WholeHeader, s"$row\t")).hasMore shouldBe false
+  }
+
+  it should "say there is more of a row a person began" in {
+    val began = Vector(
+      "contest\t\tExampleUser",
+      whole("ExampleUser"),
+      "\t\tExampleUser",
+      "ask the organiser",
+      "  # mine",
+      "\"# saved by a spreadsheet\"",
+      "\tnew"
+    )
+
+    for row <- began do
+      val file = contents(lines(WholeHeader, row))
+      file.differences shouldBe empty
+      file.decisions shouldBe empty
+      file.hasMore shouldBe true
+    contents(lines(WholeHeader, "\t\t\t\t", "   ")).hasMore shouldBe false
+  }
+
+  it should "take no notice of blank lines, a byte-order mark or CRLF line ends" in {
+    val written = Mark + Decisions.table(TwoValues, Vector(note("Other User", "asked")))
+    val windows = "\uFEFF" + written.replace("\n", "\r\n") + "\r\n\r\n"
+
+    val file = contents(windows)
+
+    file.mark shouldBe Mark
+    file.text shouldBe written
+    file.hasMore shouldBe false
+  }
+
+  it should "refuse what a count refuses, telling each problem" in {
+    def problems(file: Path) =
+      Decisions.contents(file).left.value.map(problem => problem.line -> problem.column)
+    def of(all: String*) = problems(fileOf(lines(all*)))
+
+    of(Header, row("ExampleUser", "leave-out", rule = "named")) shouldBe
+      Vector(Some(2L) -> Some("decision"))
+    of(Header, row("", "maybe", activity = "", rule = "newest")) shouldBe
+      Vector("activity", "rule", "account", "decision").map(column => Some(2L) -> Some(column))
+    of(Header, row("ExampleUser", "count"), row("ExampleUser", "leave-out")) shouldBe
+      Vector(Some(3L) -> Some("decision"))
+    of("activity\trule\taccount") shouldBe Vector(None -> Some("decision"))
+    of("activity\trule\taccount\tdecision\tdecision") shouldBe
+      Vector(None -> Some("decision"))
+    problems(folder().resolve("differences.tsv")) shouldBe Vector(None -> None)
+  }
+
+  it should "keep a reason alone on a named editor" in {
+    val file = contents(lines(Header, row("ExampleUser", "", "asked", rule = "named")))
+
+    file.decisions shouldBe
+      Vector(Decision("contest", RuleName.Named, "ExampleUser", None, "asked"))
+  }
+
+  "A decision made on the differences" should "be on every row of its account" in {
+    val file = contents(Mark + Decisions.table(TwoValues, Vector.empty))
+
+    val decided = file.decided(decision("ExampleUser", Verdict.LeaveOut))
+
+    cellsOf(decided).map(cells => cells(2) -> cells(8)) shouldBe Vector(
+      "ExampleUser" -> "leave-out",
+      "ExampleUser" -> "leave-out",
+      "Other User" -> ""
+    )
+    decided.text should startWith(Mark)
+  }
+
+  it should "replace the one before it in its place" in {
+    val file = contents(
+      Decisions.table(
+        Vector.empty,
+        Vector(decision("Gone", Verdict.LeaveOut), decision("Other User", Verdict.Count))
+      )
+    )
+
+    val decided = file.decided(decision("Gone", Verdict.Count, "asked"))
+
+    decided.decisions shouldBe Vector(
+      decision("Gone", Verdict.Count, "asked"),
+      decision("Other User", Verdict.Count)
+    )
+  }
+
+  it should "leave the decisions of other rules and activities of the account" in {
+    val others = Vector(
+      decision("ExampleUser", Verdict.Count).copy(rule = RuleName.Improved),
+      decision("ExampleUser", Verdict.Count).copy(activity = "other-contest")
+    )
+    val file = contents(Decisions.table(Vector.empty, others))
+
+    val decided = file.decided(decision("ExampleUser", Verdict.LeaveOut))
+
+    decided.decisions shouldBe others :+ decision("ExampleUser", Verdict.LeaveOut)
+  }
+
+  it should "add an account that the file does not have" in {
+    val file = contents(Decisions.table(TwoValues, Vector.empty))
+
+    val decided = file.decided(decision("Third User", Verdict.Count, "came"))
+
+    decided.decisions shouldBe Vector(decision("Third User", Verdict.Count, "came"))
+    contents(decided.text).decisions shouldBe decided.decisions
+    contents(decided.text).differences shouldBe TwoValues
+  }
+
+  it should "drop the row of a decision cleared that has no difference" in {
+    val file = contents(
+      Decisions.table(TwoValues, Vector(decision("Gone", Verdict.LeaveOut, "a bot")))
+    )
+
+    val cleared = file.decided(Decision("contest", RuleName.New, "Gone", None, ""))
+
+    cleared.decisions shouldBe empty
+    cleared.text shouldBe Decisions.table(TwoValues, Vector.empty)
+  }
+
+  it should "keep a reason whose verdict is cleared" in {
+    val file = contents(Decisions.table(TwoValues, Vector(decision("Gone", Verdict.Count))))
+
+    val decided = file.decided(note("Gone", "ask"))
+
+    decided.decisions shouldBe Vector(note("Gone", "ask"))
+  }
+
+  it should "write a reason's tabs and line breaks as spaces" in {
+    val file = contents(Decisions.table(TwoValues, Vector.empty))
+
+    val decided = file.decided(note("Other User", "one\ttwo\r\nthree\nfour"))
+
+    val read = contents(decided.text)
+    read.decisions shouldBe Vector(note("Other User", "one two  three four"))
+    read.differences shouldBe TwoValues
+    read.hasMore shouldBe false
   }

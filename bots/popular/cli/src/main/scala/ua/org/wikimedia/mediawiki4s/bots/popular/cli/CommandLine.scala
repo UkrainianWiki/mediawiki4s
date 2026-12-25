@@ -17,8 +17,8 @@ enum Invocation:
   /** A count of `options`, written as the options say. */
   case Count(options: Options)
 
-  /** The local UI (`popular ui`). */
-  case Ui
+  /** The local UI (`popular ui`), opened in the browser unless `--no-browser` is given. */
+  case Ui(browser: Boolean)
 
 /** The command line: the arguments read into an [[Invocation]], a count's with the rules' refusals
   * named as flags.
@@ -66,11 +66,11 @@ object CommandLine:
   private val Header = "The most read articles of a Wikimedia wiki over a period."
   private val UiWord = "ui"
 
-  /** What `args` ask for, or what to show instead: `ui` alone is the local UI, which takes no
-    * option, and any other line a count. A count's line is read by the count's command alone, so
-    * its errors and usage are the count's, as before the `ui` command; the help asked for on a line
-    * with nothing wrong names both. `today` is the current day in UTC, whose views are not counted
-    * yet.
+  /** What `args` ask for, or what to show instead: `ui` is the local UI, whose one option is
+    * `--no-browser`, and any other line a count. A count's line is read by the count's command
+    * alone, so its errors and usage are the count's, as before the `ui` command; the help asked for
+    * on a line with nothing wrong names both. `today` is the current day in UTC, whose views are
+    * not counted yet.
     */
   def parse(args: Seq[String], today: LocalDate, defaultCache: Path): Either[Stop, Invocation] =
     val count = countOptions(today, defaultCache)
@@ -93,7 +93,16 @@ object CommandLine:
     Opts.subcommand(
       UiWord,
       "start the local UI in the browser: the count, the review, the cards and the files"
-    )(Opts(Invocation.Ui))
+    )(
+      Opts
+        .flag(
+          "no-browser",
+          "for a program that shows the page itself: open no browser, print the address alone on " +
+            "the standard output and stop when the standard input closes"
+        )
+        .orTrue
+        .map(Invocation.Ui(_))
+    )
 
   private def countOptions(today: LocalDate, defaultCache: Path): Opts[Options] =
     (
