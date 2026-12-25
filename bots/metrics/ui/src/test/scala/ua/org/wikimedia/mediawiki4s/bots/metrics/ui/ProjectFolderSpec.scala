@@ -198,6 +198,9 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     project.years shouldBe Vector(2023, 2025)
     file("activities.tsv", "nothing")
     project.years shouldBe empty
+    register(accounts("contest", "a\u0000b"))
+    project.years shouldBe empty
+    project.names("signed-up.txt") shouldBe NamesFile.Missing
   }
 
   "reports" should "be the years whose folder holds a file of a report" in {
@@ -229,6 +232,34 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     for name <- Vector("local/people.tsv", "../activities.tsv", "./notes.txt", "") do
       project.report(2025, name) shouldBe None
     project.report(2024, "notes.txt") shouldBe None
+  }
+
+  it should "not follow a link to another file" in {
+    val fixture = Fixture()
+    import fixture.*
+    val outside = write(dir.resolveSibling("x.txt"), Vector("ExampleUser"))
+    val people = text("report-2025/local/people.tsv", "ExampleUser\n")
+    Files.createSymbolicLink(dir.resolve("report-2025/notes.txt"), outside)
+    Files.createSymbolicLink(dir.resolve("report-2025/totals.tsv"), people)
+    val beside = Files.createDirectory(dir.resolveSibling("another"))
+    write(beside.resolve("notes.txt"), Vector("ExampleUser"))
+    Files.createSymbolicLink(dir.resolve("report-2024"), beside)
+    project.report(2025, "notes.txt") shouldBe None
+    project.report(2025, "totals.tsv") shouldBe None
+    project.report(2024, "notes.txt") shouldBe None
+    // No year is listed whose files are then refused.
+    project.reports shouldBe empty
+    text("report-2025/report.json", "{}")
+    project.reports shouldBe Vector(2025)
+  }
+
+  it should "be found in a project that is itself reached through a link" in {
+    val fixture = Fixture()
+    import fixture.*
+    text("report-2025/notes.txt", "notes")
+    val linked = ProjectFolder(Files.createSymbolicLink(dir.resolveSibling("linked"), dir), cache)
+    linked.reports shouldBe Vector(2025)
+    linked.report(2025, "notes.txt") shouldBe Some("notes".getBytes(UTF_8).toVector)
   }
 
   "options" should "name only the files that are there" in {
@@ -284,6 +315,19 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     listed shouldBe Vector("project.json")
     options.zone shouldBe Some(ZoneId.of("Europe/Paris"))
     options.labels.language shouldBe "uk"
+  }
+
+  it should "be saved without losing what else their file holds" in {
+    val fixture = Fixture()
+    import fixture.*
+    text("project.json", """{"title": "Example", "zone": "UTC", "language": "en", "more": [1]}""")
+    project.save(Settings("Europe/Paris", "uk")) shouldBe Right(())
+    ujson.read(Files.readString(dir.resolve("project.json"))) shouldBe ujson.Obj(
+      "title" -> "Example",
+      "zone" -> "Europe/Paris",
+      "language" -> "uk",
+      "more" -> ujson.Arr(1)
+    )
   }
 
   it should "not be saved with an unknown zone or a language without texts" in {

@@ -145,6 +145,13 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     fixture.run() shouldBe Outcome.Refused(found.map(_.copy(file = "activities.tsv")))
   }
 
+  it should "tell a row whose accounts cannot be a file's name" in {
+    val fixture = Fixture(Seq(Photos, row("contest", "", "accounts", "a\u0000b")))
+    val found = Engine.check(fixture.options)
+    found.map(of => (of.file, of.line, of.column)) shouldBe
+      Vector((fixture.options.register.toString, Some(3L), Some("value")))
+  }
+
   it should "give none for files that a run takes" in {
     val fixture = Fixture(Seq(Photos, SignUp, Typed))
     val yearly = fixture.yearly

@@ -117,15 +117,17 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
   def saving[A](act: => A): Option[A] =
     saves.lock()
     try
-      val free = locked {
-        val none = state.get.running.isEmpty
-        if none then state.set(state.get.copy(saving = true))
-        none
+      val before = locked {
+        val now = state.get
+        val free = now.running.isEmpty
+        if free then state.set(now.copy(saving = true))
+        Option.when(free)(now.saving)
       }
-      if !free then None
-      else
-        try Some(act)
-        finally locked(state.set(state.get.copy(saving = false)))
+      before.map { saving =>
+        try act
+        // What it was, since a save may be made within another.
+        finally locked(state.set(state.get.copy(saving = saving)))
+      }
     finally saves.unlock()
 
   /** The body of the count's thread. */
@@ -149,12 +151,12 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
       state.set(State(ended, None, false))
     }
 
-  /** Takes an event of the count. Once it was asked to stop, what it tells is only what the
-    * interrupt broke, and it goes no further than to where it would write.
+  /** Takes an event of the count. Once it was asked to stop, any event ends it, so that it neither
+    * writes nor goes on when something swallowed the interrupt.
     */
   private def told(options: Options)(event: RunEvent): Unit = locked {
-    if view.state != RunView.Stopping then change(after(_, event, options))
-    else if event == RunEvent.Writing then throw InterruptedException()
+    if view.state == RunView.Stopping then throw InterruptedException()
+    change(after(_, event, options))
   }
 
   private def change(to: RunView => RunView): Unit =

@@ -65,6 +65,21 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     ended(workspace, "done")
     seen
 
+  /** A project of one activity with a typed number, which the real engine counts. */
+  private final class CountedProject:
+    private val dir = folder()
+    private val header = "activity\tname\tprogramme\tstart\tend\tsource\tvalue\tcounts"
+    private val row = "photos\tPhotos\tcontests\t2025-03-10\t2025-03-20\ttyped\t3\tfiles"
+    write(dir.resolve("activities.tsv"), Vector(header, row))
+    val project: ProjectFolder = ProjectFolder(dir, dir.resolve("cache"))
+    val options: Options =
+      project.options(2025, keep = false, history = false).fold(fail(_), identity)
+
+    def engine(tell: RunEvent => Unit): Engine =
+      val store = HistoryStore(dir.resolve("history"))
+      val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, tell)
+      Engine(FakeReads(), history, tell, () => Began)
+
   "Workspace" should "be idle before any count" in {
     val workspace = running(_ => Outcome.Done)
     workspace.view shouldBe RunView("idle", None, None, None, Vector.empty, None, Vector.empty)
@@ -120,9 +135,6 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       try CountDownLatch(1).await()
       catch case _: InterruptedException => interrupted.countDown()
       open.await()
-      // What the interrupt broke is no failure of an activity.
-      tell(RunEvent.NotCounted("photos", "InterruptedException"))
-      tell(RunEvent.NotWritten("ClosedByInterruptException"))
       Outcome.Incomplete
     }
     workspace.start(options) shouldBe true
@@ -136,6 +148,53 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     ended(workspace, "stopped")
     workspace.view.activities.map(_.state) shouldBe Vector("waiting", "waiting")
     workspace.view.messages shouldBe empty
+  }
+
+  it should "go no further than the next event when the interrupt was swallowed" in {
+    val (held, swallowed, open) = (CountDownLatch(1), CountDownLatch(1), CountDownLatch(1))
+    val further = AtomicInteger()
+    val workspace = running { tell =>
+      tell(Begun)
+      held.countDown()
+      try CountDownLatch(1).await()
+      catch case _: InterruptedException => swallowed.countDown()
+      open.await()
+      tell(RunEvent.NotCounted("photos", "InterruptedException"))
+      further.incrementAndGet()
+      Outcome.Done
+    }
+    workspace.start(options) shouldBe true
+    reached(held)
+    workspace.stop() shouldBe true
+    reached(swallowed)
+    open.countDown()
+    ended(workspace, "stopped")
+    further.get shouldBe 0
+    // What the interrupt broke is no failure of an activity.
+    workspace.view.activities.map(_.state) shouldBe Vector("waiting", "waiting")
+  }
+
+  it should "end the engine's run at an activity's event when the interrupt was swallowed" in {
+    val counted = CountedProject()
+    val heard = AtomicReference(Vector.empty[RunEvent])
+    lazy val workspace: Workspace = Workspace(
+      (of, tell) =>
+        counted
+          .engine { event =>
+            heard.updateAndGet(_ :+ event)
+            // Told on the count's own thread; the activities are counted on others.
+            if event.isInstanceOf[RunEvent.Begun] then
+              workspace.stop()
+              Thread.interrupted()
+            else tell(event)
+          }
+          .run(of),
+      () => Began
+    )
+    workspace.start(counted.options) shouldBe true
+    ended(workspace, "stopped")
+    heard.get.drop(1) shouldBe Vector(RunEvent.Counted("photos"))
+    counted.project.reports shouldBe empty
   }
 
   it should "end as stopped when the interrupt comes back as another failure" in {
@@ -185,12 +244,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
   }
 
   it should "end a count that was asked to stop as it came to write, before it writes" in {
-    val dir = folder()
-    val header = "activity\tname\tprogramme\tstart\tend\tsource\tvalue\tcounts"
-    val row = "photos\tPhotos\tcontests\t2025-03-10\t2025-03-20\ttyped\t3\tfiles"
-    write(dir.resolve("activities.tsv"), Vector(header, row))
-    val project = ProjectFolder(dir, dir.resolve("cache"))
-    val count = project.options(2025, keep = false, history = false).fold(fail(_), identity)
+    val counted = CountedProject()
+    import counted.project
     val asked = AtomicInteger()
     val stopped = AtomicReference(Vector.empty[Boolean])
     lazy val workspace: Workspace = Workspace(
@@ -199,19 +254,17 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
           if event == RunEvent.Writing && asked.incrementAndGet() == 1 then
             stopped.set(Vector(workspace.stop()))
           tell(event)
-        val store = HistoryStore(dir.resolve("history"))
-        val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, heard)
-        Engine(FakeReads(), history, heard, () => Began).run(of)
+        counted.engine(heard).run(of)
       ,
       () => Began
     )
-    workspace.start(count) shouldBe true
+    workspace.start(counted.options) shouldBe true
     ended(workspace, "stopped")
     stopped.get shouldBe Vector(true)
     project.reports shouldBe empty
-    Files.exists(count.out.resolve("local/differences.tsv")) shouldBe false
+    Files.exists(counted.options.out.resolve("local/differences.tsv")) shouldBe false
     // The same count, not stopped, writes it.
-    workspace.start(count) shouldBe true
+    workspace.start(counted.options) shouldBe true
     ended(workspace, "done")
     project.reports shouldBe Vector(2025)
   }
@@ -375,6 +428,17 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       workspace.start(options) shouldBe false
       throw IOException("example")
     }
+    workspace.start(options) shouldBe true
+    ended(workspace, "done")
+  }
+
+  it should "refuse a count until the outer of two nested saves has ended" in {
+    val workspace = running(_ => Outcome.Done)
+    val started = workspace.saving {
+      workspace.saving(()) shouldBe Some(())
+      workspace.start(options)
+    }
+    started shouldBe Some(false)
     workspace.start(options) shouldBe true
     ended(workspace, "done")
   }

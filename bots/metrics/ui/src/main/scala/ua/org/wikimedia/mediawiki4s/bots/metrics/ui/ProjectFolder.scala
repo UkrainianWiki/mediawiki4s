@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
-import java.io.IOException
+import java.io.{IOException, UncheckedIOException}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
@@ -60,15 +60,16 @@ final class ProjectFolder(folder: Path, cache: Path):
   /** The settings as `project.json` has them, also when they cannot be used; the default ones
     * without that file, and to show something when it holds none: [[options]] then refuses.
     */
-  def settings: Settings = kept.getOrElse(Settings.Default)
+  def settings: Settings = kept.fold(_ => Settings.Default, _.settings)
 
-  /** Keeps `settings`, or says why not. A file that is there and holds no settings stays as it is.
+  /** Keeps `settings`, beside what else the file holds, or says why not. A file that is there and
+    * holds no settings stays as it is.
     */
   def save(settings: Settings): Either[String, Unit] =
     for
       _ <- usable(settings)
-      _ <- kept
-      _ <- written(settings)
+      earlier <- kept
+      _ <- written(settings, earlier.json)
     yield ()
 
   /** Whether the file is there, also one that cannot be read, which a check then tells. */
@@ -112,19 +113,20 @@ final class ProjectFolder(folder: Path, cache: Path):
   def reports: Vector[Int] =
     val names =
       try Using.resource(Files.list(root))(_.iterator.asScala.map(_.getFileName.toString).toVector)
-      catch case _: IOException => Vector.empty
+      // The second is what a list of a folder that fails in its middle throws.
+      catch case _: (IOException | UncheckedIOException) => Vector.empty
     names
       .collect { case ReportName(year) => year.toInt }
-      .filter(year => Engine.OpenFiles.exists(file => Files.isRegularFile(out(year).resolve(file))))
+      .filter(year => Engine.OpenFiles.exists(ownFile(year, _).nonEmpty))
       .sorted
 
-  /** A file of the year's report, by its name; `None` for one that is not there, and for any other
-    * file, such as those that name accounts.
+  /** A file of the year's report, by its name; `None` for one that is not there or is a link, and
+    * for any other file, such as those that name accounts.
     */
   def report(year: Int, file: String): Option[Vector[Byte]] =
     Engine.OpenFiles
       .find(_ == file)
-      .map(out(year).resolve(_))
+      .flatMap(ownFile(year, _))
       .flatMap(bytes)
       .map(_.toVector)
 
@@ -133,8 +135,8 @@ final class ProjectFolder(folder: Path, cache: Path):
     */
   def options(year: Int, keep: Boolean, history: Boolean): Either[String, Options] =
     for
-      settings <- kept
-      usable <- usable(settings)
+      earlier <- kept
+      usable <- usable(earlier.settings)
     yield Options(
       year,
       pathOf(Role.Register),
@@ -163,7 +165,16 @@ final class ProjectFolder(folder: Path, cache: Path):
 
   private def pathOf(role: Role): Path = root.resolve(role.file)
 
-  private def out(year: Int): Path = root.resolve(s"$ReportPrefix${year.toString}")
+  private def out(year: Int): Path = root.resolve(nameOf(year))
+
+  /** The file of the year's report, when it lies in its own place: a link, its folder's too, could
+    * give another file under its name.
+    */
+  private def ownFile(year: Int, file: String): Option[Path] =
+    try
+      val place = root.toRealPath().resolve(nameOf(year)).resolve(file)
+      Some(out(year).resolve(file).toRealPath()).filter(_ == place).filter(Files.isRegularFile(_))
+    catch case _: IOException => None
 
   /** The file of names called `file`, wherever it lies; `None` when nothing names it. */
   private def asked(file: String): Option[Path] =
@@ -190,19 +201,23 @@ final class ProjectFolder(folder: Path, cache: Path):
         .exists(_.toRealPath().startsWith(root.toRealPath()))
     catch case _: IOException => false
 
-  /** The settings of `project.json`, the default ones without it, or that it holds none. */
-  private def kept: Either[String, Settings] =
-    if !isThere(settingsFile) then Right(Settings.Default)
+  /** What `project.json` holds, the default settings without it, or that it holds none. */
+  private def kept: Either[String, Kept] =
+    if !isThere(settingsFile) then Right(Kept(Settings.Default, ujson.Obj()))
     else
       try
         val json = ujson.read(Files.readString(settingsFile, UTF_8))
-        Right(Settings(json(ZoneKey).str, json(LanguageKey).str))
+        Right(Kept(Settings(json(ZoneKey).str, json(LanguageKey).str), json))
       catch
         case NonFatal(_) =>
           Left(s"$SettingsFile does not hold the page's settings: correct it or delete it")
 
-  private def written(settings: Settings): Either[String, Unit] =
-    val json = ujson.Obj(ZoneKey -> settings.zone, LanguageKey -> settings.language)
+  /** Writes `settings` over those of `json`, the file's content as it was just read, whose other
+    * keys stay.
+    */
+  private def written(settings: Settings, json: ujson.Value): Either[String, Unit] =
+    json(ZoneKey) = settings.zone
+    json(LanguageKey) = settings.language
     try Right(replace(settingsFile, ujson.write(json, Indent) + "\n"))
     catch case e: IOException => Left(s"$SettingsFile cannot be written: ${SafeError.describe(e)}")
 
@@ -215,6 +230,12 @@ object ProjectFolder:
 
   private val ReportPrefix = "report-"
   private val ReportName = s"$ReportPrefix(\\d{4})".r
+
+  /** The name of the folder of the year's report. */
+  private def nameOf(year: Int): String = s"$ReportPrefix${year.toString}"
+
+  /** What `project.json` holds: the settings, and all of it. */
+  private final case class Kept(settings: Settings, json: ujson.Value)
 
   /** What a count uses of the settings. */
   private final case class Usable(zone: ZoneId, labels: Messages)
