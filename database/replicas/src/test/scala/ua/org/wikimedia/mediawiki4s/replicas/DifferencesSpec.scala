@@ -103,20 +103,58 @@ class DifferencesSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  it should "compare the change in bytes where the replica knows the parent" in {
-    def edit(delta: Option[Long]) = UserEdit(revision, delta)
-    def of(replica: UserEdit, api: UserEdit) =
-      Differences.of(Sides(Map(7001L -> replica), Map(7001L -> api)), ComparedFields.Edits)
-    of(edit(Some(5)), edit(Some(5))) shouldBe empty
-    of(edit(None), edit(Some(120))) shouldBe empty
-    of(edit(Some(4)), edit(Some(5))) shouldBe fields("delta")
+  private def edit(
+      delta: Option[Long],
+      parent: Option[Revision.Parent] = None,
+      record: RevisionRecord = revision,
+      parentHidden: Boolean = false
+  ): UserEdit = UserEdit(record, delta, parent, parentHidden)
+
+  private def ofEdits(replica: UserEdit, api: UserEdit): Vector[Difference] =
+    Differences.of(Sides(Map(7001L -> replica), Map(7001L -> api)), ComparedFields.Edits)
+
+  private val known = Some(Revision.Parent.Known(RevisionId(7000), 115))
+  private val unreadable = Some(Revision.Parent.Unreadable)
+
+  it should "compare the change in bytes where the replica tells it" in {
+    ofEdits(edit(Some(5), known), edit(Some(5))) shouldBe empty
+    ofEdits(edit(Some(4), known), edit(Some(5))) shouldBe fields("delta")
+    ofEdits(edit(Some(5), known), edit(None)) shouldBe fields("delta")
+  }
+
+  it should "take no change for the whole length, which the API gives for a deleted parent" in {
+    ofEdits(edit(None, unreadable), edit(Some(120))) shouldBe empty
+  }
+
+  it should "take no change where the API says that the parent's text is hidden" in {
+    ofEdits(edit(None, unreadable), edit(Some(5), parentHidden = true)) shouldBe empty
+    ofEdits(edit(None, known), edit(Some(5), parentHidden = true)) shouldBe fields("delta")
+  }
+
+  it should "take no change of a revision whose own length is not shown" in {
+    val hidden = revision.copy(bytes = None, visibility = Visibility(contentHidden = true))
+    ofEdits(edit(None, known, hidden), edit(Some(5))) shouldBe empty
+  }
+
+  it should "find no change against an unrelated one of the API" in {
+    ofEdits(edit(None, unreadable), edit(Some(5))) shouldBe fields("delta")
+    ofEdits(edit(None, known), edit(Some(120))) shouldBe fields("delta")
+  }
+
+  it should "name the parents to ask about, of the changes that nothing explains yet" in {
+    val sides = Sides(
+      Map(1L -> edit(None, unreadable), 2L -> edit(None, unreadable), 3L -> edit(Some(5), known)),
+      Map(1L -> edit(Some(5)), 2L -> edit(Some(120)), 3L -> edit(Some(4)))
+    )
+    ComparedFields.doubtfulParents(sides) shouldBe Vector(RevisionId(7000))
+    ComparedFields.doubtfulParents(sides.without(Set(1L))) shouldBe empty
   }
 
   it should "compare the user of an edit without its kind, which the API does not tell" in {
     def of(replica: Contributor) = Differences.of(
       Sides(
-        Map(7001L -> UserEdit(revision.copy(contributor = Some(replica)), None)),
-        Map(7001L -> UserEdit(revision, None))
+        Map(7001L -> edit(None, record = revision.copy(contributor = Some(replica)))),
+        Map(7001L -> edit(None))
       ),
       ComparedFields.Edits
     )
@@ -137,23 +175,52 @@ class DifferencesSpec extends AnyFlatSpec with Matchers:
       matchPattern { case Vector(Difference.What.Fields("versions" +: _)) => }
   }
 
+  it should "take a file's type and archive name that the API does not tell of a hidden file" in {
+    def of(replica: FileVersionRecord, api: FileVersionRecord) =
+      Differences.of(
+        Sides(
+          Map(7001L -> upload(version).copy(latest = Some(replica))),
+          Map(7001L -> upload(version).copy(latest = Some(api)))
+        ),
+        ComparedFields.Uploads
+      )
+    val hidden = version.copy(
+      visibility = Visibility(contentHidden = true),
+      archiveName = Some("20260102030405!Example.jpg")
+    )
+    of(hidden, hidden.copy(mime = None, archiveName = None)) shouldBe empty
+    of(hidden, hidden.copy(mime = Some("image/png"))) shouldBe fields("latest.mime")
+    of(hidden, hidden.copy(archiveName = Some("20250102030405!Example.jpg"))) shouldBe
+      fields("latest.archiveName")
+    of(version, version.copy(mime = None)) shouldBe fields("latest.mime")
+  }
+
+  private val account = Account(
+    UserId(1001),
+    UserName("ExampleUser"),
+    Some(at),
+    Some(10),
+    temporary = false,
+    Set(UserGroup.of("sysop"))
+  )
+
+  private def withEdits(count: Long): Sides[Account] =
+    Sides(Map(7001L -> account), Map(7001L -> account.copy(editCount = Some(count))))
+
   it should "let an account's edits grow between the two answers, not shrink" in {
-    val account = Account(
-      UserId(1001),
-      UserName("ExampleUser"),
-      Some(at),
-      Some(10),
-      temporary = false,
-      Set(UserGroup.of("sysop"))
-    )
-    def of(count: Long) = Differences.of(
-      Sides(Map(7001L -> account), Map(7001L -> account.copy(editCount = Some(count)))),
-      ComparedFields.Accounts
-    )
+    def of(count: Long) = Differences.of(withEdits(count), ComparedFields.Accounts)
     of(10) shouldBe empty
     of(12) shouldBe empty
     of(9) shouldBe fields("editCount")
     of(10 + ComparedFields.EditsBetween + 1) shouldBe fields("editCount")
+  }
+
+  it should "count the accounts whose edits grew as far as is allowed" in {
+    ComparedFields.grown(withEdits(10)) shouldBe 0
+    ComparedFields.grown(withEdits(12)) shouldBe 1
+    ComparedFields.grown(withEdits(9)) shouldBe 0
+    ComparedFields.grown(withEdits(10 + ComparedFields.EditsBetween + 1)) shouldBe 0
+    ComparedFields.grown(Sides(Map(7001L -> account), Map.empty)) shouldBe 0
   }
 
   "Lasting differences" should "be those that a second reading of the same items still has" in {
@@ -166,14 +233,21 @@ class DifferencesSpec extends AnyFlatSpec with Matchers:
     Differences.lasting(first, ComparedFields.Revisions) { ids =>
       ids shouldBe Set(1L, 2L)
       second
-    } shouldBe Vector(Difference(2, Difference.What.Fields(Vector("minor"))))
+    } shouldBe Lasting(Vector(Difference(2, Difference.What.Fields(Vector("minor")))), 0)
+  }
+
+  it should "count the items that the second reading no longer has" in {
+    val first = Sides(Map(1L -> revision, 2L -> revision), Map(3L -> revision))
+    val second = Sides(Map(2L -> revision), Map(2L -> revision))
+    Differences.lasting(first, ComparedFields.Revisions)(_ => second) shouldBe
+      Lasting(Vector.empty, 2)
   }
 
   it should "need no second reading when the first has none" in {
     val same = Map(1L -> revision)
     Differences.lasting(Sides(same, same), ComparedFields.Revisions)(_ =>
       fail("read again")
-    ) shouldBe empty
+    ) shouldBe Lasting(Vector.empty, 0)
   }
 
   "Sides" should "leave out the items that changed later than a time" in {

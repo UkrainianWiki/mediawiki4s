@@ -1,11 +1,20 @@
 package ua.org.wikimedia.mediawiki4s.replicas
 
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.record.*
 
 import Field.equal
 
-/** A revision with the change in bytes, as the lists of a user's edits tell it. */
-final case class UserEdit(record: RevisionRecord, delta: Option[Long])
+/** A revision with the change in bytes, as the lists of a user's edits tell it. `parent` is what
+  * the replica knows of the revision before it, nothing for the API's edits; `parentHidden` is
+  * whether the API says that the text of that revision is hidden, `false` where it was not asked.
+  */
+final case class UserEdit(
+    record: RevisionRecord,
+    delta: Option[Long],
+    parent: Option[Revision.Parent],
+    parentHidden: Boolean
+)
 
 /** The fields by which the lookups' answers are compared with the API's. What is not here one of
   * the two does not tell, and each list says what that is.
@@ -39,14 +48,9 @@ object ComparedFields:
   val Accounts: Vector[Field[Account]] = Vector(
     equal("name")(_.name),
     equal("registered")(_.registered),
-    // The API is asked after the replica, and somebody may be editing.
     Field(
       "editCount",
-      (replica, api) =>
-        replica.editCount == api.editCount ||
-          replica.editCount
-            .zip(api.editCount)
-            .exists((before, after) => before <= after && after - before <= EditsBetween)
+      (replica, api) => replica.editCount == api.editCount || grew(replica, api)
     ),
     equal("temporary")(_.temporary),
     equal("groups")(_.groups)
@@ -83,15 +87,35 @@ object ComparedFields:
         Field[UserEdit](field.name, (replica, api) => field.same(replica.record, api.record))
       ) ++ Vector(
       equal[UserEdit, Option[Contributor]]("contributor")(_.record.contributor.map(asNamed)),
-      // Where the parent is deleted or not noted, the API gives the whole length as the change.
       Field[UserEdit](
         "delta",
-        (replica, api) => replica.delta.isEmpty || replica.delta == api.delta
+        (replica, api) =>
+          replica.delta == api.delta || (replica.delta.isEmpty && untold(replica, api))
       )
     )
 
+  /** The parents of the edits whose change the replica does not tell and the API's answer does not
+    * explain: the API has to be asked whether their text is hidden.
+    */
+  def doubtfulParents(sides: Sides[UserEdit]): Vector[RevisionId] =
+    sides.replica.toVector
+      .flatMap((id, replica) => sides.api.get(id).map(api => (replica, api)))
+      .collect {
+        case (replica, api)
+            if replica.delta.isEmpty && api.delta.nonEmpty && !untold(replica, api) =>
+          replica.record.parentId
+      }
+      .flatten
+      .distinct
+
+  /** How many accounts made edits between the two answers, as many as [[Accounts]] allows. */
+  def grown(sides: Sides[Account]): Int =
+    sides.replica.count((id, replica) => sides.api.get(id).exists(grew(replica, _)))
+
   /** What is told of a file's version. Left out: `url`, which the lookup never has. Of a version
-    * whose file is hidden the lookup gives no size, dimensions or hash, and the API gives some.
+    * whose file is hidden the lookup gives no size, dimensions or hash, and the API gives some. It
+    * does give the type and the archive name, which the API leaves out: it stops before them
+    * (`ApiQueryImageInfo::getInfo`).
     */
   private val Version: Vector[Field[FileVersionRecord]] = Vector(
     equal("timestamp")(_.timestamp),
@@ -101,8 +125,8 @@ object ComparedFields:
     ofContent("width")(_.width),
     ofContent("height")(_.height),
     ofContent("sha1")(_.sha1),
-    ofContent("mime")(_.mime),
-    ofContent("archiveName")(_.archiveName),
+    untoldOfHidden("mime")(_.mime),
+    untoldOfHidden("archiveName")(_.archiveName),
     equal("contentHidden")(_.visibility.contentHidden),
     equal("commentHidden")(_.visibility.commentHidden),
     equal("contributorHidden")(_.visibility.contributorHidden)
@@ -140,6 +164,31 @@ object ComparedFields:
         (replica.visibility.contentHidden && api.visibility.contentHidden) ||
           value(replica) == value(api)
     )
+
+  private def untoldOfHidden[B](name: String)(
+      value: FileVersionRecord => Option[B]
+  ): Field[FileVersionRecord] =
+    Field(
+      name,
+      (replica, api) =>
+        value(replica) == value(api) ||
+          (value(api).isEmpty && replica.visibility.contentHidden && api.visibility.contentHidden)
+    )
+
+  /** The API is asked after the replica, and somebody may be editing. */
+  private def grew(replica: Account, api: Account): Boolean =
+    replica.editCount
+      .zip(api.editCount)
+      .exists((before, after) => before < after && after - before <= EditsBetween)
+
+  /** Whether the replica is right to tell no change where the API tells one: it shows no length of
+    * the revision itself, or cannot read the parent. The API then gives the whole length for a
+    * parent that is deleted or has no length noted, and the change for one whose text is hidden.
+    */
+  private def untold(replica: UserEdit, api: UserEdit): Boolean =
+    replica.record.bytes.isEmpty ||
+      (replica.parent.contains(Revision.Parent.Unreadable) &&
+        (api.delta == api.record.bytes || api.parentHidden))
 
   private def sameContributor(replica: RevisionRecord, api: RevisionRecord): Boolean =
     same(replica.contributor, api.contributor)

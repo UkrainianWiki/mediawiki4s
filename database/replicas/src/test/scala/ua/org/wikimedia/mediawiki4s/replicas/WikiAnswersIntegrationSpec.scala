@@ -41,7 +41,10 @@ class WikiAnswersIntegrationSpec extends AnyFlatSpec with Matchers:
     uk.firstRevisions(ids).size shouldBe Few
     val revisions = uk.revisionsOf(ids, from, until)
     revisions should not be empty
-    val tags = uk.tagsOf(asked.latestEdits.values.map(_.revision).toVector)
+    val latest = asked.latestEdits.values.map(_.revision).toVector
+    val tags = uk.tagsOf(latest)
+    // The text of a page's latest revision is never hidden.
+    uk.hiddenTexts(latest) shouldBe empty
     val edits = uk.revisionsBy(asked.users, from, until)
     edits should not be empty
     val began = edits.values.filter(_.record.parentId.isEmpty).toVector

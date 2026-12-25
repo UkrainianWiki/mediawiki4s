@@ -22,11 +22,13 @@ import ua.org.wikimedia.mediawiki4s.user.UserName
   *
   * '''What is compared''' is older than an hour, and older than the replica is behind the wiki. The
   * wikis move while the spec runs, so what differs is read once more from both sides after a pause,
-  * and a member of a list whose page was touched in that hour is left out. A difference that both
-  * readings have fails the test, and is one of three things: the lookup reads something wrongly;
-  * the two tell a field by different rules, which belongs in [[ComparedFields]] with its reason; or
-  * the replica is behind by more than [[ReplicaLiveSpec.LongestPause]], as the line of the lag
-  * tells, and does not know yet that a page was deleted.
+  * and a member of a list whose page was touched in that hour is left out. What is left out is
+  * counted and told apart from what is compared, and a test fails when that is too much, or when
+  * too little is left ([[Comparison]]). A difference that both readings have fails the test, and is
+  * one of three things: the lookup reads something wrongly; the two tell a field by different
+  * rules, which belongs in [[ComparedFields]] with its reason; or the replica is behind by more
+  * than [[ReplicaLiveSpec.LongestPause]], as the line of the lag tells, and does not know yet that
+  * a page was deleted.
   *
   * '''What it tells''' are numbers, times, ids and the names of fields, each line after
   * [[ReplicaLiveSpec.Prefix]]: never a name, a title, a summary or a value. So of an error that is
@@ -35,6 +37,7 @@ import ua.org.wikimedia.mediawiki4s.user.UserName
 class ReplicaLiveSpec extends AnyFlatSpec:
   import LiveQuestions.*
   import ReplicaLiveSpec.*
+  import Comparison.mostOf
 
   private lazy val lacking: Option[String] =
     LiveReplicas.missing(
@@ -45,8 +48,8 @@ class ReplicaLiveSpec extends AnyFlatSpec:
     )
 
   private lazy val replicas = Replicas.fromEnv().within(LongestQuery)
-  private lazy val uk = Copy(replicas.wiki("ukwiki"))
-  private lazy val commons = Copy(replicas.wiki("commonswiki"))
+  private lazy val uk = Copy("ukwiki", replicas.wiki("ukwiki"), say)
+  private lazy val commons = Copy("commonswiki", replicas.wiki("commonswiki"), say)
 
   private val asked = LiveQuestions()
 
@@ -64,6 +67,7 @@ class ReplicaLiveSpec extends AnyFlatSpec:
   private def told(name: String, outcome: Outcome): Outcome = outcome match
     case Failed(_: TestFailedException) => outcome
     case Failed(error: ReplicaError)    => Failed(s"$Prefix$name: ${error.getMessage}")
+    case Failed(error: QuestionLost)    => Failed(s"$Prefix$name: ${error.getMessage}")
     case Failed(error)                  => Failed(s"$Prefix$name: ${error.getClass.getSimpleName}")
     case _                              => outcome
 
@@ -79,12 +83,12 @@ class ReplicaLiveSpec extends AnyFlatSpec:
     def read(ids: Vector[PageId]) =
       reading(byPage(uk.replica.pages(ids)))(asked.uk.pages(ids))(_.before(uk.until)(_.touched))
     val ids = asked.pages.map(_.pageId)
-    compare("pages", ids.size, uk, ComparedFields.Pages)(read(ids)): differing =>
+    compare("pages", ids.size, mostOf(ids.size), uk, ComparedFields.Pages)(read(ids)): differing =>
       read(ids.filter(id => differing(id.value)))
 
   it should "come 500 at a time" taggedAs Replica in:
     val ids = asked.manyPages.map(_.pageId)
-    time("pages", ids.size)(uk.replica.pages(ids).size)
+    time("pages", ids.size, mostOf(ids.size))(uk.replica.pages(ids).size)
 
   "pagesByTitle" should "be the API's" taggedAs Replica in:
     def read(pages: Vector[PageRecord]) =
@@ -95,27 +99,29 @@ class ReplicaLiveSpec extends AnyFlatSpec:
         byAsked(uk.replica.pagesByTitle(pages.map(_.title)).view.mapValues(_.toRecord).toMap)
       )(byAsked(asked.uk.pagesByTitle(pages.map(prefixed))))(_.before(uk.until)(_.touched))
     val pages = asked.pages
-    compare("pagesByTitle", pages.size, uk, ComparedFields.Pages)(read(pages)): differing =>
-      read(pages.filter(page => differing(page.pageId.value)))
+    compare("pagesByTitle", pages.size, mostOf(pages.size), uk, ComparedFields.Pages)(read(pages)):
+      differing => read(pages.filter(page => differing(page.pageId.value)))
 
   "accounts" should "be the API's" taggedAs Replica in:
     def read(names: Vector[UserName]) =
       reading(byAccount(uk.replica.accounts(names).values))(asked.uk.accounts(names))()
     val names = asked.accounts
     val first = read(names)
-    compare("accounts", names.size, uk, ComparedFields.Accounts)(first): differing =>
-      read(first.sides.items(differing).map(_.name).distinct)
+    sayGrown("accounts", first)
+    compare("accounts", names.size, mostOf(names.size), uk, ComparedFields.Accounts)(first):
+      differing => read(first.sides.items(differing).map(_.name).distinct)
 
   it should "come 500 at a time" taggedAs Replica in:
     val names = asked.manyAccounts
-    time("accounts", names.size)(uk.replica.accounts(names).size)
+    time("accounts", names.size, mostOf(names.size))(uk.replica.accounts(names).size)
 
   "accountsById" should "be the API's" taggedAs Replica in:
     val ids = asked.uk.accounts(asked.accounts).values.map(_.id).toVector
     def read(names: Vector[UserName]) =
       reading(byAccount(uk.replica.accountsById(ids).values))(asked.uk.accounts(names))()
     val first = read(asked.accounts)
-    compare("accountsById", ids.size, uk, ComparedFields.Accounts)(first): _ =>
+    sayGrown("accountsById", first)
+    compare("accountsById", ids.size, mostOf(ids.size), uk, ComparedFields.Accounts)(first): _ =>
       read(asked.accounts)
 
   "tagsOf" should "be the API's" taggedAs Replica in:
@@ -123,9 +129,13 @@ class ReplicaLiveSpec extends AnyFlatSpec:
       reading(uk.replica.tagsOf(revisions).map((id, tags) => id.value -> tags))(
         asked.uk.tagsOf(revisions)
       )()
-    val revisions = asked.latestEdits.values.map(_.revision).toVector
-    compare("tagsOf", revisions.size, uk, ComparedFields.Tags)(read(revisions)): differing =>
-      read(revisions.filter(id => differing(id.value)))
+    val edits = asked.latestEdits.values.toVector
+    // The tags of an edit of the last hour may not have reached the replica.
+    val revisions = edits.filter(_.at.isBefore(uk.until)).map(_.revision)
+    // Few revisions have a tag, and one without is on neither side.
+    compare("tagsOf", edits.size, 1, uk, ComparedFields.Tags)(
+      read(revisions).copy(late = edits.size - revisions.size)
+    )(differing => read(revisions.filter(id => differing(id.value))))
 
   "firstRevisions" should "be the API's" taggedAs Replica in:
     def read(ids: Vector[PageId]) =
@@ -133,12 +143,12 @@ class ReplicaLiveSpec extends AnyFlatSpec:
         asked.uk.firstRevisions(ids)
       )(_.before(uk.until)(first => Some(first.timestamp)))
     val ids = asked.pages.map(_.pageId)
-    compare("firstRevisions", ids.size, uk, ComparedFields.Revisions)(read(ids)): differing =>
-      read(ids.filter(id => differing(id.value)))
+    compare("firstRevisions", ids.size, mostOf(ids.size), uk, ComparedFields.Revisions)(read(ids)):
+      differing => read(ids.filter(id => differing(id.value)))
 
   it should "come 500 at a time" taggedAs Replica in:
     val ids = asked.manyPages.map(_.pageId)
-    time("firstRevisions", ids.size)(uk.replica.firstRevisions(ids).size)
+    time("firstRevisions", ids.size, mostOf(ids.size))(uk.replica.firstRevisions(ids).size)
 
   "revisionsOf" should "be the API's for a day" taggedAs Replica in:
     def read(ids: Vector[PageId]) =
@@ -151,57 +161,73 @@ class ReplicaLiveSpec extends AnyFlatSpec:
       )(asked.uk.revisionsOf(ids, day.from, day.until))()
     val ids = asked.pages.map(_.pageId)
     val first = read(ids)
-    compare("revisionsOf", ids.size, uk, ComparedFields.Revisions)(first): differing =>
+    compare("revisionsOf", ids.size, 1, uk, ComparedFields.Revisions)(first): differing =>
       read(first.sides.items(differing).flatMap(_.pageId).distinct)
 
   it should "come for 500 pages, all their time" taggedAs Replica in:
     val ids = asked.manyPages.map(_.pageId)
-    time("revisionsOf", ids.size)(
+    time("revisionsOf", ids.size, mostOf(ids.size))(
       count(uk.replica.revisionsOf(ids, Instant.EPOCH, uk.until))
     )
 
   "revisionsBy" should "be the API's for a day" taggedAs Replica in:
-    def read() =
+    def answers() =
       reading(
         uk.replica
           .revisionsBy(asked.users, day.from, day.until)
           .toVector
-          .map(revision =>
-            revision.record.revId.value -> UserEdit(revision.toRecord, revision.delta)
-          )
+          .map { revision =>
+            val edit =
+              UserEdit(
+                revision.toRecord,
+                revision.delta,
+                Some(revision.parent),
+                parentHidden = false
+              )
+            revision.record.revId.value -> edit
+          }
           .toMap
       )(asked.uk.revisionsBy(asked.users, day.from, day.until))()
-    compare("revisionsBy", asked.users.size, uk, ComparedFields.Edits)(read())(_ => read())
+    def read() =
+      val came = answers()
+      val hidden = asked.uk.hiddenTexts(ComparedFields.doubtfulParents(came.sides))
+      val api = came.sides.api.view.mapValues(edit =>
+        edit.copy(parentHidden = edit.record.parentId.exists(hidden))
+      )
+      came.copy(sides = came.sides.copy(api = api.toMap))
+    compare("revisionsBy", asked.users.size, 1, uk, ComparedFields.Edits)(read())(_ => read())
 
   "revisionsMentioning" should "come for a day and for 30 days" taggedAs Replica in:
     for days <- Vector(1, LongPeriod) do
       val from = uk.until.minus(days, ChronoUnit.DAYS)
       val came = timed(count(uk.replica.revisionsMentioning(Mentioned, from, uk.until)))
       say(s"revisionsMentioning: $days days, ${came.value} came in ${came.millis} ms")
+      // A quiet day may have none.
+      if days == LongPeriod then require("revisionsMentioning", came.value, 1)
 
   "categoryMembers" should "be the API's" taggedAs Replica in:
     def read() = reading(listed(uk.replica.categoryMembers(PageCategory)))(
       asked.uk.members(PageCategory, None)
     )()
-    compare("categoryMembers", 1, uk, ComparedFields.Members)(read()): differing =>
+    compare("categoryMembers", 1, 1, uk, ComparedFields.Members)(read()): differing =>
       read().without(touched(asked.uk, differing, uk.until))
 
   it should "be the API's for the files of a category of Commons" taggedAs Replica in:
     def read() = reading(listed(commons.replica.categoryMembers(FileCategory, Namespace.File)))(
       asked.commons.members(FileCategory, Some(CategoryMembersParams.Type.File))
     )()
-    compare("categoryMembers of files", 1, commons, ComparedFields.Members)(read()): differing =>
+    compare("categoryMembers of files", 1, 1, commons, ComparedFields.Members)(read()): differing =>
       read().without(touched(asked.commons, differing, commons.until))
 
   "embeddedIn" should "be the API's" taggedAs Replica in:
     def read() = reading(listed(uk.replica.embeddedIn(RareTemplate)))(
       asked.uk.embeddedIn(prefixed(RareTemplate))
     )()
-    compare("embeddedIn", 1, uk, ComparedFields.Embedding)(read()): differing =>
+    compare("embeddedIn", 1, 1, uk, ComparedFields.Embedding)(read()): differing =>
       read().without(touched(asked.uk, differing, uk.until))
 
   it should "come for a namespace of a widely used template" taggedAs Replica in:
-    time("embeddedIn, a wide template in one namespace", 1)(
+    time("embeddedIn, a wide template in one namespace", 1, 1)(
       count(uk.replica.embeddedIn(CommonTemplate, Namespace.Template))
     )
 
@@ -214,12 +240,14 @@ class ReplicaLiveSpec extends AnyFlatSpec:
         _.before(commons.until)(_.latest.flatMap(_.timestamp))
       )
     val files = asked.files
-    compare("uploads", files.size, commons, ComparedFields.Uploads)(read(files)): differing =>
+    compare("uploads", files.size, mostOf(files.size), commons, ComparedFields.Uploads)(
+      read(files)
+    ): differing =>
       read(files.filter(file => differing(file.pageId.value)))
 
   it should "come 500 at a time" taggedAs Replica in:
     val names = asked.manyFiles.map(nameOf)
-    time("uploads", names.size)(commons.replica.uploads(names).size)
+    time("uploads", names.size, mostOf(names.size))(commons.replica.uploads(names).size)
 
   /** `uploads` fails at the first hash that does not read, so the hashes it reads are asked for
     * alone.
@@ -238,6 +266,7 @@ class ReplicaLiveSpec extends AnyFlatSpec:
       s"${hashes.size - noted.size} without a hash, $unread that do not read"
     say(text)
     if unread > 0 then fail(Prefix + text)
+    require("hashes", noted.size, mostOf(files.size))
 
   /** The pages of `differing` that the API says were touched at `until` or later. More than
     * [[Many]] are no change of the last hour, and the API is not asked about them.
@@ -250,26 +279,54 @@ class ReplicaLiveSpec extends AnyFlatSpec:
         .filter((_, page) => page.touched.exists(!_.isBefore(until)))
         .keySet
 
-  /** Reads both sides, the replica first, and tells and fails with the differences that `again`
-    * still has.
+  /** Tells what became of the items of `first`, and fails with the differences that `again` still
+    * has, when fewer than `least` items are compared or when too many are left out.
     */
-  private def compare[A](lookup: String, count: Int, copy: Copy, fields: Vector[Field[A]])(
-      first: Reading[A]
-  )(again: Set[Long] => Reading[A]): Unit =
-    val differences = Differences.lasting(first.sides, fields): differing =>
+  private def compare[A](
+      lookup: String,
+      count: Int,
+      least: Int,
+      copy: Copy,
+      fields: Vector[Field[A]]
+  )(first: Reading[A])(again: Set[Long] => Reading[A]): Unit =
+    val lasting = Differences.lasting(first.sides, fields): differing =>
       Thread.sleep(copy.pause.toMillis)
       again(differing).sides
-    say(
-      s"$lookup: $count asked, ${first.came} came in ${first.millis} ms; " +
-        s"${first.sides.ids.size} compared, ${differences.size} differ"
+    val result = Comparison(
+      count,
+      first.sides.ids.size - lasting.gone,
+      first.late + lasting.gone,
+      lasting.differences
     )
-    if differences.nonEmpty then fail(s"$Prefix$lookup: ${Differences.told(differences)}")
+    say(
+      s"$lookup: $count asked, ${first.came} came in ${first.took.toMillis} ms; " +
+        s"${result.compared} compared, ${result.differences.size} differ, " +
+        s"${result.excused} left out as changed meanwhile${slow(first.took)}"
+    )
+    result.wrong(least).foreach(why => fail(s"$Prefix$lookup: $why"))
 
-  /** Times a lookup of `count` values alone; `ask` gives how many came. */
-  private def time(lookup: String, count: Int)(ask: => Int): Unit =
+  /** Times a lookup of `count` values alone, of which `least` have to come; `ask` gives how many
+    * did.
+    */
+  private def time(lookup: String, count: Int, least: Int)(ask: => Int): Unit =
     val came = timed(ask)
-    val slow = if came.took > Slow then s", SLOW: over ${Slow.toSeconds} s" else ""
-    say(s"$lookup: $count asked, ${came.value} came in ${came.millis} ms, not compared$slow")
+    say(
+      s"$lookup: $count asked, ${came.value} came in ${came.millis} ms, " +
+        s"not compared${slow(came.took)}"
+    )
+    require(lookup, came.value, least)
+
+  private def require(lookup: String, came: Int, least: Int): Unit =
+    Comparison.lacking(came, least).foreach(lack => fail(s"$Prefix$lookup: $lack"))
+
+  private def sayGrown(lookup: String, accounts: Reading[Account]): Unit =
+    say(
+      s"$lookup: ${ComparedFields.grown(accounts.sides)} accounts have more edits in the API's " +
+        s"answer, which is allowed up to ${ComparedFields.EditsBetween}"
+    )
+
+  private def slow(took: FiniteDuration): String =
+    if took > Slow then s", SLOW: over ${Slow.toSeconds} s" else ""
 
   private def say(line: String): Unit = info(Prefix + line)
 
@@ -286,7 +343,7 @@ object ReplicaLiveSpec:
   /** More than a lookup should take; the server then stops it. */
   private val LongestQuery = 5.minutes
 
-  /** What a lookup of 500 values should take at most. */
+  /** What a lookup of up to 500 values should take at most. */
   private val Slow = 5.seconds
 
   private val Settled = 1.hour
@@ -297,13 +354,16 @@ object ReplicaLiveSpec:
 
   private final case class Period(from: Instant, until: Instant)
 
-  /** A wiki's replica and up to when it is compared. */
-  private final class Copy(val replica: WikiReplica):
+  /** The replica of the wiki `name` and up to when it is compared. */
+  private final class Copy(name: String, val replica: WikiReplica, tell: String => Unit):
 
-    /** How far the replica is behind, nothing when it does not tell: the tests of the lag do. */
+    /** How far the replica is behind, nothing when it does not tell, which is said once. */
     private lazy val behind: FiniteDuration =
       try replica.lag.max(replica.linksLag)
-      catch case _: ReplicaError => Duration.Zero
+      catch
+        case _: ReplicaError =>
+          tell(s"$name: the lag could not be read, so only what is older than an hour is compared")
+          Duration.Zero
 
     lazy val until: Instant =
       val age = Settled.max(behind + Margin)
@@ -320,8 +380,15 @@ object ReplicaLiveSpec:
     val value = ask
     Timed(value, (System.nanoTime() - start).nanos)
 
-  /** Both answers to one question, and of the replica's how many came and how long it took. */
-  private final case class Reading[A](sides: Sides[A], came: Int, millis: Long):
+  /** Both answers to one question without the items that changed too late, how many these are, and
+    * of the replica's answer how many came and how long it took.
+    */
+  private final case class Reading[A](
+      sides: Sides[A],
+      late: Int,
+      came: Int,
+      took: FiniteDuration
+  ):
 
     /** Without the items of `ids`. */
     def without(ids: Set[Long]): Reading[A] = copy(sides = sides.without(ids))
@@ -331,7 +398,9 @@ object ReplicaLiveSpec:
       settled: Sides[A] => Sides[A] = identity[Sides[A]]
   ): Reading[A] =
     val answer = timed(replica)
-    Reading(settled(Sides(answer.value, api)), answer.value.size, answer.millis)
+    val all = Sides(answer.value, api)
+    val old = settled(all)
+    Reading(old, all.ids.size - old.ids.size, answer.value.size, answer.took)
 
   private def byPage(pages: Map[PageId, Page]): Map[Long, PageRecord] =
     pages.map((id, page) => id.value -> page.toRecord)

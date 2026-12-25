@@ -114,6 +114,21 @@ final class WikiAnswers(wiki: Wiki[Identity]):
         .filter((_, tags) => tags.nonEmpty)
         .toMap
 
+  /** Those of `revisions` whose text is hidden; one that is deleted is not among them. */
+  def hiddenTexts(revisions: Vector[RevisionId]): Set[RevisionId] =
+    if revisions.isEmpty then Set.empty
+    else
+      wiki.query
+        .revIds(revisions)
+        .prop(Revisions(Revisions.ids ++ Revisions.sha1 ++ Revisions.sha1hidden))
+        .pages
+        .all
+        .collect { case PageResult.Found(_, _, _, props, _) => props.revisions }
+        .flatten
+        .filter(_.sha1hidden)
+        .map(_.revid)
+        .toSet
+
   /** The names of the first `count` accounts that have edits. */
   def someAccounts(count: Int): Vector[UserName] =
     wiki
@@ -175,7 +190,7 @@ final class WikiAnswers(wiki: Wiki[Identity]):
             contentModel = None,
             visibility = Visibility(commentHidden = row.commenthidden)
           )
-          row.revid.value -> UserEdit(record, row.sizediff)
+          row.revid.value -> UserEdit(record, row.sizediff, None, parentHidden = false)
         }
         .toMap
 

@@ -42,6 +42,11 @@ object Difference:
     case OnlyApi
     case Fields(names: Vector[String])
 
+/** The differences that a second reading still had, and how many of the first reading's it no
+  * longer had an item for, on either side.
+  */
+final case class Lasting(differences: Vector[Difference], gone: Int)
+
 /** The comparison of a lookup's answer with the API's. */
 object Differences:
 
@@ -61,14 +66,19 @@ object Differences:
 
   /** The differences of `first` that are still there when `again` has read the items with these ids
     * once more from both sides. A change of the wiki between the two answers of one reading is gone
-    * from the second.
+    * from the second. An item that neither side of the second has is not compared, but counted.
     */
   def lasting[A](first: Sides[A], fields: Vector[Field[A]])(
       again: Set[Long] => Sides[A]
-  ): Vector[Difference] =
+  ): Lasting =
     val differing = of(first, fields).map(_.id).toSet
-    if differing.isEmpty then Vector.empty
-    else of(again(differing), fields).filter(difference => differing(difference.id))
+    if differing.isEmpty then Lasting(Vector.empty, 0)
+    else
+      val second = again(differing)
+      Lasting(
+        of(second, fields).filter(difference => differing(difference.id)),
+        (differing -- second.ids).size
+      )
 
   /** The number of `differences` and the first of them, by ids and names of fields. */
   def told(differences: Vector[Difference]): String =

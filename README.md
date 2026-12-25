@@ -365,7 +365,7 @@ export MEDIAWIKI4S_REPLICA_TUNNEL=ukwikiquote=3307,toolsdb=3308
 
 A wiki's host is named by its database; that of Commons' links tables is `links.commonswiki`. A host that has no port fails with the `-L` option it needs. Without the variable the replicas are asked by their own names, which works on Toolforge only.
 
-**A check against the real replicas.** The tests tagged `Replica` run every lookup on `ukwiki` and `commonswiki` through such a tunnel and compare the answers with the API's; `revisionsMentioning`, which the API has no like of, is only timed. They print counts, times, ids and names of fields, never a title or a user's name. From a clone of this repository, with the account as above:
+**A check against the real replicas.** The tests tagged `Replica` run the lookups through such a tunnel, each on `ukwiki` or on `commonswiki` (the lag and `categoryMembers` on both), and compare the answers with the API's; `revisionsMentioning`, which the API has no like of, is only timed. What changed on the wiki meanwhile is left out and counted, and a test fails when too little is left to compare. They print counts, times, ids and names of fields, never a title or a user's name. From a clone of this repository, with the account as above:
 
 ```sh
 ssh -N {shell-name}@login.toolforge.org \
