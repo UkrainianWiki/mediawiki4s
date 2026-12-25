@@ -17,6 +17,7 @@ private[book] object BookReader:
   private val ConceptsName = "concepts.tsv"
   val RulesFolder: String = "rules"
   val TopicsFolder: String = "topics"
+  private val RejectedFolder = "rejected"
   private val RuleEnding = ".rq"
   private val TableEnding = ".tsv"
 
@@ -184,6 +185,8 @@ private[book] object BookReader:
 
   /** The file of the rule `name`, as a path inside the folder. */
   def ruleFile(name: String): String = s"$RulesFolder/$name$RuleEnding"
+
+  def rejectedFile(name: String): String = s"$RejectedFolder/$name$RuleEnding"
 
   private def ruleName(path: String): String =
     path.substring(path.lastIndexOf('/') + 1).stripSuffix(RuleEnding)

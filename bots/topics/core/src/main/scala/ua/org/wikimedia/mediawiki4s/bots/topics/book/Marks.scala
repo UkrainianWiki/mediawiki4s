@@ -94,6 +94,11 @@ enum Mark(val reason: String):
       case Avoid(property, _)      => Vector(Word.Avoid, property)
     cells.mkString("\t")
 
+  /** The same mark, a `share` with its pair in one order, since it says the same of both. */
+  def ordered: Mark = this match
+    case Share(a, b, ceiling, reason) if b < a => Share(b, a, ceiling, reason)
+    case other                                 => other
+
 object Mark:
 
   /** The mark that `line`, a line of `marks.tsv` without its break, writes in the rulebook of

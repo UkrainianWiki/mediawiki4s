@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.Entry
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Verdict
 import ua.org.wikimedia.mediawiki4s.bots.topics.{Kept, State}
@@ -24,13 +25,20 @@ private[cli] object TestText:
     case Verdict.LeaveOut(reason, _, _) => s"would be left out: $reason"
     case Verdict.Unjudged(reason)       => s"no verdict, since it decides no link: $reason"
 
+  /** An entry that another one takes the place of. */
+  def old(entry: Entry): String = entry match
+    case Entry.OfRule(rule) =>
+      s"the text of ${VerdictLog.named(entry)}, with the reason: ${rule.reason}"
+    case Entry.OfMark(mark) => s"${VerdictLog.named(entry)}, with the reason: ${mark.reason}"
+
   /** The answer of `accept`, which `reason` may have brought about against the numbers. */
   def accepted(verdict: Verdict, reason: Option[String]): String =
     val said = reason.fold("")(text => s"; your reason: $text")
     verdict match
       case Verdict.Accept(why, _, _) => s"accepted: $why$said"
-      case Verdict.Unjudged(why)     => s"accepted, without a verdict: $why$said"
-      case other                     => s"accepted, though by the numbers it ${would(other)}$said"
+      case Verdict.Unjudged(why)     =>
+        s"accepted, without a verdict, since it decides no link: $why$said"
+      case other => s"accepted, though by the numbers it ${would(other)}$said"
 
   /** What stands beside a verdict. */
   def warning(verdict: Verdict): Vector[String] =
@@ -38,17 +46,25 @@ private[cli] object TestText:
       .map(note => if note.startsWith("warning") then note else s"note: $note")
       .toVector
 
-  /** What the log keeps: the person's words, the verdict and the first links behind it. */
-  def logged(names: Names, tested: Tested, reason: String): String =
+  /** What the log keeps: the person's words, what was written besides, the verdict and the first
+    * links behind it, with the count of all that are decided otherwise.
+    */
+  def logged(names: Names, tested: Tested, reason: String, besides: Option[String]): String =
     val verdict = tested.trial.verdict
-    val numbers =
-      s"by the numbers it ${would(verdict)}${verdict.note.fold("")(note => s"; $note")}"
+    val by = verdict match
+      case Verdict.Unjudged(_) => would(verdict)
+      case _                   => s"by the numbers it ${would(verdict)}"
+    val numbers = s"$by${verdict.note.fold("")(note => s"; $note")}"
     val links = tested.leading.take(Logged).map { led =>
       val sign = if led.opened then "+" else "-"
       s"${names.link(led.cause.link)} $sign${Words.number(led.cause.articles)}"
     }
-    val behind = if links.isEmpty then "" else s" | links: ${links.mkString("; ")}"
-    s"$reason | $numbers$behind"
+    val changed = tested.blame.changed.map(_.link).distinct.size
+    val count =
+      if changed <= links.size then "links"
+      else s"${links.size.toString} of the ${Words.number(changed)} links decided otherwise"
+    val behind = Option.when(links.nonEmpty)(s"$count: ${links.mkString("; ")}")
+    (Vector(reason) ++ besides ++ Vector(numbers) ++ behind).mkString(" | ")
 
   /** The lines below the answer. */
   def apply(names: Names, tested: Tested): Vector[String] =
@@ -56,7 +72,10 @@ private[cli] object TestText:
       shown(names, tested)
 
   private def does(tested: Tested): Vector[String] =
-    if tested.selects == 0 then Vector.empty
+    if tested.selects == 0 then
+      tested.trial.verdict match
+        case Verdict.Unjudged(_) => Vector.empty
+        case _                   => Vector("", "it speaks of no link")
     else
       val decides = s"it speaks of ${Words.counted(tested.selects, "link")} and decides " +
         s"${Words.number(tested.decides)} of them, ${Words.number(tested.settles)} of which " +

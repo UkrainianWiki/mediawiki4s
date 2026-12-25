@@ -106,6 +106,15 @@ class MainSpec extends AnyFlatSpec with Matchers:
     /** Whether nobody reads the standard output any more. */
     var closed: Boolean = false // scalafix:ok DisableSyntax.var
 
+    /** What somebody else does once, after the entry was tried and before anything is written. */
+    var meanwhile: Option[() => Unit] = None // scalafix:ok DisableSyntax.var
+
+    private def day(): LocalDate =
+      val run = meanwhile
+      meanwhile = None
+      run.foreach(_())
+      Today
+
     def write(files: Map[String, String]): Unit = files.foreach { (name, text) =>
       val file = rules.resolve(Wiki).resolve(name)
       Files.createDirectories(file.getParent)
@@ -126,7 +135,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
           env ++ Map("XDG_CACHE_HOME" -> folder.resolve("cache").toString),
           "topics",
           rules,
-          () => Today,
+          () => day(),
           network,
           text => if closed then throw OutputLost() else stdout ++= text,
           line => told += line
@@ -887,6 +896,14 @@ class MainSpec extends AnyFlatSpec with Matchers:
     val lines = answered(fx, ExitStatus.Usage, "accept", fx.path("class-stop.rq"))
     lines.head should startWith("not accepted: the rulebook's own lines forbid it: ")
     files(fx.rules) shouldBe before
+    // Two rules that use what is avoided are one answer.
+    val rule = Files.readString(fx.folder.resolve("class-stop.rq"))
+    fx.write(
+      Map("marks.tsv" -> "", "rules/class-stop.rq" -> rule, "rules/kind-stop.rq" -> rule)
+    )
+    answered(fx, ExitStatus.Usage, "accept", "avoid | P31 | made up").head should endWith(
+      "forbid it: P31 is avoided: made up"
+    )
   }
 
   it should "write neither file when one of them cannot be written" in fixture { fx =>
@@ -896,13 +913,15 @@ class MainSpec extends AnyFlatSpec with Matchers:
     answered(fx, ExitStatus.Failed, "accept", Follow)
     marks(fx) shouldBe before
     Files.delete(folder.resolve("log.tsv"))
-    // The rule's own folder takes files, the log's does not.
+    // The rule's own folder takes files, the log's does not; the lock is there from an earlier run.
+    Files.writeString(folder.resolve(".lock"), "")
     Files.writeString(fx.folder.resolve("light-stop.rq"), Rule)
     Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("r-xr-xr-x"))
     try
       assume(!Files.isWritable(folder), "this account writes anywhere")
       val path = fx.path("light-stop.rq")
       answered(fx, ExitStatus.Failed, "accept", path, "--reason", "it is so")
+      fx.told.last should startWith("nothing is written: ")
       fx.told.last should endWith("the files are as they were")
     finally Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"))
     names(folder.resolve("rules")) shouldBe Vector("name-follow.rq")
@@ -912,8 +931,143 @@ class MainSpec extends AnyFlatSpec with Matchers:
   it should "leave a log that it cannot read alone" in fixture { fx =>
     fx.write(Map("log.tsv" -> "something else\n"))
     answered(fx, ExitStatus.Usage, "accept", Follow)
+    fx.told.head should startWith("nothing is written: ")
     fx.told.last should startWith("log.tsv: the header has no date column")
     marks(fx) should not include "Science"
+    // A test needs the log only for what was rejected before.
+    answered(fx, ExitStatus.Ok, "test", Follow).head should startWith("would be accepted: ")
+    fx.told.mkString("\n") should include("warning: log.tsv cannot be read")
+    Files.write(bookOf(fx).resolve("log.tsv"), Array(0xff.toByte, 0xfe.toByte))
+    answered(fx, ExitStatus.Failed, "accept", Follow)
+    fx.told.last should startWith("nothing is written: log.tsv could not be read")
+    answered(fx, ExitStatus.Ok, "test", Follow)
+  }
+
+  private def bookOf(fx: Fixture): Path = fx.rules.resolve(Wiki)
+
+  private val Newton = "link | follow | Physics | Isaac Newton | he is physics"
+
+  it should "tell the opposite mark it replaces, and take it only with a reason" in fixture { fx =>
+    val old = "link stop Physics > Isaac Newton, with the reason: a person"
+    val before = files(fx.rules)
+    answered(fx, ExitStatus.Ok, "test", Newton) should contain(s"replaces: $old")
+    val barred = answered(fx, ExitStatus.Usage, "accept", Newton)
+    barred.head should startWith("not accepted: ")
+    barred.head should include(s"it replaces $old")
+    barred.head should include("--reason")
+    files(fx.rules) shouldBe before
+    val lines = answered(fx, ExitStatus.Ok, "accept", Newton, "--reason", "so it is")
+    lines should contain(s"replaced: $old")
+    lines.mkString("\n") should not include "replaces"
+    lines should contain("no other entry says the opposite of one of its links")
+    lines should contain(
+      "it speaks of 1 link and decides 1 of them, 1 of which nothing else decides"
+    )
+    marks(fx) shouldBe "lock\tCategory:Gone\tmade up\n" +
+      "link\tfollow\tCategory:Physics\tCategory:Isaac Newton\the is physics\n"
+    log(fx).head.last should startWith(s"so it is | replaced: $old | ")
+  }
+
+  it should "tell the share with another ceiling that it replaces" in fixture { fx =>
+    fx.write(
+      Map(
+        "subjects.tsv" -> "general\tCategory:Physics\ngeneral\tCategory:Lone\n",
+        "marks.tsv" -> "share\tCategory:Physics\tCategory:Lone\t15%\tclose\n"
+      )
+    )
+    val typed = "share | Lone | Physics | 20% | closer"
+    answered(fx, ExitStatus.Usage, "accept", typed).head should
+      include("it replaces share Lone, Physics 15%, with the reason: close")
+    answered(fx, ExitStatus.Ok, "accept", typed, "--reason", "it is more")
+    marks(fx) shouldBe "share\tCategory:Lone\tCategory:Physics\t20%\tcloser\n"
+    log(fx).head(4) shouldBe "share Lone, Physics 20%"
+    // The same pair in the other order is the same line.
+    val turned = "share | Physics | Lone | 20% | closer"
+    answered(fx, ExitStatus.Ok, "accept", turned) should
+      contain("it was in marks.tsv already: only a line in log.tsv is written")
+  }
+
+  it should "tell the rule that it replaces, and not as if that still stood" in fixture { fx =>
+    fx.write(Map("rules/light-stop.rq" -> Rule))
+    val file = fx.folder.resolve("light-stop.rq")
+    Files.writeString(file, Rule.replace("another matter", "no topic"))
+    val old = "the text of rules/light-stop.rq, with the reason: light is another matter"
+    answered(fx, ExitStatus.Ok, "test", file.toString) should contain(s"replaces: $old")
+    answered(fx, ExitStatus.Usage, "accept", file.toString).head should include(old)
+    val lines =
+      answered(fx, ExitStatus.Ok, "accept", file.toString, "--reason", "better words")
+    lines should contain(s"replaced: $old")
+    lines.mkString("\n") should not include "has another text"
+    log(fx).head.last should include(s"replaced: $old")
+    Files.readString(bookOf(fx).resolve("rules/light-stop.rq")) shouldBe Files.readString(file)
+  }
+
+  it should "need a reason for what the numbers would leave out" in fixture { fx =>
+    val before = files(fx.rules)
+    val barred = answered(fx, ExitStatus.Usage, "accept", Idle)
+    barred.head should startWith("not accepted: the numbers would leave it out: ")
+    barred.head should include("--reason")
+    files(fx.rules) shouldBe before
+    answered(fx, ExitStatus.Ok, "accept", Idle, "--reason", "it is no topic").head should
+      startWith("accepted, though by the numbers it would be left out: ")
+    log(fx).head.last should startWith("it is no topic | by the numbers it would be left out: ")
+  }
+
+  it should "take what the numbers cannot judge by its own reason" in fixture { fx =>
+    val lines = answered(fx, ExitStatus.Ok, "accept", "avoid | P31 | too vague")
+    lines.head should startWith("accepted, without a verdict, since it decides no link: ")
+    val reason = log(fx).head.last
+    reason should startWith("too vague | no verdict, since it decides no link: ")
+    reason should not include "numbers"
+  }
+
+  it should "tell that a reason is not taken when the mark is there with another" in fixture { fx =>
+    val held = "link | stop | Physics | Isaac Newton | other words"
+    val told = "the mark keeps its reason, a person; the one typed is not taken: other words"
+    answered(fx, ExitStatus.Ok, "test", held) should contain(told)
+    answered(fx, ExitStatus.Ok, "accept", held, "--reason", "so it is") should contain(told)
+  }
+
+  it should "keep what others wrote into the log meanwhile" in fixture { fx =>
+    // Another person's line, by a command that had the lock and gave it back.
+    fx.meanwhile = Some { () =>
+      answered(fx, ExitStatus.Ok, "reject", Idle, "--reason", "it is one"): Unit
+    }
+    answered(fx, ExitStatus.Ok, "accept", Follow)
+    log(fx).map(_(3)) shouldBe Vector("rejected", "accepted")
+    // A line taken away is a change that cannot be added to.
+    fx.meanwhile = Some(() => Files.delete(bookOf(fx).resolve("log.tsv")))
+    answered(fx, ExitStatus.Usage, "accept", Follow)
+    fx.told.last should startWith("nothing is written: log.tsv was changed meanwhile")
+    log(fx) shouldBe empty
+  }
+
+  it should "refuse a rulebook that another accept changed meanwhile" in fixture { fx =>
+    fx.meanwhile = Some { () =>
+      answered(fx, ExitStatus.Ok, "accept", Idle, "--reason", "it is no topic"): Unit
+    }
+    answered(fx, ExitStatus.Usage, "accept", Follow)
+    fx.told.last should startWith("nothing is written: the rulebook was changed meanwhile")
+    marks(fx) should include("lock\tCategory:Lone")
+    marks(fx) should not include "Science"
+    log(fx) should have size 1
+  }
+
+  it should "leave a read-only file alone, and keep the permissions of others" in fixture { fx =>
+    val file = bookOf(fx).resolve("marks.tsv")
+    val before = marks(fx)
+    val read = PosixFilePermissions.fromString("r--r--r--")
+    Files.setPosixFilePermissions(file, read)
+    assume(!Files.isWritable(file), "this account writes anywhere")
+    answered(fx, ExitStatus.Failed, "accept", Follow)
+    fx.told.last should startWith("nothing is written: ")
+    fx.told.last should include("read-only")
+    (marks(fx), Files.getPosixFilePermissions(file)) shouldBe ((before, read))
+    log(fx) shouldBe empty
+    val shared = PosixFilePermissions.fromString("rw-rw----")
+    Files.setPosixFilePermissions(file, shared)
+    answered(fx, ExitStatus.Ok, "accept", Follow)
+    Files.getPosixFilePermissions(file) shouldBe shared
   }
 
   "reject" should "take the entry out when it is there, whatever its reason" in fixture { fx =>
@@ -923,15 +1077,44 @@ class MainSpec extends AnyFlatSpec with Matchers:
     lines should contain("taken out of marks.tsv, and a line in log.tsv is written")
     marks(fx) shouldBe "lock\tCategory:Gone\tmade up\n"
     log(fx).head(3) shouldBe "rejected"
-    log(fx).head.last should startWith("Newton is physics")
+    log(fx).head.last should startWith(
+      "Newton is physics | taken out: link stop Physics > Isaac Newton, with the reason: a person | "
+    )
   }
 
-  it should "take out a rule by its file" in fixture { fx =>
-    val rules = fx.rules.resolve(Wiki).resolve("rules")
-    val rule = Files.copy(rules.resolve("name-follow.rq"), fx.folder.resolve("name-follow.rq"))
-    answered(fx, ExitStatus.Ok, "reject", rule.toString, "--reason", "made up")
+  it should "keep the file of a rule in a folder that is not read" in fixture { fx =>
+    val rules = bookOf(fx).resolve("rules")
+    val own = rules.resolve("name-follow.rq")
+    val text = Files.readString(own)
+    def rejected(): Vector[String] =
+      answered(fx, ExitStatus.Ok, "reject", own.toString, "--reason", "made up")
+    rejected() should contain(
+      "taken out: rules/name-follow.rq is now rejected/name-follow.rq, which no command reads, and " +
+        "a line in log.tsv is written"
+    )
     names(rules) shouldBe empty
-    Files.exists(rule) shouldBe true
+    log(fx).head.last should include("| taken out: it is now rejected/name-follow.rq")
+    // What is there already is never written over.
+    Files.writeString(own, text + "# again\n")
+    rejected()
+    Files.writeString(own, text)
+    rejected()
+    val kept = bookOf(fx).resolve("rejected")
+    names(kept) shouldBe Vector(
+      "name-follow-20261224-2.rq",
+      "name-follow-20261224.rq",
+      "name-follow.rq"
+    )
+    Files.readString(kept.resolve("name-follow.rq")) shouldBe text
+    Files.readString(kept.resolve("name-follow-20261224.rq")) should endWith("# again\n")
+    // An own copy elsewhere is not touched.
+    answered(fx, ExitStatus.Ok, "status").mkString should not include "rejected"
+  }
+
+  it should "say that a rule selects no link" in fixture { fx =>
+    val none = fx.folder.resolve("none-stop.rq")
+    Files.writeString(none, Rule.replace("\"light\"", "\"nowhere\""))
+    answered(fx, ExitStatus.Ok, "test", none.toString) should contain("it speaks of no link")
   }
 
   it should "leave the rulebook alone when the entry is not there" in fixture { fx =>
@@ -952,6 +1135,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
     val before = files(fx.rules)
     val rule = fx.rules.resolve(Wiki).resolve("rules/name-follow.rq").toString
     answered(fx, ExitStatus.Usage, "reject", rule, "--reason", "made up")
+    fx.told.head should startWith("nothing is written: ")
     fx.told.mkString("\n") should include("topics/science.tsv:2")
     files(fx.rules) shouldBe before
   }
@@ -1018,7 +1202,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
   private def files(folder: Path): Map[String, String] =
     Using.resource(Files.walk(folder)) { all =>
       all.iterator.asScala
-        .filter(Files.isRegularFile(_))
+        .filter(file => Files.isRegularFile(file) && file.getFileName.toString != ".lock")
         .map(file =>
           folder.relativize(file).toString -> String(Files.readAllBytes(file), ISO_8859_1)
         )

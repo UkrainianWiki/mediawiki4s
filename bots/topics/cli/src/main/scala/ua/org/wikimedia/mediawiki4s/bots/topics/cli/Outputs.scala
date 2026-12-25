@@ -1,8 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import java.io.{IOException, Writer}
+import java.nio.file.StandardCopyOption.COPY_ATTRIBUTES
 import java.nio.file.StandardOpenOption.{CREATE_NEW, WRITE}
-import java.nio.file.{Files, Path}
+import java.nio.file.attribute.PosixFileAttributeView
+import java.nio.file.{AccessDeniedException, Files, Path}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -12,49 +14,76 @@ import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.topics.Replacement
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 /** A file to write, and what writes it. */
 private[cli] final case class Output(file: Path, write: Writer => Unit)
 
-/** The new text of a file, `None` to remove it. */
-private[cli] final case class Change(file: Path, text: Option[String])
+/** The new text of a file.
+  *
+  * @param was
+  *   the text it was made of, `None` when there was no file: another one is not written over
+  * @param text
+  *   `None` to remove the file
+  */
+private[cli] final case class Change(file: Path, was: Option[String], text: Option[String])
 
-/** Several files could not all be changed. */
+/** Files could not be changed, or not be put back. */
 private[cli] final class Undone(message: String, cause: Throwable)
     extends RuntimeException(message, cause)
+
+private[cli] object Undone:
+
+  /** What `run`, which works on `file` before anything is changed for good, gives. */
+  def unless[A](file: Path)(run: => A): A =
+    try run
+    catch
+      case error: IOException =>
+        val why = s"${file.toString} could not be written (${SafeError.describe(error)})"
+        throw Undone(s"nothing is written: $why, and the files are as they were", error)
+
+/** The rulebook does not take a change, `why` and by the errors it would have; the files are as
+  * they were.
+  */
+private[cli] final case class NotWritten(why: String, errors: Vector[ReadError])
+    extends RuntimeException(s"nothing is written: $why")
 
 private[cli] object Outputs:
 
   /** Makes all of `changes`, in their order, and then `check`; when one of them or the check fails,
     * those made are taken back, and all files are as they were. Each file is replaced whole or not
-    * at all. A file that is a link stays one: what it leads to is changed. One that cannot be taken
-    * back is told, with the place where its old text is kept.
+    * at all, and keeps its permissions; one that is read-only, or that is not any more what the
+    * change was made of, fails. A file that is a link stays one: what it leads to is changed. One
+    * that cannot be taken back is told, with the place where its old text is kept.
     */
   def together(changes: Vector[Change])(check: => Unit): Unit =
-    val steps = changes.map(Step(_))
+    val steps = changes.map(change => Undone.unless(change.file)(Step(change)))
     try
       steps.foreach(step => step.tried(step.prepare()))
       steps.indices.foreach { at =>
-        try steps(at).tried(steps(at).place())
-        catch
-          case error: Undone =>
-            back(steps.take(at), error)
-            throw error
+        orBack(steps.take(at))(steps(at).tried(steps(at).place()))
       }
-      try check
-      catch
-        case NonFatal(error) =>
-          back(steps, error)
-          throw error
+      orBack(steps)(check)
     finally steps.foreach(_.drop())
 
-  private def back(steps: Vector[Step], error: Throwable): Unit =
-    val left = steps.reverse.flatMap(_.back())
-    if left.nonEmpty then throw Undone(left.mkString("; "), error)
+  /** Runs `run`, and takes `done` back when it fails. */
+  private def orBack(done: Vector[Step])(run: => Unit): Unit =
+    try run
+    catch
+      case NonFatal(error) =>
+        val left = done.reverse.flatMap(_.back())
+        if left.nonEmpty then throw Undone(left.mkString("; "), error)
+        throw error
+
+  /** The text of `file`, `None` when there is none. */
+  def textOf(file: Path): Option[String] =
+    Option.when(Files.exists(file))(Files.readString(file))
 
   /** One of several changes, with what is needed to take it back beside its file. */
   private final class Step(change: Change):
-    Files.createDirectories(change.file.toAbsolutePath.getParent): Unit
+    private val folder = change.file.toAbsolutePath.getParent
+    private val made = !Files.exists(folder)
+    Files.createDirectories(folder): Unit
     private val file = real(change.file)
     private val part = Replacement.of(file)
     private val old = Replacement.of(file)
@@ -64,10 +93,26 @@ private[cli] object Outputs:
     private var stuck = false // scalafix:ok DisableSyntax.var
 
     def prepare(): Unit =
-      if held then Files.copy(file, old.part): Unit
-      change.text.foreach(Files.writeString(part.part, _, CREATE_NEW, WRITE))
+      if held then
+        if !Files.isWritable(file) then
+          val why = s"nothing is written: ${change.file.toString} is read-only"
+          throw Undone(why, AccessDeniedException(file.toString))
+        Files.copy(file, old.part, COPY_ATTRIBUTES): Unit
+      change.text.foreach { text =>
+        Files.writeString(part.part, text, CREATE_NEW, WRITE)
+        if held then permit(part.part)
+      }
+
+    /** Gives `to` the permissions of the file, where the file system knows them. */
+    private def permit(to: Path): Unit =
+      Option(Files.getFileAttributeView(file, classOf[PosixFileAttributeView])).foreach { view =>
+        Files.setPosixFilePermissions(to, view.readAttributes().permissions())
+      }
 
     def place(): Unit =
+      if textOf(file) != change.was then
+        val why = s"${change.file.toString} was changed meanwhile; try again"
+        throw NotWritten(why, Vector.empty)
       if change.text.isDefined then part.place() else Files.deleteIfExists(file): Unit
 
     /** Takes the change back, or says what could not be. */
@@ -84,13 +129,12 @@ private[cli] object Outputs:
     def drop(): Unit =
       part.drop()
       if !stuck then old.drop()
+      // A folder made for a file that is not there after all.
+      if made then
+        try Files.deleteIfExists(folder): Unit
+        catch case _: IOException => ()
 
-    def tried(run: => Unit): Unit =
-      try run
-      catch
-        case error: IOException =>
-          val why = s"${change.file.toString} could not be written (${SafeError.describe(error)})"
-          throw Undone(s"$why: the files are as they were", error)
+    def tried(run: => Unit): Unit = Undone.unless(change.file)(run)
 
   /** The file that tells about the list in `out`. */
   def about(out: Path): Path = out.resolveSibling(s"${out.getFileName.toString}.about.txt")

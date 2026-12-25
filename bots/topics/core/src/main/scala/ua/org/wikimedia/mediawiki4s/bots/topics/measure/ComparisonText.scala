@@ -116,13 +116,16 @@ private[measure] final class ComparisonText(compared: Comparison):
 
   private def worst(kind: String, topics: Vector[Compared]): Option[String] =
     topics.minByOption(_.fall).map { topic =>
-      if topic.fall < 0 then s"worst $kind topic ${fall(topic)}" else s"no $kind topic falls"
+      if topic.fall < 0 then s"the $kind topic that falls most, ${fall(topic)}"
+      else s"no $kind topic falls"
     }
 
   /** A topic with the changes of its right and score. */
   def fall(topic: Compared): String =
-    val right = topic.right.fold("")(change => s"right ${signed(change)}, ")
-    s"${topic.title}: ${right}score ${signed(topic.score)}"
+    topic.right match
+      case Some(right) =>
+        s"${topic.title}: right changes by ${signed(right)}, score by ${signed(topic.score)}"
+      case None => s"${topic.title}: score changes by ${signed(topic.score)}"
 
   /** A topic with one number of the judges, before and after. */
   def moved(topic: Compared, name: String, of: Voted => Double): String =

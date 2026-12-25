@@ -33,6 +33,9 @@ final class Decider private[topics] (
   private val graph = facts.graph
   private val (resolved, unresolved) = rulebook.resolve(graph)
 
+  /** The rulebook as its files have it. */
+  private[topics] def entered: Rulebook = rulebook
+
   /** The rulebook with the graph's nodes in the place of titles. */
   def book: ResolvedBook = resolved
 

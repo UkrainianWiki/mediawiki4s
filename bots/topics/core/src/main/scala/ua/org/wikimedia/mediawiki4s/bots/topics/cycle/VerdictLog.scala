@@ -8,7 +8,7 @@ import java.util.Locale
 
 import scala.util.Try
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Rulebook}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, Rulebook}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Scores, Voted}
 import ua.org.wikimedia.mediawiki4s.tables.*
 
@@ -123,18 +123,24 @@ object VerdictLog:
     val all: Vector[Field[?]] =
       Vector(date, run, rulebook, ruling, entry, sha256, reason) ++ numbers
 
-  /** How the log names an entry: a rule by its file in the rulebook, a mark by what it says. */
+  /** How the log names an entry: a rule by its file in the rulebook, a mark by what it says, a
+    * `share` with its ceiling and its pair in one order.
+    */
   def named(entry: Entry): String = entry match
-    case Entry.OfRule(_) => Rulebook.fileOf(entry)
-    case Entry.OfMark(_) => entry.name
+    case Entry.OfRule(_)    => Rulebook.fileOf(entry)
+    case Entry.OfMark(mark) =>
+      mark.ordered match
+        case share: Mark.Share => s"${share.name} ${share.ceiling.text}"
+        case other             => other.name
 
   /** SHA-256 of the entry's text: of a rule its whole file, of a mark its line without the reason,
-    * so that other words for the same mark do not make it another.
+    * so that other words for the same mark do not make it another, nor the order of a `share`'s
+    * pair.
     */
   def sha256(entry: Entry): String =
     val text = entry match
       case Entry.OfRule(rule) => rule.text
-      case Entry.OfMark(mark) => mark.claim
+      case Entry.OfMark(mark) => mark.ordered.claim
     val digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(UTF_8))
     digest.map(byte => f"$byte%02x").mkString
 

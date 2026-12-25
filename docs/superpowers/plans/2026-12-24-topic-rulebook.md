@@ -682,8 +682,8 @@ many findings it left out.
   `settled`, `reason`; written only by `accept` and `reject`, a line added, none changed.
 
 - [x] **Step 1: Failing tests:** `test` writes nothing; `accept` adds the entry to its file and one log line, or neither
-  when one of them cannot be written; it refuses an entry the verdict refuses, and one the verdict rejects unless `--reason`
-  is given; `reject` takes the entry out of the rulebook when it is there, and
+  when one of them cannot be written; it refuses an entry the verdict refuses, and one the verdict rejects or leaves out, or that
+  replaces another, unless `--reason` is given; `reject` takes the entry out of the rulebook when it is there (a rule's file to `rejected/`), and
   otherwise leaves the rulebook alone; `accept` of an entry that is there already only writes the log line; `test` of an entry whose SHA-256 is in the log as rejected shows the old line
   first; the 20 links shown are the same for the same entry and run.
 - [x] **Step 2 to 4:** run, implement, run.

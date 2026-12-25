@@ -137,6 +137,10 @@ object Main:
       case BookErrors(errors) =>
         errors.foreach(error => tell(error.text))
         ExitStatus.Usage
+      case e: NotWritten =>
+        tell(e.getMessage)
+        e.errors.foreach(error => tell(error.text))
+        ExitStatus.Usage
       case e: PrepareError                     => ended(e.getMessage, ExitStatus.Usage)
       case e: StatementsError if e.unreachable => ended(e.getMessage, ExitStatus.Transport)
       case e: (DumpError | StatementsError | RuleTimeout | RuleFailed | OutputLost | Undone) =>

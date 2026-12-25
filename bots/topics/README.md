@@ -261,26 +261,36 @@ certain and undecided articles: 0 come and 17,193 go
 The first line is the answer, by the measures. Below it stand the numbers, what each subject gains and loses, the links that
 caused it, and 20 of the entry's links to read, always the same ones for the same entry and run. The
 rulebook without the entry is compared with the rulebook that has it, so an entry that is there already
-can be tried too. When the rulebook has a rule of the same name with another text, `diff` compares the two.
+can be tried too. An entry may take the place of another: a rule of the one of its name, a `link` of the opposite one, a
+`share` of the one of the same pair with another percentage. `test` then says `replaces: …` with the old reason, and `accept` needs
+`--reason`. The two texts of a rule are compared by `diff`.
 
 | Answer | Meaning | `accept` |
 |---|---|---|
 | accepted | it does what it is for, and harms nothing; a `warning:` below names a subject that falls all the same | writes it |
-| left out | it harms nothing, or little, and gains too little | writes it, and says so |
+| left out | it harms nothing, or little, and gains too little | writes it only with `--reason` |
 | rejected | its own measure or the score falls | writes it only with `--reason` |
 | refused | it adds a loop, or puts two subjects above the share they may have in common, or a line of `marks.tsv` forbids it | never writes it |
+| no verdict | a `share`, `nested` or `avoid` line, which decides no link: what it changes is told | writes it; its own reason goes into the log |
 
 `accept` writes the entry into the rulebook, a rule under the name of its file, and a line into the
-rulebook's log, `log.tsv`: both files or neither. An entry that is there already gets only the line in the log.
-When it does not accept, it says why, writes nothing and ends with status 2.
+rulebook's log, `log.tsv`: both files or neither. An entry that is there already gets only the line in the log, and keeps the reason it has.
+When it does not accept, it says why, writes nothing and ends with status 2. Whatever keeps it from writing is told
+after `nothing is written:`, such as a file that is read-only or that somebody changed while the entry was tried.
 
-`reject … --reason TEXT` takes the entry out of the rulebook when it is there, and writes the line into the log. The next
+`reject … --reason TEXT` takes the entry out of the rulebook when it is there, and writes the line into the log. A
+rule's file is not deleted but moved to `rejected/` in the rulebook's folder, where no command looks for rules, with the day in its
+name when one of that name is there already; the reason that a line of `marks.tsv` had goes into the log. The next
 `test` of the same entry begins with that line. A rule counts as the same when its text is, a mark when it
-says the same, whatever its reason.
+says the same, whatever its reason and the order of a `share`'s pair.
+
+Two commands never write to one rulebook at a time: one waits, up to 30 seconds, until the other is done. The file
+`.lock` that is left in the folder means nothing by itself and is not in the repository.
 
 `log.tsv` has a line for each entry accepted or rejected, and none is ever changed: `date`, `run`, `rulebook` (the
 version it was tried on), `verdict`, `entry`, `sha256`, then `right`, `found`, `score`, `reach`, `overlap` and `settled`, each
-without the entry and with it, and `reason`: yours, what the numbers said, and the first three links behind the change. The
+without the entry and with it, and `reason`: yours, what the entry replaced or where it was moved to, what the numbers said, and the first three links behind the
+change, with the count of all that are decided otherwise. The
 log is in the repository, so name nobody in a reason.
 
 ### diff
@@ -347,6 +357,7 @@ tables and the first of each rule file, and nothing else is done until they are 
 | `subjects.tsv` | `general` or `local`, category: the topics that the checks are made on. `main`, category: a main subject, under one of which every article should be; a category may be both |
 | `topics/{name}.tsv` | what holds for one topic only |
 | `log.tsv` | what was accepted and rejected; written by the tool alone |
+| `rejected/{name}.rq` | rules that `reject` took out; not read |
 | `foreign.tsv` | subject, category plainly not of it: for the checks |
 | `concepts.tsv` | for the checks, which judge articles by Wikidata: `lock`, item, reason. `topic`, category, `in` or `out`, item, reason ([below](#concepts)) |
 

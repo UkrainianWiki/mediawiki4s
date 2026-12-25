@@ -91,7 +91,11 @@ object Tested:
       AtOnce.both(Trial.of(before, after, entry, judging), Blame.of(before, after))
     val selected = selection(after.decider, entry)
     val links = selected.toVector
-    val was = before.decider.wiki
+    // Without the entry, and without what it takes the place of: a mark is in `before` still.
+    val rest =
+      if decider.entered.replaced(entry).isEmpty then before.decider
+      else after.decider.without(entry)
+    val was = rest.wiki
     val is = after.decider.wiki
     val decided = links.filter(link => is.by(link).exists(_.entry == entry.name))
     Tested(
@@ -99,7 +103,7 @@ object Tested:
       selects = links.size,
       decides = decided.size,
       settles = decided.count(was.state(_) == State.Undecided),
-      against = against(before.decider, entry, selected),
+      against = against(rest, entry, selected),
       trial = trial,
       blame = blame,
       topics = before.all.zip(after.all).map { (was, is) =>

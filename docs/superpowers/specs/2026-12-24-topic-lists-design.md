@@ -237,6 +237,7 @@ bots/topics/rules/uk.wikipedia/
   topics/kozatstvo.tsv      what holds for one topic only
   concepts.tsv              where Wikidata's statements mislead when articles are judged by them
   log.tsv                   written by the tool alone
+  rejected/{name}.rq        rules that `reject` took out; not read
 ```
 
 `marks.tsv`, tab-separated, the last field always the reason:
@@ -264,10 +265,12 @@ topic	Категорія:Астрономія	out	Q22719	spaceflight: engineerin
 ```
 
 **The log** has a line for every entry accepted or rejected: the date, the dump, the entry with its text's SHA-256, the
-verdict, and the metrics before and after. The rulebook stays short and the evidence is not lost. A rejected rule is only
-in the log, which `test` looks into before it tries one again. Its reason holds the person's words, the verdict of the numbers and
-the first three links behind the change. `accept` and `reject` write the entry's file and the log together, or neither, and none when the
-rulebook could not be read with the change.
+verdict, and the metrics before and after. The rulebook stays short and the evidence is not lost. A rejected rule is
+in `rejected/`, which no reader takes as rules, and in the log, which `test` looks into before it tries one again. Its reason holds the person's words, the verdict of the numbers and
+the first three links behind the change, and the old reason of a mark that was replaced or taken out. What the numbers would leave
+out, and what takes the place of another entry, needs a person's reason as a rejected entry does. `accept` and `reject` write the entry's file and the log together, or neither, and none when the
+rulebook could not be read with the change, nor when somebody changed it since the entry was tried; a line added to the log
+since then is kept. A lock of the operating system keeps two of them from writing at once.
 
 ## The cycle
 

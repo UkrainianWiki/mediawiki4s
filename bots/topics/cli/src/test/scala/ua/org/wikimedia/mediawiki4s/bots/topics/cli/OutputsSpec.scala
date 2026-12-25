@@ -24,7 +24,11 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
     val gone = Files.writeString(folder.resolve("gone"), "old")
     val log = folder.resolve("log")
     val changes =
-      Vector(Change(marks, Some("new")), Change(gone, None), Change(log, Some("line")))
+      Vector(
+        Change(marks, Some("old"), Some("new")),
+        Change(gone, Some("old"), None),
+        Change(log, None, Some("line"))
+      )
     Outputs.together(changes)(())
     (Files.readString(marks), Files.readString(log)) shouldBe (("new", "line"))
     names(folder) shouldBe Set("marks", "log")
@@ -38,13 +42,13 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
     val log = Files.createDirectory(folder.resolve("log"))
     Files.writeString(log.resolve("inside"), "")
     val changes = Vector(
-      Change(marks, Some("new")),
-      Change(gone, None),
-      Change(made, Some("new")),
-      Change(log, Some("line"))
+      Change(marks, Some("old"), Some("new")),
+      Change(gone, Some("old"), None),
+      Change(made, None, Some("new")),
+      Change(log, None, Some("line"))
     )
     val error = the[Undone] thrownBy Outputs.together(changes)(())
-    error.getMessage should startWith(s"$log could not be written")
+    error.getMessage should startWith(s"nothing is written: $log could not be written")
     error.getMessage should endWith("the files are as they were")
     (Files.readString(marks), Files.readString(gone)) shouldBe (("old", "old"))
     names(folder) shouldBe Set("marks", "gone", "log")
@@ -53,7 +57,7 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
   it should "put all back when what they make is refused" in temporary { folder =>
     val marks = Files.writeString(folder.resolve("marks"), "old")
     val log = folder.resolve("log")
-    val changes = Vector(Change(marks, Some("new")), Change(log, Some("line")))
+    val changes = Vector(Change(marks, Some("old"), Some("new")), Change(log, None, Some("line")))
     an[IllegalStateException] should be thrownBy Outputs.together(changes) {
       Files.readString(marks) shouldBe "new"
       throw IllegalStateException("refused")
@@ -65,15 +69,54 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
   it should "keep and name the old text of a file that cannot be put back" in temporary { folder =>
     val marks = Files.writeString(folder.resolve("marks"), "old")
     try
-      val error = the[Undone] thrownBy Outputs.together(Vector(Change(marks, Some("new")))) {
-        Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("r-xr-xr-x"))
-        assume(!Files.isWritable(folder), "this account writes anywhere")
-        throw IllegalStateException("refused")
-      }
+      val error =
+        the[Undone] thrownBy Outputs.together(Vector(Change(marks, Some("old"), Some("new")))) {
+          Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("r-xr-xr-x"))
+          assume(!Files.isWritable(folder), "this account writes anywhere")
+          throw IllegalStateException("refused")
+        }
       error.getMessage should startWith(s"$marks could not be put back")
       val kept = error.getMessage.split("its old text is in ").last
       Files.readString(Path.of(kept)) shouldBe "old"
     finally Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"))
+  }
+
+  it should "not write over what somebody changed since it was read" in temporary { folder =>
+    val marks = Files.writeString(folder.resolve("marks"), "old")
+    val log = Files.writeString(folder.resolve("log"), "a line of somebody")
+    val made = Files.writeString(folder.resolve("made"), "made by somebody")
+    def refused(second: Change): String =
+      val changes = Vector(Change(marks, Some("old"), Some("new")), second)
+      (the[NotWritten] thrownBy Outputs.together(changes)(())).getMessage
+    refused(Change(log, Some(""), Some("line"))) shouldBe
+      s"nothing is written: $log was changed meanwhile; try again"
+    refused(Change(made, None, Some("line"))) should startWith(s"nothing is written: $made was")
+    refused(Change(folder.resolve("gone"), Some("old"), None)) should endWith("try again")
+    Files.readString(marks) shouldBe "old"
+    names(folder) shouldBe Set("marks", "log", "made")
+  }
+
+  it should "leave no folder behind that it made for nothing" in temporary { folder =>
+    val inner = folder.resolve("rejected").resolve("rule")
+    an[IllegalStateException] should be thrownBy
+      Outputs.together(Vector(Change(inner, None, Some("text")))) {
+        throw IllegalStateException("refused")
+      }
+    names(folder) shouldBe empty
+  }
+
+  it should "refuse a read-only file, and keep the permissions of others" in temporary { folder =>
+    val marks = Files.writeString(folder.resolve("marks"), "old")
+    val gone = Files.writeString(folder.resolve("gone"), "old")
+    val shared = PosixFilePermissions.fromString("rw-rw----")
+    Files.setPosixFilePermissions(marks, shared)
+    Files.setPosixFilePermissions(gone, PosixFilePermissions.fromString("r--r--r--"))
+    assume(!Files.isWritable(gone), "this account writes anywhere")
+    val changes = Vector(Change(marks, Some("old"), Some("new")), Change(gone, Some("old"), None))
+    (the[Undone] thrownBy Outputs.together(changes)(())).getMessage should
+      include(s"$gone is read-only")
+    (Files.readString(marks), Files.readString(gone)) shouldBe (("old", "old"))
+    Files.getPosixFilePermissions(marks) shouldBe shared
   }
 
   "Writing" should "leave everything as it was when a text cannot be written" in temporary {
