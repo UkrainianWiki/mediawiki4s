@@ -20,6 +20,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.session.UserRight
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent}
 
 /** The port over the library, scripted with the exact parameters it sends. */
@@ -91,6 +92,14 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
 
   "userPages" should "give every name of the namespace, those for a gender too" in {
     wiki(siteOf("Benutzer"))(_.userPages) shouldBe Vector("Benutzer", "User", "Benutzerin")
+  }
+
+  "temporaryNames" should "be the wiki's own patterns" in {
+    wiki(
+      query("meta" -> "siteinfo", "siprop" -> "autocreatetempuser")(
+        """{"query":{"autocreatetempuser":{"enabled":true,"matchPatterns":["~2$1"]}}}"""
+      )
+    )(_.temporaryNames) shouldBe TemporaryNames(Vector("~2$1"))
   }
 
   // category
@@ -1245,6 +1254,18 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
         reads.oldestRead
       } shouldBe Some(later)
   }
+
+  it should "not make an answer older when it tells how the wiki names its accounts" in
+    temporaryFolder { raw =>
+      val asked = query("meta" -> "siteinfo", "siprop" -> "autocreatetempuser")(
+        """{"query":{"autocreatetempuser":{"enabled":true,"matchPatterns":["~2$1"]}}}"""
+      )
+      runAt(raw, DayStart)(asked)(_(Wiki).temporaryNames)
+      runAt(raw, DayStart.plus(1, HOURS))() { reads =>
+        reads(Wiki).temporaryNames
+        reads.oldestRead
+      } shouldBe None
+    }
 
   it should "not give the time of its request in place of a date" in temporaryFolder { raw =>
     def read(reads: CachedReads) = reads.registeredGlobally("ExampleUser")

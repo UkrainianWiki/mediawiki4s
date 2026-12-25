@@ -6,10 +6,12 @@ import java.util.concurrent.atomic.AtomicReference
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
 /** One read asked of [[FakeReads]]. */
 enum Call:
   case UserPages(wiki: String)
+  case TemporaryNames(wiki: String)
   case Category(wiki: String, title: String)
   case Template(wiki: String, title: String)
   case LinkedUsers(wiki: String, page: String)
@@ -70,6 +72,7 @@ final class FakeReads(
     atOnce: Int = 50,
     lost: Set[String] = Set.empty,
     userPrefixes: Map[String, Vector[String]] = Map.empty,
+    temporary: Map[String, TemporaryNames] = Map.empty,
     failure: String => Exception = wiki => IOException(s"$wiki cannot be read")
 ) extends Wikis:
 
@@ -95,6 +98,9 @@ final class FakeReads(
 
     def userPages: Vector[String] =
       read(Call.UserPages(wiki))("User" +: userPrefixes.getOrElse(wiki, Vector.empty))
+
+    def temporaryNames: TemporaryNames =
+      read(Call.TemporaryNames(wiki))(temporary.getOrElse(wiki, TemporaryNames(Vector("~2$1"))))
 
     def category(title: String): CategoryRead =
       read(Call.Category(wiki, title))(

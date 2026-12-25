@@ -681,7 +681,9 @@ Some more things to know:
 - Nor is an account new when the rule needs what cannot be known: for `global` the date of the unified
   account, for `no-edits-before` a unified account that is missing or hidden. `notes.txt` says how many
   there are.
-- IP addresses, temporary accounts and bots are left out of the people.
+- IP addresses, temporary accounts and bots are left out of the people. A temporary account is told by how
+  the wikis of its activity name them; for an activity without a wiki nobody can tell, so such a name counts
+  as any other.
 
 ### Working with differences.tsv
 
