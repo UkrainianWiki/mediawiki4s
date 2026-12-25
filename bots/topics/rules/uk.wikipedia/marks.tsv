@@ -35,3 +35,16 @@ share	Категорія:Астрономія	Категорія:Філософ�
 share	Категорія:Філософія	Категорія:Література	41%	philosophers are writers too, and their works are books
 nested	Категорія:Українська музика	Категорія:Музика	a part of the subject
 nested	Категорія:Українська література	Категорія:Література	a part of the subject
+
+# One link of each loop that the rules would close: proposed, without a verdict yet.
+link	stop	Категорія:Упередження	Категорія:Упередження (психологія)	a loop: errors of thinking and of statistics are no prejudices against people
+link	stop	Категорія:Кавалери ордена Золотого руна	Категорія:Відзначені нагородами Австро-Угорщини	a loop: those who have one order are a part of all who were decorated, not the other way round
+link	stop	Категорія:Уродженці Закарпатської області	Категорія:Уродженці Закарпаття	a loop: the historical land is wider than the oblast, and older
+link	stop	Категорія:Португальська інквізиція	Категорія:Португальські євреї	a loop: a people is no part of the court that persecuted it
+link	stop	Категорія:Пакистанські мовознавці	Категорія:Пакистанські філологи	a loop: linguists are a kind of philologists, not the other way round
+link	stop	Категорія:Індійські мовознавці	Категорія:Індійські філологи	a loop: linguists are a kind of philologists, not the other way round
+link	stop	Категорія:Персоналії:Монастир Пантократор	Категорія:Персоналії:Афон	a loop: one monastery is a part of the mountain, not the other way round
+link	stop	Категорія:Артисти з Каліфорнії	Категорія:Медійники Каліфорнії	a loop: people of the media are journalists too, who are no performers
+link	stop	Категорія:Управління в надзвичайних ситуаціях у США	Категорія:Безпека життєдіяльності в США	a loop: emergencies are a part of public safety, not the other way round
+link	stop	Категорія:Роботи у відеоіграх	Категорія:Персоніфікований штучний інтелект у відеоіграх	a loop: not every artificial mind is a robot
+link	stop	Категорія:Століття в коміксах	Категорія:Комікси за століттям	a loop: when a comic came out is not when its story takes place
