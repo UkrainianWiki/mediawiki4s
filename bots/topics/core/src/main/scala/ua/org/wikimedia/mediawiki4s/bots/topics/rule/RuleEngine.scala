@@ -150,7 +150,9 @@ final class RuleEngine private[topics] (facts: Facts, limit: FiniteDuration):
 object RuleEngine:
 
   /** To be raised with every change by which a rule may select other links of the same graph and
-    * statements, here, in the parser or in [[Facts]]: links that were kept before are run again.
+    * statements, here, in the planner, in the parser, in [[Parts]], in [[Selections]] or in
+    * [[Facts]]: links that were kept before are run again. `RuleFormatSpec` has what fixed rules
+    * select on a made-up wiki, and fails when that changes.
     */
   private[topics] val Format = 1
 
