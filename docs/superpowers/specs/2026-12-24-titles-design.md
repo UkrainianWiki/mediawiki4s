@@ -134,7 +134,8 @@ trait PageForm[A]:     def title(a: A): PageTitle
   `UserName.page: PageTitle` and `talkPage` give `User:{name}` and `User talk:{name}`.
 - **`TitleCodec`**, built from a `SiteInfo` as today, gains the conversions that need the wiki's
   own names:
-  - `title(ns: Namespace, text: TitleText): PageTitle`, with the wiki's local prefix (none for the
+  - `title(ns: Namespace, text: TitleText): Option[PageTitle]` (`None` for a namespace it does not
+    list; amended in the second pull request), with the wiki's local prefix (none for the
     main namespace);
   - `read(text: String): Either[TitleError, Title]` (today's `parse`, which stays), and
     `asFile(t: PageTitle): Option[FileTitle]` and `asCategory`, reading a localised or aliased
@@ -285,6 +286,12 @@ a title with `_`, which the typed call cannot send as written, stays raw with th
 
 The topics branch (another agent's) reads `CategoryGraph`'s titles: whichever of the two lands
 second takes the other with `git merge origin/main` and adapts those call sites.
+
+Amended in the second pull request: `CategoryGraph`'s titles and `categorylinks.cl_to` stay
+`String`s there, since the topics tool's next branch, in flight, reads and changes them; typing
+them (the graph's API and `cl_to` as a `CategoryName`) is a follow-up of its own once that branch
+has landed. `iwlinks.iwl_title` and the `title` parameters of `iwbacklinks` and `iwlinks` stay
+`String`s: MediaWiki compares those with the stored link as written, with underscores.
 
 ## Non-goals
 
