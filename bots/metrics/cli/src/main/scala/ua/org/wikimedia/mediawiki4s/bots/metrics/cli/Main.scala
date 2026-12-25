@@ -27,21 +27,24 @@ object Main:
       try CommandLine.parse(args.toVector, CacheFolder.of(CacheName, sys.env))
       catch
         case e: MessagesNotRead =>
-          tell(e.getMessage)
+          shown(tell)(e.getMessage)
           sys.exit(ExitStatus.Failed.code)
     val backend = () => DefaultSyncBackend()
     parsed match
       case Left(stop) =>
-        tell(stop.text)
+        shown(tell)(stop.text)
         sys.exit((if stop.helpWanted then ExitStatus.Ok else ExitStatus.Usage).code)
       case Right(Invocation.Count(options)) =>
         sys.exit(run(options, sys.env, backend, tell).code)
       // Without a status it returns only while the JVM stops, with nothing left to exit with.
       case Right(ui: Invocation.Ui) =>
-        serve(ui, sys.env, backend, tell, Serving.Surroundings.ofProcess(tell))
+        serve(ui, sys.env, backend, tell, Serving.Surroundings.ofProcess(shown(tell)))
           .foreach(status => sys.exit(status.code))
 
   private def tell(line: String): Unit = System.err.print(line + "\n")
+
+  /** `tell` with what would act on the terminal escaped, as an activity's id may hold it. */
+  private def shown(tell: String => Unit): String => Unit = line => tell(Shown.lines(line))
 
   /** A run with the environment and the backend given, telling through `tell`, and its exit status:
     * 0 when done, 1 when the report is incomplete or the run failed, 2 when it was refused.
@@ -52,8 +55,9 @@ object Main:
       backend: () => Backend[Identity],
       tell: String => Unit
   ): ExitStatus =
-    try status(Counting.run(options, env, backend, _.line.foreach(tell), tell))
-    catch case NonFatal(e) => failed(e, tell)
+    val say = shown(tell)
+    try status(Counting.run(options, env, backend, _.line.foreach(say), say))
+    catch case NonFatal(e) => failed(e, say)
 
   /** Serves the page that `ui` asks for, each of its counts with a `backend` of its own, until the
     * process is stopped, then gives `None`. One that cannot start gives its status, and one without
@@ -66,19 +70,20 @@ object Main:
       tell: String => Unit,
       surroundings: Serving.Surroundings
   ): Option[ExitStatus] =
+    val say = shown(tell)
     def count(options: Options, watch: RunEvent => Unit): Outcome =
       // The page first: once the count is to stop, it takes no event and nothing is told.
       def told(event: RunEvent): Unit =
         watch(event)
-        event.line.foreach(tell)
-      Counting.run(options, env, backend, told, tell)
+        event.line.foreach(say)
+      Counting.run(options, env, backend, told, say)
     try
       val project = ProjectFolder(ui.folder, CacheFolder.of(CacheName, env))
       val inputEnded = Serving.run(ui.browser, surroundings, () => ()) { open =>
-        Ui.start(project, count, Counting.cannotCount(env), tell, open)
+        Ui.start(project, count, Counting.cannotCount(env), say, open)
       }
       Option.when(inputEnded)(ExitStatus.Ok)
-    catch case NonFatal(e) => Some(failed(e, tell))
+    catch case NonFatal(e) => Some(failed(e, say))
 
   /** Tells why it failed, through `tell`, and gives the status of that. */
   private def failed(error: Throwable, tell: String => Unit): ExitStatus = error match

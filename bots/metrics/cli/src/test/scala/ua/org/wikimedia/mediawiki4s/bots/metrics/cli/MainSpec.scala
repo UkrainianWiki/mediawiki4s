@@ -82,6 +82,15 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     Files.exists(asked.out.resolve("notes.txt")) shouldBe true
   }
 
+  it should "escape in what it tells what would act on the terminal" in {
+    val asked = options()
+    val text = Files.readString(asked.register, UTF_8)
+    Files.writeString(asked.register, text.replace("a\tA", "a\u001b[2J\u202e\tA"), UTF_8)
+    val (_, told) = run(asked, Contact)
+    told should contain("a\\u001b[2J\\u202e: not counted: NotAWikimediaWiki")
+    told.mkString should not include "\u001b"
+  }
+
   it should "be refused when the site has no history files, asking no wiki" in {
     val asked = options().copy(history = HistoryChoice.Newest)
     val listing = "https://dumps.wikimedia.org/other/mediawiki_history/"
@@ -300,6 +309,16 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     page.exit()
   }
 
+  it should "escape in what it tells what would act on the terminal" in {
+    val page = Page(Contact, browser = true, ended, () => ScriptedBackend.sync())
+    val register = OfAWiki.replace("xx.wikipedia", "xx.wikipeda").replace("a\tA", "a\u001b[2J\tA")
+    Files.writeString(page.dir.resolve("activities.tsv"), register, UTF_8)
+    page.post("api/runs", """{"year": 2025, "keep": false, "history": false}""")
+    eventually(page.json("api/runs/current")("ended") shouldBe ujson.Str("incomplete"))
+    page.told.asScala should contain("a\\u001b[2J: not counted: NotAWikimediaWiki")
+    page.exit()
+  }
+
   it should "be refused for a folder that is not there" in {
     val told = ConcurrentLinkedQueue[String]()
     val missing = Files.createTempDirectory("metrics").resolve("missing")
@@ -311,5 +330,5 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
       Serving.Surroundings(ended, System.out, _ => fail("opened"), _ => fail("served"))
     )
     status shouldBe Some(ExitStatus.Usage)
-    told.asScala.toVector shouldBe Vector("there is no folder missing")
+    told.asScala.toVector shouldBe Vector(s"there is no folder \"$missing\"")
   }

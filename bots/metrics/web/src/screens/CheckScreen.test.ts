@@ -4,6 +4,7 @@ import { nextTick } from 'vue'
 
 import App from '../App.vue'
 import checkNone from '../api/samples/check-none.json'
+import checkNotUsed from '../api/samples/check-not-used.json'
 import checkProblems from '../api/samples/check-problems.json'
 import register from '../api/samples/document-register.json'
 import names from '../api/samples/names.json'
@@ -96,13 +97,13 @@ function isDisabled(element: HTMLElement): boolean {
 
 function problem(line: number | null, column: string | null, message: string, role = 'register') {
   const file = project.files.find((one) => one.role === role)?.file ?? 'elsewhere.txt'
-  return { role, file, line, column, message }
+  return { role, file, folder: null, line, column, message }
 }
 
 const wrongDate = problem(4, 'start', 'start is not a date, as in 2025-01-31')
 
 function withProblems(...problems: object[]): void {
-  bot.replies['POST api/check'] = () => [200, { problems, keptAside: false }]
+  bot.replies['POST api/check'] = () => [200, { ...checkNone, problems }]
   bot.replies['GET api/documents/register'] = () => [200, register]
 }
 
@@ -273,7 +274,7 @@ describe('Problems', () => {
     withProblems(...checkProblems.problems, problem(null, null, 'it is odd', 'other'))
     await opened()
     byRole('heading', '1 problem in differences-before-20250601-120000.tsv')
-    expect(shown()).toContain('This file is in the folder report-2025.')
+    expect(shown()).toContain('This file is in the folder report-2025/local.')
     byRole('heading', '1 problem in списки/учасники.txt')
     byRole('heading', '1 problem in elsewhere.txt')
   })
@@ -396,11 +397,34 @@ describe('A check', () => {
   })
 
   it('says how to use a table that was kept aside, and not what it holds', async () => {
-    bot.replies['POST api/check'] = () => [200, { problems: [], keptAside: true }]
+    bot.replies['POST api/check'] = () => [200, { ...checkNone, keptAside: true }]
     await opened()
     expect(shown()).toContain('rename the newest such file to differences.tsv')
     expect(shown()).toContain('report-2025/local')
     expect(shown()).not.toContain('decision')
+  })
+
+  it('warns of files that are not used until another is there, and lets a count start', async () => {
+    bot.replies['POST api/check'] = () => [200, checkNotUsed]
+    await opened()
+    expect(shown()).toContain('No problems in the files.')
+    expect(shown()).toContain(
+      'programmes.tsv and targets.tsv are neither used nor checked until the folder also has ' +
+        'directions.tsv. Until then the bot counts the activities alone and writes no report of the ' +
+        'year.'
+    )
+    expect(isDisabled(byRole('button', 'Count 2025'))).toBe(false)
+  })
+
+  it('warns of targets alone, which need both other files', async () => {
+    const notUsed = { files: ['targets.tsv'], missing: ['programmes.tsv', 'directions.tsv'] }
+    bot.replies['POST api/check'] = () => [200, { ...checkNone, notUsed }]
+    setLanguage('uk')
+    await opened()
+    expect(shown()).toContain(
+      'targets.tsv не використовується й не перевіряється, доки в теці немає також ' +
+        'programmes.tsv і directions.tsv.'
+    )
   })
 })
 
@@ -526,7 +550,12 @@ describe('Without a contact', () => {
     const { cannotCount } = projectEmpty
     bot.replies['GET api/project'] = () => [200, { ...project, cannotCount }]
     await opened()
-    expect(shown()).toContain('export MEDIAWIKI4S_USER_AGENT="')
+    const commands = [...document.querySelectorAll('pre')]
+    const contact = '"{tool}/{version} ({contact page or address})"'
+    expect(commands.map((one) => [text(one.previousElementSibling!), text(one)])).toEqual([
+      ['On a Mac or Linux:', `export MEDIAWIKI4S_USER_AGENT=${contact}`],
+      ['On Windows:', `$env:MEDIAWIKI4S_USER_AGENT = ${contact}`]
+    ])
     expect(allByRole('button', /^Count/)).toEqual([])
     expect(allByRole('checkbox')).toEqual([])
     expect(bot.count('POST api/check')).toBe(1)
@@ -715,6 +744,17 @@ describe('A count', () => {
     // The reports there are have changed, and a refused count left problems to show.
     expect(bot.count('GET api/project')).toBe(2)
     expect(bot.count('POST api/check')).toBe(2)
+  })
+
+  it('that ended before its start was answered is told, also right after another', async () => {
+    runs(runEnded)
+    await openedAt()
+    const checks = bot.count('POST api/check')
+    const next = { ...runEnded, startedAt: '2025-06-01T12:03:11Z', ended: 'done', written: true }
+    bot.replies['POST api/runs'] = () => [202, next]
+    await click(byRole('button', 'Count 2025'))
+    expect(told()).toBe('The count of 2025 is done.')
+    expect(bot.count('POST api/check')).toBe(checks + 1)
   })
 
   it('is stopped by the button, until its report is written', async () => {

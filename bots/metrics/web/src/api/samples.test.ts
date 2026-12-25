@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import checkNone from './samples/check-none.json'
+import checkNotUsed from './samples/check-not-used.json'
 import checkProblems from './samples/check-problems.json'
 import documentRegister from './samples/document-register.json'
 import names from './samples/names.json'
@@ -54,6 +55,7 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof documentRegister, DocumentView>>,
   true satisfies NoneOf<Unknown<typeof names, NamesView>>,
   true satisfies NoneOf<Unknown<typeof checkNone, CheckView>>,
+  true satisfies NoneOf<Unknown<typeof checkNotUsed, CheckView>>,
   true satisfies NoneOf<Unknown<typeof checkProblems, CheckView>>,
   true satisfies NoneOf<Unknown<typeof runIdle, RunView>>,
   true satisfies NoneOf<Unknown<typeof runCounting, RunView>>,
@@ -90,6 +92,7 @@ describe('The samples of the API', () => {
 
   it('of a check have problems of known roles', () => {
     expect((checkNone satisfies Json<CheckView>).problems).toEqual([])
+    expect((checkNotUsed satisfies Json<CheckView>).notUsed.missing).toEqual(['directions.tsv'])
     const sample = checkProblems satisfies Json<CheckView>
     for (const problem of sample.problems) expect(problemRoles).toContain(problem.role)
   })

@@ -565,8 +565,9 @@ object Engine:
 
   private def names(file: Path): Checked[Set[String]] =
     InputFile
-      .names(file)
-      .toRight(Vector(problem(file, "the list of names that are not people cannot be read")))
+      .names(file, InputFile.TheFile, "the list of names that are not people cannot be read")
+      .left
+      .map(why => Vector(problem(file, why)))
       .map(_.toSet)
 
   /** The input files that the report would be written over, by whatever path or link they are

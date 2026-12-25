@@ -3,6 +3,7 @@
     {
       "role": "register",
       "file": "activities.tsv",
+      "folder": null,
       "line": 7,
       "column": "start",
       "message": "start is not a date, as in 2025-01-31"
@@ -10,6 +11,7 @@
     {
       "role": "programmes",
       "file": "programmes.tsv",
+      "folder": null,
       "line": null,
       "column": "id",
       "message": "the header has no id column"
@@ -17,6 +19,7 @@
     {
       "role": "report",
       "file": "differences-before-20250601-120000.tsv",
+      "folder": "report-2025/local",
       "line": null,
       "column": null,
       "message": "this table holds decisions or notes of an earlier count, which a new count would lose: rename it to differences.tsv, in the same folder, to count with them, or move it out of that folder to count without them"
@@ -24,10 +27,12 @@
     {
       "role": "names",
       "file": "списки/учасники.txt",
+      "folder": null,
       "line": null,
       "column": null,
       "message": "a count would write its report over this file: keep it out of the report's folder, with no link to it from there, and name an accounts file that you move anew in the register"
     }
   ],
-  "keptAside": true
+  "keptAside": true,
+  "notUsed": null
 }

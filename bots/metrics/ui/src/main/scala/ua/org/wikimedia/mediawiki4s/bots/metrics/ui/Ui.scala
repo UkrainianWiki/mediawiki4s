@@ -34,7 +34,7 @@ object Ui:
       tell: String => Unit,
       browse: URI => Unit
   ): Server =
-    if !project.isFolder then throw UsageError(s"there is no folder ${project.name}")
+    if !project.isFolder then throw UsageError(s"there is no folder \"${project.typed}\"")
     val now = () => Instant.now()
     val handlers = Handlers(project, Workspace(run, now), cannotCount, now, Assets.resources)
     val server =

@@ -48,7 +48,10 @@ program on this computer: stop it when you are done.
 - `licences.txt`, to which the foot of the page leads, is written by the build (`bundle/licences.ts`) from the
   installed packages whose code is in the page. Codex's file has the code of its own dependencies in it, which
   no module shows, so they are named by its `package.json`: a package that is built like that goes in the list
-  `holdTheirDependencies`. Vite's server for developing has no such file.
+  `holdTheirDependencies`. Each package needs a file of its licence and an address (`repository` or
+  `homepage`); one without the file needs a reason in `withoutFile`. A module that a plugin makes, which lies in
+  no file, needs its package in `madeBy`. The build fails without them. Vite's server for developing has no such
+  file.
 - `dist/` is not committed. Its files lie in the folders in which the bot looks for its resources.
 
 ## Updating a package

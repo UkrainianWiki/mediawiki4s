@@ -681,8 +681,8 @@ object Register:
       name: String
   ): Either[ReadError, PeopleAs => Reading] =
     beside(file, record, name).flatMap(path =>
-      names(path)
-        .toRight(problem(record, ValueColumn, "the accounts file cannot be read"))
+      names(path, "the accounts file", "the accounts file cannot be read").left
+        .map(problem(record, ValueColumn, _))
         .map(listed => Reading.Accounts(path, listed, _))
     )
 

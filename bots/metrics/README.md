@@ -19,7 +19,9 @@ computer only: it shows the mistakes in your files beside the rows they are in, 
 is the easiest way to use the bot. You type two lines, once each time you start it.
 
 **What you need.** Java 21 or newer, and the file `mediawiki4s-metrics.jar`. Someone who
-[builds the project](#running-it) makes it for you.
+[builds the project](#running-it) makes that file for you. Java is free: download the installer for your
+system from [Adoptium](https://adoptium.net/) and run it. To check which Java you have, type
+`java -version` in a terminal: the number in the first line must be 21 or more.
 
 **Your folder.** Make a folder for your reports and put `mediawiki4s-metrics.jar` and your tables in it.
 The page finds the tables by these names:
@@ -27,7 +29,7 @@ The page finds the tables by these names:
 | file | |
 |---|---|
 | `activities.tsv` | [the register](#the-register) of activities, the one file you must have |
-| `programmes.tsv`, `directions.tsv` | [for the report of the year](#programmes-directions-and-targets), both or neither |
+| `programmes.tsv`, `directions.tsv` | [for the report of the year](#programmes-directions-and-targets), both or neither: the page warns when one is missing |
 | `targets.tsv` | your targets, if you have any |
 | `rules.tsv` | [other rules](#who-counts-rules-compared-values-and-decisions) than the built-in ones |
 | `not-people.txt` | names of accounts that are not people, one a line |
@@ -259,6 +261,8 @@ These only tell you something, and the count goes on:
 
 A table with tabs between the columns, saved from a spreadsheet as TSV (tab-separated values). The
 bot finds the columns by their names in the first line, so you may reorder them or add your own.
+Save this file, and every other that you give the bot, as UTF-8: it refuses one that is not and says so.
+Where your spreadsheet offers no such choice, open the saved file in a text editor and save it as UTF-8.
 Lines that start with `#` are skipped. A made-up year:
 
 ```tsv activities.tsv

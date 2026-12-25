@@ -96,6 +96,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         ProblemView(
           "register",
           "activities.tsv",
+          None,
           Some(7L),
           Some("start"),
           "start is not a date, as in 2025-01-31"
@@ -104,12 +105,14 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           "programmes",
           "programmes.tsv",
           None,
+          None,
           Some("id"),
           "the header has no id column"
         ),
         ProblemView(
           "report",
           "differences-before-20250601-120000.tsv",
+          Some("report-2025/local"),
           None,
           None,
           ProblemView.WouldLose
@@ -119,14 +122,25 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           "списки/учасники.txt",
           None,
           None,
+          None,
           ProblemView.WouldWriteOver
         )
       ),
-      true
+      true,
+      None
     )
   )
 
-  sample("check-none", CheckView(Vector.empty, false))
+  sample("check-none", CheckView(Vector.empty, false, None))
+
+  sample(
+    "check-not-used",
+    CheckView(
+      Vector.empty,
+      false,
+      Some(NotUsedView(Vector("programmes.tsv", "targets.tsv"), Vector("directions.tsv")))
+    )
+  )
 
   sample("run-idle", RunView.NoCount)
 

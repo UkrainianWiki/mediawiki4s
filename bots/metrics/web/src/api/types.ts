@@ -101,16 +101,26 @@ export interface ProblemView {
   role: ProblemRole
   /** The file's name; of a list of accounts the name by which `getNames` takes it. */
   file: string
+  /** Where a file of a report lies in the project's folder; `null` for any other file. */
+  folder: string | null
   /** `null` for a problem of the whole file. */
   line: Long | null
   column: string | null
   message: string
 }
 
+/** Files that a count does not use until those of `missing` are there too. */
+export interface NotUsedView {
+  files: string[]
+  missing: string[]
+}
+
 export interface CheckView {
   problems: ProblemView[]
   /** Whether a table of an earlier count was kept aside and none is in its place. */
   keptAside: boolean
+  /** `null` when every file that is there is used. */
+  notUsed: NotUsedView | null
 }
 
 export interface StepView {

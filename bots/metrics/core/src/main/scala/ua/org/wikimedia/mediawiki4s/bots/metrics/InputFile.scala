@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.IOException
+import java.nio.charset.CharacterCodingException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 
@@ -19,21 +20,30 @@ private[metrics] object InputFile:
   val Yes: String = "yes"
   val No: String = "no"
 
+  /** The file that a problem is told of, in its message. */
+  val TheFile: String = "the file"
+
   private val Comment = '#'
   private val Tab = "\t"
   private val ByteOrderMark = "\uFEFF"
   private val Options = ReadOptions(Some(Comment), true)
 
-  /** The lines of a file, `None` when it cannot be read. */
-  def lines(file: Path): Option[Vector[String]] =
-    try Some(Files.readAllLines(file, UTF_8).asScala.toVector)
-    catch case _: IOException => None
+  /** The lines of a file, or why there are none: `unread` when it cannot be read, and for one in
+    * another encoding, which `what` names, that and how to mend it.
+    */
+  private def lines(file: Path, what: String, unread: String): Either[String, Vector[String]] =
+    try Right(Files.readAllLines(file, UTF_8).asScala.toVector)
+    catch
+      case _: CharacterCodingException =>
+        Left(s"$what is not UTF-8 text: save it as UTF-8, for example in a text editor")
+      case _: IOException => Left(unread)
 
   /** The accounts of a list, one a line, as [[AccountName.normal]] writes them; lines that start
-    * with `#` and blank ones name none. `None` when the file cannot be read.
+    * with `#` and blank ones name none. Or why there are none: `unread` when the file, which `what`
+    * names, cannot be read.
     */
-  def names(file: Path): Option[Vector[String]] =
-    lines(file).map(
+  def names(file: Path, what: String, unread: String): Either[String, Vector[String]] =
+    lines(file, what, unread).map(
       _.map(unmarked)
         .filterNot(isComment)
         .flatMap(AccountName.normal)
@@ -65,8 +75,8 @@ private[metrics] object InputFile:
   ): Checked[Content] =
     val name = file.toString
     val columns = required.map(Field.optionalText(_).requireColumn)
-    lines(file)
-      .toRight(ReadError(name, None, None, unread))
+    lines(file, TheFile, unread).left
+      .map(ReadError(name, None, None, _))
       .flatMap { read =>
         // The rows are read from the lines as they are: `Tsv.records` drops the mark itself.
         val bare = read.headOption.fold(read)(first => read.updated(0, unmarked(first)))

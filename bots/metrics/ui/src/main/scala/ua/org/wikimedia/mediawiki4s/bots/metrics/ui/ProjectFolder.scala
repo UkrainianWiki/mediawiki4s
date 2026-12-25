@@ -49,6 +49,9 @@ enum NamesFile:
   /** The register does not name it, or it is not there or cannot be read. */
   case Missing
 
+/** The files of a project that a count does not use until those of `missing` are there too. */
+final case class NotUsed(files: Vector[Role], missing: Vector[Role])
+
 /** The folder of a project: the one place that knows where its files are. A count keeps the wikis'
   * answers in `cache`.
   */
@@ -61,6 +64,9 @@ final class ProjectFolder(folder: Path, cache: Path):
 
   /** The folder's name; empty for the root of the file system. */
   def name: String = Option(root.normalize.getFileName).fold("")(_.toString)
+
+  /** The folder's path as it was typed. */
+  def typed: String = folder.toString
 
   /** Whether the folder itself is there. */
   def isFolder: Boolean = Files.isDirectory(root)
@@ -85,6 +91,14 @@ final class ProjectFolder(folder: Path, cache: Path):
 
   /** Whether the file is there, also one that cannot be read, which a check then tells. */
   def has(role: Role): Boolean = isThere(pathOf(role))
+
+  /** The files that are there and that a count does not use, since the report of the year needs
+    * both the programmes and the directions; `None` when it uses every one.
+    */
+  def notUsed: Option[NotUsed] =
+    val missing = ForTheYear.filterNot(has)
+    val files = (ForTheYear :+ Role.Targets).filter(has)
+    Option.when(missing.nonEmpty && files.nonEmpty)(NotUsed(files, missing))
 
   /** The table of a file; `None` for one that is not there or cannot be read, and for the names
     * that are not people, which are no table.
@@ -178,7 +192,7 @@ final class ProjectFolder(folder: Path, cache: Path):
       out(year),
       cache,
       keep,
-      Option.when(has(Role.Programmes) && has(Role.Directions))(
+      Option.when(ForTheYear.forall(has))(
         AffiliateFiles(
           pathOf(Role.Programmes),
           pathOf(Role.Directions),
@@ -266,6 +280,9 @@ final class ProjectFolder(folder: Path, cache: Path):
     catch case e: IOException => Left(s"$SettingsFile cannot be written: ${SafeError.describe(e)}")
 
 object ProjectFolder:
+
+  /** The files without either of which there is no report of the year. */
+  private val ForTheYear = Vector(Role.Programmes, Role.Directions)
 
   private val SettingsFile = "project.json"
   private val ZoneKey = "zone"

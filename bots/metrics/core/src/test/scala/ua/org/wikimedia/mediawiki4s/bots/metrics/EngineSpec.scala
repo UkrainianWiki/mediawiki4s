@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.IOException
-import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.charset.StandardCharsets.{UTF_16LE, UTF_8}
 import java.nio.file.{Files, Path}
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -150,6 +150,20 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     val found = Engine.check(fixture.options)
     found.map(of => (of.file, of.line, of.column)) shouldBe
       Vector((fixture.options.register.toString, Some(3L), Some("value")))
+  }
+
+  it should "say that the names that are not people are not UTF-8 text" in {
+    val fixture = Fixture(Seq(Photos))
+    val names = fixture.dir.resolve("not-people.txt")
+    Files.write(names, "\uFEFFМузей\n".getBytes(UTF_16LE)): Unit
+    Engine.check(fixture.options.copy(notPeople = Some(names))) shouldBe Vector(
+      ReadError(
+        names.toString,
+        None,
+        None,
+        "the file is not UTF-8 text: save it as UTF-8, for example in a text editor"
+      )
+    )
   }
 
   it should "give none for files that a run takes" in {

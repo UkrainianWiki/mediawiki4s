@@ -160,7 +160,9 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       None,
       (_, _) =>
         held.countDown()
-        open.await()
+        // Through the interrupt, so that the answer to the stop finds it still running.
+        try open.await()
+        catch case _: InterruptedException => open.await()
         Outcome.Done
     )
     import fixture.*
@@ -277,7 +279,61 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     import fixture.*
     register(typed("photos", "2025-03-10", "2025-03-20"))
     status(post("api/check", """{"year": 2025}"""), 200) shouldBe
-      ujson.Obj("problems" -> ujson.Arr(), "keptAside" -> false)
+      ujson.Obj("problems" -> ujson.Arr(), "keptAside" -> false, "notUsed" -> ujson.Null)
+  }
+
+  it should "name the files of the year's report that lack another, and those they lack" in {
+    val (programmes, directions, targets) = ("programmes.tsv", "directions.tsv", "targets.tsv")
+    for (there, missing) <- Vector(
+        Vector(programmes) -> Vector(directions),
+        Vector(directions) -> Vector(programmes),
+        Vector(programmes, targets) -> Vector(directions),
+        Vector(directions, targets) -> Vector(programmes),
+        Vector(targets) -> Vector(programmes, directions)
+      )
+    do
+      val fixture = Fixture()
+      import fixture.*
+      register(typed("photos", "2025-03-10", "2025-03-20"))
+      // With mistakes, which are not looked for.
+      there.foreach(file(_, "nothing"))
+      val view = status(post("api/check", """{"year": 2025}"""), 200)
+      view("problems") shouldBe ujson.Arr()
+      view("notUsed") shouldBe ujson.Obj("files" -> there, "missing" -> missing)
+      status(post("api/runs", """{"year": 2025, "keep": false, "history": false}"""), 202)
+  }
+
+  it should "name none when both files are there, whatever is wrong with them" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(typed("photos", "2025-03-10", "2025-03-20"))
+    file("programmes.tsv", "nothing")
+    file("directions.tsv", "nothing")
+    val view = status(post("api/check", """{"year": 2025}"""), 200)
+    view("problems").arr should not be empty
+    view("notUsed") shouldBe ujson.Null
+  }
+
+  it should "tell in which folder a file of the report is" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(typed("photos", "2025-03-10", "2025-03-20"))
+    def folders = status(post("api/check", """{"year": 2025}"""), 200)("problems").arr
+      .map(p => (p("role").str, p("file").str, p("folder")))
+      .toVector
+    file("report-2025/local/differences.tsv", "nothing")
+    folders shouldBe
+      Vector(("report", "differences.tsv", ujson.Str("report-2025/local")))
+    handlers.problem(
+      ReadError(dir.resolve("report-2025/notes.txt").toString, None, None, "wrong"),
+      dir.resolve("report-2025")
+    ) shouldBe ProblemView("report", "notes.txt", Some("report-2025"), None, None, "wrong")
+    // The report's folder is itself in the project's, which needs no telling.
+    Files.delete(dir.resolve("report-2025/local/differences.tsv"))
+    Files.delete(dir.resolve("report-2025/local"))
+    Files.delete(dir.resolve("report-2025"))
+    file("report-2025", "a file")
+    folders shouldBe Vector(("report", "report-2025", ujson.Null))
   }
 
   it should "say when the decisions are only in a file kept aside" in {
@@ -313,7 +369,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
 
     val other = ReadError(dir.resolve("more/input.tsv").toString, None, None, "wrong")
     handlers.problem(other, dir.resolve("report-2025")) shouldBe
-      ProblemView("other", "input.tsv", None, None, "wrong")
+      ProblemView("other", "input.tsv", None, None, None, "wrong")
   }
 
   it should "name an accounts file of a whole path by its name alone" in {

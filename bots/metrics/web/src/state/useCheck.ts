@@ -1,14 +1,12 @@
 import { readonly, ref, shallowRef, type Ref } from 'vue'
 
 import { check, getDocument } from '../api/client'
-import type { DocumentView, ProblemRole, ProblemView, Role } from '../api/types'
+import type { CheckView, DocumentView, ProblemRole, ProblemView, Role } from '../api/types'
 import { botKey, provided } from './bot'
 
 /** What the check of a year found, with the tables that its problems are shown in. */
-export interface Checked {
+export interface Checked extends CheckView {
   year: number
-  problems: ProblemView[]
-  keptAside: boolean
   /** The tables that have a problem in a row, but those that cannot be read. */
   tables: Partial<Record<ProblemRole, DocumentView>>
 }

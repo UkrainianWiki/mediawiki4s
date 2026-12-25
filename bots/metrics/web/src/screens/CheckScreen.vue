@@ -84,17 +84,29 @@ const byFile = computed(() => {
     else files.set(key, [problem])
   }
   return [...files].map(([key, problems]) => {
-    const { role, file } = problems[0]
+    const { role, file, folder } = problems[0]
     return {
       key,
       file,
       problems,
       table: checked.value?.tables[role],
-      // The folder itself may be the problem.
-      folder: role === 'report' && file !== reportFolder.value ? reportFolder.value : undefined
+      folder: folder ?? undefined
     }
   })
 })
+
+/** Which files are not used, and which must be there too. */
+const notUsedText = computed(() => {
+  const notUsed = checked.value?.notUsed
+  if (!notUsed) return ''
+  const { files, missing } = notUsed
+  return msg('files-not-used', listed(files), files.length, listed(missing))
+})
+
+/** One name, or two. */
+function listed([one, other]: string[]): string {
+  return other === undefined ? (one ?? '') : msg('two-files', one ?? '', other)
+}
 
 /** Why no count can be started now. */
 const countOff = computed<MessageKey | undefined>(() => {
@@ -181,8 +193,9 @@ watch(checkText, (text) => {
   if (text) told.value = text
 })
 watch(
-  () => run.value?.state,
-  (state, before) => {
+  // One count may end, and another begin and end, between two answers.
+  [() => run.value?.state, () => run.value?.startedAt],
+  ([state], [before]) => {
     if (!run.value || before === undefined) return
     // An end that is an error is told by its own message.
     told.value = endOf(run.value)?.type === 'error' ? '' : runText(run.value)
@@ -282,6 +295,9 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
         <cdx-message v-else :id="`${id}-problems`" type="success" inline aria-live="off">
           {{ checkText }}
         </cdx-message>
+        <cdx-message v-if="notUsedText" type="warning" class="check__message">
+          {{ notUsedText }}
+        </cdx-message>
         <cdx-message v-if="checked.keptAside" type="warning" class="check__message">
           {{ msg('kept-aside', `${reportFolder}/local`) }}
         </cdx-message>
@@ -298,7 +314,12 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
       <section v-if="project.cannotCount !== null" class="check__count">
         <cdx-message>
           <p>{{ msg('no-contact') }}</p>
+          <p>{{ msg('no-contact-unix') }}</p>
           <pre class="check__command">export MEDIAWIKI4S_USER_AGENT="{{
+            msg('no-contact-example')
+          }}"</pre>
+          <p>{{ msg('no-contact-windows') }}</p>
+          <pre class="check__command">$env:MEDIAWIKI4S_USER_AGENT = "{{
             msg('no-contact-example')
           }}"</pre>
         </cdx-message>
@@ -406,7 +427,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
 }
 
 .check__command {
-  margin: 0.5rem 0 0;
+  margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

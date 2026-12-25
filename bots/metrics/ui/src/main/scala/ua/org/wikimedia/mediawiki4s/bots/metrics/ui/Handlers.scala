@@ -4,6 +4,8 @@ import java.nio.file.Path
 import java.time.Instant
 import java.util.Locale
 
+import scala.jdk.CollectionConverters.*
+
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, Labels, Options}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response, Routes}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
@@ -55,8 +57,8 @@ final class Handlers(
   private[ui] def problem(error: ReadError, out: Path): ProblemView =
     val file = Path.of(error.file)
     val bare = Option(file.getFileName).fold("")(_.toString)
-    def inFolder =
-      if file.toAbsolutePath.startsWith(out) then ProblemView.Report else ProblemView.Other
+    val inReport = file.toAbsolutePath.startsWith(out)
+    def inFolder = if inReport then ProblemView.Report else ProblemView.Other
     val (role, name) = project
       .roleOf(file)
       .map(role => role.id -> bare)
@@ -66,7 +68,12 @@ final class Handlers(
       case Engine.WouldWriteOver => ProblemView.WouldWriteOver
       case Engine.WouldLose      => ProblemView.WouldLose
       case other                 => other
-    ProblemView(role, name, error.line, error.column, message)
+    // The project's folder needs no telling, and the report's own folder lies there.
+    val folder = Option
+      .when(role == ProblemView.Report)(out.getParent.relativize(file.toAbsolutePath).getParent)
+      .flatMap(Option(_))
+      .map(_.iterator.asScala.mkString("/"))
+    ProblemView(role, name, folder, error.line, error.column, message)
 
   private def route(path: Vector[String]): Option[Route] =
     path match
@@ -134,7 +141,9 @@ final class Handlers(
   private def checked(options: Options): CheckView =
     val problems = Engine.check(options).map(problem(_, options.out))
     val differences = options.out.resolve(Engine.DifferencesFile)
-    CheckView(problems, Engine.lastDifferences(options.out).exists(_ != differences))
+    val notUsed =
+      project.notUsed.map(of => NotUsedView(of.files.map(_.file), of.missing.map(_.file)))
+    CheckView(problems, Engine.lastDifferences(options.out).exists(_ != differences), notUsed)
 
   private def start(request: Request): Response =
     changing(request)(Api.runRequest) { asked =>

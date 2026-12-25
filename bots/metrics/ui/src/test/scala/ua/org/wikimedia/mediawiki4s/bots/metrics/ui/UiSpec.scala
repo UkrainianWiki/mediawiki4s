@@ -109,9 +109,9 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
     val fixture = Fixture()
     import fixture.*
     val file = write(dir.resolve("notes.txt"), Vector("notes"))
-    for (at, name) <- Vector(dir.resolve("missing") -> "missing", file -> "notes.txt") do
+    for at <- Vector(dir.resolve("missing"), Path.of("../no such folder"), file) do
       val refused = intercept[UsageError](serving(at)(_ => ()))
-      refused.getMessage shouldBe s"there is no folder $name"
+      refused.getMessage shouldBe s"there is no folder \"$at\""
     lines.asScala shouldBe empty
     opened.asScala shouldBe empty
   }

@@ -40,11 +40,13 @@ final case class NamesView(file: String, text: String) derives ReadWriter
 /** A problem of an input file. `role` is a [[Role]]'s id or a constant of
   * [[ProblemView$ ProblemView]]. `file` is the file's name without its folder, but for an accounts
   * file the name that the register gives it, which `api/names` takes as one encoded segment; only
-  * one named by a whole path has its name alone.
+  * one named by a whole path has its name alone. `folder` is where a file of a report lies in the
+  * project's folder, as `report-2025/local`; it is not told of any other file.
   */
 final case class ProblemView(
     role: String,
     file: String,
+    folder: Option[String],
     line: Option[Long],
     column: Option[String],
     message: String
@@ -69,10 +71,19 @@ object ProblemView:
       "rename it to differences.tsv, in the same folder, to count with them, or move it out of " +
       "that folder to count without them"
 
-/** What a check found. `keptAside` tells that a table of an earlier count was kept aside and none
-  * is in its place, whether or not it holds a decision.
+/** The names of the project's files that a count does not use until those of `missing` are there
+  * too. It then writes no report of the year.
   */
-final case class CheckView(problems: Vector[ProblemView], keptAside: Boolean) derives ReadWriter
+final case class NotUsedView(files: Vector[String], missing: Vector[String]) derives ReadWriter
+
+/** What a check found. `keptAside` tells that a table of an earlier count was kept aside and none
+  * is in its place, whether or not it holds a decision. `notUsed` is no problem: a count can start.
+  */
+final case class CheckView(
+    problems: Vector[ProblemView],
+    keptAside: Boolean,
+    notUsed: Option[NotUsedView]
+) derives ReadWriter
 
 /** What a check asks. */
 final case class CheckRequest(year: Int)
