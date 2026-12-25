@@ -11,7 +11,8 @@ a list leaves out and how a card names an article are a person's decisions, kept
 in only to read more at once.
 
 The bot is one jar, run on Java 21 or newer: build it with `sbt botsPopularCli/assembly`, which writes
-`bots/popular/cli/target/mediawiki4s-popular.jar`.
+`bots/popular/cli/target/mediawiki4s-popular.jar`. It can also be built as an executable that needs no
+Java ([The native executable](#the-native-executable)).
 
 ```bash
 export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
@@ -447,12 +448,16 @@ cards side by side:
 java -jar "$JAR" ui
 ```
 
-It takes no option (`ui --help` says so), reads the same environment as the command line (the
+It reads the same environment as the command line (the
 User-Agent's contact, the credentials) and prints the page's address,
 `popular ui: http://127.0.0.1:{port}/{token}/`, which it opens in the desktop's browser where there
 is one; elsewhere, open the printed address. The server listens on `127.0.0.1` only, on a port the
 system picks, and every address carries a random token made at the start: a request without it, or
 with another `Host`, is refused. It serves until the program is stopped (Ctrl-C).
+
+Its one option, `--no-browser`, is for a program that shows the page itself: no browser is opened, the
+address stands alone on the first line of the standard output, and the bot stops when its standard
+input closes, so it ends with the program that started it.
 
 The page has five steps:
 
@@ -473,7 +478,42 @@ The page loads [htmx](https://htmx.org/) 4.0.2 (BSD-0-Clause) and the stylesheet
 system, from the bot itself, never from another site: their addresses, checksums and licences are
 pinned in `ui/src/main/resources/ua/org/wikimedia/mediawiki4s/bots/popular/ui/assets/NOTICE.md`.
 
+## The native executable
+
+The bot compiles ahead of time into one file that starts without Java, with GraalVM Native Image in the
+[Liberica Native Image Kit](https://bell-sw.com/liberica-native-image-kit/) 25.0.5.1. Unpack the kit,
+then:
+
+```bash
+export GRAALVM_HOME={the kit's folder}
+sbt botsPopularCli/nativeImage       # bots/popular/cli/target/native/popular, in about 3 minutes
+bots/popular/cli/target/native/popular --help
+```
+
+It takes the jar's command line and is about 80 MB, the dates and numbers of every language included.
+Its build options are in `cli/native-image.args`.
+
+What the bot reaches by name (classes, resources) must be known when it is compiled. That list,
+`cli/src/main/resources/META-INF/native-image/ua.org.wikimedia/popular/reachability-metadata.json`, is
+recorded, never edited: `sbt botsPopularCli/nativeTrace` runs the jar through a count, the cards, a dry
+publication and the local UI under the kit's tracing agent, against an offline stand-in for the sites.
+Record it again when a dependency changes.
+
+The same runs check an executable against its jar: the files both write must be equal byte for byte.
+
+```bash
+sbt botsPopularCli/Test/assembly
+java -jar bots/popular/cli/target/popular-native-check.jar bots/popular/cli/target/native/popular \
+  "$JAR" ~/.cache/mediawiki4s/pageviews/fonts
+```
+
+CI's workflow `Native` does so on Linux (x64 and arm64), Windows (x64) and macOS (Apple silicon and
+Intel), and keeps each executable for 7 days. They are not signed and not released yet.
+
 ## Known gaps
+
+- The native executable's check does not log in or send a confirmed publication: what only those reach
+  by name would show up as a failure when they run. There is no executable for Windows on ARM.
 
 - The dumps come a day or two late, a month's file on the first days of the next month.
 - A page deleted since the period is listed in the notes, not in the list, and is not joined to the

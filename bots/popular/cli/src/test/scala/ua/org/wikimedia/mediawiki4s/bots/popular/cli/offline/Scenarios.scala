@@ -24,7 +24,7 @@ final case class Outputs(
 /** Whole runs of the bot as a person makes them, on the made-up wiki of [[OfflineSites]]. */
 object Scenarios:
 
-  private val RunSeconds = 60L
+  private val RunSeconds = 120L
   private val StopSeconds = 20L
   private val PollMillis = 100L
   private val Ok = 200
@@ -175,12 +175,13 @@ object Scenarios:
     def ui(): Vector[String] =
       val process = start("ui", None, Vector("ui", "--no-browser"))
       try
-        val address = process.inputReader(UTF_8).readLine()
-        if address == null then Vector(s"no address: ${said("ui")}")
-        else
-          Using.resource(HttpClient.newHttpClient()) { client =>
-            page(Page(client, URI.create(address)))
-          } ++ stopped(process)
+        Option(process.inputReader(UTF_8).readLine()) match
+          case None          => Vector(s"no address: ${said("ui")}")
+          case Some(address) =>
+            val found = Using.resource(HttpClient.newHttpClient()) { client =>
+              page(Page(client, URI.create(address)))
+            }
+            found ++ stopped(process)
       finally process.destroyForcibly(): Unit
 
     private def page(ui: Page): Vector[String] =

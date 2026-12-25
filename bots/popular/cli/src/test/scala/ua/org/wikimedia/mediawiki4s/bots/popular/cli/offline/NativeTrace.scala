@@ -10,9 +10,16 @@ object NativeTrace:
 
   /** `{the kit's folder} {the bot's jar} {the folder of the fonts} {the metadata's folder}`. */
   def main(args: Array[String]): Unit =
-    val Array(kit, jar, fonts, metadata) = args.map(Path.of(_))
+    args.toVector.map(Path.of(_)) match
+      case Vector(kit, jar, fonts, metadata) =>
+        NativeCheck.exit(record(kit, jar, fonts, metadata), "the metadata is recorded")
+      case _ =>
+        val usage = "give the kit's folder, the jar, the folder of the fonts and the metadata's"
+        NativeCheck.exit(Vector(usage), "")
+
+  private def record(kit: Path, jar: Path, fonts: Path, metadata: Path): Vector[String] =
     Files.createDirectories(metadata)
-    val problems = Folders.temporary { folder =>
+    Folders.temporary { folder =>
       // Recorded apart and copied when whole, so that a failed run leaves the old file.
       val recorded = folder.resolve("metadata")
       val program = Program.traced(kit, jar, recorded)
@@ -24,7 +31,5 @@ object NativeTrace:
         )
       outputs.problems
     }
-    problems.foreach(System.err.println)
-    sys.exit(if problems.isEmpty then 0 else 1)
 
   private val MetadataFile = "reachability-metadata.json"

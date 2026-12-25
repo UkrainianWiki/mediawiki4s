@@ -4,10 +4,10 @@ import java.io.{IOException, InputStream}
 import java.net.{InetAddress, InetSocketAddress, ServerSocket, Socket, SocketException, URLDecoder}
 import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
 import java.nio.file.{Files, Path}
-import java.security.KeyStore
+import java.security.{KeyStore, SecureRandom}
 import java.util.UUID
 import java.util.concurrent.Executors
-import javax.net.ssl.{KeyManagerFactory, SSLContext}
+import javax.net.ssl.{KeyManagerFactory, SSLContext, TrustManager}
 
 import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
@@ -156,7 +156,7 @@ object OfflineProxy:
     val managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm)
     managers.init(keys, password.toCharArray)
     val context = SSLContext.getInstance("TLS")
-    context.init(managers.getKeyManagers, null, null)
+    context.init(managers.getKeyManagers, Array.empty[TrustManager], SecureRandom())
     context
 
   private def respond(sites: OfflineSites, exchange: HttpExchange): Unit =

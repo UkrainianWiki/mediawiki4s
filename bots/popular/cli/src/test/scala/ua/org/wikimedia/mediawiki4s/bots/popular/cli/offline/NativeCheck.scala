@@ -16,9 +16,15 @@ object NativeCheck:
   /** `{the executable} {the jar} {the folder of the fonts}`; exits with 1 when something differs.
     */
   def main(args: Array[String]): Unit =
-    val Array(executable, jar, fonts) = args.map(Path.of(_).toAbsolutePath)
+    args.toVector.map(Path.of(_).toAbsolutePath) match
+      case Vector(executable, jar, fonts) => exit(problems(executable, jar, fonts), Same)
+      case _ => exit(Vector("give the executable, the jar and the folder of the fonts"), Same)
+
+  private val Same = "the native executable does what the jar does"
+
+  private def problems(executable: Path, jar: Path, fonts: Path): Vector[String] =
     val beside = Folders.files(executable.getParent).keySet - executable.getFileName.toString
-    val problems = beside.toVector.map(name => s"beside the executable: $name") ++
+    beside.toVector.map(name => s"beside the executable: $name") ++
       Folders.temporary { folder =>
         offline(fonts, folder) { proxy =>
           val expected = Scenarios.run(Program.jar(jar), proxy, folder)
@@ -27,8 +33,11 @@ object NativeCheck:
             differences(expected.files, native.files)
         }
       }
-    problems.foreach(System.err.println)
-    if problems.isEmpty then println("the native executable does what the jar does")
+
+  /** Ends the program: with 1 and the `problems` told, else with 0 and `well`. */
+  private[offline] def exit(problems: Vector[String], well: String): Nothing =
+    problems.foreach(problem => System.err.print(problem + "\n"))
+    if problems.isEmpty then System.out.print(well + "\n")
     sys.exit(if problems.isEmpty then 0 else 1)
 
   /** Gives `use` the stand-in for the sites, with the bot's fonts from the folder `fonts`, fetched
