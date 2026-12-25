@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
 import java.nio.file.{Files, InvalidPathException, Path}
-import java.time.ZoneId
+import java.time.{Instant, LocalDate, ZoneId, ZoneOffset}
 import java.util.UUID
 
 import scala.jdk.CollectionConverters.*
@@ -62,6 +62,9 @@ final class ProjectFolder(folder: Path, cache: Path):
     */
   def settings: Settings = kept.fold(_ => Settings.Default, _.settings)
 
+  /** Why `project.json` holds no settings, when it does not. */
+  def settingsProblem: Option[String] = kept.left.toOption
+
   /** Keeps `settings`, beside what else the file holds, or says why not. A file that is there and
     * holds no settings stays as it is.
     */
@@ -109,6 +112,16 @@ final class ProjectFolder(folder: Path, cache: Path):
       register.years(rules.flatMap(_.toOption).getOrElse(RuleBook.BuiltIn))
     }
 
+  /** The years the page offers, ascending: [[years]], but when the register is there and cannot be
+    * read, those with a report and the current one in the project's zone, so that its mistakes can
+    * be shown.
+    */
+  def yearsOffered(now: Instant): Vector[Int] =
+    if has(Role.Register) && ofRegister(Register.read(_).toOption).isEmpty then
+      val zone = usable(settings).fold(_ => ZoneOffset.UTC, _.zone)
+      (reports :+ LocalDate.ofInstant(now, zone).getYear).distinct.sorted
+    else years
+
   /** The years that have a report, whole or not, ascending. */
   def reports: Vector[Int] =
     val names =
@@ -131,12 +144,19 @@ final class ProjectFolder(folder: Path, cache: Path):
       .map(_.toVector)
 
   /** What a count of `year` is given: every file that is there, the year's own decisions among
-    * them. Or why there can be none: the settings are wrong.
+    * them. Or why there can be none: the settings are wrong, or the report's folder is a link, so
+    * that the report would be written where the page does not open it.
     */
   def options(year: Int, keep: Boolean, history: Boolean): Either[String, Options] =
     for
       earlier <- kept
       usable <- usable(earlier.settings)
+      _ <- Either.cond(
+        !Files.isSymbolicLink(out(year)),
+        (),
+        s"${nameOf(year)} is a link, so a count would write its report where the page does not " +
+          "open it: put a folder in its place"
+      )
     yield Options(
       year,
       pathOf(Role.Register),
@@ -162,6 +182,11 @@ final class ProjectFolder(folder: Path, cache: Path):
   def roleOf(file: Path): Option[Role] =
     val path = file.toAbsolutePath
     Role.values.find(pathOf(_) == path)
+
+  /** Whether `file` is one of the register's files of accounts. */
+  def isAccounts(file: Path): Boolean =
+    ofRegister(register => Some(Register.accountFiles(register)))
+      .exists(_.contains(file.toAbsolutePath))
 
   private def pathOf(role: Role): Path = root.resolve(role.file)
 

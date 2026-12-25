@@ -87,7 +87,9 @@ object Server:
   private def body(exchange: HttpExchange): Either[Response, Vector[Byte]] =
     // One byte more than allowed tells a larger body without reading it whole.
     val bytes = exchange.getRequestBody.readNBytes(MaxBody + 1)
-    if bytes.length > MaxBody then Left(Response.refused(TooLarge, "the form is too large"))
+    if bytes.length > MaxBody then
+      val why = s"the request is too large: the limit is ${MaxBody.toString} bytes"
+      Left(Response.refused(TooLarge, why))
     else Right(bytes.toVector)
 
   private def send(exchange: HttpExchange, response: Response): Unit =

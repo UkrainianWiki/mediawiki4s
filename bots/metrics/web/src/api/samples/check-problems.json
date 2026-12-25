@@ -1,0 +1,26 @@
+{
+  "problems": [
+    {
+      "role": "register",
+      "file": "activities.tsv",
+      "line": 7,
+      "column": "start",
+      "message": "start is not a date, as in 2025-01-31"
+    },
+    {
+      "role": "programmes",
+      "file": "programmes.tsv",
+      "line": null,
+      "column": "id",
+      "message": "the header has no id column"
+    },
+    {
+      "role": "report",
+      "file": "differences-before-20250601-120000.tsv",
+      "line": null,
+      "column": null,
+      "message": "the report's folder holds decisions or notes that this run was not given"
+    }
+  ],
+  "keptAside": true
+}
