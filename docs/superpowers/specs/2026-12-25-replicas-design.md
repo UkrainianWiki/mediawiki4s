@@ -314,7 +314,8 @@ The plans: [the replicas](../plans/2026-12-25-replicas.md) and
 1. **A check on the real replicas**: done on 25 December 2026, below.
 2. `replicas`: connections, the runner, typed tables, `ToolsDb`, the container. Pull request 1 of the
    plan, built on 25 December 2026.
-3. The lookups of pages, revisions, tags and accounts.
+3. The lookups of pages, revisions, tags and accounts. Pull request 2 of the plan, built on
+   25 December 2026.
 4. The lookups of categories, templates and files.
 
 Each of 2 to 4 is a pull request. The bots follow, each with a short design of its own: metrics first

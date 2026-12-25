@@ -22,7 +22,7 @@ Nineteen artifacts, all under the organization `ua.org.wikimedia` and all at one
 | `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read by typed columns |
 | `mediawiki4s-dumps-categories` | the category graph of a wiki, read from a run of its database dumps |
 | `mediawiki4s-dumps-history` | every edit of a wiki without its text, read from Wikimedia's monthly edit history files |
-| `mediawiki4s-replicas` | the live copies of Wikimedia wikis' databases, read by typed columns, and a tool's own database on Toolforge |
+| `mediawiki4s-replicas` | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions and accounts, and a tool's own database on Toolforge |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
@@ -305,11 +305,37 @@ val redirects = pages.foldLeft(0)((sum, page) => if page.isRedirect then sum + 1
 println(s"$redirects redirects")
 ```
 
-- **Rows.** `read` asks nothing yet. Each `foreach`, `foldLeft`, `take` or `toVector` of its `Rows` opens a connection, asks and closes it. `take` stops without reading the rest; the others read the whole table, so for a large wiki use the dumps. The order of the rows is not promised.
+Lookups answer the common questions about pages, revisions, tags and accounts in the library's types:
+
+```scala
+import java.time.Instant
+import ua.org.wikimedia.mediawiki4s.replicas.Replicas
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.user.UserName
+
+val wiki = Replicas.fromEnv().wiki("uk.wikiquote")
+val from = Instant.parse("2026-01-01T00:00:00Z")
+val until = Instant.parse("2026-02-01T00:00:00Z")
+
+val pages = wiki.pagesByTitle(Seq(Title(Namespace.Main, TitleText("Example page"))))
+val first = wiki.firstRevisions(pages.values.map(_.id).toSeq)
+first.foreach((page, revision) => println(s"$page began at ${revision.record.timestamp}"))
+
+val edits = wiki.revisionsBy(Seq(UserName("ExampleUser")), from, until).toVector
+println(s"${edits.size} edits, ${edits.flatMap(_.delta).sum} bytes")
+val reverted = wiki.tagsOf(edits.map(_.record.revId)).values.count(_.contains("mw-reverted"))
+println(s"$reverted of them were reverted")
+val tagged = wiki.revisionsMentioning("#example", from, until).toVector
+println(s"${tagged.size} edits with the hashtag")
+```
+
+- **Lookups.** `pages`, `pagesByTitle`, `accounts`, `accountsById`, `tagsOf` and `firstRevisions` give a `Map`, in which what was not found has no entry. `revisionsOf` (of pages), `revisionsBy` (by accounts, addresses or imported authors) and `revisionsMentioning` (a text in the summary, in any case) give `Rows` of the revisions from the first instant on and before the second. The last reads every revision of the period, so ask it for months, not for years. A list can have any length: it goes out 500 values at a time.
+- **Revisions.** A `Revision` has the shared `record.RevisionRecord` and its `parent`, so `delta`, the change in bytes, needs no second question. A hidden user is `Contributor.Hidden`, a hidden summary or length `None`. The replicas have no page text.
+- **Rows.** `read` and the lookups that give `Rows` ask nothing yet. Each `foreach`, `foldLeft`, `take` or `toVector` of the `Rows` opens a connection, asks and closes it. `take` stops without reading the rest; the others read the whole answer, which for `read` is the whole table, so for a large wiki use the dumps. The order of the rows is not promised.
 - **Connections.** There is no pool: Wikimedia [does not allow one](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas) that keeps unused connections open. The lookups of one `Replicas` have at most 4 connections open at once, and more lookups wait. A lookup inside another on the same thread does not wait and is open beyond the 4. The connections of your own data sources are not counted. `within` sets a time limit for each query.
 - **Commons.** Its links tables, such as `categorylinks`, are [on a host of their own](https://wikitech.wikimedia.org/wiki/News/2026_Commons_links_tables_database_split); `read` picks the host by the table.
 - **Your own SQL.** `wiki.dataSource` and `wiki.linksDataSource` are plain `javax.sql.DataSource`s for any library over JDBC.
-- **Errors.** The lookups (`read`, `lag`, `linksLag`) fail with a `ReplicaError`, which names hosts, tables and columns, never a value, the account or the SQL. A data source's connection that cannot be opened is an `SQLException` with a `ReplicaError` as its cause, and holds none of these either. The errors of your own SQL are the driver's own `SQLException`s: their messages may hold the SQL, values and the account's name, so do not publish them.
+- **Errors.** The lookups, `read`, `lag` and `linksLag` fail with a `ReplicaError`, which names hosts, tables and columns, never a value, the account or the SQL. A data source's connection that cannot be opened is an `SQLException` with a `ReplicaError` as its cause, and holds none of these either. The errors of your own SQL are the driver's own `SQLException`s: their messages may hold the SQL, values and the account's name, so do not publish them.
 
 **The account** is taken from the variables `TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, else from the file `replica.my.cnf` in `$TOOL_DATA_DIR` or the home folder, where [Toolforge puts it](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Database). Never copy `replica.my.cnf`, or the name and password in it, into code or a repository.
 
