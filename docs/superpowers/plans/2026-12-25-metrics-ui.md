@@ -16,7 +16,7 @@ local server is shared with the popular bot in `botsUi`.
 
 ## Global Constraints
 
-- Six pull requests, as marked. None is merged without the owner's approval of that one. Pull request 1 may start
+- Seven pull requests, as marked. None is merged without the owner's approval of that one. Pull request 1 may start
   at once; pull request 2 starts from `main` once the third pull request of
   `2026-12-24-edit-history-files.md` is merged, and its tasks are checked against the code as it then is.
 - Direct style, no `F[_]`; CONTRIBUTING.md's style; warnings are fatal. Every Scala task ends with
@@ -624,6 +624,97 @@ and tests; texts.
   one `saving`. **Step 4:** it passes, and so does `npm run check`.
 - [ ] **Step 5:** Commit: `Metrics page: the API of the decisions`.
 
+### Task 13b: activities under the sections of the affiliate's report
+
+Asked for by the owner on 2026-12-25: activities grouped one or two levels deep by the sections of their grants and reports.
+
+**Rule.** The first level is the direction. The second is the programme's `section`, a new optional column of `programmes.tsv` (a text; the order of its first
+rows is the order shown). In a direction where no programme has a section the second level is the programme; a programme without one beside others with one stands under its own
+name after them. A report without programmes and directions, or one whose `report.json` is older, is shown flat as today.
+Sections group what is shown and change no figure: no sums at a section (people overlap; only a direction has figures, by its coefficients), but the number of its
+activities.
+
+- Engine: `Programme.section: Option[String]`, read by `Affiliate`; `ProgrammeData.section: String | null` in `report.json` (absent read as none); the fingerprint
+  must tell a changed section as it tells the other cells of the programmes. `report.wiki`: the table of activities gets heading rows (`! colspan`) for the two levels.
+- Page: the table of activities on Results, one row group (`tbody`) per second level with a heading row `scope="rowgroup"`, each level opened and closed, all open at first; the
+  list of activities while a count runs, grouped the same, with how many are done; one shared function `groupsOf`, which Task 14 uses for the filter by activity.
+- A part (`within`) stays under its own programme. An activity whose programme is not in the table goes last, under a text that says so.
+- README (the column, with an example), `types.ts`, samples, texts `en`, `uk`, `qqq`, `CLAUDE.md`. Made-up names only.
+
+#### Second part: a counted activity shows its figures at once
+
+Asked for by the owner on 2026-12-25. A commit of its own.
+
+- Engine: `RunEvent.Counted` carries what the page needs of the `ActivityCount` (its shown figures; its `line` stays the same text, so the command line and logs do not change). The
+  figures are made by the same code as `ActivityData.figures` in `ReportData`, never a second time. No account name in the event.
+- `RunActivity.figures: FigureData[] | null`: there when `state` is `counted`. Marks that only the whole run can decide are not shown before the report is;
+  "not final yet" is, when the count tells it.
+- Page, while counting: under the groups each counted activity shows its main figures in one line (editors, new editors, pages created and improved, files; only those it has), all
+  of them when opened. Those still waiting show their state as today. The row's height must not jump under the pointer, and a screen reader is not told each one: only
+  the number done is announced, as now.
+- The figures stay after the count ends without a report (stopped, failed), with a text that they are not saved. When the report is written, Results has them.
+- A spec: the figures told at `Counted` are the ones of `report.json` of the same run.
+
+#### Third part: what the lists gave
+
+Asked for by the owner on 2026-12-25. With the second part's commit or its own.
+
+- Engine: `RunEvent.ListsRead` carries what `Gathered` knows without another question to a wiki: how many articles are listed, files, people signed up, named editors, objects of a contest's
+  page; and which hashtags or pages of a Wikisource are still to be looked for. Its `line` stays the same text. Numbers only: no account name in the event.
+- These are sizes of lists, not results: an article listed may be left out later (not in the days, a redirect, missing), so the names must not be those of the report's metrics. "Listed:", never
+  "created" or "editors". Check in `Gathered` which are distinct already; one that is not known then is not told.
+- `RunActivity.listed`, `null` until told, of one shape whatever the source; an activity read without a plan has no `ListsRead` and goes from waiting to counted.
+- Page: the line "Listed: 1,240 articles, 35 people signed up" in the place where the figures come, so that they replace it in the same row; an activity whose rows were all read and gave
+  nothing says "Nothing listed", so that a wrong category or template is noticed early. Typed rows are no lists and are not told as nothing.
+
+### Task 13c: how far a count has got
+
+Asked for by the owner on 2026-12-25: a percentage, elapsed and estimated time instead of the spinner alone, and progress of single activities. After Task 13b.
+
+**Rule.** Show what is measured as measured, and an estimate as an estimate. The bar never goes back and never says 100 % before the report is written; the time left is left out while
+nothing supports it.
+
+- Stages, in the order a run has them: lists, downloads, history files, activities, later edits, writing. A run leaves out those it does not have (no history, nothing to download, no cohort),
+  which it knows at the latest when the plan is made. Each has a measured part done:
+  - lists and activities: how many of how many;
+  - downloads: bytes of all bytes of the files to fetch, told at most once a second;
+  - history files: packed bytes read of each file's size (`HistoryPart`), over all files of the run. A read may stop early, at the end of the days: the file is then done;
+  - later edits: windows of windows, as `LaterEdits` tells.
+- Engine: the measures as `RunEvent`s that print no line (the command line's text stays as it is) or a port beside `tell`; a hook in `dumps/history` stays small and is never called for each row.
+  Counting must not become slower: measure one read of a large kept file before and after, and give both in the report.
+- The time: `RunTimes`, a small file in the cache folder with how long each stage and each activity took in the last whole count of that project and year (ids and seconds, no names; one that cannot be read is
+  ignored; never an input of the report). With it, the weights of the stages and the time left are from the last count, corrected by this run's pace. Without it,
+  the weights are fixed ones, the page shows the stage's own part, and the time left appears once a tenth of the activities (at least three) are counted, from their pace. Answers kept from
+  before make a run much faster than the last one: the pace of this run wins as soon as there is one.
+- `RunView.progress: { stage, done, of, unit, percent, secondsLeft: number | null, stages }`; `elapsed` from `startedAt` as today. The server computes it, not the page.
+- Page: "Step 4 of 5: counting the activities, 23 of 87", a determinate `CdxProgressBar` (Codex 2.9.0: check that it has one; else an accessible `progress` element styled with its tokens), "about 45 %",
+  "12 minutes so far, about 15 left"; the time left in rounded steps (under a minute, minutes, then five minutes), so that it does not flicker. The title of the browser's tab has the percentage. A
+  screen reader is told a change of stage, not each percent.
+- Single activities: while one is counted, its row says what is being read and how far, "reading articles, 400 of 1,240", from what the lists gave; where no total is known, the
+  step alone, with no bar. Activities that wait for another on the same wiki are "waiting", not "counting": a state `counting` is new.
+- Specs: over a scripted run the percent never falls and is below 100 until `Written`; a run without history, with nothing to download, with a failed activity and a stopped one; no time left without
+  support; a broken `RunTimes` changes nothing.
+
+#### Subtasks of a big activity
+
+Asked for by the owner on 2026-12-25, for photo contests such as an international one of over 80,000 files.
+
+- An activity's steps are told as a list, each `{ step, done, of | null, state }`, only those that its sources need: listing the category (`Wikis.category`), its files with their
+  authors (`files`), the accounts (registration, bots), the edits of articles. They come from what `Collector` and `LiveReads` do, named once in the engine. The row on the page opens to them; for an
+  activity being counted that has more than 5,000 pages it is open by itself, unless a person closed it.
+- The bot reads a category flat: subcategories are only told in the notes, so there is nothing by country to show. The number of files is known beforehand from the
+  binding `CategoryInfo`, one request; it is the total for listing and for the files ("about", since a redirect is left out later).
+- A waiting activity says what it waits for when that is known: "waiting for Wiki Loves Earth 2025 (the same wiki)", since activities that share a wiki are read in turn.
+- Tell steps at most once a second for each activity, from the collector through the port that the first part makes; an answer kept from before counts as done at once.
+
+#### Plain words (the owner, 2026-12-25: "megabytes downloaded - it's technical"). Wins over the above
+
+- No bytes, file names, versions or words of the engine in the progress ("lists", "history files", "windows", "cache", "plan"). Bytes are used only to compute the part done.
+- The steps as a person sees them: "Finding the articles, photos and people", "Getting the wikis' edit history" (downloads and reading together: one step with a percentage), "Counting each activity",
+  "Checking who kept editing", "Writing the report". An activity: "waiting", "found: 1,240 articles, 35 people signed up", "counting: photos, 31,500 of about 82,000", "checking the participants".
+- What the technical texts told stays in the command line's output and, on the page, behind "Details", closed at first.
+- Rewrite the existing texts of the step (`runTexts.ts`, `en`, `uk`, `qqq`) by the same rule.
+
 ### Task 14: The screen "Decisions"
 
 **Files:** Create `src/screens/DecisionsScreen.vue`, `src/parts/{DecisionCard,DecisionFilters}.vue`, `src/state/useDecisions.ts`
@@ -719,9 +810,58 @@ def edited(edits: Vector[TableEdit]): Either[String, TableFile] // the lines are
 - [ ] **Step 5:** README, `CLAUDE.md`, and the design's known limits as built. Commit: `Metrics page: the register's
   editing`. Open pull request 6.
 
-## After pull request 6: a desktop app
+## Pull request 7: rules, programmes, directions and targets
 
-Decided by the owner on 2026-12-25, and no part of the six pull requests above. The design's section "After the six pull
+Added by the owner on 2026-12-25. It uses what pull request 6 built; the design's section "5. Rules, programmes, directions and
+targets" says what a person sees.
+
+### Task 17: The other tables saved in place
+
+**Files:** Modify `ProjectFolder.scala`, `Api.scala`, `Handlers.scala`, their specs, `RuleBook.scala` and `Affiliate.scala`
+(each file's `Columns`, the header in the README's order, as `Register.Columns`), `types.ts`, `client.ts`.
+
+**Interfaces:**
+- Consumes: Task 15's `TableEdit`, `TableFile.edited`, the version and its status codes.
+- Produces: `PUT api/documents/{role}` for `rules`, `programmes`, `directions` and `targets` too; `not-people` stays with `api/names`.
+  `GET api/project` gives `rules: Vector[RuleForm]`, each `RuleForm(id, builtIn, values: Vector[ValueForm(word, takes: "days" | "bytes" | "edits" | "people" |
+  null)], comparable: Boolean)`, written from `RuleName` and `RuleBook`, so that the page knows no rule by itself, and
+  `acrossNewYear: Vector[String]`, the ids of the register's activities with days in two years.
+
+- [ ] **Step 1: Write the tests:** every rule of `RuleName` that a rules file takes is a `RuleForm`, and every value a form can
+  make is read by `RuleBook.read`; a changed cell changes its line alone in each of the four files; each file made anew
+  is read by the engine; 412, 409 and 422 as for the register; `not-people` is 404 there; `acrossNewYear` has a part by its
+  outermost whole. New samples.
+- [ ] **Step 2:** `sbt botsMetricsUi/test` fails. **Step 3: Implement.** **Step 4:** it passes, and so does `npm run check`.
+- [ ] **Step 5:** Commit: `Metrics page: rules, programmes, directions and targets saved in place`.
+
+### Task 18: The screen "Rules and programmes"
+
+**Files:** Create `src/screens/SetupScreen.vue`, `src/parts/{RuleCard,RuleValue,SmallTable}.vue`, `src/state/useTable.ts` and tests;
+modify `App.vue`, `CheckScreen.vue` (each file of the list leads to where it is edited); texts.
+
+**Interfaces:**
+- Consumes: Task 17; `useRegister`, `check(year)`; Task 16's handling of a refused save.
+- Produces: `useTable(role)` with `rows`, `save(edits)` and `unsaved`.
+
+- [ ] **Step 1: Write the tests:**
+  - a rule without a row shows the built-in value as such; choosing another adds one row with an empty `scope`; choosing the
+    built-in one again removes that row, unless it has a compared value
+  - an exception is one row with its `scope`, chosen by name from the programmes and activities; a second one for the same
+    scope is not offered; no `compare` for a rule that takes none
+  - `year` names the activities of `acrossNewYear`, and says that an activity counted in another year is not in this one's report
+  - a value the forms do not know is shown as it is written, and stays until a person changes it
+  - a target's metric and programme, and a programme's direction, are choices; a coefficient is a decimal in the form the engine
+    reads, whichever sign the page's language uses
+  - removing a programme or direction that a row elsewhere names says where first
+  - after a save the check runs, and each problem stands at its field; 412 keeps what was typed; nothing can be edited during a count
+- [ ] **Step 2:** `npm test` fails. **Step 3: Implement.**
+- [ ] **Step 4:** `npm run check && npm test` pass; by hand as in Task 10, and the four files of a year made from nothing on the page,
+  counted, opened and saved in a spreadsheet, and edited on the page again.
+- [ ] **Step 5:** README, `CLAUDE.md`, and the design's known limits as built. Commit: `Metrics page: rules and programmes`. Open pull request 7.
+
+## After pull request 7: a desktop app
+
+Decided by the owner on 2026-12-25, and no part of the seven pull requests above. The design's section "After the seven pull
 requests" says what it is and what is open. It starts with these, in this order, each needed for the next:
 
 1. A trial, kept out of the repository: the metrics bot's jar compiled with the popular bot's `native-image` options, a

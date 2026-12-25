@@ -38,7 +38,7 @@ the register and prepares the yearly report (an assumption, stated to the owner 
 - A screen for retention, which the bot counts since #102: the page offers `retention.tsv` and says whose editors could
   not be followed.
 - Changing the popular bot's page, but for the server code that both use.
-- A desktop app in the six pull requests: it comes after them (see "After the six pull requests"). `metrics ui
+- A desktop app in the seven pull requests: it comes after them (see "After the seven pull requests"). `metrics ui
   --no-browser` is there for it (asked for by the owner, 2026-12-25): no browser is opened, the address is printed
   alone on the standard output, and the bot stops when its standard input closes.
 
@@ -255,6 +255,19 @@ problems and the notes come from the engine and are in English at first (see "Kn
 - A report without a `report.json` of its year that can be read, such as one of an earlier version, is offered
   to be counted again. Its files can still be downloaded, but there is no copy button.
 
+### While a count runs, and groups of activities
+
+Decided by the owner on 2026-12-25, after trying the page.
+
+- Activities are shown under the sections of the affiliate's own report, two levels at most: the direction, then the
+  programme's `section`, an optional column of `programmes.tsv`, or without one the programme. A group has no sum, since
+  people overlap, only the number of its activities.
+- An activity says what was found for it, then what of it is being counted and how far, then its figures, which are the
+  report's own. Figures of a count that ended without a report stay, marked as not saved. A big one shows its steps.
+- The whole count shows its step, a percentage that never goes back, the time so far and, once something supports it,
+  about how long is left. A measured part is told as measured, an estimate as an estimate.
+- In plain words: no megabytes, file names or words of the engine; those are behind "Details".
+
 ### 3. Decisions
 
 ```
@@ -282,7 +295,7 @@ problems and the notes come from the engine and are in English at first (see "Kn
 - When no compared value is set there are no differences of that kind: the page says what a compared value is and how to
   set one in `rules.tsv`.
 
-### 4. Editing the register (last)
+### 4. Editing the register
 
 A table of activities, each opening to its sources, with a form for one activity: Codex date, select and
 text fields, and for each kind of source the bot then has only the cells it uses. What the page writes is
@@ -293,10 +306,38 @@ problems can be saved, since a register is often filled in over months.
   were changed are written anew. A spec holds that a file opened and saved unchanged is the same bytes.
 - The same guard against a spreadsheet's save as for the decisions.
 - An accounts file can be made and edited as a list of names.
-- The programmes, directions, targets and rules stay in the spreadsheet; whether the page edits them is
-  decided after this stage is used.
+- The programmes, directions, targets and rules have a screen of their own, the fifth.
 
-## After the six pull requests: a desktop app
+### 5. Rules, programmes, directions and targets
+
+Decided by the owner on 2026-12-25, after trying the page: every file of the project can be edited on it.
+
+```
+│ Rules                                                                         │
+│  An activity across the new year counts                                       │
+│   (•) in the year of its last day   ( ) in the year of its first day          │
+│   ( ) in each year, only its days there                                       │
+│   In 2026–2027 this is about: Example school contest                          │
+│   Exceptions: Example marathon: only its days there         [Edit] [Remove]   │
+│   [Add an exception for a programme or an activity]                           │
+│  Who is new        registered at most [ 0 ] days before the activity          │
+│   Compare with     registered at most [ 2 ] days before the activity  [Clear] │
+│                                                                               │
+│ Programmes    Directions    Targets                                           │
+```
+
+- **Rules are choices, not rows.** Each rule of `rules.tsv` has a question in plain words, its values as choices with the
+  number they take, what it is when nothing is set, exceptions for a programme or an activity, and, where the rule
+  takes one, a value to compare with. `year` names the activities of the register that cross a new year.
+- **Programmes, directions and targets are small tables** edited in place, with the cells that name another table's row
+  (a programme's direction, a target's programme and metric) as choices from it.
+- They are saved as the register is: only the changed rows are written anew, comments, order and a person's own columns
+  stay, a spreadsheet's save is never overwritten, and the engine checks as soon as it is saved, with each problem at its
+  field. A missing file is made with its header.
+- A programme or direction that is still named elsewhere can be removed only after the page says where.
+- After a save the results say, as today, that the settings have changed since the count.
+
+## After the seven pull requests: a desktop app
 
 Decided by the owner on 2026-12-25: once the page is complete, the metrics bot gets a desktop app as the popular
 bot has (`apps/popular-desktop`, [its design](2026-12-22-popular-desktop-design.md)), so that a person installs it
@@ -367,6 +408,7 @@ Each is a pull request that can be merged by itself, on the owner's approval.
 4. Results.
 5. Decisions.
 6. Editing the register.
+7. Editing the rules, programmes, directions and targets.
 
 The bot's README, `CLAUDE.md` and the metrics design's non-goal are changed with the pull request that makes
 each of them untrue.
