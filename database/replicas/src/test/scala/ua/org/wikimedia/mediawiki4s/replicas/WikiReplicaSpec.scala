@@ -4,6 +4,9 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.sql.SQLException
+
+import java.util.concurrent.{CyclicBarrier, FutureTask, Semaphore, TimeUnit}
 
 import scala.collection.mutable
 import scala.concurrent.duration.*
@@ -75,6 +78,13 @@ class WikiReplicaSpec extends AnyFlatSpec with Matchers:
       .read(PageTable)(PageTable.id ++ PageTable.title)
       .toVector shouldBe ReplicaError.Unreadable("the page table", "page_title")
 
+  it should "keep the driver's failure at a value, and not ask whether the value is NULL" in:
+    val lost = Fixture(Vector(SQLException("secret text", "08S01", -1)))
+    the[ReplicaError] thrownBy
+      lost.replicas.wiki("ukwiki").read(PageTable)(PageTable.id).toVector shouldBe
+      ReplicaError.Lost("the page table")
+    lost.jdbc.reads.toVector shouldBe Vector("getLong")
+
   it should "read a NULL that the schema allows" in:
     Fixture(Vector(FakeJdbc.Null)).replicas
       .wiki("ukwiki")
@@ -86,6 +96,32 @@ class WikiReplicaSpec extends AnyFlatSpec with Matchers:
     val fixture = Fixture(Vector(Long.box(101)), Vector(Long.box(102)))
     fixture.replicas.wiki("ukwiki").read(PageTable)(PageTable.id).take(1).size shouldBe 1
     fixture.jdbc.ended shouldBe Vector("abort")
+
+  it should "let each of as many threads as there are connections ask again for a row" in:
+    val permits = Semaphore(2)
+    val replicas = Replicas.over(
+      access,
+      Cluster.Analytics,
+      new Connections(
+        permits,
+        _ =>
+          FakeJdbc(text =>
+            if text.startsWith("SET ") then Vector.empty else Vector(Vector(Long.box(101)))
+          ).connection
+      )
+    )
+    val ids = replicas.wiki("ukwiki").read(PageTable)(PageTable.id)
+    val both = CyclicBarrier(2)
+    val lookups = Vector.fill(2):
+      val task = FutureTask: () =>
+        ids.foreach: _ =>
+          both.await(30, TimeUnit.SECONDS): Unit
+          ids.foreach(_ => ()): Unit
+      Thread.ofVirtual().start(task): Unit
+      task
+
+    lookups.map(_.get(30, TimeUnit.SECONDS)) shouldBe Vector(1L, 1L)
+    permits.availablePermits shouldBe 2
 
   "lag" should "read the seconds as a duration" in:
     val level = Fixture(Vector("0.0000"))
@@ -111,7 +147,24 @@ class WikiReplicaSpec extends AnyFlatSpec with Matchers:
       the[ReplicaError] thrownBy
         Fixture(rows*).replicas.wiki("ukwiki").lag shouldBe unread
 
-  "within" should "limit the time of a query, in whole seconds rounded up" in:
+  "within" should "share the connections" in:
+    val fixture = Fixture(Vector("1.0"))
+    val permits = Semaphore(1)
+    val replicas = Replicas.over(
+      access,
+      Cluster.Analytics,
+      new Connections(
+        permits,
+        _ =>
+          permits.availablePermits shouldBe 0
+          fixture.jdbc.connection
+      )
+    )
+    replicas.within(1.second).wiki("ukwiki").lag shouldBe 1.second
+    replicas.within(1.second).within(2.seconds).wiki("ukwiki").lag shouldBe 1.second
+    permits.availablePermits shouldBe 1
+
+  it should "limit the time of a query, in whole seconds rounded up" in:
     def limits(limit: FiniteDuration): Vector[String] =
       val fixture = Fixture(Vector("1.0"))
       fixture.replicas.within(limit).wiki("ukwiki").lag: Unit

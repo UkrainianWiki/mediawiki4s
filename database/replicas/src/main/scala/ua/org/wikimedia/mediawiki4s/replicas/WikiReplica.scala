@@ -44,7 +44,10 @@ final class WikiReplica private[replicas] (
     val decode = fields.reader(
       table.tableName,
       names,
-      (column, _) => ReplicaError.Unreadable(about, column)
+      (column, _, failure) =>
+        failure match
+          case error: ReplicaError => error
+          case _                   => ReplicaError.Unreadable(about, column)
     )
     Rows: step =>
       on(if Host.LinksTables(table.tableName) then linksHost else mainHost):
@@ -66,7 +69,8 @@ final class WikiReplica private[replicas] (
     * caller's to set: a fetch size, without which the driver holds an answer in memory whole, and
     * `abort` in place of `close` to stop before the end of an answer, since closing the statement
     * reads the rest. A connection that cannot be opened is an `SQLException` with a
-    * [[ReplicaError]] as its cause.
+    * [[ReplicaError]] as its cause; when it fails because the thread was interrupted,
+    * `getConnection` throws an `InterruptedException` in its place and clears the thread's flag.
     */
   def dataSource: DataSource = connections.dataSource(address(mainHost), seconds)
 

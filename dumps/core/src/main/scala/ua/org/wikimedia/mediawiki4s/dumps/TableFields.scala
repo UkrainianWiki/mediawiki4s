@@ -65,18 +65,24 @@ final class TableFields[T <: DumpTable, N <: Tuple, V <: Tuple] private[dumps] (
       source: String
   ): RowView => Row = reader(table, columns, TableFields.damaged(source))
 
-  /** The same, for rows from elsewhere than a dump: `unread` gives the failure of a value that does
-    * not read, by its column's name in the database and whether it is `NULL`.
+  /** The same, for rows from elsewhere than a dump: `unread` gives what is thrown for a value that
+    * does not read.
     */
   private[mediawiki4s] def reader(
       table: String,
       columns: Vector[String],
-      unread: (String, Boolean) => Throwable
+      unread: TableFields.Unread
   ): RowView => Row =
     val cells = specs.map(_.in(table, columns, unread)).toArray
     row => RowOf.build[N, V](labels, TableFields.values(cells, row))
 
 private[dumps] object TableFields:
+
+  /** What is thrown for a value that does not read: from its column's name in the database, whether
+    * it is `NULL`, which is looked up only when asked, and the failure of reading it, whose message
+    * may hold the value.
+    */
+  type Unread = (String, () => Boolean, Throwable) => Throwable
 
   /** One selected column: its label, its name in the database and how its value is read. */
   final case class Spec(label: String, name: String, of: ColumnType[?]):
@@ -85,7 +91,7 @@ private[dumps] object TableFields:
     def in(
         table: String,
         columns: Vector[String],
-        unread: (String, Boolean) => Throwable
+        unread: Unread
     ): Cell =
       val index = columns.indexOf(name)
       if index < 0 then throw DumpError.NoColumn(table, name)
@@ -96,20 +102,20 @@ private[dumps] object TableFields:
       name: String,
       of: ColumnType[?],
       index: Int,
-      unread: (String, Boolean) => Throwable
+      unread: Unread
   ):
 
-    /** The value, as a tuple holds it. The failure does not carry its cause, whose message may hold
-      * the value.
-      */
+    /** The value, as a tuple holds it. */
     def read(row: RowView): Object =
       try of.read(row, index).asInstanceOf[Object]
-      catch case NonFatal(_) => throw unread(name, row.isNull(index))
+      catch case NonFatal(failure) => throw unread(name, () => row.isNull(index), failure)
 
-  /** The failure of a value of the dump `source`. */
-  private def damaged(source: String)(column: String, isNull: Boolean): DumpError =
+  /** The failure of a value of the dump `source`. It does not carry its cause, whose message may
+    * hold the value.
+    */
+  private def damaged(source: String): Unread = (column, isNull, _) =>
     val what =
-      if isNull then s"the column $column holds NULL"
+      if isNull() then s"the column $column holds NULL"
       else s"a value of the column $column does not read"
     DumpError.Damaged(s"$source: $what")
 

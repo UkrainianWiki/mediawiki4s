@@ -113,9 +113,10 @@ class TableFieldsSpec extends AnyFlatSpec with Matchers:
     val decode = SampleTable.id.reader(
       "sample",
       scanner.columns,
-      (column, isNull) => IllegalStateException(s"$column $isNull")
+      (column, isNull, cause) =>
+        IllegalStateException(s"$column ${isNull()} ${cause.getClass.getSimpleName}")
     )
-    for expected <- Vector("s_id false", "s_id true") do
+    for expected <- Vector("s_id false NumberFormatException", "s_id true NumberFormatException") do
       scanner.next() shouldBe true
       intercept[IllegalStateException](decode(scanner)).getMessage shouldBe expected
   }

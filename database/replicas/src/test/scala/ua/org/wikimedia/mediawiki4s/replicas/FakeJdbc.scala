@@ -39,6 +39,9 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]], failing: Set[Str
 
   val fetchSizes: mutable.ArrayBuffer[Int] = mutable.ArrayBuffer.empty
 
+  /** The names of the methods that read a value, in the order of the calls. */
+  val reads: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty
+
   /** The calls of `abort` and `close` on the connection, in order. */
   val ended: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty
 
@@ -54,7 +57,8 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]], failing: Set[Str
     val types = Vector.tabulate(width)(column => typeOf(rows.flatMap(_.lift(column))))
     val at = AtomicInteger(-1)
     val absent = AtomicBoolean()
-    def read(args: Vector[AnyRef]): Option[AnyRef] =
+    def read(method: String, args: Vector[AnyRef]): Option[AnyRef] =
+      reads += method
       val value = rows(at.get)(number(args.head) - 1)
       value match
         case failure: SQLException => throw failure
@@ -70,10 +74,10 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]], failing: Set[Str
           case row                              => Boolean.box(row.nonEmpty)
       case ("getMetaData", _)  => meta
       case ("wasNull", _)      => Boolean.box(absent.get)
-      case ("getObject", args) => read(args).orNull
-      case ("getString", args) => read(args).map(string).orNull
-      case ("getBytes", args)  => read(args).map(bytes).orNull
-      case ("getLong", args)   => Long.box(read(args).fold(0L)(long))
+      case ("getObject", args) => read("getObject", args).orNull
+      case ("getString", args) => read("getString", args).map(string).orNull
+      case ("getBytes", args)  => read("getBytes", args).map(bytes).orNull
+      case ("getLong", args)   => Long.box(read("getLong", args).fold(0L)(long))
 
   private def statement(text: String): PreparedStatement =
     prepared += text

@@ -173,6 +173,26 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     nesting.map(ended(_)) shouldBe Vector(Vector(1L), Vector(1L))
     permits.availablePermits shouldBe 2
 
+  it should "open nothing for a thread interrupted while it waits, and stay whole" in:
+    val permits = Watched(1)
+    val opened = AtomicInteger()
+    val connections = new Connections(
+      permits,
+      _ =>
+        opened.incrementAndGet(): Unit
+        fake(numbers(1)).connection
+    )
+    val waiting = FutureTask(() => an[InterruptedException] should be thrownBy read(connections))
+    connections.use(Place, None): _ =>
+      val thread = Thread.ofVirtual().start(waiting)
+      await(permits.blocked)
+      thread.interrupt()
+      ended(waiting)
+
+    opened.get shouldBe 1
+    permits.availablePermits shouldBe 1
+    read(connections) shouldBe Vector(1L)
+
   it should "stay whole after a failure to open" in:
     val permits = Semaphore(1)
     val tries = AtomicInteger()
