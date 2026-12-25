@@ -9,19 +9,42 @@ import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, Title, Title
 private[replicas] object MemberLookups:
 
   /** A links table: `target` and `from` are its columns of the target and of the page with the
-    * link, and `about` says in an error what was asked.
+    * link, `fromNamespace` that of this page's namespace, where the table has one, and `about` says
+    * in an error what was asked.
     */
-  private enum Links(val about: String, table: String, target: String, from: String):
+  private enum Links(
+      val about: String,
+      table: String,
+      target: String,
+      from: String,
+      fromNamespace: Option[String]
+  ):
     case OfCategories
-        extends Links("the category's members", "categorylinks", "cl_target_id", "cl_from")
+        extends Links("the category's members", "categorylinks", "cl_target_id", "cl_from", None)
     case OfTemplates
-        extends Links("the pages with the template", "templatelinks", "tl_target_id", "tl_from")
+        extends Links(
+          "the pages with the template",
+          "templatelinks",
+          "tl_target_id",
+          "tl_from",
+          Some("tl_from_namespace")
+        )
 
     /** The pages with a link to the title that the two places are for. */
     val select: Sql = Sql("SELECT ") ++ Sql.columns(Page.Columns) ++ Sql(
       s" FROM linktarget l JOIN $table c ON c.$target = l.lt_id" +
         s" JOIN page p ON p.page_id = c.$from WHERE "
     )
+
+    /** The condition that the page is in `namespace`. The links table's own column comes first: it
+      * has an index with the target, so the server reads only the links of the namespace and not
+      * the page of every link. It follows a move only later, so the page's own is asked for too.
+      */
+    def within(namespace: Namespace): Sql =
+      val columns = fromNamespace.map(column => s"c.$column") ++ Some("p.page_namespace")
+      columns
+        .map(column => Sql(s" AND $column = ") ++ Sql.value(namespace.value.toLong))
+        .reduce(_ ++ _)
 
   def ofCategory(
       wiki: WikiReplica,
@@ -48,7 +71,7 @@ private[replicas] object MemberLookups:
     val sql = links.select ++
       Sql("l.lt_namespace = ") ++ Sql.value(target.ns.value.toLong) ++
       Sql(" AND l.lt_title = ") ++ Sql.value(Sql.title(target.text)) ++
-      namespace.fold(Sql(""))(ns => Sql(" AND p.page_namespace = ") ++ Sql.value(ns.value.toLong))
+      namespace.fold(Sql(""))(links.within)
     Rows: step =>
       if target.interwiki.nonEmpty then 0L
       else

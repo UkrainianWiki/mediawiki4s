@@ -71,7 +71,8 @@ INSERT INTO revision (rev_id, rev_page, rev_comment_id, rev_actor, rev_timestamp
 -- One name in two namespaces: a category and a template. A deleted page, 199, still has its links.
 INSERT INTO linktarget (lt_id, lt_namespace, lt_title) VALUES
   (311, 14, 'Приклад_з_\'лапками\''),
-  (312, 10, 'Приклад_з_\'лапками\'');
+  (312, 10, 'Приклад_з_\'лапками\''),
+  (313, 10, 'Moved_example');
 INSERT INTO categorylinks (cl_from, cl_target_id, cl_timestamp, cl_type) VALUES
   (101, 311, '2026-01-02 03:04:05', 'page'),
   (103, 311, '2026-01-02 03:04:05', 'page'),
@@ -81,6 +82,8 @@ INSERT INTO templatelinks (tl_from, tl_from_namespace, tl_target_id) VALUES
   (103, 1, 312),
   (104, 0, 312),
   (199, 0, 312);
+-- Page 101 is in the main namespace: the row is as it was before a move.
+INSERT INTO templatelinks (tl_from, tl_from_namespace, tl_target_id) VALUES (101, 1, 313);
 
 INSERT INTO archive (ar_namespace, ar_title, ar_comment_id, ar_actor, ar_timestamp, ar_rev_id,
   ar_len, ar_page_id, ar_parent_id) VALUES

@@ -289,6 +289,14 @@ class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaCo
     pageIds(uk.embeddedIn(template, Namespace.Main)) shouldBe Vector(102, 104)
     uk.embeddedIn(template.copy(ns = Namespace.Main)).toVector shouldBe Vector.empty
 
+  it should "leave out of both namespaces a page whose move the links do not know yet" taggedAs
+    Container in:
+      val template = Title(Namespace.Template, TitleText("Moved example"))
+
+      pageIds(uk.embeddedIn(template)) shouldBe Vector(101)
+      uk.embeddedIn(template, Namespace.Main).toVector shouldBe Vector.empty
+      uk.embeddedIn(template, Namespace.Talk).toVector shouldBe Vector.empty
+
   it should "be found on Commons' links host" taggedAs Container in:
     val template = Title(Namespace.Template, TitleText("Example box"))
 

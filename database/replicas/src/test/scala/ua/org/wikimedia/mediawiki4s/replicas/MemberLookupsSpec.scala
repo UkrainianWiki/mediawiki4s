@@ -60,10 +60,14 @@ class MemberLookupsSpec extends AnyFlatSpec with Matchers:
 
     fake.wiki.embeddedIn(template).toVector shouldBe Vector(page(101))
     fake.wiki.embeddedIn(template, Namespace.Talk).toVector shouldBe Vector(page(101))
-    fake.queries shouldBe Vector(OfTemplate, OfTemplate + " AND p.page_namespace = ?")
+    // The first of the two conditions has an index, the second is the page's own namespace.
+    fake.queries shouldBe Vector(
+      OfTemplate,
+      OfTemplate + " AND c.tl_from_namespace = ? AND p.page_namespace = ?"
+    )
     fake.jdbc.bound shouldBe Vector(
       Vector(Long.box(10), "Example_box"),
-      Vector(Long.box(10), "Example_box", Long.box(1))
+      Vector(Long.box(10), "Example_box", Long.box(1), Long.box(1))
     )
 
   it should "be asked without the title's fragment" in:

@@ -168,7 +168,13 @@ final class WikiReplica private[replicas] (
     */
   def embeddedIn(page: Title): Rows[Page] = MemberLookups.withTemplate(this, page, None)
 
-  /** The pages of `namespace` that show `page`, as the other form gives them. */
+  /** The pages of `namespace` that show `page`, as the other form gives them.
+    *
+    * The wiki notes a page's namespace beside its links too, and corrects it by an update that runs
+    * after a move. Until then a page moved to another namespace is found in neither, while the
+    * other form gives it. Should that update fail, this lasts until the wiki notes the page's use
+    * of the template anew.
+    */
   def embeddedIn(page: Title, namespace: Namespace): Rows[Page] =
     MemberLookups.withTemplate(this, page, Some(namespace))
 
