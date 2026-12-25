@@ -124,7 +124,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
     /** Keeps the graph and the statements of the day `date`. */
     def keep(date: LocalDate): Unit =
       kept.keep(graph, true): Unit
-      Statements.write(statements(date), kept.statementsFile(Wiki, date))
+      StatementsCopy.keep(statements(date), kept.statementsFile(Wiki, date))
 
     def run(network: UserAgent => Network, args: String*): ExitStatus =
       stdout.clear()

@@ -530,7 +530,9 @@ the whole names, which stays without that step. The judge's eight sets took 140 
 answer that was cut and asked again. They bring the file from 32 to 62 MB, its loading from 5.8 to 7.7
 seconds and its memory from 130 to 243 MB. Of P361 and P1269 the judge needs only the statements of the wiki's
 own articles and those that name a topic (one in eight): keeping these alone would save 78 MB and two seconds,
-which is not worth a file whose sets are not what its first line says.
+which is not worth a file whose sets are not what its first line says. The text is the source; a binary copy beside it (120 MB, the
+numbers sorted by item) is loaded in 0.5 seconds instead of 5. It names the text's size and time, and is made again from the
+text when it is missing, cut or of another one.
 
 **The statements' date is always checked**, whichever way the file was made. The output names it, and warns when it
 is over 45 days from the main wiki's run: for an older period a rule may then admit an article by a statement

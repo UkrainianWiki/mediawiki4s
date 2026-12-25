@@ -461,20 +461,23 @@ selects and decides.
 | `~/.cache/mediawiki4s/topics` | `graph-{wiki}-{yyyyMMdd}.bin`, one for each run prepared | 147 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.checked`, beside a graph whose run's files were checked | empty |
 | the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day fetched | 62 MB |
+| the same | `statements-….tsv.gz.mediawiki4s-copy`, the same statements in a form that is read in half a second instead of five | 120 MB |
 | `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded | the sizes that the dumps' site gives |
 
 `$XDG_CACHE_HOME` takes the place of `~/.cache` when it is set. Nothing is removed by itself. Any of
 these files can be deleted at any time: `prepare` makes them again, but the statements will be those
-of that day. A file named `.mediawiki4s-….part` is left by a program that was killed and is safe to
+of that day. The copy of the statements needs no `prepare`:
+the next command makes it from the text, also when the text is another one than it was made of. A file given with `--statements` gets such
+a copy beside it too, unless its folder cannot be written to. A file named `.mediawiki4s-….part` is left by a program that was killed and is safe to
 delete.
 
 **The statements' day matters.** They are always Wikidata's of the day they were fetched, whatever
 the run. When the two are more than 45 days apart, every command warns, and so does the file beside a
 list. To work on an old run again, keep the statements of its time and give them with `--statements`.
 
-Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` take about ten
-seconds, most of it for loading, and run with `-Xmx1g`; the others need `-Xmx4g`: `leaks`, `gaps`, `overlaps`, `cuts`,
-`test`, `accept`, `reject` and `diff` take 10 to 25 seconds and `wrongs` half a minute; making the graph takes half a minute once the
+Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` take seven to
+ten seconds, most of it for loading, and run with `-Xmx1g`; the others need `-Xmx4g`: `leaks`, `gaps`, `overlaps`, `cuts`,
+`test`, `accept`, `reject` and `diff` take 7 to 20 seconds and `wrongs` half a minute; making the graph takes half a minute once the
 tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed about 10 GB.
 
 ## Without the network

@@ -57,7 +57,7 @@ private[topics] object StatementsFile:
     def line(cells: String*): Unit =
       out.write(cells.mkString(Tab))
       out.write('\n')
-    val sets = statements.fetched.map(set => s"${set.property.text} ${word(set.scope)}")
+    val sets = statements.fetched.map(cell)
     line(Vector(Magic, Version, statements.wiki, statements.date.toString) ++ sets*)
     val rows = statements.rows.foldLeft(0L) { case (count, (property, item, value)) =>
       line(property.text, item.text, value.text)
@@ -65,12 +65,16 @@ private[topics] object StatementsFile:
     }
     line(End, rows.toString)
 
+  /** How the first line names a set. */
+  def cell(set: Wanted): String = s"${set.property.text} ${word(set.scope)}"
+
   private def word(scope: Scope): String = scope match
     case Scope.Whole       => OfWhole
     case Scope.PagesOf(_)  => OfPages
     case Scope.TopicsOf(_) => OfTopics
 
-  private def set(wiki: String, cell: String): Option[Wanted] =
+  /** The set of `wiki` that a cell of the first line names. */
+  def set(wiki: String, cell: String): Option[Wanted] =
     cell.split(" ", -1) match
       case Array(property, scope) =>
         for

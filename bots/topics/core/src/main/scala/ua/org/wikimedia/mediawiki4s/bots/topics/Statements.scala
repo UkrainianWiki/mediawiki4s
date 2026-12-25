@@ -84,6 +84,12 @@ final class Statements private (
       }
     }
 
+  /** The statements of each property as they are held by item: pairs of numbers, sorted. */
+  private[topics] def sorted: Vector[(Property, IArray[Long])] =
+    properties.keys.toVector.sorted.map { property =>
+      property -> IArray.unsafeFromArray(properties(property).byItem)
+    }
+
 object Statements:
 
   /** The largest number of an item that statements can hold: Wikibase's own limit of an item id. */
@@ -111,6 +117,24 @@ object Statements:
     }
     require(ofWiki, "a set of another wiki")
     Builder(wiki, date, fetched)
+
+  /** The statements that [[Statements.sorted]] gave as `pairs`, whose arrays are not used by
+    * anybody else.
+    */
+  private[topics] def ofSorted(
+      wiki: String,
+      date: LocalDate,
+      fetched: Vector[Wanted],
+      pairs: Vector[(Property, Array[Long])]
+  ): Statements =
+    val indexes = AtOnce(pairs)((property, byItem) => property -> Index(byItem, turned(byItem)))
+    Statements(wiki, date, fetched, indexes.toMap)
+
+  /** Pairs sorted by the one half, sorted by the other. */
+  private def turned(byItem: Array[Long]): Array[Long] =
+    val byValue = byItem.map(p => pair(p & LowerHalf, p >>> HalfBits))
+    Arrays.parallelSort(byValue)
+    byValue
 
   /** Writes `statements` to `file` as gzip TSV ([[StatementsFile]]), which is replaced whole or not
     * at all: it is written beside it first, in a folder that is made when it is not there.
@@ -142,9 +166,7 @@ object Statements:
         // is cleared; refilled, it keeps what was added, each once.
         pairs.clear()
         pairs.addAll(byItem)
-        val byValue = byItem.map(p => pair(p & LowerHalf, p >>> HalfBits))
-        Arrays.parallelSort(byValue)
-        property -> Index(byItem, byValue)
+        property -> Index(byItem, turned(byItem))
       }
       Statements(wiki, date, fetched, indexes.toMap)
 

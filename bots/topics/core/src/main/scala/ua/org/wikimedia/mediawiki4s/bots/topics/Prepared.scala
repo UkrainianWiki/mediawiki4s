@@ -140,10 +140,10 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
     def fetch(sets: Vector[Wanted]): Unit =
       val fetched =
         source.fetch(wiki, sets, today, progress => tell(Preparing.Fetching(progress)))
-      Statements.write(fetched, file)
+      StatementsCopy.keep(fetched, file)
       tell(Preparing.StatementsMade(file))
     val held = Option
-      .when(Files.isRegularFile(file))(Statements.read(file))
+      .when(Files.isRegularFile(file))(StatementsCopy.read(file))
       .flatMap(_.toOption)
       .filter(_.wiki == wiki)
       .map(_.fetched)
@@ -224,13 +224,13 @@ object Prepared:
   private def asked(wiki: String, file: Path): Statements =
     if !Files.isRegularFile(file) then throw PrepareError.NoFile(file)
     val statements =
-      Statements.read(file).fold(error => throw PrepareError.Unreadable(error.text), identity)
+      StatementsCopy.read(file).fold(error => throw PrepareError.Unreadable(error.text), identity)
     if statements.wiki != wiki then throw PrepareError.OtherWiki(file, statements.wiki, wiki)
     statements
 
   private def newest(wiki: String, kept: Kept): Statements =
     val day = kept.statements(wiki).headOption
-    val read = day.map(at => at -> Statements.read(kept.statementsFile(wiki, at)))
+    val read = day.map(at => at -> StatementsCopy.read(kept.statementsFile(wiki, at)))
     read match
       case Some((at, Right(statements))) =>
         if statements.wiki != wiki then

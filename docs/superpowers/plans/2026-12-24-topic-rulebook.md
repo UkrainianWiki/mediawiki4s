@@ -689,7 +689,8 @@ many findings it left out.
 - [x] **Step 2 to 4:** run, implement, run.
 - [x] **Step 5: Measure** `test` of one rule on the real run: under 15 s after `prepare`. Above that, profile before
   changing anything: the other rules' link sets and the walks they do not touch must be reused. (Measured: 11 to 14 s for a link and for 8 of 18 rules, 15 to 23 s
-  for the others on a busy computer, 8 of them for loading.)
+  for the others on a busy computer, 8 of them for loading; with the binary copy of the statements 8 s for a link and 7 to 15 s for
+  every rule.)
 - [x] **Step 6: Commit** `Topics: test, accept and reject, with a log`
 
 ### Task 17: The first turn on ukwiki, and the documents
