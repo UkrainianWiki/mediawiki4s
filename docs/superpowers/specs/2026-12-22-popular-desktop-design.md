@@ -241,6 +241,10 @@ reference's.
   says the bot is starting): the native executable is its sidecar (`externalBin`, named
   `popular-{target triple}`: https://v2.tauri.app/develop/sidecar/), started as `popular ui --no-browser`; the window loads the address the
   sidecar prints; closing the window closes the sidecar's stdin.
+  As built, the sidecar is named `mediawiki4s-popular-bot`, since the Linux packages put it in
+  `/usr/bin`; Rust's own `Command` starts it, not Tauri's shell plugin, in the person's Documents
+  folder; the window goes nowhere but its own page and the bot's address, and says so when the bot
+  does not start or ends.
 - Installers from CI, one job per target: `.deb`, `.rpm` and `.AppImage` for Linux, `.dmg` for macOS,
   `.msi` for Windows. Linux needs WebKitGTK 4.1 (Tauri 2's webview), which Ubuntu 22.04, Debian 12,
   Fedora and their kin ship.
