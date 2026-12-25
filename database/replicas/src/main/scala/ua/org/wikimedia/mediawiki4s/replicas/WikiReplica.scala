@@ -1,11 +1,16 @@
 package ua.org.wikimedia.mediawiki4s.replicas
 
+import java.time.Instant
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong}
 import javax.sql.DataSource
 
 import scala.concurrent.duration.{DurationLong, FiniteDuration}
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpTable, RowView, TableFields}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The replica of one wiki, from [[Replicas.wiki]].
   *
@@ -53,6 +58,85 @@ final class WikiReplica private[replicas] (
       on(if Host.LinksTables(table.tableName) then linksHost else mainHost):
         _.rows(sql, about)(row => step(decode(row)))
 
+  /** The pages of `ids`, by id. A page that is not found, a deleted one too, is not in the map. */
+  def pages(ids: Seq[PageId]): Map[PageId, Page] = PageLookups.byId(this, ids)
+
+  /** The pages of `titles`, by title as asked. A page that is not found, a deleted one too, is not
+    * in the map.
+    *
+    * A title is looked for as it is, so write it as the wiki does, its first letter's case too; a
+    * redirect is found as itself. Its fragment is no part of the question, so two titles that
+    * differ in it alone are both in the map, and a title of another wiki is never found.
+    */
+  def pagesByTitle(titles: Seq[Title]): Map[Title, Page] = PageLookups.byTitle(this, titles)
+
+  /** The accounts of `names`, by name. An account that is not found is not in the map, and one that
+    * a block hides is not found. A name is looked for as it is, its first letter's case too.
+    *
+    * A group whose time is over is left out, as this machine's clock tells, not the server's.
+    */
+  def accounts(names: Seq[UserName]): Map[UserName, Account] = AccountLookups.byName(this, names)
+
+  /** The accounts of `ids`, by id, as [[accounts]] finds them. */
+  def accountsById(ids: Seq[UserId]): Map[UserId, Account] = AccountLookups.byId(this, ids)
+
+  /** The tags of `revisions`, such as `mw-reverted`, by revision. A revision without a tag is not
+    * in the map, nor is one that does not exist. The tags that MediaWiki keeps private
+    * (`mw-private-…`) are left out.
+    */
+  def tagsOf(revisions: Seq[RevisionId]): Map[RevisionId, Set[String]] =
+    TagLookups.ofRevisions(this, revisions)
+
+  /** The first revision of each of `pages`, by page: the earliest by time, and of several in one
+    * second the one with the lowest id. A page that is not found, a deleted one too, is not in the
+    * map, nor is one whose first revision is deleted, or moved to another page, between the
+    * lookup's two queries. After a merge of histories the first revision may have a higher id than
+    * later ones.
+    */
+  def firstRevisions(pages: Seq[PageId]): Map[PageId, Revision] =
+    RevisionLookups.first(this, pages)
+
+  /** The revisions of `pages` made at `from` or later and before `until`. Deleted revisions are not
+    * among them.
+    *
+    * @throws IllegalArgumentException
+    *   for `from` after `until`, and for a year that four digits do not hold
+    */
+  def revisionsOf(pages: Seq[PageId], from: Instant, until: Instant): Rows[Revision] =
+    RevisionLookups.ofPages(this, pages, from, until)
+
+  /** The revisions that `users`, accounts, addresses or imported authors, made at `from` or later
+    * and before `until`. Neither deleted revisions nor those whose user is hidden are among them.
+    *
+    * A name is looked for as it is, its first letter's case too, and an IPv6 address as the wiki
+    * writes it, in upper case and with every group. A name given twice, also in two forms, is asked
+    * for once.
+    *
+    * @throws IllegalArgumentException
+    *   as [[revisionsOf]]
+    */
+  def revisionsBy(
+      users: Seq[UserName | UserTarget.Actor],
+      from: Instant,
+      until: Instant
+  ): Rows[Revision] = RevisionLookups.byUsers(this, users, from, until)
+
+  /** The revisions made at `from` or later and before `until` whose summary holds `text`, in any
+    * case. No sign of `text` is a pattern, and it is found inside a word too: look for whole words
+    * in what comes. The server folds the case sign by sign: `STRASSE` does not find `straße`, nor
+    * do capitals find a word that ends in `ς`. Neither deleted revisions nor hidden summaries are
+    * searched.
+    *
+    * The server reads every revision of the period, since summaries have no index, so ask for
+    * months, not for a wiki's whole history: 30 days of `ukwiki`, about 171,000 revisions, took it
+    * about 3 s with a simpler comparison.
+    *
+    * @throws IllegalArgumentException
+    *   for an empty `text`, and as [[revisionsOf]]
+    */
+  def revisionsMentioning(text: String, from: Instant, until: Instant): Rows[Revision] =
+    RevisionLookups.mentioning(this, text, from, until)
+
   /** How far the replica is behind the wiki. */
   def lag: FiniteDuration = main(WikiReplica.lagOf)
 
@@ -89,6 +173,41 @@ final class WikiReplica private[replicas] (
 
   /** Runs `f` over a session on the host of the links tables. */
   private[replicas] def links[A](f: Session => A): A = on(linksHost)(f)
+
+  /** The rows of a list's lookup on the host of most tables, over one connection, which is not
+    * opened for an empty list. `ask` gives the queries of each part of `values`, which select
+    * `columns`, and `about` says in an error what was asked.
+    */
+  private[replicas] def listed[A, B](values: Seq[A], about: String, columns: Vector[String])(
+      ask: Vector[A] => Vector[Sql]
+  )(read: LookupRow => B): Vector[B] =
+    if values.isEmpty then Vector.empty
+    else
+      main: session =>
+        val found = Vector.newBuilder[B]
+        WikiReplica.inParts(values): part =>
+          for sql <- ask(part) do
+            found ++= session.all(sql, about)(row => read(LookupRow(row, about, columns)))
+        found.result()
+
+  /** As [[listed]], but the rows are given as they come, and `ask` gives one query of each part.
+    * When the caller stops, the parts left are not asked.
+    */
+  private[replicas] def streamed[A, B](values: Seq[A], about: String, columns: Vector[String])(
+      ask: Vector[A] => Sql
+  )(read: LookupRow => B): Rows[B] =
+    Rows: step =>
+      if values.isEmpty then 0L
+      else
+        main: session =>
+          val going = AtomicBoolean(true)
+          val count = AtomicLong()
+          WikiReplica.inParts(values): part =>
+            if going.get then
+              count.addAndGet(session.rows(ask(part), about): row =>
+                going.set(step(read(LookupRow(row, about, columns))))
+                going.get): Unit
+          count.get
 
   private def on[A](host: Host)(f: Session => A): A = connections.use(address(host), seconds)(f)
 

@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.replicas
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import ua.org.wikimedia.mediawiki4s.title.TitleText
+
 class SqlSpec extends AnyFlatSpec with Matchers:
 
   "a query" should "keep its values apart from its text" in:
@@ -21,6 +23,19 @@ class SqlSpec extends AnyFlatSpec with Matchers:
   it should "take a part only when asked to" in:
     Sql.when(true)(Sql.value(1L)) shouldBe Sql("?", Vector(1L))
     Sql.when(false)(fail("built")) shouldBe Sql("")
+
+  "in" should "be a condition on a list, which cannot be empty" in:
+    Sql.in("p.page_id", Vector(1L, 2L)) shouldBe Sql("p.page_id IN (?, ?)", Vector(1L, 2L))
+    an[IllegalArgumentException] should be thrownBy Sql.in("page_id", Vector.empty)
+
+  it should "refuse what is not a column with an optional alias, without showing it" in:
+    Sql.in("page_id", Vector(1L)) shouldBe Sql("page_id IN (?)", Vector(1L))
+    for name <- Vector("", "a b", "a.", ".b", "a.b.c", "`a`", "secret;", "є") do
+      val refused = the[IllegalArgumentException] thrownBy Sql.in(name, Vector(1L))
+      refused.getMessage should not include "secret"
+
+  "a title" should "have _ for each space, as the tables do" in:
+    Sql.title(TitleText("Приклад з_ 'лапками'")) shouldBe "Приклад_з__'лапками'"
 
   "like" should "escape what a pattern reads as itself" in:
     Sql.like("50%_\\") shouldBe "50\\%\\_\\\\"
