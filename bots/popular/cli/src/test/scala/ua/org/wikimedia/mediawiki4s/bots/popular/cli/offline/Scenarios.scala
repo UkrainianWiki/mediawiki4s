@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.cli.offline
 import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
-import java.net.{URI, URLEncoder}
+import java.net.{URI, URLDecoder, URLEncoder}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.time.Duration
@@ -30,6 +30,7 @@ object Scenarios:
   private val PollMillis = 100L
   private val IdleMillis = 1000L
   private val Ok = 200
+  private val CardFiles = 4
   private val AddressLine = "popular ui: "
 
   /** What `java` and a native executable print when a library uses what Java is to remove. */
@@ -44,6 +45,8 @@ object Scenarios:
       "count" -> (() => runs.count()),
       "reviewed" -> (() => runs.reviewed()),
       "ui" -> (() => runs.ui()),
+      "signed" -> (() => runs.signed()),
+      // The last one: it is killed, and the tracing agent then lets no other run start.
       "service" -> (() => runs.service())
     ).flatMap { (name, scenario) =>
       Files.createDirectory(base.resolve(name))
@@ -75,7 +78,9 @@ object Scenarios:
       environment.put("MEDIAWIKI4S_USER_AGENT", "Example/1.0 (https://example.org)")
       // The bot's default cache, which the UI uses.
       environment.put("XDG_CACHE_HOME", cache.toString)
-      if scenario == "service" then environment.put("PATH", "/nonexistent")
+      environment.put("MEDIAWIKI4S_OAUTH2_CLIENT_ID", OfflineSites.ClientId)
+      // No browser is found there, so none opens.
+      if scenario == "service" || scenario == "signed" then environment.put("PATH", "/nonexistent")
       stdout.foreach(name => builder.redirectOutput(folder.resolve(name).toFile))
       builder.redirectError(folder.resolve(Runs.Said).toFile).start()
 
@@ -226,21 +231,11 @@ object Scenarios:
 
     private def page(ui: Page): Vector[String] =
       val review = at("ui", "review.tsv")
-      def form(day: String) = Vector(
-        "wiki" -> OfflineSites.WikiName,
-        "period" -> "dates",
-        "from" -> day,
-        "to" -> day,
-        "selection" -> "top",
-        "top" -> "3",
-        "spare" -> "2",
-        "card-rows" -> "3",
-        "review" -> review
-      )
       val opened = Vector("", "assets/htmx.min.js", "assets/codex.style.css", "assets/page.css")
         .flatMap(path => ui.refused(path, ui.get(path)))
-      val counted = ui.refused("count", ui.post("count", form(OfflineSites.Day.toString))) ++
-        ui.counted(System.nanoTime + TimeUnit.SECONDS.toNanos(RunSeconds))
+      val counted =
+        ui.refused("count", ui.post("count", form(OfflineSites.Day.toString, review))) ++
+          ui.counted(System.nanoTime + TimeUnit.SECONDS.toNanos(RunSeconds))
       val decided = ui.post("review/102", Vector("leave_out" -> "", "card_name" -> "Зразок & <Ко>"))
       val written = ui.post(
         "write",
@@ -253,7 +248,7 @@ object Scenarios:
       )
       val table = lacks("the table", text("ui", "review.tsv"), "Зразок & <Ко>")
       // Left running when its standard input closes.
-      val held = ui.refused("held", ui.post("count", form(OfflineSites.HeldDay.toString)))
+      val held = ui.refused("held", ui.post("count", form(OfflineSites.HeldDay.toString, review)))
       val running =
         Option.when(!proxy.sites.awaitHeld(StopSeconds))("the second count did not start")
       opened ++ counted ++ ui.refused("review", decided) ++ ui.refused("write", written) ++ table ++
@@ -264,6 +259,70 @@ object Scenarios:
       if !process.waitFor(StopSeconds, TimeUnit.SECONDS) then
         Vector(s"still serving $StopSeconds s after its input closed")
       else Option.when(process.exitValue != 0)(s"exit ${process.exitValue}: ${said("ui")}").toVector
+
+    /** The page signs in as the app has it do, then publishes the list and the cards. */
+    def signed(): Vector[String] =
+      val process =
+        start("signed", None, Vector("ui", "--no-browser", "--sign-in-from-input"))
+      try
+        Option(firstLine(process)) match
+          case None          => Vector(s"no address: ${said("signed")}")
+          case Some(address) =>
+            val found = Using.resource(HttpClient.newHttpClient()) { client =>
+              publication(process, Page(client, URI.create(address)))
+            }
+            found ++ stopped(process)
+      finally process.destroyForcibly(): Unit
+
+    private def tell(process: Process, line: String): Unit =
+      process.getOutputStream.write(s"$line\n".getBytes(UTF_8))
+      process.getOutputStream.flush()
+
+    private def expect(process: Process, line: String): Vector[String] =
+      val told = Option(firstLine(process)).getOrElse("")
+      Option.when(told != line)(s"said '$told' and not '$line'").toVector
+
+    private def publication(process: Process, ui: Page): Vector[String] =
+      val review = at("signed", "review.tsv")
+      val keep = s"keep ${OfflineSites.Kept}"
+      val until = System.nanoTime + TimeUnit.SECONDS.toNanos(RunSeconds)
+      // On Windows the opener is always found and would open the authorisation page.
+      val button =
+        if System.getProperty("os.name").startsWith("Windows") then Vector.empty
+        else
+          ui.redirected(ui.post("sign-in", Vector.empty).body) ++ expect(process, keep) ++
+            ui.refused("sign-out", ui.post("sign-out", Vector.empty)) ++ expect(process, "forget")
+      tell(process, s"sign-in ${OfflineSites.Kept}")
+      val kept = expect(process, keep)
+      tell(process, "kept")
+      val account = ui.awaited("account", "is kept", until)
+      val counted =
+        ui.refused("count", ui.post("count", form(OfflineSites.Day.toString, review))) ++
+          ui.counted(until)
+      val list = ui.published("publish/list", Vector("page" -> OfflineSites.ListPage), until)
+      val cards = ui.published(
+        "publish/cards",
+        Vector("prefix" -> "Приклад", "licence" -> "Cc-by-sa-4.0", "categories" -> "Приклади"),
+        until
+      )
+      val lines = lacks("the list", list, "saved ") ++ lacks("the cards", cards, "Published.")
+      val expected = OfflineSites.ListPage +: Vector.fill(CardFiles)("a card")
+      val written = Option.when(proxy.sites.written != expected)(
+        s"written: ${proxy.sites.written}, not $expected"
+      )
+      button ++ kept ++ account ++ counted ++ lines ++ written
+
+    private def form(day: String, review: String): Vector[(String, String)] = Vector(
+      "wiki" -> OfflineSites.WikiName,
+      "period" -> "dates",
+      "from" -> day,
+      "to" -> day,
+      "selection" -> "top",
+      "top" -> "3",
+      "spare" -> "2",
+      "card-rows" -> "3",
+      "review" -> review
+    )
 
   /** The UI's page as a browser asks for it. */
   private final class Page(client: HttpClient, address: URI):
@@ -293,6 +352,44 @@ object Scenarios:
           s"'$what' answered ${response.statusCode}: ${response.body}"
         )
         .toVector
+
+    /** Follows the authorisation page's address back to the bot, as the wiki sends the browser. */
+    def redirected(account: String): Vector[String] =
+      val asked = "[?&;](redirect_uri|state)=([^&\"]+)".r
+        .findAllMatchIn(account.replace("&amp;", "&"))
+        .map(found => found.group(1) -> URLDecoder.decode(found.group(2), UTF_8))
+        .toMap
+      val back = for
+        redirect <- asked.get("redirect_uri")
+        state <- asked.get("state")
+      yield get(s"$redirect?code=${OfflineSites.Code}&state=${URLEncoder.encode(state, UTF_8)}")
+      back.fold(Vector(s"no authorisation address: $account"))(refused("the redirect", _))
+
+    /** Asks for `path` until it holds `text`. */
+    @tailrec def awaited(path: String, text: String, until: Long): Vector[String] =
+      val shown = get(path).body
+      if shown.contains(text) then Vector.empty
+      else if System.nanoTime > until then Vector(s"'$path' lacks '$text': $shown")
+      else
+        Thread.sleep(PollMillis)
+        awaited(path, text, until)
+
+    /** Previews what `path` asks for and publishes it; gives what the page showed at the end. */
+    def published(path: String, fields: Vector[(String, String)], until: Long): String =
+      val asked = post(path, fields)
+      val shown = settled(until)
+      "publish/confirm/[0-9]+".r.findFirstIn(shown).filter(_ => asked.statusCode == Ok) match
+        case None        => s"no preview: ${asked.body} $shown"
+        case Some(again) =>
+          val confirmed = post(again, Vector.empty)
+          if confirmed.statusCode == Ok then settled(until) else confirmed.body
+
+    @tailrec private def settled(until: Long): String =
+      val shown = get("publication").body
+      if !shown.contains("every 1s") || System.nanoTime > until then shown
+      else
+        Thread.sleep(PollMillis)
+        settled(until)
 
     /** Asks for the progress until it brings the review. */
     @tailrec def counted(until: Long): Vector[String] =

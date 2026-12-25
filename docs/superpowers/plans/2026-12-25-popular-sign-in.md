@@ -41,7 +41,7 @@
 - The consumer's id is a constant, empty until the owner has registered the consumer; `MEDIAWIKI4S_OAUTH2_CLIENT_ID` overrides it. Without an id there is no button, and nothing else changes. The owner can test their own consumer before it is approved.
 - `popular ui` in a browser can sign in too; there the sign-in lasts until the bot stops. Only the app keeps it.
 - The app and the bot speak over the pipes only with the new option `--sign-in-from-input` (it needs `--no-browser`), so nobody's terminal ever shows a token.
-- The access token is refreshed at the start of a count or a publication when it has under an hour left. A count that outlives its token fails, as a lost OAuth 2 session does today; a known gap.
+- The access token is refreshed at the start of a count or a publication when it has under 3 of its 4 hours left (planned: one), so that a long count ends within it. A count that outlives its token fails, as a lost OAuth 2 session does today; a known gap.
 - The environment's credentials, when set, are used as before; a sign-in wins over them while it lasts.
 - The cards' descriptions link the list's page when this run of the page has saved the list of the same count there.
 
@@ -65,7 +65,7 @@
 - `RedirectListener.open(path: String): RedirectListener`, `redirect: URI`, `await(read: Map[String, String] => OAuth2Answer, patience: Duration): Option[OAuth2Answer]` (`None` when it was closed or nobody answered in time), `close()`;
 - `final class SignIn(flow: SignInFlow, browse: URI => Unit, keeper: Keeper, start: (() => Unit) => Unit, now: () => Instant)` with `state: Account`, `begin(): Unit`, `cancel(): Unit`, `resume(refreshToken: String): Unit`, `signOut(): Unit`, `credentials(): Option[Credentials]`;
 - `enum Account { SignedOut(why: Option[String]); Waiting(address: URI); SignedIn(name: String, kept: Boolean) }`;
-- `trait Keeper { def keep(refreshToken: String): Unit; def forget(): Unit }`;
+- `trait Keeper { def keep(refreshToken: String): Boolean; def forget(): Unit }`, `false` for a token that could not be handed over;
 - `trait SignInFlow` (`begin(redirect)`, `exchange`, `refresh`, `nameOf(credentials)`) with `WikimediaSignIn` over Task 1.
 
 - [ ] Tests first, over real loopback HTTP for the listener and a scripted flow for `SignIn`: the Review Focus lines 1 and 5; a wrong state answered 400 and the wait going on; another path 404; one code taken once; the refreshed token given to the keeper each time; a refresh the network failed keeps the sign-in and fails the caller; `invalid_grant` signs out and forgets; a sign-out during the wait wins over a code that arrives later.
