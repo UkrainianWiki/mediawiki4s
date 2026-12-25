@@ -50,10 +50,6 @@ private[replicas] object Host:
     val host = main(wiki)
     if SplitDatabases(host.database) then host.copy(key = s"links.${host.key}") else host
 
-  /** The host that has `table` of `wiki`. */
-  def of(wiki: String, table: String): Host =
-    if LinksTables(table) then links(wiki) else main(wiki)
-
 /** Where a connection goes: the server and the database on it. The parts are joined into the
   * driver's address, so a sign that has a meaning there is refused.
   *

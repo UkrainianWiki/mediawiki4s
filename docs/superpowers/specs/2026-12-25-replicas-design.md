@@ -71,11 +71,12 @@ A sketch, not compiled:
 ```scala
 val replicas = Replicas.fromEnv()
 val commons = replicas.wiki("commons.wikimedia")
+val uk = replicas.wiki("uk.wikipedia")
 
-commons.categoryMembers(CategoryName("Example files"), Some(Namespace.File)).foreach(page => …)
+commons.categoryMembers(CategoryName("Example files"), Namespace.File).foreach(page => …)
 commons.uploads(files)                    // Map[FileName, FileSummary]: first and latest version
 uk.firstRevisions(pageIds)                // Map[PageId, Revision]
-uk.revisionsOf(pageIds, period).toVector
+uk.revisionsOf(pageIds, from, until).toVector
 uk.read(PageTable)(PageTable.id ++ PageTable.title).foreach(row => …)
 ```
 
@@ -86,8 +87,8 @@ The other parts of the driver's address are checked too: the host, the port and 
 suffix or account the caller gives. No message repeats what was refused.
 
 **`Rows[A]`** is what a lookup of unknown size gives. Nothing runs until `foreach` (which gives the
-count), `foldLeft`, `take(n)` or `toVector` is called, and each call asks again. A lookup keyed by a
-list gives a `Map`; a key without an entry was not found.
+count), `foldLeft`, `take(n)` or `toVector` is called, and each call asks again; `map` gives other
+`Rows` and asks nothing. A lookup keyed by a list gives a `Map`; a key without an entry was not found.
 
 **Order** is not promised: long lists go out in parts. A caller that needs one sorts.
 
@@ -108,9 +109,9 @@ prefix in the wiki's language needs a `TitleCodec`, which the caller has from `w
 
 | | Hosts | Account |
 |---|---|---|
-| `Access.toolforge` | `{name}.{cluster}.db.svc.wikimedia.cloud:3306` | `TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, else `replica.my.cnf` in `$TOOL_DATA_DIR` or the home folder |
-| `Access.tunnel` | `127.0.0.1` with a port for each host name | the same |
-| `Access.server` | one address for every name | given by the caller |
+| `Access.Toolforge` | `{name}.{cluster}.db.svc.wikimedia.cloud:3306` | `TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, else `replica.my.cnf` in `$TOOL_DATA_DIR` or the home folder |
+| `Access.Tunnel` | `127.0.0.1` with a port for each host name | the same |
+| `Access.Server` | one address for every name | given by the caller |
 
 **TLS** is off on Toolforge, where the replicas refused it, and through a tunnel, which SSH encrypts;
 `ToolsDb` has it off too. For a server of one's own the caller chooses, without a default: `Tls.Off`, for
@@ -120,7 +121,8 @@ store to the driver: without a name Connector/J 3.5.3 logs in on an unknown cert
 it by the password afterwards, when it may have sent the password in clear. An empty
 `javax.net.ssl.trustStore` counts as none given, and the driver's fallback is turned off as well.
 
-The database is `{name}_p`, on a server of one's own `{name}` unless the caller gives another suffix.
+The database is `{name}_p`, on a server of one's own `{name}` and the suffix that the caller gives, which
+may be empty.
 
 - `Replicas.fromEnv()` is a tunnel when `MEDIAWIKI4S_REPLICA_TUNNEL` is set
   (`ukwiki=3307,commonswiki=3308,links.commonswiki=3309`), else Toolforge. A host without a port in
@@ -131,8 +133,8 @@ The database is `{name}_p`, on a server of one's own `{name}` unless the caller 
   asked of `links.commonswiki` (and `links.testcommonswiki`). `page` and `redirect` are on both hosts,
   so a lookup of links joins them there. On the main host the views of the links tables are still named but
   broken (error 1356), which reads as `NoTable`. Which tables live there is one list in the module.
-- **No pool.** A run of a lookup opens one connection, uses it for all its queries and closes it. A
-  lookup that needs both hosts opens the second after it has closed the first.
+- **No pool.** A run of a lookup opens one connection, uses it for all its queries and closes it. Each
+  lookup asks one host only.
 - **How many at once:** a `Replicas` lets 4 connections be open; the rest wait. The replicas
   allow an account 10 (`max_user_connections`), over all its programs; the number is a setting.
 - **A lookup inside the `foreach` of another**, on the same thread, goes through without waiting, else
@@ -143,8 +145,14 @@ The database is `{name}_p`, on a server of one's own `{name}` unless the caller 
   (about 2 s of 3,000,000 rows, against 0.05 s); closing or aborting the connection does not.
 - **Time limit:** the cluster's own by default (3 hours, 5 minutes), a shorter one by
   `replicas.within(duration)`, sent as `max_statement_time`.
+- **A dead network:** the server's limit does not help when its answer cannot come. So with a limit of
+  `within` the driver waits for the server 30 s longer than that at each read (JDBC's network timeout),
+  and the lookup then fails as `Lost`. A caller that is slow to take the rows is not cut off by it, since
+  nothing is read meanwhile. Without a limit a connection that dies silently is not noticed and may hold a
+  lookup and its permit for hours. The scaladoc says so and recommends `within`, and for a tunnel ssh's
+  `ServerAliveInterval`.
 - Each session is read only, with `time_zone = '+00:00'`, since a `TIMESTAMP` column is given in the
-  session's zone. The fetch size is set, so an answer is never held whole.
+  session's zone. The lookups set the fetch size, so an answer is never held whole.
 - **A slow `foreach`:** the server gives up on a caller that does not read for 60 s
   (`net_write_timeout`); the session raises it to 10 minutes. The scaladoc says to do slow work after
   the lookup, on a collected batch.
@@ -154,12 +162,13 @@ The database is `{name}_p`, on a server of one's own `{name}` unless the caller 
   the server, so there the time limit is the bound. The scaladoc says so.
 
 `wiki.dataSource` and `wiki.linksDataSource` are plain `javax.sql.DataSource`s with these settings,
-for a caller's own SQL. They do not count toward the 4, and the caller closes what it opens.
+for a caller's own SQL, but for the fetch size, which is the caller's to set on a statement. They do not
+count toward the 4, and the caller closes what it opens.
 
 **ToolsDB.** `ToolsDb.fromEnv().dataSource(name)` opens a tool's own database
 ([help](https://wikitech.wikimedia.org/wiki/Help:Toolforge/ToolsDB)): the host
 `tools.db.svc.wikimedia.cloud`, the account of `TOOL_TOOLSDB_USER` and `TOOL_TOOLSDB_PASSWORD`, the
-database `{user}__{name}`, no pool. Any library takes it: Magnum, ScalikeJDBC, Flyway. A tunnel's port
+database `{user}__{name}`, no pool. Its sessions may write. Any library takes it: Magnum, ScalikeJDBC, Flyway. A tunnel's port
 for it is `toolsdb=` in the same variable.
 
 ## The lookups
@@ -170,13 +179,13 @@ The first version has what the metrics bot and the wlx statistics need.
 |---|---|---|
 | `pages(ids)`, `pagesByTitle(titles)` | `Map` to a `Page`: id, title, redirect or not, length, latest revision | main |
 | `firstRevisions(pages)` | `Map[PageId, Revision]`, the earliest by time, then id | main |
-| `revisionsOf(pages, period)` | `Rows[Revision]` | main |
-| `revisionsBy(users, period)` | `Rows[Revision]` | main |
-| `revisionsMentioning(text, period)` | `Rows[Revision]` whose summary holds the text, in any case | main |
+| `revisionsOf(pages, from, until)` | `Rows[Revision]` | main |
+| `revisionsBy(users, from, until)` | `Rows[Revision]` | main |
+| `revisionsMentioning(text, from, until)` | `Rows[Revision]` whose summary holds the text, in any case | main |
 | `tagsOf(revisions)` | `Map[RevisionId, Set[String]]`, such as `mw-reverted` | main |
 | `accounts(names)`, `accountsById(ids)` | `Map` to an `Account`: id, name, registration, edit count, temporary or not, groups | main |
-| `categoryMembers(category, namespace)` | `Rows[Page]` | links |
-| `embeddedIn(template, namespace)` | `Rows[Page]` | links |
+| `categoryMembers(category)`, also with a namespace | `Rows[Page]` | links |
+| `embeddedIn(page)`, mostly a template, also with a namespace | `Rows[Page]` | links |
 | `uploads(files)` | `Map[FileName, FileSummary]`: the first and the latest version and their count | main |
 | `lag`, `linksLag` | how far the copy is behind the wiki, from `heartbeat_p`; on Commons the links have their own | main, links |
 
@@ -192,20 +201,22 @@ The first version has what the metrics bot and the wlx statistics need.
   user quickly, nor the plain `actor` view by name
   ([why](https://wikitech.wikimedia.org/wiki/News/2019_Actor_storage_changes_on_the_Wiki_Replicas)).
   Revisions whose user is hidden are not found by it.
-- **`uploads`** reads `file`, `filerevision` and `actor` in one query, on every wiki. A file that is
-  deleted as a whole (`file_deleted`) is not found. It counts hidden
-  versions too. In them a hidden user is `Hidden`, a hidden summary `None`,
-  and of a version whose file is hidden the size, dimensions and hash are left out, although the view
-  gives them. Only the version that `file_latest` names is without an archive name; an old one whose
+- **`uploads`** reads `file`, `filerevision` and what belongs to them (type, user, summary, page) in one
+  query, on every wiki. A file that is deleted as a whole (`file_deleted`) is not found. It counts
+  hidden versions too. In them a hidden user is `Hidden`, a hidden summary `None`, and of a version
+  whose file is hidden the size, dimensions and hash are left out, although the view gives them. Only the version that `file_latest` names is without an archive name; an old one whose
   name the wiki lost has an empty one.
 - **`embeddedIn` with a namespace** asks for `tl_from_namespace`, which has an index with the target,
   and for the page's own namespace. The wiki corrects the first by an update after a move, so until
   then a moved page is found in neither namespace.
 - **`revisionsMentioning`** reads every revision of the period, since nothing indexes summaries. It
-  suits months, not a wiki's whole history, and the scaladoc says so (30 days of `ukwiki`, about 171,000
-  revisions, took about 3 s with a simpler comparison). The caller matches whole words.
-- **Deleted pages** are not in these lookups. `archive` hides summaries, and the history files have
-  what the metrics bot needs of them.
+  suits months, not a wiki's whole history, and the scaladoc says so (30 days of `ukwiki`, with 8,308
+  revisions found, took 3.8 s, the opening of the connection included). The caller matches whole words.
+- **A period** is `from`, inclusive, to `until`, exclusive.
+- **`tagsOf`** gives the public tags of deleted revisions too: MediaWiki keeps them, and the view shows
+  them.
+- **Deleted pages** and revisions are not in the other lookups. `archive` hides summaries, and the
+  history files have what the metrics bot needs of them.
 - **Lists** go out 500 at a time over one connection. An empty list asks nothing.
 - **Titles in the database** have `_` for a space; the lookups turn them both ways.
 
@@ -223,12 +234,12 @@ get generated objects when a caller needs more than the lookups; their schemas a
   private to `dumps` open to `mediawiki4s`.
 - `ReplicaError`, sealed: `NoAccount` (no credentials found), `NoPort` (a host the tunnel lacks),
   `Unreachable` (no connection was opened and set up), `TimedOut`, `Lost` (the connection ended at
-  any time after that, before the first row too), `NoTable` (on a
+  any time after that, before the first row too, or was silent for too long under a limit), `NoTable` (on a
   server without the view, such as one loaded from dumps), `NoColumn`, `Unreadable` (a value that is
   not of its column's type) and `Refused` (the server's code and state). They name hosts,
   tables and columns, never a value, an account or the SQL, and do not carry the driver's exception as
-  their cause, since its message may. The driver logs refused queries itself; that logger is turned off
-  for the module's connections if it can be, else the scaladoc tells how.
+  their cause, since its message may. The driver logs refused queries itself; the scaladoc tells
+  how to turn that off for the whole JVM.
 - Nothing is retried in this version. A read is safe to repeat, and `Lost` and `Unreachable` tell the
   caller when it helps.
 

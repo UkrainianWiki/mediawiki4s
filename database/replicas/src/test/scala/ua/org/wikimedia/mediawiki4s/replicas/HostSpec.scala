@@ -58,12 +58,7 @@ class HostSpec extends AnyFlatSpec with Matchers:
     Host.links("testcommonswiki") shouldBe Host("links.testcommonswiki", "testcommonswiki")
     Host.links("uk.wikipedia") shouldBe Host("ukwiki", "ukwiki")
 
-  "a table's host" should "be the links host for a links table" in:
-    Host.of("commonswiki", "page") shouldBe Host("commonswiki", "commonswiki")
-    Host.of("commonswiki", "categorylinks") shouldBe Host("links.commonswiki", "commonswiki")
-    Host.of("uk.wikipedia", "categorylinks") shouldBe Host("ukwiki", "ukwiki")
-
-  it should "go by the one list of the links tables" in:
+  "the links tables" should "be those of Commons' split" in:
     Host.LinksTables shouldBe Set(
       "linktarget",
       "externallinks",

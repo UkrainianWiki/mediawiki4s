@@ -89,12 +89,14 @@ INSERT INTO archive (ar_namespace, ar_title, ar_comment_id, ar_actor, ar_timesta
   ar_len, ar_page_id, ar_parent_id) VALUES
   (0, 'Приклад_з_\'лапками\'_і_\\_50%', 11, 11, '20260103000000', 6999, 30, 104, 7003);
 
--- The view leaves the private tag out, the only one of the last revision.
+-- The view leaves the private tag out, the only one of revision 7003. Revision 6999 is deleted, and
+-- MediaWiki keeps the tags of such.
 INSERT INTO change_tag_def (ctd_id, ctd_name, ctd_user_defined, ctd_count) VALUES
-  (1, 'mw-reverted', 0, 2),
+  (1, 'mw-reverted', 0, 3),
   (2, 'приклад', 1, 1),
   (3, 'mw-private-example', 0, 1);
-INSERT INTO change_tag (ct_rev_id, ct_tag_id) VALUES (7001, 1), (7001, 2), (7002, 1), (7003, 3);
+INSERT INTO change_tag (ct_rev_id, ct_tag_id) VALUES (7001, 1), (7001, 2), (7002, 1), (7003, 3),
+  (6999, 1);
 
 USE commonswiki;
 

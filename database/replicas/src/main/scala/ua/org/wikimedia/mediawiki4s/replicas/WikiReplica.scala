@@ -84,6 +84,9 @@ final class WikiReplica private[replicas] (
   /** The tags of `revisions`, such as `mw-reverted`, by revision. A revision without a tag is not
     * in the map, nor is one that does not exist. The tags that MediaWiki keeps private
     * (`mw-private-…`) are left out.
+    *
+    * MediaWiki keeps the tags of a deleted revision, so they are given too, unlike anything else of
+    * it: a revision in the map may be one that the other lookups do not find.
     */
   def tagsOf(revisions: Seq[RevisionId]): Map[RevisionId, Set[String]] =
     TagLookups.ofRevisions(this, revisions)
@@ -129,8 +132,8 @@ final class WikiReplica private[replicas] (
     * searched.
     *
     * The server reads every revision of the period, since summaries have no index, so ask for
-    * months, not for a wiki's whole history: 30 days of `ukwiki`, about 171,000 revisions, took it
-    * about 3 s with a simpler comparison.
+    * months, not for a wiki's whole history: 30 days of `ukwiki`, with 8,308 revisions found, took
+    * 3.8 s, the opening of the connection included.
     *
     * @throws IllegalArgumentException
     *   for an empty `text`, and as [[revisionsOf]]
@@ -197,8 +200,9 @@ final class WikiReplica private[replicas] (
     *
     * A hidden version counts as any other. Of one whose file is hidden the size, the dimensions and
     * the hash are `None`; a hidden summary is `None`, and a user who is hidden or cannot be read is
-    * `Contributor.Hidden`. As in [[Revision]], a version's `visibility` is the wiki's flags alone,
-    * and an account that a block hides may still be named, as `Contributor.Named` also when it is a
+    * `Contributor.Hidden`. As in [[Revision]], a version's `visibility` is the wiki's flags alone:
+    * a user or a summary for which the replica has no row is `Hidden` or `None` without a flag. And
+    * an account that a block hides may still be named, as `Contributor.Named` also when it is a
     * temporary one. Without being hidden, a hash is `None` when the wiki did not note one, and
     * `mime` when it does not know the file's type; `mime` is the file's, the same for each version.
     * A width and a height of 0 are given as they are: a sound has them. `url` is always `None`.
@@ -216,7 +220,8 @@ final class WikiReplica private[replicas] (
 
   /** Connections to the wiki's database for the caller's own SQL, by any library over JDBC. They
     * are set up as the lookups' are: read only, times in UTC, and with the time limit of
-    * [[Replicas.within]].
+    * [[Replicas.within]], after which and half a minute more a silent server ends the connection.
+    * For a longer limit of your own in the session, raise the connection's `setNetworkTimeout` too.
     *
     * They do not count toward the lookups' number, and the caller closes each. Two things are the
     * caller's to set: a fetch size, without which the driver holds an answer in memory whole, and

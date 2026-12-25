@@ -35,6 +35,13 @@ private[replicas] object UploadLookups:
 
   private val Columns = Column.values.toVector.map(_.name)
 
+  private val User = Contributors.Places(
+    actorId = Column.ActorId.ordinal,
+    actorUser = Column.ActorUser.ordinal,
+    actorName = Column.ActorName.ordinal,
+    temporary = Column.Temporary.ordinal
+  )
+
   private val Selected =
     Column.values.map(column => s"${column.alias}.${column.name}").mkString("SELECT ", ", ", "")
 
@@ -105,16 +112,10 @@ private[replicas] object UploadLookups:
       Option.when(!visibility.contentHidden)(value).flatten
     def pixels(column: Column): Option[Int] =
       shown(Some(row.parsed(column.ordinal)(_.toIntOption)))
-    val contributor = Contributors.of(
-      row.optional(Column.ActorUser.ordinal)(_.long(_)),
-      text(Column.ActorName),
-      temporary = row.optional(Column.Temporary.ordinal)(_.flag(_)).contains(true),
-      hidden = visibility.contributorHidden || row.isNull(Column.ActorId.ordinal)
-    )
     FileVersionRecord(
       file = Title(Namespace.File, TitleText(name.value)),
       timestamp = Some(row.time(Column.Timestamp.ordinal)),
-      contributor = Some(contributor),
+      contributor = Some(Contributors.of(row, User, visibility.contributorHidden)),
       comment = text(Column.Comment).filterNot(_ => visibility.commentHidden),
       bytes = shown(Some(row.long(Column.Size.ordinal))),
       width = pixels(Column.Width),

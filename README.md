@@ -315,7 +315,8 @@ import ua.org.wikimedia.mediawiki4s.replicas.Replicas
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, FileName, Namespace, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
-val wiki = Replicas.fromEnv().wiki("uk.wikiquote")
+val replicas = Replicas.fromEnv()
+val wiki = replicas.wiki("uk.wikiquote")
 val from = Instant.parse("2026-01-01T00:00:00Z")
 val until = Instant.parse("2026-02-01T00:00:00Z")
 
@@ -336,7 +337,7 @@ val template = Title(Namespace.Template, TitleText("Example"))
 val withTemplate = wiki.embeddedIn(template).foreach(_ => ())
 println(s"${members.size} articles in the category, $withTemplate pages with the template")
 
-val commons = Replicas.fromEnv().wiki("commons.wikimedia")
+val commons = replicas.wiki("commons.wikimedia")
 val files = commons.uploads(Seq(FileName("Example.jpg")))
 files.values.flatMap(_.first).flatMap(_.contributor).foreach(who => println(s"first by $who"))
 ```
@@ -346,7 +347,7 @@ files.values.flatMap(_.first).flatMap(_.contributor).foreach(who => println(s"fi
 - **Revisions.** A `Revision` has the shared `record.RevisionRecord` and its `parent`, so `delta`, the change in bytes, needs no second question; it is `None` where a length is not known. A hidden user is `Contributor.Hidden`, a hidden summary or length `None`. The replicas have no page text.
 - **Files.** `uploads` gives a `record.FileSummary` of each file: its first and its latest version, how many there are, and its page's id. Deleted versions are missing without a sign: of a file that was deleted and uploaded again, the first version is the new upload. A hidden version is counted. It lacks its size, dimensions and hash when its file is hidden; a hidden summary is `None`, a hidden uploader `Contributor.Hidden`. Ask Commons for Commons' files: another wiki has only its own.
 - **Rows.** `read` and the lookups that give `Rows` ask nothing yet. Each `foreach`, `foldLeft`, `take` or `toVector` of the `Rows` opens a connection, asks and closes it. `take` stops without reading the rest; the others read the whole answer, which for `read` is the whole table, so for a large wiki use the dumps. The order of the rows is not promised.
-- **Connections.** There is no pool: Wikimedia [does not allow one](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas) that keeps unused connections open. The lookups of one `Replicas` have at most 4 connections open at once, and more lookups wait. A lookup inside another on the same thread does not wait and is open beyond the 4. The connections of your own data sources are not counted. `within` sets a time limit for each query.
+- **Connections.** There is no pool: Wikimedia [does not allow one](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas) that keeps unused connections open. The lookups of one `Replicas` have at most 4 connections open at once, and more lookups wait; make one `Replicas` and ask it for each wiki, since every other has 4 of its own and the account has 10 in all. A lookup inside another on the same thread does not wait and is open beyond the 4. The connections of your own data sources are not counted. `within` sets a time limit for each query. Set one: only then is a dead network noticed, half a minute after the limit, as `ReplicaError.Lost`; without a limit such a lookup may wait for hours.
 - **Commons.** Its links tables, such as `categorylinks`, are [on a host of their own](https://wikitech.wikimedia.org/wiki/News/2026_Commons_links_tables_database_split); `read` picks the host by the table, and `categoryMembers` and `embeddedIn` ask that host.
 - **Your own SQL.** `wiki.dataSource` and `wiki.linksDataSource` are plain `javax.sql.DataSource`s for any library over JDBC.
 - **Errors.** The lookups, `read`, `lag` and `linksLag` fail with a `ReplicaError`, which names hosts, tables and columns, never a value, the account or the SQL. A data source's connection that cannot be opened is an `SQLException` with a `ReplicaError` as its cause, and holds none of these either. The errors of your own SQL are the driver's own `SQLException`s: their messages may hold the SQL, values and the account's name, so do not publish them.
@@ -358,19 +359,19 @@ files.values.flatMap(_.first).flatMap(_.contributor).foreach(who => println(s"fi
 **Through a tunnel**, open one port for each host you need, and name the ports in `MEDIAWIKI4S_REPLICA_TUNNEL`:
 
 ```sh
-ssh -N {shell-name}@login.toolforge.org \
+ssh -N -o ServerAliveInterval=30 {shell-name}@login.toolforge.org \
   -L 3307:ukwikiquote.analytics.db.svc.wikimedia.cloud:3306 \
   -L 3308:tools.db.svc.wikimedia.cloud:3306
 
 export MEDIAWIKI4S_REPLICA_TUNNEL=ukwikiquote=3307,toolsdb=3308
 ```
 
-A wiki's host is named by its database; that of Commons' links tables is `links.commonswiki`. A host that has no port fails with the `-L` option it needs. Without the variable the replicas are asked by their own names, which works on Toolforge only.
+`ServerAliveInterval` lets `ssh` notice that the network is gone and end, and the connections through it end too. A wiki's host is named by its database; that of Commons' links tables is `links.commonswiki`. A host that has no port fails with the `-L` option it needs. Without the variable the replicas are asked by their own names, which works on Toolforge only.
 
 **A check against the real replicas.** The tests tagged `Replica` run the lookups through such a tunnel, each on `ukwiki` or on `commonswiki` (the lag and `categoryMembers` on both), and compare the answers with the API's; `revisionsMentioning`, which the API has no like of, is only timed. What changed on the wiki meanwhile is left out and counted, and a test fails when too little is left to compare. They print counts, times, ids and names of fields, never a title or a user's name. From a clone of this repository, with the account as above:
 
 ```sh
-ssh -N {shell-name}@login.toolforge.org \
+ssh -N -o ServerAliveInterval=30 {shell-name}@login.toolforge.org \
   -L 3307:ukwiki.analytics.db.svc.wikimedia.cloud:3306 \
   -L 3308:commonswiki.analytics.db.svc.wikimedia.cloud:3306 \
   -L 3309:links.commonswiki.analytics.db.svc.wikimedia.cloud:3306

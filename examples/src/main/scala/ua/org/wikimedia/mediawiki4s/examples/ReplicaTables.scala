@@ -23,7 +23,8 @@ object ReplicaTables:
     import ua.org.wikimedia.mediawiki4s.title.{CategoryName, FileName, Namespace, Title, TitleText}
     import ua.org.wikimedia.mediawiki4s.user.UserName
 
-    val wiki = Replicas.fromEnv().wiki("uk.wikiquote")
+    val replicas = Replicas.fromEnv()
+    val wiki = replicas.wiki("uk.wikiquote")
     val from = Instant.parse("2026-01-01T00:00:00Z")
     val until = Instant.parse("2026-02-01T00:00:00Z")
 
@@ -44,7 +45,7 @@ object ReplicaTables:
     val withTemplate = wiki.embeddedIn(template).foreach(_ => ())
     println(s"${members.size} articles in the category, $withTemplate pages with the template")
 
-    val commons = Replicas.fromEnv().wiki("commons.wikimedia")
+    val commons = replicas.wiki("commons.wikimedia")
     val files = commons.uploads(Seq(FileName("Example.jpg")))
     files.values.flatMap(_.first).flatMap(_.contributor).foreach(who => println(s"first by $who"))
 

@@ -250,6 +250,11 @@ class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaCo
         RevisionId(7002) -> Set("mw-reverted")
       )
 
+  it should "be given of a deleted revision, which no other lookup finds" taggedAs Container in:
+    uk.tagsOf(Seq(RevisionId(6999))) shouldBe Map(RevisionId(6999) -> Set("mw-reverted"))
+    val all = uk.revisionsOf(Seq(PageId(104)), Instant.EPOCH, Instant.parse("2027-01-01T00:00:00Z"))
+    all.toVector.map(_.record.revId.value).sorted shouldBe Vector(7003L, 7004L, 7008L)
+
   private def pageIds(pages: Rows[Page]): Vector[Long] = pages.toVector.map(_.id.value).sorted
 
   "a category's members" should "be its files and subcategories, from Commons' links host" taggedAs

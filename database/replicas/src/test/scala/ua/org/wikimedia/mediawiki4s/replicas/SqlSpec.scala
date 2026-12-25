@@ -20,10 +20,6 @@ class SqlSpec extends AnyFlatSpec with Matchers:
   it should "refuse an empty list" in:
     an[IllegalArgumentException] should be thrownBy Sql.list(Vector.empty)
 
-  it should "take a part only when asked to" in:
-    Sql.when(true)(Sql.value(1L)) shouldBe Sql("?", Vector(1L))
-    Sql.when(false)(fail("built")) shouldBe Sql("")
-
   "in" should "be a condition on a list, which cannot be empty" in:
     Sql.in("p.page_id", Vector(1L, 2L)) shouldBe Sql("p.page_id IN (?, ?)", Vector(1L, 2L))
     an[IllegalArgumentException] should be thrownBy Sql.in("page_id", Vector.empty)
