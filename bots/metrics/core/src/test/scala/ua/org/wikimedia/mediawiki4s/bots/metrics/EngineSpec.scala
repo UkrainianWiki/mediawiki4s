@@ -351,6 +351,16 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     fixture.text(Figures) should include("\nphotos\t")
   }
 
+  it should "tell in the data whose editors could not be followed, and end incomplete" in {
+    val dates = "2024-05-01\t2024-05-02"
+    val older = s"older\tOlder\tcontests\t$dates\t$Broken\tcategory\tOf older\t\tyes\t"
+    val fixture = Fixture(Seq(older, Photos))
+    fixture.run() shouldBe Outcome.Incomplete
+    data(fixture).notCounted shouldBe empty
+    data(fixture).notFollowed shouldBe
+      Vector(NotCountedData("older", "Older", Some("IOException")))
+  }
+
   it should "not count an activity whose hashtag tool is down, and count the others" in {
     val fixture = Fixture(Seq(row("week", Wikipedia, "hashtag", "#ExampleWeek"), Photos))
     fixture.run() shouldBe Outcome.Incomplete
@@ -624,18 +634,44 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
   }
 
   it should "name the file kept aside when it could not be put back" in {
-    Engine.unwritten(IOException("a path")).flatMap(_.line) shouldBe
+    Engine.unwritten(IOException("a path"), None).flatMap(_.line) shouldBe
       Vector("the report cannot be written: IOException")
     val last = LastNotMoved(TableWritten("local/differences-new.tsv", Some(Aside)), IOException())
-    Engine.unwritten(last) shouldBe Vector(
+    Engine.unwritten(last, None) shouldBe Vector(
       RunEvent.DifferencesChanged("local/differences-new.tsv"),
       RunEvent.SavedMeanwhile(Aside),
       RunEvent.NotWritten("IOException")
     )
-    Engine.unwritten(NotPutBack(Aside, IOException("a path"))).flatMap(_.line) shouldBe Vector(
+    Engine
+      .unwritten(NotPutBack(Aside, IOException("a path")), None)
+      .flatMap(_.line) shouldBe Vector(
       "the report cannot be written: IOException",
       s"local/differences.tsv could not be put back: it is kept as $Aside"
     )
+  }
+
+  it should "tell of the copy kept aside when only the last file could not be moved" in {
+    val table = TableWritten("local/differences.tsv", None)
+    Engine.unwritten(LastNotMoved(table, IOException()), Some(Aside)) shouldBe Vector(
+      RunEvent.DecisionsKept(Aside),
+      RunEvent.NotWritten("IOException")
+    )
+  }
+
+  it should "not tell of the copy when the differences were not replaced" in {
+    Engine.unwritten(IOException(), Some(Aside)) shouldBe Vector(
+      RunEvent.NotWritten("IOException")
+    )
+    val fixture = Fixture(Seq(Photos))
+    withCopy(fixture, Counting) shouldBe Outcome.Done
+    val first = fixture.text("local/differences.tsv")
+    // Found before any file is replaced.
+    Files.delete(fixture.out.resolve("report.json"))
+    Files.createDirectory(fixture.out.resolve("report.json"))
+    withCopy(fixture, Leaving) shouldBe Outcome.Incomplete
+    fixture.text("local/differences.tsv") shouldBe first
+    fixture.text(Aside) shouldBe first
+    fixture.events.collect { case kept: RunEvent.DecisionsKept => kept } shouldBe empty
   }
 
   private def saysKept(fixture: Fixture, name: String): Unit =

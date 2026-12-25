@@ -329,17 +329,25 @@ final class Engine(
         else (DifferencesFile, earlier)
       tell(RunEvent.Writing)
       val shared = SharedTable(name, table, seen, before, NewDifferences)
-      val written = ReportFiles.write(out, files, ReportData.FileName -> data, shared)
-      ofTable(written).foreach(tell)
-      kept.foreach(aside => tell(RunEvent.DecisionsKept(aside)))
-      val old = OfTheYear.filter(name => !files.contains(name) && Files.exists(out.resolve(name)))
-      if old.nonEmpty then tell(RunEvent.OfEarlierRun(old))
-      tell(RunEvent.Written)
-      if report.failed.isEmpty && report.retention.failed.isEmpty then Outcome.Done
-      else Outcome.Incomplete
+      val moved =
+        try Right(ReportFiles.write(out, files, ReportData.FileName -> data, shared))
+        catch case e: IOException => Left(unwritten(e, kept))
+      moved match
+        case Left(events) =>
+          events.foreach(tell)
+          Outcome.Incomplete
+        case Right(written) =>
+          ofTable(written).foreach(tell)
+          kept.foreach(aside => tell(RunEvent.DecisionsKept(aside)))
+          val old =
+            OfTheYear.filter(name => !files.contains(name) && Files.exists(out.resolve(name)))
+          if old.nonEmpty then tell(RunEvent.OfEarlierRun(old))
+          tell(RunEvent.Written)
+          if report.failed.isEmpty && report.retention.failed.isEmpty then Outcome.Done
+          else Outcome.Incomplete
     catch
       case e: IOException =>
-        unwritten(e).foreach(tell)
+        unwritten(e, None).foreach(tell)
         Outcome.Incomplete
 
 object Engine:
@@ -363,13 +371,16 @@ object Engine:
   private val FileTime =
     DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC)
 
-  /** What is told of a report that could not be written. */
-  private[metrics] def unwritten(error: IOException): Vector[RunEvent] =
+  /** What is told of a report that could not be written. `kept` is the copy of the earlier
+    * differences, which is told only when they were replaced: else they are still in their place.
+    */
+  private[metrics] def unwritten(error: IOException, kept: Option[String]): Vector[RunEvent] =
     def because(why: IOException) = RunEvent.NotWritten(SafeError.describe(why))
     error match
       case NotPutBack(aside, why)   => Vector(because(why), RunEvent.NotPutBack(aside))
-      case LastNotMoved(table, why) => ofTable(table) :+ because(why)
-      case other                    => Vector(because(other))
+      case LastNotMoved(table, why) =>
+        ofTable(table) ++ kept.map(RunEvent.DecisionsKept(_)) :+ because(why)
+      case other => Vector(because(other))
 
   /** What is told of the differences written: another name than theirs, and a file kept aside. */
   private def ofTable(written: TableWritten): Vector[RunEvent] =
