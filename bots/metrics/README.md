@@ -81,8 +81,9 @@ article takes far longer. All else it asks the wikis:
 | whether an editor whom you name [edited in those days](#did-the-people-you-name-edit) | an account's name now, when it was registered, whether it is a bot |
 | | photos, and everything on Commons |
 
-Three cases are read from the wikis alone, as with `--no-history`. `notes.txt` tells of each, and
-`report.wiki` of the first two, when the run read any files:
+Three cases are read from the wikis alone, as with `--no-history`. `notes.txt` tells of each.
+`report.wiki` tells of the first two, and only when some of the year's edits or pages proofread came from the
+files:
 
 - an activity that was not over at the end of the files' version, by the days counted where only
   [some of them](#an-activity-across-the-new-year) are;
@@ -104,7 +105,9 @@ the version's month ends after the version, so it needs the next one. East of UT
 
 A version shows the wikis as they were when it was made. An edit reverted later still counts, and one
 whose author's name was hidden later does too. The bot takes the newest version that has the files of all
-your wikis, one for the whole run. `notes.txt` and `report.wiki` say which.
+your wikis, one for the whole run, and says which as it runs. `notes.txt` and `report.wiki` name the version
+when edits or pages proofread were counted from its files. When the files served only to check whether the
+people you name edited, neither names it, so note it down from what the run says.
 
 **The folder.** The files are kept in `$XDG_CACHE_HOME/mediawiki4s/history`, or in
 `~/.cache/mediawiki4s/history` when `XDG_CACHE_HOME` is not set. A year of a large Wikipedia is some

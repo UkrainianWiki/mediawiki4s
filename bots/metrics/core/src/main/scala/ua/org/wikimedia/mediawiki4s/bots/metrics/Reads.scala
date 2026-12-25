@@ -274,6 +274,11 @@ trait WikiReads:
       period: Period
   ): Option[WorksEditors]
 
+/** A wiki that is not opened, since its id or address is not one the bot may ask: a slip in the
+  * register, say. Nothing was sent to it. Whoever opens the wikis says which refusal it is.
+  */
+abstract class WikiRefused extends IllegalArgumentException
+
 /** What the bot reads from the wikis, and from the hashtag tool. */
 trait Wikis:
 

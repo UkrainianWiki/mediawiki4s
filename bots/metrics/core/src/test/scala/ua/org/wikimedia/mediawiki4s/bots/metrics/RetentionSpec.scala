@@ -173,7 +173,8 @@ class RetentionSpec extends AnyFlatSpec with Matchers:
       intercept[Throwable](follow(count(accounts(1), accounts(1)), reads))
     val request = basicRequest.get(uri"https://example.org/")
     val unreached = SttpClientException.ConnectException(request, ConnectException("example.org"))
-    for error <- Vector(HttpError(503, None, ""), unreached) do
+    val refused = new WikiRefused {}
+    for error <- Vector(HttpError(503, None, ""), unreached, refused) do
       failing(error) match
         case of: NotAnswering => (of.wiki, of.error) shouldBe (Wikipedia, error)
         case other            => fail(other)

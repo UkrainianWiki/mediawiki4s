@@ -10,7 +10,7 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{HistoryChoice, Labels, Options}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{HistoryChoice, Labels, Options, WikiRefused}
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
@@ -74,19 +74,26 @@ class MainSpec extends AnyFlatSpec with Matchers:
     Files.exists(asked.out) shouldBe false
   }
 
-  it should "log in to no address that is not https, whatever wiki it is" in {
-    val open = Main.opening(
+  private def open(site: Site) =
+    Main.opening(
       Some(Credentials.BotPassword("ExampleBot@example", "example")),
       UserAgent.from(Contact),
       ScriptedBackend.sync(),
       _ => ()
-    )
+    )(site)
+
+  "Opening a wiki" should "refuse a host that is not Wikimedia's, as a refused wiki" in {
+    val refused = intercept[WikiRefused](open(Site.wikimediaWiki("xx.wikipeda")))
+    SafeError.describe(refused) shouldBe "NotAWikimediaWiki"
+  }
+
+  it should "log in to no address that is not https, whatever wiki it is" in {
     for url <- Vector("http://xx.wikipedia.org", "//xx.wikipedia.org") do
-      val refused = intercept[Exception](open(Site.wikimedia("xxwiki", url)))
+      val refused = intercept[WikiRefused](open(Site.wikimedia("xxwiki", url)))
       SafeError.describe(refused) shouldBe "NotHttps"
   }
 
-  it should "be refused without an operator contact, writing nothing" in {
+  "A run" should "be refused without an operator contact, writing nothing" in {
     val asked = options()
     val (status, told) = run(asked, Map.empty)
     status shouldBe ExitStatus.Usage

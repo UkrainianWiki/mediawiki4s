@@ -58,9 +58,9 @@ object Cohorts:
   val Nobody: Cohorts =
     Cohorts(Vector.empty, Vector.empty, Vector.empty, Set.empty, Vector.empty)
 
-/** `wiki` could not be asked about somebody's edits, because of `error`, which is a [[WikiError]]
-  * or a failure of the connection, never a fault of the bot or of its cache. It may be the wiki of
-  * any row of the register, so whoever is told needs its id.
+/** `wiki` could not be asked about somebody's edits, because of `error`, which is a [[WikiError]],
+  * a failure of the connection or a [[WikiRefused]], never a fault of the bot or of its cache. It
+  * may be the wiki of any row of the register, so whoever is told needs its id.
   */
 final class NotAnswering(val wiki: String, val error: Throwable)
     extends RuntimeException(s"$wiki did not answer", error)
@@ -132,7 +132,8 @@ object Retention:
         if rest.isEmpty then found
         else
           try found ++ reads(wiki).editedIn(rest, period)
-          catch case e: (WikiError | SttpClientException) => throw NotAnswering(wiki, e)
+          catch
+            case e: (WikiError | SttpClientException | WikiRefused) => throw NotAnswering(wiki, e)
       }
     val edited = over(activity, zone, now).map((months, period) => months -> editing(period)).toMap
     def group(names: Set[String]) =
