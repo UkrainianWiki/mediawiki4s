@@ -2,14 +2,19 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
+/** An activity that is to be counted, `programme` the id of its programme. */
+final case class BegunActivity(id: String, name: String, programme: String)
+
 /** What an [[Engine]] and its [[HistorySource]] tell of a run. No event names an account. */
 enum RunEvent:
 
   /** A problem of an input file, named by its name. */
   case Problem(error: ReadError)
 
-  /** The activities that are to be counted, each by its id and name. */
-  case Begun(activities: Vector[(String, String)])
+  /** The activities that are to be counted, and the affiliate's programmes as the run read them, in
+    * the order of the report; none when it was given none.
+    */
+  case Begun(activities: Vector[BegunActivity], programmes: Vector[ProgrammePlace])
 
   /** Edits are read from the history files of `version`. */
   case HistoryUsed(version: String)
@@ -102,7 +107,7 @@ enum RunEvent:
 
   /** What the command line prints of the event; `None` when it prints nothing. */
   def line: Option[String] = this match
-    case Begun(_)             => None
+    case Begun(_, _)          => None
     case Problem(error)       => Some(error.text)
     case HistoryUsed(version) =>
       Some(s"edits are read from the history files of version $version")

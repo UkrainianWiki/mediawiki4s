@@ -94,19 +94,29 @@
 {| class="wikitable"
 ! Activity !! Programme !! Days !! Part of !! Participants !! Editors !! New editors !! Returning editors !! Participants who did not edit !! Organisers !! Partnerships !! Pages created, Wikipedia !! Pages improved, Wikipedia !! Files !! course_completed !! Of these, typed in by hand !! Remarks
 |-
+! colspan="17" | Content
+|-
+! colspan="17" style="text-align: left" | Contests: 3 activities
+|-
 | Example photo contest || Contests || 2025-03-01 – 2025-03-31 ||  || 100 || 100 || 40 || 60 ||  ||  ||  ||  ||  || 400 ||  ||  ||
+|-
+| Example lost contest || Contests || 2025-05-01 – 2025-05-31 ||  || not known || not known || not known || not known ||  ||  ||  ||  ||  || not known ||  ||  || not counted
+|-
+| Example autumn contest || Contests || 2025-09-01 – 2025-09-30 ||  || not known || not known || not known || not known ||  ||  ||  ||  ||  || not known ||  ||  || not begun
+|-
+! colspan="17" style="text-align: left" | Community: 3 activities
 |-
 | National part || Community || 2025-03-01 – 2025-03-31 || Example photo contest || 30 || 30 || 10 || 20 ||  ||  ||  ||  ||  || 120 ||  ||  ||
 |-
 | Example marathon || Community || 2025-01-25 – 2025-01-31 ||  || 100 || 70 || 20 || 50 || 30 ||  ||  || 50 || 30 ||  ||  ||  ||
 |-
-| Example training || Education || 2025-04-12 – 2025-04-12 ||  || 215 || 15 || not known || not known || 200 || 13 || 12 ||  ||  ||  || 18 || Editors: 15; Participants who did not edit: 200; Organisers: 13; Partnerships: 12; course_completed: 18 ||
-|-
 | Example summer week || Community || 2025-06-28 – 2025-07-05 ||  || 10 || 10 || 5 || 5 ||  ||  ||  ||  || 10 ||  ||  ||  || so far
 |-
-| Example lost contest || Contests || 2025-05-01 – 2025-05-31 ||  || not known || not known || not known || not known ||  ||  ||  ||  ||  || not known ||  ||  || not counted
+! colspan="17" | Learning
 |-
-| Example autumn contest || Contests || 2025-09-01 – 2025-09-30 ||  || not known || not known || not known || not known ||  ||  ||  ||  ||  || not known ||  ||  || not begun
+! colspan="17" style="text-align: left" | Education: 1 activity
+|-
+| Example training || Education || 2025-04-12 – 2025-04-12 ||  || 215 || 15 || not known || not known || 200 || 13 || 12 ||  ||  ||  || 18 || Editors: 15; Participants who did not edit: 200; Organisers: 13; Partnerships: 12; course_completed: 18 ||
 |}
 * An empty cell under a figure: it was not counted for that activity, and nothing was typed in. It does not mean 0.
 * An activity that was not counted or has not begun shows no figures, not even those typed in.

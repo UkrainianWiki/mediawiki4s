@@ -193,7 +193,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     val of = counted(count(week, accounts(1 to 3*)).copy(taggedEdits = 12), OfContest)
     val text = wiki(of)
     val (header, rows) = table(text, "Activities")
-    rows.map(_(header.indexOf("Edits with the hashtag"))) shouldBe Vector("12", "")
+    rows.map(_(header.indexOf("Edits with the hashtag"))) shouldBe Vector("", "12")
     text should include("never added up: Edits with the hashtag.")
     table(text, "Totals against targets") match
       case (_, totals) => totals.map(_.head) should not contain "Edits with the hashtag"
@@ -471,13 +471,63 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
 
   it should "tell a coefficient that is too low, and mark the programme" in {
     val low = Made.copy(programmes =
-      Vector(Programme("contests", "Contests", "content", BigDecimal("0.3")))
+      Vector(Programme("contests", "Contests", "content", BigDecimal("0.3"), None))
     )
     val text = wiki(counted(OfContest), low.copy(targets = Vector.empty))
     text should include("fewer editors than the new ones alone: “Contests”.")
     val (_, rows) = table(text, "Programmes")
     rows.map(_.last) shouldBe Vector("see the notes")
     rows.head.take(6) shouldBe Vector("Contests", "0.3", "40", "40", "40", "0")
+  }
+
+  /** The table of activities by its heading rows and, under them, the first cells of the rows. */
+  private def outline(text: String): Vector[String] =
+    val own = text.linesIterator.dropWhile(_ != "== Activities ==").drop(1).toVector
+    own
+      .takeWhile(_ != "|}")
+      .collect {
+        case line if line.startsWith("! colspan") => line
+        case line if line.startsWith("| ")        => line.split(""" \|\|""", -1).head
+      }
+
+  it should "group the activities by the sections of the programmes, without a sum" in {
+    val sections =
+      Map("contests" -> "Contests & meetings!!", "community" -> "Contests & meetings!!")
+    val named =
+      Made.copy(programmes = Made.programmes.map(of => of.copy(section = sections.get(of.id))))
+    val text = wiki(Whole, named)
+    val left = """ style="text-align: left" | """
+    val columns = table(text, "Activities") match
+      case (header, _) => header.size.toString
+    val section = "<nowiki>Contests & meetings&#33;&#33;</nowiki>"
+    outline(text) shouldBe Vector(
+      s"""! colspan="$columns" | Content""",
+      s"""! colspan="$columns"$left$section: 6 activities""",
+      "| Example photo contest",
+      "| National part",
+      "| Example marathon",
+      "| Example summer week",
+      "| Example lost contest",
+      "| Example autumn contest",
+      s"""! colspan="$columns" | Learning""",
+      s"""! colspan="$columns"${left}Education: 1 activity""",
+      "| Example training"
+    )
+    def others(of: String) = of.linesIterator.takeWhile(_ != "== Activities ==").toVector
+    others(text) shouldBe others(wiki(Whole))
+  }
+
+  it should "show last an activity whose programme is not among the affiliate's" in {
+    val fewer =
+      Made.copy(programmes = Made.programmes.filter(_.id == "contests"), targets = Vector.empty)
+    outline(wiki(counted(OfNational, OfContest), fewer)).map(_.replaceFirst(".*\\| ", "")) shouldBe
+      Vector(
+        "Content",
+        "Contests: 1 activity",
+        "Example photo contest",
+        "Not in the list of programmes: 1 activity",
+        "National part"
+      )
   }
 
   it should "write a name so that it cannot change the page" in {

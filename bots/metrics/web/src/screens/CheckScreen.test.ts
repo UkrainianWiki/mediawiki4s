@@ -711,17 +711,48 @@ describe('A count', () => {
     expect(alerts + (told().includes('of 2025') ? 1 : 0)).toBe(1)
   })
 
+  function items(list: string): string[] {
+    return [...byRole('list', list).children].map(text)
+  }
+
   it('shows what it does, for how long, and each activity', async () => {
     runs(runCounting)
     await openedAt()
     byRole('progressbar', 'Counting 2025')
     expect(shown()).toContain('3 minutes so far')
     expect(shown()).toContain('Downloading the edit history file example.tsv.bz2, 240 MB')
-    expect([...byRole('list', 'Activities').children].map(text)).toEqual([
-      'Example photos counted',
-      'Example contest lists read',
-      'Example training waiting'
+    expect(allByRole('heading').map(text).slice(-3)).toEqual([
+      'Content 1 of 3 counted',
+      'Contests and campaigns 1 of 2 counted',
+      'Training 0 of 1 counted'
     ])
+    expect(items('Contests and campaigns 1 of 2 counted')).toEqual([
+      'Example photos counted',
+      'Example contest lists read'
+    ])
+    expect(items('Training 0 of 1 counted')).toEqual(['Example training waiting'])
+  })
+
+  it('without the affiliate’s files shows its activities in one list', async () => {
+    runs({ ...runCounting, programmes: [] })
+    await openedAt()
+    expect(items('Activities')).toHaveLength(3)
+  })
+
+  it('closes and opens a group of its activities, which stays so', async () => {
+    runs(runCounting)
+    await openedAt()
+    const part = byRole('button', /^Contests and campaigns/)
+    await click(part)
+    expect(part.getAttribute('aria-expanded')).toBe('false')
+    await aSecond()
+    expect(shown()).not.toContain('Example contest')
+    expect(shown()).toContain('Example training')
+    await click(byRole('button', /^Content /))
+    expect(shown()).not.toContain('Example training')
+    await click(byRole('button', /^Content /))
+    expect(shown()).toContain('Example training')
+    expect(shown()).not.toContain('Example contest')
   })
 
   it('is asked about each second only while it runs, and told only when its state changes', async () => {

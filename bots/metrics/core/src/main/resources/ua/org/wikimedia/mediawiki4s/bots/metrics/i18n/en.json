@@ -110,6 +110,8 @@
 	"metrics-programmes-people-not-added": "$1, the programme $2: $3 {{PLURAL:$3|person was|people were}} counted for the parts of $4 ($5), but not for $4 itself. So the row of the programme does not count them for this activity, while an exact count for the programme does. Whoever of them edited in another programme is an editor in the exact count of the year.",
 	"metrics-directions-rows": "These are the figures after the coefficients. To work them out from the programmes above, add up the returning editors of the direction’s programmes, multiply them by the coefficient for people and round to tens, a half up; then do the same for the new editors, and for the participants who did not edit. Editors and participants are the sums of these rounded numbers. Organisers and partnerships are worked out in the same way, each by its own coefficient; partnerships are rounded to the number given in the table.",
 	"metrics-directions-add": "The directions added up are the totals of the whole affiliate by its method. A figure that is not known adds nothing.",
+	"metrics-activities-group": "$1: $2 {{PLURAL:$2|activity|activities}}",
+	"metrics-activities-no-programme": "Not in the list of programmes",
 	"metrics-activities-parts": "An activity that is a part of another is shown, but its figures are not added to the totals again.",
 	"metrics-activities-empty": "An empty cell under a figure: it was not counted for that activity, and nothing was typed in. It does not mean 0.",
 	"metrics-activities-no-figures": "An activity that was not counted or has not begun shows no figures, not even those typed in.",

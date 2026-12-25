@@ -515,17 +515,25 @@ ExampleTool
 For the report of the year the bot needs to know how your programmes are grouped, and the
 coefficients by which your organisation takes off people counted twice. If you use none, leave the
 cells empty: nothing is taken off then. Write a coefficient with a point, from 0 to 1. Each file
-needs all its columns; you may add your own.
+needs all its columns, but `section` may be left out; you may add your own.
 
 ```tsv programmes.tsv
-programme	name	direction	overlap
-contests	Photo contests	content	
-community	Community	content	0.8
-education	Education	learning	
+programme	name	direction	overlap	section
+contests	Photo contests	content		Contests and campaigns
+marathons	Article marathons	content		Contests and campaigns
+community	Community	content	0.8	
+education	Education	learning		
 ```
 
 `programme` is the id that the register uses (it cannot start with `#`), and `overlap` the coefficient
 for the sum of the programme's editors.
+
+`section` is the part of your own report or grant in which the programme stands. The activities are shown
+under their directions, and in each under its sections, in the order in which the file first names them; a
+programme without a section stands after them under its own name. So above *Community* comes *Contests and
+campaigns*, with the activities of two programmes. In a direction without sections they are shown by programme.
+A section changes no figure and has none of its own, since the same people may be in several activities: only
+the number of its activities stands beside it.
 
 ```tsv directions.tsv
 direction	name	people	organisers	partnerships	partnerships_to
@@ -806,7 +814,8 @@ counted or its editors followed, `gaps` when something is marked incomplete thou
 new count may lack it too, and else `complete`. `historyAllowed` tells whether the count might use the edit
 history files (`--no-history` turns them off), and `historyVersion` which version it read, if any. A file of
 another shape, such as one that an earlier version of the bot wrote, is read as none, and the local page then
-asks for a new count. The file is for the local page, not for publishing: it names no account, but whoever has
+asks for a new count; one that lacks only the `section` and the `direction` of the programmes is read, and its
+activities are shown by programme. The file is for the local page, not for publishing: it names no account, but whoever has
 it can test a guess at whom your decisions are about.
 
 In the report's table of activities an empty cell is a figure that the activity's rows do not give, such as

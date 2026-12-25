@@ -24,10 +24,10 @@ trait MadeUpYear extends InputFiles with EitherValues:
 
   protected val Made = Affiliate(
     Vector(
-      Programme("contests", "Contests", "content", BigDecimal("0.80")),
-      Programme("community", "Community", "content", 1),
-      Programme("education", "Education", "learning", 1),
-      Programme("talks", "Talks", "learning", 1)
+      Programme("contests", "Contests", "content", BigDecimal("0.80"), None),
+      Programme("community", "Community", "content", 1, None),
+      Programme("education", "Education", "learning", 1, None),
+      Programme("talks", "Talks", "learning", 1, None)
     ),
     Vector(Content, Learning),
     Vector(

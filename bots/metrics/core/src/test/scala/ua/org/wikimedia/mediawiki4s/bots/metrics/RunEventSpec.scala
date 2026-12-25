@@ -16,7 +16,7 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be none for the activities begun" in {
-    Begun(Vector("a" -> "A")).line shouldBe None
+    Begun(Vector(BegunActivity("a", "A", "talks")), Vector.empty).line shouldBe None
   }
 
   "The line of an event of the history files" should "name the version read" in {

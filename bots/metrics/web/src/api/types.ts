@@ -188,9 +188,20 @@ export interface StepView {
   size: Long | null
 }
 
+/** Where a programme stands in the affiliate's report. */
+export interface ProgrammePlace {
+  id: string
+  name: string
+  /** The direction's name. */
+  direction: string
+  section: string | null
+}
+
 export interface RunActivity {
   id: string
   name: string
+  /** The id of its programme. */
+  programme: string
   state: ActivityState
   why: string | null
   /** There with `why`. */
@@ -204,6 +215,8 @@ export interface RunView {
   startedAt: string | null
   step: StepView | null
   activities: RunActivity[]
+  /** In the order of the report; empty for a count without the affiliate's files. */
+  programmes: ProgrammePlace[]
   ended: RunEnd | null
   /** Whether it wrote the whole report. */
   written: boolean
@@ -280,6 +293,9 @@ export interface PeopleData {
 export interface ProgrammeData {
   id: string
   name: string
+  /** The direction's id; `null` in a report written before this was told. */
+  direction: string | null
+  section: string | null
   overlap: string
   figures: FigureData[]
 }

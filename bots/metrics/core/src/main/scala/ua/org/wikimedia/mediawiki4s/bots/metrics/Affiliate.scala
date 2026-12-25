@@ -5,9 +5,26 @@ import java.nio.file.Path
 import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Record}
 
 /** A programme of the affiliate, in one of its directions. `overlap` is the affiliate's coefficient
-  * for the sum of the programme's editors.
+  * for the sum of the programme's editors, and `section` the part of the affiliate's own report
+  * that it stands in, which changes no figure.
   */
-final case class Programme(id: String, name: String, direction: String, overlap: BigDecimal)
+final case class Programme(
+    id: String,
+    name: String,
+    direction: String,
+    overlap: BigDecimal,
+    section: Option[String]
+)
+
+/** Where the activities of a programme stand in the affiliate's report: `direction` is the
+  * direction's name.
+  */
+final case class ProgrammePlace(
+    id: String,
+    name: String,
+    direction: String,
+    section: Option[String]
+)
 
 /** A direction, with the affiliate's coefficients for the sums of its programmes. Partnerships are
   * rounded to `partnershipsTo`.
@@ -33,11 +50,20 @@ final case class Affiliate(
     programmes: Vector[Programme],
     directions: Vector[Direction],
     targets: Vector[Target]
-)
+):
+
+  /** Where each programme stands, by the order of the directions and then by its own. */
+  def places: Vector[ProgrammePlace] =
+    for
+      direction <- directions
+      programme <- programmes
+      if programme.direction == direction.id
+    yield ProgrammePlace(programme.id, programme.name, direction.name, programme.section)
 
 /** The three files of an affiliate, TSV files that staff edit, the columns found by their header. A
   * header must have every column of its file, so that a misspelt one is not read as empty; a cell
-  * may be empty where there is a default. Other columns are not read.
+  * may be empty where there is a default. Only the programmes' `section` may be missing. Other
+  * columns are not read.
   */
 object Affiliate:
 
@@ -47,6 +73,7 @@ object Affiliate:
   private val NameColumn = "name"
   private val DirectionColumn = "direction"
   private val OverlapColumn = "overlap"
+  private val SectionColumn = "section"
   private val PeopleColumn = "people"
   private val OrganisersColumn = "organisers"
   private val PartnershipsColumn = "partnerships"
@@ -60,6 +87,9 @@ object Affiliate:
 
   private val ProgrammeColumns =
     Vector(ProgrammeColumn, NameColumn, DirectionColumn, OverlapColumn)
+
+  /** What the file of programmes may leave out. */
+  private val OptionalProgrammeColumns = Vector(SectionColumn)
 
   private val DirectionColumns = Vector(
     DirectionColumn,
@@ -87,7 +117,7 @@ object Affiliate:
     */
   def read(programmes: Path, directions: Path, targets: Option[Path]): Checked[Affiliate] =
     val programmeRows =
-      InputFile.records(programmes, ProgrammeColumns, Vector.empty, "the programmes cannot be read")
+      programmeRecords(programmes)
     val directionRows =
       InputFile.records(directions, DirectionColumns, Vector.empty, "the directions cannot be read")
     val targetRows = targets.fold[Checked[Vector[Record]]](Right(Vector.empty))(
@@ -134,10 +164,11 @@ object Affiliate:
     * its rows cannot be read.
     */
   private[metrics] def programmeIds(programmes: Path): Option[Set[String]] =
-    InputFile
-      .records(programmes, ProgrammeColumns, Vector.empty, "the programmes cannot be read")
-      .toOption
-      .map(_.map(cell(_, ProgrammeColumn)).toSet)
+    programmeRecords(programmes).toOption.map(_.map(cell(_, ProgrammeColumn)).toSet)
+
+  private def programmeRecords(file: Path): Checked[Vector[Record]] =
+    val unread = "the programmes cannot be read"
+    InputFile.records(file, ProgrammeColumns, OptionalProgrammeColumns, unread)
 
   /** The programme that `column` names, whose rows in a file of rules that begins with the scope
     * would be comments when it started with `#`: the rule would be lost without a word.
@@ -213,7 +244,8 @@ object Affiliate:
     val overlap = coefficient(record, OverlapColumn)
     (id, name, in, overlap) match
       case (Right(of), Right(shown), Right(direction), Right(times)) =>
-        Right(Programme(of, shown, direction, times))
+        val section = Some(cell(record, SectionColumn)).filter(_.nonEmpty)
+        Right(Programme(of, shown, direction, times, section))
       case _ => Left(Vector(id, name, in, overlap).flatMap(_.left.toOption))
 
   private def direction(record: Record): Checked[Direction] =

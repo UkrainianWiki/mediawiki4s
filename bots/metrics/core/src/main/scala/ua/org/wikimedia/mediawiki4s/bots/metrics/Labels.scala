@@ -114,6 +114,8 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
       extends Label("metrics-programmes-people-not-added", Text, Text, Number, Text, Text)
   case DirectionsMean extends Label("metrics-directions-rows")
   case DirectionsAdd extends Label("metrics-directions-add")
+  case ActivitiesGroup extends Label("metrics-activities-group", Text, Number)
+  case NoProgramme extends Label("metrics-activities-no-programme")
   case PartsMean extends Label("metrics-activities-parts")
   case EmptyCell extends Label("metrics-activities-empty")
   case NoFigures extends Label("metrics-activities-no-figures")

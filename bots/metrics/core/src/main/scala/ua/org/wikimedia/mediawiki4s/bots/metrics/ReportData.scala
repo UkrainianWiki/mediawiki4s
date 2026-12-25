@@ -108,10 +108,15 @@ final case class PeopleData(
     exact: FigureData
 ) derives ReadWriter
 
-/** A programme's row, before the coefficients of its direction. */
+/** A programme's row, before the coefficients of its `direction`, an id. `section` is the part of
+  * the affiliate's own report that it stands in, `None` without one. A report written before there
+  * were these two lacks both.
+  */
 final case class ProgrammeData(
     id: String,
     name: String,
+    direction: Option[String],
+    section: Option[String],
     overlap: String,
     figures: Vector[FigureData]
 ) derives ReadWriter
@@ -170,7 +175,7 @@ final case class YearData(
   * whether the run might use the edit history files, and `historyVersion` which it read, `None`
   * also when no activity needed any. `whole` is `None` for a run without the affiliate's files. A
   * file of another shape, such as one that lacks a field added since, is read as none, and the
-  * local page then asks for a new count.
+  * local page then asks for a new count; only the places of the programmes may be missing.
   */
 final case class ReportData(
     format: Int,
@@ -209,11 +214,28 @@ object ReportData:
     */
   def read(text: String): Option[ReportData] =
     try
-      val json = ujson.read(text)
+      val json = withPlaces(ujson.read(text))
       Option
         .when(json("format").num == Format)(readJson[ReportData](json))
         .filter(data => isWhole(data) && writeJs(data) == json)
     catch case NonFatal(_) => None
+
+  private val WholeKey = "whole"
+  private val ProgrammesKey = "programmes"
+
+  /** What the programmes of a report written earlier lack. */
+  private val PlaceKeys = Vector("direction", "section")
+
+  /** `json`, a report, with a `null` for each place of a programme that it does not tell. */
+  private def withPlaces(json: ujson.Value): ujson.Value =
+    for
+      whole <- json(WholeKey).objOpt
+      programmes <- whole.get(ProgrammesKey).flatMap(_.arrOpt)
+      programme <- programmes.flatMap(_.objOpt)
+      key <- PlaceKeys
+      if !programme.contains(key)
+    do programme(key) = ujson.Null
+    json
 
   /** Whether no value in `of` is `null`. */
   private def isWhole(of: Any): Boolean = Option(of).exists {
@@ -333,6 +355,8 @@ object ReportData:
       ProgrammeData(
         of.id,
         of.name,
+        Some(of.direction),
+        of.section,
         Shown.coefficient(of.overlap),
         Shown
           .ofProgrammes(year)

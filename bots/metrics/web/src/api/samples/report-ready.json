@@ -326,6 +326,8 @@
         {
           "id": "contests",
           "name": "Contests",
+          "direction": "content",
+          "section": "Contests and campaigns",
           "overlap": "0.8",
           "figures": [
             {
@@ -345,6 +347,8 @@
         {
           "id": "training",
           "name": "Training",
+          "direction": "content",
+          "section": null,
           "overlap": "1",
           "figures": [
             {

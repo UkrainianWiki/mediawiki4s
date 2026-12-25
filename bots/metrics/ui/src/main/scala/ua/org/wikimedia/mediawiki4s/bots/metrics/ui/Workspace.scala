@@ -5,13 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{
-  Failure,
-  HistoryChoice,
-  Options,
-  Outcome,
-  RunEvent
-}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 
 /** What a count is doing: its kind (a constant of [[StepView$ StepView]]), the history file it is
   * about and, for a download, the file's size in bytes when the site lists it.
@@ -27,12 +21,14 @@ object StepView:
 
   private[ui] def of(kind: String): StepView = StepView(kind, None, None)
 
-/** An activity of a count: how far it is (a constant of [[RunActivity$ RunActivity]]) and, when it
-  * failed, why and what was at fault, `wiki` or `other` as in `report.json`.
+/** An activity of a count, `programme` the id of its programme: how far it is (a constant of
+  * [[RunActivity$ RunActivity]]) and, when it failed, why and what was at fault, `wiki` or `other`
+  * as in `report.json`.
   */
 final case class RunActivity(
     id: String,
     name: String,
+    programme: String,
     state: String,
     why: Option[String],
     failure: Option[String]
@@ -46,7 +42,8 @@ object RunActivity:
 
 /** The last count, at one moment. `state` and `ended`, which says how it ended, are constants of
   * [[RunView$ RunView]]; `written` tells whether it wrote the whole report, and `messages` what
-  * went otherwise than asked. It names no account.
+  * went otherwise than asked. `programmes` tells where the activities stand in the affiliate's
+  * report, and is empty for a count without the affiliate's files. It names no account.
   */
 final case class RunView(
     state: String,
@@ -54,6 +51,7 @@ final case class RunView(
     startedAt: Option[Instant],
     step: Option[StepView],
     activities: Vector[RunActivity],
+    programmes: Vector[ProgrammePlace],
     ended: Option[String],
     written: Boolean,
     messages: Vector[String]
@@ -75,7 +73,7 @@ object RunView:
 
   /** The view before any count. */
   val NoCount: RunView =
-    RunView(Idle, None, None, None, Vector.empty, None, false, Vector.empty)
+    RunView(Idle, None, None, None, Vector.empty, Vector.empty, None, false, Vector.empty)
 
 /** The count of one server: a value of its own, never global state. One count at a time, on a
   * thread of its own, so that it goes on whether or not a page watches it.
@@ -210,12 +208,15 @@ object Workspace:
         else one
       })
     event match
-      case RunEvent.Begun(activities) =>
+      case RunEvent.Begun(activities, programmes) =>
         // With history files the lists are read first, without them each activity is counted whole.
         val first =
           if options.history == HistoryChoice.Off then StepView.Count else StepView.Lists
-        at(StepView.of(first)).copy(activities =
-          activities.map((id, name) => RunActivity(id, name, RunActivity.Waiting, None, None))
+        at(StepView.of(first)).copy(
+          activities = activities.map(one =>
+            RunActivity(one.id, one.name, one.programme, RunActivity.Waiting, None, None)
+          ),
+          programmes = programmes
         )
       case RunEvent.HistoryUsed(_)           => at(StepView.of(StepView.Lists))
       case RunEvent.HistoryNotCovering(_, _) => said.copy(step = Some(StepView.of(StepView.Count)))

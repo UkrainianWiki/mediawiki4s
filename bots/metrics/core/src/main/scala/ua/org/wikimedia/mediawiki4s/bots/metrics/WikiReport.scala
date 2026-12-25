@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.io.StringWriter
 import java.time.{Instant, LocalDate, ZoneId, ZoneOffset}
 
 import ua.org.wikimedia.mediawiki4s.bots.Messages
@@ -344,9 +345,36 @@ private[metrics] final class WikiReport(
     val none = Option.when(rows.exists(_.count.isEmpty))(labels(Label.NoFigures))
     section(
       Label.ActivitiesHeading,
-      table(rows, columns)(_.mark.map(labels(_))),
+      grouped(rows, noted(rows, columns)(_.mark.map(labels(_)))),
       empty.toVector ++ none ++ told.ofActivities
     )
+
+  /** The activities as a wikitable under the directions and the parts of the affiliate's report. A
+    * heading tells how many activities it has and no sum, since a part's programmes may share
+    * people.
+    */
+  private def grouped(rows: Vector[Held], columns: Columns[Held]): String =
+    val directions = year.directions.map(_.direction)
+    val parts = ReportPart.of(year.programmes.map(_.programme), directions)
+    val out = StringWriter()
+    val table = WikiTable(Style).sink(columns, out, () => ())
+    def heading(style: String, name: String): Unit =
+      val cell = s"! colspan=\"${columns.headers.size.toString}\"$style | "
+      out.write(s"|-$LineEnd$cell${name.replace("!", "&#33;")}$LineEnd")
+    def write(name: String, of: Vector[Held]): Unit =
+      if of.nonEmpty then
+        heading(LeftAligned, labels(Label.ActivitiesGroup, WikiTable.plain(name), of.size))
+        of.foreach(table.emit)
+    def of(programmes: Vector[String]) =
+      rows.filter(row => programmes.contains(row.activity.programme))
+    for direction <- directions do
+      val own = parts.filter(_.direction == direction)
+      if of(own.flatMap(_.programmes)).nonEmpty then heading("", WikiTable.plain(direction.name))
+      own.foreach(part => write(part.name, of(part.programmes)))
+    val known = parts.flatMap(_.programmes).toSet
+    write(labels(Label.NoProgramme), rows.filterNot(row => known(row.activity.programme)))
+    table.finish()
+    out.toString
 
   /** Nothing for a figure that the activity's rows do not give. */
   private def figure(row: Held, metric: Metric): String =
@@ -532,11 +560,16 @@ private[metrics] final class WikiReport(
   /** The rows as a wikitable, with a column for the remarks when there are any. */
   private def table[R](rows: Vector[R], columns: Vector[Column[R]])(
       remarks: R => Vector[String]
-  ): String =
-    val noted = Option.when(rows.exists(remarks(_).nonEmpty))(
+  ): String = WikiTable(Style).text(noted(rows, columns)(remarks), rows)
+
+  /** The columns, and one for the remarks when there are any. */
+  private def noted[R](rows: Vector[R], columns: Vector[Column[R]])(
+      remarks: R => Vector[String]
+  ): Columns[R] =
+    val last = Option.when(rows.exists(remarks(_).nonEmpty))(
       Column.text[R](labels(Label.RemarksColumn))(remarks(_).mkString(ListSeparator))
     )
-    WikiTable(Style).text(Columns((columns ++ noted)*), rows)
+    Columns((columns ++ last)*)
 
 private object WikiReport:
 
@@ -548,6 +581,9 @@ private object WikiReport:
 
   /** Where a figure has no meaning: a target there is none of, or the exact count of pages. */
   private val NoFigure = "–"
+
+  /** Of a heading within a table, so that it differs from the one above it. */
+  private val LeftAligned = " style=\"text-align: left\""
 
   /** Not sortable, as some cells hold words. */
   private val Style = WikiTable.Options("wikitable", None, Set.empty)

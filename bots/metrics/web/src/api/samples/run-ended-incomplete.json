@@ -7,6 +7,7 @@
     {
       "id": "photos",
       "name": "Example photos",
+      "programme": "contests",
       "state": "counted",
       "why": null,
       "failure": null
@@ -14,9 +15,24 @@
     {
       "id": "contest",
       "name": "Example contest",
+      "programme": "contests",
       "state": "failed",
       "why": "HttpError(503)",
       "failure": "wiki"
+    }
+  ],
+  "programmes": [
+    {
+      "id": "contests",
+      "name": "Contests",
+      "direction": "Content",
+      "section": "Contests and campaigns"
+    },
+    {
+      "id": "training",
+      "name": "Training",
+      "direction": "Content",
+      "section": null
     }
   ],
   "ended": "incomplete",

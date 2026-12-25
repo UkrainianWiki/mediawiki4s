@@ -31,7 +31,13 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       case Right(made) => made
       case Left(why)   => throw IllegalStateException(why)
 
-  private val Begun = RunEvent.Begun(Vector("photos" -> "Photos", "contest" -> "Contest"))
+  private val Begun = RunEvent.Begun(
+    Vector(
+      BegunActivity("photos", "Photos", "contests"),
+      BegunActivity("contest", "Contest", "contests")
+    ),
+    Vector(ProgrammePlace("contests", "Contests", "Content", Some("Campaigns")))
+  )
 
   private val NotRead = Failure("HttpError(503)", FailureKind.Wiki)
 
@@ -85,7 +91,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
   "Workspace" should "be idle before any count" in {
     val workspace = running(_ => Outcome.Done)
     workspace.view shouldBe
-      RunView("idle", None, None, None, Vector.empty, None, false, Vector.empty)
+      RunView("idle", None, None, None, Vector.empty, Vector.empty, None, false, Vector.empty)
     workspace.stop() shouldBe false
   }
 
@@ -294,8 +300,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     val lost = RunEvent.CohortNotCounted("photos", "HttpError(500)")
     val view = viewAfter(options, Begun, RunEvent.Counted("photos"), lost)
     view.activities shouldBe Vector(
-      RunActivity("photos", "Photos", "counted", None, None),
-      RunActivity("contest", "Contest", "waiting", None, None)
+      RunActivity("photos", "Photos", "contests", "counted", None, None),
+      RunActivity("contest", "Contest", "contests", "waiting", None, None)
     )
     view.messages shouldBe lost.line.toVector
   }
@@ -310,9 +316,11 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       )
     view.state shouldBe "counting"
     view.activities shouldBe Vector(
-      RunActivity("photos", "Photos", "listed", None, None),
-      RunActivity("contest", "Contest", "failed", Some("HttpError(503)"), Some("wiki"))
+      RunActivity("photos", "Photos", "contests", "listed", None, None),
+      RunActivity("contest", "Contest", "contests", "failed", Some("HttpError(503)"), Some("wiki"))
     )
+    view.programmes shouldBe
+      Vector(ProgrammePlace("contests", "Contests", "Content", Some("Campaigns")))
   }
 
   it should "leave the activities as they are for one counted only for its retention" in {
@@ -379,7 +387,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
   it should "lose nothing told by several threads at once" in {
     val ids = Vector.tabulate(Tellers)(n => s"activity-$n")
     val workspace = running { tell =>
-      tell(RunEvent.Begun(ids.map(id => id -> id)))
+      tell(RunEvent.Begun(ids.map(id => BegunActivity(id, id, "contests")), Vector.empty))
       val go = CountDownLatch(1)
       val threads = ids.map(id =>
         Thread.ofVirtual.start { () =>

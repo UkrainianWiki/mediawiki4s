@@ -49,7 +49,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
       id: String,
       overlap: BigDecimal = 1,
       direction: String = "content"
-  ): Programme = Programme(id, id, direction, overlap)
+  ): Programme = Programme(id, id, direction, overlap, None)
 
   private val Content = direction(0.9, 0.5, 0.5, 10)
   private val Contests = programme("contests")

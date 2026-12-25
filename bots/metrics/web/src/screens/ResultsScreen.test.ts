@@ -311,7 +311,7 @@ describe('The figures', () => {
 
   it('of activities leave empty what an activity does not give', async () => {
     await opened()
-    const [header, photos, marathon] = rows('Activities')
+    const [header, , , photos, , , marathon] = rows('Activities')
     expect(header).toEqual([
       'Activity',
       'Days',
@@ -345,6 +345,71 @@ describe('The figures', () => {
       '101: the account that uploaded it first',
       '99: the account named as the author on the file’s page, or else the one that uploaded it'
     ])
+  })
+})
+
+describe('The groups of the activities', () => {
+  /** The first cell of each row of the activities that is not hidden. */
+  function outline(): string[] {
+    const table = byRole('region', 'Activities').querySelector('table')!
+    return [...table.tBodies]
+      .flatMap((body) => [...body.rows])
+      .filter((row) => row.style.visibility !== 'collapse')
+      .map((row) => text(row.cells[0]!))
+  }
+
+  const all = [
+    'Content 3 activities',
+    'Contests and campaigns 2 activities',
+    'Example photos',
+    'Example monuments incomplete',
+    'Training 1 activity',
+    'Example marathon incomplete, so far'
+  ]
+
+  it('are the direction and its sections or programmes, all open, without a sum', async () => {
+    await opened()
+    expect(outline()).toEqual(all)
+    const table = byRole('region', 'Activities').querySelector('table')!
+    const headings = [...table.querySelectorAll<HTMLTableCellElement>('th[scope=rowgroup]')]
+    expect(headings).toHaveLength(3)
+    const columns = table.tHead!.rows[0]!.cells.length
+    expect(headings.every((cell) => cell.colSpan === columns)).toBe(true)
+  })
+
+  it('close and open, the rows closed keeping the width of their columns', async () => {
+    await opened()
+    await click(byRole('button', /^Contests and campaigns/))
+    expect(outline()).toEqual(all.filter((row) => !/photos|monuments/.test(row)))
+    await click(byRole('button', /^Content /))
+    expect(outline()).toEqual([all[0]])
+    expect(byRole('button', /^Content /).getAttribute('aria-expanded')).toBe('false')
+    expect(rows('Activities')).toHaveLength(7)
+    await click(byRole('button', /^Content /))
+    await click(byRole('button', /^Contests and campaigns/))
+    expect(outline()).toEqual(all)
+  })
+
+  it('go by the programmes in a report written before there were sections', async () => {
+    changedReport((view) => {
+      for (const one of view.report.whole.programmes) {
+        Object.assign(one, { direction: null, section: null })
+      }
+    })
+    await opened()
+    expect(outline()[1]).toBe('Contests 2 activities')
+  })
+
+  it('have last the activities whose programme is not in the list', async () => {
+    changedReport((view) => (view.report.activities[0]!.programme = 'other'))
+    await opened()
+    expect(outline().slice(-2)).toEqual(['Not in the list of programmes 1 activity', all[2]])
+  })
+
+  it('are not there in a report without programmes', async () => {
+    bot.replies[report] = () => [200, activitiesOnly]
+    await opened()
+    expect(outline()).toHaveLength(activitiesOnly.report.activities.length)
   })
 })
 

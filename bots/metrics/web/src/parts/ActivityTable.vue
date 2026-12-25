@@ -1,22 +1,30 @@
 <script setup lang="ts">
-import { CdxIcon } from '@wikimedia/codex'
-import { cdxIconCollapse, cdxIconExpand } from '@wikimedia/codex-icons'
 import { computed, ref, useId } from 'vue'
 
 import type { ReportData } from '../api/types'
 import { daysText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
+import { useClosed } from '../state/useClosed'
 import ActivityDetails from './ActivityDetails.vue'
 import FigureCells from './FigureCells.vue'
+import { groupsOf, placesOf } from './groups'
+import GroupToggle from './GroupToggle.vue'
 import MarkWords from './MarkWords.vue'
 import { metricsOf, metricText } from './reportTexts'
 import TableBox from './TableBox.vue'
 
-/** The activities counted, each of which opens to more about it. */
+/**
+ * The activities counted, under the directions and the parts of the affiliate's report. Each opens
+ * to more about it.
+ */
 const props = defineProps<{ report: ReportData; labelledby: string }>()
 
 const id = useId()
 const opened = ref(new Set<string>())
+const { isOpen, toggle: toggleGroup } = useClosed()
+
+const places = computed(() => placesOf(props.report.whole))
+const groups = computed(() => groupsOf(props.report.activities, places.value))
 
 const metrics = computed(() => metricsOf(props.report.activities.map((row) => row.figures)))
 /** With the columns of the name and the days. */
@@ -24,6 +32,15 @@ const columns = computed(() => metrics.value.length + 2)
 
 function toggle(activity: string): void {
   if (!opened.value.delete(activity)) opened.value.add(activity)
+}
+
+function nameOf({ name }: { name: string | null }): string {
+  return name ?? msg('no-programme')
+}
+
+/** Unlike a row that is not displayed, one of a closed group still counts for the columns' widths. */
+function shownIf(open: boolean): { visibility?: 'collapse' } {
+  return open ? {} : { visibility: 'collapse' }
 }
 </script>
 
@@ -36,62 +53,87 @@ function toggle(activity: string): void {
         <th v-for="metric in metrics" :key="metric" scope="col">{{ metricText(metric) }}</th>
       </tr>
     </thead>
-    <tbody>
-      <template v-for="(activity, index) in report.activities" :key="activity.id">
+    <template v-for="(group, at) in groups" :key="group.key">
+      <tbody v-if="group.name !== null">
         <tr>
-          <th scope="row">
-            <button
-              type="button"
-              class="activities__name"
-              :aria-expanded="opened.has(activity.id)"
-              :aria-controls="opened.has(activity.id) ? `${id}-${index}` : undefined"
-              @click="toggle(activity.id)"
+          <th scope="rowgroup" :colspan="columns" class="activities__group">
+            <group-toggle
+              class="activities__sticky"
+              :name="group.name"
+              :open="isOpen(group.key)"
+              @toggle="toggleGroup(group.key)"
             >
-              <cdx-icon
-                :icon="opened.has(activity.id) ? cdxIconCollapse : cdxIconExpand"
-                size="x-small"
-                class="activities__icon"
-              />
-              <span>{{ activity.name }}</span>
-            </button>
-            {{ ' ' }}<mark-words :marks="activity.marks" />
+              <span class="activities__count">{{ msg('group-activities', group.count) }}</span>
+            </group-toggle>
           </th>
-          <td class="activities__days">{{ daysText(activity.start, activity.end) }}</td>
-          <figure-cells :metrics="metrics" :figures="activity.figures" />
         </tr>
-        <tr v-if="opened.has(activity.id)" :id="`${id}-${index}`">
-          <td :colspan="columns" class="activities__more">
-            <activity-details class="activities__details" :activity="activity" :report="report" />
-          </td>
+      </tbody>
+      <tbody v-for="(part, of) in group.parts" :key="part.key">
+        <tr v-if="places.length" :style="shownIf(isOpen(group.key))">
+          <th scope="rowgroup" :colspan="columns" class="activities__part">
+            <group-toggle
+              class="activities__sticky"
+              :name="nameOf(part)"
+              :open="isOpen(part.key)"
+              @toggle="toggleGroup(part.key)"
+            >
+              <span class="activities__count">
+                {{ msg('group-activities', part.items.length) }}
+              </span>
+            </group-toggle>
+          </th>
         </tr>
-      </template>
-    </tbody>
+        <template v-for="(activity, index) in part.items" :key="activity.id">
+          <tr :style="shownIf(isOpen(group.key) && isOpen(part.key))">
+            <th scope="row">
+              <group-toggle
+                :name="activity.name"
+                :open="opened.has(activity.id)"
+                :controls="`${id}-${at}-${of}-${index}`"
+                @toggle="toggle(activity.id)"
+              />
+              {{ ' ' }}<mark-words :marks="activity.marks" />
+            </th>
+            <td class="activities__days">{{ daysText(activity.start, activity.end) }}</td>
+            <figure-cells :metrics="metrics" :figures="activity.figures" />
+          </tr>
+          <tr
+            v-if="opened.has(activity.id)"
+            :id="`${id}-${at}-${of}-${index}`"
+            :style="shownIf(isOpen(group.key) && isOpen(part.key))"
+          >
+            <td :colspan="columns" class="activities__more">
+              <activity-details class="activities__details" :activity="activity" :report="report" />
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </template>
   </table-box>
 </template>
 
 <style scoped>
-.activities__name {
-  display: flex;
-  gap: 0.375rem;
-  max-width: 100%;
-  padding: 0;
-  border: 0;
-  color: var(--color-progressive, #36c);
-  background: none;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
+.table-box .activities__group,
+.table-box .activities__part {
+  max-width: none;
+  font-weight: var(--font-weight-bold, 700);
 }
 
-.activities__name span {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.table-box .activities__group {
+  background-color: var(--background-color-neutral-subtle, #f8f9fa);
 }
 
-.activities__icon {
+/* It stays in sight while the table is scrolled; 0.75rem is the padding of a cell. */
+.activities__sticky {
+  position: sticky;
+  left: 0.75rem;
+  width: fit-content;
+}
+
+.activities__count {
   flex: none;
-  /* The height of a line, so that it stands at the first one. */
-  height: 1lh;
+  color: var(--color-subtle, #54595d);
+  font-weight: var(--font-weight-normal, 400);
 }
 
 .activities__days {

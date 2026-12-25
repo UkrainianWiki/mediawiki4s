@@ -195,6 +195,17 @@ class FingerprintSpec
       }
   }
 
+  it should "tell a changed section of a programme" in {
+    val options = inputs()
+    def sectioned(as: String) =
+      write(
+        beside(options, "programmes.tsv"),
+        Seq("programme\tname\tdirection\toverlap\tsection", s"talks\tT\td\t\t$as")
+      )
+    sectioned("One")
+    changedBy(options, options)(sectioned("Another")) shouldBe Vector("programmes")
+  }
+
   it should "tell a file taken away or no more given, and one given now" in {
     val options = inputs()
     val fewer = options.copy(affiliate = options.affiliate.map(_.copy(targets = None)))

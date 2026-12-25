@@ -58,7 +58,12 @@ final class Engine(
       fingerprint: Map[String, String]
   ): Outcome =
     val (begun, later) = inputs.activities.partition(hasBegun(_, options, started))
-    tell(RunEvent.Begun(begun.map(activity => activity.id -> activity.name)))
+    tell(
+      RunEvent.Begun(
+        begun.map(activity => BegunActivity(activity.id, activity.name, activity.programme)),
+        inputs.affiliate.fold(Vector.empty)(_.places)
+      )
+    )
     val cohorts = Retention
       .cohorts(inputs.register, options.year)
       .filter(hasBegun(_, options, started))

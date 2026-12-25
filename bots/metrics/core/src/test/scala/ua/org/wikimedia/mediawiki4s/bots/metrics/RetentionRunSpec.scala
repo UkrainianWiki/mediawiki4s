@@ -201,8 +201,8 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "tell of a cohort by events of its own, apart from the year's activities" in {
     val fixture = Fixture(Autumn, Spring)
     fixture.run() shouldBe Outcome.Done
-    fixture.events.collect { case RunEvent.Begun(activities) => activities } shouldBe
-      Vector(Vector("spring" -> "spring name"))
+    fixture.events.collect { case RunEvent.Begun(activities, _) => activities.map(_.id) } shouldBe
+      Vector(Vector("spring"))
     fixture.events.collect { case RunEvent.Counted(id) => id } shouldBe Vector("spring")
     fixture.events.collect { case RunEvent.CohortCounted(id) => id } shouldBe Vector("autumn")
     val lost = Fixture(Autumn.replace("autumn", "lost").replace(Commons, Broken), Spring)

@@ -436,6 +436,27 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     ReportData.read(data.copy(format = ReportData.Format + 1).text) shouldBe None
   }
 
+  it should "have the section and the direction of each programme" in {
+    val named =
+      Made.copy(programmes = Made.programmes.map(_.copy(section = Some("Meetings"))))
+    val programmes = json(dataOf(Whole, named))("whole")("programmes")
+    (programmes(0)("section").str, programmes(0)("direction").str) shouldBe ("Meetings", "content")
+    json(dataOf(Whole))("whole")("programmes")(0)("section") shouldBe ujson.Null
+  }
+
+  it should "be read as it was written before its programmes had sections" in {
+    val data = dataOf(Whole)
+    val earlier = json(data)
+    for programme <- earlier("whole")("programmes").arr do
+      programme.obj.remove("section")
+      programme.obj.remove("direction")
+    val programmes = ReportData.read(earlier.render()).flatMap(_.whole).get.programmes
+    programmes.map(_.name) shouldBe data.whole.get.programmes.map(_.name)
+    programmes.flatMap(of => of.section ++ of.direction) shouldBe empty
+    earlier("whole")("programmes")(0).obj.remove("name")
+    ReportData.read(earlier.render()) shouldBe None
+  }
+
   it should "not be read from a text that is no report" in {
     val good = json(dataOf(Whole))
     for field <- good.obj.keys.toVector do

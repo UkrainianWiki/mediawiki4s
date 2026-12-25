@@ -154,6 +154,11 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   sample("run-idle", RunView.NoCount)
 
+  private val Places = Vector(
+    ProgrammePlace("contests", "Contests", "Content", Some("Contests and campaigns")),
+    ProgrammePlace("training", "Training", "Content", None)
+  )
+
   private val Started = Some(Instant.parse("2025-06-01T12:00:00Z"))
 
   sample(
@@ -164,10 +169,11 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Started,
       Some(StepView(StepView.Download, Some("example.tsv.bz2"), Some(240000000L))),
       Vector(
-        RunActivity("photos", "Example photos", RunActivity.Counted, None, None),
-        RunActivity("contest", "Example contest", RunActivity.Listed, None, None),
-        RunActivity("training", "Example training", RunActivity.Waiting, None, None)
+        RunActivity("photos", "Example photos", "contests", RunActivity.Counted, None, None),
+        RunActivity("contest", "Example contest", "contests", RunActivity.Listed, None, None),
+        RunActivity("training", "Example training", "training", RunActivity.Waiting, None, None)
       ),
+      Places,
       None,
       false,
       Vector.empty
@@ -182,15 +188,17 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Started,
       None,
       Vector(
-        RunActivity("photos", "Example photos", RunActivity.Counted, None, None),
+        RunActivity("photos", "Example photos", "contests", RunActivity.Counted, None, None),
         RunActivity(
           "contest",
           "Example contest",
+          "contests",
           RunActivity.Failed,
           Some("HttpError(503)"),
           Some(FailureKind.Wiki.id)
         )
       ),
+      Places,
       Some(RunView.Incomplete),
       false,
       Vector("the report cannot be written: AccessDeniedException")
@@ -332,12 +340,16 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       ProgrammeData(
         "contests",
         "Contests",
+        Some("content"),
+        Some("Contests and campaigns"),
         "0.8",
         Vector(figure("participants", 80, Mark.Incomplete), figure("files", 400))
       ),
       ProgrammeData(
         "training",
         "Training",
+        Some("content"),
+        None,
         "1",
         Vector(figure("participants", 15, Mark.SoFar), notKnown("files"))
       )

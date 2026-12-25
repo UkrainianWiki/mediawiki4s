@@ -110,6 +110,8 @@
 	"metrics-programmes-people-not-added": "A note below the table of programmes, about people whom {{msg-mw|metrics-activities-people-not-added}} does not tell, as they edited in another programme. $1 is the name of a figure, such as {{msg-mw|metrics-metric-non-editors}}, $2 the name of a programme in quotation marks, $3 is how many people, for PLURAL, $4 the name of an activity in quotation marks, $5 a list of the names, in quotation marks, of its parts that have these people.",
 	"metrics-directions-rows": "A note below the table of directions, on how its rows are worked out from the table of programmes.",
 	"metrics-directions-add": "A note below the table of directions.",
+	"metrics-activities-group": "A heading within the table of activities, above the activities of one part of the report. $1 is the name of a section of the report or of a programme, or {{msg-mw|metrics-activities-no-programme}}; $2 is the number of the activities.",
+	"metrics-activities-no-programme": "The name of the last part of the table of activities, in {{msg-mw|metrics-activities-group}}: those whose programme is not in the affiliate’s list of programmes.",
 	"metrics-activities-parts": "A note below the table of activities.",
 	"metrics-activities-empty": "A note below the table of activities, shown when a cell is empty.",
 	"metrics-activities-no-figures": "A note below the table of activities, shown when an activity has no figures.",

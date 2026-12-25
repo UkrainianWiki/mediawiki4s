@@ -407,7 +407,9 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     fixture.run() shouldBe Outcome.Done
     val events = fixture.events
     events.collect { case begun: RunEvent.Begun => begun } shouldBe
-      Vector(RunEvent.Begun(Vector("photos" -> "photos name")))
+      Vector(
+        RunEvent.Begun(Vector(BegunActivity("photos", "photos name", "contests")), Vector.empty)
+      )
     events.indexWhere(_.isInstanceOf[RunEvent.Begun]) should be <
       events.indexOf(RunEvent.Counted("photos"))
   }

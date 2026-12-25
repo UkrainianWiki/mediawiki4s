@@ -64,8 +64,8 @@ class AffiliateSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
 
     affiliate shouldBe Affiliate(
       Vector(
-        Programme("campaigns", "Campaigns", "content", BigDecimal("0.6")),
-        Programme("training", "Training", "people", BigDecimal(0))
+        Programme("campaigns", "Campaigns", "content", BigDecimal("0.6"), None),
+        Programme("training", "Training", "people", BigDecimal(0), None)
       ),
       Vector(
         Direction(
@@ -90,7 +90,7 @@ class AffiliateSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     val affiliate = read(targets = targets(tsv("editors", "", "10", ""))).value
 
     affiliate.programmes shouldBe
-      Vector(Programme("campaigns", "Campaigns", "content", 1))
+      Vector(Programme("campaigns", "Campaigns", "content", 1, None))
     affiliate.directions shouldBe Vector(Direction("content", "Content", 1, 1, 1, 10))
     affiliate.targets shouldBe Vector(Target(Metric.Editors, None, 10, Basis.Method))
     read().value.targets shouldBe empty
@@ -133,6 +133,33 @@ class AffiliateSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     places(problems) shouldBe Vector(at("programmes", 2, "programme"))
     problems.map(_.message) shouldBe
       Vector("a programme's id cannot start with #: its row in the rules would be a comment")
+  }
+
+  it should "read the section of a programme where the file has the column" in {
+    val rows = Vector(
+      tsv("campaigns", "Campaigns", "Contests and campaigns", "content", ""),
+      tsv("training", "Training", " ", "content", "")
+    )
+    val sectioned = read(programmes = "programme\tname\tsection\tdirection\toverlap" +: rows)
+
+    sectioned.value.programmes.map(_.section) shouldBe Vector(Some("Contests and campaigns"), None)
+    read().value.programmes.map(_.section) shouldBe Vector(None)
+  }
+
+  it should "give the places of its programmes by the order of the directions" in {
+    val affiliate = Affiliate(
+      Vector(
+        Programme("b", "B", "second", 1, None),
+        Programme("a", "A", "first", 1, Some("Meetings"))
+      ),
+      Vector(Direction("first", "First", 1, 1, 1, 10), Direction("second", "Second", 1, 1, 1, 10)),
+      Vector.empty
+    )
+
+    affiliate.places shouldBe Vector(
+      ProgrammePlace("a", "A", "First", Some("Meetings")),
+      ProgrammePlace("b", "B", "Second", None)
+    )
   }
 
   it should "refuse a coefficient that is not a number from 0 to 1" in {
