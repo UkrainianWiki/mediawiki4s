@@ -1,0 +1,82 @@
+package ua.org.wikimedia.mediawiki4s.replicas
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import java.nio.file.{Files, Path}
+
+class AccessSpec extends AnyFlatSpec with Matchers:
+
+  private val account = Map("TOOL_REPLICA_USER" -> "s1", "TOOL_REPLICA_PASSWORD" -> "p1")
+
+  private def folder(): Path = Files.createTempDirectory("replicas-access")
+
+  private def withFile(text: String): Path =
+    val home = folder()
+    Files.writeString(home.resolve("replica.my.cnf"), text): Unit
+    home
+
+  private def found(access: Access): (String, String) = access match
+    case Access.Toolforge(account) => (account.user, account.password)
+    case other                     => fail(other.toString)
+
+  "fromEnv" should "be Toolforge with the account of the environment" in:
+    found(Access.fromEnv(account, folder())) shouldBe ("s1", "p1")
+
+  it should "read replica.my.cnf of $TOOL_DATA_DIR, then of the home folder" in:
+    val data = withFile("[client]\nuser = 's2'\npassword=\"p#2\"\n")
+    val home = withFile("# made up\n[mysql]\nuser=s9\n\n[client]\nuser=s3\npassword = p3\n")
+    val named = Map("TOOL_DATA_DIR" -> data.toString)
+
+    found(Access.fromEnv(named, home)) shouldBe ("s2", "p#2")
+    found(Access.fromEnv(Map("TOOL_DATA_DIR" -> folder().toString), home)) shouldBe ("s3", "p3")
+    found(Access.fromEnv(Map.empty, home)) shouldBe ("s3", "p3")
+
+  it should "take the environment's account over the file's" in:
+    val home = withFile("[client]\nuser=s2\npassword=p2\n")
+
+    found(Access.fromEnv(account, home)) shouldBe ("s1", "p1")
+    found(Access.fromEnv(account - "TOOL_REPLICA_PASSWORD", home)) shouldBe ("s2", "p2")
+
+  it should "count a file that cannot be read, or lacks a password, as absent" in:
+    val unreadable = folder()
+    Files.createDirectory(unreadable.resolve("replica.my.cnf")): Unit
+    val home = withFile("[client]\nuser=s3\npassword=p3\n")
+
+    found(Access.fromEnv(Map("TOOL_DATA_DIR" -> unreadable.toString), home)) shouldBe ("s3", "p3")
+    a[ReplicaError.NoAccount] should be thrownBy
+      Access.fromEnv(Map.empty, withFile("[client]\nuser=s2\n"))
+
+  it should "be a tunnel when MEDIAWIKI4S_REPLICA_TUNNEL is set" in:
+    val env = account +
+      ("MEDIAWIKI4S_REPLICA_TUNNEL" -> "ukwiki=3307, links.commonswiki=3309")
+
+    Access.fromEnv(env, folder()) match
+      case Access.Tunnel(ports, found) =>
+        ports shouldBe Map("ukwiki" -> 3307, "links.commonswiki" -> 3309)
+        found.user shouldBe "s1"
+      case other => fail(other.toString)
+
+  it should "refuse a tunnel it cannot read, naming the variable and not its text" in:
+    val unread = Vector("s7", "s7=x", "s7=0", "s7=65536", "=3307", "s7=3307,", "s7=1=2")
+
+    for text <- unread do
+      val refused = the[IllegalArgumentException] thrownBy
+        Access.fromEnv(account + ("MEDIAWIKI4S_REPLICA_TUNNEL" -> text), folder())
+      refused.getMessage should include("MEDIAWIKI4S_REPLICA_TUNNEL")
+      refused.getMessage should not include "s7"
+      Option(refused.getCause) shouldBe None
+
+  it should "fail as NoAccount when there is no account anywhere" in:
+    a[ReplicaError.NoAccount] should be thrownBy Access.fromEnv(Map.empty, folder())
+
+  "an access" should "not show its account" in:
+    val secret = DbAccount("s1", "p1")
+    val shown = Vector(
+      secret.toString,
+      Access.Toolforge(secret).toString,
+      Access.Tunnel(Map.empty, secret).toString,
+      Access.Server("db.example.org", 3306, secret, "").toString
+    )
+
+    for text <- shown do text should (not include "s1" and not include "p1")

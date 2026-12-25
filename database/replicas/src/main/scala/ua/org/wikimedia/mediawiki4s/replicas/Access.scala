@@ -1,0 +1,123 @@
+package ua.org.wikimedia.mediawiki4s.replicas
+
+import java.io.IOException
+import java.nio.file.{Files, Path}
+
+import scala.jdk.CollectionConverters.*
+
+/** Which of the two clusters of wiki replicas answers, on Toolforge and through a tunnel. */
+enum Cluster:
+
+  /** For queries that may run long. */
+  case Analytics
+
+  /** For a query that somebody waits for. */
+  case Web
+
+/** A database account. Its text shows neither the name nor the password. */
+final class DbAccount(val user: String, private[mediawiki4s] val password: String):
+
+  override def toString: String = "DbAccount(<redacted>)"
+
+/** How a replica is reached, and with which account. */
+enum Access:
+
+  /** From inside Toolforge, by the replicas' own names. */
+  case Toolforge(account: DbAccount)
+
+  /** Through SSH tunnels: `ports` has the local port of each host, such as `ukwiki` or
+    * `links.commonswiki`.
+    */
+  case Tunnel(ports: Map[String, Int], account: DbAccount)
+
+  /** A server of one's own, for every host. A database is named by the wiki's database name and
+    * then `suffix`.
+    */
+  case Server(host: String, port: Int, account: DbAccount, suffix: String)
+
+object Access:
+
+  private val TunnelVariable = "MEDIAWIKI4S_REPLICA_TUNNEL"
+  private val UserVariable = "TOOL_REPLICA_USER"
+  private val PasswordVariable = "TOOL_REPLICA_PASSWORD"
+  private val DataVariable = "TOOL_DATA_DIR"
+  private val AccountFile = "replica.my.cnf"
+  private val AccountSection = "client"
+  private val MaxPort = 65535
+
+  private val Section = """\[(.*)\]""".r
+  private val Setting = """([^=]+)=(.*)""".r
+  private val Quoted = """'(.*)'|"(.*)"""".r
+  private val Forward = """\s*([^=\s]+)\s*=\s*([0-9]{1,5})\s*""".r
+
+  /** The access that `env` describes. It is a tunnel when `MEDIAWIKI4S_REPLICA_TUNNEL` is set, such
+    * as `ukwiki=3307,links.commonswiki=3309`, else Toolforge. The account is that of
+    * `TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, else that of `replica.my.cnf` in
+    * `$TOOL_DATA_DIR` or in `home`.
+    *
+    * @throws IllegalArgumentException
+    *   when the tunnel's variable does not read
+    * @throws ReplicaError.NoAccount
+    *   when there is no account
+    */
+  def fromEnv(env: Map[String, String], home: Path): Access =
+    val ports = set(env, TunnelVariable).map(forwards)
+    val account = fromVariables(env)
+      .orElse(fromFiles(env, home))
+      .getOrElse(throw ReplicaError.NoAccount())
+    ports.fold(Toolforge(account))(Tunnel(_, account))
+
+  private def set(env: Map[String, String], name: String): Option[String] =
+    env.get(name).filter(_.nonEmpty)
+
+  private def forwards(text: String): Map[String, Int] =
+    text
+      .split(",", -1)
+      .map {
+        case Forward(key, port) if port.toInt >= 1 && port.toInt <= MaxPort => key -> port.toInt
+        case _                                                              =>
+          throw IllegalArgumentException(
+            s"$TunnelVariable does not read: it takes {host}={port} pairs with commas between them"
+          )
+      }
+      .toMap
+
+  private def fromVariables(env: Map[String, String]): Option[DbAccount] =
+    for
+      user <- set(env, UserVariable)
+      password <- set(env, PasswordVariable)
+    yield DbAccount(user, password)
+
+  private def fromFiles(env: Map[String, String], home: Path): Option[DbAccount] =
+    (set(env, DataVariable).map(Path.of(_)).toList :+ home).iterator
+      .flatMap(folder => fromFile(folder.resolve(AccountFile)))
+      .nextOption()
+
+  /** The account of the file's `[client]` section, `None` for a file that cannot be read. */
+  private def fromFile(file: Path): Option[DbAccount] =
+    val lines =
+      try Files.readAllLines(file).asScala.toVector
+      catch case _: IOException => Vector.empty
+    val settings = clientSettings(lines)
+    for
+      user <- settings.get("user")
+      password <- settings.get("password")
+    yield DbAccount(user, password)
+
+  private def clientSettings(lines: Vector[String]): Map[String, String] =
+    lines
+      .map(_.trim)
+      .filterNot(line => line.startsWith("#") || line.startsWith(";"))
+      .foldLeft((section = "", settings = Map.empty[String, String])) { (read, line) =>
+        line match
+          case Section(name)       => (name.trim, read.settings)
+          case Setting(key, value) =>
+            if read.section != AccountSection then read
+            else (read.section, read.settings.updated(key.trim, unquoted(value.trim)))
+          case _ => read
+      }
+      .settings
+
+  private def unquoted(value: String): String = value match
+    case Quoted(single, double) => Option(single).getOrElse(double)
+    case other                  => other
