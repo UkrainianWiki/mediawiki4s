@@ -114,7 +114,8 @@ prefix in the wiki's language needs a `TitleCodec`, which the caller has from `w
 a server on the same machine or on a network one trusts, or `Tls.Verified` (the driver's `verify-full`),
 which needs a certificate for the host's name that the JVM's trust store holds. The module names that
 store to the driver: without a name Connector/J 3.5.3 logs in on an unknown certificate first and checks
-it by the password afterwards, when it may have sent the password in clear.
+it by the password afterwards, when it may have sent the password in clear. An empty
+`javax.net.ssl.trustStore` counts as none given, and the driver's fallback is turned off as well.
 
 The database is `{name}_p`, on a server of one's own `{name}` unless the caller gives another suffix.
 

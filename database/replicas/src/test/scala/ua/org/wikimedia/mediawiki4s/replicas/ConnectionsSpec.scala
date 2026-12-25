@@ -11,7 +11,7 @@ import java.util.concurrent.{CountDownLatch, CyclicBarrier, FutureTask, Semaphor
 
 import scala.collection.mutable
 import scala.concurrent.duration.*
-import scala.util.Using
+import scala.util.{Try, Using}
 
 import ua.org.wikimedia.mediawiki4s.dumps.RowView
 
@@ -92,6 +92,7 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
       named("db.example.org:3310/ukwiki", "verify-full")
 
   it should "name the JVM's trust store, without which the driver takes any certificate" in:
+    val strict = "fallbackToSystemTrustStore" -> "false"
     val own = Map(
       "javax.net.ssl.trustStore" -> "example.p12",
       "javax.net.ssl.trustStorePassword" -> "p2",
@@ -101,18 +102,22 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     Connections.trustStore(own) shouldBe Map(
       "trustStore" -> "example.p12",
       "trustStorePassword" -> "p2",
-      "trustStoreType" -> "PKCS12"
+      "trustStoreType" -> "PKCS12",
+      strict
     )
 
     val home = Files.createTempDirectory("jvm")
     val security = Files.createDirectories(home.resolve("lib/security"))
     val stock = security.resolve("cacerts")
     val local = security.resolve("jssecacerts")
-    def found = Connections.trustStore(Map("java.home" -> home.toString))
+    val unnamed = Map("java.home" -> home.toString)
+    val empty = unnamed + ("javax.net.ssl.trustStore" -> "")
     try
-      found shouldBe Map("trustStore" -> stock.toString)
+      for properties <- Vector(unnamed, empty) do
+        Connections.trustStore(properties) shouldBe Map("trustStore" -> stock.toString, strict)
       Files.createFile(local)
-      found shouldBe Map("trustStore" -> local.toString)
+      for properties <- Vector(unnamed, empty) do
+        Connections.trustStore(properties) shouldBe Map("trustStore" -> local.toString, strict)
     finally
       Vector(local, security, home.resolve("lib"), home).foreach(path => Files.deleteIfExists(path))
 
@@ -365,6 +370,35 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
 
     the[ReplicaError] thrownBy connections.use(closed, None)(_ => ()) shouldBe
       ReplicaError.Unreachable(closed.server)
+
+  it should "be Unreachable, and send no password, when the certificate is not trusted" in:
+    val folder = Files.createTempDirectory("keys")
+    val keys = folder.resolve("example.p12")
+    val password = "made-up-password"
+
+    def opened(jvm: Map[String, String]): (Try[Unit], String) =
+      Using.resource(FakeTlsServer(keys)): server =>
+        val driver = Connections.driver(DbAccount("s1", password), Tls.Verified, jvm)
+        val result = Try(Connections(1, driver).use(server.address, None)(_ => ()))
+        (result, server.received)
+
+    val stock = Map("java.home" -> sys.props("java.home"))
+    val trusting = stock ++ Map(
+      "javax.net.ssl.trustStore" -> keys.toString,
+      "javax.net.ssl.trustStorePassword" -> FakeTlsServer.StorePassword,
+      "javax.net.ssl.trustStoreType" -> "PKCS12"
+    )
+    try
+      FakeTlsServer.makeKeys(keys)
+      for jvm <- Vector(stock, stock + ("javax.net.ssl.trustStore" -> "")) do
+        val (result, received) = opened(jvm)
+        received shouldBe ""
+        result.failed.get shouldBe a[ReplicaError.Unreachable]
+
+      // The server does ask for the password and sees it, once its certificate is trusted.
+      val (_, received) = opened(trusting)
+      received should include(password)
+    finally Vector(keys, folder).foreach(path => Files.deleteIfExists(path))
 
   "a data source" should "set a connection up, without a permit and with no fetch size" in:
     val jdbc = fake(numbers(1))

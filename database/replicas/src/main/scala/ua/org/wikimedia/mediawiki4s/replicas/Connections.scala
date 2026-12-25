@@ -117,25 +117,36 @@ private[replicas] object Connections:
       s"?sslMode=$mode&connectTimeout=${wait.toMillis}&tinyInt1isBit=false"
 
   /** Opens connections with MariaDB's driver. */
-  def driver(account: DbAccount, tls: Tls): Open = (address, wait) =>
+  def driver(account: DbAccount, tls: Tls): Open =
+    (address, wait) => driver(account, tls, sys.props.toMap)(address, wait)
+
+  /** As the other, with the JVM's properties given. */
+  def driver(account: DbAccount, tls: Tls, jvm: Map[String, String]): Open = (address, wait) =>
     val properties = Properties()
     if tls == Tls.Verified then
-      trustStore(sys.props.toMap).foreach((name, value) => properties.setProperty(name, value))
+      trustStore(jvm).foreach((name, value) => properties.setProperty(name, value))
     properties.setProperty("user", account.user): Unit
     properties.setProperty("password", account.password): Unit
     Driver().connect(url(address, tls, wait), properties)
 
   /** The driver's settings for the trust store that the JVM uses, given the JVM's `properties`.
-    * When none is named the driver uses the same store but accepts a certificate that is not in it,
-    * to check it after the login by the password, which it may by then have sent in clear to
-    * whoever answered.
+    * Without a named store the driver uses the same one but accepts a certificate that is not in
+    * it, to check it after the login by the password, which it may by then have sent in clear to
+    * whoever answered. So a store is always named, and the driver's way without one is turned off.
+    *
+    * An empty name is no name, for the driver and the JVM alike: the JVM's own store is used. An
+    * empty password or type is passed on, and the driver takes it as not set: no password, as for
+    * the JVM, and the JVM's default type, where the JVM itself would refuse the store.
     */
   def trustStore(properties: Map[String, String]): Map[String, String] =
     val security = Path.of(properties.getOrElse("java.home", ""), "lib", "security")
     val local = security.resolve("jssecacerts")
     val stock = if Files.exists(local) then local else security.resolve("cacerts")
-    val store = properties.getOrElse("javax.net.ssl.trustStore", stock.toString)
-    Map("trustStore" -> store) ++
+    val named = properties.get("javax.net.ssl.trustStore").filter(_.nonEmpty)
+    Map(
+      "trustStore" -> named.getOrElse(stock.toString),
+      "fallbackToSystemTrustStore" -> "false"
+    ) ++
       properties.get("javax.net.ssl.trustStorePassword").map("trustStorePassword" -> _) ++
       properties.get("javax.net.ssl.trustStoreType").map("trustStoreType" -> _)
 
