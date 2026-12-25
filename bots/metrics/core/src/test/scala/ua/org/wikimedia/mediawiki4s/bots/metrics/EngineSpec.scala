@@ -135,6 +135,27 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   private val Kept = "activity\trule\taccount\tdecision\treason"
 
+  "A check" should "give the problems a run refuses with, by whole path, and write nothing" in {
+    val fixture = Fixture(Vector(row("photos", Commons, "categry", "Example photos")))
+    val found = Engine.check(fixture.options)
+    found.map(_.file).distinct shouldBe Vector(fixture.options.register.toString)
+    found.map(_.line) shouldBe Vector(Some(2L))
+    Files.exists(fixture.out) shouldBe false
+    Files.exists(fixture.options.cache) shouldBe false
+    fixture.run() shouldBe Outcome.Refused(found.map(_.copy(file = "activities.tsv")))
+  }
+
+  it should "give none for files that a run takes" in {
+    val fixture = Fixture(Seq(Photos, SignUp, Typed))
+    val yearly = fixture.yearly
+    Engine.check(fixture.options) shouldBe empty
+    Engine.check(yearly) shouldBe empty
+    fixture.told shouldBe empty
+    fixture.reads.calls shouldBe empty
+    Files.exists(fixture.out) shouldBe false
+    fixture.run(yearly) shouldBe Outcome.Done
+  }
+
   "A run" should "write the four files" in {
     val fixture = Fixture(Seq(Photos, SignUp, Typed))
     fixture.run() shouldBe Outcome.Done

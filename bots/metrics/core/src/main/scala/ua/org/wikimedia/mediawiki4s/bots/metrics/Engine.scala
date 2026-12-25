@@ -316,6 +316,13 @@ object Engine:
   private def earlierDifferences(out: Path): Option[ReportFiles.Content] =
     ReportFiles.content(out.resolve(DifferencesFile))
 
+  /** Every problem for which a run with `options` would refuse, in the run's order, each with the
+    * whole path of its file; none when the run would count. It asks no wiki, tells nothing and
+    * writes nothing.
+    */
+  def check(options: Options): Vector[ReadError] =
+    inputs(options).left.getOrElse(Vector.empty)
+
   /** The activities in groups that share no wiki with one another, directly or through a third, so
     * that the groups may be counted at once and each wiki is still asked by one activity at a time.
     * Each group keeps the activities' order.
@@ -454,7 +461,7 @@ object Engine:
   /** The folder's differences or, when they are missing, the last file kept aside: a run that was
     * stopped after it moved them there left them so.
     */
-  private def lastDifferences(out: Path): Option[Path] =
+  private[metrics] def lastDifferences(out: Path): Option[Path] =
     val differences = out.resolve(DifferencesFile)
     val folder = differences.getParent
     if Files.exists(differences) then Some(differences)

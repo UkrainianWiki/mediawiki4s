@@ -284,6 +284,13 @@ final case class Register(activities: Vector[Activity]):
       chosen.collect { case (activity, Left(other)) => activity -> other }
     )
 
+  /** Every year in which [[of]] counts an activity by `rules`, ascending. */
+  def years(rules: RuleBook): Vector[Int] =
+    val dated = activities.flatMap(activity => Vector(activity.start, activity.end)).map(_.getYear)
+    dated.minOption.fold(Vector.empty) { first =>
+      (first to dated.max).toVector.filter(of(_, rules).activities.nonEmpty)
+    }
+
   /** `activity` with what `year` counts of it, when its `family` has days of several years. */
   private def shared(activity: Activity, family: Vector[Activity], year: Int): Activity =
     val first = family.map(_.start).min
