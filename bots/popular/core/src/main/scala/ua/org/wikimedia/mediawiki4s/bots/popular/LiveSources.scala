@@ -16,12 +16,13 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki}
 
 /** A run's data from the network: the dumps, the REST API and the wikis on `backend`, asked with
-  * `userAgent`, the wiki read as the account of `credentials` when given.
+  * `userAgent`, the wiki read as the account of `credentials`, asked for at each count, when they
+  * give any.
   */
 final class LiveSources(
     backend: Backend[Identity],
     userAgent: UserAgent,
-    credentials: Option[Credentials]
+    credentials: () => Option[Credentials]
 ) extends Sources:
   import LiveSources.*
 
@@ -29,7 +30,7 @@ final class LiveSources(
     val line = (text: String) => tell(Event.Line(text))
     val config = BotConfig.forSite(Site.wikimediaWiki(options.wiki), userAgent, line)
     // Logged in before anything is counted, so a wrong password costs no download.
-    val reading = Sites.reader(credentials, config, backend)
+    val reading = Sites.reader(credentials(), config, backend)
     try ranked(options, reading, tell)
     finally reading.close()
 

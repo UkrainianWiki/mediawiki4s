@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.cli
 import java.io.{IOException, InputStream, OutputStream, PrintStream}
 import java.net.URI
 import java.nio.file.Path
-import java.time.{LocalDate, ZoneOffset}
+import java.time.{Instant, LocalDate, ZoneOffset}
 import java.util.concurrent.CountDownLatch
 
 import scala.util.control.NonFatal
@@ -16,8 +16,8 @@ import ua.org.wikimedia.mediawiki4s.bots.MessagesNotRead
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.publish.{ListPage, LivePublishing}
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.ReviewFiles
-import ua.org.wikimedia.mediawiki4s.bots.popular.ui.Ui
-import ua.org.wikimedia.mediawiki4s.bots.ui.{Browser, Server}
+import ua.org.wikimedia.mediawiki4s.bots.popular.ui.{Ui, UiPublishing}
+import ua.org.wikimedia.mediawiki4s.bots.ui.{Browser, SignIn, WikimediaSignIn}
 import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, ExitStatus, StopSignal}
 import ua.org.wikimedia.mediawiki4s.pageviews.SliceStore
 import ua.org.wikimedia.mediawiki4s.session.Credentials
@@ -41,8 +41,11 @@ object Main:
         sys.exit((if stop.helpWanted then ExitStatus.Ok else ExitStatus.Usage).code)
       case Right(Invocation.Count(options)) => sys.exit(run(options).code)
       // Without a status it returns only while the JVM stops, with nothing left to exit with.
-      case Right(Invocation.Ui(browser)) =>
-        serve(cache, browser).foreach(status => sys.exit(status.code))
+      case Right(Invocation.Ui(browser, signInFromInput)) =>
+        serve(cache, browser, signInFromInput).foreach(status => sys.exit(status.code))
+
+  /** The name of the virtual threads the sign-in's requests run on. */
+  private val SignInThread = "popular-sign-in"
 
   private def tell(line: String): Unit = System.err.print(line + "\n")
 
@@ -62,30 +65,63 @@ object Main:
 
   /** Serves the UI until the JVM stops, then gives `None`: the server is stopped and the backend
     * closed by a shutdown hook. A server that cannot start gives its status, and one without a
-    * `browser`, whose address goes to the standard output, ends well when the standard input does.
+    * `browser`, whose address goes to the standard output, ends well when the standard input does,
+    * whose lines are read as [[Pipes]] says when `signInFromInput`.
     */
-  private def serve(cache: Path, browser: Boolean): Option[ExitStatus] =
+  private def serve(
+      cache: Path,
+      browser: Boolean,
+      signInFromInput: Boolean
+  ): Option[ExitStatus] =
     val backend = DefaultSyncBackend()
+    // The sign-in is made in the person's own browser, whatever shows the page.
+    val signIn = WikimediaSignIn.clientId(sys.env).map { id =>
+      SignIn(
+        WikimediaSignIn(id, UserAgent.fromEnv, backend, tell),
+        Browser.desktop(tell),
+        Option.when(signInFromInput)(Pipes.keeper(write(System.out, _))),
+        body => Thread.ofVirtual.name(SignInThread).start(() => body()): Unit,
+        () => Instant.now
+      )
+    }
+    val own = Credentials.fromEnv
+    def credentials(): Option[Credentials] = signIn.flatMap(_.credentials()).orElse(own)
+    val publishing = UiPublishing(
+      signIn,
+      own.nonEmpty,
+      (publish, wiki, comment, say, stop) =>
+        LivePublishing.open(
+          publish,
+          wiki,
+          comment,
+          backend,
+          UserAgent.fromEnv,
+          credentials(),
+          say,
+          stop
+        )
+    )
     val open = if browser then Browser.desktop(tell)
     else (address: URI) => write(System.out, s"${address.toString}\n")
     val started =
       try
-        val sources = LiveSources(backend, UserAgent.fromEnv, Credentials.fromEnv)
+        val sources = LiveSources(backend, UserAgent.fromEnv, () => credentials())
         val today = () => LocalDate.now(ZoneOffset.UTC)
-        Right(Ui.start(sources, today, cache, tell, open))
+        Right(Ui.start(sources, today, cache, tell, Some(publishing), open))
       catch
         case NonFatal(e) =>
           backend.close()
           Left(failed(e, tell))
     started match
-      case Left(status)  => Some(status)
-      case Right(server) =>
-        val stopped = stopping(server, () => backend.close())
+      case Left(status) => Some(status)
+      case Right(ui)    =>
+        val stopped = stopping(ui, () => backend.close())
         if browser then
           stopped.await()
           None
         else
-          untilClosed(System.in)
+          if signInFromInput then Pipes.follow(System.in, signIn)
+          else untilClosed(System.in)
           Some(ExitStatus.Ok)
 
   /** Reads `in` to its end, whatever it holds; an input that cannot be read has ended. */
@@ -93,12 +129,12 @@ object Main:
     try in.transferTo(OutputStream.nullOutputStream): Unit
     catch case _: IOException => ()
 
-  /** Has a shutdown hook stop `server` and run `close`; what it gives is released once it has. */
-  private def stopping(server: Server, close: () => Unit): CountDownLatch =
+  /** Has a shutdown hook stop `ui` and run `close`; what it gives is released once it has. */
+  private def stopping(ui: Ui, close: () => Unit): CountDownLatch =
     val stopped = CountDownLatch(1)
     val hook = Thread(() =>
       try
-        server.stop()
+        ui.stop()
         close()
       finally stopped.countDown()
     )
@@ -116,7 +152,7 @@ object Main:
         val wiring = Wiring(
           sys.env,
           backend,
-          LiveSources(backend, _, _),
+          (userAgent, credentials) => LiveSources(backend, userAgent, () => credentials),
           stop => CtrlC.install(stop, () => tell(Stopping), code => sys.exit(code)),
           write(System.out, _),
           tell

@@ -90,7 +90,7 @@ object Server:
     if bytes.length > MaxBody then Left(Response.refused(TooLarge, "the form is too large"))
     else Right(bytes.toVector)
 
-  private def send(exchange: HttpExchange, response: Response): Unit =
+  private[ui] def send(exchange: HttpExchange, response: Response): Unit =
     val headers = exchange.getResponseHeaders
     (Headers ++ response.headers).foreach((name, value) => headers.set(name, value))
     headers.set("Content-Type", response.contentType)
