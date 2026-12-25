@@ -49,7 +49,7 @@ private[replicas] final case class Address(host: String, port: Int, database: St
   /** The server's host and port. */
   def server: String = s"$host:$port"
 
-private val ReplicaPort = 3306
+private val DatabasePort = 3306
 private val LocalHost = "127.0.0.1"
 private val ViewsSuffix = "_p"
 
@@ -63,18 +63,15 @@ extension (access: Access)
   private[replicas] def address(host: Host, cluster: Cluster): Address =
     val views = host.database + ViewsSuffix
     access match
-      case Access.Toolforge(_)     => Address(service(host, cluster), ReplicaPort, views)
+      case Access.Toolforge(_)     => Address(service(host, cluster), DatabasePort, views)
       case Access.Tunnel(ports, _) =>
-        val port = ports.getOrElse(
-          host.key,
-          throw ReplicaError.NoPort(
-            host.key,
-            s"-L {port}:${service(host, cluster)}:$ReplicaPort"
-          )
-        )
-        Address(LocalHost, port, views)
+        Address(LocalHost, forwarded(ports, host.key, service(host, cluster)), views)
       case Access.Server(server, port, _, suffix) =>
         Address(server, port, host.database + suffix)
+
+/** The tunnel's local port for `key`, whose server is `service`. */
+private def forwarded(ports: Map[String, Int], key: String, service: String): Int =
+  ports.getOrElse(key, throw ReplicaError.NoPort(key, s"-L {port}:$service:$DatabasePort"))
 
 /** The name of `host` in the cluster, as Toolforge resolves it. */
 private def service(host: Host, cluster: Cluster): String =

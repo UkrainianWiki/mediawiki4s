@@ -113,8 +113,19 @@ private[replicas] object Connections:
     * [[ReplicaError]] as the cause, and without the driver's message.
     */
   def dataSource(open: Address => Connection, address: Address, settings: Settings): DataSource =
+    dataSource(open, address, settings, s"${address.server}/${address.database}")
+
+  /** As the other, with a text to show in place of the database's name, which may hold the
+    * account's.
+    */
+  def dataSource(
+      open: Address => Connection,
+      address: Address,
+      settings: Settings,
+      shown: String
+  ): DataSource =
     SettledDataSource(
-      s"${address.server}/${address.database}",
+      shown,
       () =>
         opened(open, address, settings): (e, about) =>
           failure(e, about, address, started = false) match

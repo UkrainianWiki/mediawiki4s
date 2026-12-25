@@ -1,6 +1,7 @@
 # Two throw-away MariaDB servers that stand for the wiki replicas in the Container tests: `main` for
-# most tables and `links` for Commons' links tables. scripts/replica-container.sh runs them and
-# setup.sh fills them. All data is in memory and goes with the containers.
+# most tables and `links` for Commons' links tables; `main` also has a tool's own database.
+# scripts/replica-container.sh runs them and setup.sh fills them. All data is in memory and goes with
+# the containers.
 name: mediawiki4s-replicas
 x-server: &server
   image: mariadb:10.11.14

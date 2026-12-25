@@ -28,6 +28,13 @@ object ReplicaContainer:
       account
     )
 
+  /** The environment of a tool whose own databases are on the main server. */
+  def tool: Map[String, String] = Map(
+    "MEDIAWIKI4S_REPLICA_TUNNEL" -> s"toolsdb=${variable(MainPort)}",
+    "TOOL_TOOLSDB_USER" -> variable(User),
+    "TOOL_TOOLSDB_PASSWORD" -> variable(Password)
+  )
+
   /** Replicas of `ukwiki` and `commonswiki`. */
   def replicas: Replicas = Replicas(access(account))
 

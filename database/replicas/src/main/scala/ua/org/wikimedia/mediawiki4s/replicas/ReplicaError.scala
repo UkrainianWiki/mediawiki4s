@@ -9,12 +9,9 @@ sealed abstract class ReplicaError(message: String) extends RuntimeException(mes
 
 object ReplicaError:
 
-  /** No account was found for the replicas. */
-  final case class NoAccount()
-      extends ReplicaError(
-        "no account for the replicas: set TOOL_REPLICA_USER and TOOL_REPLICA_PASSWORD, or keep " +
-          "them in replica.my.cnf"
-      )
+  /** No account was found. `variables` names those of the environment that may hold it. */
+  final case class NoAccount(variables: String)
+      extends ReplicaError(s"no account found: set $variables, or have it in replica.my.cnf")
 
   /** The tunnel has no port for the host `key`; `option` is what SSH needs for one. */
   final case class NoPort(key: String, option: String)

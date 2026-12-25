@@ -61,11 +61,24 @@ object Access:
     *   when there is no account
     */
   def fromEnv(env: Map[String, String], home: Path): Access =
-    val ports = set(env, TunnelVariable).map(forwards)
-    val account = fromVariables(env)
+    val ports = tunnel(env)
+    val found = account(env, home, UserVariable, PasswordVariable)
+    ports.fold(Toolforge(found))(Tunnel(_, found))
+
+  /** The local ports of the tunnel that `env` describes, `None` when it describes none. */
+  private[replicas] def tunnel(env: Map[String, String]): Option[Map[String, Int]] =
+    set(env, TunnelVariable).map(forwards)
+
+  /** The account of the variables `user` and `password` of `env`, else that of `replica.my.cnf`. */
+  private[replicas] def account(
+      env: Map[String, String],
+      home: Path,
+      user: String,
+      password: String
+  ): DbAccount =
+    fromVariables(env, user, password)
       .orElse(fromFiles(env, home))
-      .getOrElse(throw ReplicaError.NoAccount())
-    ports.fold(Toolforge(account))(Tunnel(_, account))
+      .getOrElse(throw ReplicaError.NoAccount(s"$user and $password"))
 
   private def set(env: Map[String, String], name: String): Option[String] =
     env.get(name).filter(_.nonEmpty)
@@ -86,11 +99,15 @@ object Access:
     if ports.size != pairs.size then throw unread
     ports
 
-  private def fromVariables(env: Map[String, String]): Option[DbAccount] =
+  private def fromVariables(
+      env: Map[String, String],
+      user: String,
+      password: String
+  ): Option[DbAccount] =
     for
-      user <- set(env, UserVariable)
-      password <- set(env, PasswordVariable)
-    yield DbAccount(user, password)
+      name <- set(env, user)
+      word <- set(env, password)
+    yield DbAccount(name, word)
 
   private def fromFiles(env: Map[String, String], home: Path): Option[DbAccount] =
     (set(env, DataVariable).map(Path.of(_)).toList :+ home).iterator
