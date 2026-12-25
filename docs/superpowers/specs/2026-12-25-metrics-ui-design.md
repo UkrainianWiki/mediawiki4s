@@ -159,11 +159,12 @@ it does not open it. The engine and the command line do not change.
 | `GET api/reports/{year}` | `report.json`; `changed`, the inputs and settings that are not as they were counted; `files`, the names that can be fetched now; `newer`, the report's files changed after `report.json`, `people.tsv` among them |
 | `GET api/reports/{year}/files/{name}` | `report.wiki`, `totals.tsv`, `activity-figures.tsv`, `retention.tsv` or `notes.txt`, when `files` has it; the first two only for a report of the year as a whole |
 | `GET api/reports/{year}/people/{activity}` | who an activity counted, and as what, from `local/people.tsv`; **names accounts** |
-| `GET api/reports/{year}/decisions` | the differences and decisions; **names accounts** |
-| `PUT api/reports/{year}/decisions` | one account's decision |
+| `GET api/reports/{year}/decisions` | the differences and decisions, a card for each activity, rule and account; `version`, the SHA-256 of the file read; `problems` and no cards when the file cannot be read or is a link; 404 without the report's folder; **names accounts** |
+| `PUT api/reports/{year}/decisions` | saves one card's decision on the `version` read and gives them all; 409 while a count runs, 412 for another version, 404 for no report, table or card, 422 for a verdict on `named`, a file that cannot be read and one that cannot be written; **names accounts** |
+| `POST api/reports/{year}/decisions/restore` | puts back a copy of the last `differences-before-…` and gives the decisions; 409 while a count runs or when there is a `differences.tsv`, 404 when none was kept aside, 422 when it cannot be written; **names accounts** |
 
 Every changing request needs `Content-Type: application/json`, so that no form of another site can send
-one. Account names are only in the answers marked so, which a hosted version can close.
+one. Account names are only in the answers marked so, which a hosted version can close; a refusal names none.
 
 The types are written in both languages. A Scala spec writes a sample of every answer from made-up data
 and compares it with the committed one; the web project's tests read the same samples through its types.

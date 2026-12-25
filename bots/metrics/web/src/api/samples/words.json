@@ -89,5 +89,15 @@
     "new_editors",
     "returning_editors",
     "non_editors"
+  ],
+  "decisionRules": [
+    "photo-person",
+    "new",
+    "improved",
+    "named"
+  ],
+  "verdicts": [
+    "count",
+    "leave-out"
   ]
 }

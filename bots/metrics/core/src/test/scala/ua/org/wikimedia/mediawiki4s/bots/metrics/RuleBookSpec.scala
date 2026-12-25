@@ -196,6 +196,17 @@ class RuleBookSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     places(problems) shouldBe Vector(2L, 3L, 4L).map(line => Some(line) -> Some("compare"))
   }
 
+  it should "tell whether any row compares a value" in {
+    RuleBook.BuiltIn.compares shouldBe false
+    book(row("new", "", "global:0"), row("year", "", "days")).compares shouldBe false
+    for compared <- Vector(
+        row("new", "marathon", "wiki:2", "global:0"),
+        row("photo-person", "", "uploader", "author"),
+        row("improved", "content", "net:1", "edits:3")
+      )
+    do book(row("small-group", "", "1"), compared).compares shouldBe true
+  }
+
   it should "say that it cannot be read" in {
     val problems =
       RuleBook.read(folder().resolve("rules.tsv"), Set.empty, Set.empty, Map.empty).left.value

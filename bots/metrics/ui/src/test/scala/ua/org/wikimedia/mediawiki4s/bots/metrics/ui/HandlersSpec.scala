@@ -1,24 +1,19 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
-import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.charset.StandardCharsets.{UTF_16LE, UTF_8}
 import java.nio.file.attribute.FileTime
 import java.nio.file.{Files, Path}
 import java.time.Instant
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 
+import scala.jdk.CollectionConverters.*
+import scala.util.Using
+
 import org.scalatest.concurrent.Eventually
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{
-  Engine,
-  FakeReads,
-  HistorySource,
-  InputFiles,
-  Options,
-  Outcome,
-  RunEvent
-}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Guard, Method, Request, Response}
 import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
@@ -87,11 +82,13 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       request(Method.Put, path, Some(JsonType), body)
 
     /** Counts 2025 with the real engine, on wikis that have nothing. */
-    def count(keep: Boolean, history: Boolean): Unit =
+    def count(keep: Boolean, history: Boolean): Unit = countOn(FakeReads(), keep, history)
+
+    def countOn(reads: FakeReads, keep: Boolean, history: Boolean): Unit =
       val store = HistoryStore(folder())
       val site = HistoryFiles(HistorySite(Map.empty).http, store)
       val options = project.options(2025, keep, history).fold(fail(_), identity)
-      Engine(FakeReads(), HistorySource(site, store, _ => ()), _ => (), () => Now)
+      Engine(reads, HistorySource(site, store, _ => ()), _ => (), () => Now)
         .run(options) shouldBe Outcome.Done: Unit
 
     /** What the report of 2025 is told to differ in from the files of now. */
@@ -213,6 +210,11 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     held.await(LimitSeconds, TimeUnit.SECONDS) shouldBe true
     status(post("api/runs", run), 409)
     status(put("api/project/settings", """{"zone": "UTC", "language": "uk"}"""), 409)
+    withClue("before it is looked for: ") {
+      status(put(Decisions, asking("", "ExampleUser", None, "")), 409)
+      status(post(Restore, "{}"), 409)
+      status(put(Decisions, "{}"), 400)
+    }
     status(get("api/runs/current"), 200)("year").num shouldBe 2025
     status(post("api/runs/current/stop", ""), 200)("state").str shouldBe "stopping"
     open.countDown()
@@ -704,6 +706,433 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     status(get("api/reports/2025/people/photos"), 404)
   }
 
+  private val Differences = "report-2025/local/differences.tsv"
+  private val Decisions = "api/reports/2025/decisions"
+  private val Restore = "api/reports/2025/decisions/restore"
+  private val DifferencesHeader =
+    "activity\trule\taccount\tvalue\tcompare\tby_value\tby_compare\tdetail\tdecision\treason"
+
+  private def differing(account: String, compare: String, decided: String): String =
+    s"contest\tnew\t$account\twiki:0\t$compare\tyes\tno\tregistered 2025-03-12\t$decided"
+
+  /** Two values compared for one account, one for another, a named editor and a decision that meets
+    * no difference.
+    */
+  private val Table = Vector(
+    "# incomplete: not counted: lost",
+    DifferencesHeader,
+    differing("ExampleUser", "global:0", "\t"),
+    differing("ExampleEditor", "global:0", "count\tasked"),
+    differing("ExampleUser", "no-edits-before:0", "\t"),
+    "contest\tnamed\tExampleSigner\teditors\tany edit\tyes\tno\tno edit on xx.wikipedia\t\t",
+    "photos\tphoto-person\tExampleGone\t\t\t\t\t\tleave-out\ta bot"
+  )
+
+  /** With the report of 2025 and the table `lines` of its differences. */
+  private def withTable(lines: String*): Fixture =
+    val fixture = Fixture()
+    fixture.file("report-2025/notes.txt", "notes")
+    fixture.file(Differences, lines*)
+    fixture
+
+  private def asking(
+      version: String,
+      account: String,
+      verdict: Option[String],
+      reason: String,
+      rule: String = "new",
+      activity: String = "contest"
+  ): String =
+    ujson.write(
+      ujson.Obj(
+        "version" -> version,
+        "activity" -> activity,
+        "rule" -> rule,
+        "account" -> account,
+        "verdict" -> verdict.fold[ujson.Value](ujson.Null)(ujson.Str(_)),
+        "reason" -> reason
+      )
+    )
+
+  private def cards(view: ujson.Value): Vector[ujson.Value] = view("cards").arr.toVector
+
+  private def accountsOf(view: ujson.Value): Vector[String] = cards(view).map(_("account").str)
+
+  private def card(view: ujson.Value, account: String): ujson.Value =
+    cards(view).find(_("account").str == account).getOrElse(fail(s"no card of $account"))
+
+  /** The lines of the table as they are now. */
+  private def tableOf(fixture: Fixture): Vector[String] =
+    Files.readString(fixture.dir.resolve(Differences), UTF_8).split("\n", -1).toVector.dropRight(1)
+
+  /** The names of the files beside the table, so that no part file is left. */
+  private def beside(fixture: Fixture): Set[String] =
+    Using.resource(Files.list(fixture.dir.resolve("report-2025/local")))(
+      _.iterator.asScala.map(_.getFileName.toString).toSet
+    )
+
+  "GET api/reports/{year}/decisions" should "give a card for each activity, rule and account" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    val view = status(get(Decisions), 200)
+    accountsOf(view) shouldBe Vector("ExampleUser", "ExampleEditor", "ExampleSigner", "ExampleGone")
+    val user = card(view, "ExampleUser")
+    user("compared").arr.map(_("compare").str) shouldBe Vector("global:0", "no-edits-before:0")
+    user("compared")(0) shouldBe ujson.Obj(
+      "value" -> "wiki:0",
+      "compare" -> "global:0",
+      "byValue" -> true,
+      "byCompare" -> false,
+      "detail" -> "registered 2025-03-12"
+    )
+    (user("verdict"), user("reason").str, user("canDecide").bool) shouldBe (ujson.Null, "", true)
+    val editor = card(view, "ExampleEditor")
+    (editor("verdict").str, editor("reason").str) shouldBe ("count", "asked")
+    card(view, "ExampleSigner")("canDecide").bool shouldBe false
+    card(view, "ExampleGone")("compared") shouldBe ujson.Arr()
+    card(view, "ExampleGone")("verdict").str shouldBe "leave-out"
+    view("undecided").num shouldBe 1
+    view("version").str should fullyMatch regex "[0-9a-f]{64}"
+    view("hasMore").bool shouldBe false
+    view("keptAside").bool shouldBe false
+    view("problems") shouldBe ujson.Arr()
+  }
+
+  it should "tell of an activity by the register, else by the report, else by its id" in {
+    val fixture = Fixture()
+    import fixture.*
+    val named = "contest\tExample contest\tcontests\t2025-03-10\t2025-03-20\txx.wikipedia\t" +
+      "category\tExample articles\t\t\t"
+    val photos = "\t\t\t\t\tcommons.wikimedia\tcategory\tExample photos\t\t\t"
+    register(named, "contest" + photos)
+    count(keep = false, history = false)
+    file(
+      Differences,
+      DifferencesHeader,
+      differing("ExampleUser", "global:0", "\t"),
+      "contest\tphoto-person\tExampleUser\tuploader\tauthor\tyes\tno\tExample.jpg\t\t",
+      "gone\tnew\tExampleUser\twiki:0\tglobal:0\tyes\tno\t\t\t"
+    )
+    def told =
+      cards(status(get(Decisions), 200)).map(of => (of("activityName").str, strings(of("wikis"))))
+    val both = Vector("xx.wikipedia", "commons.wikimedia")
+    told shouldBe Vector(
+      "Example contest" -> both,
+      "Example contest" -> Vector("commons.wikimedia"),
+      "gone" -> Vector.empty
+    )
+    withClue("the report has the wikis of the accounts: ") {
+      file("activities.tsv", "nothing")
+      told shouldBe
+        Vector("Example contest" -> both, "Example contest" -> both, "gone" -> Vector.empty)
+    }
+    Files.delete(dir.resolve("report-2025/report.json"))
+    told shouldBe
+      Vector("contest" -> Vector.empty, "contest" -> Vector.empty, "gone" -> Vector.empty)
+  }
+
+  it should "tell whether rules.tsv compares a value, and yes when it cannot be read" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    def compares = status(get(Decisions), 200)("compares").bool
+    compares shouldBe false
+    file("rules.tsv", "rule\tvalue\tcompare", "new\twiki:0\t")
+    compares shouldBe false
+    file("rules.tsv", "rule\tvalue\tcompare", "new\twiki:0\tglobal:0")
+    compares shouldBe true
+    file("rules.tsv", "nothing")
+    compares shouldBe true
+  }
+
+  it should "tell of what a save would not keep" in {
+    val fixture = withTable("# mine" +: Table.drop(1)*)
+    status(fixture.get(Decisions), 200)("hasMore").bool shouldBe true
+  }
+
+  it should "have no cards without a table, and say whether one was kept aside" in {
+    val fixture = Fixture()
+    import fixture.*
+    file("report-2025/notes.txt", "notes")
+    val view = status(get(Decisions), 200)
+    (view("version").str, view("cards"), view("problems"), view("keptAside").bool) shouldBe
+      ("", ujson.Arr(), ujson.Arr(), false)
+    file("report-2025/local/differences-before-20250601-120000.tsv", Table*)
+    status(get(Decisions), 200)("keptAside").bool shouldBe true
+  }
+
+  it should "give the problems of a table that cannot be read, and no cards" in {
+    val rows = Vector(
+      differing("ExampleUser", "global:0", "count\ta secret"),
+      differing("ExampleUser", "no-edits-before:0", "leave-out\t")
+    )
+    val fixture = withTable(DifferencesHeader +: rows*)
+    import fixture.*
+    def refusedAsItIs(): ujson.Value =
+      val before = Files.readAllBytes(dir.resolve(Differences)).toVector
+      val view = status(get(Decisions), 200)
+      view("cards") shouldBe ujson.Arr()
+      view("version").str should not be empty
+      status(put(Decisions, asking(view("version").str, "ExampleUser", Some("count"), "")), 422)
+      Files.readAllBytes(dir.resolve(Differences)).toVector shouldBe before
+      text(get(Decisions)) should not include "secret"
+      view("problems")(0)
+    val twice = refusedAsItIs()
+    (twice("role").str, twice("file").str, twice("folder").str) shouldBe
+      ("report", "differences.tsv", "report-2025/local")
+    (twice("line").num, twice("column").str) shouldBe (3, "decision")
+    // As a spreadsheet saves it, with its mark of the encoding.
+    Files.write(dir.resolve(Differences), ("\uFEFF" + Table.mkString("\n")).getBytes(UTF_16LE))
+    refusedAsItIs()("message").str should include("UTF-8")
+  }
+
+  it should "answer 404 for what is no year with a report's folder" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    val elsewhere = Files.createDirectory(dir.resolveSibling("elsewhere"))
+    write(elsewhere.resolve("notes.txt"), Vector("notes"))
+    Files.createSymbolicLink(dir.resolve("report-2023"), elsewhere)
+    for year <- Vector("2022", "2023", "02025", "..", "year") do
+      status(guarded(handlers, s"api/reports/$year/decisions"), 404)
+      status(put(s"api/reports/$year/decisions", asking("", "ExampleUser", None, "")), 404)
+      status(post(s"api/reports/$year/decisions/restore", "{}"), 404)
+  }
+
+  "PUT api/reports/{year}/decisions" should "write one verdict on both rows of a card" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    val first = status(get(Decisions), 200)
+    val asked = asking(first("version").str, "exampleUser", Some("leave-out"), "a\tb\n\"c\"")
+    val view = status(put(Decisions, asked), 200)
+    val user = card(view, "ExampleUser")
+    (user("verdict").str, user("reason").str) shouldBe ("leave-out", "a b \"c\"")
+    view("undecided").num shouldBe 0
+    view("version").str should not be first("version").str
+    status(get(Decisions), 200) shouldBe view
+    accountsOf(view) shouldBe accountsOf(first)
+    val decided = "leave-out\ta b \"c\""
+    // The rows, the mark and the other decisions are as they were.
+    tableOf(fixture) shouldBe Table
+      .updated(2, differing("ExampleUser", "global:0", decided))
+      .updated(4, differing("ExampleUser", "no-edits-before:0", decided))
+    beside(fixture) shouldBe Set("differences.tsv")
+  }
+
+  it should "change no byte for another version than the file's" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    val version = status(get(Decisions), 200)("version").str
+    val asked = asking(version, "ExampleUser", Some("count"), "")
+    status(put(Decisions, asked), 200)
+    val after = tableOf(fixture)
+    status(put(Decisions, asked), 412)
+    withClue("the version comes before the card: ") {
+      status(put(Decisions, asking(version, "ExampleOther", Some("count"), "")), 412)
+    }
+    tableOf(fixture) shouldBe after
+    Files.delete(dir.resolve(Differences))
+    status(put(Decisions, asked), 412)
+    status(put(Decisions, asking("", "ExampleUser", Some("count"), "")), 404)
+    beside(fixture) shouldBe empty
+  }
+
+  it should "clear a decision, and the card with it when it meets no difference" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    def version = status(get(Decisions), 200)("version").str
+    val editor = status(put(Decisions, asking(version, "ExampleEditor", None, "")), 200)
+    card(editor, "ExampleEditor")("verdict") shouldBe ujson.Null
+    editor("undecided").num shouldBe 2
+    val gone = asking(version, "ExampleGone", None, " ", "photo-person", "photos")
+    accountsOf(status(put(Decisions, gone), 200)) shouldBe
+      Vector("ExampleUser", "ExampleEditor", "ExampleSigner")
+    tableOf(fixture) should have size (Table.size - 1L)
+  }
+
+  it should "keep a changed card in its place" in {
+    val more = "photos\tphoto-person\tExampleOther\t\t\t\t\t\tcount\t"
+    val fixture = withTable(Table :+ more*)
+    import fixture.*
+    val first = status(get(Decisions), 200)
+    val asked =
+      asking(first("version").str, "ExampleGone", Some("count"), "", "photo-person", "photos")
+    accountsOf(status(put(Decisions, asked), 200)) shouldBe accountsOf(first)
+  }
+
+  it should "take a reason on a named editor, and no verdict" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    val version = status(get(Decisions), 200)("version").str
+    val refused =
+      put(Decisions, asking(version, "ExampleSigner", Some("count"), "asked", "named"))
+    status(refused, 422)
+    why(refused) should include("list")
+    tableOf(fixture) shouldBe Table
+    val view =
+      status(put(Decisions, asking(version, "ExampleSigner", None, "asked", "named")), 200)
+    card(view, "ExampleSigner")("reason").str shouldBe "asked"
+    view("undecided").num shouldBe 1
+  }
+
+  it should "make no card that the file lacks" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    val version = status(get(Decisions), 200)("version").str
+    for asked <- Vector(
+        asking(version, "ExampleOther", Some("count"), ""),
+        asking(version, " ", Some("count"), ""),
+        asking(version, "ExampleUser", Some("count"), "", rule = "improved"),
+        asking(version, "ExampleUser", Some("count"), "", rule = "nothing"),
+        asking(version, "ExampleUser", Some("count"), "", activity = "photos")
+      )
+    do status(put(Decisions, asked), 404)
+    tableOf(fixture) shouldBe Table
+  }
+
+  it should "write nothing when the table would lose a decision by it" in {
+    // An id of an earlier register, which the table has in its first column when it is written.
+    val rows = Vector(
+      "account\tactivity\trule\tdecision",
+      "ExampleUser\t#photos\tnew\tcount",
+      "ExampleEditor\tcontest\tnew\tcount"
+    )
+    val fixture = withTable(rows*)
+    import fixture.*
+    val version = status(get(Decisions), 200)("version").str
+    status(put(Decisions, asking(version, "ExampleEditor", Some("leave-out"), "")), 422)
+    tableOf(fixture) shouldBe rows
+  }
+
+  it should "leave the table as it was when it cannot be written, and tell no name" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    val version = status(get(Decisions), 200)("version").str
+    val local = dir.resolve("report-2025/local").toFile
+    local.setWritable(false) shouldBe true
+    assume(!Files.isWritable(local.toPath), "root writes everywhere")
+    val refused =
+      try put(Decisions, asking(version, "ExampleUser", Some("count"), "secret"))
+      finally local.setWritable(true): Unit
+    status(refused, 422)
+    for hidden <- Vector("secret", "ExampleUser", dir.toString) do
+      why(refused) should not include hidden
+    tableOf(fixture) shouldBe Table
+    beside(fixture) shouldBe Set("differences.tsv")
+  }
+
+  it should "neither read nor write a table that is a link" in {
+    val fixture = Fixture()
+    import fixture.*
+    file("report-2025/notes.txt", "notes")
+    val outside = write(dir.resolveSibling("differences.tsv"), Table)
+    Files.createDirectory(dir.resolve("report-2025/local"))
+    val link = dir.resolve(Differences)
+    Files.createSymbolicLink(link, outside)
+    def notOpened() =
+      val view = status(get(Decisions), 200)
+      view("cards") shouldBe ujson.Arr()
+      view("problems").arr should have size 1
+      status(
+        put(Decisions, asking(view("version").str, "ExampleUser", Some("count"), "")),
+        422
+      )
+      status(post(Restore, "{}"), 409)
+      Files.readString(outside, UTF_8) shouldBe Table.map(_ + "\n").mkString
+    notOpened()
+    Files.isSymbolicLink(link) shouldBe true
+    withClue("its folder a link: ") {
+      Files.delete(link)
+      Files.delete(link.getParent)
+      Files.createSymbolicLink(link.getParent, outside.getParent)
+      notOpened()
+    }
+  }
+
+  "POST api/reports/{year}/decisions/restore" should "put back the last table kept aside" in {
+    val fixture = Fixture()
+    import fixture.*
+    file("report-2025/local/differences-before-20250601-120000.tsv", "earlier")
+    val last = "differences-before-20250601-120000-2.tsv"
+    val aside = file(s"report-2025/local/$last", Table*)
+    val view = status(post(Restore, "{}"), 200)
+    accountsOf(view) should contain("ExampleGone")
+    view("keptAside").bool shouldBe false
+    tableOf(fixture) shouldBe Table
+    Files.readString(aside, UTF_8) shouldBe Table.map(_ + "\n").mkString
+    beside(fixture) shouldBe
+      Set("differences.tsv", last, "differences-before-20250601-120000.tsv")
+    status(post(Restore, "{}"), 409)
+  }
+
+  it should "write nothing when it cannot, and put back a table that cannot be read as it is" in {
+    val fixture = Fixture()
+    import fixture.*
+    val aside = file("report-2025/local/differences-before-20250601-120000.tsv", "earlier")
+    val local = aside.getParent.toFile
+    local.setWritable(false) shouldBe true
+    assume(!Files.isWritable(local.toPath), "root writes everywhere")
+    try status(post(Restore, "{}"), 422)
+    finally local.setWritable(true): Unit
+    beside(fixture) shouldBe Set(aside.getFileName.toString)
+    status(post(Restore, "{}"), 200)("problems").arr should not be empty
+    tableOf(fixture) shouldBe Vector("earlier")
+  }
+
+  it should "answer 409 over a link that leads nowhere, and 404 with nothing to put back" in {
+    val fixture = Fixture()
+    import fixture.*
+    file("report-2025/notes.txt", "notes")
+    status(post(Restore, "{}"), 404)
+    val name = "report-2025/local/differences-before-20250601-120000.tsv"
+    val aside = file(name, Table*)
+    val link = dir.resolve(Differences)
+    Files.createSymbolicLink(link, dir.resolve("gone.tsv"))
+    status(post(Restore, "{}"), 409)
+    Files.isSymbolicLink(link) shouldBe true
+    Files.delete(link)
+    val outside = Files.move(aside, dir.resolveSibling("aside.tsv"))
+    Files.createSymbolicLink(aside, outside)
+    status(post(Restore, "{}"), 404)
+    beside(fixture) shouldBe Set("differences-before-20250601-120000.tsv")
+  }
+
+  "A verdict saved" should "be taken by the next count, and is not in the figures until then" in {
+    val fixture = Fixture()
+    import fixture.*
+    val wiki = Example.Wikipedia
+    register(
+      s"contest\tcontest\tcontests\t2025-03-10\t2025-03-20\t$wiki\taccounts\tnamed.txt\teditors\t\t"
+    )
+    file("named.txt", "ExampleUser")
+    file("rules.tsv", "rule\tvalue\tcompare", "new\twiki:0\tglobal:0")
+    val registered = Example.account("ExampleUser", Some(Example.Inside))
+    def counted(): Unit = countOn(
+      FakeReads(
+        users = Map((wiki, "ExampleUser") -> registered),
+        registrations = Map("ExampleUser" -> Example.Before)
+      ),
+      keep = false,
+      history = false
+    )
+    def newEditors =
+      val report = status(get("api/reports/2025"), 200)("report")
+      report("activities")(0)("figures").arr
+        .find(_("metric").str == "new_editors")
+        .map(_("value").num)
+    counted()
+    newEditors shouldBe Some(1)
+    val before = status(get(Decisions), 200)
+    (before("undecided").num, before("notInFigures").bool, before("compares").bool) shouldBe
+      (1, false, true)
+    val asked = asking(before("version").str, "ExampleUser", Some("leave-out"), "came before")
+    status(put(Decisions, asked), 200)("notInFigures").bool shouldBe true
+    counted()
+    newEditors shouldBe Some(0)
+    val after = status(get(Decisions), 200)
+    after("notInFigures").bool shouldBe false
+    (card(after, "ExampleUser")("verdict").str, card(after, "ExampleUser")("reason").str) shouldBe
+      ("leave-out", "came before")
+  }
+
   "A changing request" should "need JSON as its content type" in {
     val fixture = Fixture()
     import fixture.*
@@ -711,7 +1140,9 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
         Method.Put -> "api/project/settings",
         Method.Post -> "api/check",
         Method.Post -> "api/runs",
-        Method.Post -> "api/runs/current/stop"
+        Method.Post -> "api/runs/current/stop",
+        Method.Put -> Decisions,
+        Method.Post -> Restore
       )
     do
       for contentType <- Vector(Some("text/plain"), None) do
@@ -738,9 +1169,18 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       withClue(body)(status(post("api/runs", body), 400))
     for body <- bodies ++ Vector("""{"zone": null, "language": "en"}""") do
       withClue(body)(status(put("api/project/settings", body), 400))
+    val decision = asking("", "ExampleUser", None, "")
+    for body <- bodies ++ Vector(
+        decision.replace("null", "\"perhaps\""),
+        decision.replace("null", "true"),
+        decision.replace("\"verdict\":null,", ""),
+        decision.replace("\"reason\":\"\"", "\"reason\":null")
+      )
+    do withClue(body)(status(put(Decisions, body), 400))
+    for body <- Vector("", "nothing", "[]") do withClue(body)(status(post(Restore, body), 400))
   }
 
-  "A route" should "take only its method" in {
+  "A route" should "take only its methods" in {
     val fixture = Fixture()
     import fixture.*
     val refused = get("api/runs")
@@ -749,6 +1189,11 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     post("api/project", "{}").headers shouldBe Vector("Allow" -> "GET")
     handlers.allowed(Vector("api", "project", "settings")) shouldBe Vector(Method.Put)
     handlers.allowed(Vector("api", "nothing")) shouldBe empty
+    val both = post(Decisions, "{}")
+    status(both, 405)
+    both.headers shouldBe Vector("Allow" -> "GET, PUT")
+    why(both) shouldBe "this address takes only GET and PUT"
+    handlers.allowed(Decisions.split("/").toVector) shouldBe Vector(Method.Get, Method.Put)
     handlers.allowed(Vector.empty) shouldBe Vector(Method.Get)
   }
 
@@ -761,7 +1206,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     status(get("nothing"), 404)
   }
 
-  "No answer" should "hold an account but those of names and people, nor the folder's path" in {
+  "No answer" should "hold an account but those of names, people and decisions, nor the folder's path" in {
     val fixture = Fixture()
     import fixture.*
     val rows = Vector(accounts("contest", "signed-up.txt"), Photos)
@@ -778,6 +1223,12 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     withClue("the report has the account: ") {
       text(get("api/reports/2025/people/contest")) should include("ExampleUser")
     }
+    withClue("the table has the account: ") {
+      Files.delete(dir.resolve(Differences))
+      status(post(Restore, "{}"), 200)
+      text(get(Decisions)) should include("ExampleEditor")
+    }
+    val version = json(get(Decisions))("version").str
     val report = get("api/reports/2025")
     status(report, 200)("state").str shouldBe "ready"
     val files = strings(json(report)("files")).map(name => get(s"api/reports/2025/files/$name"))
@@ -793,9 +1244,21 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       post("api/check", """{"year": 2025}"""),
       post("api/runs", """{"year": 2024, "keep": false, "history": false}"""),
       post("api/runs", """{"year": 2025, "keep": false, "history": false}"""),
-      get("api/runs/current")
+      get("api/runs/current"),
+      put(
+        Decisions,
+        asking("", "ExampleEditor", Some("count"), "came for it", activity = "photos")
+      ),
+      put(Decisions, asking(version, "ExampleUser", Some("count"), "came for it")),
+      post(Restore, "{}")
     )
     for answer <- answers.map(text) do
-      for hidden <- Vector("ExampleUser", "ExampleMuseum", "ExampleEditor", dir.getParent.toString)
+      for hidden <- Vector(
+          "ExampleUser",
+          "ExampleMuseum",
+          "ExampleEditor",
+          "came for it",
+          dir.getParent.toString
+        )
       do answer should not include hidden
   }

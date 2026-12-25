@@ -92,6 +92,15 @@ export type Failure = (typeof failures)[number]
 export const peopleCountAs = ['new_editors', 'returning_editors', 'non_editors'] as const
 export type PeopleCountAs = (typeof peopleCountAs)[number]
 
+/** The rules by which the values compared may differ on an account; `named` is that of an editor
+ * whom the register names, on whom there is no verdict. */
+export const decisionRules = ['photo-person', 'new', 'improved', 'named'] as const
+export type DecisionRule = (typeof decisionRules)[number]
+
+/** What a person says of an account, whatever the rule says. */
+export const verdicts = ['count', 'leave-out'] as const
+export type Verdict = (typeof verdicts)[number]
+
 /** Why a request was not done. */
 export interface Refusal {
   why: string
@@ -369,4 +378,62 @@ export interface PersonView {
 export interface PeopleView {
   activity: string
   people: PersonView[]
+}
+
+/** What two values of a rule say of an account: `byValue` and `byCompare` whether each counts it. */
+export interface ComparedView {
+  value: string
+  compare: string
+  byValue: boolean
+  byCompare: boolean
+  detail: string
+}
+
+/** An account on which a person decides, for one rule of one activity. It holds an account. */
+export interface CardView {
+  activity: string
+  /** The activity's id when nothing tells its name. */
+  activityName: string
+  /** The wikis to look at the account's edits on, as `uk.wikipedia`; maybe none. */
+  wikis: string[]
+  rule: DecisionRule
+  account: string
+  /** Every value compared; empty for a decision that meets no difference now. */
+  compared: ComparedView[]
+  verdict: Verdict | null
+  /** Empty for none. */
+  reason: string
+  /** Whether there can be a verdict; there can always be a reason. */
+  canDecide: boolean
+}
+
+/** The differences and decisions of a year's report. It holds accounts. */
+export interface DecisionsView {
+  /** That of the file read, which `putDecision` gives back; empty when none was read. */
+  version: string
+  /** Those with a difference first, then those without. */
+  cards: CardView[]
+  /** The cards with a difference that wait for a verdict. */
+  undecided: number
+  /** Whether the decisions are not those that the report was counted with. */
+  notInFigures: boolean
+  /** Whether the file holds what a save does not keep: comments, columns or rows of one's own. */
+  hasMore: boolean
+  /** Whether a rule has a value to compare, also when the rules cannot be read. */
+  compares: boolean
+  /** Whether there is no table but one of an earlier count, for `restoreDecisions`. */
+  keptAside: boolean
+  /** Why the file cannot be read; there are then no cards. */
+  problems: ProblemView[]
+}
+
+/** What a person says on one card of the table's `version`; neither a verdict nor a reason takes
+ * the decision away. */
+export interface DecisionRequest {
+  version: string
+  activity: string
+  rule: DecisionRule
+  account: string
+  verdict: Verdict | null
+  reason: string
 }

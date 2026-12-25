@@ -189,12 +189,39 @@ final case class Activity(
     * of Commons has files, whose edits nobody asks for.
     */
   private[metrics] def editWikis: Vector[String] =
-    val ofArticles = sources.filter(source =>
-      source.reading match
-        case Reading.Category(_, _) | Reading.Template(_, _) => !PageKey.isCommons(source.wiki)
-        case _                                               => false
+    (articleWikis ++ hashtagWikis).distinct
+
+  /** The wikis of the rows that list articles. */
+  private def articleWikis: Vector[String] =
+    wikisOf(
+      sources.filter(source =>
+        source.reading match
+          case Reading.Category(_, _) | Reading.Template(_, _) => !PageKey.isCommons(source.wiki)
+          case _                                               => false
+      )
     )
-    (wikisOf(ofArticles) ++ hashtagWikis).distinct
+
+  /** The wikis of the rows that may list files: Commons, or without it those of the categories. */
+  private def fileWikis: Vector[String] =
+    val all = wikisOf(
+      sources.filter(source =>
+        source.reading match
+          case Reading.Category(_, _) => true
+          case _                      => false
+      )
+    )
+    Some(all.filter(PageKey.isCommons)).filter(_.nonEmpty).getOrElse(all)
+
+  /** The wikis on which a person who decides on an account by `rule` looks at what it did: where
+    * its files or articles are, where it tells who is new, or where the editors named were looked
+    * for.
+    */
+  private[metrics] def wikisOn(rule: RuleName): Vector[String] = rule match
+    case RuleName.PhotoPerson                => fileWikis
+    case RuleName.New                        => wikis
+    case RuleName.Improved                   => articleWikis
+    case RuleName.Named                      => (namingWikis ++ proofreadWikis).distinct
+    case RuleName.SmallGroup | RuleName.Year => Vector.empty
 
 /** The instants of an activity's days: `until` is not in it. */
 final case class Period(from: Instant, until: Instant):

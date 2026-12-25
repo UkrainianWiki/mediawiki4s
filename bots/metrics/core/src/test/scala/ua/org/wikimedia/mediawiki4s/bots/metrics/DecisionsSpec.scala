@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
-import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.charset.StandardCharsets.{UTF_16LE, UTF_8}
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 
@@ -467,4 +467,28 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     read.decisions shouldBe Vector(note("Other User", "one two  three four"))
     read.differences shouldBe TwoValues
     read.hasMore shouldBe false
+  }
+
+  it should "hold a reason as the file will" in {
+    val file = contents(Decisions.table(TwoValues, Vector.empty))
+
+    val decided = file.decided(note("Other User", " one\ttwo\n"))
+
+    decided.decisions shouldBe Vector(note("Other User", "one two"))
+    contents(decided.text) shouldBe decided
+    file.decided(note("Other User", "\n\t")).decisions shouldBe empty
+  }
+
+  "The differences read from bytes" should "be those of the file, or its problems" in {
+    val written = "\uFEFF" + Mark + Decisions.table(TwoValues, Vector(note("Gone", "asked")))
+    val texts =
+      Vector(written, written.replace("\n", "\r\n"), "", "activity\trule", Header + "\n\tx")
+
+    for text <- texts do
+      val file = fileOf(text)
+      Decisions.contents(file, text.getBytes(UTF_8)) shouldBe Decisions.contents(file)
+    val file = Files.write(folder().resolve("differences.tsv"), written.getBytes(UTF_16LE))
+    val problems = Decisions.contents(file, Files.readAllBytes(file))
+    problems shouldBe Decisions.contents(file)
+    problems.left.value.map(_.message).mkString should include("is not UTF-8 text")
   }

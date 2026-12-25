@@ -519,6 +519,26 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     read.head.editWikis shouldBe empty
   }
 
+  it should "tell on which wikis a person looks at an account for each rule" in {
+    val Commons = "commons.wikimedia"
+    val all = activities(
+      row("contest", wiki = Wiki),
+      later("contest", "category", "Example photos", "").updated(5, Commons),
+      later("contest", "template", "Example photo", "").updated(5, Commons),
+      later("contest", "hashtag", "#ExampleWeek", "").updated(5, "en.wikipedia"),
+      later("contest", "people-page", "Example", "editors").updated(5, "fr.wikipedia"),
+      later("contest", "proofread", "*", "").updated(5, Scans)
+    ).head
+
+    all.wikisOn(RuleName.PhotoPerson) shouldBe Vector(Commons)
+    all.wikisOn(RuleName.New) shouldBe all.wikis
+    all.wikisOn(RuleName.Improved) shouldBe Vector(Wiki)
+    all.wikisOn(RuleName.Named) shouldBe Vector("fr.wikipedia", Scans)
+    withClue("a category of files on another wiki than Commons: ") {
+      activities(row("files", wiki = Wiki)).head.wikisOn(RuleName.PhotoPerson) shouldBe Vector(Wiki)
+    }
+  }
+
   it should "refuse pages proofread anywhere but on a Wikisource, or counted as something" in {
     val problems = errors(
       proofread(wiki = Wiki),

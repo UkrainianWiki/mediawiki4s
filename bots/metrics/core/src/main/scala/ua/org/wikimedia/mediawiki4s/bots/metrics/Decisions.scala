@@ -62,17 +62,19 @@ final case class DifferencesFile(
 
   /** The file with `decision` in the place of the one of its activity, rule and account, or after
     * the others when there is none; with neither a verdict nor a reason it takes that one away. The
-    * account is as [[AccountName.normal]] writes it. It judges nothing: the caller keeps out a
-    * verdict on the rule `named`, which a run would refuse.
+    * reason is held as it will be read again, on one line. The account is as [[AccountName.normal]]
+    * writes it. It judges nothing: the caller keeps out a verdict on the rule `named`, which a run
+    * would refuse.
     */
   def decided(decision: Decision): DifferencesFile =
     val of = Decisions.key(decision)
-    val says = decision.verdict.isDefined || !decision.reason.isBlank
+    val held = decision.copy(reason = Decisions.onOneLine(decision.reason))
+    val says = held.verdict.isDefined || !held.reason.isBlank
     val at = decisions.indexWhere(Decisions.key(_) == of)
     val changed =
       if !says then decisions.filterNot(Decisions.key(_) == of)
-      else if at < 0 then decisions :+ decision
-      else decisions.updated(at, decision)
+      else if at < 0 then decisions :+ held
+      else decisions.updated(at, held)
     copy(decisions = changed)
 
 /** The TSV file of differences, in which a person writes decisions. It is read again by the next
@@ -103,6 +105,13 @@ object Decisions:
     Vector(ValueColumn, CompareColumn, ByValueColumn, ByCompareColumn, DetailColumn)
 
   private val ReasonSeparator = "; "
+
+  /** What a cell cannot hold: [[Tsv]] writes a space for each. */
+  private val Breaks = "[\t\r\n]".r
+
+  /** The rules that a row may be on. */
+  private[metrics] val Rules: Vector[RuleName] =
+    Vector(RuleName.PhotoPerson, RuleName.New, RuleName.Improved, RuleName.Named)
 
   /** A line of the file: a difference with its decision, or a decision with no difference now. */
   private final case class Line(
@@ -141,21 +150,26 @@ object Decisions:
   def contents(file: Path): Checked[DifferencesFile] =
     InputFile
       .content(file, Required, ColumnNames, "the decisions cannot be read")
-      .flatMap { content =>
-        decisions(content.records).map { decisions =>
-          val told = content.records.filter(row => DifferenceColumns.exists(cell(row, _).nonEmpty))
-          val found = told.map(difference)
-          val mark = content.lines.headOption.filter(_.startsWith(Report.MarkStart))
-          val others = content.lines.drop(mark.size).exists(InputFile.isComment)
-          DifferencesFile(
-            mark.fold("")(_ + "\n"),
-            found.flatten,
-            decisions,
-            others || found.contains(None) || content.records.exists(isBegun) ||
-              hasOwnColumns(content)
-          )
-        }
-      }
+      .flatMap(contents)
+
+  /** As the other [[contents]], of the `bytes` that `file` held when they were read. */
+  private[metrics] def contents(file: Path, bytes: Array[Byte]): Checked[DifferencesFile] =
+    InputFile.content(file, bytes, Required, ColumnNames).flatMap(contents)
+
+  private def contents(content: InputFile.Content): Checked[DifferencesFile] =
+    decisions(content.records).map { decisions =>
+      val told = content.records.filter(row => DifferenceColumns.exists(cell(row, _).nonEmpty))
+      val found = told.map(difference)
+      val mark = content.lines.headOption.filter(_.startsWith(Report.MarkStart))
+      val others = content.lines.drop(mark.size).exists(InputFile.isComment)
+      DifferencesFile(
+        mark.fold("")(_ + "\n"),
+        found.flatten,
+        decisions,
+        others || found.contains(None) || content.records.exists(isBegun) ||
+          hasOwnColumns(content)
+      )
+    }
 
   private def decisions(records: Vector[Record]): Checked[Vector[Decision]] =
     val rows = records
@@ -240,11 +254,15 @@ object Decisions:
   private[metrics] def key(difference: Difference): (String, RuleName, String) =
     (difference.activity, difference.rule, difference.account)
 
+  /** `reason` as a cell gives it back. */
+  private[metrics] def onOneLine(reason: String): String =
+    Breaks.replaceAllIn(reason, " ").trim
+
   private def yesOrNo(is: Boolean): String = if is then Yes else No
 
   /** The rule of a row, when it is one a person can decide on. */
   private def ruleOf(record: Record): Option[RuleName] =
-    RuleName.of(cell(record, RuleColumn)).filterNot(Set(RuleName.SmallGroup, RuleName.Year))
+    RuleName.of(cell(record, RuleColumn)).filter(Rules.contains)
 
   private def accountOf(record: Record): Option[String] =
     AccountName.normal(cell(record, AccountColumn))

@@ -23,7 +23,9 @@ private final case class Words(
     marks: Vector[String],
     completeness: Vector[String],
     failures: Vector[String],
-    peopleCountAs: Vector[String]
+    peopleCountAs: Vector[String],
+    decisionRules: Vector[String],
+    verdicts: Vector[String]
 ) derives Writer
 
 /** The answers of the API as the web project reads them: each sample is rendered from made-up
@@ -474,6 +476,98 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     )
   )
 
+  sample(
+    "decisions",
+    DecisionsView(
+      version = "ab12",
+      cards = Vector(
+        CardView(
+          "марафон",
+          "Example marathon",
+          Vector("uk.wikipedia"),
+          RuleName.New.id,
+          "ExampleUser",
+          Vector(
+            ComparedView("wiki:0", "global:0", true, false, "registered 2025-01-26"),
+            ComparedView("wiki:0", "no-edits-before:0", true, false, "edited before 2025-01-25")
+          ),
+          None,
+          "",
+          true
+        ),
+        CardView(
+          "photos",
+          "Example photos",
+          Vector("commons.wikimedia"),
+          RuleName.PhotoPerson.id,
+          "ExampleEditor",
+          Vector(ComparedView("uploader", "author", true, false, "Example.jpg")),
+          Some(Verdict.Count.word),
+          "took the photos",
+          true
+        ),
+        CardView(
+          "марафон",
+          "Example marathon",
+          Vector("uk.wikipedia"),
+          RuleName.Named.id,
+          "ExampleSigner",
+          Vector(
+            ComparedView("editors", "any edit", true, false, "no edit on uk.wikipedia")
+          ),
+          None,
+          "ask the organiser",
+          false
+        ),
+        CardView(
+          "gone",
+          "gone",
+          Vector.empty,
+          RuleName.Improved.id,
+          "ExampleGone",
+          Vector.empty,
+          Some(Verdict.LeaveOut.word),
+          "a bot",
+          true
+        )
+      ),
+      undecided = 1,
+      notInFigures = true,
+      hasMore = true,
+      compares = true,
+      keptAside = false,
+      problems = Vector.empty
+    )
+  )
+
+  sample(
+    "decisions-none",
+    DecisionsView("", Vector.empty, 0, false, false, false, true, Vector.empty)
+  )
+
+  sample(
+    "decisions-problems",
+    DecisionsView(
+      "cd34",
+      Vector.empty,
+      0,
+      true,
+      false,
+      true,
+      false,
+      Vector(
+        ProblemView(
+          "report",
+          "differences.tsv",
+          Some("report-2025/local"),
+          Some(5L),
+          Some("decision"),
+          "line 4 decides otherwise for this account, activity and rule"
+        )
+      )
+    )
+  )
+
   private val RoleIds = Role.values.toVector.map(_.id)
 
   sample(
@@ -519,6 +613,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       marks = Mark.values.toVector.map(_.id),
       completeness = Completeness.values.toVector.map(_.id),
       failures = FailureKind.values.toVector.map(_.id),
-      peopleCountAs = Report.PeopleCountAs.map(_.id)
+      peopleCountAs = Report.PeopleCountAs.map(_.id),
+      decisionRules = Decisions.Rules.map(_.id),
+      verdicts = Verdict.values.toVector.map(_.word)
     )
   )

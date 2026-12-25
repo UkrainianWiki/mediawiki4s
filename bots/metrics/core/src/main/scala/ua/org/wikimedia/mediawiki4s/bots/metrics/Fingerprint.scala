@@ -23,7 +23,7 @@ object Fingerprint:
   private val ProgrammesKey = "programmes"
   private val DirectionsKey = "directions"
   private val TargetsKey = "targets"
-  private val DecisionsKey = "decisions"
+  private[metrics] val DecisionsKey = "decisions"
   private val ZoneKey = "zone"
   private val LanguageKey = "language"
 

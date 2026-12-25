@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
 import java.nio.file.attribute.FileTime
-import java.nio.file.{Files, InvalidPathException, Path}
+import java.nio.file.{CopyOption, FileAlreadyExistsException, Files, InvalidPathException, Path}
 import java.time.{Instant, LocalDate, ZoneId, ZoneOffset}
 import java.util.UUID
 
@@ -136,17 +136,26 @@ final class ProjectFolder(folder: Path, cache: Path):
     */
   def years: Vector[Int] =
     ofRegister(Register.read(_).toOption).fold(Vector.empty) { register =>
-      val activities = register.activities
-      val rules = Option.when(has(Role.Rules))(
-        RuleBook.read(
-          pathOf(Role.Rules),
-          activities.map(_.id).toSet,
-          activities.map(_.programme).toSet,
-          register.parts
-        )
-      )
-      register.years(rules.flatMap(_.toOption).getOrElse(RuleBook.BuiltIn))
+      register.years(rules(register).getOrElse(RuleBook.BuiltIn))
     }
+
+  /** Whether a rule has a value to compare, also when the rules cannot be read, which a check
+    * tells.
+    */
+  def compares: Boolean =
+    val register = ofRegister(Register.read(_).toOption).getOrElse(Register(Vector.empty))
+    rules(register).fold(_ => true, _.compares)
+
+  /** The rules, for the activities of `register`; the built-in ones without their file. */
+  private def rules(register: Register): Checked[RuleBook] =
+    if !has(Role.Rules) then Right(RuleBook.BuiltIn)
+    else
+      RuleBook.read(
+        pathOf(Role.Rules),
+        register.activities.map(_.id).toSet,
+        register.activities.map(_.programme).toSet,
+        register.parts
+      )
 
   /** The years the page offers, ascending: [[years]], but when the register is there and cannot be
     * read, those with a report and the current one in the project's zone, so that its mistakes can
@@ -160,13 +169,18 @@ final class ProjectFolder(folder: Path, cache: Path):
 
   /** The years that have a report, whole or not, ascending. */
   def reports: Vector[Int] =
+    reportFolders.filter(year => Engine.OpenFiles.exists(ownFile(year, _).nonEmpty))
+
+  /** The years that have a folder for their report, whatever is in it, ascending; a link is none.
+    */
+  def reportFolders: Vector[Int] =
     val names =
       try Using.resource(Files.list(root))(_.iterator.asScala.map(_.getFileName.toString).toVector)
       // The second is what a list of a folder that fails in its middle throws.
       catch case _: (IOException | UncheckedIOException) => Vector.empty
     names
       .collect { case ReportName(year) => year.toInt }
-      .filter(year => Engine.OpenFiles.exists(ownFile(year, _).nonEmpty))
+      .filter(year => Files.isDirectory(out(year), NOFOLLOW_LINKS))
       .sorted
 
   /** A file of the year's report, by its name; `None` for one that is not there or is a link, and
@@ -202,6 +216,77 @@ final class ProjectFolder(folder: Path, cache: Path):
   def people(year: Int, id: String): Option[Vector[Report.Person]] =
     ownFile(year, Engine.PeopleFile).flatMap(Report.readPeople).map(_.filter(_.activity == id))
 
+  /** The table of the year's differences, read once; `None` without one. */
+  def decisions(year: Int): Option[DecisionsTable] =
+    val file = differencesOf(year)
+    Option.when(isThere(file))(
+      ownFile(year, Engine.DifferencesFile)
+        .flatMap(bytes)
+        .fold(DecisionsTable.notOpened(file))(DecisionsTable.of(file, _))
+    )
+
+  /** Writes what is asked into the table of the year's differences and gives it as it is then, or
+    * says why not; the file is then as it was. Nothing else may save meanwhile.
+    */
+  def decide(year: Int, asked: DecisionRequest): Either[NotSaved, DecisionsTable] =
+    val file = differencesOf(year)
+    val none = if asked.version.isEmpty then NotSaved.NoTable else NotSaved.OtherVersion
+    for
+      table <- decisions(year).toRight(none)
+      text <- table.decided(asked)
+      _ <- saved(replace(file, text))
+    yield DecisionsTable.of(file, text.getBytes(UTF_8))
+
+  /** Whether there is no table of the year's differences but one kept aside, which [[restore]] puts
+    * back.
+    */
+  def keptAside(year: Int): Boolean = lastAside(year).nonEmpty
+
+  /** Puts a copy of the last table kept aside in the place of the year's differences, where there
+    * must be none, not even a link, and gives it; or says why not.
+    */
+  def restore(year: Int): Either[NotSaved, DecisionsTable] =
+    val file = differencesOf(year)
+    for
+      _ <- Either.cond(!isThere(file), (), NotSaved.IsThere)
+      aside <- lastAside(year).toRight(NotSaved.NoneKept)
+      // A plain move, which refuses to replace: an atomic one would, over a table saved meanwhile.
+      _ <- saved(place(file)(Files.copy(aside, _): Unit))
+      table <- decisions(year).toRight(NotSaved.NoTable)
+    yield table
+
+  private def differencesOf(year: Int): Path = out(year).resolve(Engine.DifferencesFile)
+
+  /** The last table that a count kept aside, when none is in its place and it is no link. */
+  private def lastAside(year: Int): Option[Path] =
+    val last =
+      if isThere(differencesOf(year)) then None
+      else
+        try Engine.lastDifferences(out(year))
+        catch case _: (IOException | UncheckedIOException) => None
+    last.flatMap(file => ownFile(year, out(year).relativize(file).toString))
+
+  /** Whether the decisions are not those that the year's report was counted with. */
+  def decidedSince(year: Int): Boolean =
+    yearReport(year).exists(_.changed.contains(Fingerprint.DecisionsKey))
+
+  /** What the activity of an id is called and on which wikis a person who decides by a rule looks
+    * at an account: by the register, else by the year's report, which has the wikis of its accounts
+    * for every rule, else the id alone.
+    */
+  def about(year: Int): (String, RuleName) => AboutActivity =
+    val registered = ofRegister(Register.read(_).toOption)
+      .fold(Vector.empty)(_.activities)
+      .map(activity => activity.id -> activity)
+      .toMap
+    val reported = dataOf(year).fold(Map.empty)(namesIn)
+    (id, rule) =>
+      registered
+        .get(id)
+        .map(activity => AboutActivity(activity.name, activity.wikisOn(rule)))
+        .orElse(reported.get(id))
+        .getOrElse(AboutActivity(id, Vector.empty))
+
   /** What a count of `year` is given: every file that is there, the year's own decisions among
     * them. Or why there can be none: the settings are wrong, or the report's folder is a link, so
     * that the report would be written where the page does not open it.
@@ -223,7 +308,7 @@ final class ProjectFolder(folder: Path, cache: Path):
       year,
       pathOf(Role.Register),
       ifThere(pathOf(Role.Rules)),
-      ifThere(out(year).resolve(Engine.DifferencesFile)),
+      ifThere(differencesOf(year)),
       ifThere(pathOf(Role.NotPeople)),
       Some(usable.zone),
       out(year),
@@ -304,7 +389,8 @@ final class ProjectFolder(folder: Path, cache: Path):
 
   private def pathOf(role: Role): Path = root.resolve(role.file)
 
-  private def out(year: Int): Path = root.resolve(nameOf(year))
+  /** The folder of the year's report. */
+  private[ui] def out(year: Int): Path = root.resolve(nameOf(year))
 
   /** The file of the year's report, when it lies in its own place: a link, its folder's too, could
     * give another file under its name.
@@ -412,12 +498,30 @@ object ProjectFolder:
     try Option.when(Files.isRegularFile(file))(Files.readString(file, UTF_8))
     catch case _: IOException => None
 
+  /** The activities that a report names, by their ids. */
+  private def namesIn(data: ReportData): Map[String, AboutActivity] =
+    val others = (data.notCounted ++ data.notFollowed).map(of => of.id -> of.name) ++
+      data.elsewhere.map(of => of.id -> of.name)
+    others.map((id, name) => id -> AboutActivity(name, Vector.empty)).toMap ++
+      data.activities.map(of => of.id -> AboutActivity(of.name, of.wikis))
+
+  /** What `write` failed with, by the name of the error alone. */
+  private def saved(write: => Unit): Either[NotSaved, Unit] =
+    try Right(write)
+    catch
+      case _: FileAlreadyExistsException => Left(NotSaved.IsThere)
+      case e: IOException                => Left(NotSaved.NotWritten(SafeError.describe(e)))
+
   /** Gives `file` the content `text` whole or, when that fails, not at all. */
-  private def replace(file: Path, text: String): Unit =
+  private[ui] def replace(file: Path, text: String): Unit =
+    place(file, ATOMIC_MOVE, REPLACE_EXISTING)(Files.writeString(_, text, UTF_8): Unit)
+
+  /** Makes `file` of what `write` writes into a file beside it, which is then moved there. */
+  private def place(file: Path, how: CopyOption*)(write: Path => Unit): Unit =
     // Not createTempFile, whose files only their owner may read.
     val part =
       file.resolveSibling(s".${file.getFileName.toString}.${UUID.randomUUID.toString}.part")
     try
-      Files.writeString(part, text, UTF_8): Unit
-      Files.move(part, file, ATOMIC_MOVE, REPLACE_EXISTING): Unit
+      write(part)
+      Files.move(part, file, how*): Unit
     finally Files.deleteIfExists(part): Unit

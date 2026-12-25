@@ -1,0 +1,19 @@
+{
+  "version": "cd34",
+  "cards": [],
+  "undecided": 0,
+  "notInFigures": true,
+  "hasMore": false,
+  "compares": true,
+  "keptAside": false,
+  "problems": [
+    {
+      "role": "report",
+      "file": "differences.tsv",
+      "folder": "report-2025/local",
+      "line": 5,
+      "column": "decision",
+      "message": "line 4 decides otherwise for this account, activity and rule"
+    }
+  ]
+}

@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest'
 import checkNone from './samples/check-none.json'
 import checkNotUsed from './samples/check-not-used.json'
 import checkProblems from './samples/check-problems.json'
+import decisionsNone from './samples/decisions-none.json'
+import decisionsProblems from './samples/decisions-problems.json'
+import decisions from './samples/decisions.json'
 import documentRegister from './samples/document-register.json'
 import names from './samples/names.json'
 import people from './samples/people.json'
@@ -20,6 +23,7 @@ import words from './samples/words.json'
 import {
   activityStates,
   completeness,
+  decisionRules,
   failures,
   inputs,
   marks,
@@ -31,7 +35,9 @@ import {
   runEnds,
   runStates,
   stepKinds,
+  verdicts,
   type CheckView,
+  type DecisionsView,
   type DocumentView,
   type NamesView,
   type PeopleView,
@@ -79,6 +85,9 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof reportGaps, ReportView>>,
   true satisfies NoneOf<Unknown<typeof reportOld, ReportView>>,
   true satisfies NoneOf<Unknown<typeof people, PeopleView>>,
+  true satisfies NoneOf<Unknown<typeof decisions, DecisionsView>>,
+  true satisfies NoneOf<Unknown<typeof decisionsNone, DecisionsView>>,
+  true satisfies NoneOf<Unknown<typeof decisionsProblems, DecisionsView>>,
   true satisfies NoneOf<Unknown<typeof refusal, Refusal>>
 ]
 
@@ -164,6 +173,21 @@ describe('The samples of the API', () => {
     for (const person of sample.people) expect(peopleCountAs).toContain(person.countsAs)
   })
 
+  it('of decisions have known rules and verdicts', () => {
+    const sample = decisions satisfies Json<DecisionsView>
+    for (const card of sample.cards) {
+      expect(decisionRules).toContain(card.rule)
+      if (card.verdict !== null) expect(verdicts).toContain(card.verdict)
+      expect(card.canDecide).toBe(card.rule !== 'named')
+    }
+    const waiting = sample.cards.filter(
+      (card) => card.compared.length > 0 && card.canDecide && card.verdict === null
+    )
+    expect(waiting).toHaveLength(sample.undecided)
+    expect((decisionsNone satisfies Json<DecisionsView>).cards).toEqual([])
+    expect((decisionsProblems satisfies Json<DecisionsView>).problems).toHaveLength(1)
+  })
+
   it('of its words are those of the types, none more and none less', () => {
     expect(words).toEqual({
       roles,
@@ -178,7 +202,9 @@ describe('The samples of the API', () => {
       marks,
       completeness,
       failures,
-      peopleCountAs
+      peopleCountAs,
+      decisionRules,
+      verdicts
     })
   })
 

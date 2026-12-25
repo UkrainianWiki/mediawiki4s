@@ -1,5 +1,7 @@
 import type {
   CheckView,
+  DecisionRequest,
+  DecisionsView,
   DocumentView,
   NamesView,
   PeopleView,
@@ -90,6 +92,24 @@ export async function getReportFile(year: number, name: ReportFile): Promise<str
 /** Whom the activity of that id counted. */
 export function getPeople(year: number, activity: string): Promise<PeopleView> {
   return ask('GET', ['reports', `${year}`, 'people', activity])
+}
+
+/** The differences and decisions of the report of `year`. */
+export function getDecisions(year: number): Promise<DecisionsView> {
+  return ask('GET', ['reports', `${year}`, 'decisions'])
+}
+
+/**
+ * Saves one decision and gives them all with it. Refused with 412, and nothing is saved, when the
+ * file is not of the `version` any more.
+ */
+export function putDecision(year: number, decision: DecisionRequest): Promise<DecisionsView> {
+  return ask('PUT', ['reports', `${year}`, 'decisions'], decision)
+}
+
+/** Puts back the last table that a count kept aside, when there is none in its place. */
+export function restoreDecisions(year: number): Promise<DecisionsView> {
+  return ask('POST', ['reports', `${year}`, 'decisions', 'restore'], {})
 }
 
 type Method = 'GET' | 'POST' | 'PUT'

@@ -193,6 +193,12 @@ final class RuleBook private (rows: Vector[Row]):
       .flatMap(scope => rows.filter(_.scope == scope))
       .foldLeft(RuleSet.BuiltIn)((rules, row) => row.set(rules))
 
+  /** Whether a row has a value to compare, for whatever scope. */
+  private[metrics] def compares: Boolean = rows.exists { row =>
+    val rules = row.set(RuleSet.BuiltIn)
+    Vector(rules.photoPerson, rules.newEditor, rules.improved).exists(_.compare.nonEmpty)
+  }
+
   /** Every setting in use, as scope, rule, value and whether the value is the built-in one: each
     * rule for everything, then the rows of a scope in the file's order.
     */

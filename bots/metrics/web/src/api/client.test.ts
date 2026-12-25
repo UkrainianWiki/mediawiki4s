@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ApiFailure,
   check,
+  getDecisions,
   getDocument,
   getNames,
   getPeople,
@@ -10,16 +11,28 @@ import {
   getReport,
   getReportFile,
   getRun,
+  putDecision,
   putSettings,
+  restoreDecisions,
   startRun,
   stopRun
 } from './client'
 import project from './samples/project.json'
+import type { DecisionRequest } from './types'
 
 const fetched = vi.fn<typeof fetch>()
 
 function answers(status: number, body: string, type = 'application/json; charset=utf-8'): void {
   fetched.mockResolvedValue(new Response(body, { status, headers: { 'Content-Type': type } }))
+}
+
+const decision: DecisionRequest = {
+  version: 'ab12',
+  activity: 'photos',
+  rule: 'new',
+  account: 'ExampleUser',
+  verdict: null,
+  reason: ''
 }
 
 const plain = 'text/plain; charset=utf-8'
@@ -61,7 +74,7 @@ describe('The client', () => {
     expect(await failure(getRun())).toMatchObject({ kind: 'gone', status })
   })
 
-  it.each([404, 409])('takes a %i in JSON as refused, with its reason', async (status) => {
+  it.each([404, 409, 412])('takes a %i in JSON as refused, with its reason', async (status) => {
     answers(status, '{"why":"a count is running"}')
     expect(await failure(startRun(2025, false, true))).toMatchObject({
       kind: 'refused',
@@ -125,6 +138,18 @@ describe('The client', () => {
       '{"year":2025,"keep":true,"history":false}'
     ])
     expect(await asked(() => getReport(2025))).toEqual(['GET', 'api/reports/2025', undefined])
+    const decisions = 'api/reports/2025/decisions'
+    expect(await asked(() => getDecisions(2025))).toEqual(['GET', decisions, undefined])
+    expect(await asked(() => putDecision(2025, decision))).toEqual([
+      'PUT',
+      decisions,
+      '{"version":"ab12","activity":"photos","rule":"new","account":"ExampleUser","verdict":null,"reason":""}'
+    ])
+    expect(await asked(() => restoreDecisions(2025))).toEqual([
+      'POST',
+      `${decisions}/restore`,
+      '{}'
+    ])
     expect(await asked(getRun)).toEqual(['GET', 'api/runs/current', undefined])
     expect(await asked(stopRun)).toEqual(['POST', 'api/runs/current/stop', undefined])
   })
@@ -169,6 +194,8 @@ describe('The client', () => {
       () => putSettings({ zone: 'UTC', language: 'en' }),
       () => check(2025),
       () => startRun(2025, false, true),
+      () => putDecision(2025, decision),
+      () => restoreDecisions(2025),
       stopRun
     ]) {
       answers(200, '{}')

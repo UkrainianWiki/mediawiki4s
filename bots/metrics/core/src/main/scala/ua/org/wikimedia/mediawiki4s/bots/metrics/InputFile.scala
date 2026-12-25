@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
@@ -32,11 +33,20 @@ private[metrics] object InputFile:
     * another encoding, which `what` names, that and how to mend it.
     */
   private def lines(file: Path, what: String, unread: String): Either[String, Vector[String]] =
-    try Right(Files.readAllLines(file, UTF_8).asScala.toVector)
+    val read =
+      try Right(Files.readAllBytes(file))
+      catch case _: IOException => Left(unread)
+    read.flatMap(lines(_, what))
+
+  /** The lines of a file's `bytes`, or that they are in another encoding. */
+  private def lines(bytes: Array[Byte], what: String): Either[String, Vector[String]] =
+    try
+      // Unlike a String of the bytes, a decoder fails for one that is no UTF-8.
+      val text = UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString
+      Right(text.lines.iterator.asScala.toVector)
     catch
       case _: CharacterCodingException =>
         Left(s"$what is not UTF-8 text: save it as UTF-8, for example in a text editor")
-      case _: IOException => Left(unread)
 
   /** The accounts of a list, one a line, as [[AccountName.normal]] writes them; lines that start
     * with `#` and blank ones name none. Or why there are none: `unread` when the file, which `what`
@@ -73,9 +83,26 @@ private[metrics] object InputFile:
       optional: Vector[String],
       unread: String
   ): Checked[Content] =
+    contentOf(file, lines(file, TheFile, unread), required, optional)
+
+  /** As the other [[content]], of the `bytes` that `file` held when they were read. */
+  def content(
+      file: Path,
+      bytes: Array[Byte],
+      required: Vector[String],
+      optional: Vector[String]
+  ): Checked[Content] =
+    contentOf(file, lines(bytes, TheFile), required, optional)
+
+  private def contentOf(
+      file: Path,
+      lines: Either[String, Vector[String]],
+      required: Vector[String],
+      optional: Vector[String]
+  ): Checked[Content] =
     val name = file.toString
     val columns = required.map(Field.optionalText(_).requireColumn)
-    lines(file, TheFile, unread).left
+    lines.left
       .map(ReadError(name, None, None, _))
       .flatMap { read =>
         // The rows are read from the lines as they are: `Tsv.records` drops the mark itself.
