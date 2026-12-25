@@ -70,10 +70,35 @@ class AccessSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       val data = withFile(s"[client]\n$settings\n")
       found(Access.fromEnv(Map("TOOL_DATA_DIR" -> data.toString), home)) shouldBe ("s3", "p3")
 
+  /** The password of a file whose `[client]` section has this line for it. */
+  private def password(line: String): String =
+    val (_, word) = found(Access.fromEnv(Map.empty, withFile(s"[client]\nuser=s1\n$line\n")))
+    word
+
+  it should "end a line of the file at a # outside quotes, as MariaDB does" in:
+    password("password=p1#2") shouldBe "p1"
+    password("password = p1 # made up") shouldBe "p1"
+    password("password='p1' # it's made up") shouldBe "p1"
+    password("password='p#1'") shouldBe "p#1"
+    password("password=\"p'#1\"#2") shouldBe "p'#1"
+    // Quotes count anywhere in the line, an escaped one inside quotes does not end them, and a
+    // backslash outside quotes escapes nothing.
+    password("password=p'#1'#2") shouldBe "p'#1'"
+    password("password=p'#1") shouldBe "p'#1"
+    password("""password='p\'#1'#2""") shouldBe "p'#1"
+    password("""password='p\\'#1'""") shouldBe """p\"""
+    password("""password=p\'#1""") shouldBe "p'#1"
+    // A ; starts a comment only as the first character of a line.
+    password("password=p1;2") shouldBe "p1;2"
+    a[ReplicaError.NoAccount] should be thrownBy password("password#=p1")
+    a[ReplicaError.NoAccount] should be thrownBy password("password=#p1")
+
+  it should "take a section's name up to its bracket, whatever follows" in:
+    val home = withFile("[client] # made up [x]\nuser=s3\npassword=p3\n[mysql] #\nuser=s9\n")
+
+    found(Access.fromEnv(Map.empty, home)) shouldBe ("s3", "p3")
+
   it should "decode the escapes of a value in the file, and only there" in:
-    def password(line: String): String =
-      val (_, word) = found(Access.fromEnv(Map.empty, withFile(s"[client]\nuser=s1\n$line\n")))
-      word
     val all = """a\b\t\n\r\s\\\"\'z"""
     val decoded = "a\b\t\n\r \\\"'z"
 

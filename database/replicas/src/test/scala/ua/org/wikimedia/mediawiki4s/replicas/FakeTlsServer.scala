@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.replicas
 
 import java.io.{ByteArrayOutputStream, DataInputStream, OutputStream}
+import java.lang.ProcessBuilder.Redirect
 import java.net.{InetAddress, ServerSocket, Socket}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
@@ -59,15 +60,23 @@ private[replicas] object FakeTlsServer:
   /** The password of the made-up key store. */
   val StorePassword = "example"
 
-  /** Makes a key and its certificate for this machine in `file`, with the JDK's own tool. */
+  /** Makes a key and its certificate for this machine in `file`, with the JDK's own tool, which is
+    * stopped when it takes too long. What the tool says is dropped.
+    */
   def makeKeys(file: Path): Unit =
     val tool = Path.of(sys.props("java.home"), "bin", "keytool").toString
     val command = Vector(tool, "-genkeypair", "-alias", "example", "-keyalg", "EC") ++
       Vector("-dname", "CN=localhost", "-ext", s"SAN=ip:$Host", "-storetype", "PKCS12") ++
       Vector("-storepass", StorePassword, "-keystore", file.toString)
-    val process = ProcessBuilder(command*).redirectErrorStream(true).start()
-    val output = String(process.getInputStream.readAllBytes(), UTF_8)
-    require(process.waitFor() == 0, output)
+    val process = ProcessBuilder(command*)
+      .redirectOutput(Redirect.DISCARD)
+      .redirectError(Redirect.DISCARD)
+      .start()
+    process.getOutputStream.close()
+    val ended = process.waitFor(WaitSeconds, TimeUnit.SECONDS)
+    if !ended then process.destroyForcibly(): Unit
+    require(ended, s"keytool did not end within $WaitSeconds s")
+    require(process.exitValue() == 0, s"keytool ended with ${process.exitValue()}")
 
   private def context(keys: Path): SSLContext =
     val store = KeyStore.getInstance("PKCS12")
