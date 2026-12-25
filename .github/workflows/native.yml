@@ -41,7 +41,27 @@ jobs:
     timeout-minutes: 20
     env:
       SBT_OPTS: -Xmx4g
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
     steps:
+      # The oldest Linux offered, whose glibc every newer one has. GitHub often has no free runner for
+      # macOS on Apple silicon, so that target is built only when the workflow is started by hand.
+      - name: Targets
+        id: targets
+        env:
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+          TARGETS: |
+            [
+              {"runner": "ubuntu-22.04", "target": "linux-x64", "kit": "linux-amd64.tar.gz", "sha256": "c1a45472d2b05c0a543e63f0ea60c77bbcd52ff81cb9187f9a315ed42a3b526a"},
+              {"runner": "ubuntu-22.04-arm", "target": "linux-arm64", "kit": "linux-aarch64.tar.gz", "sha256": "069305cde4bbf40b56cf7e4eeebbf33d58cab07fc4ea0e0ffdf83baf4aac532f"},
+              {"runner": "windows-2022", "target": "windows-x64", "kit": "windows-amd64.zip", "sha256": "098ec951ab177f63da5bd4d01b44012540adb5de56d01db2d777e9a588db5c7d"},
+              {"runner": "macos-15", "target": "macos-arm64", "kit": "macos-aarch64.tar.gz", "sha256": "80cf7d46681940c1592daa3f42ed359cd67d33c03b481274f6572ba1a43b3644"},
+              {"runner": "macos-15-intel", "target": "macos-x64", "kit": "macos-amd64.tar.gz", "sha256": "a9a650335e3e39ae50c544495b38eee85576f3122d8f386da74bad1bf7392fef"}
+            ]
+        run: |
+          jq --compact-output --argjson all "$BY_HAND" \
+            'map(select($all or .target != "macos-arm64")) | "targets=\(.)"' --raw-output \
+            <<< "$TARGETS" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -74,28 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest Linux offered, whose glibc every newer one has.
-        include:
-          - runner: ubuntu-22.04
-            target: linux-x64
-            kit: linux-amd64.tar.gz
-            sha256: c1a45472d2b05c0a543e63f0ea60c77bbcd52ff81cb9187f9a315ed42a3b526a
-          - runner: ubuntu-22.04-arm
-            target: linux-arm64
-            kit: linux-aarch64.tar.gz
-            sha256: 069305cde4bbf40b56cf7e4eeebbf33d58cab07fc4ea0e0ffdf83baf4aac532f
-          - runner: windows-2022
-            target: windows-x64
-            kit: windows-amd64.zip
-            sha256: 098ec951ab177f63da5bd4d01b44012540adb5de56d01db2d777e9a588db5c7d
-          - runner: macos-15
-            target: macos-arm64
-            kit: macos-aarch64.tar.gz
-            sha256: 80cf7d46681940c1592daa3f42ed359cd67d33c03b481274f6572ba1a43b3644
-          - runner: macos-15-intel
-            target: macos-x64
-            kit: macos-amd64.tar.gz
-            sha256: a9a650335e3e39ae50c544495b38eee85576f3122d8f386da74bad1bf7392fef
+        include: ${{ fromJSON(needs.jar.outputs.targets) }}
     defaults:
       run:
         shell: bash

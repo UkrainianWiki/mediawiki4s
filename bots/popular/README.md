@@ -507,8 +507,8 @@ java -jar bots/popular/cli/target/popular-native-check.jar bots/popular/cli/targ
   "$JAR" ~/.cache/mediawiki4s/pageviews/fonts
 ```
 
-CI's workflow `Native` does so on Linux (x64 and arm64), Windows (x64) and macOS (Apple silicon and
-Intel), and keeps each executable for 7 days; a downloaded one for Linux or macOS needs `chmod +x` first. They
+CI's workflow `Native` does so on Linux (x64 and arm64), Windows (x64) and macOS (Intel; Apple silicon
+only when the workflow is started by hand, since GitHub often has no free runner for it), and keeps each executable for 7 days; a downloaded one for Linux or macOS needs `chmod +x` first. They
 are not signed and not released yet.
 
 ## Known gaps
