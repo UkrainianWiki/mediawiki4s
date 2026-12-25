@@ -69,9 +69,22 @@ runs: whoever uses your computer with it can open your files' tables and lists o
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.
 
-Wikimedia asks every program for a contact. The page gives this project's page on GitHub, so you need not set
-one. If you would rather be reached yourself, set your own [as for the command](#running-it) before you start
-the page. When what you set has no page or address in it, the page checks your files but does not count.
+Wikimedia asks every program for [a contact](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy), the place it writes to when a
+program causes trouble. The bot names this project's page. To give your own, stop the bot, write a name for
+your tool, its version, and a page or an address where you can be reached in the place of the words in
+braces, and start the bot again in the same terminal. On a Mac or Linux:
+
+```bash
+export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
+```
+
+On Windows:
+
+```powershell
+$env:MEDIAWIKI4S_USER_AGENT = "{tool}/{version} ({contact page or address})"
+```
+
+With a text there that has no contact the page opens and checks your files, but does not count.
 
 The page counts as the command below does, with the decisions from `report-{year}/local/differences.tsv` when that file is there, so you can use
 either on the same folder. To open another folder than the one you are in, give its path after `ui`.
@@ -86,12 +99,8 @@ This is the bot as a command, without the page. You need Java 21 or newer and th
 who builds the project makes with `sbt botsMetricsCli/assembly`
 (`bots/metrics/cli/target/mediawiki4s-metrics.jar`). Building it also needs Node 26 and npm, for the page.
 
-Wikimedia asks every program to say who runs it. Set this once in the terminal, with your own
-contact; without it the bot does not count:
-
-```bash
-export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
-```
+The bot names this project's page as its contact; [to give your own](#the-page), set
+`MEDIAWIKI4S_USER_AGENT`.
 
 Put your files in one folder, open a terminal there and run:
 
