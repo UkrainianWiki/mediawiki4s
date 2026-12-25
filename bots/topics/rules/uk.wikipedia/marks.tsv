@@ -48,3 +48,37 @@ link	stop	Категорія:Артисти з Каліфорнії	Катего
 link	stop	Категорія:Управління в надзвичайних ситуаціях у США	Категорія:Безпека життєдіяльності в США	a loop: emergencies are a part of public safety, not the other way round
 link	stop	Категорія:Роботи у відеоіграх	Категорія:Персоніфікований штучний інтелект у відеоіграх	a loop: not every artificial mind is a robot
 link	stop	Категорія:Століття в коміксах	Категорія:Комікси за століттям	a loop: when a comic came out is not when its story takes place
+
+# Links by which a subject is left: proposed, without a verdict yet.
+link	stop	Категорія:Світло	Категорія:Зір	sight is biology, not physics
+link	stop	Категорія:Електрика	Категорія:Електротехніка	holds appliances, films and firms, which physics is not about
+
+# Links that the finders of the first round showed: proposed, without a verdict yet.
+link	follow	Категорія:Персоналії:Література	Категорія:Письменники	writers are the people of literature
+link	stop	Категорія:Астрономія	Категорія:Люди, на честь яких названо астрономічні об'єкти	a name given to an asteroid makes nobody an astronomer
+link	stop	Категорія:Філософи	Категорія:Доктори філософії	the degree is given in every science
+link	stop	Категорія:Розмноження	Категорія:Стать	holds all women and men with their lives, sport and art
+link	stop	Категорія:Українські фізики	Категорія:Доктори фізико-математичних наук України	the degree does not tell physics from mathematics
+link	stop	Категорія:Українські фізики	Категорія:Кандидати фізико-математичних наук України	the degree does not tell physics from mathematics
+link	stop	Категорія:Українські математики	Категорія:Доктори фізико-математичних наук України	the degree does not tell physics from mathematics
+link	stop	Категорія:Українські математики	Категорія:Кандидати фізико-математичних наук України	the degree does not tell physics from mathematics
+link	stop	Категорія:Аеродинамічні схеми	Категорія:Моноплани	holds single aircraft
+link	stop	Категорія:Вітроенергетика	Категорія:Вітрильні кораблі	ships are no energy industry
+link	stop	Категорія:Прикладна ймовірність	Категорія:Ризик	risk is met in all of life, from dangers to insurance
+link	stop	Категорія:2 (число)	Категорія:Бінарні сполуки	chemical compounds of two elements are not about the number two
+link	stop	Категорія:Кібернетика	Категорія:Семіотика	signs and symbols are no part of cybernetics
+link	stop	Категорія:Розмноження людей	Категорія:Родинні зв'язки	families and dynasties are not biology
+link	stop	Категорія:Сприйняття	Категорія:Ніщо	nothing is not perceived
+link	stop	Категорія:Вода	Категорія:Водні види спорту	sport is no part of the substance
+link	stop	Категорія:Вода	Категорія:Судноплавство	ships are no part of the substance
+link	stop	Категорія:Вода	Категорія:Гідрологія	rivers and lakes are no part of the substance
+link	stop	Категорія:Вироби з металу	Категорія:Монети	coins are money, not chemistry
+link	stop	Категорія:Епістемологія науки	Категорія:Наукові теорії	holds the theories of every science
+link	stop	Категорія:Методологія філософії	Категорія:Аналіз	holds the analysis of every science
+link	stop	Категорія:Стиль	Категорія:Жанри	holds the films, books and songs of every genre
+link	stop	Категорія:Юридична література	Категорія:Юридичні документи	laws and treaties are no literature
+link	stop	Категорія:Психоактивні речовини	Категорія:Алкоголь	holds beers, wineries and films about drinkers, not the substance
+link	stop	Категорія:Барвники	Категорія:Рослинні барвники	holds the trees and herbs that a dye is made of
+link	stop	Категорія:Письменники за тематикою	Категорія:Журналісти за тематикою	leads to sport commentators, who are no writers
+link	stop	Категорія:Фентезійні твори за країною	Категорія:Фентезійні фільми за країною	films are no literary works
+link	stop	Категорія:Мюзикли за країнами	Категорія:Музичні фільми за країною	films are no plays
