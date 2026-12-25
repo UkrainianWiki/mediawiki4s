@@ -191,7 +191,7 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
       "Card rows",
       "Bar width",
       "Review table",
-      "Review table to write",
+      "Save a copy of the review table to",
       "List file",
       "Cards folder",
       "List page",

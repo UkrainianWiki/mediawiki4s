@@ -254,9 +254,10 @@ $note
 <p id="review-kept">Your decisions are saved as you make them, in ${file.toAbsolutePath.toString}, and used again when you count this wiki the next time.</p>
 $summary
 $limits
+<p>To leave an article out, give any reason; the next article takes its place. An empty field keeps it.</p>
 ${reviewMessage(false)}
 <div class="cdx-table"><div class="cdx-table__table-wrapper"><table class="cdx-table__table">
-<thead><tr><th scope="col">Place</th><th scope="col">Title</th><th scope="col">Readers</th><th scope="col">Mobile</th><th scope="col">Flag</th><th scope="col">Leave out</th><th scope="col">Card name</th></tr></thead>
+<thead><tr><th scope="col">Place</th><th scope="col">Title</th><th scope="col">Readers</th><th scope="col">Mobile</th><th scope="col">Flag</th><th scope="col">Reason to leave out</th><th scope="col">Card name</th></tr></thead>
 <tbody>
 $rows
 </tbody>
@@ -284,9 +285,9 @@ $rows
     val mobile = row.mobile.fold("")(share => s"${share.toString}%")
     html"""<tr id="row-$id"><td>$place</td><td>${row.title.value}</td><td>$readers</td><td>$mobile</td><td>$flag</td>${cell(
         "leave_out",
-        "Leave out, why",
+        "Reason to leave out",
         row.leaveOut,
-        None
+        Some("e.g. main page")
       )}${cell("card_name", "Card name", row.cardName, row.suggestedName)}</tr>"""
 
   /** What the review makes of the list: the lines of `Review.notes`, how short the list is,
@@ -371,7 +372,7 @@ $rows
 
   private def settings(step: Step, action: String, inputs: Html): Html =
     val message = s"$action-message"
-    html"""<form class="settings" method="post" action="$action" hx-post="$action" hx-trigger="change" hx-target="#${step.id}" hx-swap="outerHTML" hx-status:422="target:#${step.id} swap:outerHTML" hx-status:4xx="target:#$message swap:innerHTML" hx-status:5xx="target:#$message swap:innerHTML">$inputs<div id="$message"></div></form>"""
+    html"""<form class="settings" method="post" action="$action" hx-post="$action" hx-trigger="input delay:700ms, change" hx-target="#${step.id}" hx-swap="outerHTML" hx-status:422="target:#${step.id} swap:outerHTML" hx-status:4xx="target:#$message swap:innerHTML" hx-status:5xx="target:#$message swap:innerHTML">$inputs<div id="$message"></div></form>"""
 
   /** A refused decision's message, for the Review step's message place. */
   def refusal(text: String): Html = alert(text)

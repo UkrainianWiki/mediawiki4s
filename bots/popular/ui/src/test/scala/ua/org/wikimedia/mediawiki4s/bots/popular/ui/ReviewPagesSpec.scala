@@ -173,6 +173,8 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
       input.getAttribute("hx-status:5xx") shouldBe "target:#review-message swap:innerHTML"
     }
     element(page, "input-card_name-1").getAttribute("placeholder") shouldBe "First"
+    element(page, "input-leave_out-1").getAttribute("placeholder") shouldBe "e.g. main page"
+    element(page, "review").getTextContent should include("An empty field keeps it.")
     element(page, "row-2").getElementsByTagName("svg").getLength shouldBe 1
     element(page, "row-1").getElementsByTagName("svg").getLength shouldBe 0
   }
@@ -459,6 +461,12 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     run(fixture.workspace).options.cards.flatMap(_.barWidth) shouldBe Some(600)
     post(fixture.routes, form(fixture.review), "count").status shouldBe 200
     run(fixture.workspace).options.cards.flatMap(_.barWidth) shouldBe Some(600)
+  }
+
+  it should "be applied while they are typed, without Enter" in {
+    val markup = text(get(counted(FakeSources(suggested)).routes, "cards"))
+    within(element(markup, "cards"), "form").map(_.getAttribute("hx-trigger")) shouldBe
+      Vector("input delay:700ms, change")
   }
 
   it should "refuse a setting at its field, the cards as they were" in {

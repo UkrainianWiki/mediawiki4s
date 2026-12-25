@@ -137,8 +137,9 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
    take are shown, those seldom changed are under "More settings", and a help button explains a
    field; an empty review path is `review-{wiki}.tsv` in the folder the bot was started in, and the
    field is under "More settings", since the Review step is where decisions are made. The steps are
-   tabs (radio buttons and CSS, no script). The cards' rows and bar width are set in the Cards step
-   (`POST cards`) and the mobile limits in the Review step (`POST flags`), both on an ended count.
+   tabs (radio buttons and CSS, no script). The cards' rows and, for `cards.csv`
+   alone, the bar width are set in the Cards step (`POST cards`) and the mobile limits in the Review
+   step (`POST flags`), both on an ended count and applied shortly after the typing stops.
 2. **Progress:** the run's lines as the command line prints them (`counted …`, the check, the
    notes), and the files counted of all. A count runs on a thread of its own; closing the tab does
    not stop it, and the page shows where it is when opened again. One count at a time: a second

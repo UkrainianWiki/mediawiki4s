@@ -486,10 +486,12 @@ Progress opens when a count starts:
    stays the record and a spreadsheet can still edit it between sessions. The limits of the mobile
    share that flag an article can be changed here, without another count.
 4. **Cards:** the cards as they would be written, drawn again after each decision and each change of
-   their settings, the rows of a card and the bar width for a Figma template. What was changed here or
+   their settings: the rows of a card and, for `cards.csv` alone, the bar width of a Figma template.
+   A click opens a card in full, and a link saves it as SVG. What was changed here or
    in the Review step is used by the next count too, until the bot stops.
-5. **Write:** the list, the cards and the review table, each where the page says. Nothing is
-   written before this step but the review table.
+5. **Write:** the list, the cards and, when a path is given, a copy of the review table, each where
+   the page says: a path that is a folder gets the file inside it, and one that cannot be written
+   does not hold up the others. Nothing is written before this step but the review table.
 6. **Publish:** the list on a page of the wiki, the cards on Wikimedia Commons, for an account that is
    signed in or whose credentials the bot was started with.
 

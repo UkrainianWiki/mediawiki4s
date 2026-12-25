@@ -148,6 +148,7 @@ body:has(#step-publish:checked) #publish {
   margin-inline-end: 0.5rem;
 }
 
+#write-form > .cdx-button,
 .publish-form,
 #publication {
   margin-top: 1rem;
