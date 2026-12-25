@@ -146,6 +146,8 @@ object LiveSources:
     case RedirectStep.DumpTooOld(run) =>
       s"the newest dump of the page and redirect tables, of ${run.toString}, " +
         "is older than the recent changes"
-    case RedirectStep.DumpUnreadable(why) => s"the dump of the tables was not read: $why"
+    case RedirectStep.DumpUnreadable(why)     => s"the dump of the tables was not read: $why"
+    case RedirectStep.Known(settled, targets) =>
+      s"${settled.toString} of ${targets.toString} redirect targets resolved from the dump"
     case RedirectStep.ResolvedOffline(offline, asked) =>
       s"${offline.toString} redirect targets resolved from the dump, ${asked.toString} to ask"

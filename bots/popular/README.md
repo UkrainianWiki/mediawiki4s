@@ -342,10 +342,11 @@ page and the file names, and logs out), and Ctrl-C quits it at once, without the
 
   A log entry of those kinds whose page is hidden from the reader (in practice removed vandalism or
   a suppressed title) is counted and told, and what it changed is not read. The targets of the
-  redirects with views are resolved, each title once and a chain of redirects to its end: offline,
+  redirects are resolved, each title once and a chain of redirects to its end: offline,
   from the [`page` table](https://www.mediawiki.org/wiki/Manual:Page_table) of the same dump run,
   for every title whose way the two tables finish in the article namespace and no change since
-  touched, and through the API for the rest. A redirect loop leads to no article: both the dump's
+  touched, for all the redirects at once when the list is read, so a later count that day has them
+  too; and through the API for the rest of those with views. A redirect loop leads to no article: both the dump's
   tables and the wiki stop where a title repeats, at a redirect. The list and the resolved titles, each with the
   titles it passed, are kept under `{cache}/redirects/` for a day from when the list was read whole;
   a later run that day reads only the changes since and resolves again the titles they touched. A suppressed deletion is in no log an
