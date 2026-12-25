@@ -101,6 +101,7 @@
 	"report-not-read": "The report could not be read: $1",
 	"report-incomplete": "This report is incomplete: not everything that belongs to it could be counted. The marks and notes below say what is missing. Do not publish it as it is.",
 	"report-gaps": "Some figures lack data. The marks and notes below say which ones, and why. A new count may not fill the gaps.",
+	"report-gaps-no-history": "The edit history files were off for this count, and a count with them may fill some of the gaps: turn on “Use the edit history files” in the tab “Check and count”.",
 	"report-changed": "Changed since this count: $1. The figures below do not take that into account.",
 	"recount": "Recount",
 	"input-register": "the register",

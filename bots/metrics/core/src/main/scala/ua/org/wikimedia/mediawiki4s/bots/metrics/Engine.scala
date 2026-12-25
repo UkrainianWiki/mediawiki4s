@@ -301,7 +301,15 @@ final class Engine(
     val year =
       inputs.affiliate.map(Year.count(report.counts, _, report.incomplete, inputs.register))
     val data =
-      ReportData.of(report, year, options.labels, today, options.keep, fingerprint)
+      ReportData.of(
+        report,
+        year,
+        options.labels,
+        today,
+        options.keep,
+        options.history != HistoryChoice.Off,
+        fingerprint
+      )
     val ofYear = year.fold(Map.empty)(of =>
       Map(
         ReportFile -> Report.wiki(of, report, inputs.rules, options.labels, today),

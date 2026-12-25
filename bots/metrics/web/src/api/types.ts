@@ -331,6 +331,8 @@ export interface ReportData {
   /** Whether one of them was more than a day old at the count. */
   oldAnswers: boolean
   completeness: Completeness
+  /** Whether the count might use the edit history files. */
+  historyAllowed: boolean
   /** The version of the edit history files, when they were read. */
   historyVersion: string | null
   /** A hash of each input, and the settings. */

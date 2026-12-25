@@ -8,6 +8,7 @@
     "keptAnswers": false,
     "oldAnswers": false,
     "completeness": "complete",
+    "historyAllowed": false,
     "historyVersion": null,
     "from": {
       "register": "ab12",

@@ -166,9 +166,11 @@ final case class YearData(
   * same rules, but of who still edits only `notFollowed`, the activities whose editors could not be
   * followed: the figures are in `retention.tsv`. It names no account. `from` is the [[Fingerprint]]
   * of what it was counted from. `keptAnswers` tells whether kept answers of any age were used, and
-  * `oldAnswers` whether one of them was more than a day old at the count. `whole` is `None` for a
-  * run without the affiliate's files. A file of another shape, such as one that lacks a field added
-  * since, is read as none, and the local page then asks for a new count.
+  * `oldAnswers` whether one of them was more than a day old at the count. `historyAllowed` tells
+  * whether the run might use the edit history files, and `historyVersion` which it read, `None`
+  * also when no activity needed any. `whole` is `None` for a run without the affiliate's files. A
+  * file of another shape, such as one that lacks a field added since, is read as none, and the
+  * local page then asks for a new count.
   */
 final case class ReportData(
     format: Int,
@@ -178,6 +180,7 @@ final case class ReportData(
     keptAnswers: Boolean,
     oldAnswers: Boolean,
     completeness: Completeness,
+    historyAllowed: Boolean,
     historyVersion: Option[String],
     from: Map[String, String],
     activities: Vector[ActivityData],
@@ -226,6 +229,7 @@ object ReportData:
       labels: Messages,
       today: LocalDate,
       keptAnswers: Boolean,
+      historyAllowed: Boolean,
       from: Map[String, String]
   ): ReportData =
     def withWhy(failed: Vector[(Activity, Failure)]) = failed.map((activity, of) =>
@@ -243,6 +247,7 @@ object ReportData:
       keptAnswers,
       keptAnswers && counted.oldestAnswer.exists(isOld(_, counted.countedOn)),
       completenessOf(counted, activities, ofYear),
+      historyAllowed,
       counted.historyOfYear.map(_.text),
       from,
       activities,

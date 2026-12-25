@@ -6,6 +6,7 @@ import checkNone from '../api/samples/check-none.json'
 import people from '../api/samples/people.json'
 import project from '../api/samples/project.json'
 import activitiesOnly from '../api/samples/report-activities-only.json'
+import gaps from '../api/samples/report-gaps.json'
 import old from '../api/samples/report-old.json'
 import ready from '../api/samples/report-ready.json'
 import runCounting from '../api/samples/run-counting.json'
@@ -479,11 +480,7 @@ describe('Above the figures', () => {
   })
 
   it('a report whose figures lack data that no count may give says so calmly', async () => {
-    calmReport((view) => {
-      view.report.completeness = 'gaps'
-      view.report.activities[2]!.marks = ['incomplete'] as never[]
-      view.report.whole.marks = ['incomplete']
-    })
+    bot.replies[report] = () => [200, gaps]
     await opened()
     const told = message('Some figures lack data')
     expect(text(told)).toContain('A new count may not fill the gaps.')
@@ -493,6 +490,24 @@ describe('Above the figures', () => {
     const files = byRole('region', 'Files of the report')
     expect(text(files)).toContain('Some figures are incomplete.')
     expect(text(files)).not.toContain('The report is incomplete.')
+    expect(shown()).not.toContain('history files were off')
+  })
+
+  it('gaps of a count without the edit history files bring the advice to count with them', async () => {
+    const without = { ...gaps, report: { ...gaps.report, historyAllowed: false } }
+    bot.replies[report] = () => [200, without]
+    await opened()
+    const told = text(message('Some figures lack data'))
+    expect(told).toContain('The edit history files were off for this count')
+    expect(told).toContain('“Check and count”')
+    expect(allByRole('button', 'Recount')).toEqual([])
+
+    // A report that must be counted again says that, and one without gaps nothing.
+    for (const completeness of ['count-again', 'complete']) {
+      bot.replies[report] = () => [200, { ...without, report: { ...without.report, completeness } }]
+      await visibility('visible')
+      expect(shown()).not.toContain('history files were off')
+    }
   })
 
   it('an activity that has not begun does not make the report incomplete', async () => {
@@ -824,6 +839,7 @@ describe('Copying', () => {
 describe('Recount', () => {
   const start = 'POST api/runs'
   const current = 'GET api/runs/current'
+  const ofReport = (change: object) => ({ ...ready, report: { ...ready.report, ...change } })
 
   it('checks the files and counts without kept answers, the old report still there', async () => {
     vi.useFakeTimers()
@@ -848,7 +864,8 @@ describe('Recount', () => {
   })
 
   it.each([
-    ['without them when the report was', { ...ready, report: { ...ready.report, historyVersion: null } }, false],
+    ['without them when the report was', ofReport({ historyAllowed: false }), false],
+    ['with them when they were allowed and none was needed', ofReport({ historyVersion: null }), true],
     ['with them when the report cannot be shown', old, true]
   ])('uses the history files as before: %s', async (_, view, history) => {
     bot.replies[report] = () => [200, view]

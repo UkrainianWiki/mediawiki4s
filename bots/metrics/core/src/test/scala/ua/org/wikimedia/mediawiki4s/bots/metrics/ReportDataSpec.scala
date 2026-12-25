@@ -19,7 +19,15 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       labels: Messages = Labels.English,
       today: LocalDate = Today
   ): ReportData =
-    ReportData.of(of, Some(yearOf(of, affiliate)), labels, today, keptAnswers = false, From)
+    ReportData.of(
+      of,
+      Some(yearOf(of, affiliate)),
+      labels,
+      today,
+      keptAnswers = false,
+      historyAllowed = true,
+      From
+    )
 
   private def wholeOf(of: Counted, affiliate: Affiliate = Made): YearData =
     dataOf(of, affiliate).whole.get
@@ -245,7 +253,7 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
         dataOf(of).completeness shouldBe completeness
         withClue("without the year: ") {
           ReportData
-            .of(of, None, Labels.English, Today, keptAnswers = false, From)
+            .of(of, None, Labels.English, Today, keptAnswers = false, historyAllowed = true, From)
             .completeness shouldBe completeness
         }
         (completeness == Completeness.CountAgain) shouldBe of.hasFailures
@@ -256,7 +264,9 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   it should "tell of old answers when kept ones were more than a day old at the count" in {
     def isOld(age: Option[Duration], keptAnswers: Boolean) =
       val of = Whole.copy(oldestAnswer = age.map(Whole.countedOn.minus(_)))
-      ReportData.of(of, None, Labels.English, Today, keptAnswers, From).oldAnswers
+      ReportData
+        .of(of, None, Labels.English, Today, keptAnswers, historyAllowed = true, From)
+        .oldAnswers
     val aDay = Duration.ofDays(1)
     isOld(Some(aDay), keptAnswers = true) shouldBe false
     isOld(Some(aDay.plusSeconds(1)), keptAnswers = true) shouldBe true
@@ -413,7 +423,15 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   it should "be read back as it was written, and not when its format is another" in {
     val data = dataOf(Whole)
     ReportData.read(data.text) shouldBe Some(data)
-    val alone = ReportData.of(Whole, None, Labels.English, Today, keptAnswers = true, Map.empty)
+    val alone = ReportData.of(
+      Whole,
+      None,
+      Labels.English,
+      Today,
+      keptAnswers = true,
+      historyAllowed = false,
+      Map.empty
+    )
     ReportData.read(alone.text) shouldBe Some(alone)
     ReportData.read(data.copy(format = ReportData.Format + 1).text) shouldBe None
   }
@@ -445,7 +463,15 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   }
 
   it should "have no year without the affiliate's files" in {
-    val alone = ReportData.of(Whole, None, Labels.English, Today, keptAnswers = false, From)
+    val alone = ReportData.of(
+      Whole,
+      None,
+      Labels.English,
+      Today,
+      keptAnswers = false,
+      historyAllowed = true,
+      From
+    )
     json(alone)("whole") shouldBe ujson.Null
     alone.activities shouldBe dataOf(Whole).activities
     alone.notCounted should have size 2

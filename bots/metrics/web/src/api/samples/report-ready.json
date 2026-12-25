@@ -8,6 +8,7 @@
     "keptAnswers": true,
     "oldAnswers": false,
     "completeness": "count-again",
+    "historyAllowed": true,
     "historyVersion": "2025-05",
     "from": {
       "register": "ab12",

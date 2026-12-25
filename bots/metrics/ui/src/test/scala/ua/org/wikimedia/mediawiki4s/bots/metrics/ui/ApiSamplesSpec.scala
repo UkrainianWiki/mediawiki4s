@@ -269,6 +269,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     false,
     false,
     Completeness.Complete,
+    false,
     None,
     Map("register" -> "ab12", "zone" -> "UTC", "language" -> "en"),
     Vector(Photos),
@@ -366,6 +367,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     oldestAnswer = Some(Instant.parse("2025-05-31T12:00:00Z")),
     keptAnswers = true,
     completeness = Completeness.CountAgain,
+    historyAllowed = true,
     historyVersion = Some("2025-05"),
     activities = Vector(Photos, Marathon, Monuments),
     notCounted = Vector(
@@ -405,6 +407,37 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Vector("accounts", "register"),
       Vector("report.wiki", "totals.tsv") ++ OfActivities,
       Vector("notes.txt", "people.tsv")
+    )
+  )
+
+  /** Nothing failed, but the contest's page does not tell a number, which no count may give. */
+  private val WithGaps = ActivitiesOnly.copy(
+    completeness = Completeness.Gaps,
+    historyAllowed = true,
+    activities = Vector(Monuments),
+    whole = Some(
+      YearData(
+        Some(152),
+        365,
+        Vector.empty,
+        Vector.empty,
+        Vector.empty,
+        Vector.empty,
+        Vector(figure("objects", 61), notKnown("objects_first", Mark.Incomplete)),
+        Vector(Mark.Incomplete),
+        Vector.empty
+      )
+    )
+  )
+
+  sample(
+    "report-gaps",
+    ReportView(
+      ReportView.Ready,
+      Some(WithGaps),
+      Vector.empty,
+      Vector("report.wiki", "totals.tsv") ++ OfActivities,
+      Vector.empty
     )
   )
 

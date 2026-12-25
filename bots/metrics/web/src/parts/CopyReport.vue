@@ -22,8 +22,11 @@ let copying = false
 async function copy(): Promise<void> {
   if (copying) return
   copying = true
-  await copyReport()
-  copying = false
+  try {
+    await copyReport()
+  } finally {
+    copying = false
+  }
 }
 
 async function copyReport(): Promise<void> {

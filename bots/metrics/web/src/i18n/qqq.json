@@ -101,6 +101,7 @@
 	"report-not-read": "An error. $1 is the reason, in English as the bot gives it, without a full stop.",
 	"report-incomplete": "A warning above the results. The marks are such as {{msg-mw|mark-incomplete}}.",
 	"report-gaps": "A calm notice above the results: nothing failed, but some source does not tell a number. The marks are {{msg-mw|mark-incomplete}}.",
+	"report-gaps-no-history": "Follows {{msg-mw|report-gaps}} in the same notice, for a count made without the edit history files. The words in quotation marks are {{msg-mw|use-history}} and the tab {{msg-mw|tab-check}}.",
 	"report-changed": "A warning above the results, with the button {{msg-mw|recount}}. $1 is a list of one or more of the texts whose keys begin with input-, such as {{msg-mw|input-register}}.",
 	"recount": "A button that counts the year again.",
 	"input-register": "In the list of {{msg-mw|report-changed}}.",

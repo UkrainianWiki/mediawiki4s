@@ -236,7 +236,8 @@ problems and the notes come from the engine and are in English at first (see "Kn
   page. `count-again`, exactly when the run's outcome is incomplete: a warning not to publish it, with
   *Recount*, and a word beside the copy button. `gaps`, when figures are marked incomplete though nothing
   failed, as when a contest's page does not tell its objects: a calm notice without a button, since a new
-  count may not fill them, and a short word beside the copy button. The engine tells also whether kept
+  count may not fill them, and a short word beside the copy button. When the history files were off for
+  that count, the notice adds that a count with them may fill some. The engine tells also whether kept
   answers were over a day old at the count (`oldAnswers`), which brings the advice to count without them.
 - Below the figures stand the activities not counted, those counted in another year (`elsewhere`) and those
   whose editors could not be followed (`notFollowed`), each with its reason. For a failure the engine tells
@@ -245,8 +246,9 @@ problems and the notes come from the engine and are in English at first (see "Kn
 - Files of the report changed after `report.json` are named above the figures (`newer`), without claiming
   that they are wrong.
 - *Recount* checks the files first and leads to the first screen when they have problems. It uses no kept
-  answers, and the history files as the report did. The old report stays in sight while it runs, and what
-  the bot said in it stands above the new one. One notice at most has the button.
+  answers, and the history files when the report was allowed them (`historyAllowed`). The old report stays
+  in sight while it runs, and what the bot said in it stands above the new one. One notice at most has the
+  button.
 - Without programmes and directions there is no year: the activities are shown, with a line saying which
   files are missing.
 - A report without a `report.json` of its year that can be read, such as one of an earlier version, is offered

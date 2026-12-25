@@ -10,6 +10,7 @@ import projectEmpty from './samples/project-empty.json'
 import project from './samples/project.json'
 import refusal from './samples/refusal.json'
 import reportActivitiesOnly from './samples/report-activities-only.json'
+import reportGaps from './samples/report-gaps.json'
 import reportOld from './samples/report-old.json'
 import reportReady from './samples/report-ready.json'
 import runCounting from './samples/run-counting.json'
@@ -75,6 +76,7 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof runEndedIncomplete, RunView>>,
   true satisfies NoneOf<Unknown<typeof reportReady, ReportView>>,
   true satisfies NoneOf<Unknown<typeof reportActivitiesOnly, ReportView>>,
+  true satisfies NoneOf<Unknown<typeof reportGaps, ReportView>>,
   true satisfies NoneOf<Unknown<typeof reportOld, ReportView>>,
   true satisfies NoneOf<Unknown<typeof people, PeopleView>>,
   true satisfies NoneOf<Unknown<typeof refusal, Refusal>>
@@ -137,6 +139,7 @@ describe('The samples of the API', () => {
     for (const sample of [
       reportReady satisfies Json<ReportView>,
       reportActivitiesOnly satisfies Json<ReportView>,
+      reportGaps satisfies Json<ReportView>,
       reportOld satisfies Json<ReportView>
     ]) {
       expect(reportStates).toContain(sample.state)
@@ -145,6 +148,7 @@ describe('The samples of the API', () => {
       for (const name of sample.newer) expect([...reportFiles, 'people.tsv']).toContain(name)
     }
     expect(completeness).toContain(reportReady.report.completeness)
+    expect(reportGaps.report.completeness).toBe('gaps')
     for (const { failure } of [...reportReady.report.notCounted, ...reportReady.report.notFollowed]) {
       if (failure !== null) expect(failures).toContain(failure)
     }

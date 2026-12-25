@@ -98,7 +98,10 @@ const notices = computed<Notice[]>(() => {
   }
   const completeness = report.value?.completeness
   if (completeness === 'count-again') add('incomplete', 'warning', msg('report-incomplete'))
-  if (completeness === 'gaps') add('gaps', 'notice', msg('report-gaps'))
+  if (completeness === 'gaps') {
+    const without = report.value?.historyAllowed ? [] : [msg('report-gaps-no-history')]
+    add('gaps', 'notice', [msg('report-gaps'), ...without].join(' '))
+  }
   if (state === 'old') add('old', 'notice', msg('report-old'))
   if (changed.length) {
     const names = changed.map((input) => msg(inputTexts[input]))
@@ -148,8 +151,11 @@ async function recount(): Promise<void> {
   if (starting) return
   starting = true
   notStarted.value = undefined
-  await checkAndCount()
-  starting = false
+  try {
+    await checkAndCount()
+  } finally {
+    starting = false
+  }
 }
 
 async function checkAndCount(): Promise<void> {
@@ -163,7 +169,7 @@ async function checkAndCount(): Promise<void> {
   if (year.value !== of) return
   if (checkRefused.value !== undefined || checked.value?.problems.length) return leadToCheck()
   // With the history files, as the first screen offers, when the report cannot tell.
-  const history = !report.value || report.value.historyVersion !== null
+  const history = report.value?.historyAllowed ?? true
   const why = await start(of, false, history)
   // Without an answer the count known here is still an earlier one.
   if (why === undefined && !gone.value) startedHere.value = run.value?.startedAt
