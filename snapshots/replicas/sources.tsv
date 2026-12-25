@@ -1,0 +1,10 @@
+# What the views of the wiki replicas are made of, each file copied unchanged from GitHub
+# (https://raw.githubusercontent.com/{repository}/{commit}/{path}): file, repository, commit, path, licence.
+# maintain-views.yaml has the views that hide something, tables-catalog.yaml the tables that are public whole,
+# tables-generated.sql MediaWiki's own tables. To refresh them, copy each file at a newer commit, set the commit here
+# and run `python3 scripts/replica-views.py > docker/replicas/views.sql`.
+# The licence is the SPDX id that the file or, for MediaWiki, its repository names; none for a file without one (the
+# puppet repository says that most of it is under Apache-2.0 and that the ids are still being added file by file).
+maintain-views.yaml	wikimedia/operations-puppet	d4991022c60ad248eb2fdaedf2ae01a89edd0dbd	modules/profile/templates/wmcs/db/wikireplicas/maintain-views.yaml	none
+tables-catalog.yaml	wikimedia/operations-puppet	718e347fe0ab072ad7153368602c348be966fb1f	modules/mediawiki/files/mariadb/tables-catalog.yaml	Apache-2.0
+tables-generated.sql	wikimedia/mediawiki	d0543aa530890c550b629ec7c9b1809828b34ff6	sql/mysql/tables-generated.sql	GPL-2.0-or-later

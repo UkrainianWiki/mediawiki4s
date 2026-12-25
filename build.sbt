@@ -28,7 +28,8 @@ val DeclineVersion = "2.6.2"
 val CommonsCompressVersion = "1.28.0"
 val FastCsvVersion = "4.4.1"
 val JenaVersion = "6.4.0"
-// The slf4j API that jena-arq brings.
+val MariadbVersion = "3.5.3"
+// The slf4j API that jena-arq brings; the replicas' tests take its silent logger.
 val Slf4jVersion = "2.0.18"
 
 // Live-API tests (Integration) and disposable-container tests (Container) run only on request.
@@ -338,6 +339,7 @@ lazy val examples = project
     pageviews,
     dumpsCategories,
     dumpsHistory,
+    replicas,
     apidocs,
     // MwxReadmeSpec runs the tool on cli's recording streams
     cli % "compile->compile;test->test"
@@ -503,6 +505,29 @@ lazy val dumpsHistory = project
 lazy val dumps = project
   .in(file("dumps"))
   .aggregate(dumpsCore, dumpsCategories, dumpsHistory)
+  .settings(compatNotPublished, publish / skip := true)
+
+// Wikimedia's wiki replicas and a tool's own database on Toolforge, over plain JDBC, in direct style.
+lazy val replicas = project
+  .in(file("database/replicas"))
+  .dependsOn(core % "compile->compile;test->test", dumpsCore)
+  .settings(
+    compatSettings,
+    styleChecks,
+    integrationSettings,
+    name := "mediawiki4s-replicas",
+    description := "Typed lookups on Wikimedia's wiki replicas, and a tool's own database on Toolforge, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "org.mariadb.jdbc" % "mariadb-java-client" % MariadbVersion,
+      // The driver logs each error of a server, else to the console: silent in the tests alone.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+lazy val database = project
+  .in(file("database"))
+  .aggregate(replicas)
   .settings(compatNotPublished, publish / skip := true)
 
 // Page views: Wikimedia's analytics API and one wiki's part of the pageview dumps, in direct style.
@@ -832,6 +857,7 @@ lazy val root = project
     extWikibase,
     extWikimedia,
     dumps,
+    database,
     pageviews,
     benchmarks,
     apidocs,
