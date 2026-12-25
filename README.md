@@ -374,8 +374,10 @@ ssh -N {shell-name}@login.toolforge.org \
   -L 3309:links.commonswiki.analytics.db.svc.wikimedia.cloud:3306
 
 export MEDIAWIKI4S_REPLICA_TUNNEL=ukwiki=3307,commonswiki=3308,links.commonswiki=3309
-MEDIAWIKI4S_REPLICA=1 sbt "replicas/testOnly *ReplicaLiveSpec"
+MEDIAWIKI4S_REPLICA=1 sbt --server "replicas/testOnly *ReplicaLiveSpec"
 ```
+
+`--server` starts an sbt of its own, since the server that a native client (`sbt --client`) talks to does not see these variables.
 
 ### A tool's own database
 

@@ -351,6 +351,36 @@ The Java driver was tried on the same day through an SSH tunnel to `ukwiki`, wit
 `sslMode=disable` and the module's session settings: connected in 981 ms, and 100,000 page ids read in
 993 ms.
 
+### The lookups over an SSH tunnel
+
+`ReplicaLiveSpec` ran on the same day through an SSH tunnel, with no lag. Each lookup opens a
+connection of its own, so each time includes that, about 1 s.
+
+| Lookup | Asked | Rows | Time |
+|---|---|---|---|
+| `pages` | 50 ids | 50 | 1.0 s |
+| `pages` | 500 ids | 500 | 1.1 s |
+| `pagesByTitle` | 50 titles | 50 | 1.0 s |
+| `accounts` | 18 names | 18 | 1.0 s |
+| `accounts` | 500 names | 500 | 1.2 s |
+| `accountsById` | 18 ids | 18 | 1.0 s |
+| `tagsOf` | 50 revisions | 14 | 1.0 s |
+| `firstRevisions` | 50 pages | 50 | 1.3 s |
+| `firstRevisions` | 500 pages | 500 | 1.7 s |
+| `revisionsOf` | 50 pages, 1 day | 25 | 1.0 s |
+| `revisionsOf` | 500 pages, all their time | 4,669 | 1.8 s |
+| `revisionsBy` | 20 users, 1 day | 871 | 2.5 s |
+| `revisionsMentioning` | `#`, 1 day | 1,550 | 1.5 s |
+| `revisionsMentioning` | `#`, 30 days | 8,308 | 3.8 s |
+| `categoryMembers` | 1 category of `ukwiki` | 4,845 | 1.0 s |
+| `categoryMembers`, files | 1 category of Commons | 877 | 1.3 s |
+| `uploads` | 50 files | 50 | 1.7 s |
+| `uploads` | 500 files | 500 | 2.4 s |
+
+The lookups that were compared agreed with the API in that run but for one old version of a file. The
+wiki has lost that version's file and its archive name: the API gives an empty name and no hash. The
+lookup gave no name, as for a current version, and now gives the empty one.
+
 ## Not established
 
 - Why TLS failed: the script printed only the error's number.
