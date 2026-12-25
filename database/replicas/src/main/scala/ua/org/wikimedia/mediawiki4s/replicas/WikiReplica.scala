@@ -183,8 +183,9 @@ final class WikiReplica private[replicas] (
     * version that is left, and `versions` counts those that are left. So of a file that was deleted
     * and uploaded again, `first` is by who uploaded it again, not by who did so originally.
     *
-    * Of versions made in one second the latest is the one without an archive name, which the wiki
-    * gives to a replaced version, and then the one with the highest id.
+    * `archiveName` is `None` for the file's current version alone. An old version whose archive
+    * name the wiki lost has an empty one, as in the API's answer. Of versions made in one second
+    * the latest is the current one, and then the one with the highest id.
     *
     * A hidden version counts as any other. Of one whose file is hidden the size, the dimensions and
     * the hash are `None`; a hidden summary is `None`, and a user who is hidden or cannot be read is

@@ -112,10 +112,13 @@ object ComparedFields:
   def grown(sides: Sides[Account]): Int =
     sides.replica.count((id, replica) => sides.api.get(id).exists(grew(replica, _)))
 
+  private val hash: Field[FileVersionRecord] = ofContent("sha1")(_.sha1)
+
   /** What is told of a file's version. Left out: `url`, which the lookup never has. Of a version
     * whose file is hidden the lookup gives no size, dimensions or hash, and the API gives some. It
     * does give the type and the archive name, which the API leaves out: it stops before them
-    * (`ApiQueryImageInfo::getInfo`).
+    * (`ApiQueryImageInfo::getInfo`). Of an old version whose file was lost with its archive name
+    * the API gives no hash, since it finds no file, while the table may still have one.
     */
   private val Version: Vector[Field[FileVersionRecord]] = Vector(
     equal("timestamp")(_.timestamp),
@@ -124,7 +127,7 @@ object ComparedFields:
     ofContent("bytes")(_.bytes),
     ofContent("width")(_.width),
     ofContent("height")(_.height),
-    ofContent("sha1")(_.sha1),
+    Field("sha1", (replica, api) => hash.same(replica, api) || lostFile(replica, api)),
     untoldOfHidden("mime")(_.mime),
     untoldOfHidden("archiveName")(_.archiveName),
     equal("contentHidden")(_.visibility.contentHidden),
@@ -189,6 +192,9 @@ object ComparedFields:
     replica.record.bytes.isEmpty ||
       (replica.parent.contains(Revision.Parent.Unreadable) &&
         (api.delta == api.record.bytes || api.parentHidden))
+
+  private def lostFile(replica: FileVersionRecord, api: FileVersionRecord): Boolean =
+    api.sha1.isEmpty && Vector(replica, api).forall(_.archiveName.contains(""))
 
   private def sameContributor(replica: RevisionRecord, api: RevisionRecord): Boolean =
     same(replica.contributor, api.contributor)

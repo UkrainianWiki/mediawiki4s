@@ -175,6 +175,21 @@ class DifferencesSpec extends AnyFlatSpec with Matchers:
       matchPattern { case Vector(Difference.What.Fields("versions" +: _)) => }
   }
 
+  it should "take a hash that the API lacks of an old version whose archive name was lost" in {
+    def of(replica: FileVersionRecord, api: FileVersionRecord) = Differences.of(
+      Sides(Map(7001L -> upload(replica)), Map(7001L -> upload(api))),
+      ComparedFields.Uploads
+    )
+    val lost = version.copy(archiveName = Some(""))
+    val archived = version.copy(archiveName = Some("20260102030405!Example.jpg"))
+    of(lost, lost.copy(sha1 = None)) shouldBe empty
+    of(lost, lost.copy(sha1 = Sha1.fromBase36("2"))) shouldBe fields("first.sha1")
+    of(lost.copy(sha1 = None), lost) shouldBe fields("first.sha1")
+    of(archived, archived.copy(sha1 = None)) shouldBe fields("first.sha1")
+    of(version, version.copy(sha1 = None)) shouldBe fields("first.sha1")
+    of(version, lost.copy(sha1 = None)) shouldBe fields("first.sha1", "first.archiveName")
+  }
+
   it should "take a file's type and archive name that the API does not tell of a hidden file" in {
     def of(replica: FileVersionRecord, api: FileVersionRecord) =
       Differences.of(

@@ -372,6 +372,18 @@ class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaCo
       )
     )
 
+  they should "have an old version whose archive name was lost before the current one" taggedAs
+    Container in:
+      val name = FileName("Lost version.jpg")
+      val found = commons.uploads(Seq(name))(name)
+
+      found.versions shouldBe Some(2)
+      found.first.flatMap(_.bytes) shouldBe Some(10)
+      found.first.flatMap(_.archiveName) shouldBe Some("")
+      found.first.flatMap(_.sha1) shouldBe None
+      found.latest.flatMap(_.bytes) shouldBe Some(20)
+      found.latest.flatMap(_.archiveName) shouldBe None
+
   they should "be found in a list longer than one query takes, but for a deleted file" taggedAs
     Container in:
       // A name is looked for as it is: its case counts, and its pattern signs are plain characters.

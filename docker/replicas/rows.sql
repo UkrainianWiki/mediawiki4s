@@ -138,7 +138,8 @@ INSERT INTO file (file_id, file_name, file_latest, file_type, file_deleted) VALU
   (402, 'Приклад_з_\'лапками\'.jpg', 502, 1, 0),
   (403, 'Hidden_versions.png', 506, 1, 0),
   (404, 'Deleted_example.jpg', 507, 1, 1),
-  (405, 'One_second.oga', 509, 0, 0);
+  (405, 'One_second.oga', 509, 0, 0),
+  (406, 'Lost_version.jpg', 510, 1, 0);
 
 -- The view shows a summary of a file's version only when these older tables have it too.
 INSERT INTO image (img_name, img_metadata, img_description_id, img_actor, img_timestamp) VALUES
@@ -156,6 +157,7 @@ INSERT INTO filerevision (fr_id, fr_file, fr_size, fr_width, fr_height, fr_metad
 
 -- The first version of file 402 has the highest id. Of file 403 the first version hides its file,
 -- the second everything and the last its summary and its user. File 405 has two of one second.
+-- So has file 406, whose old version, with the higher id, lost its archive name and its hash.
 INSERT INTO filerevision (fr_id, fr_file, fr_size, fr_width, fr_height, fr_metadata,
   fr_description_id, fr_actor, fr_timestamp, fr_sha1, fr_archive_name, fr_deleted) VALUES
   (503, 402, 1000, 640, 480, '', 21, 21, '20250102030405', 'jt72fo5t4yobf0qugwuczbwj07max7h',
@@ -169,4 +171,6 @@ INSERT INTO filerevision (fr_id, fr_file, fr_size, fr_width, fr_height, fr_metad
   (506, 403, 30, 1, 1, '', 21, 21, '20260102030407', 'jt72fo5t4yobf0qugwuczbwj07max7h', '', 6),
   (507, 404, 10, 1, 1, '', 21, 21, '20260102030405', 'jt72fo5t4yobf0qugwuczbwj07max7h', '', 0),
   (508, 405, 10, 0, 0, '', 21, 21, '20260102030405', '', '', 0),
-  (509, 405, 20, 0, 0, '', 21, 21, '20260102030405', '', '', 0);
+  (509, 405, 20, 0, 0, '', 21, 21, '20260102030405', '', '', 0),
+  (510, 406, 20, 1, 1, '', 21, 21, '20260102030405', 'jt72fo5t4yobf0qugwuczbwj07max7h', '', 0),
+  (511, 406, 10, 1, 1, '', 21, 21, '20260102030405', '', '', 0);

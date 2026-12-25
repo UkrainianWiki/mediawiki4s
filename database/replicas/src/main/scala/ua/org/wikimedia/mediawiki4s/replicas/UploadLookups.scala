@@ -31,6 +31,7 @@ private[replicas] object UploadLookups:
     case ActorName extends Column("a", "actor_name")
     case Temporary extends Column("u", "user_is_temp")
     case Comment extends Column("c", "comment_text")
+    case Latest extends Column("f", "file_latest")
 
   private val Columns = Column.values.toVector.map(_.name)
 
@@ -90,9 +91,14 @@ private[replicas] object UploadLookups:
       versionOf(name, row)
     )
 
+  /** One version. The current one is that which the file's row names, and it alone is without an
+    * archive name: an old version may have an empty one, which the wiki lost, sometimes with the
+    * version's file.
+    */
   private def versionOf(name: FileName, row: LookupRow): FileVersionRecord =
     def text(column: Column): Option[String] = row.optional(column.ordinal)(_.text(_))
     def noted(column: Column): Option[String] = text(column).filter(_.nonEmpty)
+    val current = row.long(Column.Id.ordinal) == row.long(Column.Latest.ordinal)
     val visibility = Hidden.of(row.long(Column.Deleted.ordinal))
     // The view gives these of a version whose file is hidden too.
     def shown[A](value: => Option[A]): Option[A] =
@@ -118,6 +124,6 @@ private[replicas] object UploadLookups:
         .zip(text(Column.MinorMime))
         .map((major, minor) => s"$major/$minor"),
       url = None,
-      archiveName = noted(Column.ArchiveName),
+      archiveName = Option.when(!current)(row.text(Column.ArchiveName.ordinal)),
       visibility = visibility
     )

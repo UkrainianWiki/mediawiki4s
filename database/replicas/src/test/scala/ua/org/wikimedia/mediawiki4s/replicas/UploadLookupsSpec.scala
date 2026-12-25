@@ -19,7 +19,7 @@ class UploadLookupsSpec extends AnyFlatSpec with Matchers:
     "SELECT f.file_name, f.file_id, p.page_id, t.ft_major_mime, t.ft_minor_mime, v.fr_id, " +
       "v.fr_timestamp, v.fr_deleted, v.fr_size, v.fr_width, v.fr_height, v.fr_sha1, " +
       "v.fr_archive_name, a.actor_id, a.actor_user, a.actor_name, u.user_is_temp, " +
-      "c.comment_text FROM file f JOIN filerevision v ON v.fr_file = f.file_id " +
+      "c.comment_text, f.file_latest FROM file f JOIN filerevision v ON v.fr_file = f.file_id " +
       "LEFT JOIN filetypes t ON t.ft_id = f.file_type " +
       "LEFT JOIN actor a ON a.actor_id = v.fr_actor " +
       "LEFT JOIN user u ON u.user_id = a.actor_user " +
@@ -43,6 +43,7 @@ class UploadLookupsSpec extends AnyFlatSpec with Matchers:
   private val ActorName = 15
   private val Temporary = 16
   private val Summary = 17
+  private val Latest = 18
 
   // The hash of the text "abc", as the tables hold it and in hexadecimal digits.
   private val Stored = "jt72fo5t4yobf0qugwuczbwj07max7h"
@@ -66,7 +67,8 @@ class UploadLookupsSpec extends AnyFlatSpec with Matchers:
     Long.box(1101),
     text("ExampleUploader"),
     Long.box(0),
-    text("приклад")
+    text("приклад"),
+    Long.box(501)
   )
   private val noActor =
     Vector(ActorId, ActorUser, ActorName, Temporary).foldLeft(plain)(_.updated(_, Null))
@@ -141,7 +143,10 @@ class UploadLookupsSpec extends AnyFlatSpec with Matchers:
 
   it should "have two versions of one second in the order of their ids" in:
     def of(id: Long, summary: String): Vector[AnyRef] =
-      plain.updated(Version, Long.box(id)).updated(Summary, text(summary))
+      plain
+        .updated(Version, Long.box(id))
+        .updated(Summary, text(summary))
+        .updated(Latest, Long.box(100))
 
     // The higher id has more digits, so an order of texts would not do.
     for order <- Vector(of(99, "one"), of(100, "two")).permutations do
@@ -155,6 +160,15 @@ class UploadLookupsSpec extends AnyFlatSpec with Matchers:
 
     file.first.flatMap(_.archiveName) shouldBe Some("2026!Example.jpg")
     file.latest.flatMap(_.archiveName) shouldBe None
+
+  it should "have an old version whose archive name was lost before the current one" in:
+    // Of the same second, and with the higher id.
+    val lost = plain.updated(Version, Long.box(502)).updated(Hash, text(""))
+    for order <- Vector(plain, lost).permutations do
+      val file = summary(order*)
+
+      file.first shouldBe Some(version.copy(sha1 = None, archiveName = Some("")))
+      file.latest shouldBe Some(version)
 
   it should "need no page" in:
     summary(plain.updated(Page, Null)).pageId shouldBe None
