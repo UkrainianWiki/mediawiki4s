@@ -32,7 +32,7 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
   private def options(args: String*): Either[CommandLine.Stop, Options] =
     parse(args*).map {
       case Invocation.Count(options) => options
-      case Invocation.Ui             => fail("a count's line read as the ui command")
+      case Invocation.Ui(_)          => fail("a count's line read as the ui command")
     }
 
   "parse" should "read a year with the defaults" in {
@@ -453,10 +453,22 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
   }
 
   "the ui command" should "read alone as the ui" in {
-    CommandLine.parse(Vector("ui"), today, cache) shouldBe Right(Invocation.Ui)
+    CommandLine.parse(Vector("ui"), today, cache) shouldBe
+      Right(Invocation.Ui(browser = true))
   }
 
-  it should "take no option" in {
+  it should "open no browser with --no-browser" in {
+    CommandLine.parse(Vector("ui", "--no-browser"), today, cache) shouldBe
+      Right(Invocation.Ui(browser = false))
+  }
+
+  "--no-browser" should "be the ui command's alone" in {
+    val stop = CommandLine.parse(Vector("--no-browser"), today, cache).left.toOption.get
+    stop.helpWanted shouldBe false
+    stop.text should include("--no-browser")
+  }
+
+  "the ui command" should "take no option of a count" in {
     val stop = CommandLine.parse(Vector("ui", "--top", "5"), today, cache).left.toOption.get
     stop.helpWanted shouldBe false
     stop.text should include("--top")
