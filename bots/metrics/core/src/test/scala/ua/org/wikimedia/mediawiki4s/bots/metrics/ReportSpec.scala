@@ -609,7 +609,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     LeftOver.findFirstIn(text) shouldBe None
   }
 
-  "The people of a report" should "be read as they were written, comments left out" in {
+  "The people of a report" should "be read as they were written, the mark left out" in {
     val file = folder().resolve("people.tsv")
     write(file, Report.people(Whole).linesIterator.toSeq)
     val people = Report.readPeople(file).get
@@ -620,11 +620,25 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
         .sortBy((account, _) => account)
   }
 
+  it should "have those of an activity whose id starts as a comment or the mark does" in {
+    val file = folder().resolve("people.tsv")
+    for id <- Vector("#photos", "# incomplete") do
+      val named = count(Contest.copy(id = id), accounts(1))
+      for of <- Vector(counted(named), counted(named).copy(failed = Vector(Lost -> "IOException")))
+      do
+        write(file, Report.people(of).linesIterator.toSeq)
+        Report.readPeople(file).get.map(of => of.activity -> of.account) shouldBe
+          Vector(id -> "ExampleUser1")
+  }
+
   it should "not be read from another table" in {
     val file = folder().resolve("people.tsv")
     val header = "activity\taccount\tcounts_as"
     Report.readPeople(file) shouldBe None
     for lines <- Vector(
+        Seq.empty,
+        Seq(""),
+        Seq("# incomplete: not counted: lost"),
         Seq("activity\taccount"),
         Seq(header, "photos\tExampleUser\tfiles"),
         Seq(header, "photos\t\tnew_editors")

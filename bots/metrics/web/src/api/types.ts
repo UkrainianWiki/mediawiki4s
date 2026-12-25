@@ -212,6 +212,8 @@ export interface ActivityData {
   /** The part of the figures that was typed, by the metric's id. */
   typed: { [metric: string]: Long | undefined }
   marks: Mark[]
+  /** Sentences in English. One may hold an address: of the revision that a contest's objects are
+   * read from. */
   notes: string[]
 }
 
@@ -295,7 +297,7 @@ export interface YearData {
   people: PeopleData[]
   programmes: ProgrammeData[]
   directions: DirectionData[]
-  /** The organisers, the partnerships, the pages and the files. */
+  /** The organisers, the partnerships, the pages, the files and the objects of contests. */
   content: FigureData[]
   marks: Mark[]
   notes: string[]

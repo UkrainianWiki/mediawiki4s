@@ -203,8 +203,7 @@ object Report:
   private[metrics] def readPeople(file: Path): Option[Vector[Person]] =
     val columns = Vector(ActivityColumn, AccountColumn, CountsAsColumn)
     InputFile
-      .records(file, columns, Vector.empty, "the people cannot be read")
-      .toOption
+      .ofReport(file, columns, MarkStart)
       .map(_.map(person))
       .filter(_.forall(_.nonEmpty))
       .map(_.flatten)

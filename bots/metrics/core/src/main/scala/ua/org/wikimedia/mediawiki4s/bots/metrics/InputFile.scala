@@ -90,6 +90,21 @@ private[metrics] object InputFile:
         else Vector(ReadError(name, error.line, None, "the header has two columns of one name"))
       }
 
+  /** The rows of a table that the bot wrote with the columns `required`, perhaps after one line
+    * that begins with `mark`: any other line is a row, also one that starts with `#`. `None` for a
+    * file that cannot be read or has no header.
+    */
+  def ofReport(file: Path, required: Vector[String], mark: String): Option[Vector[Record]] =
+    val columns = required.map(Field.optionalText(_).requireColumn)
+    for
+      read <- lines(file, TheFile, "").toOption
+      table = if read.headOption.exists(_.startsWith(mark)) then read.drop(1) else read
+      if table.exists(!_.isBlank)
+      records <- Tsv
+        .records(table.iterator, file.toString, columns, ReadOptions(None, true))
+        .toOption
+    yield records.toVector
+
   /** Whether a line is a comment, which no row or header is read from. */
   def isComment(line: String): Boolean = line.startsWith(Comment.toString)
 

@@ -288,7 +288,7 @@ final class ProjectFolder(folder: Path, cache: Path):
     * the settings cannot be used, both of them are told.
     */
   private def changedSince(year: Int, counted: Map[String, String]): Vector[String] =
-    if !ofRegister(file => Some(Register.isTable(file))).contains(true) then
+    if ofRegister(file => Option.when(Register.isTable(file))(file)).isEmpty then
       Vector(Fingerprint.RegisterKey)
     else
       // How a count would use answers and history files is not in the fingerprint.

@@ -116,8 +116,9 @@ final case class RuleData(scope: String, rule: String, value: String, builtIn: B
 
 /** The year as a whole. `day` is the day of the year on which it was counted, `None` when that was
   * in another year, and `days` how many the year has. `content` has the organisers, the
-  * partnerships, the pages and the files; `marks` are those of the whole year's figures together,
-  * and `notes` what the mark [[Mark.SeeNotes]] means and what else is told of the totals.
+  * partnerships, the pages, the files and the objects of contests; `marks` are those of the whole
+  * year's figures together, and `notes` what the mark [[Mark.SeeNotes]] means and what else is told
+  * of the totals.
   */
 final case class YearData(
     day: Option[Int],

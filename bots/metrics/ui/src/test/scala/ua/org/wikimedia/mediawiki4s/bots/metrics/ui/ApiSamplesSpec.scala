@@ -229,6 +229,30 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     Vector.empty
   )
 
+  /** A contest whose page tells how many objects were pictured, and not how many for the first
+    * time.
+    */
+  private val Monuments = ActivityData(
+    "monuments",
+    "Example monuments",
+    "contests",
+    LocalDate.of(2025, 4, 1),
+    LocalDate.of(2025, 4, 30),
+    None,
+    Vector.empty,
+    Vector(figure("objects", 61), notKnown("objects_first")),
+    Map.empty,
+    Vector(Mark.Incomplete),
+    Vector(
+      "Line 4 of the register: which objects were pictured for the first time is not known: the " +
+        "page has no table with a column \"2025 newly pictured\", which it has for its newest " +
+        "year only",
+      "Line 4 of the register: its objects are read from " +
+        "https://commons.wikimedia.org/w/index.php?oldid=7001, the page's revision of " +
+        "2025-05-02T09:30:15Z"
+    )
+  )
+
   private val ActivitiesOnly = ReportData(
     ReportData.Format,
     2025,
@@ -316,7 +340,13 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         Vector(figure("participants", 104, Mark.Incomplete, Mark.SoFar), figure("files", 400))
       )
     ),
-    Vector(figure("organisers", 3), figure("pages_created:wikipedia", 50), figure("files", 400)),
+    Vector(
+      figure("organisers", 3),
+      figure("pages_created:wikipedia", 50),
+      figure("files", 400),
+      figure("objects", 61),
+      notKnown("objects_first", Mark.Incomplete)
+    ),
     Vector(Mark.Incomplete, Mark.SoFar, Mark.SeeNotes),
     Vector("1 of the people counted for a part are not among those of its whole.")
   )
@@ -325,7 +355,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     oldestAnswer = Some(Instant.parse("2025-05-31T12:00:00Z")),
     keptAnswers = true,
     historyVersion = Some("2025-05"),
-    activities = Vector(Photos, Marathon),
+    activities = Vector(Photos, Marathon, Monuments),
     notCounted = Vector(
       NotCountedData("lost", "Example lost contest", Some("HttpError(503)")),
       NotCountedData("autumn", "Example autumn contest", None)

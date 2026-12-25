@@ -93,6 +93,35 @@
           "so-far"
         ],
         "notes": []
+      },
+      {
+        "id": "monuments",
+        "name": "Example monuments",
+        "programme": "contests",
+        "start": "2025-04-01",
+        "end": "2025-04-30",
+        "within": null,
+        "wikis": [],
+        "figures": [
+          {
+            "metric": "objects",
+            "value": 61,
+            "marks": []
+          },
+          {
+            "metric": "objects_first",
+            "value": null,
+            "marks": []
+          }
+        ],
+        "typed": {},
+        "marks": [
+          "incomplete"
+        ],
+        "notes": [
+          "Line 4 of the register: which objects were pictured for the first time is not known: the page has no table with a column \"2025 newly pictured\", which it has for its newest year only",
+          "Line 4 of the register: its objects are read from https://commons.wikimedia.org/w/index.php?oldid=7001, the page's revision of 2025-05-02T09:30:15Z"
+        ]
       }
     ],
     "notCounted": [
@@ -367,6 +396,18 @@
           "metric": "files",
           "value": 400,
           "marks": []
+        },
+        {
+          "metric": "objects",
+          "value": 61,
+          "marks": []
+        },
+        {
+          "metric": "objects_first",
+          "value": null,
+          "marks": [
+            "incomplete"
+          ]
         }
       ],
       "marks": [

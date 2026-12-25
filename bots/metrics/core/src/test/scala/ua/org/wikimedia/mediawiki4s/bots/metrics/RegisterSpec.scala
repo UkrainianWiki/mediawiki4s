@@ -268,7 +268,7 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
       "pages_validated is a metric of the bot's own, counted for proofread: give a measure of " +
       "your own another name"
     for name <- Vector("pages_created", "pages_improved") do
-      message(name) shouldBe s"$name needs its project, as in $name:wikipedia"
+      message(name) shouldBe s"$name needs a project, as in $name:wikipedia"
   }
 
   it should "take a typed count of a metric that may be typed" in {

@@ -140,6 +140,7 @@ describe('The samples of the API', () => {
       for (const name of sample.newer) expect([...reportFiles, 'people.tsv']).toContain(name)
     }
     expect(reportReady.report.whole.people[1]!.method.value).toBeNull()
+    expect(reportReady.report.activities.flatMap((of) => of.notes).join(' ')).toContain('?oldid=')
     expect(reportActivitiesOnly.report.whole).toBeNull()
     expect(reportOld.report).toBeNull()
   })

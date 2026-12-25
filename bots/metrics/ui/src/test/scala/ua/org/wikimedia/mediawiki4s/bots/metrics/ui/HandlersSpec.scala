@@ -546,6 +546,9 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     withClue("the accounts are not known then: ") {
       file("activities.tsv", "nothing")
       changed shouldBe Vector("register")
+      for lines <- Vector(Vector.empty, Vector("# a comment")) do
+        file("activities.tsv", lines*)
+        changed shouldBe Vector("register")
       Files.delete(dir.resolve("activities.tsv"))
       changed shouldBe Vector("register")
     }
@@ -650,7 +653,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     file("report-2025/notes.txt", "notes")
     file(
       "report-2025/local/people.tsv",
-      "# Not final",
+      "# incomplete: not counted: lost",
       "activity\taccount\tcounts_as",
       "марафон\tExampleUser\tnew_editors",
       "photos/2025 100%\tExampleEditor\treturning_editors",
@@ -747,22 +750,25 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
   "No answer" should "hold an account but those of names and people, nor the folder's path" in {
     val fixture = Fixture()
     import fixture.*
-    register(
-      accounts("contest", "signed-up.txt"),
-      typed("photos", "2025-03-10", "2025-03-20"),
-      accounts("meetup", "gone.txt")
-    )
+    val rows = Vector(accounts("contest", "signed-up.txt"), Photos)
+    register(rows*)
     file("signed-up.txt", "ExampleUser")
     file("not-people.txt", "ExampleMuseum")
+    count(keep = false, history = false)
+    register(rows :+ accounts("meetup", "gone.txt")*)
     file(
       "report-2025/local/differences-before-20250601-120000.tsv",
       "account\tactivity\trule\tdecision\treason",
       "ExampleEditor\tphotos\tnew\tcount\tcame for it"
     )
-    file("report-2025/notes.txt", "notes")
-    file("report-2025/local/people.tsv", "ExampleUser")
-    val answers = Vector(
-      get("api/reports/2025"),
+    withClue("the report has the account: ") {
+      text(get("api/reports/2025/people/contest")) should include("ExampleUser")
+    }
+    val report = get("api/reports/2025")
+    status(report, 200)("state").str shouldBe "ready"
+    val files = strings(json(report)("files")).map(name => get(s"api/reports/2025/files/$name"))
+    files.map(_.status) shouldBe Vector(200, 200, 200)
+    val answers = (report +: files) ++ Vector(
       get("api/reports/2025/files/people.tsv"),
       get("api/reports/2025/people/photos"),
       get("api/project"),
