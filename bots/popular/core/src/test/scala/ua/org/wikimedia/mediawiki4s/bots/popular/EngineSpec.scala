@@ -66,16 +66,10 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     def run(options: Options, decisions: Either[String, Vector[Decision]]): Outcome =
       engine.run(options, decisions, printed += _)
 
-    def texts: Vector[String] = events.toVector.map(_.text)
+    def texts: Vector[String] = events.toVector.flatMap(_.line)
 
   /** The fake's report for `options`, counted again without telling. */
   private def reportOf(options: Options): Report = FakeSources(names).count(options, _ => ())
-
-  "Event" should "be printed as its text, a counted file as its name" in {
-    Event.Line("reading 2 files").text shouldBe "reading 2 files"
-    Event.Counted("pageviews-202601-user.bz2", 1, 2).text shouldBe
-      "counted pageviews-202601-user.bz2"
-  }
 
   "run" should "run a whole count in the command line's order" in {
     val sources = FakeSources(names)
@@ -84,8 +78,8 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     val report = reportOf(fx.options)
     val reviewed = Review(report.ranking.rows, Vector.empty, fx.options.selection)
     fx.texts shouldBe Vector(
-      "counted pageviews-202601-user.bz2",
-      "counted pageviews-20260201-user.bz2",
+      "page views of January 2026 (1 of 2)",
+      "page views of 1 February 2026 (2 of 2)",
       "redirects from 1970-01-01T00:00:00Z",
       s"review table: ${fx.table.toString}"
     ) ++ Render.notes(report, reviewed, fx.options.selection, fx.options.flag) ++

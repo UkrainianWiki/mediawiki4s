@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import java.time.{Duration, Instant, LocalDate, ZoneOffset}
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 
 import sttp.client4.SttpClientException
 import ua.org.wikimedia.mediawiki4s.dumps.*
@@ -88,14 +88,16 @@ enum RedirectStep:
   * taken in its place), or with a dump that cannot be read (its site failing or out of reach
   * included), `directory`'s own list is read, with the changes since [[RedirectChanges.Overlap]]
   * before its read began, and every title is asked. A change hidden from the reader is not read and
-  * is counted. Each step is told to `told`; `mainPage` is the wiki's main page, as it names it.
+  * is counted. Each step is told to `told`, and how far the
+  * dump's tables are read to `advanced`; `mainPage` is the wiki's main page, as it names it.
   */
 final class DumpedRedirects(
     directory: PageDirectory,
     tables: DumpTables,
     mainPage: () => PageTitle,
     now: () => Instant,
-    told: RedirectStep => Unit
+    told: RedirectStep => Unit,
+    advanced: Progress => Unit
 ) extends PageDirectory:
   import DumpedRedirects.*
 
@@ -141,27 +143,34 @@ final class DumpedRedirects(
   def redirectChangesSince(since: Instant): RedirectChanges = changesSince(since)
 
   /** The list from the dump with the changes since, or why the API's is read. */
-  private def dumped(read: Instant): Either[RedirectStep, RedirectTargets] =
+  private def dumped(readAt: Instant): Either[RedirectStep, RedirectTargets] =
     try
       tables.latestRun() match
         case None => Left(RedirectStep.NoDump)
-        case Some(run) if Duration.between(startOf(run), read).compareTo(Reach) > 0 =>
+        case Some(run) if Duration.between(startOf(run), readAt).compareTo(Reach) > 0 =>
           Left(RedirectStep.DumpTooOld(run))
         case Some(run) =>
-          val builder = RedirectTargets.builder(read, RedirectSource.Dump(run))
+          val builder = RedirectTargets.builder(readAt, RedirectSource.Dump(run))
           val index = PageIndex.builder()
+          advanced(Progress(Part.Redirects, 0, None))
+          val last = AtomicLong(0)
           val redirects = tables.redirects(run) { row =>
             index.addRedirect(row)
+            last.set(math.max(last.get, row.from.value))
             if row.namespace == Namespace.Main && row.interwiki.isEmpty then
               builder.add(row.from, row.title.inMain)
           }
+          // The page table comes in the order of its ids, and redirects are made all the time, so
+          // the last redirect's id is close to the last page's.
+          val read = Progress.meter(Part.Redirects, last.get, advanced)
           val pages = tables.pages(run) { row =>
+            read(row.id.value)
             if row.namespace == Namespace.Main then index.addPage(row)
           }
           told(RedirectStep.FromDump(run, redirects, pages))
           val changes = changesSince(startOf(run).minus(Margin))
           offline.set(Some(DumpedTitles(index.result(), changes, mainPage())))
-          Right(builder.result().updated(changes, read))
+          Right(builder.result().updated(changes, readAt))
     catch
       case e: DumpError => Left(RedirectStep.DumpUnreadable(e.getMessage))
       case e: SttpClientException if !Http.interrupted(e) =>

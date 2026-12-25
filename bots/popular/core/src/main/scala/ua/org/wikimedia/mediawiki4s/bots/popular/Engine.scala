@@ -10,17 +10,26 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.cards.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.publish.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.pageviews.DumpSpan
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
-/** What a run tells as it goes: a line, or a dump file counted (`done` of `total`). */
+/** What a run tells as it goes. */
 enum Event:
-  case Line(line: String)
-  case Counted(file: String, done: Int, total: Int)
+  /** A line for the operator. */
+  case Line(text: String)
 
-  /** The line the command line prints: the text, or `counted {file}`. */
-  def text: String = this match
-    case Line(line)          => line
-    case Counted(file, _, _) => s"counted $file"
+  /** The page views of a month or a day are counted, `done` of `total`. */
+  case Counted(span: DumpSpan, done: Int, total: Int)
+
+  /** How far a part of the count is, which a page may show as a bar. */
+  case Advanced(progress: Progress)
+
+  /** The line the command line prints; `None` for what is only a step on the way. */
+  def line: Option[String] = this match
+    case Line(text)                 => Some(text)
+    case Counted(span, done, total) =>
+      Some(s"page views of ${Spans.text(span)} (${done.toString} of ${total.toString})")
+    case Advanced(_) => None
 
 /** The cards' fonts and logos, loaded once. */
 final case class CardAssets(fonts: Map[Face, Array[Byte]], logos: Map[String, Logo])

@@ -14,9 +14,14 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
 
   private def directory[A](steps: Step*)(use: WikiPageDirectory => A): A =
+    telling(steps*)(use, _ => ())
+
+  private def telling[A](
+      steps: Step*
+  )(use: WikiPageDirectory => A, advanced: Progress => Unit): A =
     val backend = ScriptedBackend.sync(steps*)
-    val result =
-      use(WikiPageDirectory(Wiki(TestWiki.config, backend)(using VirtualTime[Identity]), () => At))
+    val wiki = Wiki(TestWiki.config, backend)(using VirtualTime[Identity])
+    val result = use(WikiPageDirectory(wiki, () => At, advanced))
     backend.assertExhausted()
     result
 
@@ -170,6 +175,24 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "tell how many of the titles are resolved after each answer" in {
+    val titles = Vector.tabulate(60)(n => PageTitle(s"T$n"))
+    def answer(from: Int, until: Int): Step =
+      val missing =
+        (from until until).map(n => s"""{"ns":0,"title":"T$n","missing":true}""").mkString(",")
+      infoStep(
+        "titles" -> titles.slice(from, until).map(_.value).mkString("|"),
+        "redirects" -> ""
+      )(s"""{"batchcomplete":true,"query":{"pages":[$missing]}}""")
+    val told = Vector.newBuilder[Progress]
+    telling(answer(0, 50), answer(50, 60))(_.resolve(titles), told += _).size shouldBe 60
+    told.result() shouldBe Vector(
+      Progress(Part.Targets, 0, Some(60)),
+      Progress(Part.Targets, 50, Some(60)),
+      Progress(Part.Targets, 60, Some(60))
+    )
+  }
+
   it should "ask nothing for no titles" in {
     directory()(_.resolve(Vector.empty)) shouldBe empty
   }
@@ -192,7 +215,31 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
       "lelimit" -> "max"
     )(s"""{"batchcomplete":true,"query":{"logevents":[$rows]}}""")
 
-  "redirectChangesSince" should "read every change since that can make or unmake a redirect" in {
+  "redirectChangesSince" should "tell each of its lists as it is read" in {
+    val told = Vector.newBuilder[Progress]
+    val changed = Vector(
+      Vector("rcprop" -> "ids|title", "rcshow" -> "redirect", "rctype" -> "edit|new"),
+      Vector("rcprop" -> "ids|title", "rctag" -> "mw-removed-redirect", "rctype" -> "edit"),
+      Vector("rcprop" -> "ids|title", "rctag" -> "mw-blank", "rctype" -> "edit"),
+      Vector(
+        "rcprop" -> "title",
+        "rctype" -> "new",
+        "rcnamespace" -> "0",
+        "rcshow" -> "!redirect"
+      )
+    ).map(params => changes(params*)(""))
+    val logs = Vector(
+      log("delete", "ids|title|type")(""),
+      log("move", "details|ids|title|type")(""),
+      log("import", "ids|title|type")(""),
+      log("merge", "ids|title|type")("")
+    )
+    telling((changed ++ logs)*)(_.redirectChangesSince(Instant.parse(Since)), told += _)
+    told.result() shouldBe
+      Vector.tabulate(10)(n => Progress(Part.Changes, n.toLong, Some(9)))
+  }
+
+  it should "read every change since that can make or unmake a redirect" in {
     directory(
       // Pages that are redirects now, made so or edited since; oldest first, the newest title kept.
       changes("rcprop" -> "ids|title", "rcshow" -> "redirect", "rctype" -> "edit|new")(

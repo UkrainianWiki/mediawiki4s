@@ -46,13 +46,14 @@ final class LiveSources(
       def wikiTotal: Long =
         api.total(options.wiki, Agent.User, options.from, options.to)
     def counts(files: Vector[DumpFile], use: SliceCounts => Unit): Unit =
-      line(s"reading ${files.size.toString} files, ${Dumps.FilesAtOnce.toString} at once")
+      line(Spans.fetching(files.map(_.span)))
+      tell(Event.Advanced(Progress(Part.Views, 0, Some(files.size.toLong))))
       val done = AtomicInteger()
       dumps.counts(options.wiki, files) { slice =>
-        tell(Event.Counted(slice.file.name, done.incrementAndGet(), files.size))
+        tell(Event.Counted(slice.file.span, done.incrementAndGet(), files.size))
         use(slice)
       }
-    Run(options, counts, views, directory(options, reading.wiki, http, line)).report()
+    Run(options, counts, views, directory(options, reading.wiki, http, tell)).report()
 
   def names(wiki: String, rows: Vector[Ranked], tell: Event => Unit): Map[PageId, DisplayName] =
     val language = wiki.takeWhile(_ != '.')
@@ -103,30 +104,33 @@ object LiveSources:
       options: Options,
       wiki: Wiki[Identity],
       http: Http,
-      tell: String => Unit
+      tell: Event => Unit
   ): PageDirectory =
+    val line = (text: String) => tell(Event.Line(text))
+    val advanced = (progress: Progress) => tell(Event.Advanced(progress))
     val store = RedirectStore(options.cache.resolve(RedirectStore.Folder))
     val now = () => Instant.now()
     val read = new PageDirectory:
-      private val directory = WikiPageDirectory(wiki, now)
+      private val directory = WikiPageDirectory(wiki, now, advanced)
       def lookup(ids: Vector[PageId]): Map[PageId, PageNow] = directory.lookup(ids)
       def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] =
         directory.redirectsOf(ids)
       def redirectTargets(): RedirectTargets =
-        tell("reading the wiki's redirects")
+        line("asking the wiki for its redirects")
+        advanced(Progress(Part.Redirects, 0, None))
         val redirects = directory.redirectTargets()
-        tell(s"${redirects.size.toString} redirects")
+        line(s"${redirects.size.toString} redirects")
         redirects
       def redirectChangesSince(since: Instant): RedirectChanges =
-        tell(s"reading the changes to redirects since ${since.toString}")
+        line(s"asking the wiki what has changed since ${Spans.text(since)}")
         directory.redirectChangesSince(since)
       def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
-        tell(s"resolving ${titles.size.toString} redirect targets")
+        line(s"asking the wiki where ${titles.size.toString} redirect targets lead")
         directory.resolve(titles)
     val tables = DumpTables(DatabaseDumps(http), options.wiki)
     val mainPage = () => wiki.site.info.general.mainpage
     CachedDirectory(
-      DumpedRedirects(read, tables, mainPage, now, step => tell(told(step))),
+      DumpedRedirects(read, tables, mainPage, now, step => line(told(step)), advanced),
       store,
       options.wiki,
       now
@@ -134,20 +138,21 @@ object LiveSources:
 
   private def told(step: RedirectStep): String = step match
     case RedirectStep.FromDump(run, redirects, pages) =>
-      s"the dump of ${run.toString}: ${redirects.toString} rows of its redirect table, " +
-        s"${pages.toString} of its page table"
+      s"read the wiki's dump of ${Spans.text(DumpSpan.Day(run))}: ${redirects.toString} redirects, " +
+        s"${pages.toString} pages"
     case RedirectStep.ChangedSince(since, removed, redirects) =>
-      s"since ${since.toString}: ${removed.toString} pages may no longer be redirects, " +
+      s"since ${Spans.text(since)}: ${removed.toString} pages may no longer be redirects, " +
         s"${redirects.toString} are"
     case RedirectStep.HiddenChanges(since, entries) =>
-      s"${entries.toString} log entries since ${since.toString} are hidden from this reader; " +
+      s"${entries.toString} log entries since ${Spans.text(since)} are hidden from this reader; " +
         "what they changed is left as it was"
     case RedirectStep.NoDump          => "no dump of the page and redirect tables"
     case RedirectStep.DumpTooOld(run) =>
-      s"the newest dump of the page and redirect tables, of ${run.toString}, " +
+      s"the newest dump of the page and redirect tables, of ${Spans.text(DumpSpan.Day(run))}, " +
         "is older than the recent changes"
     case RedirectStep.DumpUnreadable(why)     => s"the dump of the tables was not read: $why"
     case RedirectStep.Known(settled, targets) =>
       s"${settled.toString} of ${targets.toString} redirect targets resolved from the dump"
     case RedirectStep.ResolvedOffline(offline, asked) =>
-      s"${offline.toString} redirect targets resolved from the dump, ${asked.toString} to ask"
+      s"where redirects lead: ${offline.toString} targets known from the dump, " +
+        s"${asked.toString} to ask the wiki about"
