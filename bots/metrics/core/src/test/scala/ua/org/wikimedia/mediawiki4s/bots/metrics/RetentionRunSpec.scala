@@ -93,8 +93,9 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     val dir: Path = folder()
     val out: Path = dir.resolve("report")
     val reads: FakeReads = wikis()
-    private val lines = ConcurrentLinkedQueue[String]()
-    def told: Vector[String] = lines.asScala.toVector
+    private val all = ConcurrentLinkedQueue[RunEvent]()
+    def events: Vector[RunEvent] = all.asScala.toVector
+    def told: Vector[String] = events.flatMap(_.line)
 
     def file(name: String, content: String*): Path = write(dir.resolve(name), content)
 
@@ -126,7 +127,7 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
 
     def run(of: Options = options): Outcome =
       val store = HistoryStore(dir.resolve("history"))
-      val told: RunEvent => Unit = _.line.foreach(lines.add(_): Unit)
+      val told: RunEvent => Unit = all.add(_): Unit
       val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, told)
       Engine(reads, history, told, () => Now).run(of)
 
@@ -183,6 +184,48 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
         fixture.text("report.wiki")
     Names should have size 6
     for name <- Names do said should not include name
+  }
+
+  it should "tell of a cohort by events of its own, apart from the year's activities" in {
+    val fixture = Fixture(Autumn, Spring)
+    fixture.run() shouldBe Outcome.Done
+    fixture.events.collect { case RunEvent.Begun(activities) => activities } shouldBe
+      Vector(Vector("spring" -> "spring name"))
+    fixture.events.collect { case RunEvent.Counted(id) => id } shouldBe Vector("spring")
+    fixture.events.collect { case RunEvent.CohortCounted(id) => id } shouldBe Vector("autumn")
+    val lost = Fixture(Autumn.replace("autumn", "lost").replace(Commons, Broken), Spring)
+    lost.run() shouldBe Outcome.Incomplete
+    lost.events.collect { case event: RunEvent.NotCounted => event } shouldBe empty
+    lost.events should contain(RunEvent.CohortNotCounted("lost", "IOException"))
+  }
+
+  it should "ask nothing for a cohort when its files are only checked" in {
+    val fixture = Fixture(Autumn, Spring)
+    Engine.check(fixture.options) shouldBe empty
+    fixture.reads.calls shouldBe empty
+    fixture.events shouldBe empty
+    Files.exists(fixture.out) shouldBe false
+  }
+
+  it should "leave no cohort of an earlier run in retention.tsv" in {
+    val fixture = Fixture(Autumn, Spring)
+    fixture.run() shouldBe Outcome.Done
+    fixture.groups should not be empty
+    val without = fixture.file("without.tsv", Header, Spring.replace("\tyes\t", "\t\t"))
+    fixture.run(fixture.options.copy(register = without)) shouldBe Outcome.Done
+    fixture.groups shouldBe empty
+  }
+
+  it should "change nothing of the year in report.json" in {
+    def data(register: String*) =
+      val fixture = Fixture(register*)
+      fixture.run() shouldBe Outcome.Done
+      fixture.text("report.json") should not include "autumn"
+      ReportData.read(fixture.text("report.json")).get
+    val (having, lacking) = (data(Spring, Quiz, Autumn), data(Spring, Quiz))
+    having.activities shouldBe lacking.activities
+    having.whole shouldBe lacking.whole
+    having.notCounted shouldBe lacking.notCounted
   }
 
   it should "tell how many editors are in neither group, and follow no bot" in {

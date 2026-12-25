@@ -663,7 +663,7 @@ activity was not over. The windows of a small group are empty.
 | `totals.tsv` | the totals of the year and of each programme as data | none |
 | `retention.tsv` | [who still edits](#who-still-edits), two rows for each activity with `cohort` `yes`; the header alone when there is none | none |
 | `notes.txt` | the year and the time zone, when it was counted, the rules used, and for each activity what was left out and why, the decisions applied and the compared figures | none |
-| `report.json` | the same report as data for a program that shows it: the figures with their marks, the notes, the activities not counted, and a fingerprint of your files, which tells whether they have changed since the count; for the local page, not for publishing | none |
+| `report.json` | the same report, without who still edits, as data for a program that shows it: the figures with their marks, the notes, the activities not counted, and a fingerprint of your files, which tells whether they have changed since the count; for the local page, not for publishing | none |
 | `local/people.tsv` | each account of each activity and what it counts as (`new_editors`, `returning_editors`, `non_editors`), to check a figure | **yes** |
 | `local/differences.tsv` | the accounts on which two values of a rule disagree, for your decisions, and the people you named whose edits were not found | **yes** |
 

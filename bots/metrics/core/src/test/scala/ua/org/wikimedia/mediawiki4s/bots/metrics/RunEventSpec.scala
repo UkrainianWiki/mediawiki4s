@@ -37,6 +37,13 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "tell that the wiki is asked for the windows whose file is not listed" in {
+    HistoryLacksWindows("xx.wikipedia", "2026-11").line shouldBe Some(
+      "xx.wikipedia: version 2026-11 has no file for some of the days after an activity, so the " +
+        "wiki is asked who edited then"
+    )
+  }
+
   it should "tell that an earlier run's edits are used" in {
     PickedUsed("xx.wikipedia").line shouldBe Some(
       "xx.wikipedia: the edits that an earlier run picked from the history files are used"
@@ -93,6 +100,19 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
 
   it should "tell why an activity is not counted" in {
     NotCounted("a", "IOException").line shouldBe Some("a: not counted: IOException")
+  }
+
+  it should "say of an activity counted for its retention alone that it is" in {
+    CohortListsRead("a").line shouldBe Some("a, for its retention: its lists are read")
+    CohortCounted("a").line shouldBe Some("a, for its retention: counted")
+    CohortNotCounted("a", "IOException").line shouldBe
+      Some("a, for its retention: not counted: IOException")
+  }
+
+  it should "say how many editors and windows the wikis are asked about" in {
+    LaterEdits("a", 4, 2, 4).line shouldBe Some(
+      "a, for its retention: asking about later edits. Editors: 4, windows over: 2 of 4"
+    )
   }
 
   "The line of an event of the report" should "tell that it is being written" in {
