@@ -366,6 +366,15 @@ object Engine:
   private[metrics] val OpenFiles: Vector[String] =
     ReportData.FileName +: OfTheYear :++ Vector(ActivitiesFile, RetentionFile, NotesFile)
   private val PeopleFile = "local/people.tsv"
+
+  /** The problems that advise the command line's options, so that another front end can tell them
+    * and give its own advice.
+    */
+  private[metrics] val WouldWriteOver: String =
+    "the run would write its report over this file: choose another --out"
+  private[metrics] val WouldLose: String =
+    "the report's folder holds decisions or notes that this run was not given and would lose: " +
+      "pass this file with --decisions, or choose another --out"
   private[metrics] val DifferencesFile = "local/differences.tsv"
   private val NewDifferences = "local/differences-new"
   private val EarlierDifferences = "local/differences-before"
@@ -576,9 +585,7 @@ object Engine:
         options.affiliate.toVector.flatMap(_ => OfTheYear)
     val lost = others.filter(written(replaced :+ DifferencesFile)) ++
       options.decisions.filter(written(replaced))
-    lost.distinct.map(
-      problem(_, "the run would write its report over this file: choose another --out")
-    )
+    lost.distinct.map(problem(_, WouldWriteOver))
 
   private def isSame(one: Path, other: Path): Boolean =
     Files.exists(one) && Files.exists(other) && Files.isSameFile(one, other)
@@ -608,11 +615,5 @@ object Engine:
     else
       lastDifferences(options.out)
         .filter(earlier => options.decisions.isEmpty && !holdsOnly(earlier, Vector.empty))
-        .map(
-          problem(
-            _,
-            "the report's folder holds decisions or notes that this run was not given and " +
-              "would lose: pass this file with --decisions, or choose another --out"
-          )
-        )
+        .map(problem(_, WouldLose))
         .toVector

@@ -382,11 +382,20 @@ object Register:
     * without a register's columns. A value that cannot be a file's name is left out.
     */
   private[metrics] def accountFiles(file: Path): Vector[Path] =
+    namedAccountFiles(file).map((_, path) => path).distinct
+
+  /** As [[accountFiles]], each with the name that its row gives it, the cell without the spaces
+    * round it.
+    */
+  private[metrics] def namedAccountFiles(file: Path): Vector[(String, Path)] =
     records(file)
       .getOrElse(Vector.empty)
       .filter(cell(_, SourceColumn) == AccountsSource)
       .filter(cell(_, ValueColumn).nonEmpty)
-      .flatMap(record => beside(file, record, cell(record, ValueColumn)).toOption)
+      .flatMap { record =>
+        val name = cell(record, ValueColumn)
+        beside(file, record, name).toOption.map(name -> _)
+      }
       .distinct
 
   private def records(file: Path): Checked[Vector[Record]] =

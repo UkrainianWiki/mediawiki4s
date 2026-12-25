@@ -84,6 +84,16 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
 
   private def why(response: Response): String = json(response)("why").str
 
+  /** The answer to a GET of `path` as the server gives it to the guard, still encoded. */
+  private def guarded(handlers: Handlers, path: String): Response =
+    Guard("token", 1234, handlers)(
+      "GET",
+      s"/token/$path",
+      Some("127.0.0.1:1234"),
+      None,
+      Right(Vector.empty)
+    )
+
   private def status(response: Response, expected: Int): ujson.Value =
     withClue(text(response))(response.status shouldBe expected)
     json(response)
@@ -209,17 +219,43 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     val name = "Учасники марафону.txt"
     register(accounts("contest", name))
     file(name, "ExampleUser")
-    val guard = Guard("token", 1234, handlers)
     val encoded = "%D0%A3%D1%87%D0%B0%D1%81%D0%BD%D0%B8%D0%BA%D0%B8%20" +
       "%D0%BC%D0%B0%D1%80%D0%B0%D1%84%D0%BE%D0%BD%D1%83.txt"
-    val found = guard(
-      "GET",
-      s"/token/api/names/$encoded",
-      Some("127.0.0.1:1234"),
-      None,
-      Right(Vector.empty)
+    status(guarded(handlers, s"api/names/$encoded"), 200)("file").str shouldBe name
+  }
+
+  it should "find a file in a folder of its own, its name one segment, through the guard" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(accounts("contest", "lists/signed-up.txt"))
+    file("lists/signed-up.txt", "ExampleUser")
+    status(guarded(handlers, "api/names/lists%2Fsigned-up.txt"), 200)("file").str shouldBe
+      "lists/signed-up.txt"
+  }
+
+  it should "take the spaces round a name off, as the register's cell is read" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(accounts("contest", "signed-up.txt "))
+    file("signed-up.txt", "ExampleUser")
+    status(guarded(handlers, "api/names/signed-up.txt%20"), 200)("text").str shouldBe
+      "ExampleUser\n"
+    status(get("api/names/signed-up.txt"), 200)
+  }
+
+  it should "say why it does not give a file" in {
+    val fixture = Fixture()
+    import fixture.*
+    val whole = file("whole.txt", "ExampleUser")
+    Files.createDirectory(dir.resolve("unread.txt"))
+    register(accounts("contest", "unread.txt"), accounts("meetup", whole.toString))
+    why(get("api/names/unread.txt")) should include("or it cannot be read")
+    val refused = handlers(
+      Request(Method.Get, Vector("api", "names", whole.toString), None, None, Vector.empty)
     )
-    status(found, 200)("file").str shouldBe name
+    refused.status shouldBe 403
+    why(refused) should include("relative")
+    why(refused) should not include dir.toString
   }
 
   "POST api/check" should "give the problems with their roles and bare names" in {
@@ -269,11 +305,42 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     register(accounts("contest", "report-2025/notes.txt"))
     file("report-2025/notes.txt", "ExampleUser")
     val problems = status(post("api/check", """{"year": 2025}"""), 200)("problems").arr
-    problems.map(p => (p("role").str, p("file").str)) should contain("names" -> "notes.txt")
+    val named = problems.filter(_("role").str == "names").map(_("file").str).toVector
+    named shouldBe Vector("report-2025/notes.txt")
+    // What the problem names is what the page asks for.
+    status(guarded(handlers, "api/names/report-2025%2Fnotes.txt"), 200)("file").str shouldBe
+      named.head
 
     val other = ReadError(dir.resolve("more/input.tsv").toString, None, None, "wrong")
     handlers.problem(other, dir.resolve("report-2025")) shouldBe
       ProblemView("other", "input.tsv", None, None, "wrong")
+  }
+
+  it should "name an accounts file of a whole path by its name alone" in {
+    val fixture = Fixture()
+    import fixture.*
+    val notes = file("report-2025/notes.txt", "ExampleUser")
+    register(accounts("contest", notes.toString))
+    val problems = status(post("api/check", """{"year": 2025}"""), 200)("problems").arr
+    problems.map(p => (p("role").str, p("file").str)) should contain("names" -> "notes.txt")
+  }
+
+  it should "tell a person at the page what to do, not the command line's options" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(accounts("contest", "report-2025/notes.txt"))
+    file("report-2025/notes.txt", "ExampleUser")
+    file(
+      "report-2025/local/differences-before-20250601-120000.tsv",
+      "account\tactivity\trule\tdecision\treason",
+      "ExampleUser\tcontest\tnew\tcount\tcame for it"
+    )
+    val messages = status(post("api/check", """{"year": 2025}"""), 200)("problems").arr
+      .map(p => p("role").str -> p("message").str)
+      .toMap
+    messages.values.foreach(_ should not include "--")
+    messages("report") should include("differences.tsv")
+    messages("names") should include("report's folder")
   }
 
   it should "refuse with 422 what a count could not be given" in {

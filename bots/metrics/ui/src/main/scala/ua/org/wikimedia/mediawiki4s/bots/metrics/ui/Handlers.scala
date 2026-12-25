@@ -48,18 +48,25 @@ final class Handlers(
       .orElse(assets.file(path).map(_ => Method.Get))
       .toVector
 
-  /** `error` as the page shows it: the role of its file, and the file's name alone. `out` is the
-    * folder of the year's report.
+  /** `error` as the page shows it: the role of its file, its name as [[ProblemView]] has it, and
+    * the page's words where the engine's are for the command line. `out` is the folder of the
+    * year's report.
     */
   private[ui] def problem(error: ReadError, out: Path): ProblemView =
     val file = Path.of(error.file)
-    val role = project.roleOf(file).map(_.id).getOrElse {
-      if project.isAccounts(file) then ProblemView.Names
-      else if file.toAbsolutePath.startsWith(out) then ProblemView.Report
-      else ProblemView.Other
-    }
-    val name = Option(file.getFileName).fold("")(_.toString)
-    ProblemView(role, name, error.line, error.column, error.message)
+    val bare = Option(file.getFileName).fold("")(_.toString)
+    def inFolder =
+      if file.toAbsolutePath.startsWith(out) then ProblemView.Report else ProblemView.Other
+    val (role, name) = project
+      .roleOf(file)
+      .map(role => role.id -> bare)
+      .orElse(project.accountsName(file).map(ProblemView.Names -> _))
+      .getOrElse(inFolder -> bare)
+    val message = error.message match
+      case Engine.WouldWriteOver => ProblemView.WouldWriteOver
+      case Engine.WouldLose      => ProblemView.WouldLose
+      case other                 => other
+    ProblemView(role, name, error.line, error.column, message)
 
   private def route(path: Vector[String]): Option[Route] =
     path match
@@ -106,7 +113,14 @@ final class Handlers(
       case NamesFile.Found(text) => answered(Ok, NamesView(file, text))
       case NamesFile.Elsewhere   =>
         refused(Forbidden, "the file is not inside the project's folder, so it is not opened")
-      case NamesFile.Missing => refused(NotFound, "there is no such list of names")
+      case NamesFile.ByWholePath =>
+        refused(
+          Forbidden,
+          "the register names the file by a whole path: name it by a path relative to the " +
+            "project's folder"
+        )
+      case NamesFile.Missing =>
+        refused(NotFound, "there is no such list of names, or it cannot be read")
 
   /** The problems of a year's files. Any year is taken: the engine says what is wrong with one. */
   private def check(request: Request): Response =

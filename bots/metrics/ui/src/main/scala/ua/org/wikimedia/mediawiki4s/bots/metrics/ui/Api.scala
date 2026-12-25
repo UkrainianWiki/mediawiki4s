@@ -38,7 +38,9 @@ final case class DocumentView(
 final case class NamesView(file: String, text: String) derives ReadWriter
 
 /** A problem of an input file. `role` is a [[Role]]'s id or a constant of
-  * [[ProblemView$ ProblemView]], and `file` the file's name without its folder.
+  * [[ProblemView$ ProblemView]]. `file` is the file's name without its folder, but for an accounts
+  * file the name that the register gives it, which `api/names` takes as one encoded segment; only
+  * one named by a whole path has its name alone.
   */
 final case class ProblemView(
     role: String,
@@ -58,7 +60,18 @@ object ProblemView:
 
   val Other: String = "other"
 
-/** What a check found. `keptAside` tells that the decisions are only in a file kept aside. */
+  /** The page's words for the engine's problems that advise the command line. */
+  val WouldWriteOver: String =
+    "a count would write its report over this file: keep it out of the report's folder, with no " +
+      "link to it from there, and name an accounts file that you move anew in the register"
+  val WouldLose: String =
+    "this table holds decisions or notes of an earlier count, which a new count would lose: " +
+      "rename it to differences.tsv, in the same folder, to count with them, or move it out of " +
+      "that folder to count without them"
+
+/** What a check found. `keptAside` tells that a table of an earlier count was kept aside and none
+  * is in its place, whether or not it holds a decision.
+  */
 final case class CheckView(problems: Vector[ProblemView], keptAside: Boolean) derives ReadWriter
 
 /** What a check asks. */

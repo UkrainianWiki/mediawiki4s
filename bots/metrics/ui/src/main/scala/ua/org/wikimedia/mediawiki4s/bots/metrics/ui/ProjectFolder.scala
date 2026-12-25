@@ -41,6 +41,11 @@ enum NamesFile:
   /** The register names it, but not inside the project's folder, so the page does not open it. */
   case Elsewhere
 
+  /** The register names it by a whole path, though inside the project's folder: the page opens a
+    * file only by a path relative to that folder.
+    */
+  case ByWholePath
+
   /** The register does not name it, or it is not there or cannot be read. */
   case Missing
 
@@ -86,12 +91,15 @@ final class ProjectFolder(folder: Path, cache: Path):
     case _              => text(pathOf(role)).map(TableFile.read)
 
   /** The list of names `file`: the names that are not people, or one of the register's files of
-    * accounts, by the name it has there. One that lies outside the folder, links followed, is not
-    * opened, nor is one named by a whole path.
+    * accounts, by the name it has there, the spaces round it taken off as they are off the
+    * register's cell. One that lies outside the folder, links followed, is not opened, nor is one
+    * named by a whole path.
     */
   def names(file: String): NamesFile =
-    asked(file).fold(NamesFile.Missing) { path =>
-      if Path.of(file).isAbsolute || !isInside(path) then NamesFile.Elsewhere
+    val name = file.trim
+    asked(name).fold(NamesFile.Missing) { path =>
+      if !isInside(path) then NamesFile.Elsewhere
+      else if Path.of(name).isAbsolute then NamesFile.ByWholePath
       else text(path).fold(NamesFile.Missing)(NamesFile.Found(_))
     }
 
@@ -183,10 +191,18 @@ final class ProjectFolder(folder: Path, cache: Path):
     val path = file.toAbsolutePath
     Role.values.find(pathOf(_) == path)
 
-  /** Whether `file` is one of the register's files of accounts. */
-  def isAccounts(file: Path): Boolean =
-    ofRegister(register => Some(Register.accountFiles(register)))
-      .exists(_.contains(file.toAbsolutePath))
+  /** The name under which [[names]] is asked for `file`, when it is one of the register's files of
+    * accounts: the one a row gives it, or, when every such name is a whole path, which is never
+    * opened, the file's name alone.
+    */
+  def accountsName(file: Path): Option[String] =
+    val path = file.toAbsolutePath
+    val cells = ofRegister(register => Some(Register.namedAccountFiles(register)))
+      .getOrElse(Vector.empty)
+      .collect { case (name, `path`) => name }
+    cells
+      .find(!Path.of(_).isAbsolute)
+      .orElse(cells.headOption.map(_ => Option(path.getFileName).fold("")(_.toString)))
 
   private def pathOf(role: Role): Path = root.resolve(role.file)
 

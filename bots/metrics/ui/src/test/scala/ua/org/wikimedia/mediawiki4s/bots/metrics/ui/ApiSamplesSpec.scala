@@ -102,7 +102,14 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           "differences-before-20250601-120000.tsv",
           None,
           None,
-          "the report's folder holds decisions or notes that this run was not given"
+          ProblemView.WouldLose
+        ),
+        ProblemView(
+          "names",
+          "списки/учасники.txt",
+          None,
+          None,
+          ProblemView.WouldWriteOver
         )
       ),
       true

@@ -170,7 +170,10 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     // Named by nobody, they are only missing.
     elsewhere.map(project.names).distinct shouldBe Vector(NamesFile.Missing)
     register((elsewhere :+ "near.txt").zipWithIndex.map((name, i) => accounts(s"a$i", name))*)
-    for name <- elsewhere do withClue(name)(project.names(name) shouldBe NamesFile.Elsewhere)
+    for name <- elsewhere do
+      val refusal =
+        if name == inside.toString then NamesFile.ByWholePath else NamesFile.Elsewhere
+      withClue(name)(project.names(name) shouldBe refusal)
     project.names("near.txt") shouldBe NamesFile.Found("ExampleUser\n")
   }
 
