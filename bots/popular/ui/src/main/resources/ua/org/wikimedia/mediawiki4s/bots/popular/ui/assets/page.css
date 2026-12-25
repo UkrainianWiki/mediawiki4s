@@ -26,7 +26,16 @@ body {
   cursor: pointer;
 }
 
-#steps label:hover,
+#steps label:has(:disabled) {
+  color: var(--color-disabled, #a2a9b1);
+  cursor: default;
+}
+
+#steps label:has(:disabled) .cdx-info-chip {
+  border-color: var(--border-color-disabled, #c8ccd1);
+}
+
+#steps label:hover:not(:has(:disabled)),
 #steps label:has(:checked) {
   color: #36c;
   box-shadow: inset 0 -2px 0 0 #36c;

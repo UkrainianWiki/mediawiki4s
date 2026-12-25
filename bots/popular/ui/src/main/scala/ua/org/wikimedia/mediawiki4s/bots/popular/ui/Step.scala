@@ -11,3 +11,11 @@ enum Step(val id: String, val title: String):
 
   /** Its place among the steps, from 1. */
   def number: Int = ordinal + 1
+
+object Step:
+
+  /** The steps that show something at `stage`; the tabs of the others cannot be chosen. */
+  def ready(stage: Stage): Vector[Step] = stage match
+    case Stage.Idle                             => Vector(Run)
+    case Stage.Counting(_, _) | Stage.Failed(_) => Vector(Run, Progress)
+    case Stage.Counted(_)                       => values.toVector

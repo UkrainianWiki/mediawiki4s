@@ -21,6 +21,7 @@ object Pages:
     * `publish` where the page can publish.
     */
   def page(
+      stage: Stage,
       open: Step,
       account: Html,
       form: Html,
@@ -46,7 +47,7 @@ object Pages:
 <body>
 <h1>Popular articles</h1>
 $account
-${steps(open, publish.text.nonEmpty, false)}
+${steps(stage, open, publish.text.nonEmpty, false)}
 <section id="run"><h2>1 Run</h2>$form</section>
 <section id="progress"><h2>2 Progress</h2>$progress</section>
 $review
@@ -59,17 +60,34 @@ $publish
 """
 
   /** The steps as tabs, `open` the one shown: a radio button each, which the page's CSS shows the
-    * section by, so changing the tab asks the bot nothing. `publishes` tells whether the page has
-    * the Publish step. With `oob` it replaces the page's tabs out of band, which opens `open`.
+    * section by, so changing the tab asks the bot nothing. The tab of a step with nothing to show
+    * at `stage` cannot be chosen ([[Step.ready]]). `publishes` tells whether the page has the
+    * Publish step. With `oob` it replaces the page's tabs out of band, which opens `open`.
     */
-  def steps(open: Step, publishes: Boolean, oob: Boolean): Html =
-    val tabs = Step.values.toVector.filter(step => publishes || step != Step.Publish).map { step =>
-      val on = if step == open then html""" checked="checked"""" else html""
-      html"""<label class="cdx-tabs__list__item"><input id="step-${step.id}" type="radio" name="step" value="${step.id}" autocomplete="off"$on /><span class="cdx-info-chip">${step.number}</span> ${step.title}</label>"""
-    }
+  def steps(stage: Stage, open: Step, publishes: Boolean, oob: Boolean): Html =
+    val ready = Step.ready(stage)
+    val tabs =
+      shownSteps(publishes).map(step => tab(step, step == open, ready.contains(step), false))
     html"""<div id="steps" class="cdx-tabs"${outOfBand(
         oob
       )}><div class="cdx-tabs__header"><div class="cdx-tabs__list" role="radiogroup" aria-label="Steps">$tabs</div></div></div>"""
+
+  /** The tabs that an ended count opens, each to replace its closed one out of band; the tabs that
+    * could be chosen before are not sent, so the chosen one stays.
+    */
+  def opened(publishes: Boolean): Html =
+    val before = Step.ready(Stage.Counting(0, 0))
+    Html.join(shownSteps(publishes).filterNot(before.contains).map(tab(_, false, true, true)))
+
+  private def shownSteps(publishes: Boolean): Vector[Step] =
+    Step.values.toVector.filter(step => publishes || step != Step.Publish)
+
+  private def tab(step: Step, chosen: Boolean, ready: Boolean, oob: Boolean): Html =
+    val on = if chosen then html""" checked="checked"""" else html""
+    val closed = if ready then html"" else html""" disabled="disabled""""
+    html"""<label id="tab-${step.id}" class="cdx-tabs__list__item"${outOfBand(
+        oob
+      )}><input id="step-${step.id}" type="radio" name="step" value="${step.id}" autocomplete="off"$on$closed /><span class="cdx-info-chip">${step.number}</span> ${step.title}</label>"""
 
   /** The Run step's form with the values `fields` hold, each refusal in its field's validation
     * message and `message` above the button. It posts to `count`: a started count's progress
@@ -153,9 +171,33 @@ $note
     * stays as it is.
     */
   def progress(stage: Stage, lines: Vector[String]): Html =
+    html"""<div id="progress-fragment">${progressStatus(
+        stage,
+        lines
+      )}<pre id="progress-lines">${told(lines)}</pre></div>
+"""
+
+  /** `lines` as the progress shows them, each ended, so that more can follow. */
+  private def told(lines: Vector[String]): String = lines.map(_ + "\n").mkString
+
+  /** `lines` to stand after those the page shows, which stay as they are. */
+  def newLines(lines: Vector[String]): Html =
+    html"""<pre hx-swap-oob="beforeend:#progress-lines">${told(lines)}</pre>"""
+
+  /** All of a run's `lines`, in the place of those the page shows. */
+  def allLines(lines: Vector[String]): Html =
+    html"""<pre id="progress-lines" hx-swap-oob="true">${told(lines)}</pre>"""
+
+  /** Where the run is, above its `lines`. While it counts it polls every second with what the page
+    * shows ([[ProgressMark]]), and is replaced only when that has changed.
+    */
+  def progressStatus(stage: Stage, lines: Vector[String]): Html =
     val polling = stage match
       case Stage.Counting(_, _) =>
-        html""" hx-get="progress" hx-trigger="every 1s" hx-swap="outerHTML" hx-status:5xx="swap:none""""
+        html""" hx-get="progress/${ProgressMark.of(
+            stage,
+            lines
+          )}" hx-trigger="every 1s" hx-swap="outerHTML" hx-status:5xx="swap:none""""
       case _ => html""
     val status = stage match
       case Stage.Idle                  => html"<p>No count yet.</p>"
@@ -175,11 +217,7 @@ $note
             s"${options.from.toString} to ${options.to.toString}."
         )
         html"""$told<p><label class="cdx-button" for="step-review">Review the articles</label></p>"""
-    html"""<div id="progress-fragment"$polling>
-$status
-<pre id="progress-lines">${lines.mkString("\n")}</pre>
-</div>
-"""
+    html"""<div id="progress-status"$polling>$status</div>"""
 
   /** The Review step before a count has ended. */
   val noReview: Html =

@@ -9,12 +9,13 @@ import ua.org.wikimedia.mediawiki4s.bots.ui.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The routes of the steps and the files the page loads: `GET` the page, `POST count`,
-  * `GET progress`, `POST review/{pageId}`, `POST flags`, `GET` and `POST cards`, `POST write` and
-  * `GET assets/{file}`; with a `desk` also `GET account`, `POST sign-in`, `POST sign-in/cancel`,
-  * `POST sign-out`, `GET publication`, `POST publish/list`, `POST publish/cards` and
-  * `POST publish/confirm/{id}`; the other method of a route, and any method the server does not
-  * answer there (through the guard), is answered 405 with the method it takes in `Allow`; any other
-  * path 404. The form of a POST is read first, so a malformed one is 400 whatever the path.
+  * `GET progress`, `GET progress/{mark}` (the poll, [[ProgressMark]]), `POST review/{pageId}`,
+  * `POST flags`, `GET` and `POST cards`, `POST write` and `GET assets/{file}`; with a `desk` also
+  * `GET account`, `POST sign-in`, `POST sign-in/cancel`, `POST sign-out`, `GET publication`,
+  * `POST publish/list`, `POST publish/cards` and `POST publish/confirm/{id}`; the other method of a
+  * route, and any method the server does not answer there (through the guard), is answered 405 with
+  * the method it takes in `Allow`; any other path 404. The form of a POST is read first, so a
+  * malformed one is 400 whatever the path.
   *
   * @param today
   *   the current day in UTC, whose views are not counted yet
@@ -70,6 +71,7 @@ final class Handlers(
       case (Method.Get, Vector())               => page
       case (Method.Post, Vector("count"))       => count(fields)
       case (Method.Get, Vector("progress"))     => answered(Ok, progressAnswer)
+      case (Method.Get, Vector("progress", at)) => progressSince(at)
       case (Method.Post, Vector("review", id))  => decide(id, fields)
       case (Method.Get, Vector("cards"))        => answered(Ok, drawn)
       case (Method.Post, Vector("cards"))       => redraw(fields)
@@ -170,8 +172,9 @@ final class Handlers(
 
   def allowed(path: Vector[String]): Vector[Method] =
     path match
-      case Vector() | Vector("progress") | Vector("assets", _) => Vector(Method.Get)
-      case Vector("cards")                                     => Vector(Method.Get, Method.Post)
+      case Vector() | Vector("progress") | Vector("progress" | "assets", _) =>
+        Vector(Method.Get)
+      case Vector("cards") => Vector(Method.Get, Method.Post)
       case Vector("count") | Vector("review", _) | Vector("flags") | Vector("write") =>
         Vector(Method.Post)
       case _ => desk.fold(Vector.empty)(deskAllowed(_, path))
@@ -200,12 +203,34 @@ final class Handlers(
     */
   private def progressAnswer: Html =
     val now = workspace.snapshot
+    html"${progress(now)}${ended(now)}"
+
+  /** The progress for a page that shows what `mark` says: nothing while that stands, else the
+    * status, the lines the page lacks and, once a count has ended, the steps below with their tabs.
+    */
+  private def progressSince(mark: String): Response =
+    val now = workspace.snapshot
+    val counting = now.stage match
+      case Stage.Counting(_, _) => true
+      case _                    => false
+    if counting && mark == ProgressMark.of(now.stage, now.lines) then unchanged
+    else
+      val lines =
+        ProgressMark.added(mark, now.lines).fold(Pages.allLines(now.lines))(Pages.newLines)
+      val status = Pages.progressStatus(now.stage, now.lines)
+      val tabs = now.stage match
+        case Stage.Counted(_) => Pages.opened(desk.nonEmpty)
+        case _                => html""
+      answered(Ok, html"$status$lines${ended(now)}$tabs")
+
+  /** The steps below the progress of an ended count, out of band; nothing before. */
+  private def ended(now: Snapshot): Html =
     now.stage match
       case Stage.Counted(run) =>
         val reviewed = review(run, now.unsaved, true)
         val publish = desk.toVector.map(publishStep(_, true))
-        html"${progress(now)}$reviewed${Pages.drawing(true)}${writeStep(run, true)}$publish"
-      case _ => progress(now)
+        html"$reviewed${Pages.drawing(true)}${writeStep(run, true)}$publish"
+      case _ => html""
 
   private def writeStep(run: CountedRun, oob: Boolean): Html =
     WritePage.section(WritePage.defaults(run), Vector.empty, Vector.empty, Vector.empty, oob)
@@ -286,7 +311,10 @@ final class Handlers(
       case Stage.Idle                             => Step.Run
       case Stage.Counting(_, _) | Stage.Failed(_) => Step.Progress
       case Stage.Counted(_)                       => Step.Review
-    answered(Ok, Pages.page(open, account, form, progress(now), reviewed, cards, write, publish))
+    answered(
+      Ok,
+      Pages.page(now.stage, open, account, form, progress(now), reviewed, cards, write, publish)
+    )
 
   /** The decision on the page `id` names, answered with its row as saved (which the page does not
     * swap in: the person may be typing in it) and, out of band, the review's message cleared, the
@@ -321,7 +349,7 @@ final class Handlers(
       case Right((options, review)) =>
         workspace.count(options, review) match
           case Right(()) =>
-            val opened = Pages.steps(Step.Progress, desk.nonEmpty, true)
+            val opened = Pages.steps(workspace.stage, Step.Progress, desk.nonEmpty, true)
             answered(Ok, html"$progressAnswer${Pages.taken(fields)}$opened")
           case Left(busy @ (Workspace.Running | Workspace.Saving)) =>
             answered(Conflict, Pages.form(fields, Vector.empty, Some(busy)))

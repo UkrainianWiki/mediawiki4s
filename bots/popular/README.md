@@ -470,7 +470,8 @@ has that program keep the sign-in ([below](#signing-in-and-publishing)), a line 
 `keep {token}`, answered with `kept` or `not-kept`, and `forget`; the program gives the kept token back
 with `sign-in {token}` at the next start, or says `nothing-kept`.
 
-The page has six steps, a tab each. Progress opens when a count starts:
+The page has six steps, a tab each. The tab of a step with nothing to show yet cannot be chosen.
+Progress opens when a count starts:
 
 1. **Run:** the wiki, by its language and project (the language's field finds one by its code or
    name, and takes a wiki's whole address too), the period, where the current year is counted up to
