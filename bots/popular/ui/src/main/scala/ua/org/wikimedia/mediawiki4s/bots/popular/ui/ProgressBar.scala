@@ -16,7 +16,7 @@ private[ui] object ProgressBar:
     val left = Option.unless(count.stopping)(count.left(now)).flatten
     val times =
       s"${count.elapsed(now)} so far${left.fold("")(time => s", $time left in this step")}"
-    val percent = progress.flatMap(_.percent).filterNot(_ => count.stopping)
+    val percent = progress.flatMap(percentOf).filterNot(_ => count.stopping)
     html"""<div class="count-progress"><p>$step</p>${bar(
         percent,
         count,
@@ -24,7 +24,11 @@ private[ui] object ProgressBar:
       )}<div class="cdx-progress-bar__labels"><span class="cdx-progress-bar__label cdx-progress-bar__label--start">$times</span><span class="cdx-progress-bar__label cdx-progress-bar__label--end">${progress
         .fold("")(done)}</span></div></div>"""
 
-  /** Filled to `percent`, or moving when nobody knows how much there is: from where the bar that
+  /** The percent done; `None` before the first is, when an empty bar would look like a halt. */
+  private def percentOf(progress: Progress): Option[Int] =
+    progress.percent.filter(_ => progress.done > 0)
+
+  /** Filled to `percent`, or moving when nobody knows how much is done: from where the bar that
     * this one replaces has got to, so that a poll does not make it jump.
     */
   private def bar(percent: Option[Int], count: Ongoing, now: Instant): Html =
@@ -50,7 +54,7 @@ private[ui] object ProgressBar:
 
   /** The percent, or the pages looked up while nobody knows how many there will be. */
   private def done(progress: Progress): String =
-    progress.percent match
+    percentOf(progress) match
       case Some(percent)             => s"${percent.toString}%"
       case None if progress.done > 0 => String.format(Locale.ENGLISH, "%,d pages", progress.done)
       case None                      => ""

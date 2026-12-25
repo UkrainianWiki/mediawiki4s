@@ -218,6 +218,12 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     bar(step).hasAttribute("aria-valuenow") shouldBe false
   }
 
+  it should "show a moving bar until the first of a step is done, never an empty one" in {
+    val step = status(counting(Progress(Phase.Views, 0, Some(4))), 0)
+    step.getTextContent should not include "0%"
+    bar(step).hasAttribute("aria-valuenow") shouldBe false
+  }
+
   it should "say that a count is stopping, and that it was stopped" in {
     val stopping = Stage.Counting(Ongoing(start).copy(stopping = true))
     status(stopping, 0).getTextContent should include("Stopping")

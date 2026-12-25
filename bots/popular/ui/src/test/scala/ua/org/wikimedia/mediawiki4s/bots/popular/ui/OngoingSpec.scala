@@ -31,6 +31,7 @@ class OngoingSpec extends AnyFlatSpec with Matchers:
     // A quarter in a minute: three more, less the time since the last answer.
     told(10L -> targets(0), 70L -> targets(25)).left(at(70)) shouldBe Some("about 3 min")
     told(10L -> targets(0), 70L -> targets(25)).left(at(130)) shouldBe Some("about 2 min")
+    told(10L -> targets(0), 31L -> targets(25)).left(at(31)) shouldBe Some("about 1 min")
     told(10L -> targets(0), 70L -> targets(80)).left(at(70)) shouldBe Some("less than a minute")
   }
 

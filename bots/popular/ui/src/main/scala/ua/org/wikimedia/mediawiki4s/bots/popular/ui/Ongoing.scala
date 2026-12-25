@@ -35,7 +35,7 @@ final case class Ongoing(started: Instant, stopping: Boolean, reached: Option[Re
   /** About how long the step still takes, by its pace so far; `None` while there is none to go by.
     */
   def left(now: Instant): Option[String] = reached.flatMap(_.left(now)).map { time =>
-    val minutes = Math.ceilDiv(time.toMillis, Ongoing.Minute.toMillis)
+    val minutes = math.round(time.toMillis.toDouble / Ongoing.Minute.toMillis)
     if time.compareTo(Ongoing.Minute) < 0 then "less than a minute"
     else s"about ${minutes.toString} min"
   }
