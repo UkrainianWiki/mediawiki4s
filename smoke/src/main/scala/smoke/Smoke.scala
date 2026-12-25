@@ -29,7 +29,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
     Step.api("action" -> "query", "prop" -> "info", "titles" -> "Example page")(reply)
   )
   val wiki = Wiki(TestWiki.config, backend)
-  val rows = wiki.query.titles(Seq("Example page")).prop(Info()).pages.all
+  val rows = wiki.query.titles(Seq(PageTitle("Example page"))).prop(Info()).pages.all
   val revisions = rows.collect { case PageResult.Found(_, _, _, props, _) => props.info.lastrevid }
   require(revisions == Vector(RevisionId(5001)), s"unexpected rows: $revisions")
   backend.assertExhausted()
