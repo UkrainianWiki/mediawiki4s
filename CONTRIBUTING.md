@@ -36,9 +36,10 @@ Five jobs run on every pull request and on every push to `main`:
 
 The workflow `Native` builds the popular bot's native executable for five targets and checks each
 against the bot's jar, on a pull request that touches the bot, what it is built of or the build, and on
-every push to `main` (macOS on Apple silicon only when a maintainer starts it); see [the bot's README](bots/popular/README.md#the-native-executable). Its
-`app` jobs then make the installers of [the desktop app](apps/popular-desktop/README.md) with those
-executables, install one on each system and check that it runs. It uses no secret and asks no wiki.
+every push to `main` (macOS on Apple silicon only for a release's tag and when a maintainer starts it); see [the bot's README](bots/popular/README.md#the-native-executable). Its
+`app` jobs, which run only for a release's tag and when a maintainer starts the workflow, then make the
+installers of [the desktop app](apps/popular-desktop/README.md) with those executables, install one on
+each system and check that it runs; start it on the branch of a pull request that changes the app. It uses no secret and asks no wiki.
 
 The workflow `Snapshot refresh` runs only when a maintainer starts it; see
 [Generated code](#generated-code). The workflow `Release` runs from a `v{version}` tag; see
