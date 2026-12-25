@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.replicas
 
+import java.text.Normalizer
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
@@ -57,12 +58,16 @@ private[replicas] object RevisionLookups:
   private val InSummary =
     " AND LOWER(CONVERT(c.comment_text USING utf8mb4)) COLLATE utf8mb4_bin LIKE LOWER("
 
-  /** The first revisions' ids are asked first and then their rows, a part of `pages` at a time. */
+  /** The first revisions' ids are asked first and then their rows, a part of `pages` at a time. A
+    * merge of histories between the two may have moved a revision: to a page that was not asked,
+    * where it is dropped, or to one that was, whose earliest revision then counts.
+    */
   def first(wiki: WikiReplica, pages: Seq[PageId]): Map[PageId, Revision] =
     if pages.isEmpty then Map.empty
     else
       wiki.main: session =>
-        val found = Map.newBuilder[PageId, Revision]
+        val asked = pages.toSet
+        val found = Vector.newBuilder[Placed]
         WikiReplica.inParts(pages): part =>
           val ids = session
             .all(SelectFirst ++ Sql.in("p.page_id", part.map(_.value)), About): row =>
@@ -71,8 +76,16 @@ private[replicas] object RevisionLookups:
           if ids.nonEmpty then
             found ++= session.all(Select ++ Sql.in("r.rev_id", ids), About): row =>
               val read = LookupRow(row, About, Columns)
-              pageOf(read) -> ofRow(read)
-        found.result()
+              Placed(pageOf(read), ofRow(read))
+        found
+          .result()
+          .filter(placed => asked(placed.page))
+          .groupMapReduce(_.page)(_.revision)(earlier)
+
+  private final case class Placed(page: PageId, revision: Revision)
+
+  private def earlier(one: Revision, other: Revision): Revision =
+    Vector(one, other).minBy(it => (it.record.timestamp, it.record.revId.value))
 
   def ofPages(
       wiki: WikiReplica,
@@ -99,10 +112,12 @@ private[replicas] object RevisionLookups:
       SelectOfUsers ++ Sql.in("a.actor_name", part) ++ Sql(" AND ") ++ period
     )(ofRow)
 
+  /** MediaWiki stores its texts in NFC, so `text` is brought to it. */
   def mentioning(wiki: WikiReplica, text: String, from: Instant, until: Instant): Rows[Revision] =
     require(text.nonEmpty, "a text to look for in summaries cannot be empty")
+    val stored = Normalizer.normalize(text, Normalizer.Form.NFC)
     val sql = SelectWithSummary ++ within(from, until) ++ Sql(InSummary) ++
-      Sql.value(s"%${Sql.like(text)}%") ++ Sql(")")
+      Sql.value(s"%${Sql.like(stored)}%") ++ Sql(")")
     Rows(step => wiki.main(_.rows(sql, About)(row => step(ofRow(LookupRow(row, About, Columns))))))
 
   /** The condition that a revision was made at `from` or later and before `until`. The tables'

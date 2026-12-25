@@ -102,7 +102,7 @@ class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaCo
     Container in:
       val first = uk.firstRevisions(Seq(101L, 102L, 103L, 104L, 999L).map(PageId(_)))
 
-      // Page 103 has no revision here, and there is no page 999.
+      // Page 103 has no revision here, and there is no page 999. Page 104 has two in its first second.
       first.view.mapValues(_.record.revId.value).toMap shouldBe
         Map(PageId(101) -> 7010L, PageId(102) -> 7005L, PageId(104) -> 7003L)
       first(PageId(101)) shouldBe Revision(
@@ -162,9 +162,9 @@ class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaCo
     val found = byId(uk.revisionsOf(Seq(PageId(104)), Start, End).toVector)
 
     found.view.mapValues(_.parent).toMap shouldBe
-      Map(7003L -> Revision.Parent.Unreadable, 7004L -> Revision.Parent.Unreadable)
+      Vector(7003L, 7004L, 7008L).map(_ -> Revision.Parent.Unreadable).toMap
     found.view.mapValues(_.record.parentId).toMap shouldBe
-      Map(7003L -> None, 7004L -> Some(RevisionId(6999)))
+      Map(7003L -> None, 7004L -> Some(RevisionId(6999)), 7008L -> Some(RevisionId(7003)))
     found(7003).record.bytes shouldBe None
 
   it should "be from the first instant on and before the last" taggedAs Container in:
@@ -181,7 +181,7 @@ class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaCo
       val many = PageId(101) +: (1000L to 1500L).map(PageId(_)) :+ PageId(104)
       val rows = uk.revisionsOf(many, Start, End)
 
-      ids(rows.toVector) shouldBe Vector(7000, 7001, 7003, 7004, 7010)
+      ids(rows.toVector) shouldBe Vector(7000, 7001, 7003, 7004, 7008, 7010)
       rows.take(2).map(_.record.pageId).distinct shouldBe Vector(Some(PageId(101)))
       rows.take(4).size shouldBe 4
 
@@ -194,7 +194,7 @@ class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaCo
     )
     val found = uk.revisionsBy(users, Start, End).toVector
 
-    ids(found) shouldBe Vector(7001, 7003, 7004, 7005, 7006, 7010)
+    ids(found) shouldBe Vector(7001, 7003, 7004, 7005, 7006, 7008, 7010)
     byId(found)(7001).record.contributor shouldBe Some(Contributor.Ip("192.0.2.1"))
     byId(found)(7001).delta shouldBe Some(20)
     ids(uk.revisionsBy(users, Instant.parse("2026-01-04T00:00:00Z"), End).toVector) shouldBe
@@ -225,7 +225,20 @@ class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaCo
       // The summary that holds it is hidden.
       mentioning("прихований") shouldBe Vector.empty
       mentioning("'") shouldBe Vector.empty
-      mentioning("\\") shouldBe Vector.empty
+      mentioning("\\") shouldBe Vector(7008)
+      mentioning("А\\б") shouldBe Vector(7008)
+      mentioning("\\\\") shouldBe Vector.empty
+
+  it should "have its case folded sign by sign, and be found composed or not" taggedAs Container in:
+    def mentioning(text: String): Vector[Long] =
+      ids(uk.revisionsMentioning(text, Start, End).toVector)
+
+    mentioning("\u0438\u0306од") shouldBe Vector(7007)
+    mentioning("straße") shouldBe Vector(7000)
+    mentioning("STRASSE") shouldBe Vector.empty
+    mentioning("οδος") shouldBe Vector(7000)
+    mentioning("ΟΔΟ") shouldBe Vector(7000)
+    mentioning("ΟΔΟΣ") shouldBe Vector.empty
 
   "tags" should "be found by their revisions, but for those the wiki keeps private" taggedAs
     Container in:

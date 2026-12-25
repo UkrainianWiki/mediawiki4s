@@ -196,7 +196,7 @@ The first version has what the metrics bot and the wlx statistics need.
   gives them.
 - **`revisionsMentioning`** reads every revision of the period, since nothing indexes summaries. It
   suits months, not a wiki's whole history, and the scaladoc says so (30 days of `ukwiki`, about 171,000
-  revisions, took 3 s). The caller matches whole words.
+  revisions, took about 3 s with a simpler comparison). The caller matches whole words.
 - **Deleted pages** are not in these lookups. `archive` hides summaries, and the history files have
   what the metrics bot needs of them.
 - **Lists** go out 500 at a time over one connection. An empty list asks nothing.
@@ -337,7 +337,7 @@ set in the session.
 | 30 days of one account, by `actor_revision` (chosen) | 15,575 | 50 ms |
 | The same by `actor_user` | 15,575 | 84 ms |
 | Revisions with `#` in the summary, 1 day | 313 | 0.2 s |
-| The same, 30 days | 9,824 | 3.0 s |
+| The same, 30 days (a simpler comparison than the lookup's, without `LOWER` and `COLLATE`) | 9,824 | 3.0 s |
 | Tags of 500 revisions | 180 | 25 ms |
 | Members of a Commons category, links host | 23,021 | 0.7 s |
 | 500 files' versions with users, `file` and `filerevision` (chosen) | 965 | 0.4 s |

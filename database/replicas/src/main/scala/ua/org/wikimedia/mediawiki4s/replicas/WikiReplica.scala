@@ -89,7 +89,9 @@ final class WikiReplica private[replicas] (
 
   /** The first revision of each of `pages`, by page: the earliest by time, and of several in one
     * second the one with the lowest id. A page that is not found, a deleted one too, is not in the
-    * map. After a merge of histories the first revision may have a higher id than later ones.
+    * map, nor is one whose first revision is deleted, or moved to a page that was not asked,
+    * between the lookup's two queries. After a merge of histories the first revision may have a
+    * higher id than later ones.
     */
   def firstRevisions(pages: Seq[PageId]): Map[PageId, Revision] =
     RevisionLookups.first(this, pages)
@@ -121,11 +123,13 @@ final class WikiReplica private[replicas] (
 
   /** The revisions made at `from` or later and before `until` whose summary holds `text`, in any
     * case. No sign of `text` is a pattern, and it is found inside a word too: look for whole words
-    * in what comes. Neither deleted revisions nor hidden summaries are searched.
+    * in what comes. The server folds the case sign by sign: `STRASSE` does not find `straße`, nor
+    * do capitals find a word that ends in `ς`. Neither deleted revisions nor hidden summaries are
+    * searched.
     *
     * The server reads every revision of the period, since summaries have no index, so ask for
     * months, not for a wiki's whole history: 30 days of `ukwiki`, about 171,000 revisions, took it
-    * 3 s.
+    * about 3 s with a simpler comparison.
     *
     * @throws IllegalArgumentException
     *   for an empty `text`, and as [[revisionsOf]]

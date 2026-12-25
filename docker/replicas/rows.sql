@@ -47,21 +47,25 @@ INSERT INTO comment (comment_id, comment_hash, comment_text) VALUES
   (13, 0, '500 готово'),
   (14, 0, '#приклад'),
   (15, 0, 'йод'),
-  (16, 0, 'прихований приклад');
+  (16, 0, 'прихований приклад'),
+  (17, 0, 'а\\б'),
+  (18, 0, 'straße οδος');
 
 -- Page 101 has a merged history: its earliest revision has the highest id. On page 102 one revision
 -- each hides its text, its summary and its user, and the last is by the account that a block hides.
--- On page 104 the first is old, without a length or a parent, and the parent of the next is deleted.
+-- On page 104 the first is old, without a length or a parent, and the parent of the last is deleted;
+-- another was made in the first one's second.
 INSERT INTO revision (rev_id, rev_page, rev_comment_id, rev_actor, rev_timestamp, rev_minor_edit,
   rev_deleted, rev_len, rev_parent_id) VALUES
   (7010, 101, 12, 11, '20200102030405', 0, 0, 50, 0),
-  (7000, 101, 11, 15, '20250102030405', 0, 0, 100, 0),
+  (7000, 101, 18, 15, '20250102030405', 0, 0, 100, 0),
   (7001, 101, 14, 14, '20260102030405', 1, 0, 120, 7000),
   (7005, 102, 13, 11, '20260103000000', 0, 1, 10, 0),
   (7006, 102, 16, 12, '20260103000001', 0, 2, 11, 7005),
   (7007, 102, 15, 16, '20260103000002', 0, 4, 12, 7006),
   (7002, 102, 11, 13, '20260103000003', 0, 0, 10, 7007),
   (7003, 104, 11, 11, '20050102030405', 0, 0, NULL, NULL),
+  (7008, 104, 17, 11, '20050102030405', 0, 0, 5, 7003),
   (7004, 104, 11, 12, '20260104000000', 0, 0, 40, 6999);
 
 INSERT INTO archive (ar_namespace, ar_title, ar_comment_id, ar_actor, ar_timestamp, ar_rev_id,

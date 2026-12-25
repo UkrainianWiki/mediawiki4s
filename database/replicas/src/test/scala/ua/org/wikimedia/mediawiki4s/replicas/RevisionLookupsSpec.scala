@@ -252,6 +252,12 @@ class RevisionLookupsSpec extends AnyFlatSpec with Matchers:
     )
     fake.jdbc.bound shouldBe Vector(bounds :+ "%50\\%\\_\\\\%")
 
+  it should "be asked with the text composed, as the wiki stores one" in:
+    val fake = FakeReplicas()
+    fake.wiki.revisionsMentioning("\u0438\u0306", from, until).toVector: Unit
+
+    fake.jdbc.bound shouldBe Vector(bounds :+ "%\u0439%")
+
   it should "be refused for an empty text, before any connection" in:
     val fake = FakeReplicas(plain)
 
@@ -273,6 +279,18 @@ class RevisionLookupsSpec extends AnyFlatSpec with Matchers:
     fake.jdbc.bound shouldBe
       Vector(Vector(101L, 102L, 103L).map(Long.box), Vector(Long.box(7001)))
     fake.hosts.size shouldBe 1
+
+  it should "be of the asked pages alone when histories are merged between the two queries" in:
+    val later = row(7002, 101).updated(3, text("20260103030405"))
+    val sameSecond = row(7009, 101)
+    val fake = FakeReplicas.answering: asked =>
+      if asked.startsWith(FirstIds) then
+        Vector(7001L, 7002L, 7009L, 7005L).map(id => Vector(Long.box(id)))
+      else Vector(sameSecond, plain, later, row(7005, 109))
+
+    // Page 102's first revision is now on page 101, and page 103's on one that was not asked.
+    fake.wiki.firstRevisions(Seq(101L, 102L, 103L).map(PageId(_))) shouldBe
+      Map(PageId(101) -> revision)
 
   it should "be asked 500 pages at a time, and not at all for none" in:
     val fake = FakeReplicas()

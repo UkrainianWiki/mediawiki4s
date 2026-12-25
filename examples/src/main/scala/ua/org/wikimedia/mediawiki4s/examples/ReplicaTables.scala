@@ -32,7 +32,8 @@ object ReplicaTables:
     first.foreach((page, revision) => println(s"$page began at ${revision.record.timestamp}"))
 
     val edits = wiki.revisionsBy(Seq(UserName("ExampleUser")), from, until).toVector
-    println(s"${edits.size} edits, ${edits.flatMap(_.delta).sum} bytes")
+    val deltas = edits.flatMap(_.delta)
+    println(s"${edits.size} edits, ${deltas.sum} bytes in the ${deltas.size} whose change is known")
     val reverted = wiki.tagsOf(edits.map(_.record.revId)).values.count(_.contains("mw-reverted"))
     println(s"$reverted of them were reverted")
     val tagged = wiki.revisionsMentioning("#example", from, until).toVector
