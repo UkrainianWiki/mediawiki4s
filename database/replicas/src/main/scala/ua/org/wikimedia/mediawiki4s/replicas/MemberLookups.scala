@@ -36,9 +36,11 @@ private[replicas] object MemberLookups:
         s" JOIN page p ON p.page_id = c.$from WHERE "
     )
 
-    /** The condition that the page is in `namespace`. The links table's own column comes first: it
-      * has an index with the target, so the server reads only the links of the namespace and not
-      * the page of every link. It follows a move only later, so the page's own is asked for too.
+    /** The condition that the page is in `namespace`, by the links table's own column where it has
+      * one. That column has an index with the target, so the server begins at the links from the
+      * namespace. By the page's alone it began at every page of the namespace, with four times as
+      * many reads for a widely used template of `ukwiki`. The links' column follows a move only
+      * later, so the page's own is asked for too.
       */
     def within(namespace: Namespace): Sql =
       val columns = fromNamespace.map(column => s"c.$column") ++ Some("p.page_namespace")

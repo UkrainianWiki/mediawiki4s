@@ -193,7 +193,11 @@ The first version has what the metrics bot and the wlx statistics need.
   deleted as a whole (`file_deleted`) is not found. It counts hidden
   versions too. In them a hidden user is `Hidden`, a hidden summary `None`,
   and of a version whose file is hidden the size, dimensions and hash are left out, although the view
-  gives them.
+  gives them. Only the version that `file_latest` names is without an archive name; an old one whose
+  name the wiki lost has an empty one.
+- **`embeddedIn` with a namespace** asks for `tl_from_namespace`, which has an index with the target,
+  and for the page's own namespace. The wiki corrects the first by an update after a move, so until
+  then a moved page is found in neither namespace.
 - **`revisionsMentioning`** reads every revision of the period, since nothing indexes summaries. It
   suits months, not a wiki's whole history, and the scaladoc says so (30 days of `ukwiki`, about 171,000
   revisions, took about 3 s with a simpler comparison). The caller matches whole words.
@@ -297,8 +301,9 @@ versions.
   Wikimedia's definitions, both recorded, `heartbeat_p` by hand, with made-up rows: hidden users,
   summaries and versions, Cyrillic titles, a page with merged history, a list over 500, an early stop
   and a time limit.
-- **Live** (tagged `Replica`, by hand): each lookup once against `ukwiki` and `commonswiki`, compared with
-  the API's answer for the same pages. It prints counts and times, never names.
+- **Live** (tagged `Replica`, by hand): each lookup against `ukwiki` or `commonswiki`, compared with the
+  API's answer for the same pages, but for `revisionsMentioning`, which is only timed. It prints counts,
+  times, ids and names of fields, never titles or users.
 - **Recorded** by hand in `snapshots/replicas/`, each with its commit:
   [`maintain-views.yaml`](https://github.com/wikimedia/operations-puppet/blob/production/modules/profile/templates/wmcs/db/wikireplicas/maintain-views.yaml)
   (the views that hide something),
@@ -317,7 +322,8 @@ The plans: [the replicas](../plans/2026-12-25-replicas.md) and
 3. The lookups of pages, revisions, tags and accounts. Pull request 2 of the plan, built on
    25 December 2026.
 4. The lookups of categories, templates and files. Pull request 3 of the plan, built on
-   25 December 2026.
+   25 December 2026, with the live check, run in full once that day and again for templates and files
+   (below).
 
 Each of 2 to 4 is a pull request. The bots follow, each with a short design of its own: metrics first
 (a source beside the history files), then popular's redirects; wlx takes the file lookups when it is
@@ -374,12 +380,32 @@ connection of its own, so each time includes that, about 1 s.
 | `revisionsMentioning` | `#`, 30 days | 8,308 | 3.8 s |
 | `categoryMembers` | 1 category of `ukwiki` | 4,845 | 1.0 s |
 | `categoryMembers`, files | 1 category of Commons | 877 | 1.3 s |
+| `embeddedIn` | 1 template | 53 | 1.1 s |
+| `embeddedIn` with a namespace | 1 widely used template | 44,748 | 22.6 s, by the new query 2.4 s |
 | `uploads` | 50 files | 50 | 1.7 s |
 | `uploads` | 500 files | 500 | 2.4 s |
 
-The lookups that were compared agreed with the API in that run but for one old version of a file. The
-wiki has lost that version's file and its archive name: the API gives an empty name and no hash. The
-lookup gave no name, as for a current version, and now gives the empty one.
+The times are of the first run, but for the 2.4 s, which is of a second run after two changes.
+
+**`embeddedIn` with a namespace.** In the first run the query asked for the page's own namespace alone,
+and the server began at the pages of the namespace. The new one begins at the links from the namespace.
+The second run also asked both over one connection, new, old and new again:
+
+| Query | Time | Key reads | Next reads |
+|---|---|---|---|
+| New | 1.4 s | 44,751 | 44,748 |
+| Old | 1.2 s | 187,250 | 187,247 |
+| New again | 0.5 s | 44,751 | 44,748 |
+
+They gave the same pages, the new one with a quarter of the reads. The old query took 1.2 s here, so most
+of the first run's 22.6 s was probably data that was not in the server's memory; that is a guess. A first
+question about a widely used template may still take long.
+
+**`uploads`.** The lookups that were compared agreed with the API in the first run but for one old
+version of a file. The wiki has lost that version's file and its archive name: the API gives an empty
+name and no hash. The lookup gave no name, as for a current version, and now gives the empty one. It
+still gives the hash, which the table has; the comparison allows that for such a version alone. The second
+run agreed.
 
 ## Not established
 

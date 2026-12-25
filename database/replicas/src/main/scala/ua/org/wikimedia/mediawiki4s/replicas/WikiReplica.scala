@@ -165,6 +165,8 @@ final class WikiReplica private[replicas] (
     * page with the template is a row. So is a page that calls the template by the name of a
     * redirect to it, since the wiki notes both names; asking by a redirect's name is not turned
     * into asking for its target. Deleted pages are not given.
+    *
+    * A widely used template can take many seconds when it is asked for first.
     */
   def embeddedIn(page: Title): Rows[Page] = MemberLookups.withTemplate(this, page, None)
 
