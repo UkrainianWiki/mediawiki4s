@@ -1478,7 +1478,7 @@ object ModuleRegistryExamples:
           .show(CategoriesParams.Show.NotHidden)
           .limit(7)
           .continue("x")
-          .categories("x")
+          .categories(CategoryName("x"))
           .dir(CategoriesParams.Dir.Ascending))
           .toParams,
       () => Vector.empty,
@@ -1762,7 +1762,7 @@ object ModuleRegistryExamples:
         (ImagesParams()
           .limit(7)
           .continue("x")
-          .images("x")
+          .images(FileName("x"))
           .dir(ImagesParams.Dir.Ascending))
           .toParams,
       () => Vector.empty,
@@ -2227,7 +2227,7 @@ object ModuleRegistryExamples:
           .namespace(Namespace.Main)
           .limit(7)
           .continue("x")
-          .templates("x")
+          .templates(PageTitle("x"))
           .dir(TemplatesParams.Dir.Ascending))
           .toParams,
       () => Vector.empty,

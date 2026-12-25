@@ -258,11 +258,11 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     ),
     form("Images.apply()", ImagesParams.meta)(Images().params),
     form("Images.apply(ImagesParams)", ImagesParams.meta)(
-      Images(ImagesParams().images("File:A.png")).params
+      Images(ImagesParams().images(File("A.png"))).params
     ),
     generatorForm("Images.generator()", ImagesParams.meta)(Images.generator().generatorParams),
     generatorForm("Images.generator(ImagesParams)", ImagesParams.meta)(
-      Images.generator(ImagesParams().images("File:A.png")).generatorParams
+      Images.generator(ImagesParams().images(File("A.png"))).generatorParams
     ),
     form("LangLinks.apply()", LangLinksParams.meta)(LangLinks().params),
     form("LangLinks.apply(Fields)", LangLinksParams.meta)(LangLinks(LangLinks.url).params),

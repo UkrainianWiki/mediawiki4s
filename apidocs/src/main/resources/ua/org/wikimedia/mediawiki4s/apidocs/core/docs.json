@@ -34891,7 +34891,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
-     "titleForm": null,
+     "titleForm": "category-title",
      "userTypes": [],
      "wireName": "clcategories"
     },
@@ -45989,7 +45989,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
-     "titleForm": null,
+     "titleForm": "file-title",
      "userTypes": [],
      "wireName": "imimages"
     },
@@ -59672,7 +59672,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
-     "titleForm": null,
+     "titleForm": "page",
      "userTypes": [],
      "wireName": "tltemplates"
     },
