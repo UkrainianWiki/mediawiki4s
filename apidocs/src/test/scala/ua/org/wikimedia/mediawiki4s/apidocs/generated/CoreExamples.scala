@@ -1333,7 +1333,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .list(QueryParams.List.Iwbacklinks)
-            .toParams ++ IwBacklinksParams().title(PageTitle("Test")).prefix("wikibooks").toParams
+            .toParams ++ IwBacklinksParams().title("Test").prefix("wikibooks").toParams
         )
     ),
     (
@@ -1342,10 +1342,9 @@ object CoreExamples:
       "action=query&generator=iwbacklinks&giwbltitle=Test&giwblprefix=wikibooks&prop=info",
       () =>
         QueryParams.meta.request(
-          QueryParams().prop(QueryParams.Prop.Info).toParams ++ IwBacklinksParams()
-            .title(PageTitle("Test"))
-            .prefix("wikibooks")
-            .toGeneratorParams
+          QueryParams()
+            .prop(QueryParams.Prop.Info)
+            .toParams ++ IwBacklinksParams().title("Test").prefix("wikibooks").toGeneratorParams
         )
     ),
     (

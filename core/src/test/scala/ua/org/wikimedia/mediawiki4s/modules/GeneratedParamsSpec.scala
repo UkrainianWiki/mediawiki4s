@@ -107,6 +107,13 @@ class GeneratedParamsSpec
       if p.wireName == wireName then p.copy(open = !p.open) else p
     })
 
+  "an interwiki title" should "go out as written, underscores kept, since the wiki compares it so" in {
+    val back = generated.IwBacklinksParams().prefix("wikibooks").title("Main_Page").toParams
+    back should contain("iwbltitle" -> Single("Main_Page"))
+    val links = generated.IwLinksParams().prefix("wikibooks").title("Main_Page").toParams
+    links should contain("iwtitle" -> Single("Main_Page"))
+  }
+
   "ParamMeta.open" should "fail the pin when a closed enumeration is generated open" in {
     val mismatches = GeneratedSetBehaviours.openMismatches(
       Seq(flipped("query+categorymembers", "cmtype")),

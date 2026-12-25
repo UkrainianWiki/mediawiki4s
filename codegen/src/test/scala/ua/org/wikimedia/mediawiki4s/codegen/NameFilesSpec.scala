@@ -181,15 +181,20 @@ class NameFilesSpec extends AnyFlatSpec with Matchers:
     stale shouldBe empty
   }
 
-  /** A name that reads as a title: it holds `title`, `filename`, `target` or `returnto`, or is
-    * `page`.
+  /** A name that reads as a title: the design's rule (`title`, `titles`, `from`, `to`, `target`,
+    * `page`, `filename` or `prefix`, or a name ending in `title`, `titles`, `from` or `to`), and a
+    * name that holds `title`, `filename`, `target` or `returnto`.
     */
-  private val TitleLike = "(.*(title|filename|target|returnto).*|page)".r
+  private val TitleLike =
+    ("(title|titles|from|to|target|page|filename|prefix)|.*(title|titles|from|to)" +
+      "|.*(title|filename|target|returnto).*").r
 
   /** The title-like string parameters `title-params.tsv` leaves out: (module path or `*`, name,
     * reason).
     */
   private val TitleLeftOut: Vector[(String, String, String)] = Vector(
+    ("*", "diffto", "a revision: its id, prev, next or cur"),
+    ("*", "prefix", "a part of a title, or an interwiki or log prefix, not a whole title"),
     ("*", "sectiontitle", "a section's heading, not a page"),
     ("*", "returntoquery", "a query string for the page returned to"),
     ("*", "returntoanchor", "a fragment of the page returned to"),
@@ -198,6 +203,8 @@ class NameFilesSpec extends AnyFlatSpec with Matchers:
     ("query+allusers", "to", "a user name"),
     ("query+globalallusers", "from", "a user name"),
     ("query+globalallusers", "to", "a user name"),
+    ("query+iwbacklinks", "title", "compared as written with iwl_title, which keeps underscores"),
+    ("query+iwlinks", "title", "compared as written with iwl_title, which keeps underscores"),
     ("query+allmessages", "from", "a message name"),
     ("query+allmessages", "to", "a message name"),
     ("wbcreateredirect", "from", "an entity id"),

@@ -48,8 +48,6 @@ query+geosearch	page	page
 query+imageinfo	badfilecontexttitle	page
 query+imageusage	title	file-title
 query+info	linkcontext	page
-query+iwbacklinks	title	page
-query+iwlinks	title	page
 query+langbacklinks	title	page
 query+langlinks	title	page
 query+links	titles	page

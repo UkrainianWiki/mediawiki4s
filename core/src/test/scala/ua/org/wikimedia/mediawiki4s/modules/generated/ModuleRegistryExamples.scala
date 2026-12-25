@@ -1822,7 +1822,7 @@ object ModuleRegistryExamples:
       () =>
         (IwBacklinksParams()
           .prefix("x")
-          .title(PageTitle("x"))
+          .title("x")
           .continue("x")
           .limit(7)
           .prop(IwBacklinksParams.Prop.Iwprefix)
@@ -1842,7 +1842,7 @@ object ModuleRegistryExamples:
         (IwLinksParams()
           .prop(IwLinksParams.Prop.Url)
           .prefix("x")
-          .title(PageTitle("x"))
+          .title("x")
           .dir(IwLinksParams.Dir.Ascending)
           .limit(7)
           .continue("x")

@@ -4,7 +4,6 @@ package ua.org.wikimedia.mediawiki4s.dumps.tables
 
 import ua.org.wikimedia.mediawiki4s.dumps.{ColumnType, DumpTable}
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Track inline interwiki links
   *
@@ -28,7 +27,8 @@ object IwLinksTable extends DumpTable("iwlinks", "iwlinkstable"):
 
   /** Title of the target, including namespace
     *
-    * The column `iwl_title`.
+    * The column `iwl_title`. The title as the link was written, with underscores, a page of the
+    * wiki its prefix names.
     */
-  val title: DumpTable.Column[IwLinksTable.type, "title", PageTitle] =
-    column("title", "iwl_title", ColumnType.pageTitle)
+  val title: DumpTable.Column[IwLinksTable.type, "title", String] =
+    column("title", "iwl_title", ColumnType.text)

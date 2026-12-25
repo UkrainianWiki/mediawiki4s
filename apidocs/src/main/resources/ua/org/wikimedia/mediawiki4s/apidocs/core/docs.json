@@ -47747,7 +47747,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
-     "titleForm": "page",
+     "titleForm": null,
      "userTypes": [],
      "wireName": "iwbltitle"
     },
@@ -48151,7 +48151,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
-     "titleForm": "page",
+     "titleForm": null,
      "userTypes": [],
      "wireName": "iwtitle"
     },

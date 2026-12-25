@@ -67,7 +67,9 @@ Added on 2026-12-24:
   with underscores (`page`, `redirect`, `linktarget`, `protected_titles`, `globalimagelinks`), a
   category's name in `category.cat_title` and the older `categorylinks.cl_to`, a file's name in
   `image.img_name` and `globalimagelinks.gil_to`, and another wiki's prefixed title in
-  `langlinks.ll_title` and `iwlinks.iwl_title`.
+  `langlinks.ll_title` (with spaces) and `iwlinks.iwl_title` (as the link was written, with
+  underscores, which `iwbacklinks` and `iwlinks` compare as given: those two and their `title`
+  parameters stay `String`s).
 - Every run on dumps.wikimedia.org has a `namespaces` job writing
   `{db}-{date}-siteinfo-namespaces.json.gz` (ukwiki's of 2026-11-01: 9,406 bytes), the API's
   `meta=siteinfo` answer in the older JSON form (`*` for a name) with `general`, `namespaces`,

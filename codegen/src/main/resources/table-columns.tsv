@@ -71,7 +71,7 @@ imagelinks.il_from_namespace	-	namespace	-	-	-
 imagelinks.il_target_id	-	-	linktarget.lt_id	-	-
 iwlinks.iwl_from	-	-	page.page_id	-	-
 iwlinks.iwl_prefix	-	text	-	-	-
-iwlinks.iwl_title	-	page-title	-	-	-
+iwlinks.iwl_title	-	text	-	-	The title as the link was written, with underscores, a page of the wiki its prefix names.
 langlinks.ll_from	-	-	page.page_id	-	-
 langlinks.ll_lang	-	text	-	-	-
 langlinks.ll_title	-	page-title	-	-	-

@@ -12,7 +12,6 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Returns all interwiki links from the given pages.
   *
@@ -48,10 +47,9 @@ final class IwLinksParams private (private val underlying: Vector[(String, Param
 
   /** Interwiki link to search for. Must be used with `iwprefix`.
     *
-    * `iwtitle`: string; title form `page`.
+    * `iwtitle`: string.
     */
-  def title[A](value: A)(using form: PageForm[A]): IwLinksParams =
-    withParam("iwtitle", ParamValue.Single(form.title(value).value))
+  def title(value: String): IwLinksParams = withParam("iwtitle", ParamValue.Single(value))
 
   /** The direction in which to list.
     *
