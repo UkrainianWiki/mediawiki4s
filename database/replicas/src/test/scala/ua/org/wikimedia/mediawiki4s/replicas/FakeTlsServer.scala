@@ -53,6 +53,7 @@ private[replicas] object FakeTlsServer:
 
   private val Host = "127.0.0.1"
   private val WaitSeconds = 30L
+  private val KillSeconds = 5L
 
   /** The four bytes before a packet and the 32 of a request for TLS. */
   private val SslRequestLength = 36
@@ -74,7 +75,9 @@ private[replicas] object FakeTlsServer:
       .start()
     process.getOutputStream.close()
     val ended = process.waitFor(WaitSeconds, TimeUnit.SECONDS)
-    if !ended then process.destroyForcibly(): Unit
+    if !ended then
+      // Waited for, so that it no longer writes the file when the caller goes on.
+      process.destroyForcibly().waitFor(KillSeconds, TimeUnit.SECONDS): Unit
     require(ended, s"keytool did not end within $WaitSeconds s")
     require(process.exitValue() == 0, s"keytool ended with ${process.exitValue()}")
 

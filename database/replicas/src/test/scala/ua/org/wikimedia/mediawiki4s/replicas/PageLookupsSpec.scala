@@ -19,6 +19,14 @@ class PageLookupsSpec extends AnyFlatSpec with Matchers:
     Vector(id, namespace).map(Long.box) ++ Vector(text(title)) ++ Vector(0L, 120L, 7001L)
       .map(Long.box)
 
+  /** The page whose columns start at `from` of `values`. */
+  private def pageAt(values: Vector[AnyRef], from: Int): Page =
+    val about = "the made-up rows"
+    val result = FakeJdbc(_ => Vector.empty).result(Vector(values))
+    result.next() shouldBe true
+    val columns = Vector.tabulate(from)(index => s"other$index") ++ Page.Columns
+    Page.of(LookupRow(ResultRow(result, _ => ReplicaError.Lost(about)), about, columns), from)
+
   private def title(namespace: Namespace, text: String): Title = Title(namespace, TitleText(text))
 
   private val example = title(Namespace.Main, "Приклад сторінки")
@@ -74,6 +82,16 @@ class PageLookupsSpec extends AnyFlatSpec with Matchers:
     fake.jdbc.bound.map(_.size - 1) shouldBe Vector(500, 1)
     fake.hosts.size shouldBe 1
 
+  it should "be asked by title in parts that cross two namespaces" in:
+    val fake = FakeReplicas()
+    val main = (1 to 499).map(number => title(Namespace.Main, s"Example $number"))
+    val talk = (1 to 2).map(number => title(Namespace.Talk, s"Example $number"))
+
+    fake.wiki.pagesByTitle(talk ++ main) shouldBe Map.empty
+    fake.jdbc.bound.map(_.head) shouldBe Vector(0L, 1L, 1L).map(Long.box)
+    fake.jdbc.bound.map(_.size - 1) shouldBe Vector(499, 1, 1)
+    fake.hosts.size shouldBe 1
+
   it should "have the titles as asked for keys, whose fragment is no part of the question" in:
     val fake = FakeReplicas(row(101, 0, "Приклад_сторінки"))
     val section = example.copy(fragment = Some("Example"))
@@ -95,7 +113,19 @@ class PageLookupsSpec extends AnyFlatSpec with Matchers:
     the[ReplicaError] thrownBy fake.wiki.pages(Seq(PageId(101))) shouldBe
       ReplicaError.Unreadable("the pages", "page_title")
 
-  "a page" should "have a record" in:
+  "a page" should "be read from any place of a row" in:
+    val before = Vector[AnyRef](text("Example"), Long.box(9))
+
+    pageAt(before ++ row(101, 0, "Приклад_сторінки"), 2) shouldBe page
+
+  it should "name the column that does not read, wherever the page starts" in:
+    val before = Vector[AnyRef](text("Example"), Long.box(9))
+    val unread = before ++ row(101, 0, "Приклад").updated(4, FakeJdbc.Null)
+
+    the[ReplicaError] thrownBy pageAt(unread, 2) shouldBe
+      ReplicaError.Unreadable("the made-up rows", "page_len")
+
+  it should "have a record" in:
     page.toRecord shouldBe PageRecord(
       PageId(101),
       example,

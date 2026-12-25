@@ -16,7 +16,8 @@ import ua.org.wikimedia.mediawiki4s.user.UserName
   * @param temporary
   *   whether the wiki made it for somebody who was not logged in
   * @param groups
-  *   its groups on this wiki, without those whose time is over and without global ones
+  *   its groups on this wiki, without global ones and without those whose time is over by the clock
+  *   of the machine that asks
   */
 final case class Account(
     id: UserId,

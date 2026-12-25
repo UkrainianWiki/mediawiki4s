@@ -28,6 +28,12 @@ class SqlSpec extends AnyFlatSpec with Matchers:
     Sql.in("p.page_id", Vector(1L, 2L)) shouldBe Sql("p.page_id IN (?, ?)", Vector(1L, 2L))
     an[IllegalArgumentException] should be thrownBy Sql.in("page_id", Vector.empty)
 
+  it should "refuse what is not a column with an optional alias, without showing it" in:
+    Sql.in("page_id", Vector(1L)) shouldBe Sql("page_id IN (?)", Vector(1L))
+    for name <- Vector("", "a b", "a.", ".b", "a.b.c", "`a`", "secret;", "є") do
+      val refused = the[IllegalArgumentException] thrownBy Sql.in(name, Vector(1L))
+      refused.getMessage should not include "secret"
+
   "a title" should "have _ for each space, as the tables do" in:
     Sql.title(TitleText("Приклад з_ 'лапками'")) shouldBe "Приклад_з__'лапками'"
 

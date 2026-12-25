@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.replicas
 
-import ua.org.wikimedia.mediawiki4s.dumps.RowView
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.PageRecord
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, TitleText}
@@ -46,7 +45,7 @@ object Page:
   private[replicas] val Columns: Vector[String] = Column.values.toVector.map(_.name)
 
   /** The page whose [[Columns]] start at the column `from` of `row`. */
-  private[replicas] def of(row: RowView, from: Int): Page =
+  private[replicas] def of(row: LookupRow, from: Int): Page =
     def number(column: Column): Long = row.long(from + column.ordinal)
     val text = TitleText(row.text(from + Column.Title.ordinal))
     Page(

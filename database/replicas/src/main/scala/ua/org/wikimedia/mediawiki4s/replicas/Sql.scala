@@ -22,6 +22,9 @@ private[replicas] object Sql:
   private val Separator = ", "
   private val Column = "[A-Za-z0-9_]+".r
 
+  /** A column's name, maybe after its table's alias and a point. */
+  private val Aliased = s"($Column\\.)?$Column".r
+
   /** A text without values. */
   def apply(text: String): Sql = Sql(text, Vector.empty)
 
@@ -37,12 +40,14 @@ private[replicas] object Sql:
     require(values.nonEmpty, "a list of values in a query cannot be empty")
     Sql(Vector.fill(values.size)(Place).mkString(Separator), values.toVector)
 
-  /** The condition that `column`, a name of the module's own, has one of `values`.
+  /** The condition that `column`, a name of the module's own, has one of `values`. The name may
+    * have its table's alias before it.
     *
     * @throws IllegalArgumentException
-    *   for an empty list, as [[list]]
+    *   for an empty list, as [[list]], and for a name that is not a column's
     */
   def in(column: String, values: Seq[Value]): Sql =
+    require(Aliased.matches(column), "a condition needs a column's name, maybe with an alias")
     Sql(s"$column IN (") ++ list(values) ++ Sql(")")
 
   /** `text` as the tables hold a title, with `_` for each space. */

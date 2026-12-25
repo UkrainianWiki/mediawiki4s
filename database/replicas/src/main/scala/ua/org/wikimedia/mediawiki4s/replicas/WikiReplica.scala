@@ -70,6 +70,8 @@ final class WikiReplica private[replicas] (
 
   /** The accounts of `names`, by name. An account that is not found is not in the map, and one that
     * a block hides is not found. A name is looked for as it is, its first letter's case too.
+    *
+    * A group whose time is over is left out, as this machine's clock tells, not the server's.
     */
   def accounts(names: Seq[UserName]): Map[UserName, Account] = AccountLookups.byName(this, names)
 
