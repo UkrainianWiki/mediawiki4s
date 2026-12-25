@@ -12,6 +12,7 @@ import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -43,7 +44,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
   private def wikis(): FakeReads =
     val photo = Example.file("A", "ExampleUploader", Some("ExampleAuthor"))
     def account(wiki: String, name: String, at: Instant) =
-      (wiki, name) -> AccountFacts(name, Some(at), bot = false)
+      (wiki, name) -> Example.account(name, Some(at))
     FakeReads(
       categories = Map(
         (Commons, "Example photos") ->
@@ -81,7 +82,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
       dir.resolve("cache"),
       keep = false,
       None,
-      Labels.English
+      Labels.English,
+      HistoryChoice.Off
     )
 
     /** The options with the affiliate's files, whose one programme is that of the activities. */
@@ -102,7 +104,9 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
       onTell(out, line)
 
     def run(of: Options = options, at: Instant = Now): Outcome =
-      Engine(reads, told, () => at).run(of)
+      val store = HistoryStore(dir.resolve("history"))
+      val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, told)
+      Engine(reads, history, told, () => at).run(of)
 
     def text(name: String): String = Files.readString(out.resolve(name), UTF_8)
 

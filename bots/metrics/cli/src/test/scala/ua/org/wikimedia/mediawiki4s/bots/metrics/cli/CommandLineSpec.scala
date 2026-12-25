@@ -1,11 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.cli
 
 import java.nio.file.Path
-import java.time.ZoneId
+import java.time.{YearMonth, ZoneId}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{AffiliateFiles, Labels, Options}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{AffiliateFiles, HistoryChoice, Labels, Options}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 
 class CommandLineSpec extends AnyFlatSpec with Matchers:
 
@@ -31,7 +32,8 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
         cache,
         keep = false,
         None,
-        Labels.English
+        Labels.English,
+        HistoryChoice.Newest
       )
     )
   }
@@ -56,7 +58,9 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       "--targets",
       "targets.tsv",
       "--language",
-      "uk"
+      "uk",
+      "--history-version",
+      "2026-11"
     )
     parse((Needed ++ more)*) shouldBe Right(
       Options(
@@ -76,7 +80,8 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
             Some(Path.of("targets.tsv"))
           )
         ),
-        Labels.of("uk").toOption.get
+        Labels.of("uk").toOption.get,
+        HistoryChoice.Of(HistoryVersion(YearMonth.of(2026, 11)))
       )
     )
   }
@@ -103,6 +108,20 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "ask the wikis alone when told so, and refuse that with a version" in {
+    parse((Needed :+ "--no-history")*).map(_.history) shouldBe Right(HistoryChoice.Off)
+    refused((Needed ++ Vector("--no-history", "--history-version", "2026-11"))*) should include(
+      "--no-history and --history-version do not go together"
+    )
+  }
+
+  it should "refuse a version that is no month" in {
+    for text <- Vector("2026", "2026-13", "newest") do
+      refused((Needed ++ Vector("--history-version", text))*) should include(
+        "--history-version is a month, as 2026-11"
+      )
+  }
+
   it should "refuse a year that is not four digits" in {
     refused("--year", "25", "--register", "a.tsv", "--out", "o") should include("--year")
   }
@@ -116,6 +135,7 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     val stop = parse("--help").left.getOrElse(fail("no help"))
     stop.helpWanted shouldBe true
     for flag <- Vector("--rules", "--decisions", "--not-people", "--zone", "--cache", "--keep") ++
-        Vector("--programmes", "--directions", "--targets", "--language")
+        Vector("--programmes", "--directions", "--targets", "--language") ++
+        Vector("--no-history", "--history-version")
     do stop.text should include(flag)
   }

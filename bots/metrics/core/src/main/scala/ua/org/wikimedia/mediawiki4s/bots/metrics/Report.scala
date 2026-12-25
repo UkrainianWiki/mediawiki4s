@@ -4,6 +4,7 @@ import java.time.temporal.ChronoUnit.SECONDS
 import java.time.{Instant, LocalDate, ZoneId}
 
 import ua.org.wikimedia.mediawiki4s.bots.Messages
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
 
 /** What a run of `year` counted, the register's days in `zone` or, without one, in UTC: the
@@ -14,6 +15,11 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
   * `uncountedDecisions` how many on one of it that was not counted. `rules` are the settings used,
   * as [[RuleBook.used]] gives them, and `oldestAnswer` is when the oldest answer of a wiki that was
   * used was read.
+  *
+  * `history` is the version of the edit history files when the run had some to read, also when no
+  * activity that needs them could be counted. `ofFiles` are then the ids of the activities whose
+  * edits were read from them, and `ofWikis` has, by id, the wikis whose edits an activity counted
+  * was given by the wiki itself or the hashtag tool: all its wikis, or those without files.
   */
 final case class Counted(
     year: Int,
@@ -26,8 +32,16 @@ final case class Counted(
     uncountedDecisions: Int,
     rules: Vector[(String, String, String, Boolean)],
     countedOn: Instant,
-    oldestAnswer: Option[Instant]
+    oldestAnswer: Option[Instant],
+    history: Option[HistoryVersion],
+    ofFiles: Set[String],
+    ofWikis: Map[String, Vector[String]]
 ):
+
+  /** Whether every edit with a hashtag of `activity` was looked for in the files. */
+  private[metrics] def findsTagsInFiles(activity: Activity): Boolean =
+    ofFiles(activity.id) &&
+      !activity.hashtagWikis.exists(ofWikis.getOrElse(activity.id, Vector.empty).contains)
 
   /** The line that each of the report's files begins with when an activity failed: a comment, which
     * the bot skips when it reads the file again.
@@ -164,7 +178,9 @@ object Report:
       .toVector
     val counts = counted.counts.map(count =>
       val open = counted.notFinal.get(count.activity.id).map(notFinal(count.activity, _))
-      heading(count.activity) +: (open.toVector ++ said(count))
+      heading(count.activity) +: (open.toVector ++ editsFrom(counted, count.activity) ++ said(
+        count
+      ))
     )
     val failed =
       counted.failed.map((activity, why) => Vector(heading(activity), s"- Not counted: $why"))
@@ -182,6 +198,18 @@ object Report:
       s"and the oldest answer used for it was read on ${second(at)}."
     )
     s"- Not final: it ends on ${activity.end.toString}, $why"
+
+  /** Where the activity's edits come from; nothing when the run read no files. */
+  private def editsFrom(counted: Counted, activity: Activity): Vector[String] =
+    val files = counted.history
+      .filter(_ => counted.ofFiles(activity.id))
+      .map(version => s"- Edits: from the edit history files of version ${version.text}.")
+    val wikis = counted.ofWikis
+      .get(activity.id)
+      .map(of =>
+        s"- Edits on ${of.mkString(", ")}: read from the wiki, not from the edit history files."
+      )
+    files.toVector ++ wikis
 
   private def said(count: ActivityCount): Vector[String] =
     val decisions = Vector(s"- Decisions applied: ${count.decisionsApplied.toString}") ++
@@ -220,8 +248,12 @@ object Report:
         s"for, left out of the people: ${n.toString}"
     case Note.Hidden(n) =>
       s"Works by a name the wiki hides, which make nobody an editor: ${n.toString}"
-    case Note.Redirects(n)  => s"Redirects listed or tagged, not counted as pages: ${n.toString}"
-    case Note.Missing(n)    => s"Listed articles that do not exist, not counted: ${n.toString}"
+    case Note.Redirects(n) => s"Redirects listed or tagged, not counted as pages: ${n.toString}"
+    case Note.Missing(n)   =>
+      val what =
+        if activity.hasHashtag then "Articles listed, or pages with tagged edits, that do not exist"
+        else "Listed articles that do not exist"
+      s"$what, not counted: ${n.toString}"
     case Note.OtherPages(n) =>
       s"Listed pages that are no article, file or person, not counted: ${n.toString}"
     case Note.NoFile(n) =>
@@ -258,6 +290,12 @@ object Report:
       s"Line ${line.toString} of the register: accounts that the hashtag tool names and the wiki " +
         "does not have (renamed since, perhaps; the tool's names are also of the day before and " +
         s"the day after), whose edits are not read: ${n.toString}"
+    case Note.TaggedElsewhere(n) =>
+      "Pages with tagged edits that are no articles any more, left out of the articles: " +
+        n.toString
+    case Note.Unsized(n) =>
+      "Articles whose edits were read from the wiki, as the edit history files lack the size of a " +
+        s"change: ${n.toString}"
     case Note.TaggedUndone(n) =>
       "Edits with a hashtag that were reverted or restore an earlier text, among the edits but " +
         s"making nobody an editor and no article: ${n.toString}"

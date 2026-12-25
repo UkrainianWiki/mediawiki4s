@@ -4,6 +4,7 @@ import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 
+import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** One read asked of [[FakeReads]]. */
@@ -11,10 +12,14 @@ enum Call:
   case Category(wiki: String, title: String)
   case Template(wiki: String, title: String)
   case LinkedUsers(wiki: String, page: String)
-  case Articles(wiki: String, titles: Vector[PageTitle], period: Period)
-  case Edits(wiki: String, article: PageTitle, period: Period)
+  case Pages(wiki: String, titles: Vector[PageTitle])
+  case PagesById(wiki: String, ids: Vector[PageId])
+  case Begun(wiki: String, pages: Vector[PageId], period: Period)
+  case Creators(wiki: String, pages: Vector[PageId])
+  case Edits(wiki: String, pages: Vector[PageId], period: Period)
   case Files(wiki: String, category: String, withAuthor: Boolean)
   case Accounts(wiki: String, names: Vector[String])
+  case AccountsById(wiki: String, ids: Vector[UserId])
   case EditedIn(wiki: String, name: String, period: Period)
   case Tagged(wiki: String, account: String, tag: Hashtag, period: Period)
   case HashtagTool(wiki: String, tag: Hashtag, period: Period)
@@ -24,13 +29,16 @@ enum Call:
 /** The wikis in memory. Every map is keyed by the wiki and then the title or the name, taken as
   * written; what a map lacks, the wiki lacks.
   *
-  * `pages` are the articles that exist. `history` is each article's revisions, oldest first, and
-  * `uploads` each category's files with their authors. `activity` is when an account edited a wiki,
-  * `registrations` the unified accounts' dates and `firstEdits` each account's earliest edit
-  * anywhere, `None` for one that never edited. `hashtagged` has each account's edits whose summary
-  * has the one tag that a spec uses, and `tool` what the hashtag tool has of each wiki, with all
-  * its edits inside the period. Every read of the wiki `broken` throws, and so does the tool when
-  * `toolDown`.
+  * `pages` are the articles that exist, by each title that led to them, and `history` their
+  * revisions, oldest first, by the title of their facts; a page is then found by its id alone.
+  * `begun` leaves the creators out unless `tellsCreators`, and what `deleted` has is gone by the
+  * time anything is asked of a page. A question about a page of `unreadable`, also among others,
+  * throws. `uploads` has each category's files with their authors. `activity` is when an account
+  * edited a wiki, `registrations` the unified accounts' dates and `firstEdits` each account's
+  * earliest edit anywhere, `None` for one that never edited. `hashtagged` has each account's edits
+  * whose summary has the one tag that a spec uses, and `tool` what the hashtag tool has of each
+  * wiki, with all its edits inside the period. Every read of the wiki `broken` throws, and so does
+  * the tool when `toolDown`.
   */
 final class FakeReads(
     categories: Map[(String, String), CategoryRead] = Map.empty,
@@ -46,8 +54,14 @@ final class FakeReads(
     hashtagged: Map[(String, String), Vector[TaggedEdit]] = Map.empty,
     tool: Map[String, ToolRead] = Map.empty,
     toolDown: Boolean = false,
-    broken: Option[String] = None
+    broken: Option[String] = None,
+    tellsCreators: Boolean = true,
+    deleted: Set[PageId] = Set.empty,
+    unreadable: Set[PageId] = Set.empty
 ) extends Wikis:
+
+  /** The articles, under a name that no method has. */
+  private val existing = pages
 
   private val asked = AtomicReference(Vector.empty[Call])
 
@@ -74,17 +88,57 @@ final class FakeReads(
     def linkedUsers(page: String): Vector[String] =
       read(Call.LinkedUsers(wiki, page))(links.getOrElse((wiki, page), Vector.empty))
 
-    def articles(titles: Vector[PageTitle], period: Period): ArticlesRead =
-      read(Call.Articles(wiki, titles, period)) {
+    def pages(titles: Vector[PageTitle]): PagesRead =
+      read(Call.Pages(wiki, titles)) {
         val asked = titles.distinct
-        val found = asked.flatMap(title => pages.get((wiki, title)))
-        ArticlesRead(found, asked.size - found.size)
+        val found = asked.flatMap(title => existing.get((wiki, title)))
+        PagesRead(found.map(_.page), asked.size - found.size)
       }
 
-    def edits(article: PageTitle, period: Period): Vector[Edit] =
-      read(Call.Edits(wiki, article, period))(
-        history.getOrElse((wiki, article), Vector.empty).filter(edit => period.contains(edit.at))
-      )
+    def pagesById(ids: Vector[PageId]): PagesRead =
+      read(Call.PagesById(wiki, ids)) {
+        val asked = ids.distinct
+        val found = asked.flatMap(of)
+        PagesRead(found.map(_.page), asked.size - found.size)
+      }
+
+    def begun(pages: Vector[PageFacts], period: Period): Map[PageId, Begun] =
+      val ids = pages.map(_.id)
+      read(Call.Begun(wiki, ids, period)) {
+        val found = ids.flatMap(id => of(id).map(id -> _))
+        found.map((id, facts) =>
+          id -> Begun(facts.created, facts.creator.filter(_ => tellsCreators))
+        )
+      }.toMap
+
+    def creators(pages: Vector[PageFacts]): Map[PageId, Actor] =
+      val ids = pages.map(_.id)
+      read(Call.Creators(wiki, ids)) {
+        val found =
+          for
+            id <- ids
+            facts <- of(id)
+            creator <- facts.creator
+          yield id -> creator
+        found.toMap
+      }
+
+    def edits(pages: Vector[PageFacts], period: Period): Map[PageId, Vector[Edit]] =
+      val ids = pages.map(_.id)
+      read(Call.Edits(wiki, ids, period)) {
+        val made = ids.map { id =>
+          val all = of(id).flatMap(facts => history.get((wiki, facts.page.title)))
+          id -> all.getOrElse(Vector.empty).filter(edit => period.contains(edit.at))
+        }
+        made.toMap
+      }
+
+    /** The page with this id that is still there. */
+    private def of(id: PageId): Option[ArticleFacts] =
+      if unreadable(id) then throw IOException(s"page ${id.toString} cannot be read")
+      existing
+        .collectFirst { case ((`wiki`, _), facts) if facts.page.id == id => facts }
+        .filterNot(_ => deleted(id))
 
     def files(category: String, withAuthor: Boolean): Vector[FileFacts] =
       read(Call.Files(wiki, category, withAuthor)) {
@@ -97,6 +151,14 @@ final class FakeReads(
         names.flatMap(name => users.get((wiki, name)).map(name -> _)).toMap
       )
 
+    def accountsById(ids: Vector[UserId]): Map[UserId, AccountFacts] =
+      read(Call.AccountsById(wiki, ids)) {
+        val found = users.collect {
+          case ((`wiki`, _), facts) if ids.contains(facts.id) => facts.id -> facts
+        }
+        found.toMap
+      }
+
     def editedIn(name: String, period: Period): Boolean =
       read(Call.EditedIn(wiki, name, period))(
         activity.getOrElse((wiki, name), Vector.empty).exists(period.contains)
@@ -106,6 +168,8 @@ final class FakeReads(
       read(Call.Tagged(wiki, account, tag, period))(
         hashtagged.getOrElse((wiki, account), Vector.empty).filter(edit => period.contains(edit.at))
       )
+
+    def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = None
 
   def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead =
     record(Call.HashtagTool(wiki, tag, period))

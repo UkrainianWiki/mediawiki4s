@@ -13,6 +13,8 @@ import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 import scala.util.Using
 import scala.util.control.NonFatal
 
+import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import upickle.default.{ReadWriter, read, write}
 
@@ -23,10 +25,12 @@ import InstantCodec.given
   *
   * An answer is one gzip file of JSON: when it was read, and what. Its name is the SHA-256 of the
   * stored form's number, the wiki, the method and the arguments, so no title or account is in a
-  * name. The files do hold account names. A list of titles or names is asked sorted and without
-  * repeats, so their order makes no other read. A file is written beside and moved into place, so
-  * it is there whole or not at all, also with several threads; one that cannot be read is read
-  * anew. A read that fails keeps nothing. A folder that cannot be written fails the read.
+  * name. The files do hold account names. A list of titles, names or ids is asked sorted and
+  * without repeats, so their order makes no other read. What is asked of pages (when they were
+  * begun, by whom, their edits) is kept a file for each page, so a list asks only for the pages
+  * that no earlier one had. A file is written beside and moved into place, so it is there whole or
+  * not at all, also with several threads; one that cannot be read is read anew. A read that fails
+  * keeps nothing. A folder that cannot be written fails the read.
   */
 final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Boolean)
     extends Wikis:
@@ -48,12 +52,54 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
 
     def linkedUsers(page: String): Vector[String] = of("linkedUsers", page)(_.linkedUsers(page))
 
-    def articles(titles: Vector[PageTitle], period: Period): ArticlesRead =
+    def pages(titles: Vector[PageTitle]): PagesRead =
       val asked = titles.distinct.sortBy(_.value)
-      of("articles", between(period) ++ asked.map(_.value)*)(_.articles(asked, period))
+      of("pages", asked.map(_.value)*)(_.pages(asked))
 
-    def edits(article: PageTitle, period: Period): Vector[Edit] =
-      of("edits", between(period) :+ article.value*)(_.edits(article, period))
+    def pagesById(ids: Vector[PageId]): PagesRead =
+      val asked = ids.distinct.sortBy(_.value)
+      of("pagesById", asked.map(_.toString)*)(_.pagesById(asked))
+
+    def begun(pages: Vector[PageFacts], period: Period): Map[PageId, Begun] =
+      // A read of the wiki goes through its whole log of creations, however few the pages are.
+      ofEach("begun", pages, between(period), pages.size.max(1))(_.begun(_, period))
+
+    def creators(pages: Vector[PageFacts]): Map[PageId, Actor] =
+      ofEach("creators", pages, Seq.empty, PagesAtOnce)(_.creators(_))
+
+    def edits(pages: Vector[PageFacts], period: Period): Map[PageId, Vector[Edit]] =
+      ofEach("edits", pages, between(period), PagesAtOnce)(_.edits(_, period))
+
+    /** The answers about `pages`, kept one for each page, also that there is none: `ask` is given
+      * the pages without a kept answer, `atOnce` at a time, and its answers are kept before it is
+      * asked again.
+      */
+    private def ofEach[A: ReadWriter](
+        method: String,
+        pages: Vector[PageFacts],
+        args: Seq[String],
+        atOnce: Int
+    )(
+        ask: (WikiReads, Vector[PageFacts]) => Map[PageId, A]
+    ): Map[PageId, A] =
+      def path(page: PageFacts) = pathOf(Some(wiki), method, args :+ page.id.toString)
+      val time = now()
+      val asked = pages.distinctBy(_.id)
+      val before =
+        asked.flatMap(page => usable[Option[A]](path(page), time).map(page.id -> _)).toMap
+      val lacking = asked.filterNot(page => before.contains(page.id))
+      val fresh = lacking.grouped(atOnce).flatMap { group =>
+        val at = now()
+        val answers = ask(under(wiki), group)
+        group.map { page =>
+          val answer = Kept(at, answers.get(page.id))
+          keepAt(path(page), answer)
+          page.id -> answer
+        }
+      }
+      val all = before ++ fresh
+      all.values.foreach(answer => give(answer): Unit)
+      all.collect { case (id, Kept(_, Some(answer))) => id -> answer }
 
     def files(category: String, withAuthor: Boolean): Vector[FileFacts] =
       of("files", category, withAuthor.toString)(_.files(category, withAuthor))
@@ -62,11 +108,17 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       val asked = names.distinct.sorted
       of("accounts", asked*)(_.accounts(asked))
 
+    def accountsById(ids: Vector[UserId]): Map[UserId, AccountFacts] =
+      val asked = ids.distinct.sortBy(_.value)
+      of("accountsById", asked.map(_.toString)*)(_.accountsById(asked))
+
     def editedIn(name: String, period: Period): Boolean =
       of("editedIn", between(period) :+ name*)(_.editedIn(name, period))
 
     def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit] =
       of("tagged", between(period) ++ Seq(tag.text, account)*)(_.tagged(account, tag, period))
+
+    def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = None
 
   def registeredGlobally(name: String): Option[Instant] =
     cached(None, "registeredGlobally", Seq(name))(under.registeredGlobally(name))
@@ -85,18 +137,27 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
   private def cached[A: ReadWriter](wiki: Option[String], method: String, args: Seq[String])(
       ask: => A
   ): A =
-    val path = folder.resolve(fileName(wiki, method, args))
+    val path = pathOf(wiki, method, args)
     val time = now()
-    val answer = kept[A](path).filter(usable(_, time)).getOrElse {
+    give(usable[A](path, time).getOrElse {
       val fresh = Kept(time, ask)
       keepAt(path, fresh)
       fresh
-    }
+    })
+
+  /** The value of an answer that is given, its age noted. */
+  private def give[A](answer: Kept[A]): A =
     oldest.updateAndGet(before => (before.toVector :+ answer.at).minOption): Unit
     answer.value
 
-  private def usable(answer: Kept[?], time: Instant): Boolean =
-    keep || (!answer.at.isAfter(time) && time.isBefore(answer.at.plus(MaxAge)))
+  private def pathOf(wiki: Option[String], method: String, args: Seq[String]): Path =
+    folder.resolve(fileName(wiki, method, args))
+
+  /** The answer in `path` when it may be used at `time`. */
+  private def usable[A: ReadWriter](path: Path, time: Instant): Option[Kept[A]] =
+    kept[A](path).filter(answer =>
+      keep || (!answer.at.isAfter(time) && time.isBefore(answer.at.plus(MaxAge)))
+    )
 
   /** The answer in `path`; `None` when there is none or the file does not read whole. A read that
     * an interrupt cancelled says nothing about the file, so it fails.
@@ -128,9 +189,16 @@ object CachedReads:
   val MaxAge: Duration = Duration.ofDays(1)
 
   /** The number of the stored form. A change of the form, or of what an answer means, takes a new
-    * one, so that no file of an earlier form is read.
+    * one, so that no file of an earlier form is read. Since 8 pages are asked for by themselves,
+    * what is asked of a page is kept by its id, one file a page, accounts and tagged edits have
+    * ids, and a file's title has the canonical prefix.
     */
-  private val Format = 7
+  private val Format = 8
+
+  /** How many pages' edits or creators are read before they are kept, so that a run that is stopped
+    * loses no more. The wiki is asked about each page by itself, so it costs no request.
+    */
+  private val PagesAtOnce = 50
 
   private val Digest = "SHA-256"
   private val Extension = ".json.gz"

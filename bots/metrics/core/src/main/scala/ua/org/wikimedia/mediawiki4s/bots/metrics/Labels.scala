@@ -115,6 +115,7 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case ComparedMeans extends Label("metrics-compared-accounts")
   case NotPeople extends Label("metrics-rules-not-people")
   case ByHashtag extends Label("metrics-rules-hashtag", Text)
+  case ByHashtagInFiles extends Label("metrics-rules-hashtag-files", Text)
   case ByName extends Label("metrics-rules-named", Text)
   case Everything extends Label("metrics-rules-everything")
   case Changed extends Label("metrics-rules-changed")
@@ -135,6 +136,9 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case DecisionsApplied extends Label("metrics-decisions-applied", Number, Number)
   case CountedOn extends Label("metrics-date-counted", Text, Text)
   case OldestAnswer extends Label("metrics-date-oldest", Text)
+  case FromHistory extends Label("metrics-date-history", Text)
+  case OfWikis extends Label("metrics-date-history-wikis", Text)
+  case PartlyOfWikis extends Label("metrics-date-history-partly", Text)
   case Changing extends Label("metrics-date-changing")
 
 /** The texts of `report.wiki`, in the languages that have a file. */

@@ -11,7 +11,8 @@ final case class AffiliateFiles(programmes: Path, directions: Path, targets: Opt
 /** What a run counts and where it writes. `year` picks the activities that start in it, `zone` is
   * the one their days are in, when it was given, and `out` is the report's folder. Answers are kept
   * in `cache`, for a day or, with `keep`, for good. The year as a whole is reported, in the
-  * language of `labels`, only when the affiliate's files are given.
+  * language of `labels`, only when the affiliate's files are given. `history` tells which edit
+  * history files the edits are read from.
   */
 final case class Options(
     year: Int,
@@ -24,7 +25,8 @@ final case class Options(
     cache: Path,
     keep: Boolean,
     affiliate: Option[AffiliateFiles],
-    labels: Messages
+    labels: Messages,
+    history: HistoryChoice
 ):
 
   /** The time zone of the register's days: the one given, else UTC. */

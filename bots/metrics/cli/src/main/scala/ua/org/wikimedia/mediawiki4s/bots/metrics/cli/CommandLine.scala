@@ -9,7 +9,8 @@ import cats.data.Validated
 import cats.syntax.all.*
 import com.monovore.decline.{Command, Opts}
 import ua.org.wikimedia.mediawiki4s.bots.Messages
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{AffiliateFiles, Labels, Options}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{AffiliateFiles, HistoryChoice, Labels, Options}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 
 /** The command line: the arguments read into the [[Options]] of a run. */
 object CommandLine:
@@ -59,7 +60,8 @@ object CommandLine:
         .withDefault(defaultCache),
       Opts.flag("keep", "reuse kept answers however old they are").orFalse,
       affiliate,
-      language
+      language,
+      history
     ).mapN(Options.apply)
 
   /** The affiliate's files, all that the year as a whole needs; none of them, or not a part. */
@@ -74,6 +76,33 @@ object CommandLine:
       case (None, None, None) => None.validNel
       case _                  =>
         "--programmes and --directions go together, and --targets with them".invalidNel
+    }
+
+  private def history: Opts[HistoryChoice] =
+    val off = Opts
+      .flag("no-history", "ask the wikis for every edit, not Wikimedia's edit history files")
+      .orFalse
+    val version = Opts
+      .option[String](
+        "history-version",
+        "the version of the edit history files, as 2026-11; the newest without it. The files are " +
+          "kept in mediawiki4s/history of the user's cache folder",
+        metavar = "yyyy-mm"
+      )
+      .mapValidated(text =>
+        Validated
+          .fromOption(
+            HistoryVersion.parse(text),
+            "--history-version is a month, as 2026-11"
+          )
+          .toValidatedNel
+      )
+      .orNone
+    (off, version).tupled.mapValidated {
+      case (true, Some(_)) => "--no-history and --history-version do not go together".invalidNel
+      case (true, None)    => HistoryChoice.Off.validNel
+      case (false, Some(version)) => HistoryChoice.Of(version).validNel
+      case (false, None)          => HistoryChoice.Newest.validNel
     }
 
   private def language: Opts[Messages] =

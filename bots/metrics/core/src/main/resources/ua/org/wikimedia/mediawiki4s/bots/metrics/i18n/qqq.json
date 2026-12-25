@@ -111,6 +111,7 @@
 	"metrics-compared-accounts": "A note below the table that compares two rules.",
 	"metrics-rules-not-people": "A note below the table of rules.",
 	"metrics-rules-hashtag": "A note below the table of rules, shown when an activity is counted by a hashtag in the summaries of edits. $1 is a list of such activities' names in quotation marks. It says how {{msg-mw|metrics-rule-improved}} does not apply to them.",
+	"metrics-rules-hashtag-files": "A note below the table of rules, like {{msg-mw|metrics-rules-hashtag}}, for the activities whose edits were looked for in Wikimedia's files of edit history. $1 is a list of such activities' names in quotation marks.",
 	"metrics-rules-named": "A note below the table of rules, shown when the editors of an activity are named in a list, such as a table of results. $1 is a list of such activities' names in quotation marks. It says how {{msg-mw|metrics-rule-improved}} does not apply to them.",
 	"metrics-rules-everything": "In the column {{msg-mw|metrics-column-scope}}: the rule is used for every activity.",
 	"metrics-rules-changed": "A remark beside a rule that the affiliate set in its own way.",
@@ -131,5 +132,8 @@
 	"metrics-decisions-applied": "A line of the last section. People can decide by hand how a single account is counted. $1 is how many of these decisions were used, $2 is how many changed nothing in the count, both for PLURAL.",
 	"metrics-date-counted": "A line of the last section. $1 is a date such as 2026-01-15, $2 is a time zone such as Europe/Paris or UTC.",
 	"metrics-date-oldest": "A line of the last section. The bot keeps the answers of wikis and may use one read on an earlier day. $1 is a date such as 2026-01-15.",
+	"metrics-date-history": "A line of the last section, shown when edits were read from the files that Wikimedia makes each month with the history of all edits. $1 is the files' version, the last month they have, such as 2026-11.",
+	"metrics-date-history-wikis": "A line of the last section, after {{msg-mw|metrics-date-history}}. $1 is a list of activities' names in quotation marks.",
+	"metrics-date-history-partly": "A line of the last section, after {{msg-mw|metrics-date-history}}. $1 is a list of activities' names in quotation marks.",
 	"metrics-date-changing": "The last line of the report."
 }

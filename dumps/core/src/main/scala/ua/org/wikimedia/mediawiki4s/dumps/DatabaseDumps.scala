@@ -127,16 +127,44 @@ object DatabaseDumps:
   /** The languages whose databases are still named after an older code. */
   private val RenamedLanguages = Map("be-tarask" -> "be_x_old")
 
+  /** The wikis under `wikimedia.org` that are no chapter's, whose databases are named as a
+    * Wikipedia's. Every other one is taken for a chapter's, so one that is not has to be added. The
+    * names are those of https://meta.wikimedia.org/w/api.php?action=sitematrix.
+    */
+  private val SharedWikis = Set(
+    "advisory",
+    "commons",
+    "donate",
+    "foundation",
+    "incubator",
+    "login",
+    "meta",
+    "outreach",
+    "quality",
+    "species",
+    "strategy",
+    "usability",
+    "vote"
+  )
+
+  /** Wikimania's wiki and those of its single years, `wikimania2012`. */
+  private val Wikimania = "wikimania([0-9]{4})?".r
+
   /** The database name of `wiki` (`{language}.{project}`), as the dumps name their folders:
     * `ukwiki` for `uk.wikipedia`, `commonswiki` for `commons.wikimedia`, `ukwikisource` for
-    * `uk.wikisource`, a `-` in the language written `_`, and a renamed language by its old code
+    * `uk.wikisource`, `wikidatawiki` for `www.wikidata`, `uawikimedia` for a chapter's
+    * `ua.wikimedia`, a `-` in the language written `_`, and a renamed language by its old code
     * (`be_x_oldwiki` for `be-tarask.wikipedia`).
     */
   def database(wiki: String): String = wiki match
+    // Estonia's chapter: its address has the country's code, its database the language's.
+    case "ee.wikimedia"        => "etwikimedia"
+    case s"www.$project"       => project + "wiki"
     case s"$language.$project" =>
       val suffix = project match
-        case "wikipedia" | "wikimedia" => "wiki"
-        case other                     => other
+        case "wikipedia"                                                         => "wiki"
+        case "wikimedia" if SharedWikis(language) || Wikimania.matches(language) => "wiki"
+        case other                                                               => other
       RenamedLanguages.getOrElse(language, language.replace('-', '_')) + suffix
     case other => other
 

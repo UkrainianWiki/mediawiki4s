@@ -9,7 +9,8 @@ import scala.jdk.CollectionConverters.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{AffiliateFiles, Engine, FakeReads, Outcome}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
 
 /** The guide's made-up year: the files parse, and the command line is one the bot takes. */
 class ReadmeSpec extends AnyFlatSpec with Matchers:
@@ -69,11 +70,15 @@ class ReadmeSpec extends AnyFlatSpec with Matchers:
           files.targets.map(inDir)
         )
       ),
-      out = inDir(options.out)
+      out = inDir(options.out),
+      history = HistoryChoice.Off
     )
     val told = ConcurrentLinkedQueue[String]()
+    val store = HistoryStore(dir.resolve("history"))
+    val history =
+      HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, told.add(_): Unit)
     val later = Instant.parse("2027-01-01T00:00:00Z")
-    val outcome = Engine(FakeReads(), told.add(_): Unit, () => later).run(moved)
+    val outcome = Engine(FakeReads(), history, told.add(_): Unit, () => later).run(moved)
     withClue(told.asScala.mkString("\n"))(outcome shouldBe Outcome.Done)
     Files.exists(moved.out.resolve("report.wiki")) shouldBe true
   }

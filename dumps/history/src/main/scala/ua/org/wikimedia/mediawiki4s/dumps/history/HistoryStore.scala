@@ -40,6 +40,11 @@ final class HistoryStore(folder: Path):
   /** Whether the folder has the file. */
   def has(name: PartName): Boolean = pathOf(name).exists(Files.isRegularFile(_))
 
+  /** Whether the folder has the file of `part`, with the size that `part` gives: when not,
+    * [[HistoryFiles.file]] downloads it.
+    */
+  def has(part: PartFile): Boolean = whole(part).isDefined
+
   /** The file; [[DumpError.NoFile]] when the folder does not have it. */
   def file(name: PartName): HistoryPart =
     pathOf(name)

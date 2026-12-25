@@ -11,7 +11,8 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.dumps.Http
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.session.UserRight
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent}
@@ -181,7 +182,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     ) shouldBe empty
   }
 
-  // articles
+  // pages, begun and creators
 
   private def info(id: Int, title: String, more: String = ""): String =
     s"""{"pageid":$id,"ns":0,"title":"$title","contentmodel":"wikitext","pagelanguage":"en",
@@ -211,75 +212,18 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     "rvlimit" -> "1"
   )(s"""{"pageid":$id,"ns":0,"title":"Page $id","revisions":[$revision]}""")
 
-  "articles" should "join the creation log by the page's id, and read the others' first revision" in {
+  private def page(id: Int, title: String, redirect: Boolean = false): PageFacts =
+    PageFacts(PageId(id), Namespace.Main, PageTitle(title), redirect)
+
+  "pages" should "give the pages that exist, redirects as they are, and count the others" in {
     wiki(
-      pages("prop" -> "info", "titles" -> "New|Old|Gone|Bare")(
+      pages("prop" -> "info", "titles" -> "New|Old|Gone")(
         info(1, "New"),
         info(2, "Old", ""","redirect":true"""),
-        missing("Gone"),
-        info(3, "Bare")
-      ),
-      // The log names the page as it was called when it was made; the join does not need the name.
-      creationLog(
-        entry(1, """"user":"ExampleUser"""", "2025-03-05T10:00:00Z"),
-        entry(7, """"user":"OtherUser"""", "2025-03-06T10:00:00Z"),
-        // A page whose entry is hidden from the reader has no id in it.
-        """{"logid":950,"actionhidden":true,"timestamp":"2025-03-07T10:00:00Z","user":"OtherUser"}"""
-      ),
-      firstRevision(2)("""{"timestamp":"2010-01-01T00:00:00Z","user":"192.0.2.1","anon":true}"""),
-      firstRevision(3)("""{"timestamp":"2025-03-07T10:00:00Z","userhidden":true}""")
-    )(
-      _.articles(
-        Vector(PageTitle("New"), PageTitle("Old"), PageTitle("Gone"), PageTitle("Bare")),
-        March
+        missing("Gone")
       )
-    ) shouldBe ArticlesRead(
-      Vector(
-        ArticleFacts(PageId(1), PageTitle("New"), false, User, Created),
-        ArticleFacts(
-          PageId(2),
-          PageTitle("Old"),
-          true,
-          Actor.Ip,
-          Instant.parse("2010-01-01T00:00:00Z")
-        ),
-        ArticleFacts(
-          PageId(3),
-          PageTitle("Bare"),
-          false,
-          Actor.Hidden,
-          Instant.parse("2025-03-07T10:00:00Z")
-        )
-      ),
-      1
-    )
-  }
-
-  it should "read no first revision when the log has every page" in {
-    wiki(
-      pages("prop" -> "info", "titles" -> "New")(info(1, "New")),
-      creationLog(entry(1, """"userhidden":true""", "2025-03-05T10:00:00Z"))
-    )(_.articles(Vector(PageTitle("New")), March)).found.map(_.creator) shouldBe Vector(
-      Actor.Hidden
-    )
-  }
-
-  it should "read the first revisions alone for a period longer than a month" in {
-    val long = Period(From, From.plus(32, DAYS))
-    wiki(
-      pages("prop" -> "info", "titles" -> "New")(info(1, "New")),
-      firstRevision(1)("""{"timestamp":"2025-03-05T10:00:00Z","user":"ExampleUser"}""")
-    )(_.articles(Vector(PageTitle("New")), long)).found shouldBe
-      Vector(ArticleFacts(PageId(1), PageTitle("New"), false, User, Created))
-  }
-
-  it should "take 31 days with the hour of a clock change as a month" in {
-    val october = Period(From, March.until.plus(1, HOURS))
-    val log = creationLog(entry(1, """"user":"ExampleUser"""", "2025-03-05T10:00:00Z"))
-    wiki(
-      pages("prop" -> "info", "titles" -> "New")(info(1, "New")),
-      log.copy(expected = log.expected + ("leend" -> "2025-04-01T00:59:59Z"))
-    )(_.articles(Vector(PageTitle("New")), october)).found should have size 1
+    )(_.pages(Vector("New", "Old", "Gone").map(PageTitle(_)))) shouldBe
+      PagesRead(Vector(page(1, "New"), page(2, "Old", redirect = true)), 1)
   }
 
   it should "count one page asked by two titles once, found or missing" in {
@@ -289,49 +233,101 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
            |"normalized":[{"from":"new","to":"New"},{"from":"gone","to":"Gone"}],
            |"pages":[${missing("Gone")},{"title":"Bad[","invalid":true,"invalidreason":"x"},
            |${info(1, "New")}]}}"""
-      ),
-      creationLog(entry(1, """"user":"ExampleUser"""", "2025-03-05T10:00:00Z"))
-    )(
-      _.articles(
-        Vector(
-          PageTitle("New"),
-          PageTitle("new"),
-          PageTitle("Gone"),
-          PageTitle("gone"),
-          PageTitle("Bad[")
-        ),
-        March
       )
-    ) shouldBe
-      ArticlesRead(Vector(ArticleFacts(PageId(1), PageTitle("New"), false, User, Created)), 2)
+    )(_.pages(Vector("New", "new", "Gone", "gone", "Bad[").map(PageTitle(_)))) shouldBe
+      PagesRead(Vector(page(1, "New")), 2)
   }
 
-  it should "count a page deleted between the two reads as missing" in {
-    val long = Period(From, From.plus(32, DAYS))
+  it should "ask nothing for no titles" in {
+    wiki()(_.pages(Vector.empty)) shouldBe PagesRead(Vector.empty, 0)
+  }
+
+  "pagesById" should "give each page by its title now, and count those that are gone" in {
     wiki(
-      pages("prop" -> "info", "titles" -> "New")(info(1, "New")),
-      pages(
-        "prop" -> "revisions",
-        "pageids" -> "1",
-        "rvprop" -> "timestamp|user",
-        "rvdir" -> "newer",
-        "rvlimit" -> "1"
-      )("""{"pageid":1,"missing":true}""")
-    )(_.articles(Vector(PageTitle("New")), long)) shouldBe ArticlesRead(Vector.empty, 1)
+      pages("prop" -> "info", "pageids" -> "1|2|9")(
+        info(1, "Moved"),
+        info(2, "User:Example").replace(""""ns":0""", """"ns":2"""),
+        """{"pageid":9,"missing":true}"""
+      )
+    )(_.pagesById(Vector(1, 2, 9, 1).map(PageId(_)))) shouldBe
+      PagesRead(Vector(page(1, "Moved"), page(2, "User:Example").copy(ns = Namespace.User)), 1)
   }
 
-  it should "ask nothing for no titles, and no log when no page exists" in {
-    wiki()(_.articles(Vector.empty, March)) shouldBe ArticlesRead(Vector.empty, 0)
-    wiki(pages("prop" -> "info", "titles" -> "Gone")(missing("Gone")))(
-      _.articles(Vector(PageTitle("Gone")), March)
-    ) shouldBe ArticlesRead(Vector.empty, 1)
+  it should "ask for fifty ids at a time, and nothing for none" in {
+    val (first, rest) = (1 to 51).toVector.splitAt(50)
+    val steps = Vector(first, rest).map(ids =>
+      pages("prop" -> "info", "pageids" -> ids.mkString("|"))(ids.map(id => info(id, s"P$id"))*)
+    )
+    wiki(steps*)(_.pagesById((first ++ rest).map(PageId(_)))).found should have size 51
+    wiki()(_.pagesById(Vector.empty)) shouldBe PagesRead(Vector.empty, 0)
+  }
+
+  private val New = page(1, "New")
+
+  "begun" should "join the creation log by the page's id, and read the others' first revision" in {
+    wiki(
+      // The log names the page as it was called when it was made; the join does not need the name.
+      creationLog(
+        entry(1, """"user":"ExampleUser"""", "2025-03-05T10:00:00Z"),
+        entry(7, """"user":"OtherUser"""", "2025-03-06T10:00:00Z"),
+        // A page whose entry is hidden from the reader has no id in it.
+        """{"logid":950,"actionhidden":true,"timestamp":"2025-03-07T10:00:00Z","user":"OtherUser"}"""
+      ),
+      firstRevision(2)("""{"timestamp":"2010-01-01T00:00:00Z","user":"192.0.2.1","anon":true}"""),
+      firstRevision(3)("""{"timestamp":"2025-03-07T10:00:00Z","userhidden":true}""")
+    )(_.begun(Vector(New, page(2, "Old"), page(3, "Bare")), March)) shouldBe Map(
+      PageId(1) -> Begun(Created, Some(User)),
+      PageId(2) -> Begun(Instant.parse("2010-01-01T00:00:00Z"), Some(Actor.Ip)),
+      PageId(3) -> Begun(Instant.parse("2025-03-07T10:00:00Z"), Some(Actor.Hidden))
+    )
+  }
+
+  it should "read no first revision when the log has every page" in {
+    wiki(creationLog(entry(1, """"userhidden":true""", "2025-03-05T10:00:00Z")))(
+      _.begun(Vector(New), March)
+    ) shouldBe Map(New.id -> Begun(Created, Some(Actor.Hidden)))
+  }
+
+  private val ByFirst =
+    firstRevision(1)("""{"timestamp":"2025-03-05T10:00:00Z","user":"ExampleUser"}""")
+
+  it should "read the first revisions alone for a period longer than a month" in {
+    val long = Period(From, From.plus(32, DAYS))
+    wiki(ByFirst)(_.begun(Vector(New), long)) shouldBe Map(New.id -> Begun(Created, Some(User)))
+  }
+
+  it should "take 31 days with the hour of a clock change as a month" in {
+    val october = Period(From, March.until.plus(1, HOURS))
+    val log = creationLog(entry(1, """"user":"ExampleUser"""", "2025-03-05T10:00:00Z"))
+    wiki(log.copy(expected = log.expected + ("leend" -> "2025-04-01T00:59:59Z")))(
+      _.begun(Vector(New), october)
+    ) should have size 1
+  }
+
+  private val Deleted = pages(
+    "prop" -> "revisions",
+    "pageids" -> "1",
+    "rvprop" -> "timestamp|user",
+    "rvdir" -> "newer",
+    "rvlimit" -> "1"
+  )("""{"pageid":1,"missing":true}""")
+
+  it should "leave out a page deleted since it was found, and ask nothing for none" in {
+    val long = Period(From, From.plus(32, DAYS))
+    wiki(Deleted)(_.begun(Vector(New), long)) shouldBe empty
+    wiki()(_.begun(Vector.empty, March)) shouldBe empty
+  }
+
+  "creators" should "give who made each page's first revision, but of a page that is gone" in {
+    wiki(ByFirst)(_.creators(Vector(New))) shouldBe Map(New.id -> User)
+    wiki(Deleted)(_.creators(Vector(New))) shouldBe empty
   }
 
   // edits
 
   private val historyRequest = Seq(
     "prop" -> "revisions",
-    "titles" -> "Example article",
+    "pageids" -> "1",
     "rvprop" -> "ids|size|tags|timestamp|user",
     "rvstart" -> MarchStart,
     "rvend" -> MarchEnd,
@@ -356,6 +352,12 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
   private def size(id: Int, bytes: Int): String =
     s"""{"revid":$id,"parentid":1,"size":$bytes}"""
 
+  private def editsOf(reads: WikiReads): Vector[Edit] =
+    val article = page(1, "Example article")
+    val edits = reads.edits(Vector(article), March)
+    edits.keySet shouldBe Set(article.id)
+    edits(article.id)
+
   "edits" should "give each edit's change of size, the first one's against its parent" in {
     wiki(
       query(historyRequest*)(
@@ -371,12 +373,27 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
           )}]}}"""
       ),
       parents(100)(size(100, 1000))
-    )(_.edits(PageTitle("Example article"), March)) shouldBe Vector(
+    )(editsOf(_)) shouldBe Vector(
       Edit(User, Created.plusSeconds(1), 500, false, false),
       Edit(Actor.Ip, Created.plusSeconds(2), -100, true, false),
       Edit(Actor.Temporary, Created.plusSeconds(3), 50, false, true),
       Edit(Actor.Hidden, Created.plusSeconds(4), 0, false, false)
     )
+  }
+
+  it should "read each page's own history, and nothing for no pages" in {
+    val other = historyRequest.map {
+      case ("pageids", _) => "pageids" -> "2"
+      case param          => param
+    }
+    wiki(
+      pages(historyRequest*)(history(revision(101, 0, 1500, ByUser))),
+      pages(other*)("""{"pageid":2,"ns":0,"title":"Other article"}""")
+    )(_.edits(Vector(page(1, "Example article"), page(2, "Other article")), March)) shouldBe Map(
+      PageId(1) -> Vector(Edit(User, Created.plusSeconds(1), 1500, false, false)),
+      PageId(2) -> Vector.empty
+    )
+    wiki()(_.edits(Vector.empty, March)) shouldBe empty
   }
 
   it should "tell the edits that restore an earlier text, by each of the wiki's tags" in {
@@ -386,14 +403,14 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     }
     val edits = wiki(
       pages(historyRequest*)(history(revision(101, 0, 1000, ByUser) +: rows*))
-    )(_.edits(PageTitle("Example article"), March))
+    )(editsOf(_))
     edits.map(_.restores) shouldBe Vector(false, true, true, true, false, false)
     edits.map(_.reverted) shouldBe Vector(false, false, false, false, true, false)
   }
 
   it should "give the edit that made the page its whole size" in {
     wiki(pages(historyRequest*)(history(revision(101, 0, 1500, ByUser))))(
-      _.edits(PageTitle("Example article"), March)
+      editsOf(_)
     ).map(_.delta) shouldBe Vector(1500)
   }
 
@@ -410,8 +427,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
         )
       ),
       parents(100, 90)(size(90, 8000), size(100, 1000))
-    )(_.edits(PageTitle("Example article"), March)).map(_.delta) shouldBe Vector(500, 1000, 100, 50,
-      70)
+    )(editsOf(_)).map(_.delta) shouldBe Vector(500, 1000, 100, 50, 70)
   }
 
   it should "leave a change 0 when its parent is deleted, also in the middle" in {
@@ -428,15 +444,15 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
         """{"batchcomplete":true,"query":{"badrevids":{"100":{"revid":100,"missing":true},
           |"103":{"revid":103,"missing":true}}}}"""
       )
-    )(_.edits(PageTitle("Example article"), March)).map(_.delta) shouldBe Vector(0, 100, 0, 10)
+    )(editsOf(_)).map(_.delta) shouldBe Vector(0, 100, 0, 10)
   }
 
   it should "be empty for no edits in the period, and for a missing page" in {
     wiki(pages(historyRequest*)("""{"pageid":1,"ns":0,"title":"Example article"}"""))(
-      _.edits(PageTitle("Example article"), March)
+      editsOf(_)
     ) shouldBe empty
-    wiki(pages(historyRequest*)(missing("Example article")))(
-      _.edits(PageTitle("Example article"), March)
+    wiki(pages(historyRequest*)("""{"pageid":1,"missing":true}"""))(
+      editsOf(_)
     ) shouldBe empty
   }
 
@@ -450,11 +466,11 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     for (name, actor) <- anon do
       wiki(
         pages(historyRequest*)(history(revision(101, 0, 1, s""""user":"$name","anon":true""")))
-      )(_.edits(PageTitle("Example article"), March)).map(_.actor) shouldBe Vector(actor)
+      )(editsOf(_)).map(_.actor) shouldBe Vector(actor)
     // A reader with the right to see a hidden name is sent it beside the flag.
     wiki(
       pages(historyRequest*)(history(revision(101, 0, 1, s"""$ByUser,"userhidden":true""")))
-    )(_.edits(PageTitle("Example article"), March)).map(_.actor) shouldBe Vector(Actor.Hidden)
+    )(editsOf(_)).map(_.actor) shouldBe Vector(Actor.Hidden)
   }
 
   // files
@@ -540,7 +556,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
         file(1, First),
         file(2, s"$Second,$First", ""","redirect":true""")
       )
-    )(_.files("Example", false)).map(_.title) shouldBe Vector("File:Example 1.jpg")
+    )(_.files("Example", false)).map(_.title) shouldBe Vector(PageTitle("File:Example 1.jpg"))
   }
 
   it should "read the authors only when asked" in {
@@ -571,9 +587,11 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
 
   // accounts
 
-  private def users(names: String)(rows: String*): Step = query(
+  private def users(names: String)(rows: String*): Step = usersBy("ususers" -> names)(rows*)
+
+  private def usersBy(asked: (String, String))(rows: String*): Step = query(
     "list" -> "users",
-    "ususers" -> names,
+    asked,
     "usprop" -> "groups|registration"
   )(s"""{"batchcomplete":true,"query":{"users":[${rows.mkString(",")}]}}""")
 
@@ -587,8 +605,8 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
         """{"name":"Nobody","missing":true}"""
       )
     )(_.accounts(Vector("example_User", "ExampleBot", "Nobody", "Bad#"))) shouldBe Map(
-      "example_User" -> AccountFacts("Example User", Some(Created), false),
-      "ExampleBot" -> AccountFacts("ExampleBot", None, true)
+      "example_User" -> AccountFacts(UserId(1), "Example User", Some(Created), false),
+      "ExampleBot" -> AccountFacts(UserId(2), "ExampleBot", None, true)
     )
   }
 
@@ -601,6 +619,54 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       users(rest.mkString("|"))(rest.map(row)*)
     )(_.accounts(names)).keySet shouldBe names.toSet
     wiki()(_.accounts(Vector.empty)) shouldBe empty
+  }
+
+  "accountsById" should "give the accounts the wiki has, by their ids" in {
+    wiki(
+      usersBy("ususerids" -> "1|2|9")(
+        """{"userid":1,"name":"Example User","registration":"2025-03-05T10:00:00Z",
+          |"groups":["*","user"]}""".stripMargin,
+        """{"userid":2,"name":"ExampleBot","registration":null,"groups":["bot","*","user"]}""",
+        """{"userid":9,"missing":true}"""
+      )
+    )(_.accountsById(Vector(1, 2, 9, 1).map(UserId(_)))) shouldBe Map(
+      UserId(1) -> AccountFacts(UserId(1), "Example User", Some(Created), false),
+      UserId(2) -> AccountFacts(UserId(2), "ExampleBot", None, true)
+    )
+  }
+
+  private def bareUser(id: Int) =
+    s"""{"userid":$id,"name":"ExampleUser$id","registration":null,"groups":[]}"""
+
+  it should "ask for fifty ids at a time, and nothing for none" in {
+    val (first, rest) = (1 to 51).toVector.splitAt(50)
+    val steps =
+      Vector(first, rest).map(ids => usersBy("ususerids" -> ids.mkString("|"))(ids.map(bareUser)*))
+    wiki(steps*)(_.accountsById((first ++ rest).map(UserId(_)))) should have size 51
+    wiki()(_.accountsById(Vector.empty)) shouldBe empty
+  }
+
+  it should "ask for as many as the wiki takes from an account with high limits" in {
+    val user = TestSession.user.copy(rights = Set(UserRight.Apihighlimits.wire))
+    val ids = (1 to 51).toVector
+    val step = Step.user(
+      "action" -> "query",
+      "list" -> "users",
+      "ususerids" -> ids.mkString("|"),
+      "usprop" -> "groups|registration"
+    )(
+      Reply.json(
+        s"""{"batchcomplete":true,"query":{"users":[${ids.map(bareUser).mkString(",")}]}}"""
+      )
+    )
+    val backend = ScriptedBackend.sync(TestSession.login(user) :+ step*)
+    def open(site: Site) = Sites.reader(
+      Some(TestSession.credentials),
+      TestWiki.config.copy(endpoint = site.endpoint),
+      backend
+    )
+    LiveReads(open, tool(backend))(Wiki).accountsById(ids.map(UserId(_))) should have size 51
+    backend.assertExhausted()
   }
 
   // editedIn
@@ -631,10 +697,11 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       "ucend" -> MarchEnd,
       "ucdir" -> "newer",
       "uclimit" -> "max",
-      "ucprop" -> "comment|tags|timestamp|title"
+      "ucprop" -> "comment|ids|tags|timestamp|title"
     )
     def row(ns: Int, title: String, summary: String, tags: String*) =
-      s"""{"userid":1,"user":"ExampleUser","ns":$ns,"title":"$title",
+      s"""{"userid":1,"user":"ExampleUser","pageid":${500 + ns},"revid":7,"parentid":6,
+         |"ns":$ns,"title":"$title",
          |"timestamp":"2025-03-05T10:00:00Z",$summary,
          |"tags":[${tags.map(tag => s""""$tag"""").mkString(",")}]}"""
     def comment(text: String) = s""""comment":"$text""""
@@ -657,9 +724,27 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
         s"""{"batchcomplete":true,"query":{"usercontribs":[${second.mkString(",")}]}}"""
       )
     )(_.tagged("ExampleUser", Hashtag.of("#ExampleWeek").get, March)) shouldBe Vector(
-      TaggedEdit(PageRef(Namespace.Main, PageTitle("One")), Created, false, false),
-      TaggedEdit(PageRef(Namespace.Talk, PageTitle("Talk:Two")), Created, true, false),
-      TaggedEdit(PageRef(Namespace.Main, PageTitle("Three")), Created, false, true)
+      TaggedEdit(
+        Some(PageId(500)),
+        PageRef(Namespace.Main, PageTitle("One")),
+        Created,
+        false,
+        false
+      ),
+      TaggedEdit(
+        Some(PageId(501)),
+        PageRef(Namespace.Talk, PageTitle("Talk:Two")),
+        Created,
+        true,
+        false
+      ),
+      TaggedEdit(
+        Some(PageId(500)),
+        PageRef(Namespace.Main, PageTitle("Three")),
+        Created,
+        false,
+        true
+      )
     )
   }
 

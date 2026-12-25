@@ -341,6 +341,33 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
     DatabaseDumps.database("uk.wikisource") shouldBe "ukwikisource"
     DatabaseDumps.database("zh-min-nan.wikipedia") shouldBe "zh_min_nanwiki"
     DatabaseDumps.database("commons.wikimedia") shouldBe "commonswiki"
+    DatabaseDumps.database("www.wikidata") shouldBe "wikidatawiki"
+  }
+
+  it should "name a chapter's wiki by its project, and a wiki of all of Wikimedia as a wiki" in {
+    for chapter <- Vector("ua", "pl", "be", "nyc", "punjabi") do
+      DatabaseDumps.database(s"$chapter.wikimedia") shouldBe s"${chapter}wikimedia"
+    DatabaseDumps.database("pa-us.wikimedia") shouldBe "pa_uswikimedia"
+    DatabaseDumps.database("ee.wikimedia") shouldBe "etwikimedia"
+    DatabaseDumps.database("ee.wikipedia") shouldBe "eewiki"
+    val shared = Vector(
+      "advisory",
+      "commons",
+      "donate",
+      "foundation",
+      "incubator",
+      "login",
+      "meta",
+      "outreach",
+      "quality",
+      "species",
+      "strategy",
+      "usability",
+      "vote",
+      "wikimania",
+      "wikimania2012"
+    )
+    for name <- shared do DatabaseDumps.database(s"$name.wikimedia") shouldBe s"${name}wiki"
   }
 
   it should "name a renamed language's database by its old code" in {

@@ -476,13 +476,17 @@ private[metrics] final class WikiReport(
       Column.text[SettingRow](labels(Label.SettingColumn))(_.means)
     )
     val activities = counted.counts.map(_.activity)
-    val tagged = activities.filter(_.hasHashtag)
+    val (inFiles, byTool) =
+      activities.filter(_.hasHashtag).partition(counted.findsTagsInFiles)
     val named = activities.filter(_.hasNamedEditors)
     section(
       Label.RulesHeading,
       table(rows, columns)(row => Option.when(!row.builtIn)(labels(Label.Changed)).toVector),
       Vector(labels(Label.NotPeople)) ++
-        Option.when(tagged.nonEmpty)(labels(Label.ByHashtag, quoted(tagged.map(_.name)))) ++
+        Option.when(inFiles.nonEmpty)(
+          labels(Label.ByHashtagInFiles, quoted(inFiles.map(_.name)))
+        ) ++
+        Option.when(byTool.nonEmpty)(labels(Label.ByHashtag, quoted(byTool.map(_.name)))) ++
         Option.when(named.nonEmpty)(labels(Label.ByName, quoted(named.map(_.name))))
     )
 
@@ -503,10 +507,24 @@ private[metrics] final class WikiReport(
           counted.zone.fold("UTC")(_.getId)
         )
       ),
-      counted.oldestAnswer.map(at => labels(Label.OldestAnswer, day(at, zone))),
-      Some(labels(Label.Changing))
+      counted.oldestAnswer.map(at => labels(Label.OldestAnswer, day(at, zone)))
     )
-    section(Label.DecisionsHeading, "", lines.flatten)
+    section(
+      Label.DecisionsHeading,
+      "",
+      lines.flatten ++ editsFrom :+ labels(Label.Changing)
+    )
+
+  /** The version of the edit history files, and the activities whose edits do not come from them,
+    * or not all; nothing when the run read no files.
+    */
+  private def editsFrom: Vector[String] =
+    val ofWikis =
+      counted.counts.map(_.activity).filter(activity => counted.ofWikis.contains(activity.id))
+    val (partly, wholly) = ofWikis.partition(activity => counted.ofFiles(activity.id))
+    counted.history.toVector.map(version => labels(Label.FromHistory, version.text)) ++
+      Option.when(wholly.nonEmpty)(labels(Label.OfWikis, quoted(wholly.map(_.name)))) ++
+      Option.when(partly.nonEmpty)(labels(Label.PartlyOfWikis, quoted(partly.map(_.name))))
 
   // What the sections share.
 

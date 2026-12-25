@@ -24,8 +24,8 @@ object DumpTesting:
     Using.resource(GZIPOutputStream(bytes))(_.write(text))
     bytes.toByteArray
 
-  /** Runs `test` in a new folder, removed with all it holds afterwards. */
-  def temporary(test: Path => Unit): Unit =
+  /** What `test` gives in a new folder, removed with all it holds afterwards. */
+  def temporary[A](test: Path => A): A =
     val root = Files.createTempDirectory("dumps-spec")
     try test(root)
     finally
