@@ -42,8 +42,9 @@ summaries, so every edit with a hashtag can be found without the hashtag tool, w
 - Finding contests by itself: a design of its own. It would only suggest them.
 - The points of a contest, which each contest gives by its own rules.
 - Counting retention: a later part, which uses these files. For each window of a cohort that a version
-  covers, the pass keeps the ids of all accounts with an edit in it (`Wanted.editorsIn`), and only on the
-  wikis whose edits the run reads anyway.
+  covers, the pass keeps the ids of all accounts with an edit in it (`Wanted.editorsIn`), on every wiki of
+  the register whose edits the run reads anyway. A window alone never refuses a run for a file that the
+  site does not list: the wiki is asked then.
 
 ## Anti-goals
 

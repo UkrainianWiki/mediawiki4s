@@ -1239,3 +1239,99 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.retention shouldBe first
     fixture.told.drop(told).filter(_.startsWith("reading ")) shouldBe empty
   }
+
+  private val Asking = "asking about later edits"
+  private def onQuotes(by: String, day: String) = edited(by, day, "wiki" -> "ukwikiquote")
+
+  it should "take the register's other wikis from the files that it reads, and ask nobody" in {
+    val site = HistoryLines.site(
+      Map(
+        Old -> HistoryLines.packed(
+          edited(InFiles, "2025-03-15"),
+          edited(Early, "2025-03-16"),
+          edited(InFiles, "2025-05-10"),
+          edited(InFiles, "2025-07-10"),
+          edited(Early, "2025-07-10")
+        ),
+        Year -> HistoryLines.packed(edited(InFiles, "2026-04-10")),
+        Quoted -> HistoryLines.packed(
+          onQuotes(InFiles, "2025-03-15"),
+          onQuotes(Early, "2025-05-12")
+        )
+      )
+    )
+    val quoting = cohort("quoting", Quotes).replace("\tyes\t", "\t\t")
+    val fixture = Fixture(site, Seq(cohort("spring"), quoting))
+    fixture.run(In2025(fixture.showing)) shouldBe Outcome.Done
+    fixture.retention(1) shouldBe
+      Vector("spring", "returning_editors", "2", "2", "2", "0", "1")
+    fixture.asked shouldBe empty
+    fixture.told.mkString("\n") should not include Asking
+    // After 3 months both edited on the activity's own wiki, so the other was not looked at.
+    fixture.text("notes.txt") should include(
+      "- spring: who edited on uk.wikipedia after 1, 3, 6, 12 months: from the edit history files " +
+        "of version 2026-11\n" +
+        "- spring: who edited on uk.wikiquote after 1, 6, 12 months: from the edit history files " +
+        "of version 2026-11\n"
+    )
+  }
+
+  it should "say nothing of files for a group too small to be followed" in {
+    val fixture = Fixture(years(), Seq(cohort("spring")))
+    fixture.run(In2025(fixture.options)) shouldBe Outcome.Done
+    fixture.retention(1).drop(3).toSet shouldBe Set("")
+    fixture.text("notes.txt") should not include "who edited on"
+    fixture.told.mkString("\n") should not include Asking
+  }
+
+  it should "need no files of a wiki whose edits it reads from the wiki" in {
+    val late = december("late")(Quotes, "category", "Example articles")
+    val signUp = dated("spring", "2025-03-10", "2025-04-01")(Quotes, "people-page", "Sign-up")
+    val site = HistoryLines.site(
+      Map(
+        Old -> HistoryLines.packed(edited(InFiles, "2025-03-15")),
+        Year -> HistoryLines.packed(),
+        Quoted -> QuotesFile
+      )
+    )
+    val fixture = Fixture(site, Seq(cohort("spring"), signUp, late))
+    fixture.run(fixture.showing) shouldBe Outcome.Done
+    fixture.requests.filter(_.contains("ukwikiquote")) shouldBe empty
+    fixture.asked.map((wiki, _) => wiki).distinct shouldBe Vector(Quotes)
+    fixture.told.filter(_.contains(Asking)) should have size 1
+  }
+
+  it should "ask the wiki about a window whose file a version no longer has" in {
+    val fixture = Fixture(
+      HistoryLines.site(Map.empty),
+      Seq(cohort("spring")),
+      activity = Map((Wikipedia, Early) -> Vector(in("2026-04-10")))
+    )
+    val old = HistoryLines.packed(
+      edited(InFiles, "2025-03-15"),
+      edited(Early, "2025-03-16"),
+      edited(InFiles, "2025-05-10")
+    )
+    Files.write(fixture.kept.resolve(Old.fileName), old)
+    val chosen = In2025(fixture.showing).copy(history = HistoryChoice.Of(November))
+    fixture.run(chosen) shouldBe Outcome.Done
+    fixture.retention(1) shouldBe
+      Vector("spring", "returning_editors", "2", "1", "0", "0", "1")
+    fixture.asked shouldBe Vector(Wikipedia -> Vector(Early, InFiles))
+    fixture.told should contain(
+      "uk.wikipedia: version 2026-11 has no file for some of the days after an activity, so the " +
+        "wiki is asked who edited then"
+    )
+    fixture.text("notes.txt") should include("who edited on uk.wikipedia after 1, 3, 6 months: ")
+  }
+
+  it should "still be refused when a window's file is listed and cannot be downloaded" in {
+    val site = HistoryLines.site(
+      Map(Old -> HistoryLines.packed(edited(InFiles, "2025-03-15")), Year -> WikipediasFile),
+      Map(HistoryLines.address(Year) -> (() => HistorySite.failing(StatusCode.NotFound)))
+    )
+    val fixture = Fixture(site, Seq(cohort("spring")))
+    fixture.run(In2025(fixture.showing)) shouldBe Outcome.NoHistory(
+      s"2026-11.ukwiki.2026.tsv.bz2: there is no such file: run again, or $Instead"
+    )
+  }

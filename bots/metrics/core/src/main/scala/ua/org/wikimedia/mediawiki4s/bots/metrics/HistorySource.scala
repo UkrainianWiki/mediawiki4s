@@ -24,8 +24,13 @@ enum HistoryChoice:
   case Off
 
 /** The files that a run reads, all of them in the folder, by the wiki's id as the register has it.
+  * `windows` are the periods after an activity of which they also tell who edited, by the wiki.
   */
-final case class HistoryPlan(version: HistoryVersion, parts: Map[String, Vector[HistoryPart]]):
+final case class HistoryPlan(
+    version: HistoryVersion,
+    parts: Map[String, Vector[HistoryPart]],
+    windows: Map[String, Vector[Period]] = Map.empty
+):
 
   /** Whether the edits of `period` on `wiki` are read from the files. */
   private[metrics] def covers(wiki: String, period: Period): Boolean =
@@ -50,20 +55,25 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
     * that they are asked of the wiki without the files, and `proofread` those whose pages proofread
     * are, which only the files tell; on the others the files only tell whether the editors named
     * edited.
+    *
+    * Of each wiki that then has files, those of the `windows` that the version covers are planned
+    * too. They alone need no wiki's files and choose no version, and one whose files are not listed
+    * is left out, which is told.
     */
   def plan(
       choice: HistoryChoice,
       needs: Map[String, Vector[Period]],
       counted: Set[String],
-      proofread: Set[String]
+      proofread: Set[String],
+      windows: Vector[Period]
   ): Option[HistoryPlan] =
     val without = Without(counted, proofread)
     val asked = needs.filter((_, periods) => periods.nonEmpty)
     if asked.isEmpty then None
     else
       val chosen = choice match
-        case HistoryChoice.Newest      => newest(asked, without)
-        case HistoryChoice.Of(version) => of(version, asked, without)
+        case HistoryChoice.Newest      => newest(asked, windows, without)
+        case HistoryChoice.Of(version) => of(version, asked, windows, without)
         case HistoryChoice.Off         => None
       chosen.flatMap(downloaded(_, without))
 
@@ -143,6 +153,7 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
     */
   private def newest(
       needs: Map[String, Vector[Period]],
+      windows: Vector[Period],
       without: Without
   ): Option[Chosen] =
     val all = versions
@@ -156,7 +167,7 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
         .map(version => version -> covered(needs, version))
         .filter((_, wanted) => wanted.nonEmpty)
         .map((version, wanted) =>
-          Chosen(version, wanted.map((wiki, of) => wiki -> listed(version, wiki, of)))
+          Chosen(version, wanted.map((wiki, of) => wiki -> listed(version, wiki, of, windows)))
         )
       tried.find(_.lacking.isEmpty).orElse(tried.headOption).map(whole)
 
@@ -164,31 +175,41 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
   private def of(
       version: HistoryVersion,
       needs: Map[String, Vector[Period]],
+      windows: Vector[Period],
       without: Without
   ): Option[Chosen] =
     val wanted = covered(needs, version)
     if wanted.isEmpty then nothingCovered(version, without)
     else
-      val splits = wanted.map { (wiki, periods) =>
-        val split = Split.of(ofFolder(store.parts(version, wiki)), periods) match
-          case Split.Lacking => fromSite(version, wiki, periods)
-          case kept          => kept
-        wiki -> split
+      val found = wanted.map { (wiki, periods) =>
+        val kept = Found.of(ofFolder(store.parts(version, wiki)), periods, windows, version)
+        val all = kept.split match
+          case Split.Lacking              => fromSite(version, wiki, periods, windows)
+          case _ if kept.unlisted.isEmpty => kept
+          case _                          =>
+            val site = listed(version, wiki, periods, windows)
+            if site.windows.size > kept.windows.size then site else kept
+        wiki -> all
       }
-      Some(whole(Chosen(version, splits)))
+      Some(whole(Chosen(version, found)))
 
   /** What the site lists. A version that it does not keep any more tells nothing of a wiki, whose
     * files the folder never has when they are split by month: the newest version tells that.
     */
-  private def fromSite(version: HistoryVersion, wiki: String, periods: Vector[Period]): Split =
-    listed(version, wiki, periods) match
-      case Split.Lacking =>
-        versions.headOption
-          .filterNot(_ == version)
-          .map(listed(_, wiki, periods))
-          .filter(_ == Split.Monthly)
-          .getOrElse(Split.Lacking)
-      case found => found
+  private def fromSite(
+      version: HistoryVersion,
+      wiki: String,
+      periods: Vector[Period],
+      windows: Vector[Period]
+  ): Found =
+    val found = listed(version, wiki, periods, windows)
+    if found.split != Split.Lacking then found
+    else
+      versions.headOption
+        .filterNot(_ == version)
+        .map(listed(_, wiki, periods, windows))
+        .filter(_.split == Split.Monthly)
+        .getOrElse(found)
 
   private def nothingCovered(version: HistoryVersion, without: Without): Option[Chosen] =
     tell(
@@ -207,19 +228,24 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
     chosen
 
   private def downloaded(chosen: Chosen, without: Without): Option[HistoryPlan] =
-    val splits = chosen.splits.toVector.sortBy((wiki, _) => wiki)
-    splits.foreach {
-      case (wiki, Split.Monthly) =>
+    val found = chosen.found.toVector.sortBy((wiki, _) => wiki)
+    found.foreach { (wiki, of) =>
+      if of.split == Split.Monthly then
         val instead = without.on(_ == wiki, "its edits are asked of the wiki")
         tell(s"$wiki: its history files are split by month, so $instead")
-      case _ => ()
+      if of.unlisted.nonEmpty then
+        tell(
+          s"$wiki: version ${chosen.version.text} has no file for some of the days after an " +
+            "activity, so the wiki is asked who edited then"
+        )
     }
-    val wanted = splits.collect { case (wiki, Split.Files(parts)) => wiki -> parts }
+    val wanted = found.collect { case (wiki, Found(Split.Files(parts), _, _)) => wiki -> parts }
     Option.when(wanted.nonEmpty) {
       tell(s"edits are read from the history files of version ${chosen.version.text}")
       HistoryPlan(
         chosen.version,
-        wanted.map((wiki, parts) => wiki -> parts.map(download)).toMap
+        wanted.map((wiki, parts) => wiki -> parts.map(download)).toMap,
+        chosen.found.map((wiki, of) => wiki -> of.windows)
       )
     }
 
@@ -236,11 +262,16 @@ final class HistorySource(files: HistoryFiles, store: HistoryStore, tell: String
       catch case _: DumpError.NoFile => Vector.empty
     }
 
-  private def listed(version: HistoryVersion, wiki: String, periods: Vector[Period]): Split =
+  private def listed(
+      version: HistoryVersion,
+      wiki: String,
+      periods: Vector[Period],
+      windows: Vector[Period]
+  ): Found =
     val parts = orAgain(s"the list of the history files of $wiki at version ${version.text}")(
       files.parts(version, wiki)
     )
-    Split.of(parts, periods)
+    Found.of(parts, periods, windows, version)
 
 private[metrics] object HistorySource:
 
@@ -281,11 +312,35 @@ private[metrics] object HistorySource:
       .filter((_, periods) => periods.nonEmpty)
 
   /** The files of a version that a run would read, by wiki. */
-  private final case class Chosen(version: HistoryVersion, splits: Map[String, Split]):
+  private final case class Chosen(version: HistoryVersion, found: Map[String, Found]):
 
     /** The first wiki, by its id, that has no files for its periods. */
     def lacking: Option[String] =
-      splits.collect { case (wiki, Split.Lacking) => wiki }.minOption
+      found.collect { case (wiki, Found(Split.Lacking, _, _)) => wiki }.minOption
+
+  /** What a list of a wiki's files has: those for the periods needed and for `windows`, and the
+    * windows `unlisted`, for which it lacks a file.
+    */
+  private final case class Found(split: Split, windows: Vector[Period], unlisted: Vector[Period])
+
+  private object Found:
+
+    /** Without files for the `periods` no window is looked at, nor one that `version` does not
+      * cover to its end.
+      */
+    def of(
+        parts: Vector[PartFile],
+        periods: Vector[Period],
+        windows: Vector[Period],
+        version: HistoryVersion
+    ): Found =
+      def has(asked: Vector[Period]) = Split.of(parts, asked) != Split.Lacking
+      Split.of(parts, periods) match
+        case Split.Files(_) =>
+          val (listed, unlisted) =
+            windows.filter(_.isOverBy(version.until)).partition(window => has(Vector(window)))
+          Found(Split.of(parts, periods ++ listed), listed, unlisted)
+        case none => Found(none, Vector.empty, Vector.empty)
 
   /** What a list of a wiki's files has for some periods. */
   private enum Split:

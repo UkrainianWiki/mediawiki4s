@@ -629,16 +629,22 @@ first download takes longer. When these files cannot be had, the run is refused,
 An activity [across the new year](#an-activity-across-the-new-year) is followed whole, from its last day,
 whatever the rule `year` says.
 
-Who edited later comes from the files of edit history where they can tell it, and that takes seconds more:
-on the activity's own wikis whose edits this run reads from the files, for the windows that were over when
-the files were made. A window that reaches into the next year needs that year's file too, and the bot
-downloads it. `notes.txt` says which windows came from the files, and of which version.
+Who edited later comes from the files of edit history where they can tell it, in the same reading of them:
+on every wiki of the register whose edits this run reads from the files, for the windows that were over
+when the files were made. A window that reaches into the next year needs that year's file too, and the bot
+downloads it, for each of these wikis. `notes.txt` says which windows came from the files, and of which
+version.
 
-The rest is asked of the wikis: a later window, another wiki of the register, a person whose account the
-wiki does not know, and everything with `--no-history`. One question takes 50 people, or 500 when the
+The rest is asked of the wikis: a later window, a wiki whose edits this run does not read from the files, a
+person whose account the wiki does not know, and everything with `--no-history`. So is a window whose file
+the site no longer lists, as may be with an old `--history-version`; the run says so. A listed file that
+cannot be downloaded or read still refuses the run. One question takes 50 people, or 500 when the
 bot's account may ask for more, and is asked again about the others while one busy editor fills the
-answer. One question for each person would be far slower: 300 editors, four windows and one wiki are 1,200
-questions, about 6 minutes.
+answer.
+
+For a single activity the two ways take about as long: with some 300 editors on one large wiki a whole run
+took 2 to 3 minutes either way. With the files nearly all of that is one reading of two yearly files, which
+any number of activities share, so the files pay off with several activities.
 
 When a wiki does not answer, that activity has no rows and the run ends with
 status 1; the other figures are not touched. The run and `notes.txt` name the wiki, as in

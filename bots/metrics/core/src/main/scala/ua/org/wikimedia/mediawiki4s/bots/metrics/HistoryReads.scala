@@ -29,6 +29,7 @@ private[metrics] final class HistoryReads(
 
   private val lookedUp = ConcurrentHashMap[(String, PageId), Option[PageFacts]]()
   private val idsByName = ConcurrentHashMap[(String, String), Option[UserId]]()
+  private val told = ConcurrentHashMap.newKeySet[(String, Period)]()
   private val unsized = ConcurrentHashMap[(String, PageId), Unit]()
 
   export under.{editedAnywhereBefore, hashtagTool, registeredGlobally}
@@ -42,6 +43,9 @@ private[metrics] final class HistoryReads(
     */
   def tellsEditors(wiki: String, period: Period): Boolean =
     usedFor(wiki, period) && indexes(wiki).tellsEditors(period)
+
+  /** Whether the files were asked about somebody's edits on `wiki` in `period`, and told. */
+  def toldEditors(wiki: String, period: Period): Boolean = told.contains((wiki, period))
 
   /** How many articles' edits were asked of the wiki because the files lack the change in size of
     * one of them.
@@ -78,6 +82,7 @@ private[metrics] final class HistoryReads(
         val ids = idsOf(names)
         val editors = index.editorsIn(period)
         val (known, unknown) = names.partition(ids.contains)
+        if known.nonEmpty then told.add((wiki, period)): Unit
         val asked = if unknown.isEmpty then Set.empty else live.editedIn(unknown, period)
         known.filter(name => editors(ids(name))) ++ asked
 

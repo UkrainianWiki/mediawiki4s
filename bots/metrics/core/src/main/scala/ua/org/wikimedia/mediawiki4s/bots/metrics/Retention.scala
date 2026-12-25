@@ -97,21 +97,13 @@ object Retention:
       .map(months => months -> window(activity.end, months, zone))
       .filter((_, period) => period.isOverBy(now))
 
-  /** The windows over at `now` of which the edit history files are to tell who edited: those of
-    * each of `cohorts` on its own wikis, where these are among `read`, by the wiki.
-    */
-  private[metrics] def ofFiles(
+  /** The windows over at `now` of all `cohorts`, each once. */
+  private[metrics] def windows(
       cohorts: Vector[Activity],
-      read: Set[String],
       zone: ZoneId,
       now: Instant
-  ): Map[String, Vector[Period]] =
-    val each = for
-      activity <- cohorts
-      wiki <- ownWikis(activity).filter(read)
-      (_, period) <- over(activity, zone, now)
-    yield wiki -> period
-    each.distinct.groupMap((wiki, _) => wiki)((_, period) => period)
+  ): Vector[Period] =
+    cohorts.flatMap(over(_, zone, now)).map((_, period) => period).distinct
 
   /** How many of the editors of `count` edited in each window that was over at `now`. An edit on
     * any of `wikis` or of the activity's own will do: the own ones are asked first, and each next
@@ -168,22 +160,20 @@ object Retention:
   private def returning(count: ActivityCount): Set[String] =
     count.editors -- count.newEditors -- count.newnessUnknown
 
-  /** What a run is about to ask, to tell before it does; nothing when it asks nothing. */
+  /** What a run is about to ask of the wikis, to tell before it does. */
   private[metrics] def asking(
       count: ActivityCount,
       smallGroup: Int,
       zone: ZoneId,
       now: Instant
-  ): Option[String] =
+  ): String =
     val people = Vector(count.newEditors, returning(count))
       .map(_.size)
       .filterNot(isSmall(_, smallGroup))
       .sum
     val windows = over(count.activity, zone, now).size
-    Option.when(people > 0 && windows > 0)(
-      s"asking about later edits. Editors: ${people.toString}, windows over: ${windows.toString} of " +
-        Months.size.toString
-    )
+    s"asking about later edits. Editors: ${people.toString}, windows over: ${windows.toString} of " +
+      Months.size.toString
 
   /** How what is done for the activity's cohort alone is told. */
   private[metrics] def said(activity: Activity): String = s"${activity.id}, for its retention"
@@ -232,13 +222,14 @@ private[metrics] final class Following(
     val smallGroup = rules.of(activity).smallGroup
     try
       val kept = answers()
-      Retention
-        .asking(count, smallGroup, zone, now)
-        .foreach(what => tell(s"${Retention.said(activity)}: $what"))
+      // Told once, and only when the files leave something to ask.
+      lazy val asking: Unit =
+        tell(s"${Retention.said(activity)}: ${Retention.asking(count, smallGroup, zone, now)}")
+      val live = Telling(kept, () => asking)
       val cohort = files match
-        case None                     => Retention.follow(count, smallGroup, wikis, kept, zone, now)
+        case None                     => Retention.follow(count, smallGroup, wikis, live, zone, now)
         case Some((version, indexes)) =>
-          val reads = HistoryReads(kept, indexes, version.until)
+          val reads = HistoryReads(live, indexes, version.until)
           Retention
             .follow(count, smallGroup, wikis, reads, zone, now)
             .copy(ofFiles = told(activity, reads).map(FromFiles(version, _)))
@@ -249,7 +240,9 @@ private[metrics] final class Following(
         tell(s"${Retention.said(activity)}: not counted: $why")
         Left(activity -> why)
 
-  /** The windows of `activity` over by now that `reads` has from the files, by the wiki. */
+  /** The windows of `activity` for which `reads` was asked and had the answer in the files, by the
+    * wiki.
+    */
   private def told(
       activity: Activity,
       reads: HistoryReads
@@ -258,7 +251,20 @@ private[metrics] final class Following(
       wiki <- Retention.placesOf(activity, wikis)
       months = Retention
         .over(activity, zone, now)
-        .collect { case (months, period) if reads.tellsEditors(wiki, period) => months }
+        .collect { case (months, period) if reads.toldEditors(wiki, period) => months }
       if months.nonEmpty
     yield wiki -> months
     Option.when(windows.nonEmpty)(windows)
+
+/** The wikis of `under`; `asking` is called before each question about who edited. */
+private final class Telling(under: Wikis, asking: () => Unit) extends Wikis:
+  export under.{editedAnywhereBefore, hashtagTool, registeredGlobally}
+
+  def apply(wiki: String): WikiReads = TellingWiki(under(wiki))
+
+  private final class TellingWiki(live: WikiReads) extends WikiReads:
+    export live.{editedIn as _, *}
+
+    def editedIn(names: Set[String], period: Period): Set[String] =
+      asking()
+      live.editedIn(names, period)

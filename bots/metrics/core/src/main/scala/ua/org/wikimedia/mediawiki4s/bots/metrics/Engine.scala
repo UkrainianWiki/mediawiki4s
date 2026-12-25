@@ -61,15 +61,15 @@ final class Engine(
     try
       val all = begun ++ apart
       val needed = needs(all, options, started)(_.historyWikis)
-      val windows = Retention.ofFiles(cohorts, needed.keySet, options.days, started)
       // Before any wiki is asked, so that a run that cannot have its files stops early.
       val plan = history.plan(
         options.history,
-        needed.map((wiki, of) => wiki -> (of ++ windows.getOrElse(wiki, Vector.empty)).distinct),
+        needed,
         needs(all, options, started)(_.editWikis).keySet,
-        needs(all, options, started)(_.proofreadWikis).keySet
+        needs(all, options, started)(_.proofreadWikis).keySet,
+        Retention.windows(cohorts, options.days, started)
       )
-      val (each, indexes) = countedOnes(all, apart.toSet, plan, windows, options, inputs)
+      val (each, indexes) = countedOnes(all, apart.toSet, plan, options, inputs)
       val (results, ofCohorts) = each.splitAt(begun.size)
       val counts = all.zip(results ++ ofCohorts).toMap
       val files = plan.map(_.version -> indexes)
@@ -101,13 +101,12 @@ final class Engine(
   /** Each activity's counts or why it has none, in the order of `activities`. The lists of those
     * that read files come first, then each file is read once for all of them, then all are counted.
     * Of those `apart` it is told that they are counted for their retention. The same pass finds who
-    * edited in `windows`, which each wiki has; what was picked of the files is given too.
+    * edited in the plan's windows; what was picked of the files is given too.
     */
   private def countedOnes(
       activities: Vector[Activity],
       apart: Set[Activity],
       plan: Option[HistoryPlan],
-      windows: Map[String, Vector[Period]],
       options: Options,
       inputs: Inputs
   ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
@@ -133,9 +132,8 @@ final class Engine(
     )
     val indexes = plan.fold(Map.empty) { files =>
       val editors = for
-        (wiki, periods) <- windows.toVector
+        (wiki, periods) <- files.windows.toVector
         period <- periods
-        if files.covers(wiki, period)
       yield Map(wiki -> Wanted.editorsIn(period))
       val wanted = lists.values.flatMap(_.toOption).map(_.gathered.wanted).toVector
       history.read(files, wanted ++ editors, options.cache)
