@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.Container
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Visibility}
 import ua.org.wikimedia.mediawiki4s.session.UserGroup
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{Category, CategoryName, Namespace, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The lookups on the two servers of `scripts/replica-container.sh`, whose rows are in
@@ -18,6 +18,9 @@ import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaContainer:
 
   private def uk: WikiReplica = ReplicaContainer.replicas.wiki("uk.wikipedia")
+
+  /** Its links tables are on the server of their own. */
+  private def commons: WikiReplica = ReplicaContainer.replicas.wiki("commons.wikimedia")
 
   private val quoted =
     Page(
@@ -246,3 +249,49 @@ class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaCo
         RevisionId(7001) -> Set("mw-reverted", "приклад"),
         RevisionId(7002) -> Set("mw-reverted")
       )
+
+  private def pageIds(pages: Rows[Page]): Vector[Long] = pages.toVector.map(_.id.value).sorted
+
+  "a category's members" should "be its files and subcategories, from Commons' links host" taggedAs
+    Container in:
+      val category = CategoryName("Example files")
+      val file = Page(
+        PageId(201),
+        Title(Namespace.File, TitleText("Приклад.jpg")),
+        redirect = false,
+        30,
+        RevisionId(7101)
+      )
+
+      pageIds(commons.categoryMembers(category)) shouldBe Vector(201, 202)
+      commons.categoryMembers(category, Namespace.File).toVector shouldBe Vector(file)
+      pageIds(commons.categoryMembers(category, Namespace.Category)) shouldBe Vector(202)
+      commons.categoryMembers(category, Namespace.Main).toVector shouldBe Vector.empty
+      commons.categoryMembers(category).take(1).size shouldBe 1
+
+  it should "be its pages on a wiki of one host, a redirect among them, a deleted one not" taggedAs
+    Container in:
+      val category = Category("Приклад з 'лапками'")
+
+      pageIds(uk.categoryMembers(category)) shouldBe Vector(101, 103)
+      uk.categoryMembers(category, Namespace.Talk).toVector.map(_.redirect) shouldBe Vector(true)
+
+  it should "be none for a category that no page is in" taggedAs Container in:
+    // The pattern signs of a name are plain characters, and its case counts.
+    for name <- Vector("Missing", "Unused example", "example files", "Example%") do
+      commons.categoryMembers(CategoryName(name)).toVector shouldBe Vector.empty
+    uk.categoryMembers(CategoryName("Missing")).toVector shouldBe Vector.empty
+
+  "the pages with a template" should "be found on a wiki of one host" taggedAs Container in:
+    val template = Title(Namespace.Template, TitleText("Приклад з 'лапками'"))
+
+    pageIds(uk.embeddedIn(template)) shouldBe Vector(102, 103, 104)
+    pageIds(uk.embeddedIn(template, Namespace.Main)) shouldBe Vector(102, 104)
+    uk.embeddedIn(template.copy(ns = Namespace.Main)).toVector shouldBe Vector.empty
+
+  it should "be found on Commons' links host" taggedAs Container in:
+    val template = Title(Namespace.Template, TitleText("Example box"))
+
+    pageIds(commons.embeddedIn(template)) shouldBe Vector(201)
+    pageIds(commons.embeddedIn(template, Namespace.File)) shouldBe Vector(201)
+    commons.embeddedIn(template, Namespace.Main).toVector shouldBe Vector.empty

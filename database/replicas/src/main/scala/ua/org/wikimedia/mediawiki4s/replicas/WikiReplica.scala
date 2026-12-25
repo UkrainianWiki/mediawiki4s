@@ -9,7 +9,7 @@ import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpTable, RowView, TableFields}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.title.{CategoryForm, Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The replica of one wiki, from [[Replicas.wiki]].
@@ -136,6 +136,37 @@ final class WikiReplica private[replicas] (
     */
   def revisionsMentioning(text: String, from: Instant, until: Instant): Rows[Revision] =
     RevisionLookups.mentioning(this, text, from, until)
+
+  /** The members of `category`: pages, files and subcategories, each once. The category needs no
+    * page of its own; one without members, or that does not exist, has no rows.
+    *
+    * Its name is looked for as it is, so write it as the wiki does, its first letter's case too. A
+    * redirect page that is in the category is a member; a redirect of the category itself is not
+    * followed. Neither the members of the subcategories nor deleted pages are given.
+    */
+  def categoryMembers[A](category: A)(using form: CategoryForm[A]): Rows[Page] =
+    MemberLookups.ofCategory(this, form.name(category), None)
+
+  /** The members of `category` in `namespace`, as the other form gives them: its files in
+    * `Namespace.File`, its subcategories in `Namespace.Category`.
+    */
+  def categoryMembers[A](category: A, namespace: Namespace)(using
+      form: CategoryForm[A]
+  ): Rows[Page] = MemberLookups.ofCategory(this, form.name(category), Some(namespace))
+
+  /** The pages that show `page`, mostly a template, in their text, each once: directly or through
+    * another template.
+    *
+    * The title is looked for as it is, so write it as the wiki does, its first letter's case too.
+    * Its fragment is no part of the question, and a title of another wiki has no rows. A redirect
+    * page with the template is a row; a redirect of the template itself is not followed. Deleted
+    * pages are not given.
+    */
+  def embeddedIn(page: Title): Rows[Page] = MemberLookups.withTemplate(this, page, None)
+
+  /** The pages of `namespace` that show `page`, as the other form gives them. */
+  def embeddedIn(page: Title, namespace: Namespace): Rows[Page] =
+    MemberLookups.withTemplate(this, page, Some(namespace))
 
   /** How far the replica is behind the wiki. */
   def lag: FiniteDuration = main(WikiReplica.lagOf)

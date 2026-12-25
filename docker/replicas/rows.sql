@@ -68,6 +68,20 @@ INSERT INTO revision (rev_id, rev_page, rev_comment_id, rev_actor, rev_timestamp
   (7008, 104, 17, 11, '20050102030405', 0, 0, 5, 7003),
   (7004, 104, 11, 12, '20260104000000', 0, 0, 40, 6999);
 
+-- One name in two namespaces: a category and a template. A deleted page, 199, still has its links.
+INSERT INTO linktarget (lt_id, lt_namespace, lt_title) VALUES
+  (311, 14, 'Приклад_з_\'лапками\''),
+  (312, 10, 'Приклад_з_\'лапками\'');
+INSERT INTO categorylinks (cl_from, cl_target_id, cl_timestamp, cl_type) VALUES
+  (101, 311, '2026-01-02 03:04:05', 'page'),
+  (103, 311, '2026-01-02 03:04:05', 'page'),
+  (199, 311, '2026-01-02 03:04:05', 'page');
+INSERT INTO templatelinks (tl_from, tl_from_namespace, tl_target_id) VALUES
+  (102, 0, 312),
+  (103, 1, 312),
+  (104, 0, 312),
+  (199, 0, 312);
+
 INSERT INTO archive (ar_namespace, ar_title, ar_comment_id, ar_actor, ar_timestamp, ar_rev_id,
   ar_len, ar_page_id, ar_parent_id) VALUES
   (0, 'Приклад_з_\'лапками\'_і_\\_50%', 11, 11, '20260103000000', 6999, 30, 104, 7003);
@@ -83,15 +97,20 @@ USE commonswiki;
 
 INSERT INTO page (page_id, page_namespace, page_title, page_is_redirect, page_random, page_touched,
   page_latest, page_len) VALUES
-  (201, 6, 'Приклад.jpg', 0, 0.5, '20260101000000', 7101, 30);
+  (201, 6, 'Приклад.jpg', 0, 0.5, '20260101000000', 7101, 30),
+  (202, 14, 'Приклади_файлів', 0, 0.5, '20260101000000', 7102, 20);
 
 -- The second target has no link, so the view does not show it.
 INSERT INTO linktarget (lt_id, lt_namespace, lt_title) VALUES
   (301, 14, 'Example_files'),
-  (302, 14, 'Unused_example');
+  (302, 14, 'Unused_example'),
+  (303, 10, 'Example_box');
 
 INSERT INTO categorylinks (cl_from, cl_target_id, cl_timestamp, cl_type) VALUES
-  (201, 301, '2026-01-02 03:04:05', 'file');
+  (201, 301, '2026-01-02 03:04:05', 'file'),
+  (202, 301, '2026-01-02 03:04:05', 'subcat');
+
+INSERT INTO templatelinks (tl_from, tl_from_namespace, tl_target_id) VALUES (201, 6, 303);
 
 INSERT INTO filetypes (ft_id, ft_media_type, ft_major_mime, ft_minor_mime) VALUES
   (1, 'BITMAP', 'image', 'jpeg');

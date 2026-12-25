@@ -20,7 +20,7 @@ object ReplicaTables:
   def lookups(): Unit =
     import java.time.Instant
     import ua.org.wikimedia.mediawiki4s.replicas.Replicas
-    import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, TitleText}
+    import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, Title, TitleText}
     import ua.org.wikimedia.mediawiki4s.user.UserName
 
     val wiki = Replicas.fromEnv().wiki("uk.wikiquote")
@@ -38,6 +38,10 @@ object ReplicaTables:
     println(s"$reverted of them were reverted")
     val tagged = wiki.revisionsMentioning("#example", from, until).toVector
     println(s"${tagged.size} edits with the hashtag")
+
+    val members = wiki.categoryMembers(CategoryName("Example category"), Namespace.Main).toVector
+    val users = wiki.embeddedIn(Title(Namespace.Template, TitleText("Example"))).foreach(_ => ())
+    println(s"${members.size} articles in the category, $users pages with the template")
 
   def notes(): Unit =
     import scala.util.Using
