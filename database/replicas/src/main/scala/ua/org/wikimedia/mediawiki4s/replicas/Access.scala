@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.replicas
 import java.io.IOException
 import java.nio.file.{Files, Path}
 
+import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 import scala.util.matching.Regex
 
@@ -62,7 +63,7 @@ object Access:
   private val AccountSection = "client"
   private val MaxPort = 65535
 
-  private val Section = """\[(.*)\]""".r
+  private val Section = """\[([^\]]*)\].*""".r
   private val Setting = """([^=]+)=(.*)""".r
   private val Quoted = """'(.*)'|"(.*)"""".r
   private val Escape = """\\([btnrs\\"'])""".r
@@ -144,19 +145,44 @@ object Access:
       password <- settings.get("password").filter(_.nonEmpty)
     yield DbAccount(user, password)
 
+  /** The settings of the `[client]` section of an option file, read as MariaDB's own reader does
+    * ([[https://github.com/MariaDB/server/blob/10.11/mysys/my_default.c my_default.c]]): a line
+    * that starts with `#` or `;` is a comment, what follows a section's bracket does not count, and
+    * a `#` outside quotes ends a setting's line.
+    */
   private def clientSettings(lines: Vector[String]): Map[String, String] =
     lines
       .map(_.trim)
       .filterNot(line => line.startsWith("#") || line.startsWith(";"))
       .foldLeft((section = "", settings = Map.empty[String, String])) { (read, line) =>
         line match
-          case Section(name)       => (name.trim, read.settings)
-          case Setting(key, value) =>
-            if read.section != AccountSection then read
-            else (read.section, read.settings.updated(key.trim, decoded(unquoted(value.trim))))
-          case _ => read
+          case Section(name)                       => (name.trim, read.settings)
+          case _ if read.section != AccountSection => read
+          case _                                   =>
+            withoutComment(line) match
+              case Setting(key, value) =>
+                (read.section, read.settings.updated(key.trim, decoded(unquoted(value.trim))))
+              case _ => read
       }
       .settings
+
+  /** `line` up to its first `#` outside quotes. A quote anywhere in the line opens them, the same
+    * one closes them, and a backslash escapes only inside them.
+    */
+  private def withoutComment(line: String): String =
+    @tailrec
+    def end(at: Int, open: Option[Char], escaped: Boolean): Int =
+      if at == line.length then at
+      else
+        val char = line.charAt(at)
+        val quotes = !escaped && (char == '\'' || char == '"')
+        val now =
+          if quotes && open.isEmpty then Some(char)
+          else if quotes && open.contains(char) then None
+          else open
+        if now.isEmpty && char == '#' then at
+        else end(at + 1, now, now.nonEmpty && char == '\\' && !escaped)
+    line.take(end(0, None, false))
 
   /** `value` with the escapes of an
     * [[https://mariadb.com/docs/server/server-management/install-and-upgrade-mariadb/configuring-mariadb/configuring-mariadb-with-option-files option file]]
