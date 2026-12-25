@@ -72,7 +72,7 @@ object Metric:
 
   private val PagesCreatedName = "pages_created"
   private val PagesImprovedName = "pages_improved"
-  private val PagesValidatedName = "pages_validated"
+  private[metrics] val PagesValidatedName = "pages_validated"
 
   /** A name, then for pages a colon and the project. */
   private val Id = "([a-z][a-z0-9_]*)(?::([a-z][a-z0-9_]*))?".r
@@ -97,6 +97,9 @@ object Metric:
       PagesImprovedName -> PagesImproved.apply,
       PagesValidatedName -> PagesValidated.apply
     )
+
+  /** Whether `id` is the bot's name of a metric of pages, without the project it needs. */
+  def lacksProject(id: String): Boolean = OfProject.contains(id)
 
   /** The metric an id names, or why it names none. A name that is not known here is [[Other]]. */
   def of(id: String): Either[String, Metric] = id match

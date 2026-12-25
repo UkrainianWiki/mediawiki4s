@@ -645,12 +645,22 @@ object Register:
       Reading.Proofread(of)
     }
 
+  /** Why `id` names no metric that can be typed. It is quoted only when it is a name of the bot's.
+    */
+  private def noMetric(id: String): String =
+    if id == Metric.PagesValidatedName then
+      s"$id is a metric of the bot's own, counted for $ProofreadSource: give a measure of your " +
+        "own another name"
+    else if Metric.lacksProject(id) then s"$id needs its project, as in $id:wikipedia"
+    else "counts is not a metric's id, as in files or pages_created:wikipedia"
+
   private def typed(record: Record): Checked[Reading] =
     def counts(message: String) = problem(record, CountsColumn, message)
+    val id = cell(record, CountsColumn)
     val metric = Metric
-      .of(cell(record, CountsColumn))
+      .of(id)
       .left
-      .map(_ => counts("counts is not a metric's id, as in files or pages_created:wikipedia"))
+      .map(_ => counts(noMetric(id)))
       .flatMap {
         case Metric.Edits =>
           Left(
