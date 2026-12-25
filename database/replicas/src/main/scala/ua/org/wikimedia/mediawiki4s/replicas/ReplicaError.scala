@@ -25,7 +25,8 @@ object ReplicaError:
       extends ReplicaError(s"the query of $about was stopped by the server")
 
   /** The connection was open and ended before the whole answer had come, maybe before its first
-    * row.
+    * row. It is also taken as ended when the server is silent for half a minute longer than the
+    * time limit of [[Replicas.within]].
     */
   final case class Lost(about: String)
       extends ReplicaError(s"the connection ended during the query of $about")
