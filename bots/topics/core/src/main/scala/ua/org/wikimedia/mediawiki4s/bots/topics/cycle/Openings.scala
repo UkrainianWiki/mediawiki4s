@@ -82,7 +82,7 @@ private[cycle] object Openings:
   */
 private final class Opening(graph: CategoryGraph, turn: Turn):
 
-  import Opening.{Bound, Size}
+  import Opening.Bound
 
   private val walks = Walks(graph)
 
@@ -93,13 +93,7 @@ private final class Opening(graph: CategoryGraph, turn: Turn):
   private val common = turn.common
   private val begun = mutable.HashSet.empty[LinkId]
 
-  // What the topic reaches; an article that is not to be counted is as good as reached.
-  private val reached = new Array[Boolean](graph.categories)
-  private val held = new Array[Boolean](graph.articles)
-
-  // What the last walk entered, in its order.
-  private val categories = new Array[Int](graph.categories)
-  private val articles = new Array[Int](graph.articles)
+  private val beyond = Beyond(graph, walks.walk(turn.topic, common), turn.spoken)
 
   // How many articles may still come, and for each category that a link still to open leads to at
   // most how many come with it.
@@ -110,13 +104,7 @@ private final class Opening(graph: CategoryGraph, turn: Turn):
   private val ends = new Array[Boolean](graph.categories)
   private val bounds = mutable.HashMap.empty[Int, Bound]
 
-  locally {
-    val start = walks.walk(turn.topic, common)
-    graph.allCategories.filter(start.reaches).foreach(node => reached(node.value) = true)
-    start.articles.foreach(article => held(article.value) = true)
-    turn.spoken.foreach(_.foreach(article => held(article.value) = true))
-    opened.foreach(link => ends(graph.child(link).value) = true)
-  }
+  opened.foreach(link => ends(graph.child(link).value) = true)
 
   /** The topic and the links open to it now. */
   def open: (CategoryNode, LinkSet) = turn.topic -> (common | LinkSet.of(graph.links, begun))
@@ -137,28 +125,28 @@ private final class Opening(graph: CategoryGraph, turn: Turn):
   def count(link: LinkId): Unit =
     val child = graph.child(link)
     val size = enter(child)
-    (1 until size.categories).map(categories(_)).filter(ends(_)).foreach { node =>
+    beyond.entered(size).drop(1).map(_.value).filter(ends(_)).foreach { node =>
       val held = bounds.getOrElse(node, Bound(0, left, false))
       if held.articles > size.articles then bounds(node) = Bound(0, size.articles, false)
     }
     bounds(child.value) = Bound(size.categories, size.articles, true)
-    leave(size)
+    beyond.leave(size)
 
   /** Opens `link`, when it is one to open for this topic. */
   def done(link: LinkId): Unit =
     if opened.contains(link) then
       val parent = graph.parent(link)
       val child = graph.child(link)
-      if !reached(child.value) then
+      if !beyond.reaches(child) then
         // Asked before the walk, which may come to the parent itself by a loop.
-        val leads = reached(parent.value)
+        val leads = beyond.reaches(parent)
         val size = enter(child)
         if leads then
           // It stays reached, so every other link brings at most what it did.
           left -= size.articles
           bounds.mapValuesInPlace((_, bound) => bound.copy(counted = false)): Unit
         else
-          leave(size)
+          beyond.leave(size)
           // What leads to the link brings what is behind it too.
           leading(parent).foreach { node =>
             bounds.updateWith(node)(_.map { bound =>
@@ -169,53 +157,14 @@ private final class Opening(graph: CategoryGraph, turn: Turn):
 
   /** Whether `link` is still to open, from what is reached into what is not. */
   private def waits(link: LinkId): Boolean =
-    opened.contains(link) && !reached(graph.child(link).value) &&
-      reached(graph.parent(link).value)
+    opened.contains(link) && beyond.leadsOut(link)
 
   private def bound(link: LinkId): Bound =
     bounds.getOrElse(graph.child(link).value, Bound(0, left, false))
 
   private def isOpen(link: LinkId): Boolean = common.contains(link) || begun(link)
 
-  /** Takes `start` and all below it that was not reached as reached. */
-  private def enter(start: CategoryNode): Size =
-    def add(node: CategoryNode, end: Int): Int =
-      if reached(node.value) then end
-      else
-        reached(node.value) = true
-        categories(end) = node.value
-        end + 1
-
-    def hold(node: CategoryNode, from: Int): Int =
-      // A count over a callback.
-      var end = from // scalafix:ok DisableSyntax.var
-      graph.foreachArticle(node) { article =>
-        if !held(article.value) then
-          held(article.value) = true
-          articles(end) = article.value
-          end += 1
-      }
-      end
-
-    @tailrec def follow(link: Int, last: Int, end: Int): Int =
-      if link == last then end
-      else
-        val next = if isOpen(LinkId(link)) then add(graph.child(LinkId(link)), end) else end
-        follow(link + 1, last, next)
-
-    @tailrec def walk(at: Int, end: Int, found: Int): Size =
-      if at == end then Size(end, found)
-      else
-        val node = CategoryNode(categories(at))
-        val links = graph.linksFrom(node)
-        walk(at + 1, follow(links.start, links.end, end), hold(node, found))
-
-    walk(0, add(start, 0), 0)
-
-  /** Undoes the last [[enter]]. */
-  private def leave(size: Size): Unit =
-    (0 until size.categories).foreach(at => reached(categories(at)) = false)
-    (0 until size.articles).foreach(at => held(articles(at)) = false)
+  private def enter(start: CategoryNode): Beyond.Size = beyond.enter(Vector(start), isOpen)
 
   /** The categories not reached from which open links lead to `node`, itself among them. */
   private def leading(node: CategoryNode): collection.Set[Int] =
@@ -227,17 +176,15 @@ private final class Opening(graph: CategoryGraph, turn: Turn):
           val more = graph
             .linksTo(CategoryNode(next))
             .filter(isOpen)
-            .map(link => graph.parent(link).value)
-            .filter(parent => !reached(parent) && found.add(parent))
+            .map(graph.parent(_))
+            .filter(parent => !beyond.reaches(parent) && found.add(parent.value))
+            .map(_.value)
             .toList
           up(more ++ rest)
     up(List(node.value))
     found
 
 private object Opening:
-
-  /** How many categories and articles a walk entered. */
-  private final case class Size(categories: Int, articles: Int)
 
   /** At most how many articles come with a category; when `counted` just so many, and so many
     * categories.

@@ -635,23 +635,34 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 
 ### Task 15b: What to look at next
 
-**Files:** Create `cycle/Leaks.scala`, `cycle/Gaps.scala`, `cycle/Overlaps.scala`, `cycle/Cuts.scala`; Test one spec each
+**Files:** Create `cycle/Leaks.scala`, `cycle/Gaps.scala`, `cycle/Overlaps.scala`, `cycle/Cuts.scala`, and what they share:
+`cycle/Beyond.scala` (split off `Openings`), `cycle/Commons.scala`, `cycle/Judged.scala`, `cycle/Lines.scala`,
+`measure/SubjectList.scala` (split off `Scores`); Modify `Settling.scala`, `cycle/Alone.scala`, `measure/Overlap.scala`,
+`measure/Scores.scala`, `book/Marks.scala`; Tests `LeaksSpec`, `GapsSpec`, `OverlapsSpec`, `CutsSpec`
 
-**Interfaces:**
-- Produces: `Leaks.of(…): Vector[Leak]` (a category, the ways through it, one example way), `Gaps.of(…): Vector[Gap]`
-  (undecided links, grouped, with the articles they would settle), `Overlaps.of(…): Vector[Finding]` (a pair above its
-  ceiling, the shared articles, the links that bring most of them).
-- A leak's ways are the shortest ones over all but stopped links from each subject to each category declared foreign to it,
-  counted for the categories at least one link below the subject; longest example first among equals.
-- `Cuts.of(…): Vector[Cut]` (added): **stopped** links that cut the most articles off a topic, that is, articles in neither part of
-  its list, grouped by the entry that stops them, those first that the vote puts under the topic. A wrong stop is seen by nobody
-  otherwise: `event-stop` had taken optics out of physics and zoology out of biology.
-- A gap's group is a word that both names of its links share or, without one, a fact they share.
+**Interfaces:** the numbers a person chooses (how many findings, how many links of each) have no defaults, and each result says how
+many findings it left out.
+- `Leaks.of(decider, count): Leaks`: the categories that the most ways lead through, each a `Leak(category, ways, subjects,
+  example, lock)`. The ways are the shortest ones over all but stopped links from each subject to each category declared foreign to
+  it, counted for the categories between the two; the example is the longest. A way of one link leads through nothing and is told apart (`direct`).
+- `Gaps.of(decider, judges, count, links): Gaps`: undecided links in groups, each with the articles that become certain when the
+  group's links are all followed, by topic, and what the joined judges say of them. A group is a word that both names of its links
+  share or, without one, a statement they share; each link is in one group, that of the word most links share. Words of under three letters
+  and those that over 1% of the categories have are left out.
+- `Overlaps.of(decider, count, links): Overlaps`: the pairs above their ceiling as `Overlap` measures them, certain and possible
+  articles apart, each with the links that bring most of what is shared and the `share` line that would allow it.
+- `Cuts.of(decider, judges, count, links): Cuts` (added): **stopped** links that cut the most articles off a topic, that is, articles in
+  neither part of its list, grouped by the entry that stops them, those first that the joined judges put under the topic. A wrong stop
+  is seen by nobody otherwise: `event-stop` had taken optics out of physics and zoology out of biology.
+- All counts are exact, loops and all. `Settling` is the one implementation of what an undecided link settles, for a topic's list and for
+  the gaps.
 
-- [ ] **Step 1: Failing tests:** on a graph where three topics reach a foreign category through one vague category, that one
+- [x] **Step 1: Failing tests:** on a graph where three topics reach a foreign category through one vague category, that one
   comes first with 3; after a lock it is gone; a gap ranks the link under a topic with 40 articles below it above ten links
-  with one; an overlap names the one link that brings the shared branch.
-- [ ] **Step 2 to 5:** run, implement, run, commit `Topics: leaks, gaps and overlaps`
+  with one; an overlap names the one link that brings the shared branch; a cut of 5 belonging articles stands above one of 50 wrong
+  ones; gaps, overlaps and cuts are what plain walks tell, on graphs made at random.
+- [x] **Step 2 to 5:** run, implement, measure on ukwiki (each under 15 s for all topics, 4 GB), commit
+  `Topics: leaks, gaps, overlaps and cuts`
 
 ### Task 16: Test, accept, reject, and the log
 
@@ -679,7 +690,7 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 ### Task 17: The first turn on ukwiki, and the documents
 
 **Files:** Modify `bots/topics/rules/uk.wikipedia/` (rules and marks as the verdicts say, `subjects.tsv`: the 12 general
-topics of the spec, `foreign.tsv`: its 16 foreign categories, `share` and `nested` lines, `log.tsv`),
+topics of the spec, `foreign.tsv`: its 16 foreign categories (until then `leaks` finds nothing on ukwiki), `share` and `nested` lines, `log.tsv`),
 `bots/topics/README.md`, `bots/README.md`, `CLAUDE.md`, the spec (its numbers, where they changed)
 
 - [ ] **Step 0:** `contents-follow` joins any two categories of people (P4224 human), so a science's people take in other people. Measure

@@ -173,15 +173,6 @@ object Scores:
     */
   def of(decider: Decider, judges: Judges): Scores = Scoring(decider, judges).result()
 
-  /** A general or local topic's list, by its walks. */
-  private final case class Subject(
-      topic: CategoryNode,
-      certainWalk: Walked,
-      possibleWalk: Walked,
-      certain: ArticleSet,
-      possible: ArticleSet
-  )
-
   private final class Scoring(decider: Decider, judges: Judges):
 
     private val graph = decider.facts.graph
@@ -196,15 +187,15 @@ object Scores:
       )
       val wiki = decider.wiki
       val notStopped = every - wiki.stopped
-      val subjects = book.subjects.map(subject)
+      val subjects = book.subjects.map(SubjectList.of(decider, walks, _))
       val general = subjects.filterNot(subject => book.local(subject.topic))
       Scores(
         settled = Shares.of(wiki.followed.size + wiki.stopped.size, graph.links),
         contested = Shares.of(wiki.contested.size, graph.links),
         reachCertain = Reach.of(walks, book.root, book.main, wiki.followed),
         reachPossible = Reach.of(walks, book.root, book.main, notStopped),
-        overlapCertain = overlap(general)(_.certain),
-        overlapPossible = overlap(general)(_.possible),
+        overlapCertain = Overlap.general(subjects, book)(_.certain),
+        overlapPossible = Overlap.general(subjects, book)(_.possible),
         loops = Checks.loops(graph, wiki.followed).filter(_.sizeIs > 1).map(_.map(title)),
         inside =
           Checks.subjectInside(general.map(_.certainWalk), book.nested).map { (outer, inner) =>
@@ -216,30 +207,11 @@ object Scores:
 
     private def title(node: CategoryNode): String = Titles.spaced(graph.title(node))
 
-    private def subject(topic: CategoryNode): Subject =
-      val decisions = decider.topic(topic)
-      val certain = walks.walk(topic, decisions.followed)
-      val possible = walks.walk(topic, every - decisions.stopped)
-      Lined.of(decider, topic) match
-        case None        => Subject(topic, certain, possible, certain.articles, possible.articles)
-        case Some(lined) =>
-          // As TopicList applies them: an article that both speak of is undecided.
-          Subject(
-            topic,
-            certain,
-            possible,
-            (certain.articles | lined.inside) - lined.outside,
-            (possible.articles - lined.outside) | lined.inside
-          )
-
-    private def overlap(subjects: Vector[Subject])(articles: Subject => ArticleSet): OverlapResult =
-      Overlap.of(subjects.map(s => Held(s.topic, articles(s))), book.shares, book.nested)
-
-    private def leaks(subjects: Vector[Subject]): Int =
+    private def leaks(subjects: Vector[SubjectList]): Int =
       val walked = subjects.map(subject => subject.topic -> subject.possibleWalk).toMap
       book.foreign.count(pair => walked.get(pair.subject).exists(_.reaches(pair.category)))
 
-    private def score(subject: Subject, at: Int): TopicScore =
+    private def score(subject: SubjectList, at: Int): TopicScore =
       def voted(judge: Judge): Option[Voted] =
         judges.of(judge, at).map(Voted.of(subject.certain, subject.possible, _))
       val joined = judges.of(Judge.Joined, at)

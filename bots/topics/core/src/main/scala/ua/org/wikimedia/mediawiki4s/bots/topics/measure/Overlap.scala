@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{ResolvedNested, ResolvedShare}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{ResolvedBook, ResolvedNested, ResolvedShare}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** A subject and the articles it holds. */
@@ -80,5 +80,14 @@ object Overlap:
       if pairs.isEmpty then 0.0 else pairs.map(_.share).sum / pairs.size,
       pairs.sortBy(pair => (-pair.shared, pair.a.value, pair.b.value))
     )
+
+  /** The overlap of the general subjects among `lists`, by some of their articles; a local one,
+    * such as a country's music, crosses them by design and is not compared.
+    */
+  private[topics] def general(lists: Vector[SubjectList], book: ResolvedBook)(
+      articles: SubjectList => ArticleSet
+  ): OverlapResult =
+    val compared = lists.filterNot(list => book.local(list.topic))
+    of(compared.map(list => Held(list.topic, articles(list))), book.shares, book.nested)
 
   private def union(sets: Vector[ArticleSet]): Option[ArticleSet] = sets.reduceOption(_ | _)

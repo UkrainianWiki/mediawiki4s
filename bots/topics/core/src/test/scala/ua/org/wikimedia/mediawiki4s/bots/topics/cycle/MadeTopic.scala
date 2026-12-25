@@ -8,7 +8,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{
   MadeJudges
 }
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Decider, Facts, Statements}
+import ua.org.wikimedia.mediawiki4s.bots.topics.Decider
 import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
 
 /** A made-up category: how many articles are in it alone that belong to the topic, of how many the
@@ -54,6 +54,9 @@ final case class MadeTopic(
   def decider(stopped: (String, String)*): Decider =
     MadeTopic.decider(made, Vector(topic), stopped.toVector, Vector.empty)
 
+  /** The rulebook of `marks`. */
+  def decider(marks: Vector[Mark]): Decider = MadeBook.of(Vector(topic), marks).decider(made)
+
   /** The titles of a link's ends, such as `Optics > Light`. */
   def name(link: LinkId): String = MadeTopic.name(made, link)
 
@@ -85,18 +88,5 @@ object MadeTopic:
       followed: Vector[(String, String)],
       topics: Vector[TopicFile]
   ): Decider =
-    val book = Rulebook(
-      WikiFile("en.example", "Category", "Root", Vector.empty, None),
-      Vector.empty,
-      marks(Direction.Stop, stopped) ++ marks(Direction.Follow, followed),
-      topics,
-      subjects,
-      Vector.empty,
-      Vector.empty,
-      Vector.empty,
-      Set.empty,
-      "version",
-      Map.empty
-    )
-    val statements = Statements.builder("en.example", made.graph.date, Vector.empty).result()
-    Decider(Facts(made.graph, statements), book)
+    val marks = this.marks(Direction.Stop, stopped) ++ this.marks(Direction.Follow, followed)
+    MadeBook(subjects, Set.empty, marks, topics, Vector.empty).decider(made)

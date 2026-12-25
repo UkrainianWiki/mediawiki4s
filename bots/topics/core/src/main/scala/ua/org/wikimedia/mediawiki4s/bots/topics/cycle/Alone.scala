@@ -49,10 +49,10 @@ private[cycle] final class Alone private (
   /** Whether the topic reaches `node`. */
   def reaches(node: CategoryNode): Boolean = places(node.value) != Alone.Nowhere
 
-  /** Whether `link`, one of the set, is the only way into the category it leads to. */
+  /** Whether `link` is one of the set and the only way into the category it leads to. */
   def onlyWay(link: LinkId): Boolean =
     val child = places(graph.child(link).value)
-    reaches(graph.parent(link)) && child != Alone.Topic &&
+    over.contains(link) && reaches(graph.parent(link)) && child != Alone.Topic &&
     graph.linksTo(graph.child(link)).filter(l => l != link && over.contains(l)).forall { other =>
       val parent = places(graph.parent(other).value)
       parent == Alone.Nowhere || below(parent, child)
@@ -79,14 +79,19 @@ private[cycle] final class Alone private (
 
   /** Those of the articles `among` that only `link` brings, in the order of their numbers. */
   def broughtBy(link: LinkId, among: ArticleSet): Vector[ArticleNode] =
+    val brings = bringing(link)
     val found = Vector.newBuilder[ArticleNode]
+    among.foreach(article => if brings(article) then found += article)
+    found.result()
+
+  /** Whether only `link` brings an article. */
+  def bringing(link: LinkId): ArticleNode => Boolean =
     if onlyWay(link) then
       val child = places(graph.child(link).value)
-      among.foreach { article =>
+      article =>
         val home = homes(article.value)
-        if home != Alone.Nowhere && below(home, child) then found += article
-      }
-    found.result()
+        home != Alone.Nowhere && below(home, child)
+    else _ => false
 
   /** Whether the place `at` is `top` or below it. */
   private def below(at: Int, top: Int): Boolean =

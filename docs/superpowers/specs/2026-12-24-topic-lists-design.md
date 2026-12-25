@@ -269,15 +269,17 @@ in the log, which `test` looks into before it tries one again.
 
 ## The cycle
 
-1. **Find.** Four lists, each ranked by what an answer would settle:
+1. **Find.** Five lists, each ranked by what an answer would settle:
    - `wrongs`: the links by which clearly wrong articles come into a topic, each with what stopping it would take away
      and what it would cost; what to **stop** first (see "Where a way leaves its topic").
    - `leaks`: undecided places on the ways from the topics to categories foreign to them; what to **stop**.
      The foreign pairs are a list in the repository, which grows whenever a person sees something foreign.
    - `gaps`: undecided links that would bring the most articles into the topics' certain part, grouped by what they
-     have in common (the words of the names, the facts); what to **follow**.
+     have in common (the words of the names, the facts); what to **follow**, after a look at what the judges say of these articles.
    - `overlaps`: pairs of subjects above their ceiling, with the links that bring the shared articles; what to stop
      or to **declare**.
+   - `cuts`: stopped links that keep a topic's own articles out of both parts of its list, grouped by the entry that stops
+     them; what to **follow** again. Nobody sees a wrong stop otherwise.
 2. **Propose.** A person writes an entry, or the tool offers some: a lock for a category on many ways, a
    rule from facts that a group shares, a model's suggestion with its reason. All in the same form.
 3. **Test.** `test` shows, before anything changes: how many links the entry decides, how many of these were
@@ -302,6 +304,24 @@ numbers, what is in the lists after the change and was not before it, and the re
 line decides is not counted, and how many such the links moved is told. Taking `event-stop` out of today's rulebook changes 10,738 links and brings 55,500 articles into
 the possible lists; ten links bring 59% of them. Putting it back takes the same articles away, but seven links explain only 46% and no
 other closes 1% alone: what one link is enough to open, several must close.
+
+### What the lists of the cycle count
+
+Every number is exact, over the graph with its loops: what a group of links brings is walked with all of them open, so an article that
+two of them bring counts once, and one that needs two of them counts too. Whatever a limit leaves out is told with its number.
+
+- **A gap's group** is a word that both names of a link share. Names are compared as the rules compare them, cut at spaces and in lower
+  case, without endings. Left out are words of under three letters and words that over 1% of all categories have, on ukwiki
+  "засновані", "області" or "україни", which say nothing of a link. Without a shared word it is a shared statement, else the link
+  stands alone. A link is in one group only, that of the word most links share.
+- **A gap is not advice.** The largest are ranked by their articles, not by how good these are: the 609 links with the word
+  "україні" would settle 36,414 articles, of which 384 belong and 9,365 are clearly wrong. The judges' numbers stand beside each.
+- **A cut is ranked by what belongs**, not by all it takes, since a good stop keeps out many times more. `taxon-stop` keeps 4,928
+  articles that belong out of biology and 353 clearly wrong ones; the lock on "Абстрактні поняття" keeps 1,422 belonging out of medicine, and
+  457,762 clearly wrong ones.
+- **A leak on a long way counts everywhere on it**, so the categories just below a subject stand in the list beside the vague one
+  that joins the ways of several. The number of subjects tells them apart: "Зір" joins 13 ways of 3 subjects, "Розділи
+  філософії" 7 of one.
 
 ### Where a way leaves its topic
 

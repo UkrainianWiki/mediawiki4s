@@ -1,0 +1,170 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.topics.LinkSet
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, Percent}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, MadeGraph, Walks}
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
+
+class OverlapsSpec extends AnyFlatSpec with Matchers:
+
+  private val Many = 20
+
+  // Chemistry gets the gases of Physics by Matter, and three articles are in both by themselves.
+  private val made = MadeGraph(
+    Vector("Physics", "Chemistry", "Matter", "Gases", "Acids", "Poems"),
+    Vector(
+      "Physics" -> "Gases",
+      "Chemistry" -> "Acids",
+      "Acids" -> "Matter",
+      "Matter" -> "Gases",
+      "Gases" -> "Matter"
+    ),
+    MadeGraph.in(20, "Physics") ++ MadeGraph.in(10, "Gases") ++ MadeGraph.in(30, "Chemistry") ++
+      MadeGraph.in(30, "Acids") ++
+      MadeGraph.in(3, "Physics", "Chemistry") ++ MadeGraph.in(5, "Poems")
+  )
+  private val subjects = Vector("Physics", "Chemistry", "Poems")
+
+  private def found(of: MadeGraph, marks: Mark*): Overlaps =
+    Overlaps.of(MadeBook.of(subjects, marks.toVector).decider(of), Many, Many)
+
+  private def follow(links: (String, String)*): Vector[Mark] =
+    MadeTopic.marks(Direction.Follow, links.toVector)
+
+  private def percent(text: String): Percent = Percent.parse(text).get
+
+  private def links(of: MadeGraph, shared: Shared): Vector[(String, Int, Int)] =
+    shared.links.map(one => (MadeTopic.name(of, one.link), one.shared, one.others))
+
+  "An overlap" should "name the one link that brings the shared branch" in {
+    val finding = found(made).findings.head
+    (finding.a, finding.b) shouldBe ((made.node("Physics"), made.node("Chemistry")))
+    val shared = finding.possible.get
+    shared.overlap.shared shouldBe 13
+    // Chemistry > Acids brings the gases too, but with it thirty acids would go.
+    links(made, shared) shouldBe Vector(("Physics > Gases", 10, 0))
+    shared.rest shouldBe 3
+    finding.certain.map(_.overlap.shared) shouldBe Some(3)
+  }
+
+  it should "come with the way, and the lines that stop the link or allow the share" in {
+    val shared = found(made).findings.head.possible.get
+    shared.links.head.way.map(MadeTopic.name(made, _)) shouldBe Vector("Physics > Gases")
+    shared.links.head.stop.line shouldBe
+      "link\tstop\tCategory:Physics\tCategory:Gases\tbrings what Physics and Chemistry share"
+    // Thirteen of the 33 of Physics.
+    shared.declare.line shouldBe
+      "share\tCategory:Physics\tCategory:Chemistry\t40%\t13 articles belong to both"
+  }
+
+  it should "be none for a nested pair or one below its ceiling" in {
+    val nested = Mark.Nested("Physics", "Chemistry", "made up")
+    found(made, nested) shouldBe Overlaps(Vector.empty, 0)
+    val declared = found(made).findings.head.possible.get.declare
+    found(made, declared) shouldBe Overlaps(Vector.empty, 0)
+    val less = Mark.Share("Physics", "Chemistry", percent("39%"), "made up")
+    // The three certain ones, of 23, are below it.
+    found(made, less).findings.map(of => (of.certain, of.possible.map(_.overlap.shared))) shouldBe
+      Vector((None, Some(13)))
+  }
+
+  it should "tell what is certain apart" in {
+    val marks = follow("Physics" -> "Gases", "Acids" -> "Matter", "Matter" -> "Gases")
+    val finding = found(made, marks*).findings.head
+    finding.certain.map(_.overlap.shared) shouldBe Some(3)
+    finding.possible.map(_.overlap.shared) shouldBe Some(13)
+    val whole = found(made, (marks ++ follow("Chemistry" -> "Acids"))*).findings.head
+    whole.certain.map(links(made, _)) shouldBe Some(Vector(("Physics > Gases", 10, 0)))
+  }
+
+  it should "count once what a link takes from both subjects" in {
+    val both = MadeGraph(
+      Vector("Physics", "Chemistry", "Poems", "Matter", "Gases"),
+      Vector("Physics" -> "Matter", "Chemistry" -> "Matter", "Matter" -> "Gases"),
+      MadeGraph.in(4, "Gases") ++ MadeGraph.in(9, "Matter")
+    )
+    // Each of the two into Matter brings all; the one below it, which both have, four.
+    val shared = found(both).findings.head.possible.get
+    links(both, shared) shouldBe Vector(("Physics > Matter", 13, 0))
+    val stopped = found(both, follow("Physics" -> "Matter")*).findings.head
+    stopped.possible.map(_.overlap.shared) shouldBe Some(13)
+  }
+
+  "Overlaps" should "not compare a local subject" in {
+    val book = MadeBook.of(subjects, Vector.empty).copy(local = Set("Chemistry"))
+    Overlaps.of(book.decider(made), Many, Many) shouldBe Overlaps(Vector.empty, 0)
+  }
+
+  they should "be as many as asked for, the others counted" in {
+    val decider = MadeBook.of(subjects, Vector.empty).decider(made)
+    Overlaps.of(decider, 0, Many) shouldBe Overlaps(Vector.empty, 1)
+    val none = Overlaps.of(decider, 1, 0).findings.head.possible.get
+    (none.links, none.rest) shouldBe ((Vector.empty, 13))
+  }
+
+  they should "be what walks tell apart, on graphs made at random" in {
+    val random = MadeAtRandom(20261227)
+    (0 until 100).foreach { _ =>
+      val one = random.graph()
+      val graph = one.graph
+      // A lock on one of the two holds for the other only.
+      val marks = random.marks(one) ++ random.locks(one)
+      val decider = MadeBook.of(one.categories.take(2), marks).decider(one)
+      val walks = Walks(graph)
+      val a = one.nodes(one.categories(0)).head
+      val b = one.nodes(one.categories(1)).head
+      val every = (0 until graph.links).toVector.map(LinkId(_))
+
+      /** What both hold, and what one alone holds. */
+      def held(over: (LinkSet, LinkSet)): (ArticleSet, ArticleSet) =
+        val (overA, overB) = over
+        val ofA = walks.articles(a, overA)
+        val ofB = walks.articles(b, overB)
+        (ofA & ofB, (ofA | ofB) - (ofA & ofB))
+      def without(over: (LinkSet, LinkSet), link: LinkId): (LinkSet, LinkSet) =
+        val closed = LinkSet.of(graph.links, Vector(link))
+        val (overA, overB) = over
+        (overA - closed, overB - closed)
+      def moved(over: (LinkSet, LinkSet), link: LinkId): Int =
+        val (before, _) = held(over)
+        val (after, _) = held(without(over, link))
+        before.size - after.size
+
+      def check(shared: Shared, over: (LinkSet, LinkSet)): Unit =
+        val (start, _) = held(over)
+        shared.overlap.shared shouldBe start.size
+        val (left, last) = shared.links.foldLeft((start.size, over)) { case ((count, at), of) =>
+          val best = every.map(moved(at, _)).max
+          of.shared shouldBe best
+          of.shared shouldBe moved(at, of.link)
+          val (both, single) = held(at)
+          val (bothAfter, singleAfter) = held(without(at, of.link))
+          // What was shared and is one's alone now is no other article that left.
+          of.others shouldBe (single - singleAfter).size
+          (both - bothAfter).size shouldBe of.shared
+          (count - of.shared, without(at, of.link))
+        }
+        shared.rest shouldBe left
+        every.map(moved(last, _)).maxOption.getOrElse(0) shouldBe 0
+
+      withClue(s"${one.links.toString}: ") {
+        Overlaps.of(decider, Many, Many).findings.foreach { finding =>
+          val ofA = decider.topic(a)
+          val ofB = decider.topic(b)
+          finding.certain.foreach(check(_, (ofA.followed, ofB.followed)))
+          finding.possible.foreach(check(_, (one.all - ofA.stopped, one.all - ofB.stopped)))
+        }
+      }
+    }
+  }
+
+  they should "not depend on the order of the input" in {
+    val turned = MadeGraph(made.categories.reverse, made.links.reverse, made.articles)
+    def told(of: MadeGraph) =
+      val shared = found(of).findings.head.possible.get
+      (shared.overlap.shared, links(of, shared).map((_, both, others) => (both, others)))
+    told(turned) shouldBe told(made)
+  }

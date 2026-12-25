@@ -5,7 +5,7 @@ import scala.annotation.tailrec
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Decider, LinkSet, Titles}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Decider, LinkSet}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryNode, LinkId}
 
 /** A clearly wrong article, and why it is. */
@@ -212,9 +212,4 @@ object Wrongs:
       }
 
     private def entry(link: LinkId, direction: Direction, why: String): Mark =
-      Mark.Link(
-        direction,
-        graph.title(graph.parent(link)),
-        graph.title(graph.child(link)),
-        s"$why ${Titles.spaced(graph.title(subject))}"
-      )
+      Lines.link(graph, direction, link, s"$why ${Lines.name(graph, subject)}")
