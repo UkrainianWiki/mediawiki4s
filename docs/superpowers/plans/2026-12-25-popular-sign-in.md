@@ -37,7 +37,7 @@
 ## Decisions
 
 - One listener for one sign-in: `Server`'s guard keeps its rule that every address has the token. The listener answers only its fixed path, and only the state it was opened with ends it.
-- A redirect with another `state` is answered 400 and does not end the wait: another page of the browser cannot cancel a sign-in.
+- A redirect with a code and another `state`, or none, is answered 400 and does not end the wait. A refusal without a `state` does end it: MediaWiki sends none when the person cancels (`Authorize::execute` builds the exception itself), and a page that forged one could only make the person click again.
 - The consumer's id is a constant, empty until the owner has registered the consumer; `MEDIAWIKI4S_OAUTH2_CLIENT_ID` overrides it. Without an id there is no button, and nothing else changes. The owner can test their own consumer before it is approved.
 - `popular ui` in a browser can sign in too; there the sign-in lasts until the bot stops. Only the app keeps it.
 - The app and the bot speak over the pipes only with the new option `--sign-in-from-input` (it needs `--no-browser`), so nobody's terminal ever shows a token.
@@ -50,9 +50,8 @@
 **Files:** Create `core/src/main/scala/ua/org/wikimedia/mediawiki4s/session/OAuth2Client.scala`; test `core/src/test/scala/ua/org/wikimedia/mediawiki4s/session/OAuth2ClientSpec.scala`.
 
 **Interfaces:** Produces, in `session`:
-- `final class OAuth2Client[F[_]](config: OAuth2Config, backend: Backend[F])(using ApiRuntime[F])` with `exchange(authorization: OAuth2Authorization, code: String): F[OAuth2Tokens]` and `refresh(refreshToken: String): F[OAuth2Tokens]`;
-- `final case class OAuth2Config(clientId: String, restEndpoint: Uri, userAgent: UserAgent)`; `OAuth2Config.wikimedia(clientId, userAgent)` for `https://meta.wikimedia.org/w/rest.php`; `authorize(redirect: Uri): OAuth2Authorization`;
-- `final class OAuth2Authorization` with `address: Uri`, `state: String`, `redirect: Uri`;
+- `final class OAuth2Client[F[_]](clientId: String, restEndpoint: Uri, userAgent: UserAgent, backend: Backend[F])` with `authorize(redirect: Uri): OAuth2Authorization`, `exchange(authorization: OAuth2Authorization, code: String): F[OAuth2Tokens]` and `refresh(refreshToken: String): F[OAuth2Tokens]`; `OAuth2Client.Wikimedia` is `https://meta.wikimedia.org/w/rest.php`;
+- `final class OAuth2Authorization` with `address: Uri`, `redirect: Uri` and `read(parameters: Map[String, String]): OAuth2Answer` (`Code(value)`, `Refused(error: LoginFailed)`, `NotOurs`);
 - `final class OAuth2Tokens` with `accessToken: String`, `refreshToken: Option[String]`, `expiresIn: Option[FiniteDuration]`, `credentials: Credentials.OAuth2`.
 
 - [ ] Tests first: the RFC 7636 appendix B verifier gives its challenge; the address has `response_type=code`, the id, the redirect, the state, the challenge and `S256`; two authorisations differ; `exchange` posts exactly `grant_type`, `client_id`, `code`, `redirect_uri`, `code_verifier` as a form with the User-Agent; `refresh` posts `grant_type`, `client_id`, `refresh_token`; an answer `{"error":"invalid_grant","error_description":…}` fails as `LoginFailed("invalid_grant", …)`; another status without such a body is `HttpError`; an answer that does not read is `DecodeError` without its text; a redirect is not followed; no `toString` shows a secret.
@@ -63,7 +62,7 @@
 **Files:** Create `bots/ui/src/main/scala/ua/org/wikimedia/mediawiki4s/bots/ui/{RedirectListener,SignIn}.scala` and their specs.
 
 **Interfaces:** Produces:
-- `RedirectListener.open(path: String): RedirectListener`, `redirect: URI`, `await(state: String, patience: Duration): Redirected` (`Code(value)`, `Refused(code)`, `TimedOut`, `Closed`), `close()`;
+- `RedirectListener.open(path: String): RedirectListener`, `redirect: URI`, `await(read: Map[String, String] => OAuth2Answer, patience: Duration): Option[OAuth2Answer]` (`None` when it was closed or nobody answered in time), `close()`;
 - `final class SignIn(flow: SignInFlow, browse: URI => Unit, keeper: Keeper, start: (() => Unit) => Unit, now: () => Instant)` with `state: Account`, `begin(): Unit`, `cancel(): Unit`, `resume(refreshToken: String): Unit`, `signOut(): Unit`, `credentials(): Option[Credentials]`;
 - `enum Account { SignedOut(why: Option[String]); Waiting(address: URI); SignedIn(name: String, kept: Boolean) }`;
 - `trait Keeper { def keep(refreshToken: String): Unit; def forget(): Unit }`;
