@@ -211,7 +211,7 @@ class RetentionSpec extends AnyFlatSpec with Matchers:
     val text = Report.retention(
       Cohorts.Nobody.copy(
         followed = Vector(cohort),
-        failed = Vector(lost -> "IOException"),
+        failed = Vector(lost -> Failure("IOException", FailureKind.Other)),
         open = Set("contest")
       )
     )

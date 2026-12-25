@@ -29,7 +29,10 @@ private[cli] object Counting:
 
   private val SecureScheme = "https"
 
-  private def agent(env: Map[String, String]): UserAgent = BotConfig.userAgent("metrics", env)
+  /** The User-Agent of a count, of the command line or the page: that of `env`, else one that names
+    * the project's page as the contact.
+    */
+  def agent(env: Map[String, String]): UserAgent = BotConfig.userAgent("metrics", env)
 
   /** Why nothing can be counted with `env`: its User-Agent names no contact, so every wiki would be
     * refused.

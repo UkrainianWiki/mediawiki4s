@@ -74,11 +74,12 @@ describe('The page', () => {
     await vi.waitFor(() => expect(chosen()).toBe('Check and count'))
   })
 
-  it('says in the tab of results where a report is', async () => {
-    history.replaceState(null, '', '#results')
+  it('has the results of the year in their tab, with what leads there keeping the focus', async () => {
     await opened()
-    const panel = page.get('[role=tabpanel]:not([aria-hidden=true])')
-    expect(panel.get('p').text()).toContain('in the folder report-{year}.')
+    expect(bot.count('GET api/reports/2025')).toBe(0)
+    location.hash = '#results'
+    await vi.waitFor(() => expect(page.text()).toContain('There is no report of 2025 yet.'))
+    expect(document.activeElement).toBe(page.get('[role=tab][aria-selected=true]').element)
   })
 
   it('leads to the licences at its foot, also when no bot answers', async () => {

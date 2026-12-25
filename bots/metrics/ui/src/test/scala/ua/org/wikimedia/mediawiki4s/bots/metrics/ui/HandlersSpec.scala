@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.attribute.FileTime
 import java.nio.file.{Files, Path}
 import java.time.Instant
 import java.util.concurrent.{CountDownLatch, TimeUnit}
@@ -9,8 +10,17 @@ import org.scalatest.concurrent.Eventually
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{InputFiles, Options, Outcome, RunEvent}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{
+  Engine,
+  FakeReads,
+  HistorySource,
+  InputFiles,
+  Options,
+  Outcome,
+  RunEvent
+}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Guard, Method, Request, Response}
+import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
@@ -76,11 +86,42 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     def put(path: String, body: String): Response =
       request(Method.Put, path, Some(JsonType), body)
 
+    /** Counts 2025 with the real engine, on wikis that have nothing. */
+    def count(keep: Boolean, history: Boolean): Unit =
+      val store = HistoryStore(folder())
+      val site = HistoryFiles(HistorySite(Map.empty).http, store)
+      val options = project.options(2025, keep, history).fold(fail(_), identity)
+      Engine(FakeReads(), HistorySource(site, store, _ => ()), _ => (), () => Now)
+        .run(options) shouldBe Outcome.Done: Unit
+
+    /** What the report of 2025 is told to differ in from the files of now. */
+    def changed: Vector[String] = strings(status(get("api/reports/2025"), 200)("changed"))
+
+    /** The files that make a report of the whole year. */
+    def affiliate(): Unit =
+      file("programmes.tsv", "programme\tname\tdirection\toverlap", "contests\tContests\td\t")
+      file(
+        "directions.tsv",
+        "direction\tname\tpeople\torganisers\tpartnerships\tpartnerships_to",
+        "d\tDirection\t\t\t\t"
+      ): Unit
+
+    /** Gives a file of the report of 2025 a time of change `seconds` after the count's. */
+    def touch(name: String, seconds: Long): Unit =
+      val report = dir.resolve("report-2025")
+      val counted = Files.getLastModifiedTime(report.resolve("report.json")).toInstant
+      Files.setLastModifiedTime(
+        report.resolve(name),
+        FileTime.from(counted.plusSeconds(seconds))
+      ): Unit
+
   private def text(response: Response): String = String(response.body, UTF_8)
 
   private def json(response: Response): ujson.Value =
     response.contentType shouldBe "application/json; charset=utf-8"
     ujson.read(text(response))
+
+  private def strings(of: ujson.Value): Vector[String] = of.arr.map(_.str).toVector
 
   private def why(response: Response): String = json(response)("why").str
 
@@ -441,6 +482,228 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     status(without.get("api/runs/current"), 200)("state").str shouldBe "idle"
   }
 
+  private val Photos = typed("photos", "2025-03-10", "2025-03-20")
+
+  "GET api/reports/{year}" should "give the report of a count, which has not changed" in {
+    for (keep, history) <- Vector(false -> true, true -> false) do
+      val fixture = Fixture()
+      import fixture.*
+      register(Photos, accounts("contest", "signed-up.txt"))
+      file("signed-up.txt", "ExampleUser")
+      count(keep, history)
+      val view = status(get("api/reports/2025"), 200)
+      view("state").str shouldBe "ready"
+      view("report")("activities").arr.map(_("id").str) shouldBe Vector("photos", "contest")
+      view("report")("whole") shouldBe ujson.Null
+      strings(view("changed")) shouldBe empty
+      strings(view("files")) shouldBe Vector("activity-figures.tsv", "retention.tsv", "notes.txt")
+      strings(view("newer")) shouldBe empty
+  }
+
+  it should "have all five files with a report of the whole year, and only then" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(Photos)
+    affiliate()
+    count(keep = false, history = false)
+    val files =
+      Vector("report.wiki", "totals.tsv", "activity-figures.tsv", "retention.tsv", "notes.txt")
+    val whole = status(get("api/reports/2025"), 200)
+    whole("report")("whole") should not be ujson.Null
+    strings(whole("files")) shouldBe files
+    strings(whole("newer")) shouldBe empty
+    Files.delete(dir.resolve("directions.tsv"))
+    changed shouldBe Vector("directions", "programmes")
+    count(keep = false, history = false)
+    touch("totals.tsv", 5)
+    val without = status(get("api/reports/2025"), 200)
+    Files.exists(dir.resolve("report-2025/totals.tsv")) shouldBe true
+    strings(without("files")) shouldBe files.drop(2)
+    strings(without("newer")) shouldBe empty
+    status(get("api/reports/2025/files/totals.tsv"), 404)
+    status(get("api/reports/2025/files/report.wiki"), 404)
+  }
+
+  it should "tell what has changed since the count" in {
+    val fixture = Fixture()
+    import fixture.*
+    val rows = Vector(Photos, accounts("contest", "signed-up.txt"))
+    register(rows*)
+    file("signed-up.txt", "ExampleUser")
+    count(keep = false, history = false)
+    file("signed-up.txt", "ExampleUser", "ExampleEditor")
+    changed shouldBe Vector("accounts")
+    Files.delete(dir.resolve("signed-up.txt"))
+    changed shouldBe Vector("accounts")
+    file("signed-up.txt", "ExampleUser")
+    changed shouldBe empty
+    register(rows :+ typed("talks", "2025-04-10", "2025-04-20")*)
+    changed shouldBe Vector("register")
+    register(rows :+ typed("talks", "2025-04-35", "2025-04-20")*)
+    changed shouldBe Vector("register")
+    file("rules.tsv", "rule\tvalue", "new\twiki:1")
+    changed shouldBe Vector("register", "rules")
+    withClue("the accounts are not known then: ") {
+      file("activities.tsv", "nothing")
+      changed shouldBe Vector("register")
+      for lines <- Vector(Vector.empty, Vector("# a comment")) do
+        file("activities.tsv", lines*)
+        changed shouldBe Vector("register")
+      Files.delete(dir.resolve("activities.tsv"))
+      changed shouldBe Vector("register")
+    }
+  }
+
+  it should "tell of the settings, both when they cannot be used" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(Photos)
+    count(keep = false, history = false)
+    put("api/project/settings", """{"zone": "UTC", "language": "uk"}""").status shouldBe 200
+    changed shouldBe Vector("language")
+    file("project.json", "nothing")
+    changed shouldBe Vector("language", "zone")
+  }
+
+  it should "tell which files were changed after the count, but not the differences" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(Photos)
+    count(keep = false, history = false)
+    for name <- Vector("notes.txt", "local/people.tsv", "local/differences.tsv") do touch(name, 5)
+    touch("retention.tsv", 0)
+    touch("activity-figures.tsv", -5)
+    strings(status(get("api/reports/2025"), 200)("newer")) shouldBe
+      Vector("notes.txt", "people.tsv")
+  }
+
+  it should "give an old report without report.json, or with one that cannot be read" in {
+    val fixture = Fixture()
+    import fixture.*
+    file("report-2025/totals.tsv", "metric")
+    file("report-2025/notes.txt", "notes")
+    val old = ujson.Obj(
+      "state" -> "old",
+      "report" -> ujson.Null,
+      "changed" -> ujson.Arr(),
+      "files" -> ujson.Arr("totals.tsv", "notes.txt"),
+      "newer" -> ujson.Arr()
+    )
+    status(get("api/reports/2025"), 200) shouldBe old
+    file("report-2025/report.json", """{"format": 0}""")
+    touch("notes.txt", 5)
+    status(get("api/reports/2025"), 200) shouldBe old
+    text(get("api/reports/2025/files/totals.tsv")) shouldBe "metric\n"
+  }
+
+  it should "give an old report for a report.json of another year than its folder's" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(Photos)
+    count(keep = false, history = false)
+    val counted = Files.readString(dir.resolve("report-2025/report.json"), UTF_8)
+    file("report-2024/notes.txt", "notes")
+    file("report-2024/report.json", counted)
+    val view = status(get("api/reports/2024"), 200)
+    view("state").str shouldBe "old"
+    view("report") shouldBe ujson.Null
+    status(get("api/reports/2025"), 200)("state").str shouldBe "ready"
+  }
+
+  it should "answer 404 for what is no year with a report" in {
+    val fixture = Fixture()
+    import fixture.*
+    file("report-2025/notes.txt", "notes")
+    file("report-2024/local/people.tsv", "activity\taccount\tcounts_as")
+    val elsewhere = Files.createDirectory(dir.resolveSibling("elsewhere"))
+    write(elsewhere.resolve("notes.txt"), Vector("ExampleUser"))
+    Files.createSymbolicLink(dir.resolve("report-2023"), elsewhere)
+    for
+      year <- Vector("2022", "2023", "2024", "02025", "+2025", "2025%20", "..", "year", "")
+      path <- Vector("", "/files/notes.txt", "/people/photos")
+    do withClue(year + path)(status(guarded(handlers, s"api/reports/$year$path"), 404))
+    status(guarded(handlers, "api/reports/2025"), 200)
+  }
+
+  "GET api/reports/{year}/files" should "give a file as plain text" in {
+    val fixture = Fixture()
+    import fixture.*
+    file("report-2025/notes.txt", "Нотатки")
+    val answer = get("api/reports/2025/files/notes.txt")
+    answer.status shouldBe 200
+    answer.contentType shouldBe "text/plain; charset=utf-8"
+    text(answer) shouldBe "Нотатки\n"
+  }
+
+  it should "give nothing else, however it is named" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(Photos)
+    count(keep = false, history = false)
+    file("people.tsv", "ExampleUser")
+    val report = dir.resolve("report-2025")
+    Files.delete(report.resolve("notes.txt"))
+    Files.createSymbolicLink(report.resolve("notes.txt"), report.resolve("local/people.tsv"))
+    for name <- Vector(
+        "people.tsv",
+        "local%2Fpeople.tsv",
+        "local/people.tsv",
+        "report.json",
+        "notes.txt",
+        "..%2Factivities.tsv",
+        ".%2Factivity-figures.tsv",
+        "%2E%2E%2Fpeople.tsv",
+        "activity-figures.tsv%00",
+        ".",
+        ""
+      )
+    do withClue(name)(status(guarded(handlers, s"api/reports/2025/files/$name"), 404))
+    guarded(handlers, "api/reports/2025/files/activity-figures.tsv").status shouldBe 200
+  }
+
+  "GET api/reports/{year}/people" should "give those of one activity, whatever its id" in {
+    val fixture = Fixture()
+    import fixture.*
+    file("report-2025/notes.txt", "notes")
+    file(
+      "report-2025/local/people.tsv",
+      "# incomplete: not counted: lost",
+      "activity\taccount\tcounts_as",
+      "марафон\tExampleUser\tnew_editors",
+      "photos/2025 100%\tExampleEditor\treturning_editors",
+      "марафон\tExampleSigner\tnon_editors"
+    )
+    // As the client's encodeURIComponent writes them.
+    val marathon = "%D0%BC%D0%B0%D1%80%D0%B0%D1%84%D0%BE%D0%BD"
+    status(guarded(handlers, s"api/reports/2025/people/$marathon"), 200) shouldBe ujson.Obj(
+      "activity" -> "марафон",
+      "people" -> ujson.Arr(
+        ujson.Obj("account" -> "ExampleUser", "countsAs" -> "new_editors"),
+        ujson.Obj("account" -> "ExampleSigner", "countsAs" -> "non_editors")
+      )
+    )
+    val photos = status(guarded(handlers, "api/reports/2025/people/photos%2F2025%20100%25"), 200)
+    photos("activity").str shouldBe "photos/2025 100%"
+    photos("people").arr.map(_("account").str) shouldBe Vector("ExampleEditor")
+    status(get("api/reports/2025/people/photos"), 200)("people") shouldBe ujson.Arr()
+  }
+
+  it should "answer 404 without a table of people that can be read" in {
+    val fixture = Fixture()
+    import fixture.*
+    file("report-2025/notes.txt", "notes")
+    status(get("api/reports/2025/people/photos"), 404)
+    val people = file("report-2025/local/people.tsv", "ExampleUser")
+    status(get("api/reports/2025/people/photos"), 404)
+    Files.delete(people)
+    val outside = write(
+      dir.resolveSibling("people.tsv"),
+      Vector("activity\taccount\tcounts_as", "photos\tExampleUser\tnew_editors")
+    )
+    Files.createSymbolicLink(people, outside)
+    status(get("api/reports/2025/people/photos"), 404)
+  }
+
   "A changing request" should "need JSON as its content type" in {
     val fixture = Fixture()
     import fixture.*
@@ -498,22 +761,30 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     status(get("nothing"), 404)
   }
 
-  "No answer" should "hold an account but that of names, nor the folder's path" in {
+  "No answer" should "hold an account but those of names and people, nor the folder's path" in {
     val fixture = Fixture()
     import fixture.*
-    register(
-      accounts("contest", "signed-up.txt"),
-      typed("photos", "2025-03-10", "2025-03-20"),
-      accounts("meetup", "gone.txt")
-    )
+    val rows = Vector(accounts("contest", "signed-up.txt"), Photos)
+    register(rows*)
     file("signed-up.txt", "ExampleUser")
     file("not-people.txt", "ExampleMuseum")
+    count(keep = false, history = false)
+    register(rows :+ accounts("meetup", "gone.txt")*)
     file(
       "report-2025/local/differences-before-20250601-120000.tsv",
       "account\tactivity\trule\tdecision\treason",
       "ExampleEditor\tphotos\tnew\tcount\tcame for it"
     )
-    val answers = Vector(
+    withClue("the report has the account: ") {
+      text(get("api/reports/2025/people/contest")) should include("ExampleUser")
+    }
+    val report = get("api/reports/2025")
+    status(report, 200)("state").str shouldBe "ready"
+    val files = strings(json(report)("files")).map(name => get(s"api/reports/2025/files/$name"))
+    files.map(_.status) shouldBe Vector(200, 200, 200)
+    val answers = (report +: files) ++ Vector(
+      get("api/reports/2025/files/people.tsv"),
+      get("api/reports/2025/people/photos"),
       get("api/project"),
       put("api/project/settings", """{"zone": "UTC", "language": "en"}"""),
       get("api/documents/register"),

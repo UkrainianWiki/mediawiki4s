@@ -174,7 +174,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   it should "say that an activity not counted shows no typed number either, only where one is" in {
     val said = "* An activity that was not counted or has not begun shows no figures"
     wiki(counted(OfContest)) should not include said
-    wiki(counted(OfContest).copy(failed = Vector(Lost -> "IOException"))) should include(said)
+    wiki(counted(OfContest).copy(failed = Vector(Lost -> NotRead))) should include(said)
     wiki(counted(OfContest).copy(notBegun = Vector(Autumn))) should include(said)
   }
 
@@ -378,7 +378,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   }
 
   it should "tell a part that brings its own figures, and by which name" in {
-    wiki(counted(OfNational).copy(failed = Vector(Contest -> "IOException"))) should (include(
+    wiki(counted(OfNational).copy(failed = Vector(Contest -> NotRead))) should (include(
       "* “National part” is a part of “Example photo contest”, which is not among the activities " +
         "counted. So its own figures are in the totals."
     ) and not include "not added to the totals again")
@@ -569,7 +569,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       Cohort(Summer, CohortGroup(10, Followed), CohortGroup(10, Followed), 10, 0, 45)
     )
     val all = cohorts(of*).copy(
-      failed = Vector(Lost -> "IOException"),
+      failed = Vector(Lost -> NotRead),
       open = Set("summer")
     )
     val text = wiki(counted(OfMarathon).copy(retention = all))
@@ -607,4 +607,53 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     text should include("бо невідомо, чи вони нові: 2.\n")
     text should include("і бот не знає, хто вони: 45.\n")
     LeftOver.findFirstIn(text) shouldBe None
+  }
+
+  "The people of a report" should "be read as they were written, the mark left out" in {
+    val file = folder().resolve("people.tsv")
+    write(file, Report.people(Whole).linesIterator.toSeq)
+    val people = Report.readPeople(file).get
+    people.map(_.activity).distinct shouldBe Vector("photos", "national", "marathon", "summer")
+    people.filter(_.activity == "summer").map(of => of.account -> of.as.id) shouldBe
+      ((1 to 5).map(_ -> "returning_editors") ++ (161 to 165).map(_ -> "new_editors"))
+        .map((n, as) => s"ExampleUser$n" -> as)
+        .sortBy((account, _) => account)
+  }
+
+  it should "have those of an activity whose id starts as a comment or the mark does" in {
+    val file = folder().resolve("people.tsv")
+    for id <- Vector("#photos", "# incomplete") do
+      val named = count(Contest.copy(id = id), accounts(1))
+      for of <- Vector(counted(named), counted(named).copy(failed = Vector(Lost -> NotRead)))
+      do
+        write(file, Report.people(of).linesIterator.toSeq)
+        Report.readPeople(file).get.map(of => of.activity -> of.account) shouldBe
+          Vector(id -> "ExampleUser1")
+  }
+
+  it should "be read behind a byte-order mark, which an editor may have put there" in {
+    val file = folder().resolve("people.tsv")
+    val people = counted(count(Contest, accounts(1)))
+    for of <- Vector(people, people.copy(failed = Vector(Lost -> NotRead))) do
+      write(file, ("\uFEFF" + Report.people(of)).linesIterator.toSeq)
+      Report.readPeople(file).get.map(_.account) shouldBe Vector("ExampleUser1")
+  }
+
+  it should "not be read from another table" in {
+    val file = folder().resolve("people.tsv")
+    val header = "activity\taccount\tcounts_as"
+    Report.readPeople(file) shouldBe None
+    for lines <- Vector(
+        Seq.empty,
+        Seq(""),
+        Seq("\uFEFF"),
+        Seq("\uFEFF", ""),
+        Seq("# incomplete: not counted: lost"),
+        Seq("activity\taccount"),
+        Seq(header, "photos\tExampleUser\tfiles"),
+        Seq(header, "photos\t\tnew_editors")
+      )
+    do withClue(lines)(Report.readPeople(write(file, lines)) shouldBe None)
+    for mark <- Vector("", "\uFEFF") do
+      Report.readPeople(write(file, Seq(mark + header))) shouldBe Some(Vector.empty)
   }

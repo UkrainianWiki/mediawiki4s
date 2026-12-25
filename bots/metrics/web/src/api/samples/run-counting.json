@@ -12,19 +12,22 @@
       "id": "photos",
       "name": "Example photos",
       "state": "counted",
-      "why": null
+      "why": null,
+      "failure": null
     },
     {
       "id": "contest",
       "name": "Example contest",
       "state": "listed",
-      "why": null
+      "why": null,
+      "failure": null
     },
     {
       "id": "training",
       "name": "Example training",
       "state": "waiting",
-      "why": null
+      "why": null,
+      "failure": null
     }
   ],
   "ended": null,
