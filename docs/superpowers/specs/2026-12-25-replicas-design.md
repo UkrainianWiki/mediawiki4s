@@ -316,7 +316,8 @@ The plans: [the replicas](../plans/2026-12-25-replicas.md) and
    plan, built on 25 December 2026.
 3. The lookups of pages, revisions, tags and accounts. Pull request 2 of the plan, built on
    25 December 2026.
-4. The lookups of categories, templates and files.
+4. The lookups of categories, templates and files. Pull request 3 of the plan, built on
+   25 December 2026.
 
 Each of 2 to 4 is a pull request. The bots follow, each with a short design of its own: metrics first
 (a source beside the history files), then popular's redirects; wlx takes the file lookups when it is

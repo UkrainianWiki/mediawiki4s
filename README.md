@@ -365,6 +365,18 @@ export MEDIAWIKI4S_REPLICA_TUNNEL=ukwikiquote=3307,toolsdb=3308
 
 A wiki's host is named by its database; that of Commons' links tables is `links.commonswiki`. A host that has no port fails with the `-L` option it needs. Without the variable the replicas are asked by their own names, which works on Toolforge only.
 
+**A check against the real replicas.** The tests tagged `Replica` run every lookup on `ukwiki` and `commonswiki` through such a tunnel and compare the answers with the API's; `revisionsMentioning`, which the API has no like of, is only timed. They print counts, times, ids and names of fields, never a title or a user's name. From a clone of this repository, with the account as above:
+
+```sh
+ssh -N {shell-name}@login.toolforge.org \
+  -L 3307:ukwiki.analytics.db.svc.wikimedia.cloud:3306 \
+  -L 3308:commonswiki.analytics.db.svc.wikimedia.cloud:3306 \
+  -L 3309:links.commonswiki.analytics.db.svc.wikimedia.cloud:3306
+
+export MEDIAWIKI4S_REPLICA_TUNNEL=ukwiki=3307,commonswiki=3308,links.commonswiki=3309
+MEDIAWIKI4S_REPLICA=1 sbt "replicas/testOnly *ReplicaLiveSpec"
+```
+
 ### A tool's own database
 
 `ToolsDb` opens a database of your tool on [ToolsDB](https://wikitech.wikimedia.org/wiki/Help:Toolforge/ToolsDB), for any library over JDBC:
