@@ -1,0 +1,29 @@
+# Two throw-away MariaDB servers that stand for the wiki replicas in the Container tests: `main` for
+# most tables and `links` for Commons' links tables. scripts/replica-container.sh runs them and
+# setup.sh fills them. All data is in memory and goes with the containers.
+name: mediawiki4s-replicas
+x-server: &server
+  image: mariadb:10.11.14
+  # The replicas' character set is binary. The zone is not UTC, so that a session which does not
+  # name its own shows.
+  command: ["--character-set-server=binary", "--collation-server=binary", "--default-time-zone=+02:00"]
+  environment:
+    # root has no password and exists for the container's own socket only.
+    MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+    MARIADB_ROOT_HOST: localhost
+  tmpfs:
+    - /var/lib/mysql
+  volumes:
+    - ../../snapshots/replicas/tables-generated.sql:/replicas/tables.sql:ro
+    - ./views.sql:/replicas/views.sql:ro
+    - ./rows.sql:/replicas/rows.sql:ro
+    - ./setup.sh:/replicas/setup.sh:ro
+services:
+  main:
+    <<: *server
+    ports:
+      - "127.0.0.1:${MEDIAWIKI4S_REPLICA_MAIN_PORT:-13306}:3306"
+  links:
+    <<: *server
+    ports:
+      - "127.0.0.1:${MEDIAWIKI4S_REPLICA_LINKS_PORT:-13307}:3306"

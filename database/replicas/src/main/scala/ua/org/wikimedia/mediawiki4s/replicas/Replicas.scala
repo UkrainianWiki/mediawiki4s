@@ -21,7 +21,8 @@ import scala.concurrent.duration.{Duration, DurationLong, FiniteDuration}
   * answered or given the next rows, so there use [[within]] too.
   *
   * '''Errors''' are [[ReplicaError]]s, which hold no value, no account and no SQL. The driver
-  * itself logs the queries that a server refuses, their text included, unless the JVM runs with
+  * itself logs the text of each error that a server sends, which names the account when a login is
+  * refused and may hold a piece of a query, unless the JVM runs with
   * `-Dmariadb.logging.disable=true`.
   */
 final class Replicas private (
