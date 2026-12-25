@@ -5,7 +5,7 @@ import java.time.{Instant, LocalDate}
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.Messages
-import upickle.default.{ReadWriter, read as readJson, readwriter, write}
+import upickle.default.{ReadWriter, read as readJson, readwriter, write, writeJs}
 
 import InstantCodec.given
 import ReportCodecs.given
@@ -32,6 +32,7 @@ final case class FigureData(metric: String, value: Option[Long], marks: Vector[M
 
 /** An activity that was counted, `start` and `end` the days counted. `figures` lacks those that its
   * rows do not ask for; they have no marks of their own, as `marks` are those of the activity.
+  * `wikis` are those whose accounts tell who is new, so not one that `proofread` rows alone name.
   * `typed` is the part of the figures that was typed, by the metric's id, and `notes` what
   * `notes.txt` tells of the activity.
   */
@@ -160,12 +161,24 @@ object ReportData:
 
   val FileName: String = "report.json"
 
-  /** The report in `text`; `None` for one of another format and for a text that is no report. */
+  /** The report in `text`; `None` for one of another format and for a text that is no report, also
+    * when a `null` stands where a value must be: a text or a list read from one is `null` itself,
+    * and a number read from one gives other JSON.
+    */
   def read(text: String): Option[ReportData] =
     try
       val json = ujson.read(text)
-      Option.when(json("format").num == Format)(readJson[ReportData](json))
+      Option
+        .when(json("format").num == Format)(readJson[ReportData](json))
+        .filter(data => isWhole(data) && writeJs(data) == json)
     catch case NonFatal(_) => None
+
+  /** Whether no value in `of` is `null`. */
+  private def isWhole(of: Any): Boolean = Option(of).exists {
+    case several: Iterable[?] => several.forall(isWhole)
+    case parts: Product       => parts.productIterator.forall(isWhole)
+    case _                    => true
+  }
 
   /** The report of `counted` and, when the affiliate's files were given, of its `year`. */
   private[metrics] def of(

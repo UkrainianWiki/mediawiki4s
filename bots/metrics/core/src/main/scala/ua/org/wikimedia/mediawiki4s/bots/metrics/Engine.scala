@@ -204,14 +204,14 @@ final class Engine(
       ofWikis.toMap
     )
 
-  /** The report as data, and the files of the year as a whole; none of these when the run was given
-    * no programmes.
+  /** The text of the report as data, and the files of the year as a whole; none of these when the
+    * run was given no programmes.
     */
   private def dataAndYear(
       options: Options,
       report: Counted,
       inputs: Inputs
-  ): Map[String, String] =
+  ): (String, Map[String, String]) =
     val today = LocalDate.ofInstant(report.countedOn, options.days)
     val year =
       inputs.affiliate.map(Year.count(report.counts, _, report.incomplete, inputs.register))
@@ -223,7 +223,7 @@ final class Engine(
         TotalsFile -> Report.totals(of)
       )
     )
-    ofYear + (ReportData.FileName -> data.text)
+    (data.text, ofYear)
 
   private def written(options: Options, report: Counted, inputs: Inputs): Outcome =
     val out = options.out
@@ -242,19 +242,19 @@ final class Engine(
         Files.copy(out.resolve(DifferencesFile), out.resolve(aside)): Unit
         aside
       }
+      val (data, ofYear) = dataAndYear(options, report, inputs)
       val files = Map(
         ActivitiesFile -> Report.activities(report),
         NotesFile -> Report.notes(report, kept),
         PeopleFile -> Report.people(report)
-      ) ++ dataAndYear(options, report, inputs)
+      ) ++ ofYear
       val (name, seen) =
         if changed then (ReportFiles.freeName(out, NewDifferences), None)
         else (DifferencesFile, earlier)
       tell(RunEvent.Writing)
-      val written =
-        ReportFiles.write(out, files, SharedTable(name, table, seen, before, NewDifferences))
-      if written.name != DifferencesFile then tell(RunEvent.DifferencesChanged(written.name))
-      written.kept.foreach(aside => tell(RunEvent.SavedMeanwhile(aside)))
+      val shared = SharedTable(name, table, seen, before, NewDifferences)
+      val written = ReportFiles.write(out, files, ReportData.FileName -> data, shared)
+      ofTable(written).foreach(tell)
       kept.foreach(aside => tell(RunEvent.DecisionsKept(aside)))
       val old = OfTheYear.filter(name => !files.contains(name) && Files.exists(out.resolve(name)))
       if old.nonEmpty then tell(RunEvent.OfEarlierRun(old))
@@ -289,8 +289,16 @@ object Engine:
   private[metrics] def unwritten(error: IOException): Vector[RunEvent] =
     def because(why: IOException) = RunEvent.NotWritten(SafeError.describe(why))
     error match
-      case NotPutBack(aside, why) => Vector(because(why), RunEvent.NotPutBack(aside))
-      case other                  => Vector(because(other))
+      case NotPutBack(aside, why)   => Vector(because(why), RunEvent.NotPutBack(aside))
+      case LastNotMoved(table, why) => ofTable(table) :+ because(why)
+      case other                    => Vector(because(other))
+
+  /** What is told of the differences written: another name than theirs, and a file kept aside. */
+  private def ofTable(written: TableWritten): Vector[RunEvent] =
+    Option
+      .when(written.name != DifferencesFile)(RunEvent.DifferencesChanged(written.name))
+      .toVector ++
+      written.kept.map(RunEvent.SavedMeanwhile(_))
 
   /** What the files of a run hold: the activities are the year's, `leftOut` are those with days in
     * it that count in another, and `register` has all. `earlier` is the report folder's differences

@@ -376,10 +376,22 @@ object Register:
   /** The register of `file`, or why it cannot be read. The files a row names are beside it. The
     * messages quote no cell, since a name may be typed in any column by mistake.
     */
-  def read(file: Path): Checked[Register] =
-    InputFile
-      .records(file, Required, Optional, "the register cannot be read")
-      .flatMap(register(file, _))
+  def read(file: Path): Checked[Register] = records(file).flatMap(register(file, _))
+
+  /** The files of accounts that the register of `file` names, which are not opened; none for a file
+    * without a register's columns.
+    */
+  private[metrics] def accountFiles(file: Path): Vector[Path] =
+    records(file)
+      .getOrElse(Vector.empty)
+      .filter(cell(_, SourceColumn) == AccountsSource)
+      .map(cell(_, ValueColumn))
+      .filter(_.nonEmpty)
+      .map(file.resolveSibling(_))
+      .distinct
+
+  private def records(file: Path): Checked[Vector[Record]] =
+    InputFile.records(file, Required, Optional, "the register cannot be read")
 
   private def register(file: Path, records: Vector[Record]): Checked[Register] =
     val (unnamed, named) = records.partition(cell(_, ActivityColumn).isEmpty)

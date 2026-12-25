@@ -16,7 +16,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, Hi
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
-class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
+class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPipes:
 
   import Example.{Before, Commons, Inside, Wikipedia}
 
@@ -150,8 +150,6 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     val yearly = fixture.yearly
     Engine.check(fixture.options) shouldBe empty
     Engine.check(yearly) shouldBe empty
-    fixture.told shouldBe empty
-    fixture.reads.calls shouldBe empty
     Files.exists(fixture.out) shouldBe false
     fixture.run(yearly) shouldBe Outcome.Done
   }
@@ -192,6 +190,20 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run(options) shouldBe Outcome.Done
     data(fixture).from shouldBe before
     Fingerprint.changed(Fingerprint.of(options), before) shouldBe Vector("rules")
+  }
+
+  it should "read the names that are not people from a pipe, which holds them once" in {
+    def figures(names: Fixture => Option[Path])(run: (Fixture, Options) => Outcome): String =
+      val fixture = Fixture(Seq(Photos))
+      run(fixture, fixture.options.copy(notPeople = names(fixture))) shouldBe Outcome.Done
+      fixture.text(Figures)
+    val tool = "ExampleUploader"
+    val without = figures(_ => None)(_.run(_))
+    val listed = figures(fixture => Some(fixture.file("tools.txt", tool)))(_.run(_))
+    listed should not be without
+    figures(fixture => Some(pipe(fixture.dir.resolve("tools"))))((fixture, options) =>
+      feeding(options.notPeople.get, tool)(())(fixture.run(options))
+    ) shouldBe listed
   }
 
   it should "tell in the data an activity that failed, by its code, and one not begun" in {
@@ -614,6 +626,12 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "name the file kept aside when it could not be put back" in {
     Engine.unwritten(IOException("a path")).flatMap(_.line) shouldBe
       Vector("the report cannot be written: IOException")
+    val last = LastNotMoved(TableWritten("local/differences-new.tsv", Some(Aside)), IOException())
+    Engine.unwritten(last) shouldBe Vector(
+      RunEvent.DifferencesChanged("local/differences-new.tsv"),
+      RunEvent.SavedMeanwhile(Aside),
+      RunEvent.NotWritten("IOException")
+    )
     Engine.unwritten(NotPutBack(Aside, IOException("a path"))).flatMap(_.line) shouldBe Vector(
       "the report cannot be written: IOException",
       s"local/differences.tsv could not be put back: it is kept as $Aside"

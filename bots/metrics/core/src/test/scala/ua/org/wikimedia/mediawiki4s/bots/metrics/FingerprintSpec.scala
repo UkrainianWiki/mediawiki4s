@@ -8,7 +8,12 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
 
-class FingerprintSpec extends AnyFlatSpec with Matchers with EitherValues with InputFiles:
+class FingerprintSpec
+    extends AnyFlatSpec
+    with Matchers
+    with EitherValues
+    with InputFiles
+    with NamedPipes:
 
   private val Header = "activity\tname\tprogramme\tstart\tend\twiki\tsource\tvalue\tcounts"
   private def named(file: String) =
@@ -60,6 +65,14 @@ class FingerprintSpec extends AnyFlatSpec with Matchers with EitherValues with I
     act
     Fingerprint.changed(Fingerprint.of(after), counted)
 
+  /** The report of a run that counts, as data. */
+  private def run(options: Options): ReportData =
+    val store = HistoryStore(folder())
+    val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, _ => ())
+    val now = Instant.parse("2025-06-01T12:00:00Z")
+    Engine(FakeReads(), history, _ => (), () => now).run(options) shouldBe Outcome.Done
+    ReportData.read(Files.readString(options.out.resolve(ReportData.FileName))).get
+
   private def decided(options: Options, lines: String*): Options =
     options.copy(decisions = Some(file(folder(), "differences.tsv", lines*)))
 
@@ -89,7 +102,8 @@ class FingerprintSpec extends AnyFlatSpec with Matchers with EitherValues with I
       zone = None,
       affiliate = None
     )
-    Fingerprint.of(bare).keySet shouldBe Set("register", "accounts", "language")
+    Fingerprint.of(bare).keySet shouldBe Set("register", "accounts", "zone", "language")
+    Fingerprint.of(bare)("zone") shouldBe "UTC"
   }
 
   it should "be the same while nothing changed, also in another folder" in {
@@ -101,16 +115,65 @@ class FingerprintSpec extends AnyFlatSpec with Matchers with EitherValues with I
   it should "be the same after a run that made the differences, which is given them" in {
     val options = inputs()
     val counted = Fingerprint.of(options)
-    val store = HistoryStore(folder())
-    val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, _ => ())
-    val now = Instant.parse("2025-06-01T12:00:00Z")
-    Engine(FakeReads(), history, _ => (), () => now).run(options) shouldBe Outcome.Done
+    val report = run(options)
     val differences = options.out.resolve("local/differences.tsv")
     Files.exists(differences) shouldBe true
     val handed = options.copy(decisions = Some(differences))
     Fingerprint.changed(Fingerprint.of(handed), counted) shouldBe empty
-    val report = ReportData.read(Files.readString(options.out.resolve(ReportData.FileName)))
-    report.get.from shouldBe counted
+    report.from shouldBe counted
+  }
+
+  it should "be the same after a run that wrote the differences with a verdict anew" in {
+    val options = inputs()
+    run(options): Unit
+    val differences = options.out.resolve("local/differences.tsv")
+    val begun = Files.readString(differences)
+    val row = Decisions.ColumnNames.map {
+      case "activity" => "talks"
+      case "rule"     => "new"
+      case "account"  => "ExampleOne"
+      case "decision" => "count"
+      case _          => ""
+    }
+    Files.writeString(differences, begun + row.mkString("\t") + "\n\n# a comment\n")
+    val handed = options.copy(decisions = Some(differences))
+    val before = Files.readString(differences)
+    val report = run(handed)
+    Files.readString(differences) should not be before
+    report.from.keySet should contain("decisions")
+    Fingerprint.changed(Fingerprint.of(handed), report.from) shouldBe empty
+  }
+
+  it should "be taken before any input is read" in {
+    val options = inputs()
+    val before = Fingerprint.of(options)
+    val register = Files.readString(options.register)
+    val piped = options.copy(register = pipe(beside(options, "register")))
+    // The register is the first input that a run reads: its pipe tells when.
+    val report = feeding(piped.register, register) {
+      write(beside(options, "rules.tsv"), Seq("rule\tvalue", "new\twiki:2")): Unit
+    }(run(piped))
+    report.from("rules") shouldBe before("rules")
+    Fingerprint.changed(Fingerprint.of(options), before) shouldBe Vector("rules")
+  }
+
+  it should "open no input that is a pipe, and have no key for it" in {
+    val options = inputs()
+    val input = pipe(folder().resolve("pipe"))
+    val affiliate = AffiliateFiles(input, input, Some(input))
+    val piped = options.copy(
+      register = input,
+      rules = Some(input),
+      decisions = Some(input),
+      notPeople = Some(input),
+      affiliate = Some(affiliate)
+    )
+    unopened(input)(Fingerprint.of(piped)).keySet shouldBe Set("zone", "language")
+    Files.delete(beside(options, "one.txt"))
+    val accounts = pipe(beside(options, "one.txt"))
+    unopened(accounts)(Fingerprint.of(options)).keySet should contain("accounts")
+    Files.delete(beside(options, "two.txt"))
+    unopened(accounts)(Fingerprint.of(options)).keySet should not contain "accounts"
   }
 
   it should "tell which file changed" in {
@@ -139,6 +202,14 @@ class FingerprintSpec extends AnyFlatSpec with Matchers with EitherValues with I
     changedBy(fewer, options)(()) shouldBe Vector("targets")
     changedBy(options, options)(Files.delete(beside(options, "targets.tsv"))) shouldBe
       Vector("targets")
+  }
+
+  it should "be the same without a zone and with UTC, by whatever name" in {
+    val options = inputs().copy(zone = None)
+    for name <- Vector("UTC", "Z", "+00:00", "Etc/UTC") do
+      withClue(name) {
+        changedBy(options, options.copy(zone = Some(ZoneId.of(name))))(()) shouldBe empty
+      }
   }
 
   it should "tell another zone and another language" in {

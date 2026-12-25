@@ -121,8 +121,8 @@ private[metrics] object Totals:
       Column.optionalLong("value")(_.value),
       Column.optionalText("bound")(
         _.bound.map {
-          case Bound.AtLeast => "at-least"
-          case Bound.AtMost  => "at-most"
+          case Bound.AtLeast => Mark.AtLeast.id
+          case Bound.AtMost  => Mark.AtMost.id
         }
       ),
       Column.optionalLong("target")(_.target),

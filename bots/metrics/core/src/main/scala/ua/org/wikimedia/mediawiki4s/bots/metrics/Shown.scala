@@ -68,10 +68,12 @@ private[metrics] object Shown:
 
   /** The part of `target` that was reached, in whole percents, rounded down; rounded up for a
     * figure that is at most so much, so that the share is too. `None` for a target of 0, and for a
-    * figure that is not known.
+    * figure that is not known. One too large for a `Long` is the largest.
     */
   def percent(target: Long, reached: Option[Long], bound: Option[Bound]): Option[Long] =
     val up = if bound.contains(Bound.AtMost) then target - 1 else 0L
-    reached.filter(_ => target > 0).map(n => ((BigInt(n) * Percent + up) / target).toLong)
+    reached
+      .filter(_ => target > 0)
+      .map(n => ((BigInt(n) * Percent + up) / target).min(Long.MaxValue).toLong)
 
   def coefficient(of: BigDecimal): String = of.bigDecimal.stripTrailingZeros.toPlainString

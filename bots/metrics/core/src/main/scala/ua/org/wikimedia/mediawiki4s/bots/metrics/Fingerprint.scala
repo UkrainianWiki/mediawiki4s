@@ -1,15 +1,18 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
+import java.time.{ZoneId, ZoneOffset}
 
 import scala.util.control.NonFatal
 
 import upickle.default.write
 
 /** What a report was counted from, so that a later look tells whether it is the same still: a
-  * SHA-256 of each input, by its key, and the time zone and the report's language as they are. An
-  * input that is not given, is missing or cannot be read has no key. What has several parts is
-  * hashed as JSON, so that no two inputs give one text.
+  * SHA-256 of each input, by its key, and the time zone, `UTC` when none is given, and the report's
+  * language as they are. An input that is not given, is missing or cannot be read has no key, and
+  * neither has one that is no regular file, such as a pipe: it is not opened, since what it holds
+  * can be read only once, by the run. What has several parts is hashed as JSON, so that no two
+  * inputs give one text.
   */
 object Fingerprint:
 
@@ -24,6 +27,8 @@ object Fingerprint:
   private val ZoneKey = "zone"
   private val LanguageKey = "language"
 
+  private val Utc = "UTC"
+
   /** The fingerprint of the inputs as they are now. It never fails. */
   def of(options: Options): Map[String, String] =
     val affiliate = options.affiliate
@@ -36,7 +41,7 @@ object Fingerprint:
       DirectionsKey -> affiliate.map(_.directions).flatMap(ofFile),
       TargetsKey -> affiliate.flatMap(_.targets).flatMap(ofFile),
       DecisionsKey -> options.decisions.flatMap(ofDecisions),
-      ZoneKey -> options.zone.map(_.getId),
+      ZoneKey -> Some(nameOf(options.days)),
       LanguageKey -> Some(options.labels.language)
     ).collect { case (key, Some(value)) => key -> value }.toMap
 
@@ -44,19 +49,20 @@ object Fingerprint:
   def changed(now: Map[String, String], counted: Map[String, String]): Vector[String] =
     (now.keySet ++ counted.keySet).filter(key => now.get(key) != counted.get(key)).toVector.sorted
 
-  private def ofFile(file: Path): Option[String] =
-    ifRead(ReportFiles.content(file).flatten.map(bytes => KeptFile.digest(bytes.toArray)))
+  /** One name for each zone that counts alike: UTC and other fixed offsets have several. */
+  private def nameOf(zone: ZoneId): String = zone.normalized match
+    case ZoneOffset.UTC => Utc
+    case other          => other.getId
+
+  private def ofFile(file: Path): Option[String] = ifRegular(file)(
+    ReportFiles.content(file).flatten.map(bytes => KeptFile.digest(bytes.toArray))
+  )
 
   /** One for all the files of accounts that the register names, each by its name there; `None` when
     * it names none or cannot be read, as then they are not known.
     */
   private def ofAccounts(register: Path): Option[String] =
-    val files = ifRead(Register.read(register).toOption).toVector
-      .flatMap(_.activities)
-      .flatMap(_.sources)
-      .map(_.reading)
-      .collect { case Reading.Accounts(file, _, _) => file }
-      .distinct
+    val files = ifRegular(register)(Some(Register.accountFiles(register))).toVector.flatten
     val hashes = files.flatMap(file => ofFile(file).map(nameIn(register, file) -> _))
     Option.when(hashes.nonEmpty)(KeptFile.digest(write(hashes.sorted)))
 
@@ -73,7 +79,7 @@ object Fingerprint:
     * by its bytes, so that it shows as changed.
     */
   private def ofDecisions(file: Path): Option[String] =
-    ifRead(Some(Decisions.read(file))).flatMap {
+    ifRegular(file)(Some(Decisions.read(file))).flatMap {
       case Left(_)          => ofFile(file)
       case Right(decisions) =>
         val decided = for
@@ -83,7 +89,9 @@ object Fingerprint:
         Option.when(decided.nonEmpty)(KeptFile.digest(write(decided.sorted)))
     }
 
-  /** What `read` gives; `None` when it fails: the run itself then tells what is wrong. */
-  private def ifRead[A](read: => Option[A]): Option[A] =
-    try read
+  /** What `read` gives of `file`; `None` for one that is no regular file, which is not read, and
+    * when it fails: the run itself then tells what is wrong.
+    */
+  private def ifRegular[A](file: Path)(read: => Option[A]): Option[A] =
+    try if Files.isRegularFile(file) then read else None
     catch case NonFatal(_) => None

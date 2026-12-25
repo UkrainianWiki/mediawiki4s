@@ -250,6 +250,9 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     def files(target: Long) = Target(Metric.Files, None, target, Basis.Method)
     percentsOf(files(401), files(300), files(0), OfFiles, OfReturning) shouldBe
       Vector(Some(99), Some(133), None, None, Some(67))
+    withClue("a share too large for the data is the largest there: ") {
+      Shown.percent(1, Some(Long.MaxValue), None) shouldBe Some(Long.MaxValue)
+    }
     val later = dataOf(counted(OfContest), today = YearsEnd).whole.get
     later.day shouldBe None
     later.days shouldBe 365
@@ -369,6 +372,20 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       withClue(field)(ReportData.read(ujson.write(lacking)) shouldBe None)
     val odd = ujson.copy(good)
     odd("activities")(4)("marks") = ujson.Arr("another")
+    def nulled(change: ujson.Value => Unit): String =
+      val changed = ujson.copy(good)
+      change(changed)
+      withClue("changed: ")(changed should not be good)
+      changed.render()
+    val nulls = Vector(
+      nulled(_("activities")(0)("name") = ujson.Null),
+      nulled(_("activities")(0)("wikis") = ujson.Null),
+      nulled(_("notCounted") = ujson.Null),
+      nulled(_("year") = ujson.Null),
+      nulled(_("whole")("days") = ujson.Null)
+    )
+    for (text, at) <- nulls.zipWithIndex do
+      withClue(s"null ${at.toString}: ")(ReportData.read(text) shouldBe None)
     val texts = Vector("", "{", "[]", "null", "7", "{}", """{"format":1}""", "a\tb", odd.render())
     for text <- texts do withClue(text.take(20))(ReportData.read(text) shouldBe None)
   }
