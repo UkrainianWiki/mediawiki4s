@@ -118,8 +118,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
     sources.calls shouldBe Vector("count", "names")
     workspace.lines shouldBe Vector(
       s"a new review table: ${review.toString}",
-      "counted pageviews-202601-user.bz2",
-      "counted pageviews-20260201-user.bz2",
+      "page views of January 2026 (1 of 2)",
+      "page views of 1 February 2026 (2 of 2)",
       "redirects from 1970-01-01T00:00:00Z"
     )
   }
