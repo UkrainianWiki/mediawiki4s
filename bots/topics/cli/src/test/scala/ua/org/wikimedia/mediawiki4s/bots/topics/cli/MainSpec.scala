@@ -487,6 +487,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
   private def commands(fx: Fixture): Vector[Vector[String]] = Vector(
     Vector("prepare"),
     Vector("status"),
+    Vector("rules"),
     Vector("list", "--topic", "Physics", "--out", fx.path("f.tsv")),
     Vector("explain", "--topic", "Physics", "--article", "Atom"),
     Vector("leaks"),
@@ -535,6 +536,30 @@ class MainSpec extends AnyFlatSpec with Matchers:
          |  marks.tsv:1: no category Gone
          |""".stripMargin
     fx.told shouldBe empty
+  }
+
+  "rules" should "set the rules beside each other, and name those that nothing needs" in fixture {
+    fx =>
+      val follow = book("rules/name-follow.rq")
+      fx.write(Map("rules/again-follow.rq" -> follow, "rules/light-stop.rq" -> Rule))
+      answered(fx, ExitStatus.Ok, "rules") shouldBe Vector(
+        "rule          says    selects  decides  alone  alone in topics",
+        "------------  ------  -------  -------  -----  ---------------",
+        "again-follow  follow        1        0      0                0",
+        "light-stop    stop          1        1      1                0",
+        "name-follow   follow        1        0      0                0",
+        "",
+        "without one of these every link is as it is: again-follow, name-follow; of two that say " +
+          "the same take out one, then look again",
+        "",
+        "rule          other rule   both select  of the rule's  of the other's  they say",
+        "------------  -----------  -----------  -------------  --------------  ------------",
+        "again-follow  light-stop             1         100.0%          100.0%  the opposite",
+        "again-follow  name-follow            1         100.0%          100.0%  follow",
+        "light-stop    name-follow            1         100.0%          100.0%  the opposite",
+        "",
+        "0 pairs of rules with no link in common"
+      )
   }
 
   it should "count the links to discuss" in fixture { fx =>

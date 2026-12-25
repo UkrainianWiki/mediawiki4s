@@ -733,6 +733,11 @@ every output is what it was, byte for byte.
   single tests say; `test --all` writes nothing to the rulebook.
 - [x] **Step 4: What rules select is kept** (`KeptSelections.scala`): equal to a fresh run on wikis made at random; another text, topic, graph or
   statements never finds it; a cut or changed file is made again; `status` tells the size, `prepare` removes those of files that are gone.
+- [x] **Step 5: `rules`** (`cycle/RulePairs.scala`, `cli/RulesText.scala`): each two rules' links in common, whether they agree, and the rules
+  without which every link is as it is.
+- Measured on ukwiki at `-Xmx4g`: `test` of a rule 4.7 to 5.4 s (7.1 to 9.0 before), `test --all` of 24 entries 13 s, where 18 single commands took 178 s.
+- Measured and not made: one pass for 64 topics at once (all 48 walks of a rulebook's lists take 0.1 s of a `test` of 5 s), and today's
+  dominator trees kept for all trials (0.1 to 0.3 s once, 121 MB; an entry of the rulebook does not start from them).
 
 ### Task 17: The first turn on ukwiki, and the documents
 

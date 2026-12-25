@@ -44,6 +44,9 @@ enum Invocation:
   /** Count the links by state and by entry. */
   case Status(common: Common, statements: Option[Path])
 
+  /** Tell what each two rules say of the same links, and which rules nothing needs. */
+  case Rules(common: Common, statements: Option[Path])
+
   /** Write a topic's articles to `out`, the undecided ones to `undecided` when it is given; with
     * `pastDiscussed` as if the links to discuss were followed.
     */
@@ -172,6 +175,12 @@ object CommandLine:
     Opts.subcommand("status", "how many links are followed, stopped and undecided, and by what")(
       (common, statements).mapN(Invocation.Status(_, _))
     )
+
+  private val pairs: Opts[Invocation] =
+    Opts.subcommand(
+      "rules",
+      "how many links each two rules both select, whether they agree, and which rules decide nothing"
+    )((common, statements).mapN(Invocation.Rules(_, _)))
 
   private val pastDiscussed: Opts[Boolean] =
     Opts
@@ -311,5 +320,5 @@ object CommandLine:
     )
 
   private val commands: Opts[Invocation] =
-    (Vector(status, list, explain, diff, discuss) ++ finders ++ trying)
+    (Vector(status, pairs, list, explain, diff, discuss) ++ finders ++ trying)
       .foldLeft(prepare)(_ orElse _)

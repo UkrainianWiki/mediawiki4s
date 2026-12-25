@@ -114,6 +114,7 @@ wiki        uk.wikipedia
 run         20261201: 425,493 categories, 1,445,165 articles, 1,062,849 links
 statements  20261224
 rulebook    9343e5f69de0
+cache       18 kept selections of rules, 2.4 MB
 
 links                   count   share
 --------------------  -------  ------
@@ -135,6 +136,33 @@ This is for the wiki as a whole, without a topic. An entry **selects** the links
 and **decides** those where it is the one named; several entries often select one link. `rulebook` is
 the version: twelve digits that change with any file of the rulebook. Notes at the end name what the
 rulebook speaks of and the graph or the statements lack.
+
+### rules
+
+Which rules overlap, which contradict each other, and which are of no use any more:
+
+```text
+rule                  says    selects  decides    alone  alone in topics
+--------------------  ------  -------  -------  -------  ---------------
+head-follow           follow  215,999  182,246   49,003              512
+occupation-follow     follow      691      283      279                0
+…
+
+every rule decides a link that the others leave otherwise
+
+rule                  other rule            both select  of the rule's  of the other's  they say
+--------------------  --------------------  -----------  -------------  --------------  ------------
+head-follow           split-follow               94,083          43.6%           31.4%  follow
+split-follow          time-stop                   2,471           0.8%           19.5%  the opposite
+…
+40 pairs of rules with no link in common
+```
+
+**alone** is how many links would be in another state without the rule: undecided instead of followed, say, or followed instead of stopped.
+**alone in topics** counts the links for which that is so only for a subject or a topic with a file. A rule with 0 in both decides
+nothing that another entry does not, and is named below the table. Of two rules that say the same neither is needed while the other is
+there, so take out one and look again. The second table has every pair that selects links in common, the most first. It counts what
+the rules select without a topic, so `NOT EXISTS` about `?topic` keeps nothing out there.
 
 ### list
 
@@ -347,7 +375,7 @@ rules/event-stop.rq            left out    possible reach loses a tenth or more 
   use, for each is tried while the other is there. So accept or reject one, then try the rest again.
 - The rules come first, then the lines of `marks.tsv`, in the files' order. One that names what the run lacks is `not tried`, and one that
   the rulebook's own lines forbid is `refused`; both say why.
-- It loads once and shares what all the trials need, so all 24 take little longer than two of them one by one. Several are tried at once, as many as the
+- It loads once and shares what all the trials need, so all 24 take 13 seconds where one takes 5. Several are tried at once, as many as the
   memory has room for; the answers are the same with any number. Nothing is written.
 
 `accept` writes the entry into the rulebook, a rule under the name of its file, and a line into the
@@ -560,9 +588,10 @@ kept any more, those run on a file given with `--statements` among them, and say
 the run. When the two are more than 45 days apart, every command warns, and so does the file beside a
 list. To work on an old run again, keep the statements of its time and give them with `--statements`.
 
-Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` take seven to
-ten seconds, most of it for loading, and run with `-Xmx1g`; the others need `-Xmx4g`: `leaks`, `gaps`, `overlaps`, `cuts`,
-`discuss`, `test`, `accept`, `reject` and `diff` take 7 to 20 seconds and `wrongs` half a minute; making the graph takes half a minute once the
+Memory and time on ukwiki, on a desktop of 6 cores: `status`, `rules`, `list` and `explain` take three to
+six seconds, most of it for loading, and run with `-Xmx1g`; the others need `-Xmx4g`: `test` of a rule takes 5 seconds, of a lock on a wide category up to
+15, `test --all` 13 (20 with `-Xmx2g`, where fewer are tried at once), `leaks`, `gaps`, `overlaps`, `cuts`,
+`discuss`, `accept`, `reject` and `diff` 5 to 20 and `wrongs` half a minute; making the graph takes half a minute once the
 tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed about 10 GB.
 
 ## Without the network

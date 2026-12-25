@@ -8,6 +8,7 @@ import scala.util.Using
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
+import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.RulePairs
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ArticleNode
 import ua.org.wikimedia.mediawiki4s.tables.Tsv
@@ -26,6 +27,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
   def run(invocation: Invocation): Unit = invocation match
     case Invocation.Prepare(common, graphOnly)              => prepare(common, graphOnly)
     case Invocation.Status(common, statements)              => status(opened(common, statements))
+    case Invocation.Rules(common, statements)               => rules(opened(common, statements))
     case asked: Invocation.ListOf                           => list(asked)
     case asked: Invocation.Explain                          => explain(asked)
     case Invocation.Wrongs(common, statements, topic, most) =>
@@ -114,6 +116,13 @@ private[cli] final class Commands(wiring: Main.Wiring):
         work.decider.notes ++ Lacking.notes(work.statements, work.book)
       )
     )
+
+  // rules
+
+  private def rules(work: Opening#Work): Unit =
+    work.warn()
+    RulesText(RulePairs.of(work.decider)).foreach(line => wiring.stdout(s"$line\n"))
+    Lacking.rules(work.statements, work.book.rules).foreach(note => wiring.tell(note.text))
 
   // list
 
