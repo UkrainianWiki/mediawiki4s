@@ -224,7 +224,10 @@ object ReportData:
       of.wikis,
       Shown
         .ofActivity(count)
-        .map(metric => FigureData(metric.id, count.value(metric), Vector.empty)),
+        .map(metric =>
+          val marks = count.bound(metric).map(Marks.ofBound).toVector
+          FigureData(metric.id, count.value(metric), marks)
+        ),
       count.typed.map((metric, n) => metric.id -> n),
       Marks.ofActivity(counted, count),
       Report.notesOf(counted, count)
@@ -247,7 +250,7 @@ object ReportData:
       val known = bound.filter(_ => value.nonEmpty)
       FigureData(metric.id, value, Marks.of(year, programmes, Set(metric), known))
     def ofYear(metric: Metric, value: Option[Long]) =
-      figure(None, Bound.of(metric, year.newUnknown))(metric, value)
+      figure(None, year.bound(metric))(metric, value)
     val content = Shown.ofYear(year)
     val targets = year.targets.map { row =>
       val metric = row.target.metric
@@ -271,8 +274,7 @@ object ReportData:
         Shown
           .ofProgrammes(year)
           .map(metric =>
-            val bound = Bound.of(metric, row.newUnknown)
-            figure(Some(Set(of.id)), bound)(metric, Shown.value(row, metric))
+            figure(Some(Set(of.id)), row.bound(metric))(metric, Shown.value(row, metric))
           )
       )
     }

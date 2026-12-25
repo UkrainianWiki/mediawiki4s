@@ -13,13 +13,11 @@ final case class Comparison(
 
 /** An activity's counts: each account and each page once. `typed` holds what the register types,
   * added up for each metric, and is in none of the sets. `taggedEdits` are the edits with a hashtag
-  * by people, reverted ones too. The `objectsFirst`, of the `objects` those pictured for the first
-  * time, are `None` where they are not known. The pages proofread of a Wikisource are among the
-  * `created`, and those `validated` apart; both are `notProofread` where the pages of some wiki are
-  * not known. `decisionsApplied` is how many decisions moved a figure of the activity, alone or
-  * together with another, those of a [[Comparison]] among them, and `decisionsIdle` how many moved
-  * none. `newnessUnknown` are the editors, not among the new, of whom it is not known whether they
-  * are.
+  * by people, reverted ones too. The pages proofread of a Wikisource are among the `created`, and
+  * those `validated` apart; both are `notProofread` where the pages of some wiki are not known.
+  * `decisionsApplied` is how many decisions moved a figure of the activity, alone or together with
+  * another, those of a [[Comparison]] among them, and `decisionsIdle` how many moved none.
+  * `newnessUnknown` are the editors, not among the new, of whom it is not known whether they are.
   */
 final case class ActivityCount(
     activity: Activity,
@@ -31,8 +29,7 @@ final case class ActivityCount(
     validated: Set[PageKey],
     notProofread: Boolean,
     files: Set[FileKey],
-    objects: Set[ObjectKey],
-    objectsFirst: Option[Set[ObjectKey]],
+    pictured: Pictured,
     taggedEdits: Int,
     typed: Map[Metric, Long],
     comparisons: Vector[Comparison],
@@ -55,6 +52,10 @@ final case class ActivityCount(
       Some(found(metric).size + typedOf(metric))
     case Metric.Edits => Some(taggedEdits.toLong)
     case _            => people.of(metric).orElse(typed.get(metric))
+
+  /** The bound that its figure of `metric` is, where it is one. */
+  private[metrics] def bound(metric: Metric): Option[Bound] =
+    Bound.ofFirst(metric, pictured.firstAtMost)
 
   /** How many editors were typed without how many of them are new. */
   def newUnknown: Long = if typed.contains(Metric.NewEditors) then 0 else typedOf(Metric.Editors)
@@ -79,8 +80,8 @@ final case class ActivityCount(
     case Metric.NewEditors              => newEditors.toSet
     case Metric.NonEditors              => (signedUp -- editors).toSet
     case Metric.Files                   => files.toSet
-    case Metric.Objects                 => objects.toSet
-    case Metric.ObjectsFirst            => objectsFirst.getOrElse(Set.empty).toSet
+    case Metric.Objects                 => pictured.objects.getOrElse(Set.empty).toSet
+    case Metric.ObjectsFirst            => pictured.first.getOrElse(Set.empty).toSet
     case Metric.PagesCreated(project)   => created.filter(_.project == project).toSet
     case Metric.PagesImproved(project)  => improved.filter(_.project == project).toSet
     case Metric.PagesValidated(project) => validated.filter(_.project == project).toSet
@@ -106,12 +107,13 @@ final case class ActivityCount(
   /** What the activity's rows look for on a wiki, so that finding nothing is a count of 0: on
     * Commons files, which only a category gives, on another wiki articles, and with either their
     * editors; for a hashtag its edits, their editors and, but on Commons, the articles; for people
-    * named the editors, or those who signed up; for a contest in wlx's cache its objects and, where
-    * that can be told, those pictured for the first time; and on a Wikisource the pages proofread,
+    * named the editors, or those who signed up; for a contest in wlx's cache its objects and those
+    * pictured for the first time, where they can be told; and on a Wikisource the pages proofread,
     * where they could be counted.
     */
   def lookedFor: Set[Metric] =
-    ActivityCount.lookedFor(activity) -- Option.when(objectsFirst.isEmpty)(Metric.ObjectsFirst) ++
+    ActivityCount.lookedFor(activity) -- Option.when(pictured.objects.isEmpty)(Metric.Objects) --
+      Option.when(pictured.first.isEmpty)(Metric.ObjectsFirst) ++
       (if notProofread then Set.empty else ofProofread)
 
   /** What the pages proofread count as, where a row asks for them. */
@@ -440,8 +442,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
       validated,
       collected.proofreading.unread,
       collected.photos.map(photo => FileKey.of(photo.wiki, photo.facts.title)).toSet,
-      collected.objects,
-      collected.objectsFirst,
+      collected.pictured,
       collected.byHashtag.edits.count(of => !evidence.notPeople(of.account)),
       typed(activity),
       beside.map((comparison, _) => comparison),

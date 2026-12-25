@@ -57,7 +57,7 @@ private[metrics] object Totals:
 
   private def whole(year: YearCount): Vector[Total] =
     def row(metric: Metric, figure: Figure, value: Option[Long]) =
-      total(None, metric, figure, value, Bound.of(metric, year.newUnknown))
+      total(None, metric, figure, value, year.bound(metric))
     val people = ByMethod.flatMap { metric =>
       val added = Vector(
         row(metric, Figure.Sum, year.sum.of(metric)),
@@ -71,23 +71,22 @@ private[metrics] object Totals:
         .map(n => row(metric, Figure.ExactAccounts, Some(n.toLong)))
       added ++ exact ++ accounts
     }
-    people ++ content(None, year.contentMetrics(None), year.content)
+    people ++ content(None, year.contentMetrics(None), year.content)(year.bound)
 
   private def programme(year: YearCount, row: ProgrammeRow): Vector[Total] =
     val id = Some(row.programme.id)
     ByMethod.map(metric =>
-      val bound = Bound.of(metric, row.newUnknown)
-      total(id, metric, Figure.Method, row.figures.of(metric), bound)
-    ) ++ content(id, year.contentMetrics(id), row.content)
+      total(id, metric, Figure.Method, row.figures.of(metric), row.bound(metric))
+    ) ++ content(id, year.contentMetrics(id), row.content)(row.bound)
 
   private def content(
       programme: Option[String],
       metrics: Set[Metric],
       found: Map[Metric, Long]
-  ): Vector[Total] =
+  )(bound: Metric => Option[Bound]): Vector[Total] =
     Metric
       .inOrder(metrics)
-      .map(metric => total(programme, metric, Figure.Count, found.get(metric), None))
+      .map(metric => total(programme, metric, Figure.Count, found.get(metric), bound(metric)))
 
   private def ofTarget(row: TargetRow): Vector[Total] =
     val metric = row.target.metric

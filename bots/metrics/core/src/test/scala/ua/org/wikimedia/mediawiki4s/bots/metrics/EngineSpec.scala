@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.attribute.FileTime
 import java.nio.file.{Files, Path}
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -137,7 +138,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
 
   "A check" should "give the problems a run refuses with, by whole path, and write nothing" in {
     val fixture = Fixture(Vector(row("photos", Commons, "categry", "Example photos")))
-    val found = Engine.check(fixture.options)
+    val found = Engine.check(fixture.options, Now)
     found.map(_.file).distinct shouldBe Vector(fixture.options.register.toString)
     found.map(_.line) shouldBe Vector(Some(2L))
     Files.exists(fixture.out) shouldBe false
@@ -148,8 +149,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
   it should "give none for files that a run takes" in {
     val fixture = Fixture(Seq(Photos, SignUp, Typed))
     val yearly = fixture.yearly
-    Engine.check(fixture.options) shouldBe empty
-    Engine.check(yearly) shouldBe empty
+    Engine.check(fixture.options, Now) shouldBe empty
+    Engine.check(yearly, Now) shouldBe empty
     Files.exists(fixture.out) shouldBe false
     fixture.run(yearly) shouldBe Outcome.Done
   }
@@ -471,7 +472,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     fixture.text("totals.tsv").linesIterator.next() shouldBe "# incomplete: not counted: lost"
     val report = fixture.text("report.wiki")
     report should include("could not be counted: “lost name”.")
-    report should include("not over when they were counted: “running name”.")
+    report should include("or when the data used for them was made: “running name”.")
     report should include("have not begun yet: “later name”.")
   }
 
@@ -977,7 +978,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     total(fixture, "participants")(1) shouldBe "no"
     fixture.text("notes.txt") should include(
       "- Line 2 of the register: which objects were pictured for the first time is not known: " +
-        "cache: no file of wlm-XX for a year before 2025\n"
+        "cache: no file with objects of wlm-XX for a year before 2025\n"
     )
     fixture.text("report.wiki") should include(
       "“incomplete” also stands beside numbers of objects pictured for the first time"
@@ -996,12 +997,32 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     photographed(fixture, "wlm-XX", 2025, "1", "2"): Unit
     photographed(fixture, "wle-XX", 2024, "1"): Unit
     photographed(fixture, "wle-XX", 2025, ""): Unit
-    fixture.run() shouldBe Outcome.Done
+    fixture.run(fixture.yearly) shouldBe Outcome.Done
     column(fixture, "objects") shouldBe Vector("2", "0")
     column(fixture, "objects_first") shouldBe Vector("1", "0")
     val notes = fixture.text("notes.txt")
     notes should include("(2023, 2024)")
-    notes should include("- Line 3 of the register gave nothing")
+    notes should include(
+      "- Line 3 of the register gave no objects: check wlx's cache and the campaign.\n"
+    )
+    val data = ReportData.read(fixture.text(ReportData.FileName)).get
+    data.activities.map(_.figures.filter(_.metric == "objects_first")) shouldBe Vector(
+      Vector(FigureData("objects_first", Some(1), Vector(Mark.AtMost))),
+      Vector(FigureData("objects_first", Some(0), Vector.empty))
+    )
+    data.whole.get.content.filter(_.metric == "objects_first") shouldBe
+      Vector(FigureData("objects_first", Some(1), Vector(Mark.AtMost)))
+  }
+
+  it should "not tell the years that the cache lacks where an earlier file cannot be read" in {
+    val fixture = Fixture(Seq(wlx("one")))
+    photographed(fixture, "wlm-XX", 2022, "1"): Unit
+    photographed(fixture, "wlm-XX", 2025, "1", "2"): Unit
+    write(fixture.dir.resolve("cache/wlm-XX-2024-images.csv"), Seq("title,author")): Unit
+    fixture.run() shouldBe Outcome.Done
+    val notes = fixture.text("notes.txt")
+    notes should include("is not known: wlm-XX-2024-images.csv")
+    notes should not include "(2023)"
   }
 
   it should "refuse a run, and be told by the check, when the year's file cannot be had" in {
@@ -1010,13 +1031,64 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     val file = fixture.dir.resolve("cache/wlm-XX-2025-images.csv")
     refused(fixture.run()).map(_.file) shouldBe Vector("wlm-XX-2025-images.csv")
     Files.exists(fixture.out) shouldBe false
-    Engine.check(fixture.options).map(_.file) shouldBe Vector(file.toString)
+    Engine.check(fixture.options, Now).map(_.file) shouldBe Vector(file.toString)
     write(file, Seq("title,author", "A,ExampleHidden")): Unit
     val told = refused(fixture.run())
     told.map(_.column) shouldBe Vector(Some("monument_id"))
     fixture.told.mkString should not include "ExampleHidden"
     photographed(fixture, "wlm-XX", 2025, "1"): Unit
-    Engine.check(fixture.options) shouldBe empty
+    Engine.check(fixture.options, Now) shouldBe empty
+  }
+
+  it should "be incomplete while the contest goes on and wlx has no file of it" in {
+    val open = wlx("open").replace("2025-03-20", "2025-06-30")
+    val fixture = Fixture(Seq(open))
+    photographed(fixture, "wlm-XX", 2024, "1"): Unit
+    Engine.check(fixture.options, Now) shouldBe empty
+    fixture.run(fixture.yearly) shouldBe Outcome.Done
+    column(fixture, "objects") shouldBe Vector("")
+    column(fixture, "objects_first") shouldBe Vector("")
+    column(fixture, "final") shouldBe Vector("no")
+    total(fixture, "objects") shouldBe ("", "yes")
+    total(fixture, "objects_first") shouldBe ("", "yes")
+    total(fixture, "participants")(1) shouldBe "no"
+    fixture.text("notes.txt") should include(
+      "- Line 2 of the register: wlx has no file of the contest's year yet, so its objects are " +
+        "not known\n"
+    )
+    val data = ReportData.read(fixture.text(ReportData.FileName)).get
+    data.activities.head.marks shouldBe Vector(Mark.Incomplete, Mark.SoFar)
+    val over = Instant.parse("2025-07-01T12:00:00Z")
+    Engine.check(fixture.options, over) should have size 1
+    refused(fixture.run(at = over)) should have size 1
+    // One that is there has to be right, over or not.
+    write(fixture.dir.resolve("cache/wlm-XX-2025-images.csv"), Seq("title,author")): Unit
+    refused(fixture.run()).map(_.column) shouldBe Vector(Some("monument_id"))
+  }
+
+  it should "not be final by a file that wlx wrote before the contest was over" in {
+    val fixture = Fixture(Seq(wlx("one")))
+    photographed(fixture, "wlm-XX", 2024, "1"): Unit
+    val file = photographed(fixture, "wlm-XX", 2025, "1", "2")
+    def written(at: String): Unit =
+      Files.setLastModifiedTime(file, FileTime.from(Instant.parse(at))): Unit
+      fixture.run(fixture.yearly) shouldBe Outcome.Done
+    // Its last day ends at 22:00 by UTC.
+    written("2025-03-20T21:59:59Z")
+    column(fixture, "final") shouldBe Vector("no")
+    column(fixture, "objects") shouldBe Vector("2")
+    val early = fixture.text("notes.txt")
+    early should include(
+      "- Not final: it ends on 2025-03-20, and wlx's file of its photos is of " +
+        "2025-03-20T21:59:59Z.\n"
+    )
+    early should not include "after this count"
+    early should not include "oldest answer"
+    val data = ReportData.read(fixture.text(ReportData.FileName)).get
+    data.activities.head.marks shouldBe Vector(Mark.SoFar)
+    written("2025-03-20T22:00:00Z")
+    column(fixture, "final") shouldBe Vector("yes")
+    fixture.text("notes.txt") should not include "Not final"
   }
 
   it should "not be asked for before the contest begins" in {
@@ -1046,12 +1118,12 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     column(fixture, "objects") shouldBe Vector("2")
   }
 
-  it should "be added to those typed, and be held by a number typed for the whole" in {
+  it should "be added to those typed elsewhere, and be held by a number typed for the whole" in {
     val part = wlx("part") + "whole"
     val fixture = Fixture(
       Seq(
         wlx("one"),
-        "one\t\t\t\t\t\ttyped\t10\tobjects\t\t",
+        row("other", "", "typed", "10").replace("\t10\t\t", "\t10\tobjects\t"),
         row("whole", "", "typed", "50").replace("\t50\t\t", "\t50\tobjects\t"),
         part.replace("wlm-XX", "wle-XX")
       )
@@ -1060,7 +1132,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       photographed(fixture, campaign, 2024, "1"): Unit
       photographed(fixture, campaign, 2025, "1", "2"): Unit
     fixture.run(fixture.yearly) shouldBe Outcome.Done
-    column(fixture, "objects") shouldBe Vector("12", "50", "2")
+    column(fixture, "objects") shouldBe Vector("2", "10", "50", "2")
     total(fixture, "objects") shouldBe ("62", "no")
     total(fixture, "objects_first") shouldBe ("2", "no")
   }

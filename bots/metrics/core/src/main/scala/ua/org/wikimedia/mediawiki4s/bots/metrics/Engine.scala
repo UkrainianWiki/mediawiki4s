@@ -42,21 +42,32 @@ final class Engine(
 
   def run(options: Options): Outcome =
     val started = now()
+    // Taken before the files are read, so that no later change of them goes unseen.
+    val fingerprint = Fingerprint.of(options)
     inputs(options, started) match
       case Left(errors) =>
         val named = errors.map(error => error.copy(file = nameOf(Path.of(error.file))))
         named.foreach(error => tell(RunEvent.Problem(error)))
         Outcome.Refused(named)
-      case Right(read) => counted(options, read, started)
+      case Right(read) => counted(options, read, started, fingerprint)
 
-  private def counted(options: Options, inputs: Inputs, started: Instant): Outcome =
+  private def counted(
+      options: Options,
+      inputs: Inputs,
+      started: Instant,
+      fingerprint: Map[String, String]
+  ): Outcome =
     val (begun, later) = inputs.activities.partition(hasBegun(_, options, started))
     tell(RunEvent.Begun(begun.map(activity => activity.id -> activity.name)))
     val cohorts = Retention
       .cohorts(inputs.register, options.year)
       .filter(hasBegun(_, options, started))
     // Before the activities are counted at once, as the cache is for one thread.
-    val contests = contestsOf(begun).flatMap(of => inputs.wlx.objects(of).toOption.map(of -> _))
+    val contests =
+      contestsOf(begun)
+        .map((_, of) => of)
+        .distinct
+        .flatMap(of => inputs.wlx.objects(of).toOption.map(of -> _))
     // Those that the year does not count, or not whole: they are counted for their cohort alone.
     val apart = cohorts.filterNot(begun.toSet)
     try
@@ -76,7 +87,7 @@ final class Engine(
       val files = plan.map(_.version -> indexes)
       val retention = followed(cohorts.map(counts), apart, files, options, inputs, started)
       val report = reported(options, inputs, plan, started, results, later, retention)
-      written(options, report, inputs)
+      written(options, report, inputs, fingerprint)
     catch
       case refused: HistoryRefused =>
         tell(RunEvent.NoHistory(refused.line))
@@ -110,7 +121,7 @@ final class Engine(
       plan: Option[HistoryPlan],
       options: Options,
       inputs: Inputs,
-      contests: Map[Campaign, Objects]
+      contests: Map[Campaign, Option[Objects]]
   ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
     def attempt[A](activity: Activity)(act: => A) = attempted(activity, apart(activity))(act)
     def answers() = answersFor(options)
@@ -286,13 +297,14 @@ final class Engine(
   private def dataAndYear(
       options: Options,
       report: Counted,
-      inputs: Inputs
+      inputs: Inputs,
+      fingerprint: Map[String, String]
   ): (String, Map[String, String]) =
     val today = LocalDate.ofInstant(report.countedOn, options.days)
     val year =
       inputs.affiliate.map(Year.count(report.counts, _, report.incomplete, inputs.register))
     val data =
-      ReportData.of(report, year, options.labels, today, options.keep, inputs.fingerprint)
+      ReportData.of(report, year, options.labels, today, options.keep, fingerprint)
     val ofYear = year.fold(Map.empty)(of =>
       Map(
         ReportFile -> Report.wiki(of, report, inputs.rules, options.labels, today),
@@ -301,7 +313,12 @@ final class Engine(
     )
     (data.text, ofYear)
 
-  private def written(options: Options, report: Counted, inputs: Inputs): Outcome =
+  private def written(
+      options: Options,
+      report: Counted,
+      inputs: Inputs,
+      fingerprint: Map[String, String]
+  ): Outcome =
     val out = options.out
     val differences = report.counts.flatMap(_.differences)
     val table = report.mark + Decisions.table(differences, inputs.decisions)
@@ -318,7 +335,7 @@ final class Engine(
         Files.copy(out.resolve(DifferencesFile), out.resolve(aside)): Unit
         aside
       }
-      val (data, ofYear) = dataAndYear(options, report, inputs)
+      val (data, ofYear) = dataAndYear(options, report, inputs, fingerprint)
       val files = Map(
         ActivitiesFile -> Report.activities(report),
         NotesFile -> Report.notes(report, kept),
@@ -381,8 +398,7 @@ object Engine:
 
   /** What the files of a run hold: the activities are the year's, `leftOut` are those with days in
     * it that count in another, and `register` has all. `earlier` is the report folder's differences
-    * as [[earlierDifferences]] found them, `wlx` has read the photos of the contests' year, and
-    * `fingerprint` that of the files, taken before they were read.
+    * as [[earlierDifferences]] found them, and `wlx` has read the photos of the contests' year.
     */
   private final case class Inputs(
       activities: Vector[Activity],
@@ -393,8 +409,7 @@ object Engine:
       decisions: Vector[Decision],
       notPeople: Set[String],
       wlx: WlxCache,
-      earlier: Option[ReportFiles.Content],
-      fingerprint: Map[String, String]
+      earlier: Option[ReportFiles.Content]
   )
 
   /** An activity's counts, and when the oldest answer used for them was read. */
@@ -428,12 +443,12 @@ object Engine:
   private def earlierDifferences(out: Path): Option[ReportFiles.Content] =
     ReportFiles.content(out.resolve(DifferencesFile))
 
-  /** Every problem for which a run with `options` would refuse, in the run's order, each with the
-    * whole path of its file; none when the run would count. It asks no wiki, tells nothing and
-    * writes nothing.
+  /** Every problem for which a run with `options` at `now` would refuse, in the run's order, each
+    * with the whole path of its file; none when the run would count. It asks no wiki, tells nothing
+    * and writes nothing.
     */
-  def check(options: Options): Vector[ReadError] =
-    inputs(options, Instant.now()).left.getOrElse(Vector.empty)
+  def check(options: Options, now: Instant): Vector[ReadError] =
+    inputs(options, now).left.getOrElse(Vector.empty)
 
   /** The activities in groups that share no wiki with one another, directly or through a third, so
     * that the groups may be counted at once and each wiki is still asked by one activity at a time.
@@ -485,21 +500,20 @@ object Engine:
       )
     else Right(of)
 
-  /** The contests whose objects count for `activities`, each once. */
-  private def contestsOf(activities: Vector[Activity]): Vector[Campaign] =
-    activities
-      .filter(_.countsObjects)
-      .flatMap(_.campaigns)
-      .map((_, campaign) => campaign)
-      .distinct
+  /** The contests whose objects count for `activities`, each beside its activity. */
+  private def contestsOf(activities: Vector[Activity]): Vector[(Activity, Campaign)] =
+    for
+      activity <- activities.filter(_.countsObjects)
+      (_, campaign) <- activity.campaigns
+    yield activity -> campaign
 
   /** Every input of a run that began at `started`, or every problem of every file. A contest that
-    * had not begun has no photos yet, so its file is not asked for.
+    * had not begun has no photos yet, so its file is not asked for, and one that is not over may
+    * have none yet.
     */
   private def inputs(options: Options, started: Instant): Checked[Inputs] =
-    // Both taken before the files are read, so that no later change of them goes unseen.
+    // Taken before the files are read, so that no later change of it goes unseen.
     val earlier = earlierDifferences(options.out)
-    val fingerprint = Fingerprint.of(options)
     val register = Register.read(options.register)
     val all = register.fold(_ => Vector.empty, _.activities)
     val rules = options.rules.fold(Right(RuleBook.BuiltIn)) { file =>
@@ -528,7 +542,11 @@ object Engine:
     val begun = year.fold(_ => Vector.empty, _.activities).filter(hasBegun(_, options, started))
     val problems = Vector(
       year.left.getOrElse(Vector.empty),
-      contestsOf(begun).flatMap(wlx.pictured(_).left.toOption),
+      contestsOf(begun)
+        .flatMap((activity, campaign) =>
+          wlx.refusal(campaign, Period.of(activity, options.days).isOverBy(started))
+        )
+        .distinct,
       unknownProgrammes,
       affiliate.left.getOrElse(Vector.empty),
       rules.left.getOrElse(Vector.empty),
@@ -553,8 +571,7 @@ object Engine:
       decided,
       excluded,
       wlx,
-      earlier,
-      fingerprint
+      earlier
     )
     if problems.isEmpty then read else Left(problems)
 

@@ -85,8 +85,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
     Set.empty,
     false,
     files,
-    Set.empty,
-    Some(Set.empty),
+    Pictured.Nothing,
     0,
     typed,
     Vector.empty,
@@ -198,6 +197,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
       Map.empty,
       Map.empty,
       0,
+      false,
       Vector.empty
     )
   }
@@ -891,11 +891,58 @@ class YearSpec extends AnyFlatSpec with Matchers:
     lacking.isIncomplete(None, Set(Metric.PagesCreated("wikipedia"))) shouldBe false
   }
 
+  private def pictured(first: Int, atMost: Boolean): Pictured =
+    val keys = (1 to first).map(n => ObjectKey("wlm-XX", n.toString)).toSet
+    Pictured(Some(keys), Some(keys), atMost, None)
+
+  "Objects pictured first" should "be at most so many where an activity lacks earlier years" in {
+    val first = Metric.ObjectsFirst
+    val aim = Usual.copy(
+      programmes = Vector(Contests, programme("courses")),
+      targets = Vector(target(first), target(first, Some("courses")))
+    )
+    val bounded = count(named("a")).copy(pictured = pictured(2, atMost = true))
+    val exact = count(named("b", "courses")).copy(pictured = pictured(1, atMost = false))
+    val unknown = count(named("c")).copy(pictured = Pictured(Some(Set.empty), None, false, None))
+    val of = year(aim, bounded, exact)
+    of.bound(first) shouldBe Some(Bound.AtMost)
+    of.bound(Metric.Objects) shouldBe None
+    of.programmes.map(row => row.programme.id -> row.bound(first)).toMap should contain allOf (
+      "contests" -> Some(Bound.AtMost),
+      "courses" -> None
+    )
+    of.targets.map(_.bound) shouldBe Vector(Some(Bound.AtMost), None)
+    // A total that leaves some out is no upper bound.
+    val without = Incomplete.Nothing.copy(firstUnknown = Vector(unknown.activity))
+    val failed = Incomplete.Nothing.copy(failed = Vector(named("d")))
+    val later = Incomplete.Nothing.copy(objectsUnknown = Vector(named("d")))
+    for lacks <- Vector(without, failed, later) do
+      val less = yearOf(aim, lacks, bounded, exact)
+      less.bound(first) shouldBe None
+      less.targets.map(_.bound) shouldBe Vector(None, None)
+      less.isIncomplete(None, Set(first)) shouldBe true
+    // The number typed for the whole is taken as it is.
+    val whole = count(named("whole"), typed = Map(first -> 9))
+    val part = count(named("part", within = "whole")).copy(pictured = pictured(2, atMost = true))
+    year(aim, whole, part).bound(first) shouldBe None
+  }
+
+  "Objects not known" should "leave the year incomplete in both numbers of objects" in {
+    val lacks = Incomplete.Nothing.copy(objectsUnknown = Vector(named("a")))
+    val of = yearOf(Usual, lacks, count(named("b"), Set(One)))
+    for metric <- Vector(Metric.Objects, Metric.ObjectsFirst) do
+      of.isIncomplete(None, Set(metric)) shouldBe true
+      of.contentMetrics(None) should contain(metric)
+      of.contentMetrics(Some("contests")) should contain(metric)
+    of.isIncomplete(None, Set(Metric.Editors)) shouldBe false
+  }
+
   "What the year lacks" should "be kept by activity, each kind apart, for a programme too" in {
     val incomplete = Incomplete(
       failed = Vector(named("failed"), named("other", "courses")),
       notBegun = Vector(named("later")),
       notFinal = Vector(named("a")),
+      objectsUnknown = Vector(named("objects")),
       firstUnknown = Vector(named("photos", "courses")),
       notProofread = Vector(named("scans"))
     )

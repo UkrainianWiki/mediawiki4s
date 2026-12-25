@@ -56,8 +56,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
       Proofreading.Nothing,
       evidence,
       None,
-      Set.empty,
-      Some(Set.empty),
+      Pictured.Nothing,
       notes
     )
 

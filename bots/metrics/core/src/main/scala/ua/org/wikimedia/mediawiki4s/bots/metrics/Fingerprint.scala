@@ -36,7 +36,7 @@ object Fingerprint:
     Vector(
       RegisterKey -> ofFile(options.register),
       AccountsKey -> ofAccounts(options.register),
-      WlxKey -> ofCaches(options.register),
+      WlxKey -> ofCaches(options.register, options.year),
       RulesKey -> options.rules.flatMap(ofFile),
       NotPeopleKey -> options.notPeople.flatMap(ofFile),
       ProgrammesKey -> affiliate.map(_.programmes).flatMap(ofFile),
@@ -68,10 +68,11 @@ object Fingerprint:
     val hashes = files.flatMap(file => ofFile(file).map(nameIn(register, file) -> _))
     Option.when(hashes.nonEmpty)(KeptFile.digest(write(hashes.sorted)))
 
-  /** One for all the files that the contests of the register are counted from; `None` without any.
+  /** One for all the files that the contests of the register are counted from in `year`; `None`
+    * without any.
     */
-  private def ofCaches(register: Path): Option[String] =
-    val campaigns = ifRegular(register)(Some(Register.campaigns(register))).toVector.flatten
+  private def ofCaches(register: Path, year: Int): Option[String] =
+    val campaigns = ifRegular(register)(Some(Register.campaigns(register, year))).toVector.flatten
     val files = campaigns.flatMap(WlxCache.files).distinct
     val hashes = files.flatMap(file => ofFile(file).map(nameIn(register, file) -> _))
     Option.when(hashes.nonEmpty)(KeptFile.digest(write(hashes.sorted)))

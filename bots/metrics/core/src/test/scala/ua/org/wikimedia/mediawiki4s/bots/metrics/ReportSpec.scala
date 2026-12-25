@@ -127,15 +127,16 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
 
   private val WithObjects =
     Contest.copy(sources = Vector(Source(2, "", Reading.Wlx(Path.of("wlx"), "wlm-XX"))))
-  private val Pictured = Set("1", "2", "3").map(ObjectKey("wlm-XX", _))
+  private val Shot = Set("1", "2", "3").map(ObjectKey("wlm-XX", _))
+  private val OfPhotos = Pictured(Some(Shot), Some(Shot.take(1)), false, None)
 
   it should "say incomplete beside the objects pictured first alone, where they are not known" in {
     val other = count(
       Marathon.copy(programme = "contests"),
       typed = Map(Metric.Objects -> 50, Metric.ObjectsFirst -> 5)
     )
-    val known = count(WithObjects).copy(objects = Pictured, objectsFirst = Some(Pictured.take(1)))
-    val unknown = known.copy(objectsFirst = None)
+    val known = count(WithObjects).copy(pictured = OfPhotos)
+    val unknown = known.copy(pictured = OfPhotos.copy(first = None))
     def marked(of: ActivityCount*): Vector[Vector[String]] =
       Report
         .totals(yearOf(counted(of*), Made))
@@ -154,6 +155,44 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       "earlier years to compare with: “Example photo contest”."
     )
     wiki(counted(known)) should not include "incomplete"
+  }
+
+  it should "say at most beside the objects pictured first where earlier years are missing" in {
+    val bounded = count(WithObjects).copy(pictured = OfPhotos.copy(firstAtMost = true))
+    val aim = Made.copy(targets = Vector(Target(Metric.ObjectsFirst, None, 3, Basis.Method)))
+    val of = counted(bounded)
+    val text = wiki(of, aim, today = Today)
+    val (header, totals) = table(text, "Totals against targets")
+    val row = totals.find(_.head == "Objects pictured for the first time").get
+    row(header.indexOf("Reached")) shouldBe "at most 1"
+    row(header.indexOf("Share of the target")) shouldBe "at most 34%"
+    for heading <- Vector("Programmes", "Activities") do
+      val (names, rows) = table(text, heading)
+      rows.map(_(names.indexOf("Objects pictured for the first time"))) should
+        contain("at most 1")
+      rows.map(_(names.indexOf("Objects pictured"))) should contain("3")
+    text should include("may be too high")
+    text should include("photos of some earlier years: “Example photo contest”.")
+    val first = Report
+      .totals(yearOf(of, aim))
+      .linesIterator
+      .map(_.split("\t", -1).toVector)
+      .filter(_(1) == "objects_first")
+      .toVector
+    first.map(_(4)).distinct shouldBe Vector("at-most")
+    val exact = wiki(counted(count(WithObjects).copy(pictured = OfPhotos)))
+    exact should not include "at most"
+    exact should not include "may be too high"
+  }
+
+  it should "say incomplete beside the objects of a contest whose photos are not listed yet" in {
+    val none = count(WithObjects).copy(pictured = Pictured(None, None, false, None))
+    val text = wiki(counted(none))
+    val (_, rows) = table(text, "Totals against targets")
+    rows.filter(_.last == "incomplete").map(_.head) shouldBe
+      Vector("Objects pictured", "Objects pictured for the first time")
+    text should include("no list of this year’s photos yet: “Example photo contest”.")
+    text should not include "earlier years to compare with"
   }
 
   it should "say that an activity not counted shows no typed number either, only where one is" in {

@@ -206,7 +206,7 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   it should "ask nothing for a cohort when its files are only checked" in {
     val fixture = Fixture(Autumn, Spring)
-    Engine.check(fixture.options) shouldBe empty
+    Engine.check(fixture.options, Now) shouldBe empty
     fixture.reads.calls shouldBe empty
     fixture.events shouldBe empty
     Files.exists(fixture.out) shouldBe false

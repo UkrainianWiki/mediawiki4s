@@ -34,7 +34,7 @@ the register and prepares the yearly report (an assumption, stated to the owner 
 - Hosting, logins, several people at once, or anything built only for them.
 - Counting or judging anything in the browser: every figure and every check is the engine's.
 - Publishing to a wiki: the page gives the wikitext to copy.
-- Retention and `wlx` rows, which the bot does not count yet.
+- Retention and the objects of `wlx` rows: the bot counts both, and the page leaves them out.
 - Changing the popular bot's page, but for the server code that both use.
 - A desktop program. The popular bot's desktop design could wrap this page in the same way later; `metrics ui
   --no-browser` is there for it (asked for by the owner, 2026-12-25): no browser is opened, the address is printed

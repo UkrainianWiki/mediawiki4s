@@ -458,6 +458,23 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     problems.map(_.column) shouldBe Vector.fill(3)(Some("value"))
   }
 
+  it should "refuse objects typed beside a wlx row, which counts them" in {
+    val wlx = row("photos", "wlx", "cache:wlm-XX")
+    val problems = errors(
+      wlx,
+      later("photos", "typed", "12", "objects"),
+      later("photos", "typed", "3", "objects_first"),
+      later("photos", "typed", "2", "organisers")
+    )
+    problems.map(of => (of.line, of.column)) shouldBe
+      Vector((Some(3), Some("counts")), (Some(4), Some("counts")))
+    problems.map(_.message) shouldBe Vector(
+      "objects is counted by the wlx row of the activity: do not type it too",
+      "objects_first is counted by the wlx row of the activity: do not type it too"
+    )
+    readings(wlx, row("other", "typed", "12", counts = "objects")) should have size 2
+  }
+
   private val Scans = "uk.wikisource"
 
   private def proofread(value: String = "Project:Example", wiki: String = Scans): Vector[String] =

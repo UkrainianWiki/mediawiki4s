@@ -350,19 +350,22 @@ photos						wlx	csv-cache:wlm-XX
 - `objects` are the ids in the file of the contest's year, each once; a photo may show several objects. The
   bot takes the ids as they are and does not judge whether there is such a monument. The year is that of the
   activity's last day.
-- `objects_first` are those of them that no file of an earlier year has. Without any earlier file, or with one
-  that cannot be read, this number is not known and is marked incomplete; `objects` are counted all the same.
-  When a year is missing between the oldest file and the contest, an object pictured only then counts as
-  first, so the number may be too high: `notes.txt` names the missing years.
+- `objects_first` are those of them that no file of an earlier year has. Without an earlier file that has an
+  id, or with one that cannot be read, this number is not known and is marked incomplete; `objects` are
+  counted all the same. When a year between the oldest file and the contest has no file, or one without any
+  id, an object pictured only then counts as first. The number is then marked "at most", and `notes.txt`
+  names those years.
 - The row gives no files and no editors. Those come from the contest's category on Commons, in a row of its
   own.
 - In the totals of the year each object is counted once, however many activities have it. The same id in two
   campaigns is two objects.
-- If you typed `objects` or `objects_first` by hand for the activity before, take these rows out: a typed
-  number is added to the counted one.
-- The bot only reads the folder, and cannot tell how fresh the files are. Run `wlx`
-  again after the contest, before the last count. Without the file of the contest's year, or without its
-  column `monument_id`, a run is refused, but not before the contest has begun.
+- An activity with a `wlx` row cannot have `objects` or `objects_first` typed too: the register is refused.
+- The bot only reads the folder. Run `wlx` again after the contest, before the last count. When the file of
+  the contest's year was last changed before the contest was over, the activity is not final, and `notes.txt`
+  gives the file's time. A copy of the folder must keep the times of its files (`cp -p`).
+- Once the contest is over, a run without the file of its year is refused. While the contest goes on, both
+  numbers are then marked incomplete. A file that cannot be read, or has no column `monument_id`, always
+  refuses the run, but nothing is asked for before the contest has begun.
 
 ### A campaign with a hashtag
 
@@ -711,9 +714,9 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 | in `report.wiki` | in the data | means |
 |---|---|---|
 | not known | an empty cell | nothing was counted or typed for it, or it could not be found out; it is not 0. A 0 is a count that found nothing, or a 0 you typed |
-| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. Objects pictured for the first time are so too where the cache of [a photo contest](#the-objects-of-a-photo-contest) has no earlier year to compare with. So are the pages created on Wikisource where [pages proofread](#a-proofreading-contest-on-wikisource) could not be counted: run again when the files cover the contest |
-| so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
-| at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new |
+| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. Objects pictured for the first time are so too where the cache of [a photo contest](#the-objects-of-a-photo-contest) has no earlier year to compare with, or a file of one that cannot be read, and all its objects while the contest goes on and has no file yet. So are the pages created on Wikisource where [pages proofread](#a-proofreading-contest-on-wikisource) could not be counted: run again when the files cover the contest |
+| so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted, or when what the count used was made. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
+| at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new. Objects pictured for the first time are "at most" so many where the cache of [a photo contest](#the-objects-of-a-photo-contest) lacks the photos of some earlier years |
 | see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, people of a part whom the whole activity lacks, or a coefficient that leaves fewer editors than are new |
 
 In `report.json` a figure that is not known is `null`, and the other marks are `incomplete`, `so-far`,
@@ -794,7 +797,8 @@ in the column `final`, and `notes.txt` names its end and the date of its oldest 
 are not the last ones.
 
 1. Make the final count once the activities have ended, **without `--keep`**. If `notes.txt` still
-   says `Not final`, an answer read while the activity ran was reused: run again a day later.
+   says `Not final`, an answer read while the activity ran was reused: run again a day later. If it names wlx's
+   file, run `wlx` first.
 2. To get the same figures again later, run the same jar with `--keep`, the same files, the same cache and
    `--history-version` with the version that `notes.txt` names. It then takes the answers of the final
    count, however old they are. A newer jar may keep answers in another form; it then reads the wikis anew,

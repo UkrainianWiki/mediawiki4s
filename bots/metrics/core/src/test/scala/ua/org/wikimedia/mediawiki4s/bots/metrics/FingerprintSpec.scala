@@ -199,6 +199,27 @@ class FingerprintSpec
     changedBy(options, options)(photos("all", "1")) shouldBe empty
   }
 
+  it should "take the wlx caches of the year's activities alone, and of any part" in {
+    val options = inputs()
+    def contest(id: String, start: String, end: String, campaign: String, within: String) =
+      s"$id\t$id\ttalks\t$start\t$end\t\twlx\tcache:$campaign\t\t$within"
+    write(
+      options.register,
+      Seq(
+        s"$Header\twithin",
+        contest("old", "2024-03-10", "2024-03-20", "wle-XX", ""),
+        contest("now", "2025-03-10", "2025-03-20", "wlm-XX", ""),
+        contest("part", "2024-12-10", "2024-12-20", "wlp-XX", "now")
+      )
+    ): Unit
+    val cache = Files.createDirectories(beside(options, "cache"))
+    def photos(name: String): Unit =
+      write(cache.resolve(s"$name-images.csv"), Seq("monument_id", "1")): Unit
+    changedBy(options, options)(photos("wle-XX-2024")) shouldBe empty
+    changedBy(options, options)(photos("wlm-XX-2025")) shouldBe Vector("wlx")
+    changedBy(options, options)(photos("wlp-XX-2024")) shouldBe Vector("wlx")
+  }
+
   it should "tell which file changed" in {
     val changes = Vector(
       "one.txt" -> "accounts",

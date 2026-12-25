@@ -392,18 +392,20 @@ object Register:
       .map(file.resolveSibling(_))
       .distinct
 
-  /** The contests that the register of `file` names, as [[Activity.campaigns]] has them; none for a
-    * file without a register's columns. Nothing but the register is opened.
+  /** The contests that the register of `file` names for its activities that may count in `year`: by
+    * any rule only one with a day in it, or a part, which goes with its whole. They are as
+    * [[Activity.campaigns]] has them; none for a file without a register's columns. Nothing but the
+    * register is opened.
     */
-  private[metrics] def campaigns(file: Path): Vector[Campaign] =
+  private[metrics] def campaigns(file: Path, year: Int): Vector[Campaign] =
     val rows = records(file).getOrElse(Vector.empty)
-    val ends = rows
-      .filter(cell(_, EndColumn).nonEmpty)
-      .groupMapReduce(cell(_, ActivityColumn))(date(_, EndColumn))((first, _) => first)
+    val firsts = rows.groupMapReduce(cell(_, ActivityColumn))(identity)((first, _) => first)
     val found = for
       row <- rows.filter(cell(_, SourceColumn) == WlxSource)
-      end <- ends.get(cell(row, ActivityColumn))
-      last <- end.toOption
+      first <- firsts.get(cell(row, ActivityColumn))
+      begin <- date(first, StartColumn).toOption
+      last <- date(first, EndColumn).toOption
+      if begin.getYear <= year && year <= last.getYear || cell(first, WithinColumn).nonEmpty
       reading <- wlx(file, row, cell(row, ValueColumn)).toOption
     yield Campaign(reading.folder, reading.campaign, last.getYear)
     found.distinct
@@ -425,6 +427,7 @@ object Register:
       ids.flatMap(id => disagreements(rows(id))),
       ids.flatMap(id => badNewEditors(rows(id))),
       ids.flatMap(id => badProofread(rows(id))),
+      ids.flatMap(id => badObjects(rows(id))),
       activities.flatMap(_.left.toOption).flatten,
       badParts(ids.map(rows(_).head))
     ).flatten
@@ -537,6 +540,22 @@ object Register:
           )
         )
       alone.toVector ++ twice
+
+  /** The objects of a contest are counted from wlx's cache, so they are not typed too. */
+  private def badObjects(rows: Vector[Record]): Vector[ReadError] =
+    val counted = Set(Metric.Objects, Metric.ObjectsFirst).map(_.id)
+    if !rows.exists(cell(_, SourceColumn) == WlxSource) then Vector.empty
+    else
+      rows
+        .filter(row => cell(row, SourceColumn) == TypedSource && counted(cell(row, CountsColumn)))
+        .map(row =>
+          problem(
+            row,
+            CountsColumn,
+            s"${cell(row, CountsColumn)} is counted by the $WlxSource row of the activity: do " +
+              "not type it too"
+          )
+        )
 
   /** Whether the row names or finds editors. A template on Commons gives nothing, and a `wlx` row
     * gives objects alone.

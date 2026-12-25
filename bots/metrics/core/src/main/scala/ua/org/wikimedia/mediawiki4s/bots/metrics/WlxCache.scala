@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.{BufferedReader, IOException, UncheckedIOException}
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, NoSuchFileException, Path}
+import java.time.Instant
 
 import scala.collection.mutable
 import scala.jdk.CollectionConverters.*
@@ -18,12 +19,14 @@ final case class Campaign(folder: Path, name: String, year: Int)
 /** An object of a contest, a monument or a natural site: its id is one of its campaign's alone. */
 final case class ObjectKey(campaign: String, id: String)
 
-/** The ids of the objects that a campaign's photos show. `first` are those that no earlier year's
-  * photos do, or why that cannot be told, and `missing` the years without a file since the oldest
-  * one: what was pictured in them is among the `first` too.
+/** The ids of the objects that a campaign's photos show, by a file last changed at `written`.
+  * `first` are those that no earlier year's photos do, or why that cannot be told. `missing` are
+  * then the years since the oldest file that have none, or one without any id: what was pictured in
+  * them alone is among the `first` too.
   */
 final case class Objects(
     pictured: Set[String],
+    written: Instant,
     first: Either[ReadError, Set[String]],
     missing: Vector[Int]
 )
@@ -35,37 +38,70 @@ final case class Objects(
 final class WlxCache:
   import WlxCache.*
 
-  private val read = mutable.Map.empty[Path, Either[ReadError, Set[String]]]
+  private val read = mutable.Map.empty[Path, Either[ReadError, Option[Photos]]]
 
-  /** The ids in the file of the campaign's year; it opens no other file. */
-  def pictured(campaign: Campaign): Either[ReadError, Set[String]] = ids(campaign, campaign.year)
+  /** Why the objects of the campaign cannot be counted; no file of its year is a reason only when
+    * the contest `isOver`. It opens no other file.
+    */
+  def refusal(campaign: Campaign, isOver: Boolean): Option[ReadError] =
+    photos(campaign, campaign.year) match
+      case Left(error)           => Some(error)
+      case Right(None) if isOver => Some(unreadable(fileOf(campaign, campaign.year)))
+      case Right(_)              => None
 
-  /** The objects of the campaign, by the files of its year and of all years before. */
-  def objects(campaign: Campaign): Either[ReadError, Objects] =
-    pictured(campaign).map { own =>
-      val earlier = yearsBefore(campaign)
-      val before = earlier.flatMap { years =>
-        val (unread, found) = years.map(ids(campaign, _)).partitionMap(identity)
-        unread.headOption.toLeft(found.flatten.toSet)
-      }
-      val years = earlier.getOrElse(Vector.empty)
-      val missing = years.headOption.fold(Vector.empty)(oldest =>
-        (oldest until campaign.year).filterNot(years.contains).toVector
+  /** The objects of the campaign, by the files of its year and of all years before; `None` without
+    * a file of its year.
+    */
+  def objects(campaign: Campaign): Either[ReadError, Option[Objects]] =
+    photos(campaign, campaign.year).map(_.map { own =>
+      val earlier = before(campaign)
+      Objects(
+        own.ids,
+        own.written,
+        earlier.map(own.ids -- _.ids),
+        earlier.fold(_ => Vector.empty, _.missing)
       )
-      Objects(own, before.map(own -- _), missing)
+    })
+
+  /** What the years before the campaign's tell, when some file of theirs has an id. */
+  private def before(campaign: Campaign): Either[ReadError, Earlier] =
+    listed(campaign).map(_.filter(_ < campaign.year)).flatMap { years =>
+      val (unread, found) = years
+        .map(year => photos(campaign, year).map(of => year -> of.fold(Set.empty)(_.ids)))
+        .partitionMap(identity)
+      val withIds = found.filter((_, ids) => ids.nonEmpty).toMap
+      val none =
+        s"no file with objects of ${campaign.name} for a year before ${campaign.year.toString}"
+      unread.headOption
+        .orElse(Option.when(withIds.isEmpty)(problem(campaign.folder, none)))
+        .toLeft(
+          Earlier(
+            withIds.values.flatten.toSet,
+            (years.min until campaign.year).filterNot(withIds.contains).toVector
+          )
+        )
     }
 
-  private def ids(campaign: Campaign, year: Int): Either[ReadError, Set[String]] =
+  /** What the file of a year has; `None` when there is none. */
+  private def photos(campaign: Campaign, year: Int): Either[ReadError, Option[Photos]] =
     val file = fileOf(campaign, year)
-    read.getOrElseUpdate(file.toAbsolutePath.normalize, idsIn(file))
+    read.getOrElseUpdate(file.toAbsolutePath.normalize, photosIn(file))
 
 private[metrics] object WlxCache:
 
   private val IdColumn = "monument_id"
   private val IdSeparator = ';'
 
-  /** A title may start with any character, so nothing is a comment. */
-  private val Options = ReadOptions(None, true)
+  /** The ids in a file, and when it was last changed. */
+  private final case class Photos(ids: Set[String], written: Instant)
+
+  /** The ids of the years before, and those of these years that tell none. */
+  private final case class Earlier(ids: Set[String], missing: Vector[Int])
+
+  /** A title may start with any character, so nothing is a comment. A blank line is not skipped, so
+    * that a file of nothing else has a header, without the column.
+    */
+  private val Options = ReadOptions(None, false)
   private val Columns = Vector(Field.optionalText(IdColumn).requireColumn)
 
   /** The files that tell of the campaign, as they are now: those of its year and before. */
@@ -82,18 +118,6 @@ private[metrics] object WlxCache:
   private def fileOf(campaign: Campaign, year: Int): Path =
     campaign.folder.resolve(s"${campaign.name}-${year.toString}-images.csv")
 
-  /** The years before the campaign's that have a file, at least one. */
-  private def yearsBefore(campaign: Campaign): Either[ReadError, Vector[Int]] =
-    listed(campaign)
-      .map(_.filter(_ < campaign.year))
-      .filterOrElse(
-        _.nonEmpty,
-        problem(
-          campaign.folder,
-          s"no file of ${campaign.name} for a year before ${campaign.year.toString}"
-        )
-      )
-
   /** The years that have a file, ascending. */
   private def listed(campaign: Campaign): Either[ReadError, Vector[Int]] =
     val OfYear = s"${Regex.quote(campaign.name)}-(\\d{4})-images\\.csv".r
@@ -106,25 +130,33 @@ private[metrics] object WlxCache:
       case _: (IOException | UncheckedIOException) =>
         Left(problem(campaign.folder, "wlx's folder cannot be listed"))
 
-  private def idsIn(file: Path): Either[ReadError, Set[String]] =
+  private def photosIn(file: Path): Either[ReadError, Option[Photos]] =
     try
-      Using.resource(Files.newBufferedReader(file, UTF_8)) { in =>
-        // `Csv` asks no header of an empty file.
-        if isEmpty(in) then Left(noColumn(file))
-        else
-          Csv
-            .records(in, file.toString, Columns, Options)(
-              _.flatMap(_.cells.getOrElse(IdColumn, "").split(IdSeparator))
-                .map(_.trim)
-                .filter(_.nonEmpty)
-                .toSet
-            )
-            .left
-            .map(withoutQuoting)
-      }
+      // Before it is read, so that a change meanwhile makes it no newer than it is.
+      val written = Files.getLastModifiedTime(file).toInstant
+      idsIn(file).map(ids => Some(Photos(ids, written)))
     catch
-      case _: (IOException | UncheckedIOException) =>
-        Left(problem(file, "wlx's file of the contest's photos cannot be read"))
+      case _: NoSuchFileException                  => Right(None)
+      case _: (IOException | UncheckedIOException) => Left(unreadable(file))
+
+  private def idsIn(file: Path): Either[ReadError, Set[String]] =
+    Using.resource(Files.newBufferedReader(file, UTF_8)) { in =>
+      // `Csv` asks no header of an empty file.
+      if isEmpty(in) then Left(noColumn(file))
+      else
+        Csv
+          .records(in, file.toString, Columns, Options)(
+            _.flatMap(_.cells.getOrElse(IdColumn, "").split(IdSeparator))
+              .map(_.trim)
+              .filter(_.nonEmpty)
+              .toSet
+          )
+          .left
+          .map(withoutQuoting)
+    }
+
+  private def unreadable(file: Path): ReadError =
+    problem(file, "wlx's file of the contest's photos cannot be read")
 
   private def isEmpty(in: BufferedReader): Boolean =
     in.mark(1)

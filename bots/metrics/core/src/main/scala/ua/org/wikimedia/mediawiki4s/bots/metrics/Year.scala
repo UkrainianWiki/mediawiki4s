@@ -112,17 +112,22 @@ final case class Exact(
     number.filter(_ => counted(metric))
 
 /** The activities that a year's totals lack or may still change by: those that failed, those that
-  * had not begun, and those counted before they were over. The totals lack also the objects
-  * pictured for the first time of those in `firstUnknown`, and the pages proofread of those in
-  * `notProofread`.
+  * had not begun, and those counted before they were over. The totals lack also the objects of
+  * those in `objectsUnknown`, the objects pictured for the first time of those in `firstUnknown`,
+  * and the pages proofread of those in `notProofread`.
   */
 final case class Incomplete(
     failed: Vector[Activity],
     notBegun: Vector[Activity],
     notFinal: Vector[Activity],
+    objectsUnknown: Vector[Activity],
     firstUnknown: Vector[Activity],
     notProofread: Vector[Activity]
 ):
+
+  /** Whether some objects pictured for the first time are not in the totals. */
+  private[metrics] def lacksFirst: Boolean =
+    failed.nonEmpty || objectsUnknown.nonEmpty || firstUnknown.nonEmpty
 
   /** Those of one programme. */
   def of(programme: String): Incomplete = of(Set(programme))
@@ -130,20 +135,34 @@ final case class Incomplete(
   private[metrics] def of(programmes: Set[String]): Incomplete =
     def own(activities: Vector[Activity]) =
       activities.filter(activity => programmes(activity.programme))
-    Incomplete(own(failed), own(notBegun), own(notFinal), own(firstUnknown), own(notProofread))
+    Incomplete(
+      own(failed),
+      own(notBegun),
+      own(notFinal),
+      own(objectsUnknown),
+      own(firstUnknown),
+      own(notProofread)
+    )
 
 object Incomplete:
   val Nothing: Incomplete =
-    Incomplete(Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty)
+    Incomplete(
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      Vector.empty
+    )
 
 /** What a number of the content is made of. */
 enum Origin:
   case Counted, Typed
 
 /** A programme's figures, its editors multiplied by its `overlap`, before the coefficients of its
-  * direction. `content`, `origins`, `newUnknown` and `peopleNotAdded` are as in [[YearCount]], for
-  * the programme's activities alone: whoever signed up in it and edited in another programme only
-  * is none of its editors.
+  * direction. `content`, `origins`, `newUnknown`, `firstAtMost` and `peopleNotAdded` are as in
+  * [[YearCount]], for the programme's activities alone: whoever signed up in it and edited in
+  * another programme only is none of its editors.
   */
 final case class ProgrammeRow(
     programme: Programme,
@@ -151,15 +170,21 @@ final case class ProgrammeRow(
     content: Map[Metric, Long],
     origins: Map[Metric, Set[Origin]],
     newUnknown: Long,
+    firstAtMost: Boolean,
     peopleNotAdded: Vector[PartPeople]
-)
+):
+
+  private[metrics] def bound(metric: Metric): Option[Bound] =
+    Bound.of(metric, newUnknown).orElse(Bound.ofFirst(metric, firstAtMost))
 
 /** A direction's figures after its coefficients, rounded; `newUnknown` is that of its programmes
   * added.
   */
 final case class DirectionRow(direction: Direction, figures: Figures, newUnknown: Long)
 
-/** How a figure may differ from the true one, where the new of some editors are not known. */
+/** How a figure may differ from the true one, where the new of some editors are not known, or not
+  * all objects pictured before.
+  */
 enum Bound:
   case AtLeast, AtMost
 
@@ -172,6 +197,10 @@ object Bound:
     case Metric.NewEditors if newUnknown > 0       => Some(AtLeast)
     case Metric.ReturningEditors if newUnknown > 0 => Some(AtMost)
     case _                                         => None
+
+  /** The bound of the objects pictured for the first time, where they are `atMost` so many. */
+  private[metrics] def ofFirst(metric: Metric, atMost: Boolean): Option[Bound] =
+    Option.when(atMost && metric == Metric.ObjectsFirst)(AtMost)
 
 /** What was reached of a target, by its basis, `None` where nothing was counted or typed for it;
   * and for a metric of people the exact count. With a `bound` the report has to say that both are
@@ -214,6 +243,8 @@ final case class PartElsewhere(part: Activity, whole: Activity, typed: Set[Metri
   *     are among the returning; it is a number of the sum, before any coefficient. Where it is over
   *     0, the report has to say beside every figure of the new editors that they are at least so
   *     many, and beside every one of the returning that they are at most so many.
+  *   - `firstAtMost` says that the objects pictured for the first time are at most so many, as wlx
+  *     lacks the photos of some earlier year; not so where the total lacks some of them.
   *   - `partsAdded` are the activities within another that is not counted this year: the sums have
   *     them, since nothing else brings them in.
   *   - `partsElsewhere` are the parts whose people and typed numbers are not in the row of their
@@ -239,6 +270,7 @@ final case class YearCount(
     targets: Vector[TargetRow],
     incomplete: Incomplete,
     newUnknown: Long,
+    firstAtMost: Boolean,
     partsAdded: Vector[Activity],
     partsElsewhere: Vector[PartElsewhere],
     partsNotAdded: Vector[PartNumber],
@@ -248,23 +280,30 @@ final case class YearCount(
     names: Map[String, String]
 ):
 
+  /** The bound that the whole year's figure of `metric` is, where it is one. */
+  private[metrics] def bound(metric: Metric): Option[Bound] =
+    Bound.of(metric, newUnknown).orElse(Bound.ofFirst(metric, firstAtMost))
+
   /** Whether any of the figures `metrics` of the programmes, or of the whole year without any
     * given, lacks an activity or a part of one.
     */
   private[metrics] def isIncomplete(of: Option[Set[String]], metrics: Set[Metric]): Boolean =
     val lacks = lacking(of)
-    lacks.failed.nonEmpty || (lacks.firstUnknown.nonEmpty && metrics(Metric.ObjectsFirst)) ||
+    lacks.failed.nonEmpty || (lacks.objectsUnknown.nonEmpty && metrics(Metric.Objects)) ||
+    (lacks.lacksFirst && metrics(Metric.ObjectsFirst)) ||
     (lacks.notProofread.nonEmpty && metrics(YearCount.Proofread))
 
   /** The metrics of the content that a programme, or the whole year, has or should have: the
-    * objects pictured for the first time too where they are not known, and so the pages proofread.
+    * objects too where they are not known, and so the pages proofread.
     */
   private[metrics] def contentMetrics(programme: Option[String]): Set[Metric] =
     val found = programme.fold(content)(id =>
       programmes.find(_.programme.id == id).fold(Map.empty)(_.content)
     )
     val lacks = lacking(programme.map(Set(_)))
-    found.keySet ++ Option.when(lacks.firstUnknown.nonEmpty)(Metric.ObjectsFirst) ++
+    val unknown = lacks.firstUnknown ++ lacks.objectsUnknown
+    found.keySet ++ Option.when(lacks.objectsUnknown.nonEmpty)(Metric.Objects) ++
+      Option.when(unknown.nonEmpty)(Metric.ObjectsFirst) ++
       Option.when(lacks.notProofread.nonEmpty)(YearCount.Proofread)
 
   /** Whether such a figure may still change, as an activity has not begun or was not over. */
@@ -360,6 +399,7 @@ object Year:
         group.content,
         group.origins,
         group.newUnknown,
+        isFirstAtMost(group, incomplete.of(programme.id)),
         group.peopleNotAdded
       )
     )
@@ -375,7 +415,9 @@ object Year:
       .toMap
     val targets = affiliate.targets.map { target =>
       val (group, figures) = target.programme.fold((year, byMethod))(ofProgramme)
-      reached(target, group, figures)
+      val atMost =
+        isFirstAtMost(group, target.programme.fold(incomplete)(incomplete.of))
+      reached(target, group, figures, atMost)
     }
     YearCount(
       rows,
@@ -388,6 +430,7 @@ object Year:
       targets,
       incomplete,
       year.newUnknown,
+      isFirstAtMost(year, incomplete),
       activities.filter(activity => activity.within.nonEmpty && !wholes.isPart(activity.id)),
       for
         count <- counts
@@ -413,13 +456,22 @@ object Year:
     val returning = (left(programme, sum) - sum.people.newEditors).max(0)
     sum.copy(people = sum.people.copy(returning = returning))
 
-  private def reached(target: Target, group: Group, figures: Figures): TargetRow =
+  /** Whether the group's objects pictured first are an upper bound: not where some are left out. */
+  private def isFirstAtMost(group: Group, incomplete: Incomplete): Boolean =
+    group.firstAtMost && !incomplete.lacksFirst
+
+  private def reached(
+      target: Target,
+      group: Group,
+      figures: Figures,
+      firstAtMost: Boolean
+  ): TargetRow =
     val metric = target.metric
     val exactly = group.exact.of(metric)
     val people = target.basis match
       case Basis.Exact if People.Metrics(metric) => exactly
       case _                                     => figures.of(metric)
-    val bound = Bound.of(metric, group.newUnknown)
+    val bound = Bound.of(metric, group.newUnknown).orElse(Bound.ofFirst(metric, firstAtMost))
     TargetRow(target, people.orElse(group.content.get(metric)), exactly, bound)
 
   /** `n` by a coefficient, rounded to a multiple of `to`, a half up. */
@@ -479,6 +531,11 @@ object Year:
 
     val newUnknown: Long = added.map(_.newUnknown).sum
 
+    /** Whether some of the objects pictured first may have been pictured before. */
+    val firstAtMost: Boolean = counts.exists(count =>
+      count.pictured.firstAtMost && !held(count.activity.id)(Metric.ObjectsFirst)
+    )
+
     val sum: Figures = Figures(
       added.map(_.people).foldLeft(People.Zero)(_ + _),
       typed(Metric.Organisers),
@@ -513,8 +570,8 @@ object Year:
       val improved =
         joinedPages(Metric.PagesImproved(_))(_.improved) -- counts.flatMap(_.created)
       val files = joined(Metric.Files)(_.files)
-      val objects = joined(Metric.Objects)(_.objects)
-      val first = joined(Metric.ObjectsFirst)(_.objectsFirst.getOrElse(Set.empty))
+      val objects = joined(Metric.Objects)(_.pictured.objects.getOrElse(Set.empty))
+      val first = joined(Metric.ObjectsFirst)(_.pictured.first.getOrElse(Set.empty))
       val counted = created.toVector.map(page => Metric.PagesCreated(page.project)) ++
         improved.toVector.map(page => Metric.PagesImproved(page.project)) ++
         files.toVector.map(_ => Metric.Files) ++ objects.toVector.map(_ => Metric.Objects) ++
