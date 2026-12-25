@@ -204,16 +204,26 @@ final class Engine(
       ofWikis.toMap
     )
 
-  /** The files of the year as a whole; none when the run was given no programmes. */
-  private def yearly(options: Options, report: Counted, inputs: Inputs): Map[String, String] =
-    inputs.affiliate.fold(Map.empty) { affiliate =>
-      val year = Year.count(report.counts, affiliate, report.incomplete, inputs.register)
-      val today = LocalDate.ofInstant(report.countedOn, options.days)
+  /** The report as data, and the files of the year as a whole; none of these when the run was given
+    * no programmes.
+    */
+  private def dataAndYear(
+      options: Options,
+      report: Counted,
+      inputs: Inputs
+  ): Map[String, String] =
+    val today = LocalDate.ofInstant(report.countedOn, options.days)
+    val year =
+      inputs.affiliate.map(Year.count(report.counts, _, report.incomplete, inputs.register))
+    val data =
+      ReportData.of(report, year, options.labels, today, options.keep, inputs.fingerprint)
+    val ofYear = year.fold(Map.empty)(of =>
       Map(
-        ReportFile -> Report.wiki(year, report, inputs.rules, options.labels, today),
-        TotalsFile -> Report.totals(year)
+        ReportFile -> Report.wiki(of, report, inputs.rules, options.labels, today),
+        TotalsFile -> Report.totals(of)
       )
-    }
+    )
+    ofYear + (ReportData.FileName -> data.text)
 
   private def written(options: Options, report: Counted, inputs: Inputs): Outcome =
     val out = options.out
@@ -236,7 +246,7 @@ final class Engine(
         ActivitiesFile -> Report.activities(report),
         NotesFile -> Report.notes(report, kept),
         PeopleFile -> Report.people(report)
-      ) ++ yearly(options, report, inputs)
+      ) ++ dataAndYear(options, report, inputs)
       val (name, seen) =
         if changed then (ReportFiles.freeName(out, NewDifferences), None)
         else (DifferencesFile, earlier)
@@ -284,7 +294,8 @@ object Engine:
 
   /** What the files of a run hold: the activities are the year's, `leftOut` are those with days in
     * it that count in another, and `register` has all. `earlier` is the report folder's differences
-    * as [[earlierDifferences]] found them.
+    * as [[earlierDifferences]] found them, and `fingerprint` that of the files, taken before they
+    * were read.
     */
   private final case class Inputs(
       activities: Vector[Activity],
@@ -294,7 +305,8 @@ object Engine:
       rules: RuleBook,
       decisions: Vector[Decision],
       notPeople: Set[String],
-      earlier: Option[ReportFiles.Content]
+      earlier: Option[ReportFiles.Content],
+      fingerprint: Map[String, String]
   )
 
   /** An activity's counts, and when the oldest answer used for them was read. */
@@ -375,8 +387,9 @@ object Engine:
 
   /** Every input of a run, or every problem of every file. */
   private def inputs(options: Options): Checked[Inputs] =
-    // Taken before the files are read, so that no later change of it goes unseen.
+    // Both taken before the files are read, so that no later change of them goes unseen.
     val earlier = earlierDifferences(options.out)
+    val fingerprint = Fingerprint.of(options)
     val register = Register.read(options.register)
     val all = register.fold(_ => Vector.empty, _.activities)
     val rules = options.rules.fold(Right(RuleBook.BuiltIn)) { file =>
@@ -426,7 +439,8 @@ object Engine:
       book,
       decided,
       excluded,
-      earlier
+      earlier,
+      fingerprint
     )
     if problems.isEmpty then read else Left(problems)
 
@@ -447,7 +461,7 @@ object Engine:
       .flatMap(files => Vector(files.programmes, files.directions) ++ files.targets)
     val others =
       options.register +: (options.rules.toVector ++ options.notPeople ++ affiliate ++ accounts)
-    val replaced = Vector(ActivitiesFile, NotesFile, PeopleFile) ++
+    val replaced = Vector(ActivitiesFile, NotesFile, PeopleFile, ReportData.FileName) ++
       options.affiliate.toVector.flatMap(_ => OfTheYear)
     val lost = others.filter(written(replaced :+ DifferencesFile)) ++
       options.decisions.filter(written(replaced))

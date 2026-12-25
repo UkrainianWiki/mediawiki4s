@@ -23,8 +23,11 @@ private[metrics] object KeptFile:
   private val PartSuffix = ".part"
 
   /** A name for what `key` tells, which shows nothing of it. */
-  def digest(key: String): String =
-    HexFormat.of.formatHex(MessageDigest.getInstance(Digest).digest(key.getBytes(UTF_8)))
+  def digest(key: String): String = digest(key.getBytes(UTF_8))
+
+  /** The SHA-256 of `bytes`, in hex. */
+  def digest(bytes: Array[Byte]): String =
+    HexFormat.of.formatHex(MessageDigest.getInstance(Digest).digest(bytes))
 
   /** What `use` makes of the content of `path`; `None` when there is no such file, or it does not
     * read whole. A read that an interrupt cancelled says nothing about the file, so it fails.

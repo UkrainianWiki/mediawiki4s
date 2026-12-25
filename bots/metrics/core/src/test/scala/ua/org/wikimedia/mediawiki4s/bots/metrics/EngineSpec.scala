@@ -156,7 +156,56 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run(yearly) shouldBe Outcome.Done
   }
 
-  "A run" should "write the four files" in {
+  private def data(fixture: Fixture): ReportData =
+    ReportData.read(fixture.text("report.json")).get
+
+  "A run" should "write its report as data too, with the year only when given its files" in {
+    val fixture = Fixture(Seq(Photos, SignUp, Typed))
+    fixture.run() shouldBe Outcome.Done
+    val alone = data(fixture)
+    alone.whole shouldBe None
+    alone.activities.map(_.id) shouldBe Vector("photos")
+    alone.keptAnswers shouldBe false
+    alone.countedOn shouldBe Now
+    alone.from shouldBe Fingerprint.of(fixture.options)
+    fixture.told.mkString should not include "report.json"
+
+    val kept = fixture.yearly.copy(keep = true)
+    fixture.run(kept) shouldBe Outcome.Done
+    data(fixture).keptAnswers shouldBe true
+    data(fixture).whole.flatMap(_.day) shouldBe Some(152)
+    data(fixture).whole.map(_.targets.map(_.reached.value)) shouldBe Some(Vector(Some(1)))
+  }
+
+  it should "take the fingerprint before it asks the wikis" in {
+    val edit = AtomicBoolean()
+    val changed = "rule\tvalue\n"
+    val fixture = Fixture(
+      Seq(Photos),
+      (out, line) =>
+        if edit.get && line == "photos: counted" then
+          Files.writeString(out.resolveSibling("rules.tsv"), changed): Unit
+    )
+    val options = compareRules(fixture)
+    val before = Fingerprint.of(options)
+    edit.set(true)
+    fixture.run(options) shouldBe Outcome.Done
+    data(fixture).from shouldBe before
+    Fingerprint.changed(Fingerprint.of(options), before) shouldBe Vector("rules")
+  }
+
+  it should "tell in the data an activity that failed, by its code, and one not begun" in {
+    val later = dated("later", "2025-07-01", "2025-07-02")
+    val fixture = Fixture(Seq(Lost, Photos, later))
+    fixture.run() shouldBe Outcome.Incomplete
+    data(fixture).notCounted shouldBe Vector(
+      NotCountedData("lost", "lost name", Some("IOException")),
+      NotCountedData("later", "later name", None)
+    )
+    data(fixture).activities.map(_.id) shouldBe Vector("photos")
+  }
+
+  it should "write the four files" in {
     val fixture = Fixture(Seq(Photos, SignUp, Typed))
     fixture.run() shouldBe Outcome.Done
     fixture.text(Figures).linesIterator.toVector shouldBe Vector(
@@ -270,6 +319,9 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     write(notes, Seq(Kept))
     keeps(fixture, here.copy(decisions = Some(notes)), notes, "notes.txt")
 
+    val data = fixture.file("report.json", "ExampleUser")
+    keeps(fixture, here.copy(notPeople = Some(data)), data, "report.json")
+
     write(notes, Seq("ExampleUser"))
     val guests = "guests\tGuests\tcontests\t2024-03-10\t2024-03-20\t\taccounts\tnotes.txt\t\t\t"
     val register = fixture.file("guests.tsv", Header, Photos, guests)
@@ -352,7 +404,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "name no account outside local/, nor in a told line" in {
     val fixture = Fixture(Seq(Lost, Photos, SignUp))
     fixture.run(compareRules(fixture)) shouldBe Outcome.Incomplete
-    val shared = Vector(Figures, "notes.txt").map(fixture.text) ++ fixture.told
+    val shared = Vector(Figures, "notes.txt", "report.json").map(fixture.text) ++ fixture.told
     for account <- Accounts; text <- shared do text should not include account
     val local = fixture.text("local/people.tsv") + fixture.text("local/differences.tsv")
     for account <- Accounts do local should include(account)
@@ -373,8 +425,10 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.text("report.wiki") should include("day 152 of 365")
     fixture.text("report.wiki") should include("| Files || whole affiliate || 2 || 1 || 50% ||")
     fixture.text("totals.tsv") should include("\tfiles\tcount\t1\t\t2\tno\tyes\tno")
-    for name <- Written ++ Yearly; account <- Accounts if !name.startsWith("local/") do
-      fixture.text(name) should not include account
+    for
+      name <- Written ++ Yearly :+ "report.json"; account <- Accounts
+      if !name.startsWith("local/")
+    do fixture.text(name) should not include account
   }
 
   it should "write no report of the year without them, and tell of an earlier one there" in {

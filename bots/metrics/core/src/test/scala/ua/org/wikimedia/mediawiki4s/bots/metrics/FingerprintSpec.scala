@@ -1,0 +1,212 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import java.nio.file.{Files, Path}
+import java.time.{Instant, ZoneId}
+
+import org.scalatest.EitherValues
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+
+class FingerprintSpec extends AnyFlatSpec with Matchers with EitherValues with InputFiles:
+
+  private val Header = "activity\tname\tprogramme\tstart\tend\twiki\tsource\tvalue\tcounts"
+  private def named(file: String) =
+    s"talks\tTalks\ttalks\t2025-03-10\t2025-03-20\t\taccounts\t$file\t"
+
+  private val Decided = "activity\trule\taccount\tdecision\treason"
+  private val Counting = "talks\tnew\tExampleOne\tcount\t"
+  private val Leaving = "talks\tphoto-person\tExampleTwo\tleave-out\t"
+
+  private def file(dir: Path, name: String, lines: String*): Path =
+    write(dir.resolve(name), lines)
+
+  /** Options with every file but the decisions. */
+  private def inputs(dir: Path = folder()): Options =
+    file(dir, "one.txt", "ExampleOne"): Unit
+    file(dir, "two.txt", "ExampleTwo"): Unit
+    Options(
+      2025,
+      file(dir, "activities.tsv", Header, named("one.txt"), named("two.txt")),
+      Some(file(dir, "rules.tsv", "rule\tvalue", "new\twiki:1")),
+      None,
+      Some(file(dir, "not-people.txt", "ExampleTool")),
+      Some(Example.Zone),
+      dir.resolve("report"),
+      dir.resolve("cache"),
+      keep = false,
+      Some(
+        AffiliateFiles(
+          file(dir, "programmes.tsv", "programme\tname\tdirection\toverlap", "talks\tT\td\t"),
+          file(
+            dir,
+            "directions.tsv",
+            "direction\tname\tpeople\torganisers\tpartnerships\tpartnerships_to",
+            "d\tD\t\t\t\t"
+          ),
+          Some(file(dir, "targets.tsv", "metric\tprogramme\ttarget\tbasis", "editors\t\t5\t"))
+        )
+      ),
+      Labels.English,
+      HistoryChoice.Off
+    )
+
+  private def beside(options: Options, name: String): Path =
+    options.register.resolveSibling(name)
+
+  /** The keys that `act` changes. */
+  private def changedBy(before: Options, after: Options)(act: => Unit): Vector[String] =
+    val counted = Fingerprint.of(before)
+    act
+    Fingerprint.changed(Fingerprint.of(after), counted)
+
+  private def decided(options: Options, lines: String*): Options =
+    options.copy(decisions = Some(file(folder(), "differences.tsv", lines*)))
+
+  "The fingerprint" should "have a key for each input given, and a hash or a setting for each" in {
+    val options = decided(inputs(), Decided, Counting)
+    val of = Fingerprint.of(options)
+    of.keySet shouldBe Set(
+      "register",
+      "accounts",
+      "rules",
+      "not-people",
+      "programmes",
+      "directions",
+      "targets",
+      "decisions",
+      "zone",
+      "language"
+    )
+    of("zone") shouldBe "+02:00"
+    of("language") shouldBe "en"
+    for (key, value) <- of.removedAll(Vector("zone", "language")) do
+      withClue(key)(value should fullyMatch regex "[0-9a-f]{64}")
+    val bare = options.copy(
+      rules = None,
+      decisions = None,
+      notPeople = None,
+      zone = None,
+      affiliate = None
+    )
+    Fingerprint.of(bare).keySet shouldBe Set("register", "accounts", "language")
+  }
+
+  it should "be the same while nothing changed, also in another folder" in {
+    val options = inputs()
+    changedBy(options, options)(()) shouldBe empty
+    changedBy(options, inputs())(()) shouldBe empty
+  }
+
+  it should "be the same after a run that made the differences, which is given them" in {
+    val options = inputs()
+    val counted = Fingerprint.of(options)
+    val store = HistoryStore(folder())
+    val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, _ => ())
+    val now = Instant.parse("2025-06-01T12:00:00Z")
+    Engine(FakeReads(), history, _ => (), () => now).run(options) shouldBe Outcome.Done
+    val differences = options.out.resolve("local/differences.tsv")
+    Files.exists(differences) shouldBe true
+    val handed = options.copy(decisions = Some(differences))
+    Fingerprint.changed(Fingerprint.of(handed), counted) shouldBe empty
+    val report = ReportData.read(Files.readString(options.out.resolve(ReportData.FileName)))
+    report.get.from shouldBe counted
+  }
+
+  it should "tell which file changed" in {
+    val changes = Vector(
+      "one.txt" -> "accounts",
+      "two.txt" -> "accounts",
+      "activities.tsv" -> "register",
+      "rules.tsv" -> "rules",
+      "not-people.txt" -> "not-people",
+      "programmes.tsv" -> "programmes",
+      "directions.tsv" -> "directions",
+      "targets.tsv" -> "targets"
+    )
+    for (name, key) <- changes do
+      val options = inputs()
+      val path = beside(options, name)
+      withClue(name) {
+        changedBy(options, options)(write(path, Seq(Files.readString(path)))) shouldBe Vector(key)
+      }
+  }
+
+  it should "tell a file taken away or no more given, and one given now" in {
+    val options = inputs()
+    val fewer = options.copy(affiliate = options.affiliate.map(_.copy(targets = None)))
+    changedBy(options, fewer)(()) shouldBe Vector("targets")
+    changedBy(fewer, options)(()) shouldBe Vector("targets")
+    changedBy(options, options)(Files.delete(beside(options, "targets.tsv"))) shouldBe
+      Vector("targets")
+  }
+
+  it should "tell another zone and another language" in {
+    val options = inputs()
+    changedBy(options, options.copy(zone = Some(ZoneId.of("+03:00"))))(()) shouldBe Vector("zone")
+    changedBy(options, options.copy(zone = None))(()) shouldBe Vector("zone")
+    val other = options.copy(zone = None, labels = Labels.of("uk").value)
+    changedBy(options, other)(()) shouldBe Vector("language", "zone")
+  }
+
+  it should "tell a verdict, and not a reason alone nor another order" in {
+    val none = inputs()
+    def between(before: Options, after: Options) = changedBy(before, after)(())
+    val both = decided(none, Decided, Counting, Leaving)
+    between(none, decided(none, Decided)) shouldBe empty
+    between(none, decided(none, Decided, "talks\tnew\tExampleOne\t\ta note")) shouldBe empty
+    between(none, both) shouldBe Vector("decisions")
+    between(both, decided(none, Decided, Leaving, Counting + "was there")) shouldBe empty
+    val others = Vector(
+      Seq(Counting),
+      Seq(Counting.replace("count", "leave-out"), Leaving),
+      Seq(Counting.replace("One", "Three"), Leaving),
+      Seq(Counting.replace("new", "improved"), Leaving),
+      Seq(Counting.replace("talks", "walks"), Leaving)
+    )
+    for lines <- others do
+      withClue(lines)(
+        between(both, decided(none, (Decided +: lines)*)) shouldBe Vector("decisions")
+      )
+  }
+
+  it should "tell decisions that cannot be read as decisions" in {
+    val options = decided(inputs(), Decided, Counting)
+    changedBy(options, options) {
+      write(options.decisions.get, Seq("something else"))
+    } shouldBe Vector("decisions")
+    Fingerprint.of(options).keySet should contain("decisions")
+  }
+
+  it should "tell an account moved from one list to the next" in {
+    val options = inputs()
+    changedBy(options, options) {
+      write(beside(options, "one.txt"), Seq("ExampleTwo"))
+      write(beside(options, "two.txt"), Seq("ExampleOne"))
+    } shouldBe Vector("accounts")
+  }
+
+  it should "have no key for what cannot be read, and never fail" in {
+    val options = inputs()
+    write(options.register, Seq("something else"))
+    val of = Fingerprint.of(options)
+    of.keySet should (contain("register") and not contain "accounts")
+    val missing = folder().resolve("missing")
+    val folders = options.copy(
+      register = missing,
+      rules = Some(folder()),
+      decisions = Some(missing),
+      notPeople = Some(folder())
+    )
+    Fingerprint.of(folders).keySet shouldBe
+      Set("programmes", "directions", "targets", "zone", "language")
+    write(options.register, Seq(Header, named("\u0000")))
+    Fingerprint.of(options).keySet should not contain "accounts"
+  }
+
+  "What changed" should "be the keys that differ or are on one side alone, sorted" in {
+    Fingerprint.changed(
+      Map("zone" -> "a", "rules" -> "1", "register" -> "1"),
+      Map("zone" -> "b", "register" -> "1", "accounts" -> "2")
+    ) shouldBe Vector("accounts", "rules", "zone")
+  }
