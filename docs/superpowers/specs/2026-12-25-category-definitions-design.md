@@ -135,7 +135,8 @@ A file per class, for all wikis at once, since it speaks of items and properties
 class	Q5
 dimension	occupation	P106	within P279	many	-	what people are filed by most
 dimension	country	P27	exact	many	-	citizenship
-dimension	born	P19	within place	one	P1464	place of birth
+dimension	birthplace-now	P19	within place today	one	P1464	born in a place that is part of it now
+dimension	born-in-state	P19 at P569	within place on that day	one	P1464	born in that state
 dimension	team	P54	exact	many	P6112	a club or national team
 dimension	award	P166	within P279	many	P2517	an order, a prize
 dimension	born-year	P569	year	one	-	gives decade and century too
@@ -196,6 +197,12 @@ tested, logged and blamed as every rule is.
 - **A place within a place has two cases, and the reason names which.** *Today*: a chain of statements without an end date. *Once*: a chain with an ended one; the reason then
   gives the state or region of that time and the dates ("in the Second Polish Republic, 1918 to 1939"), never just "Poland". A state of the past counts as an instance of today's
   only by a line in the scheme that says so with a reason; "replaced by" is not followed from state to state, since it leads from Austria-Hungary to half of Europe.
+- **"Born in Ukraine" and "born in a place that is part of Ukraine now" are two statements** (decided by the owner), and the tool never gives one for the other. Somebody born in Lviv in 1900 was
+  born in Austria-Hungary, in a city that is part of Ukraine now; not in Ukraine. So a birthplace gives two dimensions: `born in state` (the place *and* the date, P19 with P569) and
+  `birthplace now in` (the place alone). Without a date of birth the first is not known, and the second still is.
+  The wiki has one category for both: "Уродженці України" holds "Уродженці Львівської області", and that "Уродженці Львова", with people of every century. Such a chain of places is sound for the second
+  statement and only for it, so `topics:refines` holds there under `birthplace now in`, its reason says so in these words, and no list, report or judge calls these people born in Ukraine.
+  Nothing on the wiki is called wrong for it: what the category's name promises and what it holds is told, with the count of each.
 - **A region may belong to several states, and there are two ways to** (decided by the owner as a distinction; the treatment is proposed):
   - *in different states at different times* (Lviv): **the date decides**. Between place and state nothing is said of the category as a whole; each person's date of birth picks the state;
   - *divided at one time* (Galicia, today in Poland and Ukraine): the region has no state at all, so **the narrower place decides**: the town of birth, then its state on that day. Of
@@ -288,9 +295,6 @@ With works, places and taxa for several wikis the query service is no longer the
 
 ## Questions for the owner
 
-1. **Which state counts for "born in Ukraine"?** Ukrainian Wikipedia files people born in Lviv in 1900 below Ukraine, by today's borders; by the day's state they were born in Austria-Hungary.
-   Proposed: a category named after a *place or region* goes by where the place lies today; one named after a *state of the past* goes by the date. Both are kept for each person, and neither is called wrong.
-
-2. **"Українська музика": who belongs?** Proposed: citizenship *or* country of origin Ukraine, without place of birth. Somebody born in Ukraine who made music only elsewhere would then not be put in by the definition.
-3. **Is the order right**: people, then links and intersections, then works and places?
-4. **Reading by a person**: 100 conditions once per class, and 100 articles once for the two Ukrainian topics. Is that acceptable?
+1. **"Українська музика": who belongs?** Proposed: citizenship *or* country of origin Ukraine, without place of birth. Somebody born in Ukraine who made music only elsewhere would then not be put in by the definition.
+2. **Is the order right**: people, then links and intersections, then works and places?
+3. **Reading by a person**: 100 conditions once per class, and 100 articles once for the two Ukrainian topics. Is that acceptable?
