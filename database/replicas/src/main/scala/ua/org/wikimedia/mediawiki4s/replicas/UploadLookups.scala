@@ -98,7 +98,7 @@ private[replicas] object UploadLookups:
     def shown[A](value: => Option[A]): Option[A] =
       Option.when(!visibility.contentHidden)(value).flatten
     def pixels(column: Column): Option[Int] =
-      shown(Some(row.parsed(column.ordinal)(_.toIntOption)).filter(_ != 0))
+      shown(Some(row.parsed(column.ordinal)(_.toIntOption)))
     val contributor = Contributors.of(
       row.optional(Column.ActorUser.ordinal)(_.long(_)),
       text(Column.ActorName),

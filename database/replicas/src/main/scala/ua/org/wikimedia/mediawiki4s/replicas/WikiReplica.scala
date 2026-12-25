@@ -142,10 +142,10 @@ final class WikiReplica private[replicas] (
     * page of its own; one without members, or that does not exist, has no rows.
     *
     * Its name is looked for as it is, so write it as the wiki does, its first letter's case too. A
-    * redirect page that is in the category is a member. A page belongs to the category that its
-    * text names: one that names a redirect to `category` is not among the members, and asking by a
-    * redirect's name is not turned into asking for its target. Neither the members of the
-    * subcategories nor deleted pages are given.
+    * redirect page that is in the category is a member. A page belongs to the categories that its
+    * text, or a template in it, names: one that names a redirect to `category` is not among the
+    * members, and asking by a redirect's name is not turned into asking for its target. Neither the
+    * members of the subcategories nor deleted pages are given.
     */
   def categoryMembers[A](category: A)(using form: CategoryForm[A]): Rows[Page] =
     MemberLookups.ofCategory(this, form.name(category), None)
@@ -177,16 +177,22 @@ final class WikiReplica private[replicas] (
     *
     * A name is looked for as it is, so write it as the wiki does, its first letter's case too. A
     * file that is not found, a deleted one too, is not in the map, nor is one of Commons that
-    * another wiki only shows: ask Commons for it. Of versions made in one second the one with the
-    * highest id counts as the latest, but for one that the wiki notes as replaced. `pageId` is
-    * `None` for a file without a page.
+    * another wiki only shows: ask Commons for it. `pageId` is `None` for a file without a page.
+    *
+    * Deleted versions are missing, and nothing tells that there were any: `first` is the earliest
+    * version that is left, and `versions` counts those that are left. So of a file that was deleted
+    * and uploaded again, `first` is by who uploaded it again, not by who did so originally.
+    *
+    * Of versions made in one second the latest is the one without an archive name, which the wiki
+    * gives to a replaced version, and then the one with the highest id.
     *
     * A hidden version counts as any other. Of one whose file is hidden the size, the dimensions and
     * the hash are `None`; a hidden summary is `None`, and a user who is hidden or cannot be read is
-    * `Contributor.Hidden`. A version's `visibility` is the wiki's flags alone, as in [[Revision]].
-    * Without being hidden, a hash is `None` when the wiki did not note one, a width or height when
-    * it notes 0, as for a sound, and `mime` when it does not know the file's type; `mime` is the
-    * file's, the same for each version. `url` is always `None`.
+    * `Contributor.Hidden`. As in [[Revision]], a version's `visibility` is the wiki's flags alone,
+    * and an account that a block hides may still be named, as `Contributor.Named` also when it is a
+    * temporary one. Without being hidden, a hash is `None` when the wiki did not note one, and
+    * `mime` when it does not know the file's type; `mime` is the file's, the same for each version.
+    * A width and a height of 0 are given as they are: a sound has them. `url` is always `None`.
     */
   def uploads(files: Seq[FileName]): Map[FileName, FileSummary] =
     UploadLookups.ofFiles(this, files)

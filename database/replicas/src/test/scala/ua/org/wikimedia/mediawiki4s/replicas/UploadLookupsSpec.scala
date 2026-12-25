@@ -198,10 +198,14 @@ class UploadLookupsSpec extends AnyFlatSpec with Matchers:
     )
     for (row, contributor) <- cases do read(row).contributor shouldBe Some(contributor)
 
+  it should "keep a width and a height of 0, as the API gives them" in:
+    val sound = plain.updated(Width, Long.box(0)).updated(Height, Long.box(0))
+
+    read(sound) shouldBe version.copy(width = Some(0), height = Some(0))
+    read(sound.updated(Deleted, Long.box(1))).width shouldBe None
+
   it should "have none of what the wiki did not note" in:
     read(plain.updated(Hash, text(""))).sha1 shouldBe None
-    read(plain.updated(Width, Long.box(0)).updated(Height, Long.box(0))) shouldBe
-      version.copy(width = None, height = None)
     read(plain.updated(MajorMime, Null).updated(MinorMime, Null)).mime shouldBe None
     read(plain.updated(Summary, Null)).comment shouldBe None
     read(plain.updated(Summary, text(""))).comment shouldBe Some("")
