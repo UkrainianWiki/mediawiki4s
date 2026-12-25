@@ -52,6 +52,9 @@ object ReplicaError:
   private val BrokenView = 1356
   private val UnknownColumn = 1054
   private val ServerLost = 2013
+  private val ConnectionKilled = 1927
+
+  private val LostCodes = Set(ServerLost, ConnectionKilled)
 
   /** The SQL state class of a connection's failure. */
   private val ConnectionState = "08"
@@ -67,9 +70,9 @@ object ReplicaError:
   ): ReplicaError =
     val state = Option(e.getSQLState).getOrElse("")
     e.getErrorCode match
-      case StatementTimeout | QueryInterrupted                             => TimedOut(about)
-      case UnknownTable | BrokenView                                       => NoTable(about)
-      case UnknownColumn                                                   => NoColumn(about)
-      case code if code == ServerLost || state.startsWith(ConnectionState) =>
+      case StatementTimeout | QueryInterrupted                          => TimedOut(about)
+      case UnknownTable | BrokenView                                    => NoTable(about)
+      case UnknownColumn                                                => NoColumn(about)
+      case code if LostCodes(code) || state.startsWith(ConnectionState) =>
         if started then Lost(about) else Unreachable(host)
       case code => Refused(about, code, state)

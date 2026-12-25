@@ -1,15 +1,30 @@
 package ua.org.wikimedia.mediawiki4s.replicas
 
+import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.{Files, Path}
+import java.util.Comparator
 
-class AccessSpec extends AnyFlatSpec with Matchers:
+import scala.collection.mutable
+import scala.util.Using
+
+class AccessSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   private val account = Map("TOOL_REPLICA_USER" -> "s1", "TOOL_REPLICA_PASSWORD" -> "p1")
 
-  private def folder(): Path = Files.createTempDirectory("replicas-access")
+  private val folders = mutable.ArrayBuffer.empty[Path]
+
+  private def folder(): Path =
+    val made = Files.createTempDirectory("replicas-access")
+    folders += made
+    made
+
+  override def afterAll(): Unit =
+    for made <- folders do
+      Using.resource(Files.walk(made)): paths =>
+        paths.sorted(Comparator.reverseOrder[Path]).forEach(Files.delete(_))
 
   private def withFile(text: String): Path =
     val home = folder()
@@ -47,6 +62,14 @@ class AccessSpec extends AnyFlatSpec with Matchers:
     a[ReplicaError.NoAccount] should be thrownBy
       Access.fromEnv(Map.empty, withFile("[client]\nuser=s2\n"))
 
+  it should "count an empty user or password as absent, and try the next file" in:
+    val home = withFile("[client]\nuser=s3\npassword=p3\n")
+    val empty = Vector("user=\npassword=p2", "user=s2\npassword=", "user=s2\npassword=''")
+
+    for settings <- empty do
+      val data = withFile(s"[client]\n$settings\n")
+      found(Access.fromEnv(Map("TOOL_DATA_DIR" -> data.toString), home)) shouldBe ("s3", "p3")
+
   it should "be a tunnel when MEDIAWIKI4S_REPLICA_TUNNEL is set" in:
     val env = account +
       ("MEDIAWIKI4S_REPLICA_TUNNEL" -> "ukwiki=3307, links.commonswiki=3309")
@@ -58,7 +81,8 @@ class AccessSpec extends AnyFlatSpec with Matchers:
       case other => fail(other.toString)
 
   it should "refuse a tunnel it cannot read, naming the variable and not its text" in:
-    val unread = Vector("s7", "s7=x", "s7=0", "s7=65536", "=3307", "s7=3307,", "s7=1=2")
+    val unread =
+      Vector("s7", "s7=x", "s7=0", "s7=65536", "=3307", "s7=3307,", "s7=1=2", "s7=3307,s7=3309")
 
     for text <- unread do
       val refused = the[IllegalArgumentException] thrownBy

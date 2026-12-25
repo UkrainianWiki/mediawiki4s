@@ -32,6 +32,10 @@ class ReplicaErrorSpec extends AnyFlatSpec with Matchers:
     read(-1, "08S01", started = true) shouldBe ReplicaError.Lost(About)
     read(2013, "HY000", started = true) shouldBe ReplicaError.Lost(About)
 
+  it should "read a killed connection as a lost one" in:
+    read(1927, "70100", started = false) shouldBe ReplicaError.Unreachable(Host)
+    read(1927, "70100", started = true) shouldBe ReplicaError.Lost(About)
+
   it should "read anything else as Refused with the code and state" in:
     read(1045, "28000", started = false) shouldBe ReplicaError.Refused(About, 1045, "28000")
     read(1226, "42000", started = false) shouldBe ReplicaError.Refused(About, 1226, "42000")

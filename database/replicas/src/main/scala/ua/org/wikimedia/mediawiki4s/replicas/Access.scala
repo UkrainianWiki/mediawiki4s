@@ -71,16 +71,20 @@ object Access:
     env.get(name).filter(_.nonEmpty)
 
   private def forwards(text: String): Map[String, Int] =
-    text
+    def unread = IllegalArgumentException(
+      s"$TunnelVariable does not read: it takes {host}={port} pairs with commas between them, " +
+        "each host once"
+    )
+    val pairs = text
       .split(",", -1)
+      .toVector
       .map {
         case Forward(key, port) if port.toInt >= 1 && port.toInt <= MaxPort => key -> port.toInt
-        case _                                                              =>
-          throw IllegalArgumentException(
-            s"$TunnelVariable does not read: it takes {host}={port} pairs with commas between them"
-          )
+        case _                                                              => throw unread
       }
-      .toMap
+    val ports = pairs.toMap
+    if ports.size != pairs.size then throw unread
+    ports
 
   private def fromVariables(env: Map[String, String]): Option[DbAccount] =
     for
@@ -100,8 +104,8 @@ object Access:
       catch case _: IOException => Vector.empty
     val settings = clientSettings(lines)
     for
-      user <- settings.get("user")
-      password <- settings.get("password")
+      user <- settings.get("user").filter(_.nonEmpty)
+      password <- settings.get("password").filter(_.nonEmpty)
     yield DbAccount(user, password)
 
   private def clientSettings(lines: Vector[String]): Map[String, String] =
