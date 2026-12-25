@@ -112,7 +112,7 @@ const line = computed(() =>
 .activity__line {
   height: 1lh;
   overflow: hidden;
-  color: var(--color-subtle, #54595d);
+  color: var(--color-subtle);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

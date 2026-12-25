@@ -116,11 +116,11 @@ function shownIf(open: boolean): { visibility?: 'collapse' } {
 .table-box .activities__group,
 .table-box .activities__part {
   max-width: none;
-  font-weight: var(--font-weight-bold, 700);
+  font-weight: var(--font-weight-bold);
 }
 
 .table-box .activities__group {
-  background-color: var(--background-color-neutral-subtle, #f8f9fa);
+  background-color: var(--background-color-neutral-subtle);
 }
 
 /* It stays in sight while the table is scrolled; 0.75rem is the padding of a cell. */
@@ -132,8 +132,8 @@ function shownIf(open: boolean): { visibility?: 'collapse' } {
 
 .activities__count {
   flex: none;
-  color: var(--color-subtle, #54595d);
-  font-weight: var(--font-weight-normal, 400);
+  color: var(--color-subtle);
+  font-weight: var(--font-weight-normal);
 }
 
 .activities__days {

@@ -27,7 +27,7 @@ const emit = defineEmits<{ toggle: [] }>()
   max-width: 100%;
   padding: 0;
   border: 0;
-  color: var(--color-progressive, #36c);
+  color: var(--color-progressive);
   background: none;
   font: inherit;
   text-align: start;

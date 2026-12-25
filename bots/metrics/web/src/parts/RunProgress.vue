@@ -143,7 +143,7 @@ defineExpose({ focus: () => heading.value?.focus() })
 .run {
   margin-top: 1.5rem;
   padding-top: 1rem;
-  border-top: 1px solid var(--border-color-subtle, #c8ccd1);
+  border-top: 1px solid var(--border-color-subtle);
 }
 
 .run__top {
@@ -156,7 +156,7 @@ defineExpose({ focus: () => heading.value?.focus() })
 
 .run__heading {
   margin: 0;
-  font-size: var(--font-size-large, 1.125rem);
+  font-size: var(--font-size-large);
 }
 
 .run__stop {
@@ -169,6 +169,6 @@ defineExpose({ focus: () => heading.value?.focus() })
 
 .run :deep(h3) {
   margin: 1rem 0 0.5rem;
-  font-size: var(--font-size-medium, 1rem);
+  font-size: var(--font-size-medium);
 }
 </style>

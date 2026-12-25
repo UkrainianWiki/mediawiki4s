@@ -1,9 +1,10 @@
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from './App.vue'
 import project from './api/samples/project.json'
 import { setLanguage } from './i18n/messages'
+import { setTheme } from './theme'
 import { FakeBot } from './testing/bot'
 
 let bot: FakeBot
@@ -19,9 +20,23 @@ function chosen(): string {
   return page.get('[role=tab][aria-selected=true]').text()
 }
 
+/** The list of choices that has the name `name`. */
+function list(name: string): Omit<DOMWrapper<Element>, 'exists'> {
+  return page.get(`[role=combobox][aria-label="${name}"]`)
+}
+
+/** Chooses `item` in the list `name`. */
+async function choose(name: string, item: string): Promise<void> {
+  await list(name).trigger('click')
+  const found = page.findAll('[role=option]').find((one) => one.text() === item)
+  await found!.trigger('mousedown')
+  await found!.trigger('click')
+}
+
 beforeEach(() => {
   history.replaceState(null, '', '#')
   setLanguage('en')
+  setTheme('system')
   bot = new FakeBot()
   // Codex scrolls to the chosen tab, which jsdom cannot.
   Element.prototype.scrollBy = () => undefined
@@ -92,12 +107,19 @@ describe('The page', () => {
 
   it('changes its language by a list with a name', async () => {
     await opened()
-    const list = page.get('[role=combobox]')
-    expect(list.attributes('aria-label')).toBe('Language of the page')
-    await list.trigger('click')
-    const ukrainian = page.findAll('[role=option]').find((one) => one.text() === 'Українська')
-    await ukrainian!.trigger('mousedown')
-    await ukrainian!.trigger('click')
+    await choose('Language of the page', 'Українська')
     expect(chosen()).toBe('Перевірка й підрахунок')
+  })
+
+  it('changes its theme by a list with a name, whose words follow the language', async () => {
+    await opened()
+    expect(list('Theme of the page').text()).toBe('System')
+    await choose('Theme of the page', 'Dark')
+    expect(document.documentElement.dataset['theme']).toBe('dark')
+    expect(list('Theme of the page').text()).toBe('Dark')
+    await choose('Language of the page', 'Українська')
+    expect(list('Тема сторінки').text()).toBe('Темна')
+    await choose('Тема сторінки', 'Як у системі')
+    expect(document.documentElement.dataset['theme']).toBeUndefined()
   })
 })

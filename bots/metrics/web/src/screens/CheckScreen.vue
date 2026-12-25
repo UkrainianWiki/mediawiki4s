@@ -361,7 +361,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
 
 .check__heading {
   margin: 0;
-  font-size: var(--font-size-large, 1.125rem);
+  font-size: var(--font-size-large);
 }
 
 .check__message {
@@ -405,7 +405,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
 }
 
 .check__file-name {
-  color: var(--color-subtle, #54595d);
+  color: var(--color-subtle);
 }
 
 .check__count {

@@ -383,12 +383,12 @@ function notBegun({ why }: NotCountedData): string | undefined {
 
 .results__year {
   margin: 1.5rem 0 0.5rem;
-  font-size: var(--font-size-x-large, 1.25rem);
+  font-size: var(--font-size-x-large);
 }
 
 .results h3 {
   margin: 1.5rem 0 0.5rem;
-  font-size: var(--font-size-large, 1.125rem);
+  font-size: var(--font-size-large);
 }
 
 .results__list {
@@ -399,7 +399,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
 .results__about {
   margin: 0.5rem 0;
   padding: 0;
-  color: var(--color-subtle, #54595d);
+  color: var(--color-subtle);
   list-style: none;
 }
 

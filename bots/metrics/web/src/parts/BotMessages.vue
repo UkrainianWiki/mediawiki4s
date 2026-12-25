@@ -22,7 +22,7 @@ const id = useId()
 /* As the other headings of the results; a count's progress has its own. */
 .bot-messages__heading {
   margin: 1.5rem 0 0.5rem;
-  font-size: var(--font-size-large, 1.125rem);
+  font-size: var(--font-size-large);
 }
 
 .bot-messages {

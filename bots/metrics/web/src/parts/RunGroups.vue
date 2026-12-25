@@ -63,7 +63,7 @@ function sizeText(items: RunActivity[]): string {
 <style scoped>
 .group {
   margin: 0.5rem 0 0.25rem;
-  font-size: var(--font-size-medium, 1rem);
+  font-size: var(--font-size-medium);
 }
 
 .group--part {
@@ -76,7 +76,7 @@ function sizeText(items: RunActivity[]): string {
 
 .group__size {
   flex: none;
-  color: var(--color-subtle, #54595d);
-  font-weight: var(--font-weight-normal, 400);
+  color: var(--color-subtle);
+  font-weight: var(--font-weight-normal);
 }
 </style>

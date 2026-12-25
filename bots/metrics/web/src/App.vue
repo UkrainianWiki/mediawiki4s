@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CdxMessage, CdxSelect, CdxTab, CdxTabs } from '@wikimedia/codex'
 import {
+  computed,
   nextTick,
   onBeforeUnmount,
   onMounted,
@@ -19,6 +20,7 @@ import { botKey, newBot } from './state/bot'
 import { checkKey, newCheck } from './state/useCheck'
 import { newProject, projectKey } from './state/useProject'
 import { newRun, runKey } from './state/useRun'
+import { setTheme, theme, themes } from './theme'
 
 const tabs = ['check', 'results'] as const
 type Tab = (typeof tabs)[number]
@@ -38,6 +40,10 @@ const tabList = useTemplateRef('tabList')
 
 // Each name is marked as in its own language, for a screen reader to read it so.
 const languageItems = languages.map((item) => ({ ...item, language: { label: item.value } }))
+
+const themeItems = computed(() =>
+  themes.map((value) => ({ value, label: msg(`theme-${value}`) }))
+)
 
 /** The tab that the address's hash names, else the first. */
 function tabOfAddress(): Tab {
@@ -83,12 +89,20 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', followAddress))
   <div class="page">
     <header class="page__header">
       <h1 class="page__name">{{ project?.name ?? msg('page-title') }}</h1>
-      <cdx-select
-        :selected="language"
-        :menu-items="languageItems"
-        :aria-label="msg('page-language')"
-        @update:selected="setLanguage"
-      />
+      <div class="page__choices">
+        <cdx-select
+          :selected="language"
+          :menu-items="languageItems"
+          :aria-label="msg('page-language')"
+          @update:selected="setLanguage"
+        />
+        <cdx-select
+          :selected="theme"
+          :menu-items="themeItems"
+          :aria-label="msg('page-theme')"
+          @update:selected="setTheme"
+        />
+      </div>
     </header>
     <cdx-message v-if="gone" type="error" class="page__failure">{{ msg('bot-gone') }}</cdx-message>
     <cdx-message v-else-if="problem !== undefined" type="error" class="page__failure">
@@ -113,14 +127,18 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', followAddress))
 </template>
 
 <style>
-/* Layout only, by Codex's tokens, each with its value as Codex's own styles have them. */
+/* Layout only, by Codex's tokens. Dark is in Codex's own sheet, see bundle/darkMode.ts. */
+:root {
+  color-scheme: light;
+}
+
 body {
   margin: 0;
-  color: var(--color-base, #202122);
-  background-color: var(--background-color-base, #fff);
+  color: var(--color-base);
+  background-color: var(--background-color-base);
   font-family: sans-serif;
-  font-size: var(--font-size-medium, 1rem);
-  line-height: var(--line-height-medium, 1.625rem);
+  font-size: var(--font-size-medium);
+  line-height: var(--line-height-medium);
 }
 
 .page {
@@ -138,10 +156,16 @@ body {
   margin-bottom: 1rem;
 }
 
+.page__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .page__name {
   margin: 0;
-  font-size: var(--font-size-x-large, 1.25rem);
-  line-height: var(--line-height-x-large, 1.875rem);
+  font-size: var(--font-size-x-large);
+  line-height: var(--line-height-x-large);
   overflow-wrap: anywhere;
 }
 
@@ -151,11 +175,11 @@ body {
 
 .page__footer {
   margin-top: 3rem;
-  font-size: var(--font-size-small, 0.875rem);
+  font-size: var(--font-size-small);
 }
 
 .page__link {
-  color: var(--color-progressive, #36c);
+  color: var(--color-progressive);
 }
 
 /* For a screen reader only. */

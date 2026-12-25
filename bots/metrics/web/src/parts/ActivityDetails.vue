@@ -120,7 +120,7 @@ async function showPeople(): Promise<void> {
 
 .details__heading {
   margin: 0.5rem 0 0;
-  font-size: var(--font-size-medium, 1rem);
+  font-size: var(--font-size-medium);
 }
 
 .details__list {

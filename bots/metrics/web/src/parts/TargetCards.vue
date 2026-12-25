@@ -57,8 +57,8 @@ function reached({ percent, reached }: TargetData): string {
 
 .targets__card {
   padding: 0.75rem 1rem;
-  border: 1px solid var(--border-color-subtle, #c8ccd1);
-  border-radius: var(--border-radius-base, 2px);
+  border: 1px solid var(--border-color-subtle);
+  border-radius: var(--border-radius-base);
   overflow-wrap: anywhere;
 }
 
@@ -67,12 +67,12 @@ function reached({ percent, reached }: TargetData): string {
 }
 
 .targets__card .targets__name {
-  font-weight: var(--font-weight-bold, 700);
+  font-weight: var(--font-weight-bold);
 }
 
 .targets__whom,
 .targets__basis {
-  color: var(--color-subtle, #54595d);
+  color: var(--color-subtle);
 }
 
 .targets__card .targets__figure {
@@ -80,6 +80,6 @@ function reached({ percent, reached }: TargetData): string {
 }
 
 .targets__figure :deep(.figure__number) {
-  font-size: var(--font-size-xx-large, 1.5rem);
+  font-size: var(--font-size-xx-large);
 }
 </style>

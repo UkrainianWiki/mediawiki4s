@@ -57,7 +57,7 @@ async function setOpen(isOpen: boolean): Promise<void> {
 .mark {
   padding: 0;
   border: 0;
-  color: var(--color-subtle, #54595d);
+  color: var(--color-subtle);
   background: none;
   font: inherit;
   text-align: inherit;

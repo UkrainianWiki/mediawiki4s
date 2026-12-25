@@ -49,6 +49,6 @@ defineProps<{
 /* Not those of a table in a table. */
 .table-box > table :deep(> tbody > tr > th) {
   min-width: 10rem;
-  font-weight: var(--font-weight-normal, 400);
+  font-weight: var(--font-weight-normal);
 }
 </style>

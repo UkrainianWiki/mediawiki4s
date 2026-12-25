@@ -40,11 +40,18 @@ program on this computer: stop it when you are done.
   translators. A new text goes in all three. `msg` gives plain text: never show it with `v-html`.
 - The chosen language is kept in the cookie `metrics-language`, not in the browser's storage: storage is kept for each
   port, and the bot takes another port at each start.
+- The theme is chosen beside the language: as the system is, light or dark. The choice is kept in the cookie
+  `metrics-theme` and stands at the root as `data-theme`, which is not there for the system's (`src/theme.ts`). The
+  colours of both are Codex's own, from `@wikimedia/codex-design-tokens`. Its sheet of the dark mode is for `:root`
+  wherever it is loaded, so the build (`bundle/darkMode.ts`) makes it hold for the choice or, without one, for a dark
+  system, and on the screen alone: what is printed is light. `public/assets/theme.js` puts a kept choice at the root
+  before the page is painted first. It is a file that the build only copies, since a module would run too late.
 - The bot sends the page with a policy (`Assets.scala`) that allows no request to another host, no script or style
   written in `index.html` and no `eval`. So templates are compiled by the build, and a style goes in a component's
   `<style>` or through a binding (`:style`).
-- From Codex import only the components that are used. Styles of our own are for layout, by Codex's tokens with their
-  values: `var(--color-base, #202122)`.
+- From Codex import only the components that are used. Styles of our own are for layout and have no colour but Codex's
+  properties, without a value beside them: `var(--color-base)`. `styles.test.ts` fails for any other, since it would
+  stay light in the dark.
 - `licences.txt`, to which the foot of the page leads, is written by the build (`bundle/licences.ts`) from the
   installed packages whose code is in the page. Codex's file has the code of its own dependencies in it, which
   no module shows, so they are named by its `package.json`: a package that is built like that goes in the list
@@ -60,11 +67,11 @@ program on this computer: stop it when you are done.
 
 1. Read what changed, then `npm install --ignore-scripts --save-exact {package}@{version}` (with `--save-dev` for one
    that only the build or the tests use).
-2. `npm run check && npm test && npm run build`, and look at the page in both languages.
+2. `npm run check && npm test && npm run build`, and look at the page in both languages and both themes.
 3. Remove the `funding` and `deprecated` fields that npm adds to `package-lock.json` for a new package: they name
    people, some with an address, and `npm ci` does not need them. `lock.test.ts` fails while one is there. Read a
    `deprecated` text first: it says why the package should be replaced.
 4. Commit `package.json` and `package-lock.json` together.
 
-`@wikimedia/codex` and `@wikimedia/codex-icons` go to the same version. TypeScript stays at 6 until `vue-tsc` works with
-7: version 3.4.4 looks for a file that TypeScript 7 does not have.
+`@wikimedia/codex`, `@wikimedia/codex-design-tokens` and `@wikimedia/codex-icons` go to the same version. TypeScript
+stays at 6 until `vue-tsc` works with 7: version 3.4.4 looks for a file that TypeScript 7 does not have.
