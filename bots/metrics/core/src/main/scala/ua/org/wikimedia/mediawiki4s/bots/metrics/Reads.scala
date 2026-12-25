@@ -311,6 +311,11 @@ trait Wikis:
     */
   def editedAnywhereBefore(name: String, at: Instant): Option[Boolean]
 
+  /** What `read` gives of these wikis, and when the oldest of the wikis' own answers that it was
+    * given from an `AnswerCache` was asked for; `None` when it was given none.
+    */
+  def timed[A](read: => A): (A, Option[Instant])
+
   /** What the hashtag tool has for `tag` on `wiki` in `period`, the day before and the day after,
     * since it goes by days of UTC. It misses edits, whole days of them too, so it tells only whose
     * edits to read. A tool that is down throws.
