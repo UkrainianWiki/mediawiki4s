@@ -73,9 +73,11 @@ object AuthorField:
         Option(mention.group("argument"))
           .map(FirstArgument.replaceFirstIn(_, ""))
           .flatMap(AccountName.normal)
-      else userOf(target)
+      else userOf(Blanks.replaceAllIn(target, " ").trim)
     }
 
+  /** A template's name may stand on lines of its own. */
+  private val Blanks = """\s+""".r
   private val TemplatePrefix = """^template\s*:\s*""".r
   private val FirstArgument = """^\s*1\s*=""".r
 

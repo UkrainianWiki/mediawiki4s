@@ -43,7 +43,22 @@ private[metrics] object TypedNames:
 /** What is not known of the prefixes in the files: how many `names` still have one that none of the
   * wikis asked calls its user pages by, and the wikis that did not answer.
   */
-final case class PrefixesLeft(names: Int, silent: Vector[String])
+final case class PrefixesLeft(names: Int, silent: Vector[String]):
+
+  /** What a person is told of it, by no name; nothing when every prefix is known. */
+  def lines: Vector[String] =
+    if names == 0 then Vector.empty
+    else
+      val asWritten =
+        "Names in the input files that begin with a word and a colon by which no wiki " +
+          "asked calls its user pages, so they are taken as written, also in the list of names that " +
+          s"are not people and in decisions: ${names.toString}."
+      asWritten +: Option
+        .when(silent.nonEmpty)(
+          s"These wikis did not say what they call their user pages: ${silent.mkString(", ")}. " +
+            "Run again to ask them."
+        )
+        .toVector
 
 object PrefixesLeft:
   val Nothing: PrefixesLeft = PrefixesLeft(0, Vector.empty)

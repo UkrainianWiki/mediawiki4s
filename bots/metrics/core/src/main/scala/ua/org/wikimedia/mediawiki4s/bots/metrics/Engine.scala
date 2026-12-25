@@ -44,12 +44,19 @@ final class Engine(
     val started = now()
     // Taken before the files are read, so that no later change of them goes unseen.
     val fingerprint = Fingerprint.of(options)
-    inputs(options).flatMap(named(_, options)) match
-      case Left(errors) =>
-        val named = errors.map(error => error.copy(file = nameOf(Path.of(error.file))))
-        named.foreach(error => tell(RunEvent.Problem(error)))
-        Outcome.Refused(named)
-      case Right(read) => counted(options, read, started, fingerprint)
+    inputs(options) match
+      case Left(errors) => refused(errors)(RunEvent.Problem(_))
+      case Right(typed) =>
+        named(typed, options) match
+          case Left(errors) => refused(errors)(RunEvent.DecisionsDiffer(_))
+          case Right(read)  =>
+            if read.prefixesLeft.names > 0 then tell(RunEvent.NamesAsWritten(read.prefixesLeft))
+            counted(options, read, started, fingerprint)
+
+  private def refused(errors: Vector[ReadError])(event: ReadError => RunEvent): Outcome =
+    val byName = errors.map(error => error.copy(file = nameOf(Path.of(error.file))))
+    byName.foreach(error => tell(event(error)))
+    Outcome.Refused(byName)
 
   /** The inputs with the names of accounts read by what the register's wikis call their user pages.
     * They are asked only when a name has a prefix, and one that does not answer keeps nobody from
@@ -95,7 +102,7 @@ final class Engine(
     try
       val all = begun ++ apart
       val needed = needs(all, options, started)(_.historyWikis)
-      // Before any wiki is asked, so that a run that cannot have its files stops early.
+      // Before anything is counted, so that a run that cannot have its files stops early.
       val plan = history.plan(
         options.history,
         needed,
@@ -502,8 +509,9 @@ object Engine:
     ReportFiles.content(out.resolve(DifferencesFile))
 
   /** Every problem for which a run with `options` would refuse, in the run's order, each with the
-    * whole path of its file; none when the run would count. It asks no wiki, tells nothing and
-    * writes nothing.
+    * whole path of its file; none when the run would count. One is not found: decisions that
+    * contradict one another only by what a wiki calls its user pages
+    * ([[RunEvent.DecisionsDiffer]]). It asks no wiki, tells nothing and writes nothing.
     */
   def check(options: Options): Vector[ReadError] =
     inputs(options).left.getOrElse(Vector.empty)

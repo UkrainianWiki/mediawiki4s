@@ -330,7 +330,7 @@ Third example
   of the year it is one person, whatever else it took part in.
 - `wiki` is where the bot looks up who is new and whether they edited, so give the wiki they worked on, for a
   file of accounts too. Without any wiki in the activity it is not known who is new: they count as
-  returning, and `notes.txt` says so. (For accounts of a file that only signed up, the `wiki` of the row is not used.)
+  returning, and `notes.txt` says so. (For accounts of a file that only signed up, nobody is looked up on the `wiki` of the row.)
 - If the page or the category with the names is on another wiki than their work, put the names into a file.
 - A `people-page` gives everyone whose user or talk page it links to, the jury and the organisers too. Use a
   file when it names others than the editors.
@@ -514,7 +514,8 @@ User:Another example
 A name may be written with or without the prefix of a user page, here, among the names that are not people
 and in your decisions. `User:` is always understood. When a name has another prefix (`Benutzer:`,
 `Користувачка:`), the bot asks the wikis of the register what they call their user pages and takes it off.
-`notes.txt` says how many names still have a prefix that none of them knows: these are looked for as written.
+`notes.txt` says how many names still have a prefix that none of them knows: these are taken as written.
+Two decisions that differ for one account, written with and without its prefix, stop the run.
 
 And the names that are not people, for `--not-people` (bots with a bot flag are left out anyway):
 
@@ -668,7 +669,8 @@ Some more things to know:
   the same save is not counted either. Edits that were reverted never count.
 - A photo's author is read from the `{{Information}}` template of the file page, from links to user
   pages and user templates. A link to another Wikimedia wiki (`[[:de:Benutzer:…]]`) is read by what that wiki
-  calls its user pages, so the bot asks it. Otherwise the uploader counts.
+  calls its user pages, so the bot asks it, and when that wiki does not answer the activity is not counted:
+  run again later. Otherwise the uploader counts.
 - An account that the activity's wikis do not know is not new: an author who has no account on them
   is not new.
 - An account that a wiki has without a date of registration is not new either. MediaWiki keeps these

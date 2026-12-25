@@ -50,15 +50,16 @@ final class LiveReads(open: Site => ReadingSite, tool: HashtagTool) extends Wiki
 
   /** The account whose user page, or a subpage of it, the link `target` written on `wiki` leads to,
     * there or on another Wikimedia wiki, by what the wiki it ends at calls its user pages. Each
-    * wiki on the way is asked only when the rest of the link may still have a prefix.
+    * wiki on the way is asked only when the rest of the link may still have a prefix. A wiki that
+    * only its members read tells nothing, so a link there names nobody.
     */
   @tailrec
   private def userOf(wiki: Wiki[Identity], target: String): Option[String] =
     wiki.site.titleCodec.parse(target).toOption match
       case Some(Title(_, rest, _, Some(prefix))) if rest.value.contains(':') =>
         wikiAt(wiki.site.info, prefix) match
-          case Some(site) => userOf(wikiOf(site), rest.value)
-          case None       => None
+          case Some(site) if isReadable(wikiOf(site)) => userOf(wikiOf(site), rest.value)
+          case _                                      => None
       case Some(Title(Namespace.User, text, _, None)) =>
         AccountName.normal(text.value.takeWhile(_ != '/'))
       case _ => None
@@ -94,6 +95,14 @@ private object LiveReads:
   /** The address of an interwiki link to a wiki's page. Others lead to tools, such as Phabricator.
     */
   private val PagesAddress = """https://([^/]+)/wiki/\$1""".r
+
+  /** The code by which a private wiki refuses everybody else. */
+  private val PrivateWiki = "readapidenied"
+
+  /** Whether the wiki lets this reader see what it says of itself; it is asked once. */
+  private def isReadable(wiki: Wiki[Identity]): Boolean =
+    try wiki.site.info.namespaces.nonEmpty
+    catch case ApiError(PrivateWiki, _, _, _, _) => false
 
   /** The Wikimedia wiki to which `prefix` leads from the wiki of `info`. */
   private def wikiAt(info: SiteInfo, prefix: String): Option[Site] =

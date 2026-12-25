@@ -145,7 +145,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
 
   private val Kept = "activity\trule\taccount\tdecision\treason"
 
-  private val NamesOfWikis = "Names in the input files with a colon"
+  private val NamesOfWikis = "Names in the input files that begin with a word and a colon"
   private val Listed = row("photos", "", "accounts", "guests.txt")
 
   "A name typed with a prefix" should "be read by what the register's wikis call user pages" in {
@@ -168,10 +168,11 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     fixture.run() shouldBe Outcome.Incomplete
     val notes = fixture.text("notes.txt")
     notes should include(NamesOfWikis)
-    notes should include("looked for as written: 1\n")
-    notes should include(s"not learnt from: $Broken\n")
+    notes should include("in decisions: 1.\n")
+    notes should include(s"their user pages: $Broken. ")
     notes should not include "Guest"
     fixture.text("local/people.tsv") should include("\tBenutzer:Guest\t")
+    fixture.events should contain(RunEvent.NamesAsWritten(PrefixesLeft(1, Vector(Broken))))
   }
 
   it should "make no wiki be asked when no name has one" in {
@@ -191,6 +192,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     )
     val errors = refused(fixture.run(fixture.options.copy(decisions = Some(decisions))))
     errors.map(_.file) shouldBe Vector("decisions.tsv")
+    fixture.events shouldBe errors.map(RunEvent.DecisionsDiffer(_))
     val message = errors.map(_.message).mkString
     message should include("photos")
     message should not include "ExampleSigner"

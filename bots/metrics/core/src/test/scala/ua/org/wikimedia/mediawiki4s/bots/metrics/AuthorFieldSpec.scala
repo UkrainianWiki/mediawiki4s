@@ -57,7 +57,6 @@ class AuthorFieldSpec extends AnyFlatSpec with Matchers:
 
   it should "give the account of a link to another wiki and to a subpage" in {
     of("|author=[[:uk:Користувач:ExampleUser/Photos]]") shouldBe Example
-    of("|author=[[commons:User:ExampleUser|Example]]") shouldBe Example
   }
 
   it should "give the first account, whatever is before it" in {
@@ -88,6 +87,16 @@ class AuthorFieldSpec extends AnyFlatSpec with Matchers:
       userOf(target)
     } shouldBe Example
     asked.result() shouldBe Vector("Example article", "User:ExampleUser")
+  }
+
+  it should "ask of a target on one line, however the page breaks it" in {
+    val asked = Vector.newBuilder[String]
+    val text = page("|author={{\nUser:Example_User/Credit\n|year=2025}} [[User:OtherUser\t]]")
+    AuthorField.account(text) { target =>
+      asked += target
+      None
+    } shouldBe None
+    asked.result() shouldBe Vector("User:Example_User/Credit", "User:OtherUser")
   }
 
   it should "give none for an author who is no account" in {

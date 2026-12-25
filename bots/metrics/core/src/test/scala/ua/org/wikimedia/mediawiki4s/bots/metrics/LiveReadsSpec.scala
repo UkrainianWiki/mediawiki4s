@@ -718,6 +718,29 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "give no author for a link to a wiki that only its members read" in {
+    val text = """{{Information|author=[[closed:User:Author]] [[User:ExampleUser]]}}"""
+    wiki(
+      siteOf("User", "closed" -> "https://closed.wikimedia.org/wiki/$1"),
+      pages(
+        (("prop" -> "info|imageinfo|revisions") +: filesRequest) ++
+          Seq("rvprop" -> "content", "rvslots" -> "main")*
+      )(
+        file(
+          1,
+          First,
+          s""","revisions":[{"slots":{"main":{"contentmodel":"wikitext",
+             |"contentformat":"text/x-wiki","content":"$text"}}}]""".stripMargin
+        )
+      ),
+      Step.api(
+        "action" -> "query",
+        "meta" -> "siteinfo",
+        "siprop" -> "general|namespaces|namespacealiases|interwikimap|extensions"
+      )(Reply.json("""{"errors":[{"code":"readapidenied","text":"No"}]}"""))
+    )(_.files("Example", true)).map(_.author) shouldBe Vector(Some("ExampleUser"))
+  }
+
   it should "read the authors only when asked" in {
     def content(text: String) =
       s""","revisions":[{"slots":{"main":{"contentmodel":"wikitext","contentformat":"text/x-wiki",

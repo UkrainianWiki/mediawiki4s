@@ -214,7 +214,7 @@ object Report:
         "Decisions for an activity of the register that this run did not count (it failed, has " +
           s"not begun or is of another year): ${counted.uncountedDecisions.toString}"
       ) ++
-      prefixesLeft(counted.prefixesLeft) ++
+      counted.prefixesLeft.lines ++
       keptEarlier.map(name =>
         "The earlier local/differences.tsv held decisions or notes that this run does not " +
           s"have as they were. It is kept as $name."
@@ -249,18 +249,6 @@ object Report:
     val blocks =
       Vector(when, leftOut, rules, notBegun, retention).filter(_.nonEmpty) ++ counts ++ failed
     counted.mark + blocks.map(_.map(_ + "\n").mkString).mkString("\n")
-
-  /** What is told of the names in the input files whose prefix is not known. */
-  private def prefixesLeft(left: PrefixesLeft): Vector[String] =
-    Option
-      .when(left.names > 0)(
-        "Names in the input files with a colon, whose beginning no wiki asked calls its user pages " +
-          s"by, so they were looked for as written: ${left.names.toString}"
-      )
-      .toVector ++
-      Option.when(left.names > 0 && left.silent.nonEmpty)(
-        s"What they call their user pages was not learnt from: ${left.silent.mkString(", ")}"
-      )
 
   /** What is told of an activity that was counted, a line each. It names no account. */
   private[metrics] def notesOf(counted: Counted, count: ActivityCount): Vector[String] =
