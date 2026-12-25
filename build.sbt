@@ -546,10 +546,25 @@ lazy val botsPopular = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+// The local web server of the bots that have a page: the guard, the requests and answers, and the
+// desktop's browser.
+lazy val botsUi = project
+  .in(file("bots/ui"))
+  .dependsOn(botsCommon % "compile->compile;test->test")
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-ui",
+    publish / skip := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 // The popular bot's local web UI, on the engine.
 lazy val botsPopularUi = project
   .in(file("bots/popular/ui"))
-  .dependsOn(botsPopular % "compile->compile;test->test")
+  .dependsOn(botsPopular % "compile->compile;test->test", botsUi % "compile->compile;test->test")
   .settings(
     compatNotPublished,
     integrationSettings,
@@ -719,6 +734,7 @@ lazy val bots = project
   .aggregate(
     botsCommon,
     botsOversight,
+    botsUi,
     botsPopular,
     botsPopularUi,
     botsPopularCli,

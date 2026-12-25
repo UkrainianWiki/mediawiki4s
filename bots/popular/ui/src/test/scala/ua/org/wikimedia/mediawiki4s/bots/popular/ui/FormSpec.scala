@@ -32,3 +32,9 @@ class FormSpec extends AnyFlatSpec with Matchers:
     for body <- Vector("a=%FF", "a=%C3", "%C0%AF=1") do
       Form.read(body).left.value shouldBe "the form is not UTF-8 text"
   }
+
+  "Form.value" should "give the first value of a field as sent" in {
+    val fields = Vector("a" -> " x ", "a" -> "y")
+    Form.value(fields, "a") shouldBe Some(" x ")
+    Form.value(fields, "b") shouldBe None
+  }

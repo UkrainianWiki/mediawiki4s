@@ -18,6 +18,7 @@ import org.xml.sax.InputSource
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.DisplayName
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Review, ReviewTable}
+import ua.org.wikimedia.mediawiki4s.bots.ui.{Response, Routes}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class ReviewPagesSpec extends AnyFlatSpec with Matchers:
@@ -55,10 +56,10 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
   private def counted(sources: Sources): Fixture = counted(sources, freshReview)
 
   private def get(routes: Routes, path: String*): Response =
-    routes(Request(Method.Get, path.toVector, None, Vector.empty))
+    routes(Sent.get(path))
 
   private def post(routes: Routes, fields: Vector[(String, String)], path: String*): Response =
-    routes(Request(Method.Post, path.toVector, None, fields))
+    routes(Sent.post(fields, path))
 
   private def decide(fixture: Fixture, id: String, leaveOut: String, cardName: String): Response =
     post(fixture.routes, Vector("leave_out" -> leaveOut, "card_name" -> cardName), "review", id)
