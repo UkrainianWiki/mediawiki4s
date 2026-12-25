@@ -105,6 +105,8 @@ trait MadeUpYear extends InputFiles with EitherValues:
     Set.empty,
     false,
     Set.empty,
+    Set.empty,
+    Some(Set.empty),
     0,
     typed,
     Vector.empty,

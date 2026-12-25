@@ -272,14 +272,12 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     notes should not include "- spring:"
   }
 
-  it should "explain the marks of an activity that the year does not have" in {
-    val wlx = "autumn\t\t\t\t\t\twlx\tcache:example\t\t\t"
+  it should "need no wlx cache for the editors of last year" in {
+    val wlx = "autumn\t\t\t\t\t\twlx\tcache:wlm-XX\t\t\t"
     val fixture = Fixture(Autumn, wlx, Spring)
     fixture.run() shouldBe Outcome.Done
-    fixture.text("report.wiki") should include(
-      "* “incomplete”: the photos of a contest are not counted yet, so those who took them are " +
-        "not among these people. This concerns: “autumn name”."
-    )
+    fixture.text("notes.txt") should not include "of the register"
+    fixture.groups.map(_.head) should contain("autumn")
   }
 
   it should "follow the editors as the decisions and the list of others have them" in {
@@ -382,14 +380,16 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.text("report.wiki") should not include "Who still edits"
   }
 
-  it should "say so of an activity that has no editors, or none counted yet" in {
+  it should "say so of an activity that has no editors, the objects of a wlx row or not" in {
     val signed = Quiz.replace("\t\t\t", "\t\tyes\t")
-    val wlx = "wlx\tWlx\tcontests\t2025-02-01\t2025-02-01\t\twlx\tcache:example\t\tyes\t"
+    val wlx = "wlx\tWlx\tcontests\t2025-02-01\t2025-02-01\t\twlx\tcache:wlm-XX\t\tyes\t"
     val fixture = Fixture(signed, wlx)
+    val cache = Files.createDirectories(fixture.dir.resolve("cache"))
+    write(cache.resolve("wlm-XX-2025-images.csv"), Seq("monument_id", "1")): Unit
     fixture.run() shouldBe Outcome.Done
     fixture.text("notes.txt") should include(
       "- quiz: nobody to follow: it has no editors\n" +
-        "- wlx: nobody to follow: its editors are those of a wlx row, which is not counted yet\n"
+        "- wlx: nobody to follow: it has no editors\n"
     )
   }
 

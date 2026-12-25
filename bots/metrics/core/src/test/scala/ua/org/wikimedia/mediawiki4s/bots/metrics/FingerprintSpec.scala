@@ -176,6 +176,29 @@ class FingerprintSpec
     unopened(accounts)(Fingerprint.of(options)).keySet should not contain "accounts"
   }
 
+  it should "tell a wlx cache changed, of the campaign's year and those before" in {
+    val options = inputs()
+    changedBy(options, options) {
+      write(
+        options.register,
+        Seq(
+          Header,
+          "photos\tPhotos\ttalks\t2025-03-10\t2025-03-20\t\ttyped\t3\torganisers",
+          "photos\t\t\t\t\t\twlx\tcache:wlm-XX\t"
+        )
+      )
+    } shouldBe Vector("accounts", "register")
+    val cache = Files.createDirectories(beside(options, "cache"))
+    def photos(year: String, id: String): Unit =
+      write(cache.resolve(s"wlm-XX-$year-images.csv"), Seq("monument_id", id)): Unit
+    changedBy(options, options)(photos("2025", "1")) shouldBe Vector("wlx")
+    changedBy(options, options)(photos("2024", "1")) shouldBe Vector("wlx")
+    changedBy(options, options)(photos("2024", "2")) shouldBe Vector("wlx")
+    changedBy(options, options)(()) shouldBe empty
+    changedBy(options, options)(photos("2026", "1")) shouldBe empty
+    changedBy(options, options)(photos("all", "1")) shouldBe empty
+  }
+
   it should "tell which file changed" in {
     val changes = Vector(
       "one.txt" -> "accounts",

@@ -1,16 +1,16 @@
 # The metrics bot
 
 The bot counts what a Wikimedia affiliate reports each year about its activities: how many people
-edited, how many of them were new, how many signed up, and how many pages and files they made. It
-counts from the wikis and from Wikimedia's [files of edit history](#where-the-edits-come-from), each
-account and each page once for each activity. You keep one table of the year's activities, the
+edited, how many of them were new, how many signed up, how many pages and files they made, and how many
+monuments or natural sites a photo contest pictured. It counts from the wikis and from Wikimedia's
+[files of edit history](#where-the-edits-come-from), each account and each page once for each activity. You keep one table of the year's activities, the
 **register**, and the bot does the rest. It only reads the wikis; it never writes to them.
 
 Given also your programmes and their directions, it adds the year up, compares it with your targets
 and writes a report ready to paste into a wiki page.
 
 For the activities you choose it also tells [who still edits](#who-still-edits) 1, 3, 6 and 12 months
-later. It does not count contest objects (`wlx` rows) yet.
+later.
 
 ## Running it
 
@@ -225,12 +225,12 @@ first row.
 | `proofread` | a page of a Wikisource that links to the works, or `*` for any work | the pages that the activity's editors proofread, [below](#a-proofreading-contest-on-wikisource) |
 | `accounts` | a file beside the register, one name a line | accounts that signed up, or editors |
 | `typed` | a whole number | a count you enter by hand, for what `counts` names |
-| `wlx` | `{folder}:{campaign}` | not counted yet |
+| `wlx` | `{folder}:{campaign}`, a cache folder of wlx beside the register | the objects that a photo contest pictured, and those pictured for the first time, [below](#the-objects-of-a-photo-contest) |
 
 `auto` means: an article begun during the activity's days is created, one begun before is improved.
 A typed number may count `editors`, `new_editors`, `non_editors`, `pages_created:wikipedia`,
-`pages_improved:wikipedia` (or another project), `files`, `objects`, `organisers`, `partnerships`,
-or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only, and
+`pages_improved:wikipedia` (or another project), `files`, `objects`, `objects_first`, `organisers`,
+`partnerships`, or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only, and
 `pages_validated:wikisource` for a `proofread` row only. When you type `editors`, type `new_editors` too,
 `0` when there were none: without it the activity's new and returning editors are not known, and their
 cells are empty.
@@ -336,6 +336,33 @@ What `notes.txt` says of it:
 | `Pages that editors left at "problematic", not counted as proofread` | if the contest's rules count them, add them in your own text: the register does not take a typed `pages_created:wikisource` beside a `proofread` row |
 | `Pages raised only by people who signed up and are no editors by another row, not counted` | name these people with `counts` `editors` if they took part |
 | `Editors who are bots on the Wikisource` | with the number of pages that only they raised, which do not count |
+
+### The objects of a photo contest
+
+In a contest such as Wiki Loves Monuments each photo names the monument or the natural site that it shows by
+an id. The scalawiki tool `wlx` keeps the photos of such a campaign in a folder, a file for each year:
+`{campaign}-2025-images.csv`. A `wlx` row counts the objects from these files:
+
+```text
+photos						wlx	csv-cache:wlm-XX
+```
+
+- `objects` are the ids in the file of the contest's year, each once; a photo may show several objects. The
+  bot takes the ids as they are and does not judge whether there is such a monument. The year is that of the
+  activity's last day.
+- `objects_first` are those of them that no file of an earlier year has. Without any earlier file, or with one
+  that cannot be read, this number is not known and is marked incomplete; `objects` are counted all the same.
+  When a year is missing between the oldest file and the contest, an object pictured only then counts as
+  first, so the number may be too high: `notes.txt` names the missing years.
+- The row gives no files and no editors. Those come from the contest's category on Commons, in a row of its
+  own.
+- In the totals of the year each object is counted once, however many activities have it. The same id in two
+  campaigns is two objects.
+- If you typed `objects` or `objects_first` by hand for the activity before, take these rows out: a typed
+  number is added to the counted one.
+- The bot only reads the folder, and cannot tell how fresh the files are. Run `wlx`
+  again after the contest, before the last count. Without the file of the contest's year, or without its
+  column `monument_id`, a run is refused, but not before the contest has begun.
 
 ### A campaign with a hashtag
 
@@ -502,7 +529,7 @@ With `days` a year has only what happened on its own days:
 | files, by the day of the upload; one from before the activity is in its first year, one from after it in its last, one without a date in every year | a number you typed: whole in each year |
 | articles: a created one in the year it was begun, an improved one in each year with an edit that counts | whoever signed up, and the editors you name: in each year |
 | tagged edits and pages proofread | the first day by which somebody is new: the activity's real one |
-| editors, by what they did on those days | |
+| editors, by what they did on those days | the objects of a photo contest: whole in the year of the last day, and in no other |
 
 - **Do not add up the figures of two years.** Somebody who edited in both is in both. And each year is judged
   by itself: 600 bytes added to an article in December and 600 in January pass `added:1000` in neither.
@@ -684,7 +711,7 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 | in `report.wiki` | in the data | means |
 |---|---|---|
 | not known | an empty cell | nothing was counted or typed for it, or it could not be found out; it is not 0. A 0 is a count that found nothing, or a 0 you typed |
-| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. People, files and objects are so too where an activity has a `wlx` row, which is not counted yet: another run does not help. So are the pages created on Wikisource where [pages proofread](#a-proofreading-contest-on-wikisource) could not be counted: run again when the files cover the contest |
+| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. Objects pictured for the first time are so too where the cache of [a photo contest](#the-objects-of-a-photo-contest) has no earlier year to compare with. So are the pages created on Wikisource where [pages proofread](#a-proofreading-contest-on-wikisource) could not be counted: run again when the files cover the contest |
 | so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
 | at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new |
 | see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, people of a part whom the whole activity lacks, or a coefficient that leaves fewer editors than are new |
@@ -710,7 +737,7 @@ one of these:
 - `sum`, `method` and `exact`, as above. The `method` of a programme is its row in the report, before
   the coefficients of its direction, so the programmes do not add up to the year.
 - `exact_accounts`: the accounts of `exact` alone, without the people you typed in.
-- `count`: pages and files, each once, and the ones you typed.
+- `count`: pages, files and objects, each once, and the ones you typed.
 
 In `activity-figures.tsv` a cell is empty when nothing in the activity's rows could give the figure,
 such as the files of a training.

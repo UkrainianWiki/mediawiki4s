@@ -825,21 +825,6 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     fixture.text("notes.txt").split("Not final") should have size 2
   }
 
-  it should "leave the objects empty where they were not typed" in {
-    val typed =
-      Seq("objects", "objects_first").map(metric => s"typed\t\t\t\t\t\ttyped\t7\t$metric\t\t")
-    val fixture = Fixture(
-      (row("typed", "", "typed", "0").replace("\t0\t\t", "\t0\tfiles\t") +: typed) :+
-        row("wlx", "", "wlx", "cache:example")
-    )
-    fixture.run() shouldBe Outcome.Done
-    val rows = fixture.text(Figures).linesIterator.map(_.split("\t", -1).toVector).toVector
-    def of(column: String) = rows.tail.map(_(rows.head.indexOf(column)))
-    of("objects") shouldBe Vector("7", "")
-    of("objects_first") shouldBe Vector("7", "")
-    fixture.text("notes.txt") should include("wlx rows are not counted yet")
-  }
-
   it should "leave the new and the returning empty where editors were typed without the new" in {
     val editors = "photos\t\t\t\t\t\ttyped\t5\teditors\t\t"
     val fixture = Fixture(Seq(Photos, editors, dated("signed", "2025-03-10", "2025-03-20")))
@@ -932,4 +917,150 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     )
     Engine.sharingWikis(all).map(_.map(_.id)) shouldBe
       Vector(Vector("typed"), Vector("a", "b", "c", "d"), Vector("e"), Vector("other"))
+  }
+
+  private def wlx(id: String, campaign: String = "wlm-XX") = row(id, "", "wlx", s"cache:$campaign")
+
+  private def photographed(fixture: Fixture, campaign: String, year: Int, ids: String*): Path =
+    val folder = Files.createDirectories(fixture.dir.resolve("cache"))
+    write(
+      folder.resolve(s"$campaign-${year.toString}-images.csv"),
+      "title,author,monument_id" +: ids.map(id => s"File:A.jpg,ExampleHidden,$id")
+    )
+
+  private def column(fixture: Fixture, name: String): Vector[String] =
+    val rows = fixture.text(Figures).linesIterator.map(_.split("\t", -1).toVector).toVector
+    rows.tail.map(_(rows.head.indexOf(name)))
+
+  /** The value of a total of the year, and whether it is incomplete. */
+  private def total(fixture: Fixture, metric: String): (String, String) =
+    val rows = fixture.text("totals.tsv").linesIterator.map(_.split("\t", -1).toVector).toVector
+    val found = rows.find(row => row.head.isEmpty && row(1) == metric).get
+    (found(rows.head.indexOf("value")), found(rows.head.indexOf("incomplete")))
+
+  "The objects of a contest" should "be counted from wlx's cache, each once in the year" in {
+    val fixture = Fixture(Seq(wlx("one"), wlx("two"), wlx("three", "wle-XX")))
+    photographed(fixture, "wlm-XX", 2024, "1"): Unit
+    photographed(fixture, "wlm-XX", 2025, "1", "2;3"): Unit
+    photographed(fixture, "wle-XX", 2024, "9"): Unit
+    photographed(fixture, "wle-XX", 2025, "1", "2"): Unit
+    fixture.run(fixture.yearly) shouldBe Outcome.Done
+    column(fixture, "objects") shouldBe Vector("3", "3", "2")
+    column(fixture, "objects_first") shouldBe Vector("2", "2", "2")
+    column(fixture, "editors") shouldBe Vector("", "", "")
+    column(fixture, "files") shouldBe Vector("", "", "")
+    total(fixture, "objects") shouldBe ("5", "no")
+    total(fixture, "objects_first") shouldBe ("4", "no")
+    fixture.text("report.wiki") should include("Objects pictured for the first time")
+    val data = ReportData.read(fixture.text(ReportData.FileName)).get
+    data.activities.head.figures.map(of => of.metric -> of.value) should contain allOf (
+      "objects" -> Some(3L),
+      "objects_first" -> Some(2L)
+    )
+    data.activities.flatMap(_.marks) shouldBe empty
+    data.whole.get.content.map(of => of.metric -> of.value) should contain allOf (
+      "objects" -> Some(5L),
+      "objects_first" -> Some(4L)
+    )
+    for name <- Written ++ Vector("report.wiki", "totals.tsv", ReportData.FileName) do
+      fixture.text(name) should not include "ExampleHidden"
+  }
+
+  it should "leave alone the first ones where no earlier year tells them" in {
+    val fixture = Fixture(Seq(wlx("one")))
+    photographed(fixture, "wlm-XX", 2025, "1", "2"): Unit
+    fixture.run(fixture.yearly) shouldBe Outcome.Done
+    column(fixture, "objects") shouldBe Vector("2")
+    column(fixture, "objects_first") shouldBe Vector("")
+    total(fixture, "objects") shouldBe ("2", "no")
+    total(fixture, "objects_first") shouldBe ("", "yes")
+    total(fixture, "participants")(1) shouldBe "no"
+    fixture.text("notes.txt") should include(
+      "- Line 2 of the register: which objects were pictured for the first time is not known: " +
+        "cache: no file of wlm-XX for a year before 2025\n"
+    )
+    fixture.text("report.wiki") should include(
+      "“incomplete” also stands beside numbers of objects pictured for the first time"
+    )
+    val data = ReportData.read(fixture.text(ReportData.FileName)).get
+    data.activities.head.marks shouldBe Vector(Mark.Incomplete)
+    data.activities.head.figures should contain(FigureData("objects_first", None, Vector.empty))
+    data.whole.get.content should contain(
+      FigureData("objects_first", None, Vector(Mark.Incomplete))
+    )
+  }
+
+  it should "tell the earlier years that the cache lacks, and a cache without objects" in {
+    val fixture = Fixture(Seq(wlx("one"), wlx("two", "wle-XX")))
+    photographed(fixture, "wlm-XX", 2022, "1"): Unit
+    photographed(fixture, "wlm-XX", 2025, "1", "2"): Unit
+    photographed(fixture, "wle-XX", 2024, "1"): Unit
+    photographed(fixture, "wle-XX", 2025, ""): Unit
+    fixture.run() shouldBe Outcome.Done
+    column(fixture, "objects") shouldBe Vector("2", "0")
+    column(fixture, "objects_first") shouldBe Vector("1", "0")
+    val notes = fixture.text("notes.txt")
+    notes should include("(2023, 2024)")
+    notes should include("- Line 3 of the register gave nothing")
+  }
+
+  it should "refuse a run, and be told by the check, when the year's file cannot be had" in {
+    val fixture = Fixture(Seq(wlx("one")))
+    photographed(fixture, "wlm-XX", 2024, "1"): Unit
+    val file = fixture.dir.resolve("cache/wlm-XX-2025-images.csv")
+    refused(fixture.run()).map(_.file) shouldBe Vector("wlm-XX-2025-images.csv")
+    Files.exists(fixture.out) shouldBe false
+    Engine.check(fixture.options).map(_.file) shouldBe Vector(file.toString)
+    write(file, Seq("title,author", "A,ExampleHidden")): Unit
+    val told = refused(fixture.run())
+    told.map(_.column) shouldBe Vector(Some("monument_id"))
+    fixture.told.mkString should not include "ExampleHidden"
+    photographed(fixture, "wlm-XX", 2025, "1"): Unit
+    Engine.check(fixture.options) shouldBe empty
+  }
+
+  it should "not be asked for before the contest begins" in {
+    val fixture = Fixture(Seq(Photos, wlx("later").replace("2025-03", "2025-09")))
+    fixture.run() shouldBe Outcome.Done
+  }
+
+  it should "count whole in the year of the last day alone" in {
+    val across = wlx("winter").replace("2025-03-10\t2025-03-20", "2024-12-20\t2025-01-10")
+    val fixture = Fixture(Seq(across))
+    photographed(fixture, "wlm-XX", 2023, "1"): Unit
+    photographed(fixture, "wlm-XX", 2024, "1", "7", "8"): Unit
+    photographed(fixture, "wlm-XX", 2025, "1", "2"): Unit
+    val rules = fixture.file("rules.tsv", "rule\tvalue", "year\tdays")
+    val of = fixture.options.copy(rules = Some(rules))
+    fixture.run(of) shouldBe Outcome.Done
+    column(fixture, "objects") shouldBe Vector("2")
+    column(fixture, "objects_first") shouldBe Vector("1")
+    fixture.run(of.copy(year = 2024)) shouldBe Outcome.Done
+    fixture.text(Figures).linesIterator.next() should not include "objects"
+    fixture.text("notes.txt") should include(
+      "- Line 2 of the register: its objects count whole in 2025, the year of the last day, and " +
+        "not here\n"
+    )
+    val start = fixture.file("start.tsv", "rule\tvalue", "year\tstart")
+    fixture.run(of.copy(year = 2024, rules = Some(start))) shouldBe Outcome.Done
+    column(fixture, "objects") shouldBe Vector("2")
+  }
+
+  it should "be added to those typed, and be held by a number typed for the whole" in {
+    val part = wlx("part") + "whole"
+    val fixture = Fixture(
+      Seq(
+        wlx("one"),
+        "one\t\t\t\t\t\ttyped\t10\tobjects\t\t",
+        row("whole", "", "typed", "50").replace("\t50\t\t", "\t50\tobjects\t"),
+        part.replace("wlm-XX", "wle-XX")
+      )
+    )
+    for campaign <- Vector("wlm-XX", "wle-XX") do
+      photographed(fixture, campaign, 2024, "1"): Unit
+      photographed(fixture, campaign, 2025, "1", "2"): Unit
+    fixture.run(fixture.yearly) shouldBe Outcome.Done
+    column(fixture, "objects") shouldBe Vector("12", "50", "2")
+    total(fixture, "objects") shouldBe ("62", "no")
+    total(fixture, "objects_first") shouldBe ("2", "no")
   }

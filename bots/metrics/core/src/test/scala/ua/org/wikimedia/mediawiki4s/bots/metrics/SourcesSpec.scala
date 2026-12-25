@@ -25,7 +25,7 @@ class SourcesSpec extends AnyFlatSpec with Matchers:
     Wikipedia -> Reading.Accounts(Path.of("guests.txt"), names.toVector)
 
   private def collector(wikis: Wikis, zone: ZoneId) =
-    Collector(wikis, RuleBook.BuiltIn, Vector.empty, Set.empty, zone)
+    Collector(wikis, RuleBook.BuiltIn, Vector.empty, Set.empty, Map.empty, zone)
 
   private def count(collected: Facts): ActivityCount =
     Rules.count(collected, RuleSet.BuiltIn, Vector.empty)

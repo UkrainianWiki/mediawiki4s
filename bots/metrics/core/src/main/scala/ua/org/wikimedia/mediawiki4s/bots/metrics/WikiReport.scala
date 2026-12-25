@@ -77,7 +77,7 @@ private[metrics] final class WikiReport(
       Option.when(before)(labels(Label.YearNotBegun)),
       Some(meaning(Label.NotKnownMeans, Label.NotKnown)),
       failed,
-      about(Label.PartlyMeans, Label.IncompleteMark, lacks.inPart),
+      about(Label.FirstUnknownMeans, Label.IncompleteMark, lacks.firstUnknown),
       about(Label.NotProofreadMeans, Label.IncompleteMark, lacks.notProofread),
       about(Label.NotFinalMeans, Label.SoFar, lacks.notFinal),
       about(Label.NotBegunMeans, Label.SoFar, lacks.notBegun),

@@ -84,7 +84,7 @@ final case class Counted(
     failed.map((activity, _) => activity),
     notBegun,
     counts.map(_.activity).filter(activity => notFinal.contains(activity.id)),
-    counts.map(_.activity).filter(_.isCountedInPart),
+    counts.filter(_.objectsFirst.isEmpty).map(_.activity),
     counts.filter(_.notProofread).map(_.activity)
   )
 
@@ -350,13 +350,7 @@ object Report:
   /** What `note` means for the activity's figures. */
   private[metrics] def words(note: Note, activity: Activity): String = note match
     case Note.NothingFound(line) =>
-      val wlx = activity.sources.exists(source =>
-        source.line == line && (source.reading match
-          case Reading.Wlx(_, _) => true
-          case _                 => false)
-      )
-      if wlx then s"Line ${line.toString} of the register: wlx rows are not counted yet."
-      else s"Line ${line.toString} of the register gave nothing: check its wiki and value."
+      s"Line ${line.toString} of the register gave nothing: check its wiki and value."
     case Note.Subcategories(line, n) =>
       s"Line ${line.toString} of the register: the pages of the category's subcategories " +
         s"are not counted. Subcategories: ${n.toString}"
@@ -452,6 +446,16 @@ object Report:
     case Note.TaggedElsewhere(n) =>
       "Pages with tagged edits that are no articles any more, left out of the articles: " +
         n.toString
+    case Note.FirstUnknown(line, why) =>
+      s"Line ${line.toString} of the register: which objects were pictured for the first time is " +
+        s"not known: $why"
+    case Note.YearsMissing(line, years) =>
+      s"Line ${line.toString} of the register: wlx's cache has no file for some earlier years " +
+        s"(${years.map(_.toString).mkString(", ")}), so an object pictured only then is counted " +
+        "as pictured for the first time"
+    case Note.ObjectsOfOtherYear(line, year) =>
+      s"Line ${line.toString} of the register: its objects count whole in ${year.toString}, the " +
+        "year of the last day, and not here"
     case Note.Unsized(n) =>
       "Articles whose edits were read from the wiki, as the edit history files lack the size of a " +
         s"change: ${n.toString}"

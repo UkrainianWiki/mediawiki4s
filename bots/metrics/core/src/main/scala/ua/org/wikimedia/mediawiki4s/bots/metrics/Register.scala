@@ -45,7 +45,7 @@ enum Reading:
     */
   case Proofread(works: Option[String])
 
-  /** A campaign in a wlx cache folder; its year is the activity's. */
+  /** A campaign in a wlx cache folder; its year is that of the activity's last day. */
   case Wlx(folder: Path, campaign: String)
 
 object Reading:
@@ -143,14 +143,16 @@ final case class Activity(
   private def wikisOf(of: Vector[Source]): Vector[String] =
     of.map(_.wiki).filter(_.nonEmpty).distinct
 
-  /** Whether it has a source that is not counted yet, so that its files, and the people who made
-    * them, are not known or lack some.
+  /** The contests whose objects are counted for it, each with its row's line. */
+  private[metrics] def campaigns: Vector[(Long, Campaign)] =
+    sources.collect { case Source(line, _, Reading.Wlx(folder, campaign)) =>
+      line -> Campaign(folder, campaign, end.getYear)
+    }
+
+  /** Whether the objects of its contests count here: they have no day, so of an activity divided
+    * among years they count whole in the year of its last day.
     */
-  private[metrics] def isCountedInPart: Boolean = sources.exists(source =>
-    source.reading match
-      case Reading.Wlx(_, _) => true
-      case _                 => false
-  )
+  private[metrics] def countsObjects: Boolean = share.forall(_.year == end.getYear)
 
   private[metrics] def hasNamedEditors: Boolean =
     sources.exists(source => Reading.namesEditors(source.reading))
@@ -390,6 +392,22 @@ object Register:
       .map(file.resolveSibling(_))
       .distinct
 
+  /** The contests that the register of `file` names, as [[Activity.campaigns]] has them; none for a
+    * file without a register's columns. Nothing but the register is opened.
+    */
+  private[metrics] def campaigns(file: Path): Vector[Campaign] =
+    val rows = records(file).getOrElse(Vector.empty)
+    val ends = rows
+      .filter(cell(_, EndColumn).nonEmpty)
+      .groupMapReduce(cell(_, ActivityColumn))(date(_, EndColumn))((first, _) => first)
+    val found = for
+      row <- rows.filter(cell(_, SourceColumn) == WlxSource)
+      end <- ends.get(cell(row, ActivityColumn))
+      last <- end.toOption
+      reading <- wlx(file, row, cell(row, ValueColumn)).toOption
+    yield Campaign(reading.folder, reading.campaign, last.getYear)
+    found.distinct
+
   private def records(file: Path): Checked[Vector[Record]] =
     InputFile.records(file, Required, Optional, "the register cannot be read")
 
@@ -521,7 +539,7 @@ object Register:
       alone.toVector ++ twice
 
   /** Whether the row names or finds editors. A template on Commons gives nothing, and a `wlx` row
-    * gives nobody yet.
+    * gives objects alone.
     */
   private def givesEditors(row: Record): Boolean = cell(row, SourceColumn) match
     case CategorySource | HashtagSource => true
@@ -677,11 +695,11 @@ object Register:
       .toRight(problem(record, ValueColumn, "the accounts file cannot be read"))
       .map(listed => Reading.Accounts(beside, listed, _))
 
-  private def wlx(file: Path, record: Record, value: String): Either[ReadError, Reading] =
+  private def wlx(file: Path, record: Record, value: String): Either[ReadError, Reading.Wlx] =
     val colon = value.lastIndexOf(':')
     val (folder, campaign) = (value.take(colon.max(0)), value.drop(colon + 1))
     Either.cond(
       folder.nonEmpty && campaign.nonEmpty,
-      Reading.Wlx(file.resolveSibling(folder), campaign),
+      new Reading.Wlx(file.resolveSibling(folder), campaign),
       problem(record, ValueColumn, "wlx needs {folder}:{campaign}")
     )
