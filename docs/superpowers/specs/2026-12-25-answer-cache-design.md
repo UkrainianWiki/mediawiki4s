@@ -94,7 +94,18 @@ account are never kept nor given; a kept answer restores no cookie; an expired o
 For the bot: after another `Format` a run gives the same report without a request, and an activity counted from an
 answer from before its end stays "not final".
 
-## To measure before it is merged
+## Measured
 
-With `RecordRequests` (kept with the measurements), a count of 2025 with four activities: the requests, the time and the
-size on disk, first with nothing kept, then after a changed form, a changed rule and changed days.
+On 2026-12-26, a count of 2025 with eight rows of a register (Commons and one large Wikipedia), one run after
+another; the edits came from the files of edit history, already downloaded:
+
+| Run | Requests | Time |
+| --- | ---: | ---: |
+| nothing kept | 1,260 | 611 s |
+| the bot's own form changed (its answers deleted, the wikis' kept) | 2 | 12 s |
+| a rule changed, one that asks the wikis something else | 96 | 107 s |
+| an activity's days changed | 4 | 122 s, most of it the history file read again |
+
+The 2 requests ask the dumps site which files of edit history there are; the wikis were asked nothing. Without the new layer the second run would send
+all 1,260 again. Its figures were the same as the first run's. In the last two runs the bot's own answers do
+the work, as before. The wikis' answers took 12.1 MB on disk, the bot's own 1.4 MB.
