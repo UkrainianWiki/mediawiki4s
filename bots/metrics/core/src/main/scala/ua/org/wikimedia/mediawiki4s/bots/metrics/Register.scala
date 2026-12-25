@@ -427,6 +427,7 @@ object Register:
       ids.map(id => activity(rows(id), rows(id).flatMap(row => sources(row.line).toOption)))
     val problems = Vector(
       unnamed.map(problem(_, ActivityColumn, "a row without an activity")),
+      ids.filter(InputFile.isComment).map(id => commentedOut(rows(id).head)),
       sources.values.flatMap(_.left.toOption).flatten,
       records.flatMap(badCohort),
       ids.flatMap(id => disagreements(rows(id))),
@@ -438,6 +439,16 @@ object Register:
     ).flatten
     if problems.isEmpty then Right(Register(activities.flatMap(_.toOption)))
     else Left(problems.sortBy(_.line))
+
+  /** The problem of an id for which every row of the activity in the report's tables, which begin
+    * with it, would be a comment: the decisions on its accounts would be lost.
+    */
+  private def commentedOut(first: Record): ReadError =
+    problem(
+      first,
+      ActivityColumn,
+      "an activity's id cannot start with #: its rows in the report's tables would be comments"
+    )
 
   /** The activity of its rows, described by the first of them. */
   private def activity(rows: Vector[Record], sources: Vector[Source]): Checked[Activity] =

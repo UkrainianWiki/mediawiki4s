@@ -105,6 +105,18 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     Register.read(file).value.activities.map(_.id) shouldBe Vector("marathon")
   }
 
+  it should "refuse an activity whose id starts with #, as the report's rows would be comments" in {
+    // Such a row is itself a comment when it begins with the id, but not after a space.
+    val problems =
+      errors(row(" #photos"), row("contest"), later(" #photos", "typed", "12", "files"))
+
+    problems.map(problem => (problem.line, problem.column)) shouldBe
+      Vector((Some(2L), Some("activity")))
+    problems.head.message shouldBe
+      "an activity's id cannot start with #: its rows in the report's tables would be comments"
+    activities(row("photos#1")).map(_.id) shouldBe Vector("photos#1")
+  }
+
   it should "read each source that names a wiki" in {
     readings(
       row("one", "category", " Category:Example ", counts = "created"),

@@ -277,7 +277,7 @@ first row.
 
 | column | meaning |
 |---|---|
-| `activity` | a short id, the same on each row of the activity |
+| `activity` | a short id, the same on each row of the activity; it cannot start with `#` |
 | `name`, `programme` | the shown name, and the id of the programme it belongs to |
 | `start`, `end` | the first and the last day, both included, as `2025-03-01` |
 | `wiki` | `en.wikipedia`, `commons.wikimedia`, … |
