@@ -224,7 +224,7 @@ object CachedReads:
     * ids, and a file's title has the canonical prefix. Since 9 a file's author is told by what the
     * wiki that the link leads to calls its user pages.
     */
-  private val Format = 9
+  private val Format = 10
 
   /** How many pages' edits or creators are read before they are kept, so that a run that is stopped
     * loses no more. The wiki is asked about each page by itself, so it costs no request.

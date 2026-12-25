@@ -28,6 +28,7 @@ val DeclineVersion = "2.6.2"
 val CommonsCompressVersion = "1.28.0"
 val FastCsvVersion = "4.4.1"
 val JenaVersion = "6.4.0"
+val SwebleVersion = "3.1.9"
 val MariadbVersion = "3.5.3"
 // The slf4j API that jena-arq brings; the replicas' tests take its silent logger.
 val Slf4jVersion = "2.0.18"
@@ -339,6 +340,7 @@ lazy val examples = project
     extWikimedia,
     pageviews,
     cache,
+    wikitextSweble,
     dumpsCategories,
     dumpsHistory,
     replicas,
@@ -567,6 +569,26 @@ lazy val cache = project
     )
   )
 
+// Reading wikitext with the Sweble parser, as legacy scalawiki does. A module of its own, since
+// Sweble brings several Java libraries. The three beside it are pinned as scalawiki pins them: JAXB
+// left the JDK, and Sweble's own POM asks for versions with known trouble.
+lazy val wikitextSweble = project
+  .in(file("wikitext"))
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-sweble",
+    description := "Reads templates, links and the other parts of a wikitext with the Sweble parser",
+    libraryDependencies ++= Seq(
+      ("org.sweble.wikitext" % "swc-engine" % SwebleVersion).exclude("org.jsoup", "jsoup"),
+      "javax.xml.bind" % "jaxb-api" % "2.3.1",
+      "de.fau.cs.osr.ptk" % "ptk-common" % "3.0.8",
+      // Sweble logs through slf4j: nothing is logged here, and no line says so.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
 // The popular-articles bot: the most read articles of a wiki over a period. It only reads. The
 // engine, without a `main`, argument reading or console.
 lazy val botsPopular = project
@@ -659,7 +681,8 @@ lazy val botsMetrics = project
     dumpsHistory % "compile->compile;test->test",
     extWikimedia,
     tablesCore,
-    tablesCsv
+    tablesCsv,
+    wikitextSweble
   )
   .settings(
     compatNotPublished,
@@ -956,6 +979,7 @@ lazy val root = project
     database,
     pageviews,
     cache,
+    wikitextSweble,
     benchmarks,
     apidocs,
     apidocsGen,
@@ -976,7 +1000,8 @@ extractDepSources := {
     (zio / Test / updateClassifiers).value,
     (pekko / Test / updateClassifiers).value,
     (ox / Test / updateClassifiers).value,
-    (botsCommon / Test / updateClassifiers).value
+    (botsCommon / Test / updateClassifiers).value,
+    (wikitextSweble / Test / updateClassifiers).value
   )
   val outDir = target.value / "dep-sources"
   val log = streams.value.log

@@ -1,6 +1,6 @@
 # Reading wikitext: `mediawiki4s-wikitext-sweble`
 
-Status: draft, awaits the owner's approval. The owner asked (2026-12-26) to reuse Sweble as it is for now, and the
+Status: approved by the owner and built, 2026-12-26. The owner asked (2026-12-26) to reuse Sweble as it is for now, and the
 integration that legacy scalawiki has.
 
 ## Why
@@ -32,11 +32,12 @@ libraries. It has what legacy scalawiki's `org.scalawiki.wikitext` has for readi
 Sweble's types are seen in it, as in scalawiki. A document model of our own over them, which an earlier draft had, waits
 until something needs it; before the first release the module can still change.
 
-Three changes, each needed by the metrics bot:
+Four changes, the first three needed by the metrics bot:
 
 - A template's name is compared as the wiki compares it: without `Template:`, `_` as a space, the first letter in either case.
 - Templates inside a found template are found too. scalawiki's `collectNodes` stops at the first match.
-- A parameter's value can be parsed again, since Sweble leaves the links in it as plain text.
+- A parameter's value can be parsed again, since Sweble leaves the links in it as plain text; `nodesWithValues` reads a page so, at any depth.
+- A parameter without a name is numbered among those without one, as on the wiki; scalawiki counted the named ones too.
 
 **Version:** the original `org.sweble.wikitext` 3.1.9, which scalawiki runs on, with its three pinned libraries. It was last
 released in 2018 (<https://repo1.maven.org/maven2/org/sweble/wikitext/swc-engine/>). A maintained fork
@@ -60,3 +61,6 @@ authors are read again, from the kept answers where they are kept.
 
 scalawiki's `TemplateParserSpec`, the specs of `AuthorField` with the stray `]]` added, and specs of the three changes. Before
 merging, the comparison over the 41,857 pages again, with every difference explained.
+
+Done on 2026-12-26 with the module's own code: 41,574 authors against 41,567, the same 7 pages, each with one `]]` too many
+before the author. No page failed. Sweble gives up on templates nested some hundreds deep; such a page names nobody.

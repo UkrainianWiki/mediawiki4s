@@ -70,7 +70,15 @@ class AuthorFieldSpec extends AnyFlatSpec with Matchers:
     of("|author=[[User:ExampleUser|Example]] | [[User:OtherUser]]") shouldBe Example
     in("{{Information|author={{U|ExampleUser}}}}") shouldBe Example
     in("{{Information|author=Example}} {{U|ExampleUser}}") shouldBe None
-    in("{{information|author=[[User:ExampleUser") shouldBe Example
+  }
+
+  it should "not be led astray by a bracket that closes nothing" in {
+    in("{{Information|description=An example]]|author=[[User:ExampleUser]]}}") shouldBe Example
+    in("{{Information|description=[[An example|author=[[User:ExampleUser]]}}") shouldBe Example
+  }
+
+  it should "give none for a template that is never closed, which the wiki shows as text" in {
+    in("{{information|author=[[User:ExampleUser]]") shouldBe None
   }
 
   it should "find the template inside another one, and not another of a longer name" in {
