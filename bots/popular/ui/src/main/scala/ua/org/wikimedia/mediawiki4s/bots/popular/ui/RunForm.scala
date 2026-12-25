@@ -40,27 +40,26 @@ object RunForm:
 
   /** A setting's label on the page. */
   def label(field: Field): String = field match
-    case Field.Wiki        => "Wiki"
-    case Field.From        => "From"
-    case Field.To          => "To"
-    case Field.Top         => "Top"
-    case Field.MinViews    => "Min views"
-    case Field.Spare       => "Spare"
-    case Field.FlagBelow   => "Flag mobile below"
-    case Field.FlagAbove   => "Flag mobile above"
-    case Field.Connections => "Connections"
-    case Field.CardRows    => "Card rows"
-    case Field.BarWidth    => "Bar width"
-    case Field.ReviewIn    => "Review table"
-    case Field.ReviewOut   => "Review table to write"
-    case Field.Out         => "List file"
-    case Field.Cards       => "Cards folder"
-    // The page publishes nothing yet: no refusal names these.
+    case Field.Wiki         => "Wiki"
+    case Field.From         => "From"
+    case Field.To           => "To"
+    case Field.Top          => "Top"
+    case Field.MinViews     => "Min views"
+    case Field.Spare        => "Spare"
+    case Field.FlagBelow    => "Flag mobile below"
+    case Field.FlagAbove    => "Flag mobile above"
+    case Field.Connections  => "Connections"
+    case Field.CardRows     => "Card rows"
+    case Field.BarWidth     => "Bar width"
+    case Field.ReviewIn     => "Review table"
+    case Field.ReviewOut    => "Review table to write"
+    case Field.Out          => "List file"
+    case Field.Cards        => "Cards folder"
     case Field.PublishList  => "List page"
     case Field.PublishCards => "Publish cards"
     case Field.CardPrefix   => "Card file prefix"
     case Field.CardLicence  => "Card licence"
-    case Field.CardCategory => "Card category"
+    case Field.CardCategory => "Card categories, with | between them"
 
   /** The values a new form starts with: last year, the command line's defaults, no review path. */
   def defaults(today: LocalDate): Vector[(String, String)] =

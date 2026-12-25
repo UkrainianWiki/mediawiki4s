@@ -169,6 +169,6 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
       "Publish cards",
       "Card file prefix",
       "Card licence",
-      "Card category"
+      "Card categories, with | between them"
     )
   }

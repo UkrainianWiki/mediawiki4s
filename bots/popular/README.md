@@ -456,11 +456,14 @@ is one; elsewhere, open the printed address. The server listens on `127.0.0.1` o
 system picks, and every address carries a random token made at the start: a request without it, or
 with another `Host`, is refused. It serves until the program is stopped (Ctrl-C).
 
-Its one option, `--no-browser`, is for a program that shows the page itself: no browser is opened, the
-address stands alone on the first line of the standard output, and the bot stops when its standard
-input closes, so it ends with the program that started it.
+Two options are for a program that shows the page itself. With `--no-browser` no browser is opened for
+the page, the address stands alone on the first line of the standard output, and the bot stops when its
+standard input closes, so it ends with the program that started it. `--sign-in-from-input` beside it
+has that program keep the sign-in ([below](#signing-in-and-publishing)), a line each: the bot writes
+`keep {token}`, answered with `kept` or `not-kept`, and `forget`; the program gives the kept token back
+with `sign-in {token}` at the next start, or says `nothing-kept`.
 
-The page has five steps:
+The page has six steps:
 
 1. **Run:** the wiki, the period and the other options of a count, with the review table's path.
    A path that names nothing (or an empty file) starts a new table; the progress's first line says
@@ -473,6 +476,46 @@ The page has five steps:
 4. **Cards:** the cards as they would be written, drawn again after each decision.
 5. **Write:** the list, the cards and the review table, each where the page says. Nothing is
    written before this step but the review table.
+6. **Publish:** the list on a page of the wiki, the cards on Wikimedia Commons, for an account that is
+   signed in or whose credentials the bot was started with.
+
+### Signing in and publishing
+
+"Sign in with Wikimedia" opens Wikimedia's own page in your browser, where you log in and allow the bot
+to edit and create pages and to upload and replace files. The bot never sees the password. It hears the
+answer on a port of its own on `127.0.0.1` and waits for it for ten minutes. The sign-in lasts until
+the bot stops; only [the desktop app](../../apps/popular-desktop/README.md) keeps it for the next start.
+While you are signed in, counts read as your account, and a sign-in comes before the credentials of the
+environment. Signing out makes the bot forget the sign-in; the permission itself is withdrawn at the wiki, on
+[Special:OAuthManageMyGrants](https://meta.wikimedia.org/wiki/Special:OAuthManageMyGrants). When the wiki ends a sign-in by itself, the page says so within a few
+seconds.
+
+The Publish step takes what the command line's `--publish-list`, `--publish-cards`, `--card-prefix`,
+`--card-licence`, `--card-category` and `--replace-cards` do ([Publishing](#publishing)). "Preview"
+shows the same lines as a run without `--confirm`; "Publish", which a preview that went well shows,
+writes exactly that. It is refused when a decision or the count has changed since, or when another
+account is signed in: preview again. The cards' descriptions link the list's page when the same count's
+list was saved from the same page before them. Closing the bot lets a write in flight finish, for four
+seconds at most, and starts no other, also when the next one was waiting its turn (writes go ten
+seconds apart).
+
+The button is there only when the bot knows its OAuth 2 consumer, the registration that Wikimedia's page
+names. `MEDIAWIKI4S_OAUTH2_CLIENT_ID` gives a consumer's id; the bot has none of its own until the
+organisation's is registered. To register one, log in on Meta-Wiki and fill in
+[Special:OAuthConsumerRegistration/propose/oauth2](https://meta.wikimedia.org/wiki/Special:OAuthConsumerRegistration/propose/oauth2):
+
+| Field | Value |
+| --- | --- |
+| Owner-only | not ticked |
+| OAuth callback URL | `http://127.0.0.1/signed-in`, exactly; the port may differ at each sign-in |
+| Client is confidential | not ticked: a program on people's own computers keeps no secret |
+| Allowed grant types | authorization code and refresh token |
+| Applicable project | all projects |
+| Grants | basic rights; edit existing pages; create, edit, and move pages; upload new files; upload, replace, and move files |
+
+Whoever registered a consumer can sign in with it at once; everybody else once Meta's administrators have
+approved it ([OAuth for developers](https://www.mediawiki.org/wiki/OAuth/For_Developers),
+[the guidelines](https://meta.wikimedia.org/wiki/OAuth_app_guidelines)).
 
 The page loads [htmx](https://htmx.org/) 4.0.2 (BSD-0-Clause) and the stylesheet of
 [Codex](https://doc.wikimedia.org/codex/latest/) 2.9.0 (GPL-2.0-or-later), Wikimedia's design
@@ -497,7 +540,7 @@ Its build options are in `cli/native-image.args`.
 What the bot reaches by name (classes, resources) must be known when it is compiled. That list,
 `cli/src/main/resources/META-INF/native-image/ua.org.wikimedia/popular/reachability-metadata.json`, is
 recorded, never edited: `sbt botsPopularCli/nativeTrace` runs the jar through a count, the cards, a dry
-publication and the local UI under the kit's tracing agent, against an offline stand-in for the sites.
+publication, the local UI, a sign-in and a publication from it under the kit's tracing agent, against an offline stand-in for the sites.
 Record it again when a dependency changes.
 
 The same runs check an executable against its jar: the files both write must be equal byte for byte.
@@ -514,8 +557,8 @@ are not signed and not released yet.
 
 ## Known gaps
 
-- The native executable's check does not log in, send a confirmed publication or read the database
-  dump: what only those reach by name would show up as a failure when they run (each was run by hand
+- The native executable's check signs in and publishes from the page, but does not log in with a bot
+  password, run the command line's `--confirm` or read the database dump: what only those reach by name would show up as a failure when they run (each was run by hand
   on Linux, on 2026-12-25). There is no executable for Windows on ARM.
 - On Windows the executable writes UTF-8: a console of an older code page shows a Cyrillic list
   broken until `chcp 65001`; a file named by `--out` is not affected. Before Windows 10 of 2019
@@ -567,7 +610,6 @@ are not signed and not released yet.
   folder, which keep their texts as text, are not affected. Give such an article a `card_name` the outlines can draw, or
   upload the cards by hand. A composite glyph whose part is placed by matching points rather than
   by an offset has that part drawn at no offset (FontBox reads no such anchors).
-- The local UI does not publish yet: publishing from the app comes in a later pull request.
 - Not there yet: lists of one category or topic, the rule "1,000 views in a day", lists per country.
   Articles popular in Ukraine that the Ukrainian Wikipedia lacks are
   [listed daily](https://uk.wikipedia.org/wiki/Вікіпедія:Проєкт:Популярність/Статті_до_створення/Популярні_в_Україні)

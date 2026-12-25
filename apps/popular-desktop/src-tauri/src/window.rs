@@ -9,7 +9,8 @@ use tauri::webview::NewWindowResponse;
 use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use url::{form_urlencoded, Url};
 
-use crate::bot::{agent, Bot, Event};
+use crate::bot::{agent, Bot, Event, Voice};
+use crate::keeper::{self, Store, System};
 
 /// The bot's executable, beside the app's own in every installer.
 const PROGRAM: &str = "mediawiki4s-popular-bot";
@@ -28,12 +29,15 @@ pub fn open(app: &mut App) -> tauri::Result<()> {
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .build()?;
     let (bot, events) = match start_bot(app) {
-        Ok((bot, events)) => (Some(bot), Ok(events)),
+        Ok((bot, events)) => {
+            let voice = bot.voice();
+            (Some(bot), Ok((events, voice)))
+        }
         Err(error) => (None, Err(format!("The bot did not start: {error}"))),
     };
     app.manage(Running(Mutex::new(bot)));
     thread::spawn(move || match events {
-        Ok(events) => follow(&window, &page, &events),
+        Ok((events, voice)) => follow(&window, &page, &events, &voice, &System::SIGN_IN),
         Err(message) => go(&window, told(&message)),
     });
     Ok(())
@@ -67,14 +71,29 @@ fn folder(app: &App) -> io::Result<PathBuf> {
         .ok_or_else(|| io::Error::other("neither a documents nor a home folder was found"))
 }
 
-fn follow(window: &WebviewWindow, page: &Mutex<Option<Url>>, events: &Receiver<Event>) {
+/// Shows the bot's page and its end, and keeps its sign-in in `store`. The page is shown before the
+/// store is asked, which may ask the person in turn.
+fn follow(
+    window: &WebviewWindow,
+    page: &Mutex<Option<Url>>,
+    events: &Receiver<Event>,
+    voice: &Voice,
+    store: &impl Store,
+) {
     for event in events {
-        let (address, next) = match event {
-            Event::Address(address) => (Some(address.clone()), address),
-            Event::Ended(said) => (None, told(&said)),
-        };
-        *lock(page) = address;
-        go(window, next);
+        match event {
+            Event::Address(address) => {
+                *lock(page) = Some(address.clone());
+                go(window, address);
+                voice.say(&keeper::resume(store));
+            }
+            Event::Keep(token) => voice.say(keeper::keep(store, &token)),
+            Event::Forget => store.clear(),
+            Event::Ended(said) => {
+                *lock(page) = None;
+                go(window, told(&said));
+            }
+        }
     }
 }
 

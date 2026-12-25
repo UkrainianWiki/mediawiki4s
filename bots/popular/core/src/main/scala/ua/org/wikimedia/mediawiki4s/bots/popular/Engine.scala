@@ -267,22 +267,26 @@ final class Engine(
   ): Boolean =
     publishing match
       case None =>
-        line("nothing published: this run cannot publish")
+        line(Engine.CannotPublish)
         false
       case Some(port) =>
-        val listDone = publish.listPage.map(page =>
-          if reviewed.list.isEmpty then
-            line(s"$page not saved: the list has no articles")
-            false
-          else publishList(port, options, page, reviewed)
-        )
+        val listDone =
+          publish.listPage.map(page => savedList(port, options, page, reviewed))
         val cards = publish.cards.forall { cardPublish =>
           drawing match
             case _ if publish.confirm && listDone.contains(false) =>
               line("cards not published: the list was not saved")
               false
             case Some(written: Drawing.Written) =>
-              publishCards(port, options, publish.listPage, cardPublish, reviewed, written)
+              publishedCards(
+                port,
+                options,
+                publish.listPage,
+                cardPublish,
+                reviewed,
+                written,
+                Engine.ReplaceOption
+              )
             case Some(Drawing.NoArticles) => true
             case _                        =>
               line("cards not published: they were not drawn")
@@ -290,42 +294,86 @@ final class Engine(
         }
         listDone.forall(identity) && cards
 
+  /** Saves the list of `reviewed` on `page` as a run that publishes does, or shows what it would
+    * save when the publishing is a dry run, telling what became of it; whether it went through.
+    */
+  def publishList(options: Options, page: String, reviewed: Reviewed): Boolean =
+    withPort(savedList(_, options, page, reviewed))
+
+  /** Uploads the cards of `reviewed`'s list as a run that publishes does, or shows them when the
+    * publishing is a dry run: drawn as `cards` says with the suggested `names` and `assets`, their
+    * descriptions linking `listPage` when given. A file that exists and is not to be replaced is
+    * told with `replaceHint`, how the person asks for that. Whether all went through.
+    */
+  def publishCards(
+      options: Options,
+      cards: CardOptions,
+      listPage: Option[String],
+      cardPublish: CardPublish,
+      reviewed: Reviewed,
+      names: Map[PageId, DisplayName],
+      assets: CardAssets,
+      replaceHint: String
+  ): Boolean =
+    withPort { port =>
+      Cards.skipped(reviewed.list) match
+        case Some(why) =>
+          line(why)
+          false
+        case None =>
+          val written: Drawing.Written =
+            new Drawing.Written(cards, cardNames(reviewed, names, cards.rows), assets)
+          publishedCards(port, options, listPage, cardPublish, reviewed, written, replaceHint)
+    }
+
+  private def withPort(publish: Publishing => Boolean): Boolean =
+    publishing.fold {
+      line(Engine.CannotPublish)
+      false
+    }(publish)
+
   /** Saves the list as a wikitable on `page`, telling what became of it; whether it went through.
     */
-  private def publishList(
+  private def savedList(
       port: Publishing,
       options: Options,
       page: String,
       reviewed: Reviewed
   ): Boolean =
-    val list = Render.list(reviewed.list, Format.Wiki, Labels.forWiki(options.wiki), options.flag)
-    port.saveList(page, list, ListPage.summary(options.wiki, options.from, options.to)) match
-      case ListSaved.Saved =>
-        line(s"saved $page")
-        true
-      case ListSaved.Unchanged =>
-        line(s"$page unchanged")
-        true
-      case ListSaved.DryRun(before, after) =>
-        line(s"page $page:")
-        PageDiff.lines(before, after).foreach(line)
-        true
-      case ListSaved.Refused(why) =>
-        line(s"$page not saved: $why")
-        false
+    if reviewed.list.isEmpty then
+      line(s"$page not saved: the list has no articles")
+      false
+    else
+      val list =
+        Render.list(reviewed.list, Format.Wiki, Labels.forWiki(options.wiki), options.flag)
+      port.saveList(page, list, ListPage.summary(options.wiki, options.from, options.to)) match
+        case ListSaved.Saved =>
+          line(s"saved $page")
+          true
+        case ListSaved.Unchanged =>
+          line(s"$page unchanged")
+          true
+        case ListSaved.DryRun(before, after) =>
+          line(s"page $page:")
+          PageDiff.lines(before, after).foreach(line)
+          true
+        case ListSaved.Refused(why) =>
+          line(s"$page not saved: $why")
+          false
 
   /** Uploads the cards `written` drew, drawn again with their texts as outlines, each with its
     * description page (dated with the day read once, linking `listPage` when given): none when a
     * text needs shaping the outlines lack or a file exists that is not to be replaced, and none
     * after one the wiki stops; whether all went through.
     */
-  private def publishCards(
+  private def publishedCards(
       port: Publishing,
       options: Options,
       listPage: Option[String],
       cardPublish: CardPublish,
       reviewed: Reviewed,
-      written: Drawing.Written
+      written: Drawing.Written,
+      replaceHint: String
   ): Boolean =
     val assets = written.assets
     val glyphs = CheckedGlyphs(FontGlyphs(assets.fonts))
@@ -361,7 +409,7 @@ final class Engine(
             val refused =
               if cardPublish.replace then Vector.empty
               else uploads.map(_.file.name).filter(existing.contains)
-            refused.foreach(name => line(s"$name exists on Commons: give --replace-cards"))
+            refused.foreach(name => line(s"$name exists on Commons: $replaceHint"))
             refused.isEmpty && uploads.forall(upload =>
               uploaded(port, upload, cardPublish.replace, existing.contains(upload.file.name))
             )
@@ -462,6 +510,11 @@ private enum Drawing:
   case Failed
 
 object Engine:
+
+  /** How the command line asks for the cards that are on Commons to be replaced. */
+  private val ReplaceOption = "give --replace-cards"
+
+  private val CannotPublish = "nothing published: this run cannot publish"
 
   /** The author a description names when no account publishes: a dry run without a login. */
   val UnknownAuthor: String = "{account}"

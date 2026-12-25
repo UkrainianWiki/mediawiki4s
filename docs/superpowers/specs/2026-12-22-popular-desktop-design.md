@@ -272,6 +272,16 @@ reference's.
 - The sign-in also raises the read limits of an established editor (2,000 requests a minute); a new
   account gets the 200 the User-Agent already has.
 
+As built ([the plan](../plans/2026-12-25-popular-sign-in.md) has the reasons):
+
+- Wikimedia's OAuth 2 takes a public client with PKCE, and a loopback redirect on any port when the
+  registered one has the same path. The sign-in opens in the person's own browser, not in the window.
+- The page itself signs in and publishes, so `popular ui` in a browser does too; only the app keeps
+  the sign-in, through the crate `keyring`, since Tauri has no store of its own for the system's.
+- The second click writes what the first showed: a review or an account changed in between is refused.
+- The consumer is the owner's to register ([the values](../../../bots/popular/README.md#signing-in-and-publishing));
+  until its id is in `WikimediaSignIn.ProjectClientId` the page has no button.
+
 ## The User-Agent
 
 Wikimedia asks every client for a contact, and the bot refuses to start without one
@@ -295,6 +305,10 @@ one part that may come near the limit. The library's retries are checked to wait
 - GraalVM's free editions follow monthly feature releases with no long-term patch line, and Oracle
   has stepped back from GraalVM for Java; if the kits stop, the fallback is approach 3.
 - Unsigned installers warn on Windows and macOS.
+- A count that outlives its access token (4 hours, refreshed at the start when under 3 are left) fails.
+- Meta's guidelines (https://meta.wikimedia.org/wiki/OAuth_app_guidelines) ask desktop apps to use
+  OAuth 2 without "Client is confidential", but an older paragraph has each person register an
+  owner-only consumer; the request for the project's consumer should name the first rule.
 - The chart (the list as a `Data:` table on Commons drawn by the Chart extension) is not published;
   the owner chose the list and the cards.
 - A bot password's grants are the operator's to choose; a password without the grants a publication

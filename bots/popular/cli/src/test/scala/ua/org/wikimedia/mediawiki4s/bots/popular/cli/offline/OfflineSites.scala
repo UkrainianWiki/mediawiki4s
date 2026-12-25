@@ -9,7 +9,9 @@ import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Face, Fonts}
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpBytes, DumpFile, DumpSpan}
-import ua.org.wikimedia.mediawiki4s.testkit.Fixtures
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.testkit.{Fixtures, TestSession}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** What the sites a count asks would answer about a small made-up wiki, `fonts` served at their
   * pinned addresses. A request there is no answer for is kept in [[unanswered]].
@@ -18,10 +20,14 @@ final class OfflineSites(fonts: Map[Face, Array[Byte]]):
   import OfflineSites.*
 
   private val missing = ConcurrentLinkedQueue[String]()
+  private val writes = ConcurrentLinkedQueue[String]()
   private val held = CountDownLatch(1)
   private val released = CountDownLatch(1)
 
   def unanswered: Vector[String] = missing.asScala.toVector
+
+  /** What was written: an edited page's title, or a card. */
+  def written: Vector[String] = writes.asScala.toVector
 
   /** Whether a count of [[HeldDay]] has asked for its file, waiting for it. */
   def awaitHeld(seconds: Long): Boolean = held.await(seconds, TimeUnit.SECONDS)
@@ -50,7 +56,61 @@ final class OfflineSites(fonts: Map[Face, Array[Byte]]):
     case "uk.wikipedia.org"          => api(asked, wiki)
     case "commons.wikimedia.org"     => api(asked, commons)
     case "www.wikidata.org"          => api(asked, wikidata)
-    case _                           => None
+    case "meta.wikimedia.org"        =>
+      if asked.path == TokenPath then token(asked) else api(asked, _ => None)
+    case _ => None
+
+  /** The authorisation server's: a new pair of tokens for the code or for the last one kept. */
+  private def token(asked: Asked): Option[Answer] =
+    val grant = asked.params.get("grant_type")
+    val known = asked.params.get("client_id").contains(ClientId) && (
+      grant.contains("authorization_code") && asked.params.get("code").contains(Code) ||
+        grant.contains("refresh_token") && asked.params.get("refresh_token").contains(Kept)
+    )
+    Option.when(asked.method == "POST" && known)(
+      json(
+        ujson.Obj(
+          "token_type" -> "Bearer",
+          "expires_in" -> 14400,
+          "access_token" -> AccessToken,
+          "refresh_token" -> Kept
+        )
+      )
+    )
+
+  /** What a wiki answers an account signed in with [[AccessToken]]; nobody else may write. */
+  private def signedIn(asked: Asked): Option[ujson.Value] =
+    val bearer = asked.headers.exists((name, value) =>
+      name.equalsIgnoreCase("Authorization") && value == s"Bearer $AccessToken"
+    )
+    val multipart = asked.headers.exists((name, value) =>
+      name.equalsIgnoreCase("Content-Type") && value.startsWith("multipart/form-data")
+    )
+    Option.when(bearer)(asked.params).flatMap { params =>
+      (params.get("meta"), params.get("action")) match
+        case (Some("userinfo"), _) => Some(ujson.read(TestSession.userInfoJson(User)))
+        case (Some("tokens"), _)   =>
+          Some(query("tokens" -> ujson.Obj("csrftoken" -> TestSession.CsrfToken)))
+        case (_, Some("edit")) =>
+          writes.add(params.getOrElse("title", ""))
+          Some(
+            ujson.Obj(
+              "edit" -> ujson.Obj(
+                "result" -> "Success",
+                "pageid" -> 301,
+                "title" -> params.getOrElse("title", ""),
+                "contentmodel" -> "wikitext",
+                "oldrevid" -> 7001,
+                "newrevid" -> 7002,
+                "newtimestamp" -> "2026-01-20T00:00:00Z"
+              )
+            )
+          )
+        case _ if multipart =>
+          writes.add("a card")
+          Some(ujson.Obj("upload" -> ujson.Obj("result" -> "Success", "filename" -> "Card.svg")))
+        case _ => None
+    }
 
   private def shown(params: Map[String, String]): String =
     if params.isEmpty then ""
@@ -93,7 +153,10 @@ final class OfflineSites(fonts: Map[Face, Array[Byte]]):
       .map(bytes => Answer(200, Map.empty, bytes))
 
   private def api(asked: Asked, answers: Map[String, String] => Option[ujson.Value]) =
-    Option.when(asked.path == "/w/api.php")(asked.params).flatMap(answers).map(json)
+    Option
+      .when(asked.path == "/w/api.php")(asked)
+      .flatMap(found => signedIn(found).orElse(answers(found.params)))
+      .map(json)
 
   private def wiki(params: Map[String, String]): Option[ujson.Value] =
     def list(name: String, key: String): Set[String] =
@@ -246,6 +309,19 @@ object OfflineSites:
 
   /** A page of the wiki with the text around a list and the list's markers. */
   val ListPage: String = "Користувач:ExampleUser/Список"
+
+  /** The consumer the bot signs in with, and the code and token of a sign-in with it. */
+  val ClientId: String = "0123456789abcdef0123456789abcdef"
+  val Code: String = "example-code"
+  val Kept: String = "example-refresh"
+  private val AccessToken = "example-access"
+  private val TokenPath = "/w/rest.php/oauth2/access_token"
+
+  /** Who signs in, with the rights a publication needs. */
+  val User: UserInfo = TestSession.user.copy(
+    user = UserTarget.Name(UserName("ExampleUser")),
+    rights = Set("read", "edit", "createpage", "upload", "reupload", "writeapi")
+  )
 
   private val ListMarkers = Vector("<!-- mediawiki4s-popular -->", "<!-- /mediawiki4s-popular -->")
   private val RestRoot = "/api/rest_v1/metrics/pageviews"

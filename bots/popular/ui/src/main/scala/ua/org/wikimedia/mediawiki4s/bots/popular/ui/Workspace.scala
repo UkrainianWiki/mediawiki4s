@@ -182,6 +182,15 @@ final class Workspace(
       )
     lines.result()
 
+  /** The ended count when its list is fit to publish, as it is to write, or why not. */
+  private[ui] def publishable: Either[Vector[String], CountedRun] =
+    for
+      run <- counted.left.map(why =>
+        Vector(if why == Workspace.NoCount then Workspace.CountFirst else why)
+      )
+      _ <- Workspace.held(run, run.reviewed).toLeft(())
+    yield run
+
   /** The ended count, or why there is none. */
   private def counted: Either[String, CountedRun] = state.get.stage match
     case Stage.Counted(run)   => Right(run)
@@ -216,7 +225,7 @@ final class Workspace(
   /** The cards' fonts and logos, loaded on the first call that needs them and kept once loaded; the
     * failure of a load is thrown, and the next call loads again.
     */
-  private def cardAssets(cache: Path): CardAssets =
+  private[ui] def cardAssets(cache: Path): CardAssets =
     assets.get match
       case Some(found) => found
       case None        =>

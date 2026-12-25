@@ -522,7 +522,29 @@ class LivePublishingSpec extends AnyFlatSpec with Matchers:
     fx.actions.count(_ == "login") shouldBe 1
   }
 
-  "a stop" should "let the write in flight finish and start no write after it" in {
+  "a stop" should "keep a write from being sent that had not been yet" in {
+    val fx = Fixture(
+      listOnly(confirm = true),
+      anonymous = false,
+      (TestSession.login() ++ Seq(
+        pageExists(found = true),
+        EditTesting.read(10, marked("", "old\n", ""))
+      ) ++ logout)*
+    )
+    val publishing = fx.publishing
+    // Asked for after the window has opened, while the page is read for the edit.
+    fx.backend.whenSent(sent =>
+      if sent.params.get("prop").exists(_.contains("revisions")) then fx.stop.requestStop()
+    )
+    publishing.saveList(page, list, summary) match
+      case ListSaved.Refused(why) => why should include("stop")
+      case other                  => fail(s"not refused: $other")
+    // The session's end is no write, and is still sent.
+    publishing.close()
+    fx.done()
+  }
+
+  it should "let the write in flight finish and start no write after it" in {
     val current = marked("", "old\n", "")
     val fx = Fixture(
       Publish(Some(page), Some(cards), confirm = true),
