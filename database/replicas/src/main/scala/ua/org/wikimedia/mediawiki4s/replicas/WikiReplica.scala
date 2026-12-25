@@ -9,7 +9,8 @@ import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpTable, RowView, TableFields}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.{CategoryForm, Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.record.FileSummary
+import ua.org.wikimedia.mediawiki4s.title.{CategoryForm, FileName, Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The replica of one wiki, from [[Replicas.wiki]].
@@ -170,6 +171,25 @@ final class WikiReplica private[replicas] (
   /** The pages of `namespace` that show `page`, as the other form gives them. */
   def embeddedIn(page: Title, namespace: Namespace): Rows[Page] =
     MemberLookups.withTemplate(this, page, Some(namespace))
+
+  /** The first and the latest version of each of `files` and how many there are, by name as asked:
+    * who uploaded it, when, the summary, the size, the dimensions, the hash and the type.
+    *
+    * A name is looked for as it is, so write it as the wiki does, its first letter's case too. A
+    * file that is not found, a deleted one too, is not in the map, nor is one of Commons that
+    * another wiki only shows: ask Commons for it. Of versions made in one second the one with the
+    * highest id counts as the latest, but for one that the wiki notes as replaced. `pageId` is
+    * `None` for a file without a page.
+    *
+    * A hidden version counts as any other. Of one whose file is hidden the size, the dimensions and
+    * the hash are `None`; a hidden summary is `None`, and a user who is hidden or cannot be read is
+    * `Contributor.Hidden`. A version's `visibility` is the wiki's flags alone, as in [[Revision]].
+    * Without being hidden, a hash is `None` when the wiki did not note one, a width or height when
+    * it notes 0, as for a sound, and `mime` when it does not know the file's type; `mime` is the
+    * file's, the same for each version. `url` is always `None`.
+    */
+  def uploads(files: Seq[FileName]): Map[FileName, FileSummary] =
+    UploadLookups.ofFiles(this, files)
 
   /** How far the replica is behind the wiki. */
   def lag: FiniteDuration = main(WikiReplica.lagOf)

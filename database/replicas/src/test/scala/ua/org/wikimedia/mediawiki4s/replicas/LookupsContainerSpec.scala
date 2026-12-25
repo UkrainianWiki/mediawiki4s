@@ -7,9 +7,9 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.Container
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Visibility}
+import ua.org.wikimedia.mediawiki4s.record.*
 import ua.org.wikimedia.mediawiki4s.session.UserGroup
-import ua.org.wikimedia.mediawiki4s.title.{Category, CategoryName, Namespace, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The lookups on the two servers of `scripts/replica-container.sh`, whose rows are in
@@ -295,3 +295,90 @@ class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaCo
     pageIds(commons.embeddedIn(template)) shouldBe Vector(201)
     pageIds(commons.embeddedIn(template, Namespace.File)) shouldBe Vector(201)
     commons.embeddedIn(template, Namespace.Main).toVector shouldBe Vector.empty
+
+  "uploads" should "have the first and the latest of three versions by three people" taggedAs
+    Container in:
+      val name = FileName("Приклад з 'лапками'.jpg")
+      val file = Title(Namespace.File, TitleText("Приклад з 'лапками'.jpg"))
+      val first = FileVersionRecord(
+        file,
+        Some(Instant.parse("2025-01-02T03:04:05Z")),
+        Some(Contributor.Named(UserId(1101), UserName("ExampleUploader"))),
+        Some("перша версія"),
+        bytes = Some(1000),
+        width = Some(640),
+        height = Some(480),
+        sha1 = Sha1.fromHex("a9993e364706816aba3e25717850c26c9cd0d89d"),
+        mime = Some("image/jpeg"),
+        url = None,
+        archiveName = Some("20260102030405!Приклад_з_'лапками'.jpg")
+      )
+      val latest = first.copy(
+        timestamp = Some(Instant.parse("2026-01-02T03:04:06Z")),
+        contributor = Some(Contributor.Temporary(UserId(1102), UserName("~2026-2"))),
+        comment = Some("остання версія"),
+        bytes = Some(3000),
+        sha1 = Sha1.fromHex("da39a3ee5e6b4b0d3255bfef95601890afd80709"),
+        archiveName = None
+      )
+
+      commons.uploads(Seq(name)) shouldBe Map(
+        name -> FileSummary(
+          file,
+          Some(PageId(203)),
+          Some(402),
+          Some(first),
+          Some(latest),
+          versions = Some(3)
+        )
+      )
+
+  they should "count a hidden version, and leave out what is hidden in one" taggedAs Container in:
+    val name = FileName("Hidden versions.png")
+    val found = commons.uploads(Seq(name))(name)
+
+    found.versions shouldBe Some(3)
+    found.pageId shouldBe None
+    found.first.map(_.visibility) shouldBe Some(Visibility(contentHidden = true))
+    found.first.flatMap(_.bytes) shouldBe None
+    found.first.flatMap(_.width) shouldBe None
+    found.first.flatMap(_.height) shouldBe None
+    found.first.flatMap(_.sha1) shouldBe None
+    found.first.flatMap(_.comment) shouldBe Some("перша версія")
+    found.latest.map(_.visibility) shouldBe
+      Some(Visibility(commentHidden = true, contributorHidden = true))
+    found.latest.flatMap(_.contributor) shouldBe Some(Contributor.Hidden)
+    found.latest.flatMap(_.comment) shouldBe None
+    found.latest.flatMap(_.bytes) shouldBe Some(30)
+
+  they should "have two versions of one second in the order of their ids" taggedAs Container in:
+    val name = FileName("One second.oga")
+    val found = commons.uploads(Seq(name))(name)
+
+    found.first.flatMap(_.bytes) shouldBe Some(10)
+    found.latest shouldBe Some(
+      FileVersionRecord(
+        Title(Namespace.File, TitleText("One second.oga")),
+        Some(Instant.parse("2026-01-02T03:04:05Z")),
+        Some(Contributor.Named(UserId(1101), UserName("ExampleUploader"))),
+        Some("перша версія"),
+        bytes = Some(20),
+        width = None,
+        height = None,
+        sha1 = None,
+        mime = None,
+        url = None,
+        archiveName = None
+      )
+    )
+
+  they should "be found in a list longer than one query takes, but for a deleted file" taggedAs
+    Container in:
+      // A name is looked for as it is: its case counts, and its pattern signs are plain characters.
+      val absent = Vector("Deleted example.jpg", "приклад.jpg", "%", "Missing.jpg")
+      val names = FileName("Приклад.jpg") +: (1 to 500).map(n => FileName(s"$n.jpg")) :+
+        FileName("One second.oga")
+
+      commons.uploads(absent.map(FileName(_)) ++ names).keySet shouldBe
+        Set(FileName("Приклад.jpg"), FileName("One second.oga"))
+      uk.uploads(names) shouldBe Map.empty

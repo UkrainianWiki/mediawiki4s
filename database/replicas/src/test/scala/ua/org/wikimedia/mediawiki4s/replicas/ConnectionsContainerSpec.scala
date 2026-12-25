@@ -122,7 +122,8 @@ class ConnectionsContainerSpec extends AnyFlatSpec with Matchers with NeedsRepli
 
   "a row" should "read each type of column as the driver gives it" taggedAs Container in:
     val version = Sql(
-      "SELECT fr_id, fr_metadata, fr_timestamp, fr_description_id, fr_deleted FROM filerevision"
+      "SELECT fr_id, fr_metadata, fr_timestamp, fr_description_id, fr_deleted FROM filerevision " +
+        "WHERE fr_file = 401"
     )
     commons
       .main(_.all(version, About) { row =>

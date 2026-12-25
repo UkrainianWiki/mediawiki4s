@@ -98,7 +98,8 @@ USE commonswiki;
 INSERT INTO page (page_id, page_namespace, page_title, page_is_redirect, page_random, page_touched,
   page_latest, page_len) VALUES
   (201, 6, 'Приклад.jpg', 0, 0.5, '20260101000000', 7101, 30),
-  (202, 14, 'Приклади_файлів', 0, 0.5, '20260101000000', 7102, 20);
+  (202, 14, 'Приклади_файлів', 0, 0.5, '20260101000000', 7102, 20),
+  (203, 6, 'Приклад_з_\'лапками\'.jpg', 0, 0.5, '20260101000000', 7103, 25);
 
 -- The second target has no link, so the view does not show it.
 INSERT INTO linktarget (lt_id, lt_namespace, lt_title) VALUES
@@ -115,9 +116,57 @@ INSERT INTO templatelinks (tl_from, tl_from_namespace, tl_target_id) VALUES (201
 INSERT INTO filetypes (ft_id, ft_media_type, ft_major_mime, ft_minor_mime) VALUES
   (1, 'BITMAP', 'image', 'jpeg');
 
+INSERT INTO user (user_id, user_name, user_password, user_newpassword, user_email, user_touched,
+  user_is_temp) VALUES
+  (1101, 'ExampleUploader', '', '', '', '20260101000000', 0),
+  (1102, '~2026-2', '', '', '', '20260101000000', 1),
+  (1103, 'ExampleReviser', '', '', '', '20260101000000', 0);
+
+INSERT INTO actor (actor_id, actor_user, actor_name) VALUES
+  (21, 1101, 'ExampleUploader'),
+  (22, 1102, '~2026-2'),
+  (23, 1103, 'ExampleReviser');
+
+INSERT INTO comment (comment_id, comment_hash, comment_text) VALUES
+  (21, 0, 'перша версія'),
+  (22, 0, 'друга версія'),
+  (23, 0, 'остання версія');
+
+-- No file has the type 0. File 404 is deleted as a whole.
 INSERT INTO file (file_id, file_name, file_latest, file_type, file_deleted) VALUES
-  (401, 'Приклад.jpg', 8589934592, 1, 0);
+  (401, 'Приклад.jpg', 8589934592, 1, 0),
+  (402, 'Приклад_з_\'лапками\'.jpg', 502, 1, 0),
+  (403, 'Hidden_versions.png', 506, 1, 0),
+  (404, 'Deleted_example.jpg', 507, 1, 1),
+  (405, 'One_second.oga', 509, 0, 0);
+
+-- The view shows a summary of a file's version only when these older tables have it too.
+INSERT INTO image (img_name, img_metadata, img_description_id, img_actor, img_timestamp) VALUES
+  ('Приклад_з_\'лапками\'.jpg', '', 23, 22, '20260102030406');
+INSERT INTO oldimage (oi_name, oi_archive_name, oi_metadata, oi_description_id, oi_actor,
+  oi_timestamp) VALUES
+  ('Приклад_з_\'лапками\'.jpg', '20260102030405!Приклад_з_\'лапками\'.jpg', '', 21, 21,
+    '20250102030405'),
+  ('Приклад_з_\'лапками\'.jpg', '20260102030406!Приклад_з_\'лапками\'.jpg', '', 22, 23,
+    '20260102030405');
 
 INSERT INTO filerevision (fr_id, fr_file, fr_size, fr_width, fr_height, fr_metadata, fr_bits,
   fr_description_id, fr_actor, fr_timestamp, fr_sha1, fr_deleted) VALUES
   (8589934592, 401, 1000, 640, 480, X'FF00C328', 8, 1, 1, '20260102030405', 'example', 0);
+
+-- The first version of file 402 has the highest id. Of file 403 the first version hides its file,
+-- the second everything and the last its summary and its user. File 405 has two of one second.
+INSERT INTO filerevision (fr_id, fr_file, fr_size, fr_width, fr_height, fr_metadata,
+  fr_description_id, fr_actor, fr_timestamp, fr_sha1, fr_archive_name, fr_deleted) VALUES
+  (503, 402, 1000, 640, 480, '', 21, 21, '20250102030405', 'jt72fo5t4yobf0qugwuczbwj07max7h',
+    '20260102030405!Приклад_з_\'лапками\'.jpg', 0),
+  (501, 402, 2000, 640, 480, '', 22, 23, '20260102030405', 'jt72fo5t4yobf0qugwuczbwj07max7h',
+    '20260102030406!Приклад_з_\'лапками\'.jpg', 0),
+  (502, 402, 3000, 640, 480, '', 23, 22, '20260102030406', 'phoiac9h4m842xq45sp7s6u21eteeq1',
+    '', 0),
+  (504, 403, 10, 1, 1, '', 21, 21, '20260102030405', 'jt72fo5t4yobf0qugwuczbwj07max7h', '', 1),
+  (505, 403, 20, 1, 1, '', 21, 21, '20260102030406', 'jt72fo5t4yobf0qugwuczbwj07max7h', '', 7),
+  (506, 403, 30, 1, 1, '', 21, 21, '20260102030407', 'jt72fo5t4yobf0qugwuczbwj07max7h', '', 6),
+  (507, 404, 10, 1, 1, '', 21, 21, '20260102030405', 'jt72fo5t4yobf0qugwuczbwj07max7h', '', 0),
+  (508, 405, 10, 0, 0, '', 21, 21, '20260102030405', '', '', 0),
+  (509, 405, 20, 0, 0, '', 21, 21, '20260102030405', '', '', 0);

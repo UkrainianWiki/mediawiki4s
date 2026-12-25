@@ -20,7 +20,7 @@ object ReplicaTables:
   def lookups(): Unit =
     import java.time.Instant
     import ua.org.wikimedia.mediawiki4s.replicas.Replicas
-    import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, Title, TitleText}
+    import ua.org.wikimedia.mediawiki4s.title.{CategoryName, FileName, Namespace, Title, TitleText}
     import ua.org.wikimedia.mediawiki4s.user.UserName
 
     val wiki = Replicas.fromEnv().wiki("uk.wikiquote")
@@ -43,6 +43,10 @@ object ReplicaTables:
     val template = Title(Namespace.Template, TitleText("Example"))
     val withTemplate = wiki.embeddedIn(template).foreach(_ => ())
     println(s"${members.size} articles in the category, $withTemplate pages with the template")
+
+    val commons = Replicas.fromEnv().wiki("commons.wikimedia")
+    val files = commons.uploads(Seq(FileName("Example.jpg")))
+    files.values.flatMap(_.first).flatMap(_.contributor).foreach(who => println(s"first by $who"))
 
   def notes(): Unit =
     import scala.util.Using
