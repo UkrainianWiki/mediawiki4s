@@ -182,6 +182,68 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     ) shouldBe empty
   }
 
+  // works
+
+  private def namespaces(more: String): Step =
+    Step.api(
+      "action" -> "query",
+      "meta" -> "siteinfo",
+      "siprop" -> "general|namespaces|namespacealiases|interwikimap|extensions"
+    )(Reply.json(ujson.write(withNamespaces(more))))
+
+  /** The fixture's answer with the namespaces of ProofreadPage under the wiki's own names. */
+  private def withNamespaces(more: String): ujson.Value =
+    val answer = ujson.read(Fixtures.load("/siteinfo", "site"))
+    ujson.read(s"{$more}").obj.foreach((id, of) => answer("query")("namespaces")(id) = of)
+    answer
+
+  private def namespace(id: Int, name: String, canonical: String): String =
+    s""""$id":{"id":$id,"case":"first-letter","name":"$name","subpages":true,
+       |"canonical":"$canonical","content":false,"nonincludable":false}""".stripMargin
+
+  private val scans =
+    namespaces(s"${namespace(250, "Сторінка", "Page")},${namespace(252, "Покажчик", "Index")}")
+
+  private val indexLinks = Seq(
+    "prop" -> "links",
+    "titles" -> "Project:Example",
+    "redirects" -> "",
+    "plnamespace" -> "252",
+    "pllimit" -> "max"
+  )
+
+  "works" should "be the index pages linked, by their old and new titles without a prefix" in {
+    val linked = "Покажчик:One.djvu|Покажчик:Old.djvu"
+    wiki(
+      scans,
+      pages(indexLinks*)(
+        """{"pageid":1,"ns":4,"title":"Project:Example","links":[
+          |{"ns":252,"title":"Покажчик:One.djvu"},{"ns":252,"title":"Покажчик:Old.djvu"}]}"""
+      ),
+      query("titles" -> linked, "redirects" -> "")(
+        """{"batchcomplete":true,"query":{
+          |"redirects":[{"from":"Покажчик:Old.djvu","to":"Покажчик:New.djvu"}],"pages":[
+          |{"pageid":2,"ns":252,"title":"Покажчик:One.djvu"},
+          |{"pageid":3,"ns":252,"title":"Покажчик:New.djvu"}]}}"""
+      )
+    )(_.works(Some("Project:Example"))) shouldBe
+      Some(WorksRead(Namespace(250), Set("One.djvu", "Old.djvu", "New.djvu")))
+  }
+
+  it should "be none for a page without such links, and ask for no page without one" in {
+    wiki(scans, pages(indexLinks*)("""{"ns":4,"title":"Project:Example","missing":true}"""))(
+      _.works(Some("Project:Example"))
+    ) shouldBe Some(WorksRead(Namespace(250), Set.empty))
+    wiki(scans)(_.works(None)) shouldBe Some(WorksRead(Namespace(250), Set.empty))
+  }
+
+  it should "not be known on a wiki without ProofreadPage, nor the levels from any wiki" in {
+    wiki(siteinfo)(_.works(Some("Project:Example"))) shouldBe None
+    wiki()(on =>
+      on.proofread(WorksRead(Namespace(250), Set.empty), all = true, Set(UserId(1)), March)
+    ) shouldBe None
+  }
+
   // pages, begun and creators
 
   private def info(id: Int, title: String, more: String = ""): String =

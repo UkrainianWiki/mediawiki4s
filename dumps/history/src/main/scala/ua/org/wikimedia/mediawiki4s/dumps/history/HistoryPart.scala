@@ -96,22 +96,43 @@ object PartFile:
 /** One file of the edit history, whole, on this computer. */
 final class HistoryPart private[history] (val name: PartName, private[history] val path: Path):
 
+  /** The file's length in bytes as it is now; [[DumpError.NoFile]] when it is gone. */
+  def size: Long =
+    try Files.size(path)
+    catch case _: NoSuchFileException => throw DumpError.NoFile(name.fileName)
+
   /** Gives `use` the edits saved from `from` on and before `until`, in the order of time, on the
     * caller's thread, and tells how many there were. The file is streamed and read only up to the
     * first row at or after `until`; what follows is not looked at. Of a row outside the span only
     * the number of its columns, its wiki, its time and the order are checked.
     *
-    * A deleted revision is counted and not given. A file that is cut short or corrupt, a row of
-    * another layout and one earlier than a row before it are [[DumpError.Damaged]]; `use` may have
-    * been given rows from before the damage, which are then not all there are. A file that is gone
-    * is [[DumpError.NoFile]]. A failure to read the file and one of `use` stay what they are.
-    * `from` after `until` is an `IllegalArgumentException`, before the file is opened.
+    * A deleted revision is counted and not given: [[edits]] gives those too. A file that is cut
+    * short or corrupt, a row of another layout and one earlier than a row before it are
+    * [[DumpError.Damaged]]; `use` may have been given rows from before the damage, which are then
+    * not all there are. A file that is gone is [[DumpError.NoFile]]. A failure to read the file and
+    * one of `use` stay what they are. `from` after `until` is an `IllegalArgumentException`, before
+    * the file is opened.
     *
     * When the thread is interrupted the read ends with an `InterruptedException`, and the thread's
     * interrupt is then cleared. It looks for one each time it unpacks more of the file, so `use`
     * may still be given the rows unpacked before.
     */
   def revisions(from: Instant, until: Instant)(use: RevisionRow => Unit): HistoryRead =
+    read(from, until, None)(use)
+
+  /** The same in one pass with the deleted edits: `standing` is given what [[revisions]] gives, and
+    * `deleted` those edits that it only counts, both in the one order of time. A value of a deleted
+    * edit that does not read is then [[DumpError.Damaged]] too. A failure of either function stays
+    * what it is.
+    */
+  def edits(from: Instant, until: Instant)(
+      standing: RevisionRow => Unit,
+      deleted: DeletedRow => Unit
+  ): HistoryRead = read(from, until, Some(deleted))(standing)
+
+  private def read(from: Instant, until: Instant, deleted: Option[DeletedRow => Unit])(
+      standing: RevisionRow => Unit
+  ): HistoryRead =
     if from.isAfter(until) then
       throw IllegalArgumentException(
         s"a span from ${from.toString} to ${until.toString} ends before it starts"
@@ -119,14 +140,20 @@ final class HistoryPart private[history] (val name: PartName, private[history] v
     val file =
       try Files.newInputStream(path)
       catch case _: NoSuchFileException => throw DumpError.NoFile(name.fileName)
-    HistoryPart.read(name, file, from, until)(use)
+    HistoryPart.read(name, file, from, until, deleted)(standing)
 
 private[history] object HistoryPart:
 
-  /** [[HistoryPart.revisions]] of the part `name` whose file is `file`, which is closed. */
-  def read(name: PartName, file: InputStream, from: Instant, until: Instant)(
-      use: RevisionRow => Unit
-  ): HistoryRead =
+  /** [[HistoryPart.revisions]] of the part `name` whose file is `file`, which is closed, and
+    * [[HistoryPart.edits]] when there is a function for the `deleted` ones.
+    */
+  def read(
+      name: PartName,
+      file: InputStream,
+      from: Instant,
+      until: Instant,
+      deleted: Option[DeletedRow => Unit] = None
+  )(standing: RevisionRow => Unit): HistoryRead =
     Using.resource(file) { in =>
       val rows = PackedRows(in, name)
 
@@ -146,9 +173,11 @@ private[history] object HistoryPart:
 
       def counted(line: RowReader.Line, read: HistoryRead): HistoryRead = line match
         case RowReader.Line.Revision(row) =>
-          use(row)
+          standing(row)
           read.copy(revisions = read.revisions + 1)
-        case RowReader.Line.Deleted(_) => read.copy(deleted = read.deleted + 1)
+        case RowReader.Line.Deleted(_, row) =>
+          deleted.foreach(_(row()))
+          read.copy(deleted = read.deleted + 1)
         case RowReader.Line.Other(_) | RowReader.Line.Outside(_) => read
 
       loop(Instant.MIN, HistoryRead(0, 0))
@@ -157,8 +186,9 @@ private[history] object HistoryPart:
 /** How many edits a read gave.
   *
   * @param revisions
-  *   the edits given
+  *   the edits given that stand
   * @param deleted
-  *   the edits of the same time that were left out, because their page was deleted
+  *   the deleted edits of the same time, which [[HistoryPart.revisions]] leaves out and
+  *   [[HistoryPart.edits]] gives
   */
 final case class HistoryRead(revisions: Long, deleted: Long)

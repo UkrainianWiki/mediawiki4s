@@ -40,6 +40,11 @@ enum Reading:
   /** A count entered by hand. */
   case Typed(metric: Metric, value: Long)
 
+  /** The scanned pages of a Wikisource that the activity's editors proofread: those of the works
+    * that the page `works` links to, or of any work without one.
+    */
+  case Proofread(works: Option[String])
+
   /** A campaign in a wlx cache folder; its year is the activity's. */
   case Wlx(folder: Path, campaign: String)
 
@@ -52,11 +57,35 @@ object Reading:
     case Reading.Accounts(_, _, as)    => as == PeopleAs.Editors
     case _                             => false
 
+  private[metrics] def isProofread(reading: Reading): Boolean = reading match
+    case Reading.Proofread(_) => true
+    case _                    => false
+
 /** One row's source: its line, its wiki (empty for a source that reads none) and what it reads. */
 final case class Source(line: Long, wiki: String, reading: Reading)
 
+/** What `year` counts of an activity that is divided among years, together with its whole and all
+  * the parts of it, whose days are from `first` to `last`: they have to agree in which year a work
+  * counts, or it would be in the totals of two.
+  */
+final case class YearShare(year: Int, first: LocalDate, last: LocalDate):
+
+  private[metrics] def newYear: LocalDate = LocalDate.ofYearDay(year, 1)
+  private[metrics] def nextYear: LocalDate = LocalDate.ofYearDay(year + 1, 1)
+
+  /** The time whose works count in the year. The first of the years has also what is from before
+    * all the days, and the last what is from after them, so that each work counts once.
+    */
+  private[metrics] def ofWorks(zone: ZoneId): Period =
+    def at(day: LocalDate) = day.atStartOfDay(zone).toInstant
+    Period(
+      if first.isBefore(newYear) then at(newYear) else Instant.MIN,
+      if last.isBefore(nextYear) then Instant.MAX else at(nextYear)
+    )
+
 /** One activity of the register, from all its rows. It is held from `start` to `end`, both
-  * included. An activity `within` another is shown, but not added to the sums again.
+  * included. An activity `within` another is shown, but not added to the sums again. When it is
+  * divided among the years that it touches, `share` is what one of them counts.
   */
 final case class Activity(
     id: String,
@@ -66,11 +95,33 @@ final case class Activity(
     end: LocalDate,
     cohort: Boolean,
     within: Option[String],
-    sources: Vector[Source]
+    sources: Vector[Source],
+    share: Option[YearShare] = None
 ):
 
+  /** The first of its days that are counted. */
+  private[metrics] def firstCounted: LocalDate =
+    share.map(_.newYear).filter(_.isAfter(start)).getOrElse(start)
+
+  /** The last of its days that are counted. */
+  private[metrics] def lastCounted: LocalDate =
+    share.map(_.nextYear.minusDays(1)).filter(_.isBefore(end)).getOrElse(end)
+
+  /** Whether another year counts some of its days. */
+  private[metrics] def lacksDays: Boolean = firstCounted != start || lastCounted != end
+
+  /** When what is counted of it happened, as a note on somebody's edits says it. */
+  private[metrics] def onDays: String =
+    if lacksDays then "on the days counted" else "in the activity's days"
+
+  private[metrics] def crossesNewYear: Boolean = start.getYear != end.getYear
+
+  /** Whether it has a day in `year`. */
+  private[metrics] def touches(year: Int): Boolean = start.getYear <= year && year <= end.getYear
+
   /** The wikis whose accounts tell who is new: those of its pages, files, hashtags and editors
-    * named, or those of its sign-ups when it has none of these.
+    * named, or those of its sign-ups when it has none of these. Never one of a `proofread` row
+    * alone, so that who is new does not depend on whether the pages can be counted.
     */
   def wikis: Vector[String] =
     val ofEditors = sources.filter(source =>
@@ -79,7 +130,15 @@ final case class Activity(
         case reading => Reading.namesEditors(reading)
     )
     // A file of editors may have no wiki.
-    Some(wikisOf(ofEditors)).filter(_.nonEmpty).getOrElse(wikisOf(sources))
+    Some(wikisOf(ofEditors)).filter(_.nonEmpty).getOrElse(peopleWikis)
+
+  /** The wikis of the rows that give people. */
+  private[metrics] def peopleWikis: Vector[String] =
+    wikisOf(sources.filterNot(source => Reading.isProofread(source.reading)))
+
+  /** The wikis whose scanned pages count for the activity when its editors proofread them. */
+  private[metrics] def proofreadWikis: Vector[String] =
+    wikisOf(sources.filter(source => Reading.isProofread(source.reading)))
 
   private def wikisOf(of: Vector[Source]): Vector[String] =
     of.map(_.wiki).filter(_.nonEmpty).distinct
@@ -108,6 +167,16 @@ final case class Activity(
       )
     )
 
+  /** The wikis of the rows that name editors. */
+  private[metrics] def namingWikis: Vector[String] =
+    wikisOf(sources.filter(source => Reading.namesEditors(source.reading)))
+
+  /** The wikis whose edit history files the counting has a use for: the [[editWikis]], those where
+    * it looks whether the editors named made an edit, and the [[proofreadWikis]].
+    */
+  private[metrics] def historyWikis: Vector[String] =
+    (editWikis ++ namingWikis ++ proofreadWikis).distinct
+
   /** The wikis whose edits the counting asks about: those of its articles and hashtags. A category
     * of Commons has files, whose edits nobody asks for.
     */
@@ -134,19 +203,93 @@ final case class Period(from: Instant, until: Instant):
 
 object Period:
 
-  /** The activity's days as they begin and end in `zone`. */
+  /** The activity's days that are counted, as they begin and end in `zone`. Whatever asks when an
+    * activity is counted, over or in the edit history files asks this.
+    */
   def of(activity: Activity, zone: ZoneId): Period =
-    Period(daysBefore(activity, 0, zone), activity.end.plusDays(1).atStartOfDay(zone).toInstant)
+    between(activity.firstCounted, activity.lastCounted, zone)
 
-  /** When the day `days` before the activity's first one begins in `zone`. */
+  /** All the activity's days, also those that another year counts. */
+  private[metrics] def whole(activity: Activity, zone: ZoneId): Period =
+    between(activity.start, activity.end, zone)
+
+  private def between(first: LocalDate, last: LocalDate, zone: ZoneId): Period =
+    Period(first.atStartOfDay(zone).toInstant, last.plusDays(1).atStartOfDay(zone).toInstant)
+
+  /** When the day `days` before the activity's first one begins in `zone`: the real first day, in
+    * whatever year the activity is counted.
+    */
   def daysBefore(activity: Activity, days: Int, zone: ZoneId): Instant =
     activity.start.minusDays(days).atStartOfDay(zone).toInstant
+
+/** The days of an activity that are counted, `period`, the `whole` of them and, for an activity
+  * divided among years, the time `ofWorks` whose works count here.
+  */
+private[metrics] final case class CountedDays(
+    period: Period,
+    whole: Period,
+    ofWorks: Option[Period]
+):
+
+  def isDivided: Boolean = ofWorks.nonEmpty
+
+  /** Whether a work dated `at` counts in another year, if in any. */
+  def isOfOtherYear(at: Instant): Boolean = ofWorks.exists(!_.contains(at))
+
+private[metrics] object CountedDays:
+  def of(activity: Activity, zone: ZoneId): CountedDays =
+    CountedDays(
+      Period.of(activity, zone),
+      Period.whole(activity, zone),
+      activity.share.map(_.ofWorks(zone))
+    )
+
+/** The activities of the register that count in a year, and those `leftOut`: they have days in it
+  * and count whole in another year, which each has beside it.
+  */
+final case class OfYear(activities: Vector[Activity], leftOut: Vector[(Activity, Int)])
 
 /** The register of activities, in the order of the file. */
 final case class Register(activities: Vector[Activity]):
 
-  /** The activities of a year: those that start in it. */
-  def of(year: Int): Vector[Activity] = activities.filter(_.start.getYear == year)
+  private val byId = activities.map(activity => activity.id -> activity).toMap
+
+  /** The outermost activity that `activity` is a part of, itself when it is a part of none. */
+  private def outermost(activity: Activity): Activity =
+    activity.within.flatMap(byId.get).fold(activity)(outermost)
+
+  /** The parts, by id, each with the outermost activity that it is within. */
+  private[metrics] def parts: Map[String, String] =
+    activities.filter(_.within.nonEmpty).map(part => part.id -> outermost(part).id).toMap
+
+  /** The activities that count in `year` by the rule `year` of `rules`. A part goes by the rule of
+    * its outermost whole: it counts in the year of that one, or by its own days in the year when
+    * that one is divided.
+    */
+  def of(year: Int, rules: RuleBook): OfYear =
+    val families = activities.groupBy(outermost(_).id)
+    def placed(activity: Activity): Option[Either[Int, Activity]] =
+      val whole = outermost(activity)
+      def wholeIn(day: LocalDate) =
+        if day.getYear == year then Some(Right(activity))
+        else Option.when(activity.touches(year))(Left(day.getYear))
+      rules.of(whole).year match
+        case YearRule.End   => wholeIn(whole.end)
+        case YearRule.Start => wholeIn(whole.start)
+        case YearRule.Days  =>
+          Option.when(activity.touches(year))(Right(shared(activity, families(whole.id), year)))
+    val chosen = activities.flatMap(activity => placed(activity).map(activity -> _))
+    OfYear(
+      chosen.collect { case (_, Right(counted)) => counted },
+      chosen.collect { case (activity, Left(other)) => activity -> other }
+    )
+
+  /** `activity` with what `year` counts of it, when its `family` has days of several years. */
+  private def shared(activity: Activity, family: Vector[Activity], year: Int): Activity =
+    val first = family.map(_.start).min
+    val last = family.map(_.end).max
+    if first.getYear == last.getYear then activity
+    else activity.copy(share = Some(YearShare(year, first, last)))
 
 /** The register as a TSV file that staff edit: one row per source, the columns found by their
   * header. An activity with several sources has several rows with one id.
@@ -175,15 +318,29 @@ object Register:
   private val AccountsSource = "accounts"
   private val TypedSource = "typed"
   private val WlxSource = "wlx"
+  private val ProofreadSource = "proofread"
+
+  /** The value of a `proofread` row for the pages of any work. */
+  private val AnyWork = "*"
 
   private val OfAWiki =
-    Vector(CategorySource, TemplateSource, PeopleCategorySource, PeoplePageSource, HashtagSource)
+    Vector(
+      CategorySource,
+      TemplateSource,
+      PeopleCategorySource,
+      PeoplePageSource,
+      HashtagSource,
+      ProofreadSource
+    )
   private val Sources = OfAWiki ++ Vector(AccountsSource, TypedSource, WlxSource)
 
   private val AutoCounts = "auto"
   private val CreatedCounts = "created"
   private val ImprovedCounts = "improved"
   private val EditorsCounts = Metric.Editors.id
+
+  /** What pages proofread count as. */
+  private val Proofread = Metric.PagesCreated(PageKey.Wikisource)
 
   private val Required = Vector(
     ActivityColumn,
@@ -230,6 +387,7 @@ object Register:
       records.flatMap(badCohort),
       ids.flatMap(id => disagreements(rows(id))),
       ids.flatMap(id => badNewEditors(rows(id))),
+      ids.flatMap(id => badProofread(rows(id))),
       activities.flatMap(_.left.toOption).flatten,
       badParts(ids.map(rows(_).head))
     ).flatten
@@ -315,6 +473,44 @@ object Register:
       )
       tooMany.toVector
 
+  /** Pages proofread are those of the activity's editors, whom other rows have to give, and they
+    * count as the pages created on a Wikisource, which are then not typed too.
+    */
+  private def badProofread(rows: Vector[Record]): Vector[ReadError] =
+    val (proofread, others) = rows.partition(cell(_, SourceColumn) == ProofreadSource)
+    if proofread.isEmpty then Vector.empty
+    else
+      val alone = Option.unless(others.exists(givesEditors))(
+        problem(
+          proofread.head,
+          SourceColumn,
+          s"$ProofreadSource needs another row of the activity that names or finds its editors"
+        )
+      )
+      val twice = others
+        .filter(row =>
+          cell(row, SourceColumn) == TypedSource && cell(row, CountsColumn) == Proofread.id
+        )
+        .map(
+          problem(
+            _,
+            CountsColumn,
+            s"${Proofread.id} is counted by the $ProofreadSource row of the activity: do not type " +
+              "it too"
+          )
+        )
+      alone.toVector ++ twice
+
+  /** Whether the row names or finds editors. A template on Commons gives nothing, and a `wlx` row
+    * gives nobody yet.
+    */
+  private def givesEditors(row: Record): Boolean = cell(row, SourceColumn) match
+    case CategorySource | HashtagSource => true
+    case TemplateSource => !PageKey.isCommons(cell(row, WikiColumn).toLowerCase(Locale.ROOT))
+    case PeopleCategorySource | PeoplePageSource | AccountsSource =>
+      cell(row, CountsColumn) == EditorsCounts
+    case _ => false
+
   /** The first rows whose `within` names no activity, or leads back to their own. */
   private def badParts(firsts: Vector[Record]): Vector[ReadError] =
     val ids = firsts.map(cell(_, ActivityColumn)).toSet
@@ -367,6 +563,7 @@ object Register:
       case AccountsSource       => people(title.flatMap(accounts(file, record, _)))
       case TypedSource          => typed(record)
       case WlxSource            => one(title.flatMap(wlx(file, record, _)))
+      case ProofreadSource      => proofread(record)
       case _                    =>
         one(Left(problem(record, SourceColumn, s"source is one of ${Sources.mkString(", ")}")))
 
@@ -399,6 +596,28 @@ object Register:
     )
     both(one(tag), one(counts)).map((of, _) => Reading.Hashtag(of))
 
+  private def proofread(record: Record): Checked[Reading] =
+    val wiki = cell(record, WikiColumn).toLowerCase(Locale.ROOT)
+    val works = filled(record, ValueColumn).map(value => Some(value).filterNot(_ == AnyWork))
+    val counts = Either.cond(
+      cell(record, CountsColumn).isEmpty,
+      (),
+      problem(record, CountsColumn, s"counts is empty for $ProofreadSource")
+    )
+    // A row without a wiki is told by its own problem.
+    val on = Either.cond(
+      wiki.isEmpty || PageKey.projectOf(wiki) == PageKey.Wikisource,
+      (),
+      problem(
+        record,
+        WikiColumn,
+        s"$ProofreadSource needs a Wikisource, as in en.${PageKey.Wikisource}"
+      )
+    )
+    both(one(on), both(one(works), one(counts))).map { case (_, (of, _)) =>
+      Reading.Proofread(of)
+    }
+
   private def typed(record: Record): Checked[Reading] =
     def counts(message: String) = problem(record, CountsColumn, message)
     val metric = Metric
@@ -409,6 +628,13 @@ object Register:
         case Metric.Edits =>
           Left(
             counts("edits are only counted, for a hashtag: name a measure of your own otherwise")
+          )
+        case Metric.PagesValidated(_) =>
+          Left(
+            counts(
+              s"pages validated are only counted, for $ProofreadSource: name a measure of your " +
+                "own otherwise"
+            )
           )
         case of => Either.cond(of.mayBeTyped, of, counts(s"${of.id} is a sum: it is not typed"))
       }

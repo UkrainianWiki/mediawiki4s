@@ -56,6 +56,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     categories = Map((Wiki, "Example category") -> category),
     templates = Map((Wiki, "Example template") -> category.pages),
     links = Map((Wiki, "Project:Example") -> Vector(User)),
+    works = Map((Wiki, Some("Project:Example")) -> WorksRead(Namespace(250), Set("Example.djvu"))),
     pages = Map(
       (Wiki, Title) -> facts,
       (Wiki, second.title) -> ArticleFacts(second, Start.plusSeconds(9), Some(Actor.Hidden))
@@ -101,6 +102,8 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       wiki.editedIn(User, March),
       wiki.editedIn("Nobody", March),
       wiki.tagged(User, Tag, March),
+      wiki.works(Some("Project:Example")),
+      wiki.works(None),
       reads.hashtagTool(Wiki, Tag, March),
       reads.registeredGlobally(User),
       reads.registeredGlobally("Nobody"),

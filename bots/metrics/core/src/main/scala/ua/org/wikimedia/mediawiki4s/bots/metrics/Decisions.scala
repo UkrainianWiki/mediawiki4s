@@ -15,6 +15,10 @@ object Verdict:
 
 /** An account on which a rule's value and a value compared with it disagree. `value` and `compare`
   * are the two settings, `byValue` and `byCompare` whether each counts the account.
+  *
+  * For [[RuleName.Named]] they are the word by which the register names editors and what the edits
+  * were searched for, or that the account is a bot on the wiki of the works: it counts all the
+  * same.
   */
 final case class Difference(
     activity: String,
@@ -144,17 +148,21 @@ object Decisions:
       .toRight(problem(record, ActivityColumn, "a decision without an activity"))
     val rule = RuleName
       .of(cell(record, RuleColumn))
-      .filter(_ != RuleName.SmallGroup)
+      .filterNot(Set(RuleName.SmallGroup, RuleName.Year))
       .toRight(problem(record, RuleColumn, "a decision is on photo-person, new or improved"))
     val account = AccountName
       .normal(cell(record, AccountColumn))
       .toRight(problem(record, AccountColumn, "a decision without an account"))
     val word = cell(record, DecisionColumn)
-    val verdict = Either.cond(
-      word.isEmpty || Verdict.of(word).isDefined,
-      Verdict.of(word),
-      problem(record, DecisionColumn, "decision is count, leave-out or empty")
-    )
+    val verdict =
+      if rule.contains(RuleName.Named) && word.nonEmpty then
+        Left(problem(record, DecisionColumn, "take the name off the list instead"))
+      else
+        Either.cond(
+          word.isEmpty || Verdict.of(word).isDefined,
+          Verdict.of(word),
+          problem(record, DecisionColumn, "decision is count, leave-out or empty")
+        )
     (activity, rule, account, verdict) match
       case (Right(of), Right(on), Right(who), Right(says)) =>
         Right(Decision(of, on, who, says, cell(record, ReasonColumn)))

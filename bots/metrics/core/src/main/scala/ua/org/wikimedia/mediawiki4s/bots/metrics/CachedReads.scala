@@ -1,17 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
-import java.nio.channels.ClosedByInterruptException
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
-import java.nio.file.{Files, Path}
-import java.security.MessageDigest
+import java.nio.file.Path
 import java.time.{Duration, Instant}
-import java.util.HexFormat
 import java.util.concurrent.atomic.AtomicReference
-import java.util.zip.{GZIPInputStream, GZIPOutputStream}
-
-import scala.util.Using
-import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
@@ -120,6 +112,24 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
 
     def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = None
 
+    def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] = None
+
+    def works(page: Option[String]): Option[WorksRead] = of("works", page.toSeq*)(_.works(page))
+
+    def proofread(
+        works: WorksRead,
+        all: Boolean,
+        accounts: Set[UserId],
+        period: Period
+    ): Option[ProofreadRead] = None
+
+    def editedWorks(
+        works: WorksRead,
+        all: Boolean,
+        accounts: Set[UserId],
+        period: Period
+    ): Option[WorksEditors] = None
+
   def registeredGlobally(name: String): Option[Instant] =
     cached(None, "registeredGlobally", Seq(name))(under.registeredGlobally(name))
 
@@ -163,25 +173,10 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     * an interrupt cancelled says nothing about the file, so it fails.
     */
   private def kept[A: ReadWriter](path: Path): Option[Kept[A]] =
-    try
-      // GZIPInputStream leaves the file open when its header is not gzip's.
-      val json = Using.resource(Files.newInputStream(path))(file =>
-        Using.resource(GZIPInputStream(file))(_.readAllBytes())
-      )
-      Some(read[Kept[A]](json))
-    catch
-      case cancelled: ClosedByInterruptException => throw cancelled
-      case NonFatal(_)                           => None
+    KeptFile.read(path)(file => read[Kept[A]](file.readAllBytes()))
 
   private def keepAt[A: ReadWriter](path: Path, answer: Kept[A]): Unit =
-    Files.createDirectories(folder): Unit
-    val part = Files.createTempFile(folder, path.getFileName.toString, PartSuffix)
-    try
-      Using.resource(GZIPOutputStream(Files.newOutputStream(part)))(
-        _.write(write(answer).getBytes(UTF_8))
-      )
-      Files.move(part, path, ATOMIC_MOVE, REPLACE_EXISTING): Unit
-    finally Files.deleteIfExists(part): Unit
+    KeptFile.write(path)(_.write(write(answer).getBytes(UTF_8)))
 
 object CachedReads:
 
@@ -200,9 +195,7 @@ object CachedReads:
     */
   private val PagesAtOnce = 50
 
-  private val Digest = "SHA-256"
   private val Extension = ".json.gz"
-  private val PartSuffix = ".part"
 
   private final case class Kept[A](at: Instant, value: A) derives ReadWriter
 
@@ -213,6 +206,4 @@ object CachedReads:
     * wiki has a null for it.
     */
   private def fileName(wiki: Option[String], method: String, args: Seq[String]): String =
-    val key = write((Format, wiki, method, args))
-    val hash = MessageDigest.getInstance(Digest).digest(key.getBytes(UTF_8))
-    s"${HexFormat.of.formatHex(hash)}$Extension"
+    s"${KeptFile.digest(write((Format, wiki, method, args)))}$Extension"

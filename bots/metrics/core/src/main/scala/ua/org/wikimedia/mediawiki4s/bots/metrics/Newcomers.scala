@@ -9,7 +9,7 @@ private[metrics] final class Newcomers(collected: Collected):
   import collected.{activity, evidence, zone}
 
   /** Every wiki that was asked about the activity's people. */
-  val askedWikis: Vector[String] = activity.sources.map(_.wiki).filter(_.nonEmpty).distinct
+  val askedWikis: Vector[String] = activity.peopleWikis
 
   /** Whether any of the wikis asked has the account `name`. */
   def isKnown(name: String): Boolean =

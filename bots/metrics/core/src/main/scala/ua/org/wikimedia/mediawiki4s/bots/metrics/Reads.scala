@@ -61,7 +61,10 @@ final case class Edit(
     delta: Long,
     reverted: Boolean,
     restores: Boolean
-) derives ReadWriter
+) derives ReadWriter:
+
+  /** Whether it may count: not one that was reverted or that restores an earlier text. */
+  private[metrics] def isKept: Boolean = !reverted && !restores
 
 /** A file: its title, who uploaded its first version and when, and the account its description
   * names as the author, when that was asked for and it names one. The uploader and the time are of
@@ -110,6 +113,48 @@ final case class AllTagged(edits: Vector[(Actor, TaggedEdit)], gone: Vector[Gone
   * [[AccountName.normal]] writes it.
   */
 final case class ToolRead(edits: Map[String, Int]) derives ReadWriter
+
+/** Works of a Wikisource by their titles, without a namespace, and the namespace `pages` of their
+  * scanned pages.
+  */
+final case class WorksRead(pages: Namespace, titles: Set[String]) derives ReadWriter
+
+/** Scanned pages by the level that an edit brought them to.
+  *
+  * @param proofread
+  *   those raised to "proofread" from a lower level or from none
+  * @param validated
+  *   those raised to "validated" from another level
+  * @param levelUnknown
+  *   how many of `proofread` had earlier edits of which none tells a level: they are older than the
+  *   files read, or than the marks of levels, so the page may have been proofread before
+  * @param validatedUnknown
+  *   those saved as validated with no level known before, by their first edit or for the same
+  *   reason, and not among `validated`
+  * @param problematic
+  *   those brought to "problematic" from another level or from none, whose last level by the end of
+  *   the time asked about is still that, whoever saved them last
+  */
+final case class ProofreadRead(
+    proofread: Set[PageId],
+    validated: Set[PageId],
+    levelUnknown: Int,
+    validatedUnknown: Set[PageId],
+    problematic: Set[PageId]
+)
+
+/** On how many pages somebody made an edit: those that are `standing`, and those `deleted` since on
+  * which no edit of theirs stands. Of the deleted ones those without an id are counted as one.
+  */
+final case class EditedPages(standing: Int, deleted: Int)
+
+object EditedPages:
+  val Nothing: EditedPages = EditedPages(0, 0)
+
+/** Who edited a page of some works: those with a `standing` one, and those whose only such pages
+  * were deleted since.
+  */
+final case class WorksEditors(standing: Set[UserId], onlyDeleted: Set[UserId])
 
 /** What the bot reads from one wiki. A page given by its title may be written with or without the
   * prefix of the namespace the method expects. A category, a template, a page or an account the
@@ -187,6 +232,40 @@ trait WikiReads:
     * all by itself; `None` when it can only tell those of an account, by [[tagged]].
     */
   def allTagged(tag: Hashtag, period: Period): Option[AllTagged]
+
+  /** How many pages of the wiki, in any namespace, each of `accounts` edited in `period`: every
+    * account has an entry. The pages deleted since are told apart. Edits whose author's name is
+    * hidden are not known. `None` when the source cannot tell.
+    */
+  def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]]
+
+  /** The works whose index pages `page` links to, by their titles without the namespace, redirects
+    * followed, and the wiki's namespace of scanned pages; `None` on a wiki without ProofreadPage.
+    * Without a page only the namespace is told. A title that is a redirect today is given beside
+    * the one it leads to, since the edit history files may have the pages under either.
+    */
+  def works(page: Option[String]): Option[WorksRead]
+
+  /** The pages of `works`, or of `all` works, that `accounts` raised to a level in `period`; `None`
+    * when the source cannot tell. Pages deleted since are not among them, nor is what somebody
+    * raised whose name is hidden.
+    */
+  def proofread(
+      works: WorksRead,
+      all: Boolean,
+      accounts: Set[UserId],
+      period: Period
+  ): Option[ProofreadRead]
+
+  /** Those of `accounts` who edited a page of `works`, or of `all` works, in `period`, a page
+    * deleted since by its title too; `None` when the source cannot tell.
+    */
+  def editedWorks(
+      works: WorksRead,
+      all: Boolean,
+      accounts: Set[UserId],
+      period: Period
+  ): Option[WorksEditors]
 
 /** What the bot reads from the wikis, and from the hashtag tool. */
 trait Wikis:

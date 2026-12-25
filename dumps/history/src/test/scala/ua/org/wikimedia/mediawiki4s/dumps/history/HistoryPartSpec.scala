@@ -88,6 +88,14 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
     Files.delete(path)
     the[DumpError.NoFile] thrownBy part.revisions(From, Until)(_ => ()) shouldBe
       DumpError.NoFile(Name.fileName)
+    the[DumpError.NoFile] thrownBy part.size shouldBe DumpError.NoFile(Name.fileName)
+  }
+
+  it should "tell the length of its file as it is now" in withPart("seven b".getBytes) {
+    (path, part) =>
+      part.size shouldBe 7
+      Files.writeString(path, "ten bytes.")
+      part.size shouldBe 10
   }
 
   it should "refuse a span that ends before it starts, without opening the file" in
@@ -107,6 +115,36 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
       edit(5, Until, deleted)
     ) shouldBe Got(Vector(3), HistoryRead(1, 2))
   }
+
+  it should "give the deleted ones too when asked, among the others in the order of time" in
+    withPart(
+      bzip2(
+        text(
+          edit(1, From.minusSeconds(1), "pageDeleted" -> "true"),
+          inside(2, 0),
+          inside(3, 1, "pageDeleted" -> "true"),
+          inside(4, 2, "deletedWithPage" -> "true"),
+          inside(5, 3),
+          edit(6, Until, "pageDeleted" -> "true")
+        )
+      )
+    ) { (_, part) =>
+      val seen = Vector.newBuilder[(String, Long)]
+      part.edits(From, Until)(
+        row => seen += "standing" -> row.revision.value,
+        row => seen += "deleted" -> row.revision.value
+      ) shouldBe HistoryRead(2, 2)
+      seen.result() shouldBe
+        Vector("standing" -> 2, "deleted" -> 3, "deleted" -> 4, "standing" -> 5)
+      an[IllegalArgumentException] should be thrownBy part.edits(Until, From)(_ => (), _ => ())
+    }
+
+  it should "read the values of a deleted one only for who asks for it" in
+    withPart(bzip2(text(inside(1, 0, "pageDeleted" -> "true", "page" -> "12x34")))) { (_, part) =>
+      part.revisions(From, Until)(_ => ()) shouldBe HistoryRead(0, 1)
+      damage(Got(Vector.empty, part.edits(From, Until)(_ => (), _ => ()))) should
+        include("row 1: column 28 (page_id)")
+    }
 
   it should "pass over the events of pages and users, with a time or without" in {
     readLines(

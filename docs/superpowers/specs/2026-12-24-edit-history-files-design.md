@@ -1,6 +1,6 @@
 # Edit history files (design, 24 December 2026)
 
-**Status:** approved by the owner, 24 December 2026. The plan is in [docs/superpowers/plans/2026-12-24-edit-history-files.md](../plans/2026-12-24-edit-history-files.md).
+**Status:** approved by the owner, 24 December 2026; amended on 25 December 2026 with what was decided and built since (deleted edits, kept picks, the rule `year`, the result of the contests). The plan is in [docs/superpowers/plans/2026-12-24-edit-history-files.md](../plans/2026-12-24-edit-history-files.md).
 
 In this document **decided** marks what the owner chose; everything else is the author's proposal,
 open to correction at review.
@@ -9,8 +9,8 @@ open to correction at review.
 
 The metrics bot asks a wiki about every improved article on its own, to see who added how much
 during a campaign. A year of an affiliate's campaigns is thousands of such requests, and the wikis
-answer many of them with a request to wait. The first count of a whole year had 53 of its 59
-activities after more than half an hour, with the processor idle.
+answer many of them with a request to wait. The first count of a whole year was not done after
+more than half an hour, with the processor idle.
 
 Wikimedia publishes the history of every edit, without texts, as monthly files
 ([listing](https://dumps.wikimedia.org/other/mediawiki_history/),
@@ -65,14 +65,14 @@ Wikiquote (13 MB, 253,386 rows), against the live wikis' answers kept by the run
 | one pass over 240 MB, one thread | about 55 s with `bzcat` and a filter |
 | the download of 240 MB | 6 min on that day |
 
-Ukrainian Wikisource (one file for all years, 82 MB, 2,421,023 rows) was read for its seven
-contests of 2025. The download took 25 s and one pass 20 to 30 s; the same questions to the wiki took
-many minutes, most of them waiting.
+A Wikisource (one file for all years, 82 MB, 2,421,023 rows) was read for its contests of a year. The
+download took 25 s and one pass 20 to 30 s; the same questions to the wiki took many minutes, most of them
+waiting.
 
 | Question | Result |
 |---|---|
-| pages edited by a participant during a contest, against the wiki | equal in 52 of 53, one page more in the file |
-| the 27 participants named in the tables of results | all edited; 26 during a contest that lists them, one only in the two days before it |
+| pages edited during a contest, against the wiki | equal, but for a page that only the file has |
+| participants named in the tables of results | they edited, though not always in the days of the contest that lists them |
 
 What the files are like:
 
@@ -98,19 +98,10 @@ What the files are like:
 
 **Proofread pages.** Wikisource's ProofreadPage extension marks an edit with the page's level, as a
 tag `proofreadpage-quality3` (proofread) or `proofreadpage-quality4` (validated), the same in every
-language. Pages that a listed participant raised to level 3 from a lower one, in the works that the
-contest's page and its results link to:
-
-| contest | published | in the contest's works | in all works |
-|---|---|---|---|
-| for beginners | 541 | 533 | 570 |
-| March | 659 | 652 | 730 |
-| three weeks | 1,410 | 1,404 | 1,474 |
-| May | 902 | 757 | 1,031 |
-| book shelf | 2,468 | its page links to no work | 2,468 |
-
-Three are within 8 pages of the published numbers and one is equal. May's list of works is probably
-not complete on its pages; this is to be explained.
+language. A trial on the file, before the bot was written, counted the pages that a listed participant
+raised to level 3 from a lower one, in the works that the contest's page and its results link to. For most
+contests it came close to the published number, but not for all. What the bot counts, and why, is
+[below](#the-proofreading-contests).
 
 ## Approaches
 
@@ -137,7 +128,9 @@ commons-compress. Direct style, as its neighbours.
   the page's first edit, revision and parent ids, size, change in size, tags, and which parts are
   hidden. Ids are `model`'s; a user is a `UserTarget.Actor`, or hidden. A summary, a user or a
   change in size that the file does not give is `None`.
-- Deleted revisions are left out and their number is given with the count of rows.
+- **Deleted revisions**: `revisions` leaves them out and gives their number. `HistoryPart.edits(from, until)(standing,
+  deleted)` gives them too, as `DeletedRow`s, in the same pass and one order of time
+  ([why](#edits-on-pages-deleted-since)). `HistoryPart.size` is the file's length now.
 - Only revisions are read. Events of pages and accounts are left for whoever needs them.
 - **The layout is checked**: 78 columns in every row, the wiki's name in the first, and values that
   read as what they should be. Anything else stops the read, naming the file, the row's number and
@@ -172,8 +165,8 @@ when it is there: that is how a report is counted again as it was.
 | when an account registered, whether it is a bot | the wiki, 50 at a time |
 | photos | the wiki |
 
-- **One source for an activity's edits.** The file is used when its version covers the whole
-  activity to its last second, else the wiki for all of it. An activity of December is therefore
+- **One source for an activity's edits.** The file is used when its version covers the
+  activity's days counted to their last second, else the wiki for all of it. An activity of December is therefore
   read from the wiki until the first days of January.
 - **Gather what is wanted, then read once** (the owner's change, 24 December 2026; before, every edit in
   the activities' days was to be kept). The bot first reads the lists of all activities, which tell
@@ -200,8 +193,8 @@ when it is there: that is how a report is counted again as it was.
 - **What the file does not know**: a revision without its change in size. The bot then reads that
   article's edits from the wiki. The notes say of how many articles.
 - **As at the version.** Edits reverted or hidden later, and histories merged later, are in the file
-  as they were. The report says for each activity which version its edits come from. An activity counts as final only when it was
-  over by the version's end, as the rule for old answers says now.
+  as they were. The report says for each activity which version its edits come from. An activity
+  counts as final only when it was over by the version's end, as the rule for old answers says now.
 - **With `--no-history`** nothing changes. By default a file that cannot be had stops the run with a
   message that names the option; the bot does not fall back to the wiki by itself, since the two
   ways differ in what they find for a hashtag.
@@ -217,10 +210,50 @@ A row can name an activity's editors, for a contest with a table of results. Whe
 the bot looks at what each of them did on the activity's wiki in its days:
 
 - `notes.txt` says how many made no edit then, and how many made none in the contest's works, when
-  these are known. `local/differences.tsv` names them, for a person to look at.
-- **They stay counted.** The organisers listed them, and the one case found had edited just before the
-  first day. To leave someone out, take the name off the list.
+  these are known. `local/differences.tsv` names them, for a person to look at, under the rule `named`; a
+  decision there is refused, since the way to leave somebody out is the list.
+- Any edit counts for this, in any namespace, and with names on several wikis one on any of them.
+- The wiki of the names needs its files for it, so a wrong wiki there stops the run too.
+- **They stay counted.** The organisers listed them, and may have accepted work from just before the first day.
+  To leave someone out, take the name off the list.
 - With `--no-history` this is not checked, and the notes say so.
+
+## Edits on pages deleted since
+
+**Decided** on 25 December 2026: the check of named participants looks at deleted edits as well. Without them
+somebody whose only edits were deleted reads as one who did nothing.
+
+- Those whose only edits in the days, or in the works, were deleted since, mostly with their page, have a note
+  and a detail of their own.
+- **No figure has such edits**: a page that is gone is no page created, and the wiki's own answers leave it out.
+- The files lack the page's id for many edits of 2004 to 2007, since MediaWiki kept none for pages deleted
+  before version 1.11 (<https://www.mediawiki.org/wiki/Manual:Archive_table>). Several such pages of one person
+  are taken as one, which is enough for the question whether there was an edit. A deleted edit is of the work its
+  title tells, and of none without a title; the note says that the files may lack one.
+
+## Kept picks
+
+**Decided** on 25 December 2026: a repeated run does not read the files again. What a pass picked is kept in the
+bot's cache folder, the default one or that of `--cache`.
+
+- **The question is the key**: the version, the wiki, each file's name and size, and everything wanted (days,
+  pages, tags, accounts, works). Another question is another file, and a changed list means a new pass over
+  that wiki's files. The file's name has the version and a digest, so no account.
+- They never age, since a version does not change, and `--keep` does not matter. A changed form, or a change of
+  what is picked, needs a new number (`KeptEdits.Format`), so that a newer jar never reads an older one's.
+- A kept pick that does not read whole is as none. One that cannot be written is told, and the count is right
+  all the same. One whose files changed during the pass is not kept.
+- The downloads come first as before: a file that is gone from the folder is downloaded again, though the
+  pick would do. So the inputs of a report stay complete.
+- They hold account names, as the rest of the cache, and nothing removes them.
+
+| of the version `2026-11` | a year of a large wiki | a small wiki, all years |
+|---|---|---|
+| the pass | 63.0 s | 22.7 s |
+| reading the picks back | 1.7 s | 0.3 s |
+| the kept file | 4.8 MB | 0.8 MB |
+
+With the files downloaded and the wikis' answers kept, a run took 127 s, and 7 s when repeated.
 
 ## Pages proofread on Wikisource
 
@@ -230,7 +263,10 @@ stands for all works, for a contest open to any.
 
 - A page counts when an editor of the activity raised it to proofread, from a lower level or from
   none, during the activity's days. It counts once, whoever raised it again later.
-- Validated pages are a figure of their own, not added to it.
+- A page that an editor brought to "problematic" and that is still so at the end of the days counted is not
+  proofread; the notes tell how many there are (decided by the owner on 25 December 2026).
+- Validated pages are a figure of their own (`pages_validated:wikisource`), not added to it nor to anything. One
+  counts only from a level that is known: a page saved as validated without one is told and in neither figure.
 - The editors are those whom the activity's other rows give. A `proofread` row without any such row
   is a problem of the register: the bot does not take everyone who proofread for a participant.
 - The level before comes from the page's earlier edits in the file. Where a wiki's files are split
@@ -240,8 +276,41 @@ stands for all works, for a contest open to any.
 - The figure is `pages_created:wikisource`, under which such pages have been typed until now, so
   that years can be compared; the report says that these are pages proofread. Typing that number too
   for the same activity is a problem of the register.
+- An editor who is a bot on the Wikisource counts no pages; somebody who only signed up neither. The notes tell
+  how many pages only they raised.
 - It needs the file: with `--no-history`, or for days after the version, the activity's pages are not
   counted, and the notes say so. Its people are.
+
+## The year of an activity across the new year
+
+**Decided** on 25 December 2026, after a contest across the new year: a rule `year`, configurable as
+the others, with the value `end` built in. Before, an activity belonged to the year of its first day.
+
+| value | counts |
+|---|---|
+| `end` | the whole activity in the year of its last day |
+| `start` | the whole activity in the year of its first day |
+| `days` | in each year that it touches, only its days there |
+
+- It is set for everything, a programme or an activity. It takes no `compare`: two years' reports cannot stand side
+  by side in one.
+- **A part goes with its whole.** With `end` and `start` it counts in the year of the outermost activity it is
+  `within`, wherever its own days lie, and with `days` by its own days. A row for the part alone is refused. So no
+  work is in two years.
+- **`days` divides** files by their upload (one from before the activity in its first year, one from after it in its
+  last, one without a date in each), articles by the work on them (created when begun, improved where an edit
+  counts), tagged edits, pages proofread and the editors who made them. It does not divide typed numbers,
+  sign-ups and named editors, which are whole in each year. Who is new goes by the activity's real first day.
+- Each year is judged by itself, so 600 bytes in each of two years pass `added:1000` in neither, and a person of both
+  years is in both. The figures of two years therefore cannot be added up, and the report says so.
+- **Decided: a decision `count` follows the work.** Under `days` it holds only in a year in which the person did
+  something: an edit on a listed page in those days, a reverted one too, or a work that counts there. Those not
+  applied are told by their number and stay in the file for the other year. Where the pages proofread were not
+  read, it is not known who did nothing, and every such decision holds.
+- A file or an article that only a part lists, or only the whole, and that is dated in a year in which that one has no
+  days, is in no year. This is left as it is.
+- The notes say of each such activity how it was counted, and which activities with days in this year are counted
+  whole in another. A run for a year without any activity is refused and says where they count.
 
 ## How it is checked
 
@@ -253,7 +322,8 @@ stands for all works, for a contest open to any.
 - **The whole of 2025, both ways.** Every activity's figures are set side by side; each difference
   is traced to an edit. For hashtags the file should find at least what the tool led to. The result is
   [below](#the-year-counted-both-ways).
-- The seven Wikisource contests of 2025 beside their published numbers, May's difference explained.
+- The proofreading contests of a year beside their published numbers, each difference looked at. The result
+  is [below](#the-proofreading-contests).
 - Offline: a page raised twice, raised by someone not listed, lowered and raised again, proofread
   before the first day, a renamed work, a participant without edits.
 - The time of a count before and after, with the files at hand and with their download.
@@ -273,10 +343,9 @@ empty folder of kept answers. The files were three, of one large and one small w
 | answers of a wiki to wait (HTTP 429) | 7 | 57 |
 | the most memory held | 0.82 GB | 0.78 GB |
 
-**The figures** are the same but for one campaign with a hashtag, where the files give one participant, 8
-improved articles and 11 edits more, all of one account. It was renamed since. The hashtag tool has it
-under its old name, which the wiki does not have; the files tell it by its id. The list of people has the
-same one line more, and the year's totals differ by that person and those articles.
+**The figures** are the same but where an account was renamed after it took part in a campaign with a
+hashtag. The hashtag tool has it under its old name, which the wiki does not have; the files tell it by its
+id. So the files give its edits, its articles and the participant, and the other way does not.
 
 **The edits** that the wikis gave for the listed articles were compared one by one with the files, by their
 time, the size of the change and whether they were reverted or undo another. Of more than 8,000 edits two
@@ -291,14 +360,14 @@ differ, and of about 8,000 beginnings of articles one:
   improved, so it counts as such either way. Listed by a row with `auto` it would have been improved by the
   files and created by the wiki.
 
-**Hashtags.** The files have every edit that the wikis gave by the contributions of each account, and those
-11 more. Five other edits of the files have the tag only in the heading of a section (4) or glued to a word
-(1), and count neither way.
+**Hashtags.** The files have every edit that the wikis gave by the contributions of each account, and those of
+renamed accounts besides. A few other edits of the files have the tag only in the heading of a section or
+glued to a word, and count neither way.
 
 **The notes** differ, beside the lines that say where the edits come from, in what each way can tell. By the
 tool they say how many edits it lacks. IP addresses and temporary accounts left out are counted by their
-pages from the files, whose layer gives no names of such editors, and by the addresses from the wikis: the
-same edits gave 5 and 2.
+pages from the files, whose layer gives no names of such editors, and by the addresses from the wikis, so
+the same edits give two numbers.
 
 **The differences of the first measurement** above come from the comparison itself, which matched edits by
 the account and the second. When an article is moved, the redirect left behind is saved in the same second
@@ -308,6 +377,27 @@ differ (9 when it was first made, before the count was over): one is the second 
 to be the merged history, the only one that differs now.
 
 No fault of the bot was found by this.
+
+### The proofreading contests
+
+The contests of one Wikisource in a year were counted on 25 December 2026 from the version `2026-11`, in under a
+minute, and set beside their published totals. A contest open to any work gave the published number. The others
+differ, most by a few pages, one by far. The numbers are not given here; these are the reasons:
+
+- **Published totals add validated pages in some contests.** The bot shows these as a figure of their own.
+- **Pages left at "problematic" were counted by hand** by a jury. The bot does not count them, and its notes
+  tell their number.
+- **Pages proofread before the first day** are in a published total, though the contest's own rules leave them
+  out. Of validated pages some were validated before the first day or after the last.
+- **A contest across the new year** counted from its real first day agrees within one page. A register whose row
+  began with the year had only a small part of it.
+- **The page that links to the works** is not always the contest's main page. Where that one links to none, the
+  notes told of a row that gave nothing, and the subpage that lists the works gave the figure.
+- An incomplete list of works, the first guess for the largest difference, was not its reason.
+- Not explained: a page or two in some contests, and one published total that is neither the pages of the results
+  page nor those that the listed people proofread, in any work or in the works its page links to.
+
+No fault of the bot was found by this either.
 
 ## Calls the author made
 
@@ -320,7 +410,8 @@ articles are not read; the files' layer stands above the cache.
 1. The library module, with its specs and documentation: a pull request of its own.
 2. The bot reads them, with `--no-history`, and the comparison over 2025: a second one. It lands
    only when the comparison's differences are explained, since it changes what every run does.
-3. The check of named participants and the source `proofread`: a third one.
+3. The check of named participants, with the deleted edits, the source `proofread`, the kept picks and the rule
+   `year`: a third one.
 
 The moves planned after the yearly report stay: user names into the model, then keeping the wikis'
 answers. The second loses most of its urgency, since the repeated reads are what the file replaces.
@@ -333,5 +424,10 @@ exact names of methods that are not part of the bot's reading interface.
 ## For the owner
 
 - Validated pages are shown beside the proofread ones and not added to them.
+- Pages left at "problematic" are not counted, though a jury may count them. Decided: they stay out, and the notes
+  tell their number.
+- The numbers typed until now for the contests hold validated pages, and some hold pages from outside the days. They
+  give way to `proofread` rows only when the owner agrees.
+- In which year the contest across the new year belongs: by the built-in rule whole in the later one.
 - For a hashtag the files replace the tool. A campaign's numbers may then be higher than those
   published from the tool.
