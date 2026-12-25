@@ -12,6 +12,7 @@ enum Call:
   case Category(wiki: String, title: String)
   case Template(wiki: String, title: String)
   case LinkedUsers(wiki: String, page: String)
+  case PageText(wiki: String, title: String)
   case Pages(wiki: String, titles: Vector[PageTitle])
   case PagesById(wiki: String, ids: Vector[PageId])
   case Begun(wiki: String, pages: Vector[PageId], period: Period)
@@ -40,8 +41,9 @@ enum Call:
   * whose summary has the one tag that a spec uses, and `tool` what the hashtag tool has of each
   * wiki, with all its edits inside the period. Every read of the wiki `broken` throws its
   * `failure`, and so does the tool when `toolDown`. `works` has the works that a page links to; a
-  * wiki without an entry for the page has no ProofreadPage. A question about names takes `atOnce`,
-  * and one that asks who of some names edited throws when a name of `lost` is among them.
+  * wiki without an entry for the page has no ProofreadPage. `texts` has the pages whose text is
+  * asked for. A question about names takes `atOnce`, and one that asks who of some names edited
+  * throws when a name of `lost` is among them.
   */
 final class FakeReads(
     categories: Map[(String, String), CategoryRead] = Map.empty,
@@ -62,6 +64,7 @@ final class FakeReads(
     deleted: Set[PageId] = Set.empty,
     unreadable: Set[PageId] = Set.empty,
     works: Map[(String, Option[String]), WorksRead] = Map.empty,
+    texts: Map[(String, String), PageText] = Map.empty,
     atOnce: Int = 50,
     lost: Set[String] = Set.empty,
     failure: String => Exception = wiki => IOException(s"$wiki cannot be read")
@@ -95,6 +98,9 @@ final class FakeReads(
 
     def linkedUsers(page: String): Vector[String] =
       read(Call.LinkedUsers(wiki, page))(links.getOrElse((wiki, page), Vector.empty))
+
+    def pageText(title: String): Option[PageText] =
+      read(Call.PageText(wiki, title))(texts.get((wiki, title)))
 
     def pages(titles: Vector[PageTitle]): PagesRead =
       read(Call.Pages(wiki, titles)) {

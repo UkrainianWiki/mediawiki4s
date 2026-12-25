@@ -2,7 +2,7 @@
 * The year is not over: this count was made on day 182 of 365.
 * “not known”: nothing was counted or typed in for this figure, or it could not be found out. It does not mean 0.
 * “incomplete”: the total lacks 1 activity that could not be counted: “Example lost contest”.
-* “so far”: the total may still change, since these activities were not over when they were counted: “Example summer week”.
+* “so far”: the total may still change, since these activities were not over when they were counted, or when the data used for them was made: “Example summer week”.
 * “so far”: the total lacks activities that have not begun yet: “Example autumn contest”.
 * “see the notes”: something below the tables of this report changes how the figure is to be read.
 * Some numbers were typed in by hand, as the organisers gave them. They are not matched to accounts or pages, so wherever they are included the same person or page may be counted more than once.

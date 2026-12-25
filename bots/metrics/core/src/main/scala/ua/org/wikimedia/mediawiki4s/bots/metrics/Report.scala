@@ -11,9 +11,10 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
   * activities' counts in the register's order, the activities that failed, each with why, and those
   * that had not begun. `leftOut` have days in the year and count whole in another, which each has
   * beside it. `notFinal` has, by id, the activities that had not ended when they were counted or
-  * when an answer used for them was read, each with when the oldest was. `unknownDecisions` is how
-  * many decisions are on no activity of the register, and `uncountedDecisions` how many on one of
-  * it that was not counted. `rules` are the settings used, as [[RuleBook.used]] gives them, and
+  * when an answer used for them was read, each with when the oldest was; one whose objects are by a
+  * page that wlx wrote before its end is not final either ([[isNotFinal]]). `unknownDecisions` is
+  * how many decisions are on no activity of the register, and `uncountedDecisions` how many on one
+  * of it that was not counted. `rules` are the settings used, as [[RuleBook.used]] gives them, and
   * `oldestAnswer` is when the oldest answer of a wiki that was used was read.
   *
   * `history` is the version of the edit history files when the run had some to read, also when no
@@ -51,6 +52,12 @@ final case class Counted(
       activity.crossesNewYear || activity.share.nonEmpty || !activity.touches(year)
     )
 
+  /** Whether the activity's figures may still change, as it was not over when it was counted or
+    * when something used for it was made.
+    */
+  private[metrics] def isNotFinal(count: ActivityCount): Boolean =
+    notFinal.contains(count.activity.id) || count.pictured.beforeEnd.nonEmpty
+
   /** Whether the pages that the editors of `count` proofread were looked for in the files. */
   private[metrics] def isProofreadFromFiles(count: ActivityCount): Boolean =
     count.activity.proofreadWikis.nonEmpty && !count.notProofread
@@ -83,8 +90,11 @@ final case class Counted(
   def incomplete: Incomplete = Incomplete(
     failed.map((activity, _) => activity),
     notBegun,
-    counts.map(_.activity).filter(activity => notFinal.contains(activity.id)),
-    counts.map(_.activity).filter(_.isCountedInPart),
+    counts.filter(isNotFinal).map(_.activity),
+    counts.filter(_.pictured.objects.isEmpty).map(_.activity),
+    counts
+      .filter(count => count.pictured.objects.nonEmpty && count.pictured.first.isEmpty)
+      .map(_.activity),
     counts.filter(_.notProofread).map(_.activity)
   )
 
@@ -158,7 +168,7 @@ object Report:
       Column.text[ActivityCount](EndColumn)(_.activity.lastCounted.toString),
       Column.optionalText[ActivityCount](WithinColumn)(_.activity.within),
       Column.text[ActivityCount](FinalColumn)(count =>
-        if counted.notFinal.contains(count.activity.id) then InputFile.No else InputFile.Yes
+        if counted.isNotFinal(count) then InputFile.No else InputFile.Yes
       )
     ) ++ metrics(counted.counts).map(metric =>
       Column.optionalLong[ActivityCount](metric.id)(_.value(metric))
@@ -241,8 +251,12 @@ object Report:
   /** What is told of an activity that was counted, a line each. It names no account. */
   private[metrics] def notesOf(counted: Counted, count: ActivityCount): Vector[String] =
     val open = counted.notFinal.get(count.activity.id).map(notFinal(count.activity, _))
+    val written = count.pictured.beforeEnd.map(at =>
+      s"Not final: it ends on ${count.activity.end.toString}, and the revision of its contest's " +
+        s"page is of ${second(at)}."
+    )
     val edits = editsFrom(counted, count.activity) ++ proofreadFrom(counted, count)
-    acrossYears(counted, count) ++ open ++ edits ++ said(count)
+    acrossYears(counted, count) ++ open.orElse(written) ++ edits ++ said(count)
 
   private final case class Person(activity: String, account: String, as: Metric)
 
@@ -350,13 +364,7 @@ object Report:
   /** What `note` means for the activity's figures. */
   private[metrics] def words(note: Note, activity: Activity): String = note match
     case Note.NothingFound(line) =>
-      val wlx = activity.sources.exists(source =>
-        source.line == line && (source.reading match
-          case Reading.Wlx(_, _) => true
-          case _                 => false)
-      )
-      if wlx then s"Line ${line.toString} of the register: wlx rows are not counted yet."
-      else s"Line ${line.toString} of the register gave nothing: check its wiki and value."
+      s"Line ${line.toString} of the register gave nothing: check its wiki and value."
     case Note.Subcategories(line, n) =>
       s"Line ${line.toString} of the register: the pages of the category's subcategories " +
         s"are not counted. Subcategories: ${n.toString}"
@@ -452,12 +460,30 @@ object Report:
     case Note.TaggedElsewhere(n) =>
       "Pages with tagged edits that are no articles any more, left out of the articles: " +
         n.toString
+    case Note.FirstUnknown(line, why) =>
+      s"Line ${line.toString} of the register: which objects were pictured for the first time is " +
+        s"not known: ${firstUnknown(why)}"
+    case Note.ObjectsUnknown(line, why) =>
+      s"Line ${line.toString} of the register: its objects are not known: ${why.text}"
+    case Note.ObjectsNotYet(line, year) =>
+      s"Line ${line.toString} of the register: the contest is not over and its page has no " +
+        s"objects of ${year.toString} yet, so they are not known"
+    case Note.ObjectsFrom(line, link, at) =>
+      s"Line ${line.toString} of the register: its objects are read from $link, the page's " +
+        s"revision of ${second(at)}"
+    case Note.ObjectsOfOtherYear(line, year) =>
+      s"Line ${line.toString} of the register: its objects count whole in ${year.toString}, the " +
+        "year of the last day, and not here"
     case Note.Unsized(n) =>
       "Articles whose edits were read from the wiki, as the edit history files lack the size of a " +
         s"change: ${n.toString}"
     case Note.TaggedUndone(n) =>
       "Edits with a hashtag that were reverted or restore an earlier text, among the edits but " +
         s"making nobody an editor and no article: ${n.toString}"
+
+  private def firstUnknown(why: ContestGap): String = why match
+    case ContestGap.NoColumn(_) => s"${why.text}, which it has for its newest year only"
+    case _                      => why.text
 
   /** The metrics that have a column: the usual ones, and what an activity types or counts beside
     * them.

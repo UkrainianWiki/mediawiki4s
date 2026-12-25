@@ -41,6 +41,6 @@ private[metrics] object Marks:
   /** The marks of an activity that was counted. */
   def ofActivity(counted: Counted, count: ActivityCount): Vector[Mark] =
     Vector(
-      Option.when(count.activity.isCountedInPart || count.notProofread)(Mark.Incomplete),
-      Option.when(counted.notFinal.contains(count.activity.id))(Mark.SoFar)
+      Option.when(count.pictured.first.isEmpty || count.notProofread)(Mark.Incomplete),
+      Option.when(counted.isNotFinal(count))(Mark.SoFar)
     ).flatten
