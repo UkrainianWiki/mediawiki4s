@@ -78,6 +78,12 @@ class StatementsCopySpec extends AnyFlatSpec with Matchers:
     told(read(text)) shouldBe told(made(1))
   }
 
+  it should "never be of the text that another one put there meanwhile" in temporary { folder =>
+    val text = folder.resolve("statements.tsv.gz")
+    StatementsCopy.keep(made(1), text, () => Statements.write(made(2), text))
+    told(read(text)) shouldBe told(made(2))
+  }
+
   it should "be made again when the text is another one" in temporary { folder =>
     val text = written(folder, made(1))
     read(text)
@@ -106,6 +112,18 @@ class StatementsCopySpec extends AnyFlatSpec with Matchers:
     broken.foreach { bytes =>
       Files.write(copy, bytes)
       told(read(text)) shouldBe told(made(1))
+      Files.readAllBytes(copy) shouldBe whole
+    }
+  }
+
+  it should "not be trusted when one of its bytes is another" in temporary { folder =>
+    val text = written(folder, made(1))
+    read(text)
+    val copy = StatementsCopy.of(text)
+    val whole = Files.readAllBytes(copy)
+    whole.indices.by(101).foreach { at =>
+      Files.write(copy, whole.updated(at, (whole(at) ^ 1).toByte))
+      withClue(s"byte ${at.toString}: ")(told(read(text)) shouldBe told(made(1)))
       Files.readAllBytes(copy) shouldBe whole
     }
   }

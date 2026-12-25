@@ -44,9 +44,17 @@ private[topics] object StatementsFile:
   private val End = "end"
   private val Tab = "\t"
 
-  def write(statements: Statements, file: Path): Unit =
+  def write(statements: Statements, file: Path): Unit = write(statements, file, _ => ())
+
+  /** Writes the file and gives what `about` says of it, asked before it takes its place, where
+    * another process may replace it at once.
+    */
+  def write[A](statements: Statements, file: Path, about: Path => A): A =
     Files.createDirectories(file.toAbsolutePath.getParent): Unit
-    Replacement.whole(file)(part => Using.resource(writer(part))(written(statements, _)))
+    Replacement.whole(file) { part =>
+      Using.resource(writer(part))(written(statements, _))
+      about(part)
+    }
 
   private def writer(file: Path): BufferedWriter =
     BufferedWriter(

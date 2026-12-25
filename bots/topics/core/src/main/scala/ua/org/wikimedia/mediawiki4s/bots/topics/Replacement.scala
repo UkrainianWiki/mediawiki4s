@@ -25,10 +25,13 @@ private[topics] object Replacement:
     val name = s"$PartialPrefix${UUID.randomUUID.toString}$PartialSuffix"
     Replacement(file, file.toAbsolutePath.resolveSibling(name))
 
-  /** Replaces `file` with what `write` writes to the path it is given. */
-  def whole(file: Path)(write: Path => Unit): Unit =
+  /** Replaces `file` with what `write` writes to the path it is given, and gives what that gives:
+    * whatever it says of the part holds for the file, until somebody replaces that again.
+    */
+  def whole[A](file: Path)(write: Path => A): A =
     val replacement = of(file)
     try
-      write(replacement.part)
+      val written = write(replacement.part)
       replacement.place()
+      written
     finally replacement.drop()

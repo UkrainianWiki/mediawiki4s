@@ -7,6 +7,7 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.{Files, Path}
 import java.time.temporal.ChronoField
 import java.time.{Instant, LocalDate}
+import java.util.zip.{CRC32C, CheckedInputStream, CheckedOutputStream}
 
 import scala.annotation.tailrec
 import scala.util.Using
@@ -15,8 +16,8 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 /** A copy of a file of [[Statements]] that is read in a fraction of the time, beside the file. The
   * text stays the source: the copy names the text's size and the time of its last change, and one
-  * that is missing, of another text, of another format or cut short is made again from the text.
-  * What a whole copy says is not checked otherwise: it has no checksum.
+  * that is missing, of another text, of another format, cut short or changed by a byte is made
+  * again from the text.
   *
   * {{{
   * Int      the length of the header in bytes
@@ -25,15 +26,19 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
   *          each as the text's first line has it; Int n and the n properties, each with Int the
   *          number of its statements
   * Long     the statements of each property, as [[Statements]] holds them by item
+  * Long     the CRC-32C of all the bytes before it
   * Long     the end mark
   * }}}
   */
 private[topics] object StatementsCopy:
 
   /** Raised when the layout changes, or what statements hold. */
-  private val Format = "mediawiki4s topics statements copy 1"
+  private val Format = "mediawiki4s topics statements copy 2"
 
   private val Ending = ".mediawiki4s-copy"
+
+  /** The sum and the end mark. */
+  private val LongsAtEnd = 2
 
   /** `mw4sStmt` in ASCII. */
   private val EndMark = 0x6d77347353746d74L
@@ -64,9 +69,14 @@ private[topics] object StatementsCopy:
     }
 
   /** Writes `statements` to the file `text`, and their copy beside it. */
-  def keep(statements: Statements, text: Path): Unit =
-    Statements.write(statements, text)
-    save(statements, stamped(text), of(text))
+  def keep(statements: Statements, text: Path): Unit = keep(statements, text, () => ())
+
+  /** The same, `placed` being run when the text is in its place and its copy is not made yet. */
+  def keep(statements: Statements, text: Path, placed: () => Unit): Unit =
+    // Another process may put a text of its own there as soon as this one is in its place.
+    val stamp = StatementsFile.write(statements, text, stamped)
+    placed()
+    save(statements, stamp, of(text))
 
   /** What tells the text from another: the format, its size and the time of its last change. */
   private def stamped(text: Path): Array[Byte] =
@@ -101,11 +111,14 @@ private[topics] object StatementsCopy:
     }
     try
       Replacement.whole(file) { part =>
-        Using.resource(DataOutputStream(Files.newOutputStream(part))) { out =>
-          out.writeInt(header.length)
-          out.write(header)
-          sorted.foreach((_, pairs) => written(pairs, out))
-          out.writeLong(EndMark)
+        val sum = CRC32C()
+        Using.resource(DataOutputStream(CheckedOutputStream(Files.newOutputStream(part), sum))) {
+          out =>
+            out.writeInt(header.length)
+            out.write(header)
+            sorted.foreach((_, pairs) => written(pairs, out))
+            out.writeLong(sum.getValue)
+            out.writeLong(EndMark)
         }
       }
     catch case _: IOException => ()
@@ -121,17 +134,19 @@ private[topics] object StatementsCopy:
   /** The statements of the copy `file`, when it is whole and starts with `stamp`. */
   private def load(file: Path, stamp: Array[Byte]): Option[Statements] =
     try
-      Using.resource(DataInputStream(Files.newInputStream(file))) { in =>
+      val sum = CRC32C()
+      Using.resource(DataInputStream(CheckedInputStream(Files.newInputStream(file), sum))) { in =>
         val size = Files.size(file)
         for
           length <- Some(in.readInt()).filter(length => length >= stamp.length && length <= size)
           bytes = in.readNBytes(length)
           if bytes.startsWith(stamp)
           header <- header(DataInputStream(ByteArrayInputStream(bytes.drop(stamp.length))))
-          longs = header.counts.map((_, count) => count.toLong).sum + 1
+          longs = header.counts.map((_, count) => count.toLong).sum + LongsAtEnd
           if size == Integer.BYTES + length + longs * JLong.BYTES
           pairs = header.counts.map((property, count) => property -> read(in, count))
-          if in.readLong() == EndMark
+          found = sum.getValue
+          if in.readLong() == found && in.readLong() == EndMark
         yield Statements.ofSorted(header.wiki, header.day, header.sets, pairs)
       }
     // Missing, cut, or not to be read: the text is there.
