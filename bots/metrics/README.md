@@ -60,8 +60,11 @@ runs: whoever uses your computer with it can open your files' tables and lists o
 3. When there are no problems, press *Count*. The first count of a year downloads
    [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes; the page says
    what it is doing. *Stop* ends it, and the last report stays as it was.
-4. The report is in the folder `report-{year}` in your folder, with the files that
-   [are described below](#what-to-look-at-first). The page does not show them yet.
+4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
+   people. A dotted word beside a number, such as *incomplete*, opens what it means. *Copy the wikitext* gives
+   you the report for a wiki page. When you change your files afterwards, the page says so and offers
+   *Recount*. The files are in the folder `report-{year}` in your folder and
+   [are described below](#what-to-look-at-first).
 
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.
