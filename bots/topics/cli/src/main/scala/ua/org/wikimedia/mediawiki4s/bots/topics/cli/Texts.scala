@@ -15,6 +15,7 @@ private[cli] object Words:
 
   private val LabelWidth = 12
   private val Percent = 100.0
+  private val Megabyte = 1e6
 
   /** `1,062,849`. */
   def number(count: Long): String = String.format(Locale.ROOT, "%,d", count)
@@ -26,6 +27,11 @@ private[cli] object Words:
   /** `part` of `whole` in percent: `98.1%`. */
   def percent(part: Int, whole: Int): String =
     share(if whole == 0 then 0.0 else part.toDouble / whole)
+
+  /** `18 kept selections of rules, 2.4 MB`. */
+  def selections(size: KeptSelections.Size): String =
+    val megabytes = String.format(Locale.ROOT, "%.1f", size.bytes / Megabyte)
+    s"${counted(size.files, "kept selection")} of rules, $megabytes MB"
 
   /** A part of 1 in percent. */
   def share(share: Double): String = String.format(Locale.ROOT, "%.1f%%", share * Percent)
@@ -100,7 +106,10 @@ private[cli] object PrepareText:
         case Some(count)          => s"$asked: ${Words.counted(count, "statement")}"
         case None if attempt == 1 => s"$asked: fetching"
         case None                 => s"$asked: fetching again (attempt ${attempt.toString})"
-    case Preparing.StatementsMade(file) => s"statements kept in ${file.toString}"
+    case Preparing.StatementsMade(file)    => s"statements kept in ${file.toString}"
+    case Preparing.SelectionsRemoved(size) =>
+      s"removed ${Words.selections(size)}: the graph or the statements they are of are not kept " +
+        "any more"
 
   private def set(wanted: Wanted): String = s"${wanted.property.text}, ${scope(wanted.scope)}"
 
@@ -119,6 +128,7 @@ private[cli] object StatusText:
   def apply(
       prepared: Prepared,
       version: String,
+      selections: KeptSelections.Size,
       decisions: Decisions,
       entries: Vector[EntryCount],
       notes: Vector[Note]
@@ -130,7 +140,8 @@ private[cli] object StatusText:
       Words.line("wiki", graph.wiki),
       Words.line("run", run),
       Words.line("statements", Kept.stamp(prepared.statements.date)),
-      Words.line("rulebook", version)
+      Words.line("rulebook", version),
+      Words.line("cache", Words.selections(selections))
     )
     val followed = decisions.followed.size
     val stopped = decisions.stopped.size

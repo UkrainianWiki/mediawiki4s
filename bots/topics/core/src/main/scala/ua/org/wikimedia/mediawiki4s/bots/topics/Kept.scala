@@ -15,8 +15,8 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
   * the wiki's run of that day, with an empty `graph-{wiki}-{yyyyMMdd}.checked` beside it when the
   * run's files were checked, `statements-{wiki}-{yyyyMMdd}.tsv.gz` as they were on that day, and
   * `vote-{wiki}-{yyyyMMdd}.bin`, what the reference wikis say of the articles of the wiki's graph
-  * of that run, which is made again in place when what it is made of changes. Nothing is ever
-  * removed.
+  * of that run, which is made again in place when what it is made of changes. Beside them lie the
+  * [[KeptSelections]]. Of all these only selections are ever removed, by `prepare`.
   */
 final class Kept(val folder: Path):
   import Kept.*

@@ -149,6 +149,11 @@ final class RuleEngine private[topics] (facts: Facts, limit: FiniteDuration):
 
 object RuleEngine:
 
+  /** To be raised with every change by which a rule may select other links of the same graph and
+    * statements, here, in the parser or in [[Facts]]: links that were kept before are run again.
+    */
+  private[topics] val Format = 1
+
   /** What the names of the threads of a run of the rule named `rule` start with. */
   private[topics] def threadName(rule: String): String = s"topics-rule $rule "
 

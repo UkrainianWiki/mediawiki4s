@@ -774,6 +774,10 @@ what the links behind them need. Where no link that a list comes to is decided o
 rule leaves the possible lists of all 24 topics alone, a stop rule the certain ones of most. A trial of a rule was measured to own up to 471 MB on ukwiki, beside 1.2 GB that all share; half of the
 free memory divided by that is how many run at once (three with `-Xmx4g`). The number changes no answer.
 
+**What a rule selects is kept between commands**, as a set of links of 133 KB, under a name made of everything that it depends on: the rule's text,
+the topic for a rule that joins `?topic` to the link, the graph's file, the statements' file and the format number of the rule engine, which is raised whenever a rule may select
+other links than before. So nothing old can be found, and nothing has to be compared. A file that is cut or changed has another sum and is made again.
+
 **The overlap that judges a stop** is the articles in two or more general topics as a share of **all the wiki's
 articles**. As a share of the articles in any topic (the tables above) it can rise when links are cut: a lock
 that took 180,000 articles out of every topic "raised" it by 8 points. Of all articles it never does, and it

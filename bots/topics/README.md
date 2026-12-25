@@ -541,14 +541,20 @@ selects and decides.
 | the same | `graph-{wiki}-{yyyyMMdd}.checked`, beside a graph whose run's files were checked | empty |
 | the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day fetched | 62 MB |
 | the same | `statements-….tsv.gz.mediawiki4s-copy`, the same statements in a form that is read in half a second instead of five | 120 MB |
+| the same | `selection-{wiki}-….links`, the links that one rule selects, one for each text of a rule that was run | 133 KB each |
 | `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded | the sizes that the dumps' site gives |
 
-`$XDG_CACHE_HOME` takes the place of `~/.cache` when it is set. Nothing is removed by itself. Any of
+`$XDG_CACHE_HOME` takes the place of `~/.cache` when it is set. Nothing is removed by itself but the selections (below). Any of
 these files can be deleted at any time: `prepare` makes them again, but the statements will be those
 of that day. The copy of the statements needs no `prepare`:
 the next command makes it from the text, also when the text is another one than it was made of. A file given with `--statements` gets such
 a copy beside it too, unless its folder cannot be written to. A file named `.mediawiki4s-….part` is left by a program that was killed and is safe to
 delete.
+
+**What a rule selected is kept**, so the next command does not run the rule again; that saves over a second of each. The file's name is made
+of the rule's text, the topic when the rule needs it, and the very graph and statements that it was run on, so a rule that was edited is run, and a
+file never has to be deleted for being old. `status` tells what they take. `prepare` removes those whose graph or statements are not
+kept any more, those run on a file given with `--statements` among them, and says so. With `--folder` none are kept.
 
 **The statements' day matters.** They are always Wikidata's of the day they were fetched, whatever
 the run. When the two are more than 45 days apart, every command warns, and so does the file beside a

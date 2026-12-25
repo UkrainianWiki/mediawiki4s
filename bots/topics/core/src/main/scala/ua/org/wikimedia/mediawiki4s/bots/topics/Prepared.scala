@@ -4,6 +4,8 @@ import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit.DAYS
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Selections
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpRun}
 
@@ -84,6 +86,9 @@ enum Preparing:
   case Fetching(progress: Progress)
   case StatementsMade(file: Path)
 
+  /** Kept selections were removed, whose graph or statements are not kept any more. */
+  case SelectionsRemoved(size: KeptSelections.Size)
+
 /** Makes the graph of a run and the statements, once, and keeps them in `kept`. `tell` is given
   * each step.
   */
@@ -156,13 +161,30 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
           tell(Preparing.StatementsLack(file, lacking))
           fetch(wanted ++ sets.diff(wanted))
 
+  /** Removes the kept selections of rules whose graph or statements are not there any more. */
+  def selections(wiki: String): Unit =
+    val removed = KeptSelections.clean(kept, wiki)
+    if removed.files > 0 then tell(Preparing.SelectionsRemoved(removed))
+
 /** The graph and the statements that a command works on.
   *
   * @param checked
   *   whether the files that the graph is made of were checked against their run's status, now or
   *   when it was kept
+  * @param selections
+  *   what rules select from them, as far as it is kept; none for a run that is read from a folder
   */
-final case class Prepared(graph: CategoryGraph, statements: Statements, checked: Boolean):
+final case class Prepared(
+    graph: CategoryGraph,
+    statements: Statements,
+    checked: Boolean,
+    selections: Option[KeptSelections]
+):
+
+  /** The decider of `book`, which runs only the rules whose links are not kept. */
+  def decider(book: Rulebook): Decider =
+    val facts = Facts(graph, statements)
+    Decider(facts, book, selections.fold(Selections.of(facts))(Selections.of(facts, _)))
 
   /** How many days the statements are from the run, when that is more than [[Prepared.Near]]. */
   def apart: Option[Long] = Prepared.apart(graph.date, statements.date)
@@ -204,10 +226,13 @@ object Prepared:
         val found = run match
           case None      => runs.newest(wiki).getOrElse(throw PrepareError.NoRuns(wiki))
           case Some(day) => finished(runs, wiki, day)
-        Prepared(read(runs, found), held, found.described)
+        Prepared(read(runs, found), held, found.described, None)
       case None =>
-        val (held, found) = AtOnce.both(facts, graph(wiki, run, kept))
-        Prepared(found, held, kept.isChecked(wiki, found.date))
+        val (read, selections) = KeptSelections.beside(kept, wiki, run, statements) {
+          AtOnce.both(facts, graph(wiki, run, kept))
+        }
+        val (held, found) = read
+        Prepared(found, held, kept.isChecked(wiki, found.date), selections)
 
   /** The kept graph of `wiki` alone, of the run of the day `run`, else of the newest one: for a
     * wiki without statements or a rulebook. [[Kept.isChecked]] tells whether its run's files were

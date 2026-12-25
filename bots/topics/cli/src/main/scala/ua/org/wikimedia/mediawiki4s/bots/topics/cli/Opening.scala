@@ -105,7 +105,7 @@ private[cli] final class Opening(wiring: Main.Wiring, kept: Kept):
 
     val graph: CategoryGraph = prepared.graph
     val statements: Statements = prepared.statements
-    val decider: Decider = Decider(Facts(graph, statements), book)
+    val decider: Decider = prepared.decider(book)
 
     /** Tells what a person is warned of in every command. */
     def warn(): Unit = Warnings.of(prepared).foreach(wiring.tell)

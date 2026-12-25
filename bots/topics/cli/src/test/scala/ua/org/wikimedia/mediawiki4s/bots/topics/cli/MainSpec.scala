@@ -209,6 +209,19 @@ class MainSpec extends AnyFlatSpec with Matchers:
       online.asked.count(_.contains("wdt:P17 ")) shouldBe 2
   }
 
+  it should "remove what rules selected from statements that are gone, and say so" in fixture {
+    fx =>
+      def selections = files(fx.kept.folder).keySet.count(_.contains("selection-"))
+      fx.offline("status") shouldBe ExitStatus.Ok
+      selections shouldBe 1
+      Files.delete(fx.kept.statementsFile(Wiki, Today))
+      MadeRun.write(fx.folder, "20261201", MadeRun.whole)
+      fx.offline("prepare", "--folder", fx.folder.toString) shouldBe ExitStatus.Ok
+      fx.told.last shouldBe "removed 1 kept selection of rules, 0.0 MB: the graph or the statements " +
+        "they are of are not kept any more"
+      selections shouldBe 0
+  }
+
   it should "ask for nothing with a folder, and leave the statements as they are" in fresh { fx =>
     MadeRun.write(fx.folder, "20261201", MadeRun.whole)
     fx.offline("prepare", "--folder", fx.folder.toString) shouldBe ExitStatus.Ok
@@ -503,6 +516,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
          |run         20261201: 6 categories, 7 articles, 4 links
          |statements  20261224
          |rulebook    $version
+         |cache       1 kept selection of rules, 0.0 MB
          |
          |links                 count   share
          |--------------------  -----  ------
@@ -941,12 +955,12 @@ class MainSpec extends AnyFlatSpec with Matchers:
     Files.readString(fx.rules.resolve(Wiki).resolve("marks.tsv"))
 
   "test" should "answer first, and write nothing" in fixture { fx =>
-    val before = files(fx.folder)
+    val before = files(fx.rules)
     val lines = answered(fx, ExitStatus.Ok, "test", Follow)
     lines.head should startWith("would be accepted: certain reach rises")
     lines should contain("entry       link follow Science > Physics")
     lines should contain("  Science > Physics: followed by link follow Science > Physics")
-    files(fx.folder) shouldBe before
+    files(fx.rules) shouldBe before
   }
 
   it should "say that an entry gains nothing, and that it is there already" in fixture { fx =>
@@ -986,7 +1000,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
         "link | follow | Physics | Isaac Newton | now it is" ->
           "link follow Physics > Isaac Newton"
       )
-      val before = files(fx.folder)
+      val before = files(fx.rules)
       val alone = entries.map((typed, _) => answered(fx, ExitStatus.Ok, "test", typed))
       val lines = answered(fx, ExitStatus.Ok, "test" +: entries.map((typed, _) => typed)*)
       lines.head should startWith("3 entries, each tried alone against today's rulebook")
@@ -1001,12 +1015,12 @@ class MainSpec extends AnyFlatSpec with Matchers:
         "  link follow Physics > Isaac Newton: replaces: link stop Physics > Isaac Newton, with " +
           "the reason: a person"
       )
-      files(fx.folder) shouldBe before
+      files(fx.rules) shouldBe before
   }
 
   it should "try all entries of the rulebook in its order, and say what cannot be tried" in fixture {
     fx =>
-      val before = files(fx.folder)
+      val before = files(fx.rules)
       val lines = answered(fx, ExitStatus.Ok, "test", "--all")
       lines.head should startWith("3 entries, each tried alone")
       row(lines, "rules/name-follow.rq").take(2).last should not be empty
@@ -1015,7 +1029,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
         .filter(line => line.startsWith("rules/") || line.startsWith("l"))
         .map(_.take(9)) shouldBe
         Vector("rules/nam", "lock Gone", "link stop")
-      files(fx.folder) shouldBe before
+      files(fx.rules) shouldBe before
   }
 
   it should "say of several which the rulebook forbids, and name one that is wrong" in fixture {
@@ -1402,7 +1416,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
   "diff" should "tell the links that only one of two rules selects, and write nothing" in fixture {
     fx =>
       val rules = twoRules(fx)
-      val before = files(fx.folder)
+      val before = files(fx.rules)
       val lines = answered(fx, ExitStatus.Ok, "diff" +: rules*)
       lines.head shouldBe
         "A selects no link that B does not, and B selects 2 links that A does not; both select 1"
@@ -1412,7 +1426,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
         "  Physics > Optics: now undecided",
         "  Physics > Isaac Newton: now stopped by link stop Physics > Isaac Newton"
       )
-      files(fx.folder) shouldBe before
+      files(fx.rules) shouldBe before
   }
 
   it should "count what it leaves out" in fixture { fx =>

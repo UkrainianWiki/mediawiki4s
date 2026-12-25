@@ -80,6 +80,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
             Warnings.apart(run, today).foreach(wiring.tell)
           }
         }
+    preparation.selections(common.wiki)
 
   /** Tells which statements stay beside the graph of `run`, which was made of a folder. */
   private def statementsLeft(common: Common, run: LocalDate): Unit =
@@ -100,12 +101,16 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   private def status(work: Opening#Work): Unit =
     work.warn()
+    val decisions = work.decider.wiki
+    val entries = EntryCount.all(work.graph, work.decider)
     wiring.stdout(
       StatusText(
         work.prepared,
         work.book.version,
-        work.decider.wiki,
-        EntryCount.all(work.graph, work.decider),
+        // Those that this command has kept are among them.
+        KeptSelections.size(kept, work.graph.wiki),
+        decisions,
+        entries,
         work.decider.notes ++ Lacking.notes(work.statements, work.book)
       )
     )

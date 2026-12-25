@@ -730,7 +730,9 @@ every output is what it was, byte for byte.
 - [x] **Step 2: Measure** where one `test` and 18 in a row spend their time: loading about 4 s of each, the links behind a change half of the rest.
 - [x] **Step 3: Failing tests, then `Trials`:** on wikis made at random, with loops, a topic's own file, locks, excepts, lines and links to discuss,
   a trial that shares gives what two rulebooks that share nothing give; the answers are the same however many are tried at once; a table of three says what three
-  single tests say; `test --all` writes nothing.
+  single tests say; `test --all` writes nothing to the rulebook.
+- [x] **Step 4: What rules select is kept** (`KeptSelections.scala`): equal to a fresh run on wikis made at random; another text, topic, graph or
+  statements never finds it; a cut or changed file is made again; `status` tells the size, `prepare` removes those of files that are gone.
 
 ### Task 17: The first turn on ukwiki, and the documents
 

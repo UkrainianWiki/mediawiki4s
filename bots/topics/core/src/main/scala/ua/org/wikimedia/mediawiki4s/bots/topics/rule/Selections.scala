@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Facts, LinkSet, Once}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{Facts, KeptSelections, LinkSet, Once}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** The links that rules select, each worked out when first asked for and kept by the rule's
@@ -45,3 +45,12 @@ private[topics] object Selections:
   def of(facts: Facts): Selections =
     val engine = RuleEngine(facts)
     Selections(facts, engine.run, engine.holds)
+
+  /** The same, each rule run only when `kept`, which are of the files of `facts`, lack its links.
+    */
+  def of(facts: Facts, kept: KeptSelections): Selections =
+    val engine = RuleEngine(facts)
+    val graph = facts.graph
+    def run(rule: Rule, topic: Option[CategoryNode]): LinkSet =
+      kept(rule, topic.map(graph.title), graph.links)(engine.run(rule, topic))
+    Selections(facts, run, engine.holds)
