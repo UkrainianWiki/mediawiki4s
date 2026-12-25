@@ -15,7 +15,8 @@ import ua.org.wikimedia.mediawiki4s.bots.MessagesNotRead
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.publish.{ListPage, LivePublishing}
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.ReviewFiles
-import ua.org.wikimedia.mediawiki4s.bots.popular.ui.{Server, Ui}
+import ua.org.wikimedia.mediawiki4s.bots.popular.ui.Ui
+import ua.org.wikimedia.mediawiki4s.bots.ui.{Browser, Server}
 import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, ExitStatus, StopSignal}
 import ua.org.wikimedia.mediawiki4s.pageviews.SliceStore
 import ua.org.wikimedia.mediawiki4s.session.Credentials
@@ -65,7 +66,7 @@ object Main:
       try
         val sources = LiveSources(backend, UserAgent.fromEnv, Credentials.fromEnv)
         val today = () => LocalDate.now(ZoneOffset.UTC)
-        Right(Ui.start(sources, today, cache, tell, Ui.desktopBrowse(tell)))
+        Right(Ui.start(sources, today, cache, tell, Browser.desktop(tell)))
       catch
         case NonFatal(e) =>
           backend.close()

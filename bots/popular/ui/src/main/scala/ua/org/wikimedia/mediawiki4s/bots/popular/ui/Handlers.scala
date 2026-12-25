@@ -5,12 +5,14 @@ import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.Field
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.Review
+import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response, Routes}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The routes of the five steps and the files the page loads: `GET` the page, `POST count`,
   * `GET progress`, `POST review/{pageId}`, `GET cards`, `POST write` and `GET assets/{file}`; the
-  * other method of a route, and any method but GET and POST there (through the guard), is answered
-  * 405 with the method it takes in `Allow`; any other path 404.
+  * other method of a route, and any method the server does not answer there (through the guard), is
+  * answered 405 with the method it takes in `Allow`; any other path 404. The form of a POST is read
+  * first, so a malformed one is 400 whatever the path.
   *
   * @param today
   *   the current day in UTC, whose views are not counted yet
@@ -34,13 +36,26 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
   )
 
   def apply(request: Request): Response =
-    (request.method, request.path) match
+    posted(request).map(route(request.method, request.path, _)).merge
+
+  /** The fields of a POST's form; none for the other methods. */
+  private def posted(request: Request): Either[Response, Vector[(String, String)]] =
+    request.method match
+      case Method.Post             => Form.fields(request)
+      case Method.Get | Method.Put => Right(Vector.empty)
+
+  private def route(
+      method: Method,
+      path: Vector[String],
+      fields: Vector[(String, String)]
+  ): Response =
+    (method, path) match
       case (Method.Get, Vector())               => page
-      case (Method.Post, Vector("count"))       => count(request.fields)
-      case (Method.Get, Vector("progress"))     => Response.page(Ok, progressAnswer)
-      case (Method.Post, Vector("review", id))  => decide(id, request)
-      case (Method.Get, Vector("cards"))        => Response.page(Ok, drawn)
-      case (Method.Post, Vector("write"))       => write(request.fields)
+      case (Method.Post, Vector("count"))       => count(fields)
+      case (Method.Get, Vector("progress"))     => answered(Ok, progressAnswer)
+      case (Method.Post, Vector("review", id))  => decide(id, fields)
+      case (Method.Get, Vector("cards"))        => answered(Ok, drawn)
+      case (Method.Post, Vector("write"))       => write(fields)
       case (Method.Get, Vector("assets", file)) =>
         files.getOrElse(file, Response.refused(NotFound, "not found"))
       case (_, path) =>
@@ -54,6 +69,8 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
         Vector(Method.Get)
       case Vector("count") | Vector("review", _) | Vector("write") => Vector(Method.Post)
       case _                                                       => Vector.empty
+
+  private def answered(status: Int, markup: Html): Response = Response.html(status, markup.text)
 
   private def progress(now: Snapshot): Html = Pages.progress(now.stage, now.lines)
 
@@ -104,43 +121,45 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
         val reviewed = review(run, now.unsaved, false)
         Pages.page(form, progress(now), reviewed, Pages.drawing(false), writeStep(run, false))
       case _ => Pages.page(form, progress(now), Pages.noReview, Pages.noCards, WritePage.waiting)
-    Response.page(Ok, whole)
+    answered(Ok, whole)
 
   /** The decision on the page `id` names, answered with its row as saved (which the page does not
     * swap in: the person may be typing in it) and, out of band, the review's message cleared, the
     * summary and the cards; a page id that is not a whole positive number, or not counted, is 404.
     */
-  private def decide(id: String, request: Request): Response =
+  private def decide(id: String, fields: Vector[(String, String)]): Response =
     val pageId =
       Option.when(id.nonEmpty && id.forall(c => c >= '0' && c <= '9'))(id).flatMap(_.toLongOption)
     pageId.filter(_ > 0).map(PageId(_)) match
-      case None         => Response.page(NotFound, Pages.refusal(Workspace.NotInCount))
+      case None         => answered(NotFound, Pages.refusal(Workspace.NotInCount))
       case Some(chosen) =>
-        workspace.decide(chosen, request.field("leave_out"), request.field("card_name")) match
+        val leaveOut = Form.value(fields, "leave_out")
+        val cardName = Form.value(fields, "card_name")
+        workspace.decide(chosen, leaveOut, cardName) match
           case Right(run) =>
             val row = Html.join(run.table.filter(_.pageId.contains(chosen)).map(Pages.row))
             val cleared = Pages.reviewMessage(true)
-            Response.page(
+            answered(
               Ok,
               html"$row$cleared${summary(run, workspace.unsaved, true)}${cards(true)}"
             )
           case Left(Workspace.NotInCount) =>
-            Response.page(NotFound, Pages.refusal(Workspace.NotInCount))
-          case Left(why) => Response.page(Conflict, Pages.refusal(why))
+            answered(NotFound, Pages.refusal(Workspace.NotInCount))
+          case Left(why) => answered(Conflict, Pages.refusal(why))
 
   /** The progress of the count started, or the form with why it was not: 409 while a count runs or
     * a decision or write is being saved, 422 for refused fields or a table that cannot be read.
     */
   private def count(fields: Vector[(String, String)]): Response =
     RunForm.options(fields, today(), cache) match
-      case Left(refusals) => Response.page(Unprocessable, Pages.form(fields, refusals, None))
+      case Left(refusals)           => answered(Unprocessable, Pages.form(fields, refusals, None))
       case Right((options, review)) =>
         workspace.count(options, review) match
-          case Right(()) => Response.page(Ok, html"$progressAnswer${Pages.taken(fields)}")
+          case Right(()) => answered(Ok, html"$progressAnswer${Pages.taken(fields)}")
           case Left(busy @ (Workspace.Running | Workspace.Saving)) =>
-            Response.page(Conflict, Pages.form(fields, Vector.empty, Some(busy)))
+            answered(Conflict, Pages.form(fields, Vector.empty, Some(busy)))
           case Left(why) =>
-            Response.page(Unprocessable, Pages.form(fields, Vector(Field.ReviewIn -> why), None))
+            answered(Unprocessable, Pages.form(fields, Vector(Field.ReviewIn -> why), None))
 
   /** The Write step with what the write wrote, or with why it wrote nothing: 409 while a count runs
     * or before one has ended, 422 for refused fields or a list the review holds back.
@@ -150,14 +169,14 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
       WritePage.section(fields, refusals, messages, lines, false)
     WritePage.read(fields) match
       case Left(refusals) =>
-        Response.page(Unprocessable, step(refusals, Vector.empty, Vector.empty))
+        answered(Unprocessable, step(refusals, Vector.empty, Vector.empty))
       case Right(asked) =>
         workspace.write(asked.format, asked.list, asked.cards, asked.table) match
-          case Right(lines) => Response.page(Ok, step(Vector.empty, Vector.empty, lines))
+          case Right(lines) => answered(Ok, step(Vector.empty, Vector.empty, lines))
           case Left(WriteRefusal.NoRun(why)) =>
-            Response.page(Conflict, step(Vector.empty, Vector(why), Vector.empty))
+            answered(Conflict, step(Vector.empty, Vector(why), Vector.empty))
           case Left(WriteRefusal.Fields(refusals)) =>
             val byName = refusals.map((field, text) => WritePage.fieldName(field) -> text)
-            Response.page(Unprocessable, step(byName.distinct, Vector.empty, Vector.empty))
+            answered(Unprocessable, step(byName.distinct, Vector.empty, Vector.empty))
           case Left(WriteRefusal.Held(why)) =>
-            Response.page(Unprocessable, step(Vector.empty, why, Vector.empty))
+            answered(Unprocessable, step(Vector.empty, why, Vector.empty))

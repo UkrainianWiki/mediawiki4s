@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
-import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
@@ -10,6 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import org.w3c.dom.Element
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.DisplayName
+import ua.org.wikimedia.mediawiki4s.bots.ui.{Guard, Response, Routes}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class CountPagesSpec extends AnyFlatSpec with Matchers:
@@ -22,10 +23,10 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     Handlers(Workspace(tell => Engine(sources, tell), body => body()), () => today, folder)
 
   private def get(routes: Routes, path: String*): Response =
-    routes(Request(Method.Get, path.toVector, None, Vector.empty))
+    routes(Sent.get(path))
 
   private def post(routes: Routes, fields: Vector[(String, String)], path: String*): Response =
-    routes(Request(Method.Post, path.toVector, None, fields))
+    routes(Sent.post(fields, path))
 
   private def text(response: Response): String = String(response.body, UTF_8)
 
@@ -229,15 +230,43 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
       val refused = post(routes, Vector.empty, path*)
       refused.status shouldBe 405
       refused.headers shouldBe Vector("Allow" -> "GET")
-    // A method the server never answers gets the same Allow from the guard, and 404 off the routes.
+    // Through the guard: PUT reaches the routes and DELETE does not, with the same Allow and 404.
     val token = "0123456789abcdef0123456789abcdef"
     val guard = Guard(token, 4321, routes)
-    for (path, allowed) <- posted.map(_ -> "POST") ++ fetched.map(_ -> "GET") do
-      val refused =
-        guard("PUT", s"/$token/${path.mkString("/")}", Some("127.0.0.1:4321"), Right(""))
-      refused.status shouldBe 405
-      refused.headers shouldBe Vector("Allow" -> allowed)
-    guard("PUT", s"/$token/nothing", Some("127.0.0.1:4321"), Right("")).status shouldBe 404
+    def through(method: String, path: Vector[String]): Response =
+      val own = Some("127.0.0.1:4321")
+      guard(method, s"/$token/${path.mkString("/")}", own, None, Right(Vector.empty))
+    for method <- Vector("PUT", "DELETE") do
+      for (path, allowed) <- posted.map(_ -> "POST") ++ fetched.map(_ -> "GET") do
+        val refused = through(method, path)
+        refused.status shouldBe 405
+        refused.headers shouldBe Vector("Allow" -> allowed)
+      through(method, Vector("nothing")).status shouldBe 404
     get(routes, "assets", "other.js").status shouldBe 404
     get(routes, "nothing").status shouldBe 404
+  }
+
+  "a posted form" should "give the same field for raw UTF-8 bytes and percent-encoded ones" in {
+    val routes = handlers(FakeSources(suggested))
+    Vector("wiki=вікі", "wiki=%D0%B2%D1%96%D0%BA%D1%96").foreach { body =>
+      val response = routes(Sent.post(body, Vector("count")))
+      response.status shouldBe 422
+      element(text(response), "input-wiki").getAttribute("value") shouldBe "вікі"
+    }
+  }
+
+  it should "be refused with 400 for a malformed escape, whatever the path" in {
+    val routes = handlers(FakeSources(suggested))
+    Vector(Vector("count"), Vector("progress"), Vector("nothing")).foreach { path =>
+      val response = routes(Sent.post("a=%E", path))
+      response.status shouldBe 400
+      text(response) shouldBe "the form has a malformed % escape"
+    }
+  }
+
+  it should "be refused with 400 for bytes that are not UTF-8" in {
+    val latin = Sent.post("", Vector("count")).copy(body = "a=é".getBytes(ISO_8859_1).toVector)
+    val response = handlers(FakeSources(suggested))(latin)
+    response.status shouldBe 400
+    text(response) shouldBe "the form is not UTF-8 text"
   }
