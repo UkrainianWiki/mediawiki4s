@@ -1,5 +1,7 @@
 # follow
-# reason: a split of a subject "за" something holds only parts of that subject, as "Пісні за мовою" holds "Пісні мовою африкаанс"
+# reason: a split of a subject "за" something holds only parts of that subject, as "Пісні за мовою" holds "Пісні мовою африкаанс"; a split by genre, author, "тематика", award, profession, field or century also holds other things, so there the child must be named as the split is
 ?child mediawiki:isInCategory ?parent .
 ?parent rdfs:label ?p .
 FILTER(CONTAINS(?p, " за "))
+?child rdfs:label ?c .
+FILTER(!REGEX(?p, " за (жанр|автор|темати|нагород|фах|област|століт)") || STRSTARTS(?c, STRBEFORE(?p, " за ")))
