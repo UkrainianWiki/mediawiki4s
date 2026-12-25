@@ -69,21 +69,32 @@ class ConnectionsContainerSpec extends AnyFlatSpec with Matchers with NeedsRepli
       PageTable.length ++ PageTable.lang
     val pages = uk.read(PageTable)(fields).toVector.sortBy(_.id.value)
 
-    pages.map(_.id) shouldBe Vector(PageId(101), PageId(102), PageId(103))
+    pages.map(_.id) shouldBe Vector(101L, 102L, 103L, 104L).map(PageId(_))
     pages.map(_.title) shouldBe Vector(
       TitleText("Приклад сторінки"),
       TitleText("Example's \\ page"),
-      TitleText("Приклад сторінки")
+      TitleText("Приклад сторінки"),
+      TitleText("Приклад з 'лапками' і \\ 50%")
     )
-    pages.map(_.namespace) shouldBe Vector(Namespace.Main, Namespace.Main, Namespace.Talk)
-    pages.map(_.isRedirect) shouldBe Vector(false, false, true)
-    pages.map(_.random) shouldBe Vector(0.25, 0.5, 0.75)
+    pages.map(_.namespace) shouldBe Vector(
+      Namespace.Main,
+      Namespace.Main,
+      Namespace.Talk,
+      Namespace.Main
+    )
+    pages.map(_.isRedirect) shouldBe Vector(false, false, true, false)
+    pages.map(_.random) shouldBe Vector(0.25, 0.5, 0.75, 0.125)
     pages.map(_.touched).distinct shouldBe Vector(Instant.parse("2026-01-01T00:00:00Z"))
     pages.map(_.linksUpdated) shouldBe
-      Vector(Some(Instant.parse("2026-01-02T03:04:05Z")), None, None)
-    pages.map(_.latest) shouldBe Vector(Some(RevisionId(7001)), Some(RevisionId(7002)), None)
-    pages.map(_.length) shouldBe Vector(120L, 10L, 0L)
-    pages.map(_.lang) shouldBe Vector(Some("uk"), None, None)
+      Vector(Some(Instant.parse("2026-01-02T03:04:05Z")), None, None, None)
+    pages.map(_.latest) shouldBe Vector(
+      Some(RevisionId(7001)),
+      Some(RevisionId(7002)),
+      None,
+      Some(RevisionId(7004))
+    )
+    pages.map(_.length) shouldBe Vector(120L, 10L, 0L, 40L)
+    pages.map(_.lang) shouldBe Vector(Some("uk"), None, None, None)
 
   it should "ask Commons' links host for its tables, which the main host lacks" taggedAs
     Container in:

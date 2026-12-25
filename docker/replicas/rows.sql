@@ -8,7 +8,8 @@ INSERT INTO page (page_id, page_namespace, page_title, page_is_redirect, page_is
   page_touched, page_links_updated, page_latest, page_len, page_content_model, page_lang) VALUES
   (101, 0, 'Приклад_сторінки', 0, 0, 0.25, '20260101000000', '20260102030405', 7001, 120, 'wikitext', 'uk'),
   (102, 0, 'Example\'s_\\_page', 0, 1, 0.5, '20260101000000', NULL, 7002, 10, NULL, NULL),
-  (103, 1, 'Приклад_сторінки', 1, 0, 0.75, '20260101000000', NULL, 0, 0, NULL, NULL);
+  (103, 1, 'Приклад_сторінки', 1, 0, 0.75, '20260101000000', NULL, 0, 0, NULL, NULL),
+  (104, 0, 'Приклад_з_\'лапками\'_і_\\_50%', 0, 0, 0.125, '20260101000000', NULL, 7004, 40, NULL, NULL);
 
 -- A fragment as long as its column is cut without regard to characters: here within the last one.
 INSERT INTO redirect (rd_from, rd_namespace, rd_title, rd_interwiki, rd_fragment) VALUES
@@ -17,7 +18,26 @@ INSERT INTO redirect (rd_from, rd_namespace, rd_title, rd_interwiki, rd_fragment
 INSERT INTO user (user_id, user_name, user_password, user_newpassword, user_email, user_touched,
   user_registration, user_editcount, user_is_temp) VALUES
   (1001, 'ExampleUser', '', '', '', '20260101000000', '20250102030405', 12, 0),
-  (1002, '~2026-1', '', '', '', '20260101000000', '20260102030405', NULL, 1);
+  (1002, '~2026-1', '', '', '', '20260101000000', '20260102030405', NULL, 1),
+  (1003, 'ExampleHidden', '', '', '', '20260101000000', '20260102030405', 3, 0);
+
+-- One group without an end, one that ends late and one whose time is over.
+INSERT INTO user_groups (ug_user, ug_group, ug_expiry) VALUES
+  (1001, 'sysop', NULL),
+  (1001, 'example', '99990101000000'),
+  (1001, 'bot', '20260101000000');
+
+-- A block that hides its account, so the view does not show it.
+INSERT INTO block_target (bt_id, bt_user, bt_user_text) VALUES (501, 1003, 'ExampleHidden');
+INSERT INTO block (bl_id, bl_target, bl_by_actor, bl_reason_id, bl_timestamp, bl_expiry, bl_deleted)
+  VALUES (601, 501, 1, 1, '20260102030405', 'infinity', 1);
+
+-- The view leaves the private tag out, the only one of the last revision.
+INSERT INTO change_tag_def (ctd_id, ctd_name, ctd_user_defined, ctd_count) VALUES
+  (1, 'mw-reverted', 0, 2),
+  (2, 'приклад', 1, 1),
+  (3, 'mw-private-example', 0, 1);
+INSERT INTO change_tag (ct_rev_id, ct_tag_id) VALUES (7001, 1), (7001, 2), (7002, 1), (7003, 3);
 
 USE commonswiki;
 

@@ -6,6 +6,9 @@ import scala.concurrent.duration.{DurationLong, FiniteDuration}
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpTable, RowView, TableFields}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The replica of one wiki, from [[Replicas.wiki]].
   *
@@ -53,6 +56,33 @@ final class WikiReplica private[replicas] (
       on(if Host.LinksTables(table.tableName) then linksHost else mainHost):
         _.rows(sql, about)(row => step(decode(row)))
 
+  /** The pages of `ids`, by id. A page that is not found, a deleted one too, is not in the map. */
+  def pages(ids: Seq[PageId]): Map[PageId, Page] = PageLookups.byId(this, ids)
+
+  /** The pages of `titles`, by title as asked. A page that is not found, a deleted one too, is not
+    * in the map.
+    *
+    * A title is looked for as it is, so write it as the wiki does, its first letter's case too; a
+    * redirect is found as itself. Its fragment is no part of the question, so two titles that
+    * differ in it alone are both in the map, and a title of another wiki is never found.
+    */
+  def pagesByTitle(titles: Seq[Title]): Map[Title, Page] = PageLookups.byTitle(this, titles)
+
+  /** The accounts of `names`, by name. An account that is not found is not in the map, and one that
+    * a block hides is not found. A name is looked for as it is, its first letter's case too.
+    */
+  def accounts(names: Seq[UserName]): Map[UserName, Account] = AccountLookups.byName(this, names)
+
+  /** The accounts of `ids`, by id, as [[accounts]] finds them. */
+  def accountsById(ids: Seq[UserId]): Map[UserId, Account] = AccountLookups.byId(this, ids)
+
+  /** The tags of `revisions`, such as `mw-reverted`, by revision. A revision without a tag is not
+    * in the map, nor is one that does not exist. The tags that MediaWiki keeps private
+    * (`mw-private-…`) are left out.
+    */
+  def tagsOf(revisions: Seq[RevisionId]): Map[RevisionId, Set[String]] =
+    TagLookups.ofRevisions(this, revisions)
+
   /** How far the replica is behind the wiki. */
   def lag: FiniteDuration = main(WikiReplica.lagOf)
 
@@ -89,6 +119,22 @@ final class WikiReplica private[replicas] (
 
   /** Runs `f` over a session on the host of the links tables. */
   private[replicas] def links[A](f: Session => A): A = on(linksHost)(f)
+
+  /** The rows of a list's lookup on the host of most tables, over one connection, which is not
+    * opened for an empty list. `ask` gives the queries of each part of `values`, which select
+    * `columns`, and `about` says in an error what was asked.
+    */
+  private[replicas] def listed[A, B](values: Seq[A], about: String, columns: Vector[String])(
+      ask: Vector[A] => Vector[Sql]
+  )(read: LookupRow => B): Vector[B] =
+    if values.isEmpty then Vector.empty
+    else
+      main: session =>
+        val found = Vector.newBuilder[B]
+        WikiReplica.inParts(values): part =>
+          for sql <- ask(part) do
+            found ++= session.all(sql, about)(row => read(LookupRow(row, about, columns)))
+        found.result()
 
   private def on[A](host: Host)(f: Session => A): A = connections.use(address(host), seconds)(f)
 
