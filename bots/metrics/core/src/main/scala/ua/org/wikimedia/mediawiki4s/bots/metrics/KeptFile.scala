@@ -51,6 +51,9 @@ private[metrics] object KeptFile:
     Files.createDirectories(folder): Unit
     val part = Files.createTempFile(folder, path.getFileName.toString, PartSuffix)
     try
-      Using.resource(GZIPOutputStream(Files.newOutputStream(part)))(use)
+      // GZIPOutputStream writes a header at once, and leaves the file open when that fails.
+      Using.resource(Files.newOutputStream(part))(file =>
+        Using.resource(GZIPOutputStream(file))(use)
+      )
       Files.move(part, path, ATOMIC_MOVE, REPLACE_EXISTING): Unit
     finally Files.deleteIfExists(part): Unit

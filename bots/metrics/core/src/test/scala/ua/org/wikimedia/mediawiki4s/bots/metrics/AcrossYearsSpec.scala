@@ -56,6 +56,10 @@ class AcrossYearsSpec extends AnyFlatSpec with Matchers with InputFiles:
       Example.file("D", "ExampleJanuary", at = InJanuary),
       Example.file("Late", "ExampleLate", at = Instant.parse("2025-02-01T12:00:00Z"))
     )
+    // Uploaded by one account for another.
+    val authored = Vector(
+      Example.file("H", "ExampleDecember", author = Some("ExampleHelper"), at = InDecember)
+    )
     val ofSpring = Vector(Example.file("S", "ExampleSpring"))
     val undated = Vector(Example.file("U", "ExampleUndated").copy(uploaded = None))
     def members(of: Vector[FileFacts]) =
@@ -99,13 +103,15 @@ class AcrossYearsSpec extends AnyFlatSpec with Matchers with InputFiles:
         (Commons, "Winter photos") -> members(files),
         (Commons, "Spring photos") -> members(ofSpring),
         (Commons, "Undated photos") -> members(undated),
+        (Commons, "Authored photos") -> members(authored),
         (Wikipedia, "Winter articles") -> listOf(articles.map(_.page.title.value)*),
         (Wikipedia, "Small articles") -> listOf(small.map(_.page.title.value)*)
       ),
       uploads = Map(
         (Commons, "Winter photos") -> files,
         (Commons, "Spring photos") -> ofSpring,
-        (Commons, "Undated photos") -> undated
+        (Commons, "Undated photos") -> undated,
+        (Commons, "Authored photos") -> authored
       ),
       pages = existing.map(of => (Wikipedia, of.page.title) -> of).toMap,
       history = existing.map { of =>
@@ -137,6 +143,7 @@ class AcrossYearsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val dir: Path = folder()
     private val out = dir.resolve("report")
     private val lines = ConcurrentLinkedQueue[String]()
+    private val reads = wikis()
     def told: Vector[String] = lines.asScala.toVector
 
     private def file(name: String, content: String*) = write(dir.resolve(name), content)
@@ -170,7 +177,11 @@ class AcrossYearsSpec extends AnyFlatSpec with Matchers with InputFiles:
       val store = HistoryStore(dir.resolve("history"))
       val site = HistoryFiles(HistorySite(Map.empty).http, store)
       val history = HistorySource(site, store, lines.add(_): Unit)
-      Engine(wikis(), history, lines.add(_): Unit, () => at).run(of.copy(year = year))
+      Engine(reads, history, lines.add(_): Unit, () => at).run(of.copy(year = year))
+
+    /** Whether the authors of files were asked for, in each question about files. */
+    def authorsAsked: Vector[Boolean] =
+      reads.calls.collect { case Call.Files(_, _, withAuthor) => withAuthor }
 
     def text(name: String): String = Files.readString(out.resolve(name), UTF_8)
     def notes: String = text("notes.txt")
@@ -514,6 +525,31 @@ class AcrossYearsSpec extends AnyFlatSpec with Matchers with InputFiles:
     withClue("an article begun before or after all the days: ") {
       articles(2024) shouldBe (Set("Founder"), Some('1'))
       articles(2025) shouldBe (Set("Late"), Some('1'))
+    }
+  }
+
+  it should "hold for the author of a file that counts, also when only the uploaders are" in {
+    val authored = winter(Commons, "category", "Authored photos", "")
+    def run(value: String, year: Int, decided: String) =
+      val fixture = Fixture(Seq(authored), Seq(by(value), "photo-person\t\tuploader\t"))
+      val file = write(
+        fixture.dir.resolve("decisions.tsv"),
+        Seq("activity\trule\taccount\tdecision", s"winter\t$decided")
+      )
+      fixture.run(year, of = fixture.options.copy(decisions = Some(file))) shouldBe Outcome.Done
+      fixture
+    def counted(value: String, year: Int) =
+      val fixture = run(value, year, "photo-person\tExampleHelper\tcount")
+      fixture.people.map((name, _) => name) -> fixture.notes.contains("not applied")
+    counted("end", 2025) shouldBe (Set("December", "Helper"), false)
+    counted("days", 2024) shouldBe (Set("December", "Helper"), false)
+    withClue("a year without the file: ")(counted("days", 2025) shouldBe (Set.empty, true))
+    withClue("asked for only where a decision needs them: ") {
+      def asked(value: String, year: Int, decided: String) = run(value, year, decided).authorsAsked
+      asked("days", 2024, "photo-person\tExampleHelper\tcount") shouldBe Vector(true)
+      asked("end", 2025, "photo-person\tExampleHelper\tcount") shouldBe Vector(false)
+      asked("days", 2024, "photo-person\tExampleHelper\tleave-out") shouldBe Vector(false)
+      asked("days", 2024, "new\tExampleHelper\tcount") shouldBe Vector(false)
     }
   }
 

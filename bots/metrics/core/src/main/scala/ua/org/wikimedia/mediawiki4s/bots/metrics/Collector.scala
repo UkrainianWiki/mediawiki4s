@@ -402,7 +402,8 @@ final class Collector(
     * too.
     */
   private[metrics] def gather(activity: Activity, inFiles: String => Boolean): Gathered =
-    val withAuthors = rules.of(activity).photoPerson.all.contains(PhotoPerson.Author)
+    val withAuthors =
+      rules.of(activity).photoPerson.all.contains(PhotoPerson.Author) || asksWhoWorked(activity)
     val rows = activity.sources.map(read(_, withAuthors, inFiles))
     val named = namedAccounts(rows, inFiles)
     val works = for
@@ -878,6 +879,12 @@ final class Collector(
       if row.wiki.isEmpty || evidence.accounts.contains((row.wiki, name))
     yield name -> (row.wiki, None)
     NamedEdits((onWikis ++ unchecked.distinct).groupMap((name, _) => name)((_, on) => on))
+
+  /** Whether a decision on `activity` holds only for those who did something that counts here, the
+    * authors of its files among them, whatever its rules ask.
+    */
+  private def asksWhoWorked(activity: Activity): Boolean =
+    CountedDays.of(activity, zone).isDivided && countedByHand(activity).nonEmpty
 
   /** The accounts that a person counts by hand as editors of `activity`. */
   private def countedByHand(activity: Activity): Set[String] =
