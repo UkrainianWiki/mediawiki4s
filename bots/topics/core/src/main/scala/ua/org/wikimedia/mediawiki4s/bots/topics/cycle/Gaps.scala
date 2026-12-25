@@ -85,15 +85,20 @@ object Gaps:
       .groupMapReduce(_.link)(_.articles)(_ + _)
     val groups = Commons(decider.facts)
       .grouped(alone.keys.toVector.sortBy(_.value))
-      .map((common, of) => Group(common, LinkSet.of(graph.links, of), of))
+      .zipWithIndex
+      .map { case ((common, of), at) => Group(common, at, of) }
+    // For each link the number of its group.
+    val groupOf = Array.fill(graph.links)(NoGroup)
+    groups.foreach(group => group.links.foreach(link => groupOf(link.value) = group.number))
+    def isIn(group: Group)(link: LinkId): Boolean = groupOf(link.value) == group.number
     // One link opens nothing to another: what it settles is counted already.
     val (single, several) = groups.partition(_.links.sizeIs == 1)
-    val counted = AtOnce(topics)(topic => several.map(topic.gains))
+    val counted = AtOnce(topics)(topic => several.map(group => topic.gains(group, isIn(group))))
     val whole = single.map(group => group -> alone(group.links.head)) ++
       several.zipWithIndex.map((group, at) => group -> counted.map(_(at)).sum)
     val ranked = whole.sortBy((group, articles) => (-articles, group.links.head.value))
     val first = ranked.take(count)
-    val judged = AtOnce(topics)(topic => first.map((group, _) => topic.judged(group)))
+    val judged = AtOnce(topics)(topic => first.map((group, _) => topic.judged(group, isIn(group))))
     val findings = first.zipWithIndex.map { case ((group, articles), at) =>
       val best = group.links.sortBy(link => (-alone(link), link.value))
       Gap(
@@ -112,8 +117,11 @@ object Gaps:
     }
     Gaps(findings, ranked.drop(count).size)
 
-  /** Links that have something in common, as a set and by their numbers. */
-  private final case class Group(common: Common, set: LinkSet, links: Vector[LinkId])
+  /** The number of a link that is in no group. */
+  private val NoGroup = -1
+
+  /** Links that have something in common. */
+  private final case class Group(common: Common, number: Int, links: Vector[LinkId])
 
   /** One topic's certain part, and what following links would add to it. */
   private final class OfTopic(
@@ -136,18 +144,18 @@ object Gaps:
       )
 
     /** How many articles the links of `group` settle together. */
-    def gains(group: Group): Int = followed(group)(_.articles)
+    def gains(group: Group, isIn: LinkId => Boolean): Int = followed(group, isIn)(_.articles)
 
-    def judged(group: Group): PerTopic =
-      PerTopic(list.topic, followed(group)(size => Judged.of(beyond.found(size), judgement)))
+    def judged(group: Group, isIn: LinkId => Boolean): PerTopic =
+      PerTopic(list.topic, followed(group, isIn)(size => Judged.of(beyond.found(size), judgement)))
 
-    private def followed[A](group: Group)(read: Beyond.Size => A): A =
+    private def followed[A](group: Group, isIn: LinkId => Boolean)(read: Beyond.Size => A): A =
       def undecided(link: LinkId): Boolean = !decisions.stopped.contains(link)
       val starts =
         group.links.filter(link => undecided(link) && beyond.leadsOut(link)).map(graph.child(_))
       val size = beyond.enter(
         starts,
-        link => decisions.followed.contains(link) || (group.set.contains(link) && undecided(link))
+        link => decisions.followed.contains(link) || (isIn(link) && undecided(link))
       )
       val told = read(size)
       beyond.leave(size)

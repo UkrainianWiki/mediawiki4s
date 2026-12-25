@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, TopicFile}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.bots.topics.{
@@ -185,6 +185,23 @@ class GapsSpec extends AnyFlatSpec with Matchers:
           (0 until graph.links).toVector.map(LinkId(_)).filter(link => all(Vector(link)) > 0)
       }
     }
+  }
+
+  they should "leave out the articles that a line of a topic's file speaks of" in {
+    val lined = MadeLines.graph(
+      Vector("Songs", "Old_songs", "New_songs"),
+      Vector("Songs" -> "Old_songs", "Songs" -> "New_songs"),
+      MadeLines.plain(3, "Old_songs") ++ MadeLines.plain(2, "New_songs") ++
+        Vector(MadeLines.inside("Old_songs"), MadeLines.outside("Old_songs", "New_songs"))
+    )
+    val book = MadeBook.of(Vector("Songs"), Vector.empty)
+    def of(topics: Vector[TopicFile]) =
+      Gaps
+        .of(book.copy(topics = topics).decider(MadeLines.facts(lined)), silent, Many, Many)
+        .findings
+        .map(gap => (gap.articles, gap.links.map(_.articles), gap.topics.map(_.judged.articles)))
+    of(Vector.empty) shouldBe Vector((7, Vector(5, 3), Vector(7)))
+    of(Vector(MadeLines.file("Songs"))) shouldBe Vector((5, Vector(3, 2), Vector(5)))
   }
 
   they should "count a link as the topic's list does" in {

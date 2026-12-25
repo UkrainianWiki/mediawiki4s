@@ -57,6 +57,10 @@ final case class MadeTopic(
   /** The rulebook of `marks`. */
   def decider(marks: Vector[Mark]): Decider = MadeBook.of(Vector(topic), marks).decider(made)
 
+  /** The rulebook of `marks` and of one rule, which stops the links to categories named `word`. */
+  def decider(marks: Vector[Mark], word: String): Decider =
+    MadeBook.of(Vector(topic), marks).copy(rules = Vector(MadeBook.stopsNamed(word))).decider(made)
+
   /** The titles of a link's ends, such as `Optics > Light`. */
   def name(link: LinkId): String = MadeTopic.name(made, link)
 
@@ -89,4 +93,4 @@ object MadeTopic:
       topics: Vector[TopicFile]
   ): Decider =
     val marks = this.marks(Direction.Stop, stopped) ++ this.marks(Direction.Follow, followed)
-    MadeBook(subjects, Set.empty, marks, topics, Vector.empty).decider(made)
+    MadeBook(subjects, Set.empty, marks, topics, Vector.empty, Vector.empty).decider(made)

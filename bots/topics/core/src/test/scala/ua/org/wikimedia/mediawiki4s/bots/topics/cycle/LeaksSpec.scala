@@ -2,10 +2,10 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{ForeignPair, Mark}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{ForeignPair, Mark, TopicFile}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.MadeGraph
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 
 class LeaksSpec extends AnyFlatSpec with Matchers:
 
@@ -49,10 +49,47 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be gone after the lock that it offers" in {
-    val lock = found(made).findings.head.lock
+    val lock = found(made).findings.head.lock.fold(no => fail(no.reason), identity)
     lock.line shouldBe
       "lock\tCategory:Notions\t3 ways lead through it to categories foreign to 3 subjects"
     found(made, lock) shouldBe Leaks(Vector.empty, 0, 0, Vector.empty)
+  }
+
+  "A lock" should "be offered neither for a subject nor where one subject alone goes astray" in {
+    val locks = found(made).findings.map(leak => made.graph.title(leak.category) -> leak.lock)
+    locks.collect { case (title, Left(no)) => title -> no } shouldBe
+      Vector("Optics" -> NoLock.OneSubject, "Songs" -> NoLock.OneSubject)
+    val more = MadeBook.of(subjects :+ "Notions", Vector.empty).copy(foreign = foreign)
+    Leaks
+      .of(more.decider(made), Many)
+      .findings
+      .map(leak => leak.lock.left.toOption)
+      .take(2) shouldBe
+      Vector(Some(NoLock.IsSubject), None)
+  }
+
+  // Ranks lies two links below each subject by Teams, and three by Notions and Order.
+  private val twoWays = MadeGraph(
+    Vector("Physics", "Biology", "Notions", "Order", "Teams", "Ranks"),
+    Vector("Physics", "Biology").flatMap(s => Vector(s -> "Notions", s -> "Teams")) ++
+      Vector("Notions" -> "Order", "Order" -> "Ranks", "Teams" -> "Ranks"),
+    Vector.empty
+  )
+  private val twoSubjects = MadeBook
+    .of(Vector("Physics", "Biology"), Vector.empty)
+    .copy(foreign = Vector("Physics", "Biology").map(ForeignPair(_, "Ranks")))
+
+  "Of a short and a long way the short one" should "be read" in {
+    titlesOf(twoWays, Leaks.of(twoSubjects.decider(twoWays), Many)) shouldBe
+      Vector(("Teams", 2, 2))
+  }
+
+  "A stop in a subject's own file" should "turn the way of that subject alone" in {
+    val stop = MadeTopic.marks(Direction.Stop, Vector("Physics" -> "Teams"))
+    val file = TopicFile("Physics", Vector.empty, Vector.empty, Vector.empty, stop)
+    val leaks = Leaks.of(twoSubjects.copy(topics = Vector(file)).decider(twoWays), Many)
+    titlesOf(twoWays, leaks) shouldBe
+      Vector(("Notions", 1, 1), ("Order", 1, 1), ("Teams", 1, 1))
   }
 
   "Ways" should "not be taken over a stopped link" in {
@@ -76,6 +113,64 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
     val leaks = Leaks.of(book.decider(made), 1)
     titlesOf(made, leaks) shouldBe Vector(("Notions", 3, 3))
     leaks.leftOut shouldBe 3
+  }
+
+  they should "be what plain walks tell, on graphs made at random" in {
+    val random = MadeAtRandom(20261228)
+    val ways = (0 until 300).map { _ =>
+      val one = random.graph()
+      val graph = one.graph
+      val names = one.categories.take(3)
+      val pairs = names.flatMap(s => one.categories.drop(3).takeRight(4).map(ForeignPair(s, _)))
+      val book =
+        MadeBook.of(names, random.locks(one) ++ random.stops(one)).copy(foreign = pairs)
+      val decider = book.decider(one)
+      val every = (0 until graph.links).toVector.map(LinkId(_))
+
+      /** The shortest way whose links, from the last to the first, have the lowest numbers. */
+      def way(from: CategoryNode, to: CategoryNode): Option[Vector[LinkId]] =
+        val open = every.filterNot(decider.topic(from).stopped.contains)
+        val rounds = Vector.iterate(Set(from), one.categories.size) { at =>
+          at ++ open.filter(link => at(graph.parent(link))).map(graph.child(_))
+        }
+        Option.when(rounds.last(to)) {
+          (rounds.indexWhere(_(to)) to 1 by -1)
+            .foldLeft((to, Vector.empty[LinkId])) { case ((at, below), step) =>
+              val last = open
+                .filter(link => graph.child(link) == at && rounds(step - 1)(graph.parent(link)))
+                .minBy(_.value)
+              (graph.parent(last), last +: below)
+            } match { case (_, links) => links }
+        }
+
+      val found = pairs.flatMap { pair =>
+        val subject = one.node(pair.subject)
+        way(subject, one.node(pair.category)).map(subject -> _)
+      }
+      val expected = found
+        .flatMap((subject, links) => links.dropRight(1).map(graph.child(_) -> (subject -> links)))
+        .groupMap((category, _) => category)((_, of) => of)
+        .map { (category, of) =>
+          val subjects = of.map((subject, _) => subject).distinct
+          category -> (of.size, subjects.size, of.map((_, links) => links.size).max)
+        }
+      val leaks = Leaks.of(decider, 100)
+      withClue(s"${one.links.toString}: ") {
+        leaks.findings
+          .map(leak => leak.category -> (leak.ways, leak.subjects, leak.example.size))
+          .toMap shouldBe expected
+        leaks.ways shouldBe found.size
+        leaks.direct.size shouldBe found.count((_, links) => links.size == 1)
+        leaks.findings.foreach { leak =>
+          found.map((_, links) => links) should contain(leak.example)
+          leak.example.dropRight(1).map(graph.child(_)) should contain(leak.category)
+        }
+        val order = leaks.findings.map(l => (-l.ways, -l.subjects, -l.example.size))
+        order shouldBe order.sorted
+      }
+      leaks.findings.size
+    }
+    ways.count(_ > 1) should be > 10
   }
 
   they should "not depend on the order of the input" in {

@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.LinkSet
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, Percent}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, MadeGraph, Walks}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 
 class OverlapsSpec extends AnyFlatSpec with Matchers:
 
@@ -46,7 +46,10 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
     shared.overlap.shared shouldBe 13
     // Chemistry > Acids brings the gases too, but with it thirty acids would go.
     links(made, shared) shouldBe Vector(("Physics > Gases", 10, 0))
-    shared.rest shouldBe 3
+    // The three stay whatever is stopped.
+    (shared.further, shared.together, shared.staying) shouldBe ((0, 0, 3))
+    shared.links.head.from.map(part => (part.topic, part.articles)) shouldBe
+      Vector((made.node("Physics"), 10))
     finding.certain.map(_.overlap.shared) shouldBe Some(3)
   }
 
@@ -93,6 +96,57 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
     stopped.possible.map(_.overlap.shared) shouldBe Some(13)
   }
 
+  it should "say that both subjects lose what comes to them by one link" in {
+    val both = MadeGraph(
+      Vector("Physics", "Chemistry", "Poems", "Matter", "Gases"),
+      Vector("Physics" -> "Chemistry", "Chemistry" -> "Physics", "Physics" -> "Gases"),
+      MadeGraph.in(4, "Gases")
+    )
+    val link = found(both).findings.head.possible.get.links.head
+    (MadeTopic.name(both, link.link), link.shared) shouldBe (("Physics > Gases", 4))
+    link.from.map(part => (part.topic, part.articles)) shouldBe
+      Vector((both.node("Physics"), 4), (both.node("Chemistry"), 4))
+  }
+
+  it should "tell apart what goes only when several links are stopped" in {
+    // Each subject comes to Gases by two ways, and by one to Metals.
+    val ways = MadeGraph(
+      Vector("Physics", "Chemistry", "Poems", "Old", "New", "Gases", "Metals"),
+      Vector("Physics", "Chemistry").flatMap(s => Vector("Old", "New", "Metals").map(s -> _)) ++
+        Vector("Old" -> "Gases", "New" -> "Gases"),
+      MadeGraph.in(4, "Gases") ++ MadeGraph.in(2, "Metals") ++
+        MadeGraph.in(1, "Physics", "Chemistry")
+    )
+    val shared = found(ways).findings.head.possible.get
+    links(ways, shared) shouldBe Vector(("Physics > Metals", 2, 0))
+    (shared.further, shared.together, shared.staying) shouldBe ((0, 4, 1))
+    val none = Overlaps.of(MadeBook.of(subjects, Vector.empty).decider(ways), 1, 0)
+    val unnamed = none.findings.head.possible.get
+    (unnamed.further, unnamed.together, unnamed.staying) shouldBe ((2, 4, 1))
+  }
+
+  it should "leave to a line of a subject's file what it speaks of" in {
+    val lined = MadeLines.graph(
+      Vector("Physics", "Chemistry", "Gases"),
+      Vector("Physics" -> "Gases", "Chemistry" -> "Gases"),
+      MadeLines.plain(10, "Gases") ++ Vector(
+        MadeLines.inside("Gases"),
+        MadeLines.outside("Gases"),
+        MadeLines.inside("Chemistry")
+      )
+    )
+    val book = MadeBook
+      .of(Vector("Physics", "Chemistry"), Vector.empty)
+      .copy(topics = Vector(MadeLines.file("Physics")))
+    val shared =
+      Overlaps.of(book.decider(MadeLines.facts(lined)), Many, Many).findings.head.possible.get
+    shared.overlap.shared shouldBe 12
+    // Physics keeps the one inside whatever is stopped; the one outside is Chemistry's alone.
+    shared.links.map(of => (lined.graph.parent(of.link), of.shared, of.others)) shouldBe
+      Vector((CategoryNode(1), 11, 1))
+    (shared.further, shared.together, shared.staying) shouldBe ((0, 0, 1))
+  }
+
   "Overlaps" should "not compare a local subject" in {
     val book = MadeBook.of(subjects, Vector.empty).copy(local = Set("Chemistry"))
     Overlaps.of(book.decider(made), Many, Many) shouldBe Overlaps(Vector.empty, 0)
@@ -102,7 +156,8 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
     val decider = MadeBook.of(subjects, Vector.empty).decider(made)
     Overlaps.of(decider, 0, Many) shouldBe Overlaps(Vector.empty, 1)
     val none = Overlaps.of(decider, 1, 0).findings.head.possible.get
-    (none.links, none.rest) shouldBe ((Vector.empty, 13))
+    none.links shouldBe empty
+    (none.further, none.together, none.staying) shouldBe ((10, 0, 3))
   }
 
   they should "be what walks tell apart, on graphs made at random" in {
@@ -144,10 +199,21 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
           val (bothAfter, singleAfter) = held(without(at, of.link))
           // What was shared and is one's alone now is no other article that left.
           of.others shouldBe (single - singleAfter).size
+          val (overA, overB) = at
+          val (lessA, lessB) = without(at, of.link)
+          of.from.map(part => part.topic -> part.articles).toMap shouldBe Map(
+            a -> (both & (walks.articles(a, overA) - walks.articles(a, lessA))).size,
+            b -> (both & (walks.articles(b, overB) - walks.articles(b, lessB))).size
+          ).filter((_, lost) => lost > 0)
           (both - bothAfter).size shouldBe of.shared
           (count - of.shared, without(at, of.link))
         }
-        shared.rest shouldBe left
+        shared.further shouldBe 0
+        val own = one.articles.count { in =>
+          in.contains(one.categories(0)) && in.contains(one.categories(1))
+        }
+        shared.staying shouldBe own
+        shared.together shouldBe left - own
         every.map(moved(last, _)).maxOption.getOrElse(0) shouldBe 0
 
       withClue(s"${one.links.toString}: ") {
@@ -156,6 +222,17 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
           val ofB = decider.topic(b)
           finding.certain.foreach(check(_, (ofA.followed, ofB.followed)))
           finding.possible.foreach(check(_, (one.all - ofA.stopped, one.all - ofB.stopped)))
+        }
+        // Without a link named, what one link alone takes away is told, each article once.
+        Overlaps.of(decider, Many, 0).findings.flatMap(_.possible).foreach { shared =>
+          val over = (one.all - decider.topic(a).stopped, one.all - decider.topic(b).stopped)
+          val (start, _) = held(over)
+          val going = every.map { link =>
+            val (left, _) = held(without(over, link))
+            start - left
+          }
+          shared.further shouldBe going.reduceOption(_ | _).fold(0)(_.size)
+          shared.further + shared.together + shared.staying shouldBe start.size
         }
       }
     }

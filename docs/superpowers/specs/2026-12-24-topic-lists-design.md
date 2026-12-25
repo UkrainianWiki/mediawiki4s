@@ -316,12 +316,22 @@ two of them bring counts once, and one that needs two of them counts too. Whatev
   stands alone. A link is in one group only, that of the word most links share.
 - **A gap is not advice.** The largest are ranked by their articles, not by how good these are: the 609 links with the word
   "україні" would settle 36,414 articles, of which 384 belong and 9,365 are clearly wrong. The judges' numbers stand beside each.
+  A link that settles nothing alone, because all behind it is undecided too, is in no gap; it comes up when the links behind it are decided.
 - **A cut is ranked by what belongs**, not by all it takes, since a good stop keeps out many times more. `taxon-stop` keeps 4,928
   articles that belong out of biology and 353 clearly wrong ones; the lock on "Абстрактні поняття" keeps 1,422 belonging out of medicine, and
   457,762 clearly wrong ones.
+- **A cut may need several links open.** An entry often stops links in a row, with nothing of the topic between them, and then no single
+  one brings anything. So a cut tells three things apart: what the links named bring, what further ones would bring one after another, and what comes only
+  when several are open together. For the last it names the outer links, where the ways to it leave the topic, each with what lies behind it when all links of
+  the entry are open. Of the 4,928 articles that `taxon-stop` keeps out, 778 are such; "Костисті > Остаріофізи" has the most behind it,
+  276.
+- **An overlap tells the same apart**: what one further link would take away, what goes only when several are stopped, and what stays
+  shared whatever is stopped, since both subjects hold it themselves. Each link says which of the two subjects loses the articles. A pair
+  has one ceiling, for its certain and its possible articles alike: accepting the `share` line offered for the possible ones mostly silences the certain ones too.
 - **A leak on a long way counts everywhere on it**, so the categories just below a subject stand in the list beside the vague one
   that joins the ways of several. The number of subjects tells them apart: "Зір" joins 13 ways of 3 subjects, "Розділи
-  філософії" 7 of one.
+  філософії" 7 of one. A `lock` line is offered only for a place that leads several subjects astray and is no subject itself; for the others
+  the list says why not.
 
 ### Where a way leaves its topic
 

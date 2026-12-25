@@ -1,18 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
+import scala.annotation.tailrec
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, Statement, TopicFile}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.bots.topics.{
-  Facts,
-  LinkSet,
-  Property,
-  StatementSource,
-  Statements
-}
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, ItemId, LinkId}
+import ua.org.wikimedia.mediawiki4s.bots.topics.LinkSet
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 
 class CutsSpec extends AnyFlatSpec with Matchers:
 
@@ -91,7 +87,7 @@ class CutsSpec extends AnyFlatSpec with Matchers:
       ("Fields > Sound", Judged(11, 11, 0, 0)),
       ("Fields > Optics", Judged(9, 6, 0, 3))
     )
-    cut.rest shouldBe 0
+    (cut.further, cut.joint) shouldBe ((0, Joint(0, Vector.empty, 0)))
     cut.links.head.way.map(fields.name) shouldBe Vector("Physics > Fields", "Fields > Sound")
     cut.links.head.follow.line shouldBe
       "link\tfollow\tCategory:Fields\tCategory:Sound\tbelongs to Physics; stopped by lock Fields"
@@ -101,7 +97,60 @@ class CutsSpec extends AnyFlatSpec with Matchers:
     val decider = fields.decider(Vector(lock("Fields")))
     val cut = Cuts.of(decider, fields.judges, Many, 1).findings.head
     cut.links.map(of => fields.name(of.link)) shouldBe Vector("Fields > Sound")
-    cut.rest shouldBe 6
+    (cut.further, cut.joint) shouldBe ((6, Joint(0, Vector.empty, 0)))
+  }
+
+  // Nothing of physics is in Birds and Birds of prey themselves, whose links one rule stops.
+  private val row = MadeTopic(
+    Vector(
+      Filled("Physics", 40, 0, 0),
+      Filled("Birds", 0, 2, 0),
+      Filled("Birds_of_prey", 0, 0, 1),
+      Filled("Eagles", 5, 0, 0),
+      Filled("Water", 0, 0, 0),
+      Filled("Birds_of_lakes", 0, 0, 0),
+      Filled("Birds_of_song", 3, 0, 0)
+    ),
+    Vector(
+      "Physics" -> "Birds",
+      "Birds" -> "Birds_of_prey",
+      "Birds_of_prey" -> "Eagles",
+      "Physics" -> "Water",
+      "Water" -> "Birds_of_lakes",
+      "Birds_of_lakes" -> "Birds_of_prey",
+      "Physics" -> "Birds_of_song"
+    ),
+    Vector.empty
+  )
+
+  private def outer(cut: Cut): Vector[(String, Judged)] =
+    cut.joint.outer.map(of => row.name(of.link) -> of.behind)
+
+  "What several links of an entry cut together" should "be told by the outer ones" in {
+    val cut = Cuts.of(row.decider(Vector.empty, "Birds"), row.judges, Many, Many).findings.head
+    cut.judged shouldBe Judged(11, 8, 2, 1)
+    cut.links.map(of => row.name(of.link) -> of.judged.belong) shouldBe
+      Vector("Physics > Birds_of_song" -> 3)
+    cut.further shouldBe 0
+    // The five eagles are behind both, and count once.
+    cut.joint.articles shouldBe 5
+    outer(cut) shouldBe Vector(
+      "Physics > Birds" -> Judged(8, 5, 2, 1),
+      "Water > Birds_of_lakes" -> Judged(6, 5, 0, 1)
+    )
+    cut.joint.outer.last.way.map(row.name) shouldBe
+      Vector("Physics > Water", "Water > Birds_of_lakes")
+    cut.joint.outer.last.follow.line shouldBe "link\tfollow\tCategory:Water\t" +
+      "Category:Birds of lakes\tleads to what belongs to Physics; stopped by Birds-stop"
+  }
+
+  it should "be apart from what the limit leaves out" in {
+    val decider = row.decider(Vector.empty, "Birds")
+    val none = Cuts.of(decider, row.judges, Many, 0).findings.head
+    (none.links, none.further, none.joint) shouldBe ((Vector.empty, 3, Joint(5, Vector.empty, 2)))
+    val one = Cuts.of(decider, row.judges, Many, 1).findings.head
+    (one.further, one.joint.articles, one.joint.leftOut) shouldBe ((0, 5, 1))
+    outer(one).map((name, _) => name) shouldBe Vector("Physics > Birds")
   }
 
   "What only two entries together cut" should "be counted apart" in {
@@ -141,71 +190,116 @@ class CutsSpec extends AnyFlatSpec with Matchers:
   }
 
   they should "leave out the articles that a line of the topic's file speaks of" in {
-    val wiki = "en.example"
-    // Three articles are in Optics; a line puts the one of the item 1 outside.
-    val made = FiledGraph(
-      wiki,
-      VoteWikis.Day,
-      Vector(Filed("Physics", None), Filed("Optics", None)),
+    val made = MadeLines.graph(
+      Vector("Physics", "Optics"),
       Vector("Physics" -> "Optics"),
-      Vector(1, 2, 3).map(item => FiledArticle(Some(item), Vector("Optics")))
+      MadeLines.plain(2, "Optics") ++
+        Vector(MadeLines.inside("Optics"), MadeLines.outside("Optics"))
     )
-    val statements =
-      Statements.builder(wiki, VoteWikis.Day, StatementSource.forRules(wiki))
-    statements.add(Property.InstanceOf, ItemId(1), ItemId(9))
-    val file = TopicFile(
-      "Physics",
-      Vector.empty,
-      Vector.empty,
-      Vector(Statement(Property.InstanceOf, ItemId(9), false, "made up")),
-      Vector.empty
-    )
-    val judges = MadeJudges.of(
-      3,
-      Vector(CategoryNode(0) -> MadeJudgement(Set(0, 1, 2), Set.empty, Set.empty))
-    )
-    val book =
-      MadeBook.of(Vector("Physics"), stop("Physics" -> "Optics")).copy(topics = Vector(file))
-    val found =
-      Cuts.of(book.decider(Facts(made.graph, statements.result())), judges, Many, Many)
+    val says = MadeJudgement(Set(0, 1, 2, 3), Set.empty, Set.empty)
+    val judges = MadeJudges.of(4, Vector(CategoryNode(0) -> says))
+    val book = MadeBook
+      .of(Vector("Physics"), stop("Physics" -> "Optics"))
+      .copy(topics = Vector(MadeLines.file("Physics")))
+    val found = Cuts.of(book.decider(MadeLines.facts(made)), judges, Many, Many)
     found.findings.map(_.judged) shouldBe Vector(Judged(2, 2, 0, 0))
   }
 
   they should "be what walks tell apart, on graphs made at random" in {
     val random = MadeAtRandom(20261225)
-    (0 until 100).foreach { _ =>
+    val told = (0 until 700).flatMap { _ =>
       val made = random.graph()
       val graph = made.graph
       val marks = random.locks(made) ++ random.stops(made)
-      val judgement = random.judgement(graph.articles)
+      val judgement = random.judgement(graph.articles, 4 + random.below(12))
       val topic = CategoryNode(0)
       val judges = MadeJudges.of(graph.articles, Vector(topic -> judgement))
-      val decider = MadeBook.of(made.categories.take(1), marks).decider(made)
+      val decider = MadeBook
+        .of(made.categories.take(1), marks)
+        .copy(rules = Vector(random.rule()))
+        .decider(made)
       val found = Cuts.of(decider, judges, Many, Many)
 
       val decisions = decider.topic(topic)
       val over = made.all - decisions.stopped
       val walks = Walks(graph)
-      def belonging(links: LinkSet): Set[Int] =
-        judgement.belong.filter { at =>
-          walks.articles(topic, links).contains(graph.allArticles.drop(at).next())
-        }
-      val start = belonging(over)
+      def numbers(set: ArticleSet): Set[Int] =
+        graph.allArticles.filter(set.contains).map(_.value).toSet
+      def reached(links: LinkSet): Set[Int] = numbers(walks.articles(topic, links))
+      def judged(of: Set[Int]): Judged = Judged(
+        of.size,
+        (of & judgement.belong).size,
+        (of & judgement.differ).size,
+        (of & judgement.wrong).size
+      )
+      def open(links: LinkSet, more: Iterable[LinkId]): LinkSet =
+        links | LinkSet.of(graph.links, more.toVector)
+      val start = reached(over)
       val byEntry = (0 until graph.links).toVector
         .map(LinkId(_))
+        .filter(decisions.stopped.contains)
         .flatMap(link => decisions.by(link).map(_.entry -> link))
         .groupMap((entry, _) => entry)((_, link) => link)
-      val opened = byEntry.map { (entry, links) =>
-        entry -> (belonging(over | LinkSet.of(graph.links, links)) -- start)
-      }
+      val opened =
+        byEntry.map((entry, links) => entry -> (reached(open(over, links)) -- start))
+
+      /** The best links one after another, by walks alone. */
+      @tailrec def greedy(
+          at: LinkSet,
+          links: Vector[LinkId],
+          named: Vector[(LinkId, Judged)]
+      ): (LinkSet, Vector[(LinkId, Judged)]) =
+        val gains =
+          links.map(link => link -> judged(reached(open(at, Vector(link))) -- reached(at)))
+        gains
+          .filter((_, of) => of.belong > 0)
+          .minByOption((link, of) => (-of.belong, link.value)) match
+          case None      => (at, named)
+          case Some(one) =>
+            val (link, _) = one
+            greedy(open(at, Vector(link)), links, named :+ one)
+
+      /** What is reached from `link` over `at` without what the topic reaches. */
+      def behind(link: LinkId, at: LinkSet, has: Walked, held: Set[Int]): Set[Int] =
+        val inside = (0 until graph.links).map(LinkId(_)).filter { l =>
+          at.contains(l) && !has.reaches(graph.parent(l)) && !has.reaches(graph.child(l))
+        }
+        val from = graph.child(link)
+        numbers(walks.articles(from, LinkSet.of(graph.links, inside))) -- held
+
       withClue(s"${made.links.toString} by ${marks.map(_.name).toString}: ") {
-        found.findings.map(cut => cut.entry -> cut.judged.belong).toMap shouldBe
-          opened.map((entry, gained) => entry -> gained.size).filter((_, size) => size > 0)
-        found.together shouldBe
-          (belonging(made.all) -- start -- opened.values.flatten).size
+        found.findings.map(cut => cut.entry -> cut.judged).toMap shouldBe
+          opened.map((entry, gained) => entry -> judged(gained)).filter((_, of) => of.belong > 0)
+        found.together shouldBe (
+          (reached(made.all) & judgement.belong) -- start -- opened.values.flatten
+        ).size
         found.findings.foreach { cut =>
-          cut.links.map(_.judged.belong).sum + cut.rest shouldBe cut.judged.belong
+          val links = byEntry(cut.entry)
+          val (last, named) = greedy(over, links, Vector.empty)
+          cut.links.map(of => of.link -> of.judged) shouldBe named
+          cut.further shouldBe 0
+          val held = reached(last)
+          val rest = (reached(open(over, links)) -- held) & judgement.belong
+          cut.joint.articles shouldBe rest.size
+          val has = walks.walk(topic, last)
+          val outer = links
+            .filter(link => has.reaches(graph.parent(link)) && !has.reaches(graph.child(link)))
+            .map(link => link -> behind(link, open(over, links), has, held))
+            .filter((_, of) => (of & judgement.belong).nonEmpty)
+          cut.joint.outer.map(of => of.link -> of.behind).toSet shouldBe
+            outer.map((link, of) => link -> judged(of)).toSet
+          outer.flatMap((_, of) => of & judgement.belong).toSet shouldBe rest
+        }
+        // A limit names the first ones and moves nothing else.
+        Cuts.of(decider, judges, Many, 1).findings.zip(found.findings).foreach { (one, all) =>
+          one.links shouldBe all.links.take(1)
+          one.further shouldBe all.links.drop(1).map(_.judged.belong).sum
+          one.joint shouldBe
+            Joint(all.joint.articles, all.joint.outer.take(1), all.joint.outer.drop(1).size)
         }
       }
+      found.findings.map(_.joint.articles)
     }
+    // The case is there at all.
+    told.count(_ > 0) should be > 10
   }

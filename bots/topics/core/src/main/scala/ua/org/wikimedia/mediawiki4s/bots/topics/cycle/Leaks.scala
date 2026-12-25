@@ -3,7 +3,18 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Walks
 import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Decider, LinkSet}
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
+
+/** Why no lock is offered for a category that subjects leak through. */
+enum NoLock(val reason: String):
+
+  /** A lock would end the subject's own list. */
+  case IsSubject extends NoLock("it is a subject itself")
+
+  /** What is on the ways of one subject alone may well be a part of it, and other subjects lose
+    * nothing by it: a stop of one link of the way is enough.
+    */
+  case OneSubject extends NoLock("it leads one subject only astray: stop a link of its way")
 
 /** A category that subjects leak through.
   *
@@ -14,15 +25,15 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNod
   * @param example
   *   the longest of those ways, from its subject to the foreign category
   * @param lock
-  *   the entry that stops all below it, for a category that is vague; one that is sound and leaks
-  *   all the same is better served by the stop of a link below it
+  *   the entry that stops all below it, or why none is offered. It is for a category that is vague;
+  *   one that is sound and leaks all the same is better served by the stop of a link below it
   */
 final case class Leak(
     category: CategoryNode,
     ways: Int,
     subjects: Int,
     example: Vector[LinkId],
-    lock: Mark.Lock
+    lock: Either[NoLock, Mark.Lock]
 )
 
 /** What was found of the foreign pairs ([[Leaks.of]]).
@@ -69,7 +80,7 @@ object Leaks:
     val places = through
       .groupMap((category, _) => category)((_, through) => through)
       .toVector
-      .map((category, of) => place(graph, category, of))
+      .map((category, of) => place(decider, category, of))
       .sortBy(place => (place.order, place.leak.category.value))
     Leaks(
       places.take(count).map(_.leak),
@@ -88,19 +99,27 @@ object Leaks:
   private final case class Place(leak: Leak, order: (Int, Int, Int, Int))
 
   private def place(
-      graph: CategoryGraph,
+      decider: Decider,
       category: CategoryNode,
       through: Vector[Through]
   ): Place =
     val subjects = through.map(_.way.subject).distinct.size
     // The first of several as long: the ways are sorted.
     val example = through.map(_.way.links).maxBy(_.size)
-    val told = s"${count(through.size, "way leads", "ways lead")} through it to categories " +
-      s"foreign to ${count(subjects, "subject", "subjects")}"
+    val title = decider.facts.graph.title(category)
+    val told = s"${through.size.toString} ways lead through it to categories " +
+      s"foreign to ${subjects.toString} subjects"
+    val lock: Either[NoLock, Mark.Lock] =
+      if decider.book.subjects.contains(category) then Left(NoLock.IsSubject)
+      else if subjects == 1 then Left(NoLock.OneSubject)
+      else Right(Mark.Lock(title, told))
     Place(
-      Leak(category, through.size, subjects, example, Mark.Lock(graph.title(category), told)),
+      Leak(
+        category,
+        through.size,
+        subjects,
+        example,
+        lock
+      ),
       (-through.size, -subjects, -example.size, through.map(_.steps).sum)
     )
-
-  private def count(number: Int, one: String, many: String): String =
-    s"${number.toString} ${if number == 1 then one else many}"

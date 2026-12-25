@@ -93,6 +93,19 @@ private[cycle] final class Alone private (
         home != Alone.Nowhere && below(home, child)
     else _ => false
 
+  /** Whether some one link alone brings `article`. */
+  def bySomeLink(article: ArticleNode): Boolean =
+    val home = homes(article.value)
+    home != Alone.Nowhere && entered(home)
+
+  /** For each place whether a link is the only way into it or into a category over it. */
+  private lazy val entered: Array[Boolean] =
+    val found = new Array[Boolean](above.length)
+    over.foreach(link => if onlyWay(link) then found(places(graph.child(link).value)) = true)
+    // The one over it has a lower place.
+    above.indices.foreach(at => found(at) ||= found(above(at)))
+    found
+
   /** Whether the place `at` is `top` or below it. */
   private def below(at: Int, top: Int): Boolean =
     first(at) >= first(top) && first(at) < first(top) + sizes(top)

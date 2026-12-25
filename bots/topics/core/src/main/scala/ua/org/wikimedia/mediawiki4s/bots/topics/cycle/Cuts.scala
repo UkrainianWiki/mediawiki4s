@@ -19,7 +19,35 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNod
   */
 final case class CutLink(link: LinkId, way: Vector[LinkId], judged: Judged, follow: Mark.Link)
 
-/** What one entry of the rulebook cuts off one topic.
+/** The first stopped link on a way from the topic to articles that come only when several links of
+  * its entry are open together. Alone it brings nothing that belongs.
+  *
+  * @param way
+  *   a shortest way from the topic over the link, which is its last
+  * @param behind
+  *   the articles behind it when all links of the entry are open: those that are reached from it
+  *   without coming back to what the topic reaches by then. An article behind several such links
+  *   counts for each
+  * @param follow
+  *   the entry that opens it; links behind it are to be opened too
+  */
+final case class OuterLink(link: LinkId, way: Vector[LinkId], behind: Judged, follow: Mark.Link)
+
+/** What no link of an entry brings alone.
+  *
+  * @param articles
+  *   how many belonging articles come only when two or more links of the entry are open together,
+  *   each counted once. What links bring one after another, each alone when its turn comes, is not
+  *   among them
+  * @param outer
+  *   the outer links on the ways to them, the one with the most belonging articles behind it first
+  * @param leftOut
+  *   how many further outer links lead to such an article
+  */
+final case class Joint(articles: Int, outer: Vector[OuterLink], leftOut: Int)
+
+/** What one entry of the rulebook cuts off one topic. The belonging articles of `judged` are those
+  * of `links`, `further` and those of `joint` together.
   *
   * @param entry
   *   the entry's name ([[book.Entry.name]])
@@ -28,15 +56,20 @@ final case class CutLink(link: LinkId, way: Vector[LinkId], judged: Judged, foll
   *   entry stops were open: what it takes away, and what it rightly keeps out
   * @param links
   *   the links by which the most belonging articles would come, the best first
-  * @param rest
-  *   how many belonging articles the links named do not account for
+  * @param further
+  *   how many belonging articles further links would bring one after another, the links named being
+  *   open already: what the limit on the links leaves out
+  * @param joint
+  *   the belonging articles that come only when several of the links are open together, whatever
+  *   the limit on the links
   */
 final case class Cut(
     topic: CategoryNode,
     entry: String,
     judged: Judged,
     links: Vector[CutLink],
-    rest: Int
+    further: Int,
+    joint: Joint
 )
 
 /** What was found of the stopped links ([[Cuts.of]]).
@@ -67,6 +100,11 @@ final case class Cuts(
   * by the articles that belong to the topic by the joined judges ([[measure.Judges]]), whatever
   * else they keep out, and one that takes none is no finding. An article that a line of the topic's
   * file puts inside or outside is not counted: no link decides it.
+  *
+  * The links of a cut are found one after another, the best first, until none brings a belonging
+  * article alone. When an entry stops links in a row and nothing belongs to the topic between them,
+  * no single one does; what is left then is told as the cut's [[Joint]], by the links where the
+  * ways to it begin.
   */
 object Cuts:
 
@@ -112,21 +150,75 @@ object Cuts:
       val turn = Turn(topic, list.notStopped, list.notStopped | opened, Some(others))
       val beyond = Beyond(graph, list.possibleWalk, list.spoken)
 
-      @tailrec def next(at: Openings, over: LinkSet, found: Vector[CutLink]): Vector[CutLink] =
-        val best = if found.sizeIs == count then None else at.best
-        best match
-          case None      => found
+      @tailrec def next(at: Openings, before: Opened): Opened =
+        at.best match
+          case None      => before
           case Some(one) =>
-            val open = over | LinkSet.of(graph.links, Vector(one.link))
+            val over = before.over | LinkSet.of(graph.links, Vector(one.link))
             // What it brings stays, so the next link is judged by what it adds.
-            val size = beyond.enter(Vector(graph.child(one.link)), open.contains)
+            val size = beyond.enter(Vector(graph.child(one.link)), over.contains)
             val brought = Judged.of(beyond.found(size), Some(judgement))
-            val why = s"belongs to ${Lines.name(graph, topic)}; stopped by $entry"
-            val follow = Lines.link(graph, Direction.Follow, one.link, why)
-            next(at.done(one.link), open, found :+ CutLink(one.link, one.way, brought, follow))
+            val after =
+              if before.links.sizeIs < count then
+                val named = CutLink(one.link, one.way, brought, follow(one.link, "belongs"))
+                Opened(over, before.links :+ named, before.further)
+              else Opened(over, before.links, before.further + brought.belong)
+            next(at.done(one.link), after)
 
-      val links = next(Openings(graph, Vector(turn)), list.notStopped, Vector.empty)
-      Cut(topic, entry, judged, links, judged.belong - links.map(_.judged.belong).sum)
+      val end = next(Openings(graph, Vector(turn)), Opened(list.notStopped, Vector.empty, 0))
+      val rest = judged.belong - end.links.map(_.judged.belong).sum - end.further
+      val outer = if rest == 0 then Vector.empty else outerLinks(beyond, end.over)
+      Cut(
+        topic,
+        entry,
+        judged,
+        end.links,
+        end.further,
+        Joint(
+          rest,
+          outer.take(count).map((link, behind) => outerLink(link, behind, end.over)),
+          outer.drop(count).size
+        )
+      )
+
+    /** The closed links out of what `beyond` reaches over `over` that have belonging articles
+      * behind them, and what is there.
+      */
+    private def outerLinks(beyond: Beyond, over: LinkSet): Vector[(LinkId, Judged)] =
+      val all = over | opened
+      val found = Vector.newBuilder[LinkId]
+      (opened - over).foreach(link => if beyond.leadsOut(link) then found += link)
+      found
+        .result()
+        .groupBy(graph.child(_))
+        .toVector
+        .flatMap { (child, links) =>
+          val size = beyond.enter(Vector(child), all.contains)
+          val behind = Judged.of(beyond.found(size), Some(judgement))
+          beyond.leave(size)
+          links.map(_ -> behind)
+        }
+        .filter((_, behind) => behind.belong > 0)
+        .sortBy((link, behind) => (-behind.belong, behind.wrong, link.value))
+
+    private def outerLink(link: LinkId, behind: Judged, over: LinkSet): OuterLink =
+      val way = Walks(graph).walk(topic, over).way(graph.parent(link)) :+ link
+      OuterLink(link, way, behind, follow(link, "leads to what belongs"))
+
+    private def follow(link: LinkId, what: String): Mark.Link =
+      val why = s"$what to ${Lines.name(graph, topic)}; stopped by $entry"
+      Lines.link(graph, Direction.Follow, link, why)
+
+  /** The links opened so far for a cut.
+    *
+    * @param over
+    *   all that is open
+    * @param links
+    *   those that are named
+    * @param further
+    *   how many belonging articles the others brought
+    */
+  private final case class Opened(over: LinkSet, links: Vector[CutLink], further: Int)
 
   /** The search for the cuts of one topic. */
   private final class Cutting(decider: Decider, topic: CategoryNode, judgement: Judgement):

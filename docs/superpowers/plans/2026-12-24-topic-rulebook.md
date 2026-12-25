@@ -644,16 +644,18 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 many findings it left out.
 - `Leaks.of(decider, count): Leaks`: the categories that the most ways lead through, each a `Leak(category, ways, subjects,
   example, lock)`. The ways are the shortest ones over all but stopped links from each subject to each category declared foreign to
-  it, counted for the categories between the two; the example is the longest. A way of one link leads through nothing and is told apart (`direct`).
+  it, counted for the categories between the two; the example is the longest, and `lock` is the line offered or why there is none (`NoLock`). A way of one link leads through nothing and is told apart (`direct`).
 - `Gaps.of(decider, judges, count, links): Gaps`: undecided links in groups, each with the articles that become certain when the
   group's links are all followed, by topic, and what the joined judges say of them. A group is a word that both names of its links
   share or, without one, a statement they share; each link is in one group, that of the word most links share. Words of under three letters
   and those that over 1% of the categories have are left out.
 - `Overlaps.of(decider, count, links): Overlaps`: the pairs above their ceiling as `Overlap` measures them, certain and possible
-  articles apart, each with the links that bring most of what is shared and the `share` line that would allow it.
+  articles apart, each with the links that bring most of what is shared, the subjects that lose it by each, what the links
+  named do not explain (`further`, `together`, `staying`) and the `share` line that would allow it.
 - `Cuts.of(decider, judges, count, links): Cuts` (added): **stopped** links that cut the most articles off a topic, that is, articles in
   neither part of its list, grouped by the entry that stops them, those first that the joined judges put under the topic. A wrong stop
-  is seen by nobody otherwise: `event-stop` had taken optics out of physics and zoology out of biology.
+  is seen by nobody otherwise: `event-stop` had taken optics out of physics and zoology out of biology. What comes only when several links of the entry are open is a `Joint`, with the
+  outer links on the ways to it.
 - All counts are exact, loops and all. `Settling` is the one implementation of what an undecided link settles, for a topic's list and for
   the gaps.
 

@@ -20,6 +20,9 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   *   before it being stopped already
   * @param others
   *   how many further articles, which are not shared, leave one of the two with it
+  * @param from
+  *   the subjects that lose them, one or both, with how many each loses and how many categories;
+  *   the one that loses the most first
   * @param way
   *   a shortest way from the subject to which it brings the most of them over the link, which is
   *   its last
@@ -30,23 +33,35 @@ final case class SharedLink(
     link: LinkId,
     shared: Int,
     others: Int,
+    from: Vector[Part],
     way: Vector[LinkId],
     stop: Mark.Link
 )
 
-/** What two subjects share above their ceiling.
+/** What two subjects share above their ceiling. What they share is what the links named bring,
+  * `further`, `together` and `staying`.
   *
   * @param links
   *   the links that bring the most of it, the best first
-  * @param rest
-  *   how many shared articles the links named do not account for
+  * @param further
+  *   how many shared articles are left of which one further link, stopped alone, would take some
+  *   away: each counted once
+  * @param together
+  *   how many are left that no link brings alone: they go only when several are stopped
+  * @param staying
+  *   how many stay shared whatever is stopped: both subjects hold them in their own categories or
+  *   by a line of their files
   * @param declare
-  *   the entry that allows as much as they share
+  *   the entry that allows as much as they share. A pair has one ceiling, for its certain and its
+  *   possible articles alike, so the entry of the possible ones mostly silences the certain ones
+  *   too
   */
 final case class Shared(
     overlap: PairOverlap,
     links: Vector[SharedLink],
-    rest: Int,
+    further: Int,
+    together: Int,
+    staying: Int,
     declare: Mark.Share
 )
 
@@ -138,13 +153,16 @@ object Overlaps:
   /** One of the two subjects, over the links still open.
     *
     * @param linked
-    *   the articles that links bring it, at the start
+    *   the articles of its list, at the start, that no line of its file speaks of
+    * @param own
+    *   the articles in the subject's own category
     */
   private final case class Side(
       graph: CategoryGraph,
       list: SubjectList,
       over: LinkSet,
       linked: ArticleSet,
+      own: ArticleSet,
       alone: Alone
   ):
 
@@ -158,6 +176,15 @@ object Overlaps:
       val brings = alone.bringing(link)
       article => linked.contains(article) && brings(article)
 
+    /** Whether an article leaves with some one link. */
+    def mayLose(article: ArticleNode): Boolean =
+      linked.contains(article) && alone.bySomeLink(article)
+
+    /** Whether an article stays whatever is stopped: a line of the file puts it inside, or it is in
+      * the subject's own category.
+      */
+    def keeps(article: ArticleNode): Boolean = !linked.contains(article) || own.contains(article)
+
     def without(link: LinkId): Side =
       val left = over - LinkSet.of(graph.links, Vector(link))
       if over.contains(link) && alone.reaches(graph.parent(link)) then
@@ -167,7 +194,9 @@ object Overlaps:
   private object Side:
     def apply(graph: CategoryGraph, list: SubjectList, measure: Measure): Side =
       val over = measure.over(list)
-      Side(graph, list, over, list.free(measure.articles(list)), Alone(graph, list.topic, over))
+      val linked = list.free(measure.articles(list))
+      val own = Walks(graph).articles(list.topic, LinkSet.empty(graph.links))
+      Side(graph, list, over, linked, own, Alone(graph, list.topic, over))
 
   /** What a link does: how many articles are no longer shared, and how many others leave. */
   private final case class Effect(link: LinkId, shared: Int, others: Int)
@@ -187,7 +216,7 @@ object Overlaps:
       @tailrec def next(a: Side, b: Side, left: ArticleSet, found: Vector[SharedLink]): Shared =
         val another = if found.sizeIs == count then None else best(a, b, left)
         another match
-          case None         => Shared(pair, found, left.size, declare)
+          case None         => shared(a, b, left, found)
           case Some(effect) =>
             val fromA = a.loses(effect.link)
             val fromB = b.loses(effect.link)
@@ -201,6 +230,19 @@ object Overlaps:
               found :+ told(a, b, left, effect)
             )
       next(a, b, of.measure.articles(a.list) & of.measure.articles(b.list), Vector.empty)
+
+    /** What is told of the pair when `left` is still shared after the links `found`. */
+    private def shared(
+        a: Side,
+        b: Side,
+        left: ArticleSet,
+        found: Vector[SharedLink]
+    ): Shared =
+      def count(holds: ArticleNode => Boolean): Int =
+        ArticleSet.where(graph.articles)(at => left.contains(at) && holds(at)).size
+      val further = count(at => a.mayLose(at) || b.mayLose(at))
+      val staying = count(at => a.keeps(at) && b.keeps(at))
+      Shared(pair, found, further, left.size - further - staying, staying, declare)
 
     /** The link that brings the most of `left`, which both hold. */
     private def best(a: Side, b: Side, left: ArticleSet): Option[Effect] =
@@ -248,6 +290,7 @@ object Overlaps:
         link,
         effect.shared,
         effect.others,
+        turned.parts,
         turned.way,
         Lines.link(graph, Direction.Stop, link, why)
       )

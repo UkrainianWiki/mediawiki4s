@@ -2,20 +2,22 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.MadeGraph
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Rule, RuleParser}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{Decider, Facts, Statements}
 
-/** A made-up rulebook without rules. */
+/** A made-up rulebook. */
 final case class MadeBook(
     subjects: Vector[String],
     local: Set[String],
     marks: Vector[Mark],
     topics: Vector[TopicFile],
-    foreign: Vector[ForeignPair]
+    foreign: Vector[ForeignPair],
+    rules: Vector[Rule]
 ):
 
   def book: Rulebook = Rulebook(
     WikiFile("en.example", "Category", "Root", Vector.empty, None),
-    Vector.empty,
+    rules,
     marks,
     topics,
     subjects,
@@ -36,6 +38,16 @@ final case class MadeBook(
 
 object MadeBook:
 
+  /** A rule that stops every link to a category whose name has `word`. */
+  def stopsNamed(word: String): Rule =
+    val text = s"""# stop
+                  |# reason: made up
+                  |?child mediawiki:isInCategory ?parent .
+                  |?child rdfs:label ?name .
+                  |FILTER(CONTAINS(?name, "$word"))
+                  |""".stripMargin
+    RuleParser.parse(s"$word-stop", text).fold(error => sys.error(error.message), identity)
+
   /** A rulebook of general subjects and marks. */
   def of(subjects: Vector[String], marks: Vector[Mark]): MadeBook =
-    MadeBook(subjects, Set.empty, marks, Vector.empty, Vector.empty)
+    MadeBook(subjects, Set.empty, marks, Vector.empty, Vector.empty, Vector.empty)
