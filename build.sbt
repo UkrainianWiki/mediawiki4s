@@ -578,7 +578,13 @@ lazy val botsPopularUi = project
 // The popular bot's command line: decline, `Main` and the one jar.
 lazy val botsPopularCli = project
   .in(file("bots/popular/cli"))
-  .dependsOn(botsPopular % "compile->compile;test->test", botsPopularUi, cli)
+  .dependsOn(
+    botsPopular % "compile->compile;test->test",
+    botsPopularUi,
+    cli,
+    // The dump files made in memory (DumpBytes), for the offline stand-in of the sites.
+    pageviews % "test->test"
+  )
   .settings(
     compatNotPublished,
     integrationSettings,
@@ -588,9 +594,12 @@ lazy val botsPopularCli = project
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.popular.cli.Main"),
     run / fork := true,
+    // OfflineRunSpec starts the bot from the class path of the JVM it runs in.
+    Test / fork := true,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
     botJar,
-    assembly / assemblyJarName := "mediawiki4s-popular.jar"
+    assembly / assemblyJarName := "mediawiki4s-popular.jar",
+    nativeExecutable
   )
 
 // The metrics bot: an affiliate's year counted from a register of its activities. It only reads. The
@@ -633,6 +642,67 @@ lazy val botsMetricsCli = project
     botJar,
     assembly / assemblyJarName := "mediawiki4s-metrics.jar"
   )
+
+lazy val nativeImage = taskKey[File]("The popular bot as an executable that needs no Java")
+lazy val nativeTrace = taskKey[Unit]("Record the executable's reachability metadata")
+
+/** The folder of the native image kit, as `GRAALVM_HOME` gives it. */
+def nativeKit(): File =
+  sys.env.get("GRAALVM_HOME").map(file).getOrElse {
+    throw new MessageOnlyException(
+      "set GRAALVM_HOME to the folder of a Liberica Native Image Kit (bots/popular/README.md)"
+    )
+  }
+
+/** The manifest linked into the executable for Windows, as native.yml does it too. */
+def windowsOptions(manifest: File): Seq[String] =
+  Seq("/MANIFEST:EMBED", s"/MANIFESTINPUT:${manifest.getPath}")
+    .map(option => s"-H:NativeLinkerOption=$option")
+
+/** The popular bot's native executable (`nativeImage`), the metadata it needs (`nativeTrace`, whose
+  * file is committed) and the jar of its check (`Test/assembly`), which CI runs beside each
+  * target's executable.
+  */
+lazy val nativeExecutable: Seq[Setting[?]] = Seq(
+  nativeImage := {
+    val folder = target.value / "native"
+    IO.delete(folder)
+    IO.createDirectory(folder)
+    val windows = scala.util.Properties.isWin
+    val command = Seq(
+      (nativeKit() / "bin" / (if (windows) "native-image.cmd" else "native-image")).getPath,
+      s"@${(baseDirectory.value / "native-image.args").getPath}"
+    ) ++ (if (windows) windowsOptions(baseDirectory.value / "windows.manifest") else Nil) ++ Seq(
+      "-jar",
+      assembly.value.getPath,
+      "-o",
+      (folder / "popular").getPath
+    )
+    val status = scala.sys.process.Process(command).!(streams.value.log)
+    if (status != 0) throw new MessageOnlyException(s"native-image failed ($status)")
+    folder / (if (windows) "popular.exe" else "popular")
+  },
+  nativeTrace := Def.taskDyn {
+    val cache = sys.env.get("XDG_CACHE_HOME").map(file).getOrElse(Path.userHome / ".cache")
+    val metadata = (Compile / resourceDirectory).value /
+      "META-INF" / "native-image" / "ua.org.wikimedia" / "popular"
+    val words = Seq(
+      nativeKit(),
+      assembly.value,
+      cache / "mediawiki4s" / "pageviews" / "fonts",
+      metadata
+    ).map(path => '"' + path.getPath + '"').mkString(" ")
+    (Test / runMain).toTask(
+      s" ua.org.wikimedia.mediawiki4s.bots.popular.cli.offline.NativeTrace $words"
+    )
+  }.value
+) ++ inConfig(Test)(baseAssemblySettings) ++ Seq(
+  Test / assembly / assemblyOutputPath := target.value / "popular-native-check.jar",
+  Test / assembly / mainClass :=
+    Some("ua.org.wikimedia.mediawiki4s.bots.popular.cli.offline.NativeCheck"),
+  Test / assembly / test := {},
+  Test / assembly / assemblyMergeStrategy := (assembly / assemblyMergeStrategy).value
+)
 
 /** One jar to run a bot with `java -jar` (`sbt {project}/assembly`); the project names it. CI's
   * test runs the tests.

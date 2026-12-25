@@ -30,6 +30,11 @@ Five jobs run on every pull request and on every push to `main`:
   tagged.
 - `compat` runs `sbt compatCheck` against the last release; see [Compatibility](#compatibility).
 
+The workflow `Native` builds the popular bot's native executable for five targets and checks each
+against the bot's jar, on a pull request that touches the bot, what it is built of or the build, and on
+every push to `main` (macOS on Apple silicon only when a maintainer starts it); see [the bot's README](bots/popular/README.md#the-native-executable). It uses no
+secret and asks no wiki.
+
 The workflow `Snapshot refresh` runs only when a maintainer starts it; see
 [Generated code](#generated-code). The workflow `Release` runs from a `v{version}` tag; see
 [Releasing](#releasing).

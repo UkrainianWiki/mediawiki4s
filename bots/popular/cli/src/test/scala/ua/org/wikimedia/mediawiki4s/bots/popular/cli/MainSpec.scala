@@ -1,7 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cli
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import java.io.{ByteArrayOutputStream, IOException, OutputStream, PrintStream}
+import java.io.{
+  ByteArrayInputStream,
+  ByteArrayOutputStream,
+  IOException,
+  InputStream,
+  OutputStream,
+  PrintStream
+}
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.util.{Comparator, UUID}
@@ -46,6 +53,18 @@ class MainSpec extends AnyFlatSpec with Matchers with TableDrivenPropertyChecks:
     val bytes = ByteArrayOutputStream()
     Main.write(PrintStream(bytes), "list")
     bytes.toString shouldBe "list"
+  }
+
+  "untilClosed" should "return when the input ends, whatever came before" in {
+    val input = ByteArrayInputStream("ignored\n".getBytes)
+    Main.untilClosed(input)
+    input.available shouldBe 0
+  }
+
+  it should "take an input that fails as closed" in {
+    val broken = new InputStream:
+      def read(): Int = throw IOException("bad file descriptor")
+    noException should be thrownBy Main.untilClosed(broken)
   }
 
   "status" should "give each outcome its exit status, telling only why a table is unreadable" in {

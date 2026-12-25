@@ -112,7 +112,8 @@ which also shrinks a later `jlink` image.
 As `2026-12-22-popular-ui-design.md` describes it, unchanged: the JDK's `HttpServer`, which the spike
 showed works natively. Two additions for the app: `popular ui --no-browser` prints the page's address
 (with its token) on its own line on stdout and opens no browser, and the server stops when its stdin
-closes, so the app's window ends it.
+closes, so the app's window ends it. As built, the server heeds its stdin only with `--no-browser`: a
+plain `popular ui` started as a service, its stdin at an end, keeps serving.
 
 ### 3. Publishing from the command line
 
@@ -151,16 +152,21 @@ closes, so the app's window ends it.
   It compiles the bot's Java 21 class files as they are.
 - The reachability metadata is generated, not written: a script runs the jar under the tracing agent
   over a count, the cards, the review table and the UI, and writes
-  `bots/popular/src/main/resources/META-INF/native-image/ua.org.wikimedia/popular/`; it is committed,
+  `bots/popular/cli/src/main/resources/META-INF/native-image/ua.org.wikimedia/popular/`; it is committed,
   and run again when a dependency changes.
 - Every locale is included (`-H:+IncludeAllLocales`), since the cards format dates and numbers in
   the wiki's language, whichever wiki it is.
 - CI builds the executable on one runner per target (Linux x64 and arm64, Windows x64, macOS arm64
-  and, while GitHub offers one, an Intel macOS runner) and runs it: `--help`, and a run that needs no
-  network (a count from a cache folder checked into the test resources, the cards from it, and the
-  UI's page fetched over loopback).
-- A sbt task builds it locally (`botsPopular/nativeImage` or as the builder names it), finding the
-  kit through `GRAALVM_HOME`.
+  and, while GitHub offers one, an Intel macOS runner) and runs it: `--help`, and runs that need no
+  network. As built: every count asks the wiki's API, so a cache folder alone cannot serve one; a
+  loopback proxy in the test sources stands in for the sites, the bot goes through a count with its
+  cards, a reviewed one with a dry publication and the UI's page, and the executable's files must be
+  the jar's byte for byte.
+- A sbt task builds it locally (`botsPopularCli/nativeImage`), finding the kit through
+  `GRAALVM_HOME`.
+- As built, the UI opens the browser with the system's own command: `java.awt.Desktop` put eight
+  libraries beside the executable. The executable of 2026-12-25 is 80 MB (Linux x64), every locale
+  included; a day of uk.wikipedia (2026-12-20, with cards) gave the jar's files byte for byte.
 
 #### Measurements, 2026-12-22
 

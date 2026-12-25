@@ -1,0 +1,12 @@
+# The options of the popular bot's native executable, for native-image's @file: the sbt task
+# nativeImage and CI's native.yml both build with them.
+--no-fallback
+# Starts on any 64-bit machine of its target, not only on those like the one it is built on.
+-march=compatibility
+-H:+UnlockExperimentalVMOptions
+# The cards write dates and numbers in the language of whichever wiki was counted.
+-H:+IncludeAllLocales
+# Every language's texts, one added since the metadata was recorded too.
+-H:IncludeResources=ua/org/wikimedia/mediawiki4s/bots/popular/i18n/.*[.]json
+# Scala's lazy values use what Java 25 warns of at each start.
+-J--sun-misc-unsafe-memory-access=allow
