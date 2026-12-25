@@ -121,8 +121,6 @@ link	discuss	Категорія:Імунна система	Категорія:�
 link	discuss	Категорія:Українська культура	Категорія:Діячі культури України	Do the people who made a culture belong to the topic of the culture?
 link	discuss	Категорія:Балет	Категорія:Артисти балету	Do ballet dancers belong to music?
 link	discuss	Категорія:Персоналії:Література	Категорія:Ілюстратори	Do people who drew for books belong to literature?
-link	discuss	Категорія:Позаземні цивілізації	Категорія:Іншопланетяни	Do invented beings and planets belong to astronomy?
-link	discuss	Категорія:Планети	Категорія:Вигадані планети	Do invented beings and planets belong to astronomy?
 link	discuss	Категорія:Історія за областями України	Категорія:Засновані в Україні за областю	Does everything founded in Ukraine (firms, schools, clubs, villages) belong to the history of Ukraine?
 link	discuss	Категорія:Роки в Україні	Категорія:Засновані в Україні за роком	Does everything founded in Ukraine (firms, schools, clubs, villages) belong to the history of Ukraine?
 link	discuss	Категорія:Літературні твори за мовою	Категорія:Періодичні видання за мовою	Do newspapers and magazines belong to literature?
@@ -156,6 +154,8 @@ link	stop	Категорія:Методологія філософії	Кате�
 link	stop	Категорія:Стиль	Категорія:Жанри	holds the films, books and songs of every genre
 link	stop	Категорія:Психоактивні речовини	Категорія:Алкоголь	holds beers, wineries and films about drinkers, not the substance
 link	stop	Категорія:Барвники	Категорія:Рослинні барвники	holds the trees and herbs that a dye is made of
+link	stop	Категорія:Позаземні цивілізації	Категорія:Іншопланетяни	invented beings are no astronomical objects
+link	stop	Категорія:Планети	Категорія:Вигадані планети	invented planets are fiction, not astronomy
 
 # Links that a stop rule closes though they lead to a part of the subject: proposed, without a verdict yet.
 link	follow	Категорія:Астрономічні об'єкти за каталогом	Категорія:Об'єкти IC	the objects of a catalogue are astronomy, though its main topic is the catalogue, a work
