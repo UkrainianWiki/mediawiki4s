@@ -560,10 +560,12 @@ final class Collector(
     def all(ids: Objects => Option[Set[String]]): Option[Set[ObjectKey]] =
       val each = read.map((name, of) => of.flatMap(ids).map(_.map(ObjectKey(name, _))))
       Option.when(each.forall(_.nonEmpty))(each.flatten.flatten.toSet)
+    val first = all(_.first.toOption)
+    val isAtMost = known.exists((_, of) => of.missing.nonEmpty && of.first.exists(_.nonEmpty))
     Pictured(
       all(of => Some(of.pictured)),
-      all(_.first.toOption),
-      known.exists((_, of) => of.missing.nonEmpty && of.first.exists(_.nonEmpty)),
+      first,
+      first.nonEmpty && isAtMost,
       known.map((_, of) => of.written).filter(_.isBefore(period.until)).minOption
     )
 

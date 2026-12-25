@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.attribute.FileTime
 import java.nio.file.{Files, Path}
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -391,6 +392,21 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
       "- quiz: nobody to follow: it has no editors\n" +
         "- wlx: nobody to follow: it has no editors\n"
     )
+  }
+
+  it should "not change while wlx's file is older than the end, though the activity may" in {
+    val fixture = Fixture(Spring, "spring\t\t\t\t\t\twlx\tcache:wlm-XX\t\t\t")
+    val cache = Files.createDirectories(fixture.dir.resolve("cache"))
+    val file = write(cache.resolve("wlm-XX-2025-images.csv"), Seq("monument_id", "1"))
+    def stillEdit(written: String, isFinal: String): String =
+      Files.setLastModifiedTime(file, FileTime.from(Instant.parse(written))): Unit
+      fixture.run() shouldBe Outcome.Done
+      val rows = fixture.text("activity-figures.tsv").linesIterator.map(_.split("\t", -1)).toVector
+      rows.last(rows.head.indexOf("final")) shouldBe isFinal
+      fixture.text("report.wiki").split("== Who still edits ==")(1).split("\n== ")(0)
+    val early = stillEdit("2025-03-15T12:00:00Z", "no")
+    early should not include "so far"
+    early shouldBe stillEdit("2025-03-21T12:00:00Z", "yes")
   }
 
   it should "hide the groups smaller than the rule of their activity says" in {

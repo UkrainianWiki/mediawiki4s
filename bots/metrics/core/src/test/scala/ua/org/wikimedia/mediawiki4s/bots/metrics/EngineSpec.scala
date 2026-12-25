@@ -1014,6 +1014,20 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       Vector(FigureData("objects_first", Some(1), Vector(Mark.AtMost)))
   }
 
+  it should "not be at most where another contest of the activity tells no first ones" in {
+    val second = "one\t\t\t\t\t\twlx\tcache:wle-XX\t\t\t"
+    val fixture = Fixture(Seq(wlx("one"), second))
+    photographed(fixture, "wlm-XX", 2022, "1"): Unit
+    photographed(fixture, "wlm-XX", 2025, "1", "2"): Unit
+    photographed(fixture, "wle-XX", 2025, "1"): Unit
+    fixture.run(fixture.yearly) shouldBe Outcome.Done
+    val data = ReportData.read(fixture.text(ReportData.FileName)).get
+    data.activities.head.figures.filter(_.metric == "objects_first") shouldBe
+      Vector(FigureData("objects_first", None, Vector.empty))
+    data.activities.head.marks shouldBe Vector(Mark.Incomplete)
+    fixture.text("report.wiki") should not include "may be too high"
+  }
+
   it should "not tell the years that the cache lacks where an earlier file cannot be read" in {
     val fixture = Fixture(Seq(wlx("one")))
     photographed(fixture, "wlm-XX", 2022, "1"): Unit

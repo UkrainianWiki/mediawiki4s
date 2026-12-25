@@ -197,7 +197,7 @@ new           marathon-2025   wiki:2
 | `pages_validated:wikisource` | counted for a `proofread` row only; shown for its activity, never added up | no |
 | `files` | counted | yes |
 | `edits` | counted for a `hashtag` only; shown for its activity, never added up | no |
-| `objects`, `objects_first` | wlx | yes |
+| `objects`, `objects_first` | wlx | yes, but not beside a `wlx` row of the activity |
 | `organisers`, `partnerships` | – | only typed |
 
 Any other id may be typed (`course_completed`): it is shown for its activity and never added up. Typed
@@ -334,8 +334,8 @@ and writes neither `report.wiki` nor `totals.tsv`.
   person; its people are not asked about. The activities' own counts are shown whatever their size: the
   affiliate already publishes them.
 - An activity that had not ended when it was counted, or when an answer used for it was read, is marked
-  not final in `activity-figures.tsv` (the column `final`) and in `notes.txt`; one that has not begun is
-  left out and told.
+  not final in `activity-figures.tsv` (the column `final`) and in `notes.txt`, and so is one whose file of
+  the year in wlx's cache is older than its end; one that has not begun is left out and told.
 - A run without `--decisions` is refused over a folder whose `local/differences.tsv` holds a decision or
   a note. With it, a file there that says what the given one lacks is kept beside, and one changed during
   the run is kept, the new table written beside it.
