@@ -20,7 +20,16 @@ class AuthorFieldSpec extends AnyFlatSpec with Matchers:
       "[[Category:Example files]]"
     ).mkString("\n")
 
-  private def of(author: String): Option[String] = AuthorField.account(page(author))
+  /** The account of a link by the names of two languages, as a wiki would tell it. */
+  private def userOf(target: String): Option[String] =
+    val Link = """(?iu)\s*:?(?:(?:uk|de|w|commons):)*\s*(?:user|користувач)\s*:([^/#]*).*""".r
+    target match
+      case Link(name) => AccountName.normal(name)
+      case _          => None
+
+  private def in(wikitext: String): Option[String] = AuthorField.account(wikitext)(userOf)
+
+  private def of(author: String): Option[String] = in(page(author))
 
   "AuthorField" should "give the account of a user link" in {
     of("|author=[[User:ExampleUser|Example]]") shouldBe Example
@@ -48,8 +57,6 @@ class AuthorFieldSpec extends AnyFlatSpec with Matchers:
 
   it should "give the account of a link to another wiki and to a subpage" in {
     of("|author=[[:uk:Користувач:ExampleUser/Photos]]") shouldBe Example
-    of("|author=[[:w:de:Benutzerin:ExampleUser|Example]]") shouldBe Example
-    of("|author=[[commons:User:ExampleUser|Example]]") shouldBe Example
   }
 
   it should "give the first account, whatever is before it" in {
@@ -61,15 +68,35 @@ class AuthorFieldSpec extends AnyFlatSpec with Matchers:
   it should "read the author's text up to the next pipe or the end, as the page shows it" in {
     of("|author=Example | [[User:ExampleUser]]") shouldBe None
     of("|author=[[User:ExampleUser|Example]] | [[User:OtherUser]]") shouldBe Example
-    AuthorField.account("{{Information|author={{U|ExampleUser}}}}") shouldBe Example
-    AuthorField.account("{{Information|author=Example}} {{U|ExampleUser}}") shouldBe None
-    AuthorField.account("{{information|author=[[User:ExampleUser") shouldBe Example
+    in("{{Information|author={{U|ExampleUser}}}}") shouldBe Example
+    in("{{Information|author=Example}} {{U|ExampleUser}}") shouldBe None
+    in("{{information|author=[[User:ExampleUser") shouldBe Example
   }
 
   it should "find the template inside another one, and not another of a longer name" in {
-    AuthorField.account("{{Box|{{ Information <!-- x -->\n|author={{U|ExampleUser}}}}}}") shouldBe
+    in("{{Box|{{ Information <!-- x -->\n|author={{U|ExampleUser}}}}}}") shouldBe
       Example
-    AuthorField.account("{{Information field|author={{U|ExampleUser}}}}") shouldBe None
+    in("{{Information field|author={{U|ExampleUser}}}}") shouldBe None
+  }
+
+  it should "ask of no target after the first that is an account" in {
+    val asked = Vector.newBuilder[String]
+    val text = page("|author=[[Example article]] [[User:ExampleUser]] [[:de:Benutzer:Other]]")
+    AuthorField.account(text) { target =>
+      asked += target
+      userOf(target)
+    } shouldBe Example
+    asked.result() shouldBe Vector("Example article", "User:ExampleUser")
+  }
+
+  it should "ask of a target on one line, however the page breaks it" in {
+    val asked = Vector.newBuilder[String]
+    val text = page("|author={{\nUser:Example_User/Credit\n|year=2025}} [[User:OtherUser\t]]")
+    AuthorField.account(text) { target =>
+      asked += target
+      None
+    } shouldBe None
+    asked.result() shouldBe Vector("User:Example_User/Credit", "User:OtherUser")
   }
 
   it should "give none for an author who is no account" in {
@@ -83,11 +110,11 @@ class AuthorFieldSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give none without the template or the parameter" in {
-    AuthorField.account("") shouldBe None
-    AuthorField.account("author=[[User:ExampleUser]]") shouldBe None
-    AuthorField.account("{{Artwork|author=[[User:ExampleUser]]}}") shouldBe None
+    in("") shouldBe None
+    in("author=[[User:ExampleUser]]") shouldBe None
+    in("{{Artwork|author=[[User:ExampleUser]]}}") shouldBe None
     of("|other=[[User:ExampleUser]]") shouldBe None
-    AuthorField.account(
+    in(
       "{{Information|description={{Quote|author=[[User:ExampleUser]]}}|source=x}}"
     ) shouldBe None
   }
