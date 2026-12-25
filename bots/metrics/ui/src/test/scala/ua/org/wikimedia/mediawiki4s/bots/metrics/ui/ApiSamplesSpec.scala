@@ -145,6 +145,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         RunActivity("training", "Example training", RunActivity.Waiting, None)
       ),
       None,
+      false,
       Vector.empty
     )
   )
@@ -161,7 +162,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         RunActivity("contest", "Example contest", RunActivity.Failed, Some("HttpError(503)"))
       ),
       Some(RunView.Incomplete),
-      Vector("the report could not be written: AccessDeniedException")
+      false,
+      Vector("the report cannot be written: AccessDeniedException")
     )
   )
 

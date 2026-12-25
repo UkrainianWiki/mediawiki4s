@@ -33,7 +33,8 @@ object RunActivity:
   val Failed: String = "failed"
 
 /** The last count, at one moment. `state` and `ended`, which says how it ended, are constants of
-  * [[RunView$ RunView]]; `messages` tell what went otherwise than asked. It names no account.
+  * [[RunView$ RunView]]; `written` tells whether it wrote the whole report, and `messages` what
+  * went otherwise than asked. It names no account.
   */
 final case class RunView(
     state: String,
@@ -42,6 +43,7 @@ final case class RunView(
     step: Option[StepView],
     activities: Vector[RunActivity],
     ended: Option[String],
+    written: Boolean,
     messages: Vector[String]
 )
 
@@ -61,7 +63,7 @@ object RunView:
 
   /** The view before any count. */
   val NoCount: RunView =
-    RunView(Idle, None, None, None, Vector.empty, None, Vector.empty)
+    RunView(Idle, None, None, None, Vector.empty, None, false, Vector.empty)
 
 /** The count of one server: a value of its own, never global state. One count at a time, on a
   * thread of its own, so that it goes on whether or not a page watches it.
@@ -226,4 +228,4 @@ object Workspace:
       // The check shows the problems beside their rows.
       case RunEvent.Problem(_)    => view
       case RunEvent.PickedUsed(_) => view
-      case RunEvent.Written       => view
+      case RunEvent.Written       => view.copy(written = true)

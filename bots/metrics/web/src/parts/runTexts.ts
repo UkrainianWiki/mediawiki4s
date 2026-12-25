@@ -1,20 +1,31 @@
 import type { RunEnd, RunView } from '../api/types'
 import { msg, type MessageKey } from '../i18n/messages'
 
-/** How a count ended, for its year. */
-export const endTexts: Record<RunEnd, MessageKey> = {
-  done: 'run-done',
-  incomplete: 'run-incomplete',
-  refused: 'run-refused',
-  'no-history': 'run-no-history',
-  stopped: 'run-stopped',
-  failed: 'run-failed'
+/** How the end of a count is told: in which words, and as what kind of message. */
+interface EndText {
+  key: MessageKey
+  type: 'success' | 'warning' | 'error' | 'notice'
+}
+
+const ends: Record<RunEnd, EndText> = {
+  done: { key: 'run-done', type: 'success' },
+  incomplete: { key: 'run-incomplete', type: 'warning' },
+  refused: { key: 'run-refused', type: 'error' },
+  'no-history': { key: 'run-no-history', type: 'error' },
+  stopped: { key: 'run-stopped', type: 'notice' },
+  failed: { key: 'run-failed', type: 'error' }
+}
+
+/** How the count ended; none while it has not. */
+export function endOf({ ended, written }: RunView): EndText | undefined {
+  if (ended === 'incomplete' && !written) return { key: 'run-not-written', type: 'error' }
+  return ended === null ? undefined : ends[ended]
 }
 
 /** The state of a count in a line; empty when there was none. */
-export function runText({ state, year, ended }: RunView): string {
-  const of = year ?? ''
-  switch (state) {
+export function runText(run: RunView): string {
+  const of = run.year ?? ''
+  switch (run.state) {
     case 'idle':
       return ''
     case 'counting':
@@ -24,6 +35,6 @@ export function runText({ state, year, ended }: RunView): string {
     case 'writing':
       return msg('run-writing', of)
     case 'ended':
-      return ended === null ? msg('run-ended', of) : msg(endTexts[ended], of)
+      return msg(endOf(run)?.key ?? 'run-ended', of)
   }
 }

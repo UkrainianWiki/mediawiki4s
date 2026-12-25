@@ -1,4 +1,4 @@
-import { vi } from 'vitest'
+import { afterEach, vi } from 'vitest'
 
 import checkNone from '../api/samples/check-none.json'
 import project from '../api/samples/project.json'
@@ -13,9 +13,18 @@ interface Request {
   body: unknown
 }
 
+let latest: FakeBot | undefined
+
+// Of every test of a file that imports this.
+afterEach(() => {
+  latest?.verify()
+  latest = undefined
+})
+
 /**
  * The bot's API for a test, in the place of `fetch`: `replies` holds what each route answers now, by
- * its method and address, and `asked` what was asked. While `running` is false nothing answers.
+ * its method and address, and `asked` what was asked. While `running` is false nothing answers. A
+ * test in which something was asked that has no reply fails at its end.
  */
 export class FakeBot {
   running = true
@@ -26,7 +35,10 @@ export class FakeBot {
     'GET api/runs/current': () => [200, runIdle]
   }
 
+  private readonly unanswered: string[] = []
+
   constructor() {
+    latest = this
     vi.stubGlobal('fetch', (address: string, init: RequestInit) => this.answer(address, init))
   }
 
@@ -39,13 +51,22 @@ export class FakeBot {
     return this.bodies(route).length
   }
 
+  /** Fails when something was asked that has no reply, which the page takes for a stopped bot. */
+  verify(): void {
+    const routes = this.unanswered.splice(0)
+    if (routes.length) throw new Error(`the test has no answer to ${routes.join(', ')}`)
+  }
+
   private async answer(address: string, init: RequestInit): Promise<Response> {
     const route = `${init.method} ${decodeURIComponent(address)}`
     const body = init.body === undefined ? undefined : JSON.parse(init.body as string)
     this.asked.push({ route, body })
     if (!this.running) throw new TypeError('no connection')
     const reply = this.replies[route]
-    if (!reply) throw new Error(`the test has no answer to ${route}`)
+    if (!reply) {
+      this.unanswered.push(route)
+      throw new Error(`no answer to ${route}`)
+    }
     const [status, view] = await reply(body)
     return new Response(JSON.stringify(view), { status })
   }

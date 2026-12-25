@@ -4,13 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.vue'
 import project from './api/samples/project.json'
 import { setLanguage } from './i18n/messages'
+import { FakeBot } from './testing/bot'
 
-const fetched = vi.fn<typeof fetch>()
+let bot: FakeBot
 let page: VueWrapper
-
-function answers(status: number, body: string, type: string): void {
-  fetched.mockResolvedValue(new Response(body, { status, headers: { 'Content-Type': type } }))
-}
 
 async function opened(): Promise<void> {
   page = mount(App, { attachTo: document.body })
@@ -25,30 +22,30 @@ function chosen(): string {
 beforeEach(() => {
   history.replaceState(null, '', '#')
   setLanguage('en')
-  vi.stubGlobal('fetch', fetched)
+  bot = new FakeBot()
   // Codex scrolls to the chosen tab, which jsdom cannot.
   Element.prototype.scrollBy = () => undefined
-  answers(200, JSON.stringify(project), 'application/json')
 })
 
 afterEach(() => page.unmount())
 
 describe('The page', () => {
   it('has the project\'s name as its heading and its title', async () => {
-    answers(200, JSON.stringify({ ...project, name: '<i>2025</i>' }), 'application/json')
+    bot.replies['GET api/project'] = () => [200, { ...project, name: '<i>2025</i>' }]
     await opened()
     expect(page.get('h1').text()).toBe('<i>2025</i>')
     expect(document.title).toBe('<i>2025</i>')
   })
 
   it('says that the bot is not running', async () => {
-    fetched.mockRejectedValue(new TypeError('no connection'))
+    bot.running = false
     await opened()
     expect(page.get('[role=alert]').text()).toContain('The bot is not running')
   })
 
   it('says why the project was not opened', async () => {
-    answers(500, 'the bot could not answer this request', 'text/plain')
+    const why = 'the bot could not answer this request'
+    bot.replies['GET api/project'] = () => [500, { why }]
     await opened()
     expect(page.get('[role=alert]').text()).toBe(
       'The project could not be opened: the bot could not answer this request'

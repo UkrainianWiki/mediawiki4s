@@ -18,12 +18,31 @@ import { allByRole, byRole, describedBy, text } from '../testing/find'
 
 let bot: FakeBot
 
+/** What watches the size of each element, which jsdom does not lay out. */
+const sizes = new Map<Element, () => void>()
+
+class Sizes implements ResizeObserver {
+  constructor(private readonly changed: () => void) {}
+
+  observe(element: Element): void {
+    sizes.set(element, this.changed)
+  }
+
+  unobserve(element: Element): void {
+    sizes.delete(element)
+  }
+
+  disconnect(): void {}
+}
+
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   history.replaceState(null, '', '#check')
   setLanguage('en')
   bot = new FakeBot()
+  sizes.clear()
+  vi.stubGlobal('ResizeObserver', Sizes)
   // Codex scrolls to the chosen tab and to what a dialog gives the focus, which jsdom cannot.
   Element.prototype.scrollBy = () => undefined
   Element.prototype.scrollIntoView = () => undefined
@@ -64,6 +83,11 @@ function shown(): string {
 
 function told(): string {
   return text(byRole('status'))
+}
+
+/** What stands in `element` as English, in the page of another language. */
+function english(element: Element): string[] {
+  return [...element.querySelectorAll('[lang=en]')].map(text)
 }
 
 function isDisabled(element: HTMLElement): boolean {
@@ -187,8 +211,28 @@ describe('Problems', () => {
     withProblems(wrongDate, problem(null, null, 'the file cannot be read', 'targets'))
     setLanguage('uk')
     await opened()
-    const english = [...document.querySelectorAll('main [lang=en]')].map(text)
-    expect(english).toEqual([wrongDate.message, 'the file cannot be read'])
+    expect(english(byRole('main'))).toEqual([wrongDate.message, 'the file cannot be read'])
+  })
+
+  it('that a narrow table would hide name their columns at its left edge', async () => {
+    const table = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(900)
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(360)
+    withProblems(wrongDate, problem(4, null, 'the row is wrong'))
+    await opened()
+    const spans = () =>
+      allByRole('row')
+        .slice(2)
+        .map((row) => [...row.children].map((cell) => (cell as HTMLTableCellElement).colSpan))
+    const messages = () => allByRole('row').slice(2).map(text)
+    expect(spans()).toEqual([[6], [6]])
+    expect(messages()).toEqual(['the row is wrong', `Column start: ${wrongDate.message}`])
+    expect(describedBy(allByRole('row')[1]!.children[3]!)).toBe(wrongDate.message)
+    table.mockReturnValue(1200)
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1200)
+    sizes.get(byRole('region', '2 problems in activities.tsv'))!()
+    await flushPromises()
+    expect(messages()).toEqual(['the row is wrong', wrongDate.message])
+    expect(spans()[1]).toEqual([4, 2])
   })
 
   it('open to the whole table and back', async () => {
@@ -288,6 +332,53 @@ describe('A check', () => {
     expect(isDisabled(byRole('button', 'Count 2024'))).toBe(false)
   })
 
+  it('that a newer one overtook is not told and moves nothing', async () => {
+    withProblems(wrongDate)
+    await opened()
+    const ends: ((reply: Awaited<Reply>) => void)[] = []
+    bot.replies['POST api/check'] = () => new Promise((end) => ends.push(end))
+    const again = byRole('button', 'Check again')
+    await click(again)
+    await visibility('visible')
+    ends[0]!([200, checkProblems])
+    await flushPromises()
+    expect(told()).toBe('')
+    expect(document.activeElement).toBe(again)
+    ends[1]!([200, checkNone])
+    await flushPromises()
+    expect(told()).toBe('No problems in the files.')
+    expect(document.activeElement).toBe(again)
+  })
+
+  it('that no bot answers neither tells nor shows what an earlier one found', async () => {
+    withProblems(wrongDate)
+    await opened()
+    bot.running = false
+    const again = byRole('button', 'Check again')
+    await click(again)
+    expect(text(byRole('alert'))).toContain('The bot is not running')
+    expect(told()).toBe('')
+    expect(shown()).not.toContain('1 problem')
+    expect(document.activeElement).toBe(again)
+    bot.running = true
+    await click(again)
+    expect(told()).toBe('1 problem in the files')
+    expect(document.activeElement).toBe(byRole('heading', '1 problem in the files'))
+  })
+
+  it('of a year picked while the bot was gone is made once it answers', async () => {
+    bot.replies['PUT api/project/settings'] = () => [422, { why: 'the time zone is not one' }]
+    await opened()
+    bot.running = false
+    await choose('Year', '2024')
+    bot.running = true
+    await click(byRole('button', 'Settings'))
+    await click(byRole('button', 'Save'))
+    expect(bot.bodies('POST api/check')).toEqual([{ year: 2025 }, { year: 2024 }, { year: 2024 }])
+    await click(byRole('button', 'Cancel'))
+    expect(isDisabled(byRole('button', 'Count 2024'))).toBe(false)
+  })
+
   it('that was asked for moves to the problems it found, one made by itself does not', async () => {
     withProblems(wrongDate)
     await opened()
@@ -331,6 +422,16 @@ describe('The names of a list', () => {
     expect(bot.count('GET api/names/signed-up.txt')).toBe(2)
   })
 
+  it('that no bot gives say so, and the focus goes where the next step is', async () => {
+    withProblems(wrongDate)
+    await opened()
+    bot.running = false
+    await click(byRole('button', 'signed-up.txt: show the names'))
+    expect(text(byRole('dialog', 'Names in signed-up.txt'))).toContain('The bot is not running')
+    await click(byRole('button', 'Close'))
+    expect(document.activeElement).toBe(byRole('button', 'Check again'))
+  })
+
   it('open from a problem of the list, by the name that it has there', async () => {
     withProblems(...checkProblems.problems)
     bot.replies['GET api/names/списки/учасники.txt'] = () => [403, { why: 'it is elsewhere' }]
@@ -369,14 +470,54 @@ describe('The settings', () => {
     byRole('dialog')
   })
 
-  it('that the file does not hold are told once, with the way to mend it', async () => {
+  it('that the file does not hold are told once, with what to do', async () => {
     const { settingsProblem } = projectEmpty
     bot.replies['GET api/project'] = () => [200, { ...project, settingsProblem }]
     bot.replies['POST api/check'] = () => [422, { why: settingsProblem }]
     await opened()
     expect(text(byRole('alert'))).toContain('Correct the file or remove it')
-    await click(byRole('button', 'Open the settings'))
-    byRole('dialog', 'Settings of the project')
+    // They cannot be saved before that.
+    expect([...byRole('alert').querySelectorAll('button')]).toEqual([])
+  })
+})
+
+describe('A reason of the bot', () => {
+  const why = 'the bot has its reasons'
+
+  beforeEach(() => setLanguage('uk'))
+
+  it('is in English for a screen reader where the project was not opened', async () => {
+    bot.replies['GET api/project'] = () => [500, { why }]
+    await opened()
+    expect(text(byRole('alert'))).toBe(`Не вдалося відкрити проєкт: ${why}`)
+    expect(english(byRole('alert'))).toEqual([why])
+  })
+
+  it('is so where the files were not checked and the count not started', async () => {
+    await opened()
+    bot.replies['POST api/runs'] = () => [422, { why }]
+    await click(byRole('button', 'Підрахувати 2025 рік'))
+    expect(text(byRole('alert'))).toBe(`Підрахунок не почався: ${why}`)
+    expect(english(byRole('alert'))).toEqual([why])
+    bot.replies['POST api/check'] = () => [422, { why }]
+    await click(byRole('button', 'Перевірити ще раз'))
+    expect(text(byRole('alert'))).toBe(`Не вдалося перевірити файли: ${why}`)
+    expect(english(byRole('alert'))).toEqual([why])
+  })
+
+  it('is so in the dialogs', async () => {
+    withProblems(wrongDate)
+    bot.replies['GET api/names/signed-up.txt'] = () => [403, { why }]
+    bot.replies['PUT api/project/settings'] = () => [422, { why }]
+    await opened()
+    await click(byRole('button', 'signed-up.txt: показати імена'))
+    expect(text(byRole('alert'))).toBe(`Не вдалося відкрити список: ${why}`)
+    expect(english(byRole('alert'))).toEqual([why])
+    await click(byRole('button', 'Закрити'))
+    await click(byRole('button', 'Налаштування'))
+    await click(byRole('button', 'Зберегти'))
+    expect(text(byRole('alert'))).toBe(`Налаштування не збережено: ${why}`)
+    expect(english(byRole('alert'))).toEqual([why])
   })
 })
 
@@ -432,6 +573,98 @@ describe('A count', () => {
     expect(text(byRole('alert'))).toBe('The count did not start: a count is running')
   })
 
+  it('is started once by two clicks', async () => {
+    const starts: ((reply: Awaited<Reply>) => void)[] = []
+    bot.replies['POST api/runs'] = () => new Promise((start) => starts.push(start))
+    await openedAt()
+    const button = byRole('button', 'Count 2025')
+    await click(button)
+    await click(button)
+    runs(runCounting)
+    for (const start of starts) start([202, runCounting])
+    await flushPromises()
+    expect(bot.count('POST api/runs')).toBe(1)
+    expect(allByRole('alert')).toEqual([])
+    byRole('progressbar', 'Counting 2025')
+  })
+
+  it('that another tab runs is shown in the place of why this one did not start', async () => {
+    await openedAt()
+    runs(runCounting)
+    bot.replies['POST api/runs'] = () => [409, { why: 'a count is running' }]
+    await click(byRole('button', 'Count 2025'))
+    expect(allByRole('alert')).toEqual([])
+    byRole('progressbar', 'Counting 2025')
+  })
+
+  it('that did not start is told of until the next step', async () => {
+    const refused: Reply = [409, { why: 'something is being saved' }]
+    bot.replies['POST api/runs'] = () => refused
+    await openedAt()
+    const failed = async () => {
+      await click(byRole('button', /^Count/))
+      expect(text(byRole('alert'))).toContain('something is being saved')
+    }
+    await failed()
+    await click(byRole('button', 'Check again'))
+    expect(allByRole('alert')).toEqual([])
+    await failed()
+    await choose('Year', '2024')
+    expect(allByRole('alert')).toEqual([])
+    await failed()
+    bot.replies['POST api/runs'] = () => new Promise(() => undefined)
+    await click(byRole('button', 'Count 2024'))
+    expect(allByRole('alert')).toEqual([])
+  })
+
+  it('keeps the focus on what a person uses, unless that goes', async () => {
+    runs(runCounting)
+    await openedAt()
+    const settings = byRole('button', 'Settings')
+    settings.focus()
+    runs({ ...runCounting, state: 'writing', step: null })
+    await aSecond()
+    runs({ ...runEnded, ended: 'done', written: true })
+    await aSecond()
+    expect(document.activeElement).toBe(settings)
+  })
+
+  it('that ends while its button to stop has the focus gives it to the heading', async () => {
+    runs(runCounting)
+    await openedAt()
+    byRole('button', 'Stop').focus()
+    await aSecond()
+    expect(document.activeElement).toBe(byRole('button', 'Stop'))
+    runs({ ...runEnded, ended: 'done', written: true })
+    await aSecond()
+    expect(document.activeElement).toBe(byRole('heading', 'Count of 2025'))
+  })
+
+  it('that ended as it was to be stopped gives the focus to the heading', async () => {
+    runs(runCounting)
+    await openedAt()
+    bot.replies['POST api/runs/current/stop'] = () => [409, { why: 'no count is running' }]
+    runs({ ...runEnded, ended: 'done', written: true })
+    await click(byRole('button', 'Stop'))
+    expect(document.activeElement).toBe(byRole('heading', 'Count of 2025'))
+  })
+
+  it.each([
+    ['failed', false],
+    ['refused', false],
+    ['no-history', false],
+    ['incomplete', false],
+    ['incomplete', true],
+    ['stopped', false]
+  ])('that ends as %s, its report written: %s, is told once', async (ended, written) => {
+    runs(runCounting)
+    await openedAt()
+    runs({ ...runEnded, ended, written })
+    await aSecond()
+    const alerts = allByRole('alert').length
+    expect(alerts + (told().includes('of 2025') ? 1 : 0)).toBe(1)
+  })
+
   it('shows what it does, for how long, and each activity', async () => {
     runs(runCounting)
     await openedAt()
@@ -484,9 +717,9 @@ describe('A count', () => {
   })
 
   it('that ended incomplete says what failed, and leads to the results', async () => {
-    runs(runEnded)
+    runs({ ...runEnded, written: true })
     await opened()
-    expect(shown()).toContain('not everything was counted or written')
+    expect(shown()).toContain('The report of 2025 is written, but not everything was counted.')
     expect([...byRole('list', 'Activities that were not counted').children].map(text)).toEqual([
       'Example contest not counted HttpError(503)'
     ])
@@ -501,6 +734,15 @@ describe('A count', () => {
     )
   })
 
+  it('whose report could not be written leads to no older one', async () => {
+    runs(runEnded)
+    await opened()
+    expect(shown()).toContain('its report could not be written')
+    // Some of its files may have been replaced.
+    expect(shown()).toContain('some of its files may be new and others those of the last count')
+    expect(allByRole('link', 'See the results')).toEqual([])
+  })
+
   it.each([
     ['done', 'The count of 2025 is done.', true],
     ['refused', 'because the files had problems', false],
@@ -508,7 +750,7 @@ describe('A count', () => {
     ['stopped', 'The count of 2025 was stopped.', false],
     ['failed', 'broke off because of an error', false]
   ])('that ended as %s says so', async (ended, message, results) => {
-    runs({ ...runEnded, ended, activities: [], messages: [] })
+    runs({ ...runEnded, ended, written: results, activities: [], messages: [] })
     await opened()
     expect(shown()).toContain(message)
     expect(allByRole('link', 'See the results')).toHaveLength(results ? 1 : 0)
@@ -535,6 +777,38 @@ describe('A count', () => {
     expect(bot.asked.length).toBeGreaterThan(asked + 3)
   })
 
+  it('is asked about again once the bot answers anything', async () => {
+    runs(runCounting)
+    await openedAt()
+    bot.running = false
+    await aSecond()
+    bot.running = true
+    await click(byRole('button', 'Check again'))
+    byRole('progressbar', 'Counting 2025')
+    const asked = bot.count('GET api/runs/current')
+    await aSecond()
+    await aSecond()
+    expect(bot.count('GET api/runs/current')).toBe(asked + 2)
+  })
+
+  it('is asked about again after a check that was on its way as the bot was missed', async () => {
+    runs(runCounting)
+    await openedAt()
+    let end = (_: Awaited<Reply>): void => undefined
+    bot.replies['POST api/check'] = () => new Promise((ends) => (end = ends))
+    await click(byRole('button', 'Check again'))
+    bot.running = false
+    await aSecond()
+    bot.running = true
+    end([200, checkNone])
+    await flushPromises()
+    byRole('progressbar', 'Counting 2025')
+    const asked = bot.count('GET api/runs/current')
+    await aSecond()
+    await aSecond()
+    expect(bot.count('GET api/runs/current')).toBe(asked + 2)
+  })
+
   it('is asked about no more once the page is closed', async () => {
     runs(runCounting)
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -550,7 +824,7 @@ describe('A count', () => {
     runs(runCounting)
     setLanguage('uk')
     await openedAt('2025-06-01T12:05:00Z')
-    expect(shown()).toContain('триває 5 хвилин')
+    expect(text(byRole('main'))).toMatch(/Триває підрахунок за 2025 рік ?5 хвилин/)
     expect(shown()).toContain('240 МБ')
   })
 })

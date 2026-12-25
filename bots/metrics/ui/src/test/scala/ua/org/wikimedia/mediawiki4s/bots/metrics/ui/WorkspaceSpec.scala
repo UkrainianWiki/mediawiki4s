@@ -82,7 +82,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
 
   "Workspace" should "be idle before any count" in {
     val workspace = running(_ => Outcome.Done)
-    workspace.view shouldBe RunView("idle", None, None, None, Vector.empty, None, Vector.empty)
+    workspace.view shouldBe
+      RunView("idle", None, None, None, Vector.empty, None, false, Vector.empty)
     workspace.stop() shouldBe false
   }
 
@@ -266,6 +267,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     // The same count, not stopped, writes it.
     workspace.start(counted.options) shouldBe true
     ended(workspace, "done")
+    workspace.view.written shouldBe true
     project.reports shouldBe Vector(2025)
   }
 
@@ -400,6 +402,34 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       val workspace = running(_ => outcome)
       workspace.start(options) shouldBe true
       ended(workspace, as)
+  }
+
+  it should "say of an incomplete count whether it wrote the report" in {
+    def incomplete(events: RunEvent*): Workspace =
+      val workspace = running { tell =>
+        events.foreach(tell)
+        Outcome.Incomplete
+      }
+      workspace.start(options) shouldBe true
+      ended(workspace, "incomplete")
+      workspace
+    incomplete(RunEvent.Writing, RunEvent.Written).view.written shouldBe true
+    incomplete(RunEvent.Writing, RunEvent.NotWritten("IOException")).view.written shouldBe false
+    incomplete(RunEvent.NotWritten("IOException")).view.written shouldBe false
+  }
+
+  it should "say of each count anew whether it wrote the report" in {
+    val runs = AtomicInteger()
+    val workspace = running { tell =>
+      if runs.incrementAndGet() == 1 then tell(RunEvent.Written)
+      Outcome.Incomplete
+    }
+    workspace.start(options) shouldBe true
+    ended(workspace, "incomplete")
+    workspace.view.written shouldBe true
+    workspace.start(options) shouldBe true
+    ended(workspace, "incomplete")
+    workspace.view.written shouldBe false
   }
 
   it should "refuse a second count and a save while one runs" in {

@@ -18,7 +18,8 @@
     }
   ],
   "ended": "incomplete",
+  "written": false,
   "messages": [
-    "the report could not be written: AccessDeniedException"
+    "the report cannot be written: AccessDeniedException"
   ]
 }

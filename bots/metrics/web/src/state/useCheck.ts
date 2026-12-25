@@ -18,7 +18,8 @@ export interface Check {
   checked: Readonly<Ref<Checked | undefined>>
   /** Why the last check was refused. */
   refused: Readonly<Ref<string | undefined>>
-  again(): Promise<void>
+  /** Checks the files; gives whether the bot answered and no newer check was begun meanwhile. */
+  again(): Promise<boolean>
 }
 
 const tableRoles: readonly ProblemRole[] = [
@@ -36,21 +37,22 @@ export function useCheck(year: Readonly<Ref<number | undefined>>): Check {
   const refused = ref<string>()
   let latest = 0
 
-  async function again(): Promise<void> {
+  async function again(): Promise<boolean> {
     const mine = ++latest
     const of = year.value
     if (checked.value?.year !== of) checked.value = undefined
     if (of === undefined) {
       refused.value = undefined
-      return
+      return false
     }
     const { answer, why } = await ask(() => check(of))
     const answered = answer !== undefined || why !== undefined
-    if (mine !== latest || !answered) return
+    if (mine !== latest || !answered) return false
     const tables = answer ? await tablesOf(answer.problems) : {}
-    if (mine !== latest) return
+    if (mine !== latest) return false
     refused.value = why
     checked.value = answer && { ...answer, year: of, tables }
+    return true
   }
 
   async function tablesOf(problems: ProblemView[]): Promise<Checked['tables']> {

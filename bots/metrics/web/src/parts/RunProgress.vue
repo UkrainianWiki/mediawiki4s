@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { CdxButton, CdxInfoChip, CdxMessage, CdxProgressBar } from '@wikimedia/codex'
-import { computed, useId, useTemplateRef } from 'vue'
+import { computed, onBeforeUpdate, onUpdated, useId, useTemplateRef } from 'vue'
 
-import type { ActivityState, RunEnd, RunView, StepView } from '../api/types'
+import type { ActivityState, RunView, StepView } from '../api/types'
 import { language, msg, type MessageKey } from '../i18n/messages'
 import { isGoing } from '../state/useRun'
-import { endTexts, runText } from './runTexts'
+import { endOf, runText } from './runTexts'
 
 /** A count that goes on or has ended. */
 const props = defineProps<{ run: RunView }>()
@@ -13,15 +13,6 @@ const emit = defineEmits<{ stop: [] }>()
 
 const aMinute = 60_000
 const aMegabyte = 1_000_000
-
-const messageTypes = {
-  done: 'success',
-  incomplete: 'warning',
-  refused: 'error',
-  'no-history': 'error',
-  stopped: 'notice',
-  failed: 'error'
-} as const satisfies Record<RunEnd, string>
 
 const activityTexts: Record<ActivityState, MessageKey> = {
   waiting: 'activity-waiting',
@@ -39,6 +30,7 @@ const chips = {
 
 const id = useId()
 const heading = useTemplateRef('heading')
+const stopButton = useTemplateRef('stopButton')
 
 const going = computed(() => isGoing(props.run))
 const year = computed(() => props.run.year ?? '')
@@ -56,7 +48,7 @@ const activities = computed(() =>
   going.value ? props.run.activities : props.run.activities.filter((one) => one.state === 'failed')
 )
 
-const hasReport = computed(() => props.run.ended === 'done' || props.run.ended === 'incomplete')
+const end = computed(() => endOf(props.run))
 
 function stepText({ kind, file, size }: StepView): string {
   switch (kind) {
@@ -82,6 +74,16 @@ function megabytes(bytes: number): string {
   )
 }
 
+/** Whether the button to stop had the focus before the last change, which may have turned it off. */
+let stopHadFocus = false
+onBeforeUpdate(() => {
+  const button = stopButton.value?.$el
+  stopHadFocus = button !== undefined && button === document.activeElement
+})
+onUpdated(() => {
+  if (stopHadFocus && props.run.state !== 'counting') heading.value?.focus()
+})
+
 defineExpose({ focus: () => heading.value?.focus() })
 </script>
 
@@ -94,6 +96,7 @@ defineExpose({ focus: () => heading.value?.focus() })
       <span v-if="going && minutes > 0">{{ msg('run-minutes', minutes) }}</span>
       <cdx-button
         v-if="going"
+        ref="stopButton"
         class="run__stop"
         action="destructive"
         :disabled="run.state !== 'counting'"
@@ -110,12 +113,12 @@ defineExpose({ focus: () => heading.value?.focus() })
     </template>
     <!-- The screen tells an end that is no error in a live region of its own. -->
     <cdx-message
-      v-else-if="run.ended"
-      :type="messageTypes[run.ended]"
-      :aria-live="messageTypes[run.ended] === 'error' ? undefined : 'off'"
+      v-else-if="end"
+      :type="end.type"
+      :aria-live="end.type === 'error' ? undefined : 'off'"
     >
-      <p>{{ msg(endTexts[run.ended], year) }}</p>
-      <p v-if="hasReport"><a class="page__link" href="#results">{{ msg('see-results') }}</a></p>
+      <p>{{ msg(end.key, year) }}</p>
+      <p v-if="run.written"><a class="page__link" href="#results">{{ msg('see-results') }}</a></p>
     </cdx-message>
     <template v-if="activities.length">
       <h3 :id="`${id}-activities`">{{ msg(going ? 'activities' : 'activities-failed') }}</h3>

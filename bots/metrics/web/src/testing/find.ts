@@ -5,6 +5,7 @@ const native: Record<string, string> = {
   heading: 'h1, h2, h3',
   link: 'a[href]',
   list: 'ul',
+  main: 'main',
   row: 'tr',
   table: 'table',
   textbox: 'input[type=text]'

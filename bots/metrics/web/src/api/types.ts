@@ -135,6 +135,8 @@ export interface RunView {
   step: StepView | null
   activities: RunActivity[]
   ended: RunEnd | null
+  /** Whether it wrote the whole report. */
+  written: boolean
   /** What went otherwise than asked. */
   messages: string[]
 }

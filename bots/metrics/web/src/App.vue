@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { CdxMessage, CdxSelect, CdxTab, CdxTabs } from '@wikimedia/codex'
-import { computed, onBeforeUnmount, onMounted, provide, ref, watchEffect } from 'vue'
+import { onBeforeUnmount, onMounted, provide, ref, watchEffect } from 'vue'
 
 import { language, languages, msg, setLanguage } from './i18n/messages'
+import WithReason from './parts/WithReason.vue'
 import CheckScreen from './screens/CheckScreen.vue'
 import { botKey, newBot } from './state/bot'
 import { newProject, projectKey } from './state/useProject'
@@ -18,13 +19,9 @@ provide(botKey, bot)
 provide(projectKey, projectState)
 provide(runKey, runState)
 
+const { gone } = bot
 const { project, problem } = projectState
 const tab = ref(tabOfAddress())
-
-const failureText = computed(() => {
-  if (bot.gone.value) return msg('bot-gone')
-  return problem.value === undefined ? undefined : msg('project-not-opened', problem.value)
-})
 
 // Each name is marked as in its own language, for a screen reader to read it so.
 const languageItems = languages.map((item) => ({ ...item, language: { label: item.value } }))
@@ -67,8 +64,9 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', followAddress))
         @update:selected="setLanguage"
       />
     </header>
-    <cdx-message v-if="failureText" type="error" class="page__failure">
-      {{ failureText }}
+    <cdx-message v-if="gone" type="error" class="page__failure">{{ msg('bot-gone') }}</cdx-message>
+    <cdx-message v-else-if="problem !== undefined" type="error" class="page__failure">
+      <with-reason message="project-not-opened" :why="problem" />
     </cdx-message>
     <main>
       <cdx-tabs :active="tab" @update:active="open">

@@ -5,7 +5,9 @@ import {
   computed,
   nextTick,
   onBeforeUnmount,
+  onBeforeUpdate,
   onMounted,
+  onUpdated,
   ref,
   useId,
   useTemplateRef,
@@ -17,8 +19,9 @@ import { msg, type MessageKey } from '../i18n/messages'
 import NamesDialog from '../parts/NamesDialog.vue'
 import ProblemTable from '../parts/ProblemTable.vue'
 import RunProgress from '../parts/RunProgress.vue'
-import { runText } from '../parts/runTexts'
+import { endOf, runText } from '../parts/runTexts'
 import SettingsDialog from '../parts/SettingsDialog.vue'
+import WithReason from '../parts/WithReason.vue'
 import { useCheck } from '../state/useCheck'
 import { useProject } from '../state/useProject'
 import { isGoing, useRun } from '../state/useRun'
@@ -44,11 +47,13 @@ const { checked, refused, again } = useCheck(year)
 const id = useId()
 const problemsHeading = useTemplateRef('problemsHeading')
 const progress = useTemplateRef('progress')
-const settingsButton = useTemplateRef('settingsButton')
+const checkButton = useTemplateRef('checkButton')
+const countButton = useTemplateRef('countButton')
 
 const keep = ref(false)
 const history = ref(true)
 const notStarted = ref<string>()
+let starting = false
 const names = ref<string>()
 const settingsOpen = ref(false)
 /** What a screen reader is told of a change; nothing of what was so when the page was opened. */
@@ -103,49 +108,48 @@ const shownRun = computed(() =>
   run.value?.state === 'idle' || (going.value && gone.value) ? undefined : run.value
 )
 
+/** Checks the files; gives whether this check is the one that is shown. */
+function checkFiles(): Promise<boolean> {
+  notStarted.value = undefined
+  return again()
+}
+
 /** Reads the project and checks its files again. */
-async function look(): Promise<void> {
+async function look(): Promise<boolean> {
   await reload()
-  await again()
+  return checkFiles()
 }
 
 /** The same when a person asks for it, who is then led to the problems. */
 async function checkAgain(): Promise<void> {
   // So that the same result is told again.
   told.value = ''
-  await look()
+  if (!(await look())) return
   told.value = checkText.value
   await nextTick()
   problemsHeading.value?.focus()
 }
 
 async function count(): Promise<void> {
-  if (year.value === undefined) return
-  notStarted.value = await start(year.value, keep.value, history.value)
-  await showProgress()
+  if (year.value === undefined || starting) return
+  starting = true
+  notStarted.value = undefined
+  const why = await start(year.value, keep.value, history.value)
+  starting = false
+  // When one runs already, it is shown instead.
+  if (!going.value) notStarted.value = why
 }
 
-async function stopCount(): Promise<void> {
-  await stop()
-  await showProgress()
-}
-
-/** Leads to the count, as the button that was pressed is off now. */
-async function showProgress(): Promise<void> {
+async function closeNames(): Promise<void> {
+  names.value = undefined
   await nextTick()
-  if (going.value) progress.value?.focus()
-}
-
-async function closeSettings(): Promise<void> {
-  settingsOpen.value = false
-  await nextTick()
-  // The dialog gives the focus back, but not to a button that went with what was mended.
-  if (document.activeElement === document.body) settingsButton.value?.$el.focus()
+  // The dialog gives the focus back, but not to a button that went as the bot was gone.
+  if (document.activeElement === document.body) checkButton.value?.$el.focus()
 }
 
 async function settingsSaved(): Promise<void> {
-  await closeSettings()
-  await again()
+  settingsOpen.value = false
+  await checkFiles()
 }
 
 function lookWhenSeen(): void {
@@ -154,7 +158,14 @@ function lookWhenSeen(): void {
   void refresh()
 }
 
-watch(year, () => void again(), { immediate: true })
+watch(year, () => void checkFiles(), { immediate: true })
+watch(gone, (isGone) => {
+  // The year may have been changed while no bot was there to check it.
+  if (!isGone && !checked.value && refused.value === undefined) void checkFiles()
+})
+watch(going, (isNow) => {
+  if (isNow) notStarted.value = undefined
+})
 watch(checkText, (text) => {
   if (text) told.value = text
 })
@@ -162,11 +173,22 @@ watch(
   () => run.value?.state,
   (state, before) => {
     if (!run.value || before === undefined) return
-    told.value = runText(run.value)
+    // An end that is an error is told by its own message.
+    told.value = endOf(run.value)?.type === 'error' ? '' : runText(run.value)
     // There may be a report now, or problems for which the count was refused.
     if (state === 'ended') void look()
   }
 )
+
+/** Whether the button to count had the focus before the last change, which may have turned it off. */
+let countHadFocus = false
+onBeforeUpdate(() => {
+  const button = countButton.value?.$el
+  countHadFocus = button !== undefined && button === document.activeElement
+})
+onUpdated(() => {
+  if (countHadFocus && going.value) progress.value?.focus()
+})
 
 onMounted(() => document.addEventListener('visibilitychange', lookWhenSeen))
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenSeen))
@@ -177,14 +199,13 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
     <p class="page__unseen" role="status">{{ told }}</p>
 
     <cdx-message v-if="project.settingsProblem" type="error" class="check__message">
-      <p>{{ msg('settings-problem') }}</p>
-      <cdx-button @click="settingsOpen = true">{{ msg('settings-open') }}</cdx-button>
+      {{ msg('settings-problem') }}
     </cdx-message>
 
     <section :aria-labelledby="`${id}-files`">
       <div class="check__line">
         <h2 :id="`${id}-files`" class="check__heading">{{ msg('files') }}</h2>
-        <cdx-button ref="settingsButton" class="check__settings" @click="settingsOpen = true">
+        <cdx-button class="check__settings" @click="settingsOpen = true">
           {{ msg('settings') }}
         </cdx-button>
       </div>
@@ -223,11 +244,11 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
           @update:selected="year = $event"
         />
       </cdx-field>
-      <cdx-button @click="checkAgain">{{ msg('check-again') }}</cdx-button>
+      <cdx-button ref="checkButton" @click="checkAgain">{{ msg('check-again') }}</cdx-button>
     </div>
 
     <template v-if="years.length">
-      <section v-if="checked" :aria-labelledby="`${id}-problems`">
+      <section v-if="checked && !gone" :aria-labelledby="`${id}-problems`">
         <template v-if="byFile.length">
           <h2
             :id="`${id}-problems`"
@@ -256,11 +277,11 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
       </section>
       <!-- The one reason that is told above already. -->
       <cdx-message
-        v-if="refused !== undefined && refused !== project.settingsProblem"
+        v-if="refused !== undefined && refused !== project.settingsProblem && !gone"
         type="error"
         class="check__message"
       >
-        {{ msg('check-refused', refused) }}
+        <with-reason message="check-refused" :why="refused" />
       </cdx-message>
 
       <section v-if="project.cannotCount !== null" class="check__count">
@@ -282,6 +303,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
         </cdx-checkbox>
         <div class="check__line">
           <cdx-button
+            ref="countButton"
             action="progressive"
             weight="primary"
             :disabled="countOff !== undefined"
@@ -293,20 +315,20 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
           <span v-if="countOff" :id="`${id}-off`">{{ msg(countOff) }}</span>
         </div>
         <cdx-message v-if="notStarted !== undefined" type="error" class="check__message">
-          {{ msg('count-not-started', notStarted) }}
+          <with-reason message="count-not-started" :why="notStarted" />
         </cdx-message>
       </section>
     </template>
 
-    <run-progress v-if="shownRun" ref="progress" :run="shownRun" @stop="stopCount" />
+    <run-progress v-if="shownRun" ref="progress" :run="shownRun" @stop="stop" />
 
     <settings-dialog
       v-if="settingsOpen"
       :project="project"
-      @close="closeSettings"
+      @close="settingsOpen = false"
       @saved="settingsSaved"
     />
-    <names-dialog v-if="names !== undefined" :file="names" @close="names = undefined" />
+    <names-dialog v-if="names !== undefined" :file="names" @close="closeNames" />
   </div>
 </template>
 

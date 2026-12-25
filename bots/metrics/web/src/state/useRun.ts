@@ -1,4 +1,4 @@
-import { onScopeDispose, readonly, ref, type InjectionKey, type Ref } from 'vue'
+import { onScopeDispose, readonly, ref, watch, type InjectionKey, type Ref } from 'vue'
 
 import { getRun, startRun, stopRun } from '../api/client'
 import type { RunState, RunView } from '../api/types'
@@ -67,6 +67,16 @@ export function newRun(bot: Bot): Run {
     const why = await take(stopRun)
     if (why !== undefined) await refresh()
   }
+
+  // Any request may be the one that finds the bot again, and the count was asked about no more. At
+  // once, as `gone` may turn twice before the page is drawn.
+  watch(
+    bot.gone,
+    (gone) => {
+      if (!gone) void refresh()
+    },
+    { flush: 'sync' }
+  )
 
   onScopeDispose(() => {
     closed = true

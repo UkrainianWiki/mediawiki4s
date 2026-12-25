@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { CdxButton, CdxIcon } from '@wikimedia/codex'
 import { cdxIconError } from '@wikimedia/codex-icons'
-import { computed, ref, useId } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 
 import type { DocumentView, ProblemView, TableRow } from '../api/types'
-import { msg } from '../i18n/messages'
+import { language, msg } from '../i18n/messages'
 
 /** The problems of one file, at their rows of its table where there is one. */
 const props = defineProps<{
@@ -23,6 +23,7 @@ interface AtCell {
   id: string
   line: string
   at: number
+  column: string | null
   message: string
 }
 
@@ -47,6 +48,7 @@ const inRows = computed(() => {
       line: String(problem.line),
       // The whole row, told at its line, when the column is not named or not there.
       at: problem.column === null ? 0 : columns.indexOf(problem.column) + 1,
+      column: problem.column,
       message: problem.message
     }))
     .sort((one, other) => one.at - other.at)
@@ -55,6 +57,37 @@ const inRows = computed(() => {
 const faulty = computed(() => (props.table?.rows ?? []).filter((row) => problemsOf(row).length))
 const rows = computed(() => (whole.value ? (props.table?.rows ?? []) : faulty.value))
 const hasMore = computed(() => (props.table?.rows.length ?? 0) > faulty.value.length)
+
+const box = useTemplateRef<HTMLElement>('box')
+/** Whether the whole table is seen without scrolling its box. */
+const fits = ref(true)
+let boxWidth = 0
+let sizes: ResizeObserver | undefined
+
+async function measure(): Promise<void> {
+  // With the messages below their cells, as they are to stand if there is room.
+  fits.value = true
+  await nextTick()
+  if (!box.value) return
+  boxWidth = box.value.clientWidth
+  fits.value = box.value.scrollWidth <= boxWidth
+}
+
+watch(
+  box,
+  (element) => {
+    sizes?.disconnect()
+    if (!element) return
+    // Its height changes with the place of the messages, which is no reason to measure again.
+    sizes = new ResizeObserver(() => {
+      if (element.clientWidth !== boxWidth) void measure()
+    })
+    sizes.observe(element)
+  },
+  { flush: 'post' }
+)
+watch([box, rows, inRows, language], measure, { flush: 'post' })
+onBeforeUnmount(() => sizes?.disconnect())
 
 function problemsOf(row: TableRow): AtCell[] {
   return inRows.value.filter((problem) => problem.line === String(row.line))
@@ -67,14 +100,21 @@ function describedBy(row: TableRow, at: number): string | undefined {
 
 /**
  * The cells of a message's row: it begins below its cell and goes on to the right, or, in the right
- * half of the table, ends there, so that it has room.
+ * half of the table, ends there, so that it has room. Where the table does not fit, it has the whole
+ * row, in which it stays in sight.
  */
 function spans(at: number): { before: number; message: number; after: number; atEnd: boolean } {
   const all = (props.table?.columns.length ?? 0) + 1
+  if (!fits.value) return { before: 0, message: all, after: 0, atEnd: false }
   const atEnd = at * 2 >= all
   return atEnd
     ? { before: 0, message: at + 1, after: all - at - 1, atEnd }
     : { before: at, message: all - at, after: 0, atEnd }
+}
+
+/** The column to name before a message that does not stand below it. */
+function columnToName({ at, column }: AtCell): string | null {
+  return fits.value && at > 0 ? null : column
 }
 
 /** Whether the cell of the register names a list of accounts. */
@@ -110,7 +150,13 @@ function where(problem: ProblemView): string | undefined {
     <cdx-button v-if="isNames" @click="emit('names', file)">{{ msg('show-names') }}</cdx-button>
     <template v-if="table && faulty.length">
       <!-- It can be scrolled by keyboard, as the whole page is never as wide as the table. -->
-      <div class="cdx-table problems__box" role="region" tabindex="0" :aria-labelledby="`${id}-name`">
+      <div
+        ref="box"
+        class="cdx-table problems__box"
+        role="region"
+        tabindex="0"
+        :aria-labelledby="`${id}-name`"
+      >
         <table class="cdx-table__table">
           <thead>
             <tr>
@@ -152,10 +198,18 @@ function where(problem: ProblemView): string | undefined {
                 <td :colspan="spans(problem.at).message">
                   <span
                     class="problems__message"
-                    :class="{ 'problems__message--end': spans(problem.at).atEnd }"
+                    :class="{
+                      'problems__message--end': spans(problem.at).atEnd,
+                      'problems__message--kept': !fits
+                    }"
                   >
                     <cdx-icon :icon="cdxIconError" size="small" class="problems__icon" />
-                    <span :id="problem.id" lang="en">{{ problem.message }}</span>
+                    <span>
+                      <template v-if="columnToName(problem) !== null">
+                        {{ msg('at-column', columnToName(problem) ?? '') }}{{ ' ' }}
+                      </template>
+                      <span :id="problem.id" lang="en">{{ problem.message }}</span>
+                    </span>
                   </span>
                 </td>
                 <td v-if="spans(problem.at).after" :colspan="spans(problem.at).after" />
@@ -191,6 +245,8 @@ function where(problem: ProblemView): string | undefined {
 .problems__box {
   margin-bottom: 0.5rem;
   overflow-x: auto;
+  /* So that a message can be as wide as what is seen of the table. */
+  container-type: inline-size;
 }
 
 .problems__box td {
@@ -215,6 +271,14 @@ function where(problem: ProblemView): string | undefined {
 
 .problems__message--end {
   justify-content: flex-end;
+}
+
+/* It stays at the left edge while the table is scrolled; 0.75rem is the padding of a cell. */
+.problems__message--kept {
+  position: sticky;
+  left: 0.75rem;
+  box-sizing: border-box;
+  width: calc(100cqi - 1.5rem);
 }
 
 .problems__message .problems__icon {

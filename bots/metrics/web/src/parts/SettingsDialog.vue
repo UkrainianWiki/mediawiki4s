@@ -4,16 +4,19 @@ import { computed, ref, useId } from 'vue'
 
 import type { ProjectView } from '../api/types'
 import { language, msg } from '../i18n/messages'
+import { botKey, provided } from '../state/bot'
 import { useProject } from '../state/useProject'
+import WithReason from './WithReason.vue'
 
 /** The settings of the project. Make it to open the dialog and drop it to close the dialog. */
 const props = defineProps<{ project: ProjectView }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 
 const { save } = useProject()
+const { gone } = provided(botKey)
 const zone = ref(props.project.settings.zone)
 const reportLanguage = ref(props.project.settings.language)
-const problem = ref<string>()
+const refused = ref<string>()
 const zonesId = useId()
 let saving = false
 
@@ -28,11 +31,11 @@ const languages = computed(() => {
 async function submit(): Promise<void> {
   if (saving) return
   saving = true
-  problem.value = undefined
+  refused.value = undefined
   const { answer, why } = await save({ zone: zone.value.trim(), language: reportLanguage.value })
   saving = false
   if (answer) emit('saved')
-  else problem.value = why === undefined ? msg('bot-gone') : msg('settings-not-saved', why)
+  else refused.value = why
 }
 </script>
 
@@ -68,7 +71,12 @@ async function submit(): Promise<void> {
         <template #help-text>{{ msg('settings-language-help') }}</template>
       </cdx-field>
     </form>
-    <cdx-message v-if="problem" type="error" class="settings__problem">{{ problem }}</cdx-message>
+    <cdx-message v-if="gone" type="error" class="settings__problem">
+      {{ msg('bot-gone') }}
+    </cdx-message>
+    <cdx-message v-else-if="refused !== undefined" type="error" class="settings__problem">
+      <with-reason message="settings-not-saved" :why="refused" />
+    </cdx-message>
   </cdx-dialog>
 </template>
 
