@@ -48,6 +48,12 @@ final case class Counted(
       activity.crossesNewYear || activity.share.nonEmpty || !activity.touches(year)
     )
 
+  /** Whether the report is to tell the setting of the rule `id`: the rule `year` only where it says
+    * something.
+    */
+  private[metrics] def tellsRule(id: String): Boolean =
+    id != RuleName.Year.id || isAcrossYears
+
   /** Whether every edit with a hashtag of `activity` was looked for in the files. */
   private[metrics] def findsTagsInFiles(activity: Activity): Boolean =
     ofFiles(activity.id) &&
@@ -190,8 +196,7 @@ object Report:
       )
       .toVector
       .flatten
-    val used = counted.rules
-      .filter((_, rule, _, _) => rule != RuleName.Year.id || counted.isAcrossYears)
+    val used = counted.rules.filter((_, rule, _, _) => counted.tellsRule(rule))
     val rules = "Rules used:" +: used.map { (scope, rule, value, builtIn) =>
       val of = if scope.isEmpty then "" else s" ($scope)"
       val changed = if builtIn then "" else ", not the built-in value"
@@ -203,14 +208,18 @@ object Report:
       )
       .toVector
     val counts = counted.counts.map(count =>
-      val open = counted.notFinal.get(count.activity.id).map(notFinal(count.activity, _))
-      val edits = editsFrom(counted, count.activity) ++ proofreadFrom(counted, count)
-      heading(count.activity) +: (acrossYears(counted, count) ++ open ++ edits ++ said(count))
+      heading(count.activity) +: notesOf(counted, count).map(note => s"- $note")
     )
     val failed =
       counted.failed.map((activity, why) => Vector(heading(activity), s"- Not counted: $why"))
     val blocks = Vector(when, leftOut, rules, notBegun).filter(_.nonEmpty) ++ counts ++ failed
     counted.mark + blocks.map(_.map(_ + "\n").mkString).mkString("\n")
+
+  /** What is told of an activity that was counted, a line each. It names no account. */
+  private[metrics] def notesOf(counted: Counted, count: ActivityCount): Vector[String] =
+    val open = counted.notFinal.get(count.activity.id).map(notFinal(count.activity, _))
+    val edits = editsFrom(counted, count.activity) ++ proofreadFrom(counted, count)
+    acrossYears(counted, count) ++ open ++ edits ++ said(count)
 
   private final case class Person(activity: String, account: String, as: Metric)
 
@@ -223,7 +232,7 @@ object Report:
       s"and the oldest answer used for it was read on ${second(at)}."
     )
     val end = if activity.lastCounted == activity.end then "it ends" else "the days counted end"
-    s"- Not final: $end on ${activity.lastCounted.toString}, $why"
+    s"Not final: $end on ${activity.lastCounted.toString}, $why"
 
   private def notBegunName(activity: Activity): String =
     val days = activity.share
@@ -240,13 +249,13 @@ object Report:
     val ofStart = "start it counts whole in the year of its first day"
     val byDays = "and with days in each year by its days there."
     def whole(day: String, rule: YearRule) =
-      s"- Across the new year: counted whole here, in the year of its $day day, by the rule year " +
+      s"Across the new year: counted whole here, in the year of its $day day, by the rule year " +
         s"= ${rule.text}."
     def inPart =
       val otherwise =
         if activity.within.isEmpty then s" $ofEnd, and with start in that of its first." else ""
       val of = activity.within.fold("")(id => s" of $id")
-      s"- Across the new year: only its days from ${activity.firstCounted.toString} to " +
+      s"Across the new year: only its days from ${activity.firstCounted.toString} to " +
         s"${activity.lastCounted.toString} are counted here, by the rule year = " +
         s"${YearRule.Days.text}$of; the notes below mean these days. Who is new is told by its " +
         s"first day, ${activity.start.toString}. What each person did is judged in each year by " +
@@ -258,7 +267,7 @@ object Report:
       else if !activity.crossesNewYear && activity.touches(counted.year) then None
       else
         val ofWhole = activity.within.map(id =>
-          s"- A part of $id: it is counted whole here, in the year of that activity."
+          s"A part of $id: it is counted whole here, in the year of that activity."
         )
         ofWhole.orElse(
           Some(
@@ -268,7 +277,7 @@ object Report:
           )
         )
     val typed = Option.when(activity.lacksDays && count.typed.nonEmpty)(
-      "- Numbers typed in for it are taken as typed, not divided among its years."
+      "Numbers typed in for it are taken as typed, not divided among its years."
     )
     Vector(how, typed).flatten
 
@@ -276,11 +285,11 @@ object Report:
   private def editsFrom(counted: Counted, activity: Activity): Vector[String] =
     val files = counted.history
       .filter(_ => counted.ofFiles(activity.id))
-      .map(version => s"- Edits: from the edit history files of version ${version.text}.")
+      .map(version => s"Edits: from the edit history files of version ${version.text}.")
     val wikis = counted.ofWikis
       .get(activity.id)
       .map(of =>
-        s"- Edits on ${of.mkString(", ")}: read from the wiki, not from the edit history files."
+        s"Edits on ${of.mkString(", ")}: read from the wiki, not from the edit history files."
       )
     files.toVector ++ wikis
 
@@ -289,26 +298,26 @@ object Report:
     counted.history
       .filter(_ => count.activity.proofreadWikis.nonEmpty && !count.notProofread)
       .map(version =>
-        s"- Pages proofread: from the edit history files of version ${version.text}, without " +
+        s"Pages proofread: from the edit history files of version ${version.text}, without " +
           "pages deleted since and hidden names."
       )
 
   private def said(count: ActivityCount): Vector[String] =
-    val decisions = Vector(s"- Decisions applied: ${count.decisionsApplied.toString}") ++
+    val decisions = Vector(s"Decisions applied: ${count.decisionsApplied.toString}") ++
       Option.when(count.decisionsIdle > 0)(
-        s"- Decisions that changed nothing: ${count.decisionsIdle.toString}"
+        s"Decisions that changed nothing: ${count.decisionsIdle.toString}"
       )
     val newUnknown = Option.when(count.newUnknown > 0)(
-      "- Editors typed without new_editors, so it is not known how many of the activity's " +
+      "Editors typed without new_editors, so it is not known how many of the activity's " +
         s"editors are new or returning: ${count.newUnknown.toString}"
     )
     val compared = count.comparisons.map { comparison =>
       val whom = if comparison.rule == RuleName.New then "new editors" else "editors"
-      s"- Compared, ${comparison.rule.id}: $whom ${comparison.byValue.toString} by " +
+      s"Compared, ${comparison.rule.id}: $whom ${comparison.byValue.toString} by " +
         s"${comparison.value}, ${comparison.byCompare.toString} by ${comparison.compare}"
     }
-    decisions ++ newUnknown ++ compared ++ count.notes.map(note =>
-      s"- ${words(note, count.activity)}"
+    decisions ++ newUnknown ++ compared ++ count.notes.map(
+      words(_, count.activity)
     )
 
   /** What `note` means for the activity's figures. */

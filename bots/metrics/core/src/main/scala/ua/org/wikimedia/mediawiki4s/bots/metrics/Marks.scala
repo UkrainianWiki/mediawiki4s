@@ -1,0 +1,46 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+/** What stands beside a figure that is not a plain count, or beside an activity; `id` is its name
+  * in the data.
+  */
+enum Mark(val id: String):
+
+  /** The figure lacks an activity or a part of one. */
+  case Incomplete extends Mark("incomplete")
+
+  /** The figure may still change, as an activity has not begun or was not over. */
+  case SoFar extends Mark("so-far")
+  case AtLeast extends Mark("at-least")
+  case AtMost extends Mark("at-most")
+
+  /** One of the year's notes changes how the figure is to be read. */
+  case SeeNotes extends Mark("see-notes")
+
+/** Which marks a figure or an activity has: the same in every file of the report. */
+private[metrics] object Marks:
+
+  /** The marks of the figures `metrics` of some programmes, or of the year without any given;
+    * `bound` is that of the figure, when it is known.
+    */
+  def of(
+      year: YearCount,
+      programmes: Option[Set[String]],
+      metrics: Set[Metric],
+      bound: Option[Bound]
+  ): Vector[Mark] =
+    Vector(
+      Option.when(year.isIncomplete(programmes, metrics))(Mark.Incomplete),
+      Option.when(year.isOpen(programmes))(Mark.SoFar),
+      bound.map {
+        case Bound.AtLeast => Mark.AtLeast
+        case Bound.AtMost  => Mark.AtMost
+      },
+      Option.when(year.doubtful(programmes).exists(metrics))(Mark.SeeNotes)
+    ).flatten
+
+  /** The marks of an activity that was counted. */
+  def ofActivity(counted: Counted, count: ActivityCount): Vector[Mark] =
+    Vector(
+      Option.when(count.activity.isCountedInPart || count.notProofread)(Mark.Incomplete),
+      Option.when(counted.notFinal.contains(count.activity.id))(Mark.SoFar)
+    ).flatten
