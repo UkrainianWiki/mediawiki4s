@@ -77,6 +77,16 @@ enum Invocation:
   /** Take an entry out of the rulebook, when it is there, and write that into its log. */
   case Reject(common: Common, statements: Option[Path], entry: String, reason: String)
 
+  /** Compare two rules or two rulebooks, with `blame` also what each link behind it moves. */
+  case Diff(
+      common: Common,
+      statements: Option[Path],
+      a: String,
+      b: String,
+      blame: Boolean,
+      most: Int
+  )
+
 /** The command line: the arguments read into an [[Invocation]]. */
 object CommandLine:
 
@@ -84,6 +94,7 @@ object CommandLine:
 
   /** How many ways `explain`, and how many findings the finders give without `--most`. */
   private val DefaultMost = 10
+  private val MostOfDiff = 20
 
   /** Why there is no invocation: the help was asked for, or the command line is wrong. */
   final case class Stop(text: String, helpWanted: Boolean)
@@ -174,11 +185,13 @@ object CommandLine:
     written.contains(undecided.toAbsolutePath.normalize)
 
   /** The option `--most`, of so many `what`. */
-  private def most(what: String): Opts[Int] =
+  private def most(what: String): Opts[Int] = most(what, DefaultMost)
+
+  private def most(what: String, default: Int): Opts[Int] =
     Opts
-      .option[Int]("most", s"at most so many $what (${DefaultMost.toString})", metavar = "n")
+      .option[Int]("most", s"at most so many $what (${default.toString})", metavar = "n")
       .validate("--most is at least 1")(_ >= 1)
-      .withDefault(DefaultMost)
+      .withDefault(default)
 
   private val explain: Opts[Invocation] =
     val article = Opts.option[String]("article", "the article's title", metavar = "title")
@@ -238,5 +251,25 @@ object CommandLine:
     )
   )
 
+  private val diff: Opts[Invocation] =
+    val blame =
+      Opts
+        .flag("blame", "also the links behind what the subjects gain and lose from A to B")
+        .orFalse
+    Opts.subcommand(
+      "diff",
+      "the links only in A and only in B: each a rule's .rq file, a rulebook's folder or " +
+        s"${Diff.Now}, the rulebook as it is"
+    )(
+      (
+        common,
+        statements,
+        Opts.argument[String]("A"),
+        Opts.argument[String]("B"),
+        blame,
+        most("links in each part", MostOfDiff)
+      ).mapN(Invocation.Diff(_, _, _, _, _, _))
+    )
+
   private val commands: Opts[Invocation] =
-    (Vector(status, list, explain) ++ finders ++ trying).foldLeft(prepare)(_ orElse _)
+    (Vector(status, list, explain, diff) ++ finders ++ trying).foldLeft(prepare)(_ orElse _)

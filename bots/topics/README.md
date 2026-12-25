@@ -53,7 +53,9 @@ Only `prepare` uses the network. Wikimedia asks for a contact in the User-Agent;
 | `--undecided FILE` | `list` | write the undecided and contradictory articles too, to a file of their own |
 | `--graph-only` | `prepare` | make the graph alone: no statements, and no rulebook is needed |
 | `--article TITLE` | `explain` | the article |
-| `--most N` | `explain`, `wrongs`, `leaks`, `gaps`, `overlaps`, `cuts` | at most so many ways or findings (10) |
+| `--most N` | `explain`, `wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `diff` | at most so many ways or findings (10), or links in each part of a `diff` (20) |
+| `--reason TEXT` | `accept`, `reject` | why, in one line, for the rulebook's log; `reject` needs it |
+| `--blame` | `diff` | also the links behind what the subjects gain and lose |
 
 All but `prepare` and `list` answer on the standard output. What a person should know as a command runs
 goes to the standard error. Control and format characters in a title or a reason are shown there, and
@@ -281,6 +283,38 @@ version it was tried on), `verdict`, `entry`, `sha256`, then `right`, `found`, `
 without the entry and with it, and `reason`: yours, what the numbers said, and the first three links behind the change. The
 log is in the repository, so name nobody in a reason.
 
+### diff
+
+`diff A B` compares two rules or two rulebooks, and writes nothing. Each of the two is a rule's `.rq` file, a rulebook's
+folder, or `now`, the rulebook as it is. Here a stop rule that lacks one line is compared with the one
+that has it:
+
+```bash
+java -Xmx4g -jar "$JAR" diff wide.rq bots/topics/rules/uk.wikipedia/rules/event-stop.rq --blame --wiki uk.wikipedia
+```
+
+```text
+A selects 6,437 links that B does not, and B selects no link that A does not; both select 19,454
+A  wide.rq
+B  bots/topics/rules/uk.wikipedia/rules/event-stop.rq
+
+only in A, 20 of 6,437 links, drawn at random and the same each time:
+  Бог у християнстві > Трійця: now undecided
+  Освіта в Європі > Освіта у Фінляндії: now followed by head-follow
+…
+certain and undecided articles: 1,164,386 come and 0 go
+  links by opening bring 1,164,386:
+  1. Сприйняття > Спостереження: 182,656 (15.7% so far)
+…
+```
+
+- Of two rules it tells the links that only one selects, in SPARQL `A MINUS { B }` and the other way round,
+  without a topic.
+- Of two rulebooks it tells the links that are followed or stopped in only one of them, and by what in each. A
+  rule beside a rulebook stands for the rulebook as it is now with that rule.
+- `--blame` tells which links move the most articles on the way from A to B. Two rules are each put into
+  the rulebook as it is now, without the other.
+
 ## What the words mean
 
 | Word | Of | Meaning |
@@ -425,9 +459,9 @@ delete.
 the run. When the two are more than 45 days apart, every command warns, and so does the file beside a
 list. To work on an old run again, keep the statements of its time and give them with `--statements`.
 
-Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` take about twenty
-seconds, most of it for loading, and run with `-Xmx1g`; `leaks`, `gaps`, `overlaps` and `cuts` take 15 to 25
-seconds and `wrongs` half a minute, with `-Xmx4g`; making the graph takes half a minute once the
+Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` take about ten
+seconds, most of it for loading, and run with `-Xmx1g`; the others need `-Xmx4g`: `leaks`, `gaps`, `overlaps`, `cuts`,
+`test`, `accept`, `reject` and `diff` take 10 to 25 seconds and `wrongs` half a minute; making the graph takes half a minute once the
 tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed about 10 GB.
 
 ## Without the network

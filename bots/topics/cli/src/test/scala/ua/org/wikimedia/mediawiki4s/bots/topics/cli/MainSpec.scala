@@ -956,6 +956,64 @@ class MainSpec extends AnyFlatSpec with Matchers:
     files(fx.rules) shouldBe before
   }
 
+  // diff
+
+  /** Two rule files, one for light and one for all of physics below it, outside the rulebook. */
+  private def twoRules(fx: Fixture): Vector[String] =
+    Files.writeString(fx.folder.resolve("light.rq"), Rule)
+    Files.writeString(fx.folder.resolve("wide.rq"), Rule.replace("\"light\"", "\"t\""))
+    Vector(fx.path("light.rq"), fx.path("wide.rq"))
+
+  "diff" should "tell the links that only one of two rules selects, and write nothing" in fixture {
+    fx =>
+      val rules = twoRules(fx)
+      val before = files(fx.folder)
+      val lines = answered(fx, ExitStatus.Ok, "diff" +: rules*)
+      lines.head shouldBe
+        "A selects no link that B does not, and B selects 2 links that A does not; both select 1"
+      lines should contain inOrder (s"A  ${rules.head}", s"B  ${rules.last}")
+      lines should contain inOrder (
+        "only in B, 2 links:",
+        "  Physics > Optics: now undecided",
+        "  Physics > Isaac Newton: now stopped by link stop Physics > Isaac Newton"
+      )
+      files(fx.folder) shouldBe before
+  }
+
+  it should "count what it leaves out" in fixture { fx =>
+    val lines = answered(fx, ExitStatus.Ok, ("diff" +: twoRules(fx)) ++ Vector("--most", "1")*)
+    lines should contain("only in B, 1 of 2 links, drawn at random and the same each time:")
+  }
+
+  it should "say so when there is no difference" in fixture { fx =>
+    answered(fx, ExitStatus.Ok, "diff", "now", "now").head shouldBe
+      "A and B decide every link alike"
+    val rule = twoRules(fx).head
+    answered(fx, ExitStatus.Ok, "diff", rule, rule).head shouldBe
+      "A and B select the same links: 1 link"
+  }
+
+  it should "compare the rulebook with another, or with a rule in it" in fixture { fx =>
+    val other = fx.folder.resolve("other")
+    Files.createDirectories(other)
+    Files.copy(fx.rules.resolve(Wiki).resolve("wiki.tsv"), other.resolve("wiki.tsv"))
+    val lines = answered(fx, ExitStatus.Ok, "diff", "now", other.toString)
+    lines.head shouldBe "A and B decide 2 links otherwise"
+    lines should contain("stopped in A and not in B, 1 link:")
+    lines should contain(
+      "  Physics > Isaac Newton: stopped by link stop Physics > Isaac Newton in A, undecided in B"
+    )
+    val ruled = answered(fx, ExitStatus.Ok, "diff", "now", twoRules(fx).last, "--blame")
+    ruled.head shouldBe "A and B decide 2 links otherwise"
+    ruled should contain("stopped in B and not in A, 2 links:")
+    ruled should contain("the links behind what comes and goes from A to B, all subjects together:")
+  }
+
+  it should "refuse what is neither a rule, a rulebook nor now" in fixture { fx =>
+    answered(fx, ExitStatus.Usage, "diff", "now", fx.path("none"))
+    fx.told.last should startWith(s"no such folder: ${fx.path("none")}")
+  }
+
   /** Every file under `folder` with its text. */
   private def files(folder: Path): Map[String, String] =
     Using.resource(Files.walk(folder)) { all =>

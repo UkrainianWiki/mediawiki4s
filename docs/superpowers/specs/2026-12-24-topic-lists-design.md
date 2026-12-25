@@ -295,7 +295,7 @@ rulebook could not be read with the change.
 
 **A change is traced to its links** (decided). A number says that something changed, not what to do. So `test` names the links
 that caused the change, ranked by what each brings, with the way that leads to them; and `diff` compares two rules or two
-rulebooks as one query without the other. When `event-stop` was narrowed, overlap over possible links rose from 72% to 84%:
+rulebooks as one query without the other (`diff A B`, each a rule's file, a rulebook's folder or `now`; with `--blame` also the links behind it). When `event-stop` was narrowed, overlap over possible links rose from 72% to 84%:
 of 6,424 links it freed, nine brought 68% of that, "Відчуття > Зір" and "Регіонознавство > Європеїстика" first.
 
 What a link brings is what is lost without it alone, or gained with it alone, counted exactly over the graph with its loops; the
@@ -821,7 +821,7 @@ and the output says so.
 - `dumps/categories` (published, `mediawiki4s-dumps-categories`, on `dumps/core`): a `CategoryGraph` of one run.
 - `bots/topics/core` (unpublished): the facts, the rulebook, the engine that runs the rules and decides links,
   the leaks, the test of an entry, the lists.
-- `bots/topics/cli` (unpublished): `wrongs`, `leaks`, `gaps`, `overlaps`, `test`, `accept`, `reject`, `list`, `explain`, `status`.
+- `bots/topics/cli` (unpublished): `wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `test`, `accept`, `reject`, `diff`, `list`, `explain`, `status`.
 - `bots/topics/rules/{wiki}/`: the rules, the marks, the topics' files, the foreign pairs and the log.
 
 In order, each usable alone: the graph and the facts, with `explain`; the rulebook with every kind of entry, and

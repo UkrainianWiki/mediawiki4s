@@ -135,8 +135,12 @@ private[cli] object BlameText:
       val are = if blame.changed.size == 1 then "is" else "are"
       val count = s"${Words.counted(blame.changed.size, "link")} $are decided otherwise"
       Vector("", s"$count; the links behind what comes and goes, all subjects together:") ++
-        moved(names, "certain articles", blame.certain) ++
-        moved(names, "certain and undecided articles", blame.possible)
+        moves(names, blame)
+
+  /** The links without the lines above them. */
+  def moves(names: Names, blame: Blame): Vector[String] =
+    moved(names, "certain articles", blame.certain) ++
+      moved(names, "certain and undecided articles", blame.possible)
 
   private def moved(names: Names, what: String, of: Moved): Vector[String] =
     if of.opened.whole == 0 && of.closed.whole == 0 then Vector("", s"$what: none comes or goes")

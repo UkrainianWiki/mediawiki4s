@@ -90,7 +90,7 @@ object Tested:
     val (trial, blame) =
       AtOnce.both(Trial.of(before, after, entry, judging), Blame.of(before, after))
     val selected = selection(after.decider, entry)
-    val links = listed(selected)
+    val links = selected.toVector
     val was = before.decider.wiki
     val is = after.decider.wiki
     val decided = links.filter(link => is.by(link).exists(_.entry == entry.name))
@@ -142,11 +142,6 @@ object Tested:
       .map(other => Against(other.name, (selection(decider, other) & selected).size))
       .filter(_.links > 0)
       .sortBy(one => (-one.links, one.entry))
-
-  private def listed(set: LinkSet): Vector[LinkId] =
-    val found = Vector.newBuilder[LinkId]
-    set.foreach(found += _)
-    found.result()
 
 /** Draws from a list at random, the same ones for the same `seed`. */
 private[topics] object Drawn:

@@ -101,6 +101,15 @@ object Blame:
   /** So many links are named at most. */
   val Most: Int = 10
 
+  /** The links that `before` and `after`, two rulebooks of the same facts, decide otherwise, for
+    * the wiki and then for each subject of either: [[Blame.changed]] without what is behind it.
+    */
+  def changed(before: Decider, after: Decider): Vector[ChangedLink] =
+    val topics = AtOnce((after.book.subjects ++ before.book.subjects).distinct) { topic =>
+      Compared(topic, before.topic(topic), after.topic(topic), None)
+    }
+    changed(before.wiki, after.wiki, topics)
+
   /** What is behind the change from `before` to `after`, two rulebooks of the same facts, for the
     * subjects of `after`.
     */
@@ -135,8 +144,8 @@ object Blame:
       topics: Vector[Compared]
   ): Vector[ChangedLink] =
     val wiki = differing(before, after)
-    links(wiki).map(change(_, None, before, after)) ++ topics.flatMap { of =>
-      links(differing(of.before, of.after) - wiki)
+    wiki.toVector.map(change(_, None, before, after)) ++ topics.flatMap { of =>
+      (differing(of.before, of.after) - wiki).toVector
         .map(change(_, Some(of.topic), of.before, of.after))
     }
 
@@ -152,11 +161,6 @@ object Blame:
   ): ChangedLink =
     def decided(by: Decisions): Decided = Decided(by.state(link), by.by(link))
     ChangedLink(link, topic, decided(before), decided(after))
-
-  private def links(set: LinkSet): Vector[LinkId] =
-    val found = Vector.newBuilder[LinkId]
-    set.foreach(found += _)
-    found.result()
 
   private def moved(graph: CategoryGraph, topics: Vector[Compared])(
       over: Decisions => LinkSet

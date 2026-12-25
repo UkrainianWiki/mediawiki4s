@@ -688,8 +688,8 @@ many findings it left out.
   first; the 20 links shown are the same for the same entry and run.
 - [x] **Step 2 to 4:** run, implement, run.
 - [x] **Step 5: Measure** `test` of one rule on the real run: under 15 s after `prepare`. Above that, profile before
-  changing anything: the other rules' link sets and the walks they do not touch must be reused. (Measured: about 11 s for most, 14 to 19 s
-  for a stop rule of many links on a busy computer, 8 of them for loading.)
+  changing anything: the other rules' link sets and the walks they do not touch must be reused. (Measured: 11 to 14 s for a link and for 8 of 18 rules, 15 to 23 s
+  for the others on a busy computer, 8 of them for loading.)
 - [x] **Step 6: Commit** `Topics: test, accept and reject, with a log`
 
 ### Task 17: The first turn on ukwiki, and the documents

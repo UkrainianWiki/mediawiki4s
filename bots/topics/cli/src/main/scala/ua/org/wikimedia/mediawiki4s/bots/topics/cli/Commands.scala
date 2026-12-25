@@ -18,6 +18,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
   private val kept = Kept(Kept.folder(wiring.env))
   private val opening = Opening(wiring, kept)
   private val trying = Trying(wiring.today, wiring.stdout, wiring.tell)
+  private val diff = Diff(opening, wiring.stdout, wiring.tell)
   private val finders = Finders(wiring.stdout, wiring.tell)
 
   import opening.{command, existing, inFolder, opened, rulebook, rulesOf}
@@ -41,6 +42,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
       trying.accept(opened(common, statements), rulesOf(common), entry, reason)
     case Invocation.Reject(common, statements, entry, reason) =>
       trying.reject(opened(common, statements), rulesOf(common), entry, reason)
+    case asked: Invocation.Diff => diff(opened(asked.common, asked.statements), asked)
     case Invocation.Cuts(common, statements, most) =>
       finders.cuts(opened(common, statements), most)
 

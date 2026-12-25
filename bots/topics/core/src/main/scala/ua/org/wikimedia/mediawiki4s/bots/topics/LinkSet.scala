@@ -42,6 +42,12 @@ final class LinkSet private (val links: Int, words: Array[Long]):
         bits(at, left & (left - 1))
     words.indices.foreach(at => bits(at, words(at)))
 
+  /** The links, in the order of their numbers. */
+  def toVector: Vector[LinkId] =
+    val found = Vector.newBuilder[LinkId]
+    foreach(found += _)
+    found.result()
+
   private def joined(other: LinkSet)(join: (Long, Long) => Long): LinkSet =
     require(links == other.links, "the sets are of two graphs")
     LinkSet(links, Array.tabulate(words.length)(at => join(words(at), other.bits(at))))

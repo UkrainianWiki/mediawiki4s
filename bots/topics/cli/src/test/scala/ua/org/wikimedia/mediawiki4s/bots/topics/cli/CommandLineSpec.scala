@@ -78,6 +78,14 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "read diff" in {
+    read("diff" +: "a.rq" +: "now" +: Wiki*) shouldBe
+      Right(Invocation.Diff(bare, None, "a.rq", "now", false, 20))
+    read("diff" +: "a" +: "b" +: "--blame" +: "--most" +: "3" +: Wiki*) shouldBe
+      Right(Invocation.Diff(bare, None, "a", "b", true, 3))
+    refusal("diff" +: "a.rq" +: Wiki*) should include("B")
+  }
+
   it should "refuse what it does not know or cannot read" in {
     refusal() should include("Usage:")
     refusal("remove") should include("remove")
