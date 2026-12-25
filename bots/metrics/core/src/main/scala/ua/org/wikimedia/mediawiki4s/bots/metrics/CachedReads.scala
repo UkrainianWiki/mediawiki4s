@@ -46,8 +46,11 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
 
     def userPages: Vector[String] = of("userPages")(_.userPages)
 
-    /** Not kept here, since its age would count as that of an answer about an activity. */
-    def temporaryNames: TemporaryNames = under(wiki).temporaryNames
+    /** Of the wiki itself, so what is read with it is no older for its age, which is not noted. */
+    def temporaryNames: TemporaryNames =
+      TemporaryNames(
+        answerOf(Some(wiki), "temporaryNames", Seq.empty)(under(wiki).temporaryNames.patterns).value
+      )
 
     def category(title: String): CategoryRead = of("category", title)(_.category(title))
 
@@ -184,15 +187,20 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
   /** The kept answer of this read while it may be used, else the answer of `ask`, then kept. */
   private def cached[A: ReadWriter](wiki: Option[String], method: String, args: Seq[String])(
       ask: => A
-  ): A =
+  ): A = give(answerOf(wiki, method, args)(ask))
+
+  /** As [[cached]], with the answer's age, which is not noted. */
+  private def answerOf[A: ReadWriter](wiki: Option[String], method: String, args: Seq[String])(
+      ask: => A
+  ): Kept[A] =
     val path = pathOf(wiki, method, args)
     val time = now()
-    give(usable[A](path, time).getOrElse {
+    usable[A](path, time).getOrElse {
       val (value, oldest) = under.timed(ask)
       val fresh = Kept(earliest(time, oldest), value)
       keepAt(path, fresh)
       fresh
-    })
+    }
 
   /** The value of an answer that is given, its age noted. */
   private def give[A](answer: Kept[A]): A =

@@ -838,6 +838,15 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       not contain "*Unregistered 5"
   }
 
+  it should "tell one among names of no wiki by the wiki of another row" in {
+    val names = "" -> Reading.Accounts(Guests, Vector("ExampleUser", "~2025-1"), PeopleAs.Editors)
+    val decided = Decision("contest", RuleName.PhotoPerson, "~2025-2", Some(Verdict.Count), "")
+    for row <- Vector(Quotes -> Reading.Proofread(None), Commons -> Reading.Wlx("Example")) do
+      val found = collect(FakeReads(), Seq(row, names), decisions = Vector(decided))
+      counted(found).editors shouldBe Set("ExampleUser")
+      found.notes should contain(Note.Unregistered(2))
+  }
+
   it should "leave out bots, addresses and temporary accounts, each told once" in {
     val byAddress = file("B", "").copy(uploader = Actor.Ip)
     val byTemporary = file("C", "").copy(uploader = Actor.Temporary)

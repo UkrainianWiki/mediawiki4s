@@ -66,8 +66,20 @@ class SiteOpsSpec extends AnyFlatSpec with Matchers:
       Wiki(TestWiki.config, backend).site.temporaryNames shouldBe TemporaryNames.None
   }
 
+  it should "be read as MediaWiki 1.41 and 1.42 give them, one or several" in {
+    for (written, patterns) <- Vector(
+        "\"~$1\"" -> Vector("~$1"),
+        "[\"~2$1\",\"*$1\"]" -> Vector("~2$1", "*$1")
+      )
+    do
+      val answer = s"""{"query":{"autocreatetempuser":{"enabled":true,"genPattern":"~$$1",
+        |"matchPattern":$written}}}""".stripMargin
+      val backend = ScriptedBackend.sync(temporaryNames(Reply.json(answer)))
+      Wiki(TestWiki.config, backend).site.temporaryNames shouldBe TemporaryNames(patterns)
+  }
+
   it should "ask again after a failed answer" in {
-    val broken = """{"query":{"autocreatetempuser":{"enabled":true,"matchPatterns":"~2$1"}}}"""
+    val broken = """{"query":{"autocreatetempuser":{"enabled":true,"matchPatterns":{"a":1}}}}"""
     val good = """{"query":{"autocreatetempuser":{"enabled":true,"matchPatterns":["~2$1"]}}}"""
     val backend = ScriptedBackend.sync(
       temporaryNames(Reply.json(broken)),

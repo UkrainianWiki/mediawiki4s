@@ -29,8 +29,10 @@ object SiteInfo:
 
   /** How the wiki names its temporary accounts (`siprop=autocreatetempuser`):
     * `ApiQuerySiteinfo::appendAutoCreateTempUser` gives the patterns of a wiki that has such
-    * accounts or had them. One without them, and one before MediaWiki 1.41, which does not know the
-    * value and answers with a warning, gives `TemporaryNames.None`.
+    * accounts or had them, as `matchPatterns` since MediaWiki 1.43. 1.41 and 1.42 give them as
+    * `matchPattern`, one or several, and only while the wiki makes such accounts. A wiki without
+    * them, and one before 1.41, which does not know the value and answers with a warning, gives
+    * `TemporaryNames.None`.
     */
   def temporaryNames(): ApiCall[TemporaryNames] =
     val params = SiteInfoParams().prop(SiteInfoParams.Prop.Autocreatetempuser)
@@ -38,8 +40,10 @@ object SiteInfo:
       val patterns = for
         query <- response.body.obj.get("query")
         section <- query.obj.get("autocreatetempuser")
-        listed <- section.obj.get("matchPatterns")
-      yield listed.arr.map(_.str).toVector
+        listed <- section.obj.get("matchPatterns").orElse(section.obj.get("matchPattern"))
+      yield listed match
+        case ujson.Str(only) => Vector(only)
+        case several         => several.arr.map(_.str).toVector
       patterns.fold(TemporaryNames.None)(TemporaryNames(_))
     }
 

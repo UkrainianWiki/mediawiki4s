@@ -997,7 +997,11 @@ final class Collector(
   ): Evidence =
     val everyone = mayEdit ++ rows.flatMap(_.people)
     val naming = rows.filter(row => row.wiki.nonEmpty && row.people.nonEmpty).map(_.wiki)
-    val nameless = everyone.filter(unregistered(activity.wikis ++ naming))
+    // Names of no wiki are told by the wiki of a row that has no people of its own.
+    val telling = Some(activity.wikis ++ naming)
+      .filter(_.nonEmpty)
+      .getOrElse(activity.sources.map(_.wiki).filter(_.nonEmpty))
+    val nameless = everyone.filter(unregistered(telling))
     val asked = everyone -- nameless -- excluded
     val elsewhere = rows
       .filter(row => row.wiki.nonEmpty && !activity.wikis.contains(row.wiki))

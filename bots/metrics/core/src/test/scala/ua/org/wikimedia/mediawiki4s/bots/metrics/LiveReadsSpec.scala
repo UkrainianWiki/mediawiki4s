@@ -1255,6 +1255,18 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       } shouldBe Some(later)
   }
 
+  it should "not make an answer older when it tells how the wiki names its accounts" in
+    temporaryFolder { raw =>
+      val asked = query("meta" -> "siteinfo", "siprop" -> "autocreatetempuser")(
+        """{"query":{"autocreatetempuser":{"enabled":true,"matchPatterns":["~2$1"]}}}"""
+      )
+      runAt(raw, DayStart)(asked)(_(Wiki).temporaryNames)
+      runAt(raw, DayStart.plus(1, HOURS))() { reads =>
+        reads(Wiki).temporaryNames
+        reads.oldestRead
+      } shouldBe None
+    }
+
   it should "not give the time of its request in place of a date" in temporaryFolder { raw =>
     def read(reads: CachedReads) = reads.registeredGlobally("ExampleUser")
     runAt(raw, DayStart)(registered(DayStart.plusSeconds(1)))(read)
