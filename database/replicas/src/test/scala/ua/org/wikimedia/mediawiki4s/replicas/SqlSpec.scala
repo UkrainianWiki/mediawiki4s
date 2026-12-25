@@ -1,0 +1,38 @@
+package ua.org.wikimedia.mediawiki4s.replicas
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+class SqlSpec extends AnyFlatSpec with Matchers:
+
+  "a query" should "keep its values apart from its text" in:
+    val query = Sql("a = ") ++ Sql.value("x'y") ++ Sql(" AND b IN (") ++
+      Sql.list(Vector(1L, 2L)) ++ Sql(")")
+
+    query shouldBe Sql("a = ? AND b IN (?, ?)", Vector("x'y", 1L, 2L))
+
+  it should "show only how many values it has" in:
+    Sql.value("secret").toString shouldBe "Sql(1 values)"
+    (Sql("SELECT ") ++ Sql.list(Vector("secret", 7001L, "s2"))).toString shouldBe "Sql(3 values)"
+
+  it should "refuse an empty list" in:
+    an[IllegalArgumentException] should be thrownBy Sql.list(Vector.empty)
+
+  it should "take a part only when asked to" in:
+    Sql.when(true)(Sql.value(1L)) shouldBe Sql("?", Vector(1L))
+    Sql.when(false)(fail("built")) shouldBe Sql("")
+
+  "like" should "escape what a pattern reads as itself" in:
+    Sql.like("50%_\\") shouldBe "50\\%\\_\\\\"
+    Sql.like("Example") shouldBe "Example"
+
+  "columns" should "be written in backticks" in:
+    Sql.columns(Vector("rev_id", "page_title2")) shouldBe Sql("`rev_id`, `page_title2`")
+
+  it should "refuse to be none" in:
+    an[IllegalArgumentException] should be thrownBy Sql.columns(Vector.empty)
+
+  it should "refuse a name that is not a column's, without showing it" in:
+    for name <- Vector("", "a b", "a`b", "a.b", "secret;", "є") do
+      val refused = the[IllegalArgumentException] thrownBy Sql.columns(Vector("rev_id", name))
+      refused.getMessage should not include "secret"

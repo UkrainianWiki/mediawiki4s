@@ -1,0 +1,173 @@
+package ua.org.wikimedia.mediawiki4s.replicas
+
+import java.io.IOException
+import java.nio.file.{Files, Path}
+
+import scala.jdk.CollectionConverters.*
+import scala.util.matching.Regex
+
+/** Which of the two clusters of wiki replicas answers, on Toolforge and through a tunnel. */
+enum Cluster:
+
+  /** For queries that may run long. */
+  case Analytics
+
+  /** For a query that somebody waits for. */
+  case Web
+
+/** A database account. Its text shows neither the name nor the password. */
+final class DbAccount(val user: String, private[mediawiki4s] val password: String):
+
+  override def toString: String = "DbAccount(<redacted>)"
+
+/** Whether a connection to a server of one's own is encrypted. */
+enum Tls:
+
+  /** Not encrypted, and the server not checked: only for a server on this machine or on a network
+    * one trusts.
+    */
+  case Off
+
+  /** Encrypted, and refused as [[ReplicaError.Unreachable]] unless the server has a certificate for
+    * its host's name that the JVM trusts. A certificate that no public authority signed goes in a
+    * trust store of one's own, named by the JVM's option `-Djavax.net.ssl.trustStore` (with
+    * `javax.net.ssl.trustStorePassword`); it then replaces the JVM's.
+    */
+  case Verified
+
+/** How a replica is reached, and with which account. */
+enum Access:
+
+  /** From inside Toolforge, by the replicas' own names. */
+  case Toolforge(account: DbAccount)
+
+  /** Through SSH tunnels: `ports` has the local port of each host, such as `ukwiki` or
+    * `links.commonswiki`.
+    */
+  case Tunnel(ports: Map[String, Int], account: DbAccount)
+
+  /** A server of one's own, for every host. A database is named by the wiki's database name and
+    * then `suffix`. The replicas themselves take no TLS, and a tunnel is encrypted by SSH, so only
+    * here is there a choice.
+    */
+  case Server(host: String, port: Int, account: DbAccount, suffix: String, tls: Tls)
+
+object Access:
+
+  private val TunnelVariable = "MEDIAWIKI4S_REPLICA_TUNNEL"
+  private val UserVariable = "TOOL_REPLICA_USER"
+  private val PasswordVariable = "TOOL_REPLICA_PASSWORD"
+  private val DataVariable = "TOOL_DATA_DIR"
+  private val AccountFile = "replica.my.cnf"
+  private val AccountSection = "client"
+  private val MaxPort = 65535
+
+  private val Section = """\[(.*)\]""".r
+  private val Setting = """([^=]+)=(.*)""".r
+  private val Quoted = """'(.*)'|"(.*)"""".r
+  private val Escape = """\\([btnrs\\"'])""".r
+  private val Escaped = Map("b" -> "\b", "t" -> "\t", "n" -> "\n", "r" -> "\r", "s" -> " ")
+  private val Forward = """\s*([^=\s]+)\s*=\s*([0-9]{1,5})\s*""".r
+
+  /** The access that `env` describes. It is a tunnel when `MEDIAWIKI4S_REPLICA_TUNNEL` is set, such
+    * as `ukwiki=3307,links.commonswiki=3309`, else Toolforge. The account is that of
+    * `TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, else that of `replica.my.cnf` in
+    * `$TOOL_DATA_DIR` or in `home`.
+    *
+    * @throws IllegalArgumentException
+    *   when the tunnel's variable does not read
+    * @throws ReplicaError.NoAccount
+    *   when there is no account
+    */
+  def fromEnv(env: Map[String, String], home: Path): Access =
+    val ports = tunnel(env)
+    val found = account(env, home, UserVariable, PasswordVariable)
+    ports.fold(Toolforge(found))(Tunnel(_, found))
+
+  /** The local ports of the tunnel that `env` describes, `None` when it describes none. */
+  private[replicas] def tunnel(env: Map[String, String]): Option[Map[String, Int]] =
+    set(env, TunnelVariable).map(forwards)
+
+  /** The account of the variables `user` and `password` of `env`, else that of `replica.my.cnf`. */
+  private[replicas] def account(
+      env: Map[String, String],
+      home: Path,
+      user: String,
+      password: String
+  ): DbAccount =
+    fromVariables(env, user, password)
+      .orElse(fromFiles(env, home))
+      .getOrElse(throw ReplicaError.NoAccount(s"$user and $password"))
+
+  private def set(env: Map[String, String], name: String): Option[String] =
+    env.get(name).filter(_.nonEmpty)
+
+  private def forwards(text: String): Map[String, Int] =
+    def unread = IllegalArgumentException(
+      s"$TunnelVariable does not read: it takes {host}={port} pairs with commas between them, " +
+        "each host once"
+    )
+    val pairs = text
+      .split(",", -1)
+      .toVector
+      .map {
+        case Forward(key, port) if port.toInt >= 1 && port.toInt <= MaxPort => key -> port.toInt
+        case _                                                              => throw unread
+      }
+    val ports = pairs.toMap
+    if ports.size != pairs.size then throw unread
+    ports
+
+  private def fromVariables(
+      env: Map[String, String],
+      user: String,
+      password: String
+  ): Option[DbAccount] =
+    for
+      name <- set(env, user)
+      word <- set(env, password)
+    yield DbAccount(name, word)
+
+  private def fromFiles(env: Map[String, String], home: Path): Option[DbAccount] =
+    (set(env, DataVariable).map(Path.of(_)).toList :+ home).iterator
+      .flatMap(folder => fromFile(folder.resolve(AccountFile)))
+      .nextOption()
+
+  /** The account of the file's `[client]` section, `None` for a file that cannot be read. */
+  private def fromFile(file: Path): Option[DbAccount] =
+    val lines =
+      try Files.readAllLines(file).asScala.toVector
+      catch case _: IOException => Vector.empty
+    val settings = clientSettings(lines)
+    for
+      user <- settings.get("user").filter(_.nonEmpty)
+      password <- settings.get("password").filter(_.nonEmpty)
+    yield DbAccount(user, password)
+
+  private def clientSettings(lines: Vector[String]): Map[String, String] =
+    lines
+      .map(_.trim)
+      .filterNot(line => line.startsWith("#") || line.startsWith(";"))
+      .foldLeft((section = "", settings = Map.empty[String, String])) { (read, line) =>
+        line match
+          case Section(name)       => (name.trim, read.settings)
+          case Setting(key, value) =>
+            if read.section != AccountSection then read
+            else (read.section, read.settings.updated(key.trim, decoded(unquoted(value.trim))))
+          case _ => read
+      }
+      .settings
+
+  /** `value` with the escapes of an
+    * [[https://mariadb.com/docs/server/server-management/install-and-upgrade-mariadb/configuring-mariadb/configuring-mariadb-with-option-files option file]]
+    * decoded; a backslash before any other character stays.
+    */
+  private def decoded(value: String): String =
+    Escape.replaceAllIn(
+      value,
+      found => Regex.quoteReplacement(Escaped.getOrElse(found.group(1), found.group(1)))
+    )
+
+  private def unquoted(value: String): String = value match
+    case Quoted(single, double) => Option(single).getOrElse(double)
+    case other                  => other
