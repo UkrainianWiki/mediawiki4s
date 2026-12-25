@@ -44,7 +44,10 @@ private[replicas] object Host:
     if LinksTables(table) then links(wiki) else main(wiki)
 
 /** Where a connection goes: the server and the database on it. */
-private[replicas] final case class Address(host: String, port: Int, database: String)
+private[replicas] final case class Address(host: String, port: Int, database: String):
+
+  /** The server's host and port. */
+  def server: String = s"$host:$port"
 
 private val ReplicaPort = 3306
 private val LocalHost = "127.0.0.1"

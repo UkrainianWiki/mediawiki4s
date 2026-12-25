@@ -1,0 +1,111 @@
+package ua.org.wikimedia.mediawiki4s.replicas
+
+import javax.sql.DataSource
+
+import scala.concurrent.duration.{DurationLong, FiniteDuration}
+import scala.util.control.NonFatal
+
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpTable, RowView, TableFields}
+
+/** The replica of one wiki, from [[Replicas.wiki]].
+  *
+  * A replica shows what anybody may see: hidden and deleted things are left out or empty. An answer
+  * is everything it shows, or the lookup fails with a [[ReplicaError]]; [[Replicas]] says how many
+  * lookups run at once and how one is stopped. A host that the tunnel lacks fails as
+  * [[ReplicaError.NoPort]] when it is needed.
+  */
+final class WikiReplica private[replicas] (
+    mainHost: Host,
+    linksHost: Host,
+    address: Host => Address,
+    connections: Connections,
+    seconds: Option[Long]
+):
+
+  /** The selected columns of every row of `table`, from whichever host has it. It reads the whole
+    * table, which for a large wiki is many millions of rows; the dumps give the same without a load
+    * on the replicas.
+    *
+    * {{{
+    * wiki.read(PageTable)(PageTable.id ++ PageTable.title).take(10).map(_.title)
+    * }}}
+    *
+    * Reading fails as [[ReplicaError.NoTable]] or [[ReplicaError.NoColumn]] before the first row
+    * when the server lacks the table or a column, and as [[ReplicaError.Unreadable]] at a value
+    * that is not of its column's type.
+    */
+  def read[T <: DumpTable, N <: Tuple, V <: Tuple](table: T)(
+      fields: TableFields[T, N, V]
+  ): Rows[fields.Row] =
+    val about = s"the ${table.tableName} table"
+    val names = fields.columns
+    val sql = Sql("SELECT ") ++ Sql.columns(names) ++ Sql(" FROM ") ++
+      Sql.columns(Vector(table.tableName))
+    val decode = fields.reader(
+      table.tableName,
+      names,
+      (column, _) => ReplicaError.Unreadable(about, column)
+    )
+    Rows: step =>
+      on(if Host.LinksTables(table.tableName) then linksHost else mainHost):
+        _.rows(sql, about)(row => step(decode(row)))
+
+  /** How far the replica is behind the wiki. */
+  def lag: FiniteDuration = main(WikiReplica.lagOf)
+
+  /** How far the links tables are behind the wiki. On Commons, whose links are on a host of their
+    * own, it may differ from [[lag]].
+    */
+  def linksLag: FiniteDuration = links(WikiReplica.lagOf)
+
+  /** Connections to the wiki's database for the caller's own SQL, by any library over JDBC. They
+    * are set up as the lookups' are: read only, times in UTC, and with the time limit of
+    * [[Replicas.within]].
+    *
+    * They do not count toward the lookups' number, and the caller closes each. Two things are the
+    * caller's to set: a fetch size, without which the driver holds an answer in memory whole, and
+    * `abort` in place of `close` to stop before the end of an answer, since closing the statement
+    * reads the rest. A connection that cannot be opened is an `SQLException` with a
+    * [[ReplicaError]] as its cause.
+    */
+  def dataSource: DataSource = connections.dataSource(address(mainHost), seconds)
+
+  /** As [[dataSource]], to the host of the wiki's links tables. */
+  def linksDataSource: DataSource = connections.dataSource(address(linksHost), seconds)
+
+  /** Runs `f` over a session on the host of most tables. */
+  private[replicas] def main[A](f: Session => A): A = on(mainHost)(f)
+
+  /** Runs `f` over a session on the host of the links tables. */
+  private[replicas] def links[A](f: Session => A): A = on(linksHost)(f)
+
+  private def on[A](host: Host)(f: Session => A): A = connections.use(address(host), seconds)(f)
+
+  override def toString: String = s"WikiReplica(${mainHost.database})"
+
+private[replicas] object WikiReplica:
+
+  /** How many values of a list go out in one query. */
+  val ListSize: Int = 500
+
+  /** Gives `f` the distinct `values`, [[ListSize]] at a time; nothing for none. */
+  def inParts[A](values: Seq[A])(f: Vector[A] => Unit): Unit =
+    values.distinct.grouped(ListSize).foreach(part => f(part.toVector))
+
+  private val LagAbout = "the replica's lag"
+  private val LagColumn = "lag"
+  private val LagQuery = Sql(s"SELECT $LagColumn FROM heartbeat_p.heartbeat")
+  private val MicrosPerSecond = 1000000L
+
+  /** The greatest lag that the session's server tells, since its table may have several sources. */
+  private def lagOf(session: Session): FiniteDuration =
+    session
+      .all(LagQuery, LagAbout)(duration)
+      .maxOption
+      .getOrElse(throw ReplicaError.Unreadable(LagAbout, LagColumn))
+
+  private def duration(row: RowView): FiniteDuration =
+    try (BigDecimal(row.text(0)) * MicrosPerSecond).toLong.micros
+    catch
+      case error: ReplicaError => throw error
+      case NonFatal(_)         => throw ReplicaError.Unreadable(LagAbout, LagColumn)

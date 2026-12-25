@@ -6,16 +6,18 @@ import org.scalatest.matchers.should.Matchers
 import java.lang.Boolean as JBoolean
 import java.math.{BigDecimal, BigInteger}
 import java.nio.charset.StandardCharsets.UTF_8
-import java.sql.SQLException
+import java.sql.{ResultSet, SQLException}
 
 class ResultRowSpec extends AnyFlatSpec with Matchers:
 
   private val Word = "Приклад"
 
+  private def over(result: ResultSet): ResultRow = ResultRow(result, identity)
+
   private def row(values: AnyRef*): ResultRow =
     val result = FakeJdbc(_ => Vector.empty).result(Vector(values.toVector))
     result.next() shouldBe true
-    ResultRow(result)
+    over(result)
 
   private def usual(): ResultRow =
     row(Long.box(7001), Word.getBytes(UTF_8), FakeJdbc.Null, "20261225".getBytes(UTF_8))
@@ -61,7 +63,7 @@ class ResultRowSpec extends AnyFlatSpec with Matchers:
       Vector(Vector(FakeJdbc.Null), Vector(Long.box(1)))
     )
     numbers.next() shouldBe true
-    a[NumberFormatException] should be thrownBy ResultRow(numbers).long(0)
+    a[NumberFormatException] should be thrownBy over(numbers).long(0)
 
   it should "tell whether it holds some bytes" in:
     val read = usual()

@@ -21,10 +21,14 @@ import scala.reflect.ClassTag
 /** A JDBC connection made of proxies. `answers` gives the rows of a prepared text, or throws the
   * `SQLException` that running it throws. A value of a row is a `String`, a `java.lang.Long`, a
   * `BigInteger`, a `java.math.BigDecimal`, a `java.lang.Boolean`, an `Array[Byte]`, an
-  * `SQLException`, which reading the value throws, or `FakeJdbc.Null`. A method that the kit does
-  * not know does nothing when it returns nothing, and else throws.
+  * `SQLException`, which reading the value throws, or `FakeJdbc.Null`. The row
+  * `FakeJdbc.ends(failure)` makes `next` throw. `failing` names the calls among `abort` and `close`
+  * of the connection that throw, after they are recorded. A method that the kit does not know does
+  * nothing when it returns nothing, and else throws.
   */
-final class FakeJdbc(answers: String => Vector[Vector[AnyRef]]):
+final class FakeJdbc(answers: String => Vector[Vector[AnyRef]], failing: Set[String]):
+
+  def this(answers: String => Vector[Vector[AnyRef]]) = this(answers, Set.empty)
 
   /** The texts prepared, in order. */
   val prepared: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty
@@ -46,7 +50,7 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]]):
   /** A result on its own, before its first row. */
   def result(rows: Vector[Vector[AnyRef]]): ResultSet =
     val width = rows.headOption.fold(0)(_.size)
-    val types = Vector.tabulate(width)(column => typeOf(rows.map(_(column))))
+    val types = Vector.tabulate(width)(column => typeOf(rows.flatMap(_.lift(column))))
     val at = AtomicInteger(-1)
     val absent = AtomicBoolean()
     def read(args: Vector[AnyRef]): Option[AnyRef] =
@@ -60,7 +64,9 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]]):
       case ("getColumnType", args) => Int.box(types(number(args.head) - 1))
     proxy[ResultSet]:
       case ("next", _) =>
-        Boolean.box(at.incrementAndGet() < rows.size)
+        rows.lift(at.incrementAndGet()) match
+          case Some(Vector(FakeJdbc.End(failure))) => throw failure
+          case row                                 => Boolean.box(row.nonEmpty)
       case ("getMetaData", _)  => meta
       case ("wasNull", _)      => Boolean.box(absent.get)
       case ("getObject", args) => read(args).orNull
@@ -78,12 +84,16 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]]):
       case ("setFetchSize", args) =>
         fetchSizes += number(args.head)
         FakeJdbc.nothing
+      case ("execute", _) =>
+        answers(text): Unit
+        Boolean.box(false)
       case ("executeQuery", _) =>
         bound += values.toVector.sortBy((place, _) => place).map((_, value) => value)
         result(answers(text))
 
   private def noted(call: String): AnyRef =
     ended += call
+    if failing(call) then throw SQLException(s"the made-up $call failed")
     FakeJdbc.nothing
 
   private def number(value: AnyRef): Int = value.toString.toInt
@@ -132,6 +142,11 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]]):
       .asInstanceOf[A]
 
 object FakeJdbc:
+
+  private final case class End(failure: SQLException)
+
+  /** What stands for a row where the answer breaks off with `failure`. */
+  def ends(failure: SQLException): Vector[AnyRef] = Vector(End(failure))
 
   /** The `NULL` of a row. */
   val Null: AnyRef = None

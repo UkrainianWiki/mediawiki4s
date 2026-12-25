@@ -1,0 +1,94 @@
+package ua.org.wikimedia.mediawiki4s.replicas
+
+import java.nio.file.Path
+
+import scala.concurrent.duration.{Duration, DurationLong, FiniteDuration}
+
+/** Wikimedia's [[https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas wiki replicas]], the live
+  * copies of the wikis' databases.
+  *
+  * There is no pool. Each run of a lookup opens a connection, asks over it and closes it, and at
+  * most a set number, 4 unless given, are open at once; more lookups wait. The replicas allow an
+  * account 10, over all its programs.
+  *
+  * '''A lookup inside another''', in the `foreach` of its [[Rows]], goes through without waiting
+  * when it is on the same thread, and is then open beyond that number. One that the `foreach`
+  * starts on another thread and waits for may wait for ever: collect a batch first, then ask.
+  *
+  * '''Time limits.''' The cluster stops a long query by its own limit, or by a shorter one given
+  * with [[within]]. An interrupt ends a query at once only on a virtual thread. On a platform
+  * thread it is noticed after the server has answered, so there use [[within]]. Either way the
+  * lookup then ends with an `InterruptedException`, and the thread's flag is cleared.
+  *
+  * '''Errors''' are [[ReplicaError]]s, which hold no value, no account and no SQL. The driver
+  * itself logs the queries that a server refuses, their text included, unless the JVM runs with
+  * `-Dmariadb.logging.disable=true`.
+  */
+final class Replicas private (
+    access: Access,
+    cluster: Cluster,
+    connections: Connections,
+    seconds: Option[Long]
+):
+
+  /** The replica of a wiki, named by its id (`uk.wikipedia`) or its database's name (`ukwiki`).
+    * Nothing is opened yet.
+    */
+  def wiki(name: String): WikiReplica =
+    WikiReplica(Host.main(name), Host.links(name), access.address(_, cluster), connections, seconds)
+
+  /** The same replicas, sharing these connections and their number, with each query stopped by the
+    * server after `limit`, rounded up to whole seconds. A query stopped fails as
+    * [[ReplicaError.TimedOut]]. The limit replaces an earlier one.
+    *
+    * @throws IllegalArgumentException
+    *   for a limit that is not positive
+    */
+  def within(limit: FiniteDuration): Replicas =
+    require(limit > Duration.Zero, "a time limit has to be positive")
+    val whole = limit.toSeconds
+    val rounded = if whole.seconds < limit then whole + 1 else whole
+    new Replicas(access, cluster, connections, Some(rounded))
+
+  override def toString: String = s"Replicas($cluster)"
+
+object Replicas:
+
+  /** How many connections are open at once unless the caller says otherwise. */
+  private val DefaultConnections = 4
+
+  /** The replicas for queries that may run long ([[Cluster.Analytics]]). */
+  def apply(access: Access): Replicas = apply(access, Cluster.Analytics)
+
+  def apply(access: Access, cluster: Cluster): Replicas =
+    apply(access, cluster, DefaultConnections)
+
+  /** The replicas with at most `connections` open at once.
+    *
+    * @throws IllegalArgumentException
+    *   when `connections` is less than 1
+    */
+  def apply(access: Access, cluster: Cluster, connections: Int): Replicas =
+    over(access, cluster, Connections(connections, Connections.driver(accountOf(access))))
+
+  /** The replicas as the environment describes them, see [[Access.fromEnv]], with `replica.my.cnf`
+    * looked for in `$TOOL_DATA_DIR` and the user's home folder.
+    *
+    * @throws IllegalArgumentException
+    *   when the tunnel's variable does not read
+    * @throws ReplicaError.NoAccount
+    *   when there is no account
+    */
+  def fromEnv(): Replicas = apply(Access.fromEnv(sys.env, Path.of(sys.props("user.home"))))
+
+  /** The replicas over `connections`. */
+  private[replicas] def over(
+      access: Access,
+      cluster: Cluster,
+      connections: Connections
+  ): Replicas = new Replicas(access, cluster, connections, None)
+
+  private def accountOf(access: Access): DbAccount = access match
+    case Access.Toolforge(account)       => account
+    case Access.Tunnel(_, account)       => account
+    case Access.Server(_, _, account, _) => account

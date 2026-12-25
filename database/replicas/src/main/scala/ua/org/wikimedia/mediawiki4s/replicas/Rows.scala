@@ -8,6 +8,15 @@ import scala.collection.mutable
   * two calls may see different data. The rows are given on the caller's thread as they come, and a
   * failure of the caller's function ends the answer and reaches the caller as it is.
   *
+  *   - '''Order''' is not promised: a long list goes out in parts. Sort where it matters.
+  *   - '''What was not found''' is not told: a page or an account of the asked list that does not
+  *     exist only has no rows here. The lookups that give a `Map` show it.
+  *   - '''Slow work''' belongs after the lookup, on a batch collected first: the connection is open
+  *     until the last row, and the server gives up on a caller that does not read for 10 minutes
+  *     ([[ReplicaError.Lost]]).
+  *   - '''Another lookup''' for a row, inside `foreach`, is for the same thread only; see
+  *     [[Replicas]].
+  *
   * @param run
   *   asks, gives each row to the step until it answers `false`, and counts the rows given
   */
