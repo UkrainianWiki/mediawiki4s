@@ -16,14 +16,14 @@ import InstantCodec.given
   * with `keep`. An answer read after `now` is used only with `keep`.
   *
   * An answer is one gzip file of JSON: when it was read, and what. Its name is the SHA-256 of the
-  * stored form's number, the wiki, the method and the arguments, so no title or account is in a
-  * name. The files do hold account names. A list of titles, names or ids is asked sorted and
-  * without repeats, so their order makes no other read. What is asked of pages (when they were
-  * begun, by whom, their edits) is kept a file for each page, so a list asks only for the pages
-  * that no earlier one had, and whether somebody edited is kept a file for each account. A file is
-  * written beside and moved into place, so it is there whole or not at all, also with several
-  * threads; one that cannot be read is read anew. A read that fails keeps nothing. A folder that
-  * cannot be written fails the read.
+  * number in [[CachedReads.Versions]], the wiki, the method and the arguments, so no title or
+  * account is in a name. The files do hold account names. A list of titles, names or ids is asked
+  * sorted and without repeats, so their order makes no other read. What is asked of pages (when
+  * they were begun, by whom, their edits) is kept a file for each page, so a list asks only for the
+  * pages that no earlier one had, and whether somebody edited is kept a file for each account. A
+  * file is written beside and moved into place, so it is there whole or not at all, also with
+  * several threads; one that cannot be read is read anew. A read that fails keeps nothing. A folder
+  * that cannot be written fails the read.
   */
 final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Boolean)
     extends Wikis:
@@ -206,12 +206,35 @@ object CachedReads:
   /** How long a kept answer is used without `keep`. */
   val MaxAge: Duration = Duration.ofDays(1)
 
-  /** The number of the stored form. A change of the form, or of what an answer means, takes a new
-    * one, so that no file of an earlier form is read. Since 8 pages are asked for by themselves,
-    * what is asked of a page is kept by its id, one file a page, accounts and tagged edits have
-    * ids, and a file's title has the canonical prefix.
+  /** The number of the stored form of each kind of read, by the method's name. A change of the form
+    * of what one kind keeps, or of what its answers mean, takes a new number for that kind alone,
+    * so that no file of its earlier form is read and the answers of the others are still used. A
+    * stored type that several kinds share, such as [[PageFacts]], gives each of them a new one. A
+    * new field with a default needs none, when an earlier answer without it is right as it reads
+    * then. CachedReadsSpec shows each form beside its number, and fails for a kind that has none.
+    *
+    * All begin at 8, which was the one number of them all, so the files kept until then are found.
     */
-  private val Format = 8
+  private[metrics] val Versions: Map[String, Int] = Map(
+    "category" -> 8,
+    "template" -> 8,
+    "linkedUsers" -> 8,
+    "pageText" -> 8,
+    "pages" -> 8,
+    "pagesById" -> 8,
+    "begun" -> 8,
+    "creators" -> 8,
+    "edits" -> 8,
+    "files" -> 8,
+    "accounts" -> 8,
+    "accountsById" -> 8,
+    "editedIn" -> 8,
+    "tagged" -> 8,
+    "works" -> 8,
+    "registeredGlobally" -> 8,
+    "editedAnywhereBefore" -> 8,
+    "hashtagTool" -> 8
+  )
 
   /** How many pages' edits or creators are read before they are kept, so that a run that is stopped
     * loses no more. The wiki is asked about each page by itself, so it costs no request.
@@ -229,4 +252,4 @@ object CachedReads:
     * wiki has a null for it.
     */
   private def fileName(wiki: Option[String], method: String, args: Seq[String]): String =
-    s"${KeptFile.digest(write((Format, wiki, method, args)))}$Extension"
+    s"${KeptFile.digest(write((Versions(method), wiki, method, args)))}$Extension"

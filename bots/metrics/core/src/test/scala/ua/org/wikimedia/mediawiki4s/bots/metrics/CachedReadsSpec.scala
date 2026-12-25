@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.IOException
 import java.nio.channels.ClosedByInterruptException
+import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{FileSystems, Files, Path}
 import java.time.{Duration, Instant}
 import java.util.concurrent.{CyclicBarrier, TimeUnit}
@@ -14,6 +15,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import upickle.default.{ReadWriter, read, write as json}
 
 class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
 
@@ -451,3 +453,237 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     cached(later, in, Clock(), keep = true).registeredGlobally(User) shouldBe Some(Start)
     later.calls shouldBe empty
   }
+
+  /** What is kept of one read: its `kind` with the `version` of that, the name of the file without
+    * its ending, and the answer in it.
+    */
+  private final case class Form(
+      kind: String,
+      version: Int,
+      read: Wikis => Any,
+      file: String,
+      answer: String
+  ):
+    def name: String = s"$file.json.gz"
+    def json: String =
+      s"""{"at":"2025-03-01T10:00:00Z","value":${answer.stripMargin.replace("\n", "")}}"""
+
+  /** A failure over these means that the name or the form of what is kept changed. For another form
+    * give that kind, and each other kind that fails, a new number in `CachedReads.Versions`, and
+    * write it here with the new name; else a run takes the answers of the earlier program for its
+    * own. A name must not change without its number: every file kept so far would be lost.
+    */
+  private val Forms = Vector(
+    Form(
+      "category",
+      8,
+      _(Wiki).category("Example category"),
+      "5d1ef80ebb6c701d5303c182c62353a966aae0cd0a2262e715b79a9c2afc1e44",
+      """{"pages":[{"ns":1,"title":"Talk:Example article"}],"subcategories":2}"""
+    ),
+    Form(
+      "template",
+      8,
+      _(Wiki).template("Example template"),
+      "407af21c3f7c3caf0ddb8ffae8d223ae01434f1c53aa38dca5caf88319c09fa8",
+      """[{"ns":1,"title":"Talk:Example article"}]"""
+    ),
+    Form(
+      "linkedUsers",
+      8,
+      _(Wiki).linkedUsers("Project:Example"),
+      "2c75367713882a409ccec8ac8ee74cffdd9912ac74437d7c3e481cd126825402",
+      """["ExampleUser"]"""
+    ),
+    Form(
+      "pageText",
+      8,
+      _(Wiki).pageText("Project:Example"),
+      "abdfc234ae44838ce219264048d1dbad22d0e9e31ef1b011de879dff7d63cf24",
+      """{"id":101,"revision":7001,"at":"2025-03-01T10:00:00Z",
+        |"text":"{|\n| Total || 5\n|}"}"""
+    ),
+    Form(
+      "pageText",
+      8,
+      _(Wiki).pageText("Missing page"),
+      "fc3f3d5b06da572a926b97d9b7d115fc05efaf730a1f735510f4f2c34795f57b",
+      """null"""
+    ),
+    Form(
+      "pages",
+      8,
+      _(Wiki).pages(Vector(Title, PageTitle("Missing page"))),
+      "5d2a7e8c6660fa5595f6c351d8731d5bc1d8c17f840737103740f7f540f0739e",
+      """{"found":[{"id":101,"ns":0,"title":"Example article","redirect":false}],
+        |"missing":1}"""
+    ),
+    Form(
+      "pagesById",
+      8,
+      _(Wiki).pagesById(Vector(page.id, gone.id)),
+      "01a0f5942fc8c5b1e991d168df76d3eec756088ca53ba1e47cd6a34702121b27",
+      """{"found":[{"id":101,"ns":0,"title":"Example article","redirect":false}],
+        |"missing":1}"""
+    ),
+    Form(
+      "begun",
+      8,
+      _(Wiki).begun(Vector(page), March),
+      "8bd2b2a44f25539d163a8487e22d7b51a3a6e1028d36903a98b20e89cbbaaf48",
+      """{"at":"2025-03-01T10:00:00Z","by":{"$type":"Account","name":"ExampleUser"}}"""
+    ),
+    Form(
+      "begun",
+      8,
+      _(Wiki).begun(Vector(gone), March),
+      "d5328c1e2a9b21f73bee52e2f372dd5aee6399cb8e6f6a85bc50be76edf0f4d7",
+      """null"""
+    ),
+    Form(
+      "creators",
+      8,
+      _(Wiki).creators(Vector(page)),
+      "f661ad89d87e07167bd09099b2b80119cc3f3e919b81b99ca9248ca7674cb26f",
+      """{"$type":"Account","name":"ExampleUser"}"""
+    ),
+    Form(
+      "edits",
+      8,
+      _(Wiki).edits(Vector(page), March),
+      "141be99c39225782d57867f480223c9ce6b1213c27c76125acd119fdef7b0001",
+      """[{"actor":{"$type":"Account","name":"ExampleUser"},"at":"2025-03-01T10:00:00Z",
+        |"delta":120,"reverted":false,"restores":false},{"actor":"Ip",
+        |"at":"2025-03-01T10:00:01Z","delta":-40,"reverted":true,"restores":false},
+        |{"actor":"Temporary","at":"2025-03-01T10:00:02Z","delta":0,"reverted":false,
+        |"restores":true},{"actor":"Hidden","at":"2025-03-01T10:00:03Z",
+        |"delta":5000000000,"reverted":false,"restores":false}]"""
+    ),
+    Form(
+      "files",
+      8,
+      _(Wiki).files("Example files", true),
+      "1950dd1ef5ca61277b19a953fa14dfb5b987f55f6c681e78c4d7d509ff8f1330",
+      """[{"title":"File:Example.jpg","uploader":{"$type":"Account",
+        |"name":"ExampleUploader"},"uploaded":"2025-03-01T10:00:00Z",
+        |"author":"ExampleUser"},{"title":"File:Undated.jpg","uploader":"Hidden",
+        |"uploaded":null,"author":null}]"""
+    ),
+    Form(
+      "accounts",
+      8,
+      _(Wiki).accounts(Vector("ExampleBot", User, "Nobody")),
+      "e92a548a6907a3a618a26ae981dd5f91ee571aa58b575885b43ccd03a741ef40",
+      """{"ExampleBot":{"id":1002,"name":"ExampleBot","registered":null,"bot":true},
+        |"ExampleUser":{"id":1001,"name":"ExampleUser",
+        |"registered":"2025-03-01T10:00:00Z","bot":false}}"""
+    ),
+    Form(
+      "accountsById",
+      8,
+      _(Wiki).accountsById(Vector(account.id, UserId(1009))),
+      "7c7e798032ef18111cfb1a0ee7b3c74561c136d90341d46683e79914e9d7792b",
+      """[[1001,{"id":1001,"name":"ExampleUser","registered":"2025-03-01T10:00:00Z",
+        |"bot":false}]]"""
+    ),
+    Form(
+      "editedIn",
+      8,
+      _(Wiki).editedIn(Set(User), March),
+      "1e2d66b874473233153ad8ede074dd119d4c68e259b4c29525d8ccf7ebe27e9b",
+      """true"""
+    ),
+    Form(
+      "tagged",
+      8,
+      _(Wiki).tagged(User, Tag, March),
+      "46786c213dc46b1ddb69cd1f8d3a9b9d0d2b71f4d70700105be058fa3d3b53ce",
+      """[{"pageId":101,"page":{"ns":0,"title":"Example article"},
+        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}]"""
+    ),
+    Form(
+      "works",
+      8,
+      _(Wiki).works(Some("Project:Example")),
+      "e839f1b7a99ff9ab091ce2ab8e8c8d4aec0f05e21a94ff38af59cd7402d71dd6",
+      """{"pages":250,"titles":["Example.djvu"]}"""
+    ),
+    Form(
+      "works",
+      8,
+      _(Wiki).works(None),
+      "e899cf6f4366db42a9fd80e7e683009202b21f61c8a35d74532e7982825e34af",
+      """null"""
+    ),
+    Form(
+      "hashtagTool",
+      8,
+      _.hashtagTool(Wiki, Tag, March),
+      "7e00745df94bf985b9f267d1d8aaf88230193254847f3183f91841f3b2f8b797",
+      """{"edits":{"ExampleUser":3}}"""
+    ),
+    Form(
+      "registeredGlobally",
+      8,
+      _.registeredGlobally(User),
+      "0192f7fbd80c649c5298ce455f271d94bcdaa3121565beebc5d10cb3babb10e6",
+      """"2025-03-01T10:00:00Z""""
+    ),
+    Form(
+      "editedAnywhereBefore",
+      8,
+      _.editedAnywhereBefore(User, March.until),
+      "73ac08cc90ec9209e0544ab54364a365520a032b849b6ce47c8d79d8ad6ddb5d",
+      """true"""
+    )
+  )
+
+  "What is kept" should "be found and read in the files of an earlier run" in {
+    val in = folder()
+    Forms.foreach(form => KeptFile.write(in.resolve(form.name))(_.write(form.json.getBytes(UTF_8))))
+    val under = fake()
+    val reads = cached(under, in, Clock())
+    Forms.foreach(form => withClue(s"${form.kind}: ")(form.read(reads) shouldBe form.read(fake())))
+    under.calls shouldBe empty
+  }
+
+  // A spec for each kind, so that a changed type fails for all the kinds that keep it.
+  Forms.map(_.kind).distinct.foreach { kind =>
+    it should s"have the name and the form of its number for $kind" in {
+      Forms.filter(_.kind == kind).foreach { form =>
+        CachedReads.Versions.get(kind) shouldBe Some(form.version)
+        val in = folder()
+        form.read(cached(fake(), in, Clock())): Unit
+        names(in) shouldBe Vector(form.name)
+        KeptFile.read(in.resolve(form.name))(file => String(file.readAllBytes(), UTF_8)) shouldBe
+          Some(form.json)
+      }
+    }
+  }
+
+  /** What [[CachedReads]] passes on or does not answer, so that nothing of it is kept. */
+  private val NotKept =
+    Set("apply", "namesAtOnce", "allTagged", "editedPages", "proofread", "editedWorks")
+
+  it should "have a number and a form shown here for every kind of read" in {
+    val methods = classOf[WikiReads].getMethods ++ classOf[Wikis].getMethods
+    val kinds = methods.map(_.getName).toSet -- NotKept
+    CachedReads.Versions.keySet shouldBe kinds
+    Forms.map(_.kind).toSet shouldBe kinds
+  }
+
+  it should "need no other number for a new field that may be missing" in {
+    val earlier = json(CachedReadsSpec.Earlier(User))
+    read[CachedReadsSpec.Later](earlier) shouldBe CachedReadsSpec.Later(User, None)
+    // An answer without the field is still written as before.
+    json(CachedReadsSpec.Later(User, None)) shouldBe earlier
+    // An option alone is not enough: without the default the old file does not read.
+    Try(read[CachedReadsSpec.WithoutDefault](earlier)).isFailure shouldBe true
+  }
+
+object CachedReadsSpec:
+
+  /** A stored type as it was, and as it is with one more field. */
+  private final case class Earlier(name: String) derives ReadWriter
+  private final case class Later(name: String, added: Option[String] = None) derives ReadWriter
+  private final case class WithoutDefault(name: String, added: Option[String]) derives ReadWriter

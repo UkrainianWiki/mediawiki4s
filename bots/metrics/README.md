@@ -899,8 +899,9 @@ are not the last ones.
    folder in `--cache`.
 2. To get the same figures again later, run the same jar with `--keep`, the same files, the same cache and
    `--history-version` with the version that `notes.txt` names. It then takes the answers of the final
-   count, however old they are. A newer jar may keep answers in another form; it then reads the wikis anew,
-   even with `--keep`. The table [who still edits](#who-still-edits) may change all the same: a window that was
+   count, however old they are. A newer jar may keep one kind of answer, the files of a category say, in
+   another form; it then reads that kind anew, even with `--keep`, and takes the others as they
+   are kept. The table [who still edits](#who-still-edits) may change all the same: a window that was
    `not yet` over then has a number once it is over, and the bot asks the wikis for it.
 3. **Keep the files of edit history of that version with your register and the other files of the report.**
    Their names begin with the version, as `2026-11.ukwiki.2025.tsv.bz2`. The site has a version for about
