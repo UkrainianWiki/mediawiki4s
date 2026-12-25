@@ -1,0 +1,92 @@
+# A cache of a wiki's answers
+
+Status: draft, awaits the owner's approval.
+
+## Why
+
+`CLAUDE.md` lists it as a known gap that the library has no response cache. The metrics bot is the first
+that needs one. It keeps its own answers (`CachedReads`), each already read into the bot's types, under the
+number of the stored form (`Format`). Whenever the form or the meaning of an answer changes, the number
+grows and everything is asked anew: it is 9 after a few days of work. The wiki's own answers do not
+change with the bot, so kept as they came they outlive such a change.
+
+The popular bot is not a user. Measured on 2026-12-25 (uk.wikipedia, November 2026, 25 articles, a rerun with
+the views already on disk): 21 to 23 s, of which about 11 s are requests a cache could answer, and
+those look on purpose at how the articles are now.
+
+## Goals
+
+- A program that repeats a read within a time it chooses gets the kept answer, without a request.
+- The metrics bot asks nothing twice within a day because of a new version of the bot.
+- A kept answer never changes what is logged in, written or reported as final.
+
+Not goals: a cache for writes, a shared cache of several machines, following a wiki's changes.
+
+## Approaches
+
+1. **sttp's `caching-backend` below the pipeline, with rules for MediaWiki and a folder as its store**
+   (chosen by the owner). Little code: sttp has the wrapper, and the rules and the folder are ours. It works for
+   any `Wiki`. It helps only when the very same request is sent again.
+2. The bot's `CachedReads` moved to the library. It keeps an answer for each page or person, so a changed
+   list asks only for what is new, but it is written by hand for each kind of read, and a new form still loses all.
+3. Nothing.
+
+The metrics bot gets both layers: `CachedReads` stays above for changed lists, the new one is below it
+for changed code.
+
+## The module
+
+`mediawiki4s-cache` (`cache/`, package `cache`), published, on `core` and sttp's `caching-backend` of the
+same version. That brings jsoniter-scala and the slf4j API, which is why it is no part of `core`.
+
+- `AnswerCaching.backend(under, folder, maxAge)`: the backend to give to a `Wiki`. Synchronous only at first.
+- `AnswerFolder`: sttp's `Cache` over a folder. One gzip file an answer, named by the SHA-256 of the key, written
+  beside and moved into place, readable by the owner only (an answer may hold account names). It has the time
+  it was read. One that does not read whole is as good as none.
+
+### What is kept
+
+sttp's default keeps nothing here: Wikipedia answers `Cache-Control: private, must-revalidate, max-age=0`.
+So the rules are ours:
+
+- Only a read: a GET, or a POST with the header `Promise-Non-Write-API-Action`, which the pipeline sends with every
+  read that has a body and with no write or session action.
+- Never a request with a parameter that `ApiRequest.isSecret` names, nor one that asks for tokens or about the
+  session (`meta=tokens`, `userinfo`, `authmanagerinfo`).
+- Only status 200 without the header `MediaWiki-API-Error`. MediaWiki answers an error with status 200 and that
+  header (seen for `missingparam`, `maxlag` and a failed assertion).
+- Never the answer's `Set-Cookie`: a kept one would put an old session back.
+
+### The key
+
+The endpoint and the parameters as sent, sorted, without `maxlag`. `assertuser` is among them, so accounts never
+share an answer. A request with `assert` or an `Authorization` header and no `assertuser` is not kept, as nothing tells
+whose it is. The User-Agent is not in the key.
+
+### Listings of several answers
+
+Each answer of a listing is kept by itself. When some have expired and some not, the listing is put together of
+two times: a page that moved between them may be missing. No answer is older than `maxAge`, and the whole is no
+worse than a listing read slowly. To be told in the scaladoc.
+
+## In the metrics bot
+
+- Below `CachedReads`, in the same cache folder. `MaxAge`, a day, counts from when the wiki answered, not from when an
+  answer was read again, so nothing gets two days old. `--keep` keeps both.
+- **The report's "not final" mark depends on the age of the oldest answer used.** A read answered by the new
+  layer must therefore carry the time of the wiki's answer into `CachedReads` and `oldestRead`. A read runs on
+  one thread, so the folder notes the oldest time it gave to that thread during the read.
+- The files of the edit history and the hashtag tool do not go through it: they have stores of their own.
+- The run says nothing on the console through slf4j (`slf4j-nop`, as the topics tool has).
+
+## Tests
+
+Offline, on `ScriptedBackend`: a repeated read sends nothing; an error, a login, a token, a write and a read of another
+account are never kept nor given; a kept answer restores no cookie; an expired or damaged file is asked anew.
+For the bot: after another `Format` a run gives the same report without a request, and an activity counted from an
+answer from before its end stays "not final".
+
+## To measure before it is merged
+
+With `RecordRequests` (kept with the measurements), a count of 2025 with four activities: the requests, the time and the
+size on disk, first with nothing kept, then after a changed form, a changed rule and changed days.
