@@ -219,6 +219,11 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
+      # A Linux runner has no Secret Service; there the store is tried by hand (the app's README)
+      - name: Test of the credential store
+        if: runner.os != 'Linux'
+        working-directory: apps/popular-desktop/src-tauri
+        run: cargo test --locked -- --ignored
       - name: Installers
         working-directory: apps/popular-desktop
         env:

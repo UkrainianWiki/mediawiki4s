@@ -12,7 +12,8 @@ import com.sun.net.httpserver.{HttpExchange, HttpServer}
 /** A bot's HTTP server, listening until [[stop]]; `address` is the one page to open, its token
   * included.
   */
-final class Server private (http: HttpServer, executor: ExecutorService, val address: URI):
+final class Server private (http: HttpServer, executor: ExecutorService, val address: URI)
+    extends Serving.Served:
 
   /** Stops listening at once and takes no more requests. */
   def stop(): Unit =
@@ -92,7 +93,7 @@ object Server:
       Left(Response.refused(TooLarge, why))
     else Right(bytes.toVector)
 
-  private def send(exchange: HttpExchange, response: Response): Unit =
+  private[ui] def send(exchange: HttpExchange, response: Response): Unit =
     val headers = exchange.getResponseHeaders
     (Headers ++ response.headers).foreach((name, value) => headers.set(name, value))
     headers.set("Content-Type", response.contentType)

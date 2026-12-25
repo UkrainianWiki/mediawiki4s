@@ -479,6 +479,17 @@
       ]
     },
     {
+      "type": "sttp.model.MediaType",
+      "fields": [
+        {
+          "name": "hashCode$lzy1"
+        },
+        {
+          "name": "toStringCache$lzy1"
+        }
+      ]
+    },
+    {
       "type": "sttp.model.UriInterpolator$Token[]"
     },
     {
@@ -919,6 +930,17 @@
       ]
     },
     {
+      "type": "ua.org.wikimedia.mediawiki4s.id.UserId$package$UserId$",
+      "fields": [
+        {
+          "name": "given_CanEqual_UserId_UserId$lzy1"
+        },
+        {
+          "name": "given_Ordering_UserId$lzy1"
+        }
+      ]
+    },
+    {
       "type": "ua.org.wikimedia.mediawiki4s.json.IdCodecs$",
       "fields": [
         {
@@ -1107,6 +1129,14 @@
       ]
     },
     {
+      "type": "ua.org.wikimedia.mediawiki4s.session.OAuth2Client",
+      "fields": [
+        {
+          "name": "given_MonadError_F$lzy1"
+        }
+      ]
+    },
+    {
       "type": "ua.org.wikimedia.mediawiki4s.title.Namespace$package$Namespace$",
       "fields": [
         {
@@ -1158,6 +1188,17 @@
         },
         {
           "name": "given_Ordering_PageTitle$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.user.UserName$package$UserName$",
+      "fields": [
+        {
+          "name": "given_CanEqual_UserName_UserName$lzy1"
+        },
+        {
+          "name": "given_Ordering_UserName$lzy1"
         }
       ]
     },
