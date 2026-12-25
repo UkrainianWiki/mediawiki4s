@@ -83,15 +83,23 @@ private[cli] final class Trying(
   def testEach(work: Opening#Work, folder: Path, typed: Vector[String]): Unit =
     val asked = typed.map(read(work, _))
     asked.foreach(of => present(work, of.entry))
-    table(work, folder, asked)
+    // Two texts of one rule have one name in the rulebook, so the files tell them apart.
+    val names = typed.zip(asked).map { (text, of) =>
+      val name = VerdictLog.named(of.entry)
+      val alike = asked.map(_.entry).filter(VerdictLog.named(_) == name).distinct
+      if alike.size == 1 then name else text
+    }
+    table(work, folder, names.zip(asked))
 
   /** The same of every entry of the rulebook, in its order: its rules, then its marks. */
   def testAll(work: Opening#Work, folder: Path): Unit =
     val book = work.book
     val entries = book.rules.map(Entry.OfRule(_)) ++ book.marks.map(Entry.OfMark(_))
-    table(work, folder, entries.map(Asked(_, true, None, None)))
+    table(work, folder, entries.map(of => VerdictLog.named(of) -> Asked(of, true, None, None)))
 
-  private def table(work: Opening#Work, folder: Path, asked: Vector[Asked]): Unit =
+  /** The table of the entries asked for, each under the name beside it. */
+  private def table(work: Opening#Work, folder: Path, typed: Vector[(String, Asked)]): Unit =
+    val asked = typed.map((_, of) => of)
     val lines = logged(folder)
     val barred = asked.map(of => of -> untried(work, of.entry))
     val trials = Trials(work.decider, work.judges, work.graph.date, ToRead)
@@ -99,7 +107,9 @@ private[cli] final class Trying(
     // An entry that is typed twice is tried once.
     val open = barred.collect { case (of, None) => of.entry }.distinct
     val tried = open.zip(trials.all(open)(TriedRow.of(names, _))).toMap
-    val rows = barred.map { (of, why) => why.getOrElse(tried(of.entry)) }
+    val rows = typed.zip(barred).map { case ((name, _), (of, why)) =>
+      why.getOrElse(tried(of.entry)).copy(entry = name)
+    }
     val notes = asked.zip(rows).map { (of, row) =>
       val earlier = VerdictLog.rejection(lines, of.entry).map(TestText.before)
       val replaced = of.replaced.map(old => s"replaces: ${TestText.old(old)}")

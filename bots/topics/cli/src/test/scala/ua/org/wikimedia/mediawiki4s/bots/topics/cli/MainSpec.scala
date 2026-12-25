@@ -1043,6 +1043,22 @@ class MainSpec extends AnyFlatSpec with Matchers:
       files(fx.rules) shouldBe before
   }
 
+  it should "tell two texts of one rule apart by the files they were typed as" in fixture { fx =>
+    fx.write(Subjects)
+    val wide = Rule.replace("light", "i")
+    Vector("a" -> Rule, "b" -> wide).foreach { (name, text) =>
+      Files.createDirectory(fx.folder.resolve(name))
+      Files.writeString(fx.folder.resolve(name).resolve("light-stop.rq"), text)
+    }
+    val typed = Vector("a", "b").map(name => fx.path(s"$name/light-stop.rq"))
+    val lines = answered(fx, ExitStatus.Ok, ("test" +: typed)*)
+    typed.foreach(name => row(lines, name) should not be empty)
+    row(lines, "rules/light-stop.rq") shouldBe empty
+    // One file typed twice is one entry.
+    val twice = answered(fx, ExitStatus.Ok, "test", typed.head, typed.head)
+    row(twice, "rules/light-stop.rq") should not be empty
+  }
+
   it should "try all entries of the rulebook in its order, and say what cannot be tried" in fixture {
     fx =>
       val before = files(fx.rules)
