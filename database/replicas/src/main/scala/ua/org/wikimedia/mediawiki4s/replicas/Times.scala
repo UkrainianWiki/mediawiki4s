@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.replicas
 
 import java.time.format.{DateTimeFormatter, ResolverStyle}
+import java.time.temporal.ChronoUnit
 import java.time.{Instant, ZoneOffset}
 
 /** The times of MediaWiki's tables: 14 digits, `yyyyMMddHHmmss`, in UTC. */
@@ -30,3 +31,13 @@ private[replicas] object Times:
   def write(at: Instant): String =
     require(!at.isBefore(First) && at.isBefore(End), "a time's year takes four digits")
     Digits.format(at)
+
+  /** `at` as the tables write it, a fraction of a second rounded up to the next one: the first time
+    * of a table that is not before `at`.
+    *
+    * @throws IllegalArgumentException
+    *   as [[write]]
+    */
+  def writeUp(at: Instant): String =
+    val whole = write(at)
+    if at.getNano == 0 then whole else write(at.truncatedTo(ChronoUnit.SECONDS).plusSeconds(1))

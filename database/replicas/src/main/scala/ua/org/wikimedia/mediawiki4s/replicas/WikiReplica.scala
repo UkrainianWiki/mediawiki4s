@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.replicas
 
+import java.time.Instant
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong}
 import javax.sql.DataSource
 
 import scala.concurrent.duration.{DurationLong, FiniteDuration}
@@ -8,7 +10,7 @@ import scala.util.control.NonFatal
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpTable, RowView, TableFields}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.Title
-import ua.org.wikimedia.mediawiki4s.user.UserName
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The replica of one wiki, from [[Replicas.wiki]].
   *
@@ -85,6 +87,52 @@ final class WikiReplica private[replicas] (
   def tagsOf(revisions: Seq[RevisionId]): Map[RevisionId, Set[String]] =
     TagLookups.ofRevisions(this, revisions)
 
+  /** The first revision of each of `pages`, by page: the earliest by time, and of several in one
+    * second the one with the lowest id. A page that is not found, a deleted one too, is not in the
+    * map. After a merge of histories the first revision may have a higher id than later ones.
+    */
+  def firstRevisions(pages: Seq[PageId]): Map[PageId, Revision] =
+    RevisionLookups.first(this, pages)
+
+  /** The revisions of `pages` made at `from` or later and before `until`. Deleted revisions are not
+    * among them.
+    *
+    * @throws IllegalArgumentException
+    *   for `from` after `until`, and for a year that four digits do not hold
+    */
+  def revisionsOf(pages: Seq[PageId], from: Instant, until: Instant): Rows[Revision] =
+    RevisionLookups.ofPages(this, pages, from, until)
+
+  /** The revisions that `users`, accounts, addresses or imported authors, made at `from` or later
+    * and before `until`. Neither deleted revisions nor those whose user is hidden are among them.
+    *
+    * A name is looked for as it is, its first letter's case too, and an IPv6 address as the wiki
+    * writes it, in upper case and with every group. A name given twice, also in two forms, is asked
+    * for once.
+    *
+    * @throws IllegalArgumentException
+    *   as [[revisionsOf]]
+    */
+  def revisionsBy(
+      users: Seq[UserName | UserTarget.Actor],
+      from: Instant,
+      until: Instant
+  ): Rows[Revision] = RevisionLookups.byUsers(this, users, from, until)
+
+  /** The revisions made at `from` or later and before `until` whose summary holds `text`, in any
+    * case. No sign of `text` is a pattern, and it is found inside a word too: look for whole words
+    * in what comes. Neither deleted revisions nor hidden summaries are searched.
+    *
+    * The server reads every revision of the period, since summaries have no index, so ask for
+    * months, not for a wiki's whole history: 30 days of `ukwiki`, about 171,000 revisions, took it
+    * 3 s.
+    *
+    * @throws IllegalArgumentException
+    *   for an empty `text`, and as [[revisionsOf]]
+    */
+  def revisionsMentioning(text: String, from: Instant, until: Instant): Rows[Revision] =
+    RevisionLookups.mentioning(this, text, from, until)
+
   /** How far the replica is behind the wiki. */
   def lag: FiniteDuration = main(WikiReplica.lagOf)
 
@@ -137,6 +185,25 @@ final class WikiReplica private[replicas] (
           for sql <- ask(part) do
             found ++= session.all(sql, about)(row => read(LookupRow(row, about, columns)))
         found.result()
+
+  /** As [[listed]], but the rows are given as they come, and `ask` gives one query of each part.
+    * When the caller stops, the parts left are not asked.
+    */
+  private[replicas] def streamed[A, B](values: Seq[A], about: String, columns: Vector[String])(
+      ask: Vector[A] => Sql
+  )(read: LookupRow => B): Rows[B] =
+    Rows: step =>
+      if values.isEmpty then 0L
+      else
+        main: session =>
+          val going = AtomicBoolean(true)
+          val count = AtomicLong()
+          WikiReplica.inParts(values): part =>
+            if going.get then
+              count.addAndGet(session.rows(ask(part), about): row =>
+                going.set(step(read(LookupRow(row, about, columns))))
+                going.get): Unit
+          count.get
 
   private def on[A](host: Host)(f: Session => A): A = connections.use(address(host), seconds)(f)
 
