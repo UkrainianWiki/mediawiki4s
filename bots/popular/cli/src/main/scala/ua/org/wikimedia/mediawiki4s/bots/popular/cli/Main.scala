@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cli
 
-import java.io.{IOException, PrintStream}
+import java.io.{IOException, InputStream, OutputStream, PrintStream}
+import java.net.URI
 import java.nio.file.Path
 import java.time.{LocalDate, ZoneOffset}
 import java.util.concurrent.CountDownLatch
@@ -15,7 +16,7 @@ import ua.org.wikimedia.mediawiki4s.bots.MessagesNotRead
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.publish.{ListPage, LivePublishing}
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.ReviewFiles
-import ua.org.wikimedia.mediawiki4s.bots.popular.ui.{Server, Ui}
+import ua.org.wikimedia.mediawiki4s.bots.popular.ui.{Browser, Server, Ui}
 import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, ExitStatus, StopSignal}
 import ua.org.wikimedia.mediawiki4s.pageviews.SliceStore
 import ua.org.wikimedia.mediawiki4s.session.Credentials
@@ -23,7 +24,8 @@ import ua.org.wikimedia.mediawiki4s.session.Credentials
 /** The entry point: the list goes to the standard output or `--out`, the notes and the progress to
   * the standard error. It reads, logged in when credentials are set, and writes to a wiki only with
   * `--publish-list` or `--publish-cards` and `--confirm`. `popular ui` serves the local UI until
-  * the JVM is stopped (Ctrl-C), its lines on the standard error.
+  * the process is stopped (Ctrl-C), its lines on the standard error; with `--no-browser` it also
+  * stops when its standard input closes, so that a program that started it ends it.
   */
 object Main:
   def main(args: Array[String]): Unit =
@@ -37,8 +39,9 @@ object Main:
         tell(stop.text)
         sys.exit((if stop.helpWanted then ExitStatus.Ok else ExitStatus.Usage).code)
       case Right(Invocation.Count(options)) => sys.exit(run(options).code)
-      // Returns only while the JVM stops, with nothing left to exit with; a failed start exits.
-      case Right(Invocation.Ui) => serve(cache).foreach(status => sys.exit(status.code))
+      // Without a status it returns only while the JVM stops, with nothing left to exit with.
+      case Right(Invocation.Ui(browser)) =>
+        serve(cache, browser).foreach(status => sys.exit(status.code))
 
   private def tell(line: String): Unit = System.err.print(line + "\n")
 
@@ -57,15 +60,18 @@ object Main:
       case RunFailure.Stopped(_) => ExitStatus.Transport
 
   /** Serves the UI until the JVM stops, then gives `None`: the server is stopped and the backend
-    * closed by a shutdown hook. A server that cannot start gives its status.
+    * closed by a shutdown hook. A server that cannot start gives its status, and one without a
+    * `browser`, whose address goes to the standard output, ends well when the standard input does.
     */
-  private def serve(cache: Path): Option[ExitStatus] =
+  private def serve(cache: Path, browser: Boolean): Option[ExitStatus] =
     val backend = DefaultSyncBackend()
+    val open = if browser then Browser.system(tell)
+    else (address: URI) => write(System.out, s"${address.toString}\n")
     val started =
       try
         val sources = LiveSources(backend, UserAgent.fromEnv, Credentials.fromEnv)
         val today = () => LocalDate.now(ZoneOffset.UTC)
-        Right(Ui.start(sources, today, cache, tell, Ui.desktopBrowse(tell)))
+        Right(Ui.start(sources, today, cache, tell, open))
       catch
         case NonFatal(e) =>
           backend.close()
@@ -73,11 +79,21 @@ object Main:
     started match
       case Left(status)  => Some(status)
       case Right(server) =>
-        awaitStop(server, () => backend.close())
-        None
+        val stopped = stopping(server, () => backend.close())
+        if browser then
+          stopped.await()
+          None
+        else
+          untilClosed(System.in)
+          Some(ExitStatus.Ok)
 
-  /** Blocks until the JVM stops, when a shutdown hook stops `server`, runs `close` and lets go. */
-  private def awaitStop(server: Server, close: () => Unit): Unit =
+  /** Reads `in` to its end, whatever it holds; an input that cannot be read has ended. */
+  private[popular] def untilClosed(in: InputStream): Unit =
+    try in.transferTo(OutputStream.nullOutputStream): Unit
+    catch case _: IOException => ()
+
+  /** Has a shutdown hook stop `server` and run `close`; what it gives is released once it has. */
+  private def stopping(server: Server, close: () => Unit): CountDownLatch =
     val stopped = CountDownLatch(1)
     val hook = Thread(() =>
       try
@@ -86,7 +102,7 @@ object Main:
       finally stopped.countDown()
     )
     Runtime.getRuntime.addShutdownHook(hook)
-    stopped.await()
+    stopped
 
   /** A count on the network, with the process's environment and streams; Ctrl-C and SIGTERM quit at
     * once outside a write and let one finish inside it. A failure anywhere, the backend's creation
