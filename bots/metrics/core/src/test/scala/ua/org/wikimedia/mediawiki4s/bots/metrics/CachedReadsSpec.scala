@@ -12,7 +12,7 @@ import scala.util.{Try, Using}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
@@ -52,10 +52,13 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     TaggedEdit(Some(page.id), PageRef(Namespace.Main, Title), Start, false, true)
   private val undated = AccountFacts(UserId(1002), "ExampleBot", None, true)
 
+  private val text = PageText(page.id, RevisionId(7001), Start, "{|\n| Total || 5\n|}")
+
   private def fake(broken: Option[String] = None): FakeReads = FakeReads(
     categories = Map((Wiki, "Example category") -> category),
     templates = Map((Wiki, "Example template") -> category.pages),
     links = Map((Wiki, "Project:Example") -> Vector(User)),
+    texts = Map((Wiki, "Project:Example") -> text),
     works = Map((Wiki, Some("Project:Example")) -> WorksRead(Namespace(250), Set("Example.djvu"))),
     pages = Map(
       (Wiki, Title) -> facts,
@@ -90,6 +93,8 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       wiki.category("Example category"),
       wiki.template("Example template"),
       wiki.linkedUsers("Project:Example"),
+      wiki.pageText("Project:Example"),
+      wiki.pageText("Missing page"),
       wiki.pages(Vector(Title, PageTitle("Missing page"))),
       wiki.pagesById(Vector(page.id, gone.id)),
       wiki.begun(Vector(page), March),

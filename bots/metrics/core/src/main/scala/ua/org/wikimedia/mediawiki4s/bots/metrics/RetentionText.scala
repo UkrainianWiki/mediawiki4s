@@ -36,10 +36,7 @@ private[metrics] final class RetentionText(cohorts: Cohorts, labels: Messages, t
     )
 
   def remarks(row: Row): Vector[String] =
-    Vector(
-      Option.when(row.activity.isCountedInPart)(Label.IncompleteMark),
-      Option.when(cohorts.open(row.activity.id))(Label.SoFar)
-    ).flatten.map(labels(_))
+    Option.when(cohorts.open(row.activity.id))(labels(Label.SoFar)).toVector
 
   /** The words for what the rows have, and what they lack; `quoted` writes activities by name. */
   def notes(quoted: Vector[Activity] => String): Vector[String] =
@@ -47,16 +44,15 @@ private[metrics] final class RetentionText(cohorts: Cohorts, labels: Messages, t
     def neither(label: Label)(people: Cohort => Long) = cohorts.followed
       .filter(people(_) > 0)
       .map(cohort => labels(label, quoted(Vector(cohort.activity)), people(cohort)))
-    def marked(label: Label, mark: Label)(is: Activity => Boolean) =
-      val of = cohorts.followed.map(_.activity).filter(is)
-      Option.when(of.nonEmpty)(labels(label, labels(mark), quoted(of)))
+    val open = cohorts.followed.map(_.activity).filter(of => cohorts.open(of.id))
     val failed = cohorts.failed.map((activity, _) => activity)
     Vector(
       Option.when(rows.nonEmpty)(labels(Label.KeptMeans, today.toString)),
       Option.when(waits)(labels(Label.NotYetMeans, labels(Label.NotYet))),
       Option.when(rows.exists(_.isSmall))(labels(Label.SmallGroupMeans)),
-      marked(Label.PartlyFollowed, Label.IncompleteMark)(_.isCountedInPart),
-      marked(Label.CohortNotFinal, Label.SoFar)(of => cohorts.open(of.id))
+      Option.when(open.nonEmpty)(
+        labels(Label.CohortNotFinal, labels(Label.SoFar), quoted(open))
+      )
     ).flatten ++ neither(Label.InNeitherGroup)(_.newnessUnknown.toLong) ++
       neither(Label.TypedInNeither)(_.typed) ++
       Option.when(failed.nonEmpty)(labels(Label.NotFollowed, quoted(failed)))
@@ -116,8 +112,6 @@ private[metrics] object RetentionText:
       val why =
         if count.typed.getOrElse(Metric.Editors, 0L) > 0 then
           "its editors are only typed as a number"
-        else if count.activity.isCountedInPart then
-          "its editors are those of a wlx row, which is not counted yet"
         else "it has no editors"
       s"- ${count.activity.id}: nobody to follow: $why"
     } ++ cohorts.failed.map((activity, why) => s"- ${activity.id}: not counted: $why") ++
@@ -140,17 +134,13 @@ private[metrics] object RetentionText:
       "it is not known whether they are new"
     )
     val typed = neither(cohort.typed, "they were typed as a number")
-    val partly = Option.when(cohort.activity.isCountedInPart)(
-      s"- ${cohort.activity.id}: it has a wlx row, which is not counted yet, so its editors by that " +
-        "row are not followed"
-    )
     val files = for
       from <- cohort.ofFiles.toVector
       (wiki, months) <- from.windows
       after = if months == Vector(1) then "1 month" else s"${months.mkString(", ")} months"
     yield s"- ${cohort.activity.id}: who edited on $wiki after $after: from " +
       s"the edit history files of version ${from.version.text}"
-    Vector(unknown, typed, partly).flatten ++ files
+    Vector(unknown, typed).flatten ++ files
 
   /** Whether `note` tells of people, or of works that make nobody an editor, and so of who is or is
     * not followed; not of pages and files alone.
@@ -168,5 +158,7 @@ private[metrics] object RetentionText:
         Note.CreatedAfter(_) | Note.CreatedOutsidePeriod(_) | Note.ImprovedUnedited(_) |
         Note.ArticlesOfOtherYears(_) | Note.FilesOfOtherYears(_) | Note.NotProofread |
         Note.LevelUnknown(_) | Note.ValidatedUnknown(_) | Note.LeftProblematic(_) |
-        Note.RaisedBySignedUp(_, _) | Note.TaggedElsewhere(_) | Note.Unsized(_) =>
+        Note.RaisedBySignedUp(_, _) | Note.TaggedElsewhere(_) | Note.Unsized(_) |
+        Note.ObjectsUnknown(_, _) | Note.ObjectsNotYet(_, _) | Note.FirstUnknown(_, _) |
+        Note.ObjectsFrom(_, _, _) | Note.ObjectsOfOtherYear(_, _) =>
       false

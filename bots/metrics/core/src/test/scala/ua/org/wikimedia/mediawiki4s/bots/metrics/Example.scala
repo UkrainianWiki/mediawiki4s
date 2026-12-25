@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.{Instant, LocalDate, ZoneId}
 
-import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** The made-up activity that the specs of the counting share: held on 10 to 20 March 2025, in a
@@ -67,3 +67,24 @@ object Example:
 
   def decision(rule: RuleName, account: String, verdict: Verdict): Decision =
     Decision("contest", rule, account, Some(verdict), "")
+
+  /** A contest's page as wlx writes it, saved `at`, with the objects and those pictured first of
+    * each of `years`, the newest first: it has the latter for the newest year only.
+    */
+  def contestPage(id: Long, at: Instant, years: (Int, Long, Long)*): PageText =
+    val names = years.zipWithIndex.flatMap { case ((year, _, _), n) =>
+      Vector(s"$year Objects", s"$year Pictures") ++ Option.when(n == 0)(s"$year newly pictured")
+    }
+    val totals = years.zipWithIndex.flatMap { case ((_, objects, first), n) =>
+      Vector(objects, objects + 1) ++ Option.when(n == 0)(first)
+    }
+    val text = s"""{| class='wikitable sortable'
+                  ||+ Objects pictured
+                  |! Region !! Objects in lists !! ${names.mkString(" !! ")}
+                  ||-
+                  || [[Commons:Example|North (01)]] || 900 || ${names.map(_ => 1).mkString(" || ")}
+                  ||-
+                  || Total || 1000 || ${totals.mkString(" || ")}
+                  ||}
+                  |""".stripMargin
+    PageText(PageId(id), RevisionId(7000 + id), at, text)

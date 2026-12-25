@@ -41,22 +41,27 @@ final class Engine(
   import Engine.*
 
   def run(options: Options): Outcome =
+    val started = now()
+    // Taken before the files are read, so that no later change of them goes unseen.
+    val fingerprint = Fingerprint.of(options)
     inputs(options) match
       case Left(errors) =>
         val named = errors.map(error => error.copy(file = nameOf(Path.of(error.file))))
         named.foreach(error => tell(RunEvent.Problem(error)))
         Outcome.Refused(named)
-      case Right(read) => counted(options, read)
+      case Right(read) => counted(options, read, started, fingerprint)
 
-  private def counted(options: Options, inputs: Inputs): Outcome =
-    val started = now()
-    val (begun, later) = inputs.activities.partition(activity =>
-      !Period.of(activity, options.days).from.isAfter(started)
-    )
+  private def counted(
+      options: Options,
+      inputs: Inputs,
+      started: Instant,
+      fingerprint: Map[String, String]
+  ): Outcome =
+    val (begun, later) = inputs.activities.partition(hasBegun(_, options, started))
     tell(RunEvent.Begun(begun.map(activity => activity.id -> activity.name)))
     val cohorts = Retention
       .cohorts(inputs.register, options.year)
-      .filterNot(Period.of(_, options.days).from.isAfter(started))
+      .filter(hasBegun(_, options, started))
     // Those that the year does not count, or not whole: they are counted for their cohort alone.
     val apart = cohorts.filterNot(begun.toSet)
     try
@@ -70,13 +75,13 @@ final class Engine(
         needs(all, options, started)(_.proofreadWikis).keySet,
         Retention.windows(cohorts, options.days, started)
       )
-      val (each, indexes) = countedOnes(all, apart.toSet, plan, options, inputs)
+      val (each, indexes) = countedOnes(all, apart.toSet, plan, options, inputs, started)
       val (results, ofCohorts) = each.splitAt(begun.size)
       val counts = all.zip(results ++ ofCohorts).toMap
       val files = plan.map(_.version -> indexes)
       val retention = followed(cohorts.map(counts), apart, files, options, inputs, started)
       val report = reported(options, inputs, plan, started, results, later, retention)
-      written(options, report, inputs)
+      written(options, report, inputs, fingerprint)
     catch
       case refused: HistoryRefused =>
         tell(RunEvent.NoHistory(refused.line))
@@ -109,12 +114,15 @@ final class Engine(
       apart: Set[Activity],
       plan: Option[HistoryPlan],
       options: Options,
-      inputs: Inputs
+      inputs: Inputs,
+      started: Instant
   ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
     def attempt[A](activity: Activity)(act: => A) = attempted(activity, apart(activity))(act)
     def answers() = answersFor(options)
-    def collector(of: Wikis) =
-      Collector(of, inputs.rules, inputs.decisions, inputs.notPeople, options.days)
+    // Who is followed for a cohort alone needs no contest's page.
+    def collector(of: Wikis, activity: Activity) =
+      val contestsAt = Option.when(!apart(activity))(started)
+      Collector(of, inputs.rules, inputs.decisions, inputs.notPeople, contestsAt, options.days)
     def count(activity: Activity, cached: CachedReads)(collected: => Collected) =
       val counts = Rules.count(collected, inputs.rules.of(activity), inputs.decisions)
       tell(
@@ -126,7 +134,8 @@ final class Engine(
     def listsOf(files: HistoryPlan)(activity: Activity) = attempt(activity) {
       val cached = answers()
       val gathered =
-        collector(cached).gather(activity, files.covers(_, Period.of(activity, options.days)))
+        collector(cached, activity)
+          .gather(activity, files.covers(_, Period.of(activity, options.days)))
       tell(
         if apart(activity) then RunEvent.CohortListsRead(activity.id)
         else RunEvent.ListsRead(activity.id)
@@ -151,7 +160,7 @@ final class Engine(
           listed.flatMap(of =>
             attempt(activity)(count(activity, of.cached) {
               val reads = HistoryReads(of.cached, indexes, files.version.until)
-              val collected = collector(reads).collect(of.gathered)
+              val collected = collector(reads, activity).collect(of.gathered)
               val unsized = Note.told(reads.articlesAskedOfWiki)(Note.Unsized(_))
               collected.copy(notes = collected.notes ++ unsized)
             })
@@ -159,7 +168,7 @@ final class Engine(
         case _ =>
           attempt(activity) {
             val cached = answers()
-            count(activity, cached)(collector(cached).collect(activity))
+            count(activity, cached)(collector(cached, activity).collect(activity))
           }
     val results = byActivity(activities)(one)
     (activities.map(results), indexes)
@@ -285,13 +294,14 @@ final class Engine(
   private def dataAndYear(
       options: Options,
       report: Counted,
-      inputs: Inputs
+      inputs: Inputs,
+      fingerprint: Map[String, String]
   ): (String, Map[String, String]) =
     val today = LocalDate.ofInstant(report.countedOn, options.days)
     val year =
       inputs.affiliate.map(Year.count(report.counts, _, report.incomplete, inputs.register))
     val data =
-      ReportData.of(report, year, options.labels, today, options.keep, inputs.fingerprint)
+      ReportData.of(report, year, options.labels, today, options.keep, fingerprint)
     val ofYear = year.fold(Map.empty)(of =>
       Map(
         ReportFile -> Report.wiki(of, report, inputs.rules, options.labels, today),
@@ -300,7 +310,12 @@ final class Engine(
     )
     (data.text, ofYear)
 
-  private def written(options: Options, report: Counted, inputs: Inputs): Outcome =
+  private def written(
+      options: Options,
+      report: Counted,
+      inputs: Inputs,
+      fingerprint: Map[String, String]
+  ): Outcome =
     val out = options.out
     val differences = report.counts.flatMap(_.differences)
     val table = report.mark + Decisions.table(differences, inputs.decisions)
@@ -317,7 +332,7 @@ final class Engine(
         Files.copy(out.resolve(DifferencesFile), out.resolve(aside)): Unit
         aside
       }
-      val (data, ofYear) = dataAndYear(options, report, inputs)
+      val (data, ofYear) = dataAndYear(options, report, inputs, fingerprint)
       val files = Map(
         ActivitiesFile -> Report.activities(report),
         NotesFile -> Report.notes(report, kept),
@@ -404,8 +419,7 @@ object Engine:
 
   /** What the files of a run hold: the activities are the year's, `leftOut` are those with days in
     * it that count in another, and `register` has all. `earlier` is the report folder's differences
-    * as [[earlierDifferences]] found them, and `fingerprint` that of the files, taken before they
-    * were read.
+    * as [[earlierDifferences]] found them.
     */
   private final case class Inputs(
       activities: Vector[Activity],
@@ -415,8 +429,7 @@ object Engine:
       rules: RuleBook,
       decisions: Vector[Decision],
       notPeople: Set[String],
-      earlier: Option[ReportFiles.Content],
-      fingerprint: Map[String, String]
+      earlier: Option[ReportFiles.Content]
   )
 
   /** An activity's counts, and when the oldest answer used for them was read. */
@@ -442,6 +455,9 @@ object Engine:
     */
   private def usesFiles(plan: HistoryPlan, activity: Activity, zone: ZoneId): Boolean =
     activity.historyWikis.exists(plan.covers(_, Period.of(activity, zone)))
+
+  private def hasBegun(activity: Activity, options: Options, started: Instant): Boolean =
+    !Period.of(activity, options.days).from.isAfter(started)
 
   /** What the differences in the report's folder hold; `None` when there is no such file. */
   private def earlierDifferences(out: Path): Option[ReportFiles.Content] =
@@ -506,9 +522,8 @@ object Engine:
 
   /** Every input of a run, or every problem of every file. */
   private def inputs(options: Options): Checked[Inputs] =
-    // Both taken before the files are read, so that no later change of them goes unseen.
+    // Taken before the files are read, so that no later change of it goes unseen.
     val earlier = earlierDifferences(options.out)
-    val fingerprint = Fingerprint.of(options)
     val register = Register.read(options.register)
     val all = register.fold(_ => Vector.empty, _.activities)
     val rules = options.rules.fold(Right(RuleBook.BuiltIn)) { file =>
@@ -558,8 +573,7 @@ object Engine:
       book,
       decided,
       excluded,
-      earlier,
-      fingerprint
+      earlier
     )
     if problems.isEmpty then read else Left(problems)
 

@@ -29,6 +29,7 @@ final case class ActivityCount(
     validated: Set[PageKey],
     notProofread: Boolean,
     files: Set[FileKey],
+    pictured: Pictured,
     taggedEdits: Int,
     typed: Map[Metric, Long],
     comparisons: Vector[Comparison],
@@ -46,9 +47,9 @@ final case class ActivityCount(
   def value(metric: Metric): Option[Long] = metric match
     case Metric.NewEditors | Metric.ReturningEditors if newUnknown > 0 => None
     case _ if !has(metric)                                             => None
-    case Metric.Files => Some(files.size + typedOf(metric))
-    case Metric.PagesCreated(_) | Metric.PagesImproved(_) | Metric.PagesValidated(_) =>
-      Some(found(metric).size + typedOf(metric))
+    case Metric.Files | Metric.Objects | Metric.ObjectsFirst | Metric.PagesCreated(_) |
+        Metric.PagesImproved(_) | Metric.PagesValidated(_) =>
+      Some(ActivityCount.sizeOf(found(metric)) + typedOf(metric))
     case Metric.Edits => Some(taggedEdits.toLong)
     case _            => people.of(metric).orElse(typed.get(metric))
 
@@ -67,17 +68,25 @@ final case class ActivityCount(
 
   private def typedOf(metric: Metric): Long = typed.getOrElse(metric, 0L)
 
-  /** The accounts, pages or files counted for `metric`; none for one that is a sum or only typed.
+  /** The accounts, pages, files or numbers of objects counted for `metric`; none for one that is a
+    * sum or only typed.
     */
   private[metrics] def found(metric: Metric): Set[ActivityCount.Found] = metric match
-    case Metric.Editors                 => editors.toSet
-    case Metric.NewEditors              => newEditors.toSet
-    case Metric.NonEditors              => (signedUp -- editors).toSet
-    case Metric.Files                   => files.toSet
-    case Metric.PagesCreated(project)   => created.filter(_.project == project).toSet
-    case Metric.PagesImproved(project)  => improved.filter(_.project == project).toSet
-    case Metric.PagesValidated(project) => validated.filter(_.project == project).toSet
-    case _                              => Set.empty
+    case Metric.Editors                       => editors.toSet
+    case Metric.NewEditors                    => newEditors.toSet
+    case Metric.NonEditors                    => (signedUp -- editors).toSet
+    case Metric.Files                         => files.toSet
+    case Metric.Objects | Metric.ObjectsFirst => contests(metric).toSet
+    case Metric.PagesCreated(project)         => created.filter(_.project == project).toSet
+    case Metric.PagesImproved(project)        => improved.filter(_.project == project).toSet
+    case Metric.PagesValidated(project)       => validated.filter(_.project == project).toSet
+    case _                                    => Set.empty
+
+  /** The numbers of the activity's contests for `metric`, none where one of them is not known. */
+  private[metrics] def contests(metric: Metric): Set[ContestNumber] = metric match
+    case Metric.Objects      => pictured.objects.getOrElse(Set.empty)
+    case Metric.ObjectsFirst => pictured.first.getOrElse(Set.empty)
+    case _                   => Set.empty
 
   /** Whether the wikis were read for `metric`, so that nothing found is a 0. */
   private[metrics] def counted(metric: Metric): Boolean = metric match
@@ -99,11 +108,14 @@ final case class ActivityCount(
   /** What the activity's rows look for on a wiki, so that finding nothing is a count of 0: on
     * Commons files, which only a category gives, on another wiki articles, and with either their
     * editors; for a hashtag its edits, their editors and, but on Commons, the articles; for people
-    * named the editors, or those who signed up; and on a Wikisource the pages proofread, where they
-    * could be counted.
+    * named the editors, or those who signed up; for a contest on wlx's page its objects and those
+    * pictured for the first time, where they can be told; and on a Wikisource the pages proofread,
+    * where they could be counted.
     */
   def lookedFor: Set[Metric] =
-    ActivityCount.lookedFor(activity) ++ (if notProofread then Set.empty else ofProofread)
+    ActivityCount.lookedFor(activity) -- Option.when(pictured.objects.isEmpty)(Metric.Objects) --
+      Option.when(pictured.first.isEmpty)(Metric.ObjectsFirst) ++
+      (if notProofread then Set.empty else ofProofread)
 
   /** What the pages proofread count as, where a row asks for them. */
   private def ofProofread: Set[Metric] =
@@ -111,14 +123,22 @@ final case class ActivityCount(
 
   /** What the activity's rows type or look for, known or not, and the pages that were found. */
   private[metrics] def metrics: Set[Metric] =
-    typed.keySet ++ lookedFor ++ ofProofread ++
+    typed.keySet ++ ActivityCount.lookedFor(activity) ++ ofProofread ++
       created.map(page => Metric.PagesCreated(page.project)) ++
       improved.map(page => Metric.PagesImproved(page.project))
 
 private object ActivityCount:
 
-  /** What an activity counts, each once. */
-  type Found = String | PageKey | FileKey
+  /** What an activity counts, each once; the objects by a number for each contest. */
+  type Found = String | PageKey | FileKey | ContestNumber
+
+  /** How many `found` is. */
+  def sizeOf(found: Set[Found]): Long =
+    val (numbers, each) = found.partitionMap {
+      case number: ContestNumber             => Left(number)
+      case one: (String | PageKey | FileKey) => Right(one)
+    }
+    each.size + ContestNumber.sum(numbers)
 
   /** What a `proofread` row counts. */
   private val OfProofread: Set[Metric] =
@@ -150,18 +170,18 @@ private object ActivityCount:
           case Reading.PeopleCategory(_, as) => Vector(people(as))
           case Reading.PeoplePage(_, as)     => Vector(people(as))
           case Reading.Accounts(_, _, as)    => Vector(people(as))
-          case Reading.Typed(_, _) | Reading.Wlx(_, _) | Reading.Proofread(_) => Vector.empty
+          case Reading.Wlx(_) if activity.countsObjects =>
+            Vector(Metric.Objects, Metric.ObjectsFirst)
+          case Reading.Typed(_, _) | Reading.Wlx(_) | Reading.Proofread(_) => Vector.empty
       )
       .toSet
 
   /** Whether the activity's rows are to give `metric`, counted or typed: where they are and it has
-    * no figure, the figure is not known, and elsewhere it does not apply. The files and editors of
-    * a `wlx` row are among them, though such a row is not counted yet.
+    * no figure, the figure is not known, and elsewhere it does not apply.
     */
   private[metrics] def isAsked(activity: Activity, metric: Metric): Boolean =
     val rows = lookedFor(activity) ++ activity.sources.map(_.reading).flatMap {
       case Reading.Typed(typed, _) => Vector(typed)
-      case Reading.Wlx(_, _)       => Vector(Metric.Editors, Metric.Files)
       case Reading.Proofread(_)    => OfProofread.toVector
       case _                       => Vector.empty
     }
@@ -431,6 +451,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
       validated,
       collected.proofreading.unread,
       collected.photos.map(photo => FileKey.of(photo.wiki, photo.facts.title)).toSet,
+      collected.pictured,
       collected.byHashtag.edits.count(of => !evidence.notPeople(of.account)),
       typed(activity),
       beside.map((comparison, _) => comparison),

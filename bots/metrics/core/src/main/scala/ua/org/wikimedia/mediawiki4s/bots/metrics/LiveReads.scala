@@ -119,6 +119,7 @@ private object LiveReads:
 
   private val RevisionActor = Revisions.user ++ Revisions.userhidden
   private val FirstRevision = Revisions.timestamp ++ RevisionActor
+  private val TextFields = Revisions.ids ++ Revisions.timestamp ++ Revisions.content
   private val EditFields =
     Revisions.ids ++ Revisions.timestamp ++ RevisionActor ++ Revisions.size ++ Revisions.tags
   private val CreationFields = LogEvents.ids ++ LogEvents.timestamp ++ LogEvents.user ++
@@ -212,6 +213,20 @@ private object LiveReads:
         .flatten
         .map(link => Title.fromPrefixed(link.ns, link.title.value).text.value.takeWhile(_ != '/'))
         .distinct
+
+    def pageText(title: String): Option[PageText] =
+      val read = for
+        case PageResult.Found(id, _, _, props, _) <-
+          wiki.query
+            .titles(Vector(PageTitle(title)))
+            .redirects()
+            .prop(Revisions(TextFields))
+            .pages
+            .all
+        latest <- props.revisions
+        text <- latest.content
+      yield PageText(id, latest.revid, latest.timestamp, text)
+      read.headOption
 
     def pages(titles: Vector[PageTitle]): PagesRead =
       val all = wiki.query.titles(titles).prop(Info()).pages.all

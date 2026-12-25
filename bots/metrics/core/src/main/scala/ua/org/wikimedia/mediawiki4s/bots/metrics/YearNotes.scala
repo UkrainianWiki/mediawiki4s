@@ -72,6 +72,15 @@ private[metrics] final class YearNotes(
         quoted(of.parts.map(_.name))
       )
     )
+    val contests = year.contestsNotAdded.map(of =>
+      labels(
+        Label.ContestsNotAdded,
+        written(of.metric),
+        quoted(of.part.name),
+        of.n,
+        quoted(of.whole.name)
+      )
+    )
     val tooLow = year.typedTooLow.map(number =>
       labels(
         Label.TypedTooLow,
@@ -86,7 +95,7 @@ private[metrics] final class YearNotes(
     val measures = Option.when(own.nonEmpty)(
       labels(Label.OwnMeasures, own.mkString(ListSeparator))
     )
-    parts.toVector ++ added ++ notAdded ++ people ++ tooLow ++ measures
+    parts.toVector ++ added ++ notAdded ++ people ++ contests ++ tooLow ++ measures
 
   /** The activities of the year, those not counted too. */
   private def activities: Vector[Activity] =

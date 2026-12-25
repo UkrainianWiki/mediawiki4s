@@ -45,6 +45,8 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
 
     def linkedUsers(page: String): Vector[String] = of("linkedUsers", page)(_.linkedUsers(page))
 
+    def pageText(title: String): Option[PageText] = of("pageText", title)(_.pageText(title))
+
     def pages(titles: Vector[PageTitle]): PagesRead =
       val asked = titles.distinct.sortBy(_.value)
       of("pages", asked.map(_.value)*)(_.pages(asked))

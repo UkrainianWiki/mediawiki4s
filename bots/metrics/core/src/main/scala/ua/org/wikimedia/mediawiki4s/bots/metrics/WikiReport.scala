@@ -77,7 +77,8 @@ private[metrics] final class WikiReport(
       Option.when(before)(labels(Label.YearNotBegun)),
       Some(meaning(Label.NotKnownMeans, Label.NotKnown)),
       failed,
-      about(Label.PartlyMeans, Label.IncompleteMark, lacks.inPart),
+      about(Label.ObjectsUnknownMeans, Label.IncompleteMark, lacks.objectsUnknown),
+      about(Label.FirstUnknownMeans, Label.IncompleteMark, lacks.firstUnknown),
       about(Label.NotProofreadMeans, Label.IncompleteMark, lacks.notProofread),
       about(Label.NotFinalMeans, Label.SoFar, lacks.notFinal),
       about(Label.NotBegunMeans, Label.SoFar, lacks.notBegun),
@@ -350,7 +351,8 @@ private[metrics] final class WikiReport(
   /** Nothing for a figure that the activity's rows do not give. */
   private def figure(row: Held, metric: Metric): String =
     val value = row.count.flatMap(_.value(metric))
-    if Shown.applies(row.activity, metric, value) then number(value, None) else ""
+    if Shown.applies(row.activity, metric, value) then number(value, None)
+    else ""
 
   private def typedPart(count: ActivityCount): String =
     Metric
