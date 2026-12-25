@@ -12,6 +12,8 @@ import scala.concurrent.duration.*
 import sttp.client4.*
 import sttp.model.Uri.{QuerySegment, QuerySegmentEncoding}
 import sttp.model.{HeaderNames, Uri}
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 
@@ -172,9 +174,17 @@ object StatementSource:
   val Wikidata: Uri = uri"https://query-next.wikidata.org/sparql"
 
   /** A source of [[Wikidata]]'s statements, over a new connection for each request
-    * ([[FreshConnections]]), with the User-Agent of `MEDIAWIKI4S_USER_AGENT`.
+    * ([[FreshConnections]]), which names `userAgent`.
     */
-  def wikidata: StatementSource = StatementSource(Http(FreshConnections()), Wikidata)
+  def wikidata(userAgent: UserAgent): StatementSource =
+    wikidata(userAgent, () => DefaultSyncBackend())
+
+  private[topics] def wikidata(
+      userAgent: UserAgent,
+      open: () => Backend[Identity]
+  ): StatementSource =
+    val http = Http(FreshConnections(open), userAgent, wait => Thread.sleep(wait.toMillis))
+    StatementSource(http, Wikidata)
 
   /** What a rule may ask of `wiki`'s categories and articles ([[Property.Rules]]). A `wiki` that is
     * not `{language}.{project}` is an `IllegalArgumentException`.
