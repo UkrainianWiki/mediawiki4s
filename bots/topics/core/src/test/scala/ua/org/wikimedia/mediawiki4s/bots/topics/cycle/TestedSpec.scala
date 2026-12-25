@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.State
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Trial, Verdict}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Measured, Trial, Verdict}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 
 class TestedSpec extends AnyFlatSpec with Matchers:
@@ -56,6 +56,19 @@ class TestedSpec extends AnyFlatSpec with Matchers:
     of.trial shouldBe trial
     of.blame.possible shouldBe
       Blame.of(decider, decider.withEntry(lock)).possible
+  }
+
+  it should "have the judges' numbers of the general topics and their changes" in {
+    val trial = tested(lock).trial
+    val numbers = trial.numbers
+    val scores = Vector(trial.before, trial.after).flatMap(_.general)
+    numbers.score.map(_.now) shouldBe scores.lastOption.map(_.score)
+    numbers.found.map(_.change) shouldBe Some(scores.last.found - scores.head.found)
+    Measured(0.8671, 0.00012).text shouldBe "0.867 (+0.0001)"
+    Measured(0.8671, -0.00001).text shouldBe "0.867 (0.0000)"
+    Vector(numbers.right, numbers.score).flatten.foreach { of =>
+      trial.verdict.numbers.mkString should include(of.text.dropRight(1))
+    }
   }
 
   it should "tell what each subject's list gains and loses" in {

@@ -70,7 +70,13 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
 
   it should "read the commands that try an entry" in {
     val mark = "lock | Час | vague"
-    read("test" +: mark +: Wiki*) shouldBe Right(Invocation.Test(bare, None, mark))
+    read("test" +: mark +: Wiki*) shouldBe
+      Right(Invocation.Test(bare, None, Entries.Typed(Vector(mark))))
+    read("test" +: mark +: "my.rq" +: mark +: Wiki*) shouldBe
+      Right(Invocation.Test(bare, None, Entries.Typed(Vector(mark, "my.rq", mark))))
+    read("test" +: "--all" +: Wiki*) shouldBe
+      Right(Invocation.Test(bare, None, Entries.OfRulebook))
+    refusal("test" +: "--all" +: mark +: Wiki*) should not be empty
     read("accept" +: "my.rq" +: Wiki*) shouldBe Right(Invocation.Accept(bare, None, "my.rq", None))
     val reason = Vector("--reason", " it is vague ")
     read("accept" +: mark +: (Wiki ++ reason)*) shouldBe

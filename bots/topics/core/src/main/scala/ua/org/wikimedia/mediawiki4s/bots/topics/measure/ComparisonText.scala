@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
   */
 private[measure] final class ComparisonText(compared: Comparison):
 
+  import ComparisonText.{number, signed}
   import compared.{after, before, general, local}
 
   /** What a follow entry breaks. */
@@ -174,12 +175,8 @@ private[measure] final class ComparisonText(compared: Comparison):
     val change = ComparisonText.signed("%+.2f", Shares.points(of(after) - of(before)))
     s"$name ${Shares.percent(of(after))} ($change)"
 
-  private def signed(change: Double): String = ComparisonText.signed("%+.4f", change)
-
   private def signedCount(change: Int): String =
     if change > 0 then s"+${change.toString}" else change.toString
-
-  private def number(value: Double): String = String.format(Locale.ROOT, "%.3f", value)
 
   private def topicWord(count: Int): String = if count == 1 then "topic" else "topics"
 
@@ -194,6 +191,12 @@ private[measure] object ComparisonText:
 
   /** How many categories of a loop are named. */
   private val MostNamed = 10
+
+  /** A number of the judges. */
+  def number(value: Double): String = String.format(Locale.ROOT, "%.3f", value)
+
+  /** A change of one. */
+  def signed(change: Double): String = signed("%+.4f", change)
 
   /** `change` by `format`, which writes a sign; a change that is written as nothing has none. */
   private def signed(format: String, change: Double): String =

@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, Walks}
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, LinkSet}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{ArticleCategories, AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 
 /** One topic's links before a change and after it.
@@ -144,7 +144,11 @@ private[cycle] final class Closings private (
 
 private[cycle] object Closings:
 
-  def apply(graph: CategoryGraph, turns: Vector[Turn]): Closings =
+  def apply(
+      graph: CategoryGraph,
+      categoriesOf: ArticleCategories,
+      turns: Vector[Turn]
+  ): Closings =
     val lost = AtOnce(turns)(_.losses)
     // A topic whose links stay open loses nothing.
     val closing = turns.filter(_.closed.size > 0)
@@ -152,24 +156,24 @@ private[cycle] object Closings:
       graph,
       lost.map(_.counted).sum,
       lost.map(_.leftOut).sum,
-      AtOnce(closing)(OfTopic(graph, _))
+      AtOnce(closing)(OfTopic(graph, categoriesOf, _))
     )
 
   /** One topic, over the links still open. */
   private final case class OfTopic(
       graph: CategoryGraph,
+      categoriesOf: ArticleCategories,
       turn: Turn,
       over: LinkSet,
       alone: Alone
   ):
 
-    /** The links still to close that take articles away. */
-    def parts: Vector[(LinkId, Part)] =
-      val counted = alone.articles(turn.spoken.fold(ArticleSet.all(graph.articles)) {
-        ArticleSet.all(graph.articles) - _
-      })
+    /** The links still to close that take articles away: the same until one of them is closed. */
+    lazy val parts: Vector[(LinkId, Part)] =
+      val left = turn.closed & over
+      val counted = alone.articles(left, turn.spoken, categoriesOf)
       val found = Vector.newBuilder[(LinkId, Part)]
-      (turn.closed & over).foreach { link =>
+      left.foreach { link =>
         val articles = counted(link)
         if articles > 0 then found += link -> Part(turn.topic, alone.categories(link), articles)
       }
@@ -186,5 +190,5 @@ private[cycle] object Closings:
         else copy(over = left)
 
   private object OfTopic:
-    def apply(graph: CategoryGraph, turn: Turn): OfTopic =
-      OfTopic(graph, turn, turn.before, Alone(graph, turn.topic, turn.before))
+    def apply(graph: CategoryGraph, categoriesOf: ArticleCategories, turn: Turn): OfTopic =
+      OfTopic(graph, categoriesOf, turn, turn.before, Alone(graph, turn.topic, turn.before))

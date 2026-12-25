@@ -36,8 +36,12 @@ private[cli] final class Commands(wiring: Main.Wiring):
       finders.gaps(opened(common, statements), most)
     case Invocation.Overlaps(common, statements, most) =>
       finders.overlaps(opened(common, statements), most)
-    case Invocation.Test(common, statements, entry) =>
+    case Invocation.Test(common, statements, Entries.Typed(Vector(entry))) =>
       trying.test(opened(common, statements), rulesOf(common), entry)
+    case Invocation.Test(common, statements, Entries.Typed(entries)) =>
+      trying.testEach(opened(common, statements), rulesOf(common), entries)
+    case Invocation.Test(common, statements, Entries.OfRulebook) =>
+      trying.testAll(opened(common, statements), rulesOf(common))
     case Invocation.Accept(common, statements, entry, reason) =>
       trying.accept(opened(common, statements), rulesOf(common), entry, reason)
     case Invocation.Reject(common, statements, entry, reason) =>

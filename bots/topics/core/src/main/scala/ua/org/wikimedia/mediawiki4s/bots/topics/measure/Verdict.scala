@@ -210,7 +210,34 @@ object Verdict:
   *   discuss, so that the numbers and the verdict do not speak of them; the verdict's note warns of
   *   it. 0 for a link to discuss itself
   */
-final case class Trial(before: Scores, after: Scores, verdict: Verdict, unjudged: Int)
+final case class Trial(before: Scores, after: Scores, verdict: Verdict, unjudged: Int):
+
+  /** What the joined judges say of the general topics' lists, by which the verdict is made. */
+  def numbers: TrialNumbers =
+    val compared = Comparison(before, after)
+    def of(topics: Vector[Compared], number: Voted => Double, change: Option[Change]) =
+      Voted
+        .mean(topics.map(_.after))
+        .zip(change)
+        .map((is, by) => Measured(number(is), by.mean))
+    TrialNumbers(
+      right = of(compared.general.filter(_.judgedBoth), _.right, compared.right),
+      found = of(compared.general, _.found, compared.change(_.found)),
+      score = of(compared.general, _.score, compared.score)
+    )
+
+/** A mean over topics with an entry, and what the entry changes it by. */
+final case class Measured(now: Double, change: Double):
+
+  /** `0.867 (+0.0001)`, as a verdict's numbers are written. */
+  def text: String = s"${ComparisonText.number(now)} (${ComparisonText.signed(change)})"
+
+/** The three numbers of [[Voted]] that tell the most, `None` where no general topic is judged. */
+final case class TrialNumbers(
+    right: Option[Measured],
+    found: Option[Measured],
+    score: Option[Measured]
+)
 
 object Trial:
 

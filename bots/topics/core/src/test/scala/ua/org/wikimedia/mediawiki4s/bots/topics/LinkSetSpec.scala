@@ -32,6 +32,23 @@ class LinkSetSpec extends AnyFlatSpec with Matchers:
     LinkSet.empty(0).size shouldBe 0
   }
 
+  it should "hold every link of a graph of any size, and no other" in {
+    Vector(0, 1, 63, 64, 65, 128, 129).foreach { links =>
+      val every = LinkSet.all(links)
+      held(every) shouldBe (0 until links).toVector
+      every shouldBe LinkSet.of(links, (0 until links).map(LinkId(_)))
+      every.size shouldBe links
+    }
+  }
+
+  it should "tell which links only one of two holds, and whether one of them is of a kind" in {
+    val a = set(1, 64, 100)
+    held(a.apart(set(64, 101))) shouldBe Vector(1, 100, 101)
+    held(a.apart(a)) shouldBe empty
+    a.exists(_.value == 100) shouldBe true
+    a.exists(_.value == 99) shouldBe false
+  }
+
   it should "join, meet and subtract without a change to either" in {
     val a = set(1, 64, 100)
     val b = set(64, 101)

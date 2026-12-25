@@ -717,6 +717,21 @@ A link whose question is what a topic covers stops until the wiki has decided, a
   the numbers told apart; `left_out` in the log; a warning and `--reason` for an entry that moves such articles (`Trial.unjudged`); the
   address in a question a link in the wiki table (`cli/WikiQuestion.scala`)
 
+### Task 16c: Many entries at once (added)
+
+`test A B C` and `test --all`: load once, share what all trials need, and give a table. A speed-up stays only when a run is measurably faster and
+every output is what it was, byte for byte.
+
+**Files:** Create `cycle/Trials.scala`, `measure/TreeScores.scala`, `ArticleCategories.scala`, `Bits.scala`, `cli/TrialsText.scala`; Modify `StatementsCopy.scala`,
+`measure/SubjectList.scala`, `measure/Walks.scala`, `cycle/Alone.scala`, `cycle/Movement.scala`, `cycle/Blame.scala`, the command line; Tests `TrialsSpec`,
+`TrialsTextSpec`, `TestTextSpec` and the specs of what is modified
+
+- [x] **Step 1: Follow-ups:** the copy of the statements has a CRC-32C and the stamp of its own text, whoever replaces that meanwhile.
+- [x] **Step 2: Measure** where one `test` and 18 in a row spend their time: loading about 4 s of each, the links behind a change half of the rest.
+- [x] **Step 3: Failing tests, then `Trials`:** on wikis made at random, with loops, a topic's own file, locks, excepts, lines and links to discuss,
+  a trial that shares gives what two rulebooks that share nothing give; the answers are the same however many are tried at once; a table of three says what three
+  single tests say; `test --all` writes nothing.
+
 ### Task 17: The first turn on ukwiki, and the documents
 
 **Files:** Modify `bots/topics/rules/uk.wikipedia/` (rules and marks as the verdicts say, `subjects.tsv`: the 12 general

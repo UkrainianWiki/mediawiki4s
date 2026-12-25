@@ -4,8 +4,8 @@ import java.util.Arrays
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.LinkSet
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.ArticleSet
+import ua.org.wikimedia.mediawiki4s.bots.topics.{ArticleCategories, LinkSet}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleNode,
   CategoryGraph,
@@ -71,11 +71,51 @@ private[cycle] final class Alone private (
       if home != Alone.Nowhere then before(first(home) + 1) += 1
     }
     above.indices.foreach(at => before(at + 1) += before(at))
-    link =>
-      if onlyWay(link) then
-        val child = places(graph.child(link).value)
-        before(first(child) + sizes(child)) - before(first(child))
-      else 0
+    brought(before)
+
+  /** The same for the links `asked` alone, of all the articles but those `left` out: only the
+    * categories below one of these links are looked at, which are few of those that a topic
+    * reaches.
+    */
+  def articles(
+      asked: LinkSet,
+      left: Option[ArticleSet],
+      categoriesOf: ArticleCategories
+  ): LinkId => Int =
+    val beneath = under(asked)
+
+    /** The lowest place over all of the article's categories from `at` on that are reached, `held`
+      * being that of those before; [[Alone.Nowhere]] when one of them is not below such a link, for
+      * then no such link alone brings the article.
+      */
+    @tailrec def home(at: Int, end: Int, held: Int): Int =
+      if at == end then held
+      else
+        val place = places(categoriesOf.at(at).value)
+        if place == Alone.Nowhere then home(at + 1, end, held)
+        else if !beneath(place) then Alone.Nowhere
+        else if held == Alone.Nowhere then home(at + 1, end, place)
+        else home(at + 1, end, Alone.common(above, held, place))
+
+    @tailrec def firstReached(at: Int): CategoryNode =
+      val node = categoriesOf.at(at)
+      if reaches(node) then node else firstReached(at + 1)
+
+    // At each place in the tree's order, how many are before it.
+    val before = new Array[Int](above.length + 1)
+    (0 until graph.categories).foreach { number =>
+      val node = CategoryNode(number)
+      if reaches(node) && beneath(places(number)) then
+        graph.foreachArticle(node) { article =>
+          val in = categoriesOf.of(article)
+          // An article is counted by the first of its categories.
+          if firstReached(in.start) == node && !left.exists(_.contains(article)) then
+            val place = home(in.start, in.end, Alone.Nowhere)
+            if place != Alone.Nowhere then before(first(place) + 1) += 1
+        }
+    }
+    above.indices.foreach(at => before(at + 1) += before(at))
+    brought(before)
 
   /** Those of the articles `among` that only `link` brings, in the order of their numbers. */
   def broughtBy(link: LinkId, among: ArticleSet): Vector[ArticleNode] =
@@ -98,10 +138,21 @@ private[cycle] final class Alone private (
     val home = homes(article.value)
     home != Alone.Nowhere && entered(home)
 
+  /** What a link brings, `before` having for each place how many articles are before it. */
+  private def brought(before: Array[Int]): LinkId => Int =
+    link =>
+      if onlyWay(link) then
+        val child = places(graph.child(link).value)
+        before(first(child) + sizes(child)) - before(first(child))
+      else 0
+
   /** For each place whether a link is the only way into it or into a category over it. */
-  private lazy val entered: Array[Boolean] =
+  private lazy val entered: Array[Boolean] = under(over)
+
+  /** The same of the links `among` alone. */
+  private def under(among: LinkSet): Array[Boolean] =
     val found = new Array[Boolean](above.length)
-    over.foreach(link => if onlyWay(link) then found(places(graph.child(link).value)) = true)
+    among.foreach(link => if onlyWay(link) then found(places(graph.child(link).value)) = true)
     // The one over it has a lower place.
     above.indices.foreach(at => found(at) ||= found(above(at)))
     found
@@ -243,16 +294,22 @@ private[cycle] object Alone:
         order: Array[Int],
         places: Array[Int]
     ): Entries =
+      /** Gives `use` the place of the end of each link from the category at `at`. */
+      inline def ends(at: Int)(inline use: Int => Unit): Unit =
+        graph.linksFrom(CategoryNode(order(at))).foreach { link =>
+          // What a reached category leads to is reached.
+          if over.contains(LinkId(link)) then use(places(graph.child(LinkId(link)).value))
+        }
       val offsets = new Array[Int](order.length + 1)
-      val parents = Array.newBuilder[Int]
+      order.indices.foreach(at => ends(at)(child => offsets(child + 1) += 1))
+      order.indices.foreach(at => offsets(at + 1) += offsets(at))
+      // The place of the next link into each.
+      val next = offsets.clone
+      val parents = new Array[Int](offsets(order.length))
       order.indices.foreach { at =>
-        offsets(at + 1) =
-          graph.linksTo(CategoryNode(order(at))).foldLeft(offsets(at)) { (end, link) =>
-            val parent = places(graph.parent(link).value)
-            if parent == Nowhere || !over.contains(link) then end
-            else
-              parents += parent
-              end + 1
-          }
+        ends(at) { child =>
+          parents(next(child)) = at
+          next(child) += 1
+        }
       }
-      Entries(offsets, parents.result())
+      Entries(offsets, parents)

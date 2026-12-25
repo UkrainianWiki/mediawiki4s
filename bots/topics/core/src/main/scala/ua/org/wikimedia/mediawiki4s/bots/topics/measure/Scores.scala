@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Decider, LinkSet, Titles}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Decider, Titles}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** What a judge says of a topic's list, or the means of several topics.
@@ -199,39 +199,27 @@ object Scores:
     private val decider = lists.decider
     private val graph = decider.facts.graph
     private val book = decider.book
-    private val walks = lists.walks
-    private val every = LinkSet.all(graph.links)
 
     def result(): Scores =
       require(
         judges.topics == 0 || judges.topics == book.subjects.size,
         "the judges are not for the rulebook's subjects"
       )
-      val wiki = decider.wiki
-      val notStopped = every - wiki.stopped
-      val subjects = lists.all
-      val general = subjects.filterNot(subject => book.local(subject.topic))
+      val tree = lists.tree
       Scores(
-        settled = Shares.of(wiki.followed.size + wiki.stopped.size, graph.links),
-        contested = Shares.of(wiki.contested.size, graph.links),
-        reachCertain = Reach.of(walks, book.root, book.main, wiki.followed),
-        reachPossible = Reach.of(walks, book.root, book.main, notStopped),
-        overlapCertain = Overlap.general(subjects, book)(_.certain),
-        overlapPossible = Overlap.general(subjects, book)(_.possible),
-        loops = Checks.loops(graph, wiki.followed).filter(_.sizeIs > 1).map(_.map(title)),
-        inside =
-          Checks.subjectInside(general.map(_.certainWalk), book.nested).map { (outer, inner) =>
-            Inside(title(inner), title(outer))
-          },
-        leaks = leaks(subjects),
-        perTopic = subjects.zipWithIndex.map(score)
+        settled = tree.settled,
+        contested = tree.contested,
+        reachCertain = tree.reachCertain,
+        reachPossible = tree.reachPossible,
+        overlapCertain = tree.overlapCertain,
+        overlapPossible = tree.overlapPossible,
+        loops = tree.loops,
+        inside = tree.inside,
+        leaks = tree.leaks,
+        perTopic = AtOnce(lists.all.zipWithIndex)(score)
       )
 
     private def title(node: CategoryNode): String = Titles.spaced(graph.title(node))
-
-    private def leaks(subjects: Vector[SubjectList]): Int =
-      val walked = subjects.map(subject => subject.topic -> subject.possibleWalk).toMap
-      book.foreign.count(pair => walked.get(pair.subject).exists(_.reaches(pair.category)))
 
     private def score(subject: SubjectList, at: Int): TopicScore =
       // A topic of which nothing that belongs is left is not judged.

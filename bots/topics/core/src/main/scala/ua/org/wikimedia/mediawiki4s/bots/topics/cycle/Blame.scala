@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{
   Walked,
   Walks
 }
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 
 /** A link's state, and what decides it, `None` when nothing does. */
 final case class Decided(state: State, by: Option[By])
@@ -137,9 +137,12 @@ object Blame:
     require(was.topics == is.topics, "the lists are not of the same topics")
     val lists = was.all.zip(is.all)
     val compared = lists.map((was, is) => Compared(is.topic, was.decisions, is.decisions))
+    // Of a topic whose two walks are one nothing comes or goes.
+    def moving(over: SubjectList => LinkSet, walk: SubjectList => Walked): Vector[Turn] =
+      lists.filterNot((was, is) => walk(was) eq walk(is)).map(turn(is.walks, over, walk))
     val (certain, possible) = AtOnce.both(
-      moved(graph, lists.map(turn(is.walks, _.decisions.followed, _.certainWalk))),
-      moved(graph, lists.map(turn(is.walks, _.notStopped, _.possibleWalk)))
+      moved(is.decider.facts, moving(_.decisions.followed, _.certainWalk)),
+      moved(is.decider.facts, moving(_.notStopped, _.possibleWalk))
     )
     Blame(changed(was.decider.wiki, is.decider.wiki, compared), certain, possible)
 
@@ -185,10 +188,13 @@ object Blame:
     def decided(by: Decisions): Decided = Decided(by.state(link), by.by(link))
     ChangedLink(link, topic, decided(before), decided(after))
 
-  private def moved(graph: CategoryGraph, turns: Vector[Turn]): Moved =
+  private def moved(facts: Facts, turns: Vector[Turn]): Moved =
     val (gained, lost) = AtOnce(turns)(_.net).unzip
     val (opened, closed) =
-      AtOnce.both(shift(Openings(graph, turns)), shift(Closings(graph, turns)))
+      AtOnce.both(
+        shift(Openings(facts.graph, turns)),
+        shift(Closings(facts.graph, facts.categoriesOf, turns))
+      )
     Moved(opened, closed, gained.sum, lost.sum)
 
   private def shift(movement: Movement): Shift =

@@ -4,7 +4,7 @@ import scala.util.Random
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.topics.LinkSet
+import ua.org.wikimedia.mediawiki4s.bots.topics.{ArticleCategories, LinkSet}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, MadeGraph, Walks}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 
@@ -16,6 +16,9 @@ class AloneSpec extends AnyFlatSpec with Matchers:
     val topic = CategoryNode(0)
     val alone = Alone(graph, topic, over)
     val articles = alone.articles(counted)
+    val some = LinkSet.of(graph.links, over.toVector.filter(_.value % 3 != 0))
+    val left = ArticleSet.all(graph.articles) - counted
+    val ofSome = alone.articles(some, Some(left), ArticleCategories(graph))
     val walks = Walks(graph)
     val whole = walks.walk(topic, over)
     graph.allCategories.foreach(node => alone.reaches(node) shouldBe whole.reaches(node))
@@ -24,6 +27,7 @@ class AloneSpec extends AnyFlatSpec with Matchers:
       val lost = (whole.articles - without.articles) & counted
       withClue(s"${MadeTopic.name(made, link)} of ${made.links.toString}: ") {
         articles(link) shouldBe lost.size
+        if some.contains(link) then ofSome(link) shouldBe lost.size
         alone.categories(link) shouldBe
           graph.allCategories.count(node => whole.reaches(node) && !without.reaches(node))
         alone.broughtBy(link, counted).toSet shouldBe

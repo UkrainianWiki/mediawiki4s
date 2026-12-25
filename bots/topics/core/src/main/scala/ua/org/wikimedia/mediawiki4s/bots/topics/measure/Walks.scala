@@ -24,6 +24,12 @@ final class Walked private[measure] (
   /** Whether a way leads to `node`. */
   def reaches(node: CategoryNode): Boolean = distances(node.value) != Walks.Unreached
 
+  /** Whether a walk from `start` over `links` finds the same by the same ways: no link that only
+    * one of the two sets has leaves from what is reached.
+    */
+  private[measure] def isAlsoOver(links: LinkSet): Boolean =
+    !over.apart(links).exists(link => reaches(graph.parent(link)))
+
   /** The links of a shortest way from `start` to `node`, which is reached: none to `start` itself.
     * Of several as short it is the one whose links, from the last to the first, have the lowest
     * numbers.
@@ -66,6 +72,10 @@ final class Walks(graph: CategoryGraph):
   /** The walk from `start` over the links `over`. */
   def walk(start: CategoryNode, over: LinkSet): Walked =
     Walked(graph, start, over, distances(Vector(start), over))
+
+  /** The same, or `like`, a walk over other links from the same start, when it found the same. */
+  private[measure] def walk(start: CategoryNode, over: LinkSet, like: Option[Walked]): Walked =
+    like.filter(_.isAlsoOver(over)).getOrElse(walk(start, over))
 
   /** The articles of `from` and of every category below it over the links `over`. */
   def articles(from: CategoryNode, over: LinkSet): ArticleSet = articles(Vector(from), over)

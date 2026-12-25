@@ -32,6 +32,9 @@ final class Facts(val graph: CategoryGraph, val statements: Statements):
   /** How many links go from the category to a subcategory. */
   private[topics] def subcategories(node: CategoryNode): Long = graph.linksFrom(node).size
 
+  /** The categories of each article, made when first asked for. */
+  private[topics] lazy val categoriesOf: ArticleCategories = ArticleCategories(graph)
+
   // Each is made when a rule first asks for it.
 
   /** The categories by their item: bad data gives one item to several. */

@@ -67,7 +67,7 @@ private[topics] object Behind:
   ): Behind =
     val asked = decisions.discussed
     if !asked.keys.exists(link => possible.reaches(graph.parent(link))) then
-      val none = ArticleSet.where(graph.articles)(_ => false)
+      val none = ArticleSet.empty(graph.articles)
       Behind(none, none, none, Vector.empty)
     else
       val past = decisions.pastDiscussed

@@ -1,19 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter.BASIC_ISO_DATE
 
 import scala.util.Random
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{
-  ArticleSet,
-  Judges,
-  SubjectList,
-  Subjects,
-  Trial
-}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, Judges, SubjectList, Trial}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 
@@ -118,69 +111,16 @@ object Tested:
     *   how many links to show at most
     */
   def of(decider: Decider, entry: Entry, judges: => Judges, run: LocalDate, shown: Int): Tested =
-    val before = Subjects(decider.without(entry))
-    val after = Subjects(decider.withEntry(entry))
-    val (judging, _) = AtOnce.both(judges, (before.all, after.all))
-    val (trial, blame) =
-      AtOnce.both(Trial.of(before, after, entry, judging), Blame.of(before, after))
-    val selected = selection(after.decider, entry)
-    val links = selected.toVector
-    // Without the entry, and without what it takes the place of: a mark is in `before` still.
-    val rest =
-      if decider.entered.replaced(entry).isEmpty then before.decider
-      else after.decider.without(entry)
-    val was = rest.wiki
-    val is = after.decider.wiki
-    val decided = links.filter(link => is.by(link).exists(_.entry == entry.name))
-    Tested(
-      entry = entry,
-      selects = links.size,
-      decides = decided.size,
-      settles = decided.count(was.state(_) == State.Undecided),
-      against = against(rest, entry, selected),
-      trial = trial,
-      blame = blame,
-      discussed = entry match
-        case Entry.OfMark(mark: Mark.Discuss) =>
-          Discussions.of(after, judging).find(_.mark == mark)
-        case _ => None
-      ,
-      topics = before.all.zip(after.all).map(SubjectChange.of),
-      shown = Drawn(links, s"${VerdictLog.sha256(entry)} ${run.format(BASIC_ISO_DATE)}", shown)
-        .map(link => ShownLink(link, Decided(is.state(link), is.by(link))))
-    )
+    Trials(decider, judges, run, shown)(entry)
 
   /** Whether an entry follows links or stops them, `None` when it decides none. */
-  private def direction(entry: Entry): Option[Direction] = entry match
+  private[cycle] def direction(entry: Entry): Option[Direction] = entry match
     case Entry.OfRule(rule)                          => Some(rule.direction)
     case Entry.OfMark(Mark.Link(direction, _, _, _)) => Some(direction)
     case Entry.OfMark(Mark.Lock(_, _))               => Some(Direction.Stop)
     // Until it is decided.
     case Entry.OfMark(Mark.Discuss(_, _, _)) => Some(Direction.Stop)
     case Entry.OfMark(_)                     => None
-
-  /** The links that `entry` speaks of, one of the decider's rulebook. */
-  private def selection(decider: Decider, entry: Entry): LinkSet =
-    val graph = decider.facts.graph
-    val book = decider.book
-    entry match
-      case Entry.OfRule(rule)                             => decider.selects(rule)
-      case Entry.OfMark(mark: (Mark.Link | Mark.Discuss)) =>
-        LinkSet.of(graph.links, book.links.collect { case (link, `mark`) => link })
-      case Entry.OfMark(mark: Mark.Lock) =>
-        val nodes = book.locks.collect { case (node, `mark`) => node }
-        LinkSet.of(graph.links, nodes.flatMap(graph.linksFrom(_).map(LinkId(_))))
-      case Entry.OfMark(_) => LinkSet.empty(graph.links)
-
-  private def against(decider: Decider, entry: Entry, selected: LinkSet): Vector[Against] =
-    val book = decider.book
-    val others = book.rules.map(Entry.OfRule(_)) ++
-      (book.locks.values ++ book.links.values).map(Entry.OfMark(_))
-    others
-      .filter(other => direction(other).exists(way => !direction(entry).contains(way)))
-      .map(other => Against(other.name, (selection(decider, other) & selected).size))
-      .filter(_.links > 0)
-      .sortBy(one => (-one.links, one.entry))
 
 /** Draws from a list at random, the same ones for the same `seed`. */
 private[topics] object Drawn:

@@ -57,6 +57,7 @@ Only `prepare` uses the network. Wikimedia asks for a contact in the User-Agent;
 | `--article TITLE` | `explain` | the article |
 | `--most N` | `explain`, `wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `discuss`, `diff` | at most so many ways, findings or topics of a link (10), or links in each part of a `diff` (20) |
 | `--reason TEXT` | `accept`, `reject` | why, in one line, for the rulebook's log; `reject` needs it |
+| `--all` | `test` | [every entry of the rulebook](#several-at-once), each alone, as a table |
 | `--blame` | `diff` | also the links behind what the subjects gain and lose |
 
 All but `prepare` and `list` answer on the standard output. What a person should know as a command runs
@@ -322,6 +323,32 @@ subject, and `accept` needs `--reason`.
 | refused | it adds a loop, or puts two subjects above the share they may have in common, or a line of `marks.tsv` forbids it | never writes it |
 | no verdict | a `share`, `nested` or `avoid` line, which decides no link: what it changes is told | writes it; its own reason goes into the log |
 | no verdict | a `link`, `discuss` line: no number judges a question of scope; what is behind the link is told | writes it; its question goes into the log |
+
+#### Several at once
+
+`test` takes any number of entries, or `--all` for every one of the rulebook, and then gives a table with a line for each:
+
+```bash
+java -Xmx4g -jar "$JAR" test --wiki uk.wikipedia --all
+```
+
+```text
+24 entries, each tried alone against today's rulebook: one that is in it by taking it out. After an accept or a reject try the rest again, …
+…
+entry                          verdict     by                                                            right            found            score  come      go  first link behind it
+-----------------------------  ----------  -------------------------------------------------  ----------------  ---------------  ---------------  ----  ------  --------------------
+rules/event-stop.rq            left out    possible reach loses a tenth or more of what the …    0.867 (0.0000)   0.532 (0.0000)   0.709 (0.0000)     0    -543  Політика України > Міжнародні відносини України -12,100
+…
+```
+
+- Each line says what `test` of that one entry says, which has all the rest: the numbers with their intervals, the subjects, every link behind
+  the change. A long reason is cut in the table. What was rejected before, replaces another, or has a `warning:` is told below it.
+- **The entries are tried each alone, not one after another**, against the rulebook as it is now. Two that do the same can both be told as of no
+  use, for each is tried while the other is there. So accept or reject one, then try the rest again.
+- The rules come first, then the lines of `marks.tsv`, in the files' order. One that names what the run lacks is `not tried`, and one that
+  the rulebook's own lines forbid is `refused`; both say why.
+- It loads once and shares what all the trials need, so all 24 take little longer than two of them one by one. Several are tried at once, as many as the
+  memory has room for; the answers are the same with any number. Nothing is written.
 
 `accept` writes the entry into the rulebook, a rule under the name of its file, and a line into the
 rulebook's log, `log.tsv`: both files or neither. An entry that is there already gets only the line in the log, and keeps the reason it has.

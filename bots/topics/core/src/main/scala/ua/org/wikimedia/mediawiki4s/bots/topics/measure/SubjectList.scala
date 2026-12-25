@@ -50,10 +50,21 @@ private[topics] object SubjectList:
 
   /** The list of the category `topic` by the rulebook of `decider`. */
   def of(decider: Decider, walks: Walks, topic: CategoryNode): SubjectList =
+    of(decider, walks, topic, None)
+
+  /** The same, `like` being the topic's list by another rulebook of the same facts: its walks are
+    * taken, not copied, where no link that they come to is decided otherwise.
+    */
+  private[measure] def of(
+      decider: Decider,
+      walks: Walks,
+      topic: CategoryNode,
+      like: Option[SubjectList]
+  ): SubjectList =
     val decisions = decider.topic(topic)
     val notStopped = LinkSet.all(decider.facts.graph.links) - decisions.stopped
-    val certain = walks.walk(topic, decisions.followed)
-    val possible = walks.walk(topic, notStopped)
+    val certain = walks.walk(topic, decisions.followed, like.map(_.certainWalk))
+    val possible = walks.walk(topic, notStopped, like.map(_.possibleWalk))
     val lined = Lined.of(decider, topic)
     // As TopicList applies them: an article that both speak of is undecided.
     SubjectList(
@@ -68,8 +79,20 @@ private[topics] object SubjectList:
       Behind.of(decider.facts.graph, walks, decisions, certain, possible, lined.map(_.all))
     )
 
-/** The lists of `topics` by the rulebook of `decider`, worked out once, all at the same time. */
-private[topics] final class Subjects(val decider: Decider, val topics: Vector[CategoryNode]):
+/** The lists of `topics` by the rulebook of `decider`, worked out once, all at the same time.
+  * Nothing changes them, so several threads may use them at once.
+  *
+  * @param like
+  *   the lists of the same topics by another rulebook of the same facts, whose walks are used where
+  *   both rulebooks give the same
+  */
+private[topics] final class Subjects private (
+    val decider: Decider,
+    val topics: Vector[CategoryNode],
+    like: Option[Subjects]
+):
+
+  def this(decider: Decider, topics: Vector[CategoryNode]) = this(decider, topics, None)
 
   /** The lists of all the subjects of the rulebook. */
   def this(decider: Decider) = this(decider, decider.book.subjects)
@@ -78,4 +101,15 @@ private[topics] final class Subjects(val decider: Decider, val topics: Vector[Ca
 
   /** In the order of `topics`, for the subjects that of `subjects.tsv`. */
   lazy val all: Vector[SubjectList] =
-    AtOnce(topics)(SubjectList.of(decider, walks, _))
+    AtOnce(topics.zipWithIndex) { (topic, at) =>
+      SubjectList.of(decider, walks, topic, like.map(_.all(at)))
+    }
+
+  /** The numbers of the lists that no judge is asked for. */
+  private[measure] lazy val tree: TreeScores = TreeScores.of(this)
+
+  /** The lists of the subjects of `other`, a decider of the same facts, which share with these what
+    * is the same.
+    */
+  def by(other: Decider): Subjects =
+    new Subjects(other, other.book.subjects, Option.when(other.book.subjects == topics)(this))

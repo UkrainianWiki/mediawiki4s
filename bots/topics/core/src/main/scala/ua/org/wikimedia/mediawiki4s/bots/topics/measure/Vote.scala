@@ -329,7 +329,7 @@ object Vote:
       IArray.tabulate(categories)(at => ballots.count(_.underCategory(at)).toByte)
     )
     if ballots.size < Needed then
-      val none = ArticleSet.where(articles)(_ => false)
+      val none = ArticleSet.empty(articles)
       OfTopic(ballots.size, none, none, none, counts, outliers)
     else
       def having(article: ArticleNode): Int = ballots.count(_.has.contains(article))

@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.TopicFile
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, MadeGraph, Walks}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.bots.topics.{By, Decider, LinkSet, State}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{ArticleCategories, By, Decider, LinkSet, State}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 
 class BlameSpec extends AnyFlatSpec with Matchers:
@@ -241,6 +241,7 @@ class BlameSpec extends AnyFlatSpec with Matchers:
     val closing =
       Closings(
         line.graph,
+        ArticleCategories(line.graph),
         Vector(Turn.walked(line.graph, line.node("Topic"), line.all, shut, spoken))
       )
     (closing.whole, closing.leftOut) shouldBe ((6, 4))
@@ -261,7 +262,7 @@ class BlameSpec extends AnyFlatSpec with Matchers:
 
   "The closing of links" should "count what walks count, on graphs made at random" in {
     atRandom { (graph, turns, random) =>
-      val start = Closings(graph, turns)
+      val start = Closings(graph, ArticleCategories(graph), turns)
       start.whole shouldBe
         turns.map(turn => reach(graph, turn, turn.before) - reach(graph, turn, turn.common)).sum
       follows(graph, turns, random)(

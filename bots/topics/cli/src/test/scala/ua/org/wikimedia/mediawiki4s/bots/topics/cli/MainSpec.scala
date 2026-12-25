@@ -972,6 +972,65 @@ class MainSpec extends AnyFlatSpec with Matchers:
     refused(fx.path("bad.rq")) should startWith("bad.rq")
   }
 
+  /** The cells of the table's row of the entry that is named `entry`. */
+  private def row(lines: Vector[String], entry: String): Vector[String] =
+    lines.find(_.startsWith(s"$entry  ")).toVector.flatMap(_.split(" {2,}"))
+
+  it should "say in a table of several what it says of each alone, and write nothing" in fixture {
+    fx =>
+      fx.write(Subjects)
+      Files.writeString(fx.folder.resolve("light-stop.rq"), Rule)
+      val entries = Vector(
+        Follow -> "link follow Science > Physics",
+        fx.path("light-stop.rq") -> "rules/light-stop.rq",
+        "link | follow | Physics | Isaac Newton | now it is" ->
+          "link follow Physics > Isaac Newton"
+      )
+      val before = files(fx.folder)
+      val alone = entries.map((typed, _) => answered(fx, ExitStatus.Ok, "test", typed))
+      val lines = answered(fx, ExitStatus.Ok, "test" +: entries.map((typed, _) => typed)*)
+      lines.head should startWith("3 entries, each tried alone against today's rulebook")
+      val head = lines.indexWhere(_.startsWith("entry "))
+      lines.slice(head + 2, head + 2 + entries.size).map(_.split(" {2,}").head) shouldBe
+        entries.map((_, name) => name)
+      entries.zip(alone).foreach { case ((_, name), one) =>
+        val cells = row(lines, name)
+        one.head shouldBe s"would be ${cells(1)}: ${cells(2)}"
+      }
+      lines should contain(
+        "  link follow Physics > Isaac Newton: replaces: link stop Physics > Isaac Newton, with " +
+          "the reason: a person"
+      )
+      files(fx.folder) shouldBe before
+  }
+
+  it should "try all entries of the rulebook in its order, and say what cannot be tried" in fixture {
+    fx =>
+      val before = files(fx.folder)
+      val lines = answered(fx, ExitStatus.Ok, "test", "--all")
+      lines.head should startWith("3 entries, each tried alone")
+      row(lines, "rules/name-follow.rq").take(2).last should not be empty
+      row(lines, "lock Gone").drop(1) shouldBe Vector("not tried", "no category Gone in the run")
+      lines
+        .filter(line => line.startsWith("rules/") || line.startsWith("l"))
+        .map(_.take(9)) shouldBe
+        Vector("rules/nam", "lock Gone", "link stop")
+      files(fx.folder) shouldBe before
+  }
+
+  it should "say of several which the rulebook forbids, and name one that is wrong" in fixture {
+    fx =>
+      val avoid = "avoid\tP279\tleads astray\n"
+      fx.write(Map("marks.tsv" -> s"${book("marks.tsv")}$avoid"))
+      val rule = Rule.replace("FILTER", "?child schema:about/wdt:P301/wdt:P279 wd:Q1 .\nFILTER")
+      Files.writeString(fx.folder.resolve("light-stop.rq"), rule)
+      val lines = answered(fx, ExitStatus.Ok, "test", Idle, fx.path("light-stop.rq"))
+      row(lines, "rules/light-stop.rq").slice(1, 3).mkString(": ") should
+        startWith("refused: the rulebook's own lines forbid it: ")
+      answered(fx, ExitStatus.Usage, "test", Idle, "lock | Nowhere | made up") shouldBe empty
+      fx.told.last shouldBe "no category Nowhere in the run"
+  }
+
   "accept" should "add a mark to its file and a line to the log" in fixture { fx =>
     fx.write(Map("subjects.tsv" -> "general\tCategory:Science\n"))
     val before = marks(fx)

@@ -768,6 +768,12 @@ It needs statements that are not fetched (P17, P27, P495, and P131 up to the cou
 `test` scores the rulebook with and without the entry. Reach and overlap are counted twice: over followed
 links (what is certain) and over all but stopped ones (what is possible).
 
+**Many entries at once.** `test A B C` and `test --all` try each entry alone against the same rulebook and give a table. The graph, the statements, the
+judges and the lists and numbers of today's rulebook are made once and changed by nothing; a trial owns the lists that its entry changes and
+what the links behind them need. Where no link that a list comes to is decided otherwise, a trial takes today's walk itself: a follow
+rule leaves the possible lists of all 24 topics alone, a stop rule the certain ones of most. A trial of a rule was measured to own up to 471 MB on ukwiki, beside 1.2 GB that all share; half of the
+free memory divided by that is how many run at once (three with `-Xmx4g`). The number changes no answer.
+
 **The overlap that judges a stop** is the articles in two or more general topics as a share of **all the wiki's
 articles**. As a share of the articles in any topic (the tables above) it can rise when links are cut: a lock
 that took 180,000 articles out of every topic "raised" it by 8 points. Of all articles it never does, and it

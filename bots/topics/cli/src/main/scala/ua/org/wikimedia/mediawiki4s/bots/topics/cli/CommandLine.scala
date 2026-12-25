@@ -26,6 +26,15 @@ final case class Common(
     rules: Option[Path]
 )
 
+/** The entries that `test` tries. */
+enum Entries:
+
+  /** Those typed, one at least, each a rule's file or a line of `marks.tsv`. */
+  case Typed(texts: Vector[String])
+
+  /** All that the rulebook has. */
+  case OfRulebook
+
 /** What a command line asks for. */
 enum Invocation:
 
@@ -74,8 +83,8 @@ enum Invocation:
   /** Give the links to discuss, at most `most` topics of each, with `wikitext` as a wiki table. */
   case Discuss(common: Common, statements: Option[Path], most: Int, wikitext: Boolean)
 
-  /** Try an entry, a rule's file or a line of `marks.tsv`, and write nothing. */
-  case Test(common: Common, statements: Option[Path], entry: String)
+  /** Try entries, each alone, and write nothing. */
+  case Test(common: Common, statements: Option[Path], entries: Entries)
 
   /** Write an entry into the rulebook and its log. */
   case Accept(common: Common, statements: Option[Path], entry: String, reason: Option[String])
@@ -249,6 +258,16 @@ object CommandLine:
 
   private val entry: Opts[String] = Opts.argument[String]("entry")
 
+  private val entries: Opts[Entries] =
+    Opts
+      .arguments[String]("entry")
+      .map[Entries](texts => Entries.Typed(texts.toList.toVector))
+      .orElse(
+        Opts
+          .flag("all", "every entry of the rulebook, each alone, one line for each")
+          .as(Entries.OfRulebook)
+      )
+
   private val reason: Opts[String] =
     Opts
       .option[String]("reason", "why, in one line, for the rulebook's log", metavar = "text")
@@ -260,8 +279,9 @@ object CommandLine:
   private val trying: Vector[Opts[Invocation]] = Vector(
     Opts.subcommand(
       "test",
-      "what an entry, a rule's .rq file or a line of marks.tsv in quotes, would change"
-    )((common, statements, entry).mapN(Invocation.Test(_, _, _))),
+      "what an entry, a rule's .rq file or a line of marks.tsv in quotes, would change; several, " +
+        "or --all of the rulebook, as a table"
+    )((common, statements, entries).mapN(Invocation.Test(_, _, _))),
     Opts.subcommand("accept", "write an entry into the rulebook, and into its log")(
       (common, statements, entry, reason.orNone).mapN(Invocation.Accept(_, _, _, _))
     ),

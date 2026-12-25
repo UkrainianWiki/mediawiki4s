@@ -63,14 +63,7 @@ private[cli] final class Trying(
 
   /** Tries the entry that `typed` names, and writes nothing. */
   def test(work: Opening#Work, folder: Path, typed: String): Unit =
-    val lines = logOf(folder) match
-      case Right(log)   => log.lines
-      case Left(unread) =>
-        tell(
-          s"warning: ${VerdictLog.Name} cannot be read, so whether the entry was rejected before " +
-            s"is not known: ${unread.why}"
-        )
-        Vector.empty
+    val lines = logged(folder)
     val asked = read(work, typed)
     present(work, asked.entry)
     val earlier = VerdictLog.rejection(lines, asked.entry).toVector.map(TestText.before)
@@ -84,7 +77,54 @@ private[cli] final class Trying(
         (earlier :+ TestText.would(verdict)) ++ TestText.warning(verdict) ++ about(asked) ++
           TestText(Names(work.graph), tested)
       )
-    after(work, asked.entry)
+    after(work, Vector(asked.entry))
+
+  /** Tries each of the entries that `typed` names on the rulebook as it is, and writes nothing. */
+  def testEach(work: Opening#Work, folder: Path, typed: Vector[String]): Unit =
+    val asked = typed.map(read(work, _))
+    asked.foreach(of => present(work, of.entry))
+    table(work, folder, asked)
+
+  /** The same of every entry of the rulebook, in its order: its rules, then its marks. */
+  def testAll(work: Opening#Work, folder: Path): Unit =
+    val book = work.book
+    val entries = book.rules.map(Entry.OfRule(_)) ++ book.marks.map(Entry.OfMark(_))
+    table(work, folder, entries.map(Asked(_, true, None, None)))
+
+  private def table(work: Opening#Work, folder: Path, asked: Vector[Asked]): Unit =
+    val lines = logged(folder)
+    val barred = asked.map(of => of -> untried(work, of.entry))
+    val trials = Trials(work.decider, work.judges, work.graph.date, ToRead)
+    val names = Names(work.graph)
+    // An entry that is typed twice is tried once.
+    val open = barred.collect { case (of, None) => of.entry }.distinct
+    val tried = open.zip(trials.all(open)(TriedRow.of(names, _))).toMap
+    val rows = barred.map { (of, why) => why.getOrElse(tried(of.entry)) }
+    val notes = asked.zip(rows).map { (of, row) =>
+      val earlier = VerdictLog.rejection(lines, of.entry).map(TestText.before)
+      val replaced = of.replaced.map(old => s"replaces: ${TestText.old(old)}")
+      row.entry -> (earlier.toVector ++ replaced ++ unused(of) ++ row.notes)
+    }
+    answer(TrialsText(rows, notes.distinct))
+    after(work, asked.map(_.entry))
+
+  /** The row of an entry that no trial is made of, `None` for one to try. */
+  private def untried(work: Opening#Work, entry: Entry): Option[TriedRow] =
+    val gone = missing(work, entry)
+    val forbidden = work.book.refusals(entry)
+    if gone.nonEmpty then
+      Some(TriedRow.untried(entry, "not tried", s"${gone.mkString("; ")} in the run"))
+    else Option.when(forbidden.nonEmpty)(TriedRow.untried(entry, "refused", forbids(forbidden)))
+
+  /** The lines of the log, none when it cannot be read, which is told. */
+  private def logged(folder: Path): Vector[LogLine] = logOf(folder) match
+    case Right(log)   => log.lines
+    case Left(unread) =>
+      tell(
+        s"warning: ${VerdictLog.Name} cannot be read, so whether the entry was rejected before " +
+          s"is not known: ${unread.why}"
+      )
+      Vector.empty
 
   /** Writes the entry into the rulebook and a line into its log, unless the numbers or the
     * rulebook's own lines are against it.
@@ -129,7 +169,7 @@ private[cli] final class Trying(
           answer(
             (took :+ written) ++ replaced ++ (named(asked.entry) +: unused(asked).toVector) ++ text
           )
-          after(work, asked.entry)
+          after(work, Vector(asked.entry))
 
   /** Takes the entry out of the rulebook, when it is there, and writes a line into its log. A
     * rule's file is kept in a folder that no command reads.
@@ -173,22 +213,20 @@ private[cli] final class Trying(
         Vector(s"the numbers: ${TestText.would(verdict)}") ++ TestText.warning(verdict) ++
         (named(asked.entry) +: TestText(Names(work.graph), tested))
     )
-    after(work, asked.entry)
+    after(work, Vector(asked.entry))
 
   private def refuse(work: Opening#Work, asked: Asked, lines: Vector[String]): Unit =
     answer(lines)
-    after(work, asked.entry)
+    after(work, Vector(asked.entry))
     throw NotAccepted()
 
   private def answer(lines: Vector[String]): Unit = stdout(lines.mkString("", "\n", "\n"))
 
   /** What is told after the answer. */
-  private def after(work: Opening#Work, entry: Entry): Unit =
+  private def after(work: Opening#Work, entries: Vector[Entry]): Unit =
     work.warn()
-    val lacking = entry match
-      case Entry.OfRule(rule) => Lacking.rules(work.statements, Vector(rule))
-      case Entry.OfMark(_)    => Vector.empty
-    lacking.foreach(note => tell(s"warning: ${note.text}"))
+    val rules = entries.collect { case Entry.OfRule(rule) => rule }
+    Lacking.rules(work.statements, rules).foreach(note => tell(s"warning: ${note.text}"))
     work.judgeNotes.foreach(tell)
 
   private def tried(work: Opening#Work, entry: Entry): Tested =
@@ -251,10 +289,13 @@ private[cli] final class Trying(
 
   /** Refuses an entry that names what the run lacks. */
   private def present(work: Opening#Work, entry: Entry): Unit =
-    val missing = work.decider.withEntry(entry).notes.map(_.message)
-    val known = work.decider.without(entry).notes.map(_.message)
-    val own = missing.diff(known)
+    val own = missing(work, entry)
     if own.nonEmpty then throw UsageError(s"${own.mkString("; ")} in the run")
+
+  /** What the entry names and the run lacks. */
+  private def missing(work: Opening#Work, entry: Entry): Vector[String] =
+    val having = work.decider.withEntry(entry).notes.map(_.message)
+    having.diff(work.decider.without(entry).notes.map(_.message))
 
   // Writing
 

@@ -25,6 +25,15 @@ class ArticleSetSpec extends AnyFlatSpec with Matchers:
       Vector(63, 64, 129)
   }
 
+  it should "hold every article of a graph of any size, or none" in {
+    Vector(0, 1, 63, 64, 65, 128, 129).foreach { articles =>
+      val every = ArticleSet.all(articles)
+      every shouldBe ArticleSet.where(articles)(_ => true)
+      every.size shouldBe articles
+      ArticleSet.empty(articles) shouldBe ArticleSet.where(articles)(_ => false)
+    }
+  }
+
   it should "be joined, cut and taken away from another across the words" in {
     val left = of(1, 63, 64, 129)
     val right = of(63, 65, 129)
