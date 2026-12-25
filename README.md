@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Nineteen artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Twenty artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -24,6 +24,7 @@ Nineteen artifacts, all under the organization `ua.org.wikimedia` and all at one
 | `mediawiki4s-dumps-history` | every edit of a wiki without its text, read from Wikimedia's monthly edit history files |
 | `mediawiki4s-replicas` | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions, accounts, the members of a category, the pages with a template and the uploads of files, and a tool's own database on Toolforge |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
+| `mediawiki4s-cache` | a wiki's answers kept in a folder, so that the same read is not sent twice |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
 | `mediawiki4s-tables-json` | the same tables as JSON lines or a JSON array, through ujson |
@@ -193,6 +194,25 @@ println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))
 ```
 
 `wiki.site.require` fails with `ModuleUnavailable` for the first module the wiki lacks; a typed call of an absent module fails the same way. A pack describes Wikidata or Commons on the day of its snapshot: another wiki may have other parameters. Wikibase edits and a Wikibase datamodel are not provided.
+
+## Keeping answers
+
+`mediawiki4s-cache` keeps a wiki's answers in a folder, so that a program that is run again asks only for what it has not asked within the time you choose:
+
+```scala
+import java.nio.file.Path
+import scala.concurrent.duration.*
+import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
+import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
+
+val answers = AnswerCache(Path.of("answers"), 1.day)
+val config = WikiConfig.forHost("en.wikipedia.org")
+val wiki = Wiki(config, answers.over(DefaultSyncBackend()))
+println(wiki.site.info.namespaces.size) // a second run within a day sends nothing
+```
+
+Only answers to reads are kept: no error, no write, no login, and nothing sent with a token or a password. An answer to an account is given to that account only. An answer is as old as it is, so do not give such a wiki to code that must see the wiki as it is now: `wiki.pages.edit` and `save` read the page before they write it. The files may name accounts; only you can read them, and nothing removes them but you. For now it takes the blocking backend only.
 
 ## Page views
 
@@ -510,7 +530,6 @@ The artifacts follow `early-semver`, and CI compares each release's binary and T
 ## Not in scope
 
 - The REST API.
-- A response cache.
 - OAuth 1.0a, and OAuth 2 for a client that holds a secret.
 - A Wikibase datamodel and typed Wikibase edits.
 - Wikitext parsing.
