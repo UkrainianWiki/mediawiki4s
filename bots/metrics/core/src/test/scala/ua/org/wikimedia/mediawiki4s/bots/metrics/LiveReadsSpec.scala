@@ -1,15 +1,20 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.nio.file.Path
 import java.time.Instant
 import java.time.temporal.ChronoUnit.{DAYS, HOURS, SECONDS}
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.{CyclicBarrier, TimeUnit}
+
+import scala.concurrent.duration.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site, Sites}
+import ua.org.wikimedia.mediawiki4s.cache.{AnswerCache, JsonAnswers}
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary as temporaryFolder
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.session.UserRight
@@ -1107,4 +1112,61 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
     backend.sent.takeRight(4).map(_.uri.drop("https://".length).take(2)) shouldBe
       Vector("en", "en", "de", "de")
+  }
+
+  // The wikis' answers kept by AnswerCache
+
+  private val DayStart = Instant.parse("2025-04-02T00:00:00Z")
+
+  /** What a run at `now` reads, which sends exactly `steps`; the run keeps the wikis' answers in
+    * `raw` and what it read from them in a folder of its own, as one of another
+    * [[CachedReads.Format]] does.
+    */
+  private def runAt[A](raw: Path, now: Instant)(steps: Step*)(use: CachedReads => A): A =
+    val backend = ScriptedBackend.sync(steps*)
+    val answers = AnswerCache(raw, Some(1.day), () => now)
+    val json = JsonAnswers(backend)
+    def open(site: Site) =
+      Sites.reader(
+        None,
+        TestWiki.config.copy(endpoint = site.endpoint),
+        answers.over(json)
+      )
+    val result = temporaryFolder { own =>
+      use(CachedReads(LiveReads(open, tool(backend), Some(answers)), own, () => now, false))
+    }
+    backend.assertExhausted()
+    result
+
+  private val emptyCategory =
+    query(categoryRequest*)("""{"batchcomplete":true,"query":{"categorymembers":[]}}""")
+
+  "A kept answer of a wiki" should "be read anew into another form without a request, at its age" in
+    temporaryFolder { raw =>
+      def read(reads: CachedReads) = (reads(Wiki).category("Example"), reads.oldestRead)
+      val first = runAt(raw, DayStart)(siteinfo, emptyCategory)(read)
+      first shouldBe (CategoryRead(Vector.empty, 0), Some(DayStart))
+      runAt(raw, DayStart.plus(23, HOURS))()(read) shouldBe first
+      val later = DayStart.plus(24, HOURS)
+      runAt(raw, later)(siteinfo, emptyCategory)(read) shouldBe (first(0), Some(later))
+    }
+
+  it should "not make what is read with it older when it tells only of the site" in temporaryFolder {
+    raw =>
+      runAt(raw, DayStart)(siteinfo, emptyCategory)(_(Wiki).category("Example"))
+      val later = DayStart.plus(1, HOURS)
+      val other =
+        Seq("list" -> "categorymembers", "cmtitle" -> "Category:Other", "cmlimit" -> "max")
+      runAt(raw, later)(
+        query(other*)("""{"batchcomplete":true,"query":{"categorymembers":[]}}""")
+      ) { reads =>
+        reads(Wiki).category("Other")
+        reads.oldestRead
+      } shouldBe Some(later)
+  }
+
+  it should "not give the time of its request in place of a date" in temporaryFolder { raw =>
+    def read(reads: CachedReads) = reads.registeredGlobally("ExampleUser")
+    runAt(raw, DayStart)(registered(DayStart.plusSeconds(1)))(read)
+    runAt(raw, DayStart.plus(5, HOURS))()(read) shouldBe None
   }

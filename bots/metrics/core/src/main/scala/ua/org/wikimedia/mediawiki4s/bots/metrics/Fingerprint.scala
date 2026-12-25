@@ -5,6 +5,7 @@ import java.time.{ZoneId, ZoneOffset}
 
 import scala.util.control.NonFatal
 
+import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import upickle.default.write
 
 /** What a report was counted from, so that a later look tells whether it is the same still: a

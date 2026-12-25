@@ -1,6 +1,6 @@
 # A cache of a wiki's answers
 
-Status: draft, awaits the owner's approval.
+Status: approved by the owner on 2026-12-25.
 
 ## Why
 
@@ -39,10 +39,11 @@ for changed code.
 `mediawiki4s-cache` (`cache/`, package `cache`), published, on `core` and sttp's `caching-backend` of the
 same version. That brings jsoniter-scala and the slf4j API, which is why it is no part of `core`.
 
-- `AnswerCaching.backend(under, folder, maxAge)`: the backend to give to a `Wiki`. Synchronous only at first.
+- `AnswerCache(folder, maxAge).over(backend)`: the backend to give to a `Wiki`. Synchronous only at first.
+  `timed(read)` tells the age of what a read was given.
 - `AnswerFolder`: sttp's `Cache` over a folder. One gzip file an answer, named by the SHA-256 of the key, written
   beside and moved into place, readable by the owner only (an answer may hold account names). It has the time
-  it was read. One that does not read whole is as good as none.
+  just before it was asked for. One that does not read whole is as good as none.
 
 ### What is kept
 
@@ -55,7 +56,7 @@ So the rules are ours:
   session (`meta=tokens`, `userinfo`, `authmanagerinfo`).
 - Only status 200 without the header `MediaWiki-API-Error`. MediaWiki answers an error with status 200 and that
   header (seen for `missingparam`, `maxlag` and a failed assertion).
-- Never the answer's `Set-Cookie`: a kept one would put an old session back.
+- Only an answer whose type is JSON, and of it only the body: a kept `Set-Cookie` would put an old session back.
 
 ### The key
 
@@ -76,6 +77,10 @@ worse than a listing read slowly. To be told in the scaladoc.
 - **The report's "not final" mark depends on the age of the oldest answer used.** A read answered by the new
   layer must therefore carry the time of the wiki's answer into `CachedReads` and `oldestRead`. A read runs on
   one thread, so the folder notes the oldest time it gave to that thread during the read.
+- What the bot reads of a wiki's site info (its namespaces and how it writes titles) is left out of that age
+  (`untimed`): with `--keep` it may be months old, and nothing counted is older for it.
+- CentralAuth gives the time of the request for an account whose registration it does not know. The bot now tells it
+  from a date by the time of the kept answer, not by the time of the run.
 - The files of the edit history and the hashtag tool do not go through it: they have stores of their own.
 - The run says nothing on the console through slf4j (`slf4j-nop`, as the topics tool has).
 

@@ -5,6 +5,7 @@ import java.nio.file.Path
 import java.time.{Duration, Instant}
 import java.util.concurrent.atomic.AtomicReference
 
+import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
@@ -14,6 +15,9 @@ import InstantCodec.given
 
 /** The wikis of `under`, with each answer kept in `folder` for [[CachedReads.MaxAge]], or for good
   * with `keep`. An answer read after `now` is used only with `keep`.
+  *
+  * `under` may itself have kept the wikis' answers: an answer here is as old as the oldest of them
+  * that it was read from, so none is used for longer than [[CachedReads.MaxAge]].
   *
   * An answer is one gzip file of JSON: when it was read, and what. Its name is the SHA-256 of the
   * stored form's number, the wiki, the method and the arguments, so no title or account is in a
@@ -97,9 +101,9 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       val groups = if lacking.isEmpty then Iterator.empty else lacking.grouped(atOnce)
       val fresh = groups.flatMap { group =>
         val at = now()
-        val answers = ask(under(wiki), group)
+        val (answers, oldest) = under.timed(ask(under(wiki), group))
         group.map { one =>
-          val answer = Kept(at, answers.get(one))
+          val answer = Kept(oldest.getOrElse(at), answers.get(one))
           keepAt(path(one), answer)
           one -> answer
         }
@@ -153,6 +157,8 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
         period: Period
     ): Option[WorksEditors] = None
 
+  def timed[A](read: => A): (A, Option[Instant]) = under.timed(read)
+
   def registeredGlobally(name: String): Option[Instant] =
     cached(None, "registeredGlobally", Seq(name))(under.registeredGlobally(name))
 
@@ -173,7 +179,8 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     val path = pathOf(wiki, method, args)
     val time = now()
     give(usable[A](path, time).getOrElse {
-      val fresh = Kept(time, ask)
+      val (value, oldest) = under.timed(ask)
+      val fresh = Kept(oldest.getOrElse(time), value)
       keepAt(path, fresh)
       fresh
     })

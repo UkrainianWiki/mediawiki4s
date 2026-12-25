@@ -10,6 +10,7 @@ import sttp.model.Uri
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.Continuation
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site}
+import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.{Edit as _, *}
@@ -18,16 +19,22 @@ import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
-import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
+import ua.org.wikimedia.mediawiki4s.{ApiError, SiteOps, Wiki}
 
 /** The Wikimedia wikis, read through the library's bindings, and the hashtag tool. A wiki's id is
   * `{language}.{project}` or a project's own (`Site.wikimediaWiki`).
   *
   * Each wiki is opened with `open` on its first read, once, also when several threads ask at the
   * same time; a wiki that fails to open is tried again by the next read. [[close]] closes those
-  * that were opened, once no read is running.
+  * that were opened, once no read is running. `answers` keeps the wikis' answers, when `open` gives
+  * wikis whose backend it is over; every read asks on the caller's thread, so it tells their age.
   */
-final class LiveReads(open: Site => ReadingSite, tool: HashtagTool) extends Wikis, AutoCloseable:
+final class LiveReads(
+    open: Site => ReadingSite,
+    tool: HashtagTool,
+    answers: Option[AnswerCache] = None
+) extends Wikis,
+      AutoCloseable:
   import LiveReads.*
 
   private val wikis = ConcurrentHashMap[Uri, OnFirstRead]()
@@ -46,14 +53,17 @@ final class LiveReads(open: Site => ReadingSite, tool: HashtagTool) extends Wiki
 
   private def wikiOf(site: Site): Wiki[Identity] = readingOf(site).wiki
 
-  def apply(wiki: String): WikiReads = LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)))
+  def apply(wiki: String): WikiReads = LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)), answers)
+
+  def timed[A](read: => A): (A, Option[Instant]) =
+    answers.fold((read, None))(_.timed(read))
 
   def registeredGlobally(name: String): Option[Instant] =
     val started = Instant.now()
-    wikiOf(Central)
-      .call(GlobalUserInfo.byName(UserName(name)))
-      .map(_.registration)
-      .filter(_.isBefore(started.minus(StandInMargin)))
+    val (unified, kept) =
+      timed(wikiOf(Central).call(GlobalUserInfo.byName(UserName(name))))
+    val asked = kept.getOrElse(started)
+    unified.map(_.registration).filter(_.isBefore(asked.minus(StandInMargin)))
 
   def editedAnywhereBefore(name: String, at: Instant): Option[Boolean] =
     for unified <- wikiOf(Central).call(
@@ -173,9 +183,18 @@ private object LiveReads:
       case _ => None
 
   /** The reads of one wiki; `connect` gives it, the same one each time. */
-  private final class LiveWiki(connect: () => ReadingSite) extends WikiReads:
+  private final class LiveWiki(connect: () => ReadingSite, answers: Option[AnswerCache])
+      extends WikiReads:
 
     private def wiki: Wiki[Identity] = connect().wiki
+
+    /** The wiki's namespaces and how it writes a title. What is read with them is no older for
+      * their age, which is not told.
+      */
+    private def ofSite[A](read: SiteOps[Identity] => A): A =
+      answers.fold(read(wiki.site))(_.untimed(read(wiki.site)))
+
+    private def titleCodec: TitleCodec = ofSite(_.titleCodec)
 
     /** `title` with the canonical prefix of `ns`, which every wiki takes. A prefix of another
       * namespace is a part of the name.
@@ -185,7 +204,7 @@ private object LiveReads:
 
     /** `title` without the prefix of `ns`, written with or without it. */
     private def nameIn(ns: Namespace, title: String): String =
-      wiki.site.titleCodec.parse(title).toOption.filter(_.ns == ns).fold(title)(_.text.value)
+      titleCodec.parse(title).toOption.filter(_.ns == ns).fold(title)(_.text.value)
 
     def category(title: String): CategoryRead =
       wiki
@@ -475,7 +494,7 @@ private object LiveReads:
 
     def works(page: Option[String]): Option[WorksRead] =
       def namespace(canonical: String): Option[Namespace] =
-        wiki.site.info.namespaces.find(_.canonical.contains(canonical)).map(_.id)
+        ofSite(_.info).namespaces.find(_.canonical.contains(canonical)).map(_.id)
       for
         scanned <- namespace(ScannedPages)
         index <- namespace(IndexPages)
@@ -498,7 +517,7 @@ private object LiveReads:
         val titles = for
           link <- linked
           title <- led.path(link)
-          of <- wiki.site.titleCodec.parse(title.value).toOption
+          of <- titleCodec.parse(title.value).toOption
           if of.ns == index
         yield of.text.value
         titles.toSet

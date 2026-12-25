@@ -10,6 +10,7 @@ import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
 import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryVersion, PartName, PartSpan}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
