@@ -10,7 +10,9 @@ git config core.hooksPath .githooks
 
 The hooks need `python3` (or `python`) 3.8+ on the `PATH`; see [Private strings](#private-strings).
 
-The build needs a JDK 21 or newer (CI uses Temurin 21); the published class files target Java 21.
+The build needs a JDK 21 or newer (CI uses Temurin 21); the published class files target Java 21. Only the
+metrics bot's jar (`sbt botsMetricsCli/assembly`) and `sbt botsMetricsCli/run` also need Node 26 and npm,
+which build [its page](bots/metrics/web/README.md).
 
 The default `sbt test` runs the container scripts in their trace mode (`ContainerScriptSpec`, `SetupTraceSpec`), which need bash 4.4 or newer on the `PATH`; with an older bash (macOS ships 3.2) those specs cancel, so install a newer one (`brew install bash`) to run them.
 
@@ -21,7 +23,8 @@ Five jobs run on every pull request and on every push to `main`:
 - `private-strings` refuses personal data and local paths; see [Private strings](#private-strings).
 - `build` runs the commands a contributor runs locally, one step each, so the failing stage is
   visible: `sbt scalafmtCheckAll scalafmtSbtCheck` (sources and build files), `sbt Test/compile`,
-  `sbt test`. It uses no secrets, so it also runs for a pull request from a fork. A newer push to a
+  `sbt test`; also the checks, tests and build of [the metrics bot's page](bots/metrics/web/README.md)
+  (`npm ci --ignore-scripts`, `npm run check`, `npm test`), and the bots' jars, which it starts. It uses no secrets, so it also runs for a pull request from a fork. A newer push to a
   pull request replaces its run; every push to `main` is verified.
 - `generated` regenerates the request classes with `sbt generateModules` and fails on any modified,
   added or deleted file; see [Generated code](#generated-code). It needs no container and no secret.

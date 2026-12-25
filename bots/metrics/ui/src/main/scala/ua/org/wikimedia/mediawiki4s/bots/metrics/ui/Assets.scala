@@ -27,6 +27,9 @@ object Assets:
     ("default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; " +
       "frame-ancestors 'none'")
 
+  /** The licences of the packages in the page, written by its build. */
+  private val Licences = "licences.txt"
+
   private val PlainName = "[A-Za-z0-9._-]+".r
 
   /** The kinds of files a built page has; a file of another kind is not served. */
@@ -47,12 +50,16 @@ object Assets:
   /** The page among the resources that `loader` finds. */
   private[ui] def of(loader: ClassLoader): Assets =
     case Vector()               => Some(page(loader))
-    case Vector("assets", name) =>
-      for
-        contentType <- contentType(name)
-        bytes <- read(loader, s"assets/$name")
-      yield Response.asset(contentType, bytes)
-    case _ => None
+    case Vector("assets", name) => file(loader, name, s"assets/$name")
+    case Vector(Licences)       => file(loader, Licences, Licences)
+    case _                      => None
+
+  /** The file at `path` of the page, by the kind that its `name` tells. */
+  private def file(loader: ClassLoader, name: String, path: String): Option[Response] =
+    for
+      contentType <- contentType(name)
+      bytes <- read(loader, path)
+    yield Response.asset(contentType, bytes)
 
   private def page(loader: ClassLoader): Response =
     read(loader, "index.html").fold(Response.refused(Unavailable, NotBuilt))(bytes =>

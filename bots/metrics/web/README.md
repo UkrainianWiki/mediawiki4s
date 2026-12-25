@@ -16,6 +16,9 @@ npm test                  # the tests
 npm run build             # the page, into dist/
 ```
 
+`sbt botsMetricsCli/assembly` and `sbt "botsMetricsCli/run ui {the folder's whole path}"` install the
+packages and build the page by themselves when a file here changed; nothing else in the build needs Node.
+
 To see a change at once, start `metrics ui` on a project, copy the address that it prints, its token included, and give
 it to Vite's server, which passes the API's requests on to the bot:
 
@@ -42,6 +45,10 @@ program on this computer: stop it when you are done.
   `<style>` or through a binding (`:style`).
 - From Codex import only the components that are used. Styles of our own are for layout, by Codex's tokens with their
   values: `var(--color-base, #202122)`.
+- `licences.txt`, to which the foot of the page leads, is written by the build (`bundle/licences.ts`) from the
+  installed packages whose code is in the page. Codex's file has the code of its own dependencies in it, which
+  no module shows, so they are named by its `package.json`: a package that is built like that goes in the list
+  `holdTheirDependencies`. Vite's server for developing has no such file.
 - `dist/` is not committed. Its files lie in the folders in which the bot looks for its resources.
 
 ## Updating a package

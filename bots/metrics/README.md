@@ -12,13 +12,88 @@ and writes a report ready to paste into a wiki page.
 For the activities you choose it also tells [who still edits](#who-still-edits) 1, 3, 6 and 12 months
 later. It does not count contest objects (`wlx` rows) yet.
 
+## The page
+
+The bot has a page of its own, in English and Ukrainian. It opens in your browser and runs on your
+computer only: it shows the mistakes in your files beside the rows they are in, and counts a year. This
+is the easiest way to use the bot. You type two lines, once each time you start it.
+
+**What you need.** Java 21 or newer, and the file `mediawiki4s-metrics.jar`. Someone who
+[builds the project](#running-it) makes it for you.
+
+**Your folder.** Make a folder for your reports and put `mediawiki4s-metrics.jar` and your tables in it.
+The page finds the tables by these names:
+
+| file | |
+|---|---|
+| `activities.tsv` | [the register](#the-register) of activities, the one file you must have |
+| `programmes.tsv`, `directions.tsv` | [for the report of the year](#programmes-directions-and-targets), both or neither |
+| `targets.tsv` | your targets, if you have any |
+| `rules.tsv` | [other rules](#who-counts-rules-compared-values-and-decisions) than the built-in ones |
+| `not-people.txt` | names of accounts that are not people, one a line |
+
+Files of accounts that the register names go in the same folder. The page opens no list that is outside
+it, though the bot still counts from one.
+
+**Starting it.** Open a terminal in the folder. On Windows, right-click in the folder and choose *Open in
+Terminal*; on a Mac, right-click the folder and choose *Services*, *New Terminal at Folder*; on Linux,
+right-click in the folder and choose *Open in Terminal*.
+
+First say who runs the bot, which Wikimedia asks of every program. Write a name for your tool, its
+version, and a page or an address where you can be reached, in the place of the words in braces. On a Mac
+or Linux:
+
+```bash
+export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
+```
+
+On Windows:
+
+```powershell
+$env:MEDIAWIKI4S_USER_AGENT = "{tool}/{version} ({contact page or address})"
+```
+
+Then start the page:
+
+```bash
+java -jar mediawiki4s-metrics.jar ui
+```
+
+The browser opens it. If it does not, copy the address after `metrics ui:` from the terminal into the
+browser. The address is new each time, so do not bookmark it, and do not give it to anyone while the bot
+runs: whoever uses your computer with it can open your files' tables and lists of names.
+
+**Using it.**
+
+1. Choose the year. The page has checked the files already. Under *problems* it shows each mistake with its
+   row: correct it in your spreadsheet or text editor, save, come back to the page and press *Check again*.
+2. Under *Settings* choose the time zone of the register's days and the language of the report. They are kept
+   in the file `project.json` in your folder.
+3. When there are no problems, press *Count*. The first count of a year downloads
+   [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes; the page says
+   what it is doing. *Stop* ends it, and the last report stays as it was.
+4. The report is in the folder `report-{year}` in your folder, with the files that
+   [are described below](#what-to-look-at-first). The page does not show them yet.
+
+You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
+the terminal or close the terminal; a count that is running then ends without a report.
+
+Without the contact the page opens and checks your files, but does not count. It counts as the command below
+does, with the decisions from `report-{year}/local/differences.tsv` when that file is there, so you can use
+either on the same folder. To open another folder than the one you are in, give its path after `ui`.
+
+(For a program that shows the page itself there is `ui --no-browser`: no browser is opened, the address
+stands alone on the first line of the standard output, everything else goes to the standard error, and the
+bot stops with status 0 when its standard input closes, also while a count runs.)
+
 ## Running it
 
-You need Java 21 or newer and the bot's jar, which someone who builds the project makes with
-`sbt botsMetricsCli/assembly` (`bots/metrics/cli/target/mediawiki4s-metrics.jar`).
+This is the bot as a command, without the page. You need Java 21 or newer and the bot's jar, which someone
+who builds the project makes with `sbt botsMetricsCli/assembly`
+(`bots/metrics/cli/target/mediawiki4s-metrics.jar`). Building it also needs Node 26 and npm, for the page.
 
 Wikimedia asks every program to say who runs it. Set this once in the terminal, with your own
-contact; without it the bot does not start:
+contact; without it the bot does not count:
 
 ```bash
 export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"

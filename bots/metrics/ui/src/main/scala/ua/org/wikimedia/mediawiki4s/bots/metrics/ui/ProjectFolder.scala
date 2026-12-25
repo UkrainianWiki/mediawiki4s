@@ -62,6 +62,9 @@ final class ProjectFolder(folder: Path, cache: Path):
   /** The folder's name; empty for the root of the file system. */
   def name: String = Option(root.normalize.getFileName).fold("")(_.toString)
 
+  /** Whether the folder itself is there. */
+  def isFolder: Boolean = Files.isDirectory(root)
+
   /** The settings as `project.json` has them, also when they cannot be used; the default ones
     * without that file, and to show something when it holds none: [[options]] then refuses.
     */

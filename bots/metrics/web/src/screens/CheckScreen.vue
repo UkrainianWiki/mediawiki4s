@@ -138,12 +138,23 @@ async function count(): Promise<void> {
   starting = false
   // When one runs already, it is shown instead.
   if (!going.value) notStarted.value = why
+  if (gone.value) await keepFocus()
+}
+
+async function stopCount(): Promise<void> {
+  await stop()
+  if (gone.value) await keepFocus()
 }
 
 async function closeNames(): Promise<void> {
   names.value = undefined
+  // The dialog gives the focus back, but not to a button that went.
+  await keepFocus()
+}
+
+/** Leads the focus of a button that went, as the bot was gone, to where the next step is. */
+async function keepFocus(): Promise<void> {
   await nextTick()
-  // The dialog gives the focus back, but not to a button that went as the bot was gone.
   if (document.activeElement === document.body) checkButton.value?.$el.focus()
 }
 
@@ -320,7 +331,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
       </section>
     </template>
 
-    <run-progress v-if="shownRun" ref="progress" :run="shownRun" @stop="stop" />
+    <run-progress v-if="shownRun" ref="progress" :run="shownRun" @stop="stopCount" />
 
     <settings-dialog
       v-if="settingsOpen"

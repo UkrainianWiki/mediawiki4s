@@ -10,6 +10,7 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.Role
 import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
 
 /** The guide's made-up year: the files parse, and the command line is one the bot takes. */
@@ -20,7 +21,8 @@ class ReadmeSpec extends AnyFlatSpec with Matchers:
   /** A fenced block that is a file has the file's name after its language. */
   private val FileBlock = """(?ms)^```[a-z]+ (\S+)\n(.*?)^```$""".r
 
-  private val Command = """(?m)^java -jar \S+ ((?:.*\\\n)*.*)$""".r
+  private val Command = """(?m)^java -jar \S+ (--(?:.*\\\n)*.*)$""".r
+  private val PageCommand = """(?m)^java -jar \S+ (ui.*)$""".r
 
   private def text: String = Files.readString(Readme, UTF_8)
 
@@ -34,6 +36,16 @@ class ReadmeSpec extends AnyFlatSpec with Matchers:
     val table = TableOption.findAllMatchIn(text).map(_.group(1)).toVector
     listed should contain("--keep")
     table should contain theSameElementsAs listed
+  }
+
+  "The guide's first command" should "open the page of the folder it is given in" in {
+    val words = PageCommand.findFirstMatchIn(text).map(_.group(1).split(" ").toVector).get
+    CommandLine.parse(words, Path.of("cache")) shouldBe
+      Right(Invocation.Ui(Path.of("."), browser = true))
+  }
+
+  "The guide's table of files" should "have the names that the page looks for" in {
+    for role <- Role.values do text should include(s"`${role.file}`")
   }
 
   "The guide's year" should "be read and counted over wikis that have nothing" in {
@@ -57,7 +69,13 @@ class ReadmeSpec extends AnyFlatSpec with Matchers:
     val args = command.replace("\\\n", " ").trim.split("\\s+").toVector
     val options = CommandLine
       .parse(args, dir.resolve("cache"))
-      .fold(stop => fail(stop.text), identity)
+      .fold(
+        stop => fail(stop.text),
+        {
+          case Invocation.Count(options) => options
+          case other                     => fail(s"not a count: $other")
+        }
+      )
     def inDir(path: Path) = dir.resolve(path)
     val moved = options.copy(
       register = inDir(options.register),

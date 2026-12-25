@@ -22,7 +22,8 @@ class AssetsSpec extends AnyFlatSpec with Matchers:
     "web/assets/index-A_b1.css" -> "css",
     "web/assets/icon.svg" -> "svg",
     "web/assets/data.json" -> "json",
-    "web/assets/licences.txt" -> "txt",
+    "web/assets/notes.txt" -> "txt",
+    "web/licences.txt" -> "Ліцензії",
     "web/assets/font.woff2" -> "woff2",
     "web/assets/index.js.map" -> "map",
     "web/assets/without" -> "none",
@@ -81,7 +82,7 @@ class AssetsSpec extends AnyFlatSpec with Matchers:
       "index-A_b1.css" -> "text/css; charset=utf-8",
       "icon.svg" -> "image/svg+xml",
       "data.json" -> "application/json; charset=utf-8",
-      "licences.txt" -> "text/plain; charset=utf-8",
+      "notes.txt" -> "text/plain; charset=utf-8",
       "font.woff2" -> "font/woff2"
     )
     for (name, contentType) <- types do
@@ -117,6 +118,15 @@ class AssetsSpec extends AnyFlatSpec with Matchers:
       Vector("..", "outside.js")
     )
     for path <- paths do built.file(path) shouldBe None
+  }
+
+  "The licences" should "be served beside the page, and nothing when it was not built" in {
+    over(Built) { built =>
+      val licences = built.file(Vector("licences.txt"))
+      licences.map(_.contentType) shouldBe Some("text/plain; charset=utf-8")
+      licences.map(text) shouldBe Some("Ліцензії")
+    }
+    over(Vector.empty)(_.file(Vector("licences.txt")) shouldBe None)
   }
 
   "The bot's own assets" should "be looked for on its classpath" in {

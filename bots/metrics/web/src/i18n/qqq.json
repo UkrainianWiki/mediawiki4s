@@ -90,6 +90,7 @@
 	"run-no-history": "How a count ended. $1 is the year. The words in quotation marks are {{msg-mw|use-history}}.",
 	"run-stopped": "How a count ended, after a person pressed {{msg-mw|stop}}. $1 is the year.",
 	"run-failed": "How a count ended. $1 is the year. {{msg-mw|bot-messages}} follows.",
+	"licences": "A link at the foot of the page, to a text in English with the licences of the programs that the page is made of.",
 	"see-results": "A link to the tab {{msg-mw|tab-results}}, after a count that wrote a report.",
 	"bot-messages": "A heading above lines of text that are in English whatever the language of the page."
 }

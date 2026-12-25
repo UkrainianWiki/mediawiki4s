@@ -90,6 +90,7 @@
 	"run-no-history": "The count of $1 did not run, because the edit history files could not be had or read. Try again later, or turn off “Use the edit history files” to count without them.",
 	"run-stopped": "The count of $1 was stopped. The last report is as it was.",
 	"run-failed": "The count of $1 broke off because of an error. Start it again; if it breaks off again, tell those who maintain the bot what is said below.",
+	"licences": "Licences of the software in this page",
 	"see-results": "See the results",
 	"bot-messages": "What the bot said, in English"
 }

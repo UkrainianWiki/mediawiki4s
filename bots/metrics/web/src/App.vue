@@ -78,6 +78,11 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', followAddress))
         </cdx-tab>
       </cdx-tabs>
     </main>
+    <footer class="page__footer">
+      <a class="page__link" href="licences.txt" target="_blank" rel="noreferrer noopener">{{
+        msg('licences')
+      }}</a>
+    </footer>
   </div>
 </template>
 
@@ -116,6 +121,11 @@ body {
 
 .page__failure {
   margin-bottom: 1rem;
+}
+
+.page__footer {
+  margin-top: 3rem;
+  font-size: var(--font-size-small, 0.875rem);
 }
 
 .page__link {

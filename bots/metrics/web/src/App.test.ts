@@ -81,6 +81,14 @@ describe('The page', () => {
     expect(panel.get('p').text()).toContain('in the folder report-{year}.')
   })
 
+  it('leads to the licences at its foot, also when no bot answers', async () => {
+    bot.running = false
+    await opened()
+    const link = page.get('footer a')
+    expect(link.text()).toBe('Licences of the software in this page')
+    expect(link.attributes('href')).toBe('licences.txt')
+  })
+
   it('changes its language by a list with a name', async () => {
     await opened()
     const list = page.get('[role=combobox]')

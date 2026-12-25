@@ -2,6 +2,8 @@ import vue from '@vitejs/plugin-vue'
 import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 
+import { licences } from './bundle/licences.ts'
+
 /** Where the bot looks for the page among its resources. */
 const outDir = 'dist/ua/org/wikimedia/mediawiki4s/bots/metrics/ui/web'
 
@@ -15,7 +17,7 @@ function botAddress(mode: string): string {
 export default defineConfig(({ command, mode, isPreview }) => ({
   // The token stands in the page's address, so everything the page loads is relative to it.
   base: './',
-  plugins: [vue()],
+  plugins: [vue(), licences()],
   build: {
     outDir,
     emptyOutDir: true,
@@ -33,7 +35,7 @@ export default defineConfig(({ command, mode, isPreview }) => ({
       : {},
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.test.ts'],
+    include: ['{src,bundle}/**/*.test.ts'],
     restoreMocks: true,
     unstubGlobals: true
   }

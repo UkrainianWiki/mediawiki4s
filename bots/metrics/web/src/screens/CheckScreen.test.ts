@@ -617,6 +617,23 @@ describe('A count', () => {
     expect(allByRole('alert')).toEqual([])
   })
 
+  it('that no bot starts leaves the focus where the next step is', async () => {
+    await openedAt()
+    bot.running = false
+    await click(byRole('button', 'Count 2025'))
+    expect(allByRole('button', /^Count/)).toEqual([])
+    expect(document.activeElement).toBe(byRole('button', 'Check again'))
+  })
+
+  it('that no bot stops leaves the focus where the next step is', async () => {
+    runs(runCounting)
+    await openedAt()
+    bot.running = false
+    await click(byRole('button', 'Stop'))
+    expect(allByRole('button', 'Stop')).toEqual([])
+    expect(document.activeElement).toBe(byRole('button', 'Check again'))
+  })
+
   it('keeps the focus on what a person uses, unless that goes', async () => {
     runs(runCounting)
     await openedAt()

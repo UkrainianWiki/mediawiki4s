@@ -1,35 +1,24 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.cli
 
-import java.time.Instant
-
 import scala.util.control.NonFatal
 
 import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.{ProjectFolder, Ui}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Options, Outcome, RunEvent}
+import ua.org.wikimedia.mediawiki4s.bots.ui.Serving
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore}
-import ua.org.wikimedia.mediawiki4s.dumps.{CacheFolder, Http}
-import ua.org.wikimedia.mediawiki4s.session.Credentials
+import ua.org.wikimedia.mediawiki4s.dumps.CacheFolder
 
-/** The entry point. Everything it says goes to the standard error; the report goes to `--out`. It
-  * only reads the wikis, logged in when credentials are set.
+/** The entry point. Everything it says goes to the standard error, and a count's report to `--out`.
+  * It only reads the wikis, logged in when credentials are set. `metrics ui` serves the page of a
+  * project until the process is stopped; with `--no-browser` its address alone goes to the standard
+  * output, and it also stops when its standard input closes, so that a program that started it ends
+  * it.
   */
 object Main:
 
-  /** A wiki id of the register that leads elsewhere: a slip in it must not send the credentials to
-    * whoever has that address.
-    */
-  private final class NotAWikimediaWiki extends WikiRefused
-
-  /** An address, which the unified accounts give for each of their wikis, that would carry the
-    * credentials in the clear.
-    */
-  private final class NotHttps extends WikiRefused
-
-  private val SecureScheme = "https"
   private val CacheName = "metrics"
 
   def main(args: Array[String]): Unit =
@@ -40,12 +29,17 @@ object Main:
         case e: MessagesNotRead =>
           tell(e.getMessage)
           sys.exit(ExitStatus.Failed.code)
+    val backend = () => DefaultSyncBackend()
     parsed match
       case Left(stop) =>
         tell(stop.text)
         sys.exit((if stop.helpWanted then ExitStatus.Ok else ExitStatus.Usage).code)
-      case Right(options) =>
-        sys.exit(run(options, sys.env, () => DefaultSyncBackend(), tell).code)
+      case Right(Invocation.Count(options)) =>
+        sys.exit(run(options, sys.env, backend, tell).code)
+      // Without a status it returns only while the JVM stops, with nothing left to exit with.
+      case Right(ui: Invocation.Ui) =>
+        serve(ui, sys.env, backend, tell, Serving.Surroundings.ofProcess(tell))
+          .foreach(status => sys.exit(status.code))
 
   private def tell(line: String): Unit = System.err.print(line + "\n")
 
@@ -58,43 +52,42 @@ object Main:
       backend: () => Backend[Identity],
       tell: String => Unit
   ): ExitStatus =
-    try
-      val userAgent = UserAgent.from(env)
-      // Every wiki would refuse it, so it is said once and nothing is written.
-      if !userAgent.hasContact then
-        throw UsageError("set MEDIAWIKI4S_USER_AGENT with an operator contact")
-      val credentials = Credentials.from(env)
-      val connected = backend()
-      try
-        val http = Http(connected, userAgent, wait => Thread.sleep(wait.toMillis))
-        val tool = HashtagTool(http)
-        val store = HistoryStore(HistoryStore.defaultFolder(env))
-        val events: RunEvent => Unit = _.line.foreach(tell)
-        val history = HistorySource(HistoryFiles(http, store), store, events)
-        val reads = LiveReads(opening(credentials, userAgent, connected, tell), tool)
-        try status(Engine(reads, history, events, () => Instant.now()).run(options))
-        finally reads.close()
-      finally connected.close()
-    catch
-      case e: UsageError =>
-        tell(e.getMessage)
-        ExitStatus.Usage
-      case NonFatal(e) =>
-        tell(SafeError.describe(e))
-        ExitStatus.Failed
+    try status(Counting.run(options, env, backend, _.line.foreach(tell), tell))
+    catch case NonFatal(e) => failed(e, tell)
 
-  /** Opens a wiki to read, logged in when there are credentials; it refuses, before anything is
-    * sent, a host that is not Wikimedia's and an address that is not https.
+  /** Serves the page that `ui` asks for, each of its counts with a `backend` of its own, until the
+    * process is stopped, then gives `None`. One that cannot start gives its status, and one without
+    * a browser ends well when its input does, whether or not a count runs.
     */
-  private[cli] def opening(
-      credentials: Option[Credentials],
-      userAgent: UserAgent,
-      backend: Backend[Identity],
-      tell: String => Unit
-  )(site: Site): ReadingSite =
-    if !site.endpoint.host.exists(Site.isWikimediaHost) then throw NotAWikimediaWiki()
-    if !site.endpoint.scheme.contains(SecureScheme) then throw NotHttps()
-    Sites.reader(credentials, BotConfig.forSite(site, userAgent, tell), backend)
+  private[cli] def serve(
+      ui: Invocation.Ui,
+      env: Map[String, String],
+      backend: () => Backend[Identity],
+      tell: String => Unit,
+      surroundings: Serving.Surroundings
+  ): Option[ExitStatus] =
+    def count(options: Options, watch: RunEvent => Unit): Outcome =
+      // The page first: once the count is to stop, it takes no event and nothing is told.
+      def told(event: RunEvent): Unit =
+        watch(event)
+        event.line.foreach(tell)
+      Counting.run(options, env, backend, told, tell)
+    try
+      val project = ProjectFolder(ui.folder, CacheFolder.of(CacheName, env))
+      val inputEnded = Serving.run(ui.browser, surroundings, () => ()) { open =>
+        Ui.start(project, count, Counting.cannotCount(env), tell, open)
+      }
+      Option.when(inputEnded)(ExitStatus.Ok)
+    catch case NonFatal(e) => Some(failed(e, tell))
+
+  /** Tells why it failed, through `tell`, and gives the status of that. */
+  private def failed(error: Throwable, tell: String => Unit): ExitStatus = error match
+    case usage: UsageError =>
+      tell(usage.getMessage)
+      ExitStatus.Usage
+    case other =>
+      tell(SafeError.describe(other))
+      ExitStatus.Failed
 
   private def status(outcome: Outcome): ExitStatus = outcome match
     case Outcome.Done                              => ExitStatus.Ok
