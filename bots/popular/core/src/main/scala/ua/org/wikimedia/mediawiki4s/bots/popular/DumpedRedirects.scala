@@ -66,6 +66,10 @@ enum RedirectStep:
   /** The dump could not be read (`why`): the API is read. */
   case DumpUnreadable(why: String)
 
+  /** Of the `targets` that the wiki's redirects name, the dump's tables tell where `settled` lead.
+    */
+  case Known(settled: Int, targets: Int)
+
   /** Of the titles to resolve, `offline` were resolved from the dump's tables, `asked` asked. */
   case ResolvedOffline(offline: Int, asked: Int)
 
@@ -107,11 +111,25 @@ final class DumpedRedirects(
         val listed = directory.redirectTargets()
         listed.updated(changesSince(listed.readAt.minus(RedirectChanges.Overlap)), now())
 
+  /** Those of `titles` that the tables of the dump the list came from settle, none before the list
+    * has been read or when it came from the wiki.
+    */
+  override def known(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
+    val settled = offline.get.fold(Map.empty)(resolvedBy(_, titles))
+    if settled.nonEmpty then told(RedirectStep.Known(settled.size, titles.size))
+    settled
+
+  private def resolvedBy(
+      dump: DumpedTitles,
+      titles: Vector[PageTitle]
+  ): Map[PageTitle, Resolution] =
+    titles.flatMap(title => dump.resolve(title).map(title -> _)).toMap
+
   def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
     offline.get.fold(directory.resolve(titles)) { dump =>
-      val known = titles.flatMap(title => dump.resolve(title).map(title -> _)).toMap
+      val known = resolvedBy(dump, titles)
       val asked = titles.filterNot(known.contains)
-      told(RedirectStep.ResolvedOffline(known.size, asked.size))
+      if known.nonEmpty then told(RedirectStep.ResolvedOffline(known.size, asked.size))
       if asked.isEmpty then known else known ++ directory.resolve(asked)
     }
 

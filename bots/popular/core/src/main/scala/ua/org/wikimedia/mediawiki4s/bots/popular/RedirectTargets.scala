@@ -34,6 +34,9 @@ final class RedirectTargets private (
     val at = Arrays.binarySearch(ids, id.value)
     Option.when(at >= 0)(title(targets(at)))
 
+  /** The titles the redirects name, each once. */
+  def distinctTargets: Vector[PageTitle] = targets.distinct.sorted.map(title).toVector
+
   /** Every redirect with its target, in the order of the ids. */
   def foreach(use: (PageId, PageTitle) => Unit): Unit =
     ids.indices.foreach(at => use(PageId(ids(at)), title(targets(at))))

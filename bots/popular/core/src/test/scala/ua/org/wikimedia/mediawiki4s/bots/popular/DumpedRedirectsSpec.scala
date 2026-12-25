@@ -276,6 +276,18 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
       Vector(RedirectStep.HiddenChanges(Now, 3), RedirectStep.ChangedSince(Now, 0, 0))
   }
 
+  "known" should "give what the run's tables settle, asking the wiki nothing" in {
+    val site = Site(changes(Set.empty, Vector(RedirectPage(PageId(8), PageTitle("Retargeted"))), 0))
+    val read = Read(dumped, site)
+    read.directory.known(Vector(PageTitle("A b"))) shouldBe empty
+    read.redirects
+    val asked = site.asked.get
+    read.directory.known(Vector(PageTitle("A b"), PageTitle("Rules"))) shouldBe Map(
+      "A b" -> Resolution(Some(Article(PageId(11), PageTitle("A b"))), Vector.empty)
+    )
+    site.asked.get shouldBe asked
+  }
+
   "resolve" should "resolve offline what the run's tables settle, and ask the wiki for the rest" in {
     val site = Site(changes(Set.empty, Vector(RedirectPage(PageId(8), PageTitle("Retargeted"))), 0))
     val read = Read(dumped, site)
