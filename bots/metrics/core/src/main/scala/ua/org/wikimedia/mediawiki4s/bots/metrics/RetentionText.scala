@@ -44,17 +44,21 @@ private[metrics] final class RetentionText(cohorts: Cohorts, labels: Messages, t
   /** The words for what the rows have, and what they lack; `quoted` writes activities by name. */
   def notes(quoted: Vector[Activity] => String): Vector[String] =
     val waits = rows.exists(row => Retention.Months.exists(row.kept(_).contains(Kept.NotYet)))
-    val neither = cohorts.followed
-      .filter(_.inNeither > 0)
-      .map(cohort =>
-        labels(Label.InNeitherGroup, quoted(Vector(cohort.activity)), cohort.inNeither)
-      )
+    def neither(label: Label)(people: Cohort => Long) = cohorts.followed
+      .filter(people(_) > 0)
+      .map(cohort => labels(label, quoted(Vector(cohort.activity)), people(cohort)))
+    def marked(label: Label, mark: Label)(is: Activity => Boolean) =
+      val of = cohorts.followed.map(_.activity).filter(is)
+      Option.when(of.nonEmpty)(labels(label, labels(mark), quoted(of)))
     val failed = cohorts.failed.map((activity, _) => activity)
     Vector(
       Option.when(rows.nonEmpty)(labels(Label.KeptMeans, today.toString)),
       Option.when(waits)(labels(Label.NotYetMeans, labels(Label.NotYet))),
-      Option.when(rows.exists(_.isSmall))(labels(Label.SmallGroupMeans))
-    ).flatten ++ neither ++
+      Option.when(rows.exists(_.isSmall))(labels(Label.SmallGroupMeans)),
+      marked(Label.PartlyFollowed, Label.IncompleteMark)(_.isCountedInPart),
+      marked(Label.CohortNotFinal, Label.SoFar)(of => cohorts.open(of.id))
+    ).flatten ++ neither(Label.InNeitherGroup)(_.newnessUnknown.toLong) ++
+      neither(Label.TypedInNeither)(_.typed) ++
       Option.when(failed.nonEmpty)(labels(Label.NotFollowed, quoted(failed)))
 
 private[metrics] object RetentionText:
@@ -104,7 +108,9 @@ private[metrics] object RetentionText:
     )
     Tsv.text(Columns(columns*), rowsOf(cohorts))
 
-  /** The lines of `notes.txt`: who is in no group, and which activities have no cohort. */
+  /** The lines of `notes.txt`: who is in no group, which activities have no cohort, and what was
+    * left out of the editors of those that were counted for their cohort alone.
+    */
   def notes(cohorts: Cohorts): Vector[String] =
     val lines = cohorts.followed.flatMap(notesOf) ++ cohorts.nobody.map { count =>
       val why =
@@ -114,16 +120,44 @@ private[metrics] object RetentionText:
           "its editors are those of a wlx row, which is not counted yet"
         else "it has no editors"
       s"- ${count.activity.id}: nobody to follow: $why"
-    } ++ cohorts.failed.map((activity, why) => s"- ${activity.id}: not counted: $why")
+    } ++ cohorts.failed.map((activity, why) => s"- ${activity.id}: not counted: $why") ++
+      cohorts.apart.flatMap(count =>
+        count.notes
+          .filter(isOfEditors)
+          .map(note => s"- ${count.activity.id}: ${Report.words(note, count.activity)}")
+      )
     if lines.isEmpty then Vector.empty else "Retention of the editors:" +: lines
 
   private def notesOf(cohort: Cohort): Vector[String] =
-    val neither = Option.when(cohort.inNeither > 0)(
-      s"- ${cohort.activity.id}: editors in neither group, as they were typed as a number or it is " +
-        s"not known whether they are new: ${cohort.inNeither.toString}"
+    def neither(people: Long, why: String) = Option.when(people > 0)(
+      s"- ${cohort.activity.id}: editors in neither group, as $why: ${people.toString}"
     )
+    val unknown = neither(
+      cohort.newnessUnknown.toLong,
+      "it is not known whether they are new"
+    )
+    val typed = neither(cohort.typed, "they were typed as a number")
     val partly = Option.when(cohort.activity.isCountedInPart)(
       s"- ${cohort.activity.id}: it has a wlx row, which is not counted yet, so its editors by that " +
         "row are not followed"
     )
-    neither.toVector ++ partly
+    Vector(unknown, typed, partly).flatten
+
+  /** Whether `note` tells of people, or of works that make nobody an editor, and so of who is or is
+    * not followed; not of pages and files alone.
+    */
+  private def isOfEditors(note: Note): Boolean = note match
+    case Note.NothingFound(_) | Note.Subcategories(_, _) | Note.Bots(_) | Note.Unregistered(_) |
+        Note.Hidden(_) | Note.DecisionsOfOtherDays(_) | Note.UndatedFiles(_) |
+        Note.FilesOutsidePeriod(_) | Note.NewnessUnknown(_) | Note.UnknownAccounts(_) |
+        Note.NamedEditors(_) | Note.NamedWithoutEdit(_) | Note.NamedOnlyDeleted(_) |
+        Note.NamedUnchecked(_, _) | Note.NamedOutsideWorks(_) | Note.NamedWorksDeleted(_) |
+        Note.WorksBots(_, _) | Note.SignedUpOnly(_) | Note.ToolLacks(_, _) |
+        Note.TaggersUnknown(_, _) | Note.TaggedUndone(_) =>
+      true
+    case Note.Redirects(_) | Note.Missing(_) | Note.OtherPages(_) | Note.NoFile(_) |
+        Note.CreatedAfter(_) | Note.CreatedOutsidePeriod(_) | Note.ImprovedUnedited(_) |
+        Note.ArticlesOfOtherYears(_) | Note.FilesOfOtherYears(_) | Note.NotProofread |
+        Note.LevelUnknown(_) | Note.ValidatedUnknown(_) | Note.LeftProblematic(_) |
+        Note.RaisedBySignedUp(_, _) | Note.TaggedElsewhere(_) | Note.Unsized(_) =>
+      false

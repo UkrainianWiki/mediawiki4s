@@ -725,12 +725,12 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     Vector(1 -> Kept.Of(3), 3 -> Kept.Of(0), 6 -> Kept.NotYet, 12 -> Kept.NotYet)
 
   private def cohorts(of: Cohort*): Cohorts =
-    Cohorts(of.toVector, Vector.empty, Vector.empty, Set.empty)
+    Cohorts.Nobody.copy(followed = of.toVector)
 
   private val Still = "Who still edits"
 
   "The section on retention" should "show a group of the least size, and hide a smaller one" in {
-    val cohort = Cohort(Marathon, CohortGroup(9, Followed), CohortGroup(10, Followed), 10, 0)
+    val cohort = Cohort(Marathon, CohortGroup(9, Followed), CohortGroup(10, Followed), 10, 0, 0)
     val text = wiki(counted(OfMarathon).copy(retention = cohorts(cohort)), today = Today)
     val (header, rows) = table(text, Still)
     header shouldBe Vector(
@@ -756,11 +756,18 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
 
   it should "explain only what it shows" in {
     val over = Retention.Months.map(_ -> Kept.Of(1))
-    val cohort = Cohort(Marathon, CohortGroup(10, over), CohortGroup(10, over), 10, 0)
+    val cohort = Cohort(Marathon, CohortGroup(10, over), CohortGroup(10, over), 10, 0, 0)
     val text = wiki(counted(OfMarathon).copy(retention = cohorts(cohort)))
     text should include(Still)
-    for word <- Vector("not yet", "small group", "in neither group", "could not be followed") do
-      text should not include word
+    for word <- Vector(
+        "not yet",
+        "small group",
+        "in neither group",
+        "could not be followed",
+        "those who took them",
+        "these numbers may still change"
+      )
+    do text should not include word
     text.linesIterator.find(_.startsWith("! Activity !! Days !! Group")).get should
       not include "Remarks"
   }
@@ -769,8 +776,8 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     val wlx =
       Contest.copy(sources = Vector(Source(2, "", Reading.Wlx(Path.of("cache"), "example"))))
     val of = Vector(
-      Cohort(wlx, CohortGroup(10, Followed), CohortGroup(10, Followed), 10, 4),
-      Cohort(Summer, CohortGroup(10, Followed), CohortGroup(10, Followed), 10, 0)
+      Cohort(wlx, CohortGroup(10, Followed), CohortGroup(10, Followed), 10, 4, 0),
+      Cohort(Summer, CohortGroup(10, Followed), CohortGroup(10, Followed), 10, 0, 45)
     )
     val all = cohorts(of*).copy(
       failed = Vector(Lost -> "IOException"),
@@ -781,7 +788,20 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     rows.map(_.last) shouldBe Vector("incomplete", "incomplete", "so far", "so far")
     text should include(
       "* Editors of “Example photo contest” in neither group, as it is not known whether they " +
-        "are new: 4."
+        "are new: 4.\n"
+    )
+    text should include(
+      s"* Editors of “${Summer.name}” in neither group, as they were typed in only as a number " +
+        "and the bot does not know who they are: 45.\n"
+    )
+    val section = text.drop(text.indexOf(Still))
+    section should include(
+      "* “incomplete”: the photos of a contest are not counted yet, so those who took them are " +
+        "not among these people. This concerns: “Example photo contest”.\n"
+    )
+    section should include(
+      "* “so far”: these numbers may still change, since these activities were not over when " +
+        s"they were counted: “${Summer.name}”.\n"
     )
     text should include(
       "* The editors of these activities could not be followed: “Example lost contest”."
@@ -789,7 +809,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
   }
 
   it should "be written in Ukrainian too" in {
-    val cohort = Cohort(Marathon, CohortGroup(9, Followed), CohortGroup(10, Followed), 10, 2)
+    val cohort = Cohort(Marathon, CohortGroup(9, Followed), CohortGroup(10, Followed), 10, 2, 45)
     val text = wiki(
       counted(OfMarathon).copy(retention = cohorts(cohort)),
       labels = Labels.of("uk").value
@@ -798,5 +818,8 @@ class ReportSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     header.drop(4) shouldBe
       Vector("Через 1 місяць", "Через 3 місяці", "Через 6 місяців", "Через 12 місяців")
     rows.map(_(3)) shouldBe Vector("менше ніж 10", "10")
+    text should include("* У стовпцях «Через …» показано, скільки людей станом на ")
+    text should include("бо невідомо, чи вони нові: 2.\n")
+    text should include("і бот не знає, хто вони: 45.\n")
     LeftOver.findFirstIn(text) shouldBe None
   }

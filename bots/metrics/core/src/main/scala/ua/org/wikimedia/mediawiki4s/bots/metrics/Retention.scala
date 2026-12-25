@@ -2,6 +2,10 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.{Instant, LocalDate, ZoneId}
 
+import scala.util.control.NonFatal
+
+import ua.org.wikimedia.mediawiki4s.bots.SafeError
+
 /** How many of a group edited in a window: not told of one that was not over when the run began, so
   * that no figure depends on the day of the run.
   */
@@ -15,30 +19,41 @@ enum Kept:
 final case class CohortGroup(people: Int, windows: Vector[(Int, Kept)])
 
 /** The editors of a whole activity, followed after it. A group with fewer people than `smallGroup`
-  * is not shown. `inNeither` is how many editors are in none of the two, as it is not known whether
-  * they are new.
+  * is not shown. In none of the two are the editors of whom it is not known whether they are new,
+  * `newnessUnknown` of them, and those `typed` as a number, new ones or not, since nobody can be
+  * looked for without a name.
   */
 final case class Cohort(
     activity: Activity,
     newEditors: CohortGroup,
     returning: CohortGroup,
     smallGroup: Int,
-    inNeither: Long
+    newnessUnknown: Int,
+    typed: Long
 )
 
 /** The cohorts of a report. `failed` are the activities that could not be counted or followed, each
   * with why, and `nobody` the counts of those that have no editor by name. `open` has the ids of
-  * the activities that were not over when they, or an answer used for them, were read.
+  * the activities that were not over when they, or an answer used for them, were read, and `apart`
+  * the counts made for the cohorts alone, whose notes stand nowhere else.
   */
 final case class Cohorts(
     followed: Vector[Cohort],
     failed: Vector[(Activity, String)],
     nobody: Vector[ActivityCount],
-    open: Set[String]
+    open: Set[String],
+    apart: Vector[ActivityCount]
 )
 
 object Cohorts:
-  val Nobody: Cohorts = Cohorts(Vector.empty, Vector.empty, Vector.empty, Set.empty)
+  val Nobody: Cohorts =
+    Cohorts(Vector.empty, Vector.empty, Vector.empty, Set.empty, Vector.empty)
+
+/** `wiki` could not be asked about somebody's edits, because of `error`. It may be the wiki of any
+  * row of the register, so whoever is told needs its id.
+  */
+final class NotAnswering(val wiki: String, val error: Throwable)
+    extends RuntimeException(s"$wiki did not answer", error)
 
 /** Who of an activity's editors still edits, months after it. */
 object Retention:
@@ -68,7 +83,7 @@ object Retention:
   /** How many of the editors of `count` edited in each window that was over at `now`. An edit on
     * any of `wikis` or of the activity's own will do: the own ones are asked first, and no more
     * once one has an edit. Nobody is asked about for a window that was not over, nor in a group
-    * smaller than `smallGroup`.
+    * smaller than `smallGroup`. Fails with [[NotAnswering]] when a wiki cannot be asked.
     */
   def follow(
       count: ActivityCount,
@@ -82,12 +97,15 @@ object Retention:
     val places = (activity.wikis ++ activity.sources.map(_.wiki) ++ wikis)
       .filter(_.nonEmpty)
       .distinct
+    def edited(name: String, period: Period)(wiki: String) =
+      try reads(wiki).editedIn(name, period)
+      catch case NonFatal(e) => throw NotAnswering(wiki, e)
     def group(names: Set[String]) =
       def kept(months: Int) =
         val period = window(activity.end, months, zone)
         if period.isOverBy(now) then
           Kept.Of(
-            names.toVector.sorted.count(name => places.exists(reads(_).editedIn(name, period)))
+            names.toVector.sorted.count(name => places.exists(edited(name, period)))
           )
         else Kept.NotYet
       val windows =
@@ -99,7 +117,8 @@ object Retention:
       group(count.newEditors),
       group(returning(count)),
       smallGroup,
-      count.newnessUnknown.size + count.typed.getOrElse(Metric.Editors, 0L)
+      count.newnessUnknown.size,
+      count.typed.getOrElse(Metric.Editors, 0L)
     )
 
   private[metrics] def isSmall(people: Int, smallGroup: Int): Boolean =
@@ -125,3 +144,58 @@ object Retention:
       s"asking about later edits. Editors: ${people.toString}, windows over: ${over.toString} of " +
         Months.size.toString
     )
+
+  /** How what is done for the activity's cohort alone is told. */
+  private[metrics] def said(activity: Activity): String = s"${activity.id}, for its retention"
+
+/** Follows the cohorts of a run that began at `now`, one after another, over all the wikis of the
+  * register. `answers` gives the kept answers anew for each cohort, so that the age of those of one
+  * that fails is not told.
+  */
+private[metrics] final class Following(
+    register: Register,
+    rules: RuleBook,
+    answers: () => CachedReads,
+    zone: ZoneId,
+    now: Instant,
+    tell: String => Unit
+):
+  private val wikis = register.activities.flatMap(_.sources).map(_.wiki)
+
+  /** The cohorts of the activities in `counts`, those `apart` counted for their cohort alone, and
+    * when the oldest answer used to follow them was read. `open` are the ids of those not over.
+    */
+  def follow(
+      counts: Vector[ActivityCount],
+      uncounted: Vector[(Activity, String)],
+      apart: Set[Activity],
+      open: Set[String]
+  ): (Cohorts, Option[Instant]) =
+    val (named, nobody) = counts.partition(_.editors.nonEmpty)
+    val (failed, followed) = named.partitionMap(one)
+    val cohorts = Cohorts(
+      followed.map((cohort, _) => cohort),
+      uncounted ++ failed,
+      nobody,
+      open,
+      counts.filter(count => apart(count.activity))
+    )
+    (cohorts, followed.flatMap((_, oldest) => oldest).minOption)
+
+  /** A cohort with the age of its oldest answer, or its activity and why it cannot be followed. */
+  private def one(
+      count: ActivityCount
+  ): Either[(Activity, String), (Cohort, Option[Instant])] =
+    val activity = count.activity
+    val smallGroup = rules.of(activity).smallGroup
+    try
+      val reads = answers()
+      Retention
+        .asking(count, smallGroup, zone, now)
+        .foreach(what => tell(s"${Retention.said(activity)}: $what"))
+      Right(Retention.follow(count, smallGroup, wikis, reads, zone, now) -> reads.oldestRead)
+    catch
+      case failure: NotAnswering =>
+        val why = s"on ${failure.wiki}: ${SafeError.describe(failure.error)}"
+        tell(s"${Retention.said(activity)}: not counted: $why")
+        Left(activity -> why)

@@ -607,22 +607,29 @@ marathon that ended on 31 January:
 - **not yet**: the 30 days were not over when the run began.
 - **The people** are the activity's editors as it counts them, with your decisions, without bots and the names
   of `--not-people`. Whoever only signed up is not followed. The editors of whom it is not known whether
-  they are new, and those you typed as a number, are in neither group; `notes.txt` tells how many. An
-  activity whose editors are all typed has no rows, and `notes.txt` says so.
+  they are new, and those you typed as a number, are in neither group; `notes.txt` and `report.wiki` tell how
+  many of each. An activity whose editors are all typed has no rows, and `notes.txt` says so.
 - **fewer than 10**: a small group is not shown, as its numbers could point at a single person. The rule
   `small-group` sets the least size.
 
 A report has the activities that ended in its year **and in the year before**, whose later windows have only
 now closed. So keep last year's rows in the register. The bot reads last year's activities again, by the
-rules and decisions you give it now, for this table alone: they are in no other figure or file. If you
-decided on some of their accounts, copy those rows into the decisions you give.
+rules and decisions you give it now, for this table alone: they are in no other figure. `notes.txt` says
+what was left out of their editors. If you decided on some of their accounts, copy those rows into the
+decisions you give. They then stay in `local/differences.tsv` with the others, so you copy them once.
+
+Last year's activities need the [files of edit history](#where-the-edits-come-from) of their year too, so the
+first download takes longer. When these files cannot be had, the run is refused, as for this year's.
+`--no-history` is the way out.
 
 An activity [across the new year](#an-activity-across-the-new-year) is followed whole, from its last day,
 whatever the rule `year` says.
 
 The bot asks the wikis about each person and each window, one after another, so an activity with hundreds
-of editors takes a while. When a wiki does not answer, that activity has no rows, the run says so and
-ends with status 1; the other figures are not touched.
+of editors takes a while. When a wiki does not answer, that activity has no rows and the run ends with
+status 1; the other figures are not touched. The run and `notes.txt` name the wiki, as in
+`on xx.wikipedia: IOException`: it may be one of another activity's row. Run again, or, when its name is
+wrong, correct that row.
 
 In `retention.tsv` the column `group` is `new_editors` or `returning_editors`, and `final` is `no` while the
 activity was not over. The windows of a small group are empty.

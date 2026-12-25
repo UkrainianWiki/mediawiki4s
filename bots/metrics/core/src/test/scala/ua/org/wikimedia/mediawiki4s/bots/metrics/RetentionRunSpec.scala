@@ -40,33 +40,41 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   private val InMonth = Instant.parse("2025-01-05T12:00:00Z")
 
-  private def wikis(): FakeReads =
-    def file(title: String, by: String, at: String) =
-      Example.file(title, by, None, Instant.parse(at))
-    val files = Map(
-      "autumn" -> Vector(
-        file("A", "ExampleNewer", "2024-11-05T12:00:00Z"),
-        file("B", "ExampleOlder", "2024-11-06T12:00:00Z"),
-        file("C", "ExampleUndated", "2024-11-07T12:00:00Z"),
-        file("D", "ExampleRobot", "2024-11-08T12:00:00Z"),
-        file("E", "ExampleHelper", "2024-11-08T12:00:00Z"),
-        // An account that the wiki does not have.
-        file("I", "ExampleGone", "2024-11-09T12:00:00Z")
-      ),
-      "spring" -> Vector(file("F", "ExampleOlder", "2025-03-15T12:00:00Z")),
-      "winter" -> Vector(
-        file("G", "ExampleOlder", "2024-12-25T12:00:00Z"),
-        file("H", "ExampleHelper", "2025-01-05T12:00:00Z")
-      )
+  private def file(title: String, by: String, at: String) =
+    Example.file(title, by, None, Instant.parse(at))
+  private val Uploads = Map(
+    "autumn" -> Vector(
+      file("A", "ExampleNewer", "2024-11-05T12:00:00Z"),
+      file("B", "ExampleOlder", "2024-11-06T12:00:00Z"),
+      file("C", "ExampleUndated", "2024-11-07T12:00:00Z"),
+      file("D", "ExampleRobot", "2024-11-08T12:00:00Z"),
+      file("E", "ExampleHelper", "2024-11-08T12:00:00Z"),
+      // An account that the wiki does not have.
+      file("I", "ExampleGone", "2024-11-09T12:00:00Z")
+    ),
+    "spring" -> Vector(
+      file("F", "ExampleOlder", "2025-03-15T12:00:00Z"),
+      file("J", "ExampleRobot", "2025-03-15T12:00:00Z")
+    ),
+    "winter" -> Vector(
+      file("G", "ExampleOlder", "2024-12-25T12:00:00Z"),
+      file("H", "ExampleHelper", "2025-01-05T12:00:00Z")
     )
+  )
+
+  /** Every account that the bot reads of, by the wikis or the files uploaded. */
+  private val Names =
+    Uploads.values.flatten.map(_.uploader).collect { case Actor.Account(name) => name }.toSet
+
+  private def wikis(): FakeReads =
     def account(name: String, registered: Option[String], bot: Boolean = false) =
       (Commons, name) -> Example.account(name, registered.map(Instant.parse(_)), bot)
     FakeReads(
-      categories = files.map((id, of) =>
+      categories = Uploads.map((id, of) =>
         (Commons, s"Of $id") ->
           CategoryRead(of.map(one => PageRef(Namespace.File, one.title)), 0)
       ),
-      uploads = files.map((id, of) => (Commons, s"Of $id") -> of),
+      uploads = Uploads.map((id, of) => (Commons, s"Of $id") -> of),
       users = Map(
         account("ExampleNewer", Some("2024-11-04T12:00:00Z")),
         account("ExampleOlder", Some("2020-01-01T12:00:00Z")),
@@ -170,20 +178,57 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
       "spring, for its retention: asking about later edits. Editors: 1, windows over: 1 of 4",
       "spring: counted"
     )
-    val said = fixture.told.mkString + fixture.text("notes.txt") + fixture.text("retention.tsv") +
-      fixture.text("report.wiki")
-    said should not include "ExampleN"
-    said should not include "ExampleO"
+    val said =
+      fixture.told.mkString("\n") + fixture.text("notes.txt") + fixture.text("retention.tsv") +
+        fixture.text("report.wiki")
+    Names should have size 6
+    for name <- Names do said should not include name
   }
 
   it should "tell how many editors are in neither group, and follow no bot" in {
     val fixture = Fixture(Autumn, Spring)
     fixture.run() shouldBe Outcome.Done
     fixture.text("notes.txt") should include(
-      "- autumn: editors in neither group, as they were typed as a number or it is not known " +
-        "whether they are new: 2\n"
+      "- autumn: editors in neither group, as it is not known whether they are new: 2\n"
     )
     fixture.followed shouldBe Set("ExampleNewer", "ExampleOlder", "ExampleHelper")
+  }
+
+  it should "tell apart the editors typed as a number, whether new or not" in {
+    val typed = Vector("45\teditors", "12\tnew_editors")
+      .map(value => s"autumn\t\t\t\t\t\ttyped\t$value\t\t")
+    val fixture = Fixture((Autumn +: typed) ++ Vector(Spring, Quiz)*)
+    fixture.run() shouldBe Outcome.Done
+    fixture.groups.take(2) shouldBe Vector(AutumnsNew, AutumnsOthers)
+    val notes = fixture.text("notes.txt")
+    notes should include(
+      "- autumn: editors in neither group, as it is not known whether they are new: 2\n" +
+        "- autumn: editors in neither group, as they were typed as a number: 45\n"
+    )
+    val report = fixture.text("report.wiki")
+    report should include(
+      "“autumn name” in neither group, as it is not known whether they are new: 2."
+    )
+    report should include("the bot does not know who they are: 45.")
+  }
+
+  it should "say what was left out of the editors of last year, and of this year's once" in {
+    val fixture = Fixture(Autumn, Spring)
+    fixture.run() shouldBe Outcome.Done
+    val notes = fixture.text("notes.txt")
+    notes should include("- autumn: Bots, left out of the people: 1\n")
+    notes should include("- autumn: Accounts the activity's wikis do not know")
+    notes should not include "- spring:"
+  }
+
+  it should "explain the marks of an activity that the year does not have" in {
+    val wlx = "autumn\t\t\t\t\t\twlx\tcache:example\t\t\t"
+    val fixture = Fixture(Autumn, wlx, Spring)
+    fixture.run() shouldBe Outcome.Done
+    fixture.text("report.wiki") should include(
+      "* “incomplete”: the photos of a contest are not counted yet, so those who took them are " +
+        "not among these people. This concerns: “autumn name”."
+    )
   }
 
   it should "follow the editors as the decisions and the list of others have them" in {
@@ -259,9 +304,11 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture(Spring, Autumn, older)
     fixture.run() shouldBe Outcome.Incomplete
     fixture.text("retention.tsv") should startWith("# incomplete: not counted: autumn\n")
+    val why = s"on $Broken: IOException"
     // Its one editor edited on the activity's own wiki.
     fixture.groups.map(_.head).distinct shouldBe Vector("spring")
-    fixture.told should contain("autumn, for its retention: not counted: IOException")
+    fixture.told should contain(s"autumn, for its retention: not counted: $why")
+    fixture.text("notes.txt") should include(s"- autumn: not counted: $why\n")
   }
 
   it should "have no cohort of an activity whose people are only typed" in {

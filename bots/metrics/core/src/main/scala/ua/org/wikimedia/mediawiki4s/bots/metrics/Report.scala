@@ -320,7 +320,7 @@ object Report:
     )
 
   /** What `note` means for the activity's figures. */
-  private def words(note: Note, activity: Activity): String = note match
+  private[metrics] def words(note: Note, activity: Activity): String = note match
     case Note.NothingFound(line) =>
       val wlx = activity.sources.exists(source =>
         source.line == line && (source.reading match

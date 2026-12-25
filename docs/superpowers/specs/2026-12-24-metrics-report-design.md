@@ -259,8 +259,9 @@ Printed in the report beside the numbers.
   activity's end (N = 1, 3, 6, 12). A window not yet over reads "not yet", never a partial figure,
   so a result does not depend on the day of the run. The month-1 window is the one that the General
   Support Fund asks for, "at least a month after the activities". New and
-  returning editors are shown apart; one of whom it is not known whether they are new is in neither, and
-  the notes tell how many. The report has the cohorts of its year and of the year before,
+  returning editors are shown apart; one of whom it is not known whether they are new is in neither,
+  nor are those typed as a number, and the notes tell how many of each.
+  The report has the cohorts of its year and of the year before,
   whose later windows have only now closed. The year is that of the activity's last day and the cohort that of
   the whole activity, whatever the rule `year` says; an activity that the report does not count, or not
   whole, is counted once more for its cohort alone. The wikis are asked, not the edit history files, which

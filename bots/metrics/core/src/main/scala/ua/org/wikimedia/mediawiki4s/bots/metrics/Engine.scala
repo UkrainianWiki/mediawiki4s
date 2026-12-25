@@ -69,7 +69,7 @@ final class Engine(
       val (results, ofCohorts) =
         countedOnes(all, apart.toSet, plan, options, inputs).splitAt(begun.size)
       val counts = all.zip(results ++ ofCohorts).toMap
-      val retention = followed(cohorts.map(counts), options, inputs, started)
+      val retention = followed(cohorts.map(counts), apart, options, inputs, started)
       val report = reported(options, inputs, plan, started, results, later, retention)
       written(options, report, inputs)
     catch
@@ -105,7 +105,7 @@ final class Engine(
       options: Options,
       inputs: Inputs
   ): Vector[Either[Uncounted, Answered]] =
-    def said(activity: Activity) = if apart(activity) then forRetention(activity) else activity.id
+    def said(activity: Activity) = if apart(activity) then Retention.said(activity) else activity.id
     def attempt[A](activity: Activity)(act: => A) = attempted(activity, said(activity))(act)
     def answers() = answersFor(options)
     def collector(of: Wikis) =
@@ -167,40 +167,35 @@ final class Engine(
   private def answersFor(options: Options): CachedReads =
     CachedReads(wikis, options.cache, now, options.keep)
 
-  /** The cohorts of the activities in `counts`, followed one after another over all the wikis of
-    * the register. The wikis are asked, as the edit history files end at their version.
+  /** The cohorts of the activities in `counts`. The wikis are asked, as the edit history files end
+    * at their version.
     */
   private def followed(
       counts: Vector[Either[Uncounted, Answered]],
+      apart: Vector[Activity],
       options: Options,
       inputs: Inputs,
       started: Instant
   ): Followed =
     val (uncounted, answered) = counts.partitionMap(identity)
-    val (named, nobody) = answered.partition(_.count.editors.nonEmpty)
-    val wikis = inputs.register.activities.flatMap(_.sources).map(_.wiki)
-    val (failed, cohorts) = named.partitionMap { of =>
-      val activity = of.count.activity
-      val smallGroup = inputs.rules.of(activity).smallGroup
-      attempted(activity, forRetention(activity)) {
-        val cached = answersFor(options)
-        Retention
-          .asking(of.count, smallGroup, options.days, started)
-          .foreach(what => tell(s"${forRetention(activity)}: $what"))
-        val cohort =
-          Retention.follow(of.count, smallGroup, wikis, cached, options.days, started)
-        cohort -> cached.oldestRead
-      }
-    }
+    val following = Following(
+      inputs.register,
+      inputs.rules,
+      () => answersFor(options),
+      options.days,
+      started,
+      tell
+    )
+    val (cohorts, oldest) = following.follow(
+      answered.map(_.count),
+      uncounted.map(of => of.activity -> of.why),
+      apart.toSet,
+      answered.filter(isOpen(_, options, started)).map(_.count.activity.id).toSet
+    )
     Followed(
-      Cohorts(
-        cohorts.map((cohort, _) => cohort),
-        (uncounted ++ failed).map(of => of.activity -> of.why),
-        nobody.map(_.count),
-        answered.filter(isOpen(_, options, started)).map(_.count.activity.id).toSet
-      ),
+      cohorts,
       answered.map(_.count.activity.id).toSet,
-      (answered.map(_.oldest) ++ cohorts.map((_, oldest) => oldest)).flatten.minOption
+      (answered.flatMap(_.oldest) ++ oldest).minOption
     )
 
   /** Whether the activity was not over at `started`, or when an answer used for it was read. */
@@ -400,9 +395,6 @@ object Engine:
       counted: Set[String],
       oldest: Option[Instant]
   )
-
-  /** How what is done for the activity's cohort alone is told. */
-  private def forRetention(activity: Activity): String = s"${activity.id}, for its retention"
 
   /** Whether the files of `plan` have some of the activity's edits, or tell of editors it names or
     * of pages proofread.

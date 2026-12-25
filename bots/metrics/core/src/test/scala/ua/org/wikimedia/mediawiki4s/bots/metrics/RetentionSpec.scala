@@ -140,7 +140,8 @@ class RetentionSpec extends AnyFlatSpec with Matchers:
     )
     val reads = edited()
     val cohort = follow(of, reads)
-    (cohort.newEditors.people, cohort.returning.people, cohort.inNeither) shouldBe (1, 1, 6L)
+    (cohort.newEditors.people, cohort.returning.people) shouldBe (1, 1)
+    (cohort.newnessUnknown, cohort.typed) shouldBe (1, 5L)
     asked(reads).map((_, name) => name).toSet shouldBe accounts(1, 2)
   }
 
@@ -158,7 +159,7 @@ class RetentionSpec extends AnyFlatSpec with Matchers:
     val reads = edited((Quotes, 12) -> "2025-05-01T12:00:00Z")
     val cohort =
       follow(count(accounts(1 to 19*), accounts(1 to 9*)), reads, now = now, smallGroup = 10)
-    val text = Report.retention(Cohorts(Vector(cohort), Vector.empty, Vector.empty, Set("other")))
+    val text = Report.retention(Cohorts.Nobody.copy(followed = Vector(cohort), open = Set("other")))
     text.linesIterator.toVector shouldBe Vector(
       "activity\tname\tstart\tend\tfinal\tgroup\tpeople\tafter_1_month\tafter_3_months" +
         "\tafter_6_months\tafter_12_months",
@@ -169,7 +170,7 @@ class RetentionSpec extends AnyFlatSpec with Matchers:
     // Also when somebody else made the group, with its windows.
     val full = CohortGroup(9, Vector(1 -> Kept.Of(4)))
     Report.retention(
-      Cohorts(Vector(cohort.copy(newEditors = full)), Vector.empty, Vector.empty, Set.empty)
+      Cohorts.Nobody.copy(followed = Vector(cohort.copy(newEditors = full)))
     ) shouldBe text
   }
 
@@ -177,7 +178,11 @@ class RetentionSpec extends AnyFlatSpec with Matchers:
     val cohort = follow(count(accounts(1), accounts(1)), edited(), now = Example.Inside)
     val lost = Contest.copy(id = "lost")
     val text = Report.retention(
-      Cohorts(Vector(cohort), Vector(lost -> "IOException"), Vector.empty, Set("contest"))
+      Cohorts.Nobody.copy(
+        followed = Vector(cohort),
+        failed = Vector(lost -> "IOException"),
+        open = Set("contest")
+      )
     )
     text should startWith("# incomplete: not counted: lost\nactivity\t")
     text should include("\tno\tnew_editors\t1\tnot yet\t")
@@ -185,6 +190,19 @@ class RetentionSpec extends AnyFlatSpec with Matchers:
 
   it should "be its header alone without cohorts" in {
     Report.retention(Cohorts.Nobody).linesIterator.toVector should have size 1
+  }
+
+  "The notes" should "say of an activity counted for its cohort alone what concerns its editors" in {
+    val of = count(accounts(1), accounts(1)).copy(
+      notes = Vector(Note.Redirects(3), Note.Bots(2), Note.ToolLacks(4, 5), Note.LevelUnknown(6))
+    )
+    val cohort = follow(of, edited())
+    val lines =
+      RetentionText.notes(Cohorts.Nobody.copy(followed = Vector(cohort), apart = Vector(of)))
+    lines should have size 3
+    lines(1) shouldBe "- contest: Bots, left out of the people: 2"
+    lines(2) should startWith("- contest: Line 4 of the register: edits with the hashtag")
+    RetentionText.notes(Cohorts.Nobody.copy(followed = Vector(cohort))) shouldBe empty
   }
 
   "The cohorts of a report" should "be those whose last day is in its year or the year before" in {
