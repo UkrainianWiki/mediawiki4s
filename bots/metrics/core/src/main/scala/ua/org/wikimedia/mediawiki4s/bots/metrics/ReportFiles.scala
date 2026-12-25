@@ -36,6 +36,12 @@ private[metrics] final case class TableWritten(name: String, kept: Option[String
 private[metrics] final case class NotPutBack(aside: String, why: IOException)
     extends IOException(why)
 
+/** The report's last file could not be put in its place for `why`; the others were, `table` as it
+  * says.
+  */
+private[metrics] final case class LastNotMoved(table: TableWritten, why: IOException)
+    extends IOException(why)
+
 /** Writes the report's files into its folder. */
 private[metrics] object ReportFiles:
 
@@ -60,17 +66,25 @@ private[metrics] object ReportFiles:
       .dropWhile(name => Files.exists(folder.resolve(name)))
       .next()
 
-  /** Writes each text under `folder` at its name (`local/people.tsv`), making the folders, and then
-    * `table`. All are written beside their places first, in files of this call's own, and then
-    * moved there one by one, so a file is the old one or the new one, never a part. When one cannot
-    * be written beside, or a folder is in a file's place, none is replaced; a move that fails
-    * leaves those moved before it new and the others old. Each failure is an `IOException`.
+  /** Writes each text under `folder` at its name (`local/people.tsv`), making the folders, then
+    * `table`, and `last` after all of them, so that a new one means that the others are new. All
+    * are written beside their places first, in files of this call's own, and then moved there one
+    * by one, so a file is the old one or the new one, never a part. When one cannot be written
+    * beside, or a folder is in a file's place, none is replaced; a move that fails leaves those
+    * moved before it new and the others old. Each failure is an `IOException`, a [[LastNotMoved]]
+    * when only `last` is old.
     */
-  def write(folder: Path, files: Map[String, String], table: SharedTable): TableWritten =
+  def write(
+      folder: Path,
+      files: Map[String, String],
+      last: (String, String),
+      table: SharedTable
+  ): TableWritten =
     // Absolute, since a name in the folder "" has no parent.
     val out = folder.toAbsolutePath
-    if (files.keySet + table.name).exists(name => Files.isDirectory(out.resolve(name))) then
-      throw IOException("a folder is where a file of the report belongs")
+    val (lastName, lastText) = last
+    if (files.keySet + lastName + table.name).exists(name => Files.isDirectory(out.resolve(name)))
+    then throw IOException("a folder is where a file of the report belongs")
     val parts = Vector.newBuilder[Path]
     def beside(name: String, text: String): Path =
       val target = out.resolve(name)
@@ -82,9 +96,14 @@ private[metrics] object ReportFiles:
       Files.writeString(part, text, UTF_8)
     try
       val moves = files.toVector.map((name, text) => (beside(name, text), out.resolve(name)))
+      val newLast = beside(lastName, lastText)
       val newTable = beside(table.name, table.text)
       for (part, target) <- moves do Files.move(part, target, ATOMIC_MOVE, REPLACE_EXISTING): Unit
-      replace(out, newTable, table)
+      val written = replace(out, newTable, table)
+      try
+        Files.move(newLast, out.resolve(lastName), ATOMIC_MOVE, REPLACE_EXISTING): Unit
+        written
+      catch case e: IOException => throw LastNotMoved(written, e)
     finally parts.result().foreach(Files.deleteIfExists(_): Unit)
 
   /** Puts the new table in its place. The present file is first moved aside, and only then compared
