@@ -49,6 +49,17 @@ body:has(#step-publish:checked) #publish {
   display: block;
 }
 
+#steps .cdx-info-chip {
+  min-width: 1.5rem;
+  margin-right: 0.25rem;
+}
+
+#steps label:has(:checked) .cdx-info-chip {
+  background-color: var(--background-color-progressive, #36c);
+  border-color: var(--border-color-progressive, #36c);
+  color: var(--color-inverted-fixed, #fff);
+}
+
 /* The tab names the step; a screen reader still finds the section's heading. */
 :is(#run, #progress, #review, #cards, #write, #publish) > h2 {
   position: absolute;

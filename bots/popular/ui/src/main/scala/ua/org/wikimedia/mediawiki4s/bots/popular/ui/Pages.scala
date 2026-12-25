@@ -65,7 +65,7 @@ $publish
   def steps(open: Step, publishes: Boolean, oob: Boolean): Html =
     val tabs = Step.values.toVector.filter(step => publishes || step != Step.Publish).map { step =>
       val on = if step == open then html""" checked="checked"""" else html""
-      html"""<label class="cdx-tabs__list__item"><input id="step-${step.id}" type="radio" name="step" value="${step.id}" autocomplete="off"$on />${step.title}</label>"""
+      html"""<label class="cdx-tabs__list__item"><input id="step-${step.id}" type="radio" name="step" value="${step.id}" autocomplete="off"$on /><span class="cdx-info-chip">${step.number}</span> ${step.title}</label>"""
     }
     html"""<div id="steps" class="cdx-tabs"${outOfBand(
         oob

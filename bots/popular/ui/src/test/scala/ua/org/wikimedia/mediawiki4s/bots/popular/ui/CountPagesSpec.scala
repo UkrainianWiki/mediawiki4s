@@ -114,6 +114,21 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     chosen(text(get(routes))) shouldBe Vector("review")
   }
 
+  it should "each show its number as a chip beside its name" in {
+    val labels = element(text(get(handlers(FakeSources(suggested)))), "steps")
+      .getElementsByTagName("label")
+    Vector.tabulate(labels.getLength)(labels.item).collect { case label: Element =>
+      val chip = label.getElementsByTagName("span").item(0)
+      (chip.getTextContent, chip.getNextSibling.getTextContent.trim)
+    } shouldBe Vector(
+      "1" -> "Run",
+      "2" -> "Progress",
+      "3" -> "Review",
+      "4" -> "Cards",
+      "5" -> "Write"
+    )
+  }
+
   it should "stay where they are when the form is refused" in {
     val refused = text(post(handlers(FakeSources(suggested)), form("top" -> "0"), "count"))
     Markup.parse(refused).byId("steps") shouldBe None
