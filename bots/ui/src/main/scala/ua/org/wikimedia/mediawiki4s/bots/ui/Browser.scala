@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.popular.ui
+package ua.org.wikimedia.mediawiki4s.bots.ui
 
 import java.lang.ProcessBuilder.Redirect
 import java.net.URI
@@ -35,7 +35,7 @@ object Browser:
   /** Opens an address in the default browser. A system without the command is told through `tell`
     * in one line, the printed address being enough; what the command says itself is not shown.
     */
-  def system(tell: String => Unit): URI => Unit =
+  def desktop(tell: String => Unit): URI => Unit =
     open(
       address =>
         command(System.getProperty("os.name"), sys.env.keySet, address).foreach { words =>

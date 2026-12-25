@@ -12,6 +12,7 @@ on:
       - "project/**"
       - "bots/common/**"
       - "bots/popular/**"
+      - "bots/ui/**"
       - "cli/**"
       - "core/src/main/**"
       - "dumps/core/src/main/**"

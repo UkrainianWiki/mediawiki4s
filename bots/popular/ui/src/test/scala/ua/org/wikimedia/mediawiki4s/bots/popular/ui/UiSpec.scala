@@ -18,6 +18,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.DisplayName
+import ua.org.wikimedia.mediawiki4s.bots.ui.Server
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class UiSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:

@@ -1,0 +1,358 @@
+# The metrics bot's page (design, 25 December 2026)
+
+**Status:** approved by the owner, 25 December 2026. The plan is in
+[docs/superpowers/plans/2026-12-25-metrics-ui.md](../plans/2026-12-25-metrics-ui.md). It builds on the metrics bot
+(`2026-12-24-metrics-report-design.md`, `bots/metrics/README.md`) and takes back that design's non-goal
+"a web page". It starts from `main` with the edit history files (#96); the engine's part waits for the
+third pull request of `2026-12-24-edit-history-files.md`, which changes the same files.
+
+## Intent
+
+The metrics bot counts a year well, but the work around the count is done by hand: up to seven files kept
+in the right form, mistakes looked up by line number, a long text of notes read beside a table, decisions
+on accounts typed into a TSV, and a command run again after each change. The page does that work in one
+place, on the person's own computer. The user is taken to be the member of an affiliate's staff who keeps
+the register and prepares the yearly report (an assumption, stated to the owner and not corrected).
+
+## What the owner decided
+
+- A local app first, with a hosted tool in view.
+- Vue with Wikimedia Codex; the page is built with Vite and TypeScript.
+- The order: check and count, results, decisions, and last the editing of the register.
+
+## Goals
+
+- `metrics ui` in a project's folder opens a page that goes from the files to a finished report.
+- Every mistake in the files is shown beside the row it is in.
+- Every figure shows its marks (incomplete, so far, at least) and the notes that explain it.
+- A disputed account is decided on the page, with a reason, and the year counted again from there.
+- The files stay the record: a spreadsheet and the command line work on the same folder as before.
+- A hosted version could later replace the storage and the access check and keep the rest.
+
+## Non-goals
+
+- Hosting, logins, several people at once, or anything built only for them.
+- Counting or judging anything in the browser: every figure and every check is the engine's.
+- Publishing to a wiki: the page gives the wikitext to copy.
+- Retention and `wlx` rows, which the bot does not count yet.
+- Changing the popular bot's page, but for the server code that both use.
+- A desktop program. The popular bot's desktop design could wrap this page in the same way later; `metrics ui
+  --no-browser` is there for it (asked for by the owner, 2026-12-25): no browser is opened, the address is printed
+  alone on the standard output, and the bot stops when its standard input closes.
+
+## Anti-goals
+
+- A second set of rules: a check or a sum in TypeScript that can drift from Scala.
+- Account names anywhere but the decisions' and the people's own requests.
+- Losing what a person wrote: a decision, a comment, a column of their own.
+- A figure shown without the mark that qualifies it.
+
+## Approaches
+
+**The front end.** The owner picked the first.
+
+1. **Vite and TypeScript, chosen.** Single-file Vue components, type-checked and tested, only the parts of
+   Codex that are used in the result, which goes into the bot's jar. The cost is npm packages to keep up
+   to date and Node in CI and wherever the jar is built. The register's editor and the decisions are
+   enough code to need types and tests.
+2. **Vue and Codex as files, without a build.** Codex 2.9.0's `dist/codex.js` imports nothing but `vue`, so
+   it would work with an import map. No npm, but no type checks, and templates compiled in the browser
+   need `unsafe-eval` in a content security policy, which a hosted version should not allow.
+3. **htmx with Codex's styles,** as the popular bot's page has. Set aside by the choice of Vue.
+
+**What the page reads after a count.** The engine writes one more file, `report.json`, beside the others
+(chosen), and the page shows that. The alternative, keeping the result in the server's memory, would lose
+it at each restart and could not show a report that the command line counted. Reading the TSV files back
+would lose the notes' and the marks' structure.
+
+**Where the built page is kept.** It is built when the jar is (chosen), and not committed: a committed
+bundle would be a large unreadable diff in every pull request. So `sbt test` needs no Node, and
+`sbt botsMetricsCli/assembly` does.
+
+## The parts
+
+| part | what it is |
+|---|---|
+| `botsUi` (`bots/ui`, package `bots.ui`) | new: the local server taken out of `botsPopularUi`: `Server`, `Guard`, `Request`, `Response`, the opening of the browser |
+| `botsMetrics` | the engine, changed as below |
+| `botsMetricsUi` (`bots/metrics/ui`, package `bots.metrics.ui`) | new: the project's folder, the run in progress, the JSON API; on `botsMetrics` and `botsUi` |
+| `bots/metrics/web` | new: the npm project, no sbt project; its built files are served by `botsMetricsUi` |
+| `botsMetricsCli` | the command `metrics ui`, and the one jar as before |
+
+None is published. The Scala is in direct style, like the other bots.
+
+### The shared server
+
+`Guard` reads every POST as a form today, and `Server` percent-encodes the body's bytes beyond ASCII before
+that. Both change: the routes are given the body's bytes, the popular bot's routes do that encoding and read
+their form themselves, and `PUT` is added. Everything else stays: `127.0.0.1` only, a port the
+system picks, a random token in every address, the `Host` check, the 1 MB limit of a body, `no-store`,
+`no-referrer`, a failure told as its class and code. The popular bot behaves as before, which its specs
+hold.
+
+### The engine
+
+1. **Events instead of lines.** `Engine` tells typed `RunEvent`s: the files are being downloaded or read
+   (file, size), an activity's lists are read, it is counted or failed (id, code), the report is being
+   written, what was kept aside. `RunEvent.line` gives the text of today, so the command line prints what
+   it does now. No event names an account.
+2. **A check without a count.** `Engine.check(options)` reads every input as a run does and gives the
+   problems (`ReadError`: file, line, column, message), asking no wiki and writing nothing. Each keeps its
+   file's whole path, which a run cuts to the name, so that the page can tell the document's role.
+3. **`report.json`.** Written in the same step as the report's other files, naming no account. It has a
+   format version, the year, when it was counted and the oldest answer used; the activities with their
+   figures, whether each figure is typed, the marks and the notes; with programmes given, the targets, the
+   people in three figures, the programmes, the directions and the comparison of the rules; the activities that failed or
+   have not begun; and a fingerprint of what was counted from. A figure that is not known is `null`,
+   never 0.
+4. **The fingerprint** is a SHA-256 of each input file, and of the decisions as they are read rather than
+   of their file, because a run writes `differences.tsv` again; beside them the time zone and the report's
+   language as they are. It tells the page which of the files, the decisions and the settings have changed
+   since the count.
+5. **Reading the differences.** `Decisions` gets a reader of the whole table (the difference as well as
+   the decision). Today it reads the decisions only.
+
+## The project's folder
+
+A project is a folder, and its files have the names the README uses:
+
+| file | |
+|---|---|
+| `activities.tsv` | the register, required |
+| `programmes.tsv`, `directions.tsv`, `targets.tsv` | for the report of the year |
+| `rules.tsv`, `not-people.txt` | optional |
+| files that the register's `accounts` rows name | beside the register |
+| `project.json` | the page's settings: the time zone and the report's language |
+| `report-{year}/` | the report, as the command line writes it |
+
+`metrics ui` takes the current folder, or `metrics ui {folder}`. A folder without `project.json` is opened
+with UTC and English, and the file is written when a setting is first changed. The operator's contact and
+any bot password still come from the environment only, never from this file: without
+`MEDIAWIKI4S_USER_AGENT` the page opens and checks files, and says how to set it where the count would
+start.
+
+A run takes the decisions from `report-{year}/local/differences.tsv` when it is there. If a run was stopped
+while writing and left the decisions only in a `differences-before-…` file, the page says so and offers to
+use that file, as the engine's refusal does on the command line.
+
+## The API
+
+JSON under the token's address. The page never sends a path: it names a document by its role (`register`,
+`programmes`, `rules`, …), and an accounts file by the name the register gives it. The
+register may name any path today, so the page has a rule of its own: it opens and writes an accounts file
+only inside the project's folder, links followed. One elsewhere is counted as before, but the page says that
+it does not open it. The engine and the command line do not change.
+
+| request | |
+|---|---|
+| `GET api/project` | the settings, which files are there, the years of the register, the reports there are, whether a count can start |
+| `PUT api/project/settings` | the time zone, the language |
+| `GET api/documents/{role}` | a table's columns and its rows with their line numbers |
+| `GET api/names/{file}` | an accounts file or `not-people.txt`; **names accounts** |
+| `POST api/check` | the problems for a year |
+| `POST api/runs` | starts a count: the year, whether to use kept answers, whether to use the history files; 409 while one runs |
+| `GET api/runs/current` | the count's state, asked once a second while it runs |
+| `POST api/runs/current/stop` | stops it |
+| `GET api/reports/{year}` | `report.json`, and whether the inputs have changed since |
+| `GET api/reports/{year}/files/{name}` | `report.wiki`, `totals.tsv`, `activity-figures.tsv` or `notes.txt` |
+| `GET api/reports/{year}/people/{activity}` | who an activity counted, and as what, from `local/people.tsv`; **names accounts** |
+| `GET api/reports/{year}/decisions` | the differences and decisions; **names accounts** |
+| `PUT api/reports/{year}/decisions` | one account's decision |
+
+Every changing request needs `Content-Type: application/json`, so that no form of another site can send
+one. Account names are only in the answers marked so, which a hosted version can close.
+
+The types are written in both languages. A Scala spec writes a sample of every answer from made-up data
+and compares it with the committed one; the web project's tests read the same samples through its types.
+So a change on one side fails a test on the other.
+
+## The screens
+
+One page with three tabs, later four. The interface is in English and Ukrainian from the start, its texts
+in MediaWiki's JSON format (`en.json`, `uk.json`, `qqq.json`) read with Wikimedia's `banana-i18n`. The
+problems and the notes come from the engine and are in English at first (see "Known limits").
+
+### 1. Check and count
+
+```
+┌ Example affiliate 2025 ─────────── [Check and count] [Results] [Decisions 12] ┐
+│ Year [2025 ▾]   Files: register ✓  programmes ✓  directions ✓  targets –      │
+│                                                                               │
+│ ✗ 2 problems in activities.tsv                              [Check again]     │
+│  line  activity   start        wiki            source                         │
+│    7   marathon   2025-01-35   en.wikipedia    template                       │
+│                   └ not a date                                                │
+│   12   training   2025-04-12                   typd                           │
+│                                                └ not a source                 │
+│                                                                               │
+│ [✓] Use kept answers   [✓] Use the edit history files          [Count 2025]   │
+├───────────────────────────────────────────────────────────────────────────────┤
+│ Counting, 3 min   downloading the history of en.wikipedia, 240 MB     [Stop]  │
+│  photos ✓   marathon ✓   proofreading …   training waiting                    │
+└───────────────────────────────────────────────────────────────────────────────┘
+```
+
+- Opening the page, choosing a year and returning to its browser tab check the files again, so a person
+  can correct a row in the spreadsheet, save and look back.
+- Problems are grouped by file, and only the rows at fault are shown, with a way to see the whole table. A
+  problem of a whole file (a missing column) stands above it. An accounts file that cannot be read is a
+  problem of the register's row that names it, as now.
+- `Count` is off while there are problems, and says why.
+- "Use kept answers" is the command line's `--keep`: answers of any age are used. Without it those of up to a
+  day are, as now, and the page says so. It is on for a recount from the decisions, which change nothing on
+  the wikis, and off for every other count. The results say how old the oldest answer is and, after a count
+  with kept answers older than a day, that the last count before publishing is better made without them.
+- One count at a time. It goes on when the tab is closed, and the page finds it again. `Stop` interrupts it
+  and leaves the last report as it was. Once the report is being written it can no longer be stopped.
+- An activity that failed says why, and the results open all the same, marked incomplete.
+
+### 2. Results
+
+```
+│ ⚠ The register has changed since this count.                       [Recount]  │
+│ Participants   1 042 of 1 000   104%      New editors   at least 187 of 200   │
+│ Counted 25 Dec 2025, so far: day 359 of 365. Oldest answer: 24 Dec            │
+│                                                                               │
+│ People                  sum     method    exact                               │
+│  Editors              1 310      1 040    1 012                               │
+│ Activity        editors   new   created   improved   files                    │
+│  ▸ Marathon ⓘ       42     17        88         31                            │
+│    2 articles listed as created were begun outside the days                   │
+│                                                                               │
+│ [Copy the wikitext]   [Download totals.tsv]   [Download activity-figures.tsv] │
+```
+
+- The targets first, then the people in three figures, the programmes, the directions, the activities, and
+  what other rules would give.
+- Each mark is a word beside its figure, never colour alone, with its meaning in a popover. An unknown
+  figure reads "not known".
+- An activity opens to its notes and to what was typed. Its people are listed only when asked for, with what
+  each counts as, to check a figure.
+- A report marked incomplete says so at the top and beside the copy button.
+- Without programmes and directions there is no year: the activities are shown, with a line saying which
+  files are missing.
+- A report counted before `report.json` existed is offered to be counted again.
+
+### 3. Decisions
+
+```
+│ 12 accounts differ, 9 undecided    [All activities ▾] [All rules ▾] [Undecided ▾] │
+│ ExampleUser        Example marathon · new                          contributions ↗│
+│   wiki:0 counts · global:0 does not      registered 2025-01-26                    │
+│   [ Count | Leave out ]   Reason [ first edits were in the contest   ]   [Clear]  │
+│                                                                                   │
+│ Some decisions are not in the figures yet                              [Recount]  │
+```
+
+- One card for each account, activity and rule, with every compared value on it, since a decision holds for
+  all of them.
+- Each choice is saved as it is made, and a reason when its field is left. A reason alone is a note, as in
+  the file.
+- The page sends the fingerprint of the file it read. If a spreadsheet has saved the file since, nothing is
+  written: the page says so, loads the file again and keeps what was typed so that it can be sent again.
+- Saving replaces the file whole or not at all, and keeps its "incomplete" line. As with a recount,
+  comments and extra columns in this one file are not kept, which the page says when the file has any.
+- Nothing can be decided while a count runs.
+- A decision that no longer meets a difference is listed apart, and can be cleared.
+- The rule `named` (the third pull request of the history files) lists named editors without an edit, and
+  the engine takes no verdict on them. Such a card says to take the name off the list, and which list. It has
+  a reason and no choice, and is not among the undecided.
+- When no compared value is set there are no differences of that kind: the page says what a compared value is and how to
+  set one in `rules.tsv`.
+
+### 4. Editing the register (last)
+
+A table of activities, each opening to its sources, with a form for one activity: Codex date, select and
+text fields, and for each kind of source the bot then has only the cells it uses. What the page writes is
+checked by the engine as soon as it is saved, and the problems are shown at their fields. A draft with
+problems can be saved, since a register is often filled in over months.
+
+- Comments, the order of rows and columns, and columns of the person's own are kept: only the rows that
+  were changed are written anew. A spec holds that a file opened and saved unchanged is the same bytes.
+- The same guard against a spreadsheet's save as for the decisions.
+- An accounts file can be made and edited as a list of names.
+- The programmes, directions, targets and rules stay in the spreadsheet; whether the page edits them is
+  decided after this stage is used.
+
+## In view of hosting
+
+What is made separate now, because each is needed for the local page or its tests anyway:
+
+- `ProjectFolder`: the one class that knows where a project's files are. It reads and writes documents by role
+  and reports by year. The engine takes paths, so an interface over it would have a single
+  implementation now; a hosted version takes the interface from this class.
+- The run in progress is a value of one `Workspace`, never global, given a function that runs the engine.
+- The access check stands before the routes, which know nothing of the token.
+- The page uses relative addresses and no inline script, under the policy `default-src 'self'` (with the
+  images and styles that Codex needs), so it can be served from another host.
+
+What a hosted tool would still have to settle, in a design of its own: logins, who may see account names
+and for how long they are kept, the engine's own paths (its report folder, its cache and
+the accounts files a register names), where the history
+files (hundreds of MB a wiki) are kept, how many counts run at once, and whose contact the requests carry.
+
+## The web project
+
+- Vue 3.5, `@wikimedia/codex` and `codex-icons` 2.9, Vite 8, TypeScript, `vue-tsc`, Vitest with
+  `@vue/test-utils`. No router and no state library: the tab is in the address's hash, and the state is a
+  few composables.
+- Exact versions, a committed `package-lock.json`, `npm ci --ignore-scripts`. Node 26 is pinned in
+  one file that CI reads: Codex 2.9.0 declares Node 26.12.1 or newer, and Vite 8 and Vitest 5 take it.
+- Styles of its own are for layout only and use Codex's tokens.
+- The licences of the bundled packages (Codex is GPL-2.0-or-later, Vue, the icons and banana-i18n are MIT)
+  are written into the jar.
+- `sbt` builds it only for the jar and for running the bot from sbt, and names Node when it is missing. In
+  development Vite serves the page and passes the API's requests on to a running `metrics ui`.
+- CI's build job gets Node, the web project's type check, tests and build, and a check that the jar's page
+  and its script are served.
+
+## Testing
+
+- The engine: the lines of a run are the same as before; `check` asks no wiki; `report.json` agrees with
+  `report.wiki` and `totals.tsv` on made-up years, has every mark, and names none of the made-up accounts.
+- The API: each route through handlers without a socket, over a temporary folder and `FakeReads`; an unknown
+  role or accounts file refused; a stop before and during the writing; a file changed under the page.
+- The page: each screen's states from the samples (no files, problems, counting, failed, incomplete, not
+  known, no differences, a changed file), by role and label, so that a missing label fails.
+- By hand before each pull request: the page in a browser, by keyboard alone, in both languages and at a
+  narrow width, on a made-up project.
+
+## The order of work
+
+Each is a pull request that can be merged by itself, on the owner's approval.
+
+1. The shared server, with the popular bot unchanged.
+2. The engine's events, check, `report.json` and reader of differences.
+3. The web project, `metrics ui`, check and count.
+4. Results.
+5. Decisions.
+6. Editing the register.
+
+The bot's README, `CLAUDE.md` and the metrics design's non-goal are changed with the pull request that makes
+each of them untrue.
+
+## Known limits
+
+- The problems and the notes are in English whatever the page's language, because the engine writes them as
+  English text. Giving each a key is work across the whole engine and would be a project of its own.
+- Java 21 and a terminal are still needed to start it.
+- The page does not hold the folder against other programs: a save is refused when a file changed, but two
+  saves at the same instant are not told apart.
+
+## Calls made here, for the owner to check
+
+- A project is a folder with fixed file names, and `project.json` holds its settings.
+- `report.json` is written by every run, the command line's too.
+- The page is in English and Ukrainian; the engine's texts stay in English.
+- The local server is moved out of the popular bot into a project both use.
+- The built page is not committed, so building the jar needs Node.
+- A running count can be stopped.
+- The people of an activity can be listed in the results, by a request of its own.
+- The page opens accounts files only inside the project's folder.
+- A recount from the decisions uses kept answers of any age; every other count does not.
+
+## Left to the builder
+
+- The names of components, composables and events, and the exact JSON.
+- How sbt calls npm, and how the licences are collected.
+- The wording of the page's texts, checked by a reader of each language.

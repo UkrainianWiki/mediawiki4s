@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.popular.ui
+package ua.org.wikimedia.mediawiki4s.bots.ui
 
 import java.io.IOException
 import java.net.URI

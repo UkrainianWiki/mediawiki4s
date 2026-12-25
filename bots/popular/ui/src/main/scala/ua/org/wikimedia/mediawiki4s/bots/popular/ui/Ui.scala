@@ -6,6 +6,7 @@ import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.popular.{Engine, Sources}
+import ua.org.wikimedia.mediawiki4s.bots.ui.Server
 
 /** The popular bot's local web UI over the engine: a server on 127.0.0.1 whose one page covers the
   * whole run.
@@ -30,7 +31,7 @@ object Ui:
     * @param tell
     *   where the server's lines go: its address and the requests that failed
     * @param browse
-    *   opens the address: [[Browser.system]] in the bot, a recorder in the specs
+    *   opens the address: `Browser.desktop` in the bot, a recorder in the specs
     */
   def start(
       sources: Sources,

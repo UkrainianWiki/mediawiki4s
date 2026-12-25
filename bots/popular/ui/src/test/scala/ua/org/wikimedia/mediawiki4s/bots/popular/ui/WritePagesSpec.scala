@@ -12,6 +12,7 @@ import org.w3c.dom.Element
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Cards, DisplayName}
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.ReviewTable
+import ua.org.wikimedia.mediawiki4s.bots.ui.{Response, Routes}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class WritePagesSpec extends AnyFlatSpec with Matchers:
@@ -56,10 +57,10 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     Fixture(server.workspace, server.routes, place)
 
   private def get(routes: Routes, path: String*): Response =
-    routes(Request(Method.Get, path.toVector, None, Vector.empty))
+    routes(Sent.get(path))
 
   private def post(routes: Routes, fields: Vector[(String, String)], path: String*): Response =
-    routes(Request(Method.Post, path.toVector, None, fields))
+    routes(Sent.post(fields, path))
 
   private def write(routes: Routes, list: Path, cards: Path, table: Path): Response =
     post(

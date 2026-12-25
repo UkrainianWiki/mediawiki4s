@@ -16,7 +16,8 @@ import ua.org.wikimedia.mediawiki4s.bots.MessagesNotRead
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.publish.{ListPage, LivePublishing}
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.ReviewFiles
-import ua.org.wikimedia.mediawiki4s.bots.popular.ui.{Browser, Server, Ui}
+import ua.org.wikimedia.mediawiki4s.bots.popular.ui.Ui
+import ua.org.wikimedia.mediawiki4s.bots.ui.{Browser, Server}
 import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, ExitStatus, StopSignal}
 import ua.org.wikimedia.mediawiki4s.pageviews.SliceStore
 import ua.org.wikimedia.mediawiki4s.session.Credentials
@@ -65,7 +66,7 @@ object Main:
     */
   private def serve(cache: Path, browser: Boolean): Option[ExitStatus] =
     val backend = DefaultSyncBackend()
-    val open = if browser then Browser.system(tell)
+    val open = if browser then Browser.desktop(tell)
     else (address: URI) => write(System.out, s"${address.toString}\n")
     val started =
       try
