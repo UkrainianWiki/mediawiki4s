@@ -87,6 +87,20 @@ class ServingSpec extends AnyFlatSpec with Matchers:
     bot.closed.get shouldBe 1
   }
 
+  it should "give the input to what reads it, and stop what was started, once that has ended" in {
+    val told = ConcurrentLinkedQueue[String]()
+    val in = ByteArrayInputStream("a line\n".getBytes(UTF_8))
+    val surroundings =
+      Serving.Surroundings(in, PrintStream(ByteArrayOutputStream()), _ => (), _ => ())
+    val read = (input: InputStream) => told.add(String(input.readAllBytes, UTF_8)): Unit
+    val close = () => told.add("closed"): Unit
+    Serving.run(browser = false, surroundings, read, close) { _ =>
+      new Serving.Served:
+        def stop(): Unit = told.add("stopped"): Unit
+    } shouldBe true
+    told.asScala.toVector shouldBe Vector("a line\n", "stopped", "closed")
+  }
+
   it should "take an input that fails as closed" in {
     val broken = new InputStream:
       def read(): Int = throw IOException("bad file descriptor")

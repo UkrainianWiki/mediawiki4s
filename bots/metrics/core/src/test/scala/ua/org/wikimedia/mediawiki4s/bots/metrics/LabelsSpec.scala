@@ -48,6 +48,12 @@ class LabelsSpec extends AnyFlatSpec with MessagesBehaviours:
     )
   }
 
+  "Whose a photo is" should "be told in Ukrainian in the words of the local page" in {
+    ukrainian(Label.Author) shouldBe
+      "обліковий запис автора, указаний на сторінці файлу, а якщо його немає — той, з якого " +
+      "фото завантажено"
+  }
+
   "The note on editors who may be new" should "speak of one, and of 21 as of many" in {
     def begins(labels: Messages, n: Long) =
       labels(Label.NewUnknown, n).takeWhile(_ != '.')

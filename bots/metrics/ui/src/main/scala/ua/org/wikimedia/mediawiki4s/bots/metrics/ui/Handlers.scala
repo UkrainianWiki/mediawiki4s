@@ -15,9 +15,9 @@ import Api.given
 
 /** The routes of the API, all under `api`; what none of them matches is asked of `assets`. A route
   * takes one method and answers any other with 405. A request that changes something must be
-  * `application/json`, so that no form of another site can send it. Every answer of the API is
-  * JSON, a refusal a [[Refusal]] that holds no path, and only `GET api/names/{file}` names
-  * accounts.
+  * `application/json`, so that no form of another site can send it. Every answer of the API is JSON
+  * but a report's file, which is plain text; a refusal is a [[Refusal]] that holds no path. Only
+  * `GET api/names/{file}` and `GET api/reports/{year}/people/{activity}` name accounts.
   *
   * @param cannotCount
   *   why no count can be started, when none can
@@ -86,7 +86,12 @@ final class Handlers(
       case Vector("api", "runs", "current")     =>
         Some(Route(Method.Get, _ => answered(Ok, workspace.view)))
       case Vector("api", "runs", "current", "stop") => Some(Route(Method.Post, stop))
-      case _                                        => None
+      case Vector("api", "reports", year)           => Some(Route(Method.Get, _ => report(year)))
+      case Vector("api", "reports", year, "files", name) =>
+        Some(Route(Method.Get, _ => reportFile(year, name)))
+      case Vector("api", "reports", year, "people", activity) =>
+        Some(Route(Method.Get, _ => people(year, activity)))
+      case _ => None
 
   private def view: ProjectView =
     ProjectView(
@@ -128,6 +133,31 @@ final class Handlers(
         )
       case NamesFile.Missing =>
         refused(NotFound, "there is no such list of names, or it cannot be read")
+
+  private def report(year: String): Response =
+    yearOf(year).flatMap(project.yearReport).fold(refused(NotFound, NoReport)) { of =>
+      val state = if of.data.isEmpty then ReportView.Old else ReportView.Ready
+      answered(Ok, ReportView(state, of.data, of.changed, of.files, of.newer))
+    }
+
+  private def reportFile(year: String, name: String): Response =
+    yearOf(year)
+      .flatMap(project.reportFile(_, name))
+      .fold(refused(NotFound, "the report has no such file to open"))(bytes =>
+        Response.asset(TextType, bytes.toArray)
+      )
+
+  private def people(year: String, activity: String): Response =
+    yearOf(year)
+      .flatMap(project.people(_, activity))
+      .fold(refused(NotFound, "there is no table of the report's people, or it cannot be read"))(
+        people =>
+          val views = people.map(person => PersonView(person.account, person.as.id))
+          answered(Ok, PeopleView(activity, views))
+      )
+
+  /** The year that a part of an address names, when it has a report. */
+  private def yearOf(part: String): Option[Int] = project.reports.find(_.toString == part)
 
   /** The problems of a year's files. Any year is taken: the engine says what is wrong with one. */
   private def check(request: Request): Response =
@@ -194,6 +224,8 @@ object Handlers:
   private val Unprocessable = 422
 
   private val JsonType = "application/json"
+  private val TextType = "text/plain; charset=utf-8"
+  private val NoReport = "there is no report of this year"
   private val Busy = "a count is running, or something is being saved"
 
   /** A route of the API: the one method it takes, and its answer. */

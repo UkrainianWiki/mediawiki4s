@@ -87,6 +87,15 @@ class ReportFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
         Files.getPosixFilePermissions(plain)
   }
 
+  it should "have no later time of change than the last one, which tells a newer file" in {
+    val out = folder()
+    val names = (1 to 50).map(n => s"${n.toString}.tsv")
+    ReportFiles.write(out, names.map(_ -> "new\n").toMap, Last, Table)
+    def changedAt(name: String) = Files.getLastModifiedTime(out.resolve(name))
+    for name <- names do
+      withClue(name)(changedAt(name).compareTo(changedAt("z.json")) should be <= 0)
+  }
+
   "The last file" should "stay the old one when the table cannot be put in its place" in {
     val out = holding("a person's")
     write(out.resolve("z.json"), Seq("old z"))

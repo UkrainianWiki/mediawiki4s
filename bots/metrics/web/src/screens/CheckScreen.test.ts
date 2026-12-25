@@ -778,7 +778,7 @@ describe('A count', () => {
     await opened()
     expect(shown()).toContain('The report of 2025 is written, but not everything was counted.')
     expect([...byRole('list', 'Activities that were not counted').children].map(text)).toEqual([
-      'Example contest not counted HttpError(503)'
+      'Example contest not counted a wiki could not be read or did not answer (HttpError(503))'
     ])
     expect(allByRole('progressbar')).toEqual([])
     expect(allByRole('button', 'Stop')).toEqual([])

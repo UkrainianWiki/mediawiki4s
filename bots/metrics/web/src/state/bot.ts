@@ -9,6 +9,8 @@ import { ApiFailure } from '../api/client'
 export interface Asked<A> {
   answer?: A
   why?: string
+  /** The status of the answer with which it was refused. */
+  status?: number
 }
 
 export interface Bot {
@@ -29,7 +31,7 @@ export function newBot(): Bot {
     } catch (error) {
       if (!(error instanceof ApiFailure)) throw error
       gone.value = error.kind === 'gone'
-      return gone.value ? {} : { why: error.message }
+      return gone.value ? {} : { why: error.message, status: error.status }
     }
   }
 

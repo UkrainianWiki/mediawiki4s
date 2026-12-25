@@ -2,7 +2,10 @@ import type {
   CheckView,
   DocumentView,
   NamesView,
+  PeopleView,
   ProjectView,
+  ReportFile,
+  ReportView,
   Role,
   RunView,
   Settings
@@ -72,36 +75,74 @@ export function stopRun(): Promise<RunView> {
   return ask('POST', ['runs', 'current', 'stop'])
 }
 
+/** The report of `year`, and whether it is still what a count would give. */
+export function getReport(year: number): Promise<ReportView> {
+  return ask('GET', ['reports', `${year}`])
+}
+
+/** The text of a file of the report, one of its `files`. */
+export async function getReportFile(year: number, name: ReportFile): Promise<string> {
+  const answer = await send('GET', ['reports', `${year}`, 'files', name])
+  if (answer.ok && answer.type.startsWith('text/plain')) return answer.text
+  throw failure(answer)
+}
+
+/** Whom the activity of that id counted. */
+export function getPeople(year: number, activity: string): Promise<PeopleView> {
+  return ask('GET', ['reports', `${year}`, 'people', activity])
+}
+
+type Method = 'GET' | 'POST' | 'PUT'
+
+interface Answer {
+  ok: boolean
+  status: number
+  /** Its content type. */
+  type: string
+  text: string
+}
+
 /**
- * The answer to a request of the API. The address is relative to the page's, which holds the token.
- * The answer is taken to be what `types.ts` says of it: the bot that serves the page wrote both.
+ * The answer to a request of the API, as JSON. It is taken to be what `types.ts` says of it: the bot
+ * that serves the page wrote both.
  */
-async function ask<A>(method: 'GET' | 'POST' | 'PUT', path: string[], body?: object): Promise<A> {
+async function ask<A>(method: Method, path: string[], body?: object): Promise<A> {
+  const answer = await send(method, path, body)
+  const json = parsed(answer.text)
+  if (answer.ok && json) return json as A
+  throw failure(answer)
+}
+
+/** Asks the API. The address is relative to the page's, which holds the token. */
+async function send(method: Method, path: string[], body?: object): Promise<Answer> {
   const address = ['api', ...path.map(encodeURIComponent)].join('/')
-  let response: Response
-  let text: string
   try {
-    response = await fetch(address, {
+    const response = await fetch(address, {
       method,
       // The API takes a changing request only as JSON, one without a body too.
       headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
       body: body && JSON.stringify(body)
     })
-    text = await response.text()
+    return {
+      ok: response.ok,
+      status: response.status,
+      type: response.headers.get('Content-Type') ?? '',
+      text: await response.text()
+    }
   } catch {
     throw new ApiFailure('gone')
   }
-  const status = response.status
-  const json = parsed(text)
-  if (response.ok && json) return json as A
-  if (json) throw new ApiFailure('refused', status, reason(json))
-  if (response.ok || status === notFound || status === misdirected) {
-    throw new ApiFailure('gone', status)
-  }
-  throw new ApiFailure('refused', status, text || undefined)
 }
 
-/** The object that `text` is as JSON, as every answer of the API is one. */
+/** What an answer that is not the one asked for tells. */
+function failure({ ok, status, text }: Answer): ApiFailure {
+  const json = parsed(text)
+  if (!ok && json) return new ApiFailure('refused', status, reason(json))
+  if (ok || status === notFound || status === misdirected) return new ApiFailure('gone', status)
+  return new ApiFailure('refused', status, text || undefined)
+}
+
+/** The object that `text` is as JSON, as every answer of the API but a report's file is one. */
 function parsed(text: string): object | undefined {
   try {
     const json: unknown = JSON.parse(text)

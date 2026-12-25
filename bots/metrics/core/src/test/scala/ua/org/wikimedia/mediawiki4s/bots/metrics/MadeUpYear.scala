@@ -186,8 +186,11 @@ trait MadeUpYear extends InputFiles with EitherValues:
     Cohorts.Nobody
   )
 
+  /** Why an activity was not counted, by no wiki's fault. */
+  protected val NotRead: Failure = Failure("IOException", FailureKind.Other)
+
   protected val Whole: Counted = counted(Counts*).copy(
-    failed = Vector(Lost -> "IOException"),
+    failed = Vector(Lost -> NotRead),
     notBegun = Vector(Autumn),
     notFinal = Map("summer" -> None)
   )

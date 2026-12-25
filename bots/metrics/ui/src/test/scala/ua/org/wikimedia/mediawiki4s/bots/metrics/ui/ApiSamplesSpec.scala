@@ -2,10 +2,11 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.time.Instant
+import java.time.{Instant, LocalDate}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import upickle.default.Writer
 
 /** The words that stand for something in the answers, by the names of the web project's lists. */
@@ -15,7 +16,14 @@ private final case class Words(
     runStates: Vector[String],
     activityStates: Vector[String],
     stepKinds: Vector[String],
-    runEnds: Vector[String]
+    runEnds: Vector[String],
+    reportStates: Vector[String],
+    reportFiles: Vector[String],
+    inputs: Vector[String],
+    marks: Vector[String],
+    completeness: Vector[String],
+    failures: Vector[String],
+    peopleCountAs: Vector[String]
 ) derives Writer
 
 /** The answers of the API as the web project reads them: each sample is rendered from made-up
@@ -154,9 +162,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Started,
       Some(StepView(StepView.Download, Some("example.tsv.bz2"), Some(240000000L))),
       Vector(
-        RunActivity("photos", "Example photos", RunActivity.Counted, None),
-        RunActivity("contest", "Example contest", RunActivity.Listed, None),
-        RunActivity("training", "Example training", RunActivity.Waiting, None)
+        RunActivity("photos", "Example photos", RunActivity.Counted, None, None),
+        RunActivity("contest", "Example contest", RunActivity.Listed, None, None),
+        RunActivity("training", "Example training", RunActivity.Waiting, None, None)
       ),
       None,
       false,
@@ -172,8 +180,14 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Started,
       None,
       Vector(
-        RunActivity("photos", "Example photos", RunActivity.Counted, None),
-        RunActivity("contest", "Example contest", RunActivity.Failed, Some("HttpError(503)"))
+        RunActivity("photos", "Example photos", RunActivity.Counted, None, None),
+        RunActivity(
+          "contest",
+          "Example contest",
+          RunActivity.Failed,
+          Some("HttpError(503)"),
+          Some(FailureKind.Wiki.id)
+        )
       ),
       Some(RunView.Incomplete),
       false,
@@ -182,6 +196,283 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
   )
 
   sample("refusal", Refusal("a count is running, or something is being saved"))
+
+  private def figure(metric: String, value: Long, marks: Mark*): FigureData =
+    FigureData(metric, Some(value), marks.toVector)
+
+  private def notKnown(metric: String, marks: Mark*): FigureData =
+    FigureData(metric, None, marks.toVector)
+
+  private val Photos = ActivityData(
+    "photos",
+    "Example photos",
+    "contests",
+    LocalDate.of(2025, 3, 1),
+    LocalDate.of(2025, 3, 31),
+    None,
+    Vector("commons.wikimedia"),
+    Vector(figure("editors", 100), figure("new_editors", 40), figure("files", 400)),
+    Map.empty,
+    Vector.empty,
+    Vector("Decisions applied: 2.")
+  )
+
+  private val Marathon = ActivityData(
+    "марафон",
+    "Example marathon",
+    "training",
+    LocalDate.of(2025, 5, 25),
+    LocalDate.of(2025, 6, 5),
+    Some("photos"),
+    Vector("uk.wikipedia"),
+    Vector(
+      figure("editors", 15),
+      notKnown("new_editors"),
+      figure("organisers", 3),
+      figure("pages_created:wikipedia", 50),
+      figure("course_completed", 18)
+    ),
+    Map("editors" -> 15L, "organisers" -> 3L, "course_completed" -> 18L),
+    Vector(Mark.Incomplete, Mark.SoFar),
+    Vector.empty
+  )
+
+  /** A contest whose page tells how many objects were pictured, and not how many for the first
+    * time.
+    */
+  private val Monuments = ActivityData(
+    "monuments",
+    "Example monuments",
+    "contests",
+    LocalDate.of(2025, 4, 1),
+    LocalDate.of(2025, 4, 30),
+    None,
+    Vector.empty,
+    Vector(figure("objects", 61), notKnown("objects_first")),
+    Map.empty,
+    Vector(Mark.Incomplete),
+    Vector(
+      "Line 4 of the register: which objects were pictured for the first time is not known: the " +
+        "page has no table with a column \"2025 newly pictured\", which it has for its newest " +
+        "year only",
+      "Line 4 of the register: its objects are read from " +
+        "https://commons.wikimedia.org/w/index.php?oldid=7001, the page's revision of " +
+        "2025-05-02T09:30:15Z"
+    )
+  )
+
+  private val ActivitiesOnly = ReportData(
+    ReportData.Format,
+    2025,
+    Instant.parse("2025-06-01T12:00:00Z"),
+    None,
+    false,
+    false,
+    Completeness.Complete,
+    false,
+    None,
+    Map("register" -> "ab12", "zone" -> "UTC", "language" -> "en"),
+    Vector(Photos),
+    Vector.empty,
+    Vector.empty,
+    Vector.empty,
+    Vector.empty,
+    Vector(RuleData("", "photo-person", "author", true)),
+    None
+  )
+
+  /** With every mark, a figure that is not known and an activity that failed. */
+  private val WholeYear = YearData(
+    Some(152),
+    365,
+    Vector(
+      TargetData(
+        "participants",
+        None,
+        200,
+        "method",
+        figure("participants", 104, Mark.Incomplete, Mark.SoFar),
+        Some(figure("participants", 110, Mark.Incomplete, Mark.SoFar)),
+        Some(52)
+      ),
+      TargetData(
+        "new_editors",
+        Some("training"),
+        20,
+        "exact",
+        notKnown("new_editors", Mark.SoFar),
+        Some(notKnown("new_editors", Mark.SoFar)),
+        None
+      ),
+      TargetData("files", None, 500, "count", figure("files", 400), None, Some(80))
+    ),
+    Vector(
+      PeopleData(
+        "participants",
+        figure("participants", 115, Mark.Incomplete, Mark.SoFar),
+        figure("participants", 104, Mark.Incomplete, Mark.SoFar),
+        figure("participants", 110, Mark.Incomplete, Mark.SoFar, Mark.SeeNotes)
+      ),
+      PeopleData(
+        "new_editors",
+        figure("new_editors", 40, Mark.AtLeast),
+        notKnown("new_editors"),
+        figure("new_editors", 40, Mark.AtLeast)
+      ),
+      PeopleData(
+        "returning_editors",
+        figure("returning_editors", 75, Mark.AtMost),
+        notKnown("returning_editors"),
+        figure("returning_editors", 70, Mark.AtMost)
+      )
+    ),
+    Vector(
+      ProgrammeData(
+        "contests",
+        "Contests",
+        "0.8",
+        Vector(figure("participants", 80, Mark.Incomplete), figure("files", 400))
+      ),
+      ProgrammeData(
+        "training",
+        "Training",
+        "1",
+        Vector(figure("participants", 15, Mark.SoFar), notKnown("files"))
+      )
+    ),
+    Vector(
+      DirectionData(
+        "content",
+        "Content",
+        Vector("Contests", "Training"),
+        "0.9",
+        "0.5",
+        "0.5",
+        "10",
+        Vector(figure("participants", 104, Mark.Incomplete, Mark.SoFar), figure("files", 400))
+      )
+    ),
+    Vector(
+      figure("organisers", 3),
+      figure("pages_created:wikipedia", 50),
+      figure("files", 400),
+      figure("objects", 61),
+      notKnown("objects_first", Mark.Incomplete)
+    ),
+    Vector(Mark.Incomplete, Mark.SoFar, Mark.SeeNotes),
+    Vector("1 of the people counted for a part are not among those of its whole.")
+  )
+
+  private val Ready = ActivitiesOnly.copy(
+    oldestAnswer = Some(Instant.parse("2025-05-31T12:00:00Z")),
+    keptAnswers = true,
+    completeness = Completeness.CountAgain,
+    historyAllowed = true,
+    historyVersion = Some("2025-05"),
+    activities = Vector(Photos, Marathon, Monuments),
+    notCounted = Vector(
+      NotCountedData(
+        "lost",
+        "Example lost contest",
+        Some("HttpError(503)"),
+        Some(FailureKind.Wiki)
+      ),
+      NotCountedData("autumn", "Example autumn contest", None, None)
+    ),
+    elsewhere = Vector(ElsewhereData("winter", "Example winter contest", 2026)),
+    notFollowed = Vector(
+      NotCountedData(
+        "photos",
+        "Example photos",
+        Some("HttpError(503)"),
+        Some(FailureKind.Wiki)
+      )
+    ),
+    comparisons = Vector(ComparisonData("photos", "photo-person", "uploader", "author", 101, 99)),
+    rules = Vector(
+      RuleData("", "photo-person", "uploader", false),
+      RuleData("марафон", "new", "wiki:2", false),
+      RuleData("", "year", "end", true)
+    ),
+    whole = Some(WholeYear)
+  )
+
+  private val OfActivities = Vector("activity-figures.tsv", "retention.tsv", "notes.txt")
+
+  sample(
+    "report-ready",
+    ReportView(
+      ReportView.Ready,
+      Some(Ready),
+      Vector("accounts", "register"),
+      Vector("report.wiki", "totals.tsv") ++ OfActivities,
+      Vector("notes.txt", "people.tsv")
+    )
+  )
+
+  /** Nothing failed, but the contest's page does not tell a number, which no count may give. */
+  private val WithGaps = ActivitiesOnly.copy(
+    completeness = Completeness.Gaps,
+    historyAllowed = true,
+    activities = Vector(Monuments),
+    whole = Some(
+      YearData(
+        Some(152),
+        365,
+        Vector.empty,
+        Vector.empty,
+        Vector.empty,
+        Vector.empty,
+        Vector(figure("objects", 61), notKnown("objects_first", Mark.Incomplete)),
+        Vector(Mark.Incomplete),
+        Vector.empty
+      )
+    )
+  )
+
+  sample(
+    "report-gaps",
+    ReportView(
+      ReportView.Ready,
+      Some(WithGaps),
+      Vector.empty,
+      Vector("report.wiki", "totals.tsv") ++ OfActivities,
+      Vector.empty
+    )
+  )
+
+  it should "have every mark in the sample of a report" in {
+    val text = upickle.default.write(WholeYear)
+    for mark <- Mark.values do text should include(s"\"${mark.id}\"")
+  }
+
+  sample(
+    "report-activities-only",
+    ReportView(ReportView.Ready, Some(ActivitiesOnly), Vector.empty, OfActivities, Vector.empty)
+  )
+
+  sample(
+    "report-old",
+    ReportView(
+      ReportView.Old,
+      None,
+      Vector.empty,
+      Vector("activity-figures.tsv", "notes.txt"),
+      Vector.empty
+    )
+  )
+
+  sample(
+    "people",
+    PeopleView(
+      "марафон",
+      Vector(
+        PersonView("ExampleEditor", Metric.ReturningEditors.id),
+        PersonView("ExampleSigner", Metric.NonEditors.id),
+        PersonView("ExampleUser", Metric.NewEditors.id)
+      )
+    )
+  )
 
   private val RoleIds = Role.values.toVector.map(_.id)
 
@@ -221,6 +512,13 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         RunView.NoHistory,
         RunView.Stopped,
         RunView.Failed
-      )
+      ),
+      reportStates = Vector(ReportView.Ready, ReportView.Old),
+      reportFiles = Engine.OpenFiles.filterNot(_ == ReportData.FileName),
+      inputs = Fingerprint.Keys,
+      marks = Mark.values.toVector.map(_.id),
+      completeness = Completeness.values.toVector.map(_.id),
+      failures = FailureKind.values.toVector.map(_.id),
+      peopleCountAs = Report.PeopleCountAs.map(_.id)
     )
   )

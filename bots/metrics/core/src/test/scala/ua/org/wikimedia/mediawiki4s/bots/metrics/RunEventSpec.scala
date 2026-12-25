@@ -99,7 +99,9 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "tell why an activity is not counted" in {
-    NotCounted("a", "IOException").line shouldBe Some("a: not counted: IOException")
+    NotCounted("a", Failure("IOException", FailureKind.Other)).line shouldBe Some(
+      "a: not counted: IOException"
+    )
   }
 
   it should "say of an activity counted for its retention alone that it is" in {

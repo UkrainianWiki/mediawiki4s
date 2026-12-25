@@ -21,3 +21,18 @@ section + section {
   width: 12rem;
   height: auto;
 }
+
+#account form {
+  display: inline-block;
+  margin-inline-end: 0.5rem;
+}
+
+.publish-form,
+#publication {
+  margin-top: 1rem;
+}
+
+pre {
+  overflow-x: auto;
+  white-space: pre-wrap;
+}

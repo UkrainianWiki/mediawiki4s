@@ -56,8 +56,8 @@ enum RunEvent:
   /** An activity is counted. */
   case Counted(activity: String)
 
-  /** An activity cannot be counted, for `why`. */
-  case NotCounted(activity: String, why: String)
+  /** An activity cannot be counted, because of `failure`. */
+  case NotCounted(activity: String, failure: Failure)
 
   /** The lists of an activity counted for its retention alone, so not one of those [[Begun]], are
     * read.
@@ -141,7 +141,7 @@ enum RunEvent:
     case NoHistory(why)            => Some(why)
     case ListsRead(activity)       => Some(s"$activity: its lists are read")
     case Counted(activity)         => Some(s"$activity: counted")
-    case NotCounted(activity, why) => Some(s"$activity: not counted: $why")
+    case NotCounted(activity, of)  => Some(s"$activity: not counted: ${of.why}")
     case CohortListsRead(activity) =>
       Some(s"${RunEvent.cohortOf(activity)}: its lists are read")
     case CohortCounted(activity) => Some(s"${RunEvent.cohortOf(activity)}: counted")

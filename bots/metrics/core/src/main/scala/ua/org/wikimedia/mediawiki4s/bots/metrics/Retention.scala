@@ -4,9 +4,6 @@ import java.time.{Instant, LocalDate, ZoneId}
 
 import scala.util.control.NonFatal
 
-import sttp.client4.SttpClientException
-import ua.org.wikimedia.mediawiki4s.WikiError
-import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 
 /** How many of a group edited in a window: not told of one that was not over when the run began, so
@@ -48,7 +45,7 @@ final case class FromFiles(version: HistoryVersion, windows: Vector[(String, Vec
   */
 final case class Cohorts(
     followed: Vector[Cohort],
-    failed: Vector[(Activity, String)],
+    failed: Vector[(Activity, Failure)],
     nobody: Vector[ActivityCount],
     open: Set[String],
     apart: Vector[ActivityCount]
@@ -134,8 +131,7 @@ object Retention:
         if rest.isEmpty then found
         else
           try found ++ reads(wiki).editedIn(rest, period)
-          catch
-            case e: (WikiError | SttpClientException | WikiRefused) => throw NotAnswering(wiki, e)
+          catch case e if Failure.isOfWiki(e) => throw NotAnswering(wiki, e)
       }
     val edited = over(activity, zone, now).map((months, period) => months -> editing(period)).toMap
     def group(names: Set[String]) =
@@ -201,7 +197,7 @@ private[metrics] final class Following(
     */
   def follow(
       counts: Vector[ActivityCount],
-      uncounted: Vector[(Activity, String)],
+      uncounted: Vector[(Activity, Failure)],
       apart: Set[Activity],
       open: Set[String]
   ): (Cohorts, Option[Instant]) =
@@ -219,7 +215,7 @@ private[metrics] final class Following(
   /** A cohort with the age of its oldest answer, or its activity and why it cannot be followed. */
   private def one(
       count: ActivityCount
-  ): Either[(Activity, String), (Cohort, Option[Instant])] =
+  ): Either[(Activity, Failure), (Cohort, Option[Instant])] =
     val activity = count.activity
     val smallGroup = rules.of(activity).smallGroup
     try
@@ -237,12 +233,9 @@ private[metrics] final class Following(
       Right(cohort -> kept.oldestRead)
     catch
       case NonFatal(e) =>
-        val why = e match
-          case failure: NotAnswering =>
-            s"on ${failure.wiki}: ${SafeError.describe(failure.error)}"
-          case other => SafeError.describe(other)
-        tell(RunEvent.CohortNotCounted(activity.id, why))
-        Left(activity -> why)
+        val failure = Failure.of(e)
+        tell(RunEvent.CohortNotCounted(activity.id, failure.why))
+        Left(activity -> failure)
 
   /** The windows of `activity` for which `reads` was asked and had the answer in the files, by the
     * wiki.

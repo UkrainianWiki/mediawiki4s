@@ -32,6 +32,13 @@ The app does not update itself: install a newer one over it.
 - Closing the window ends the bot, a count that is running included; so does a crash of the app.
 - A path typed without a folder, such as `review.tsv`, is in your Documents folder (your home folder
   when there is none).
+- "Sign in with Wikimedia", for publishing from the page, opens your own browser
+  ([Signing in and publishing](../../bots/popular/README.md#signing-in-and-publishing)). The app keeps
+  the sign-in for the next start in the system's credential store, under `mediawiki4s-popular`: Keychain
+  on macOS, the Credential Manager on Windows, the Secret Service (GNOME Keyring, KWallet) on Linux.
+  It is in no file, and "Sign out" removes it. Without such a store the page says that the sign-in
+  lasts until the app closes. Signing out does not withdraw the permission you gave: that is on
+  [Special:OAuthManageMyGrants](https://meta.wikimedia.org/wiki/Special:OAuthManageMyGrants).
 - The bot's requests name this project's page as their contact. To give your own, set
   `MEDIAWIKI4S_USER_AGENT` before the app starts
   ([the User-Agent policy](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy)).
@@ -59,7 +66,8 @@ On Windows both names end in `.exe`, and `vcruntime140.dll` and `vcruntime140_1.
 Windows lacks them. `cargo test` in `src-tauri` runs the app's tests, and
 `scripts/check-popular-app.py {the app's executable}` starts a built app and checks that its window
 opens the bot's page and that no bot stays behind (on Linux under `xvfb-run -a`, with `xdotool`).
+`cargo test -- --ignored` tries the system's credential store, in an entry of its own that it removes.
 
 The code is small on purpose: `src/bot.rs` starts, watches and ends the bot, `src/window.rs` is the
-window, and `ui/` is the page shown while the bot starts or when it has ended. The icons are made from
+window, `src/keeper.rs` keeps the sign-in, and `ui/` is the page shown while the bot starts or when it has ended. The icons are made from
 `app-icon.svg` with `npx tauri icon`.
