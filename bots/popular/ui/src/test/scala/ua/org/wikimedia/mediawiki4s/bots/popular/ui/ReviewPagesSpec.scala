@@ -72,10 +72,14 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     case Stage.Counted(run) => run
     case other              => fail(s"not counted: ${other.toString}")
 
+  /** The elements `name` inside `parent`, in order. */
+  private def within(parent: Element, name: String): Vector[Element] =
+    val found = parent.getElementsByTagName(name)
+    Vector.tabulate(found.getLength)(found.item).collect { case child: Element => child }
+
   /** The previews' images in `markup`, in order. */
   private def previews(markup: String): Vector[Element] =
-    val images = element(markup, "cards").getElementsByTagName("img")
-    Vector.tabulate(images.getLength)(images.item).collect { case image: Element => image }
+    within(element(markup, "cards"), "figure").flatMap(within(_, "img").headOption)
 
   /** The SVG of a preview's data address, read as XML. */
   private def svg(image: Element): Element =
@@ -171,6 +175,28 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     element(page, "input-card_name-1").getAttribute("placeholder") shouldBe "First"
     element(page, "row-2").getElementsByTagName("svg").getLength shouldBe 1
     element(page, "row-1").getElementsByTagName("svg").getLength shouldBe 0
+  }
+
+  "a card's preview" should "open the card in full at a click and offer its file" in {
+    val fixture = counted(FakeSources(suggested))
+    val markup = text(get(fixture.routes, "cards"))
+    val figures = within(element(markup, "cards"), "figure")
+    figures should have size 4
+    val files = figures.map { figure =>
+      val image = within(figure, "img").head
+      val open = within(figure, "button").head
+      open.getAttribute("aria-label") should endWith("in full")
+      within(open, "img").head shouldBe image
+      val full = element(markup, open.getAttribute("popovertarget"))
+      full.hasAttribute("popover") shouldBe true
+      within(full, "img").map(_.getAttribute("src")) shouldBe Vector(image.getAttribute("src"))
+      within(full, "button").map(_.getAttribute("popovertargetaction")) shouldBe Vector("hide")
+      val file = within(figure, "a").head
+      file.getAttribute("href") shouldBe image.getAttribute("src")
+      file.getAttribute("download")
+    }
+    files shouldBe
+      Vector("blue-square.svg", "blue-story.svg", "codex-square.svg", "codex-story.svg")
   }
 
   "a decision" should "leave an article out: the row, the summary, the previews and the table" in {
@@ -425,6 +451,10 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
       post(fixture.routes, Vector("card-rows" -> "1", "bar-width" -> "600"), "cards")
     changed.status shouldBe 200
     element(text(changed), "input-bar-width").getAttribute("value") shouldBe "600"
+    val figma = element(text(changed), "figma-settings")
+    figma.hasAttribute("open") shouldBe true
+    figma.getTextContent should include("only the file cards.csv")
+    within(figma, "input").map(_.getAttribute("name")) shouldBe Vector("bar-width")
     previews(text(changed)) should have size 4
     run(fixture.workspace).options.cards.flatMap(_.barWidth) shouldBe Some(600)
     post(fixture.routes, form(fixture.review), "count").status shouldBe 200

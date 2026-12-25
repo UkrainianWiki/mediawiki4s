@@ -18,7 +18,10 @@ final class CardsFailure(message: String, cause: Option[Throwable])
 final case class Written(files: Vector[Path], cut: Vector[String])
 
 /** One card drawn: its look, its shape and its SVG. */
-final case class RenderedSvg(look: Look, shape: Shape, svg: String)
+final case class RenderedSvg(look: Look, shape: Shape, svg: String):
+
+  /** The name of the file the card is written to. */
+  def fileName: String = Cards.fileName(look, shape)
 
 /** The cards drawn and not yet written: the four SVGs, the sheet (empty with no SVGs) and the names
   * some card had to cut.
@@ -41,7 +44,11 @@ object Cards:
     yield svgFile(folder, look, shape)) :+ folder.resolve(Sheet)
 
   private def svgFile(folder: Path, look: Look, shape: Shape): Path =
-    folder.resolve(s"${look.name}-${shape.fileName}.svg")
+    folder.resolve(fileName(look, shape))
+
+  /** `blue-square.svg`. */
+  private[cards] def fileName(look: Look, shape: Shape): String =
+    s"${look.name}-${shape.fileName}.svg"
 
   /** Why no cards are made for this list: an empty one (a narrow `--min-views`). */
   def skipped(rows: Vector[Ranked]): Option[String] =

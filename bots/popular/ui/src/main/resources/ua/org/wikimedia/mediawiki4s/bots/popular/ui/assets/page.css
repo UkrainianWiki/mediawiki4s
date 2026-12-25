@@ -91,15 +91,56 @@ body:has(#step-publish:checked) #publish {
 }
 
 .card-previews {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.card-previews figure {
+  max-width: 40rem;
+  margin: 0;
+}
+
+.card-previews figcaption {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
-  align-items: flex-start;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.card-preview {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
 }
 
 .card-previews img {
-  width: 12rem;
+  display: block;
+  width: 100%;
   height: auto;
+}
+
+.card-full {
+  width: min(95vw, 1080px);
+  max-height: 95vh;
+  margin: auto;
+  padding: 0.5rem;
+  overflow: auto;
+}
+
+.card-full .cdx-button {
+  position: sticky;
+  top: 0;
+  margin-bottom: 0.5rem;
+}
+
+.card-full::backdrop {
+  background: rgb(0 0 0 / 60%);
 }
 
 #account form {
