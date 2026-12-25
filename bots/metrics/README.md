@@ -16,7 +16,7 @@ later.
 
 The bot has a page of its own, in English and Ukrainian. It opens in your browser and runs on your
 computer only: it shows the mistakes in your files beside the rows they are in, and counts a year. This
-is the easiest way to use the bot. You type two lines, once each time you start it.
+is the easiest way to use the bot. You type one line each time you start it.
 
 **What you need.** Java 21 or newer, and the file `mediawiki4s-metrics.jar`. Someone who
 [builds the project](#running-it) makes that file for you. Java is free: download the installer for your
@@ -41,21 +41,7 @@ it, though the bot still counts from one.
 Terminal*; on a Mac, right-click the folder and choose *Services*, *New Terminal at Folder*; on Linux,
 right-click in the folder and choose *Open in Terminal*.
 
-First say who runs the bot, which Wikimedia asks of every program. Write a name for your tool, its
-version, and a page or an address where you can be reached, in the place of the words in braces. On a Mac
-or Linux:
-
-```bash
-export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
-```
-
-On Windows:
-
-```powershell
-$env:MEDIAWIKI4S_USER_AGENT = "{tool}/{version} ({contact page or address})"
-```
-
-Then start the page:
+Then type:
 
 ```bash
 java -jar mediawiki4s-metrics.jar ui
@@ -74,14 +60,20 @@ runs: whoever uses your computer with it can open your files' tables and lists o
 3. When there are no problems, press *Count*. The first count of a year downloads
    [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes; the page says
    what it is doing. *Stop* ends it, and the last report stays as it was.
-4. The report is in the folder `report-{year}` in your folder, with the files that
-   [are described below](#what-to-look-at-first). The page does not show them yet.
+4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
+   people. A dotted word beside a number, such as *incomplete*, opens what it means. *Copy the wikitext* gives
+   you the report for a wiki page. When you change your files afterwards, the page says so and offers
+   *Recount*. The files are in the folder `report-{year}` in your folder and
+   [are described below](#what-to-look-at-first).
 
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.
 
-Without the contact the page opens and checks your files, but does not count. It counts as the command below
-does, with the decisions from `report-{year}/local/differences.tsv` when that file is there, so you can use
+Wikimedia asks every program for a contact. The page gives this project's page on GitHub, so you need not set
+one. If you would rather be reached yourself, set your own [as for the command](#running-it) before you start
+the page. When what you set has no page or address in it, the page checks your files but does not count.
+
+The page counts as the command below does, with the decisions from `report-{year}/local/differences.tsv` when that file is there, so you can use
 either on the same folder. To open another folder than the one you are in, give its path after `ui`.
 
 (For a program that shows the page itself there is `ui --no-browser`: no browser is opened, the address
@@ -809,15 +801,20 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 | see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, people of a part whom the whole activity lacks, or a coefficient that leaves fewer editors than are new |
 
 In `report.json` a figure that is not known is `null`, and the other marks are `incomplete`, `so-far`,
-`at-least`, `at-most` and `see-notes`. The file is for the local page, not for publishing: it names no
-account, but whoever has it can test a guess at whom your decisions are about.
+`at-least`, `at-most` and `see-notes`. Its `completeness` is `count-again` when an activity could not be
+counted or its editors followed, `gaps` when something is marked incomplete though nothing failed, so that a
+new count may lack it too, and else `complete`. `historyAllowed` tells whether the count might use the edit
+history files (`--no-history` turns them off), and `historyVersion` which version it read, if any. A file of
+another shape, such as one that an earlier version of the bot wrote, is read as none, and the local page then
+asks for a new count. The file is for the local page, not for publishing: it names no account, but whoever has
+it can test a guess at whom your decisions are about.
 
 In the report's table of activities an empty cell is a figure that the activity's rows do not give, such as
 the files of a training.
 
 Before the year is over the report also shows the day of the year and the share reached of each target,
-rounded down (one of a figure that is "at most" so much is rounded up). Do not publish a report that says
-incomplete.
+rounded down (one of a figure that is "at most" so much is rounded up). Do not publish a report that lacks an
+activity which could not be counted: run again first.
 
 The table of the directions has their coefficients and what they give, so a reader can work out the
 totals of your own method from the table of the programmes. The comparison of the rules is made before

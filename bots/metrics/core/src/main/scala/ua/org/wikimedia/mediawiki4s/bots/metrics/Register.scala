@@ -350,6 +350,8 @@ object Register:
     )
   private val Sources = OfAWiki ++ Vector(AccountsSource, TypedSource)
 
+  private val Unread = "the register cannot be read"
+
   private val AutoCounts = "auto"
   private val CreatedCounts = "created"
   private val ImprovedCounts = "improved"
@@ -407,8 +409,14 @@ object Register:
       }
       .distinct
 
+  /** Whether the file can be read as a table with the register's columns, whatever is wrong with
+    * its rows: only then are the files of accounts known.
+    */
+  private[metrics] def isTable(file: Path): Boolean =
+    InputFile.content(file, Required, Optional, Unread).exists(_.header.nonEmpty)
+
   private def records(file: Path): Checked[Vector[Record]] =
-    InputFile.records(file, Required, Optional, "the register cannot be read")
+    InputFile.records(file, Required, Optional, Unread)
 
   private def register(file: Path, records: Vector[Record]): Checked[Register] =
     val (unnamed, named) = records.partition(cell(_, ActivityColumn).isEmpty)
@@ -671,12 +679,23 @@ object Register:
       Reading.Proofread(of)
     }
 
+  /** What is told of `id`, which names no metric for the reason `why`. It is quoted only when it is
+    * a name of the bot's.
+    */
+  private def noMetric(id: String, why: String): String =
+    if id == Metric.PagesValidatedName then
+      s"$id is a metric of the bot's own, counted for $ProofreadSource: give a measure of your " +
+        "own another name"
+    else if Metric.lacksProject(id) then why
+    else "counts is not a metric's id, as in files or pages_created:wikipedia"
+
   private def typed(record: Record): Checked[Reading] =
     def counts(message: String) = problem(record, CountsColumn, message)
+    val id = cell(record, CountsColumn)
     val metric = Metric
-      .of(cell(record, CountsColumn))
+      .of(id)
       .left
-      .map(_ => counts("counts is not a metric's id, as in files or pages_created:wikipedia"))
+      .map(why => counts(noMetric(id, why)))
       .flatMap {
         case Metric.Edits =>
           Left(

@@ -4,8 +4,9 @@ import checkNone from '../api/samples/check-none.json'
 import project from '../api/samples/project.json'
 import runIdle from '../api/samples/run-idle.json'
 
-/** An answer of the API: its status and what it holds, or a promise of it. */
-export type Reply = [status: number, view: object] | Promise<[status: number, view: object]>
+/** An answer of the API: its status and what it holds, a file of a report being its text. */
+type Answer = [status: number, view: object | string]
+export type Reply = Answer | Promise<Answer>
 
 /** A request as the bot got it: the method with the address, and the body. */
 interface Request {
@@ -32,7 +33,8 @@ export class FakeBot {
   readonly replies: Record<string, (body: unknown) => Reply> = {
     'GET api/project': () => [200, project],
     'POST api/check': () => [200, checkNone],
-    'GET api/runs/current': () => [200, runIdle]
+    'GET api/runs/current': () => [200, runIdle],
+    'GET api/reports/2025': () => [404, { why: 'there is no report of this year' }]
   }
 
   private readonly unanswered: string[] = []
@@ -68,6 +70,7 @@ export class FakeBot {
       throw new Error(`no answer to ${route}`)
     }
     const [status, view] = await reply(body)
-    return new Response(JSON.stringify(view), { status })
+    if (typeof view === 'object') return new Response(JSON.stringify(view), { status })
+    return new Response(view, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
   }
 }

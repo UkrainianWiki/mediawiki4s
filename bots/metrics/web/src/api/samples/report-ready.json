@@ -1,0 +1,448 @@
+{
+  "state": "ready",
+  "report": {
+    "format": 1,
+    "year": 2025,
+    "countedOn": "2025-06-01T12:00:00Z",
+    "oldestAnswer": "2025-05-31T12:00:00Z",
+    "keptAnswers": true,
+    "oldAnswers": false,
+    "completeness": "count-again",
+    "historyAllowed": true,
+    "historyVersion": "2025-05",
+    "from": {
+      "register": "ab12",
+      "zone": "UTC",
+      "language": "en"
+    },
+    "activities": [
+      {
+        "id": "photos",
+        "name": "Example photos",
+        "programme": "contests",
+        "start": "2025-03-01",
+        "end": "2025-03-31",
+        "within": null,
+        "wikis": [
+          "commons.wikimedia"
+        ],
+        "figures": [
+          {
+            "metric": "editors",
+            "value": 100,
+            "marks": []
+          },
+          {
+            "metric": "new_editors",
+            "value": 40,
+            "marks": []
+          },
+          {
+            "metric": "files",
+            "value": 400,
+            "marks": []
+          }
+        ],
+        "typed": {},
+        "marks": [],
+        "notes": [
+          "Decisions applied: 2."
+        ]
+      },
+      {
+        "id": "марафон",
+        "name": "Example marathon",
+        "programme": "training",
+        "start": "2025-05-25",
+        "end": "2025-06-05",
+        "within": "photos",
+        "wikis": [
+          "uk.wikipedia"
+        ],
+        "figures": [
+          {
+            "metric": "editors",
+            "value": 15,
+            "marks": []
+          },
+          {
+            "metric": "new_editors",
+            "value": null,
+            "marks": []
+          },
+          {
+            "metric": "organisers",
+            "value": 3,
+            "marks": []
+          },
+          {
+            "metric": "pages_created:wikipedia",
+            "value": 50,
+            "marks": []
+          },
+          {
+            "metric": "course_completed",
+            "value": 18,
+            "marks": []
+          }
+        ],
+        "typed": {
+          "editors": 15,
+          "organisers": 3,
+          "course_completed": 18
+        },
+        "marks": [
+          "incomplete",
+          "so-far"
+        ],
+        "notes": []
+      },
+      {
+        "id": "monuments",
+        "name": "Example monuments",
+        "programme": "contests",
+        "start": "2025-04-01",
+        "end": "2025-04-30",
+        "within": null,
+        "wikis": [],
+        "figures": [
+          {
+            "metric": "objects",
+            "value": 61,
+            "marks": []
+          },
+          {
+            "metric": "objects_first",
+            "value": null,
+            "marks": []
+          }
+        ],
+        "typed": {},
+        "marks": [
+          "incomplete"
+        ],
+        "notes": [
+          "Line 4 of the register: which objects were pictured for the first time is not known: the page has no table with a column \"2025 newly pictured\", which it has for its newest year only",
+          "Line 4 of the register: its objects are read from https://commons.wikimedia.org/w/index.php?oldid=7001, the page's revision of 2025-05-02T09:30:15Z"
+        ]
+      }
+    ],
+    "notCounted": [
+      {
+        "id": "lost",
+        "name": "Example lost contest",
+        "why": "HttpError(503)",
+        "failure": "wiki"
+      },
+      {
+        "id": "autumn",
+        "name": "Example autumn contest",
+        "why": null,
+        "failure": null
+      }
+    ],
+    "elsewhere": [
+      {
+        "id": "winter",
+        "name": "Example winter contest",
+        "year": 2026
+      }
+    ],
+    "notFollowed": [
+      {
+        "id": "photos",
+        "name": "Example photos",
+        "why": "HttpError(503)",
+        "failure": "wiki"
+      }
+    ],
+    "comparisons": [
+      {
+        "activity": "photos",
+        "rule": "photo-person",
+        "value": "uploader",
+        "compare": "author",
+        "byValue": 101,
+        "byCompare": 99
+      }
+    ],
+    "rules": [
+      {
+        "scope": "",
+        "rule": "photo-person",
+        "value": "uploader",
+        "builtIn": false
+      },
+      {
+        "scope": "марафон",
+        "rule": "new",
+        "value": "wiki:2",
+        "builtIn": false
+      },
+      {
+        "scope": "",
+        "rule": "year",
+        "value": "end",
+        "builtIn": true
+      }
+    ],
+    "whole": {
+      "day": 152,
+      "days": 365,
+      "targets": [
+        {
+          "metric": "participants",
+          "programme": null,
+          "target": 200,
+          "basis": "method",
+          "reached": {
+            "metric": "participants",
+            "value": 104,
+            "marks": [
+              "incomplete",
+              "so-far"
+            ]
+          },
+          "exact": {
+            "metric": "participants",
+            "value": 110,
+            "marks": [
+              "incomplete",
+              "so-far"
+            ]
+          },
+          "percent": 52
+        },
+        {
+          "metric": "new_editors",
+          "programme": "training",
+          "target": 20,
+          "basis": "exact",
+          "reached": {
+            "metric": "new_editors",
+            "value": null,
+            "marks": [
+              "so-far"
+            ]
+          },
+          "exact": {
+            "metric": "new_editors",
+            "value": null,
+            "marks": [
+              "so-far"
+            ]
+          },
+          "percent": null
+        },
+        {
+          "metric": "files",
+          "programme": null,
+          "target": 500,
+          "basis": "count",
+          "reached": {
+            "metric": "files",
+            "value": 400,
+            "marks": []
+          },
+          "exact": null,
+          "percent": 80
+        }
+      ],
+      "people": [
+        {
+          "metric": "participants",
+          "sum": {
+            "metric": "participants",
+            "value": 115,
+            "marks": [
+              "incomplete",
+              "so-far"
+            ]
+          },
+          "method": {
+            "metric": "participants",
+            "value": 104,
+            "marks": [
+              "incomplete",
+              "so-far"
+            ]
+          },
+          "exact": {
+            "metric": "participants",
+            "value": 110,
+            "marks": [
+              "incomplete",
+              "so-far",
+              "see-notes"
+            ]
+          }
+        },
+        {
+          "metric": "new_editors",
+          "sum": {
+            "metric": "new_editors",
+            "value": 40,
+            "marks": [
+              "at-least"
+            ]
+          },
+          "method": {
+            "metric": "new_editors",
+            "value": null,
+            "marks": []
+          },
+          "exact": {
+            "metric": "new_editors",
+            "value": 40,
+            "marks": [
+              "at-least"
+            ]
+          }
+        },
+        {
+          "metric": "returning_editors",
+          "sum": {
+            "metric": "returning_editors",
+            "value": 75,
+            "marks": [
+              "at-most"
+            ]
+          },
+          "method": {
+            "metric": "returning_editors",
+            "value": null,
+            "marks": []
+          },
+          "exact": {
+            "metric": "returning_editors",
+            "value": 70,
+            "marks": [
+              "at-most"
+            ]
+          }
+        }
+      ],
+      "programmes": [
+        {
+          "id": "contests",
+          "name": "Contests",
+          "overlap": "0.8",
+          "figures": [
+            {
+              "metric": "participants",
+              "value": 80,
+              "marks": [
+                "incomplete"
+              ]
+            },
+            {
+              "metric": "files",
+              "value": 400,
+              "marks": []
+            }
+          ]
+        },
+        {
+          "id": "training",
+          "name": "Training",
+          "overlap": "1",
+          "figures": [
+            {
+              "metric": "participants",
+              "value": 15,
+              "marks": [
+                "so-far"
+              ]
+            },
+            {
+              "metric": "files",
+              "value": null,
+              "marks": []
+            }
+          ]
+        }
+      ],
+      "directions": [
+        {
+          "id": "content",
+          "name": "Content",
+          "programmes": [
+            "Contests",
+            "Training"
+          ],
+          "people": "0.9",
+          "organisers": "0.5",
+          "partnerships": "0.5",
+          "partnershipsTo": "10",
+          "figures": [
+            {
+              "metric": "participants",
+              "value": 104,
+              "marks": [
+                "incomplete",
+                "so-far"
+              ]
+            },
+            {
+              "metric": "files",
+              "value": 400,
+              "marks": []
+            }
+          ]
+        }
+      ],
+      "content": [
+        {
+          "metric": "organisers",
+          "value": 3,
+          "marks": []
+        },
+        {
+          "metric": "pages_created:wikipedia",
+          "value": 50,
+          "marks": []
+        },
+        {
+          "metric": "files",
+          "value": 400,
+          "marks": []
+        },
+        {
+          "metric": "objects",
+          "value": 61,
+          "marks": []
+        },
+        {
+          "metric": "objects_first",
+          "value": null,
+          "marks": [
+            "incomplete"
+          ]
+        }
+      ],
+      "marks": [
+        "incomplete",
+        "so-far",
+        "see-notes"
+      ],
+      "notes": [
+        "1 of the people counted for a part are not among those of its whole."
+      ]
+    }
+  },
+  "changed": [
+    "accounts",
+    "register"
+  ],
+  "files": [
+    "report.wiki",
+    "totals.tsv",
+    "activity-figures.tsv",
+    "retention.tsv",
+    "notes.txt"
+  ],
+  "newer": [
+    "notes.txt",
+    "people.tsv"
+  ]
+}

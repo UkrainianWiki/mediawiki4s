@@ -1,11 +1,22 @@
 <script setup lang="ts">
 import { CdxMessage, CdxSelect, CdxTab, CdxTabs } from '@wikimedia/codex'
-import { onBeforeUnmount, onMounted, provide, ref, watchEffect } from 'vue'
+import {
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  useTemplateRef,
+  watch,
+  watchEffect
+} from 'vue'
 
 import { language, languages, msg, setLanguage } from './i18n/messages'
 import WithReason from './parts/WithReason.vue'
 import CheckScreen from './screens/CheckScreen.vue'
+import ResultsScreen from './screens/ResultsScreen.vue'
 import { botKey, newBot } from './state/bot'
+import { checkKey, newCheck } from './state/useCheck'
 import { newProject, projectKey } from './state/useProject'
 import { newRun, runKey } from './state/useRun'
 
@@ -18,10 +29,12 @@ const runState = newRun(bot)
 provide(botKey, bot)
 provide(projectKey, projectState)
 provide(runKey, runState)
+provide(checkKey, newCheck(bot, projectState.year))
 
 const { gone } = bot
 const { project, problem } = projectState
 const tab = ref(tabOfAddress())
+const tabList = useTemplateRef('tabList')
 
 // Each name is marked as in its own language, for a screen reader to read it so.
 const languageItems = languages.map((item) => ({ ...item, language: { label: item.value } }))
@@ -40,6 +53,19 @@ function open(name: string): void {
   location.hash = name
   followAddress()
 }
+
+// A link in one tab may lead to the other, and goes with its own.
+watch(
+  tab,
+  async () => {
+    await nextTick()
+    const left = document.activeElement?.closest('[aria-hidden=true]')
+    if (!left && document.activeElement !== document.body) return
+    const list = tabList.value?.$el as HTMLElement | undefined
+    list?.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus()
+  },
+  { flush: 'post' }
+)
 
 watchEffect(() => {
   document.title = project.value?.name ?? msg('page-title')
@@ -69,12 +95,12 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', followAddress))
       <with-reason message="project-not-opened" :why="problem" />
     </cdx-message>
     <main>
-      <cdx-tabs :active="tab" @update:active="open">
+      <cdx-tabs ref="tabList" :active="tab" @update:active="open">
         <cdx-tab name="check" :label="msg('tab-check')">
           <check-screen v-if="project" :project="project" />
         </cdx-tab>
         <cdx-tab name="results" :label="msg('tab-results')">
-          <p>{{ msg('results-not-shown') }}</p>
+          <results-screen v-if="project && tab === 'results'" :project="project" />
         </cdx-tab>
       </cdx-tabs>
     </main>

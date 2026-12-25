@@ -1,0 +1,17 @@
+{
+  "activity": "марафон",
+  "people": [
+    {
+      "account": "ExampleEditor",
+      "countsAs": "returning_editors"
+    },
+    {
+      "account": "ExampleSigner",
+      "countsAs": "non_editors"
+    },
+    {
+      "account": "ExampleUser",
+      "countsAs": "new_editors"
+    }
+  ]
+}

@@ -180,12 +180,12 @@ final class Engine(
     try Right(act)
     catch
       case NonFatal(e) =>
-        val why = SafeError.describe(e)
+        val failure = Failure.of(e)
         tell(
-          if apart then RunEvent.CohortNotCounted(activity.id, why)
-          else RunEvent.NotCounted(activity.id, why)
+          if apart then RunEvent.CohortNotCounted(activity.id, failure.why)
+          else RunEvent.NotCounted(activity.id, failure)
         )
-        Left(Uncounted(activity, why))
+        Left(Uncounted(activity, failure))
 
   /** The kept answers, one for each activity, so that it knows the oldest used for that activity
     * alone.
@@ -301,7 +301,15 @@ final class Engine(
     val year =
       inputs.affiliate.map(Year.count(report.counts, _, report.incomplete, inputs.register))
     val data =
-      ReportData.of(report, year, options.labels, today, options.keep, fingerprint)
+      ReportData.of(
+        report,
+        year,
+        options.labels,
+        today,
+        options.keep,
+        options.history != HistoryChoice.Off,
+        fingerprint
+      )
     val ofYear = year.fold(Map.empty)(of =>
       Map(
         ReportFile -> Report.wiki(of, report, inputs.rules, options.labels, today),
@@ -358,8 +366,7 @@ final class Engine(
             OfTheYear.filter(name => !files.contains(name) && Files.exists(out.resolve(name)))
           if old.nonEmpty then tell(RunEvent.OfEarlierRun(old))
           tell(RunEvent.Written)
-          if report.failed.isEmpty && report.retention.failed.isEmpty then Outcome.Done
-          else Outcome.Incomplete
+          if report.hasFailures then Outcome.Incomplete else Outcome.Done
     catch
       case e: IOException =>
         unwritten(e, None).foreach(tell)
@@ -375,12 +382,12 @@ object Engine:
   private val TotalsFile = "totals.tsv"
 
   /** The files that only a run with the affiliate's files writes. */
-  private val OfTheYear = Vector(ReportFile, TotalsFile)
+  private[metrics] val OfTheYear: Vector[String] = Vector(ReportFile, TotalsFile)
 
   /** The files of a report that name no account. */
   private[metrics] val OpenFiles: Vector[String] =
     ReportData.FileName +: OfTheYear :++ Vector(ActivitiesFile, RetentionFile, NotesFile)
-  private val PeopleFile = "local/people.tsv"
+  private[metrics] val PeopleFile = "local/people.tsv"
 
   /** The problems that advise the command line's options, so that another front end can tell them
     * and give its own advice.
@@ -436,7 +443,7 @@ object Engine:
   private final case class Answered(count: ActivityCount, oldest: Option[Instant])
 
   /** An activity that could not be counted, and why. */
-  private final case class Uncounted(activity: Activity, why: String)
+  private final case class Uncounted(activity: Activity, why: Failure)
 
   /** An activity's lists, and the kept answers they came from, which its counting uses on. */
   private final case class Listed(cached: CachedReads, gathered: Collector.Gathered)
