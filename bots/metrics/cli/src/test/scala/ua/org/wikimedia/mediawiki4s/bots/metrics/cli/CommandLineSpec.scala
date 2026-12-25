@@ -6,7 +6,13 @@ import java.time.{YearMonth, ZoneId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.ProjectFolder
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{AffiliateFiles, HistoryChoice, Labels, Options}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{
+  AffiliateFiles,
+  HistoryChoice,
+  Labels,
+  Options,
+  TargetsFile
+}
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 
 class CommandLineSpec extends AnyFlatSpec with Matchers:
@@ -64,6 +70,8 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       "directions.tsv",
       "--targets",
       "targets.tsv",
+      "--targets-of",
+      "2026",
       "--language",
       "uk",
       "--history-version",
@@ -84,7 +92,7 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
           AffiliateFiles(
             Path.of("programmes.tsv"),
             Path.of("directions.tsv"),
-            Some(Path.of("targets.tsv"))
+            Some(TargetsFile(Path.of("targets.tsv"), Some(2026)))
           )
         ),
         Labels.of("uk").toOption.get,
@@ -107,6 +115,22 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       refused((Needed ++ some)*) should include(
         "--programmes and --directions go together, and --targets with them"
       )
+  }
+
+  it should "choose another year's targets only with the targets, by four digits" in {
+    val files = Vector("--programmes", "p.tsv", "--directions", "d.tsv")
+    val targets = Vector("--targets", "t.tsv")
+    def chosen(more: Vector[String]) =
+      parse((Needed ++ files ++ targets ++ more)*).map(_.affiliate.flatMap(_.targets).get.of)
+    chosen(Vector.empty) shouldBe Right(None)
+    chosen(Vector("--targets-of", "2024")) shouldBe Right(Some(2024))
+    for some <- Vector(Vector.empty, files) do
+      refused((Needed ++ some ++ Vector("--targets-of", "2024"))*) should include(
+        "--targets-of chooses a year of --targets: give both"
+      )
+    refused((Needed ++ files ++ targets ++ Vector("--targets-of", "24"))*) should include(
+      "--targets-of is a year of four digits"
+    )
   }
 
   it should "refuse a language without labels, naming those there are" in {
@@ -142,7 +166,7 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     val stop = parse("--help").left.getOrElse(fail("no help"))
     stop.helpWanted shouldBe true
     for flag <- Vector("--rules", "--decisions", "--not-people", "--zone", "--cache", "--keep") ++
-        Vector("--programmes", "--directions", "--targets", "--language") ++
+        Vector("--programmes", "--directions", "--targets", "--targets-of", "--language") ++
         Vector("--no-history", "--history-version")
     do stop.text should include(flag)
   }
@@ -208,7 +232,13 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       Vector("--zone", "Europe/Paris", "--language", "uk")
     ).flatten
     val project = ProjectFolder(dir, cache)
-    project.options(2025, keep = false, history = true) shouldBe parse(whole*)
-    project.options(2025, keep = true, history = false) shouldBe
+    project.options(2025, keep = false, history = true, None) shouldBe parse(whole*)
+    project.options(2025, keep = true, history = false, None) shouldBe
       parse((whole ++ Vector("--keep", "--no-history"))*)
+    Files.writeString(
+      dir.resolve("targets.tsv"),
+      "year\tmetric\tprogramme\ttarget\tbasis\n2024\tfiles\t\t5\t\n"
+    )
+    project.options(2025, keep = false, history = true, Some(2024)) shouldBe
+      parse((whole ++ Vector("--targets-of", "2024"))*)
   }

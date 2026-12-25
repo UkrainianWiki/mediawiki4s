@@ -67,6 +67,7 @@ export const inputTexts: Record<Input, MessageKey> = {
   programmes: 'input-programmes',
   directions: 'input-directions',
   targets: 'input-targets',
+  'targets-of': 'input-targets-of',
   decisions: 'input-decisions',
   zone: 'input-zone',
   language: 'input-language'

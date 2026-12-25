@@ -27,7 +27,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
   private val Began = Instant.parse("2025-06-01T12:00:00Z")
 
   private val options =
-    ProjectFolder(folder(), folder()).options(2025, keep = false, history = true) match
+    ProjectFolder(folder(), folder()).options(2025, keep = false, history = true, None) match
       case Right(made) => made
       case Left(why)   => throw IllegalStateException(why)
 
@@ -85,7 +85,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     write(dir.resolve("activities.tsv"), Vector(header, row))
     val project: ProjectFolder = ProjectFolder(dir, dir.resolve("cache"))
     val options: Options =
-      project.options(2025, keep = false, history = false).fold(fail(_), identity)
+      project.options(2025, keep = false, history = false, None).fold(fail(_), identity)
 
     def engine(tell: RunEvent => Unit): Engine =
       val store = HistoryStore(dir.resolve("history"))

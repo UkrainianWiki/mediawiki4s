@@ -595,7 +595,10 @@ object Engine:
     val year = register.flatMap(read => ofYear(options, read, rules))
     val decisions = options.decisions.fold(Right(Vector.empty))(Decisions.read)
     val affiliate = options.affiliate.fold[Checked[Option[Affiliate]]](Right(None))(files =>
-      Affiliate.read(files.programmes, files.directions, files.targets).map(Some(_))
+      for
+        read <- Affiliate.read(files.programmes, files.directions, files.targets.map(_.file))
+        compared <- files.targets.fold(Right(read))(read.comparedWith(options.year, _))
+      yield Some(compared)
     )
     val unknownProgrammes = for
       activities <- year.toOption.map(_.activities).toVector
@@ -651,7 +654,7 @@ object Engine:
     def written(names: Vector[String])(input: Path): Boolean =
       names.map(options.out.resolve(_)).exists(isSame(input, _))
     val affiliate = options.affiliate.toVector
-      .flatMap(files => Vector(files.programmes, files.directions) ++ files.targets)
+      .flatMap(files => Vector(files.programmes, files.directions) ++ files.targets.map(_.file))
     val others =
       options.register +: (options.rules.toVector ++ options.notPeople ++ affiliate ++ accounts)
     val replaced =

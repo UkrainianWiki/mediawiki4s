@@ -111,6 +111,16 @@ final class ProjectFolder(folder: Path, cache: Path):
     val files = (ForTheYear :+ Role.Targets).filter(has)
     Option.when(missing.nonEmpty && files.nonEmpty)(NotUsed(files, missing))
 
+  /** The years that a count can be compared with the targets of, ascending: those of `targets.tsv`,
+    * whatever else is wrong with it, and none when a count does not use the file.
+    */
+  def targetYears: Vector[Int] =
+    if !ForTheYear.forall(has) then Vector.empty
+    else
+      Some(pathOf(Role.Targets))
+        .filter(Files.isRegularFile(_))
+        .fold(Vector.empty)(Affiliate.targetYears)
+
   /** The table of a file; `None` for one that is not there or cannot be read, and for the names
     * that are not people, which are no table.
     */
@@ -285,7 +295,7 @@ final class ProjectFolder(folder: Path, cache: Path):
     */
   def decidedSince(year: Int): Boolean =
     val decided = Fingerprint.DecisionsKey
-    dataOf(year).exists(data => present(year).get(decided) != data.from.get(decided))
+    dataOf(year).exists(data => present(year, data.from).get(decided) != data.from.get(decided))
 
   /** What the activity of an id is called and on which wikis a person who decides by a rule looks
     * at an account: by the register, else by the year's report, which has the wikis of its accounts
@@ -305,10 +315,16 @@ final class ProjectFolder(folder: Path, cache: Path):
         .getOrElse(AboutActivity(id, Vector.empty))
 
   /** What a count of `year` is given: every file that is there, the year's own decisions among
-    * them. Or why there can be none: the settings are wrong, or the report's folder is a link, so
-    * that the report would be written where the page does not open it.
+    * them. With `targetsOf` it is compared with the targets of that year, not with its own. Or why
+    * there can be none: the settings are wrong, that year has no targets, or the report's folder is
+    * a link, so that the report would be written where the page does not open it.
     */
-  def options(year: Int, keep: Boolean, history: Boolean): Either[String, Options] =
+  def options(
+      year: Int,
+      keep: Boolean,
+      history: Boolean,
+      targetsOf: Option[Int]
+  ): Either[String, Options] =
     for
       earlier <- kept
       usable <- usable(earlier.settings)
@@ -318,9 +334,19 @@ final class ProjectFolder(folder: Path, cache: Path):
         s"${nameOf(year)} is a link, so a count would write its report where the page does not " +
           "open it: put a folder in its place"
       )
-    yield optionsWith(year, usable, keep, history)
+      _ <- targetsOf
+        .filterNot(targetYears.contains)
+        .map(of => s"${Role.Targets.file} has no targets for ${of.toString} that a count can use")
+        .toLeft(())
+    yield optionsWith(year, usable, keep, history, targetsOf)
 
-  private def optionsWith(year: Int, usable: Usable, keep: Boolean, history: Boolean): Options =
+  private def optionsWith(
+      year: Int,
+      usable: Usable,
+      keep: Boolean,
+      history: Boolean,
+      targetsOf: Option[Int]
+  ): Options =
     Options(
       year,
       pathOf(Role.Register),
@@ -335,7 +361,7 @@ final class ProjectFolder(folder: Path, cache: Path):
         AffiliateFiles(
           pathOf(Role.Programmes),
           pathOf(Role.Directions),
-          ifThere(pathOf(Role.Targets))
+          ifThere(pathOf(Role.Targets)).map(TargetsFile(_, targetsOf))
         )
       ),
       usable.labels,
@@ -395,15 +421,24 @@ final class ProjectFolder(folder: Path, cache: Path):
   private def changedSince(year: Int, counted: Map[String, String]): Vector[String] =
     if ofRegister(file => Option.when(Register.isTable(file))(file)).isEmpty then
       Vector(Fingerprint.RegisterKey)
-    else Fingerprint.changed(present(year), counted)
+    else Fingerprint.changed(present(year, counted), counted)
 
-  /** The fingerprint of what a count of the year would be given now, without the settings when they
-    * cannot be used.
+  /** The fingerprint of what a count of the year would be given now, compared with the targets of
+    * the year that was chosen for the one `counted`, and without the settings when they cannot be
+    * used.
     */
-  private def present(year: Int): Map[String, String] =
+  private def present(year: Int, counted: Map[String, String]): Map[String, String] =
     // How a count would use answers and history files is not in the fingerprint.
     def now(settings: Usable) =
-      Fingerprint.of(optionsWith(year, settings, keep = false, history = true))
+      Fingerprint.of(
+        optionsWith(
+          year,
+          settings,
+          keep = false,
+          history = true,
+          Fingerprint.targetsOf(counted)
+        )
+      )
     kept
       .flatMap(of => usable(of.settings))
       .fold(_ => now(Usable.Default) -- Fingerprint.SettingsKeys, now)

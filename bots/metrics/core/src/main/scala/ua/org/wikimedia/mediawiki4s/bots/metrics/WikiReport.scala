@@ -120,6 +120,8 @@ private[metrics] final class WikiReport(
         row.bound
       )
     )
+    // A run has the targets of one year.
+    val another = year.targets.headOption.map(_.target.year).filter(_ != counted.year)
     val withTarget = aimed.filter(_.programme.isEmpty).map(_.metric).toSet
     val others = (Shown.OfPeople ++ Shown.ofYear(year))
       .filterNot(withTarget)
@@ -137,7 +139,9 @@ private[metrics] final class WikiReport(
         )
       ),
       Option.when(aimed.nonEmpty)(
-        Column.text[TotalRow](labels(Label.TargetColumn))(_.target.fold(NoFigure)(_.toString))
+        Column.text[TotalRow](
+          another.fold(labels(Label.TargetColumn))(labels(Label.TargetOfColumn, _))
+        )(_.target.fold(NoFigure)(_.toString))
       ),
       Some(
         Column.text[TotalRow](
@@ -156,12 +160,15 @@ private[metrics] final class WikiReport(
     ).flatten
     val ofRows = aimed.exists(row => row.programme.nonEmpty && row.figure == Figure.Method)
     val notes = Vector(
+      Option.when(aimed.isEmpty)(labels(Label.NoTargets, counted.year)),
+      another.map(labels(Label.TargetsOfAnother, _, counted.year)),
       Option.when(ofRows)(labels(Label.ProgrammeTargets)),
       Option.when(aimed.nonEmpty && during)(labels(Label.SharesDown)),
       Some(labels(Label.MethodRounds))
     )
-    section(
-      if aimed.isEmpty then Label.TotalsHeading else Label.TargetsHeading,
+    sectionOf(
+      if aimed.isEmpty then labels(Label.TotalsHeading)
+      else another.fold(labels(Label.TargetsHeading))(labels(Label.TargetsOfHeading, _)),
       table(aimed ++ others, columns)(row => remarks(row.programme.map(Set(_)), Set(row.metric))),
       notes.flatten
     )
@@ -553,7 +560,10 @@ private[metrics] final class WikiReport(
   private def quoted(names: Vector[String]): String = names.map(quoted).mkString(ListSeparator)
 
   private def section(heading: Label, body: String, notes: Vector[String]): String =
-    s"== ${labels(heading)} ==$LineEnd$body${list(notes)}"
+    sectionOf(labels(heading), body, notes)
+
+  private def sectionOf(heading: String, body: String, notes: Vector[String]): String =
+    s"== $heading ==$LineEnd$body${list(notes)}"
 
   private def list(lines: Vector[String]): String = lines.map(line => s"* $line$LineEnd").mkString
 

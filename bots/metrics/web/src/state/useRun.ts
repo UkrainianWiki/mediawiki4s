@@ -16,8 +16,16 @@ export function isGoing(run: RunView | undefined): boolean {
 export interface Run {
   /** The last count of the bot, asked for each second while it goes on. */
   run: Readonly<Ref<RunView | undefined>>
-  /** Starts a count; gives why it did not start, when the bot said so. */
-  start(year: number, keep: boolean, history: boolean): Promise<string | undefined>
+  /**
+   * Starts a count, compared with the targets of the year `targetsOf` or, without one, with its
+   * own; gives why it did not start, when the bot said so.
+   */
+  start(
+    year: number,
+    keep: boolean,
+    history: boolean,
+    targetsOf?: number
+  ): Promise<string | undefined>
   stop(): Promise<void>
   /** Asks for the count now, and each second from then on when one goes on. */
   refresh(): Promise<void>
@@ -55,8 +63,13 @@ export function newRun(bot: Bot): Run {
     await take(getRun)
   }
 
-  async function start(year: number, keep: boolean, history: boolean): Promise<string | undefined> {
-    const why = await take(() => startRun(year, keep, history))
+  async function start(
+    year: number,
+    keep: boolean,
+    history: boolean,
+    targetsOf?: number
+  ): Promise<string | undefined> {
+    const why = await take(() => startRun(year, keep, history, targetsOf))
     // Another tab of the browser may have started one.
     if (why !== undefined) await refresh()
     return why

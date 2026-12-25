@@ -79,11 +79,13 @@ final case class NotUsedView(files: Vector[String], missing: Vector[String]) der
 
 /** What a check found. `keptAside` tells that a table of an earlier count was kept aside and none
   * is in its place, whether or not it holds a decision. `notUsed` is no problem: a count can start.
+  * `targetYears` are the years that a count can be compared with the targets of, ascending.
   */
 final case class CheckView(
     problems: Vector[ProblemView],
     keptAside: Boolean,
-    notUsed: Option[NotUsedView]
+    notUsed: Option[NotUsedView],
+    targetYears: Vector[Int]
 ) derives ReadWriter
 
 /** The report of a year. `report` is there when `state` is [[ReportView.Ready]], and `changed` then
@@ -211,13 +213,16 @@ final case class DecisionRequest(
 /** What a check asks. */
 final case class CheckRequest(year: Int)
 
-/** What a count asks. */
-final case class RunRequest(year: Int, keep: Boolean, history: Boolean)
+/** What a count asks. `targetsOf` is the year whose targets a person chose to compare with, `None`
+  * for the year's own.
+  */
+final case class RunRequest(year: Int, keep: Boolean, history: Boolean, targetsOf: Option[Int])
 
 /** The JSON of the API: how its answers are written and its requests read. */
 object Api:
 
   private val YearKey = "year"
+  private val TargetsOfKey = "targetsOf"
 
   given ReadWriter[Instant] = readwriter[String].bimap[Instant](_.toString, Instant.parse(_))
   given ReadWriter[Settings] = macroRW
@@ -240,10 +245,17 @@ object Api:
     parsed(body)(json => Settings(json("zone").str, json("language").str))
 
   def checkRequest(body: Vector[Byte]): Option[CheckRequest] =
-    parsed(body)(json => CheckRequest(year(json)))
+    parsed(body)(json => CheckRequest(year(json, YearKey)))
 
   def runRequest(body: Vector[Byte]): Option[RunRequest] =
-    parsed(body)(json => RunRequest(year(json), json("keep").bool, json("history").bool))
+    parsed(body)(json =>
+      RunRequest(
+        year(json, YearKey),
+        json("keep").bool,
+        json("history").bool,
+        json.obj.get(TargetsOfKey).map(_ => year(json, TargetsOfKey))
+      )
+    )
 
   def decisionRequest(body: Vector[Byte]): Option[DecisionRequest] =
     parsed(body)(json =>
@@ -273,8 +285,8 @@ object Api:
     try Some(read(ujson.read(body.toArray)))
     catch case NonFatal(_) => None
 
-  private def year(json: ujson.Value): Int =
-    val number = json(YearKey).num
+  private def year(json: ujson.Value, key: String): Int =
+    val number = json(key).num
     if number != number.toInt.toDouble then
       throw IllegalArgumentException("a year is a whole number")
     number.toInt

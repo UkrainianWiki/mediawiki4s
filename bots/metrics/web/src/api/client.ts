@@ -64,9 +64,15 @@ export function check(year: number): Promise<CheckView> {
  *
  * @param keep whether answers kept from earlier counts are used whatever their age
  * @param history whether the edits are read from the edit history files
+ * @param targetsOf the other year whose targets it is compared with; its own without one
  */
-export function startRun(year: number, keep: boolean, history: boolean): Promise<RunView> {
-  return ask('POST', ['runs'], { year, keep, history })
+export function startRun(
+  year: number,
+  keep: boolean,
+  history: boolean,
+  targetsOf?: number
+): Promise<RunView> {
+  return ask('POST', ['runs'], { year, keep, history, targetsOf })
 }
 
 export function getRun(): Promise<RunView> {

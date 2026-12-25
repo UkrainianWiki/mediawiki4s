@@ -21,6 +21,7 @@ import ProblemTable from '../parts/ProblemTable.vue'
 import RunProgress from '../parts/RunProgress.vue'
 import { endOf, runText, stageText } from '../parts/runTexts'
 import SettingsDialog from '../parts/SettingsDialog.vue'
+import TargetsChoice from '../parts/TargetsChoice.vue'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useCheck } from '../state/useCheck'
@@ -53,6 +54,8 @@ const countButton = useTemplateRef('countButton')
 
 const keep = ref(false)
 const history = ref(true)
+/** The other year whose targets a person chose, while the file has them. */
+const targetsOf = ref<number | null>(null)
 const notStarted = ref<string>()
 let starting = false
 const names = ref<string>()
@@ -144,7 +147,7 @@ async function count(): Promise<void> {
   if (year.value === undefined || starting) return
   starting = true
   notStarted.value = undefined
-  const why = await start(year.value, keep.value, history.value)
+  const why = await start(year.value, keep.value, history.value, targetsOf.value ?? undefined)
   starting = false
   // When one runs already, it is shown instead.
   if (!going.value) notStarted.value = why
@@ -180,6 +183,11 @@ function lookWhenSeen(): void {
 }
 
 watch(year, () => void checkFiles(), { immediate: true })
+watch(year, () => (targetsOf.value = null))
+watch(checked, (found) => {
+  const chosen = targetsOf.value
+  if (found && chosen !== null && !found.targetYears.includes(chosen)) targetsOf.value = null
+})
 watch(gone, (isGone) => {
   // The year may have been changed while no bot was there to check it.
   if (!isGone && !checked.value && refused.value === undefined) void checkFiles()
@@ -328,6 +336,13 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
           {{ msg('use-history') }}
           <template #description>{{ msg('use-history-help') }}</template>
         </cdx-checkbox>
+        <targets-choice
+          v-if="year !== undefined && checked?.targetYears.length"
+          v-model="targetsOf"
+          class="check__targets"
+          :year="year"
+          :years="checked.targetYears"
+        />
         <div class="check__line">
           <cdx-button
             ref="countButton"
@@ -415,6 +430,10 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
 
 .check__count {
   margin-top: 1.5rem;
+}
+
+.check__targets {
+  margin: 1rem 0 0;
 }
 
 .check__count .check__line {

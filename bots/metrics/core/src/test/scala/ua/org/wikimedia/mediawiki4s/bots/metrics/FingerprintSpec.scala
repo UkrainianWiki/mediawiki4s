@@ -49,7 +49,17 @@ class FingerprintSpec
             "direction\tname\tpeople\torganisers\tpartnerships\tpartnerships_to",
             "d\tD\t\t\t\t"
           ),
-          Some(file(dir, "targets.tsv", "metric\tprogramme\ttarget\tbasis", "editors\t\t5\t"))
+          Some(
+            TargetsFile(
+              file(
+                dir,
+                "targets.tsv",
+                "year\tmetric\tprogramme\ttarget\tbasis",
+                "2025\teditors\t\t5\t"
+              ),
+              None
+            )
+          )
         )
       ),
       Labels.English,
@@ -160,7 +170,7 @@ class FingerprintSpec
   it should "open no input that is a pipe, and have no key for it" in {
     val options = inputs()
     val input = pipe(folder().resolve("pipe"))
-    val affiliate = AffiliateFiles(input, input, Some(input))
+    val affiliate = AffiliateFiles(input, input, Some(TargetsFile(input, None)))
     val piped = options.copy(
       register = input,
       rules = Some(input),
@@ -213,6 +223,21 @@ class FingerprintSpec
     changedBy(fewer, options)(()) shouldBe Vector("targets")
     changedBy(options, options)(Files.delete(beside(options, "targets.tsv"))) shouldBe
       Vector("targets")
+  }
+
+  it should "tell the year whose targets were chosen, when it is another" in {
+    val options = inputs()
+    def of(year: Int) = options.copy(affiliate =
+      options.affiliate.map(files =>
+        files.copy(targets = files.targets.map(_.copy(of = Some(year))))
+      )
+    )
+    Fingerprint.of(options).keySet should not contain "targets-of"
+    withClue("the year's own, by itself or chosen: ") {
+      Fingerprint.of(of(2025)) shouldBe Fingerprint.of(options)
+    }
+    Fingerprint.of(of(2024)).get("targets-of") shouldBe Some("2024")
+    changedBy(options, of(2024))(()) shouldBe Vector("targets-of")
   }
 
   it should "be the same without a zone and with UTC, by whatever name" in {

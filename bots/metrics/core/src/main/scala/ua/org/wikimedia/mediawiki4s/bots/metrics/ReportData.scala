@@ -91,12 +91,14 @@ final case class NotCountedData(
 /** An activity with days in the year that counts whole in another, `year`. */
 final case class ElsewhereData(id: String, name: String, year: Int) derives ReadWriter
 
-/** A target of the year or of one programme. `basis` is the id of the [[Figure]] it is compared
-  * with, which is `reached`; `exact` is the exact count, for a metric of people. `percent` is the
-  * share reached, as `report.wiki` rounds it; `None` for a target of 0 and for a figure that is not
-  * known.
+/** A target of the whole affiliate or of one programme. `year` is the one it was set for, which is
+  * another than the report's when a person chose so; a report written before targets had years
+  * lacks it. `basis` is the id of the [[Figure]] it is compared with, which is `reached`; `exact`
+  * is the exact count, for a metric of people. `percent` is the share reached, as `report.wiki`
+  * rounds it; `None` for a target of 0 and for a figure that is not known.
   */
 final case class TargetData(
+    year: Option[Int],
     metric: String,
     programme: Option[String],
     target: Long,
@@ -181,7 +183,8 @@ final case class YearData(
   * whether the run might use the edit history files, and `historyVersion` which it read, `None`
   * also when no activity needed any. `whole` is `None` for a run without the affiliate's files. A
   * file of another shape, such as one that lacks a field added since, is read as none, and the
-  * local page then asks for a new count; only the places of the programmes may be missing.
+  * local page then asks for a new count; only the places of the programmes and the years of the
+  * targets may be missing.
   */
 final case class ReportData(
     format: Int,
@@ -220,7 +223,7 @@ object ReportData:
     */
   def read(text: String): Option[ReportData] =
     try
-      val json = withPlaces(ujson.read(text))
+      val json = withAdded(ujson.read(text))
       Option
         .when(json("format").num == Format)(readJson[ReportData](json))
         .filter(data => isWhole(data) && writeJs(data) == json)
@@ -228,19 +231,26 @@ object ReportData:
 
   private val WholeKey = "whole"
   private val ProgrammesKey = "programmes"
+  private val TargetsKey = "targets"
 
   /** What the programmes of a report written earlier lack. */
   private val PlaceKeys = Vector("direction", "section")
 
-  /** `json`, a report, with a `null` for each place of a programme that it does not tell. */
-  private def withPlaces(json: ujson.Value): ujson.Value =
+  /** What its targets lack. */
+  private val TargetKeys = Vector("year")
+
+  /** `json`, a report, with a `null` for each place of a programme and each year of a target that
+    * it does not tell.
+    */
+  private def withAdded(json: ujson.Value): ujson.Value =
     for
       whole <- json(WholeKey).objOpt
-      programmes <- whole.get(ProgrammesKey).flatMap(_.arrOpt)
-      programme <- programmes.flatMap(_.objOpt)
-      key <- PlaceKeys
-      if !programme.contains(key)
-    do programme(key) = ujson.Null
+      (list, keys) <- Vector(ProgrammesKey -> PlaceKeys, TargetsKey -> TargetKeys)
+      rows <- whole.get(list).flatMap(_.arrOpt)
+      row <- rows.flatMap(_.objOpt)
+      key <- keys
+      if !row.contains(key)
+    do row(key) = ujson.Null
     json
 
   /** Whether no value in `of` is `null`. */
@@ -345,6 +355,7 @@ object ReportData:
       val metric = row.target.metric
       val of = figure(row.target.programme.map(Set(_)), row.bound)(metric, _)
       TargetData(
+        Some(row.target.year),
         metric.id,
         row.target.programme,
         row.target.target,

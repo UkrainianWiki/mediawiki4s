@@ -125,7 +125,9 @@ describe('The samples of the API', () => {
   it('of a check have problems of known roles', () => {
     expect((checkNone satisfies Json<CheckView>).problems).toEqual([])
     expect((checkNotUsed satisfies Json<CheckView>).notUsed.missing).toEqual(['directions.tsv'])
+    expect(checkNotUsed.targetYears).toEqual([])
     const sample = checkProblems satisfies Json<CheckView>
+    expect(sample.targetYears).toEqual([2025, 2026])
     for (const problem of sample.problems) expect(problemRoles).toContain(problem.role)
   })
 

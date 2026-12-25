@@ -87,7 +87,7 @@ export const reportFiles = [
 export type ReportFile = (typeof reportFiles)[number]
 
 /** What a report is counted from: the files by their roles, `accounts` all the register's lists of
- * accounts together, and the settings. */
+ * accounts together, `targets-of` the year whose targets were chosen, and the settings. */
 export const inputs = [
   'register',
   'accounts',
@@ -96,6 +96,7 @@ export const inputs = [
   'programmes',
   'directions',
   'targets',
+  'targets-of',
   'decisions',
   'zone',
   'language'
@@ -208,6 +209,8 @@ export interface CheckView {
   keptAside: boolean
   /** `null` when every file that is there is used. */
   notUsed: NotUsedView | null
+  /** The years that a count can be compared with the targets of, ascending. */
+  targetYears: number[]
 }
 
 /** How far a count has got. */
@@ -351,6 +354,8 @@ export interface ElsewhereData {
 }
 
 export interface TargetData {
+  /** The year it was set for; `null` in a report written before this was told. */
+  year: number | null
   metric: string
   /** `null` for a target of the whole year. */
   programme: string | null

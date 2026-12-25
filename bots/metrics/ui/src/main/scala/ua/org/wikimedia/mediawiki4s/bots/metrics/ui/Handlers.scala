@@ -214,7 +214,7 @@ final class Handlers(
   private def check(request: Request): Response =
     changing(request)(Api.checkRequest) { asked =>
       // A check asks no wiki, so how a count would use answers and history files says nothing.
-      project.options(asked.year, keep = false, history = true) match
+      project.options(asked.year, keep = false, history = true, None) match
         case Left(why)      => refused(Unprocessable, why)
         case Right(options) => answered(Ok, checked(options))
     }
@@ -223,7 +223,7 @@ final class Handlers(
     val problems = Engine.check(options).map(problem(_, options.out))
     val notUsed =
       project.notUsed.map(of => NotUsedView(of.files.map(_.file), of.missing.map(_.file)))
-    CheckView(problems, project.keptAside(options.year), notUsed)
+    CheckView(problems, project.keptAside(options.year), notUsed, project.targetYears)
 
   private def start(request: Request): Response =
     changing(request)(Api.runRequest) { asked =>
@@ -243,7 +243,7 @@ final class Handlers(
         (),
         s"the project has no year ${asked.year.toString} to count"
       )
-      options <- project.options(asked.year, asked.keep, asked.history)
+      options <- project.options(asked.year, asked.keep, asked.history, asked.targetsOf)
     yield options
 
   /** A stop takes no body. */

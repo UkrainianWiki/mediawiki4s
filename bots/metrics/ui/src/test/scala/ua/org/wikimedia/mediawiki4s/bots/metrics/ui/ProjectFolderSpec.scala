@@ -14,7 +14,8 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{
   Engine,
   HistoryChoice,
   InputFiles,
-  Options
+  Options,
+  TargetsFile
 }
 
 class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
@@ -47,7 +48,7 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
       Using.resource(Files.list(dir))(_.iterator.asScala.map(_.getFileName.toString).toVector)
 
     def options: Options =
-      project.options(2025, keep = false, history = true).fold(fail(_), identity)
+      project.options(2025, keep = false, history = true, None).fold(fail(_), identity)
 
   "A table of decisions" should "not be replaced when it changed after it was read" in {
     val fixture = Fixture()
@@ -123,7 +124,7 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     made.file("rules.tsv", "nothing")
     made.file("programmes.tsv", "nothing")
     made.file("directions.tsv", "nothing")
-    val options = project.options(2025, keep = false, history = true).fold(fail(_), identity)
+    val options = project.options(2025, keep = false, history = true, None).fold(fail(_), identity)
 
     val roles = Engine.check(options).map(error => project.roleOf(Path.of(error.file)))
 
@@ -308,16 +309,35 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     val targets = file("targets.tsv")
     options.affiliate shouldBe None
     val directions = file("directions.tsv")
-    options.affiliate shouldBe Some(AffiliateFiles(programmes, directions, Some(targets)))
+    options.affiliate shouldBe Some(
+      AffiliateFiles(programmes, directions, Some(TargetsFile(targets, None)))
+    )
     Files.delete(targets)
     options.affiliate shouldBe Some(AffiliateFiles(programmes, directions, None))
+  }
+
+  it should "choose the targets of another year only when there are some that a count uses" in {
+    val fixture = Fixture()
+    import fixture.*
+    def of(year: Int) = project
+      .options(2025, keep = false, history = true, Some(year))
+      .map(_.affiliate.flatMap(_.targets).flatMap(_.of))
+    val none = Left("targets.tsv has no targets for 2026 that a count can use")
+    withClue("without the file: ")(of(2026) shouldBe none)
+    text("targets.tsv", "year\tmetric\tprogramme\ttarget\tbasis\n2026\tfiles\t\t5\t\n")
+    withClue("without the programmes: ")((project.targetYears, of(2026)) shouldBe (Vector(), none))
+    file("programmes.tsv")
+    file("directions.tsv")
+    project.targetYears shouldBe Vector(2026)
+    of(2026) shouldBe Right(Some(2026))
+    of(2024).isLeft shouldBe true
   }
 
   it should "say how the answers and the history files are used" in {
     val fixture = Fixture()
     import fixture.*
     def of(keep: Boolean, history: Boolean) =
-      project.options(2025, keep, history).map(made => (made.keep, made.history))
+      project.options(2025, keep, history, None).map(made => (made.keep, made.history))
     of(keep = true, history = false) shouldBe Right((true, HistoryChoice.Off))
     of(keep = false, history = true) shouldBe Right((false, HistoryChoice.Newest))
   }
@@ -366,9 +386,9 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     for wrong <- Vector(Settings("Nowhere", "en"), Settings("UTC", "xx")) do
       text("project.json", s"""{"zone": "${wrong.zone}", "language": "${wrong.language}"}""")
       project.settings shouldBe wrong
-      project.options(2025, keep = false, history = true).isLeft shouldBe true
+      project.options(2025, keep = false, history = true, None).isLeft shouldBe true
       project.save(Settings("UTC", "en")) shouldBe Right(())
-      project.options(2025, keep = false, history = true).isRight shouldBe true
+      project.options(2025, keep = false, history = true, None).isRight shouldBe true
   }
 
   it should "stop a count and stay as it is when their file is not one of settings" in {
@@ -385,7 +405,7 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
       withClue(content) {
         text("project.json", content)
         val refusals = Vector(
-          project.options(2025, keep = false, history = true),
+          project.options(2025, keep = false, history = true, None),
           project.save(Settings("UTC", "en"))
         ).map(_.left.toOption)
         refusals.distinct shouldBe

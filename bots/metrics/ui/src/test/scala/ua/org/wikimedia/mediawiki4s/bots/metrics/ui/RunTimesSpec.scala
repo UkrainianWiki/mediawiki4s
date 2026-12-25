@@ -16,7 +16,7 @@ class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:
     RunTimes(Map("lists" -> 12.5), Map("lists" -> Map("photos" -> 11.0, "contest" -> 1.5)))
 
   private def options(project: Path, cache: Path, year: Int): Options =
-    ProjectFolder(project, cache).options(year, keep = false, history = true).toOption.get
+    ProjectFolder(project, cache).options(year, keep = false, history = true, None).toOption.get
 
   private def files(in: Path): Vector[Path] =
     Using.resource(Files.list(in))(_.iterator.asScala.toVector)

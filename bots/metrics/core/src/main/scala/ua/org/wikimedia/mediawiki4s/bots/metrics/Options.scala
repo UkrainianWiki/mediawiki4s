@@ -5,8 +5,14 @@ import java.time.{ZoneId, ZoneOffset}
 
 import ua.org.wikimedia.mediawiki4s.bots.Messages
 
+/** The affiliate's targets, those of every year in one `file`. `of` is the year whose targets a
+  * count is compared with when a person chose one; without it they are the counted year's own, and
+  * none when it has none: another year's are never used by themselves.
+  */
+final case class TargetsFile(file: Path, of: Option[Int])
+
 /** The affiliate's files: its programmes, its directions and, where it has any, its targets. */
-final case class AffiliateFiles(programmes: Path, directions: Path, targets: Option[Path])
+final case class AffiliateFiles(programmes: Path, directions: Path, targets: Option[TargetsFile])
 
 /** What a run counts and where it writes. `year` picks the activities, by the rule `year` for one
   * across the new year, `zone` is the one their days are in, when it was given, and `out` is the

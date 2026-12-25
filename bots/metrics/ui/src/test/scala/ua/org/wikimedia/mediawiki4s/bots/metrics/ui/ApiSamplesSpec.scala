@@ -141,18 +141,20 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         )
       ),
       true,
-      None
+      None,
+      Vector(2025, 2026)
     )
   )
 
-  sample("check-none", CheckView(Vector.empty, false, None))
+  sample("check-none", CheckView(Vector.empty, false, None, Vector.empty))
 
   sample(
     "check-not-used",
     CheckView(
       Vector.empty,
       false,
-      Some(NotUsedView(Vector("programmes.tsv", "targets.tsv"), Vector("directions.tsv")))
+      Some(NotUsedView(Vector("programmes.tsv", "targets.tsv"), Vector("directions.tsv"))),
+      Vector.empty
     )
   )
 
@@ -384,6 +386,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     365,
     Vector(
       TargetData(
+        Some(2025),
         "participants",
         None,
         200,
@@ -393,6 +396,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         Some(52)
       ),
       TargetData(
+        Some(2025),
         "new_editors",
         Some("training"),
         20,
@@ -401,7 +405,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         Some(notKnown("new_editors", Mark.SoFar)),
         None
       ),
-      TargetData("files", None, 500, "count", figure("files", 400), None, Some(80))
+      TargetData(Some(2025), "files", None, 500, "count", figure("files", 400), None, Some(80))
     ),
     Vector(
       PeopleData(

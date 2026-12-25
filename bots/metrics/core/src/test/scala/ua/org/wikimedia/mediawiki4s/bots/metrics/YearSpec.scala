@@ -59,7 +59,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
       metric: Metric,
       programme: Option[String] = None,
       basis: Basis = Basis.Method
-  ): Target = Target(metric, programme, 100, basis)
+  ): Target = Target(2025, metric, programme, 100, basis)
 
   private def named(id: String, programme: String = "contests", within: String = ""): Activity =
     Example

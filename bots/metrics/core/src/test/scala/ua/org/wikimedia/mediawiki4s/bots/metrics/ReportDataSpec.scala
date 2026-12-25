@@ -114,8 +114,8 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
 
   /** The numbers typed for the part are in no total. */
   private val Odd = OfNational.copy(typed = Map(Metric.Organisers -> 4))
-  private val OfFiles = Target(Metric.Objects, None, 5, Basis.Method)
-  private val OfReturning = Target(Metric.ReturningEditors, None, 90, Basis.Method)
+  private val OfFiles = Target(2025, Metric.Objects, None, 5, Basis.Method)
+  private val OfReturning = Target(2025, Metric.ReturningEditors, None, 90, Basis.Method)
 
   "report.json" should "have the figures of totals.tsv, each with its marks" in {
     agree(Whole)
@@ -309,7 +309,7 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     def percentsOf(targets: Target*) =
       wholeOf(counted(OfContest, OfTraining), Made.copy(targets = targets.toVector)).targets
         .map(_.percent)
-    def files(target: Long) = Target(Metric.Files, None, target, Basis.Method)
+    def files(target: Long) = Target(2025, Metric.Files, None, target, Basis.Method)
     percentsOf(files(401), files(300), files(0), OfFiles, OfReturning) shouldBe
       Vector(Some(99), Some(133), None, None, Some(67))
     withClue("a share too large for the data is the largest there: ") {
@@ -322,6 +322,7 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     val now = wholeOf(counted(OfContest))
     now.day shouldBe Some(182)
     now.targets.head shouldBe TargetData(
+      Some(2025),
       "participants",
       None,
       1000,
@@ -455,6 +456,14 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     programmes.flatMap(of => of.section ++ of.direction) shouldBe empty
     earlier("whole")("programmes")(0).obj.remove("name")
     ReportData.read(earlier.render()) shouldBe None
+  }
+
+  it should "be read as it was written before its targets had years" in {
+    val data = dataOf(Whole)
+    val earlier = json(data)
+    for target <- earlier("whole")("targets").arr do target.obj.remove("year")
+    val targets = ReportData.read(earlier.render()).flatMap(_.whole).get.targets
+    targets shouldBe data.whole.get.targets.map(_.copy(year = None))
   }
 
   it should "not be read from a text that is no report" in {

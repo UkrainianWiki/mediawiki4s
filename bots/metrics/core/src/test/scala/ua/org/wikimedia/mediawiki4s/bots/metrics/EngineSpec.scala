@@ -37,7 +37,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
   private val ProgrammeHeader = "programme\tname\tdirection\toverlap"
   private val DirectionHeader =
     "direction\tname\tpeople\torganisers\tpartnerships\tpartnerships_to"
-  private val TargetHeader = "metric\tprogramme\ttarget\tbasis"
+  private val TargetHeader = "year\tmetric\tprogramme\ttarget\tbasis"
 
   private val Accounts = Vector("ExampleUploader", "ExampleAuthor", "ExampleSigner")
 
@@ -103,7 +103,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
         AffiliateFiles(
           file("programmes.tsv", ProgrammeHeader, "contests\tContests\tcontent\t"),
           file("directions.tsv", DirectionHeader, "content\tContent\t\t\t\t"),
-          Some(file("targets.tsv", TargetHeader, "files\t\t2\t"))
+          Some(TargetsFile(file("targets.tsv", TargetHeader, "2025\tfiles\t\t2\t"), None))
         )
       )
     )
@@ -531,7 +531,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     fixture.run(fixture.yearly) shouldBe Outcome.Done
     fixture.text("report.wiki") should include("day 152 of 365")
     fixture.text("report.wiki") should include("| Files || whole affiliate || 2 || 1 || 50% ||")
-    fixture.text("totals.tsv") should include("\tfiles\tcount\t1\t\t2\tno\tyes\tno")
+    fixture.text("totals.tsv") should include("\tfiles\tcount\t1\t\t2\t2025\tno\tyes\tno")
     for
       name <- Written ++ Yearly :+ "report.json"; account <- Accounts
       if !name.startsWith("local/")
@@ -623,10 +623,43 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       ("two.tsv", Some(3), Some("programme")),
       ("rules.tsv", Some(2), Some("value"))
     )
-    fixture.file("targets.tsv", TargetHeader, "files\t\tmany\t")
+    fixture.file("targets.tsv", TargetHeader, "2025\tfiles\t\tmany\t")
     // A mistake in the targets hides none in the register: the programmes alone tell of it.
     refused(fixture.run(good.copy(register = register))).map(_.file) shouldBe
       Vector("two.tsv", "targets.tsv")
+    fixture.reads.calls shouldBe empty
+    Files.exists(fixture.out) shouldBe false
+  }
+
+  /** The options of `fixture` for targets of 2024 alone, compared with those of the year `of`. */
+  private def withTargetsOf(fixture: Fixture, of: Option[Int]): Options =
+    val options = fixture.yearly
+    val file = fixture.file("targets.tsv", TargetHeader, "2024\tfiles\t\t2\t")
+    withFiles(options, options.affiliate.get.copy(targets = Some(TargetsFile(file, of))))
+
+  it should "use no targets of another year by itself, and say that there are none" in {
+    val fixture = Fixture(Seq(Photos))
+    fixture.run(withTargetsOf(fixture, None)) shouldBe Outcome.Done
+    fixture.text("report.wiki") should include("* There are no targets for 2025.\n")
+    data(fixture).whole.map(_.targets) shouldBe Some(Vector.empty)
+    data(fixture).from.keySet should not contain "targets-of"
+  }
+
+  it should "compare with the targets of another year when asked, and say of which" in {
+    val fixture = Fixture(Seq(Photos))
+    fixture.run(withTargetsOf(fixture, Some(2024))) shouldBe Outcome.Done
+    fixture.text("report.wiki") should include("== Totals against the targets of 2024 ==\n")
+    fixture.text("totals.tsv") should include("\tfiles\tcount\t1\t\t2\t2024\tno\tyes\tno")
+    data(fixture).whole.map(_.targets.flatMap(_.year)) shouldBe Some(Vector(2024))
+    data(fixture).from.get("targets-of") shouldBe Some("2024")
+  }
+
+  it should "refuse a year chosen for its targets that has none, and ask no wiki" in {
+    val fixture = Fixture(Seq(Photos))
+    val chosen = withTargetsOf(fixture, Some(2023))
+    refused(fixture.run(chosen)).map(_.text) shouldBe
+      Vector("targets.tsv: there are no targets for 2023: the file has those for 2024")
+    Engine.check(chosen).map(_.column) shouldBe Vector(Some("year"))
     fixture.reads.calls shouldBe empty
     Files.exists(fixture.out) shouldBe false
   }
@@ -648,10 +681,20 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     keeps(fixture, withFiles(here, files.copy(programmes = totals)), totals, "totals.tsv")
     val report = Files.copy(files.directions, fixture.dir.resolve("report.wiki"))
     keeps(fixture, withFiles(here, files.copy(directions = report)), report, "report.wiki")
-    val notes = Files.copy(files.targets.get, fixture.dir.resolve("notes.txt"))
-    keeps(fixture, withFiles(here, files.copy(targets = Some(notes))), notes, "notes.txt")
+    val notes = Files.copy(files.targets.get.file, fixture.dir.resolve("notes.txt"))
+    keeps(
+      fixture,
+      withFiles(here, files.copy(targets = Some(TargetsFile(notes, None)))),
+      notes,
+      "notes.txt"
+    )
     val link = Files.createSymbolicLink(fixture.dir.resolve("linked.tsv"), notes)
-    keeps(fixture, withFiles(here, files.copy(targets = Some(link))), notes, "linked.tsv")
+    keeps(
+      fixture,
+      withFiles(here, files.copy(targets = Some(TargetsFile(link, None)))),
+      notes,
+      "linked.tsv"
+    )
   }
 
   private def withFiles(options: Options, files: AffiliateFiles): Options =

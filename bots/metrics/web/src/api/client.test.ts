@@ -137,6 +137,11 @@ describe('The client', () => {
       'api/runs',
       '{"year":2025,"keep":true,"history":false}'
     ])
+    expect(await asked(() => startRun(2025, false, true, 2024))).toEqual([
+      'POST',
+      'api/runs',
+      '{"year":2025,"keep":false,"history":true,"targetsOf":2024}'
+    ])
     expect(await asked(() => getReport(2025))).toEqual(['GET', 'api/reports/2025', undefined])
     const decisions = 'api/reports/2025/decisions'
     expect(await asked(() => getDecisions(2025))).toEqual(['GET', decisions, undefined])

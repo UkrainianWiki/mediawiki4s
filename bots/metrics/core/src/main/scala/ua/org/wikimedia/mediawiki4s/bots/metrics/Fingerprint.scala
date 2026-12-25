@@ -8,11 +8,11 @@ import scala.util.control.NonFatal
 import upickle.default.write
 
 /** What a report was counted from, so that a later look tells whether it is the same still: a
-  * SHA-256 of each input, by its key, and the time zone, `UTC` when none is given, and the report's
-  * language as they are. An input that is not given, is missing or cannot be read has no key, and
-  * neither has one that is no regular file, such as a pipe: it is not opened, since what it holds
-  * can be read only once, by the run. What has several parts is hashed as JSON, so that no two
-  * inputs give one text.
+  * SHA-256 of each input, by its key, and the time zone, `UTC` when none is given, the report's
+  * language and the year whose targets were chosen, when it is another than the report's, as they
+  * are. An input that is not given, is missing or cannot be read has no key, and neither has one
+  * that is no regular file, such as a pipe: it is not opened, since what it holds can be read only
+  * once, by the run. What has several parts is hashed as JSON, so that no two inputs give one text.
   */
 object Fingerprint:
 
@@ -23,6 +23,7 @@ object Fingerprint:
   private val ProgrammesKey = "programmes"
   private val DirectionsKey = "directions"
   private val TargetsKey = "targets"
+  private val TargetsOfKey = "targets-of"
   private[metrics] val DecisionsKey = "decisions"
   private val ZoneKey = "zone"
   private val LanguageKey = "language"
@@ -36,6 +37,7 @@ object Fingerprint:
     ProgrammesKey,
     DirectionsKey,
     TargetsKey,
+    TargetsOfKey,
     DecisionsKey,
     ZoneKey,
     LanguageKey
@@ -56,11 +58,17 @@ object Fingerprint:
       NotPeopleKey -> options.notPeople.flatMap(ofFile),
       ProgrammesKey -> affiliate.map(_.programmes).flatMap(ofFile),
       DirectionsKey -> affiliate.map(_.directions).flatMap(ofFile),
-      TargetsKey -> affiliate.flatMap(_.targets).flatMap(ofFile),
+      TargetsKey -> affiliate.flatMap(_.targets).map(_.file).flatMap(ofFile),
+      TargetsOfKey ->
+        affiliate.flatMap(_.targets).flatMap(_.of).filter(_ != options.year).map(_.toString),
       DecisionsKey -> options.decisions.flatMap(ofDecisions),
       ZoneKey -> Some(nameOf(options.days)),
       LanguageKey -> Some(options.labels.language)
     ).collect { case (key, Some(value)) => key -> value }.toMap
+
+  /** The year, another than the report's, whose targets were chosen for it. */
+  def targetsOf(counted: Map[String, String]): Option[Int] =
+    counted.get(TargetsOfKey).flatMap(_.toIntOption)
 
   /** The keys of what is not the same `now` as when it was `counted`, sorted. */
   def changed(now: Map[String, String], counted: Map[String, String]): Vector[String] =

@@ -260,10 +260,31 @@ describe('The figures', () => {
     expect(files).not.toContain('on day')
   })
 
-  it('without targets have no heading for them', async () => {
+  it('without targets have no heading for them, and say so once', async () => {
     changedReport((view) => (view.report.whole.targets = []))
     await opened()
     expect(headings()).not.toContain('Targets')
+    expect(shown().split('There are no targets for 2025.')).toHaveLength(2)
+  })
+
+  it('of targets of another year say of which, at the heading and at each', async () => {
+    changedReport((view) => {
+      for (const target of view.report.whole.targets) target.year = 2024
+    })
+    await opened()
+    expect(headings()).not.toContain('Targets')
+    const cards = [...byRole('list', 'Targets of 2024, not of 2025').children].map(text)
+    expect(cards).toHaveLength(3)
+    for (const card of cards) expect(card).toContain('Target of 2024: ')
+    expect(cards[0]).not.toContain('Target: ')
+  })
+
+  it('of targets that do not tell their year are shown as before', async () => {
+    changedReport((view) => {
+      for (const target of view.report.whole.targets as { year: number | null }[]) target.year = null
+    })
+    await opened()
+    expect(text(byRole('list', 'Targets').children[0]!)).toContain('Target: 200')
   })
 
   it('of people have three columns, and the other totals one', async () => {
@@ -515,7 +536,8 @@ describe('Above the figures', () => {
     expect(text(told)).toContain(
       'Changed since this count: the register, the lists of accounts that the register names, ' +
         'the rules, the list of accounts that are not people, the programmes, the directions, ' +
-        'the targets, the decisions, the time zone, and the language of the report.'
+        'the targets, the year whose targets were chosen, the decisions, the time zone, ' +
+        'and the language of the report.'
     )
     expect(told.contains(byRole('button', 'Recount'))).toBe(true)
   })
@@ -965,6 +987,22 @@ describe('Recount', () => {
     await opened()
     await click(byRole('button', 'Recount'))
     expect(bot.bodies(start)).toEqual([{ year: 2025, keep: false, history }])
+  })
+
+  it.each([
+    ['those of another year, which are still there', 2024, [2024, 2026], 2024],
+    ['its own, which it has now', 2024, [2024, 2025], undefined],
+    ['none, when those of the other year are gone', 2024, [2026], undefined],
+    ['its own as before', 2025, [2024, 2025], undefined]
+  ])('compares with %s', async (_, of, targetYears, targetsOf) => {
+    changedReport((view) => {
+      for (const target of view.report.whole.targets) target.year = of
+    })
+    bot.replies['POST api/check'] = () => [200, { ...checkNone, targetYears }]
+    bot.replies[start] = () => [200, runCounting]
+    await opened()
+    await click(byRole('button', 'Recount'))
+    expect(bot.bodies(start)).toEqual([{ year: 2025, keep: false, history: true, targetsOf }])
   })
 
   it('is asked for once however often it is pressed', async () => {

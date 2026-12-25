@@ -30,7 +30,7 @@ The page finds the tables by these names:
 |---|---|
 | `activities.tsv` | [the register](#the-register) of activities, the one file you must have |
 | `programmes.tsv`, `directions.tsv` | [for the report of the year](#programmes-directions-and-targets), both or neither: the page warns when one is missing |
-| `targets.tsv` | your targets, if you have any |
+| `targets.tsv` | your targets, each with its year, if you have any |
 | `rules.tsv` | [other rules](#who-counts-rules-compared-values-and-decisions) than the built-in ones |
 | `not-people.txt` | names of accounts that are not people, one a line |
 
@@ -63,10 +63,13 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    and, once it can tell, about how long is left; from the second count of a year on it goes by the times of the
    last one. An activity that is being counted shows its own steps. Below each activity it shows how much its lists have and, once the activity is counted,
    its figures; *Nothing listed* may mean a wrong category or template in the register. *Stop* ends the count,
-   and the last report stays as it was: the figures shown until then are not saved.
+   and the last report stays as it was: the figures shown until then are not saved. Above *Count* the page says
+   of which year the targets are. When only other years have targets, nothing is compared unless you choose
+   one of them there.
 4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
-   people. A dotted word beside a number, such as *incomplete*, opens what it means. *Copy the wikitext* gives
-   you the report for a wiki page. When you change your files afterwards, the page says so and offers
+   people. A dotted word beside a number, such as *incomplete*, opens what it means. When the targets are of
+   another year, the heading and each target say so. *Copy the wikitext* gives you the report for a wiki
+   page. When you change your files afterwards, the page says so and offers
    *Recount*. The files are in the folder `report-{year}` in your folder and
    [are described below](#what-to-look-at-first).
 
@@ -121,7 +124,8 @@ again. It does the same when the report would be written over one of the files y
 | `--out` | required: the folder the report is written to |
 | `--programmes` | your programmes; with `--directions`, for the report of the year |
 | `--directions` | the directions of your programmes |
-| `--targets` | your targets for the year, if you have any |
+| `--targets` | your targets, each with its year, if you have any |
+| `--targets-of` | compare with the targets of this year instead ([below](#programmes-directions-and-targets)); without it, with those of `--year`, or with none when it has none |
 | `--language` | the language of `report.wiki`: `en` (without it) or `uk` ([another one](#adding-a-language)) |
 | `--rules` | the rules file, where you want other rules than the built-in ones |
 | `--decisions` | a `differences.tsv` in which you wrote decisions |
@@ -549,16 +553,28 @@ learning	Learning
 what partnerships are rounded to (10 when empty).
 
 ```tsv targets.tsv
-metric	programme	target	basis
-participants		1000	
-new_editors		200	exact
-pages_created:wikipedia	community	100	
+year	metric	programme	target	basis
+2025	participants		1000	
+2025	new_editors		200	exact
+2025	pages_created:wikipedia	community	100	
+2026	participants		1200	
+2026	new_editors		250	exact
 ```
+
+`year` is the year that a target is for, of four digits, and every row needs one; a year may have one target
+for a metric and a programme. A file made before there was this column is refused: put `year` first in its
+header and the year first in every other line, each with a tab after it.
 
 `metric` is one of those a typed number may count (not a measure of your own), or `participants` or
 `returning_editors`. An empty
 `programme` stands for the whole organisation. `basis` says which figure of people the target is
 compared with: `method` (also when empty), your organisation's method, or `exact`, the exact count.
+
+A report is compared with the targets of its own year. With the file above the report of 2025 has three
+targets and that of 2026 two. The report of 2027 has none and says so: the bot never takes another year's by
+itself. To see how 2027 does against the targets of 2026, add `--targets-of 2026`, or choose them on the page
+beside *Count*. The report then says at each place of which year the targets are. A year that has none in the
+file is refused before any wiki is asked.
 
 People are counted in three ways, side by side:
 
@@ -818,8 +834,9 @@ counted or its editors followed, `gaps` when something is marked incomplete thou
 new count may lack it too, and else `complete`. `historyAllowed` tells whether the count might use the edit
 history files (`--no-history` turns them off), and `historyVersion` which version it read, if any. A file of
 another shape, such as one that an earlier version of the bot wrote, is read as none, and the local page then
-asks for a new count; one that lacks only the `section` and the `direction` of the programmes is read, and its
-activities are shown by programme. The file is for the local page, not for publishing: it names no account, but whoever has
+asks for a new count; one that lacks only the `section` and the `direction` of the programmes, or the `year` of
+the targets, is read: its activities are shown by programme, and its targets without a year. The
+file is for the local page, not for publishing: it names no account, but whoever has
 it can test a guess at whom your decisions are about.
 
 In the report's table of activities an empty cell is a figure that the activity's rows do not give, such as
@@ -833,8 +850,8 @@ The table of the directions has their coefficients and what they give, so a read
 totals of your own method from the table of the programmes. The comparison of the rules is made before
 your decisions on the rule compared; the totals follow them.
 
-In `totals.tsv` one row is one figure. `programme` is empty for the whole organisation, and `figure` is
-one of these:
+In `totals.tsv` one row is one figure. `programme` is empty for the whole organisation, `target_year` is the
+year that the `target` beside it was set for, and `figure` is one of these:
 
 - `sum`, `method` and `exact`, as above. The `method` of a programme is its row in the report, before
   the coefficients of its direction, so the programmes do not add up to the year.

@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets.{UTF_16LE, UTF_8}
 import java.nio.file.attribute.FileTime
 import java.nio.file.{Files, Path}
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 
 import scala.jdk.CollectionConverters.*
@@ -84,10 +85,22 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     /** Counts 2025 with the real engine, on wikis that have nothing. */
     def count(keep: Boolean, history: Boolean): Unit = countOn(FakeReads(), keep, history)
 
+    /** The same, compared with the targets of another year. */
+    def countWithTargetsOf(year: Int): Unit =
+      countWith(FakeReads(), keep = false, history = true, Some(year))
+
     def countOn(reads: FakeReads, keep: Boolean, history: Boolean): Unit =
+      countWith(reads, keep, history, None)
+
+    private def countWith(
+        reads: FakeReads,
+        keep: Boolean,
+        history: Boolean,
+        targetsOf: Option[Int]
+    ): Unit =
       val store = HistoryStore(folder())
       val site = HistoryFiles(HistorySite(Map.empty).http, store)
-      val options = project.options(2025, keep, history).fold(fail(_), identity)
+      val options = project.options(2025, keep, history, targetsOf).fold(fail(_), identity)
       Engine(reads, HistorySource(site, store, _ => ()), _ => (), () => Now)
         .run(options) shouldBe Outcome.Done: Unit
 
@@ -102,6 +115,11 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
         "direction\tname\tpeople\torganisers\tpartnerships\tpartnerships_to",
         "d\tDirection\t\t\t\t"
       ): Unit
+
+    /** The targets, each a year with how many files. */
+    def targets(of: (Int, Int)*): Unit =
+      val rows = of.map((year, files) => s"${year.toString}\tfiles\t\t${files.toString}\t")
+      file("targets.tsv", ("year\tmetric\tprogramme\ttarget\tbasis" +: rows)*): Unit
 
     /** Gives a file of the report of 2025 a time of change `seconds` after the count's. */
     def touch(name: String, seconds: Long): Unit =
@@ -322,7 +340,28 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     import fixture.*
     register(typed("photos", "2025-03-10", "2025-03-20"))
     status(post("api/check", """{"year": 2025}"""), 200) shouldBe
-      ujson.Obj("problems" -> ujson.Arr(), "keptAside" -> false, "notUsed" -> ujson.Null)
+      ujson.Obj(
+        "problems" -> ujson.Arr(),
+        "keptAside" -> false,
+        "notUsed" -> ujson.Null,
+        "targetYears" -> ujson.Arr()
+      )
+  }
+
+  it should "tell which years have targets, and how to mend a file without years" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(typed("photos", "2025-03-10", "2025-03-20"))
+    affiliate()
+    targets(2026 -> 5, 2024 -> 4)
+    def checked = status(post("api/check", """{"year": 2025}"""), 200)
+    checked("problems").arr shouldBe empty
+    checked("targetYears") shouldBe ujson.Arr(2024, 2026)
+    file("targets.tsv", "metric\tprogramme\ttarget\tbasis", "files\t\t5\t")
+    val problem = checked("problems").arr.head
+    (problem("role").str, problem("column").str) shouldBe ("targets", "year")
+    problem("message").str should startWith("there is no column year")
+    checked("targetYears").arr shouldBe empty
   }
 
   it should "name the files of the year's report that lack another, and those they lack" in {
@@ -470,6 +509,28 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     eventually(status(get("api/runs/current"), 200)("ended").str shouldBe "done")
   }
 
+  it should "count with the targets of the year asked for, and refuse one without any" in {
+    val asked = AtomicReference(Option.empty[Options])
+    val fixture = Fixture(
+      None,
+      (options, _) =>
+        asked.set(Some(options))
+        Outcome.Done
+    )
+    import fixture.*
+    register(typed("photos", "2025-03-10", "2025-03-20"))
+    affiliate()
+    targets(2026 -> 5)
+    def run(more: String) =
+      post("api/runs", s"""{"year": 2025, "keep": false, "history": false$more}""")
+    def chosen = asked.get.flatMap(_.affiliate).flatMap(_.targets).flatMap(_.of)
+    why(run(""", "targetsOf": 2024""")) should include("no targets for 2024")
+    status(run(""", "targetsOf": "2026""""), 400): Unit
+    asked.get shouldBe None
+    status(run(""", "targetsOf": 2026"""), 202): Unit
+    eventually(chosen shouldBe Some(2026))
+  }
+
   it should "refuse with 422 a year not offered and a page that cannot count" in {
     val fixture = Fixture()
     fixture.register(typed("photos", "2025-03-10", "2025-03-20"))
@@ -485,6 +546,19 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
   }
 
   private val Photos = typed("photos", "2025-03-10", "2025-03-20")
+
+  "A report with targets of another year" should "not be changed until the targets are" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(Photos)
+    affiliate()
+    targets(2024 -> 5)
+    countWithTargetsOf(2024)
+    status(get("api/reports/2025"), 200)("report")("whole")("targets")(0)("year").num shouldBe 2024
+    changed shouldBe empty
+    targets(2024 -> 5, 2025 -> 6)
+    changed shouldBe Vector("targets")
+  }
 
   "GET api/reports/{year}" should "give the report of a count, which has not changed" in {
     for (keep, history) <- Vector(false -> true, true -> false) do

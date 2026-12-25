@@ -85,7 +85,7 @@ class ReadmeSpec extends AnyFlatSpec with Matchers:
         AffiliateFiles(
           inDir(files.programmes),
           inDir(files.directions),
-          files.targets.map(inDir)
+          files.targets.map(of => of.copy(file = inDir(of.file)))
         )
       ),
       out = inDir(options.out),

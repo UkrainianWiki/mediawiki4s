@@ -5,11 +5,16 @@ import { msg, type MessageKey } from '../i18n/messages'
 import FigureText from './Figure.vue'
 import { isBound, markTexts, metricText } from './reportTexts'
 
-/** What was reached of each target of the year. */
-const props = defineProps<{ whole: YearData; labelledby: string }>()
+/** What was reached of each target, `of` being the year of the targets when it is another. */
+const props = defineProps<{ whole: YearData; of?: number; labelledby: string }>()
 
 /** How the figure was counted, for one that can be counted in several ways. */
 const bases: Record<string, MessageKey> = { method: 'basis-method', exact: 'basis-exact' }
+
+function wanted({ target }: TargetData): string {
+  const number = numberText(target)
+  return props.of === undefined ? msg('target', number) : msg('target-of', props.of, number)
+}
 
 function ofWhom({ programme }: TargetData): string {
   if (programme === null) return msg('whole-organisation')
@@ -35,7 +40,7 @@ function reached({ percent, reached }: TargetData): string {
       <p class="targets__name">{{ metricText(target.metric) }}</p>
       <p class="targets__whom">{{ ofWhom(target) }}</p>
       <p class="targets__figure"><figure-text :figure="target.reached" /></p>
-      <p>{{ msg('target', numberText(target.target)) }}</p>
+      <p>{{ wanted(target) }}</p>
       <p v-if="target.percent !== null">{{ reached(target) }}</p>
       <p v-if="bases[target.basis]" class="targets__basis">{{ msg(bases[target.basis]!) }}</p>
       <p v-if="target.exact && target.basis !== 'exact'">

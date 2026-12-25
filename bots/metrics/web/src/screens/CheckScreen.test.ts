@@ -562,6 +562,101 @@ describe('Without a contact', () => {
   })
 })
 
+describe('The targets of a count', () => {
+  const start = 'POST api/runs'
+
+  function withTargets(...targetYears: number[]): void {
+    bot.replies['POST api/check'] = () => [200, { ...checkNone, targetYears }]
+    bot.replies[start] = () => [202, runCounting]
+  }
+
+  /** What can be chosen in `list`, which is open. */
+  function options(list: Element): string[] {
+    const menu = document.getElementById(list.getAttribute('aria-controls')!)!
+    return [...menu.querySelectorAll('[role="option"]')].map(text)
+  }
+
+  async function counted(): Promise<unknown> {
+    await click(byRole('button', /^Count 20/))
+    return bot.bodies(start).at(-1)
+  }
+
+  it('are those of the year, without a choice when there are no others', async () => {
+    withTargets(2025)
+    await opened()
+    expect(shown()).toContain('Targets: of 2025')
+    expect(allByRole('combobox', 'Targets')).toEqual([])
+    expect(await counted()).toEqual({ year: 2025, keep: false, history: true })
+  })
+
+  it('are those of the year until others are chosen, with the years that have some', async () => {
+    withTargets(2024, 2025, 2026)
+    await opened()
+    const list = byRole('combobox', 'Targets')
+    expect(text(list)).toBe('of 2025')
+    expect(shown()).toContain('Years with targets in targets.tsv: 2024, 2025, and 2026')
+    await click(list)
+    expect(options(list)).toEqual(['of 2024', 'of 2025', 'of 2026'])
+    await click(list)
+    expect(await counted()).toEqual({ year: 2025, keep: false, history: true })
+  })
+
+  it('are of another year only when a person chooses it', async () => {
+    withTargets(2025, 2026)
+    await opened()
+    await choose('Targets', 'of 2026')
+    expect(await counted()).toEqual({ year: 2025, keep: false, history: true, targetsOf: 2026 })
+  })
+
+  it('are none for a year without them, until those of another are chosen', async () => {
+    withTargets(2026)
+    await opened()
+    const list = byRole('combobox', '2025 has no targets')
+    expect(text(list)).toBe('Do not compare')
+    await click(list)
+    expect(options(list)).toEqual(['Do not compare', 'Compare with those of 2026'])
+    await click(list)
+    await choose('2025 has no targets', 'Compare with those of 2026')
+    expect(await counted()).toEqual({ year: 2025, keep: false, history: true, targetsOf: 2026 })
+  })
+
+  it('are not compared when none are chosen', async () => {
+    withTargets(2026)
+    await opened()
+    expect(await counted()).toEqual({ year: 2025, keep: false, history: true })
+  })
+
+  it('are not spoken of when no year has any', async () => {
+    await opened()
+    expect(shown()).not.toContain('Targets: of')
+    expect(shown()).not.toContain('has no targets')
+  })
+
+  it('are chosen anew for another year, and when the chosen ones are gone', async () => {
+    withTargets(2023, 2026)
+    await opened()
+    const chosen = 'Compare with those of 2026'
+    await choose('2025 has no targets', chosen)
+    await choose('Year', '2024')
+    expect(text(byRole('combobox', '2024 has no targets'))).toBe('Do not compare')
+    await choose('2024 has no targets', chosen)
+    withTargets(2023)
+    await click(byRole('button', 'Check again'))
+    expect(text(byRole('combobox', '2024 has no targets'))).toBe('Do not compare')
+    expect(await counted()).toEqual({ year: 2024, keep: false, history: true })
+  })
+
+  it('are told in Ukrainian too', async () => {
+    withTargets(2026)
+    setLanguage('uk')
+    await opened()
+    await choose('На 2025 рік цілей немає', 'Порівняти з цілями 2026 року')
+    withTargets(2025)
+    await click(byRole('button', 'Перевірити ще раз'))
+    expect(shown()).toContain('Цілі: 2025 року')
+  })
+})
+
 describe('A count', () => {
   /** The page with a clock of the test's, so that a second passes when it says so. */
   async function openedAt(time = '2025-06-01T12:03:10Z'): Promise<void> {

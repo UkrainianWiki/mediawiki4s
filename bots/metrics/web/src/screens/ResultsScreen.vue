@@ -86,6 +86,12 @@ const saidHere = computed(() => {
   return isShown && !going.value ? value.messages : []
 })
 
+/** The other year whose targets the report is compared with. */
+const targetsOf = computed(() => {
+  const of = whole.value?.targets[0]?.year ?? undefined
+  return of === report.value?.year ? undefined : of
+})
+
 /** Tells one report from another, for the parts that keep something of the one they show. */
 const reportKey = computed(() => `${year.value} ${report.value?.countedOn}`)
 
@@ -146,6 +152,16 @@ function leadToCheck(): void {
   location.hash = '#check'
 }
 
+/**
+ * The other year whose targets a new count is compared with: the report's, while there are such
+ * targets and none of the year's own.
+ */
+function targetsAgain(of: number): number | undefined {
+  const years = checked.value?.targetYears ?? []
+  const again = targetsOf.value
+  return again !== undefined && years.includes(again) && !years.includes(of) ? again : undefined
+}
+
 /** Counts the year again as before, but without kept answers, when the first screen would let it. */
 async function recount(): Promise<void> {
   if (starting) return
@@ -170,7 +186,7 @@ async function checkAndCount(): Promise<void> {
   if (checkRefused.value !== undefined || checked.value?.problems.length) return leadToCheck()
   // With the history files, as the first screen offers, when the report cannot tell.
   const history = report.value?.historyAllowed ?? true
-  const why = await start(of, false, history)
+  const why = await start(of, false, history, targetsAgain(of))
   // Without an answer the count known here is still an earlier one.
   if (why === undefined && !gone.value) startedHere.value = run.value?.startedAt
   // When one runs already, it is shown instead.
@@ -269,9 +285,16 @@ function notBegun({ why }: NotCountedData): string | undefined {
 
         <template v-if="whole">
           <section v-if="whole.targets.length">
-            <h3 :id="`${id}-targets`">{{ msg('role-targets') }}</h3>
-            <target-cards :whole="whole" :labelledby="`${id}-targets`" />
+            <h3 :id="`${id}-targets`">
+              {{
+                targetsOf === undefined
+                  ? msg('role-targets')
+                  : msg('heading-targets-of', targetsOf, report.year)
+              }}
+            </h3>
+            <target-cards :whole="whole" :of="targetsOf" :labelledby="`${id}-targets`" />
           </section>
+          <p v-else>{{ msg('no-targets', report.year) }}</p>
           <section v-if="whole.people.length">
             <h3 :id="`${id}-people`">{{ msg('heading-people') }}</h3>
             <people-table :people="whole.people" :labelledby="`${id}-people`" />

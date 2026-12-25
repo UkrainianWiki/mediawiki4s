@@ -191,6 +191,7 @@
       "days": 365,
       "targets": [
         {
+          "year": 2025,
           "metric": "participants",
           "programme": null,
           "target": 200,
@@ -214,6 +215,7 @@
           "percent": 52
         },
         {
+          "year": 2025,
           "metric": "new_editors",
           "programme": "training",
           "target": 20,
@@ -235,6 +237,7 @@
           "percent": null
         },
         {
+          "year": 2025,
           "metric": "files",
           "programme": null,
           "target": 500,
