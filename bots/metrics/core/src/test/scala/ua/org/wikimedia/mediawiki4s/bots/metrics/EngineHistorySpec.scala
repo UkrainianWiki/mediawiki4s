@@ -148,6 +148,21 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
 
     private val heard = ConcurrentLinkedQueue[RunEvent]()
 
+    def events: Vector[RunEvent] = heard.asScala.toVector
+
+    /** The stages told first. */
+    def stages: Vector[RunStage] = events.collectFirst { case RunEvent.Stages(all) => all }.get
+
+    /** The stages that began, the writing left out. */
+    def begun: Vector[RunStage] = events.collect { case RunEvent.StageBegun(one, _) => one }
+
+    /** How much was done at last of `stage`, which has to be all of it. */
+    def measured(stage: RunStage): Long =
+      val all = events.collect { case RunEvent.Measured(`stage`, done, of) => done -> of }
+      all.last should matchPattern { case (done, of) if done == of => }
+      all.last match
+        case (done, _) => done
+
     /** What was told of the lists of each activity. */
     def listed: Map[String, ListedSizes] =
       heard.asScala.collect { case RunEvent.ListsRead(id, sizes) => id -> sizes }.toMap
@@ -238,6 +253,44 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.text("report.wiki") should include(
       "* Редагування взято зі щомісячних файлів історії редагувань Вікімедіа, версія 2026-11. "
     )
+  }
+
+  it should "tell its stages before anything is downloaded, and leave out those it lacks" in {
+    val fixture = Fixture(both(), Seq(Contest, Tagged))
+    fixture.run() shouldBe Outcome.Done
+    val whole = Vector(
+      RunStage.Download,
+      RunStage.Lists,
+      RunStage.History,
+      RunStage.Counting,
+      RunStage.Writing
+    )
+    fixture.stages shouldBe whole
+    fixture.begun shouldBe whole.init
+    fixture.measured(RunStage.Download) shouldBe WikipediasFile.length
+    fixture.measured(RunStage.History) shouldBe WikipediasFile.length
+
+    val before = fixture.events.size
+    fixture.run() shouldBe Outcome.Done
+    fixture.events.drop(before).collect { case RunEvent.Stages(all) => all } shouldBe
+      Vector(whole.tail)
+
+    val off = Fixture(both(), Seq(Contest))
+    off.run(off.options.copy(history = HistoryChoice.Off)) shouldBe Outcome.Done
+    off.stages shouldBe Vector(RunStage.Counting, RunStage.Writing)
+    val late = Fixture(both(), Seq(Late))
+    late.run() shouldBe Outcome.Done
+    late.stages shouldBe Vector(RunStage.Counting, RunStage.Writing)
+  }
+
+  it should "have a stage for who kept editing, with a cohort" in {
+    val spring =
+      dated("spring", "2026-03-10", "2026-03-20")(Wikipedia, "category", "Example articles")
+        .stripSuffix("\t\t\t") + "\t\tyes\t"
+    val fixture = Fixture(both(), Seq(spring))
+    fixture.run(fixture.showing) shouldBe Outcome.Done
+    fixture.stages.takeRight(2) shouldBe Vector(RunStage.Later, RunStage.Writing)
+    fixture.begun.last shouldBe RunStage.Later
   }
 
   it should "ask only the wikis with --no-history, and say nothing of files" in {

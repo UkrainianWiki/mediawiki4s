@@ -18,6 +18,8 @@ const props = defineProps<{
   /** Whether each group tells how many of its activities are counted, and not only how many it has. */
   going: boolean
   labelledby: string
+  /** The names of the activities by their ids, for those that wait for one. */
+  names?: ReadonlyMap<string, string>
 }>()
 
 const id = useId()
@@ -28,12 +30,20 @@ const groups = computed(() => groupsOf(props.activities, props.places))
 function sizeText(items: RunActivity[]): string {
   if (!props.going) return msg('group-activities', items.length)
   const counted = items.filter((one) => one.state === 'counted').length
-  return msg('group-counted', counted, items.length)
+  const failed = items.filter((one) => one.state === 'failed').length
+  return failed
+    ? msg('group-counted-failed', counted, items.length, failed)
+    : msg('group-counted', counted, items.length)
 }
 </script>
 
 <template>
-  <run-activities v-if="!places.length" :activities="activities" :labelledby="labelledby" />
+  <run-activities
+    v-if="!places.length"
+    :activities="activities"
+    :labelledby="labelledby"
+    :names="names"
+  />
   <template v-for="(group, at) in groups" v-else :key="group.key">
     <h4 v-if="group.name !== null" class="group">
       <group-toggle :name="group.name" :open="isOpen(group.key)" @toggle="toggle(group.key)">
@@ -54,6 +64,7 @@ function sizeText(items: RunActivity[]): string {
         v-if="isOpen(part.key)"
         class="group__items"
         :activities="part.items"
+        :names="names"
         :labelledby="`${id}-${at}-${of}`"
       />
     </div>

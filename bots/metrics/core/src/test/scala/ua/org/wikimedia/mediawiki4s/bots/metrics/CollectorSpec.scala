@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.nio.file.Path
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -111,6 +112,31 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     found.notes shouldBe Vector(Note.CreatedAfter(1))
     Rules.count(found, RuleSet.BuiltIn, Vector.empty).editors shouldBe
       Set("ExampleUser", "OtherUser")
+  }
+
+  it should "tell the steps of its work, each with how much it has to do" in {
+    val told = AtomicReference(Vector.empty[Vector[StepAt]])
+    def steps(of: Activity) =
+      StepCounter(of, () => Inside, all => told.updateAndGet(_ :+ all): Unit)
+    def begun(wikis: Wikis, readings: (String, Reading)*): Vector[(ActivityStep, Option[Int])] =
+      told.set(Vector.empty)
+      val of = activity(readings*)
+      Collector(wikis, RuleBook.BuiltIn, Vector.empty, Set.empty, None, Zone, steps(of))
+        .collect(of): Unit
+      told.get.flatMap(_.find(_.state == StepState.Doing)).map(at => at.step -> at.of)
+
+    begun(Three, pages(Listed.Auto)) shouldBe Vector(
+      ActivityStep.Lists -> None,
+      ActivityStep.Beginnings -> Some(3),
+      ActivityStep.Edits -> Some(1),
+      ActivityStep.Accounts -> Some(2)
+    )
+    val files = Vector.tabulate(4)(n => file(n.toString, "ExampleUser"))
+    begun(withPhotos(files*)(account(Commons, "ExampleUser")), PhotoRow) shouldBe Vector(
+      ActivityStep.Lists -> None,
+      ActivityStep.Files -> Some(4),
+      ActivityStep.Accounts -> Some(1)
+    )
   }
 
   it should "take the organisers' word where they give it" in {

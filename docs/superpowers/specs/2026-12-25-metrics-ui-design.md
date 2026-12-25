@@ -153,7 +153,7 @@ it does not open it. The engine and the command line do not change.
 | `GET api/documents/{role}` | a table's columns and its rows with their line numbers |
 | `GET api/names/{file}` | an accounts file or `not-people.txt`; **names accounts** |
 | `POST api/check` | the problems for a year |
-| `POST api/runs` | starts a count: the year, whether to use kept answers, whether to use the history files; 409 while one runs |
+| `POST api/runs` | starts a count: the year, whether to use saved answers, however old, whether to use the history files; 409 while one runs |
 | `GET api/runs/current` | the count's state, asked once a second while it runs |
 | `POST api/runs/current/stop` | stops it |
 | `GET api/reports/{year}` | `report.json`; `changed`, the inputs and settings that are not as they were counted; `files`, the names that can be fetched now; `newer`, the report's files changed after `report.json`, `people.tsv` among them |
@@ -190,7 +190,7 @@ problems and the notes come from the engine and are in English at first (see "Kn
 │   12   training   2025-04-12                   typd                           │
 │                                                └ not a source                 │
 │                                                                               │
-│ [✓] Use kept answers   [✓] Use the edit history files          [Count 2025]   │
+│ [ ] Use saved answers, however old   [✓] Use the edit history files   [Count 2025] │
 ├───────────────────────────────────────────────────────────────────────────────┤
 │ Counting, 3 min   downloading the history of en.wikipedia, 240 MB     [Stop]  │
 │  photos ✓   marathon ✓   proofreading …   training waiting                    │
@@ -206,7 +206,7 @@ problems and the notes come from the engine and are in English at first (see "Kn
 - "Use saved answers, however old" is the command line's `--keep`: answers of any age are used. Without it those of up to a
   day are, as now, and the page says so. It is on for a recount from the decisions, which change nothing on
   the wikis, and off for every other count. The results say how old the oldest answer is and, after a count
-  with kept answers older than a day, that the last count before publishing is better made without them.
+  with saved answers older than a day, that the last count before publishing is better made without them.
 - One count at a time. It goes on when the tab is closed, and the page finds it again. `Stop` interrupts it
   and leaves the last report as it was. Once the report is being written it can no longer be stopped.
 - An activity that failed says why, and the results open all the same, marked incomplete.
@@ -267,6 +267,18 @@ Decided by the owner on 2026-12-25, after trying the page.
 - The whole count shows its step, a percentage that never goes back, the time so far and, once something supports it,
   about how long is left. A measured part is told as measured, an estimate as an estimate.
 - In plain words: no megabytes, file names or words of the engine; those are behind "Details".
+
+How it is told: the engine tells the stages of a run, how far each is and the steps of each activity as `RunEvent`s
+without a line, so the command line prints what it did. `RunProgress` of the server makes `RunView.progress` of them:
+the stage with what is done of it, `percent`, and `secondsLeft`, `null` while nothing supports it. The activities that
+share a wiki are counted in turn and the groups at once, so a stage is as far as its longest group. The stages weigh
+what they took in the last whole count of the project and year (`RunTimes`, seconds by the ids of stages and
+activities, in the cache folder; never an input of the report), else fixed parts; the time left is then from this
+run's own pace, once a tenth of the activities, three at least, are counted. The files of edit history are downloaded
+before the lists are read, so that a run that cannot have them ends at once, and read after them: two steps, not one.
+Telling how far a file is read costs nothing that can be measured (2026-12-26, Java 21, two reads each, another build
+beside them): a file of 240 MB took 153 and 155 s before and 152 and 132 s after, one of 13 MB 7.9 and 8.6 s before
+and 8.1 and 7.7 s after.
 
 Added by the owner on 26 December 2026:
 

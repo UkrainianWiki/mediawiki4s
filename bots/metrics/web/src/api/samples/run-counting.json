@@ -2,6 +2,22 @@
   "state": "counting",
   "year": 2025,
   "startedAt": "2025-06-01T12:00:00Z",
+  "progress": {
+    "stage": "lists",
+    "done": 2,
+    "of": 4,
+    "unit": "activities",
+    "percent": 45,
+    "secondsLeft": 900,
+    "stages": [
+      "download",
+      "lists",
+      "history",
+      "counting",
+      "later",
+      "writing"
+    ]
+  },
   "step": {
     "kind": "download",
     "file": "example.tsv.bz2",
@@ -42,7 +58,9 @@
           "marks": []
         }
       ],
-      "notFinal": true
+      "notFinal": true,
+      "steps": [],
+      "waitsFor": null
     },
     {
       "id": "contest",
@@ -66,7 +84,41 @@
         "nothing": false
       },
       "figures": null,
-      "notFinal": false
+      "notFinal": false,
+      "steps": [],
+      "waitsFor": null
+    },
+    {
+      "id": "monuments",
+      "name": "Example monuments",
+      "programme": "contests",
+      "state": "counting",
+      "why": null,
+      "failure": null,
+      "listed": null,
+      "figures": null,
+      "notFinal": false,
+      "steps": [
+        {
+          "step": "lists",
+          "done": 82000,
+          "of": 82000,
+          "state": "done"
+        },
+        {
+          "step": "files",
+          "done": 31500,
+          "of": 82000,
+          "state": "doing"
+        },
+        {
+          "step": "accounts",
+          "done": 0,
+          "of": null,
+          "state": "waiting"
+        }
+      ],
+      "waitsFor": null
     },
     {
       "id": "training",
@@ -77,7 +129,9 @@
       "failure": null,
       "listed": null,
       "figures": null,
-      "notFinal": false
+      "notFinal": false,
+      "steps": [],
+      "waitsFor": "monuments"
     }
   ],
   "programmes": [

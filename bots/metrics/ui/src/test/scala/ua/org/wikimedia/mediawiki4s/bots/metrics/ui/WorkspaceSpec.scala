@@ -95,7 +95,18 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
   "Workspace" should "be idle before any count" in {
     val workspace = running(_ => Outcome.Done)
     workspace.view shouldBe
-      RunView("idle", None, None, None, Vector.empty, Vector.empty, None, false, Vector.empty)
+      RunView(
+        "idle",
+        None,
+        None,
+        None,
+        None,
+        Vector.empty,
+        Vector.empty,
+        None,
+        false,
+        Vector.empty
+      )
     workspace.stop() shouldBe false
   }
 
@@ -196,7 +207,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
           .engine { event =>
             heard.updateAndGet(_ :+ event)
             // Told on the count's own thread; the activities are counted on others.
-            if event.isInstanceOf[RunEvent.Begun] then
+            if event.isInstanceOf[RunEvent.StageBegun] then
               workspace.stop()
               Thread.interrupted()
             else tell(event)
@@ -206,7 +217,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     )
     workspace.start(counted.options) shouldBe true
     ended(workspace, "stopped")
-    heard.get.drop(1).map(_.line) shouldBe Vector(Some("photos: counted"))
+    heard.get.dropWhile(!_.isInstanceOf[RunEvent.StageBegun]).drop(1) shouldBe
+      Vector(RunEvent.ActivityBegun("photos"))
     counted.project.reports shouldBe empty
   }
 
@@ -304,8 +316,32 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     val lost = RunEvent.CohortNotCounted("photos", "HttpError(500)")
     val view = viewAfter(options, Begun, RunEvent.Counted("photos", Figures, notFinal = true), lost)
     view.activities shouldBe Vector(
-      RunActivity("photos", "Photos", "contests", "counted", None, None, None, Some(Figures), true),
-      RunActivity("contest", "Contest", "contests", "waiting", None, None, None, None, false)
+      RunActivity(
+        "photos",
+        "Photos",
+        "contests",
+        "counted",
+        None,
+        None,
+        None,
+        Some(Figures),
+        true,
+        Vector.empty,
+        None
+      ),
+      RunActivity(
+        "contest",
+        "Contest",
+        "contests",
+        "waiting",
+        None,
+        None,
+        None,
+        None,
+        false,
+        Vector.empty,
+        None
+      )
     )
     view.messages shouldBe lost.line.toVector
   }
@@ -320,7 +356,19 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       )
     view.state shouldBe "counting"
     view.activities shouldBe Vector(
-      RunActivity("photos", "Photos", "contests", "listed", None, None, Some(Lists), None, false),
+      RunActivity(
+        "photos",
+        "Photos",
+        "contests",
+        "listed",
+        None,
+        None,
+        Some(Lists),
+        None,
+        false,
+        Vector.empty,
+        None
+      ),
       RunActivity(
         "contest",
         "Contest",
@@ -330,11 +378,118 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         Some("wiki"),
         None,
         None,
-        false
+        false,
+        Vector.empty,
+        None
       )
     )
     view.programmes shouldBe
       Vector(ProgrammePlace("contests", "Contests", "content", "Content", Some("Campaigns")))
+  }
+
+  it should "tell which activity is being counted, how far, and which wait for it" in {
+    val steps = Vector(
+      StepAt(ActivityStep.Lists, 9, Some(9), StepState.Done),
+      StepAt(ActivityStep.Files, 5, Some(10), StepState.Doing),
+      StepAt(ActivityStep.Accounts, 0, None, StepState.Waiting)
+    )
+    def states(events: RunEvent*) =
+      viewAfter(options, Begun +: events*).activities.map(of => (of.id, of.state, of.waitsFor))
+    val turns = Vector(Vector("photos", "contest"))
+    val lists = RunEvent.StageBegun(RunStage.Lists, turns)
+    val photos = RunEvent.ActivityBegun("photos")
+    states(lists, photos) shouldBe
+      Vector(("photos", "counting", None), ("contest", "waiting", Some("photos")))
+    states(RunEvent.StageBegun(RunStage.Lists, turns.head.map(Vector(_))), photos) shouldBe
+      Vector(("photos", "counting", None), ("contest", "waiting", None))
+    val view = viewAfter(options, Begun, lists, photos, RunEvent.ActivitySteps("photos", steps))
+    view.activities.head.steps shouldBe Vector(
+      ActivityStepView("lists", 9, Some(9), "done"),
+      ActivityStepView("files", 5, Some(10), "doing"),
+      ActivityStepView("accounts", 0, None, "waiting")
+    )
+    withClue("the next one's turn, then its counting: ") {
+      val listed = Vector(lists, photos, RunEvent.ListsRead("photos", Lists))
+      states(listed*) shouldBe Vector(("photos", "listed", None), ("contest", "waiting", None))
+      val counting = RunEvent.StageBegun(RunStage.Counting, turns)
+      states(listed ++ Vector(counting, photos)*) shouldBe
+        Vector(("photos", "counting", None), ("contest", "waiting", Some("photos")))
+    }
+    viewAfter(
+      options,
+      Begun,
+      lists,
+      RunEvent.ActivityBegun("contest"),
+      RunEvent.ActivitySteps("contest", steps),
+      RunEvent.NotCounted("contest", NotRead)
+    ).activities(1).steps shouldBe empty
+  }
+
+  it should "tell how far the count has got, until it ends" in {
+    val stages = RunEvent.Stages(Vector(RunStage.Counting, RunStage.Writing))
+    val begun = RunEvent.StageBegun(RunStage.Counting, Vector(Vector("photos"), Vector("contest")))
+    viewAfter(options, Begun).progress shouldBe None
+    val one = RunEvent.Counted("photos", Figures, notFinal = false)
+    viewAfter(options, Begun, stages, begun, one).progress.map(of =>
+      (of.stage, of.done, of.of)
+    ) shouldBe
+      Some(("counting", 1, 2))
+    val workspace = running { tell =>
+      Vector(Begun, stages, begun, one).foreach(tell)
+      Outcome.Incomplete
+    }
+    workspace.start(options) shouldBe true
+    ended(workspace, "incomplete")
+    workspace.view.progress shouldBe None
+  }
+
+  it should "leave the activities as they were when it is stopped" in {
+    val held = CountDownLatch(1)
+    val workspace = running { tell =>
+      tell(Begun)
+      tell(RunEvent.StageBegun(RunStage.Counting, Vector(Vector("photos", "contest"))))
+      tell(RunEvent.ActivityBegun("photos"))
+      held.countDown()
+      CountDownLatch(1).await()
+      Outcome.Done
+    }
+    workspace.start(options) shouldBe true
+    reached(held)
+    workspace.stop() shouldBe true
+    ended(workspace, "stopped")
+    workspace.view.activities.map(of => (of.state, of.waitsFor)) shouldBe
+      Vector.fill(2)(("waiting", None))
+  }
+
+  it should "keep how long a whole count took for the next one, and only a whole one" in {
+    val counted = CountedProject()
+    def times = RunTimes.read(counted.options)
+    def count(outcome: Outcome => Outcome, as: String): Unit =
+      val workspace = Workspace(
+        (of, tell) => outcome(counted.engine(tell).run(of)),
+        () => Began
+      )
+      workspace.start(counted.options) shouldBe true
+      ended(workspace, as): Unit
+    count(_ => Outcome.Incomplete, "incomplete")
+    times shouldBe None
+    count(identity, "done")
+    times.map(_.stages.keySet) shouldBe Some(Set("counting", "writing"))
+    times.map(_.activities.keySet) shouldBe Some(Set("counting"))
+  }
+
+  it should "count the same with times that cannot be read" in {
+    def reportOf(spoil: Options => Unit): String =
+      val counted = CountedProject()
+      spoil(counted.options)
+      val workspace = Workspace((of, tell) => counted.engine(tell).run(of), () => Began)
+      workspace.start(counted.options) shouldBe true
+      ended(workspace, "done")
+      Files.readString(counted.options.out.resolve("activity-figures.tsv"))
+    def broken(of: Options): Unit =
+      Files.createDirectories(of.cache)
+      Files.writeString(RunTimes.fileOf(of), "no gzip"): Unit
+    reportOf(broken) shouldBe reportOf(_ => ())
   }
 
   it should "keep the figures of what was counted when it ends without a report" in {

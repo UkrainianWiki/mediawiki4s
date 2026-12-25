@@ -7,8 +7,10 @@ import java.nio.file.{AccessDeniedException, Files, Path}
 import java.time.{Instant, YearMonth}
 import java.util.Collections
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.jdk.CollectionConverters.*
+import scala.util.Random
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -285,6 +287,62 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  /** What is told of how much is done, over a clock that goes a minute on at each look. */
+  private def measuring(folder: Path, site: HistorySite): (HistorySource, () => Vector[RunEvent]) =
+    val told = ConcurrentLinkedQueue[RunEvent]()
+    val clock = AtomicReference(Instant.parse("2026-12-05T12:00:00Z"))
+    val store = HistoryStore(folder)
+    val source = HistorySource(
+      HistoryFiles(site.http, store),
+      store,
+      told.add(_): Unit,
+      () => clock.getAndUpdate(_.plusSeconds(60))
+    )
+    (source, () => told.asScala.toVector)
+
+  private def measured(told: Vector[RunEvent], of: RunStage): Vector[(Long, Long)] =
+    told.collect { case RunEvent.Measured(`of`, done, all) => done -> all }
+
+  it should "tell before it whether there is any, and how much has come of all the files" in
+    temporary { folder =>
+      val rows = Vector.tabulate(3000)(n =>
+        HistoryLines.edit(
+          1,
+          InMarch.plusSeconds(n),
+          "summary" -> Random(n).alphanumeric.take(20).mkString
+        )
+      )
+      val large = HistoryLines.packed(rows*)
+      val small = HistoryLines.packed()
+      val files = Map(year(2025) -> large, quotes() -> small)
+      val needs = Map(Wikipedia -> Vector(March), Quotes -> Vector(March))
+      val both = Set(Wikipedia, Quotes)
+      for again <- Vector(false, true) do
+        val (source, told) = measuring(folder, HistoryLines.site(files))
+        val before = AtomicReference(Vector.empty[(Boolean, Int)])
+        source.plan(
+          Newest,
+          needs,
+          both,
+          Set.empty,
+          Vector.empty,
+          any =>
+            before.updateAndGet(
+              _ :+ (any -> told().count(_.isInstanceOf[RunEvent.Downloading]))
+            ): Unit
+        ): Unit
+        before.get shouldBe Vector(!again -> 0)
+        val come = measured(told(), RunStage.Download)
+        if again then come shouldBe empty
+        else
+          val all = (large.length + small.length).toLong
+          come.map((_, of) => of).distinct shouldBe Vector(all)
+          val done = come.map((done, _) => done)
+          done shouldBe done.sorted
+          done.size should be > 3
+          done.last shouldBe all
+    }
+
   it should "stop the run when it fails, naming the file and what to do" in {
     val refusing =
       Map(HistoryLines.address(year(2025)) -> (() => HistorySite.failing(StatusCode.Forbidden)))
@@ -457,6 +515,56 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     "reading 2026-11.ukwiki.2025.tsv.bz2: a year of a large wiki takes a minute or more"
   private val Used =
     "uk.wikipedia: the edits that an earlier run picked from the history files are used"
+
+  it should "tell how much is read of all the files, the whole of it at its end" in
+    temporary { folder =>
+      // Of the first file only the beginning is read, as the period ends there.
+      val later = Vector.tabulate(3000)(n =>
+        HistoryLines.edit(
+          1,
+          March.until.plusSeconds(n),
+          "summary" -> Random(n).alphanumeric.take(20).mkString
+        )
+      )
+      HistoryLines.part(folder, year(2025))(HistoryLines.edit(1, InMarch) +: later*): Unit
+      HistoryLines.part(folder, quotes())(): Unit
+      val needs = Map(Wikipedia -> Vector(March), Quotes -> Vector(March))
+      val sizes =
+        Vector(year(2025), quotes()).map(name => Files.size(folder.resolve(name.fileName)))
+      for kept <- Vector(false, true) do
+        val (source, told) = measuring(folder, HistoryLines.site(Map.empty))
+        val plan = source.plan(Given, needs, Set.empty, Set.empty, Vector.empty).get
+        source.read(
+          plan,
+          Vector(Map(Wikipedia -> Asked, Quotes -> Asked)),
+          folder.resolve("cache")
+        ): Unit
+        val read = measured(told(), RunStage.History)
+        withClue(s"kept: ${kept.toString}: ") {
+          read.map((_, of) => of).distinct shouldBe Vector(sizes.sum)
+          val done = read.map((done, _) => done)
+          done shouldBe done.sorted
+          done.last shouldBe sizes.sum
+          done should contain(sizes.head)
+        }
+    }
+
+  it should "tell nothing twice within a second" in temporary { folder =>
+    HistoryLines.part(folder, year(2025))(HistoryLines.edit(1, InMarch)): Unit
+    val store = HistoryStore(folder)
+    val told = ConcurrentLinkedQueue[RunEvent]()
+    val source = HistorySource(
+      HistoryFiles(HistoryLines.site(Map.empty).http, store),
+      store,
+      told.add(_): Unit,
+      () => InMarch
+    )
+    val plan =
+      source.plan(Given, Map(Wikipedia -> Vector(March)), Set.empty, Set.empty, Vector.empty).get
+    source.read(plan, Vector(Map(Wikipedia -> Asked)), folder.resolve("cache")): Unit
+    // Its first piece, and that the file is done.
+    measured(told.asScala.toVector, RunStage.History) should have size 2
+  }
 
   "What a read picked" should "be used by the next one of the same question, and told" in withFile {
     of =>

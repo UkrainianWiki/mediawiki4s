@@ -24,10 +24,22 @@ import InstantCodec.given
   * file is written beside and moved into place, so it is there whole or not at all, also with
   * several threads; one that cannot be read is read anew. A read that fails keeps nothing. A folder
   * that cannot be written fails the read.
+  *
+  * @param told
+  *   is given, before the rest is asked, the method of a list of which some answers were kept one
+  *   by one, and how many
   */
-final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Boolean)
-    extends Wikis:
+final class CachedReads(
+    under: Wikis,
+    folder: Path,
+    now: () => Instant,
+    keep: Boolean,
+    told: (String, Int) => Unit
+) extends Wikis:
   import CachedReads.*
+
+  def this(under: Wikis, folder: Path, now: () => Instant, keep: Boolean) =
+    this(under, folder, now, keep, (_, _) => ())
 
   private val oldest = AtomicReference(Option.empty[Instant])
 
@@ -94,6 +106,7 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       val asked = things.distinct
       val before = asked.flatMap(one => usable[Option[A]](path(one), time).map(one -> _)).toMap
       val lacking = asked.filterNot(before.contains)
+      if before.nonEmpty then told(method, before.size)
       val groups = if lacking.isEmpty then Iterator.empty else lacking.grouped(atOnce)
       val fresh = groups.flatMap { group =>
         val at = now()

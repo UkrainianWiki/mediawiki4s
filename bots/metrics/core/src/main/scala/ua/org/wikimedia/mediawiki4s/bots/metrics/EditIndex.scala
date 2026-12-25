@@ -438,13 +438,14 @@ private[metrics] object EditIndex:
     * `IllegalArgumentException` before any is opened: an edit could be there twice.
     */
   def read(parts: Vector[HistoryPart], wanted: Vector[Wanted]): EditIndex =
-    read(parts, wanted)((_, read) => read())
+    read(parts, wanted)((_, read) => read(_ => ()))
 
   /** The same, each file read by `around`, which is given its name and has to call the read once:
-    * it may tell of the read, or name the file of its failure.
+    * it may tell of the read, or name the file of its failure. The read is given what to tell how
+    * many bytes of the file are read so far.
     */
   def read(parts: Vector[HistoryPart], wanted: Vector[Wanted])(
-      around: (PartName, () => Unit) => Unit
+      around: (PartName, (Long => Unit) => Unit) => Unit
   ): EditIndex =
     refuseMixed(parts.map(_.name))
     val reading = Reading(wanted)
@@ -466,9 +467,9 @@ private[metrics] object EditIndex:
         .foreach(part =>
           around(
             part.name,
-            () =>
-              if named then part.edits(from, until)(reading.add, reading.addDeleted): Unit
-              else part.revisions(from, until)(reading.add): Unit
+            seen =>
+              if named then part.edits(from, until, seen)(reading.add, reading.addDeleted): Unit
+              else part.revisions(from, until, seen)(reading.add): Unit
           )
         )
     reading.result

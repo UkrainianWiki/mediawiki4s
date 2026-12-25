@@ -19,7 +19,7 @@ import { msg, type MessageKey } from '../i18n/messages'
 import NamesDialog from '../parts/NamesDialog.vue'
 import ProblemTable from '../parts/ProblemTable.vue'
 import RunProgress from '../parts/RunProgress.vue'
-import { endOf, runText } from '../parts/runTexts'
+import { endOf, runText, stageText } from '../parts/runTexts'
 import SettingsDialog from '../parts/SettingsDialog.vue'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
@@ -192,9 +192,14 @@ watch(checkText, (text) => {
 })
 watch(
   // One count may end, and another begin and end, between two answers.
-  [() => run.value?.state, () => run.value?.startedAt],
-  ([state], [before]) => {
+  [() => run.value?.state, () => run.value?.startedAt, () => run.value?.progress?.stage],
+  ([state, startedAt], [before, startedBefore]) => {
     if (!run.value || before === undefined) return
+    if (state === before && startedAt === startedBefore) {
+      // Only another step; how far it is would be told each second.
+      if (run.value.progress) told.value = stageText(run.value.progress)
+      return
+    }
     // An end that is an error is told by its own message.
     told.value = endOf(run.value)?.type === 'error' ? '' : runText(run.value)
     // There may be a report now, or problems for which the count was refused.

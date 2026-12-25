@@ -2,6 +2,7 @@
   "state": "idle",
   "year": null,
   "startedAt": null,
+  "progress": null,
   "step": null,
   "activities": [],
   "programmes": [],

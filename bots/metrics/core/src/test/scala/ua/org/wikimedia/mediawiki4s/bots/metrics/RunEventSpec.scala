@@ -19,6 +19,18 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
     Begun(Vector(BegunActivity("a", "A", "talks")), Vector.empty).line shouldBe None
   }
 
+  it should "be none for what only a page shows" in {
+    val step = StepAt(ActivityStep.Files, 1, Some(2), StepState.Doing)
+    val events = Vector(
+      Stages(Vector(RunStage.Counting, RunStage.Writing)),
+      StageBegun(RunStage.Counting, Vector(Vector("a"))),
+      Measured(RunStage.History, 1, 2),
+      ActivityBegun("a"),
+      ActivitySteps("a", Vector(step))
+    )
+    events.flatMap(_.line) shouldBe empty
+  }
+
   "The line of an event of the history files" should "name the version read" in {
     HistoryUsed("2026-11").line shouldBe
       Some("edits are read from the history files of version 2026-11")

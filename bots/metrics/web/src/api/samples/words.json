@@ -27,9 +27,35 @@
   ],
   "activityStates": [
     "waiting",
+    "counting",
     "listed",
     "counted",
     "failed"
+  ],
+  "runStages": [
+    "download",
+    "lists",
+    "history",
+    "counting",
+    "later",
+    "writing"
+  ],
+  "progressUnits": [
+    "activities",
+    "percent"
+  ],
+  "activitySteps": [
+    "lists",
+    "files",
+    "beginnings",
+    "edits",
+    "tagged",
+    "accounts"
+  ],
+  "activityStepStates": [
+    "waiting",
+    "doing",
+    "done"
   ],
   "stepKinds": [
     "lists",

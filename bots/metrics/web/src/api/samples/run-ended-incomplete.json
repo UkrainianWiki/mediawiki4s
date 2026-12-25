@@ -2,6 +2,7 @@
   "state": "ended",
   "year": 2025,
   "startedAt": "2025-06-01T12:00:00Z",
+  "progress": null,
   "step": null,
   "activities": [
     {
@@ -38,7 +39,9 @@
           "marks": []
         }
       ],
-      "notFinal": true
+      "notFinal": true,
+      "steps": [],
+      "waitsFor": null
     },
     {
       "id": "contest",
@@ -49,7 +52,9 @@
       "failure": "wiki",
       "listed": null,
       "figures": null,
-      "notFinal": false
+      "notFinal": false,
+      "steps": [],
+      "waitsFor": null
     }
   ],
   "programmes": [

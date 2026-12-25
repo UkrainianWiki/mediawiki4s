@@ -1,4 +1,13 @@
-import type { FigureData, ListedSizes, Long, RunEnd, RunView } from '../api/types'
+import type {
+  ActivityStep,
+  ActivityStepView,
+  FigureData,
+  ListedSizes,
+  Long,
+  ProgressView,
+  RunEnd,
+  RunView
+} from '../api/types'
 import { numberText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 import { metricText } from './reportTexts'
@@ -39,6 +48,40 @@ export function runText(run: RunView): string {
     case 'ended':
       return msg(endOf(run)?.key ?? 'run-ended', of)
   }
+}
+
+/** `Step 4 of 5: …`, the step's name being given as `told` tells it. */
+export function stageText(
+  { stage, stages }: ProgressView,
+  told: (name: string) => string = (name) => name
+): string {
+  return msg('run-step', stages.indexOf(stage) + 1, stages.length, told(msg(`stage-${stage}`)))
+}
+
+const aMinute = 60
+const fiveMinutes = 5
+
+/** About how long is left: to the minute at first, then in steps of five minutes. */
+export function leftText(seconds: number): string {
+  if (seconds < aMinute) return msg('run-left-moments')
+  const minutes = seconds / aMinute
+  const rounded =
+    minutes < 2 * fiveMinutes ? Math.round(minutes) : fiveMinutes * Math.round(minutes / fiveMinutes)
+  return msg('run-left', rounded)
+}
+
+/** The steps whose total is only roughly known: what a category has, redirects among it. */
+const roughly: ReadonlySet<ActivityStep> = new Set(['lists', 'files'])
+
+/** What is done for an activity, and how far it is. */
+export function doingText({ step, done, of, state }: ActivityStepView): string {
+  const name = msg(`doing-${step}`)
+  if (state === 'done') return done > 0 ? msg('doing-done', name, numberText(done)) : name
+  if (state === 'waiting') return name
+  if (of !== null) {
+    return msg(roughly.has(step) ? 'doing-of-about' : 'doing-of', name, numberText(done), numberText(of))
+  }
+  return done > 0 ? msg('doing-so-far', name, numberText(done)) : name
 }
 
 /** The metrics in the line of an activity that is counted, each also with its projects. */

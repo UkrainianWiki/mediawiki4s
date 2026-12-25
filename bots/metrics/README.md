@@ -58,8 +58,10 @@ runs: whoever uses your computer with it can open your files' tables and lists o
 2. Under *Settings* choose the time zone of the register's days and the language of the report. They are kept
    in the file `project.json` in your folder.
 3. When there are no problems, press *Count*. The first count of a year downloads
-   [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes; the page says
-   what it is doing. Below each activity it shows how much its lists have and, once the activity is counted,
+   [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes, and a contest
+   with tens of thousands of photos longer still. The page shows the step, how much is done, the time so far
+   and, once it can tell, about how long is left; from the second count of a year on it goes by the times of the
+   last one. An activity that is being counted shows its own steps. Below each activity it shows how much its lists have and, once the activity is counted,
    its figures; *Nothing listed* may mean a wrong category or template in the register. *Stop* ends the count,
    and the last report stays as it was: the figures shown until then are not saved.
 4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
@@ -126,7 +128,7 @@ again. It does the same when the report would be written over one of the files y
 | `--not-people` | a file of names that are not people, one a line |
 | `--zone` | the time zone of the register's days, as `Europe/Paris`; `UTC` without it |
 | `--cache` | the folder that keeps the wikis' answers and the edits picked from the files of edit history |
-| `--keep` | reuse kept answers however old they are, to repeat a count (see below) |
+| `--keep` | use saved answers, however old, to repeat a count (see below); without it, answers older than a day are asked for again |
 | `--no-history` | ask the wikis for every edit, and read no [files of edit history](#where-the-edits-come-from) |
 | `--history-version` | the version of these files, as `2026-11`; the newest without it |
 
@@ -884,8 +886,9 @@ cache folder: they hold account names too, and are safe to delete once no run is
 
 ## The final count, and the same figures again
 
-The wikis change: pages are deleted and accounts renamed. The bot keeps their answers and reuses
-them for a day; after a day it asks again. The edits it picked from the files of edit history do not age,
+The wikis change: pages are deleted and accounts renamed. The bot saves their answers and uses the saved
+ones for a day; after a day it asks again, unless it is told to use saved answers, however old: with `--keep`,
+or by that choice on the page. The edits it picked from the files of edit history do not age,
 since a version never changes: they are used with and without `--keep`, and the bot never deletes them. Their
 files begin with the version, as `2026-11-….jsonl.gz`, so you can delete those of versions you no longer need.
 

@@ -414,6 +414,36 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       events.indexWhere(_.isInstanceOf[RunEvent.Counted])
   }
 
+  it should "tell its stages, then each as it begins, and what is counted in turn" in {
+    val fixture = Fixture(Seq(Photos, Lost, row("more", Commons, "category", "Example photos")))
+    fixture.run() shouldBe Outcome.Incomplete
+    val stages = Vector(RunStage.Counting, RunStage.Writing)
+    fixture.events.collect { case RunEvent.Stages(all) => all } shouldBe Vector(stages)
+    fixture.events.collect { case begun: RunEvent.StageBegun => begun } shouldBe Vector(
+      RunEvent.StageBegun(
+        RunStage.Counting,
+        Vector(Vector("lost"), Vector("photos", "more"))
+      )
+    )
+    val ofPhotos = fixture.events.collect {
+      case RunEvent.ActivityBegun(id)    => s"$id begun"
+      case RunEvent.Counted(id, _, _)    => s"$id counted"
+      case RunEvent.NotCounted(id, _)    => s"$id not counted"
+      case RunEvent.ActivitySteps(id, _) => s"$id steps"
+    }
+    ofPhotos.filter(_.startsWith("lost")) shouldBe
+      Vector("lost begun", "lost steps", "lost not counted")
+    val inTurn = ofPhotos.filterNot(_.startsWith("lost"))
+    inTurn.distinct shouldBe Vector(
+      "photos begun",
+      "photos steps",
+      "photos counted",
+      "more begun",
+      "more steps",
+      "more counted"
+    )
+  }
+
   it should "tell of a counted activity the figures that the report has" in {
     val open = "open\tOpen\tcontests\t2025-05-20\t2025-06-10\t\ttyped\t5\torganisers\t\t"
     val contests = Map(Monuments -> page((2025, 61, 11)))

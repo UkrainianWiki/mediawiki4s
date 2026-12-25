@@ -291,6 +291,10 @@ abstract class WikiRefused extends IllegalArgumentException
 /** What the bot reads from the wikis, and from the hashtag tool. */
 trait Wikis:
 
+  /** The same wikis, telling `progress` how far their long reads are; by default they tell nothing.
+    */
+  def tellingTo(progress: ReadProgress): Wikis = this
+
   /** The reads of one wiki, by its id as the register writes it. It may be asked for the same wiki
     * again and again, and by several threads at once.
     */

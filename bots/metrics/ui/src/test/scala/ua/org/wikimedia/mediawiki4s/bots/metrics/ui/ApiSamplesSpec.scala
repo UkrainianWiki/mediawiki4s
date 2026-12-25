@@ -15,6 +15,10 @@ private final case class Words(
     problemRoles: Vector[String],
     runStates: Vector[String],
     activityStates: Vector[String],
+    runStages: Vector[String],
+    progressUnits: Vector[String],
+    activitySteps: Vector[String],
+    activityStepStates: Vector[String],
     stepKinds: Vector[String],
     runEnds: Vector[String],
     reportStates: Vector[String],
@@ -176,7 +180,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     None,
     Some(ListedSizes(0, 400, 0, 0, Some(61), Vector.empty, Vector.empty, nothing = false)),
     Some(Vector(figure("editors", 100), notKnown("new_editors"), figure("files", 400))),
-    true
+    true,
+    Vector.empty,
+    None
   )
 
   sample(
@@ -185,6 +191,17 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       RunView.Counting,
       Some(2025),
       Started,
+      Some(
+        ProgressView(
+          RunStage.Lists.id,
+          2,
+          4,
+          ProgressView.Activities,
+          45,
+          Some(900),
+          RunStage.values.toVector.map(_.id)
+        )
+      ),
       Some(StepView(StepView.Download, Some("example.tsv.bz2"), Some(240000000L))),
       Vector(
         CountedPhotos,
@@ -208,7 +225,26 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
             )
           ),
           None,
-          false
+          false,
+          Vector.empty,
+          None
+        ),
+        RunActivity(
+          "monuments",
+          "Example monuments",
+          "contests",
+          RunActivity.Counting,
+          None,
+          None,
+          None,
+          None,
+          false,
+          Vector(
+            ActivityStepView.of(StepAt(ActivityStep.Lists, 82000, Some(82000), StepState.Done)),
+            ActivityStepView.of(StepAt(ActivityStep.Files, 31500, Some(82000), StepState.Doing)),
+            ActivityStepView.of(StepAt(ActivityStep.Accounts, 0, None, StepState.Waiting))
+          ),
+          None
         ),
         RunActivity(
           "training",
@@ -219,7 +255,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           None,
           None,
           None,
-          false
+          false,
+          Vector.empty,
+          Some("monuments")
         )
       ),
       Places,
@@ -236,6 +274,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Some(2025),
       Started,
       None,
+      None,
       Vector(
         CountedPhotos,
         RunActivity(
@@ -247,7 +286,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           Some(FailureKind.Wiki.id),
           None,
           None,
-          false
+          false,
+          Vector.empty,
+          None
         )
       ),
       Places,
@@ -646,10 +687,15 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       ),
       activityStates = Vector(
         RunActivity.Waiting,
+        RunActivity.Counting,
         RunActivity.Listed,
         RunActivity.Counted,
         RunActivity.Failed
       ),
+      runStages = RunStage.values.toVector.map(_.id),
+      progressUnits = Vector(ProgressView.Activities, ProgressView.Percent),
+      activitySteps = ActivityStep.values.toVector.map(_.id),
+      activityStepStates = StepState.values.toVector.map(ActivityStepView.stateOf),
       stepKinds = Vector(
         StepView.Lists,
         StepView.Download,

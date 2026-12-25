@@ -1,0 +1,56 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
+
+import scala.jdk.CollectionConverters.*
+import scala.util.Using
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+
+class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:
+
+  private val Times =
+    RunTimes(Map("lists" -> 12.5), Map("lists" -> Map("photos" -> 11.0, "contest" -> 1.5)))
+
+  private def options(project: Path, cache: Path, year: Int): Options =
+    ProjectFolder(project, cache).options(year, keep = false, history = true).toOption.get
+
+  private def files(in: Path): Vector[Path] =
+    Using.resource(Files.list(in))(_.iterator.asScala.toVector)
+
+  "The times" should "be read back for the same project and year alone" in {
+    val (project, cache) = (folder(), folder().resolve("cache"))
+    val of = options(project, cache, 2025)
+    RunTimes.read(of) shouldBe None
+    RunTimes.keep(of, Times)
+    RunTimes.read(of) shouldBe Some(Times)
+    RunTimes.read(options(project, cache, 2024)) shouldBe None
+    RunTimes.read(options(folder(), cache, 2025)) shouldBe None
+    files(cache)
+      .map(_.getFileName.toString)
+      .filter(_.contains(project.getFileName.toString)) shouldBe
+      empty
+  }
+
+  it should "be none for a file that is broken or holds something else" in {
+    val cache = folder().resolve("cache")
+    val of = options(folder(), cache, 2025)
+    RunTimes.keep(of, Times)
+    val file = files(cache).head
+    Files.writeString(file, "no gzip"): Unit
+    RunTimes.read(of) shouldBe None
+    val others = Vector("[]", """{"stages":{"lists":"x"},"activities":{}}""", """{"stages":{}}""")
+    for other <- others :+ """{"stages":{"lists":-1},"activities":{}}""" do
+      KeptFile.write(file)(_.write(other.getBytes(UTF_8)))
+      withClue(s"$other: ")(RunTimes.read(of) shouldBe None)
+  }
+
+  it should "fail nothing when they cannot be kept" in {
+    val cache = Files.writeString(folder().resolve("cache"), "no folder")
+    val of = options(folder(), cache, 2025)
+    RunTimes.keep(of, Times)
+    RunTimes.read(of) shouldBe None
+  }

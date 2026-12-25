@@ -36,10 +36,39 @@ export const runEnds = [
 ] as const
 export type RunEnd = (typeof runEnds)[number]
 
-export const activityStates = ['waiting', 'listed', 'counted', 'failed'] as const
+export const activityStates = ['waiting', 'counting', 'listed', 'counted', 'failed'] as const
 export type ActivityState = (typeof activityStates)[number]
 
-/** What a count is doing. */
+/** The stages of a count, in their order; a count leaves out those it has no work for. */
+export const runStages = [
+  'download',
+  'lists',
+  'history',
+  'counting',
+  'later',
+  'writing'
+] as const
+export type RunStage = (typeof runStages)[number]
+
+/** In what a stage tells how far it is: the activities done, or the part done of a hundred. */
+export const progressUnits = ['activities', 'percent'] as const
+export type ProgressUnit = (typeof progressUnits)[number]
+
+/** What is done for an activity, in the order it is begun. */
+export const activitySteps = [
+  'lists',
+  'files',
+  'beginnings',
+  'edits',
+  'tagged',
+  'accounts'
+] as const
+export type ActivityStep = (typeof activitySteps)[number]
+
+export const activityStepStates = ['waiting', 'doing', 'done'] as const
+export type ActivityStepState = (typeof activityStepStates)[number]
+
+/** The details of what a count is doing. */
 export const stepKinds = ['lists', 'download', 'read', 'count', 'later-edits'] as const
 export type StepKind = (typeof stepKinds)[number]
 
@@ -181,6 +210,29 @@ export interface CheckView {
   notUsed: NotUsedView | null
 }
 
+/** How far a count has got. */
+export interface ProgressView {
+  /** One of `stages`, those that this count has. */
+  stage: RunStage
+  /** So much `of` the stage is done, in its `unit`. */
+  done: number
+  of: number
+  unit: ProgressUnit
+  /** Of the whole count; 100 only once the report is written. */
+  percent: number
+  /** An estimate; `null` while nothing supports one. */
+  secondsLeft: number | null
+  stages: RunStage[]
+}
+
+export interface ActivityStepView {
+  step: ActivityStep
+  done: number
+  /** `null` while it is not known how many there are. */
+  of: number | null
+  state: ActivityStepState
+}
+
 export interface StepView {
   kind: StepKind
   file: string | null
@@ -230,6 +282,10 @@ export interface RunActivity {
   figures: FigureData[] | null
   /** Whether the figures may still change. */
   notFinal: boolean
+  /** There while it is being counted. */
+  steps: ActivityStepView[]
+  /** The id of the activity that has to be done before this one, which waits; `null` when unknown. */
+  waitsFor: string | null
 }
 
 export interface RunView {
@@ -237,6 +293,8 @@ export interface RunView {
   year: number | null
   /** An instant, such as `2025-06-01T12:00:00Z`. */
   startedAt: string | null
+  /** `null` before the stages are known, and once the count has ended. */
+  progress: ProgressView | null
   step: StepView | null
   activities: RunActivity[]
   /** In the order of the report; empty for a count without the affiliate's files. */

@@ -16,6 +16,26 @@ enum RunEvent:
     */
   case Begun(activities: Vector[BegunActivity], programmes: Vector[ProgrammePlace])
 
+  /** The stages that the run has, before the first of them begins. */
+  case Stages(all: Vector[RunStage])
+
+  /** A stage begins; of the writing [[Writing]] tells. For one that works through the activities
+    * `inTurn` has their ids: those of one group are done one after another, as they share wikis,
+    * and the groups at once.
+    */
+  case StageBegun(stage: RunStage, inTurn: Vector[Vector[String]])
+
+  /** How much of a stage without activities is done, in its own measure: the bytes of the files, or
+    * the windows after the activities.
+    */
+  case Measured(stage: RunStage, done: Long, of: Long)
+
+  /** An activity's turn has come, in the stage that runs. */
+  case ActivityBegun(activity: String)
+
+  /** How far the steps of an activity are. */
+  case ActivitySteps(activity: String, steps: Vector[StepAt])
+
   /** Edits are read from the history files of `version`. */
   case HistoryUsed(version: String)
 
@@ -110,6 +130,11 @@ enum RunEvent:
   /** What the command line prints of the event; `None` when it prints nothing. */
   def line: Option[String] = this match
     case Begun(_, _)          => None
+    case Stages(_)            => None
+    case StageBegun(_, _)     => None
+    case Measured(_, _, _)    => None
+    case ActivityBegun(_)     => None
+    case ActivitySteps(_, _)  => None
     case Problem(error)       => Some(error.text)
     case HistoryUsed(version) =>
       Some(s"edits are read from the history files of version $version")

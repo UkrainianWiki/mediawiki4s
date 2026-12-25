@@ -12,6 +12,7 @@ import {
   watchEffect
 } from 'vue'
 
+import { percentText } from './i18n/formats'
 import { language, languages, msg, setLanguage } from './i18n/messages'
 import WithReason from './parts/WithReason.vue'
 import CheckScreen from './screens/CheckScreen.vue'
@@ -19,7 +20,7 @@ import ResultsScreen from './screens/ResultsScreen.vue'
 import { botKey, newBot } from './state/bot'
 import { checkKey, newCheck } from './state/useCheck'
 import { newProject, projectKey } from './state/useProject'
-import { newRun, runKey } from './state/useRun'
+import { isGoing, newRun, runKey } from './state/useRun'
 import { setTheme, theme, themes } from './theme'
 
 const tabs = ['check', 'results'] as const
@@ -74,7 +75,11 @@ watch(
 )
 
 watchEffect(() => {
-  document.title = project.value?.name ?? msg('page-title')
+  const name = project.value?.name ?? msg('page-title')
+  const run = runState.run.value
+  // So that a count can be followed from another tab of the browser.
+  const progress = isGoing(run) && !gone.value ? run?.progress : undefined
+  document.title = progress ? `${percentText(progress.percent)} · ${name}` : name
 })
 
 onMounted(() => {

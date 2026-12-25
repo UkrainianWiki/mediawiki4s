@@ -424,17 +424,27 @@ final case class Collected(
   * The edits come from the edit history files where `wikis` has them, else from the wikis. The
   * names in `notPeople` are left out as bots are. The pages of its contests are read as of
   * `contestsAt`, when the run began, by which a contest is over or not; `None` leaves them unread,
-  * and nothing is told of them.
+  * and nothing is told of them. How far the reads are is told through `steps`.
   */
-final class Collector(
+final class Collector private[metrics] (
     wikis: Wikis,
     rules: RuleBook,
     decisions: Vector[Decision],
     notPeople: Set[String],
     contestsAt: Option[Instant],
-    zone: ZoneId
+    zone: ZoneId,
+    steps: StepCounter
 ):
   import Collector.*
+
+  def this(
+      wikis: Wikis,
+      rules: RuleBook,
+      decisions: Vector[Decision],
+      notPeople: Set[String],
+      contestsAt: Option[Instant],
+      zone: ZoneId
+  ) = this(wikis, rules, decisions, notPeople, contestsAt, zone, StepCounter.silent)
 
   private val excluded = notPeople.flatMap(AccountName.normal)
 
@@ -484,7 +494,9 @@ final class Collector(
     val signedUp = people(PeopleAs.SignedUp)
     val namedEditors = people(PeopleAs.Editors)
     val tags = gathered.tags.map((line, wiki, tag) =>
-      tagged(line, wiki, tag, signedUp ++ namedEditors, period)
+      steps.doing(ActivityStep.Tagged, None)(
+        tagged(line, wiki, tag, signedUp ++ namedEditors, period)
+      )
     )
     val gone = tags.flatMap(_.gone)
     // One found in a list and gone since is told as missing.
@@ -567,6 +579,9 @@ final class Collector(
         Note.ObjectsOfOtherYear(line, activity.end.getYear)
       }
 
+  /** What `read` lists; how much that is, only the read itself may know. */
+  private def listing[A](read: => A): A = steps.doing(ActivityStep.Lists, None)(read)
+
   private def read(source: Source, withAuthors: Boolean, inFiles: String => Boolean): Row =
     def wiki = wikis(source.wiki)
     def page(ref: PageRef) = Title.fromPrefixed(ref.ns, ref.title.value).text.value
@@ -580,10 +595,11 @@ final class Collector(
       Note.told(category.subcategories)(Note.Subcategories(source.line, _)).toVector
     val row = source.reading match
       case Reading.Category(title, listed) =>
-        val category = wiki.category(title)
+        val category = listing(wiki.category(title))
         val filePages = category.pages.filter(_.ns == Namespace.File)
         val files =
-          if filePages.isEmpty then Vector.empty else wiki.files(title, withAuthors)
+          if filePages.isEmpty then Vector.empty
+          else steps.doing(ActivityStep.Files, Some(filePages.size))(wiki.files(title, withAuthors))
         Row(
           listings = listings(category.pages, listed),
           photos = files.map(Photo(source.wiki, _)),
@@ -592,9 +608,9 @@ final class Collector(
           notes = nested(category)
         )
       case Reading.Template(title, listed) =>
-        Row(listings = listings(wiki.template(title), listed))
+        Row(listings = listings(listing(wiki.template(title)), listed))
       case Reading.PeopleCategory(title, as) =>
-        val category = wiki.category(title)
+        val category = listing(wiki.category(title))
         val users = category.pages.filter(ref => Users(ref.ns)).map(page(_).takeWhile(_ != '/'))
         Row(
           people = users.flatMap(AccountName.normal),
@@ -603,7 +619,7 @@ final class Collector(
           notes = nested(category)
         )
       case Reading.PeoplePage(title, as) =>
-        Row(people = wiki.linkedUsers(title).flatMap(AccountName.normal), as = as)
+        Row(people = listing(wiki.linkedUsers(title)).flatMap(AccountName.normal), as = as)
       case Reading.Accounts(_, names, as) =>
         Row(people = names.flatMap(AccountName.normal), as = as)
       case Reading.Typed(_, _) => Row(apart = true)
@@ -661,10 +677,15 @@ final class Collector(
     val asked = (named ++ people.filterNot(AccountName.isUnregistered)).toVector.sorted
     // Only of an account that the wiki has: it refuses a name that can be nobody's.
     val known = if asked.isEmpty then Map.empty else wikis(wiki).accounts(asked)
+    val accounts = asked.filter(known.contains)
+    steps.about(ActivityStep.Tagged, accounts.size)
+    def taggedOf(account: String) =
+      val made = wikis(wiki).tagged(account, tag, period)
+      steps.more(ActivityStep.Tagged, 1)
+      made
     val edits = for
-      account <- asked
-      if known.contains(account)
-      edit <- wikis(wiki).tagged(account, tag, period)
+      account <- accounts
+      edit <- taggedOf(account)
     yield HashtagEdit(wiki, account, edit)
     // The tool answers for a day more at each end, so only the wiki tells who edited in the period.
     val nameless = unregistered.filter(wikis(wiki).tagged(_, tag, period).nonEmpty)
@@ -756,7 +777,7 @@ final class Collector(
       ListedPages(wiki, _, reads) <- listed
       pages = askedAbout(reads.map((_, read) => read))
       if pages.nonEmpty
-      edits <- wikis(wiki).edits(pages, period).values
+      edits <- editsOf(wiki, pages, period).values
       edit <- edits
     yield edit.actor
     accountsOf(editors)
@@ -787,7 +808,12 @@ final class Collector(
     yield listed -> page
     val (redirects, pages) = found.partition((_, page) => page.redirect)
     val asked = askedAbout(reads.map((_, read) => read))
-    val begun = if asked.isEmpty then Map.empty else wikis(wiki).begun(asked, days.period)
+    val begun =
+      if asked.isEmpty then Map.empty
+      else
+        steps.doing(ActivityStep.Beginnings, Some(asked.size))(
+          wikis(wiki).begun(asked, days.period)
+        )
     // A page deleted since it was found has no beginning.
     val standing = for
       (listed, page) <- pages
@@ -826,6 +852,13 @@ final class Collector(
         )
       }
 
+  private def editsOf(
+      wiki: String,
+      pages: Vector[PageFacts],
+      period: Period
+  ): Map[PageId, Vector[Edit]] =
+    steps.doing(ActivityStep.Edits, Some(pages.size))(wikis(wiki).edits(pages, period))
+
   /** `articles` of one wiki with their edits, but for those created in the period. */
   private def withEdits(
       wiki: String,
@@ -836,7 +869,7 @@ final class Collector(
       articles.filter(article => !article.created || !period.contains(article.facts.created))
     if asked.isEmpty then articles
     else
-      val edits = wikis(wiki).edits(asked.map(_.facts.page), period)
+      val edits = editsOf(wiki, asked.map(_.facts.page), period)
       articles.map(article =>
         article.copy(edits = edits.getOrElse(article.facts.page.id, Vector.empty))
       )
@@ -976,26 +1009,46 @@ final class Collector(
     val elsewhere = rows
       .filter(row => row.wiki.nonEmpty && !activity.wikis.contains(row.wiki))
       .groupMapReduce(_.wiki)(_.people.toSet.intersect(asked))(_ ++ _)
-    val accounts = for
-      (wiki, names) <- activity.wikis.map(_ -> asked) ++ elsewhere
-      if names.nonEmpty
-      (name, facts) <- wikis(wiki).accounts(names.toVector.sorted)
-    yield (wiki, name) -> facts
-    val bots = accounts.collect { case ((_, name), facts) if facts.bot => name }
-    val notPeople = nameless ++ everyone.intersect(excluded) ++ bots
-    val editors = (mayEdit -- notPeople).toVector.sorted
+    val onWikis =
+      (activity.wikis.map(_ -> asked) ++ elsewhere).filter((_, names) => names.nonEmpty)
     // Without a wiki nobody is known to be new or not, by any value of the rule.
     val news = if activity.wikis.isEmpty then Vector.empty else rules.newEditor.all
-    val global =
-      if news.exists { case NewRule.Global(_) => true; case _ => false } then
-        editors.map(name => name -> wikis.registeredGlobally(name))
-      else Vector.empty
-    val editedBefore = for
-      days <- news.collect { case NewRule.NoEditsBefore(days) => days }
-      first = Period.daysBefore(activity, days, zone)
-      name <- editors
-    yield (name, days) -> wikis.editedAnywhereBefore(name, first)
-    Evidence(accounts.toMap, global.toMap, editedBefore.toMap, notPeople)
+    val asksGlobal = news.exists { case NewRule.Global(_) => true; case _ => false }
+    val daysBefore = news.collect { case NewRule.NoEditsBefore(days) => days }
+    // Those who turn out to be bots are not asked about any more, so this is the most there can be.
+    val ofEach = daysBefore.size + (if asksGlobal then 1 else 0)
+    val questions = onWikis.map((_, names) => names.size).sum + mayEdit.size * ofEach
+    steps.doing(ActivityStep.Accounts, Some(questions)) {
+      val before = onWikis.scanLeft(0) { case (sum, (_, names)) => sum + names.size }
+      val accounts = for
+        ((wiki, names), upTo) <- onWikis.zip(before.tail)
+        (name, facts) <- askedOf(wiki, names, upTo)
+      yield (wiki, name) -> facts
+      val bots = accounts.collect { case ((_, name), facts) if facts.bot => name }
+      val notPeople = nameless ++ everyone.intersect(excluded) ++ bots
+      val editors = (mayEdit -- notPeople).toVector.sorted
+      val global =
+        if asksGlobal then editors.map(name => name -> answered(wikis.registeredGlobally(name)))
+        else Vector.empty
+      val editedBefore = for
+        days <- daysBefore
+        first = Period.daysBefore(activity, days, zone)
+        name <- editors
+      yield (name, days) -> answered(wikis.editedAnywhereBefore(name, first))
+      Evidence(accounts.toMap, global.toMap, editedBefore.toMap, notPeople)
+    }
+
+  /** The accounts of `names` on `wiki`; with them so many questions `upTo` here are answered. */
+  private def askedOf(wiki: String, names: Set[String], upTo: Int): Map[String, AccountFacts] =
+    val found = wikis(wiki).accounts(names.toVector.sorted)
+    steps.reached(ActivityStep.Accounts, upTo)
+    found
+
+  /** The answer of `ask` to one question about an account. */
+  private def answered[A](ask: => A): A =
+    val answer = ask
+    steps.more(ActivityStep.Accounts, 1)
+    answer
 
 private object Collector:
 

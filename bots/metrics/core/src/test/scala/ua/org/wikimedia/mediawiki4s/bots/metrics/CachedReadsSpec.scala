@@ -487,6 +487,23 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     def json: String =
       s"""{"at":"2025-03-01T10:00:00Z","value":${answer.stripMargin.replace("\n", "")}}"""
 
+  "The answers kept of a list" should "be told, by their method, before the others are asked" in {
+    val in = folder()
+    val told = AtomicReference(Vector.empty[(String, Int)])
+    val under = fake()
+    def reads() = CachedReads(
+      under,
+      in,
+      () => Start,
+      false,
+      (method, answers) => told.updateAndGet(_ :+ (method -> answers)): Unit
+    )
+    reads()(Wiki).creators(Sixty.take(10)): Unit
+    told.get shouldBe empty
+    reads()(Wiki).creators(Sixty): Unit
+    told.get shouldBe Vector("creators" -> 10)
+  }
+
   /** A failure over these means that the name or the form of what is kept changed. For another form
     * give every kind that keeps the type a new number in `CachedReads.Versions`, one whose spec
     * still passes too, and write it here with the new name; else a run takes the answers of the
@@ -757,11 +774,12 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   /** What [[CachedReads]] passes on or does not answer, so that nothing of it is kept. */
   private val NotKept =
-    Set("apply", "namesAtOnce", "allTagged", "editedPages", "proofread", "editedWorks")
+    Set("apply", "tellingTo", "namesAtOnce", "allTagged", "editedPages", "proofread", "editedWorks")
 
   it should "have a number and a form shown here for every kind of read" in {
     val methods = classOf[WikiReads].getMethods ++ classOf[Wikis].getMethods
-    val kinds = methods.map(_.getName).toSet -- NotKept
+    // Of a method with a body the compiler makes a second one, with a dollar sign.
+    val kinds = methods.map(_.getName).filterNot(_.contains('$')).toSet -- NotKept
     CachedReads.Versions.keySet shouldBe kinds
     Forms.map(_.kind).toSet shouldBe kinds
   }

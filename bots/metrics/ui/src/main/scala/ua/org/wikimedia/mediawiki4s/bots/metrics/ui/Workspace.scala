@@ -21,11 +21,27 @@ object StepView:
 
   private[ui] def of(kind: String): StepView = StepView(kind, None, None)
 
+/** How far a step of an activity is, `step` and `state` as the engine's [[ActivityStep]] and
+  * [[StepState]] have them: `done` of the `of` things there are, `None` while that is not known.
+  */
+final case class ActivityStepView(step: String, done: Int, of: Option[Int], state: String)
+
+object ActivityStepView:
+  private[ui] def of(at: StepAt): ActivityStepView =
+    ActivityStepView(at.step.id, at.done, at.of, stateOf(at.state))
+
+  private[ui] def stateOf(state: StepState): String = state match
+    case StepState.Waiting => "waiting"
+    case StepState.Doing   => "doing"
+    case StepState.Done    => "done"
+
 /** An activity of a count, `programme` the id of its programme: how far it is (a constant of
   * [[RunActivity$ RunActivity]]) and, when it failed, why and what was at fault, `wiki` or `other`
   * as in `report.json`. `listed` is there once its lists are read, which is told only of a count
   * with the edit history files, and `figures` once it is counted, as the report has them, with
-  * `notFinal`, whether they may still change.
+  * `notFinal`, whether they may still change. `steps` are there while it is being counted, and
+  * `waitsFor` is the id of the activity that has to be done before one that waits, when it is
+  * known.
   */
 final case class RunActivity(
     id: String,
@@ -36,24 +52,31 @@ final case class RunActivity(
     failure: Option[String],
     listed: Option[ListedSizes],
     figures: Option[Vector[FigureData]],
-    notFinal: Boolean
+    notFinal: Boolean,
+    steps: Vector[ActivityStepView],
+    waitsFor: Option[String]
 )
 
 object RunActivity:
   val Waiting: String = "waiting"
+
+  /** Its lists are being read, or it is being counted. */
+  val Counting: String = "counting"
   val Listed: String = "listed"
   val Counted: String = "counted"
   val Failed: String = "failed"
 
 /** The last count, at one moment. `state` and `ended`, which says how it ended, are constants of
   * [[RunView$ RunView]]; `written` tells whether it wrote the whole report, and `messages` what
-  * went otherwise than asked. `programmes` tells where the activities stand in the affiliate's
-  * report, and is empty for a count without the affiliate's files. It names no account.
+  * went otherwise than asked. `progress` tells how far a count that runs has got, once its stages
+  * are known, and `step` the details of it. `programmes` tells where the activities stand in the
+  * affiliate's report, and is empty for a count without the affiliate's files. It names no account.
   */
 final case class RunView(
     state: String,
     year: Option[Int],
     startedAt: Option[Instant],
+    progress: Option[ProgressView],
     step: Option[StepView],
     activities: Vector[RunActivity],
     programmes: Vector[ProgrammePlace],
@@ -78,7 +101,7 @@ object RunView:
 
   /** The view before any count. */
   val NoCount: RunView =
-    RunView(Idle, None, None, None, Vector.empty, Vector.empty, None, false, Vector.empty)
+    RunView(Idle, None, None, None, None, Vector.empty, Vector.empty, None, false, Vector.empty)
 
 /** The count of one server: a value of its own, never global state. One count at a time, on a
   * thread of its own, so that it goes on whether or not a page watches it.
@@ -86,20 +109,23 @@ object RunView:
   * @param run
   *   runs the engine, telling its events; an interrupt of its thread stops it
   * @param now
-  *   the time, for when a count was started
+  *   the time, for when a count was started and how long its parts take
   */
 final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => Instant):
   import Workspace.*
 
   // Every change of the state is made under it: the events come from several threads at once.
   private val lock = ReentrantLock()
-  private val state = AtomicReference(State(RunView.NoCount, None, false))
+  private val state = AtomicReference(State(RunView.NoCount, RunProgress.of(None), None, false))
 
   // Saves go one after another, each held for as long as it takes, while the view can be read.
   private val saves = ReentrantLock()
 
   /** Where the count is, as of one moment. */
-  def view: RunView = state.get.view
+  def view: RunView =
+    val as = state.get
+    if as.running.isEmpty then as.view
+    else as.view.copy(progress = as.progress.view(now()), activities = waiting(as))
 
   /** Starts a count; `false` when one runs or something is being saved. */
   def start(options: Options): Boolean = locked {
@@ -112,7 +138,7 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
       )
       // What it tells waits for the lock, so it finds the state that is set here.
       val thread = Thread.ofVirtual.name(CountThread).start(() => count(options))
-      state.set(State(view, Some(thread), false))
+      state.set(State(view, RunProgress.of(None), Some(thread), false))
     free
   }
 
@@ -150,7 +176,12 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
   /** The body of the count's thread. */
   private def count(options: Options): Unit =
     val (how, why) =
-      try (endOf(run(options, told(options))), None)
+      try
+        val last = RunTimes.read(options)
+        locked(state.set(state.get.copy(progress = RunProgress.of(last))))
+        val outcome = run(options, told(options))
+        if outcome == Outcome.Done then RunTimes.keep(options, state.get.progress.times)
+        (endOf(outcome), None)
       catch
         case _: InterruptedException => (RunView.Stopped, None)
         // Of any kind: a count whose end is not told would run for ever.
@@ -159,13 +190,14 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
       // No interrupt comes after this, as `stop` needs the lock and then finds no count.
       Thread.interrupted(): Unit
       val stopped = view.state == RunView.Stopping
-      val ended = view.copy(
+      val ended = state.get.view.copy(
         state = RunView.Ended,
         step = None,
+        activities = state.get.view.activities.map(notCounting),
         ended = Some(if stopped then RunView.Stopped else how),
         messages = view.messages ++ why.filterNot(_ => stopped)
       )
-      state.set(State(ended, None, false))
+      state.set(State(ended, RunProgress.of(None), None, false))
     }
 
   /** Takes an event of the count. Once it was asked to stop, any event ends it, so that it neither
@@ -173,7 +205,10 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
     */
   private def told(options: Options)(event: RunEvent): Unit = locked {
     if view.state == RunView.Stopping then throw InterruptedException()
-    change(after(_, event, options))
+    val as = state.get
+    state.set(
+      as.copy(view = after(as.view, event, options), progress = as.progress.after(event, now()))
+    )
   }
 
   private def change(to: RunView => RunView): Unit =
@@ -189,8 +224,32 @@ object Workspace:
   /** The name of the virtual thread a count runs on. */
   val CountThread: String = "metrics-count"
 
-  /** The view, the thread of the count that runs, and whether something is being saved. */
-  private final case class State(view: RunView, running: Option[Thread], saving: Boolean)
+  /** The view, how far the count is, the thread of the count that runs, and whether something is
+    * being saved.
+    */
+  private final case class State(
+      view: RunView,
+      progress: RunProgress,
+      running: Option[Thread],
+      saving: Boolean
+  )
+
+  /** The activities, each that waits with the one of its group that is being counted. */
+  private def waiting(as: State): Vector[RunActivity] =
+    val counting = as.view.activities.filter(_.state == RunActivity.Counting).map(_.id)
+    as.view.activities.map { one =>
+      if one.state != RunActivity.Waiting then one
+      else
+        val inTurn = as.progress.inTurnWith(one.id)
+        one.copy(waitsFor = counting.find(inTurn.contains))
+    }
+
+  /** An activity after the count: one that was being counted is as it was before. */
+  private def notCounting(one: RunActivity): RunActivity =
+    if one.state != RunActivity.Counting then one
+    else
+      val before = if one.listed.isEmpty then RunActivity.Waiting else RunActivity.Listed
+      one.copy(state = before, steps = Vector.empty)
 
   private def endOf(outcome: Outcome): String = outcome match
     case Outcome.Done         => RunView.Done
@@ -220,7 +279,9 @@ object Workspace:
               None,
               None,
               None,
-              false
+              false,
+              Vector.empty,
+              None
             )
           ),
           programmes = programmes
@@ -230,16 +291,31 @@ object Workspace:
       case RunEvent.Downloading(file, size)  => at(StepView(StepView.Download, Some(file), size))
       case RunEvent.Reading(file)            => at(StepView(StepView.Read, Some(file), None))
       case RunEvent.ListsRead(id, listed)    =>
-        activity(id)(_.copy(state = RunActivity.Listed, listed = Some(listed)))
+        activity(id)(
+          _.copy(state = RunActivity.Listed, listed = Some(listed), steps = Vector.empty)
+        )
           .copy(step = Some(StepView.of(StepView.Lists)))
       case RunEvent.Counted(id, figures, notFinal) =>
         activity(id)(
-          _.copy(state = RunActivity.Counted, figures = Some(figures), notFinal = notFinal)
+          _.copy(
+            state = RunActivity.Counted,
+            figures = Some(figures),
+            notFinal = notFinal,
+            steps = Vector.empty
+          )
         ).copy(step = Some(StepView.of(StepView.Count)))
       case RunEvent.NotCounted(id, Failure(why, kind)) =>
         activity(id)(
-          _.copy(state = RunActivity.Failed, why = Some(why), failure = Some(kind.id))
+          _.copy(
+            state = RunActivity.Failed,
+            why = Some(why),
+            failure = Some(kind.id),
+            steps = Vector.empty
+          )
         )
+      case RunEvent.ActivityBegun(id)        => activity(id)(_.copy(state = RunActivity.Counting))
+      case RunEvent.ActivitySteps(id, steps) =>
+        activity(id)(_.copy(steps = steps.map(ActivityStepView.of)))
       case RunEvent.CohortListsRead(_)        => at(StepView.of(StepView.Lists))
       case RunEvent.CohortCounted(_)          => at(StepView.of(StepView.Count))
       case RunEvent.LaterEdits(_, _, _, _)    => at(StepView.of(StepView.LaterEdits))
@@ -260,4 +336,8 @@ object Workspace:
       // The check shows the problems beside their rows.
       case RunEvent.Problem(_)    => view
       case RunEvent.PickedUsed(_) => view
-      case RunEvent.Written       => view.copy(written = true)
+      // The progress follows them.
+      case RunEvent.Stages(_)         => view
+      case RunEvent.StageBegun(_, _)  => view
+      case RunEvent.Measured(_, _, _) => view
+      case RunEvent.Written           => view.copy(written = true)

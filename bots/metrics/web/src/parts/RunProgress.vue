@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { CdxButton, CdxMessage, CdxProgressBar } from '@wikimedia/codex'
-import { computed, onBeforeUpdate, onUpdated, useId, useTemplateRef } from 'vue'
+import { computed, onBeforeUpdate, onUpdated, ref, useId, useTemplateRef } from 'vue'
 
-import type { RunView, StepView } from '../api/types'
+import type { ProgressView, RunView, StepView } from '../api/types'
+import { percentText } from '../i18n/formats'
 import { language, msg } from '../i18n/messages'
 import { isGoing } from '../state/useRun'
 import BotMessages from './BotMessages.vue'
+import GroupToggle from './GroupToggle.vue'
 import RunActivities from './RunActivities.vue'
 import RunGroups from './RunGroups.vue'
-import { endOf, runText } from './runTexts'
+import { endOf, leftText, runText, stageText } from './runTexts'
 
 /** A count that goes on or has ended. */
 const props = defineProps<{ run: RunView }>()
@@ -30,7 +32,25 @@ const minutes = computed(() => {
   return startedAt === null ? 0 : Math.floor((Date.now() - Date.parse(startedAt)) / aMinute)
 })
 
-const step = computed(() => (props.run.step ? stepText(props.run.step) : undefined))
+/** How long it has been running, and about how long is left. */
+const times = computed(() => {
+  const left = props.run.progress?.secondsLeft ?? null
+  return [
+    ...(minutes.value > 0 ? [msg('run-minutes', minutes.value)] : []),
+    ...(left === null ? [] : [leftText(left)])
+  ].join(', ')
+})
+
+const stage = computed(() => (props.run.progress ? stageLine(props.run.progress) : undefined))
+
+/** The files and sizes, for who wants them. */
+const details = computed(() => (props.run.step ? stepText(props.run.step) : undefined))
+const detailsOpen = ref(false)
+
+/** The names of the activities by their ids, for those that wait for one. */
+const activityNames = computed(
+  () => new Map(props.run.activities.map((one) => [one.id, one.name]))
+)
 
 const failed = computed(() => props.run.activities.filter((one) => one.state === 'failed'))
 /** Those whose figures are nowhere but here, as the count ended without a report. */
@@ -41,6 +61,17 @@ const notSaved = computed(() =>
 )
 
 const end = computed(() => endOf(props.run))
+
+/** The step with how much of it is done; none of the last one, which takes moments. */
+function stageLine(progress: ProgressView): string {
+  const { stage, done, of, unit } = progress
+  if (stage === 'writing') return stageText(progress)
+  return stageText(progress, (name) =>
+    unit === 'activities'
+      ? msg('run-step-activities', name, done, of)
+      : msg('run-step-percent', name, percentText(done))
+  )
+}
 
 function stepText({ kind, file, size }: StepView): string {
   switch (kind) {
@@ -85,7 +116,7 @@ defineExpose({ focus: () => heading.value?.focus() })
       <h2 :id="`${id}-heading`" ref="heading" class="run__heading" tabindex="-1">
         {{ going ? runText(run) : msg('run-ended', year) }}
       </h2>
-      <span v-if="going && minutes > 0">{{ msg('run-minutes', minutes) }}</span>
+      <span v-if="going && times">{{ times }}</span>
       <cdx-button
         v-if="going"
         ref="stopButton"
@@ -99,9 +130,25 @@ defineExpose({ focus: () => heading.value?.focus() })
       </cdx-button>
     </div>
     <template v-if="going">
-      <cdx-progress-bar :aria-label="runText(run)" />
+      <cdx-progress-bar
+        :aria-label="runText(run)"
+        :value="run.progress?.percent ?? null"
+        :max="100"
+      />
+      <p v-if="run.progress" class="run__step">
+        {{ stage }}
+        <span class="run__percent">{{ msg('run-percent', percentText(run.progress.percent)) }}</span>
+      </p>
       <p v-if="run.state === 'writing'" :id="`${id}-writing`">{{ msg('stop-off-writing') }}</p>
-      <p v-else-if="step" class="run__step">{{ step }}</p>
+      <div v-else-if="details">
+        <group-toggle
+          :name="msg('details')"
+          :open="detailsOpen"
+          :controls="`${id}-details`"
+          @toggle="detailsOpen = !detailsOpen"
+        />
+        <p v-if="detailsOpen" :id="`${id}-details`" class="run__details">{{ details }}</p>
+      </div>
     </template>
     <!-- The screen tells an end that is no error in a live region of its own. -->
     <cdx-message
@@ -118,6 +165,7 @@ defineExpose({ focus: () => heading.value?.focus() })
         :activities="run.activities"
         :places="run.programmes"
         going
+        :names="activityNames"
         :labelledby="`${id}-activities`"
       />
     </template>
@@ -164,6 +212,22 @@ defineExpose({ focus: () => heading.value?.focus() })
 }
 
 .run__step {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  margin: 0.5rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.run__percent {
+  color: var(--color-subtle);
+}
+
+.run__details {
+  margin: 0.25rem 0 0;
+  padding-inline-start: 1.125rem;
+  color: var(--color-subtle);
   overflow-wrap: anywhere;
 }
 

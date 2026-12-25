@@ -574,6 +574,85 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     )(editsOf(_)).map(_.actor) shouldBe Vector(Actor.Hidden)
   }
 
+  // progress
+
+  /** What a reader that `use` calls told of how far it is, in order. */
+  private def heard(steps: Step*)(use: WikiReads => Any): Vector[String] =
+    val told = AtomicReference(Vector.empty[String])
+    val listener = new ReadProgress:
+      def about(step: ActivityStep, total: Int): Unit =
+        told.updateAndGet(_ :+ s"${step.id} about ${total.toString}"): Unit
+      def more(step: ActivityStep, things: Int): Unit =
+        told.updateAndGet(_ :+ s"${step.id} ${things.toString}"): Unit
+    wikis(steps*)(reads => use(reads.tellingTo(listener)(Wiki))): Unit
+    told.get
+
+  private def sizeOfCategory(row: String): Step =
+    pages("prop" -> "categoryinfo", "titles" -> "Category:Example")(row)
+
+  "A listener" should "be told how much a category has, then each member as it comes" in {
+    heard(
+      siteinfo,
+      sizeOfCategory(
+        """{"pageid":9,"ns":14,"title":"Category:Example",
+          |"categoryinfo":{"size":3,"pages":1,"files":1,"subcats":1,"hidden":false}}"""
+      ),
+      query(categoryRequest*)(
+        """{"batchcomplete":true,"query":{"categorymembers":[
+          |{"pageid":1,"ns":0,"title":"One"},{"pageid":2,"ns":14,"title":"Category:Two"},
+          |{"pageid":3,"ns":6,"title":"File:Three.jpg"}]}}"""
+      )
+    )(_.category("Example")) shouldBe Vector("lists about 3", "lists 1", "lists 1", "lists 1")
+  }
+
+  it should "still have a category whose size the wiki does not tell" in {
+    val listed =
+      query(categoryRequest*)("""{"batchcomplete":true,"query":{"categorymembers":[]}}""")
+    val missing = sizeOfCategory("""{"ns":14,"title":"Category:Example","missing":true}""")
+    val refused = query("prop" -> "categoryinfo", "titles" -> "Category:Example")(
+      """{"errors":[{"code":"example-error","text":"x","module":"query"}]}"""
+    )
+    for size <- Vector(missing, refused) do
+      heard(siteinfo, size, listed)(_.category("Example")) shouldBe empty
+  }
+
+  it should "be told of a file once all that is asked of it has come" in {
+    heard(
+      siteinfo,
+      pages((("prop" -> "info|imageinfo") +: filesRequest)*)(
+        file(1, First),
+        file(2, s"$Third,$Second"),
+        file(3, First, ""","redirect":true""")
+      ),
+      fileHistory(2)(s"$Third,$Second,$First")
+    )(_.files("Example", false)) shouldBe Vector.fill(3)("files 1")
+  }
+
+  it should "be told of each article whose edits or beginning were read" in {
+    def begun(id: Int) = pages(
+      "prop" -> "revisions",
+      "pageids" -> id.toString,
+      "rvprop" -> "timestamp|user",
+      "rvdir" -> "newer",
+      "rvlimit" -> "1"
+    )(s"""{"pageid":$id,"ns":0,"title":"One","revisions":[
+         |{"timestamp":"2024-03-05T10:00:00Z","user":"ExampleUser"}]}""")
+    val year = Period(From, From.plus(365, DAYS))
+    val articles =
+      Vector(1, 2).map(id => PageFacts(PageId(id), Namespace.Main, PageTitle("One"), false))
+    heard(begun(1), begun(2))(_.begun(articles, year)) shouldBe
+      Vector.fill(2)("beginnings 1")
+    heard(pages(historyRequest*)(history()))(_.edits(articles.take(1), March)) shouldBe
+      Vector("edits 1")
+  }
+
+  it should "be told of the accounts of each answer" in {
+    val names = Vector.tabulate(51)(n => s"ExampleUser$n")
+    val (first, rest) = names.splitAt(50)
+    heard(users(first.mkString("|"))(), users(rest.mkString("|"))())(_.accounts(names)) shouldBe
+      Vector("accounts 50", "accounts 1")
+  }
+
   // files
 
   private val filesRequest = Seq(

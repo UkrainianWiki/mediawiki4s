@@ -22,6 +22,8 @@ import runIdle from './samples/run-idle.json'
 import words from './samples/words.json'
 import {
   activityStates,
+  activitySteps,
+  activityStepStates,
   completeness,
   decisionRules,
   failures,
@@ -29,10 +31,12 @@ import {
   marks,
   peopleCountAs,
   problemRoles,
+  progressUnits,
   reportFiles,
   reportStates,
   roles,
   runEnds,
+  runStages,
   runStates,
   stepKinds,
   verdicts,
@@ -137,10 +141,16 @@ describe('The samples of the API', () => {
       for (const activity of sample.activities) {
         expect(activityStates).toContain(activity.state)
         if (activity.failure) expect(failures).toContain(activity.failure)
+        for (const { step, state } of activity.steps) {
+          expect(activitySteps).toContain(step)
+          expect(activityStepStates).toContain(state)
+        }
       }
     }
     expect(runIdle.state).toBe('idle')
     expect(runCounting.step.kind).toBe('download')
+    expect(runCounting.progress.stages).toEqual(runStages)
+    expect(progressUnits).toContain(runCounting.progress.unit)
     expect(runEndedIncomplete.ended).toBe('incomplete')
   })
 
@@ -194,6 +204,10 @@ describe('The samples of the API', () => {
       problemRoles,
       runStates,
       activityStates,
+      runStages,
+      progressUnits,
+      activitySteps,
+      activityStepStates,
       stepKinds,
       runEnds,
       reportStates,

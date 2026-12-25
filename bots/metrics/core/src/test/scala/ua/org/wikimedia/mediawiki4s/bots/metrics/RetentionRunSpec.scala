@@ -198,6 +198,17 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     for name <- Names do said should not include name
   }
 
+  it should "tell how many windows were looked at of those that were over" in {
+    def measured(fixture: Fixture) =
+      fixture.events.collect { case RunEvent.Measured(RunStage.Later, done, of) => done -> of }
+    val fixture = Fixture(Autumn, Spring)
+    fixture.run() shouldBe Outcome.Done
+    measured(fixture) shouldBe Vector(0 -> 3, 1 -> 3, 2 -> 3, 3 -> 3)
+    val faulty = Fixture(photos("faulty", "2024-11-01", "2024-11-30"), Spring)
+    faulty.run() shouldBe Outcome.Incomplete
+    withClue("one that cannot be followed is done with: ")(measured(faulty).last shouldBe 3 -> 3)
+  }
+
   it should "tell of a cohort by events of its own, apart from the year's activities" in {
     val fixture = Fixture(Autumn, Spring)
     fixture.run() shouldBe Outcome.Done
