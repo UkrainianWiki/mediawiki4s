@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -672,6 +672,41 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     fixture.text("local/differences.tsv") shouldBe first
     fixture.text(Aside) shouldBe first
     fixture.events.collect { case kept: RunEvent.DecisionsKept => kept } shouldBe empty
+  }
+
+  it should "tell of the copy once when a run cannot move report.json alone" in {
+    val dir = folder()
+    val armed = AtomicBoolean()
+    val report = AtomicReference[Path]()
+    def blockReport(): Unit =
+      Files.delete(report.get)
+      Files.createDirectory(report.get)
+      Files.writeString(report.get.resolve("in-the-way"), ""): Unit
+    feedingOnceMade(dir.resolve("feed"))(blockReport()) { make =>
+      val fixture = Fixture(
+        Seq(Photos),
+        (out, line) =>
+          if armed.get && line == "writing the report" then
+            // The run has read the differences and kept its copy: it now reads them once more,
+            // when the other files are in place and only report.json is still to be moved.
+            val differences = differencesOf(out)
+            val text = Files.readString(differences, UTF_8)
+            Files.delete(differences)
+            make(differences, text)
+      )
+      withCopy(fixture, Counting) shouldBe Outcome.Done
+      val first = fixture.text("local/differences.tsv")
+      report.set(fixture.out.resolve("report.json"))
+      val before = fixture.events.size
+      armed.set(true)
+      withCopy(fixture, Leaving) shouldBe Outcome.Incomplete
+
+      val second = fixture.events.drop(before)
+      second.collect { case RunEvent.DecisionsKept(aside) => aside } shouldBe Vector(Aside)
+      second.collect { case RunEvent.NotWritten(_) => () } should have size 1
+      fixture.text(Aside) shouldBe first
+      fixture.text("local/differences.tsv") should include("leave-out")
+    }
   }
 
   private def saysKept(fixture: Fixture, name: String): Unit =
