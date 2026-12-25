@@ -1,8 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.ResolvedTopic
-import ua.org.wikimedia.mediawiki4s.bots.topics.{ArticleStatements, Decider, LinkSet, Titles}
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{Decider, LinkSet, Titles}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** What a judge says of a topic's list, or the means of several topics.
   *
@@ -188,7 +187,7 @@ object Scores:
     private val graph = decider.facts.graph
     private val book = decider.book
     private val walks = Walks(graph)
-    private val every = LinkSet.of(graph.links, (0 until graph.links).map(LinkId(_)))
+    private val every = LinkSet.all(graph.links)
 
     def result(): Scores =
       require(
@@ -221,32 +220,17 @@ object Scores:
       val decisions = decider.topic(topic)
       val certain = walks.walk(topic, decisions.followed)
       val possible = walks.walk(topic, every - decisions.stopped)
-      book.topics.get(topic).filter(file => (file.inside ++ file.outside).nonEmpty) match
-        case None       => Subject(topic, certain, possible, certain.articles, possible.articles)
-        case Some(file) => lined(topic, certain, possible, file)
-
-    /** The list with the topic's `inside` and `outside` lines, as [[TopicList]] applies them: an
-      * article that both speak of is undecided.
-      */
-    private def lined(
-        topic: CategoryNode,
-        certain: Walked,
-        possible: Walked,
-        file: ResolvedTopic
-    ): Subject =
-      val statements = decider.facts.statements
-      val taken = spoken(ArticleStatements(graph, statements, file.inside))
-      val leftOut = spoken(ArticleStatements(graph, statements, file.outside))
-      Subject(
-        topic,
-        certain,
-        possible,
-        (certain.articles | taken) - leftOut,
-        (possible.articles - leftOut) | taken
-      )
-
-    private def spoken(lines: Array[Int]): ArticleSet =
-      ArticleSet.where(graph.articles)(at => lines(at.value) != ArticleStatements.NoLine)
+      Lined.of(decider, topic) match
+        case None        => Subject(topic, certain, possible, certain.articles, possible.articles)
+        case Some(lined) =>
+          // As TopicList applies them: an article that both speak of is undecided.
+          Subject(
+            topic,
+            certain,
+            possible,
+            (certain.articles | lined.inside) - lined.outside,
+            (possible.articles - lined.outside) | lined.inside
+          )
 
     private def overlap(subjects: Vector[Subject])(articles: Subject => ArticleSet): OverlapResult =
       Overlap.of(subjects.map(s => Held(s.topic, articles(s))), book.shares, book.nested)

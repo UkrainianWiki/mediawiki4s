@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import java.util.Locale
 
-private[measure] object Shares:
+private[topics] object Shares:
 
   private val Hundred = 100
 

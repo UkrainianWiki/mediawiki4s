@@ -34,6 +34,9 @@ object Property:
   /** P1269. */
   val FacetOf: Property = 1269
 
+  /** P366, what a thing is used for. */
+  val HasUse: Property = 366
+
   /** P2579, the field that studies a thing. */
   val StudiedBy: Property = 2579
 

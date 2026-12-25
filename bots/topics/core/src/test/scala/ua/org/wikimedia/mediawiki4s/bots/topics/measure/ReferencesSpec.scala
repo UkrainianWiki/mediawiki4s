@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
+import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 
@@ -175,16 +176,22 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     vote.map(_.categoryUnder(0, other.node("Other"))) shouldBe Some(3)
   }
 
-  it should "be made again when its file is cut or has more in it" in fixture { fx =>
-    Wikis.foreach(fx.keep(_, Day))
-    def belonging(): Option[ArticleSet] =
-      val (vote, _) = fx.vote()
-      vote.map(_.belongingOf(0))
-    val first = belonging()
-    val file = fx.kept.folder.resolve(voteFile)
-    val whole = Files.readAllBytes(file)
-    for broken <- Vector(whole.dropRight(1), whole :+ 0.toByte, Array[Byte](1)) do
-      Files.write(file, broken)
-      belonging() shouldBe first
-      Files.readAllBytes(file) shouldBe whole
+  it should "be made again when its file is cut, has more in it or is of an older format" in fixture {
+    fx =>
+      Wikis.foreach(fx.keep(_, Day))
+      def belonging(): Option[ArticleSet] =
+        val (vote, _) = fx.vote()
+        vote.map(_.belongingOf(0))
+      val first = belonging()
+      val file = fx.kept.folder.resolve(voteFile)
+      val whole = Files.readAllBytes(file)
+      // A byte is a character, so the bits of the sets stay as they are.
+      val older = String(whole, StandardCharsets.ISO_8859_1)
+        .replaceFirst("topics vote \\d+", "topics vote 5")
+        .getBytes(StandardCharsets.ISO_8859_1)
+      older should not be whole
+      for broken <- Vector(whole.dropRight(1), whole :+ 0.toByte, Array[Byte](1), older) do
+        Files.write(file, broken)
+        belonging() shouldBe first
+        Files.readAllBytes(file) shouldBe whole
   }

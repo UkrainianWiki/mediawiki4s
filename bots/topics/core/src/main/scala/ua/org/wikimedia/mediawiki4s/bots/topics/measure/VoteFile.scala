@@ -10,10 +10,11 @@ import scala.util.Using
 import ua.org.wikimedia.mediawiki4s.bots.topics.Replacement
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, ItemId}
 
-/** The file a [[Vote]] is kept in: a header that says what it was made of, then for each topic its
-  * voices, the bits of its three sets, the two counts of every category, a byte each, and the
-  * outliers among the references, and an end mark. A file whose header is not the one that is asked
-  * for, or that is cut or longer than its header says, is not the vote.
+/** The file a [[Vote]] is kept in: a header that says what it was made of, then each reference with
+  * the articles it has and the topics it has a voice for, then for each topic its voices, the bits
+  * of its three sets, the two counts of every category, a byte each, and the outliers among the
+  * references, and an end mark. A file whose header is not the one that is asked for, or that is
+  * cut or longer than its header says, is not the vote.
   */
 private[measure] object VoteFile:
 
@@ -50,7 +51,7 @@ private[measure] object VoteFile:
   )
 
   /** Raised when the layout changes, or how the vote is counted. */
-  private val Format = "mediawiki4s topics vote 5"
+  private val Format = "mediawiki4s topics vote 6"
 
   /** `mw4sVote` in ASCII. */
   private val EndMark = 0x6d773473566f7465L
@@ -63,6 +64,11 @@ private[measure] object VoteFile:
     Replacement.whole(file) { part =>
       Using.resource(DataOutputStream(BufferedOutputStream(Files.newOutputStream(part)))) { out =>
         out.write(bytes(header))
+        vote.references.foreach { reference =>
+          out.writeUTF(reference.wiki)
+          written(reference.has, out)
+          header.items.indices.foreach(at => out.writeBoolean(reference.voices(at)))
+        }
         vote.topics.foreach { topic =>
           out.writeInt(topic.voices)
           Vector(topic.judged, topic.belonging, topic.wrong).foreach(written(_, out))
@@ -91,6 +97,12 @@ private[measure] object VoteFile:
         if !Arrays.equals(in.readNBytes(expected.length), expected) then None
         else
           try
+            val references = header.references.map { _ =>
+              val wiki = in.readUTF()
+              val has = read(in, header.articles)
+              val voices = header.items.indices.filter(_ => in.readBoolean())
+              Vote.Reference(wiki, has, voices.toSet)
+            }
             val topics = header.items.map { _ =>
               val voices = in.readInt()
               val judged = read(in, header.articles)
@@ -106,7 +118,8 @@ private[measure] object VoteFile:
               }
               Vote.OfTopic(voices, judged, belonging, wrong, categories, outliers)
             }
-            Option.when(in.readLong() == EndMark && in.read() < 0)(Vote(subjects, topics))
+            Option
+              .when(in.readLong() == EndMark && in.read() < 0)(Vote(subjects, topics, references))
           catch case _: EOFException => None
       }
 

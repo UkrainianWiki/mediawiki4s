@@ -101,7 +101,8 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
       topicVote(2, of(0, 1, 2, 5, 6, 7), of(0, 2, 5), of(1, 7)),
       topicVote(2, of(0, 5, 7, 8, 9, 10), of(0, 7, 8), of(5)),
       topicVote(1, of(), of(), of())
-    )
+    ),
+    Vector.empty
   )
 
   private val judges = Judges.of(Some(vote), None, 1)
@@ -185,7 +186,8 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
         topicVote(2, of(0), of(), of(0)),
         topicVote(2, of(12), of(12), of()),
         topicVote(2, of(11), of(11), of())
-      )
+      ),
+      Vector.empty
     )
     val found = Scores
       .of(Decider(facts, book(marks, Vector.empty)), Judges.of(Some(nothing), None, 1))
@@ -240,7 +242,8 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
       Vector(
         topicVote(2, set(0, 1, 3), set(0, 1, 3), set()),
         topicVote(2, set(0, 1, 3), set(1), set(0, 3))
-      )
+      ),
+      Vector.empty
     )
     val both = Judges.of(Some(vote), Some(wiki.typed(Vector.empty, Vector.empty)), 1)
     val certain = set(0, 1)

@@ -36,6 +36,11 @@ class JudgesSpec extends AnyFlatSpec with Matchers:
     Vector(
       ofTopic(of(0, 1, 2, 3, 4, 6, 7, 8), of(0, 3, 6), of(1, 4, 7)),
       ofTopic(of(), of(), of())
+    ),
+    Vector(
+      Vote.Reference("de.example", of(1, 2, 7), Set(0)),
+      Vote.Reference("fr.example", of(1, 7, 8), Set(0)),
+      Vote.Reference("pl.example", of(1, 7), Set(1))
     )
   )
 
@@ -59,6 +64,19 @@ class JudgesSpec extends AnyFlatSpec with Matchers:
     // Where only one of them speaks of a topic, it is the judge.
     judges.of(Judge.Wikis, physics) shouldBe None
     judges.of(Judge.Joined, physics) shouldBe judges.of(Judge.Wikidata, physics)
+  }
+
+  they should "say why an article is clearly wrong" in {
+    // 3 is a physicist; of 7 Wikidata says nothing, and pl.example has no voice for chemistry.
+    judges.whyWrong(chemistry, ArticleNode(3)) match
+      case Some(WhyWrong.Elsewhere(other, why)) =>
+        (other, why.text(_.text)) shouldBe ((wiki.node("Physics"), "occupation: Q2"))
+      case other => fail(other.toString)
+    judges.whyWrong(chemistry, ArticleNode(7)) shouldBe
+      Some(WhyWrong.Nowhere(Vector("de.example", "fr.example")))
+    // Clearly wrong by the wikis, and in by Wikidata, whose word counts.
+    judges.whyWrong(chemistry, ArticleNode(1)) shouldBe None
+    judges.whyWrong(chemistry, ArticleNode(8)) shouldBe None
   }
 
   they should "count what the two contradict each other in, with both reasons" in {
@@ -91,7 +109,11 @@ class JudgesSpec extends AnyFlatSpec with Matchers:
     Judges.of(Some(vote), Some(typed), 9).of(Judge.Joined, chemistry) should not be None
     Judges.of(Some(vote), Some(typed), 10).of(Judge.Joined, chemistry) shouldBe None
     val none =
-      Vote(subjects, Vector(ofTopic(of(0, 1), of(), of(0, 1)), ofTopic(of(), of(), of())))
+      Vote(
+        subjects,
+        Vector(ofTopic(of(0, 1), of(), of(0, 1)), ofTopic(of(), of(), of())),
+        Vector.empty
+      )
     Judges.of(Some(none), None, 1).of(Judge.Joined, chemistry) shouldBe None
   }
 
@@ -107,8 +129,8 @@ class JudgesSpec extends AnyFlatSpec with Matchers:
   }
 
   they should "be refused when they are of other topics, or of the same in another order" in {
-    val turned = Vote(subjects.reverse, vote.topics.reverse)
+    val turned = Vote(subjects.reverse, vote.topics.reverse, Vector.empty)
     an[IllegalArgumentException] should be thrownBy Judges.of(Some(turned), Some(typed), 1)
-    val fewer = Vote(subjects.take(1), vote.topics.take(1))
+    val fewer = Vote(subjects.take(1), vote.topics.take(1), Vector.empty)
     an[IllegalArgumentException] should be thrownBy Judges.of(Some(fewer), Some(typed), 1)
   }

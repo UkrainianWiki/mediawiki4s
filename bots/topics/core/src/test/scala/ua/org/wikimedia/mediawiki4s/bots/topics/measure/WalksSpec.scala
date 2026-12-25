@@ -36,6 +36,15 @@ class WalksSpec extends AnyFlatSpec with Matchers:
       Vector(1, 2)
   }
 
+  it should "give a shortest way to each category" in {
+    val walked = walks.walk(made.node("A"), made.all)
+    def titles(node: String): Vector[String] =
+      walked.way(made.node(node)).map(link => made.categories(made.graph.child(link).value))
+    titles("D") shouldBe Vector("C", "D")
+    titles("A") shouldBe empty
+    walks.walk(made.node("A"), made.allBut("A" -> "C")).way(made.node("D")).size shouldBe 3
+  }
+
   "A set of articles" should "count what two hold, and join them" in {
     val all = made.all
     val left = walks.articles(made.node("A"), made.allBut("C" -> "D", "A" -> "C", "B" -> "C"))

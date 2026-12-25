@@ -269,7 +269,9 @@ in the log, which `test` looks into before it tries one again.
 
 ## The cycle
 
-1. **Find.** Three lists, each ranked by what an answer would settle:
+1. **Find.** Four lists, each ranked by what an answer would settle:
+   - `wrongs`: the links by which clearly wrong articles come into a topic, each with what stopping it would take away
+     and what it would cost; what to **stop** first (see "Where a way leaves its topic").
    - `leaks`: undecided places on the ways from the topics to categories foreign to them; what to **stop**.
      The foreign pairs are a list in the repository, which grows whenever a person sees something foreign.
    - `gaps`: undecided links that would bring the most articles into the topics' certain part, grouped by what they
@@ -291,6 +293,24 @@ in the log, which `test` looks into before it tries one again.
 that caused the change, ranked by what each brings, with the way that leads to them; and `diff` compares two rules or two
 rulebooks as one query without the other. When `event-stop` was narrowed, overlap over possible links rose from 72% to 84%:
 of 6,424 links it freed, nine brought 68% of that, "Відчуття > Зір" and "Регіонознавство > Європеїстика" first.
+
+### Where a way leaves its topic
+
+A way slides out of its topic: physics by Оптика (91 of its own articles belong, 9 differ, 16 are clearly wrong), Світло 13/0/3, Зір
+8/4/22, Зображування 2/1/4, Образотворче мистецтво 0/1/45. The first category that is wholly wrong lies too deep to be the place to cut. So
+for each category that has more clearly wrong articles than belonging ones a shortest way to it is read, and the mark stands on the
+link with the steepest fall of the share that belongs, or on the earliest that is at least half as steep:
+
+- a category with fewer than 5 judged articles takes no part, and a fall counts only beyond its standard error;
+- only a link into a category of which more is wrong than belongs is marked. Without this condition the first run marked Електродинаміка
+  (22/2/6) for physics and Імунологія (53/3/30) for medicine, and for literature a category without one wrong article: a fall that only says that
+  the wikis differ. The condition was added after that run, and the two constants were left as they were;
+- halving or doubling either constant leaves the first three findings of physics, medicine and literature as they are. Philosophy's order
+  changes with the 5, and the one half hardly matters.
+
+Ways with the same marked link are one finding. The findings are ranked by the clearly wrong articles that only their link brings, and
+after each the rest is counted again without it. The first ten explain 98% of what is clearly wrong in physics, 94% in medicine, 75% in
+literature, but **14% in philosophy**, where most comes by several ways at once and no single link takes it away.
 
 **The judged links hold the ground gained.** A rule's error is the share of `link` entries it would decide
 otherwise. `test` and `status` show it for every rule, with the number it rests on.
@@ -746,7 +766,7 @@ and the output says so.
 - `dumps/categories` (published, `mediawiki4s-dumps-categories`, on `dumps/core`): a `CategoryGraph` of one run.
 - `bots/topics/core` (unpublished): the facts, the rulebook, the engine that runs the rules and decides links,
   the leaks, the test of an entry, the lists.
-- `bots/topics/cli` (unpublished): `leaks`, `gaps`, `overlaps`, `test`, `accept`, `reject`, `list`, `explain`, `status`.
+- `bots/topics/cli` (unpublished): `wrongs`, `leaks`, `gaps`, `overlaps`, `test`, `accept`, `reject`, `list`, `explain`, `status`.
 - `bots/topics/rules/{wiki}/`: the rules, the marks, the topics' files, the foreign pairs and the log.
 
 In order, each usable alone: the graph and the facts, with `explain`; the rulebook with every kind of entry, and

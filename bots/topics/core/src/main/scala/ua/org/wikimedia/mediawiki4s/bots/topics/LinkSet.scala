@@ -66,6 +66,9 @@ object LinkSet:
   /** The set without a link, of a graph that has `links` of them. */
   def empty(links: Int): LinkSet = LinkSet(links, new Array[Long](words(links)))
 
+  /** The set of every link of a graph that has `links` of them. */
+  def all(links: Int): LinkSet = of(links, (0 until links).map(LinkId(_)))
+
   /** The set of `held`, of a graph that has `links` links. */
   def of(links: Int, held: Iterable[LinkId]): LinkSet =
     val bits = new Array[Long](words(links))

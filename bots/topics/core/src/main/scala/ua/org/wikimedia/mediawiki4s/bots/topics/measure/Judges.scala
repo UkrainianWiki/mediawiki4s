@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.dumps.categories.ArticleNode
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryNode}
 
 /** Who says what belongs to a topic. */
 enum Judge:
@@ -33,6 +33,15 @@ enum WikisSay(val text: String):
 /** An article of which the two judges say the opposite: in and clearly wrong, or out and belonging.
   */
 final case class Contradiction(article: ArticleNode, wikidata: Said, wikis: WikisSay)
+
+/** Why an article is clearly wrong for a topic. */
+enum WhyWrong:
+
+  /** Wikidata has it in the general topic `other`, for the reason `why`. */
+  case Elsewhere(other: CategoryNode, why: Reason)
+
+  /** The reference wikis `having` have it, and none of them has it there. */
+  case Nowhere(having: Vector[String])
 
 /** The two judges of what belongs to the topics: Wikidata first, whose statements are typed and
   * give their reasons, and the vote of the other wikis where Wikidata is silent. Where the two
@@ -73,6 +82,14 @@ final class Judges private (
     yield
       val say = if wikis.belongs(topic, article) then WikisSay.Belongs else WikisSay.Wrong
       Contradiction(article, wikidata.said(topic, article), say)
+
+  /** Why `article` is clearly wrong for `topic` by the joined judges, `None` when it is not. */
+  def whyWrong(topic: Int, article: ArticleNode): Option[WhyWrong] =
+    of(Judge.Joined, topic).filter(_.wrong.contains(article)).flatMap { _ =>
+      typed.map(_.said(topic, article)) match
+        case Some(Said.Out(other, why)) => Some(WhyWrong.Elsewhere(other, why))
+        case _ => vote.map(wikis => WhyWrong.Nowhere(wikis.having(topic, article)))
+    }
 
 object Judges:
 

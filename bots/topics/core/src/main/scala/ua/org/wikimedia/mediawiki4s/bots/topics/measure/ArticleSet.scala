@@ -75,12 +75,15 @@ object ArticleSet:
   private[measure] def words(articles: Int): Int = (articles + WordArticles - 1) / WordArticles
 
   /** The set of those of `articles` articles for which `holds`. */
-  private[measure] def where(articles: Int)(holds: ArticleNode => Boolean): ArticleSet =
+  private[topics] def where(articles: Int)(holds: ArticleNode => Boolean): ArticleSet =
     val found = new Array[Long](words(articles))
     (0 until articles).foreach { at =>
       if holds(ArticleNode(at)) then found(at / WordArticles) |= 1L << at
     }
     ArticleSet(articles, found)
+
+  /** The set of all the articles of a graph that has `articles` of them. */
+  private[topics] def all(articles: Int): ArticleSet = where(articles)(_ => true)
 
   /** The set whose bits are `words`, which it keeps: whoever made them changes them no more. */
   private[measure] def ofWords(articles: Int, words: Array[Long]): ArticleSet =

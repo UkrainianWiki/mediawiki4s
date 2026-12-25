@@ -1,13 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import java.util.concurrent.{Callable, Executors}
-
 import scala.collection.mutable
-import scala.jdk.CollectionConverters.*
-import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Note
+import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Titles}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleNode,
   CategoryGraph,
@@ -36,10 +32,13 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   *
   * @param subjects
   *   the topics that the vote was made for, in the order in which they are numbered
+  * @param references
+  *   the references, in the order in which they were asked
   */
 final class Vote private[measure] (
     val subjects: Vector[CategoryNode],
-    private[measure] val topics: Vector[Vote.OfTopic]
+    private[measure] val topics: Vector[Vote.OfTopic],
+    private[measure] val references: Vector[Vote.Reference]
 ):
 
   /** For each topic, how many references have a voice; one with fewer than two judges nothing. */
@@ -66,6 +65,10 @@ final class Vote private[measure] (
 
   def belongs(topic: Int, article: ArticleNode): Boolean = belongingOf(topic).contains(article)
 
+  /** The references with a voice for `topic` that have `article`. */
+  def having(topic: Int, article: ArticleNode): Vector[String] =
+    references.filter(r => r.voices(topic) && r.has.contains(article)).map(_.wiki)
+
 object Vote:
 
   /** The least chance of a category to come to a topic for its articles to be under it. */
@@ -78,6 +81,11 @@ object Vote:
     * outlier in that reference.
     */
   private[measure] val Drift = 3
+
+  /** A reference: the wiki's articles that it has, and the topics, by their numbers, for which it
+    * has a voice.
+    */
+  private[measure] final case class Reference(wiki: String, has: ArticleSet, voices: Set[Int])
 
   /** What the vote says of one topic. */
   private[measure] final case class OfTopic(
@@ -136,6 +144,11 @@ object Vote:
       underCategory: IArray[Boolean]
   )
 
+  /** What one reference says: the wiki's articles it has, and its ballot for each topic, `None` for
+    * one it lacks.
+    */
+  private final case class Poll(wiki: String, has: ArticleSet, ballots: Vector[Option[Ballot]])
+
   /** The vote of `references` on the articles of `main` for `topics`, its categories, with a note
     * for each topic that is not judged. The references are asked for one after another, each when
     * the one before is done with, so only one is held.
@@ -152,13 +165,19 @@ object Vote:
     val items = topics.map(main.item)
     val first = firstByItem(main)
     val categoryItems = itemsOfCategories(main)
-    // For each reference, what it says of each topic, `None` for one it lacks.
     val polls =
       references.map(poll(_, items, first, categoryItems, main.articles)).toVector
-    val counted = atOnce(topics.zipWithIndex) { (topic, at) =>
-      count(main, local(topic), polls.flatMap(ballots => ballots(at)))
+    val counted = AtOnce(topics.zipWithIndex) { (topic, at) =>
+      count(main, local(topic), polls.map(_.ballots).flatMap(ballots => ballots(at)))
     }
-    val vote = Vote(topics, counted)
+    val voices = polls.map { poll =>
+      val heard = topics.indices.filter { at =>
+        poll.ballots(at).nonEmpty &&
+        !counted(at).outliers.exists(outlier => outlier.wiki == poll.wiki && !outlier.voice)
+      }
+      Reference(poll.wiki, poll.has, heard.toSet)
+    }
+    val vote = Vote(topics, counted, voices)
     (vote, notes(main, topics, vote))
 
   /** Which references are outliers for a topic, and why each topic with fewer than [[Needed]]
@@ -225,7 +244,7 @@ object Vote:
       first: collection.Map[Long, Int],
       categoryItems: IArray[Long],
       articles: Int
-  ): Vector[Option[Ballot]] =
+  ): Poll =
     val there = pairs(reference, first, articles)
     val has = ArticleSet.where(articles)(article => there(article.value) >= 0)
     val byItem = categoriesByItem(reference)
@@ -235,7 +254,7 @@ object Vote:
     }
     val hasCategory = categories.map(_ >= 0)
     val climb = Climb(reference)
-    atOnce(items.map(_.flatMap(item => byItem.get(item.value)))) { found =>
+    val ballots = AtOnce(items.map(_.flatMap(item => byItem.get(item.value)))) { found =>
       found.map { topic =>
         val chances = climb.chances(topic)
         val under = articlesUnder(reference, chances)
@@ -252,6 +271,7 @@ object Vote:
         )
       }
     }
+    Poll(reference.wiki, has, ballots)
 
   /** For each article of the wiki, the reference's one with its item, or -1. */
   private def pairs(
@@ -322,10 +342,3 @@ object Vote:
       val wrong =
         ArticleSet.where(articles)(article => judged.contains(article) && under(article) == 0)
       OfTopic(ballots.size, judged, belonging, wrong, counts, outliers)
-
-  /** `run` of every item, as many at a time as there are processors, in the items' order. */
-  private def atOnce[A, B](items: Vector[A])(run: A => B): Vector[B] =
-    val tasks = items.map[Callable[B]](item => () => run(item))
-    Using.resource(Executors.newFixedThreadPool(Runtime.getRuntime.availableProcessors)) { pool =>
-      pool.invokeAll(tasks.asJava).asScala.map(_.get).toVector
-    }

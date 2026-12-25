@@ -82,6 +82,8 @@ class VoteSpec extends AnyFlatSpec with Matchers:
       Vector(true, false, false, true, false)
     vote.judgedOf(0).size shouldBe 3
     vote.belongingOf(0).size shouldBe 2
+    vote.having(0, article(0)) shouldBe Vector("de.example", "ru.example", "pl.example")
+    vote.having(0, article(2)) shouldBe Vector("de.example")
   }
 
   it should "tell as clearly wrong what two references have and none has under the topic" in {
@@ -107,6 +109,7 @@ class VoteSpec extends AnyFlatSpec with Matchers:
     vote.voices shouldBe Vector(3)
     // The fourth has 102 under the topic; without its voice nobody has.
     vote.wrongOf(0).contains(article(1)) shouldBe true
+    vote.having(0, article(1)) shouldBe Vector("de.example", "ru.example", "pl.example")
     vote.categoryVoices(0, wiki.node("Sub")) shouldBe 3
     notes.map(_.text) shouldBe Vector(
       "topic Topic: fr.example has no voice: the topic holds 40.00% of its articles, over 3 " +

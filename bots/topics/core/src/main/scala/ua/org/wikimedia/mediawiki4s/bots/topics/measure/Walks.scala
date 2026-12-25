@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNod
 final class Walked private[measure] (
     graph: CategoryGraph,
     val start: CategoryNode,
+    over: LinkSet,
     distances: Array[Int]
 ):
 
@@ -22,6 +23,31 @@ final class Walked private[measure] (
 
   /** Whether a way leads to `node`. */
   def reaches(node: CategoryNode): Boolean = distances(node.value) != Walks.Unreached
+
+  /** The links of a shortest way from `start` to `node`, which is reached: none to `start` itself.
+    * Of several as short it is the one whose links, from the last to the first, have the lowest
+    * numbers.
+    */
+  def way(node: CategoryNode): Vector[LinkId] =
+    @tailrec def up(at: CategoryNode, below: List[LinkId]): List[LinkId] =
+      if at == start then below
+      else
+        val last = LinkId(lasts(at.value))
+        up(graph.parent(last), last :: below)
+    up(node, Nil).toVector
+
+  /** For each category that is reached, but for `start`, the last link of its way. */
+  private lazy val lasts: Array[Int] =
+    val found = new Array[Int](distances.length)
+    Arrays.fill(found, Walks.NoLink)
+    over.foreach { link =>
+      val from = distances(graph.parent(link).value)
+      val child = graph.child(link).value
+      // The links come by their numbers, so the first is the lowest.
+      if from != Walks.Unreached && distances(child) == from + 1 && found(child) == Walks.NoLink
+      then found(child) = link.value
+    }
+    found
 
   /** How many categories lie at each number of steps from `start`, from none to the most. */
   private[measure] def categoriesByStep: Vector[Int] =
@@ -39,7 +65,7 @@ final class Walks(graph: CategoryGraph):
 
   /** The walk from `start` over the links `over`. */
   def walk(start: CategoryNode, over: LinkSet): Walked =
-    Walked(graph, start, distances(Vector(start), over))
+    Walked(graph, start, over, distances(Vector(start), over))
 
   /** The articles of `from` and of every category below it over the links `over`. */
   def articles(from: CategoryNode, over: LinkSet): ArticleSet = articles(Vector(from), over)
@@ -83,6 +109,7 @@ final class Walks(graph: CategoryGraph):
 object Walks:
 
   private[measure] val Unreached = -1
+  private[measure] val NoLink = -1
 
   private[measure] def articlesOf(graph: CategoryGraph, distances: Array[Int]): ArticleSet =
     val words = new Array[Long](ArticleSet.words(graph.articles))

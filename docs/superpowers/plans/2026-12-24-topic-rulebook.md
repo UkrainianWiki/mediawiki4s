@@ -610,9 +610,29 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 - [x] **Step 2 to 5:** run, implement, measure (the design's "Wikidata, the first judge"), commit
   `Topics: statements to judge articles by`, `Topics: Wikidata as the first judge, with its reasons`
 
-### Task 15: What to look at next
+### Task 15a: What brings clearly wrong articles, and the links behind a change (split off Task 15)
 
-**Files:** Create `cycle/Leaks.scala`, `cycle/Gaps.scala`, `cycle/Overlaps.scala`, `cycle/Cuts.scala`, `cycle/Blame.scala`; Test one spec each
+**Files:** Create `cycle/Wrongs.scala`, `cycle/Slide.scala`, `cycle/Alone.scala`, `cycle/Relation.scala`, `cycle/Blame.scala`,
+`cycle/Movement.scala`, `cycle/Openings.scala`, `measure/Lined.scala`, `AtOnce.scala`; Modify `measure/Vote.scala`, `measure/VoteFile.scala`,
+`measure/Judges.scala`, `measure/Walks.scala`, `measure/Scores.scala`; Tests `WrongsSpec`, `SlideSpec`, `AloneSpec`, `BlameSpec`
+
+**Interfaces:**
+- `Wrongs.of(decider, judges, topic, count): Vector[Wrong]`: the links by which clearly wrong articles come into a topic (the joined
+  judges' word, over its possible links), those first that alone bring the most; each with its way and the three numbers at every step, what
+  stopping it loses, three examples with the judge's reason, Wikidata's relation of the two categories, and the two lines to choose from.
+- The mark (`Slide`): the design's "Where a way leaves its topic". Its two constants were not tuned to any link.
+- `Alone`: what each link alone brings, exact and for all links at once (the dominator tree of the walk).
+- `Blame.of(before: Decider, after: Decider): Blame`: two deciders and not two `Decisions`, since a topic's own file gives it
+  decisions of its own. For certain and for possible lists what opened and what closed, each a `Shift(whole, causes, remainder)`.
+- `Vote.having(topic, article)`: which references have an article, for the reason of a finding. The kept vote's format rose from 5 to 6;
+  an older file is not read and the vote is made again.
+
+- [ ] **Step 1 to 5:** failing tests, implement, measure on ukwiki (one topic under 10 s, a blame under 30 s, 4 GB), commit
+  `Topics: what brings clearly wrong articles`, `Topics: the links behind a change`
+
+### Task 15b: What to look at next
+
+**Files:** Create `cycle/Leaks.scala`, `cycle/Gaps.scala`, `cycle/Overlaps.scala`, `cycle/Cuts.scala`; Test one spec each
 
 **Interfaces:**
 - Produces: `Leaks.of(…): Vector[Leak]` (a category, the ways through it, one example way), `Gaps.of(…): Vector[Gap]`
@@ -623,11 +643,6 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 - `Cuts.of(…): Vector[Cut]` (added): **stopped** links that cut the most articles off a topic, that is, articles in neither part of
   its list, grouped by the entry that stops them, those first that the vote puts under the topic. A wrong stop is seen by nobody
   otherwise: `event-stop` had taken optics out of physics and zoology out of biology.
-- `Blame.of(graph, before: Decisions, after: Decisions, subjects): Blame` (the owner's wish): every change is traced to the links that
-  caused it. The links whose state differs, each with its entry before and after; those that open (or close) ways are ranked by what
-  each alone brings, the best is kept and the rest ranked again, until one brings less than 1% of the change or ten are named: the
-  link, the categories and articles it opens, the subjects, the shortest way from a subject to it, the share of the whole change so
-  far. Measured by hand: narrowing `event-stop` freed 6,424 links, and nine of them bring 68% of what it opened.
 - A gap's group is a word that both names of its links share or, without one, a fact they share.
 
 - [ ] **Step 1: Failing tests:** on a graph where three topics reach a foreign category through one vague category, that one
