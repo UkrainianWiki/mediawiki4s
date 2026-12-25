@@ -461,7 +461,7 @@ the page, the address stands alone on the first line of the standard output, and
 standard input closes, so it ends with the program that started it. `--sign-in-from-input` beside it
 has that program keep the sign-in ([below](#signing-in-and-publishing)), a line each: the bot writes
 `keep {token}`, answered with `kept` or `not-kept`, and `forget`; the program gives the kept token back
-with `sign-in {token}` at the next start.
+with `sign-in {token}` at the next start, or says `nothing-kept`.
 
 The page has six steps:
 
@@ -486,7 +486,9 @@ to edit and create pages and to upload and replace files. The bot never sees the
 answer on a port of its own on `127.0.0.1` and waits for it for ten minutes. The sign-in lasts until
 the bot stops; only [the desktop app](../../apps/popular-desktop/README.md) keeps it for the next start.
 While you are signed in, counts read as your account, and a sign-in comes before the credentials of the
-environment.
+environment. Signing out makes the bot forget the sign-in; the permission itself is withdrawn at the wiki, on
+[Special:OAuthManageMyGrants](https://meta.wikimedia.org/wiki/Special:OAuthManageMyGrants). When the wiki ends a sign-in by itself, the page says so within a few
+seconds.
 
 The Publish step takes what the command line's `--publish-list`, `--publish-cards`, `--card-prefix`,
 `--card-licence`, `--card-category` and `--replace-cards` do ([Publishing](#publishing)). "Preview"
@@ -494,7 +496,8 @@ shows the same lines as a run without `--confirm`; "Publish", which a preview th
 writes exactly that. It is refused when a decision or the count has changed since, or when another
 account is signed in: preview again. The cards' descriptions link the list's page when the same count's
 list was saved from the same page before them. Closing the bot lets a write in flight finish, for four
-seconds at most, and starts no other.
+seconds at most, and starts no other, also when the next one was waiting its turn (writes go ten
+seconds apart).
 
 The button is there only when the bot knows its OAuth 2 consumer, the registration that Wikimedia's page
 names. `MEDIAWIKI4S_OAUTH2_CLIENT_ID` gives a consumer's id; the bot has none of its own until the
@@ -554,8 +557,8 @@ are not signed and not released yet.
 
 ## Known gaps
 
-- The native executable's check does not log in, send a confirmed publication or read the database
-  dump: what only those reach by name would show up as a failure when they run (each was run by hand
+- The native executable's check signs in and publishes from the page, but does not log in with a bot
+  password, run the command line's `--confirm` or read the database dump: what only those reach by name would show up as a failure when they run (each was run by hand
   on Linux, on 2026-12-25). There is no executable for Windows on ARM.
 - On Windows the executable writes UTF-8: a console of an older code page shows a Cyrillic list
   broken until `chcp 65001`; a file named by `--out` is not affected. Before Windows 10 of 2019
@@ -607,7 +610,6 @@ are not signed and not released yet.
   folder, which keep their texts as text, are not affected. Give such an article a `card_name` the outlines can draw, or
   upload the cards by hand. A composite glyph whose part is placed by matching points rather than
   by an offset has that part drawn at no offset (FontBox reads no such anchors).
-- The local UI does not publish yet: publishing from the app comes in a later pull request.
 - Not there yet: lists of one category or topic, the rule "1,000 views in a day", lists per country.
   Articles popular in Ukraine that the Ukrainian Wikipedia lacks are
   [listed daily](https://uk.wikipedia.org/wiki/Вікіпедія:Проєкт:Популярність/Статті_до_створення/Популярні_в_Україні)

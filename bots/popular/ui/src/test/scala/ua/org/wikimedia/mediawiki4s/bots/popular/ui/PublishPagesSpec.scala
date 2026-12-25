@@ -27,7 +27,11 @@ class PublishPagesSpec extends AnyFlatSpec with Matchers:
   private val folder: Path = Files.createTempDirectory("publish-pages")
   private val page = "User:ExampleBot/Popular"
 
-  private final class Fixture(canSignIn: Boolean, own: Boolean):
+  private final class Fixture(
+      canSignIn: Boolean,
+      own: Boolean,
+      kept: Boolean = false
+  ):
     val writes = ArrayBuffer.empty[String]
     val asked = ArrayBuffer.empty[Publish]
     val publications = ArrayBuffer.empty[() => Unit]
@@ -48,8 +52,12 @@ class PublishPagesSpec extends AnyFlatSpec with Matchers:
       def refresh(refreshToken: String): OAuth2Tokens =
         OAuth2Tokens("example-access", None, None)
       def nameOf(credentials: Credentials): String = "Example <User>"
+    private val keeper = new Keeper:
+      def keep(refreshToken: String): Boolean = false
+      def forget(): Unit = ()
     val signIn: SignIn =
-      SignIn(flow, opened += _, None, body => signIns += body, () => Instant.EPOCH)
+      SignIn(flow, opened += _, Some(keeper), body => signIns += body, () => Instant.EPOCH)
+    if !kept then signIn.nothingKept()
     private val publisher = Publisher(
       workspace,
       (tell, port) => Engine(sources, tell, Some(port), () => today),
@@ -149,7 +157,7 @@ class PublishPagesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "open the Publish step, and signing out close it" in {
-    val f = Fixture(canSignIn = true, own = false)
+    val f = Fixture(canSignIn = true, own = false, kept = true)
     f.count().status shouldBe 200
     Markup.parse(text(f.get())).byId("publish-list-form") shouldBe None
     f.post("publish", "list")("page" -> page).status shouldBe 409
@@ -163,8 +171,29 @@ class PublishPagesSpec extends AnyFlatSpec with Matchers:
     f.asked shouldBe empty
   }
 
+  it should "look at the account now and then, and touch the step only when it is over" in {
+    val f = Fixture(canSignIn = true, own = false, kept = true)
+    f.count().status shouldBe 200
+    val checking = Markup.parse(text(f.get("account")))
+    checking.byId("account").map(_.getAttribute("hx-get")) shouldBe Some("account")
+    f.signedIn()
+    val shown = Markup.parse(text(f.get("account"))).byId("account")
+    shown.map(_.getAttribute("hx-get")) shouldBe Some("account/not-kept")
+    shown.map(_.getAttribute("hx-trigger")) shouldBe Some("every 5s")
+    // Nothing to swap: the form may have been typed in, and the button may have the focus.
+    f.get("account", "not-kept").status shouldBe 204
+    val changed = f.get("account", "kept")
+    changed.status shouldBe 200
+    Markup.parse(text(changed)).byId("publish") shouldBe None
+    f.signIn.signOut()
+    val over = Markup.parse(text(f.get("account", "not-kept")))
+    over.byId("account").map(_.getAttribute("hx-get")).filter(_.nonEmpty) shouldBe None
+    over.byId("publish").isDefined shouldBe true
+    f.get("account", "other").status shouldBe 404
+  }
+
   "Publishing" should "show first, then write on the second click, once" in {
-    val f = Fixture(canSignIn = true, own = false)
+    val f = Fixture(canSignIn = true, own = false, kept = true)
     f.count().status shouldBe 200
     f.signedIn()
     val started = f.post("publish", "list")("page" -> page)
@@ -186,7 +215,7 @@ class PublishPagesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give no button for a preview once signed out" in {
-    val f = Fixture(canSignIn = true, own = false)
+    val f = Fixture(canSignIn = true, own = false, kept = true)
     f.count().status shouldBe 200
     f.signedIn()
     f.post("publish", "list")("page" -> page).status shouldBe 200

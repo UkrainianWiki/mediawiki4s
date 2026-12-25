@@ -5,12 +5,15 @@ import ua.org.wikimedia.mediawiki4s.bots.ui.{Account, Keeping}
 /** The account above the steps: signing in, waiting for the browser, signed in. */
 object AccountPage:
 
-  /** The account's section; while something is awaited it asks for itself again every second. */
+  /** The account's section. While something is awaited it asks for itself again every second, and
+    * signed in now and then, since a count or a publication may find the sign-in over.
+    */
   def section(account: Account): Html =
     val polling =
-      if awaited(account) then
-        html""" hx-get="account" hx-trigger="every 1s" hx-swap="outerHTML" hx-status:5xx="swap:none""""
-      else html""
+      account match
+        case _ if awaited(account)        => asking("account", "every 1s")
+        case Account.SignedIn(_, keeping) => asking(s"account/${word(keeping)}", "every 5s")
+        case _                            => html""
     val shown = account match
       case Account.SignedOut(why) =>
         html"""${why.toVector.map(
@@ -39,6 +42,17 @@ ${button("sign-out", "Sign out", "default")}"""
   def awaited(account: Account): Boolean = account match
     case Account.Waiting(_) | Account.Resuming | Account.SignedIn(_, Keeping.Asked) => true
     case _                                                                          => false
+
+  /** What the section shows of `keeping`, in the address it asks for itself with. */
+  def word(keeping: Keeping): String = keeping match
+    case Keeping.Asked   => "asked"
+    case Keeping.Kept    => "kept"
+    case Keeping.NotKept => "not-kept"
+
+  val words: Set[String] = Keeping.values.map(word).toSet
+
+  private def asking(address: String, trigger: String): Html =
+    html""" hx-get="$address" hx-trigger="$trigger" hx-swap="outerHTML" hx-status:5xx="swap:none""""
 
   private def button(action: String, text: String, kind: String): Html =
     html"""<form method="post" action="$action" hx-post="$action" hx-target="#account" hx-swap="outerHTML" hx-status:5xx="target:#account-message swap:innerHTML"><button type="submit" class="cdx-button cdx-button--action-$kind">$text</button></form>"""

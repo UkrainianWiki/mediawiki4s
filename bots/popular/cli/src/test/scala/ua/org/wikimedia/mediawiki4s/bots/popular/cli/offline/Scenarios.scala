@@ -286,12 +286,6 @@ object Scenarios:
       val review = at("signed", "review.tsv")
       val keep = s"keep ${OfflineSites.Kept}"
       val until = System.nanoTime + TimeUnit.SECONDS.toNanos(RunSeconds)
-      // On Windows the opener is always found and would open the authorisation page.
-      val button =
-        if System.getProperty("os.name").startsWith("Windows") then Vector.empty
-        else
-          ui.redirected(ui.post("sign-in", Vector.empty).body) ++ expect(process, keep) ++
-            ui.refused("sign-out", ui.post("sign-out", Vector.empty)) ++ expect(process, "forget")
       tell(process, s"sign-in ${OfflineSites.Kept}")
       val kept = expect(process, keep)
       tell(process, "kept")
@@ -310,7 +304,15 @@ object Scenarios:
       val written = Option.when(proxy.sites.written != expected)(
         s"written: ${proxy.sites.written}, not $expected"
       )
-      button ++ kept ++ account ++ counted ++ lines ++ written
+      val out =
+        ui.refused("sign-out", ui.post("sign-out", Vector.empty)) ++ expect(process, "forget")
+      // On Windows the opener is always found and would open the authorisation page.
+      val button =
+        if System.getProperty("os.name").startsWith("Windows") then Vector.empty
+        else
+          ui.redirected(ui.post("sign-in", Vector.empty).body) ++ expect(process, keep) ++
+            ui.refused("sign-out", ui.post("sign-out", Vector.empty)) ++ expect(process, "forget")
+      kept ++ account ++ counted ++ lines ++ written ++ out ++ button
 
     private def form(day: String, review: String): Vector[(String, String)] = Vector(
       "wiki" -> OfflineSites.WikiName,

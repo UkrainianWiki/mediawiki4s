@@ -31,6 +31,8 @@ class PipesSpec extends AnyFlatSpec with Matchers:
     Pipes.read("sign-in example-token") shouldBe Some(Told.Resume("example-token"))
     Pipes.read("kept") shouldBe Some(Told.Kept(true))
     Pipes.read("not-kept") shouldBe Some(Told.Kept(false))
+    Pipes.read("nothing-kept") shouldBe Some(Told.NothingKept)
+    Pipes.read("sign-in example-token").toString should not include "example-token"
     Vector("", "sign-in", "sign-in ", "sign-in two words", "kept ", "Kept", "other thing")
       .flatMap(Pipes.read) shouldBe empty
   }
@@ -59,6 +61,13 @@ class PipesSpec extends AnyFlatSpec with Matchers:
     written.toVector shouldBe Vector("keep first-next\n")
     Pipes.follow(input("not-kept"), Some(account))
     account.state shouldBe Account.SignedIn("ExampleUser", Keeping.NotKept)
+  }
+
+  it should "tell that nothing is kept" in {
+    val account = signIn(ArrayBuffer.empty)
+    account.state shouldBe Account.Resuming
+    Pipes.follow(input("nothing-kept\n"), Some(account))
+    account.state shouldBe Account.SignedOut(None)
   }
 
   it should "be read to its end without a sign-in, and end when it cannot be read" in {

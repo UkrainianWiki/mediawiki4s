@@ -5,7 +5,7 @@ import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.Field
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.Review
-import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response, Routes, SignIn}
+import ua.org.wikimedia.mediawiki4s.bots.ui.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The routes of the steps and the files the page loads: `GET` the page, `POST count`,
@@ -36,7 +36,11 @@ final class Handlers(
 
   private val Ok = 200
   private val NotFound = 404
+  private val NoContent = 204
   private val Conflict = 409
+
+  /** Nothing for the page to swap. */
+  private def unchanged = answered(NoContent, html"")
   private val Unprocessable = 422
   private val Script = "text/javascript; charset=utf-8"
   private val Style = "text/css; charset=utf-8"
@@ -92,7 +96,9 @@ final class Handlers(
         answered(Ok, accountAnswer(at, signIn))
       }
     (method, path) match
-      case (Method.Get, Vector("account"))            => signing(_ => ())
+      case (Method.Get, Vector("account"))                                    => signing(_ => ())
+      case (Method.Get, Vector("account", shown)) if AccountPage.words(shown) =>
+        at.signIn.map(signIn => accountSince(at, signIn, shown))
       case (Method.Post, Vector("sign-in"))           => signing(_.begin())
       case (Method.Post, Vector("sign-in", "cancel")) => signing(_.cancel())
       case (Method.Post, Vector("sign-out"))          => signing(_.signOut())
@@ -110,6 +116,17 @@ final class Handlers(
     val account = signIn.state
     val publish = if AccountPage.awaited(account) then html"" else publishStep(at, true)
     html"${AccountPage.section(account)}$publish"
+
+  /** The account for a page that shows it signed in, `shown` the word of its keeping: nothing while
+    * that stands, the section alone for another keeping, so that a form being filled in stays.
+    */
+  private def accountSince(at: Desk, signIn: SignIn, shown: String): Response =
+    val account = signIn.state
+    account match
+      case Account.SignedIn(_, Keeping.Asked)                                 => unchanged
+      case Account.SignedIn(_, keeping) if AccountPage.word(keeping) == shown => unchanged
+      case Account.SignedIn(_, _) => answered(Ok, AccountPage.section(account))
+      case _                      => answered(Ok, accountAnswer(at, signIn))
 
   private def publishStep(at: Desk, oob: Boolean): Html =
     workspace.stage match
@@ -159,6 +176,8 @@ final class Handlers(
   private def deskAllowed(at: Desk, path: Vector[String]): Vector[Method] =
     path match
       case Vector("account") if at.signIn.nonEmpty => Vector(Method.Get)
+      case Vector("account", shown) if at.signIn.nonEmpty && AccountPage.words(shown) =>
+        Vector(Method.Get)
       case Vector("sign-in") | Vector("sign-in", "cancel") | Vector("sign-out")
           if at.signIn.nonEmpty =>
         Vector(Method.Post)

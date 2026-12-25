@@ -23,7 +23,9 @@ enum Account:
   /** The person is at the wiki's authorisation page, at `address`. */
   case Waiting(address: URI)
 
-  /** The sign-in kept from an earlier run is being checked. */
+  /** A sign-in kept from an earlier run is awaited from the program that keeps it, or is being
+    * checked.
+    */
   case Resuming
 
   case SignedIn(name: String, keeping: Keeping)
@@ -59,6 +61,9 @@ trait SignInFlow:
   *
   * @param browse
   *   opens an address in the person's browser
+  * @param keeper
+  *   keeps the sign-in between runs; it first says whether there is one, by [[SignIn.resume]] or
+  *   [[SignIn.nothingKept]]
   * @param start
   *   runs work on a thread of its own
   */
@@ -74,7 +79,9 @@ final class SignIn(
   private val refreshing = ReentrantLock()
 
   // Guarded by `this`, which is never held while the network is asked.
-  private val account = AtomicReference[Account](Account.SignedOut(None))
+  private val account = AtomicReference[Account](
+    if keeper.isEmpty then Account.SignedOut(None) else Account.Resuming
+  )
   private val keeping = AtomicReference(Keeping.NotKept)
   private val session = AtomicReference(Option.empty[Session])
   // The sign-in under way; what another one brings is dropped.
@@ -113,13 +120,21 @@ final class SignIn(
       case _                  => ()
   }
 
-  /** Takes up the sign-in that `refreshToken` was kept of. */
+  /** Takes up the sign-in that `refreshToken` was kept of. The store may ask the person first, so
+    * it may come late: once the person has signed out or in, it changes nothing.
+    */
   def resume(refreshToken: String): Unit = synchronized {
-    val begun = Attempt(None)
-    attempt.set(Some(begun))
-    account.set(Account.Resuming)
-    start(() => takeUp(begun, refreshToken))
+    if expecting then
+      val begun = Attempt(None)
+      attempt.set(Some(begun))
+      start(() => takeUp(begun, refreshToken))
   }
+
+  /** The keeper has no sign-in. */
+  def nothingKept(): Unit = synchronized(if expecting then over(None))
+
+  /** Whether the keeper has not said yet what it has. */
+  private def expecting: Boolean = account.get == Account.Resuming && attempt.get.isEmpty
 
   /** Signs out, or gives up a sign-in under way, and has the kept token forgotten. The access token
     * stays valid at the wiki until it expires, but nobody has it any more.

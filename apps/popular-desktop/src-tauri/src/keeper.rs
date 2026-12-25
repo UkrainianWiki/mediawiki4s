@@ -50,10 +50,12 @@ impl Store for System {
     }
 }
 
-/// The line that gives the bot the kept sign-in, when there is one.
-pub fn resume(store: &impl Store) -> Option<String> {
-    let token = store.load().filter(|token| one_word(token))?;
-    Some(format!("sign-in {token}"))
+/// The line that gives the bot the kept sign-in, or says that there is none.
+pub fn resume(store: &impl Store) -> String {
+    match store.load().filter(|token| one_word(token)) {
+        Some(token) => format!("sign-in {token}"),
+        None => "nothing-kept".to_string(),
+    }
 }
 
 /// Keeps the bot's token and gives the line that answers it. The wiki takes a token once, so one
@@ -106,12 +108,12 @@ mod tests {
     #[test]
     fn the_last_token_kept_is_given_back() {
         let store = memory(None, true);
-        assert_eq!(resume(&store), None);
+        assert_eq!(resume(&store), "nothing-kept");
         assert_eq!(keep(&store, "first"), "kept");
         assert_eq!(keep(&store, "second"), "kept");
-        assert_eq!(resume(&store).as_deref(), Some("sign-in second"));
+        assert_eq!(resume(&store), "sign-in second");
         store.clear();
-        assert_eq!(resume(&store), None);
+        assert_eq!(resume(&store), "nothing-kept");
     }
 
     /// It writes to the system's store, under a name of its own: `cargo test -- --ignored`.
@@ -123,9 +125,9 @@ mod tests {
         let token = "x".repeat(2500);
         assert_eq!(keep(&store, "first"), "kept");
         assert_eq!(keep(&store, &token), "kept");
-        assert_eq!(resume(&store), Some(format!("sign-in {token}")));
+        assert_eq!(resume(&store), format!("sign-in {token}"));
         store.clear();
-        assert_eq!(resume(&store), None);
+        assert_eq!(resume(&store), "nothing-kept");
         store.clear();
     }
 
@@ -133,13 +135,13 @@ mod tests {
     fn a_store_that_fails_is_told_and_leaves_no_used_token() {
         let store = memory(Some("used"), false);
         assert_eq!(keep(&store, "next"), "not-kept");
-        assert_eq!(resume(&store), None);
+        assert_eq!(resume(&store), "nothing-kept");
     }
 
     #[test]
     fn a_token_of_more_than_a_word_never_becomes_a_line() {
         let store = memory(Some("two\nlines"), true);
-        assert_eq!(resume(&store), None);
+        assert_eq!(resume(&store), "nothing-kept");
         assert_eq!(keep(&store, "two words"), "not-kept");
         assert_eq!(keep(&store, ""), "not-kept");
     }

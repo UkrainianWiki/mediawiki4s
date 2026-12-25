@@ -85,9 +85,7 @@ fn follow(
             Event::Address(address) => {
                 *lock(page) = Some(address.clone());
                 go(window, address);
-                if let Some(line) = keeper::resume(store) {
-                    voice.say(&line);
-                }
+                voice.say(&keeper::resume(store));
             }
             Event::Keep(token) => voice.say(keeper::keep(store, &token)),
             Event::Forget => store.clear(),

@@ -87,7 +87,7 @@
 
 **Files:** Modify `bots/popular/cli/…/{CommandLine,Main}.scala`, create `Pipes.scala`; modify `apps/popular-desktop/src-tauri/{Cargo.toml,src/bot.rs,src/window.rs}`, create `src/keeper.rs`; the offline scenarios (`OfflineSites`, `Scenarios`) and the reachability metadata.
 
-**Interfaces:** the lines, each a word and at most one value. To the bot: `sign-in {refresh token}` (the kept one, at the start), `kept`, `not-kept`. From the bot, after its address: `keep {refresh token}`, `forget`. A token with white space is refused by both.
+**Interfaces:** the lines, each a word and at most one value. To the bot: `sign-in {refresh token}` (the kept one, at the start) or `nothing-kept`, `kept`, `not-kept`. From the bot, after its address: `keep {refresh token}`, `forget`. A token with white space is refused by both.
 
 - [ ] Tests first, on both sides: each line read and written; an unknown line ignored; the end of the input still ends the bot; without the option no such line is printed. In Rust a store in memory stands in for the system's.
 - [ ] The offline check signs in, previews and publishes through the native executable against the made-up sites; `sbt botsPopularCli/nativeTrace`.
