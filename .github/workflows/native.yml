@@ -1,17 +1,15 @@
 # The popular bot's native executable (bots/popular/README.md): one job builds the bot's jar and the
 # jar of the check, and one job for each target compiles that jar with the pinned Liberica Native
 # Image Kit and runs the executable through a count, the cards and the UI against an offline stand-in
-# for the sites; its files must be the jar's byte for byte. Then one job for each target puts the
-# executable in the desktop app (apps/popular-desktop), makes the installers, installs one and checks
-# the installed app. No secret, and no request to a wiki.
+# for the sites; its files must be the jar's byte for byte. Then, for a release's tag and a run started by
+# hand only, one job for each target puts the executable in the desktop app (apps/popular-desktop),
+# makes the installers, installs one and checks the installed app. No secret, and no request to a wiki.
 name: Native
 
 on:
   pull_request:
     paths:
       - ".github/workflows/native.yml"
-      - "apps/popular-desktop/**"
-      - "scripts/check-popular-app.py"
       - "build.sbt"
       - "project/**"
       - "bots/common/**"
@@ -29,6 +27,7 @@ on:
       - "core/src/test/**"
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -49,11 +48,11 @@ jobs:
       targets: ${{ steps.targets.outputs.targets }}
     steps:
       # The oldest Linux offered, whose glibc every newer one has. GitHub often has no free runner for
-      # macOS on Apple silicon, so that target is built only when the workflow is started by hand.
+      # macOS on Apple silicon, so that target is built only for a release and by hand.
       - name: Targets
         id: targets
         env:
-          BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+          ALL: ${{ github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' }}
           TARGETS: |
             [
               {"runner": "ubuntu-22.04", "target": "linux-x64", "kit": "linux-amd64.tar.gz", "sha256": "c1a45472d2b05c0a543e63f0ea60c77bbcd52ff81cb9187f9a315ed42a3b526a"},
@@ -63,7 +62,7 @@ jobs:
               {"runner": "macos-15-intel", "target": "macos-x64", "kit": "macos-amd64.tar.gz", "sha256": "a9a650335e3e39ae50c544495b38eee85576f3122d8f386da74bad1bf7392fef"}
             ]
         run: |
-          jq --compact-output --argjson all "$BY_HAND" \
+          jq --compact-output --argjson all "$ALL" \
             'map(select($all or .target != "macos-arm64")) | "targets=\(.)"' --raw-output \
             <<< "$TARGETS" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -162,7 +161,9 @@ jobs:
     name: app ${{ matrix.target }}
     needs: [jar, native]
     # A target without its executable (GitHub may have no free macOS runner) fails alone, at its download
-    if: ${{ !cancelled() && needs.jar.result == 'success' }}
+    if: >-
+      ${{ !cancelled() && needs.jar.result == 'success'
+      && (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     strategy:
