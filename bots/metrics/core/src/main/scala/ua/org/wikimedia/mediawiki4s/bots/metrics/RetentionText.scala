@@ -124,7 +124,10 @@ private[metrics] object RetentionText:
       cohorts.apart.flatMap(count =>
         count.notes
           .filter(isOfEditors)
-          .map(note => s"- ${count.activity.id}: ${Report.words(note, count.activity)}")
+          .map(note => s"- ${count.activity.id}: ${Report.words(note, count.activity)}") ++
+          Option.when(count.decisionsIdle > 0)(
+            s"- ${count.activity.id}: ${Report.idle(count.decisionsIdle)}"
+          )
       )
     if lines.isEmpty then Vector.empty else "Retention of the editors:" +: lines
 
@@ -141,7 +144,13 @@ private[metrics] object RetentionText:
       s"- ${cohort.activity.id}: it has a wlx row, which is not counted yet, so its editors by that " +
         "row are not followed"
     )
-    Vector(unknown, typed, partly).flatten
+    val files = for
+      from <- cohort.ofFiles.toVector
+      (wiki, months) <- from.windows
+      after = if months == Vector(1) then "1 month" else s"${months.mkString(", ")} months"
+    yield s"- ${cohort.activity.id}: who edited on $wiki after $after: from " +
+      s"the edit history files of version ${from.version.text}"
+    Vector(unknown, typed, partly).flatten ++ files
 
   /** Whether `note` tells of people, or of works that make nobody an editor, and so of who is or is
     * not followed; not of pages and files alone.

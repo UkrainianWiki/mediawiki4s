@@ -220,8 +220,15 @@ trait WikiReads:
   /** The accounts of `ids` that the wiki has, each under its name of today. */
   def accountsById(ids: Vector[UserId]): Map[UserId, AccountFacts]
 
-  /** Whether the account `name` made at least one edit on this wiki in `period`. */
-  def editedIn(name: String, period: Period): Boolean
+  /** Those of the accounts `names` that made at least one edit on this wiki in `period`, each under
+    * the name it was asked by. A name that the wiki lacks, or that none can have there, made none.
+    */
+  def editedIn(names: Set[String], period: Period): Set[String]
+
+  /** How many names one question about accounts takes, so that who asks in groups makes none too
+    * large.
+    */
+  def namesAtOnce: Int
 
   /** The edits of `account` in `period` whose summary has `tag`, oldest first, by its own
     * contributions on this wiki. A summary that the wiki hides has no tag.

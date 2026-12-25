@@ -41,7 +41,9 @@ summaries, so every edit with a hashtag can be found without the hashtag tool, w
 - Following edits as they happen.
 - Finding contests by itself: a design of its own. It would only suggest them.
 - The points of a contest, which each contest gives by its own rules.
-- Counting retention: the plan's next part. It can use this module.
+- Counting retention: a later part, which uses these files. For each window of a cohort that a version
+  covers, the pass keeps the ids of all accounts with an edit in it (`Wanted.editorsIn`), and only on the
+  wikis whose edits the run reads anyway.
 
 ## Anti-goals
 
@@ -237,7 +239,7 @@ somebody whose only edits were deleted reads as one who did nothing.
 bot's cache folder, the default one or that of `--cache`.
 
 - **The question is the key**: the version, the wiki, each file's name and size, and everything wanted (days,
-  pages, tags, accounts, works). Another question is another file, and a changed list means a new pass over
+  pages, tags, accounts, works, or everyone who edited). Another question is another file, and a changed list means a new pass over
   that wiki's files. The file's name has the version and a digest, so no account.
 - They never age, since a version does not change, and `--keep` does not matter. A changed form, or a change of
   what is picked, needs a new number (`KeptEdits.Format`), so that a newer jar never reads an older one's.

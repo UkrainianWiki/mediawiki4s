@@ -10,6 +10,7 @@ import scala.util.Using
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.{FanOut, SafeError}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 /** How a run ended. */
@@ -58,18 +59,21 @@ final class Engine(
     // Those that the year does not count, or not whole: they are counted for their cohort alone.
     val apart = cohorts.filterNot(begun.toSet)
     try
+      val all = begun ++ apart
+      val needed = needs(all, options, started)(_.historyWikis)
+      val windows = Retention.ofFiles(cohorts, needed.keySet, options.days, started)
       // Before any wiki is asked, so that a run that cannot have its files stops early.
       val plan = history.plan(
         options.history,
-        needs(begun ++ apart, options, started)(_.historyWikis),
-        needs(begun ++ apart, options, started)(_.editWikis).keySet,
-        needs(begun ++ apart, options, started)(_.proofreadWikis).keySet
+        needed.map((wiki, of) => wiki -> (of ++ windows.getOrElse(wiki, Vector.empty)).distinct),
+        needs(all, options, started)(_.editWikis).keySet,
+        needs(all, options, started)(_.proofreadWikis).keySet
       )
-      val all = begun ++ apart
-      val (results, ofCohorts) =
-        countedOnes(all, apart.toSet, plan, options, inputs).splitAt(begun.size)
+      val (each, indexes) = countedOnes(all, apart.toSet, plan, windows, options, inputs)
+      val (results, ofCohorts) = each.splitAt(begun.size)
       val counts = all.zip(results ++ ofCohorts).toMap
-      val retention = followed(cohorts.map(counts), apart, options, inputs, started)
+      val files = plan.map(_.version -> indexes)
+      val retention = followed(cohorts.map(counts), apart, files, options, inputs, started)
       val report = reported(options, inputs, plan, started, results, later, retention)
       written(options, report, inputs)
     catch
@@ -96,15 +100,17 @@ final class Engine(
 
   /** Each activity's counts or why it has none, in the order of `activities`. The lists of those
     * that read files come first, then each file is read once for all of them, then all are counted.
-    * Of those `apart` it is told that they are counted for their retention.
+    * Of those `apart` it is told that they are counted for their retention. The same pass finds who
+    * edited in `windows`, which each wiki has; what was picked of the files is given too.
     */
   private def countedOnes(
       activities: Vector[Activity],
       apart: Set[Activity],
       plan: Option[HistoryPlan],
+      windows: Map[String, Vector[Period]],
       options: Options,
       inputs: Inputs
-  ): Vector[Either[Uncounted, Answered]] =
+  ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
     def said(activity: Activity) = if apart(activity) then Retention.said(activity) else activity.id
     def attempt[A](activity: Activity)(act: => A) = attempted(activity, said(activity))(act)
     def answers() = answersFor(options)
@@ -125,13 +131,15 @@ final class Engine(
     val lists = plan.fold(Map.empty)(files =>
       byActivity(activities.filter(usesFiles(files, _, options.days)))(listsOf(files))
     )
-    val indexes = plan.fold(Map.empty)(
-      history.read(
-        _,
-        lists.values.flatMap(_.toOption).map(_.gathered.wanted).toVector,
-        options.cache
-      )
-    )
+    val indexes = plan.fold(Map.empty) { files =>
+      val editors = for
+        (wiki, periods) <- windows.toVector
+        period <- periods
+        if files.covers(wiki, period)
+      yield Map(wiki -> Wanted.editorsIn(period))
+      val wanted = lists.values.flatMap(_.toOption).map(_.gathered.wanted).toVector
+      history.read(files, wanted ++ editors, options.cache)
+    }
 
     def one(activity: Activity): Either[Uncounted, Answered] =
       (plan, lists.get(activity)) match
@@ -150,7 +158,7 @@ final class Engine(
             count(activity, cached)(collector(cached).collect(activity))
           }
     val results = byActivity(activities)(one)
-    activities.map(results)
+    (activities.map(results), indexes)
 
   /** What `act` gives, or why it fails, which is told of the activity as `said`. */
   private def attempted[A](activity: Activity, said: String)(act: => A): Either[Uncounted, A] =
@@ -167,12 +175,13 @@ final class Engine(
   private def answersFor(options: Options): CachedReads =
     CachedReads(wikis, options.cache, now, options.keep)
 
-  /** The cohorts of the activities in `counts`. The wikis are asked, as the edit history files end
-    * at their version.
+  /** The cohorts of the activities in `counts`: who edited later is told by what was picked of the
+    * edit history `files`, and by the wikis for the rest.
     */
   private def followed(
       counts: Vector[Either[Uncounted, Answered]],
       apart: Vector[Activity],
+      files: Option[(HistoryVersion, Map[String, EditIndex])],
       options: Options,
       inputs: Inputs,
       started: Instant
@@ -182,6 +191,7 @@ final class Engine(
       inputs.register,
       inputs.rules,
       () => answersFor(options),
+      files,
       options.days,
       started,
       tell

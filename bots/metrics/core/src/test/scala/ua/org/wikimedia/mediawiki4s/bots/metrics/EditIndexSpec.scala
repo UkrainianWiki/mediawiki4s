@@ -703,6 +703,48 @@ abstract class EditIndexBehaviours extends AnyFlatSpec with Matchers:
     refusal(read.pagesEditedBy(Set(User), MidMarch)) should include("the account 1001")
   }
 
+  "Who edited" should "be told of a period from its first instant to its end, in any namespace" in {
+    val ids = (1 to 5).map(n => UserId(1010L + n))
+    val read = index(Wanted.editorsIn(March))(
+      edit(Page, March.from.minusSeconds(1), by(ids(0))),
+      edit(Page, March.from, by(ids(1))),
+      edit(OtherPage, day(3, 5), by(ids(2)), "namespace" -> "3"),
+      edit(Page, day(3, 6), by(ids(2))),
+      edit(Page, March.until.minusSeconds(1), by(ids(3))),
+      edit(Page, March.until, by(ids(4)))
+    )
+    read.editorsIn(March) shouldBe Set(ids(1), ids(2), ids(3))
+    withClue("none of the edits is kept: ")(read.size shouldBe 0)
+  }
+
+  it should "not have one whose only edit there was deleted since, or whose name is hidden" in {
+    // Somebody named, so that the deleted edits are read too.
+    val read = index(Wanted.editorsIn(March), accounts(March, User))(
+      edit(Page, day(3, 5), (by(User) +: Gone)*),
+      edit(Page, day(3, 6), "userId" -> "", "hidden" -> "user"),
+      edit(Page, day(3, 7), by(OtherUser))
+    )
+    read.editorsIn(March) shouldBe Set(OtherUser)
+  }
+
+  it should "be told of each of two periods that overlap" in {
+    val read = index(Wanted.editorsIn(March), Wanted.editorsIn(MidMarch), Wanted.editorsIn(May))(
+      edit(Page, day(3, 5), by(User)),
+      edit(Page, day(3, 12), by(OtherUser))
+    )
+    read.editorsIn(March) shouldBe Set(User, OtherUser)
+    read.editorsIn(MidMarch) shouldBe Set(OtherUser)
+    read.editorsIn(May) shouldBe empty
+  }
+
+  it should "be refused for a period that was not wanted, or not for this" in {
+    val read = index(Wanted.editorsIn(March), accounts(May, User))(edit(Page, day(3, 12), by(User)))
+    for period <- Vector(MidMarch, May) do
+      read.tellsEditors(period) shouldBe false
+      refusal(read.editorsIn(period)) should include("who edited was not wanted")
+    read.tellsEditors(March) shouldBe true
+  }
+
 /** An index as the files give it. */
 class EditIndexSpec extends EditIndexBehaviours:
 

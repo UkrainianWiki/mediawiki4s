@@ -38,14 +38,15 @@ private[metrics] final case class PickedFrom(
   // written too: an index would else be taken for a question that it does not answer.
 
   private def textOf(one: Wanted): Value = one match
-    case Wanted(Period(from, until), pages, tags, accounts, works) =>
+    case Wanted(Period(from, until), pages, tags, accounts, works, editors) =>
       Obj(
         "from" -> Str(from.toString),
         "until" -> Str(until.toString),
         "pages" -> Arr.from(pages.toVector.map(_.value).sorted.map(whole)),
         "tags" -> Arr.from(tags.toVector.map(_.text).sorted),
         "accounts" -> Arr.from(accounts.toVector.map(_.value).sorted.map(whole)),
-        "works" -> works.fold[Value](Null)(textOf)
+        "works" -> works.fold[Value](Null)(textOf),
+        "editors" -> Bool(editors)
       )
 
   private def textOf(works: WantedWorks): Value = works match
@@ -90,7 +91,7 @@ private[metrics] object KeptEdits:
     * read, a hashtag found, a level told. KeptEditsSpec shows the form and what is picked of a
     * small file, and fails when either changes there.
     */
-  val Format: Int = 2
+  val Format: Int = 3
 
   private val Extension = ".jsonl.gz"
 

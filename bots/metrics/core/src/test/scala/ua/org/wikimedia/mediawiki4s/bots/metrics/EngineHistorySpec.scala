@@ -75,7 +75,10 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     HistoryLines.packed(line("summary" -> "an example #ExampleWeek"))
   private val QuotesFile = HistoryLines.packed(line("wiki" -> "ukwikiquote"))
 
-  private def wikis(broken: Option[String]): FakeReads =
+  private def wikis(
+      broken: Option[String],
+      activity: Map[(String, String), Vector[Instant]]
+  ): FakeReads =
     val wikis = Vector(Wikipedia, Quotes, Scans)
     val article = Example.facts(1, "Old", "ExampleFounder", Before)
     val listed =
@@ -102,18 +105,20 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
         (Scans, Some("Project:Empty")) -> WorksRead(Namespace(250), Set.empty),
         (Scans, None) -> WorksRead(Namespace(250), Set.empty)
       ),
-      broken = broken
+      broken = broken,
+      activity = activity
     )
 
   private final class Fixture(
       site: HistorySite,
       register: Seq[String],
-      broken: Option[String] = None
+      broken: Option[String] = None,
+      activity: Map[(String, String), Vector[Instant]] = Map.empty
   ):
     val dir: Path = folder()
     val out: Path = dir.resolve("report")
     val kept: Path = Files.createDirectory(dir.resolve("history"))
-    val reads: FakeReads = wikis(broken)
+    val reads: FakeReads = wikis(broken, activity)
     private val lines = ConcurrentLinkedQueue[String]()
 
     def told: Vector[String] = lines.asScala.toVector
@@ -168,6 +173,23 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
         .map(_.split("\t").toVector)
         .collect { case Vector(activity, account, _) => activity -> account }
         .toSet
+
+    /** Who was asked of the wikis whether they edited, by the wiki. */
+    def asked: Vector[(String, Vector[String])] =
+      reads.calls.collect { case Call.EditedIn(wiki, names, _) => wiki -> names }
+
+    /** The rows of retention.tsv: the activity, the group, its people and its windows. */
+    def retention: Vector[Vector[String]] =
+      text("retention.tsv").linesIterator
+        .drop(1)
+        .map(_.split("\t", -1).toVector)
+        .map(row => row.head +: row.drop(5))
+        .toVector
+
+    /** The options with every group shown. */
+    def showing: Options =
+      val rules = write(dir.resolve("small.tsv"), Seq("rule\tvalue", "small-group\t1"))
+      options.copy(rules = Some(rules))
 
     /** The wikis whose edits were asked of them. */
     def askedForEdits: Vector[String] =
@@ -346,8 +368,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.editors shouldBe Set("quoting" -> InFiles)
     fixture.askedForEdits shouldBe empty
     fixture.told.filter(_.startsWith("reading ")) should have size 1
-    val followed = fixture.reads.calls.collect { case Call.EditedIn(_, name, _) => name }
-    followed.distinct shouldBe Vector(Early)
+    fixture.asked shouldBe empty
     fixture.text("notes.txt") should not include "last: last name"
   }
 
@@ -1116,4 +1137,105 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
         "| Pages created, Wikisource || whole affiliate || not known || count || – || incomplete"
       )
       fixture.told.mkString("\n") should include(said)
+  }
+
+  /** An activity of 2025 whose windows begin on 1 May, 1 July and 1 October and on 1 April 2026. */
+  private def cohort(id: String, wiki: String = Wikipedia): String =
+    dated(id, "2025-03-10", "2025-04-01")(wiki, "category", "Example articles")
+      .stripSuffix("\t\t") + "\tyes\t"
+
+  private val Old = PartName(November, "ukwiki", PartSpan.OfYear(2025))
+  private def in(day: String) = Instant.parse(s"${day}T12:00:00Z")
+  private def edited(by: String, day: String, changes: (String, String)*) =
+    val edit = Seq("delta" -> "2000", "pageBegun" -> HistoryLines.time(Before))
+    HistoryLines.edit(
+      1,
+      in(day),
+      (Seq("user" -> by, "userId" -> idOf(by).toString) ++ edit ++ changes)*
+    )
+
+  /** Two editors, of whom one edits after 1 month and, by another name then, after 12. */
+  private def years() = HistoryLines.site(
+    Map(
+      Old -> HistoryLines.packed(
+        edited(InFiles, "2025-03-15"),
+        edited(Early, "2025-03-16"),
+        edited(InFiles, "2025-05-10"),
+        edited(Early, "2025-05-10", "pageDeleted" -> "true", "deletedWithPage" -> "true")
+      ),
+      Year -> HistoryLines.packed(edited(InFiles, "2026-04-10", "user" -> "Another name"))
+    )
+  )
+
+  private val In2025 = (options: Options) => options.copy(year = 2025)
+
+  "A run with cohorts" should "tell who edited later from the files, those of the next year too" in {
+    val fixture = Fixture(years(), Seq(cohort("spring"), Quoting))
+    fixture.run(In2025(fixture.showing)) shouldBe Outcome.Done
+    fixture.retention(1) shouldBe
+      Vector("spring", "returning_editors", "2", "1", "0", "0", "1")
+    fixture.told.filter(_.startsWith("reading ")) should have size 2
+    // Of the other wiki there are no files in this run, as nothing of 2025 is read from them.
+    fixture.asked.map((wiki, _) => wiki).distinct shouldBe Vector(Quotes)
+    fixture.asked.map((_, names) => names) shouldBe
+      Vector(Vector(Early), Vector(Early, InFiles), Vector(Early, InFiles), Vector(Early))
+    fixture.text("notes.txt") should include(
+      "- spring: who edited on uk.wikipedia after 1, 3, 6, 12 months: from the edit history files " +
+        "of version 2026-11\n"
+    )
+  }
+
+  it should "find by another wiki who did not edit on the activity's own" in {
+    val fixture = Fixture(
+      years(),
+      Seq(cohort("spring"), Quoting),
+      activity = Map((Quotes, Early) -> Vector(in("2025-05-12")))
+    )
+    fixture.run(In2025(fixture.showing)) shouldBe Outcome.Done
+    fixture.retention(1) shouldBe
+      Vector("spring", "returning_editors", "2", "2", "0", "0", "1")
+  }
+
+  it should "need the next year's file for a cohort only" in {
+    def requested(row: String) =
+      val fixture = Fixture(years(), Seq(row))
+      fixture.run(In2025(fixture.showing)) shouldBe Outcome.Done
+      (fixture.requests.filter(_.endsWith(".bz2")).map(_.split('/').last), fixture.asked)
+    requested(cohort("spring").replace("\tyes\t", "\t\t")) shouldBe
+      (Vector(Old.fileName), Vector.empty)
+    requested(cohort("spring")) shouldBe (Vector(Old.fileName, Year.fileName), Vector.empty)
+  }
+
+  it should "ask the wiki about a window that the files do not cover to its end" in {
+    val late = dated("late", "2026-10-01", "2026-10-10")(Wikipedia, "category", "Example articles")
+      .stripSuffix("\t\t") + "\tyes\t"
+    val site = HistoryLines.site(
+      Map(Year -> HistoryLines.packed(edited(InFiles, "2026-10-05"), edited(InFiles, "2026-11-15")))
+    )
+    val fixture = Fixture(site, Seq(late))
+    fixture.run(fixture.showing, Instant.parse("2026-12-20T12:00:00Z")) shouldBe Outcome.Done
+    fixture.asked shouldBe Vector(Wikipedia -> Vector(InFiles))
+    fixture.retention(1).slice(2, 4) shouldBe Vector("1", "0")
+    fixture.text("notes.txt") should not include "who edited on"
+  }
+
+  it should "ask the wikis alone with --no-history" in {
+    val fixture = Fixture(both(), Seq(Contest.stripSuffix("\t\t") + "\tyes\t"))
+    fixture.run(fixture.showing.copy(history = HistoryChoice.Off)) shouldBe Outcome.Done
+    fixture.requests shouldBe empty
+    fixture.asked shouldBe Vector.fill(3)(Wikipedia -> Vector(OnWiki))
+    fixture.text("notes.txt") should not include "who edited on"
+  }
+
+  it should "give the same from what an earlier run picked, two cohorts at once too" in {
+    val other = cohort("other").replace("2025-04-01", "2025-04-10")
+    val fixture = Fixture(years(), Seq(cohort("spring"), other))
+    fixture.run(In2025(fixture.showing)) shouldBe Outcome.Done
+    fixture.retention(1) shouldBe Vector("spring", "returning_editors", "2", "1", "0", "0", "1")
+    // Its window after 1 month begins on 10 May.
+    fixture.retention(3) shouldBe Vector("other", "returning_editors", "2", "1", "0", "0", "1")
+    val (first, told) = (fixture.retention, fixture.told.size)
+    fixture.run(In2025(fixture.showing)) shouldBe Outcome.Done
+    fixture.retention shouldBe first
+    fixture.told.drop(told).filter(_.startsWith("reading ")) shouldBe empty
   }

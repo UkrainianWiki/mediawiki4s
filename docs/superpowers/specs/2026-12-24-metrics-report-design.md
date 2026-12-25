@@ -221,8 +221,10 @@ Printed in the report beside the numbers.
   of their own, "not matched to accounts", and never enter a unique count.
 - **New editor.** An editor who is new by the rule `new`. The built-in value is the rule of the Wiki Loves
   tool (<https://wikiloves.toolforge.org/>), and it came close to the published figures above. An account
-  without a known registration date is not new, and is told; so is one whose earlier edits cannot be
-  known, for `no-edits-before`, since its unified account is missing or hidden. For the year, a person is new when new in any
+  that a wiki has without a registration date is an old one, so not new: MediaWiki keeps the date since
+  its version 1.6 of 2006 (<https://www.mediawiki.org/wiki/Manual:User_table#user_registration>).
+  One whose newness cannot be known is not new, and is told: for `global` without a known date, for
+  `no-edits-before` when its unified account is missing or hidden. For the year, a person is new when new in any
   activity. **Returning** is the rest, as the affiliate reports it.
 - **Page created or improved.** `created` and `improved` take the organisers' word; the notes tell how
   many of the created were begun outside the dates, and how many of the improved have no edit in them
@@ -351,7 +353,8 @@ account names; the README says so.
 
 **Credentials** are optional and only read (`Sites.reader`). The international contest has some 80,000
 files and 5,000 accounts, a few hundred requests; an improved article costs at least one request, since
-its revisions are read one page at a time; retention costs a few requests per person and wiki, so
+its revisions are read one page at a time; retention comes from the edit history files where
+they can tell it, and else costs a request or more for each 50 people (500 with high limits), window and wiki, so
 that contest is not a default cohort.
 
 ## Parts

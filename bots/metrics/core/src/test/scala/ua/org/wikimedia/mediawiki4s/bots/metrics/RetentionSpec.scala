@@ -61,7 +61,7 @@ class RetentionSpec extends AnyFlatSpec with Matchers:
     }((_, time) => Instant.parse(time)))
 
   private def asked(reads: FakeReads): Vector[(String, String)] =
-    reads.calls.collect { case Call.EditedIn(wiki, name, _) => wiki -> name }
+    reads.calls.collect { case Call.EditedIn(wiki, names, _) => names.map(wiki -> _) }.flatten
 
   "A window" should "start calendar months after the last day and last 30 days" in {
     val window = Retention.window(LocalDate.of(2025, 11, 30), 3, Zone)
@@ -114,14 +114,23 @@ class RetentionSpec extends AnyFlatSpec with Matchers:
     )
     val cohort = follow(count(accounts(1, 2, 3), accounts(1, 2, 3)), reads, now = month)
     cohort.newEditors.windows.head shouldBe (1 -> Kept.Of(2))
-    asked(reads) should contain theSameElementsInOrderAs Vector(
-      Wikipedia -> "ExampleUser1",
-      Wikipedia -> "ExampleUser2",
-      Commons -> "ExampleUser2",
-      Wikipedia -> "ExampleUser3",
-      Commons -> "ExampleUser3",
-      Quotes -> "ExampleUser3"
+    withClue("all of them in one question, and then those without an edit so far: ")(
+      reads.calls.collect { case Call.EditedIn(wiki, names, _) => wiki -> names } shouldBe Vector(
+        Wikipedia -> Vector("ExampleUser1", "ExampleUser2", "ExampleUser3"),
+        Commons -> Vector("ExampleUser2", "ExampleUser3"),
+        Quotes -> Vector("ExampleUser3")
+      )
     )
+  }
+
+  it should "be asked about together, the new and the others" in {
+    val reads = edited((Wikipedia, 1) -> "2025-05-01T12:00:00Z")
+    val month = Instant.parse("2025-05-20T00:00:00Z")
+    val cohort =
+      follow(count(accounts(1, 2), accounts(1)), reads, now = month, wikis = Vector(Wikipedia))
+    cohort.newEditors.windows.head shouldBe (1 -> Kept.Of(1))
+    cohort.returning.windows.head shouldBe (1 -> Kept.Of(0))
+    reads.calls should have size 1
   }
 
   it should "not have among them who only signed up" in {
@@ -203,6 +212,8 @@ class RetentionSpec extends AnyFlatSpec with Matchers:
     lines(1) shouldBe "- contest: Bots, left out of the people: 2"
     lines(2) should startWith("- contest: Line 4 of the register: edits with the hashtag")
     RetentionText.notes(Cohorts.Nobody.copy(followed = Vector(cohort))) shouldBe empty
+    RetentionText.notes(Cohorts.Nobody.copy(apart = Vector(of.copy(decisionsIdle = 2)))) should
+      contain("- contest: Decisions that changed nothing: 2")
   }
 
   "The cohorts of a report" should "be those whose last day is in its year or the year before" in {

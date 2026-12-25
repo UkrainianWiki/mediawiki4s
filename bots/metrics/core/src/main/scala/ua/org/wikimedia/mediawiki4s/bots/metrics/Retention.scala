@@ -5,6 +5,7 @@ import java.time.{Instant, LocalDate, ZoneId}
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 
 /** How many of a group edited in a window: not told of one that was not over when the run began, so
   * that no figure depends on the day of the run.
@@ -21,7 +22,7 @@ final case class CohortGroup(people: Int, windows: Vector[(Int, Kept)])
 /** The editors of a whole activity, followed after it. A group with fewer people than `smallGroup`
   * is not shown. In none of the two are the editors of whom it is not known whether they are new,
   * `newnessUnknown` of them, and those `typed` as a number, new ones or not, since nobody can be
-  * looked for without a name.
+  * looked for without a name. `ofFiles` tells what was not asked of the wikis; `None` when all was.
   */
 final case class Cohort(
     activity: Activity,
@@ -29,8 +30,14 @@ final case class Cohort(
     returning: CohortGroup,
     smallGroup: Int,
     newnessUnknown: Int,
-    typed: Long
+    typed: Long,
+    ofFiles: Option[FromFiles] = None
 )
+
+/** The windows for which the edit history files of `version` told who edited on a wiki, by their
+  * months, for each such wiki.
+  */
+final case class FromFiles(version: HistoryVersion, windows: Vector[(String, Vector[Int])])
 
 /** The cohorts of a report. `failed` are the activities that could not be counted or followed, each
   * with why, and `nobody` the counts of those that have no editor by name. `open` has the ids of
@@ -80,10 +87,37 @@ object Retention:
     val years = Set(year - 1, year)
     register.activities.filter(activity => activity.cohort && years(activity.end.getYear))
 
+  /** The wikis that the rows of `activity` name, those that tell who is new first. */
+  private def ownWikis(activity: Activity): Vector[String] =
+    (activity.wikis ++ activity.sources.map(_.wiki)).filter(_.nonEmpty).distinct
+
+  /** The windows of `activity` that were over at `now`, by their months. */
+  private[metrics] def over(activity: Activity, zone: ZoneId, now: Instant): Vector[(Int, Period)] =
+    Months
+      .map(months => months -> window(activity.end, months, zone))
+      .filter((_, period) => period.isOverBy(now))
+
+  /** The windows over at `now` of which the edit history files are to tell who edited: those of
+    * each of `cohorts` on its own wikis, where these are among `read`, by the wiki.
+    */
+  private[metrics] def ofFiles(
+      cohorts: Vector[Activity],
+      read: Set[String],
+      zone: ZoneId,
+      now: Instant
+  ): Map[String, Vector[Period]] =
+    val each = for
+      activity <- cohorts
+      wiki <- ownWikis(activity).filter(read)
+      (_, period) <- over(activity, zone, now)
+    yield wiki -> period
+    each.distinct.groupMap((wiki, _) => wiki)((_, period) => period)
+
   /** How many of the editors of `count` edited in each window that was over at `now`. An edit on
-    * any of `wikis` or of the activity's own will do: the own ones are asked first, and no more
-    * once one has an edit. Nobody is asked about for a window that was not over, nor in a group
-    * smaller than `smallGroup`. Fails with [[NotAnswering]] when a wiki cannot be asked.
+    * any of `wikis` or of the activity's own will do: the own ones are asked first, and each next
+    * one only about those without an edit so far. Nobody is asked about for a window that was not
+    * over, nor in a group smaller than `smallGroup`. Fails with [[NotAnswering]] when a wiki cannot
+    * be asked.
     */
   def follow(
       count: ActivityCount,
@@ -94,23 +128,25 @@ object Retention:
       now: Instant
   ): Cohort =
     val activity = count.activity
-    val places = (activity.wikis ++ activity.sources.map(_.wiki) ++ wikis)
-      .filter(_.nonEmpty)
-      .distinct
-    def edited(name: String, period: Period)(wiki: String) =
-      try reads(wiki).editedIn(name, period)
-      catch case NonFatal(e) => throw NotAnswering(wiki, e)
+    val places = placesOf(activity, wikis)
+    val groups = Vector(count.newEditors, returning(count))
+    val people = groups.filterNot(of => isSmall(of.size, smallGroup)).flatten.toSet
+    def editing(period: Period): Set[String] =
+      places.foldLeft(Set.empty[String]) { (found, wiki) =>
+        val rest = people -- found
+        if rest.isEmpty then found
+        else
+          try found ++ reads(wiki).editedIn(rest, period)
+          catch case NonFatal(e) => throw NotAnswering(wiki, e)
+      }
+    val edited = over(activity, zone, now).map((months, period) => months -> editing(period)).toMap
     def group(names: Set[String]) =
-      def kept(months: Int) =
-        val period = window(activity.end, months, zone)
-        if period.isOverBy(now) then
-          Kept.Of(
-            names.toVector.sorted.count(name => places.exists(edited(name, period)))
-          )
-        else Kept.NotYet
       val windows =
         if isSmall(names.size, smallGroup) then Vector.empty
-        else Months.map(months => months -> kept(months))
+        else
+          Months.map(months =>
+            months -> edited.get(months).fold(Kept.NotYet)(of => Kept.Of(names.count(of)))
+          )
       CohortGroup(names.size, windows)
     Cohort(
       activity,
@@ -120,6 +156,10 @@ object Retention:
       count.newnessUnknown.size,
       count.typed.getOrElse(Metric.Editors, 0L)
     )
+
+  /** The wikis to look on, the activity's own first. */
+  private[metrics] def placesOf(activity: Activity, wikis: Vector[String]): Vector[String] =
+    (ownWikis(activity) ++ wikis).filter(_.nonEmpty).distinct
 
   private[metrics] def isSmall(people: Int, smallGroup: Int): Boolean =
     people < smallGroup && smallGroup > HidesNone
@@ -139,9 +179,9 @@ object Retention:
       .map(_.size)
       .filterNot(isSmall(_, smallGroup))
       .sum
-    val over = Months.count(months => window(count.activity.end, months, zone).isOverBy(now))
-    Option.when(people > 0 && over > 0)(
-      s"asking about later edits. Editors: ${people.toString}, windows over: ${over.toString} of " +
+    val windows = over(count.activity, zone, now).size
+    Option.when(people > 0 && windows > 0)(
+      s"asking about later edits. Editors: ${people.toString}, windows over: ${windows.toString} of " +
         Months.size.toString
     )
 
@@ -150,12 +190,14 @@ object Retention:
 
 /** Follows the cohorts of a run that began at `now`, one after another, over all the wikis of the
   * register. `answers` gives the kept answers anew for each cohort, so that the age of those of one
-  * that fails is not told.
+  * that fails is not told; `files` are the edit history files' version and what was picked of them,
+  * `None` for a run that reads none.
   */
 private[metrics] final class Following(
     register: Register,
     rules: RuleBook,
     answers: () => CachedReads,
+    files: Option[(HistoryVersion, Map[String, EditIndex])],
     zone: ZoneId,
     now: Instant,
     tell: String => Unit
@@ -189,13 +231,34 @@ private[metrics] final class Following(
     val activity = count.activity
     val smallGroup = rules.of(activity).smallGroup
     try
-      val reads = answers()
+      val kept = answers()
       Retention
         .asking(count, smallGroup, zone, now)
         .foreach(what => tell(s"${Retention.said(activity)}: $what"))
-      Right(Retention.follow(count, smallGroup, wikis, reads, zone, now) -> reads.oldestRead)
+      val cohort = files match
+        case None                     => Retention.follow(count, smallGroup, wikis, kept, zone, now)
+        case Some((version, indexes)) =>
+          val reads = HistoryReads(kept, indexes, version.until)
+          Retention
+            .follow(count, smallGroup, wikis, reads, zone, now)
+            .copy(ofFiles = told(activity, reads).map(FromFiles(version, _)))
+      Right(cohort -> kept.oldestRead)
     catch
       case failure: NotAnswering =>
         val why = s"on ${failure.wiki}: ${SafeError.describe(failure.error)}"
         tell(s"${Retention.said(activity)}: not counted: $why")
         Left(activity -> why)
+
+  /** The windows of `activity` over by now that `reads` has from the files, by the wiki. */
+  private def told(
+      activity: Activity,
+      reads: HistoryReads
+  ): Option[Vector[(String, Vector[Int])]] =
+    val windows = for
+      wiki <- Retention.placesOf(activity, wikis)
+      months = Retention
+        .over(activity, zone, now)
+        .collect { case (months, period) if reads.tellsEditors(wiki, period) => months }
+      if months.nonEmpty
+    yield wiki -> months
+    Option.when(windows.nonEmpty)(windows)

@@ -142,12 +142,12 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
         .toVector
 
     def followed: Set[String] =
-      reads.calls.collect { case Call.EditedIn(_, name, _) => name }.toSet
+      reads.calls.collect { case Call.EditedIn(_, names, _) => names }.flatten.toSet
 
   private val AutumnsNew =
     Vector("autumn", "new_editors", "1", "1", "0", "not yet", "not yet")
   private val AutumnsOthers =
-    Vector("autumn", "returning_editors", "2", "1", "0", "not yet", "not yet")
+    Vector("autumn", "returning_editors", "3", "1", "0", "not yet", "not yet")
 
   "The report of a year" should "have the cohort of the year before, and no figure of it" in {
     val fixture = Fixture(Autumn, Spring, Quiz)
@@ -174,7 +174,7 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run() shouldBe Outcome.Done
     fixture.told should contain allOf (
       "autumn, for its retention: counted",
-      "autumn, for its retention: asking about later edits. Editors: 3, windows over: 2 of 4",
+      "autumn, for its retention: asking about later edits. Editors: 4, windows over: 2 of 4",
       "spring, for its retention: asking about later edits. Editors: 1, windows over: 1 of 4",
       "spring: counted"
     )
@@ -189,9 +189,12 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture(Autumn, Spring)
     fixture.run() shouldBe Outcome.Done
     fixture.text("notes.txt") should include(
-      "- autumn: editors in neither group, as it is not known whether they are new: 2\n"
+      "- autumn: editors in neither group, as it is not known whether they are new: 1\n"
     )
-    fixture.followed shouldBe Set("ExampleNewer", "ExampleOlder", "ExampleHelper")
+    withClue("one without a date of registration is an old one: ")(
+      fixture.followed shouldBe
+        Set("ExampleNewer", "ExampleOlder", "ExampleHelper", "ExampleUndated")
+    )
   }
 
   it should "tell apart the editors typed as a number, whether new or not" in {
@@ -202,12 +205,12 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.groups.take(2) shouldBe Vector(AutumnsNew, AutumnsOthers)
     val notes = fixture.text("notes.txt")
     notes should include(
-      "- autumn: editors in neither group, as it is not known whether they are new: 2\n" +
+      "- autumn: editors in neither group, as it is not known whether they are new: 1\n" +
         "- autumn: editors in neither group, as they were typed as a number: 45\n"
     )
     val report = fixture.text("report.wiki")
     report should include(
-      "“autumn name” in neither group, as it is not known whether they are new: 2."
+      "“autumn name” in neither group, as it is not known whether they are new: 1."
     )
     report should include("the bot does not know who they are: 45.")
   }
@@ -249,6 +252,7 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     val notes = fixture.text("notes.txt")
     notes should include("whether they are new: 1\n")
     notes should not include "that this run did not count"
+    notes should include("- autumn: Decisions that changed nothing: 1\n")
     notes should include("Decisions for an activity that the register does not have: 1")
   }
 

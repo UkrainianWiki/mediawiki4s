@@ -543,9 +543,13 @@ Some more things to know:
   pages and user templates in the languages the bot knows. Otherwise the uploader counts.
 - An account that the activity's wikis do not know is not new: an author who has no account on them
   is not new.
-- Nor is an account new when the rule needs what cannot be known: a date of registration that the
-  wiki lacks or, for `no-edits-before`, a unified account that is missing or hidden. `notes.txt` says
-  how many there are.
+- An account that a wiki has without a date of registration is not new either. MediaWiki keeps these
+  dates only since 2006, and an older account
+  [may have none](https://www.mediawiki.org/wiki/Manual:User_table#user_registration).
+  `differences.tsv` then says `registered on an unknown date, so long ago`.
+- Nor is an account new when the rule needs what cannot be known: for `global` the date of the unified
+  account, for `no-edits-before` a unified account that is missing or hidden. `notes.txt` says how many
+  there are.
 - IP addresses, temporary accounts and bots are left out of the people.
 
 ### Working with differences.tsv
@@ -625,8 +629,18 @@ first download takes longer. When these files cannot be had, the run is refused,
 An activity [across the new year](#an-activity-across-the-new-year) is followed whole, from its last day,
 whatever the rule `year` says.
 
-The bot asks the wikis about each person and each window, one after another, so an activity with hundreds
-of editors takes a while. When a wiki does not answer, that activity has no rows and the run ends with
+Who edited later comes from the files of edit history where they can tell it, and that takes seconds more:
+on the activity's own wikis whose edits this run reads from the files, for the windows that were over when
+the files were made. A window that reaches into the next year needs that year's file too, and the bot
+downloads it. `notes.txt` says which windows came from the files, and of which version.
+
+The rest is asked of the wikis: a later window, another wiki of the register, a person whose account the
+wiki does not know, and everything with `--no-history`. One question takes 50 people, or 500 when the
+bot's account may ask for more, and is asked again about the others while one busy editor fills the
+answer. One question for each person would be far slower: 300 editors, four windows and one wiki are 1,200
+questions, about 6 minutes.
+
+When a wiki does not answer, that activity has no rows and the run ends with
 status 1; the other figures are not touched. The run and `notes.txt` name the wiki, as in
 `on xx.wikipedia: IOException`: it may be one of another activity's row. Run again, or, when its name is
 wrong, correct that row.

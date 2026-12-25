@@ -304,7 +304,7 @@ object Report:
   private def said(count: ActivityCount): Vector[String] =
     val decisions = Vector(s"- Decisions applied: ${count.decisionsApplied.toString}") ++
       Option.when(count.decisionsIdle > 0)(
-        s"- Decisions that changed nothing: ${count.decisionsIdle.toString}"
+        s"- ${idle(count.decisionsIdle)}"
       )
     val newUnknown = Option.when(count.newUnknown > 0)(
       "- Editors typed without new_editors, so it is not known how many of the activity's " +
@@ -318,6 +318,10 @@ object Report:
     decisions ++ newUnknown ++ compared ++ count.notes.map(note =>
       s"- ${words(note, count.activity)}"
     )
+
+  /** That `decisions` were made and changed nothing. */
+  private[metrics] def idle(decisions: Int): String =
+    s"Decisions that changed nothing: ${decisions.toString}"
 
   /** What `note` means for the activity's figures. */
   private[metrics] def words(note: Note, activity: Activity): String = note match

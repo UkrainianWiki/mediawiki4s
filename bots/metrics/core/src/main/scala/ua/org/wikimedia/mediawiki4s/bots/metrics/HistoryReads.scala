@@ -18,7 +18,8 @@ import ua.org.wikimedia.mediawiki4s.user.UserTarget
   * asked of `under`; a page or a hashtag that an index was not read for is a fault of the program,
   * and its exception stays one. It stands above the kept answers, so none of its own is kept.
   *
-  * One is made for each activity: a page that it looked up by its id is not looked up again.
+  * One is made for each activity: a page that it looked up by its id, or an account by its name, is
+  * not looked up again.
   */
 private[metrics] final class HistoryReads(
     under: Wikis,
@@ -27,6 +28,7 @@ private[metrics] final class HistoryReads(
 ) extends Wikis:
 
   private val lookedUp = ConcurrentHashMap[(String, PageId), Option[PageFacts]]()
+  private val idsByName = ConcurrentHashMap[(String, String), Option[UserId]]()
   private val unsized = ConcurrentHashMap[(String, PageId), Unit]()
 
   export under.{editedAnywhereBefore, hashtagTool, registeredGlobally}
@@ -34,6 +36,12 @@ private[metrics] final class HistoryReads(
   /** Whether the edits of `period` on `wiki` are read from the files. */
   def usedFor(wiki: String, period: Period): Boolean =
     indexes.contains(wiki) && period.isOverBy(covered)
+
+  /** Whether the files tell who made an edit on `wiki` in `period`, for those whose id there is
+    * known.
+    */
+  def tellsEditors(wiki: String, period: Period): Boolean =
+    usedFor(wiki, period) && indexes(wiki).tellsEditors(period)
 
   /** How many articles' edits were asked of the wiki because the files lack the change in size of
     * one of them.
@@ -52,14 +60,26 @@ private[metrics] final class HistoryReads(
       accountsById,
       category,
       creators,
-      editedIn,
       files,
       linkedUsers,
+      namesAtOnce,
       pages,
       tagged,
       template,
       works
     }
+
+    /** An account is found by its id, so also one renamed since the files were made. One that the
+      * wiki knows no id of is asked of the wiki.
+      */
+    def editedIn(names: Set[String], period: Period): Set[String] =
+      if !tellsEditors(wiki, period) then live.editedIn(names, period)
+      else
+        val ids = idsOf(names)
+        val editors = index.editorsIn(period)
+        val (known, unknown) = names.partition(ids.contains)
+        val asked = if unknown.isEmpty then Set.empty else live.editedIn(unknown, period)
+        known.filter(name => editors(ids(name))) ++ asked
 
     def pagesById(ids: Vector[PageId]): PagesRead =
       val asked = ids.distinct
@@ -150,6 +170,18 @@ private[metrics] final class HistoryReads(
       case Some(UserTarget.Interwiki(_)) => true
       case Some(UserTarget.Ip(name))     => !AccountName.isAddress(name)
       case _                             => false
+
+    /** The ids of those of `names` that the wiki has, those not looked up before in one call. */
+    private def idsOf(names: Set[String]): Map[String, UserId] =
+      val fresh = names.toVector.sorted.filterNot(name => idsByName.containsKey((wiki, name)))
+      if fresh.nonEmpty then
+        val found = live.accounts(fresh)
+        idsByName.putAll(fresh.map(name => (wiki, name) -> found.get(name).map(_.id)).toMap.asJava)
+      val known = for
+        name <- names.iterator
+        id <- idsByName.get((wiki, name))
+      yield name -> id
+      known.toMap
 
     /** The pages of `ids` that exist, those not looked up before in one call. */
     private def factsOf(ids: Vector[PageId]): Map[PageId, PageFacts] =

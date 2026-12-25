@@ -4,9 +4,11 @@ import java.time.temporal.ChronoUnit.SECONDS
 import java.time.{Duration, Instant}
 import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
 
+import scala.annotation.tailrec
+
 import sttp.model.Uri
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.api.Continuation
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
@@ -16,6 +18,7 @@ import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
+import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 
 /** The Wikimedia wikis, read through the library's bindings, and the hashtag tool. A wiki's id is
   * `{language}.{project}` or a project's own (`Site.wikimediaWiki`).
@@ -99,6 +102,12 @@ private object LiveReads:
 
   private val BotGroup = "bot"
 
+  /** The code by which a wiki refuses a question for a name that no account can have. */
+  private val RefusedName = "baduser"
+
+  /** Into how many parts a refused group of names is cut. */
+  private val Halves = 2
+
   /** The canonical names of the namespaces of ProofreadPage: a work's scanned pages, and the page
     * that lists them.
     */
@@ -118,6 +127,7 @@ private object LiveReads:
   private val SummaryFields =
     UserContribs.ids ++ UserContribs.title ++ UserContribs.timestamp ++ UserContribs.comment ++
       UserContribs.tags
+  private val EditorFields = UserContribs.user ++ UserContribs.timestamp
   private val AccountFields = Users.identity ++ Users.registration ++ Users.groups
 
   /** A file as its category lists it: its versions, the latest first, two at most. */
@@ -131,10 +141,10 @@ private object LiveReads:
     */
   private def lastSecondBefore(at: Instant): Instant = at.minusNanos(1).truncatedTo(SECONDS)
 
-  /** The contributions of `name` in `period`, oldest first. */
-  private def contributions(name: String, period: Period): UserContribsParams =
+  /** The contributions of `names` in `period`, the oldest of each first. */
+  private def contributions(names: Vector[String], period: Period): UserContribsParams =
     UserContribsParams()
-      .user(UserName(name))
+      .user(names.map(UserName(_))*)
       .start(period.from)
       .end(lastSecondBefore(period.until))
       .dir(UserContribsParams.Dir.Newer)
@@ -367,9 +377,8 @@ private object LiveReads:
     def accountsById(ids: Vector[UserId]): Map[UserId, AccountFacts] =
       if ids.isEmpty then Map.empty
       else
-        val limit = connect().user.fold(UserInfo.MultiValueLimit)(_.multiValueLimit)
         ids.distinct
-          .grouped(limit)
+          .grouped(namesAtOnce)
           .flatMap(asked => accountsOf(Users(AccountFields, UsersParams().userids(asked*))))
           .map(account => account.id -> account)
           .toMap
@@ -386,12 +395,54 @@ private object LiveReads:
         )
       }
 
-    def editedIn(name: String, period: Period): Boolean =
-      hasEdit(wiki, contributions(name, period))
+    def namesAtOnce: Int = connect().user.fold(UserInfo.MultiValueLimit)(_.multiValueLimit)
+
+    def editedIn(names: Set[String], period: Period): Set[String] =
+      val normal = for
+        name <- names.toVector
+        written <- AccountName.normal(name)
+      yield name -> written
+      val found = normal
+        .map((_, written) => written)
+        .distinct
+        .sorted
+        .grouped(namesAtOnce)
+        .flatMap(editorsAmong(_, period))
+        .toSet
+      normal.collect { case (name, written) if found(written) => name }.toSet
+
+    /** Those of one group of names, in their normal form, who edited in `period`. The wiki refuses
+      * the whole question for one name that it cannot read, so the group is then asked in halves,
+      * down to that name.
+      */
+    private def editorsAmong(group: Vector[String], period: Period): Set[String] =
+      try seenOf(group, period)
+      catch
+        case ApiError(RefusedName, _, _, _, _) =>
+          if group.sizeIs == 1 then Set.empty
+          else
+            val (some, others) = group.splitAt(group.size / Halves)
+            editorsAmong(some, period) ++ editorsAmong(others, period)
+
+    /** As [[editorsAmong]]. An answer is cut at the wiki's limit, which one busy account may fill,
+      * so while it is cut it is asked anew about those not seen in it. Only an answer that shows
+      * none of them is continued.
+      */
+    private def seenOf(group: Vector[String], period: Period): Set[String] =
+      @tailrec
+      def ask(left: Vector[String], from: Option[Continuation], found: Set[String]): Set[String] =
+        val params = contributions(left, period)
+        val answer = wiki.pager(UserContribs(EditorFields, params)).step(from)
+        val seen = answer.items.flatMap(edit => AccountName.normal(edit.user.wire)).toSet
+        val rest = left.filterNot(seen)
+        if answer.next.isEmpty || rest.isEmpty then found ++ seen
+        else if rest.size == left.size then ask(left, answer.next, found)
+        else ask(rest, None, found ++ seen)
+      ask(group, None, Set.empty)
 
     def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit] =
       for
-        edit <- wiki.pager(UserContribs(SummaryFields, contributions(account, period))).all
+        edit <- wiki.pager(UserContribs(SummaryFields, contributions(Vector(account), period))).all
         if !edit.commenthidden && edit.comment.exists(tag.isIn)
       yield TaggedEdit(
         Some(edit.pageid),

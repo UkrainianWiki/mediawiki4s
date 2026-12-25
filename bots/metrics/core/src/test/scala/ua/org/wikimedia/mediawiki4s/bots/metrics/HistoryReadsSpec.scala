@@ -93,12 +93,59 @@ class HistoryReadsSpec extends AnyFlatSpec with Matchers:
     on.files("Example", withAuthor = true) shouldBe empty
     on.accounts(Vector("ExampleUser")).keySet shouldBe Set("ExampleUser")
     on.accountsById(Vector(UserId(7))).keySet shouldBe Set(UserId(7))
-    on.editedIn("ExampleUser", Dates) shouldBe false
+    on.editedIn(Set("ExampleUser"), Dates) shouldBe empty
+    on.namesAtOnce shouldBe 50
     on.tagged("ExampleUser", Tag, Dates) shouldBe empty
     from.registeredGlobally("ExampleUser") shouldBe Some(Before)
     from.editedAnywhereBefore("ExampleUser", First) shouldBe None
     from.hashtagTool(Wikipedia, Tag, Dates) shouldBe ToolRead(Map.empty)
     under.calls.size shouldBe 13
+  }
+
+  /** An index of who edited in the activity's days, whoever they are. */
+  private def editors(lines: Array[Byte]*): EditIndex = temporary { folder =>
+    EditIndex.read(
+      Vector(HistoryLines.part(folder, 2025)(lines*)),
+      Vector(Wanted.editorsIn(Dates))
+    )
+  }
+
+  "Who edited" should "be told by the files, by the accounts' ids" in {
+    val under = FakeReads(
+      users = Map(account(7, "Renamed"), account(8, "OtherUser"), account(9, "Idle")),
+      // What the wiki would say: that it is not asked shows by the answer.
+      activity =
+        Map((Wikipedia, "Idle") -> Vector(Inside), (Wikipedia, "Unknown") -> Vector(Inside))
+    )
+    val from = reads(
+      under,
+      editors(line(1, Inside, by("Earlier name", 7)*), line(2, Later, by("OtherUser", 8)*))
+    )
+    from.tellsEditors(Wikipedia, Dates) shouldBe true
+    val people = Set("Renamed", "OtherUser", "Idle")
+    from(Wikipedia).editedIn(people, Dates) shouldBe Set("Renamed", "OtherUser")
+    from(Wikipedia).editedIn(people, Dates) shouldBe Set("Renamed", "OtherUser")
+    under.calls shouldBe Vector(Call.Accounts(Wikipedia, people.toVector.sorted))
+    withClue("one without a known id is asked of the wiki: ") {
+      from(Wikipedia).editedIn(people + "Unknown", Dates) shouldBe
+        Set("Renamed", "OtherUser", "Unknown")
+      under.calls.drop(1) shouldBe Vector(
+        Call.Accounts(Wikipedia, Vector("Unknown")),
+        Call.EditedIn(Wikipedia, Vector("Unknown"), Dates)
+      )
+    }
+  }
+
+  it should "be asked of the wiki for a period not wanted, or not covered to its end" in {
+    val live = Map((Wikipedia, "Renamed") -> Vector(Inside))
+    def asked(period: Period, covered: Instant) =
+      val under = FakeReads(users = Map(account(7, "Renamed")), activity = live)
+      val from = reads(under, editors(), covered)
+      from.tellsEditors(Wikipedia, period) shouldBe false
+      from(Wikipedia).editedIn(Set("Renamed"), period) shouldBe Set("Renamed")
+      under.calls shouldBe Vector(Call.EditedIn(Wikipedia, Vector("Renamed"), period))
+    asked(Dates.copy(from = Dates.from.plusSeconds(1)), After)
+    asked(Dates, After.minusSeconds(1))
   }
 
   "The edits of pages" should "come from the files, with the accounts' names of today" in {
