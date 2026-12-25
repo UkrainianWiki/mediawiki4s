@@ -66,12 +66,17 @@ final class HistoryFiles(http: Http, root: Uri, store: HistoryStore):
     * `InterruptedException`, or, once the body has started to arrive, the `IOException` of that
     * read. The store then keeps nothing of the download, and a file it had stays.
     */
-  def file(part: PartFile): HistoryPart =
+  def file(part: PartFile): HistoryPart = file(part, _ => ())
+
+  /** The same, telling `seen` how many bytes of a download have come so far, at each piece of it;
+    * nothing when the store has the file. A failure of `seen` ends the download.
+    */
+  def file(part: PartFile, seen: Long => Unit): HistoryPart =
     store
       .whole(part)
       .getOrElse(alone {
         // Another thread may have downloaded it while this one waited.
-        store.whole(part).getOrElse(store.download(http, addressOf(part.name), part))
+        store.whole(part).getOrElse(store.download(http, addressOf(part.name), part, seen))
       })
 
   private def addressOf(name: PartName): Uri =

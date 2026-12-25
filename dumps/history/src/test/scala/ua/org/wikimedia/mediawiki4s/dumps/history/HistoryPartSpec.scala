@@ -4,7 +4,7 @@ import java.io.{ByteArrayInputStream, ByteArrayOutputStream, IOException, InputS
 import java.nio.file.{Files, Path}
 import java.time.format.DateTimeFormatter
 import java.time.{Instant, YearMonth, ZoneOffset}
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 
 import scala.util.Random
 
@@ -35,6 +35,9 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
   /** An edit in the span, `seconds` after its start. */
   private def inside(id: Long, seconds: Long, changes: (String, String)*): Array[Byte] =
     edit(id, From.plusSeconds(seconds), changes*)
+
+  /** Text that does not pack to almost nothing, the same for the same `seed`. */
+  private def noise(seed: Int): String = Random(seed).alphanumeric.take(40).mkString
 
   private def text(lines: Array[Byte]*): Array[Byte] =
     lines.toArray.flatMap(_ :+ '\n'.toByte)
@@ -96,6 +99,37 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
       part.size shouldBe 7
       Files.writeString(path, "ten bytes.")
       part.size shouldBe 10
+  }
+
+  it should "tell how much of its file is read, the whole of it by the end, and not row by row" in {
+    val lines = Vector.tabulate(20000)(n =>
+      inside(n + 1, n, "pageDeleted" -> (n % 2 == 0).toString, "summary" -> noise(n))
+    )
+    withPart(bzip2(text(lines*))) { (_, part) =>
+      def told(read: (Long => Unit) => HistoryRead): (Vector[Long], HistoryRead) =
+        val heard = Vector.newBuilder[Long]
+        val counts = read(bytes => heard += bytes)
+        (heard.result(), counts)
+      val ways = Vector(
+        told(part.revisions(From, Until, _)(_ => ())),
+        told(part.edits(From, Until, _)(_ => (), _ => ()))
+      )
+      for (heard, read) <- ways do
+        read shouldBe HistoryRead(10000, 10000)
+        heard shouldBe heard.sorted.distinct
+        heard.size should (be > 2 and be < 100)
+        heard.last shouldBe part.size
+    }
+  }
+
+  it should "tell no more than was read when the span ends early" in {
+    val first = inside(1, 0)
+    val rest = Vector.tabulate(20000)(n => edit(n + 2, Until.plusSeconds(n), "summary" -> noise(n)))
+    withPart(bzip2(text(first +: rest*))) { (_, part) =>
+      val last = AtomicLong()
+      part.revisions(From, Until, last.set(_))(_ => ()) shouldBe HistoryRead(1, 0)
+      last.get should (be > 0L and be < part.size)
+    }
   }
 
   it should "refuse a span that ends before it starts, without opening the file" in

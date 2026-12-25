@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.dumps.history
 
-import java.io.InputStream
+import java.io.{FilterInputStream, InputStream}
 import java.nio.file.{Files, NoSuchFileException, Path}
 import java.time.{Instant, LocalDate, YearMonth, ZoneOffset}
 
@@ -118,7 +118,15 @@ final class HistoryPart private[history] (val name: PartName, private[history] v
     * may still be given the rows unpacked before.
     */
   def revisions(from: Instant, until: Instant)(use: RevisionRow => Unit): HistoryRead =
-    read(from, until, None)(use)
+    revisions(from, until, _ => ())(use)
+
+  /** The same, telling `seen` how many bytes of the file, as it lies packed, are read so far: at
+    * most once for each 64 KiB. It comes to [[size]] when the read goes to the file's end, and to
+    * less when the span ends before. A failure of `seen` ends the read and stays what it is.
+    */
+  def revisions(from: Instant, until: Instant, seen: Long => Unit)(
+      use: RevisionRow => Unit
+  ): HistoryRead = read(from, until, seen, None)(use)
 
   /** The same in one pass with the deleted edits: `standing` is given what [[revisions]] gives, and
     * `deleted` those edits that it only counts, both in the one order of time. A value of a deleted
@@ -128,11 +136,20 @@ final class HistoryPart private[history] (val name: PartName, private[history] v
   def edits(from: Instant, until: Instant)(
       standing: RevisionRow => Unit,
       deleted: DeletedRow => Unit
-  ): HistoryRead = read(from, until, Some(deleted))(standing)
+  ): HistoryRead = edits(from, until, _ => ())(standing, deleted)
 
-  private def read(from: Instant, until: Instant, deleted: Option[DeletedRow => Unit])(
-      standing: RevisionRow => Unit
-  ): HistoryRead =
+  /** The same, telling `seen` how much of the file is read, as [[revisions]] does. */
+  def edits(from: Instant, until: Instant, seen: Long => Unit)(
+      standing: RevisionRow => Unit,
+      deleted: DeletedRow => Unit
+  ): HistoryRead = read(from, until, seen, Some(deleted))(standing)
+
+  private def read(
+      from: Instant,
+      until: Instant,
+      seen: Long => Unit,
+      deleted: Option[DeletedRow => Unit]
+  )(standing: RevisionRow => Unit): HistoryRead =
     if from.isAfter(until) then
       throw IllegalArgumentException(
         s"a span from ${from.toString} to ${until.toString} ends before it starts"
@@ -140,9 +157,23 @@ final class HistoryPart private[history] (val name: PartName, private[history] v
     val file =
       try Files.newInputStream(path)
       catch case _: NoSuchFileException => throw DumpError.NoFile(name.fileName)
-    HistoryPart.read(name, file, from, until, deleted)(standing)
+    HistoryPart.read(name, HistoryPart.Counted(file, seen), from, until, deleted)(standing)
 
 private[history] object HistoryPart:
+
+  /** `file`, telling `seen` how many bytes were read of it so far, at each read of many. */
+  final class Counted(file: InputStream, seen: Long => Unit) extends FilterInputStream(file):
+    // The state of a stream.
+    // scalafix:off DisableSyntax.var
+    private var total = 0L
+    // scalafix:on DisableSyntax.var
+
+    override def read(into: Array[Byte], from: Int, length: Int): Int =
+      val read = super.read(into, from, length)
+      if read > 0 then
+        total += read
+        seen(total)
+      read
 
   /** [[HistoryPart.revisions]] of the part `name` whose file is `file`, which is closed, and
     * [[HistoryPart.edits]] when there is a function for the `deleted` ones.

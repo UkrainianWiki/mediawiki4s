@@ -152,6 +152,20 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
       Files.readAllBytes(path) shouldBe Content.take(10)
     }
 
+  it should "tell how much of a download has come, and nothing of a file it has" in
+    temporary { kept =>
+      val site = whole()
+      def told(): Vector[Long] =
+        val heard = Vector.newBuilder[Long]
+        files(site, kept).file(Part, (bytes: Long) => heard += bytes): Unit
+        heard.result()
+      val first = told()
+      first shouldBe first.sorted.distinct
+      first.size should be > 1
+      first.last shouldBe Length
+      told() shouldBe empty
+    }
+
   it should "take a file from another root" in temporary { kept =>
     val address = s"https://example.org/mirror/2026-11/xxwiki/${Name.fileName}"
     val site = HistorySite(Map(address -> body(ByteArrayInputStream(Content), Some(Length))))

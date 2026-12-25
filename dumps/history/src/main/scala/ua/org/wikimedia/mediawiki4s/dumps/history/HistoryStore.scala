@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.dumps.history
 
 import java.nio.file.{Files, Path}
+import java.util.concurrent.atomic.AtomicLong
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -60,14 +61,21 @@ final class HistoryStore(folder: Path):
 
   /** Downloads `part` from `address`. Its length must be the one the listing gave and the one the
     * answer announces; without either nothing tells a whole file from a cut one, and it is refused.
+    * `seen` is told how many bytes have come so far.
     */
-  private[history] def download(http: Http, address: Uri, part: PartFile): HistoryPart =
+  private[history] def download(
+      http: Http,
+      address: Uri,
+      part: PartFile,
+      seen: Long => Unit
+  ): HistoryPart =
     val name = part.name.fileName
     val path = pathOf(part.name).getOrElse(throw DumpError.NoFile(name))
     PartialFile.write(folder, name) { partial =>
+      val come = AtomicLong()
       val downloaded =
-        PartialFile.download(http, address, partial, part.size.getOrElse(Long.MaxValue))((_, _) =>
-          ()
+        PartialFile.download(http, address, partial, part.size.getOrElse(Long.MaxValue))(
+          (_, length) => seen(come.addAndGet(length))
         )
       val expected = part.size ++ downloaded.announced
       if expected.isEmpty then
