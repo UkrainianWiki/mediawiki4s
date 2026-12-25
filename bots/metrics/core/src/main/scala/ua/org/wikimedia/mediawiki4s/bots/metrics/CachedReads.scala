@@ -20,9 +20,10 @@ import InstantCodec.given
   * name. The files do hold account names. A list of titles, names or ids is asked sorted and
   * without repeats, so their order makes no other read. What is asked of pages (when they were
   * begun, by whom, their edits) is kept a file for each page, so a list asks only for the pages
-  * that no earlier one had. A file is written beside and moved into place, so it is there whole or
-  * not at all, also with several threads; one that cannot be read is read anew. A read that fails
-  * keeps nothing. A folder that cannot be written fails the read.
+  * that no earlier one had, and whether somebody edited is kept a file for each account. A file is
+  * written beside and moved into place, so it is there whole or not at all, also with several
+  * threads; one that cannot be read is read anew. A read that fails keeps nothing. A folder that
+  * cannot be written fails the read.
   */
 final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Boolean)
     extends Wikis:
@@ -62,10 +63,7 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     def edits(pages: Vector[PageFacts], period: Period): Map[PageId, Vector[Edit]] =
       ofEach("edits", pages, between(period), PagesAtOnce)(_.edits(_, period))
 
-    /** The answers about `pages`, kept one for each page, also that there is none: `ask` is given
-      * the pages without a kept answer, `atOnce` at a time, and its answers are kept before it is
-      * asked again.
-      */
+    /** The answers about `pages`, kept one for each page. */
     private def ofEach[A: ReadWriter](
         method: String,
         pages: Vector[PageFacts],
@@ -74,24 +72,39 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     )(
         ask: (WikiReads, Vector[PageFacts]) => Map[PageId, A]
     ): Map[PageId, A] =
-      def path(page: PageFacts) = pathOf(Some(wiki), method, args :+ page.id.toString)
+      val byId = pages.map(page => page.id -> page).toMap
+      keptEach(method, pages.map(_.id), args, atOnce)(_.toString)((reads, ids) =>
+        ask(reads, ids.map(byId))
+      )
+
+    /** The answers about each of `things`, kept one for each by its `text`, also that there is
+      * none: `ask` is given those without a kept answer, `atOnce` at a time, and its answers are
+      * kept before it is asked again.
+      */
+    private def keptEach[K, A: ReadWriter](
+        method: String,
+        things: Vector[K],
+        args: Seq[String],
+        atOnce: => Int
+    )(text: K => String)(ask: (WikiReads, Vector[K]) => Map[K, A]): Map[K, A] =
+      def path(one: K) = pathOf(Some(wiki), method, args :+ text(one))
       val time = now()
-      val asked = pages.distinctBy(_.id)
-      val before =
-        asked.flatMap(page => usable[Option[A]](path(page), time).map(page.id -> _)).toMap
-      val lacking = asked.filterNot(page => before.contains(page.id))
-      val fresh = lacking.grouped(atOnce).flatMap { group =>
+      val asked = things.distinct
+      val before = asked.flatMap(one => usable[Option[A]](path(one), time).map(one -> _)).toMap
+      val lacking = asked.filterNot(before.contains)
+      val groups = if lacking.isEmpty then Iterator.empty else lacking.grouped(atOnce)
+      val fresh = groups.flatMap { group =>
         val at = now()
         val answers = ask(under(wiki), group)
-        group.map { page =>
-          val answer = Kept(at, answers.get(page.id))
-          keepAt(path(page), answer)
-          page.id -> answer
+        group.map { one =>
+          val answer = Kept(at, answers.get(one))
+          keepAt(path(one), answer)
+          one -> answer
         }
       }
       val all = before ++ fresh
       all.values.foreach(answer => give(answer): Unit)
-      all.collect { case (id, Kept(_, Some(answer))) => id -> answer }
+      all.collect { case (one, Kept(_, Some(answer))) => one -> answer }
 
     def files(category: String, withAuthor: Boolean): Vector[FileFacts] =
       of("files", category, withAuthor.toString)(_.files(category, withAuthor))
@@ -104,8 +117,16 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       val asked = ids.distinct.sortBy(_.value)
       of("accountsById", asked.map(_.toString)*)(_.accountsById(asked))
 
-    def editedIn(name: String, period: Period): Boolean =
-      of("editedIn", between(period) :+ name*)(_.editedIn(name, period))
+    def namesAtOnce: Int = under(wiki).namesAtOnce
+
+    def editedIn(names: Set[String], period: Period): Set[String] =
+      val each =
+        keptEach("editedIn", names.toVector.sorted, between(period), namesAtOnce)(name => name) {
+          (reads, group) =>
+            val found = reads.editedIn(group.toSet, period)
+            group.map(name => name -> found(name)).toMap
+        }
+      each.collect { case (name, true) => name }.toSet
 
     def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit] =
       of("tagged", between(period) ++ Seq(tag.text, account)*)(_.tagged(account, tag, period))

@@ -199,7 +199,7 @@ object ReportData:
       counted.countedOn,
       counted.oldestAnswer,
       keptAnswers,
-      counted.history.map(_.text),
+      counted.historyOfYear.map(_.text),
       from,
       counted.counts.map(activity(counted, _)),
       failed ++ notBegun,

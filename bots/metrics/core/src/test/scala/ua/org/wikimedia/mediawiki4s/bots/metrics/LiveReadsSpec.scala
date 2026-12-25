@@ -733,20 +733,110 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
 
   // editedIn
 
-  "editedIn" should "ask for one edit between the period's bounds" in {
-    def contributions(rows: String) = query(
+  /** The question who of `names` edited in March, and an answer with an edit of each of `by`. */
+  private def editors(names: String*)(by: String*)(more: Option[String] = None): Step =
+    editorsBy(Step.api, names)(by, more)
+
+  private def editorsBy(
+      step: Seq[(String, String)] => Reply => Step,
+      names: Seq[String],
+      from: Seq[(String, String)] = Seq.empty
+  )(by: Seq[String], more: Option[String]): Step =
+    val rows = by.map(name => s"""{"userid":1,"user":"$name","timestamp":"2025-03-05T10:00:00Z"}""")
+    val next = more.fold("")(at => s""""continue":{"uccontinue":"$at","continue":"-||"},""")
+    val asked = Seq(
+      "action" -> "query",
       "list" -> "usercontribs",
-      "ucuser" -> "ExampleUser",
+      "ucuser" -> names.mkString("|"),
       "ucstart" -> MarchStart,
       "ucend" -> MarchEnd,
       "ucdir" -> "newer",
-      "uclimit" -> "1",
+      "uclimit" -> "max",
       "ucprop" -> "timestamp"
-    )(s"""{"continue":{"uccontinue":"x","continue":"-||"},"query":{"usercontribs":[$rows]}}""")
-    val row = """{"userid":1,"user":"ExampleUser","timestamp":"2025-03-05T10:00:00Z"}"""
-    wiki(contributions(row))(_.editedIn("ExampleUser", March)) shouldBe true
-    val none = contributions("").copy(reply = Reply.json("""{"query":{"usercontribs":[]}}"""))
-    wiki(none)(_.editedIn("ExampleUser", March)) shouldBe false
+    )
+    step(asked ++ from)(
+      Reply.json(s"""{$next"query":{"usercontribs":[${rows.mkString(",")}]}}""")
+    )
+
+  "editedIn" should "settle a group by one answer, between the period's bounds" in {
+    wiki(editors("A", "B", "C")("A", "C", "C")())(_.editedIn(Set("A", "B", "C"), March)) shouldBe
+      Set("A", "C")
+  }
+
+  it should "be nobody when nobody edited, and ask nothing about nobody" in {
+    wiki(editors("A", "B")()())(_.editedIn(Set("A", "B"), March)) shouldBe empty
+    wiki()(_.editedIn(Set.empty, March)) shouldBe empty
+  }
+
+  it should "ask again about those not seen when a heavy editor fills the answer" in {
+    wiki(
+      editors("A", "B", "C")("A", "A", "A")(Some("x")),
+      editors("B", "C")("B", "B", "B")(Some("y")),
+      editors("C")("C")()
+    )(_.editedIn(Set("A", "B", "C"), March)) shouldBe Set("A", "B", "C")
+  }
+
+  it should "ask no more about one alone who fills the answer" in {
+    wiki(editors("A")("A", "A")(Some("x")))(_.editedIn(Set("A"), March)) shouldBe Set("A")
+  }
+
+  it should "follow an answer that is cut and tells of nobody asked about" in {
+    wiki(
+      editors("A", "B")()(Some("x")),
+      editorsBy(Step.api, Seq("A", "B"), Seq("uccontinue" -> "x", "continue" -> "-||"))(
+        Seq("B"),
+        None
+      )
+    )(_.editedIn(Set("A", "B"), March)) shouldBe Set("B")
+  }
+
+  it should "ask about fifty at a time" in {
+    val (first, rest) = (101 to 151).map(n => s"User $n").splitAt(50)
+    wiki(editors(first*)(first.head)(), editors(rest*)(rest*)())(
+      _.editedIn((first ++ rest).toSet, March)
+    ) shouldBe Set("User 101", "User 151")
+  }
+
+  it should "ask about as many as the wiki takes from an account with high limits" in {
+    val user = TestSession.user.copy(rights = Set(UserRight.Apihighlimits.wire))
+    val names = (101 to 151).map(n => s"User $n")
+    val step = editorsBy(Step.user, names)(Seq(names.last), None)
+    val backend = ScriptedBackend.sync(TestSession.login(user) :+ step*)
+    def open(site: Site) = Sites.reader(
+      Some(TestSession.credentials),
+      TestWiki.config.copy(endpoint = site.endpoint),
+      backend
+    )
+    LiveReads(open, tool(backend))(Wiki).editedIn(names.toSet, March) shouldBe Set("User 151")
+    backend.assertExhausted()
+  }
+
+  it should "give a name as it was asked, however the wiki writes it" in {
+    wiki(editors("Example user", "Other")("Example user")())(
+      _.editedIn(Set("example_user", "Other"), March)
+    ) shouldBe Set("example_user")
+  }
+
+  it should "not lose the others of a group for a name that the wiki refuses" in {
+    def refused(names: String*) = editors(names*)()().copy(reply =
+      Reply.json(
+        """{"errors":[{"code":"baduser","text":"x","module":"query+usercontribs"}]}"""
+      )
+    )
+    wiki(
+      refused("A", "B", "C#D"),
+      editors("A")("A")(),
+      refused("B", "C#D"),
+      editors("B")("B")(),
+      refused("C#D")
+    )(_.editedIn(Set("A", "B", "C#D"), March)) shouldBe Set("A", "B")
+  }
+
+  it should "pass on any other error" in {
+    val denied = editors("A", "B")()().copy(reply =
+      Reply.json("""{"errors":[{"code":"readapidenied","text":"x","module":"query"}]}""")
+    )
+    an[ApiError] should be thrownBy wiki(denied)(_.editedIn(Set("A", "B"), March))
   }
 
   // tagged

@@ -11,7 +11,7 @@ private[metrics] object RuleText:
     case RuleName.New         => Some(labels(Label.NewRuleName))
     case RuleName.Improved    => Some(labels(Label.ImprovedRuleName))
     case RuleName.Year        => Some(labels(Label.YearRuleName))
-    // It hides small groups of the retention, which the report does not have.
+    // The section on retention says it where it hides a group.
     case RuleName.SmallGroup => None
     case RuleName.Named      => None
 

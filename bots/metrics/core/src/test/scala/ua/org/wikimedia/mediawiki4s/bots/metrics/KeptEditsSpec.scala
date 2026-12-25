@@ -23,11 +23,14 @@ class KeptEditsSpec extends AnyFlatSpec with Matchers:
     Period(Instant.parse("2025-03-01T00:00:00Z"), Instant.parse("2025-04-01T00:00:00Z"))
   private def at(day: Int) = March.from.plusSeconds(day * 86400L)
 
+  private val FirstWeek = Period(March.from, at(7))
+
   private val Listed = PageId(1)
   private val User = UserId(1001)
   private val Works = WantedWorks(WorksRead(Namespace(250), Set("A.djvu")), all = false)
   private val Asked = Vector(
-    Wanted(March, Set(Listed), Set(Hashtag.of("#ExampleWeek").get), Set(User), Some(Works))
+    Wanted(March, Set(Listed), Set(Hashtag.of("#ExampleWeek").get), Set(User), Some(Works)),
+    Wanted.editorsIn(FirstWeek)
   )
 
   private val scan = Seq("namespace" -> "250", "title" -> "A.djvu/1", "userId" -> "1001")
@@ -98,11 +101,13 @@ class KeptEditsSpec extends AnyFlatSpec with Matchers:
   "The kept file" should "have the form of its number" in kept { (_, file) =>
     val read = lines(file)
     read.mkString("\n") shouldBe
-      """{"format":2,"version":"2026-11","wiki":"uk.wikipedia",
+      """{"format":3,"version":"2026-11","wiki":"uk.wikipedia",
       |"files":[["2026-11.ukwiki.2025.tsv.bz2","7001"]],
-      |"wanted":[{"from":"2025-03-01T00:00:00Z","until":"2025-04-01T00:00:00Z","pages":["1"],
+      |"wanted":[{"from":"2025-03-01T00:00:00Z","until":"2025-03-08T00:00:00Z","pages":[],"tags":[],
+      |"accounts":[],"works":null,"editors":true},
+      |{"from":"2025-03-01T00:00:00Z","until":"2025-04-01T00:00:00Z","pages":["1"],
       |"tags":["#ExampleWeek"],"accounts":["1001"],
-      |"works":{"namespace":250,"titles":["A.djvu"],"all":false}}]}
+      |"works":{"namespace":250,"titles":["A.djvu"],"all":false},"editors":false}]}
       |=
       |{"$type":"Edits","page":1,"kept":[
       |{"edit":{"user":null,"userId":null,"at":"2025-03-03T00:00:00Z","delta":null,
@@ -145,12 +150,15 @@ class KeptEditsSpec extends AnyFlatSpec with Matchers:
       |{"$type":"Stayed","stay":{"at":"2025-03-11T00:00:00Z","account":null,"work":"A.djvu",
       |"page":6,"until":null}}
       |=
-      |end 11""".stripMargin.split("\n=\n").map(_.replace("\n", "")).mkString("\n")
+      |{"$type":"Editors","period":["2025-03-01T00:00:00Z","2025-03-08T00:00:00Z"],
+      |"accounts":[1001,1002]}
+      |=
+      |end 12""".stripMargin.split("\n=\n").map(_.replace("\n", "")).mkString("\n")
   }
 
   it should "have the tags and the restored texts that a pass picks for its number" in {
     // As above: another outcome here needs another number for `KeptEdits.Format`.
-    KeptEdits.Format shouldBe 2
+    KeptEdits.Format shouldBe 3
     temporary { folder =>
       val tagged = Untagged.zipWithIndex.map((summary, at) =>
         HistoryLines.edit(10L + at, this.at(1), "summary" -> summary)

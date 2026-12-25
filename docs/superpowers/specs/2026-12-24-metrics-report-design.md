@@ -221,8 +221,10 @@ Printed in the report beside the numbers.
   of their own, "not matched to accounts", and never enter a unique count.
 - **New editor.** An editor who is new by the rule `new`. The built-in value is the rule of the Wiki Loves
   tool (<https://wikiloves.toolforge.org/>), and it came close to the published figures above. An account
-  without a known registration date is not new, and is told; so is one whose earlier edits cannot be
-  known, for `no-edits-before`, since its unified account is missing or hidden. For the year, a person is new when new in any
+  that a wiki has without a registration date is an old one, so not new: MediaWiki keeps the date since
+  its version 1.6 of 2006 (<https://www.mediawiki.org/wiki/Manual:User_table#user_registration>).
+  One whose newness cannot be known is not new, and is told: for `global` without a known date, for
+  `no-edits-before` when its unified account is missing or hidden. For the year, a person is new when new in any
   activity. **Returning** is the rest, as the affiliate reports it.
 - **Page created or improved.** `created` and `improved` take the organisers' word; the notes tell how
   many of the created were begun outside the dates, and how many of the improved have no edit in them
@@ -259,8 +261,14 @@ Printed in the report beside the numbers.
   activity's end (N = 1, 3, 6, 12). A window not yet over reads "not yet", never a partial figure,
   so a result does not depend on the day of the run. The month-1 window is the one that the General
   Support Fund asks for, "at least a month after the activities". New and
-  returning editors are shown apart. The report has the cohorts of its year and of the year before,
-  whose later windows have only now closed.
+  returning editors are shown apart; one of whom it is not known whether they are new is in neither,
+  nor are those typed as a number, and the notes tell how many of each.
+  The report has the cohorts of its year and of the year before,
+  whose later windows have only now closed. The year is that of the activity's last day and the cohort that of
+  the whole activity, whatever the rule `year` says; an activity that the report does not count, or not
+  whole, is counted once more for its cohort alone. Who edited in a window is told by the edit history
+  files of each wiki that the run reads from them, where their version covers the window; the wikis are asked
+  for the rest.
 
 ## Three figures for people
 
@@ -323,7 +331,8 @@ and writes neither `report.wiki` nor `totals.tsv`.
 
 - `report.wiki` and the TSVs show a retention group (the new, or the returning, editors of a cohort)
   smaller than `small-group` as "fewer than {n}", without its windows, since such a row can point at a
-  person. The activities' own counts are shown whatever their size: the affiliate already publishes them.
+  person; its people are not asked about. The activities' own counts are shown whatever their size: the
+  affiliate already publishes them.
 - An activity that had not ended when it was counted, or when an answer used for it was read, is marked
   not final in `activity-figures.tsv` (the column `final`) and in `notes.txt`; one that has not begun is
   left out and told.
@@ -345,7 +354,8 @@ account names; the README says so.
 
 **Credentials** are optional and only read (`Sites.reader`). The international contest has some 80,000
 files and 5,000 accounts, a few hundred requests; an improved article costs at least one request, since
-its revisions are read one page at a time; retention costs a few requests per person and wiki, so
+its revisions are read one page at a time; retention comes from the edit history files where
+they can tell it, and else costs a request or more for each 50 people (500 with high limits), window and wiki, so
 that contest is not a default cohort.
 
 ## Parts

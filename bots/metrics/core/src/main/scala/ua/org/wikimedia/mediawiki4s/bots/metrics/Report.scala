@@ -20,6 +20,8 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv}
   * activity that needs them could be counted. `ofFiles` are then the ids of the activities whose
   * edits were read from them, and `ofWikis` has, by id, the wikis whose edits an activity counted
   * was given by the wiki itself or the hashtag tool: all its wikis, or those without files.
+  * `retention` has the cohorts, of this year's activities and of last year's, which are in none of
+  * the figures.
   */
 final case class Counted(
     year: Int,
@@ -36,7 +38,8 @@ final case class Counted(
     oldestAnswer: Option[Instant],
     history: Option[HistoryVersion],
     ofFiles: Set[String],
-    ofWikis: Map[String, Vector[String]]
+    ofWikis: Map[String, Vector[String]],
+    retention: Cohorts
 ):
 
   /** Whether the rule `year` says something of the year's activities: one of them crosses the new
@@ -46,6 +49,18 @@ final case class Counted(
     val chosen = counts.map(_.activity) ++ failed.map((activity, _) => activity) ++ notBegun
     leftOut.nonEmpty || chosen.exists(activity =>
       activity.crossesNewYear || activity.share.nonEmpty || !activity.touches(year)
+    )
+
+  /** Whether the pages that the editors of `count` proofread were looked for in the files. */
+  private[metrics] def isProofreadFromFiles(count: ActivityCount): Boolean =
+    count.activity.proofreadWikis.nonEmpty && !count.notProofread
+
+  /** The version of the files when edits of this year's activities came from them, pages proofread
+    * included. A run may have read them for last year's cohorts alone.
+    */
+  private[metrics] def historyOfYear: Option[HistoryVersion] =
+    history.filter(_ =>
+      counts.exists(count => ofFiles(count.activity.id) || isProofreadFromFiles(count))
     )
 
   /** Whether the report is to tell the setting of the rule `id`: the rule `year` only where it says
@@ -98,6 +113,12 @@ object Report:
   /** The totals of the year and of its programmes as data. */
   def totals(year: YearCount): String =
     mark(year.incomplete.failed) + Tsv.text(Totals.columns(year), Totals.of(year))
+
+  /** Two rows for each cohort, its new editors and the others: how many they are, and how many of
+    * them edited in each window. A small group has neither. It names no account.
+    */
+  def retention(cohorts: Cohorts): String =
+    mark(cohorts.failed.map((activity, _) => activity)) + RetentionText.table(cohorts)
 
   private val ActivityColumn = "activity"
   private val NameColumn = "name"
@@ -212,7 +233,9 @@ object Report:
     )
     val failed =
       counted.failed.map((activity, why) => Vector(heading(activity), s"- Not counted: $why"))
-    val blocks = Vector(when, leftOut, rules, notBegun).filter(_.nonEmpty) ++ counts ++ failed
+    val retention = RetentionText.notes(counted.retention)
+    val blocks =
+      Vector(when, leftOut, rules, notBegun, retention).filter(_.nonEmpty) ++ counts ++ failed
     counted.mark + blocks.map(_.map(_ + "\n").mkString).mkString("\n")
 
   /** What is told of an activity that was counted, a line each. It names no account. */
@@ -296,7 +319,7 @@ object Report:
   /** Which files the pages proofread come from, and what is not among them. */
   private def proofreadFrom(counted: Counted, count: ActivityCount): Option[String] =
     counted.history
-      .filter(_ => count.activity.proofreadWikis.nonEmpty && !count.notProofread)
+      .filter(_ => counted.isProofreadFromFiles(count))
       .map(version =>
         s"Pages proofread: from the edit history files of version ${version.text}, without " +
           "pages deleted since and hidden names."
@@ -305,7 +328,7 @@ object Report:
   private def said(count: ActivityCount): Vector[String] =
     val decisions = Vector(s"Decisions applied: ${count.decisionsApplied.toString}") ++
       Option.when(count.decisionsIdle > 0)(
-        s"Decisions that changed nothing: ${count.decisionsIdle.toString}"
+        idle(count.decisionsIdle)
       )
     val newUnknown = Option.when(count.newUnknown > 0)(
       "Editors typed without new_editors, so it is not known how many of the activity's " +
@@ -320,8 +343,12 @@ object Report:
       words(_, count.activity)
     )
 
+  /** That `decisions` were made and changed nothing. */
+  private[metrics] def idle(decisions: Int): String =
+    s"Decisions that changed nothing: ${decisions.toString}"
+
   /** What `note` means for the activity's figures. */
-  private def words(note: Note, activity: Activity): String = note match
+  private[metrics] def words(note: Note, activity: Activity): String = note match
     case Note.NothingFound(line) =>
       val wlx = activity.sources.exists(source =>
         source.line == line && (source.reading match
@@ -372,8 +399,8 @@ object Report:
       "Files uploaded outside the activity's days, counted as files but making nobody an " +
         s"editor (many may mean a wrong date in the register): ${n.toString}"
     case Note.NewnessUnknown(n) =>
-      "Editors of whom it is not known whether they are new (no registration date, no unified " +
-        s"account or no wiki to look up), not counted as new: ${n.toString}"
+      "Editors of whom it is not known whether they are new (no date of the unified account, no " +
+        s"unified account or no wiki to look up), not counted as new: ${n.toString}"
     case Note.UnknownAccounts(n) =>
       "Accounts the activity's wikis do not know (a misspelt name, perhaps), none counted as " +
         s"new: ${n.toString}"

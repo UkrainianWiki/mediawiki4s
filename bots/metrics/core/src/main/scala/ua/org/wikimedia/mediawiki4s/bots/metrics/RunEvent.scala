@@ -24,6 +24,11 @@ enum RunEvent:
     */
   case HistoryByMonth(wiki: String, instead: String)
 
+  /** The files of `version` for some of the days after an activity are not listed, so `wiki` is
+    * asked who edited then.
+    */
+  case HistoryLacksWindows(wiki: String, version: String)
+
   /** The edits of `wiki` are those that an earlier run picked. */
   case PickedUsed(wiki: String)
 
@@ -53,6 +58,23 @@ enum RunEvent:
 
   /** An activity cannot be counted, for `why`. */
   case NotCounted(activity: String, why: String)
+
+  /** The lists of an activity counted for its retention alone, so not one of those [[Begun]], are
+    * read.
+    */
+  case CohortListsRead(activity: String)
+
+  /** An activity is counted for its retention alone. */
+  case CohortCounted(activity: String)
+
+  /** The wikis are about to be asked which of the `editors` of an activity edited later, in
+    * `windows` of the `ofWindows` there are.
+    */
+  case LaterEdits(activity: String, editors: Int, windows: Int, ofWindows: Int)
+
+  /** The editors of an activity cannot be followed, for `why`. The activity itself may be counted.
+    */
+  case CohortNotCounted(activity: String, why: String)
 
   /** The report is put together, and its files are about to be replaced. */
   case Writing
@@ -88,6 +110,11 @@ enum RunEvent:
       Some(s"no activity was over by the end of the history files of version $version: $instead")
     case HistoryByMonth(wiki, instead) =>
       Some(s"$wiki: its history files are split by month, so $instead")
+    case HistoryLacksWindows(wiki, version) =>
+      Some(
+        s"$wiki: version $version has no file for some of the days after an activity, so the " +
+          "wiki is asked who edited then"
+      )
     case PickedUsed(wiki) =>
       Some(s"$wiki: the edits that an earlier run picked from the history files are used")
     case PickedOfChangedFile(wiki) =>
@@ -111,10 +138,20 @@ enum RunEvent:
       )
     case Reading(file) =>
       Some(s"reading $file: a year of a large wiki takes a minute or more")
-    case NoHistory(why)              => Some(why)
-    case ListsRead(activity)         => Some(s"$activity: its lists are read")
-    case Counted(activity)           => Some(s"$activity: counted")
-    case NotCounted(activity, why)   => Some(s"$activity: not counted: $why")
+    case NoHistory(why)            => Some(why)
+    case ListsRead(activity)       => Some(s"$activity: its lists are read")
+    case Counted(activity)         => Some(s"$activity: counted")
+    case NotCounted(activity, why) => Some(s"$activity: not counted: $why")
+    case CohortListsRead(activity) =>
+      Some(s"${RunEvent.cohortOf(activity)}: its lists are read")
+    case CohortCounted(activity) => Some(s"${RunEvent.cohortOf(activity)}: counted")
+    case LaterEdits(activity, editors, windows, ofWindows) =>
+      Some(
+        s"${RunEvent.cohortOf(activity)}: asking about later edits. Editors: " +
+          s"${editors.toString}, windows over: ${windows.toString} of ${ofWindows.toString}"
+      )
+    case CohortNotCounted(activity, why) =>
+      Some(s"${RunEvent.cohortOf(activity)}: not counted: $why")
     case Writing                     => Some("writing the report")
     case DifferencesChanged(newName) =>
       Some(
@@ -141,6 +178,9 @@ enum RunEvent:
 object RunEvent:
 
   private val Megabyte = 1000000L
+
+  /** How what is done for an activity's retention is told. */
+  private def cohortOf(activity: String): String = s"$activity, for its retention"
 
   /** Rounded up, so that no file is of 0 MB. */
   private def megabytes(bytes: Long): String = ((bytes + Megabyte - 1) / Megabyte).toString

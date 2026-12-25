@@ -99,8 +99,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       wiki.files("Example files", false),
       wiki.accounts(Vector("ExampleBot", User, "Nobody")),
       wiki.accountsById(Vector(account.id, UserId(1009))),
-      wiki.editedIn(User, March),
-      wiki.editedIn("Nobody", March),
+      wiki.editedIn(Set(User, "Nobody"), March),
       wiki.tagged(User, Tag, March),
       wiki.works(Some("Project:Example")),
       wiki.works(None),
@@ -127,7 +126,8 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val later = fake()
     everything(cached(later, in, Clock())) shouldBe first
     later.calls shouldBe empty
-    names(in) should have size first.size.toLong
+    // The one question about two accounts is kept as two answers.
+    names(in) should have size first.size + 1L
   }
 
   it should "ask again for another wiki, period, instant or withAuthor" in {
@@ -344,6 +344,37 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       finally Thread.interrupted()
     }
     under.calls shouldBe empty
+  }
+
+  it should "keep for each account whether it edited, and ask only about the others" in {
+    val in = folder()
+    val under = fake()
+    val clock = Clock()
+    cached(under, in, clock)(Wiki).editedIn(Set(User, "Nobody"), March) shouldBe Set(User)
+    names(in) should have size 2
+    val reads = cached(under, in, clock)
+    reads(Wiki).editedIn(Set("Nobody", "Another"), March) shouldBe empty
+    reads(Wiki).editedIn(Set(User), March) shouldBe Set(User)
+    under.calls shouldBe Vector(
+      Call.EditedIn(Wiki, Vector(User, "Nobody"), March),
+      Call.EditedIn(Wiki, Vector("Another"), March)
+    )
+  }
+
+  it should "keep who edited a group at a time, so that a run that stops loses one at most" in {
+    val in = folder()
+    val people = (1 to 5).map(n => s"ExampleUser$n").toSet
+    def under(lost: String*) = FakeReads(
+      activity = people.map(name => (Wiki, name) -> Vector(Start)).toMap,
+      atOnce = 2,
+      lost = lost.toSet
+    )
+    an[IOException] should be thrownBy
+      cached(under("ExampleUser5"), in, Clock())(Wiki).editedIn(people, March)
+    names(in) should have size 4
+    val again = under()
+    cached(again, in, Clock())(Wiki).editedIn(people, March) shouldBe people
+    again.calls shouldBe Vector(Call.EditedIn(Wiki, Vector("ExampleUser5"), March))
   }
 
   it should "keep nothing of a read that failed" in {
