@@ -1,5 +1,6 @@
 # follow
-# reason: a category that contains the same kind of thing as its parent holds a part of it, as "Футболісти «Естеглала»" in "Футболісти іранських клубів", both of people
+# reason: a category that contains the same kind of thing as its parent holds a part of it; of two categories of people the child must also combine a topic of the parent
 ?child mediawiki:isInCategory ?parent .
 ?parent schema:about/wdt:P4224 ?x .
 ?child schema:about/wdt:P4224 ?x .
+FILTER (?x != wd:Q5 || EXISTS { ?parent schema:about/wdt:P971 ?t . ?child schema:about/wdt:P971 ?t . FILTER (?t != wd:Q5) })

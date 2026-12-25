@@ -1,0 +1,12 @@
+# stop
+# reason: a category about one work holds its people, characters and sequels too, as "Kingdom Hearts" in "Франшизи Square Enix"; a kind of work has a class above it and is left out, and so are years and lists, which Wikidata also counts as works though they are Wikimedia's own items
+?child mediawiki:isInCategory ?parent .
+?child schema:about/wdt:P301 ?m .
+?m wdt:P31/wdt:P279* wd:Q17537576 .
+FILTER NOT EXISTS { ?m wdt:P279 ?class }
+FILTER NOT EXISTS { ?m wdt:P31/wdt:P279* wd:Q17442446 }
+FILTER NOT EXISTS {
+  ?topic schema:about/wdt:P301 ?t .
+  ?t wdt:P31/wdt:P279* wd:Q17537576 .
+  FILTER NOT EXISTS { ?t wdt:P31/wdt:P279* wd:Q17442446 }
+}
