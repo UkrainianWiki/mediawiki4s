@@ -103,7 +103,7 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
         val at = now()
         val (answers, oldest) = under.timed(ask(under(wiki), group))
         group.map { one =>
-          val answer = Kept(oldest.getOrElse(at), answers.get(one))
+          val answer = Kept(earliest(at, oldest), answers.get(one))
           keepAt(path(one), answer)
           one -> answer
         }
@@ -172,6 +172,9 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       under.hashtagTool(wiki, tag, period)
     )
 
+  private def earliest(started: Instant, oldest: Option[Instant]): Instant =
+    oldest.filter(_.isBefore(started)).getOrElse(started)
+
   /** The kept answer of this read while it may be used, else the answer of `ask`, then kept. */
   private def cached[A: ReadWriter](wiki: Option[String], method: String, args: Seq[String])(
       ask: => A
@@ -180,7 +183,7 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     val time = now()
     give(usable[A](path, time).getOrElse {
       val (value, oldest) = under.timed(ask)
-      val fresh = Kept(oldest.getOrElse(time), value)
+      val fresh = Kept(earliest(time, oldest), value)
       keepAt(path, fresh)
       fresh
     })

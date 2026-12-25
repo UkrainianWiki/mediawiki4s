@@ -9,6 +9,7 @@ import scala.concurrent.duration.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import sttp.client4.*
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.testkit.*
@@ -17,7 +18,7 @@ import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 class AnswerCacheSpec extends AnyFlatSpec with Matchers:
   import AnswerCacheSpec.*
 
-  private final class Fixture(folder: Path, maxAge: Option[FiniteDuration] = Some(1.day)):
+  private final class Fixture(val folder: Path, maxAge: Option[FiniteDuration] = Some(1.day)):
     val clock: AtomicReference[Instant] = AtomicReference(Start)
     def pass(time: FiniteDuration): Unit =
       clock.updateAndGet(_.plusMillis(time.toMillis)): Unit
@@ -114,6 +115,15 @@ class AnswerCacheSpec extends AnyFlatSpec with Matchers:
     of.wiki(Step.api(Info*)(json("a")))(_.request(siteInfo)): Unit
   }
 
+  it should "not be kept without its header, nor a cut answer, but asked again" in fixture { of =>
+    val error = """{"errors":[{"code":"readonly","text":"No"}]}"""
+    for body <- Vector(error, """{"query":""") do
+      of.wiki(Step.api(Info*)(Reply.json(body)), Step.api(Info*)(Reply.json("""{"query":{}}""")))(
+        _.request(siteInfo)
+      ): Unit
+      TemporaryFolder.files(of.folder).foreach(Files.delete)
+  }
+
   "What the wiki does not call JSON" should "not be kept" in fixture { of =>
     val page = Reply.status(200, "{}", Seq("Content-Type" -> "text/html"))
     of.wiki(Step.api(Info*)(page))(_.request(siteInfo)): Unit
@@ -158,6 +168,38 @@ class AnswerCacheSpec extends AnyFlatSpec with Matchers:
         wiki.request(request("meta" -> meta)): Unit
         wiki.request(request("meta" -> meta)): Unit
       }
+  }
+
+  private def sent(params: (String, String)*) =
+    basicRequest.get(uri"https://example.org/w/api.php?${params.toMap}")
+
+  "A request" should "not be kept when it asks for a secret or bears one, or for what is random" in {
+    val plain = Vector("action" -> "query", "meta" -> "siteinfo")
+    AskedRead.of(sent(plain*)) should not be empty
+    for refused <- Vector(
+        Vector("action" -> "query", "meta" -> "siteinfo|tokens"),
+        Vector("action" -> "query", "meta" -> "\u001fsiteinfo\u001ftokens"),
+        Vector("action" -> "centralauthtoken"),
+        Vector("action" -> "query", "generator" -> "random"),
+        plain :+ ("lgpassword" -> "x"),
+        plain :+ ("centralauthtoken" -> "x")
+      )
+    do AskedRead.of(sent(refused*)) shouldBe None
+  }
+
+  it should "not be kept when it does not tell whose it is" in {
+    val asserted = Vector("action" -> "query", "assert" -> "user")
+    val named = asserted :+ ("assertuser" -> "ExampleUser")
+    AskedRead.of(sent(asserted*)) shouldBe None
+    AskedRead.of(sent(named*)) should not be empty
+    AskedRead.of(sent("action" -> "query").header("Authorization", "Bearer x")) shouldBe None
+    AskedRead.of(sent(named*).header("Authorization", "Bearer x")) should not be empty
+  }
+
+  it should "be the same whatever lag it bears" in {
+    def key(params: (String, String)*) = AskedRead.of(sent(params*)).map(_.key.toVector)
+    key("action" -> "query", "maxlag" -> "5") shouldBe key("action" -> "query")
+    key("action" -> "query", "uselang" -> "uk") should not be key("action" -> "query")
   }
 
   "A write" should "be sent each time" in fixture { of =>

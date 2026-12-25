@@ -46,6 +46,9 @@ private[cache] final class AnswerFolder(
 
   /** Its age is told by [[isFresh]], not by `ttl`. */
   def set(key: Array[Byte], value: Array[Byte], ttl: FiniteDuration): Unit =
+    if AnswerRules.isWhole(value) then keep(key, value)
+
+  private def keep(key: Array[Byte], value: Array[Byte]): Unit =
     val at = askedAt.get.getOrElse(now())
     try
       KeptFile.write(pathOf(key)) { file =>

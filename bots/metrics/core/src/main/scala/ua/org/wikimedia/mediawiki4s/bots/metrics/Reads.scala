@@ -306,8 +306,8 @@ trait Wikis:
     */
   def editedAnywhereBefore(name: String, at: Instant): Option[Boolean]
 
-  /** What `read` gives of these wikis, and when the oldest of the answers it was given was asked
-    * for; `None` when all of them are new.
+  /** What `read` gives of these wikis, and when the oldest of the wikis' own answers that it was
+    * given from an `AnswerCache` was asked for; `None` when it was given none.
     */
   def timed[A](read: => A): (A, Option[Instant])
 

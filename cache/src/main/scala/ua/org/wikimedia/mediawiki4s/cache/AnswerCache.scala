@@ -20,8 +20,12 @@ import sttp.shared.Identity
   *
   * Kept is the JSON answer to a read, unless it is an error. Never kept are a write, a login or
   * logout, a request with a token or a password, and what a wiki says of the session
-  * (`meta=tokens`, `meta=userinfo`). An answer to an account is given to that account only. A
-  * session's cookies are not kept.
+  * (`meta=tokens`, `meta=userinfo`), nor `list=random`. An answer to an account is given to that
+  * account only, whatever the grants it is logged in with. A session's cookies are not kept.
+  *
+  * Do not edit through such a wiki: `wiki.pages.edit` and `save` read the page first, and a kept
+  * read is the page as it was. No edit of others is overwritten, but the wiki may refuse the edit
+  * as a conflict until the answer is too old.
   *
   * An answer is given for the very same request only: the same endpoint and parameters, whatever
   * their order. A listing that takes several requests is kept request by request, so when some have
@@ -50,7 +54,7 @@ final class AnswerCache(folder: Path, maxAge: Option[FiniteDuration], now: () =>
 
   /** What `read` gives, and when the oldest of the kept answers it was given was asked for; `None`
     * when it was given none. It sees the answers that this thread asks for, not those of other
-    * threads that `read` starts.
+    * threads that `read` starts, nor those that a pager asks for after `read` has given it.
     */
   def timed[A](read: => A): (A, Option[Instant]) = answers.timed(read)
 

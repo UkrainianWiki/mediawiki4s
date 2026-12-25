@@ -702,7 +702,11 @@ lazy val botsMetricsCli = project
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.metrics.cli.Main"),
     run / fork := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+    libraryDependencies ++= Seq(
+      // As for botsMetrics, whose Runtime libraries do not come with it into the jar.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    ),
     botJar,
     assembly / assemblyJarName := "mediawiki4s-metrics.jar",
     pageOfMetrics

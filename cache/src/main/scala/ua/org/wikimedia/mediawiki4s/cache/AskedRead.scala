@@ -23,8 +23,12 @@ private[cache] object AskedRead:
   /** The pipeline's mark of a read sent as a POST: no write and no login or logout has it. */
   private val ReadMark = "Promise-Non-Write-API-Action"
 
-  /** The values of `meta` that tell of the session, not of the wiki. */
-  private val OfSession = Set("tokens", "userinfo", "authmanagerinfo")
+  /** The values of `meta` that tell of the session, not of the wiki; `tokens` is a secret's name.
+    */
+  private val OfSession = Set("userinfo", "authmanagerinfo")
+
+  /** The list that is meant to be another one each time. */
+  private val Random = "random"
 
   /** What separates the values of one parameter: `|`, or U+001F when a value holds a `|`. */
   private val Separators = Array('|', '\u001f')
@@ -61,7 +65,11 @@ private[cache] object AskedRead:
     */
   private def mayBeKept(read: AskedRead, authorized: Boolean): Boolean =
     val names = read.params.map((name, _) => name).toSet
+    def values(of: String*) =
+      read.params.collect { case (name, value) if of.contains(name) => value.split(Separators) }
+    val asked = values("action", "meta").flatten
     val ofAccount = authorized || names("assert")
-    val metas = read.params.collect { case ("meta", value) => value.split(Separators) }.flatten
-    names("action") && !names.exists(ApiRequest.isSecret) && !metas.exists(OfSession) &&
+    // An action or a `meta` value that names a token answers with one.
+    names("action") && !(names ++ asked).exists(ApiRequest.isSecret) && !asked.exists(OfSession) &&
+    !values("list", "generator").flatten.contains(Random) &&
     (!ofAccount || names("assertuser"))

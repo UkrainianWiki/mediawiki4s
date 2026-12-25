@@ -18,7 +18,9 @@ those look on purpose at how the articles are now.
 
 - A program that repeats a read within a time it chooses gets the kept answer, without a request.
 - The metrics bot asks nothing twice within a day because of a new version of the bot.
-- A kept answer never changes what is logged in, written or reported as final.
+- A kept answer never changes who is logged in or what is reported as final, and never overwrites an edit.
+  Editing through such a wiki is not meant: `wiki.pages.edit` and `save` would start from the kept page, and the
+  wiki may refuse the edit as a conflict until the answer is too old. The scaladoc and the README say so.
 
 Not goals: a cache for writes, a shared cache of several machines, following a wiki's changes.
 
@@ -52,8 +54,9 @@ So the rules are ours:
 
 - Only a read: a GET, or a POST with the header `Promise-Non-Write-API-Action`, which the pipeline sends with every
   read that has a body and with no write or session action.
-- Never a request with a parameter that `ApiRequest.isSecret` names, nor one that asks for tokens or about the
-  session (`meta=tokens`, `userinfo`, `authmanagerinfo`).
+- Never a request with a parameter that `ApiRequest.isSecret` names, nor one whose action or `meta` it names
+  (`centralauthtoken`, `tokens`), nor one about the session (`userinfo`, `authmanagerinfo`), nor `random`.
+- Only a whole JSON object without `errors` or `error`: else a cut answer would be given to every retry.
 - Only status 200 without the header `MediaWiki-API-Error`. MediaWiki answers an error with status 200 and that
   header (seen for `missingparam`, `maxlag` and a failed assertion).
 - Only an answer whose type is JSON, and of it only the body: a kept `Set-Cookie` would put an old session back.
