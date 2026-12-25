@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
-import java.time.{Instant, LocalDate}
+import java.time.{Duration, Instant, LocalDate}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,7 +19,15 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       labels: Messages = Labels.English,
       today: LocalDate = Today
   ): ReportData =
-    ReportData.of(of, Some(yearOf(of, affiliate)), labels, today, keptAnswers = false, From)
+    ReportData.of(
+      of,
+      Some(yearOf(of, affiliate)),
+      labels,
+      today,
+      keptAnswers = false,
+      historyAllowed = true,
+      From
+    )
 
   private def wholeOf(of: Counted, affiliate: Affiliate = Made): YearData =
     dataOf(of, affiliate).whole.get
@@ -207,18 +215,63 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
 
   it should "tell which activities were not counted, and why, and which had not begun" in {
     dataOf(Whole).notCounted shouldBe Vector(
-      NotCountedData("lost", "Example lost contest", Some("IOException")),
-      NotCountedData("autumn", "Example autumn contest", None)
+      NotCountedData(
+        "lost",
+        "Example lost contest",
+        Some("IOException"),
+        Some(FailureKind.Other)
+      ),
+      NotCountedData("autumn", "Example autumn contest", None, None)
     )
   }
 
   it should "tell which activities' editors could not be followed, and why" in {
     val why = "on xx.wikipedia: HttpError(503)"
-    val data =
-      dataOf(Whole.copy(retention = Cohorts.Nobody.copy(failed = Vector(Lost -> why))))
-    data.notFollowed shouldBe Vector(NotCountedData("lost", "Example lost contest", Some(why)))
+    val failed = Vector(Lost -> Failure(why, FailureKind.Wiki))
+    val data = dataOf(Whole.copy(retention = Cohorts.Nobody.copy(failed = failed)))
+    data.notFollowed shouldBe
+      Vector(NotCountedData("lost", "Example lost contest", Some(why), Some(FailureKind.Wiki)))
+    json(data)("notFollowed")(0)("failure").str shouldBe "wiki"
     ReportData.read(data.text) shouldBe Some(data)
     dataOf(Whole).notFollowed shouldBe empty
+  }
+
+  it should "ask for a new count exactly when something failed, and else tell of gaps" in {
+    val good = counted(OfContest, OfTraining)
+    val notFollowed = Cohorts.Nobody.copy(failed = Vector(Contest -> NotRead))
+    val cases = Vector(
+      good -> Completeness.Complete,
+      good.copy(notBegun = Vector(Autumn), notFinal = Map("contest" -> None)) ->
+        Completeness.Complete,
+      good.copy(failed = Vector(Lost -> NotRead)) -> Completeness.CountAgain,
+      good.copy(retention = notFollowed) -> Completeness.CountAgain,
+      counted(Unread, OfTraining) -> Completeness.Gaps,
+      counted(Unread, OfTraining).copy(retention = notFollowed) -> Completeness.CountAgain
+    )
+    for ((of, completeness), at) <- cases.zipWithIndex do
+      withClue(s"case ${at.toString}: ") {
+        dataOf(of).completeness shouldBe completeness
+        withClue("without the year: ") {
+          ReportData
+            .of(of, None, Labels.English, Today, keptAnswers = false, historyAllowed = true, From)
+            .completeness shouldBe completeness
+        }
+        (completeness == Completeness.CountAgain) shouldBe of.hasFailures
+      }
+    json(dataOf(counted(Unread)))("completeness").str shouldBe "gaps"
+  }
+
+  it should "tell of old answers when kept ones were more than a day old at the count" in {
+    def isOld(age: Option[Duration], keptAnswers: Boolean) =
+      val of = Whole.copy(oldestAnswer = age.map(Whole.countedOn.minus(_)))
+      ReportData
+        .of(of, None, Labels.English, Today, keptAnswers, historyAllowed = true, From)
+        .oldAnswers
+    val aDay = Duration.ofDays(1)
+    isOld(Some(aDay), keptAnswers = true) shouldBe false
+    isOld(Some(aDay.plusSeconds(1)), keptAnswers = true) shouldBe true
+    isOld(Some(aDay.plusSeconds(1)), keptAnswers = false) shouldBe false
+    isOld(None, keptAnswers = true) shouldBe false
   }
 
   it should "give the days counted, and an activity of another year with that year" in {
@@ -291,6 +344,8 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       ("talks", "Talks", "1")
     )
     val (content, learning) = (whole.directions.head, whole.directions.last)
+    (content.programmes, learning.programmes) shouldBe
+      (Vector("Contests", "Community"), Vector("Education", "Talks"))
     (content.people, content.organisers, content.partnerships, content.partnershipsTo) shouldBe
       ("0.9", "0.5", "0.5", "10")
     content.figures.map(_.value) shouldBe
@@ -306,7 +361,7 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       Whole,
       counted(OfContest, Odd, OfTraining),
       counted(count(Contest).copy(signedUp = accounts(1)), OfNational),
-      counted(OfNational).copy(failed = Vector(Contest -> "IOException"))
+      counted(OfNational).copy(failed = Vector(Contest -> NotRead))
     )
     for of <- years do
       val notes = wholeOf(of).notes
@@ -357,7 +412,7 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       decisionsApplied = 1
     )
     val of = counted((Counts :+ named)*)
-      .copy(failed = Vector(Lost -> "IOException"), notBegun = Vector(Autumn))
+      .copy(failed = Vector(Lost -> NotRead), notBegun = Vector(Autumn))
     for language <- Labels.Languages do
       val text = dataOf(of, labels = Labels.of(language).value).text
       text should include("Example scans")
@@ -368,7 +423,15 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   it should "be read back as it was written, and not when its format is another" in {
     val data = dataOf(Whole)
     ReportData.read(data.text) shouldBe Some(data)
-    val alone = ReportData.of(Whole, None, Labels.English, Today, keptAnswers = true, Map.empty)
+    val alone = ReportData.of(
+      Whole,
+      None,
+      Labels.English,
+      Today,
+      keptAnswers = true,
+      historyAllowed = false,
+      Map.empty
+    )
     ReportData.read(alone.text) shouldBe Some(alone)
     ReportData.read(data.copy(format = ReportData.Format + 1).text) shouldBe None
   }
@@ -400,7 +463,15 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   }
 
   it should "have no year without the affiliate's files" in {
-    val alone = ReportData.of(Whole, None, Labels.English, Today, keptAnswers = false, From)
+    val alone = ReportData.of(
+      Whole,
+      None,
+      Labels.English,
+      Today,
+      keptAnswers = false,
+      historyAllowed = true,
+      From
+    )
     json(alone)("whole") shouldBe ujson.Null
     alone.activities shouldBe dataOf(Whole).activities
     alone.notCounted should have size 2

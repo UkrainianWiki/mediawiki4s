@@ -79,7 +79,7 @@ private[metrics] object InputFile:
       .map(ReadError(name, None, None, _))
       .flatMap { read =>
         // The rows are read from the lines as they are: `Tsv.records` drops the mark itself.
-        val bare = read.headOption.fold(read)(first => read.updated(0, unmarked(first)))
+        val bare = withoutMark(read)
         Tsv
           .records(read.iterator, name, columns, Options)
           .map(records => Content(bare, header(bare), records.toVector))
@@ -89,6 +89,21 @@ private[metrics] object InputFile:
         if error.column.forall((required ++ optional).contains) then Vector(error)
         else Vector(ReadError(name, error.line, None, "the header has two columns of one name"))
       }
+
+  /** The rows of a table that the bot wrote with the columns `required`, perhaps after one line
+    * that begins with `mark`: any other line is a row, also one that starts with `#`. `None` for a
+    * file that cannot be read or has no header.
+    */
+  def ofReport(file: Path, required: Vector[String], mark: String): Option[Vector[Record]] =
+    val columns = required.map(Field.optionalText(_).requireColumn)
+    for
+      read <- lines(file, TheFile, "").toOption
+      table = if read.headOption.exists(unmarked(_).startsWith(mark)) then read.drop(1) else read
+      if withoutMark(table).exists(!_.isBlank)
+      records <- Tsv
+        .records(table.iterator, file.toString, columns, ReadOptions(None, true))
+        .toOption
+    yield records.toVector
 
   /** Whether a line is a comment, which no row or header is read from. */
   def isComment(line: String): Boolean = line.startsWith(Comment.toString)
@@ -100,6 +115,9 @@ private[metrics] object InputFile:
     lines
       .find(line => !line.isBlank && !isComment(line))
       .fold(Vector.empty)(split(_).map(_.trim))
+
+  private def withoutMark(lines: Vector[String]): Vector[String] =
+    lines.headOption.fold(lines)(first => lines.updated(0, unmarked(first)))
 
   /** A file's first line without its byte-order mark. */
   def unmarked(first: String): String = first.stripPrefix(ByteOrderMark)

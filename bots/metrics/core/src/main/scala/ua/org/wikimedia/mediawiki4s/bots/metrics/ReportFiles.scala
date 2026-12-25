@@ -67,12 +67,13 @@ private[metrics] object ReportFiles:
       .next()
 
   /** Writes each text under `folder` at its name (`local/people.tsv`), making the folders, then
-    * `table`, and `last` after all of them, so that a new one means that the others are new. All
-    * are written beside their places first, in files of this call's own, and then moved there one
-    * by one, so a file is the old one or the new one, never a part. When one cannot be written
-    * beside, or a folder is in a file's place, none is replaced; a move that fails leaves those
-    * moved before it new and the others old. Each failure is an `IOException`, a [[LastNotMoved]]
-    * when only `last` is old.
+    * `table`, and `last` after all of them, so that a new one means that the others are new; it has
+    * no earlier time of change than `files` have, since its text is written after theirs. All are
+    * written beside their places first, in files of this call's own, and then moved there one by
+    * one, so a file is the old one or the new one, never a part. When one cannot be written beside,
+    * or a folder is in a file's place, none is replaced; a move that fails leaves those moved
+    * before it new and the others old. Each failure is an `IOException`, a [[LastNotMoved]] when
+    * only `last` is old.
     */
   def write(
       folder: Path,

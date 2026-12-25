@@ -241,8 +241,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     val fixture = Fixture(Seq(Lost, Photos, later))
     fixture.run() shouldBe Outcome.Incomplete
     data(fixture).notCounted shouldBe Vector(
-      NotCountedData("lost", "lost name", Some("IOException")),
-      NotCountedData("later", "later name", None)
+      NotCountedData("lost", "lost name", Some("IOException"), Some(FailureKind.Other)),
+      NotCountedData("later", "later name", None, None)
     )
     data(fixture).activities.map(_.id) shouldBe Vector("photos")
   }
@@ -379,6 +379,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       fixture.text(name).linesIterator.next() shouldBe "# incomplete: not counted: lost"
     fixture.text("notes.txt") should include("Not counted: IOException")
     fixture.text(Figures) should include("\nphotos\t")
+    data(fixture).completeness shouldBe Completeness.CountAgain
   }
 
   it should "tell in the data whose editors could not be followed, and end incomplete" in {
@@ -388,7 +389,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     fixture.run() shouldBe Outcome.Incomplete
     data(fixture).notCounted shouldBe empty
     data(fixture).notFollowed shouldBe
-      Vector(NotCountedData("older", "Older", Some("IOException")))
+      Vector(NotCountedData("older", "Older", Some("IOException"), Some(FailureKind.Other)))
+    data(fixture).completeness shouldBe Completeness.CountAgain
   }
 
   it should "not count an activity whose hashtag tool is down, and count the others" in {
@@ -1071,6 +1073,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       "objects_first" -> Some(11L)
     )
     data.activities.flatMap(_.marks) shouldBe empty
+    data.completeness shouldBe Completeness.Complete
     data.whole.get.notes.mkString should include(note)
     data.whole.get.content.map(of => of.metric -> of.value) should contain allOf (
       "objects" -> Some(66L),
@@ -1107,6 +1110,10 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       "“incomplete” also stands beside numbers of objects pictured for the first time"
     )
     val data = ReportData.read(fixture.text(ReportData.FileName)).get
+    withClue("no count could tell them, so none is asked for: ") {
+      data.completeness shouldBe Completeness.Gaps
+      data.notCounted shouldBe empty
+    }
     data.activities.head.marks shouldBe Vector(Mark.Incomplete)
     data.activities.head.figures should contain(FigureData("objects_first", None, Vector.empty))
     data.whole.get.content should contain(

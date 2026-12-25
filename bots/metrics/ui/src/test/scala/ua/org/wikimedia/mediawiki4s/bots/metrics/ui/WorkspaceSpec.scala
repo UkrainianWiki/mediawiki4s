@@ -33,6 +33,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
 
   private val Begun = RunEvent.Begun(Vector("photos" -> "Photos", "contest" -> "Contest"))
 
+  private val NotRead = Failure("HttpError(503)", FailureKind.Wiki)
+
   private def reached(gate: CountDownLatch): Assertion =
     gate.await(LimitSeconds, TimeUnit.SECONDS) shouldBe true
 
@@ -160,7 +162,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       try CountDownLatch(1).await()
       catch case _: InterruptedException => swallowed.countDown()
       open.await()
-      tell(RunEvent.NotCounted("photos", "InterruptedException"))
+      tell(RunEvent.NotCounted("photos", NotRead))
       further.incrementAndGet()
       Outcome.Done
     }
@@ -292,19 +294,24 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     val lost = RunEvent.CohortNotCounted("photos", "HttpError(500)")
     val view = viewAfter(options, Begun, RunEvent.Counted("photos"), lost)
     view.activities shouldBe Vector(
-      RunActivity("photos", "Photos", "counted", None),
-      RunActivity("contest", "Contest", "waiting", None)
+      RunActivity("photos", "Photos", "counted", None, None),
+      RunActivity("contest", "Contest", "waiting", None, None)
     )
     view.messages shouldBe lost.line.toVector
   }
 
   it should "tell how far each activity is" in {
     val view =
-      viewAfter(options, Begun, RunEvent.ListsRead("photos"), RunEvent.NotCounted("contest", "Why"))
+      viewAfter(
+        options,
+        Begun,
+        RunEvent.ListsRead("photos"),
+        RunEvent.NotCounted("contest", NotRead)
+      )
     view.state shouldBe "counting"
     view.activities shouldBe Vector(
-      RunActivity("photos", "Photos", "listed", None),
-      RunActivity("contest", "Contest", "failed", Some("Why"))
+      RunActivity("photos", "Photos", "listed", None, None),
+      RunActivity("contest", "Contest", "failed", Some("HttpError(503)"), Some("wiki"))
     )
   }
 
@@ -359,7 +366,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       RunEvent.Reading("example.tsv.bz2"),
       RunEvent.ListsRead("photos"),
       RunEvent.Counted("photos"),
-      RunEvent.NotCounted("contest", "IOException"),
+      RunEvent.NotCounted("contest", NotRead),
       RunEvent.CohortListsRead("old"),
       RunEvent.CohortCounted("old"),
       RunEvent.LaterEdits("photos", 1, 1, 2),

@@ -5,16 +5,28 @@ import checkNotUsed from './samples/check-not-used.json'
 import checkProblems from './samples/check-problems.json'
 import documentRegister from './samples/document-register.json'
 import names from './samples/names.json'
+import people from './samples/people.json'
 import projectEmpty from './samples/project-empty.json'
 import project from './samples/project.json'
 import refusal from './samples/refusal.json'
+import reportActivitiesOnly from './samples/report-activities-only.json'
+import reportGaps from './samples/report-gaps.json'
+import reportOld from './samples/report-old.json'
+import reportReady from './samples/report-ready.json'
 import runCounting from './samples/run-counting.json'
 import runEndedIncomplete from './samples/run-ended-incomplete.json'
 import runIdle from './samples/run-idle.json'
 import words from './samples/words.json'
 import {
   activityStates,
+  completeness,
+  failures,
+  inputs,
+  marks,
+  peopleCountAs,
   problemRoles,
+  reportFiles,
+  reportStates,
   roles,
   runEnds,
   runStates,
@@ -22,8 +34,10 @@ import {
   type CheckView,
   type DocumentView,
   type NamesView,
+  type PeopleView,
   type ProjectView,
   type Refusal,
+  type ReportView,
   type RunView
 } from './types'
 
@@ -41,7 +55,7 @@ type Unknown<S, T> = S extends readonly (infer A)[]
   ? Unknown<A, T extends readonly (infer B)[] ? B : never>
   : S extends object
     ? {
-        [K in keyof S]: K extends keyof NonNullable<T> ? Unknown<S[K], NonNullable<T>[K]> : K
+        [K in keyof S]-?: K extends keyof NonNullable<T> ? Unknown<S[K], NonNullable<T>[K]> : K
       }[keyof S]
     : never
 
@@ -60,6 +74,11 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof runIdle, RunView>>,
   true satisfies NoneOf<Unknown<typeof runCounting, RunView>>,
   true satisfies NoneOf<Unknown<typeof runEndedIncomplete, RunView>>,
+  true satisfies NoneOf<Unknown<typeof reportReady, ReportView>>,
+  true satisfies NoneOf<Unknown<typeof reportActivitiesOnly, ReportView>>,
+  true satisfies NoneOf<Unknown<typeof reportGaps, ReportView>>,
+  true satisfies NoneOf<Unknown<typeof reportOld, ReportView>>,
+  true satisfies NoneOf<Unknown<typeof people, PeopleView>>,
   true satisfies NoneOf<Unknown<typeof refusal, Refusal>>
 ]
 
@@ -106,11 +125,43 @@ describe('The samples of the API', () => {
       expect(runStates).toContain(sample.state)
       if (sample.step) expect(stepKinds).toContain(sample.step.kind)
       if (sample.ended) expect(runEnds).toContain(sample.ended)
-      for (const activity of sample.activities) expect(activityStates).toContain(activity.state)
+      for (const activity of sample.activities) {
+        expect(activityStates).toContain(activity.state)
+        if (activity.failure) expect(failures).toContain(activity.failure)
+      }
     }
     expect(runIdle.state).toBe('idle')
     expect(runCounting.step.kind).toBe('download')
     expect(runEndedIncomplete.ended).toBe('incomplete')
+  })
+
+  it('of a report have known words, and a figure that is not known as null', () => {
+    for (const sample of [
+      reportReady satisfies Json<ReportView>,
+      reportActivitiesOnly satisfies Json<ReportView>,
+      reportGaps satisfies Json<ReportView>,
+      reportOld satisfies Json<ReportView>
+    ]) {
+      expect(reportStates).toContain(sample.state)
+      for (const name of sample.files) expect(reportFiles).toContain(name)
+      for (const name of sample.changed) expect(inputs).toContain(name)
+      for (const name of sample.newer) expect([...reportFiles, 'people.tsv']).toContain(name)
+    }
+    expect(completeness).toContain(reportReady.report.completeness)
+    expect(reportGaps.report.completeness).toBe('gaps')
+    for (const { failure } of [...reportReady.report.notCounted, ...reportReady.report.notFollowed]) {
+      if (failure !== null) expect(failures).toContain(failure)
+    }
+    expect(reportReady.report.whole.people[1]!.method.value).toBeNull()
+    expect(reportReady.report.activities.flatMap((of) => of.notes).join(' ')).toContain('?oldid=')
+    expect(reportActivitiesOnly.report.whole).toBeNull()
+    expect(reportOld.report).toBeNull()
+  })
+
+  it('of people say what each counts as', () => {
+    const sample = people satisfies Json<PeopleView>
+    expect(sample.people).not.toEqual([])
+    for (const person of sample.people) expect(peopleCountAs).toContain(person.countsAs)
   })
 
   it('of its words are those of the types, none more and none less', () => {
@@ -120,7 +171,14 @@ describe('The samples of the API', () => {
       runStates,
       activityStates,
       stepKinds,
-      runEnds
+      runEnds,
+      reportStates,
+      reportFiles,
+      inputs,
+      marks,
+      completeness,
+      failures,
+      peopleCountAs
     })
   })
 
