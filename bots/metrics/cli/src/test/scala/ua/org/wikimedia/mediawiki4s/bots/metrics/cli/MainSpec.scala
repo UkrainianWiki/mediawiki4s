@@ -45,6 +45,9 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
   private val Contact =
     Map("MEDIAWIKI4S_USER_AGENT" -> "ExampleBot/1.0 (https://example.org/ExampleBot)")
 
+  /** A User-Agent that somebody set without a way to reach them. */
+  private val NoContact = Map("MEDIAWIKI4S_USER_AGENT" -> "ExampleBot/1.0")
+
   /** A register whose one activity names a wiki that is not Wikimedia's. */
   private def options(): Options =
     val dir = Files.createTempDirectory("metrics")
@@ -125,9 +128,9 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
       SafeError.describe(refused) shouldBe "NotHttps"
   }
 
-  "A run" should "be refused without an operator contact, writing nothing" in {
+  "A run" should "be refused for a User-Agent without a contact, writing nothing" in {
     val asked = options()
-    val (status, told) = run(asked, Map.empty)
+    val (status, told) = run(asked, NoContact)
     status shouldBe ExitStatus.Usage
     told.mkString should include("MEDIAWIKI4S_USER_AGENT")
     Files.exists(asked.out) shouldBe false
@@ -220,19 +223,20 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     "activity\tname\tprogramme\tstart\tend\twiki\tsource\tvalue\n" +
       "a\tA\tp\t2025-01-01\t2025-01-02\txx.wikipedia\tcategory\tExample\n"
 
-  "The page" should "open without an operator contact, and say that it cannot count" in {
-    val page = Page(Map.empty, browser = true, ended, () => fail("a backend was made"))
+  "The page" should "open for a User-Agent without a contact, and say that it cannot count" in {
+    val page = Page(NoContact, browser = true, ended, () => fail("a backend was made"))
     page.json("api/project")("cannotCount").str shouldBe
       "set MEDIAWIKI4S_USER_AGENT with an operator contact"
     page.exit()
     page.status shouldBe None
   }
 
-  it should "count with a contact" in {
-    val page = Page(Contact, browser = true, ended, () => fail("a backend was made"))
-    page.json("api/project")("cannotCount") shouldBe ujson.Null
-    page.exit()
-    page.status shouldBe None
+  it should "count with a contact, and with the project's when none is set" in {
+    for env <- Vector(Contact, Map.empty[String, String]) do
+      val page = Page(env, browser = true, ended, () => fail("a backend was made"))
+      page.json("api/project")("cannotCount") shouldBe ujson.Null
+      page.exit()
+      page.status shouldBe None
   }
 
   it should "be opened in the browser and outlast an input at its end" in {

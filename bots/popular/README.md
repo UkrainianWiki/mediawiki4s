@@ -16,7 +16,6 @@ Java ([The native executable](#the-native-executable)), and as
 [a desktop app](../../apps/popular-desktop/README.md), the page of `popular ui` in a window of its own.
 
 ```bash
-export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
 JAR=bots/popular/cli/target/mediawiki4s-popular.jar
 
 # The 50 most read articles of a year, with all traffic beside the readers', as a wikitext table
@@ -30,7 +29,16 @@ java -jar "$JAR" --wiki {language}.wikipedia --from 2026-01-01 --to 2026-11-30 \
 java -jar "$JAR" ui
 ```
 
-Wikimedia asks for a contact in the User-Agent; without one the bot does not start.
+Wikimedia asks every program for a contact in its
+[User-Agent](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy),
+the place it writes to when a program causes trouble. The bot names this project's page. To give your own,
+which is better when you run it often or on a server, set it before the start:
+
+```bash
+export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
+```
+
+A User-Agent set without a contact is refused.
 
 Without credentials the bot reads the wiki anonymously. With a bot password in the environment
 (`MEDIAWIKI4S_BOT_USER` as `{account}@{bot name}` and `MEDIAWIKI4S_BOT_PASSWORD`, or an OAuth 2
@@ -181,8 +189,7 @@ the broader right and, without it, stops before counting.
 
 A bot password is made on one wiki and works on every Wikimedia wiki
 ([Manual:Bot passwords](https://www.mediawiki.org/wiki/Manual:Bot_passwords)), so one with these
-grants serves both. Wikimedia asks for a contact in the User-Agent on every request, a dry run's included:
-without `MEDIAWIKI4S_USER_AGENT` naming one, the bot does not start.
+grants serves both.
 
 ### The list's page
 
