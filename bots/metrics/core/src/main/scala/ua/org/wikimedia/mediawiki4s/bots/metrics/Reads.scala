@@ -167,6 +167,11 @@ final case class WorksEditors(standing: Set[UserId], onlyDeleted: Set[UserId])
   */
 trait WikiReads:
 
+  /** What the wiki calls the namespace of user pages: its own name, the canonical one and every
+    * other that it takes, those for a user's gender among them.
+    */
+  def userPages: Vector[String]
+
   /** The members of the category `title` now; none for a category the wiki does not have. */
   def category(title: String): CategoryRead
 

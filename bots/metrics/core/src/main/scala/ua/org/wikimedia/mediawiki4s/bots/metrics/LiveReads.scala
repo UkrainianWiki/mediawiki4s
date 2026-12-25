@@ -19,7 +19,7 @@ import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
-import ua.org.wikimedia.mediawiki4s.{ApiError, SiteOps, Wiki}
+import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 
 /** The Wikimedia wikis, read through the library's bindings, and the hashtag tool. A wiki's id is
   * `{language}.{project}` or a project's own (`Site.wikimediaWiki`).
@@ -53,10 +53,28 @@ final class LiveReads(
 
   private def wikiOf(site: Site): Wiki[Identity] = readingOf(site).wiki
 
-  def apply(wiki: String): WikiReads = LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)), answers)
-
   def timed[A](read: => A): (A, Option[Instant]) =
     answers.fold((read, None))(_.timed(read))
+
+  def apply(wiki: String): WikiReads =
+    LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)), answers, userOf)
+
+  /** The account whose user page, or a subpage of it, the link `target` written on `wiki` leads to,
+    * there or on another Wikimedia wiki, by what the wiki it ends at calls its user pages. Each
+    * wiki on the way is asked only when the rest of the link may still have a prefix. A wiki that
+    * only its members read tells nothing, so a link there names nobody.
+    */
+  @tailrec
+  private def userOf(wiki: Wiki[Identity], target: String): Option[String] =
+    ofSite(answers)(wiki.site.titleCodec).parse(target).toOption match
+      case Some(Title(_, rest, _, Some(prefix))) if rest.value.contains(':') =>
+        wikiAt(ofSite(answers)(wiki.site.info), prefix) match
+          case Some(site) if ofSite(answers)(isReadable(wikiOf(site))) =>
+            userOf(wikiOf(site), rest.value)
+          case _ => None
+      case Some(Title(Namespace.User, text, _, None)) =>
+        AccountName.normal(text.value.takeWhile(_ != '/'))
+      case _ => None
 
   def registeredGlobally(name: String): Option[Instant] =
     val started = Instant.now()
@@ -85,6 +103,25 @@ final class LiveReads(
     Iterator.continually(Option(opened.poll())).takeWhile(_.nonEmpty).flatten.foreach(_.close())
 
 private object LiveReads:
+
+  /** The address of an interwiki link to a wiki's page. Others lead to tools, such as Phabricator.
+    */
+  private val PagesAddress = """https://([^/]+)/wiki/\$1""".r
+
+  /** The code by which a private wiki refuses everybody else. */
+  private val PrivateWiki = "readapidenied"
+
+  /** Whether the wiki lets this reader see what it says of itself; it is asked once. */
+  private def isReadable(wiki: Wiki[Identity]): Boolean =
+    try wiki.site.info.namespaces.nonEmpty
+    catch case ApiError(PrivateWiki, _, _, _, _) => false
+
+  /** The Wikimedia wiki to which `prefix` leads from the wiki of `info`. */
+  private def wikiAt(info: SiteInfo, prefix: String): Option[Site] =
+    info.interwikiMap.find(_.prefix.equalsIgnoreCase(prefix)).map(_.url).collect {
+      case PagesAddress(host) if Site.isWikimediaHost(host) =>
+        Site.wikimedia(host.stripSuffix(".org"), s"https://$host")
+    }
 
   /** Any wiki of the unified accounts answers about them; Commons is one. */
   private val Central = Site.wikimediaWiki("commons.wikimedia")
@@ -182,19 +219,22 @@ private object LiveReads:
         Some(PageFacts(id, ns, title, redirect(props)))
       case _ => None
 
+  /** What `read` tells of a wiki itself: its namespaces, its prefixes and how it writes a title.
+    * What is read with them is no older for their age, which is not told.
+    */
+  private def ofSite[A](answers: Option[AnswerCache])(read: => A): A =
+    answers.fold(read)(_.untimed(read))
+
   /** The reads of one wiki; `connect` gives it, the same one each time. */
-  private final class LiveWiki(connect: () => ReadingSite, answers: Option[AnswerCache])
-      extends WikiReads:
+  private final class LiveWiki(
+      connect: () => ReadingSite,
+      answers: Option[AnswerCache],
+      userOf: (Wiki[Identity], String) => Option[String]
+  ) extends WikiReads:
 
     private def wiki: Wiki[Identity] = connect().wiki
 
-    /** The wiki's namespaces and how it writes a title. What is read with them is no older for
-      * their age, which is not told.
-      */
-    private def ofSite[A](read: SiteOps[Identity] => A): A =
-      answers.fold(read(wiki.site))(_.untimed(read(wiki.site)))
-
-    private def titleCodec: TitleCodec = ofSite(_.titleCodec)
+    private def titleCodec: TitleCodec = ofSite(answers)(wiki.site.titleCodec)
 
     /** `title` with the canonical prefix of `ns`, which every wiki takes. A prefix of another
       * namespace is a part of the name.
@@ -205,6 +245,14 @@ private object LiveReads:
     /** `title` without the prefix of `ns`, written with or without it. */
     private def nameIn(ns: Namespace, title: String): String =
       titleCodec.parse(title).toOption.filter(_.ns == ns).fold(title)(_.text.value)
+
+    def userPages: Vector[String] =
+      val info = ofSite(answers)(wiki.site.info)
+      val names = info.namespaces
+        .filter(_.id == Namespace.User)
+        .flatMap(of => of.name +: of.canonical.toVector)
+      val others = info.namespaceAliases.filter(_.id == Namespace.User).map(_.alias)
+      (names ++ others).distinct
 
     def category(title: String): CategoryRead =
       wiki
@@ -375,7 +423,13 @@ private object LiveReads:
               val text = props.revisions.headOption.flatMap(_.content)
               title
                 .asFile(ns)
-                .map(ListedFile(_, props.imageinfo, text.flatMap(AuthorField.account)))
+                .map(
+                  ListedFile(
+                    _,
+                    props.imageinfo,
+                    text.flatMap(AuthorField.account(_)(userOf(wiki, _)))
+                  )
+                )
             case _ => None
           }
         else
@@ -494,7 +548,7 @@ private object LiveReads:
 
     def works(page: Option[String]): Option[WorksRead] =
       def namespace(canonical: String): Option[Namespace] =
-        ofSite(_.info).namespaces.find(_.canonical.contains(canonical)).map(_.id)
+        ofSite(answers)(wiki.site.info).namespaces.find(_.canonical.contains(canonical)).map(_.id)
       for
         scanned <- namespace(ScannedPages)
         index <- namespace(IndexPages)
