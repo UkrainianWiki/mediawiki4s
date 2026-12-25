@@ -1,0 +1,232 @@
+# Categories as definitions: class, property, value (design, 25 December 2026)
+
+**Status:** draft, awaiting the owner's approval. The second plan of the topic rulebook
+([its design](2026-12-24-topic-lists-design.md)); it starts when the first plan's last pull request has landed.
+
+In this document **decided** marks what the owner chose; everything else is the author's proposal, open to correction.
+
+## Intent
+
+The owner's idea (decided): an article's subject is an instance of a class. A class has properties: a person has an occupation,
+a citizenship, a place of birth. Each value of such a property can have a category, and so can an intersection of several,
+such as occupation and country. **Map this exhaustively**: every class, every property, the categories that belong to it.
+
+"Українські поети" then is no longer a name in a tangled tree but a statement one can check: *person, occupation poet, citizenship
+Ukraine*. From such definitions follow, each with a reason:
+
+- **links**: a subcategory that keeps every condition of its parent and adds one belongs under it;
+- **articles**: who fits a category and is not in it, and who is in it and contradicts it;
+- **topics that are intersections**: "Українська музика" is music and Ukraine. The first plan cannot say that, and its first judge,
+  Wikidata, is nearly silent on local topics for this reason;
+- **other wikis**: a definition is made of items, not words, so categories compare across languages by what they mean.
+
+## Goals
+
+- For each class a **scheme**: its properties, each ruled on, as a category's dimension or not, with a reason.
+- For each category a **definition**: the class, the conditions, where each condition comes from, and **what of the category it does
+  not explain**.
+- Definitions used where the first plan needs them: as a rule on links, in Wikidata's part as judge, and for topics that are intersections.
+- Progress in two numbers per class: the share of its categories with a whole definition, and the share of the conditions editors
+  wrote that are found again without looking at them.
+
+## Non-goals
+
+- Writing to Wikidata or a wiki. The lists of missing and doubtful articles are for people; publishing them gets its own design.
+- Fields of knowledge as classes. "Теоретики марксизму" can be read as a condition; "Фізика" cannot: it holds laws, devices and people. Such
+  topics stay with the rulebook and the judges.
+- A definition for every category. A category that has none is told so.
+
+## Anti-goals
+
+- **A coincidence taken for a meaning.** Most footballers of an Italian club may have died in one town; the category does not mean that.
+- **A missing statement taken for a contradiction.** Wikidata is incomplete; silence says nothing.
+- **A category called wrong because its definition does not explain a link.** Most such links are sound (below).
+- A second rulebook. Definitions enter the first one's files, tests, verdicts and log.
+
+## What was measured
+
+On ukwiki's run of 1 December 2026 with Wikidata's statements of 24 and 25 December, by throwaway code outside the repository.
+
+**What Wikidata has already.** Of 386,232 ukwiki categories with an item:
+
+| Statement | What it says | ukwiki categories |
+|---|---|---|
+| [P4224](https://www.wikidata.org/wiki/Property:P4224), category contains | the class, with conditions as qualifiers: person, occupation X, born in Y | 129,933 |
+| [P971](https://www.wikidata.org/wiki/Property:P971), category combines topics | the values, without saying by which property | 239,586 |
+| [P1464](https://www.wikidata.org/wiki/Property:P1464), people born here | from the place straight to its category | 11,473 |
+| [P1792](https://www.wikidata.org/wiki/Property:P1792), associated people | the same | 6,254 |
+| [P6112](https://www.wikidata.org/wiki/Property:P6112), members of a team | the same | 6,116 |
+| [P1465](https://www.wikidata.org/wiki/Property:P1465), people who died here | the same | 3,403 |
+| [P2517](https://www.wikidata.org/wiki/Property:P2517), recipients of this award | the same | 3,113 |
+| [P1791](https://www.wikidata.org/wiki/Property:P1791), people buried here | the same | 1,819 |
+| [P3876](https://www.wikidata.org/wiki/Property:P3876), alumni | the same | 1,688 |
+
+The last seven are the owner's mapping in its purest form: a property whose value has a category of its own.
+
+**Which classes.** Of 158,985 categories with five or more articles, 99,899 hold one class (70% of their articles or more): **people
+57,230**, taxa 5,143, films 4,593, Ukrainian villages 2,247, sports seasons 1,538, literary works 1,167, albums 1,116, rivers 866. The other
+59,086 have no single class; some of them are of one kind by a common superclass, which was not measured.
+
+**People, read off their articles alone.** 314,191 people, twelve properties. A condition was taken when 70% of a category's people have the value, three
+times as often as people do in general.
+
+| | Exact values only | Values within values (sample) |
+|---|---|---|
+| Categories with a condition | 43,666 of 56,451 (77%) | 5,299 of 5,886 (90%) |
+| The editors' conditions found again | 24,738 of 37,833 (65%) | 2,299 of 3,149 (73%) |
+| Whole definitions found again | 17,844 of 30,460 (59%) | 1,678 of 2,500 (67%) |
+
+"Within" means that an actress is an actor (P279) and that a town lies in its region (P131). The second column's categories were drawn at random,
+partly as ends of links, so the two are not strictly alike.
+
+**The statistics must not decide.** In the sample they also gave 3,717 conditions that the editors' definition lacks. 1,612 of them follow from
+it (a club's footballer plays football). The other **2,105 do not**: some fill a gap ("Кінопродюсери Мексики", citizenship Mexico),
+others are chance ("Футболісти «Галларатезе»", died in one town; "Етики", field of work philosophy). Numbers cannot tell the two apart.
+
+**Confirming helps, and costs reach.** When a condition also needs the category's own topics (P971) or the editors' definition, 1,377 of
+2,500 categories of people drawn at random keep at least one, and 393 two or more.
+
+**Links are explained, not condemned.** Of 1,069 links between categories with confirmed definitions, 629 (59%) keep every condition of the parent.
+Reading 20 of the rest showed sound links nearly all through: "Актори США > Американські актори", "Уродженці Польщі > Уродженці
+Галичини", "Поховані в Уфі > Поховані на Південному кладовищі (Уфа)". A fact was missing somewhere.
+And one of 8 links read as "explained" was not: "Журналісти XX століття > Югославські журналісти" passed since nothing had read the century.
+**So a definition must know what it leaves out.**
+
+**Local topics.** Joining a field with Ukraine by P17 and P27 gives 2,342 articles for "Українська музика", 3,041 for "Українська література", 12,259 for "Спорт в
+Україні", 4,597 for "Релігія в Україні" and 24,019 for "Архітектура України", where the first plan's judge has 5 to 198.
+
+## Approaches
+
+| | What it is | Trade-off |
+|---|---|---|
+| A. Statistics alone | the definition is what the articles share | widest reach; more than half of what it adds cannot be told from chance |
+| B. The editors' definitions alone | P4224 with its qualifiers | exact; a third of the categories, and mostly one condition each |
+| C. Names alone | "{occupation} {country}" patterns per language | reads what people meant; starts anew in every language, and Ukrainian inflects |
+| **D. A scheme per class, with evidence joined (proposed)** | the scheme says which properties can be meant; editors, topics, names and articles each testify | a table to keep per class; every condition has a source, and what is not explained is seen |
+
+D uses A to propose, B as its best witness and its test, and C only to confirm: a value's label found in the category's name.
+
+## The scheme of a class
+
+A file per class, for all wikis at once, since it speaks of items and properties only: `bots/topics/classes/person.tsv`.
+
+```
+class	Q5
+dimension	occupation	P106	within P279	many
+dimension	country	P27	exact	many
+dimension	born	P19	within P131	one	P1464
+dimension	team	P54	exact	many	P6112
+dimension	award	P166	within P279	many	P2517
+dimension	born-year	P569	year	one
+leave	P735	a given name is no reason for a category here
+```
+
+- **A dimension** names a property, how its values lie within one another (`exact`, `within` a property, or `year`, which also gives decade and century), whether a
+  subject has `one` value or `many`, and the property that leads from a value to its category, if there is one.
+- **A dimension may take several properties**: a work's country is P495, else P17. A topic can then say "country Ukraine" of people, bands and
+  songs alike, each class by its own property.
+- **Exhaustive means that every property is ruled on.** `schemes` lists the properties a class's articles use, those in P4224's qualifiers for that class, and
+  [P1963](https://www.wikidata.org/wiki/Property:P1963) (properties for this type), by how many articles have them. Each is a `dimension` or a `leave`
+  with a reason; what is in neither is reported as open, with its count. No property is dropped silently.
+
+## The definition of a category
+
+```
+Категорія:Уродженці Нью-Йорка      person; born: New York            whole     P1464, P4224, 96% of 812
+Категорія:Журналісти XX століття   person; occupation: journalist    rest: "XX століття"
+Категорія:Футболісти «Галларатезе» person; team: Gallaratese         whole     P4224; seen, not meant: died …
+```
+
+(The counts in this picture are made up.)
+
+**Witnesses**, for each condition: the editors' definition (P4224 with qualifiers), the value's own pointer (P1464 and its kind), the category's topics
+(P971, main topic P301), the name (the value's label or alias in the wiki's language), and the articles (their share, and how much more often than in the class).
+
+**A condition is one of three:**
+
+- **meant**: the editors' definition or a pointer says so and the articles do not contradict it; or its topics or its name say so
+  *and* the articles agree. Only these are used to decide anything.
+- **seen**: only the articles say so. Shown to a person, never used.
+- **disputed**: the editors say so and the articles do not. Listed; one of the two is wrong.
+
+**The rest.** The topics and the words of the name that no condition accounts for. A definition without a rest is **whole**. Words that every category of a kind has ("Персоналії",
+"за алфавітом") are listed per wiki, so that they are no rest.
+
+A category whose articles have no single class gets none; one whose articles share only a superclass (rivers and lakes: bodies of water) may take that as its class, if a scheme has it.
+
+## What definitions decide
+
+**Links.** Two ways, tested and accepted as any rule of the rulebook, with a verdict of their own:
+
+- **follow** when the parent's definition is whole and the child has every condition of it, or a value within it. The reason is printed: "adds citizenship: Ukraine".
+- **stop** only on a contradiction: both have a value of a dimension marked `one`, and neither lies within the other. For places this needs their P131 to be known up to the
+  country, for the present and past states; else nothing is said.
+- Anything else is **silent**, never a stop.
+
+**A topic as an intersection.** In a topic's file:
+
+```
+topic	Категорія:Українська музика
+define	field	Q638
+define	country	Q212
+```
+
+An article is in when it meets both; `field` is what the first plan's judge already reads (occupation, genre, class, field of work). The judge is
+asked here too, before the other wikis, and stays silent where a statement is missing. Whether it says "out" is not proposed:
+a person may belong to Ukrainian music without Ukrainian citizenship.
+
+**Articles.** Two lists per category, for people:
+
+- *fits and is absent*: meets a whole definition and is in neither the category nor anything below it;
+- *is there and contradicts it*: only for `one` value dimensions. The category, the article or Wikidata is wrong; the list does not say which.
+
+**Other wikis.** Categories of two wikis with the same definition are the same category, also without a shared item. The report on differences between wikis (step 3 of
+the whole work) starts there.
+
+## How it is tested
+
+- **The editors' definitions are the key, and are hidden while testing.** P4224 is taken away as a witness and the conditions are found from the others; half of the
+  categories are for tuning, the other half is looked at once per pull request. Reported: found again, wrong, and *extra*.
+- **Extra conditions need a person once**: 100 of those that are *meant* but not in the key, drawn at random, "means this" or "does not". It is
+  the only way to know how often a coincidence slips through. Asked once per class.
+- **Links** go through the first plan's `test`: right, found, kept, wrong, reach and overlap, with blame. A random 20 are shown.
+- **Local topics**: the articles that a definition puts in are compared with the wikis' vote, and a random 50 are read. The vote is weak there, so the reading counts.
+- Any threshold (70%, three times) is tuned on the first half only and stands in one place.
+
+## Order of work
+
+Each step is of use alone and is a pull request.
+
+1. **The scheme and definitions of people**, with `define` for one category (its definition, witnesses and rest) and `schemes`. People come first: over half of all categories with one class.
+2. **Links and intersections**: the rule on links, `define` lines in a topic's file, the judge. This is where the first plan's metrics must move, or the work stops here.
+3. **Works and places**: films, books, albums, seasons; villages, rivers. The scheme's file is the test of the idea: a new class should need a file, not code.
+4. **Taxa**, by P171 (parent taxon), a tree of its own.
+5. **The two lists of articles**, and definitions compared between wikis.
+
+## Where the code goes
+
+`bots/topics/core`, a package `define` beside `measure` and `cycle`; the files under `bots/topics/classes/` (schemes, for all wikis) and
+`bots/topics/rules/{wiki}/` (words that are no rest). Unpublished, as the tool is. If other tools want definitions, they move to a module of their own later.
+
+**Statements.** For the nine properties added for people so far about 2.3 million on ukwiki's pages, beside the 9.5 million the judge reads; dates and burials come on top. They come from
+the query service by the first plan's `StatementSource`, counted before they are fetched. With places, works and taxa for several wikis that service is no longer the right
+source: the reader of Wikidata's dump, already foreseen in the `dumps` group, should come before step 3.
+
+## Constraints
+
+- As in the first design: Scala 3 in direct style, no test needs a network or a dump, `test` answers in seconds, 4 GB.
+- The files hold items, properties and category names, no names of accounts. Articles on living people appear only in lists made on a person's own computer, not in the repository.
+
+## Risks and open points
+
+- **The key has gaps too.** Editors left out what seemed plain (the citizenship of Mexico's producers). "Extra" is not "wrong", which is why a person reads 100.
+- **Places move.** Lviv lay in several states. P131 and P27 carry dates; the first step reads all values without them, and says so for each stop.
+- **The rest may stay large** where names say what no statement does ("Діячі", "Персоналії:Макіївка"). Then few definitions are whole and few links are decided. Step 1 shows
+  it before anything is built upon it.
+- **Loops of meaning.** A bot may have written a statement because of the category. Then category and statement agree and prove nothing. P887 (based on heuristic) in a reference would show some; not measured.
+
+## Questions for the owner
+
+1. **"Українська музика": who belongs?** Proposed: citizenship *or* country of origin Ukraine, without place of birth. Somebody born in Ukraine who made music only elsewhere would then not be put in by the definition.
+2. **Is the order right**: people, then links and intersections, then works and places?
+3. **Reading 100 conditions once per class**: is that acceptable?
