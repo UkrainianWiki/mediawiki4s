@@ -2,13 +2,16 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Judges, WhyWrong}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Judges, MadeGraph, WhyWrong}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{
   Property,
+  Scope,
   SmallCategory,
   SmallLink,
   SmallStatement,
-  SmallWiki
+  SmallWiki,
+  Statements,
+  Wanted
 }
 import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
 
@@ -17,7 +20,7 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
   private val Many = 20
 
   private def found(made: MadeTopic, stopped: (String, String)*): Vector[Wrong] =
-    Wrongs.of(made.decider(stopped*), made.judges, 0, Many)
+    Wrongs.of(made.decider(stopped*), made.judges, 0, Many).findings
 
   // Physics leaves itself at Sight; Football is beside it, and both lead on to Painters.
   private val physics = MadeTopic(
@@ -103,6 +106,20 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
     found(made) shouldBe empty
   }
 
+  it should "be made of what is wrong below a place where the wikis only differ" in {
+    val made = MadeTopic(
+      Vector(
+        Filled("Topic", 50, 0, 0),
+        Filled("Differing", 0, 780, 0),
+        Filled("Goal", 0, 0, 1000)
+      ),
+      Vector("Topic" -> "Differing", "Differing" -> "Goal"),
+      Vector.empty
+    )
+    found(made).map(one => (made.name(one.link), one.brings)) shouldBe
+      Vector("Differing > Goal" -> 1000)
+  }
+
   it should "not be made of a link that is stopped" in {
     found(physics, "Optics" -> "Sight", "Optics" -> "Teams") shouldBe empty
   }
@@ -124,7 +141,7 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
   }
 
   "The findings" should "be as many as are asked for" in {
-    Wrongs.of(physics.decider(), physics.judges, 0, 1).size shouldBe 1
+    Wrongs.of(physics.decider(), physics.judges, 0, 1).findings.size shouldBe 1
   }
 
   they should "not depend on the order of the input" in {
@@ -138,8 +155,21 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
     told(turned) shouldBe told(physics)
   }
 
+  they should "come with the wrong places on whose way nothing falls" in {
+    val made = MadeTopic(
+      Vector(Filled("Topic", 5, 0, 40), Filled("Below", 1, 0, 9), Filled("Beside", 0, 0, 60)),
+      Vector("Topic" -> "Below", "Topic" -> "Beside"),
+      Vector.empty
+    )
+    val told = Wrongs.of(made.decider(), made.judges, 0, Many)
+    told.findings.map(one => made.name(one.link)) shouldBe Vector("Topic > Beside")
+    told.unmarked.map(made.titles) shouldBe Vector(Vector("Topic"), Vector("Topic", "Below"))
+    Wrongs.of(physics.decider(), physics.judges, 0, Many).unmarked shouldBe empty
+  }
+
   they should "be none without a judge" in {
-    Wrongs.of(physics.decider(), Judges.of(None, None), 0, Many) shouldBe empty
+    Wrongs.of(physics.decider(), Judges.of(None, None), 0, Many) shouldBe
+      Wrongs(Vector.empty, Vector.empty)
   }
 
   "A link's relation" should "be what Wikidata says of its two main topics" in {
@@ -162,10 +192,21 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
     )
     val facts = wiki.facts
     (0 until facts.graph.links).toVector.map { link =>
-      Relation.of(facts.graph, facts.statements, LinkId(link))
+      Relation.of(facts.graph, facts.statements, LinkId(link)).found
     } shouldBe Vector(
       Vector(Relation(Property.PartOf, true), Relation(Property.StudiedBy, true)),
       Vector(Relation(Property.HasUse, false)),
       Vector.empty
     )
+  }
+
+  it should "tell which properties were not fetched" in {
+    val made = MadeGraph(Vector("Topic", "Goal"), Vector("Topic" -> "Goal"), Vector.empty)
+    def relations(fetched: Property*): Relations =
+      val sets = fetched.toVector.map(Wanted(_, Scope.Whole))
+      val statements = Statements.builder("en.example", made.graph.date, sets).result()
+      Relation.of(made.graph, statements, LinkId(0))
+    relations(Relation.Read*) shouldBe Relations(Vector.empty, Vector.empty)
+    relations(Relation.Read.filter(_ != Property.HasUse)*) shouldBe
+      Relations(Vector.empty, Vector(Property.HasUse))
   }

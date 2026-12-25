@@ -305,18 +305,24 @@ other closes 1% alone: what one link is enough to open, several must close.
 
 A way slides out of its topic: physics by Оптика (91 of its own articles belong, 9 differ, 16 are clearly wrong), Світло 13/0/3, Зір
 8/4/22, Зображування 2/1/4, Образотворче мистецтво 0/1/45. The first category that is wholly wrong lies too deep to be the place to cut. So
-for each category that has more clearly wrong articles than belonging ones a shortest way to it is read, and the mark stands on the
-link with the steepest fall of the share that belongs, or on the earliest that is at least half as steep:
+for each **foreign** place, a category of whose own articles more are clearly wrong than belong, a shortest way to it is read, and the
+mark stands on the first link at which two things hold: the share of what belongs says where the topic is left, the wrong articles say where the harm begins.
 
-- a category with fewer than 5 judged articles takes no part, and a fall counts only beyond its standard error;
-- only a link into a category of which more is wrong than belongs is marked. Without this condition the first run marked Електродинаміка
-  (22/2/6) for physics and Імунологія (53/3/30) for medicine, and for literature a category without one wrong article: a fall that only says that
-  the wikis differ. The condition was added after that run, and the two constants were left as they were;
-- halving or doubling either constant leaves the first three findings of physics, medicine and literature as they are. Philosophy's order
-  changes with the 5, and the one half hardly matters.
+- **Where the topic is left:** the steepest fall of the share over all steps of the way, or the earliest that is at least half as steep.
+- **Where the harm begins:** the share may fall only because the wikis differ, which is no fault (a category 0/780/0 of football). So from
+  that fall on the mark moves down to the first foreign place. One that lies below a fall always gets a mark; one on whose way
+  the share falls nowhere is told apart, never dropped.
+- **What takes part:** two constants, 5 articles and one half. A category with fewer than 5 judged articles has no share, and one with fewer than 5 that belong or
+  are wrong is not foreign, however many differ. Beside them, each share is taken with one more article that belongs and one more that does
+  not, and a fall counts only beyond one standard error.
+
+The rule was changed twice after real lists had been seen, for reasons that name no link: the first version marked categories of
+which most articles belong, the second lost the places below them. The two constants stayed as they were first chosen. Halving or doubling them leaves
+the first ten findings of physics as they are and nine or ten of medicine's, but only five or six of philosophy's when the 5 changes; the one
+half hardly matters. Philosophy would explain more with a 2 or a 3; that is no reason to choose it here, only one to look at again.
 
 Ways with the same marked link are one finding. The findings are ranked by the clearly wrong articles that only their link brings, and
-after each the rest is counted again without it. The first ten explain 98% of what is clearly wrong in physics, 94% in medicine, 75% in
+after each the rest is counted again without it. The first ten explain 98% of what is clearly wrong in physics, 94% in medicine, 76% in
 literature, but **14% in philosophy**, where most comes by several ways at once and no single link takes it away.
 
 **The judged links hold the ground gained.** A rule's error is the share of `link` entries it would decide

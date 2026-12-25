@@ -16,50 +16,57 @@ final case class Tally(category: CategoryNode, belong: Int, differ: Int, wrong: 
   /** How many are judged. */
   def judged: Int = belong + differ + wrong
 
-/** How the link is found by which a way leaves its topic.
+/** How the link is found by which a way leaves its topic: the first at which two things hold. The
+  * share of what belongs says where the topic is left, the wrong articles say where the harm
+  * begins.
   *
-  * A way seldom leaves its topic at once: the share of a category's own articles that belongs falls
-  * step by step, and the first category that is wholly wrong lies well below the place where a
-  * person would cut. So the falls from each category to the next are compared, and the mark stands
-  * on the steepest, or on the earliest above it that is nearly as steep: at least [[asSteep]] of
-  * it. The measure is the way's own, so a topic that is judged well and one that is judged badly
-  * are read alike.
+  * '''Where the topic is left.''' A way seldom leaves its topic at once: the share of a category's
+  * own articles that belongs falls step by step, and the first category that is wholly wrong lies
+  * well below the place where a person would cut. So the falls from each category to the next are
+  * compared, all of them, and the steepest is taken, or the earliest above it that is nearly as
+  * steep: at least [[asSteep]] of it. The measure is the way's own, so a topic that is judged well
+  * and one that is judged badly are read alike.
+  *
+  * '''Where the harm begins.''' The share may fall only because the wikis differ, which is no
+  * fault. So from that fall on the mark moves down to the first category of which more is wrong
+  * than belongs ([[foreign]]). A place that is foreign and lies below a fall therefore always has a
+  * mark on its way.
   *
   * Few articles make a share that is mostly chance. A category with fewer than [[fewest]] judged
-  * articles is told but takes no part: the next one is compared with the last above it that has
-  * enough, and the mark stands on the link into the category where the fall is seen. Of the others
-  * a fall counts only as far as it is larger than its standard error, each share being taken with
-  * one more article that belongs and one more that does not, so that three of three is not taken
-  * for certain.
-  *
-  * The mark stands only on a link into a category of which more is wrong than belongs
-  * ([[foreign]]): any other is the topic's, however far the share falls there, since it may fall
-  * only because the wikis differ.
+  * articles is told but has no share: the next one is compared with the last above it that has
+  * enough. Of the others a fall counts only as far as it is larger than its standard error, each
+  * share being taken with one more article that belongs and one more that does not, so that three
+  * of three is not taken for certain. Beside the two constants, then, one standard error and one
+  * added article each way take part in where the mark stands.
   *
   * A topic whose own category has too few judged articles starts as wholly belonging to itself.
   */
 private[cycle] final case class Slide(fewest: Int, asSteep: Double):
 
-  /** Whether more of the category's own articles are clearly wrong than belong, by enough of them:
-    * a place that the way should not have come to.
+  /** Whether more of the category's own articles are clearly wrong than belong, and enough are the
+    * one or the other: a place that the way should not have come to. Those of which the wikis
+    * differ say nothing, however many they are.
     */
-  def foreign(tally: Tally): Boolean = tally.judged >= fewest && tally.wrong > tally.belong
+  def foreign(tally: Tally): Boolean =
+    tally.belong + tally.wrong >= fewest && tally.wrong > tally.belong
 
   /** The place in `way`, which starts with the topic, of the category that the marked link leads
-    * to; `None` when the share falls nowhere.
+    * to; `None` when the share falls nowhere beyond its error, or when no category from the fall on
+    * is foreign.
     */
   def mark(way: Vector[Tally]): Option[Int] =
+    left(way).map(way.indexWhere(foreign, _)).filter(_ >= 0)
+
+  /** The place of the category into which the share falls steeply. */
+  private def left(way: Vector[Tally]): Option[Int] =
     val shares = way.zipWithIndex.collect {
       case (tally, at) if tally.judged >= fewest => at -> Share.of(tally)
     }
     val from =
       if shares.headOption.exists((at, _) => at == 0) then shares else Share.topic +: shares
-    val falls = from
-      .zip(from.drop(1))
-      .map { case ((_, above), (at, below)) =>
-        at -> above.fall(below)
-      }
-      .filter((at, _) => foreign(way(at)))
+    val falls = from.zip(from.drop(1)).map { case ((_, above), (at, below)) =>
+      at -> above.fall(below)
+    }
     falls.map((_, fall) => fall).maxOption.filter(_ > 0).flatMap { steepest =>
       falls.collectFirst { case (at, fall) if fall >= asSteep * steepest => at }
     }

@@ -28,7 +28,7 @@ final case class WrongArticle(article: ArticleNode, why: WhyWrong)
   * @param examples
   *   [[Wrongs.Examples]] of the wrong ones, or all when there are fewer
   * @param relations
-  *   what Wikidata says of the two categories' main topics, empty when nothing
+  *   what Wikidata says of the two categories' main topics
   * @param stop
   *   the entry that stops the link for the whole wiki
   * @param follow
@@ -41,10 +41,22 @@ final case class Wrong(
     brings: Int,
     loses: Int,
     examples: Vector[WrongArticle],
-    relations: Vector[Relation],
+    relations: Relations,
     stop: Mark,
     follow: Mark
 )
+
+/** What was found for a topic ([[Wrongs.of]]).
+  *
+  * @param findings
+  *   the links, those that bring the most first
+  * @param unmarked
+  *   the ways to the places that are mostly clearly wrong and on whose way no link is marked, since
+  *   the share that belongs falls nowhere on it beyond its error; the topic first, the place last,
+  *   the places with the most wrong articles of their own first. The topic's own category may be
+  *   one
+  */
+final case class Wrongs(findings: Vector[Wrong], unmarked: Vector[Vector[Tally]])
 
 /** What brings clearly wrong articles into a topic: where its ways leave it, and what each such
   * place costs.
@@ -75,22 +87,26 @@ object Wrongs:
   /** At most `count` findings for the rulebook's subject of the number `topic`, those that bring
     * the most first; none when the judges do not judge it.
     */
-  def of(decider: Decider, judges: Judges, topic: Int, count: Int): Vector[Wrong] =
+  def of(decider: Decider, judges: Judges, topic: Int, count: Int): Wrongs =
     of(decider, judges, topic, count, Slide.Usual)
 
+  /** At most `count` findings by `slide`. */
   private[cycle] def of(
       decider: Decider,
       judges: Judges,
       topic: Int,
       count: Int,
       slide: Slide
-  ): Vector[Wrong] =
-    judges.of(Judge.Joined, topic).fold(Vector.empty) { judgement =>
+  ): Wrongs =
+    judges.of(Judge.Joined, topic).fold(Wrongs(Vector.empty, Vector.empty)) { judgement =>
       Search(decider, judges, topic, judgement, slide).first(count)
     }
 
-  /** A place that a way should not have come to, by its own category, and the way's marked link. */
-  private final case class Place(link: LinkId, way: Vector[Tally], marked: Int)
+  /** A place that `way` should not have come to, its last, and the way's marked link with the place
+    * in the way that it leads to, `None` when none is marked.
+    */
+  private final case class Place(way: Vector[Tally], link: Option[(LinkId, Int)]):
+    def end: Tally = way.last
 
   private final class Search(
       decider: Decider,
@@ -124,32 +140,47 @@ object Wrongs:
         wrong = own.count(wrong.contains)
       )
 
-    def first(count: Int): Vector[Wrong] =
-      @tailrec def next(over: LinkSet, found: Vector[Wrong]): Vector[Wrong] =
-        if found.sizeIs == count then found
-        else
-          best(over) match
-            case None      => found
-            case Some(one) => next(over - LinkSet.of(graph.links, Vector(one.link)), found :+ one)
-      next(LinkSet.all(graph.links) - decider.topic(subject).stopped, Vector.empty)
+    def first(count: Int): Wrongs =
+      @tailrec def next(
+          over: LinkSet,
+          found: Vector[Wrong],
+          unmarked: Map[CategoryNode, Vector[Tally]]
+      ): Wrongs =
+        val reached = places(over)
+        // A place can lose its mark when a link is stopped and another way to it is the shortest.
+        val without = unmarked ++ reached
+          .filter(place => place.link.isEmpty && !unmarked.contains(place.end.category))
+          .map(place => place.end.category -> place.way)
+        val another = if found.sizeIs == count then None else best(over, reached)
+        another match
+          case Some(one) =>
+            next(over - LinkSet.of(graph.links, Vector(one.link)), found :+ one, without)
+          case None =>
+            val ways =
+              without.values.toVector.sortBy(way => (-way.last.wrong, way.last.category.value))
+            Wrongs(found, ways)
+      next(LinkSet.all(graph.links) - decider.topic(subject).stopped, Vector.empty, Map.empty)
 
-    /** The finding that brings the most over the links `over`. */
-    private def best(over: LinkSet): Option[Wrong] =
+    /** The finding that brings the most over the links `over`, by which `reached` are reached. */
+    private def best(over: LinkSet, reached: Vector[Place]): Option[Wrong] =
       val alone = Alone(graph, subject, over)
       val brings = alone.articles(wrong)
       val loses = alone.articles(belonging)
-      places(over)
-        .groupBy(_.link)
+      reached
+        .flatMap(place => place.link.map((link, at) => (link, at, place)))
+        .groupBy((link, _, _) => link)
         .toVector
         .map((link, places) => (link, brings(link), places))
         .filter((_, wrongs, _) => wrongs > 0)
         .minByOption((link, wrongs, _) => (-wrongs, loses(link), link.value))
         .map { (link, wrongs, places) =>
-          val place = places.minBy(p => (-p.way.last.wrong, p.way.size, p.way.last.category.value))
+          val (_, marked, place) = places.minBy { (_, _, place) =>
+            (-place.end.wrong, place.way.size, place.end.category.value)
+          }
           Wrong(
             link = link,
             way = place.way,
-            marked = place.marked,
+            marked = marked,
             brings = wrongs,
             loses = loses(link),
             examples = examples(alone.broughtBy(link, wrong)),
@@ -159,18 +190,19 @@ object Wrongs:
           )
         }
 
+    /** Every foreign place that is reached over the links `over`. */
     private def places(over: LinkSet): Vector[Place] =
       val walked = walks.walk(subject, over)
       val foreign = tallies.iterator.filter { tally =>
         slide.foreign(tally) && walked.reaches(tally.category)
       }.toVector
-      AtOnce(foreign.grouped(ReadAtOnce).toVector)(_.flatMap(place(walked, _))).flatten
+      AtOnce(foreign.grouped(ReadAtOnce).toVector)(_.map(place(walked, _))).flatten
 
-    private def place(walked: Walked, end: Tally): Option[Place] =
+    private def place(walked: Walked, end: Tally): Place =
       val links = walked.way(end.category)
       val way = tallies(subject.value) +: links.map(link => tallies(graph.child(link).value))
       // The first link leads to the way's second category.
-      slide.mark(way).filter(_ > 0).map(at => Place(links(at - 1), way, at))
+      Place(way, slide.mark(way).map(at => links(at - 1) -> at))
 
     /** Some of `brought` from its start, its middle and so on, since neighbours are often alike. */
     private def examples(brought: Vector[ArticleNode]): Vector[WrongArticle] =

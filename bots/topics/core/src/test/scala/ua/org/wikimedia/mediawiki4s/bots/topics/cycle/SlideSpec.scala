@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
+import scala.util.Random
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
@@ -32,6 +34,25 @@ class SlideSpec extends AnyFlatSpec with Matchers:
     Slide.Usual.mark(way((50, 0, 0), (5, 45, 0), (0, 5, 45))) shouldBe Some(2)
   }
 
+  it should "move down from the steepest fall to the first place where the harm begins" in {
+    Slide.Usual.mark(way((50, 0, 0), (0, 20, 0), (0, 0, 50))) shouldBe Some(2)
+    Slide.Usual.mark(way((50, 0, 0), (0, 20, 0), (0, 0, 50), (0, 0, 1000))) shouldBe Some(2)
+    Slide.Usual.mark(way((50, 0, 0), (0, 780, 0), (0, 0, 1000))) shouldBe Some(2)
+    Slide.Usual.mark(way((50, 0, 0), (10, 10, 4), (6, 5, 8), (4, 5, 9))) shouldBe Some(2)
+  }
+
+  it should "stand on every way that falls and then comes to a foreign place" in {
+    val random = Random(20261225)
+    (0 until 2000).foreach { _ =>
+      def some(): (Int, Int, Int) = (random.nextInt(30), random.nextInt(30), random.nextInt(30))
+      // The first step falls by nearly the whole share, whatever follows.
+      val made = way(Vector((50, 0, 0), (0, 20, 0)) ++ Vector.fill(1 + random.nextInt(6))(some())*)
+      if Slide.Usual.foreign(made.last) then
+        val marked = Slide.Usual.mark(made)
+        withClue(made)(marked.exists(at => at > 0 && Slide.Usual.foreign(made(at))) shouldBe true)
+    }
+  }
+
   it should "not stand on a category with few judged articles" in {
     Slide.Usual.mark(way((50, 0, 0), (0, 0, 4), (0, 0, 40))) shouldBe Some(2)
     // The share before it counts on.
@@ -54,4 +75,7 @@ class SlideSpec extends AnyFlatSpec with Matchers:
     foreign((3, 0, 3)) shouldBe false
     // That the wikis differ is no fault.
     foreign((0, 780, 0)) shouldBe false
+    foreign((0, 780, 1)) shouldBe false
+    foreign((0, 4, 1)) shouldBe false
+    foreign((0, 780, 5)) shouldBe true
   }

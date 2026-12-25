@@ -13,6 +13,16 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNod
   */
 final case class Relation(property: Property, ofChild: Boolean)
 
+/** What was found of a link's two categories, and what was not looked for.
+  *
+  * @param found
+  *   those that the subcategory's topic states first; none when a category has no main topic
+  * @param notFetched
+  *   those of [[Relation.Read]] that the statements were not fetched for: that `found` lacks one of
+  *   them says nothing
+  */
+final case class Relations(found: Vector[Relation], notFetched: Vector[Property])
+
 object Relation:
 
   /** The properties looked for: kind of, part of, facet of and studied by, which mostly keep a way
@@ -26,15 +36,14 @@ object Relation:
     Property.HasUse
   )
 
-  /** Every relation of the two ends of `link`, those that the subcategory's topic states first;
-    * none when a category has no main topic.
-    */
-  def of(graph: CategoryGraph, statements: Statements, link: LinkId): Vector[Relation] =
+  /** The relations of the two ends of `link`. */
+  def of(graph: CategoryGraph, statements: Statements, link: LinkId): Relations =
     def about(node: CategoryNode): Vector[ItemId] =
       graph.item(node).toVector.flatMap(statements.values(Property.MainTopic, _))
     val parents = about(graph.parent(link))
     val children = about(graph.child(link))
     def states(property: Property, of: Vector[ItemId], values: Vector[ItemId]): Boolean =
       of.exists(statements.values(property, _).exists(values.contains))
-    Read.filter(states(_, children, parents)).map(Relation(_, true)) ++
+    val found = Read.filter(states(_, children, parents)).map(Relation(_, true)) ++
       Read.filter(states(_, parents, children)).map(Relation(_, false))
+    Relations(found, Read.filterNot(statements.isFetched(_: Property)))

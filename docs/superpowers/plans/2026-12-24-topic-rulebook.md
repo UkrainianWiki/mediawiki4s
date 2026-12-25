@@ -617,10 +617,12 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 `measure/Judges.scala`, `measure/Walks.scala`, `measure/Scores.scala`; Tests `WrongsSpec`, `SlideSpec`, `AloneSpec`, `BlameSpec`
 
 **Interfaces:**
-- `Wrongs.of(decider, judges, topic, count): Vector[Wrong]`: the links by which clearly wrong articles come into a topic (the joined
-  judges' word, over its possible links), those first that alone bring the most; each with its way and the three numbers at every step, what
-  stopping it loses, three examples with the judge's reason, Wikidata's relation of the two categories, and the two lines to choose from.
-- The mark (`Slide`): the design's "Where a way leaves its topic". Its two constants were not tuned to any link.
+- `Wrongs.of(decider, judges, topic, count): Wrongs`, its `findings: Vector[Wrong]` the links by which clearly wrong
+  articles come into a topic (the joined judges' word, over its possible links), those first that alone bring the most; each with its way and the three numbers at every step, what
+  stopping it loses, three examples with the judge's reason, Wikidata's relation of the two categories with the
+  properties that were not fetched (P366 today), and the two lines to choose from; its `unmarked` the wrong places on whose way no link is marked.
+- The mark (`Slide`): the design's "Where a way leaves its topic". Its two constants were not tuned to any link; one added
+  article each way and one standard error take part in the mark beside them.
 - `Alone`: what each link alone brings, exact and for all links at once (the dominator tree of the walk).
 - `Blame.of(before: Decider, after: Decider): Blame`: two deciders and not two `Decisions`, since a topic's own file gives it
   decisions of its own. For certain and for possible lists what opened and what closed, each a `Shift(whole, causes, remainder)`.
