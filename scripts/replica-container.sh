@@ -44,7 +44,7 @@ wait_for() {
 }
 
 up() {
-  local ids password server
+  local ids password server main links
   if ! ids="$(compose ps -a -q)"; then
     echo "replica-container: cannot list the containers" >&2
     exit "$NOT_STARTED"
@@ -62,14 +62,20 @@ up() {
       incomplete "the set-up of $server failed"
     fi
   done
-  for server in "${SERVERS[@]}"; do echo "$server: 127.0.0.1:$(port "$server")"; done
+  if ! main="$(port main)" || ! links="$(port links)"; then
+    incomplete "a server has no port on the loopback interface"
+  fi
+  echo "main: 127.0.0.1:$main"
+  echo "links: 127.0.0.1:$links"
 }
 
-# The loopback port that a running server has.
+# The loopback port that a running server has; fails when it has none.
 port() {
-  local address
-  address="$(compose port "$1" 3306)"
-  echo "${address##*:}"
+  local address found
+  address="$(compose port "$1" 3306)" || return 1
+  found="${address##*:}"
+  [[ "$found" =~ ^[1-9][0-9]*$ ]] || return 1
+  echo "$found"
 }
 
 env_lines() {

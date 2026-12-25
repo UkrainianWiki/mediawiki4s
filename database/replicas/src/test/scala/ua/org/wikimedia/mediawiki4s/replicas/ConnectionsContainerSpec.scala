@@ -162,8 +162,9 @@ class ConnectionsContainerSpec extends AnyFlatSpec with Matchers with NeedsRepli
     failure(rows(uk, "SELECT nothing FROM page").toVector) shouldBe ReplicaError.NoColumn(About)
 
   it should "stop early without reading the rest, and leave no thread" taggedAs Container in:
+    // Reading the whole answer takes longer than the limit.
     val start = System.nanoTime
-    val taken = rows(uk, "SELECT CONNECTION_ID() FROM seq_1_to_200000").take(10)
+    val taken = rows(uk, "SELECT CONNECTION_ID() FROM seq_1_to_30000000").take(10)
     val elapsed = (System.nanoTime - start).nanos
 
     taken.size shouldBe 10

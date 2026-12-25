@@ -47,8 +47,8 @@ private[replicas] final class Connections(permits: Semaphore, open: Address => C
   private val depth: ThreadLocal[Int] = ThreadLocal.withInitial(() => 0)
 
   /** Runs `f` over a session of its own at `address`, whose queries the server stops after
-    * `seconds`. When `f` fails or leaves an answer unread the connection is aborted, since closing
-    * would read the rest.
+    * `seconds`. When `f` fails or leaves an answer unread the connection is aborted, and the
+    * statement is left open, since closing it would read the rest.
     *
     * @throws ReplicaError
     *   when the server cannot be reached or refuses

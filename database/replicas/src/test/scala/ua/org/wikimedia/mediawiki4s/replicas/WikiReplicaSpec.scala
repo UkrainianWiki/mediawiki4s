@@ -5,7 +5,6 @@ import org.scalatest.matchers.should.Matchers
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.sql.SQLException
-
 import java.util.concurrent.{CyclicBarrier, FutureTask, Semaphore, TimeUnit}
 
 import scala.collection.mutable

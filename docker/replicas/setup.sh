@@ -2,8 +2,9 @@
 # Fills one server of docker/replicas/compose.yml, inside its container, once:
 #   bash setup.sh main|links < {the password of the account replica}
 # Both servers get the tables, views and rows of both wikis. Then `main` loses the links tables of
-# commonswiki, whose views stay and are broken, as on the replicas (error 1356), and `links` loses
-# all but commonswiki's links tables, page and redirect (error 1146).
+# commonswiki, and `links` all but these, page and redirect. The views that views.sql has of main's
+# lost tables (linktarget, categorylinks, templatelinks) stay and are broken, as on the replicas
+# (error 1356); any other table that a server lacks is not there at all (error 1146).
 set -euo pipefail
 
 # Commons' tables on a host of their own: Host.LinksTables of mediawiki4s-replicas.

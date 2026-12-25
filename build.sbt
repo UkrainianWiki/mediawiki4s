@@ -29,7 +29,7 @@ val CommonsCompressVersion = "1.28.0"
 val FastCsvVersion = "4.4.1"
 val JenaVersion = "6.4.0"
 val MariadbVersion = "3.5.3"
-// The slf4j API that jena-arq brings.
+// The slf4j API that jena-arq brings; the replicas' tests take its silent logger.
 val Slf4jVersion = "2.0.18"
 
 // Live-API tests (Integration) and disposable-container tests (Container) run only on request.
@@ -518,6 +518,8 @@ lazy val replicas = project
     description := "Typed lookups on Wikimedia's wiki replicas, and a tool's own database on Toolforge, for mediawiki4s",
     libraryDependencies ++= Seq(
       "org.mariadb.jdbc" % "mariadb-java-client" % MariadbVersion,
+      // The driver logs each error of a server, else to the console: silent in the tests alone.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Test,
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
     )
   )

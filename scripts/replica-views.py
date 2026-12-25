@@ -41,8 +41,16 @@ WANTED = [
 ]
 
 KEY = re.compile(r"([A-Za-z0-9_]+):(?:\s+(.*))?$")
+ANCHOR = re.compile(r"&[A-Za-z0-9_]+$")
 LOG_TYPES = "allowed_logtypes"
 LOG_TYPES_PLACE = "$INSERTED_EXPR$"
+
+# What a view and an entry of its join may say. Anything else would be left out of the statement.
+VIEW_KEYS = {"source", "view", "where", "join", "logging_where"}
+JOIN_KEYS = {"type", "table", "condition"}
+
+# How a value starts that YAML does not read as the plain text it looks like.
+NOT_PLAIN = ("&", '"', "'", ">", "|", "[", "{", "!", "%", "@", "`")
 
 
 class Unread(Exception):
@@ -52,7 +60,8 @@ class Unread(Exception):
 class Blocks:
     """Reads the part of YAML that the customviews are written in, by its indentation: mappings,
     lists, folded texts (`>`) and plain texts of one or more lines. Anchors and aliases are left as
-    they are written."""
+    they are written. Anything else is refused, since a condition cut short would show more than
+    the replicas do."""
 
     def __init__(self, lines):
         self.lines = [line.rstrip() for line in lines]
@@ -67,6 +76,13 @@ class Blocks:
             self.at += 1
         return None
 
+    def whole(self):
+        """The value that all the lines are."""
+        found = self.block()
+        if self.peek():
+            raise Unread(f"line {self.at + 1} of the views belongs to nothing before it")
+        return found
+
     def block(self):
         """The value that starts at the next line."""
         indent, text = self.peek()
@@ -74,7 +90,7 @@ class Blocks:
             return self.sequence(indent)
         if KEY.match(text):
             return self.mapping(indent)
-        return self.text(indent - 1)
+        return self.plain(self.text(indent - 1))
 
     def sequence(self, indent):
         items = []
@@ -90,6 +106,8 @@ class Blocks:
             key = KEY.match(self.peek()[1])
             if not key:
                 raise Unread(f"line {self.at + 1} of the views is not a key")
+            if key.group(1) in found:
+                raise Unread(f"line {self.at + 1} of the views gives {key.group(1)} again")
             self.at += 1
             found[key.group(1)] = self.value(indent, key.group(2) or "")
         return found
@@ -97,13 +115,20 @@ class Blocks:
     def value(self, indent, text):
         """The value of a key at `indent` that has `text` on its own line."""
         if text == ">":
-            return self.text(indent)
-        if text and not text.startswith("&"):
-            return text
+            return self.plain(self.text(indent))
+        if text and not ANCHOR.match(text):
+            return self.plain(f"{text} {self.text(indent)}".rstrip())
         # A list may stand as far in as its key.
         if self.starts(indent, "- ") or (self.peek() and self.peek()[0] > indent):
             return self.block()
-        return ""
+        return self.plain("")
+
+    def plain(self, text):
+        """`text`, which has to be there, read as it is written and without a comment, which would
+        also hide what follows it from the server."""
+        if not text or text.startswith(NOT_PLAIN) or "#" in text:
+            raise Unread(f"the value before line {self.at + 1} of the views is not a plain text")
+        return text
 
     def text(self, indent):
         """The lines further in than `indent`, joined with spaces."""
@@ -128,7 +153,7 @@ def custom_views(recorded):
     starts = [at for at, line in enumerate(lines) if line.startswith(LOG_TYPES + ":")]
     if not starts:
         raise Unread(f"no {LOG_TYPES} in the recorded views")
-    read = Blocks(lines[starts[0]:]).block()
+    read = Blocks([""] * starts[0] + lines[starts[0]:]).whole()
     return read.get("customviews", {}), read[LOG_TYPES]
 
 
@@ -163,10 +188,19 @@ def where_of(view, log_types):
     return where or None
 
 
-def joined(join):
+def refuse_others(name, entry, known):
+    unknown = sorted(set(entry) - known)
+    if unknown:
+        raise Unread(f"the view {name} has a key that this script does not read: {unknown[0]}")
+
+
+def joined(name, join):
     """One entry of a view's join: a table, or tables joined among themselves."""
+    refuse_others(name, join, JOIN_KEYS - {"type"})
     table = join["table"]
     if isinstance(table, list):
+        for part in table:
+            refuse_others(name, part, JOIN_KEYS)
         inner = [
             f"{part.get('type', '')} {part['table']} {part.get('condition', '')}".strip()
             for part in table
@@ -182,17 +216,23 @@ def statement(name, custom, log_types, public):
             raise Unread(f"no view {name}: it is neither a custom view nor a public table")
         return f"{head}\nSELECT * FROM `{name}`;\n"
     view = custom[name]
+    refuse_others(name, view, VIEW_KEYS)
     sources = view["source"] if isinstance(view["source"], list) else [view["source"]]
     lines = [head, view["view"], "FROM " + ", ".join(f"`{source}`" for source in sources)]
-    lines += [joined(join) for join in view.get("join", [])]
+    lines += [joined(name, join) for join in view.get("join", [])]
     where = where_of(view, log_types)
     if where:
         lines.append("WHERE " + where)
     return "\n".join(lines) + ";\n"
 
 
-def views(wanted):
-    custom, log_types = custom_views((RECORDED / "maintain-views.yaml").read_text("utf-8"))
+def recorded_views():
+    return (RECORDED / "maintain-views.yaml").read_text("utf-8")
+
+
+def views(wanted, recorded):
+    """The statements of the wanted views, from the text of the recorded customviews."""
+    custom, log_types = custom_views(recorded)
     public = public_tables((RECORDED / "tables-catalog.yaml").read_text("utf-8"))
     return [statement(name, custom, log_types, public) for name in wanted]
 
@@ -205,8 +245,10 @@ USE `{db}`;
 
 
 def self_test():
-    def view_of(name):
-        return views([name])[0]
+    recorded = recorded_views()
+
+    def view_of(name, text=recorded):
+        return views([name], text)[0]
 
     def check(what, holds):
         if not holds:
@@ -256,14 +298,50 @@ def self_test():
         in view_of("page_compat"),
     )
 
+    def refusal(what, ask):
+        try:
+            ask()
+        except Unread as error:
+            return str(error)
+        raise Unread(f"self-test: {what} is not refused")
+
     # A private table, and a name that is nowhere.
     for name in ["bot_passwords", "no_such_view"]:
-        try:
-            view_of(name)
-        except Unread as error:
-            check(f"the name of {name}", name in str(error))
-        else:
-            check(f"{name} is refused", False)
+        check(f"the name of {name}", name in refusal(name, lambda: view_of(name)))
+
+    def changed(line, *new):
+        """The recorded text with the lines `new` in place of its only line `line`."""
+        check(f"one line is {line.strip()}", recorded.splitlines().count(line) == 1)
+        return recorded.replace(line + "\n", "\n".join(new) + "\n")
+
+    # A condition is given whole or not at all.
+    hidden = (
+        "    where: not exists( select 1 from block join block_target on bl_target=bt_id "
+        "where bl_deleted=1 AND bt_user=user_id)\n"
+    )
+    # The view user is the first of two with this line.
+    longer = recorded.replace(hidden, hidden + "      AND user_is_temp = 0\n", 1)
+    check(
+        "a value that goes on below its key",
+        view_of("user", longer).endswith("AND bt_user=user_id) AND user_is_temp = 0;\n"),
+    )
+    kept = "      file_deleted&2 = 0"
+    for what, text in {
+        "a line that belongs to nothing": changed(kept, kept, "   AND file_id = 0"),
+        "an unknown key": changed(kept, kept, "    having: x = 0"),
+        "a key given twice": changed(kept, kept, "    where: file_id = 0"),
+        "a quoted value": changed("    where: bl_deleted=0", '    where: "bl_deleted=0"'),
+        "a key without a value": changed("    where: bl_deleted=0", "    where:"),
+        "an anchor and a value": changed("    where: bl_deleted=0", "    where: &x bl_deleted=0"),
+        "a comment in a folded value": changed(kept, "      # x", kept),
+        "a comment in a value": changed("    where: bl_deleted=0", "    where: bl_deleted=0 # x"),
+        "an unknown key of a join": changed(
+            "        condition: on ar_actor = actor_id",
+            "        condition: on ar_actor = actor_id",
+            "        using: x",
+        ),
+    }.items():
+        refusal(what, lambda: views(["block", "file", "archive_compat"], text))
 
 
 def main(arguments):
@@ -275,7 +353,7 @@ def main(arguments):
             self_test()
         else:
             sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-            print(HEADER + "\n" + "\n".join(views(WANTED)), end="")
+            print(HEADER + "\n" + "\n".join(views(WANTED, recorded_views())), end="")
     except Unread as error:
         print(f"replica-views: {error}", file=sys.stderr)
         return 1

@@ -68,7 +68,7 @@ final class WikiReplica private[replicas] (
     * They do not count toward the lookups' number, and the caller closes each. Two things are the
     * caller's to set: a fetch size, without which the driver holds an answer in memory whole, and
     * `abort` in place of `close` to stop before the end of an answer, since closing the statement
-    * reads the rest. A connection that cannot be opened is an `SQLException` with a
+    * reads the rest into memory. A connection that cannot be opened is an `SQLException` with a
     * [[ReplicaError]] as its cause; when it fails because the thread was interrupted,
     * `getConnection` throws an `InterruptedException` in its place and clears the thread's flag.
     */
