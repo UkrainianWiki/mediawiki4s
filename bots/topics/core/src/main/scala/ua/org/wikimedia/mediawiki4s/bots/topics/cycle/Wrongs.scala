@@ -52,9 +52,9 @@ final case class Wrong(
   *   the links, those that bring the most first
   * @param unmarked
   *   the ways to the places that are mostly clearly wrong and on whose way no link is marked, since
-  *   the share that belongs falls nowhere on it beyond its error; the topic first, the place last,
-  *   the places with the most wrong articles of their own first. The topic's own category may be
-  *   one
+  *   the share that belongs falls nowhere on it beyond its error, be it at first or once some of
+  *   the findings are stopped and the way is another; the topic first, the place last, the places
+  *   with the most wrong articles of their own first. The topic's own category may be one
   */
 final case class Wrongs(findings: Vector[Wrong], unmarked: Vector[Vector[Tally]])
 
