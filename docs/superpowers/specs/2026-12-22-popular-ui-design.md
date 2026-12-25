@@ -151,8 +151,9 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
    previews; nothing is swapped into the row, where the person may be typing in its other field.
 4. **Cards:** the four SVGs inline, as `CardSvg.render` draws them for the list's first card rows,
    the fonts and logos loaded once per server.
-5. **Write:** the list, the cards and the sheet, and the table, each to a path the person gives,
-   with what each wrote and any refusal (`--out` among the cards' files) shown in place.
+5. **Write:** the list, the cards and the sheet, and, when a path is given, a copy of the table, each
+   to a path the person gives (a folder gets the file inside it), with what each wrote and any
+   refusal (`--out` among the cards' files) shown in place. One that fails does not stop the others.
 
 ## Safety
 
