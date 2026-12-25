@@ -11,6 +11,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Cards, DisplayName}
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.Decision
+import ua.org.wikimedia.mediawiki4s.bots.ui.{Guard, Response}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A whole run through the page, as a browser sends it, against the command line's run. */
@@ -37,7 +38,13 @@ class UiRunSpec extends AnyFlatSpec with Matchers:
     val workspace = Workspace(tell => Engine(FakeSources(suggested), tell), run => run())
     val guard = Guard(token, port, Handlers(workspace, () => today, cache))
     def post(path: String, fields: (String, String)*): Response =
-      guard("POST", s"/$token/$path", own, Right(body(fields.toVector)))
+      guard(
+        "POST",
+        s"/$token/$path",
+        own,
+        None,
+        Right(body(fields.toVector).getBytes(UTF_8).toVector)
+      )
 
     val form = Vector(
       "wiki" -> "xx.wiki",
