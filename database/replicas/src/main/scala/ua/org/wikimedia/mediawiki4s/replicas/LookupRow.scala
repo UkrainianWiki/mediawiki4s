@@ -32,6 +32,10 @@ private[replicas] final class LookupRow(row: RowView, about: String, columns: Ve
   /** A time of 14 digits. */
   def time(index: Int): Instant = reading(index)(Times.read(row.text(index)))
 
+  /** What `read` makes of the column's text; a text that it gives `None` for does not read. */
+  def parsed[A](index: Int)(read: String => Option[A]): A =
+    reading(index)(read(row.text(index)).getOrElse(throw NoSuchElementException()))
+
   /** What `read` gives of the column, `None` for a `NULL`. */
   def optional[A](index: Int)(read: (LookupRow, Int) => A): Option[A] =
     Option.when(!isNull(index))(read(this, index))

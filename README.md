@@ -22,7 +22,7 @@ Twenty artifacts, all under the organization `ua.org.wikimedia` and all at one v
 | `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read by typed columns |
 | `mediawiki4s-dumps-categories` | the category graph of a wiki, read from a run of its database dumps |
 | `mediawiki4s-dumps-history` | every edit of a wiki without its text, read from Wikimedia's monthly edit history files |
-| `mediawiki4s-replicas` | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions and accounts, and a tool's own database on Toolforge |
+| `mediawiki4s-replicas` | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions, accounts, the members of a category, the pages with a template and the uploads of files, and a tool's own database on Toolforge |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 | `mediawiki4s-cache` | a wiki's answers kept in a folder, so that the same read is not sent twice |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
@@ -327,15 +327,16 @@ val redirects = pages.foldLeft(0)((sum, page) => if page.isRedirect then sum + 1
 println(s"$redirects redirects")
 ```
 
-Lookups answer the common questions about pages, revisions, tags and accounts in the library's types:
+Lookups answer the common questions about pages, revisions, tags, accounts, categories, templates and files in the library's types:
 
 ```scala
 import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.replicas.Replicas
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, FileName, Namespace, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
-val wiki = Replicas.fromEnv().wiki("uk.wikiquote")
+val replicas = Replicas.fromEnv()
+val wiki = replicas.wiki("uk.wikiquote")
 val from = Instant.parse("2026-01-01T00:00:00Z")
 val until = Instant.parse("2026-02-01T00:00:00Z")
 
@@ -350,13 +351,24 @@ val reverted = wiki.tagsOf(edits.map(_.record.revId)).values.count(_.contains("m
 println(s"$reverted of them were reverted")
 val tagged = wiki.revisionsMentioning("#example", from, until).toVector
 println(s"${tagged.size} edits with the hashtag")
+
+val members = wiki.categoryMembers(CategoryName("Example category"), Namespace.Main).toVector
+val template = Title(Namespace.Template, TitleText("Example"))
+val withTemplate = wiki.embeddedIn(template).foreach(_ => ())
+println(s"${members.size} articles in the category, $withTemplate pages with the template")
+
+val commons = replicas.wiki("commons.wikimedia")
+val files = commons.uploads(Seq(FileName("Example.jpg")))
+files.values.flatMap(_.first).flatMap(_.contributor).foreach(who => println(s"first by $who"))
 ```
 
-- **Lookups.** `pages`, `pagesByTitle`, `accounts`, `accountsById`, `tagsOf` and `firstRevisions` give a `Map`, in which what was not found has no entry. `revisionsOf` (of pages), `revisionsBy` (by accounts, addresses or imported authors) and `revisionsMentioning` (a text in the summary, in any case) give `Rows` of the revisions from the first instant on and before the second. The last reads every revision of the period, so ask it for months, not for years. A list can have any length: it goes out 500 values at a time.
+- **Lookups.** `pages`, `pagesByTitle`, `accounts`, `accountsById`, `tagsOf`, `firstRevisions` and `uploads` give a `Map`, in which what was not found has no entry. `revisionsOf` (of pages), `revisionsBy` (by accounts, addresses or imported authors) and `revisionsMentioning` (a text in the summary, in any case) give `Rows` of the revisions from the first instant on and before the second. The last reads every revision of the period, so ask it for months, not for years. `categoryMembers` and `embeddedIn` (the pages with a template) give `Rows` of `Page`s, of all namespaces or of the one you name. A list can have any length: it goes out 500 values at a time.
+- **Redirects.** `embeddedIn` finds also the pages that call the template by the name of a redirect to it. A category has only the pages whose text, or a template in it, names it, not those that name a redirect to it. Asking either lookup by a redirect's name is not turned into asking for its target.
 - **Revisions.** A `Revision` has the shared `record.RevisionRecord` and its `parent`, so `delta`, the change in bytes, needs no second question; it is `None` where a length is not known. A hidden user is `Contributor.Hidden`, a hidden summary or length `None`. The replicas have no page text.
+- **Files.** `uploads` gives a `record.FileSummary` of each file: its first and its latest version, how many there are, and its page's id. Deleted versions are missing without a sign: of a file that was deleted and uploaded again, the first version is the new upload. A hidden version is counted. It lacks its size, dimensions and hash when its file is hidden; a hidden summary is `None`, a hidden uploader `Contributor.Hidden`. Ask Commons for Commons' files: another wiki has only its own.
 - **Rows.** `read` and the lookups that give `Rows` ask nothing yet. Each `foreach`, `foldLeft`, `take` or `toVector` of the `Rows` opens a connection, asks and closes it. `take` stops without reading the rest; the others read the whole answer, which for `read` is the whole table, so for a large wiki use the dumps. The order of the rows is not promised.
-- **Connections.** There is no pool: Wikimedia [does not allow one](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas) that keeps unused connections open. The lookups of one `Replicas` have at most 4 connections open at once, and more lookups wait. A lookup inside another on the same thread does not wait and is open beyond the 4. The connections of your own data sources are not counted. `within` sets a time limit for each query.
-- **Commons.** Its links tables, such as `categorylinks`, are [on a host of their own](https://wikitech.wikimedia.org/wiki/News/2026_Commons_links_tables_database_split); `read` picks the host by the table.
+- **Connections.** There is no pool: Wikimedia [does not allow one](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas) that keeps unused connections open. The lookups of one `Replicas` have at most 4 connections open at once, and more lookups wait; make one `Replicas` and ask it for each wiki, since every other has 4 of its own and the account has 10 in all. A lookup inside another on the same thread does not wait and is open beyond the 4. The connections of your own data sources are not counted. `within` sets a time limit for each query. Set one: only then is a dead network noticed, half a minute after the limit, as `ReplicaError.Lost`; without a limit such a lookup may wait for hours.
+- **Commons.** Its links tables, such as `categorylinks`, are [on a host of their own](https://wikitech.wikimedia.org/wiki/News/2026_Commons_links_tables_database_split); `read` picks the host by the table, and `categoryMembers` and `embeddedIn` ask that host.
 - **Your own SQL.** `wiki.dataSource` and `wiki.linksDataSource` are plain `javax.sql.DataSource`s for any library over JDBC.
 - **Errors.** The lookups, `read`, `lag` and `linksLag` fail with a `ReplicaError`, which names hosts, tables and columns, never a value, the account or the SQL. A data source's connection that cannot be opened is an `SQLException` with a `ReplicaError` as its cause, and holds none of these either. The errors of your own SQL are the driver's own `SQLException`s: their messages may hold the SQL, values and the account's name, so do not publish them.
 
@@ -367,14 +379,28 @@ println(s"${tagged.size} edits with the hashtag")
 **Through a tunnel**, open one port for each host you need, and name the ports in `MEDIAWIKI4S_REPLICA_TUNNEL`:
 
 ```sh
-ssh -N {shell-name}@login.toolforge.org \
+ssh -N -o ServerAliveInterval=30 {shell-name}@login.toolforge.org \
   -L 3307:ukwikiquote.analytics.db.svc.wikimedia.cloud:3306 \
   -L 3308:tools.db.svc.wikimedia.cloud:3306
 
 export MEDIAWIKI4S_REPLICA_TUNNEL=ukwikiquote=3307,toolsdb=3308
 ```
 
-A wiki's host is named by its database; that of Commons' links tables is `links.commonswiki`. A host that has no port fails with the `-L` option it needs. Without the variable the replicas are asked by their own names, which works on Toolforge only.
+`ServerAliveInterval` lets `ssh` notice that the network is gone and end, and the connections through it end too. A wiki's host is named by its database; that of Commons' links tables is `links.commonswiki`. A host that has no port fails with the `-L` option it needs. Without the variable the replicas are asked by their own names, which works on Toolforge only.
+
+**A check against the real replicas.** The tests tagged `Replica` run the lookups through such a tunnel, each on `ukwiki` or on `commonswiki` (the lag and `categoryMembers` on both), and compare the answers with the API's; `revisionsMentioning`, which the API has no like of, is only timed. What changed on the wiki meanwhile is left out and counted, and a test fails when too little is left to compare. They print counts, times, ids and names of fields, never a title or a user's name. From a clone of this repository, with the account as above:
+
+```sh
+ssh -N -o ServerAliveInterval=30 {shell-name}@login.toolforge.org \
+  -L 3307:ukwiki.analytics.db.svc.wikimedia.cloud:3306 \
+  -L 3308:commonswiki.analytics.db.svc.wikimedia.cloud:3306 \
+  -L 3309:links.commonswiki.analytics.db.svc.wikimedia.cloud:3306
+
+export MEDIAWIKI4S_REPLICA_TUNNEL=ukwiki=3307,commonswiki=3308,links.commonswiki=3309
+MEDIAWIKI4S_REPLICA=1 sbt --server "replicas/testOnly *ReplicaLiveSpec"
+```
+
+`--server` starts an sbt of its own, since the server that a native client (`sbt --client`) talks to does not see these variables.
 
 ### A tool's own database
 
