@@ -70,9 +70,12 @@ final case class Counted(
 /** The report's texts. Only [[people]] names accounts. */
 object Report:
 
+  /** How the mark of an incomplete run begins. */
+  private[metrics] val MarkStart = "# incomplete"
+
   private[metrics] def mark(failed: Vector[Activity]): String =
     if failed.isEmpty then ""
-    else s"# incomplete: not counted: ${failed.map(_.id).mkString(", ")}\n"
+    else s"$MarkStart: not counted: ${failed.map(_.id).mkString(", ")}\n"
 
   /** The year as wikitext, in the language of `labels`: its totals against the targets, its people
     * in three figures, the programmes, the activities, what other rules would give, the rules, the

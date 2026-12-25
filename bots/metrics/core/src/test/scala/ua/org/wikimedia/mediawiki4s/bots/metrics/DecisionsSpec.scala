@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
+import java.time.LocalDate
 
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -221,7 +222,10 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     readText(table.linesIterator.toVector).value shouldBe decisions
   }
 
-  private val Mark = "# incomplete: not counted: other-contest\n"
+  private val Day = LocalDate.parse("2025-03-01")
+  private val Failed =
+    Activity("other-contest", "Example", "contests", Day, Day, cohort = false, None, Vector.empty)
+  private val Mark = Report.mark(Vector(Failed))
   private val WholeHeader =
     "activity\trule\taccount\tvalue\tcompare\tby_value\tby_compare\tdetail\tdecision\treason"
 
@@ -330,6 +334,25 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     contents(lines(WholeHeader, s"$row\t")).hasMore shouldBe false
   }
 
+  it should "say there is more of a row a person began" in {
+    val began = Vector(
+      "contest\t\tExampleUser",
+      whole("ExampleUser"),
+      "\t\tExampleUser",
+      "ask the organiser",
+      "  # mine",
+      "\"# saved by a spreadsheet\"",
+      "\tnew"
+    )
+
+    for row <- began do
+      val file = contents(lines(WholeHeader, row))
+      file.differences shouldBe empty
+      file.decisions shouldBe empty
+      file.hasMore shouldBe true
+    contents(lines(WholeHeader, "\t\t\t\t", "   ")).hasMore shouldBe false
+  }
+
   it should "take no notice of blank lines, a byte-order mark or CRLF line ends" in {
     val written = Mark + Decisions.table(TwoValues, Vector(note("Other User", "asked")))
     val windows = "\uFEFF" + written.replace("\n", "\r\n") + "\r\n\r\n"
@@ -341,20 +364,21 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     file.hasMore shouldBe false
   }
 
-  it should "refuse what a count refuses, with the same problems" in {
-    val files = Vector(
-      lines(Header, row("ExampleUser", "leave-out", rule = "named")),
-      lines(Header, row("", "maybe", activity = "", rule = "newest")),
-      lines(Header, row("ExampleUser", "count"), row("ExampleUser", "leave-out")),
-      lines("activity\trule\taccount"),
-      lines("activity\trule\taccount\tdecision\tdecision")
-    )
+  it should "refuse what a count refuses, telling each problem" in {
+    def problems(file: Path) =
+      Decisions.contents(file).left.value.map(problem => problem.line -> problem.column)
+    def of(all: String*) = problems(fileOf(lines(all*)))
 
-    for text <- files do
-      val file = fileOf(text)
-      Decisions.contents(file).left.value shouldBe Decisions.read(file).left.value
-    val absent = folder().resolve("differences.tsv")
-    Decisions.contents(absent).left.value shouldBe Decisions.read(absent).left.value
+    of(Header, row("ExampleUser", "leave-out", rule = "named")) shouldBe
+      Vector(Some(2L) -> Some("decision"))
+    of(Header, row("", "maybe", activity = "", rule = "newest")) shouldBe
+      Vector("activity", "rule", "account", "decision").map(column => Some(2L) -> Some(column))
+    of(Header, row("ExampleUser", "count"), row("ExampleUser", "leave-out")) shouldBe
+      Vector(Some(3L) -> Some("decision"))
+    of("activity\trule\taccount") shouldBe Vector(None -> Some("decision"))
+    of("activity\trule\taccount\tdecision\tdecision") shouldBe
+      Vector(None -> Some("decision"))
+    problems(folder().resolve("differences.tsv")) shouldBe Vector(None -> None)
   }
 
   it should "keep a reason alone on a named editor" in {

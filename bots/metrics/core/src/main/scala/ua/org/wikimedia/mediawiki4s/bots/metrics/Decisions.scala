@@ -45,8 +45,10 @@ final case class Decision(
 
 /** The whole of a differences file, to be shown and written again. `mark` is its leading line that
   * says the run was incomplete, with its end, or empty. `hasMore` says that the file holds what
-  * [[text]] would not: other comments, columns of a person's own, or a row whose difference is not
-  * a whole one.
+  * [[text]] would not: other comments, columns of a person's own, a row whose difference is not a
+  * whole one, or a row a person began, with text in `activity`, `rule` or `account` and neither a
+  * difference nor a decision or reason (an account to be decided later, a note in the first cell, a
+  * comment that does not start the line or that a spreadsheet saved in quotes).
   */
 final case class DifferencesFile(
     mark: String,
@@ -93,14 +95,14 @@ object Decisions:
 
   private val Required = Vector(ActivityColumn, RuleColumn, AccountColumn, DecisionColumn)
 
+  /** The columns that say which account, activity and rule a row is on. */
+  private val KeyColumns = Vector(ActivityColumn, RuleColumn, AccountColumn)
+
   /** The columns that only a difference fills. */
   private val DifferenceColumns =
     Vector(ValueColumn, CompareColumn, ByValueColumn, ByCompareColumn, DetailColumn)
 
   private val ReasonSeparator = "; "
-
-  /** How the mark of an incomplete run begins. */
-  private val MarkStart = "# incomplete"
 
   /** A line of the file: a difference with its decision, or a decision with no difference now. */
   private final case class Line(
@@ -143,13 +145,14 @@ object Decisions:
         decisions(content.records).map { decisions =>
           val told = content.records.filter(row => DifferenceColumns.exists(cell(row, _).nonEmpty))
           val found = told.map(difference)
-          val mark = content.lines.headOption.filter(_.startsWith(MarkStart))
+          val mark = content.lines.headOption.filter(_.startsWith(Report.MarkStart))
           val others = content.lines.drop(mark.size).exists(InputFile.isComment)
           DifferencesFile(
             mark.fold("")(_ + "\n"),
             found.flatten,
             decisions,
-            others || found.contains(None) || hasOwnColumns(content)
+            others || found.contains(None) || content.records.exists(isBegun) ||
+              hasOwnColumns(content)
           )
         }
       }
@@ -167,6 +170,13 @@ object Decisions:
       val keys = decided.map((_, decision) => key(decision)).distinct
       Right(keys.map(of => one(same(of).map((_, decision) => decision))))
     else Left(problems.sortBy(_.line))
+
+  /** Whether a person began the row: it says which account, activity or rule it is on, or holds a
+    * note there, and has neither a difference nor a decision or reason, so [[table]] would drop it.
+    */
+  private def isBegun(record: Record): Boolean =
+    def holds(columns: Vector[String]) = columns.exists(cell(record, _).nonEmpty)
+    holds(KeyColumns) && !holds(DifferenceColumns :+ DecisionColumn :+ ReasonColumn)
 
   /** Whether the header names a column the bot does not write, or a row holds a cell beyond it. */
   private def hasOwnColumns(content: InputFile.Content): Boolean =

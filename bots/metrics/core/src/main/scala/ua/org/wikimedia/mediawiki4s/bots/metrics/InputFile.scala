@@ -51,8 +51,8 @@ private[metrics] object InputFile:
   ): Checked[Vector[Record]] =
     content(file, required, optional, unread).map(_.records)
 
-  /** A file as [[content]] reads it: all its lines, the names of its header (none for a file
-    * without one) and its rows.
+  /** A file as [[content]] reads it: all its lines, the first without a byte-order mark, the names
+    * of its header (none for a file without one) and its rows.
     */
   final case class Content(lines: Vector[String], header: Vector[String], records: Vector[Record])
 
@@ -68,10 +68,11 @@ private[metrics] object InputFile:
     lines(file)
       .toRight(ReadError(name, None, None, unread))
       .flatMap { read =>
-        val all = read.headOption.fold(read)(first => read.updated(0, unmarked(first)))
+        // The rows are read from the lines as they are: `Tsv.records` drops the mark itself.
+        val bare = read.headOption.fold(read)(first => read.updated(0, unmarked(first)))
         Tsv
-          .records(all.iterator, name, columns, Options)
-          .map(records => Content(all, header(all), records.toVector))
+          .records(read.iterator, name, columns, Options)
+          .map(records => Content(bare, header(bare), records.toVector))
       }
       .left
       .map { error =>
