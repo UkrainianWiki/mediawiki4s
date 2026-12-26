@@ -54,7 +54,8 @@ describe('set', () => {
   test('the same field changed to another value is a conflict', () => {
     const r = over(kept, keep('1', 'theirs') + keep('2', 'b'), p => [set(p, 0, 'name', 'z')])
     expect(r.changes).toEqual([])
-    expect(r.conflicts).toEqual([{ change: r.made[0], now: 'theirs', row: 0, reason: 'value' }])
+    const mine = { ...r.made[0], from: 'theirs' }
+    expect(r.conflicts).toEqual([{ change: r.made[0], now: 'theirs', row: 0, reason: 'value', mine }])
   })
 
   test('the same field already at the wanted value drops the change', () => {
@@ -103,9 +104,9 @@ describe('rows with one id', () => {
     ])
   })
 
-  test('row-gone when none of them holds the field as it was', () => {
+  test('which-row too when none of them holds the field as it was', () => {
     const r = over(row('1', 'a'), row('1', 'c') + row('1', 'd'), p => [set(p, 0, 'name', 'z')])
-    expect(r.conflicts).toEqual([{ change: r.made[0], reason: 'row-gone' }])
+    expect(r.conflicts).toEqual([{ change: r.made[0], reason: 'which-row', candidates: [0, 1] }])
   })
 
   test('which-row when two rows of the old page claim one', () => {
@@ -161,7 +162,7 @@ describe('delete and move', () => {
   test('a delete of a row changed meanwhile is a conflict', () => {
     const r = over(two, row('1', 'a') + row('2', 'b', '|x=theirs'), () => [del(1)])
     expect(r.changes).toEqual([])
-    expect(r.conflicts).toEqual([{ change: r.made[0], row: 1, reason: 'value' }])
+    expect(r.conflicts).toEqual([{ change: r.made[0], row: 1, reason: 'value', mine: r.made[0] }])
   })
 
   test('a delete of a row that is not found is never dropped', () => {
@@ -204,7 +205,8 @@ describe('add', () => {
   test('of an id that now exists is a conflict with that id', () => {
     const r = over(two, two + row('3'), () => [add(0, '3')])
     expect(r.changes).toEqual([])
-    expect(r.conflicts).toEqual([{ change: r.made[0], now: '3', reason: 'id-taken' }])
+    const mine = { ...r.made[0], after: 0 }
+    expect(r.conflicts).toEqual([{ change: r.made[0], now: '3', reason: 'id-taken', mine }])
   })
 
   test('of an id that the page had already is kept', () => {
@@ -364,7 +366,7 @@ describe('an id that now exists', () => {
   test('is not set on another row', () => {
     const r = over(two, two + row('3', 'c'), p => [set(p, 0, 'ID', '3')])
     expect(r.changes).toEqual([])
-    expect(r.conflicts).toEqual([{ change: r.made[0], now: '3', row: 0, reason: 'id-taken' }])
+    expect(r.conflicts).toEqual([{ change: r.made[0], now: '3', row: 0, reason: 'id-taken', mine: r.made[0] }])
   })
 
   test('that the page had already is set', () => {
@@ -480,13 +482,6 @@ describe('what a conflict tells the screen', () => {
   const church = monument('1', 'church')
   const mill = monument('2', 'mill')
 
-  test('a changed value can be set over, on the row told', () => {
-    const r = over(kept, keep('1', 'theirs') + keep('2', 'b'), p => [set(p, 0, 'name', 'z')])
-    const [conflict] = r.conflicts
-    const mine = { ...conflict!.change, row: conflict!.row!, from: conflict!.now! } as Change
-    expect(applyChanges(r.fresh, [mine], { rowTemplate: 'Row', order: [] })).toBe(keep('1', 'z') + keep('2', 'b'))
-  })
-
   test('the rows that it may be, the likeliest first, each of which takes the change', () => {
     const after = monument('2', 'church') + monument('1', 'mill')
     const r = over(church + mill, after, p => [set(p, 0, 'photo', 'x.jpg'), del(0), move(0, null)])
@@ -497,7 +492,9 @@ describe('what a conflict tells the screen', () => {
     ])
     for (const { change, candidates } of r.conflicts) {
       for (const candidate of candidates!) {
-        const put = { ...change, row: candidate } as Change
+        // A set is put on what the row holds.
+        const from = change.kind === 'set' ? valueOf(r.fresh.rows[candidate]!, change.field) : ''
+        const put = { ...change, row: candidate, ...(change.kind === 'set' && { from }) } as Change
         expect(() => applyChanges(r.fresh, [put], { rowTemplate: 'Row', order: [] })).not.toThrow()
       }
     }
@@ -518,14 +515,77 @@ describe('what a conflict tells the screen', () => {
     expect(r.conflicts.map(c => c.candidates)).toEqual([[0]])
   })
 
-  test('a held change names what it waits for directly, and its own row', () => {
-    const after = keep('1', 'theirs') + keep('2', 'b')
-    const r = over(kept, after, p => [del(0), add(null, '1'), set(p, 1, 'ID', '1')])
-    expect(r.conflicts).toEqual([
-      { change: r.made[0], reason: 'value', row: 0 },
-      { change: r.made[1], reason: 'value', because: r.made[0] },
-      { change: r.made[2], reason: 'value', because: r.made[0], row: 1 }
+  const taken = (r: ReturnType<typeof over>, conflict: Conflict): string =>
+    applyChanges(r.fresh, [conflict.mine!], { rowTemplate: 'Row', order: [] })
+
+  test('a changed value or row is the person’s own on the row of the new page', () => {
+    const after = row('0') + keep('1', 'theirs') + keep('2', 'b')
+    const r = over(kept, after, p => [set(p, 0, 'name', 'z'), del(0)])
+    expect(r.conflicts.map(c => c.mine)).toEqual([
+      { ...r.made[0], row: 1, from: 'theirs' },
+      { ...r.made[1], row: 1 }
     ])
+    expect(taken(r, r.conflicts[0]!)).toBe(row('0') + keep('1', 'z') + keep('2', 'b'))
+    expect(taken(r, r.conflicts[1]!)).toBe(row('0') + keep('2', 'b'))
+  })
+
+  test('a taken id is set on its row, or added at its place on the new page', () => {
+    const before = '== A ==\n{{Head}}\n' + two
+    const after = '== New ==\n{{Head}}\n' + row('3', 'c') + before
+    const r = over(before, after, p => [set(p, 0, 'ID', '3'), add(1, '3'), add(null, '3')])
+    expect(r.conflicts.map(c => [c.reason, c.mine])).toEqual([
+      ['id-taken', { ...r.made[0], row: 1 }],
+      ['id-taken', { ...r.made[1], after: 2, table: 1 }],
+      ['id-taken', { ...r.made[2], table: 1 }]
+    ])
+    for (const conflict of r.conflicts) expect(() => taken(r, conflict)).not.toThrow()
+  })
+
+  test.each([
+    ['the place is gone', two, row('1', 'a') + row('3', 'c'), 1],
+    ['the place is in doubt', row('1', 'a'), row('1', 'c') + row('1', 'd') + row('3'), 0]
+  ])('a taken id has nothing to apply when %s', (_, before, after, at) => {
+    const r = over(before, after, () => [add(at, '3')])
+    expect(r.conflicts).toEqual([{ change: r.made[0], reason: 'id-taken', now: '3' }])
+  })
+
+  test('what waits for another is as it would have been made', () => {
+    const before = kept + keep('3', 'c')
+    const after = row('0') + keep('1', 'theirs') + keep('2', 'b') + keep('3', 'c')
+    const r = over(before, after, p => [
+      del(0),
+      add(1, '1'),
+      set(p, 1, 'ID', '1'),
+      move(0, 2),
+      set(p, 0, 'k', '2')
+    ])
+    const [blocker, ...held] = r.conflicts
+    expect(blocker).toEqual({ change: r.made[0], reason: 'value', row: 1, mine: { ...r.made[0], row: 1 } })
+    expect(held.map(c => c.because)).toEqual([r.made[0], r.made[0], r.made[0], r.made[0]])
+    expect(held.map(c => [c.row, c.mine])).toEqual([
+      [undefined, { ...r.made[1], after: 2 }],
+      [2, { ...r.made[2], row: 2 }],
+      [1, { ...r.made[3], row: 1, after: 3 }],
+      [1, { ...r.made[4], row: 1 }]
+    ])
+  })
+
+  test('what waits has no candidates of its own', () => {
+    const r = over(row('1', 'a'), row('1', 'c'), () => [del(0), add(null, '1')])
+    expect(r.conflicts.map(c => [c.reason, c.candidates])).toEqual([
+      ['which-row', [0]],
+      ['which-row', undefined]
+    ])
+  })
+
+  test('nothing is offered when a row or a place must be chosen first', () => {
+    const before = '== A ==\n{{Head}}\n' + kept + '== D ==\n{{Head}}\n'
+    const after = '== A ==\n{{Head}}\n' + keep('1', 'a')
+    const r = over(before, after, p => [set(p, 1, 'name', 'z'), add(null, '9', 1), move(0, null, 1)])
+    expect(r.conflicts).toEqual(
+      [undefined, undefined, 0].map((row, i) => ({ change: r.made[i], reason: 'row-gone', row }))
+    )
+    expect(r.conflicts.map(c => 'mine' in c && c.mine !== undefined)).toEqual([false, false, false])
   })
 
   test('an id that many rows share is not one that waits to be freed', () => {
@@ -694,21 +754,23 @@ function scene(pick: (below: number) => number, operations: string[]) {
 }
 
 /** Throws unless what a conflict tells the screen can be done on the new page. */
-function takes(fresh: Page, { change, reason, now, row, candidates, because }: Conflict): void {
+function takes(fresh: Page, { change, reason, candidates, because, row, mine }: Conflict): void {
   const apply = (put: Change): void => {
     applyChanges(fresh, [put], { rowTemplate: 'Row', order: [] })
   }
-  if (reason === 'which-row') expect(candidates!.length).toBeGreaterThan(0)
+  if (mine !== undefined) apply(mine)
+  if (reason === 'which-row' && because === undefined) expect(candidates!.length).toBeGreaterThan(0)
   else expect(candidates).toBeUndefined()
-  if (because !== undefined) return
-  if (reason === 'value') {
-    if (change.kind === 'set') apply({ ...change, row: row!, from: now! })
-    else apply({ ...change, row: row! } as Change)
+  if (because === undefined && (reason === 'which-row' || reason === 'row-gone')) {
+    expect(mine).toBeUndefined()
   }
+  if (reason === 'value') expect(mine).toBeDefined()
   for (const candidate of candidates ?? []) {
     const table = fresh.tables.findIndex(t => t.rows.includes(candidate))
     if (change.kind === 'add') apply({ ...change, after: candidate, table })
-    else if (change.kind !== 'move') apply({ ...change, row: candidate })
+    else if (change.kind === 'set') {
+      apply({ ...change, row: candidate, from: valueOf(fresh.rows[candidate]!, change.field) })
+    } else if (change.kind === 'delete') apply({ ...change, row: candidate })
     else if (row === undefined) apply({ ...change, row: candidate, after: null, table })
     else apply({ ...change, row, after: candidate, table })
   }
@@ -717,7 +779,7 @@ function takes(fresh: Page, { change, reason, now, row, candidates, because }: C
 function compare(seed: number, cases: number, operations: string[]) {
   const pick = random(seed)
   const all = (list: Section[]): Monument[] => list.flatMap(s => s.rows)
-  const count = { changes: 0, kept: 0, dropped: 0, conflicts: 0, limits: 0 }
+  const count = { changes: 0, kept: 0, dropped: 0, conflicts: 0, limits: 0, offered: 0 }
   // Changes of a row with an id of its own that is still there, and how many came back asked.
   const there = { changes: 0, asked: 0 }
   const wrong: string[] = []
@@ -733,6 +795,7 @@ function compare(seed: number, cases: number, operations: string[]) {
     const nameOf = (change: Change): string => (change.source as { name: string }).name
     const kept = new Map(result.changes.map(change => [nameOf(change), change]))
     const conflicts = new Map(result.conflicts.map(c => [nameOf(c.change), c.reason]))
+    const mine = new Map(result.conflicts.map(c => [nameOf(c.change), c.mine]))
     applyChanges(page(after), result.changes, { rowTemplate: 'Row', order: [] })
     for (const conflict of result.conflicts) takes(page(after), conflict)
 
@@ -755,10 +818,39 @@ function compare(seed: number, cases: number, operations: string[]) {
         if (reason === 'which-row' || reason === 'row-gone') there.asked += 1
       }
       const got = kept.get(String(at))
-      const fault = (what: string, taken: (Monument | undefined)[]): void => {
-        if (taken.some(hidden)) count.limits += 1
+      const offered = mine.get(String(at))
+      const fault = (
+        what: string,
+        taken: (Monument | undefined)[],
+        limit: 'limits' | 'offered' = 'limits'
+      ): void => {
+        if (taken.some(hidden)) count[limit] += 1
         else wrong.push(`${what} in case ${i}: ${JSON.stringify({ before, after, change })}`)
       }
+      const reaches = (got: Change, limit: 'limits' | 'offered'): void => {
+      if ('row' in got && news[got.row]!.key !== meant!.key) fault('wrong row', [news[got.row]], limit)
+      const placed = got.kind === 'add' || got.kind === 'move'
+      if (placed && (change.kind === 'add' || change.kind === 'move')) {
+        if (typeof change.after === 'number') {
+          const anchor = news[Number(got.after)]
+          if (anchor?.key !== olds[change.after]!.key) fault('after a wrong row', [anchor], limit)
+        } else {
+          const was = old[change.table]!
+          const is = fresh[got.table]!
+          const mine = new Set(was.rows.map(m => m.key))
+          const others = new Set(olds.map(m => m.key).filter(key => !mine.has(key)))
+          // A table is nothing but its rows: with none of them left, any empty of others' will do.
+          const left = news.some(m => mine.has(m.key))
+          const right =
+            is.key === was.key ||
+            (left
+              ? is.rows.some(m => mine.has(m.key))
+              : !is.rows.some(m => others.has(m.key)))
+          if (got.after !== change.after || !right) fault('wrong table', is.rows, limit)
+        }
+      }
+      }
+      if (offered !== undefined) reaches(offered, 'offered')
       if (got === undefined && reason !== undefined) count.conflicts += 1
       else if (got === undefined) {
         count.dropped += 1
@@ -768,27 +860,7 @@ function compare(seed: number, cases: number, operations: string[]) {
         if (!done) fault('vanished', news.filter(m => m.ID === meant!.ID))
       } else {
         count.kept += 1
-        if ('row' in got && news[got.row]!.key !== meant!.key) fault('wrong row', [news[got.row]])
-        const placed = got.kind === 'add' || got.kind === 'move'
-        if (placed && (change.kind === 'add' || change.kind === 'move')) {
-          if (typeof change.after === 'number') {
-            const anchor = news[Number(got.after)]
-            if (anchor?.key !== olds[change.after]!.key) fault('after a wrong row', [anchor])
-          } else {
-            const was = old[change.table]!
-            const is = fresh[got.table]!
-            const mine = new Set(was.rows.map(m => m.key))
-            const others = new Set(olds.map(m => m.key).filter(key => !mine.has(key)))
-            // A table is nothing but its rows: with none of them left, any empty of others' will do.
-            const left = news.some(m => mine.has(m.key))
-            const right =
-              is.key === was.key ||
-              (left
-                ? is.rows.some(m => mine.has(m.key))
-                : !is.rows.some(m => others.has(m.key)))
-            if (got.after !== change.after || !right) fault('wrong table', is.rows)
-          }
-        }
+        reaches(got, 'limits')
       }
     })
   }
@@ -805,6 +877,7 @@ describe('against a model that knows each row', () => {
       expect(wrong).toEqual([])
       expect(count.kept).toBeGreaterThan(2000)
       expect(count.limits).toBeLessThanOrEqual(8)
+      expect(count.offered).toBeLessThanOrEqual(8)
     },
     30_000
   )
@@ -815,6 +888,7 @@ describe('against a model that knows each row', () => {
       const { count, there, wrong } = compare(seed, 2000, ordinary)
       expect(wrong).toEqual([])
       expect(count.limits).toBe(0)
+      expect(count.offered).toBe(0)
       expect(there.asked / there.changes).toBeLessThan(0.05)
     },
     30_000

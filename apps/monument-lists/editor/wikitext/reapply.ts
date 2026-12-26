@@ -13,17 +13,24 @@ export interface Conflict {
    * that an add or a set would give.
    */
   reason: 'value' | 'id-taken' | 'row-gone' | 'which-row'
-  /** The value that the field, or the taken id, has on the new page. */
+  /** The value that the field has on the new page, or the id that is taken. */
   now?: string
   /** The row of the change on the new page, when it is known. */
   row?: number
   /**
-   * For 'which-row', the rows of the new page that take the change, the likeliest first: those the
-   * changed row may be, or, for an add or a move with a `row`, those it may go after.
+   * For 'which-row', the rows of the new page to choose from, the likeliest first: those the changed
+   * row may be, or, for an add or a move with a `row`, those it may go after. The field of a set may
+   * hold another value there than the person saw, so the set made on the chosen row takes `from`
+   * from that row.
    */
   candidates?: number[]
-  /** The change that this one waits for; the reason and the candidates are that one's. */
+  /** The change that this one waits for; the reason is that one's. */
   because?: Change
+  /**
+   * The change as it would be made on the new page, to make if the person insists; absent when a row
+   * or a place must be chosen first.
+   */
+  mine?: Change
 }
 
 type Add = Extract<Change, { kind: 'add' }>
@@ -78,13 +85,8 @@ export function reapply(
       ? { change, reason: 'which-row', candidates: may, row }
       : { change, reason: 'row-gone', row }
   }
-  /** The rows of the new page that applyChanges would take the change on. */
-  const rowsFor = (change: SetChange | Extract<Change, { kind: 'delete' | 'move' }>): number[] =>
-    likely(change.row).filter(
-      at =>
-        !unusable.has(at) &&
-        (change.kind !== 'set' || valueOf(fresh.rows[at]!, change.field) === change.from)
-    )
+  /** The rows of the new page that the row of a change may be and that can be changed. */
+  const rowsFor = (row: number): number[] => likely(row).filter(at => !unusable.has(at))
 
   /** The ids that an add or a set of an id field gives a row, when it gives any. */
   const broughtIds = (change: Change): string[] | undefined => {
@@ -104,28 +106,30 @@ export function reapply(
   }
 
   /** The conflict of a change that gives an id which rows have now that did not have it. */
-  const idTaken = (change: Change, row?: number): Conflict | undefined => {
+  const idTaken = (change: Change, mine?: Change, row?: number): Conflict | undefined => {
     const ids = broughtIds(change)
     if (ids === undefined) return undefined
     if (holders(fresh, ids, idFields) <= holders(old, ids, idFields)) return undefined
-    return { change, reason: 'id-taken', now: ids.filter(id => id !== '').join(' '), row }
+    return { change, reason: 'id-taken', now: ids.filter(id => id !== '').join(' '), row, mine }
   }
 
   const set = (change: SetChange): Outcome => {
     if (lastSets.get(setKey(change.row, change.field)) !== change) return undefined
     const row = ownRow(change.row)
-    if (typeof row !== 'number') return lost(change, row, () => rowsFor(change))
+    if (typeof row !== 'number') return lost(change, row, () => rowsFor(change.row))
     const now = valueOf(fresh.rows[row]!, change.field)
     if (now === trimmed(change.to)) return undefined
-    if (now !== change.from) return { change, reason: 'value', now, row }
-    return idTaken(change, row) ?? { ...change, row, from: now }
+    const mine = { ...change, row, from: now }
+    if (now !== change.from) return { change, reason: 'value', now, row, mine }
+    return idTaken(change, mine, row) ?? mine
   }
 
   const remove = (change: Extract<Change, { kind: 'delete' }>): Outcome => {
     const row = ownRow(change.row)
-    if (typeof row !== 'number') return lost(change, row, () => rowsFor(change))
-    if (!sameValues(old.rows[change.row]!, fresh.rows[row]!)) return { change, reason: 'value', row }
-    return { ...change, row }
+    if (typeof row !== 'number') return lost(change, row, () => rowsFor(change.row))
+    const mine = { ...change, row }
+    if (sameValues(old.rows[change.row]!, fresh.rows[row]!)) return mine
+    return { change, reason: 'value', row, mine }
   }
 
   /** The place of an added or moved row in the new page; `row` is that of the moved one. */
@@ -161,15 +165,20 @@ export function reapply(
 
   const move = (change: Move): Outcome => {
     const row = ownRow(change.row)
-    if (typeof row !== 'number') return lost(change, row, () => rowsFor(change))
+    if (typeof row !== 'number') return lost(change, row, () => rowsFor(change.row))
     const placed = place(change, row)
     return 'reason' in placed ? placed : { ...placed, row }
+  }
+
+  const add = (change: Add): Outcome => {
+    const placed = place(change)
+    return idTaken(change, 'reason' in placed ? undefined : placed) ?? placed
   }
 
   const outcomes = changes.map(change => {
     if (change.kind === 'set') return set(change)
     if (change.kind === 'delete') return remove(change)
-    return change.kind === 'move' ? move(change) : (idTaken(change) ?? place(change))
+    return change.kind === 'move' ? move(change) : add(change)
   })
   const held = holdBack(old, changes, outcomes, broughtIds, idFields)
   return {
@@ -240,9 +249,9 @@ function holdBack(
         (change.kind === 'add' ? undefined : deletes.get(change.row)) ??
         kept.get(JSON.stringify(broughtIds(change)))
       if (blocker === undefined) return
-      const { reason, candidates } = blocker
+      const { reason } = blocker
       const row = 'row' in outcome ? outcome.row : undefined
-      const conflict: Conflict = { change, reason, because: blocker.change, row, candidates }
+      const conflict: Conflict = { change, reason, because: blocker.change, row, mine: outcome }
       held[i] = conflict
       keep(conflict)
       more = true
