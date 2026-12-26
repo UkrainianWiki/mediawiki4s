@@ -13,7 +13,10 @@ export interface PageLink {
 
 const label = String.raw`[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}\-]*[\p{L}\p{M}\p{N}])?`
 
-/** The same as that of the bot (`Links.scala`); the sample `addresses` holds both to it. */
+/**
+ * The form that the bot asks for too (`Links.scala`); the sample `addresses` holds both to it. The page
+ * is the stricter of the two: `isAddress` also asks the browser whether it can read the address.
+ */
 const addressForm = new RegExp(
   String.raw`^https://${label}(?:\.${label})+(?::\d{1,5})?(?:[/?#][^\p{Z}\p{C}\\"<>]*)?$`,
   'u'

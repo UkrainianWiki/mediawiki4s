@@ -15,7 +15,21 @@ interface Measure {
   grant?: string
 }
 
-/** The metrics in the order of their columns. */
+/**
+ * The metrics in the order of their columns. No test can tell that a hint is true, so read it again
+ * when you change what counts in the engine (`bots/metrics/core`):
+ *
+ * - everything of people: `Rules` (who is an editor), `Credits` (what an edit has to be), and
+ *   `ActivityCount.people` with `People` (how they add up, typed numbers among them);
+ * - `new_editors`: `Newcomers`, and `Register.badNewEditors` for a typed number;
+ * - `organisers`, `partnerships`: `Metric` (only typed) and `Year.method` (the coefficients);
+ * - `pages_created`, `pages_improved`: `Collector` (which of the two an article is) and `Year`'s
+ *   `content` (the total); `pages_created` also `EditIndex.proofread`, as `pages_validated`;
+ * - `files`: `Rules.result` and `Year`'s `content`;
+ * - `objects`, `objects_first`: `ContestPage`, `ContestNumber`, and `Register.badObjects` for typed
+ *   ones;
+ * - `edits`: `Rules.result`; that it and `pages_validated` are in no total: `Year.isAdded`.
+ */
 const metrics = {
   participants: {
     name: 'metric-participants',

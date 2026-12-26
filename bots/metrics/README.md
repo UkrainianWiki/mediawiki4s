@@ -70,12 +70,13 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    stays as it was: the figures shown until then are not saved. Above *Count* the page says of which year the
    targets are. When only other years have targets, nothing is compared unless you choose one of them there.
 4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
-   people. The *i* beside the name of a measure opens what it counts, whether the bot finds it or you enter it
-   in the register, and what a grant's report form calls it. A dotted word beside a number, such as *incomplete*, opens what it means. When the targets are of
-   another year, the heading and each target say so. *Copy the wikitext* gives you the report for a wiki
-   page. When you change your files afterwards, the page says so and offers
-   *Recount*, which compares with the targets of the same year as before while the file has some. The files are
-   in the folder `report-{year}` in your folder and [are described below](#what-to-look-at-first).
+   people. The *i* beside the name of a measure opens what it counts, whether the bot finds it or you enter
+   it in the register, and what a grant's report form calls it. A dotted word beside a number, such as
+   *incomplete*, opens what it means. When the targets are of another year, the heading and each target say
+   so. *Copy the wikitext* gives you the report for a wiki page. When you change your files afterwards, the
+   page says so and offers *Recount*, which compares with the targets of the same year as before while the
+   file has some. The files are in the folder `report-{year}` in your folder and [are described
+   below](#what-to-look-at-first).
 
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.
@@ -334,10 +335,10 @@ first row.
 `auto` means: an article begun during the activity's days is created, one begun before is improved.
 A typed number may count `editors`, `new_editors`, `non_editors`, `pages_created:wikipedia`,
 `pages_improved:wikipedia` (or another project), `files`, `objects`, `objects_first`, `organisers`,
-`partnerships`, or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only, and
-`pages_validated:wikisource` for a `proofread` row only. When you type `editors`, type `new_editors` too,
-`0` when there were none: without it the activity's new and returning editors are not known, and their
-cells are empty.
+`partnerships`, or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only,
+and `pages_validated:wikisource` for a `proofread` row only. A typed number is added to what the bot finds for
+the same activity, so type only what it cannot find. When you type `editors`, type `new_editors` too, `0` when
+there were none: without it the activity's new and returning editors are not known, and their cells are empty.
 
 ### A contest with a results table
 

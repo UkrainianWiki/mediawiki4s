@@ -33,7 +33,8 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           host: '127.0.0.1',
           proxy: { '/api': { target: botAddress(mode), changeOrigin: true } }
         }
-      : {},
+      : // A test reads the bot's README, which is beside this project.
+        { fs: { allow: ['..'] } },
   test: {
     environment: 'jsdom',
     // Read by tests; any other style is left empty.
