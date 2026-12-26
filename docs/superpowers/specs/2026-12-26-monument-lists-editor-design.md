@@ -24,6 +24,7 @@ the national team of any country whose lists have the same shape.
 - The tool should be useful for any national team, with the monuments database (ErfgoedBot) looked at for how.
 - The state register (e-Pamiatka) and the primary documents should be mapped to the lists.
 - Addresses on renamed streets should be updated in the lists.
+- Updates of this kind go in bulk, in three steps for any source: add data, reconcile, apply.
 - The matching is to be planned well, with a cross-check by several databases.
 - Showing the first version to the regular editors and putting the script on the wiki is arranged by the owner and
   the team, not by this project.
@@ -31,7 +32,7 @@ the national team of any country whose lists have the same shape.
 ## Goals, in this order
 
 1. Nobody has to touch wikitext to change, add, move or remove a row.
-2. An order, or another document with many monuments, is worked through as one task over all lists.
+2. An order, or any other data about many monuments, is added, reconciled and applied as one task over all lists.
 3. A row, its Wikidata item, its record in the state register and the documents behind it are seen side by
    side, and a value is taken from one to another with one click.
 4. A country's lists are added by configuration, without code. A state register is an adapter in code, and
@@ -51,7 +52,8 @@ the national team of any country whose lists have the same shape.
 
 - An edit that changes anything the person did not change: the order of fields, spaces, comments, or a field
   the editor does not know.
-- A value copied from a register or from Wikidata without a person having seen it.
+- A value copied from a register or from Wikidata without a person having approved it, alone or in a group whose
+  changes were all shown.
 - Losing work in an edit conflict.
 - An editor that works only for Ukraine because its field names are in the code.
 
@@ -186,8 +188,10 @@ banana-i18n, with the interface in English and Ukrainian first.
 - **Fields know their kind:** a photo is picked from the Commons files that carry the id; coordinates are typed,
   pasted in the usual forms or set on a small map; a type is chosen from a list; a settlement suggests
   articles; a reference is picked by the document's number and becomes the template the lists use
-  (`{{нмку2|630-2020}}`). In stage 1 the documents to pick from are read live from the pages the country's file
-  names, for Ukraine the lists in Wikisource, and a number that is not there can still be typed. A field of unknown kind is a plain text field and shows its wikitext.
+  (`{{нмку2|630-2020}}`). The documents to pick from are read live from where the country's file says,
+  for Ukraine the template [Шаблон:Нмку](https://uk.wikipedia.org/wiki/Шаблон:Нмку), which holds 429 orders with their titles; a number that is not there can be
+  typed, with a warning, since its reference would come out empty. A field of unknown kind is a plain text field
+  and shows its wikitext.
 - **Many rows at once:** rows are ticked and one field set in all of them; a column can be pasted from a
   spreadsheet, and the pairs of row and value are shown before they are taken.
 - **Rows:** add, duplicate, move within a page and delete. A new row goes after the selected one, or at the end
@@ -274,16 +278,30 @@ is done by an interface administrator there: this project writes the files, and 
 - **Without signing in** everything can be read and prepared, and nothing saved.
 - **The server** asks Wikimedia with the project's User-Agent, and keeps no names of editors.
 
-### Working through a document
+### Add data, reconcile, apply
 
-1. A document is picked by its number, or a table is pasted from a spreadsheet, a PDF or a web page.
-2. Its lines become monuments: number, name, address, place, kind.
-3. Each line is matched with the rows of all lists: first by the protection number, then by place, name and
-   address. The result is "found", "several possible" or "not found", with what agreed and what did not.
-4. The person confirms, chooses another row or makes a new one, on the page the place belongs to and with the
-   next free id.
-5. The changes are reviewed by page and saved page by page, with the progress kept, so that a long order can be
-   finished another day. Progress is kept in the browser **(my call)**; sharing it between people is left out.
+Every bulk update goes the same way, whatever it comes from: an order, a pasted or opened table, the state
+register, renamed streets, Wikidata. A **source** only has to give records with named fields; the rest is shared.
+
+1. **Add data.** A source is chosen, or a table pasted from a spreadsheet, a PDF or a web page. Its columns are mapped
+   to the lists' fields once and remembered. What the data is said to prove (a document and its date) is kept with it.
+2. **Reconcile.** First the records are matched with rows (below): found, several possible, not found. Then the values
+   of each matched pair are compared: the same, empty in the list, different, and rows of the lists that the data
+   lacks where it claims to be complete. The person works through **groups**, not single cells: "fill 38 empty numbers",
+   "the street changed the same way in 24 rows", "12 names differ". A group is opened, single rows are taken out
+   of it, and the rest approved together. Uncertain matches and values that would replace another are never in a
+   group approved with one click before they have been opened **(my call)**.
+3. **Apply.** The approved changes are put together by page, one edit a page, with the wikitext difference at hand and one
+   summary that names the source. The saves go one after another, at a pace the wiki allows, and can be paused and
+   stopped. A page that somebody has changed meanwhile goes through "Edit conflicts" above; it is held back and does
+   not stop the others. At the end stands what was saved, held back and refused, and the saved edits of the run can be
+   undone together, by new edits, where nobody has edited since.
+
+A run is kept in the browser **(my call)**, so that a long one can be finished another day; sharing it between people is
+left out. The edits are the person's own. Whether runs of many pages need a bot account is for the wiki's
+community, and the pace and the largest run are settings, low at first.
+
+Records without a row become new rows, on the page the place belongs to and with the next free id.
 
 Reading scanned documents is left out; the text must be there to paste.
 
@@ -374,8 +392,9 @@ Each stage has a plan and pull requests of its own, and is useful without the ne
    No server and no consumer needed.
 2. **The site:** the same editor, search over all lists, ids and duplicates checked against all of them at once,
    moves between pages.
-3. **Documents and the register:** working through an order, the panel, the matching.
-4. **Saving to Wikidata,** in both. Showing the differences comes with stage 1, since it only reads.
+3. **Add data, reconcile, apply:** the matching, then its sources in turn: orders, the register with its panel,
+   renamed streets.
+4. **Saving to Wikidata,** in both, in bulk by the same three steps. Showing the differences comes with stage 1, since it only reads.
 
 The first plan is for stage 1 only.
 
