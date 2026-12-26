@@ -30,18 +30,63 @@ export const runEnds = [
   'done',
   'incomplete',
   'refused',
+  'decisions-differ',
   'no-history',
   'no-replicas',
   'stopped',
-  'failed'
+  'failed',
+  'held',
+  'nothing-counted'
 ] as const
 export type RunEnd = (typeof runEnds)[number]
 
-export const activityStates = ['waiting', 'listed', 'counted', 'failed'] as const
+export const activityStates = [
+  'waiting',
+  'reading',
+  'counting',
+  'listed',
+  'counted',
+  'failed',
+  'put-off',
+  'skipped'
+] as const
 export type ActivityState = (typeof activityStates)[number]
 
-/** What a count is doing. */
-export const stepKinds = ['lists', 'download', 'read', 'count', 'later-edits'] as const
+/** The stages of a count, in their order; a count leaves out those it has no work for. */
+export const runStages = [
+  'download',
+  'counting',
+  'later',
+  'writing'
+] as const
+export type RunStage = (typeof runStages)[number]
+
+/** In what a stage tells how far it is: the activities done, or the part done of a hundred. */
+export const progressUnits = ['activities', 'percent'] as const
+export type ProgressUnit = (typeof progressUnits)[number]
+
+/** What is done for an activity, in the order it is begun. */
+export const activitySteps = [
+  'lists',
+  'files',
+  'beginnings',
+  'edits',
+  'tagged',
+  'accounts'
+] as const
+export type ActivityStep = (typeof activitySteps)[number]
+
+export const activityStepStates = ['waiting', 'doing', 'done'] as const
+export type ActivityStepState = (typeof activityStepStates)[number]
+
+/** The details of what a count is doing. */
+export const stepKinds = [
+  'user-pages',
+  'files',
+  'download',
+  'count',
+  'later-edits'
+] as const
 export type StepKind = (typeof stepKinds)[number]
 
 /** `ready`, or `old` for one without a `report.json` of its year that can be read. */
@@ -74,24 +119,36 @@ export const inputs = [
 ] as const
 export type Input = (typeof inputs)[number]
 
-/** What stands beside a figure that is not a plain count, or beside an activity. */
-export const marks = ['incomplete', 'so-far', 'at-least', 'at-most', 'see-notes'] as const
+/** What stands beside a figure that is not a plain count, or beside an activity. `waiting`, beside
+ * `incomplete`, only in the report of a count that runs: something of the figure is to be counted
+ * yet, while without it what is missing is so for good. */
+export const marks = ['incomplete', 'waiting', 'so-far', 'at-least', 'at-most', 'see-notes'] as const
 export type Mark = (typeof marks)[number]
 
 /**
  * What a report lacks: nothing; something that a new count may lack too (`gaps`); or something that
- * failed, so that a new count may give it.
+ * failed or was skipped, so that a new count may give it.
  */
 export const completeness = ['complete', 'gaps', 'count-again'] as const
 export type Completeness = (typeof completeness)[number]
 
-/** What was at fault when something was not counted: a wiki, or something else. */
-export const failures = ['wiki', 'other'] as const
+/** What was at fault when something was not counted: a wiki, or something else; or that a person
+ * skipped it or that it is still to be counted, which is no fault. */
+export const failures = ['wiki', 'other', 'skipped', 'waiting'] as const
 export type Failure = (typeof failures)[number]
 
 /** The metrics that an account of an activity may count as. */
 export const peopleCountAs = ['new_editors', 'returning_editors', 'non_editors'] as const
 export type PeopleCountAs = (typeof peopleCountAs)[number]
+
+/** The rules by which the values compared may differ on an account; `named` is that of an editor
+ * whom the register names, on whom there is no verdict. */
+export const decisionRules = ['photo-person', 'new', 'improved', 'named'] as const
+export type DecisionRule = (typeof decisionRules)[number]
+
+/** What a person says of an account, whatever the rule says. */
+export const verdicts = ['count', 'leave-out'] as const
+export type Verdict = (typeof verdicts)[number]
 
 /** Why a request was not done. */
 export interface Refusal {
@@ -103,6 +160,15 @@ export interface Settings {
   zone: string
   /** The language of the report, not of the page. */
   language: string
+  links: Links
+}
+
+/** The addresses that the page links to, as they were typed: look at each before it makes a link. */
+export interface Links {
+  /** That of the grant request. */
+  grant: string | null
+  /** Those of the published reports, by year. */
+  reports: Record<string, string>
 }
 
 export interface FileView {
@@ -125,6 +191,8 @@ export interface ProjectView {
   cannotCount: string | null
   /** Why the project's file of settings holds none, when it does not. */
   settingsProblem: string | null
+  /** Whether the counts read the edit history files from a folder, and so download none. */
+  fromFolder: boolean
 }
 
 export interface TableRow {
@@ -171,6 +239,43 @@ export interface CheckView {
   keptAside: boolean
   /** `null` when every file that is there is used. */
   notUsed: NotUsedView | null
+  /** The years that a count can be compared with the targets of, ascending. */
+  targetYears: number[]
+}
+
+/** How far a count has got. */
+export interface ProgressView {
+  /** One of `stages`, those that this count has. */
+  stage: RunStage
+  /** So much `of` the stage is done, in its `unit`; the activities are those of the year. */
+  done: number
+  of: number
+  /** How many of the activities a person skipped; they are not among those done. */
+  skipped: number
+  /** How many activities still have lists to read for who edited later, which can be left out. */
+  cohorts: number
+  unit: ProgressUnit
+  /** Of the whole count; 100 only once the report is written. */
+  percent: number
+  /** An estimate; `null` while nothing supports one. */
+  secondsLeft: number | null
+  /** Whether that is only the least that it can be. */
+  atLeast: boolean
+  stages: RunStage[]
+  /** The pass over the edit history of some wikis that is being made; `null` without one. */
+  pass: { wikis: string[]; percent: number } | null
+}
+
+export interface ActivityStepView {
+  step: ActivityStep
+  done: number
+  /** `null` while it is not known how many there are. */
+  of: number | null
+  state: ActivityStepState
+  /** At which of its rows, or wikis, it is; `null` for one alone, and once `of` is known. */
+  rows: { at: number; of: number } | null
+  /** An estimate for one that takes long; `null` while nothing supports one. */
+  secondsLeft: number | null
 }
 
 export interface StepView {
@@ -180,13 +285,57 @@ export interface StepView {
   size: Long | null
 }
 
+/** Where a programme stands in the affiliate's report. */
+export interface ProgrammePlace {
+  id: string
+  name: string
+  /** The direction's id; two directions may have one name. */
+  direction: string
+  directionName: string
+  section: string | null
+}
+
+/** How much the lists of an activity have, before any of it is counted. */
+export interface ListedSizes {
+  articles: number
+  files: number
+  signedUp: number
+  /** The people whom the lists name as editors. */
+  named: number
+  /** Of a contest's page; `null` without one, or where it does not tell. */
+  objects: Long | null
+  /** Whose edits are still to be looked for. */
+  hashtags: string[]
+  /** The wikis whose proofread pages are still to be looked for. */
+  proofread: string[]
+  /** Whether there were lists to read and all were empty. */
+  nothing: boolean
+}
+
 export interface RunActivity {
   id: string
   name: string
+  /** The id of its programme. */
+  programme: string
   state: ActivityState
   why: string | null
   /** There with `why`. */
   failure: Failure | null
+  /** Told only of a count with the edit history files. */
+  listed: ListedSizes | null
+  /** Those of the report, once the activity is counted. */
+  figures: FigureData[] | null
+  /** Of its figures, as in the report. */
+  marks: Mark[]
+  /** There while its lists are read or it is counted. */
+  steps: ActivityStepView[]
+  /** The id of the activity that has to be done before this one, which waits; `null` when unknown. */
+  waitsFor: string | null
+  /**
+   * The edit history that one whose lists are read waits for: `percent` of it is read, `null` before
+   * its turn comes; `null` for one that waits for none.
+   */
+  history: { wikis: string[]; percent: number | null } | null
 }
 
 export interface RunView {
@@ -194,13 +343,34 @@ export interface RunView {
   year: number | null
   /** An instant, such as `2025-06-01T12:00:00Z`. */
   startedAt: string | null
+  /** `null` before the stages are known, and once the count has ended. */
+  progress: ProgressView | null
   step: StepView | null
   activities: RunActivity[]
+  /** In the order of the report; empty for a count without the affiliate's files. */
+  programmes: ProgrammePlace[]
   ended: RunEnd | null
-  /** Whether it wrote the whole report. */
+  /** Whether its report is in the year's folder; it may lack what failed or was skipped. */
   written: boolean
-  /** Where the history files are from, and what went otherwise than asked. */
+  /** What went otherwise than asked, and the folder that the history files are from, if one. */
   messages: string[]
+  /** Where the history files are from, in English; `null` while none is read. */
+  historyFrom: string | null
+  /** Whether it goes on only once a person continues or skips the activities that were put off. */
+  waits: boolean
+  /** How much the report has that the bot holds in memory, not saved; `null` without one. */
+  held: PartView | null
+  /** The number of the report of what is counted so far, another each time it is made; `null` while
+   * there is none. */
+  live: number | null
+  /** Whether that report could not be made the last time, of which `messages` has the reason. */
+  liveFailed: boolean
+}
+
+/** How many of the year's activities a report has. */
+export interface PartView {
+  counted: number
+  of: number
 }
 
 export interface FigureData {
@@ -238,6 +408,9 @@ export interface NotCountedData {
   why: string | null
   /** There when `why` is the name of a failure. */
   failure: Failure | null
+  /** What it is a part of, and its programme: only in the report of a part of the activities. */
+  within?: string | null
+  programme?: string | null
 }
 
 /** An activity with days in the year that counts whole in another. */
@@ -247,18 +420,37 @@ export interface ElsewhereData {
   year: number
 }
 
+/** How many of a programme's figure count in the year's totals under other programmes. */
+export interface UnderOthersData {
+  n: Long
+  /** The names of these. */
+  programmes: string[]
+}
+
+/** A figure of all that a programme has, also by the parts of activities in other programmes. */
+export interface InAllData {
+  figure: FigureData
+  /** The exact count, for a metric of people. */
+  exact: FigureData | null
+  underOthers: UnderOthersData | null
+}
+
 export interface TargetData {
+  /** The year it was set for; `null` in a report written before this was told. */
+  year: number | null
   metric: string
   /** `null` for a target of the whole year. */
   programme: string | null
   target: Long
-  /** The id of the figure that `reached` is. */
+  /** The id of the way in which `reached` was counted. For a programme it is of all that the
+   * programme has, unless the report's programmes have no `inAll`. */
   basis: string
   reached: FigureData
   /** The exact count, for a metric of people. */
   exact: FigureData | null
   /** The share reached; `null` when it is not known, and for a target of 0. */
   percent: Long | null
+  underOthers: UnderOthersData | null
 }
 
 /** A metric of people for the whole year, counted in three ways. */
@@ -272,8 +464,14 @@ export interface PeopleData {
 export interface ProgrammeData {
   id: string
   name: string
+  /** The direction's id; `null` in a report written before this was told. */
+  direction: string | null
+  section: string | null
   overlap: string
+  /** Those that the direction is made of, without what counts under other programmes. */
   figures: FigureData[]
+  /** `null` in a report written before this was told. */
+  inAll: InAllData[] | null
 }
 
 /** A direction, the names of its programmes, and its coefficients as decimals. */
@@ -336,8 +534,9 @@ export interface ReportData {
   historyAllowed: boolean
   /** The version of the edit history files, when they were read. */
   historyVersion: string | null
-  /** A hash of each input, and the settings. */
-  from: { [K in Input]?: string }
+  /** A hash of each input, the settings, and as `targets-of` the other year whose targets were
+   * chosen. */
+  from: { [K in Input | 'targets-of']?: string }
   activities: ActivityData[]
   notCounted: NotCountedData[]
   elsewhere: ElsewhereData[]
@@ -359,6 +558,47 @@ export interface ReportView {
   files: ReportFile[]
   /** The files changed after the report was counted, which may say something else. */
   newer: (ReportFile | 'people.tsv')[]
+  /** The targets that are reached whatever is still counted. */
+  certain: ReachedTarget[]
+  /** `null` without `report`. */
+  lacks: LacksView | null
+  /** By the ids of the programmes the metrics whose figure by the affiliate's method is an estimate;
+   * the others are plain sums. */
+  estimated: { [programme: string]: string[] | undefined }
+}
+
+/** What a report lacks. */
+export interface LacksView {
+  /** Of the activities that had begun. */
+  part: PartView
+  /** Whether a person left something out. */
+  partial: boolean
+  /** Whether something failed. */
+  failed: boolean
+  /** Whether a person left out who edited later, for an activity that is counted all the same. */
+  laterEdits: boolean
+}
+
+/** A target that is reached, by its metric and, unless it is of the whole year, its programme. */
+export interface ReachedTarget {
+  metric: string
+  programme: string | null
+}
+
+/** The report of what a count that runs has counted so far. */
+export interface LiveReportView {
+  /** That of `RunView.live`, or a later one. */
+  number: number
+  /** It has no files. */
+  report: ReportView
+}
+
+/** The partial report of the last count, which the bot holds in memory. */
+export interface HeldReportView {
+  /** It has no files. */
+  report: ReportView
+  /** How much the year's report in its folder has; `null` when that cannot be read. */
+  existing: PartView | null
 }
 
 export interface PersonView {
@@ -370,4 +610,62 @@ export interface PersonView {
 export interface PeopleView {
   activity: string
   people: PersonView[]
+}
+
+/** What two values of a rule say of an account: `byValue` and `byCompare` whether each counts it. */
+export interface ComparedView {
+  value: string
+  compare: string
+  byValue: boolean
+  byCompare: boolean
+  detail: string
+}
+
+/** An account on which a person decides, for one rule of one activity. It holds an account. */
+export interface CardView {
+  activity: string
+  /** The activity's id when nothing tells its name. */
+  activityName: string
+  /** The wikis to look at the account's edits on, as `uk.wikipedia`; maybe none. */
+  wikis: string[]
+  rule: DecisionRule
+  account: string
+  /** Every value compared; empty for a decision that meets no difference now. */
+  compared: ComparedView[]
+  verdict: Verdict | null
+  /** Empty for none. */
+  reason: string
+  /** Whether there can be a verdict; there can always be a reason. */
+  canDecide: boolean
+}
+
+/** The differences and decisions of a year's report. It holds accounts. */
+export interface DecisionsView {
+  /** That of the file read, which `putDecision` gives back; empty when none was read. */
+  version: string
+  /** Those with a difference first, then those without. */
+  cards: CardView[]
+  /** The cards with a difference that wait for a verdict. */
+  undecided: number
+  /** Whether the decisions are not those that the report was counted with. */
+  notInFigures: boolean
+  /** Whether the file holds what a save does not keep: comments, columns or rows of one's own. */
+  hasMore: boolean
+  /** Whether a rule has a value to compare, also when the rules cannot be read. */
+  compares: boolean
+  /** Whether there is no table but one of an earlier count, for `restoreDecisions`. */
+  keptAside: boolean
+  /** Why the file cannot be read; there are then no cards. */
+  problems: ProblemView[]
+}
+
+/** What a person says on one card of the table's `version`; neither a verdict nor a reason takes
+ * the decision away. */
+export interface DecisionRequest {
+  version: string
+  activity: string
+  rule: DecisionRule
+  account: string
+  verdict: Verdict | null
+  reason: string
 }

@@ -232,7 +232,7 @@ function where(problem: ProblemView): string | undefined {
 
 .problems__name {
   margin: 0 0 0.5rem;
-  font-size: var(--font-size-medium, 1rem);
+  font-size: var(--font-size-medium);
   overflow-wrap: anywhere;
 }
 
@@ -260,13 +260,13 @@ function where(problem: ProblemView): string | undefined {
 }
 
 .problems__box .problems__cell--wrong {
-  box-shadow: inset 0 -2px 0 0 var(--border-color-error, #f54739);
+  box-shadow: inset 0 -2px 0 0 var(--border-color-error);
 }
 
 .problems__message {
   display: flex;
   gap: 0.375rem;
-  color: var(--color-error, #bf3c2c);
+  color: var(--color-error);
 }
 
 .problems__message--end {

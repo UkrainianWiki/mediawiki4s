@@ -2,7 +2,7 @@
 const native: Record<string, string> = {
   button: 'button',
   checkbox: 'input[type=checkbox]',
-  heading: 'h1, h2, h3, h4',
+  heading: 'h1, h2, h3, h4, h5',
   link: 'a[href]',
   list: 'ul',
   main: 'main',

@@ -91,9 +91,18 @@ class LabelsSpec extends AnyFlatSpec with MessagesBehaviours:
         s"E: $people пораховано для частин заходу «M» («W»), але не для самого заходу"
       )
     begins(ukrainian, 1).last should startWith(
-      "Тому сума за заходами й методика організації її за цей захід не враховують"
+      "Тому ні сума за заходами, ні річний підсумок за методикою організації її за цей захід " +
+        "не враховують"
     )
     begins(ukrainian, 21).last should include(" їх за цей захід не враховують")
+    def ends(programmes: Int) =
+      ukrainian(Label.PeopleInTargets, "E", 2, "«M»", "«W»", "«P»", programmes)
+        .split("[.] ")
+        .last
+    ends(1) shouldBe "Проте в показнику, з яким порівнюється ціль програми «P», є ті, кого " +
+      "пораховано для її власних заходів."
+    ends(2) shouldBe "Проте в показниках, з якими порівнюються цілі програм «P», є ті, кого " +
+      "пораховано для їхніх власних заходів."
   }
 
   "The decisions" should "agree with their numbers, 0 among them" in {

@@ -9,14 +9,15 @@ import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Record, Tsv}
 
 /** What a run of `year` counted, the register's days in `zone` or, without one, in UTC: the
-  * activities' counts in the register's order, the activities that failed, each with why, and those
-  * that had not begun. `leftOut` have days in the year and count whole in another, which each has
-  * beside it. `notFinal` has, by id, the activities that had not ended when they were counted or
-  * when an answer used for them was read, each with when the oldest was; one whose objects are by a
-  * page that wlx wrote before its end is not final either ([[isNotFinal]]). `unknownDecisions` is
-  * how many decisions are on no activity of the register, and `uncountedDecisions` how many on one
-  * of it that was not counted. `rules` are the settings used, as [[RuleBook.used]] gives them, and
-  * `oldestAnswer` is when the oldest answer of a wiki that was used was read.
+  * activities' counts in the register's order, the activities that failed or that a person skipped,
+  * each with why, and those that had not begun. `leftOut` have days in the year and count whole in
+  * another, which each has beside it. `notFinal` has, by id, the activities that had not ended when
+  * they were counted or when an answer used for them was read, each with when the oldest was; one
+  * whose objects are by a page that wlx wrote before its end is not final either ([[isNotFinal]]).
+  * `unknownDecisions` is how many decisions are on no activity of the register, and
+  * `uncountedDecisions` how many on one of it that was not counted. `rules` are the settings used,
+  * as [[RuleBook.used]] gives them, and `oldestAnswer` is when the oldest answer of a wiki that was
+  * used was read.
   *
   * `history` is the version of the edit history files when the run had some to read, also when no
   * activity that needs them could be counted. `ofFiles` are then the ids of the activities whose
@@ -52,6 +53,10 @@ final case class Counted(
     */
   private[metrics] def hasFailures: Boolean = failed.nonEmpty || retention.failed.nonEmpty
 
+  /** Whether a person skipped something of it, so that it is of a part of the year alone. */
+  private[metrics] def isPartial: Boolean =
+    (failed ++ retention.failed).exists((_, why) => why.kind == FailureKind.Skipped)
+
   /** Whether the rule `year` says something of the year's activities: one of them crosses the new
     * year, or is a part of one that does.
     */
@@ -65,7 +70,7 @@ final case class Counted(
     * when something used for it was made.
     */
   private[metrics] def isNotFinal(count: ActivityCount): Boolean =
-    notFinal.contains(count.activity.id) || count.pictured.beforeEnd.nonEmpty
+    count.isNotFinal(notFinal.contains(count.activity.id))
 
   /** Whether the pages that the editors of `count` proofread were looked for in the files. */
   private[metrics] def isProofreadFromFiles(count: ActivityCount): Boolean =
@@ -104,8 +109,13 @@ final case class Counted(
     counts
       .filter(count => count.pictured.objects.nonEmpty && count.pictured.first.isEmpty)
       .map(_.activity),
-    counts.filter(_.notProofread).map(_.activity)
+    counts.filter(_.notProofread).map(_.activity),
+    failedAs(FailureKind.Waiting),
+    failedAs(FailureKind.Skipped)
   )
+
+  private def failedAs(kind: FailureKind): Vector[Activity] =
+    failed.collect { case (activity, why) if why.kind == kind => activity }
 
 /** The report's texts. Only [[people]] names accounts. */
 object Report:
@@ -187,21 +197,22 @@ object Report:
 
   /** One row for each account of each activity, with what it counts as: the id of the metric. */
   def people(counted: Counted): String =
-    val rows = counted.counts.flatMap { count =>
-      (count.editors ++ count.signedUp).toVector.sorted.map { account =>
-        val as =
-          if count.newEditors(account) then Metric.NewEditors
-          else if count.editors(account) then Metric.ReturningEditors
-          else Metric.NonEditors
-        Person(count.activity.id, account, as)
-      }
-    }
     val columns = Columns[Person](
       Column.text(ActivityColumn)(_.activity),
       Column.text(AccountColumn)(_.account),
       Column.text(CountsAsColumn)(_.as.id)
     )
-    counted.mark + Tsv.text(columns, rows)
+    counted.mark + Tsv.text(columns, counted.counts.flatMap(peopleOf))
+
+  /** Whom one activity counted, by their names. */
+  private[metrics] def peopleOf(count: ActivityCount): Vector[Person] =
+    (count.editors ++ count.signedUp).toVector.sorted.map { account =>
+      val as =
+        if count.newEditors(account) then Metric.NewEditors
+        else if count.editors(account) then Metric.ReturningEditors
+        else Metric.NonEditors
+      Person(count.activity.id, account, as)
+    }
 
   /** What an account of an activity may count as. */
   private[metrics] val PeopleCountAs: Vector[Metric] =

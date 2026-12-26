@@ -139,13 +139,24 @@ pages; the affiliate's staff check them and supply the typed numbers.
 |---|---|
 | `programmes.tsv` | `programme`, `name`, `direction`, `overlap`: the affiliate's coefficient for the sum of the programme's editors (default 1; less for a programme of many small campaigns) |
 | `directions.tsv` | `direction`, `name`, `people`, `organisers`, `partnerships`: its coefficients (default 1); `partnerships_to`: what partnerships are rounded to (default 10) |
-| `targets.tsv` | `metric`, `programme` (empty for the whole affiliate), `target`, `basis`: `method` (default) or `exact` |
+| `targets.tsv` | `year` (a report uses those of its own year, another's only with `--targets-of`), `metric`, `programme` (empty for the whole affiliate), `target`, `basis`: `method` (default) or `exact` |
 
 Each file's header has every column listed for it, so that a misspelt one is not read as empty; a
 cell may be empty where there is a default, and columns of one's own are not read.
 
-A target of a programme is compared with the programme's row, before the direction's coefficients.
-The basis matters only for people.
+A target of a programme is compared with everybody who took part in that programme, before the direction's
+coefficients (the owner, 26 December 2026): its row and, beside it, what its row leaves out because it is a
+part of an activity of *another* programme, multiplied by the same `overlap`. A part of an activity of the
+same programme stays out, as in the row. The same holds for pages, files and typed numbers. The basis matters
+only for people.
+
+For example, a national contest has 138 participants, and is `within` an international contest of another
+programme that has 124 of them. Its programme's target is 150. The year and the directions have the
+international contest once, so the row of the national programme lacks the 138; its target is compared with all
+138, which is 92%, and the note says that 124 of them count in the year's totals under the other programme.
+The 14 left are those whom the other contest lacks: they are in the exact count of the year alone, and told.
+No total of the year or of a direction changes by this, so the figures beside the programmes' targets may add
+up to more than the year, and the report says so.
 
 ### `rules.tsv`, who counts
 
@@ -294,7 +305,8 @@ content, but not for a metric that the other types: that number has them already
 has too stays in through that one. Nor are the objects of its contests joined where the other has its own number
 of them, since a page's number does not tell which are the same: that is told. A typed number of the other that cannot hold what was counted for its
 part is told, and so is a number typed for the part of which the other has none, or fewer, since no
-total has it. The sum and the method take the other's own people alone, so people counted for the part
+total of the year has it. The notes say whether the figure that a target of the part's own programme is
+compared with has it, and tell of a number that this figure alone lacks. The sum and the method take the other's own people alone, so people counted for the part
 whom the other lacks, where it does not type how many it has, are only in the exact figure: they are told
 with their number, and the figures are marked.
 
@@ -327,7 +339,7 @@ and writes neither `report.wiki` nor `totals.tsv`.
 
 | file | holds | names |
 |---|---|---|
-| `report.wiki` | totals against targets, programmes, directions with their coefficients (so that the method can be worked out by hand), activities, retention, rules, date | none |
+| `report.wiki` | totals against targets (a programme's by all who took part in it), programmes, directions with their coefficients (so that the method can be worked out by hand), activities, retention, rules, date | none |
 | `totals.tsv`, `activity-figures.tsv`, `retention.tsv` | the same as data (`activity-figures.tsv` is not called `activities.tsv`, so that it and the register may be in one folder) | none |
 | `notes.txt` | what was left out or needs a look and why, as counts, by the chosen rules only | none |
 | `local/people.tsv` | account, activities, new or not: to check a number | **yes, keep local** |

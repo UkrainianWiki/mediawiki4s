@@ -5,7 +5,7 @@ import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
 /** One read asked of [[FakeReads]]. */
@@ -13,6 +13,7 @@ enum Call:
   case UserPages(wiki: String)
   case TemporaryNames(wiki: String)
   case Category(wiki: String, title: String)
+  case CategorySizes(wiki: String, titles: Vector[String])
   case Template(wiki: String, title: String)
   case LinkedUsers(wiki: String, page: String)
   case PageText(wiki: String, title: String)
@@ -81,7 +82,7 @@ final class FakeReads(
 
   def ready(wikis: Vector[String]): Unit = ()
 
-  def timed[A](read: => A): (A, Option[Instant]) = (read, None)
+  def timed[A](read: => A): (A, Option[AnswerAge]) = (read, None)
 
   /** The articles, under a name that no method has. */
   private val existing = pages
@@ -111,6 +112,16 @@ final class FakeReads(
       read(Call.Category(wiki, title))(
         categories.getOrElse((wiki, title), CategoryRead(Vector.empty, 0))
       )
+
+    def categorySizes(titles: Vector[String]): Map[String, CategorySize] =
+      read(Call.CategorySizes(wiki, titles)) {
+        val found = for
+          title <- titles
+          CategoryRead(pages, subcategories) <- categories.get((wiki, title))
+          files = pages.count(_.ns == Namespace.File)
+        yield title -> CategorySize(pages.size + subcategories, files)
+        found.toMap
+      }
 
     def template(title: String): Vector[PageRef] =
       read(Call.Template(wiki, title))(templates.getOrElse((wiki, title), Vector.empty))
