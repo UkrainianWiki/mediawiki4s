@@ -46,19 +46,22 @@ private[wikitext] object TemplateNames:
 
   /** What `call`, a node of `source` with its links read, calls. */
   def of(source: String, call: Node.Template, syntax: WikiSyntax): CalledName =
-    val (plain, rest) = call.name.nodes.span(isPlain)
-    val whole = rest.isEmpty
-    // The text before the first node that is not text: the whole name, when there is none.
-    val start = withoutSubst(trimmed(plain.collect { case Node.Text(span) =>
-      span.in(source)
-    }.mkString))
-    val name = withoutModifiers(start)
-    if whole && call.arguments.isEmpty && syntax.isVariable(start) then CalledName.Function
-    else if isFunction(name, syntax) then CalledName.Function
-    else if rest.exists(holdsCall) then CalledName.Unread
+    if call.arguments.isEmpty && isVariable(source, call, syntax) then CalledName.Function
+    else if isFunction(withoutModifiers(startOf(source, call.name)), syntax) then
+      CalledName.Function
+    else if call.name.nodes.exists(holdsCall) then CalledName.Unread
     else
       val text = call.name.nodes.map(textOf(source, _)).mkString
       pageOf(withoutModifiers(withoutSubst(trimmed(text))), syntax)
+
+  /** Whether `call` is of a variable when it has no arguments. */
+  def isVariable(source: String, call: Node.Template, syntax: WikiSyntax): Boolean =
+    isText(call.name) && syntax.isVariable(startOf(source, call.name))
+
+  /** The text before the first node that is not text: the whole name, when there is none. */
+  private def startOf(source: String, name: Part): String =
+    val texts = name.nodes.takeWhile(isPlain).collect { case Node.Text(span) => span.in(source) }
+    withoutSubst(trimmed(texts.mkString))
 
   private def isPlain(node: Node): Boolean = node match
     case _: (Node.Text | Node.Comment | Node.Ignored) => true

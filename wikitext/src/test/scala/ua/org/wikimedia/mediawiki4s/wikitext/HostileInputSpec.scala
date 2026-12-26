@@ -209,6 +209,53 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
           nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
       }
 
+  private def deep(opening: String, closing: String): String =
+    opening * DeepTimes + "a" + closing * DeepTimes
+
+  /** Pages whose calls stand in one another, and the parameter to remove from each. */
+  private val removed = Vector(
+    "calls in values" -> (deep("{{a|c=", "|b=1}}"), "b"),
+    "calls in names" -> (deep("{{", "|b=1}} "), "b"),
+    "calls before numbers" -> (deep("{{a|xxx|", "}}"), "1"),
+    "calls in captions" -> (deep("{{a|c=[[File:a|", "]]|b=1}}"), "b"),
+    "calls in headings" -> (deep("{{a|c=\n=", "=\n|b=1}}"), "b"),
+    "calls beside tags" -> (deep("{{a|c=<ref>{{a|b=1}}</ref>", "|b=<ref>1</ref>}}"), "b"),
+    "calls beside comments" -> (deep("{{a|c=<!--c-->", "<!--c-->|b=1}}"), "b"),
+    "calls after a mark" ->
+      ("<noinclude></noinclude>" + deep("{{a|c=<ref>1</ref>", "|b=<ref>1</ref>}}"), "b"),
+    "calls after an open comment that only others see" ->
+      ("<includeonly><!--</includeonly>" + deep(s"{{a|c=${"x" * 200}", "|b=1}}"), "b")
+  )
+
+  removed.foreach:
+    case (what, (text, name)) =>
+      it should s"remove from $what without looking at the rest again and again" in {
+        val page = SmallStack(Wikitext.parse(text, syntax))
+        val nanos = SmallStack:
+          val threads = ManagementFactory.getThreadMXBean
+          val before = threads.getCurrentThreadCpuTime
+          val calls = page.templates.filter(_.position(name).isDefined)
+          calls.size should be >= DeepTimes
+          page.edited(calls.map(_.remove(name))).length should be < text.length
+          threads.getCurrentThreadCpuTime - before
+        withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+          nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+      }
+
+  it should "refuse removals in one another without looking at the rest again and again" in {
+    val page = Wikitext.parse(
+      "<noinclude></noinclude>" + deep("{{a|b=<ref>1</ref>", "}}"),
+      syntax
+    )
+    val threads = ManagementFactory.getThreadMXBean
+    val before = threads.getCurrentThreadCpuTime
+    val edits = page.templates.map(_.remove("b"))
+    an[IllegalArgumentException] should be thrownBy page.edited(edits)
+    val nanos = threads.getCurrentThreadCpuTime - before
+    withClue(s"${nanos / 1_000_000} ms of CPU time: "):
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+  }
+
   it should "remove many parameters of one call without looking at the rest again and again" in {
     val names = (1 to Times).map(n => s"b$n").toVector
     val source = "{{a" + names.map(name => s"|$name=c").mkString + "}}"

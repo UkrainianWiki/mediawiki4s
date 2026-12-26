@@ -32,22 +32,16 @@ private[wikitext] final class ArgumentRemoval(page: Document, call: TemplateCall
 
   private def isUnnamed(n: Int): Boolean = call.parameters(n).argument.name.isEmpty
 
-  /** Whether the call may end before the argument at `n`. */
+  /** Whether the call may end before the argument at `n`. A name that is all text may be that of a
+    * variable then.
+    */
   private def mayEndAt(n: Int): Boolean =
-    if n == 0 then isNamedAlone
+    if n == 0 then
+      mayEndAfter(call.plain.name) && !TemplateNames.isVariable(
+        page.source,
+        call.plain,
+        page.syntax
+      )
     else
       val before = call.parameters(n - 1)
-      before.name == name || readsAs(
-        page.text(whole(before.argument)).drop(1),
-        before.argument.name.map(_ => before.name),
-        call.valueAt(n - 1)
-      )
-
-  /** Whether the call has the same name without arguments, and is not that of a variable then. */
-  private def isNamedAlone: Boolean =
-    val alone = Wikitext.parse(s"{{${page.text(call.plain.name.span)}}}", page.syntax)
-    alone.nodesWithoutLinks match
-      case Vector(node @ Node.Template(_, _, Vector())) =>
-        val read = TemplateCall(alone, node)
-        read.name == call.name && !read.isFunction
-      case _ => false
+      before.name == name || mayEndAfter(before.argument.value)

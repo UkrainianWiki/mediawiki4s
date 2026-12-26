@@ -10,7 +10,9 @@ import Document.*
   * when they are the same one.
   *
   * It reads the source when it is first asked, and only as far as it has to: finding calls, their
-  * values and changing them does not read links. Several threads may ask one document.
+  * values and changing them does not read links. Asking for [[nodes]], [[all]], [[links]],
+  * [[categories]] or a call's `node` as well reads the page a second time, and both readings are
+  * kept as long as the document. Several threads may ask one document.
   */
 final class Document private[wikitext] (val source: String, val syntax: WikiSyntax):
 
@@ -59,7 +61,10 @@ final class Document private[wikitext] (val source: String, val syntax: WikiSynt
     * These are the ones that the page's own text has. A template that the page calls may add
     * others, and one in a parameter counts only if the template shows it. Left out is a link whose
     * name cannot be told without the wiki: one with a call or a parameter in the name, or with a
-    * character written as `&eacute;`, by a name that is neither a mark of wikitext nor a space.
+    * character written as `&eacute;`, by a name that is neither a mark of wikitext nor a space. Not
+    * found is one in a tag whose content is no wikitext here, such as a caption of `<gallery>`. The
+    * target of a redirect, `#REDIRECT [[Category:Example files]]`, is given though MediaWiki does
+    * not put the page there: the parser does not know the wiki's words for a redirect.
     */
   def categories: Vector[CategoryLink] =
     for
@@ -77,8 +82,9 @@ final class Document private[wikitext] (val source: String, val syntax: WikiSynt
     * Edits that overlap are refused with an `IllegalArgumentException`: two of one parameter, one
     * of a call that stands in the name or the value of a parameter which another sets or removes,
     * and two of parameters without a name when one of them has to write the number of the other.
-    * Several parameters may be added to one call: they come in the order of the edits, and one name
-    * twice is refused.
+    * Setting and removing one parameter is refused only where the call has it: where it lacks it,
+    * there is nothing to remove and the parameter is added. Several parameters may be added to one
+    * call: they come in the order of the edits, and one name twice is refused.
     */
   def edited(edits: Iterable[Edit]): String = Edit.applied(this, edits)
 
