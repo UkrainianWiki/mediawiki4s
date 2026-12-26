@@ -58,7 +58,7 @@ final case class PartName(version: HistoryVersion, database: String, span: PartS
   /** Where the file lies under the root of the dumps; `None` for a name that no file of the site
     * has, which could lead out of the folder.
     */
-  private[history] def place: Option[Vector[String]] =
+  private[mediawiki4s] def place: Option[Vector[String]] =
     for
       _ <- PartName.parse(fileName).filter(_ == this)
       folder <- PartName.folder(version, database)

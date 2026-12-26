@@ -80,7 +80,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
 
     def engine(tell: RunEvent => Unit): Engine =
       val files = HistorySite(Map.empty).files(dir.resolve("history"))
-      val history = HistorySource(files, files.kept, tell)
+      val history = HistorySource(files, tell)
       Engine(FakeReads(), history, tell, () => Began)
 
   "Workspace" should "be idle before any count" in {
@@ -363,6 +363,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     )
     val others = Vector(
       Begun,
+      RunEvent.HistoryFolder("/example"),
       RunEvent.HistoryUsed("2025-05"),
       RunEvent.PickedUsed("en.wikipedia"),
       RunEvent.Downloading("example.tsv.bz2", None),

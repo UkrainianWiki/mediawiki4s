@@ -30,7 +30,7 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
   /** The engine over wikis that have nothing. */
   private def engine(store: Path)(options: Options, tell: RunEvent => Unit): Outcome =
     val files = HistorySite(Map.empty).files(store)
-    val history = HistorySource(files, files.kept, tell)
+    val history = HistorySource(files, tell)
     Engine(FakeReads(), history, tell, () => Later).run(options)
 
   private final class Fixture:

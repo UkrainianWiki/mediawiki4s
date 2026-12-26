@@ -23,7 +23,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.{DumpSource, Http}
   * [[DumpError.NoFile]], naming what is missing, in everything asked of it. A version that is still
   * being copied into the folder may lack files, or have one cut short, and nothing there tells.
   */
-final class HistoryFiles(http: Http, source: DumpSource):
+final class HistoryFiles(http: Http, val source: DumpSource):
 
   /** The folder of the files, read without the site: the one that the site's files are downloaded
     * into, or the source's own. Asked directly, a folder that is not there is simply empty, while

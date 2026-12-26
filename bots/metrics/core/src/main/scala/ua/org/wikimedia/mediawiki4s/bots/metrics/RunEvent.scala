@@ -19,6 +19,11 @@ enum RunEvent:
   /** The activities that are to be counted, each by its id and name. */
   case Begun(activities: Vector[(String, String)])
 
+  /** The history files that are read lie in the folder of dumps `folder`; of the site's nothing is
+    * told.
+    */
+  case HistoryFolder(folder: String)
+
   /** Edits are read from the history files of `version`. */
   case HistoryUsed(version: String)
 
@@ -114,7 +119,9 @@ enum RunEvent:
     case Problem(error)         => Some(error.text)
     case DecisionsDiffer(error) => Some(error.text)
     case NamesAsWritten(left)   => Some(left.lines.mkString(" "))
-    case HistoryUsed(version)   =>
+    case HistoryFolder(folder)  =>
+      Some(s"the history files are those of the dumps in $folder")
+    case HistoryUsed(version) =>
       Some(s"edits are read from the history files of version $version")
     case HistoryNotCovering(version, instead) =>
       Some(s"no activity was over by the end of the history files of version $version: $instead")

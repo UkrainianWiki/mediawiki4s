@@ -140,7 +140,7 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     def run(of: Options = options): Outcome =
       val files = HistorySite(Map.empty).files(dir.resolve("history"))
       val told: RunEvent => Unit = all.add(_): Unit
-      val history = HistorySource(files, files.kept, told)
+      val history = HistorySource(files, told)
       Engine(reads, history, told, () => Now).run(of)
 
     def text(name: String): String = Files.readString(out.resolve(name), UTF_8)

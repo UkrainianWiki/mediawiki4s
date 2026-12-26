@@ -60,7 +60,7 @@
 	"use-kept": "Use kept answers",
 	"use-kept-help": "The bot keeps the answers of the wikis. Those up to a day old are used anyway; with this choice older ones are used too.",
 	"use-history": "Use the edit history files",
-	"use-history-help": "The bot downloads these files once; for a large wiki they are hundreds of megabytes. Without them it asks the wikis for every edit, which takes longer.",
+	"use-history-help": "The bot downloads these files once, unless this computer has the dumps in a folder; for a large wiki they are hundreds of megabytes. Without them it asks the wikis for every edit, which takes longer.",
 	"count-year": "Count $1",
 	"count-off-running": "A count is running. The next one can start when it has ended.",
 	"count-off-refused": "The count can start once the files can be checked.",

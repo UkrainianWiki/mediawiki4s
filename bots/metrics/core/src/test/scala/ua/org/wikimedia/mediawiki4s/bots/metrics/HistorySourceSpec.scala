@@ -47,7 +47,7 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     private val lines = ConcurrentLinkedQueue[String]()
     private val files = site.files(folder)
     val source: HistorySource =
-      HistorySource(files, files.kept, _.line.foreach(lines.add(_): Unit))
+      HistorySource(files, _.line.foreach(lines.add(_): Unit))
 
     def requests: Vector[String] = site.requests
     def told: Vector[String] = lines.asScala.toVector
@@ -380,7 +380,6 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     def interrupt() = Thread.currentThread.interrupt()
     val source = HistorySource(
       files,
-      files.kept,
       event => if event.line.exists(_.startsWith("reading ")) then interrupt()
     )
     val plan = source
@@ -536,7 +535,6 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
       val files = HistoryLines.site(Map.empty).files(folder)
       val source = HistorySource(
         files,
-        files.kept,
         _.line.foreach { line =>
           told.add(line): Unit
           if line.startsWith("reading ") then
@@ -560,7 +558,6 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     val files = HistoryLines.site(Map.empty).files(folder)
     val source = HistorySource(
       files,
-      files.kept,
       _.line.foreach { line =>
         told.add(line): Unit
         if line.startsWith(s"reading ${names.last.fileName}") then

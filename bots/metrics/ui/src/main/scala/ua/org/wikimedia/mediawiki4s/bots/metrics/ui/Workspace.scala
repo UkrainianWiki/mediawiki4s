@@ -217,6 +217,7 @@ object Workspace:
         at(StepView.of(first)).copy(activities =
           activities.map((id, name) => RunActivity(id, name, RunActivity.Waiting, None, None))
         )
+      case RunEvent.HistoryFolder(_)         => view
       case RunEvent.HistoryUsed(_)           => at(StepView.of(StepView.Lists))
       case RunEvent.HistoryNotCovering(_, _) => said.copy(step = Some(StepView.of(StepView.Count)))
       case RunEvent.Downloading(file, size)  => at(StepView(StepView.Download, Some(file), size))

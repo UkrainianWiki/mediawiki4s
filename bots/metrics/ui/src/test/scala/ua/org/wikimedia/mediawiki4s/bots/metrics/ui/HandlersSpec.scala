@@ -90,7 +90,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     def count(keep: Boolean, history: Boolean): Unit =
       val files = HistorySite(Map.empty).files(folder())
       val options = project.options(2025, keep, history).fold(fail(_), identity)
-      Engine(FakeReads(), HistorySource(files, files.kept, _ => ()), _ => (), () => Now)
+      Engine(FakeReads(), HistorySource(files, _ => ()), _ => (), () => Now)
         .run(options) shouldBe Outcome.Done: Unit
 
     /** What the report of 2025 is told to differ in from the files of now. */

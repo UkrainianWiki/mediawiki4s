@@ -128,8 +128,8 @@ object CommandLine:
     val version = Opts
       .option[String](
         "history-version",
-        "the version of the edit history files, as 2026-11; the newest without it. The files are " +
-          "kept in mediawiki4s/dumps of the user's cache folder",
+        "the version of the edit history files, as 2026-11; the newest without it. Those " +
+          "downloaded are kept in mediawiki4s/dumps of the user's cache folder",
         metavar = "yyyy-mm"
       )
       .mapValidated(text =>

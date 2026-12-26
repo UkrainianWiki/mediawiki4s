@@ -176,7 +176,7 @@ class AcrossYearsSpec extends AnyFlatSpec with Matchers with InputFiles:
     def run(year: Int, at: Instant = Now, of: Options = options): Outcome =
       val files = HistorySite(Map.empty).files(dir.resolve("history"))
       val told: RunEvent => Unit = _.line.foreach(lines.add(_): Unit)
-      val history = HistorySource(files, files.kept, told)
+      val history = HistorySource(files, told)
       Engine(reads, history, told, () => at).run(of.copy(year = year))
 
     /** Whether the authors of files were asked for, in each question about files. */

@@ -68,7 +68,7 @@ class FingerprintSpec
   /** The report of a run that counts, as data. */
   private def run(options: Options): ReportData =
     val files = HistorySite(Map.empty).files(folder())
-    val history = HistorySource(files, files.kept, _ => ())
+    val history = HistorySource(files, _ => ())
     val now = Instant.parse("2025-06-01T12:00:00Z")
     Engine(FakeReads(), history, _ => (), () => now).run(options) shouldBe Outcome.Done
     ReportData.read(Files.readString(options.out.resolve(ReportData.FileName))).get
