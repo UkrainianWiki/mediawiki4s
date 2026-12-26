@@ -1090,6 +1090,53 @@ describe('values that are common by nature', () => {
   })
 })
 
+describe('placeholder ids', () => {
+  const monument = (id: string, name: string, address: string, type = 'T', date = '2'): string =>
+    `{{Row|ID=${id}|name=${name}|address=${address}|city=V|type=${type}|date=${date}}}\n`
+  const patterned: RowRules = { ...plain, idPattern: '^\\d+$' }
+  const church = monument('S/N', 'church', 'a1')
+  const well = monument('S/N', 'well', 'a3', 'W', '3')
+  // Much like the church, so that nothing but the id would be against taking it for the church.
+  const mill = monument('S/N', 'mill', 'a4')
+
+  /** A field of the first row set, reapplied by these rules. */
+  const photo = (before: string, after: string, rules: RowRules) => {
+    const old = page(before)
+    return reapply(old, page(after), [set(old, 0, 'photo', 'x.jpg')], rules)
+  }
+
+  test.each([
+    ['is not of the pattern', patterned, '', ''],
+    ['stands on two rows where there is no pattern', plain, well, well]
+  ])('take no other row by an id that %s', (_, rules, before, after) => {
+    const result = photo(church + before, mill + after, rules)
+    expect(result.changes).toEqual([])
+    expect(result.conflicts).toMatchObject([{ reason: 'which-row' }])
+  })
+
+  test.each([
+    ['not of the pattern', patterned],
+    ['on two rows where there is no pattern', plain]
+  ])('find an edited row with an id %s by its other values', (_, rules) => {
+    const result = photo(church + well, well + monument('S/N', 'chapel', 'a1'), rules)
+    expect(result.conflicts).toEqual([])
+    expect(result.changes).toMatchObject([{ row: 1 }])
+  })
+
+  test('an id of the pattern identifies its row, and one that stands once without a pattern', () => {
+    const [before, after] = [monument('1', 'church', 'a1'), monument('1', 'mill', 'a1', 'U', '1')]
+    expect(photo(before, after, patterned).changes).toHaveLength(1)
+    expect(photo(before, after, plain).changes).toHaveLength(1)
+  })
+
+  test('adding a row with an id not of the pattern takes nobody’s id', () => {
+    const before = monument('1', 'church', 'a1')
+    const make = [add(0, 'S/N')]
+    const result = reapply(page(before), page(before + mill), make, patterned)
+    expect(result).toEqual({ changes: make.map(c => ({ ...c, table: 0 })), conflicts: [] })
+  })
+})
+
 // Random edits by another person, against a model that knows which monument each row is, which the
 // text does not tell. Two things no rule over the text can see, so they are told apart, as the
 // known limit: a monument added under an id of an old row, and one given the id of a deleted row

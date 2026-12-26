@@ -27,6 +27,8 @@ interface Following {
 /** The same, with the table of the new page that one of the old is, when that can be told. */
 interface Followed extends Following {
   tableThrough: (table: number) => number | undefined
+  /** Whether ids are a placeholder, which tells no row: see placeholders. */
+  placeholder: (ids: string[]) => boolean
   /** Set when the versions in between were left out, since following them would take too long. */
   versionsIgnored?: true
 }
@@ -83,17 +85,20 @@ export function followThrough(
   rules: RowRules
 ): Followed {
   const common = new Set(rules.commonFields)
+  const placeholder = placeholders(rules, [old, ...between, fresh])
   const cache = new Map<Row, Seen>()
   const seen = (row: Row): Seen => {
     let known = cache.get(row)
-    if (!known) cache.set(row, (known = see(row, rules.idFields, common)))
+    if (!known) cache.set(row, (known = see(row, rules.idFields, common, placeholder)))
     return known
   }
   const pages = [old, ...between, fresh].filter((page, i, all) => page.text !== all[i - 1]?.text)
   /** What the two ends alone tell, as with no versions in between. */
   const ends = (): Followed => {
     const following = step(old, fresh, seen)
-    return { ...following, tableThrough: table => tableIn(old, fresh, table, following.found) }
+    const tableThrough = (table: number): number | undefined =>
+      tableIn(old, fresh, table, following.found)
+    return { ...following, tableThrough, placeholder }
   }
   if (pages.length <= 2) return ends()
   const start = compared
@@ -150,12 +155,34 @@ export function followThrough(
   return {
     found,
     tableThrough,
+    placeholder,
     likely: from => {
       const state = states[from]!
       if ('at' in state) return [state.at]
       return 'may' in state ? state.may.filter(at => !claimed.has(at)) : []
     }
   }
+}
+
+/**
+ * Which ids are written in place of one, as `S/N` on many rows, and tell no row by themselves:
+ * those not of the pattern, or, without one, those that stand on two rows of a page or more.
+ */
+function placeholders({ idFields, idPattern }: RowRules, pages: Page[]): (ids: string[]) => boolean {
+  if (idPattern !== undefined) {
+    const pattern = new RegExp(idPattern)
+    return ids => !pattern.test(ids.join('-'))
+  }
+  const doubled = new Set<string>()
+  for (const page of pages) {
+    const held = new Set<string>()
+    for (const row of page.rows) {
+      const key = JSON.stringify(idFields.map(field => valueOf(row, field)))
+      if (held.has(key)) doubled.add(key)
+      else held.add(key)
+    }
+  }
+  return ids => doubled.has(JSON.stringify(ids))
 }
 
 /** The rows of the newer page that old rows are surely in. */
@@ -384,6 +411,8 @@ interface Seen {
   /** The ids, or, without any, every value. */
   key: string
   hasId: boolean
+  /** Whether its ids are a placeholder, which other rows may have just as well. */
+  placeholder: boolean
   /** Every value, an empty one as an absent one. */
   values: string
   /** The values that are filled, but the ids. */
@@ -427,7 +456,12 @@ class Index {
   }
 }
 
-function see(row: Row, idFields: string[], common: Set<string>): Seen {
+function see(
+  row: Row,
+  idFields: string[],
+  common: Set<string>,
+  placeholderIds: (ids: string[]) => boolean
+): Seen {
   const all = [...new Set(row.params.map(p => p.name))]
     .sort()
     .flatMap((name): [string, string][] => {
@@ -437,10 +471,11 @@ function see(row: Row, idFields: string[], common: Set<string>): Seen {
   const values = JSON.stringify(all)
   const ids = idFields.map(field => valueOf(row, field))
   const hasId = ids.some(id => id !== '')
+  const placeholder = hasId && placeholderIds(ids)
   const key = hasId ? JSON.stringify(ids) : values
   const filled = new Map(all.filter(([name]) => !idFields.includes(name)))
   const own = [...filled].filter(([name]) => !common.has(name))
-  return { index: row.index, key, hasId, values, filled, own }
+  return { index: row.index, key, hasId, placeholder, values, filled, own }
 }
 
 /** The pairs of rows ever compared, the measure of the work done: the same on every machine. */
@@ -540,6 +575,17 @@ function follow(
       other => other.key !== key && agreement(row, other) > agreed
     )
 
+  /** Whether no other row of either page has this value in that field. */
+  const alone = (name: string, value: string): boolean =>
+    inOld.having(name, value).length === 1 && inNew.having(name, value).length === 1
+  /**
+   * Whether a row's values say that another is it: one that tells, and all of them, or three and
+   * three quarters.
+   */
+  const surely = (row: Seen, other: Seen, agreed: number): boolean =>
+    (agreed === row.filled.size || (agreed >= 3 && agreed * 4 >= row.filled.size * 3)) &&
+    row.own.some(([name, value]) => other.filled.get(name) === value && alone(name, value))
+
   const held = [countBy(olds, row => row.key), countBy(news, row => row.key)]
   const broken = new Set([...unusable].map(index => news[index]!.key))
   const sure = found.map((at, from) => {
@@ -552,6 +598,8 @@ function follow(
       (row.filled.size > 0 && agreed === 0) ||
       // Too little of a row with much in it is left.
       (row.filled.size >= 4 && agreed * 3 <= row.filled.size) ||
+      // A placeholder says nothing, so the other values must say as much as for a corrected id.
+      (row.placeholder && row.values !== match.values && !surely(row, match, agreed)) ||
       // Many rows have the id, and most of this one is not there.
       (held.some(counts => (counts.get(row.key) ?? 0) > 1) && agreed * 2 < row.filled.size) ||
       // A row that may not be taken has the id too.
@@ -573,9 +621,6 @@ function follow(
 
   const amongOrphans = new Index(orphans)
   const amongRenamed = new Index(renamed)
-  /** Whether no other row of either page has this value in that field. */
-  const alone = (name: string, value: string): boolean =>
-    inOld.having(name, value).length === 1 && inNew.having(name, value).length === 1
   /** The rows with new ids that may have half of a row's values, or one that tells. */
   const mayBe = (row: Seen): Set<Seen> => {
     const rows = amongRenamed.atLeast(row, Math.max(1, Math.ceil(row.filled.size / 2)))

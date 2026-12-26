@@ -46,7 +46,8 @@ type Outcome = Change | Conflict | undefined
 /**
  * The changes of `old` that hold on `fresh`, speaking of its rows and tables, and the rest.
  * A doubt is a conflict: a needless question costs a click, a wrong row somebody's work.
- * `rules` says what tells the rows apart (see RowRules).
+ * `rules` says what tells the rows apart (see RowRules): a placeholder in place of an id tells
+ * no row, and nobody's id is taken by giving a row one.
  *
  * `between` are the versions saved after `old` and before `fresh`, the oldest first. They serve to
  * follow the rows (see followThrough); values are compared between `old` and `fresh` alone. Where
@@ -63,7 +64,7 @@ export function reapply(
   const unusable = unchangeable(fresh)
   const { idFields } = rules
   const followed = followThrough(old, between, fresh, rules)
-  const { found, likely, tableThrough, versionsIgnored } = followed
+  const { found, likely, tableThrough, placeholder, versionsIgnored } = followed
   const rowAt = (index: number): Found => found[index] ?? 'gone'
   /** Where the row of a change stands, if it can be changed there. */
   const ownRow = (index: number): Found => {
@@ -106,7 +107,7 @@ export function reapply(
         return to === undefined ? valueOf(row, field) : trimmed(to)
       })
     } else return undefined
-    return ids.some(id => id !== '') ? ids : undefined
+    return ids.some(id => id !== '') && !placeholder(ids) ? ids : undefined
   }
 
   /** The conflict of a change that gives an id which rows have now that did not have it. */
