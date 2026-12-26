@@ -8,15 +8,16 @@ const source: Source = { kind: 'person' }
 const page = (text: string): Page => readPage(text, T)
 
 type Build = (p: Page) => Change
+type Place = number | 'start' | null
 const set =
   (row: number, field: string, to: string): Build =>
   p => ({ kind: 'set', row, field, from: valueOf(p.rows[row]!, field), to, source })
 const del = (row: number): Build => () => ({ kind: 'delete', row, source })
 const move =
-  (row: number, after: number | null, table = 0): Build =>
+  (row: number, after: Place, table = 0): Build =>
   () => ({ kind: 'move', row, after, table, source })
 const add =
-  (after: number | null, values: [string, string][], table = 0): Build =>
+  (after: Place, values: [string, string][], table = 0): Build =>
   () => ({ kind: 'add', after, table, values, source })
 
 function apply(text: string, builds: Build[], order: string[] = []): string {
@@ -293,7 +294,9 @@ test('inserted lines end as those of the page', () => {
 
 test('a row that shares its line goes without it', () => {
   expect(apply('{{Row|a=1}} text\n{{Row|a=2}}', [del(0)])).toBe(' text\n{{Row|a=2}}')
-  expect(apply('{{Row|a=1}}{{Row|a=2}}\n', [move(1, null), del(0)])).toBe('\n{{Row|a=2}}\n')
+  expect(apply('{{Row|a=1}}{{Row|a=2}}\n', [move(1, 'start'), del(0)])).toBe('{{Row|a=2}}\n\n')
+  // The last row moved to the end stays where it is.
+  expect(apply('{{Row|a=1}}{{Row|a=2}}\n', [move(1, null), del(0)])).toBe('{{Row|a=2}}\n')
 })
 
 test('a row added after a removed one at the end of the text', () => {
@@ -346,6 +349,119 @@ describe('new parameters', () => {
 
 test("setting '' keeps the parameter", () =>
   expect(apply('{{Row\n| a = 1\n| b = 2\n}}', [set(0, 'a', '')])).toBe('{{Row\n| a = \n| b = 2\n}}'))
+
+describe('a row put first in its table', () => {
+  test('stands before the first row, past what follows the header', () => {
+    expect(apply('== A ==\n{{Head}}\n<!-- c -->\n{{Row|a=1}}\n', [add('start', [['a', '2']])])).toBe(
+      '== A ==\n{{Head}}\n<!-- c -->\n{{Row|a=2}}\n{{Row|a=1}}\n'
+    )
+    expect(apply('{{Row\r\n|  a = 1\r\n}}\r\n', [add('start', [['a', '2']])])).toBe(
+      '{{Row\r\n|  a = 2\r\n}}\r\n{{Row\r\n|  a = 1\r\n}}\r\n'
+    )
+    expect(apply('{{Head}}{{Row|a=1}}', [add('start', [['a', '2']]), add('start', [['a', '3']])])).toBe(
+      '{{Head}}{{Row|a=2}}\n{{Row|a=3}}\n{{Row|a=1}}'
+    )
+    expect(apply('{{Row|a=1}}\n{{Row|a=2}}\n', [move(1, 'start')])).toBe('{{Row|a=2}}\n{{Row|a=1}}\n')
+  })
+
+  test('of an empty table is its only row, as at its end', () => {
+    const text = '{{Head}}\n{{End}}'
+    expect(apply(text, [add('start', [['a', '1']])])).toBe(apply(text, [add(null, [['a', '1']])]))
+  })
+
+  test('may stand before a row that is not closed', () =>
+    expect(apply('{{Head}}\n{{Row|a={{x\n}}', [add('start', [['a', '1']])])).toBe(
+      '{{Head}}\n{{Row\n| a = 1\n}}\n{{Row|a={{x\n}}'
+    ))
+})
+
+describe('a move of a row to its own place', () => {
+  const text = '{{Head}}\n  {{Row|a=1}} <!-- one -->\n<!-- n -->\n {{Row|a=2}}\n\n{{Row|a=3}}'
+
+  test.each<[number, Place]>([
+    [0, 0],
+    [1, 1],
+    [2, 2],
+    [1, 0],
+    [2, 1],
+    [0, 'start'],
+    [2, null]
+  ])('changes no byte: row %i after %j', (row, after) => {
+    expect(apply(text, [move(row, after)])).toBe(text)
+    expect(apply(text, [move(row, after), set(row, 'a', '9')])).toBe(text.replace(`a=${row + 1}`, 'a=9'))
+  })
+
+  test('still counts among rows put at the same place', () => {
+    const t = '{{Row|a=1}}\n{{Row|a=2}}\n'
+    expect(apply(t, [move(1, 0), add(0, [['a', '3']])])).toBe('{{Row|a=1}}\n{{Row|a=2}}\n{{Row|a=3}}\n')
+    expect(apply(t, [add(null, [['a', '3']]), move(1, null)])).toBe(
+      '{{Row|a=1}}\n{{Row|a=3}}\n{{Row|a=2}}\n'
+    )
+  })
+})
+
+test('a moved row keeps its indentation, and the comment after it stays', () => {
+  expect(apply('  {{Row|a=1}}\n{{Row|a=2}}\n', [move(0, 1)])).toBe('{{Row|a=2}}\n  {{Row|a=1}}\n')
+  expect(apply(' {{Row|a=1}} <!-- c -->\n{{Row|a=2}}\n', [move(0, 1)])).toBe(
+    ' <!-- c -->\n{{Row|a=2}}\n {{Row|a=1}}\n'
+  )
+})
+
+test('500 made-up pages: rows added, moved and deleted stand in the order asked', () => {
+  const pick = random(11)
+  for (let i = 0; i < 500; i += 1) {
+    let last = 0
+    const row = (): string => `${pick(3) ? '' : '  '}{{Row|ID=${++last}}}${pick(4) ? '' : ' <!-- c -->'}\n`
+    const note = (): string => (pick(5) ? '' : '<!-- n -->\n')
+    const text = Array.from(
+      { length: 1 + pick(3) },
+      () => `{{Head}}\n${Array.from({ length: pick(4) }, () => note() + row()).join('')}`
+    ).join('')
+    const p = page(text)
+    const changes: Change[] = []
+    for (let n = 1 + pick(5), c = 0; c < n; c += 1) {
+      const kind = p.rows.length ? pick(5) : 0
+      const table = pick(p.tables.length)
+      const rows = p.tables[table]!.rows
+      const places: Place[] = ['start', null, ...rows]
+      const after = places[pick(places.length)]!
+      const at = pick(Math.max(p.rows.length, 1))
+      if (kind === 0) changes.push({ kind: 'add', after, table, values: [['ID', `n${c}`]], source })
+      else if (kind === 1) changes.push({ kind: 'delete', row: at, source })
+      else changes.push({ kind: 'move', row: at, after, table, source })
+    }
+    const deleted = new Set(changes.flatMap(c => (c.kind === 'delete' ? [c.row] : [])))
+    const moves = new Map(changes.flatMap(c => (c.kind === 'move' ? [[c.row, c] as const] : [])))
+    const id = (at: number): string => valueOf(p.rows[at]!, 'ID')
+    // Each table: what is put first, then after each place of a row what is put there.
+    const meant = p.tables.map((table, t) => {
+      const putAt = (place: number | 'start'): string[] =>
+        changes.flatMap(c => {
+          if ((c.kind !== 'add' && c.kind !== 'move') || c.table !== t) return []
+          if (c.kind === 'move' && (moves.get(c.row) !== c || deleted.has(c.row))) return []
+          const where = c.after === null ? (table.rows.at(-1) ?? 'start') : c.after
+          const here = where === 'start' && table.rows.length === 0 ? 'start' : where
+          if (here !== place) return []
+          return [c.kind === 'add' ? c.values[0]![1] : id(c.row)]
+        })
+      return [
+        ...putAt('start'),
+        ...table.rows.flatMap(at => [...(deleted.has(at) || moves.has(at) ? [] : [id(at)]), ...putAt(at)])
+      ]
+    })
+    const changed = apply(text, changes.map(change => () => change))
+    const after = page(changed)
+    expect(
+      after.tables.map(table => table.rows.map(at => valueOf(after.rows[at]!, 'ID'))),
+      JSON.stringify({ text, changes })
+    ).toEqual(meant)
+    // A row that stays in the page is written as it was.
+    for (const at of p.rows.keys()) {
+      const { start, end } = p.rows[at]!.span
+      if (!deleted.has(at)) expect(changed).toContain(text.slice(start, end))
+    }
+  }
+})
 
 /** mulberry32: the same numbers on every run. */
 function random(seed: number): (below: number) => number {

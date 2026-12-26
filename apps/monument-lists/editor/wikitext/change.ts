@@ -13,13 +13,15 @@ import {
 
 export type Source = { kind: 'person' } | { kind: 'data'; name: string; record?: string }
 
+/** A place in a table: after the row, first in it ('start'), or at its end (null). */
+export type Place = number | 'start' | null
+
 /** Rows and tables are told by their index in the page as read. */
 export type Change =
   | { kind: 'set'; row: number; field: string; from: string; to: string; source: Source }
-  /** `after` null is the end of the table. */
-  | { kind: 'add'; after: number | null; table: number; values: [string, string][]; source: Source }
+  | { kind: 'add'; after: Place; table: number; values: [string, string][]; source: Source }
   | { kind: 'delete'; row: number; source: Source }
-  | { kind: 'move'; row: number; after: number | null; table: number; source: Source }
+  | { kind: 'move'; row: number; after: Place; table: number; source: Source }
 
 /** The name new rows are written with, and the order of fields. */
 export interface Layout {
@@ -174,6 +176,8 @@ export function applyChanges(page: Page, changes: Change[], layout: Layout): str
     }
   }
 
+  for (const move of staying(page, changes, moves, deleted)) moves.delete(move.row)
+
   const eol = page.text.includes('\r\n') ? '\r\n' : '\n'
   const edits: Edit[] = []
   const kept: { row: Row; expected: Expected }[] = []
@@ -183,7 +187,7 @@ export function applyChanges(page: Page, changes: Change[], layout: Layout): str
     const next = { text: rewrite(page.text, row.span, replacements), params }
     rewritten.push(next)
     if (deleted.has(row.index) || moves.has(row.index)) {
-      edits.push({ ...removal(page.text, row.span), text: '' })
+      edits.push({ ...removal(page.text, row.span, !deleted.has(row.index)), text: '' })
     } else {
       edits.push(...replacements)
       const change = [...(sets.get(row.index)?.values() ?? [])].at(-1)?.change
@@ -196,7 +200,7 @@ export function applyChanges(page: Page, changes: Change[], layout: Layout): str
   const usedSpots = new Set<number>()
   for (const change of changes) {
     if (change.kind !== 'add' && change.kind !== 'move') continue
-    // Of the moves of a row the last counts, and none of a deleted one.
+    // Of the moves of a row the last counts, and none of a deleted one or of one that stays.
     if (change.kind === 'move' && (moves.get(change.row) !== change || deleted.has(change.row))) {
       continue
     }
@@ -211,7 +215,11 @@ export function applyChanges(page: Page, changes: Change[], layout: Layout): str
       !spot.ownLine && spot.at === page.text.length && standsAlone(page.text, anchor.span) &&
       !usedSpots.has(spot.at)
     usedSpots.add(spot.at)
-    edits.push(insertion(spot, written, change, eol, onGoneLine))
+    const moved = change.kind === 'move' ? page.rows[change.row]!.span : undefined
+    // The indentation goes with a row, to where it starts a line.
+    const starts = !spot.ownLine || spot.at === 0 || page.text[spot.at - 1] === '\n'
+    const indent = moved && starts ? indentOf(page.text, moved) : ''
+    edits.push(insertion(spot, written, change, eol, onGoneLine, indent))
   }
 
   // An insertion goes before a removal that starts where it stands; equal ones keep their order.
@@ -219,6 +227,39 @@ export function applyChanges(page: Page, changes: Change[], layout: Layout): str
   const text = replace(page.text, edits)
   verify(page, text, edits, kept)
   return text
+}
+
+/**
+ * The moves of a row to where it stands, which leave its text alone. One is made all the same when
+ * a row that is put at the same place has to stand on the other side of it.
+ */
+function staying(
+  page: Page,
+  changes: Change[],
+  moves: Map<number, Move>,
+  deleted: Set<number>
+): Move[] {
+  const counts = (change: Change): change is Add | Move =>
+    change.kind === 'add' ||
+    (change.kind === 'move' && moves.get(change.row) === change && !deleted.has(change.row))
+  /** The row a place comes after, 'start' when that is none. */
+  const gap = ({ after, table }: Add | Move): number | 'start' =>
+    after ?? page.tables[table]?.rows.at(-1) ?? 'start'
+  const found: Move[] = []
+  changes.forEach((move, at) => {
+    if (!counts(move) || move.kind !== 'move' || move.table !== tableOf(page, move.row)) return
+    const rows = page.tables[move.table]!.rows
+    const destination = gap(move)
+    const behind = destination === move.row
+    if (!behind && destination !== (rows[rows.indexOf(move.row) - 1] ?? 'start')) return
+    // Rows put behind it must come after it, those put before it before it.
+    const others = behind ? changes.slice(0, at) : changes.slice(at + 1)
+    const between = others.some(
+      other => counts(other) && other.table === move.table && gap(other) === destination
+    )
+    if (!between) found.push(move)
+  })
+  return found
 }
 
 function changeableRow(page: Page, change: Exclude<Change, Add>): Row {
@@ -310,14 +351,14 @@ function setValues(
 }
 
 /** A new parameter and the one of the row it follows, -1 for before the first. */
-interface Place {
+interface Slot {
   after: number
   name: string
   value: string
 }
 
 /** New parameters, each written where it stands in the row. */
-function newParams(page: Page, row: Row, places: Place[], eol: string): Replacement[] {
+function newParams(page: Page, row: Row, places: Slot[], eol: string): Replacement[] {
   if (!row.params.length) {
     const form = formNear(page, row, eol)
     let end = row.span.end - 2
@@ -336,7 +377,7 @@ function newParams(page: Page, row: Row, places: Place[], eol: string): Replacem
 }
 
 /** Each new field with its place by the order of fields. */
-function placed(row: Row, added: [string, string][], order: string[]): Place[] {
+function placed(row: Row, added: [string, string][], order: string[]): Slot[] {
   const list = row.params.map((param, index) => ({ name: param.name, value: '', index }))
   for (const [name, value] of added) {
     const rank = order.indexOf(name)
@@ -410,7 +451,7 @@ function formNear(page: Page, row: Row | undefined, eol: string): Form {
   const table = row === undefined ? [] : page.tables[tableOf(page, row.index)]!.rows
   const nearest = table
     .map(index => page.rows[index]!)
-    .filter(other => other.params.length)
+    .filter(other => other.params.length && other.problem !== 'unclosed')
     .sort((a, b) => Math.abs(a.index - row!.index) - Math.abs(b.index - row!.index))[0]
   if (nearest === undefined) {
     const spacing = { lead: `${eol}| `, before: ' ', after: ' ' }
@@ -491,9 +532,17 @@ function standsAlone(text: string, { start, end }: Span): boolean {
   )
 }
 
-/** A row that stands alone on its lines goes with them. */
-function removal(text: string, span: Span): Span {
-  if (!standsAlone(text, span)) return span
+/** What stands before a row on its line, when that is blanks alone. */
+function indentOf(text: string, { start }: Span): string {
+  const before = text.slice(lineStart(text, start), start)
+  return /^[ \t]*$/.test(before) ? before : ''
+}
+
+/** A row that stands alone on its lines goes with them; a moved one takes its indentation. */
+function removal(text: string, span: Span, moved: boolean): Span {
+  if (!standsAlone(text, span)) {
+    return moved ? { start: span.start - indentOf(text, span).length, end: span.end } : span
+  }
   return { start: lineStart(text, span.start), end: Math.min(lineEnd(text, span.end) + 1, text.length) }
 }
 
@@ -510,19 +559,29 @@ function spotAfterRow(text: string, { start, end }: Span): Spot {
   return { at: end, ownLine: false }
 }
 
-/** Where a row of an `add` or a `move` goes, and the row it follows there. */
+/** Before a row: on a line of its own, above the row's own where that starts with it. */
+function spotBeforeRow(text: string, { start }: Span): Spot {
+  const line = lineStart(text, start)
+  return { at: /^[ \t]*$/.test(text.slice(line, start)) ? line : start, ownLine: true }
+}
+
+/** Where a row of an `add` or a `move` goes, and the row it stands by there. */
 function spotOf(page: Page, change: Add | Move): { spot: Spot; anchor?: Row } {
   const table = page.tables[change.table]
   if (table === undefined) {
     throw new ChangeError('place', `The page has no table ${change.table}`, change)
   }
-  if (change.after !== null && !table.rows.includes(change.after)) {
-    const message = `Row ${change.after} is not in table ${change.table}`
+  const { after } = change
+  if (typeof after === 'number' && !table.rows.includes(after)) {
+    const message = `Row ${after} is not in table ${change.table}`
     throw new ChangeError('place', message, change)
   }
-  const index = change.after ?? table.rows.at(-1)
+  const index = after === 'start' ? table.rows[0] : (after ?? table.rows.at(-1))
   const anchor = index === undefined ? undefined : page.rows[index]!
-  if (anchor?.problem === 'unclosed') refuse(`Row ${anchor.index} is not closed`, change)
+  // What is put before a row does not join it, closed or not.
+  if (after !== 'start' && anchor?.problem === 'unclosed') {
+    refuse(`Row ${anchor.index} is not closed`, change)
+  }
   if (anchor !== undefined && page.rows.some(other => other !== anchor && holds(other, anchor))) {
     refuse(`Row ${anchor.index} stands in a row`, change)
   }
@@ -530,7 +589,9 @@ function spotOf(page: Page, change: Add | Move): { spot: Spot; anchor?: Row } {
   const spot =
     anchor === undefined
       ? { at: table.header!.end, ownLine: false }
-      : spotAfterRow(page.text, anchor.span)
+      : after === 'start'
+        ? spotBeforeRow(page.text, anchor.span)
+        : spotAfterRow(page.text, anchor.span)
   const around = page.rows.find(
     row => row.problem === 'unclosed' && row.span.start < spot.at && spot.at <= row.span.end
   )
@@ -538,14 +599,26 @@ function spotOf(page: Page, change: Add | Move): { spot: Spot; anchor?: Row } {
   return { spot, anchor }
 }
 
+/** Whether applyChanges would put a row at this place. */
+export function takesAt(page: Page, table: number, after: Place): boolean {
+  try {
+    spotOf(page, { kind: 'add', table, after, values: [], source: { kind: 'person' } })
+    return true
+  } catch (error) {
+    if (error instanceof ChangeError) return false
+    throw error
+  }
+}
+
 function insertion(
   { at, ownLine }: Spot,
   { index, text, params }: Rewritten & { index?: number },
   change: Add | Move,
   eol: string,
-  onGoneLine: boolean
+  onGoneLine: boolean,
+  indent: string
 ): Edit {
-  const before = ownLine || onGoneLine ? '' : eol
+  const before = (ownLine || onGoneLine ? '' : eol) + indent
   return {
     start: at,
     end: at,
