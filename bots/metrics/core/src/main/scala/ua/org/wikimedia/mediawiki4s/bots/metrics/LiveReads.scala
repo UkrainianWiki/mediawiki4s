@@ -17,7 +17,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{Edit as _, *}
 import ua.org.wikimedia.mediawiki4s.query.{ListModule, PageResult}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.*
-import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
+import ua.org.wikimedia.mediawiki4s.user.{TemporaryNames, UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 
@@ -253,6 +253,8 @@ private object LiveReads:
         .flatMap(of => of.name +: of.canonical.toVector)
       val others = info.namespaceAliases.filter(_.id == Namespace.User).map(_.alias)
       (names ++ others).distinct
+
+    def temporaryNames: TemporaryNames = ofSite(answers)(wiki.site.temporaryNames)
 
     def category(title: String): CategoryRead =
       wiki

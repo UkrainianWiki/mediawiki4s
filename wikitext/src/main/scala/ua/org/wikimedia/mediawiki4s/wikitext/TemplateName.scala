@@ -8,9 +8,8 @@ object TemplateName:
     * namespace (`Шаблон:`) stays, since only the wiki knows it.
     */
   def canonical(name: String): String =
-    val oneLine = Blanks.replaceAllIn(Comment.replaceAllIn(name, ""), " ").trim
+    val oneLine = Blanks.replaceAllIn(Comments.dropped(name), " ").trim
     Prefix.replaceFirstIn(oneLine, "").capitalize
 
-  private val Comment = """(?s)<!--.*?(?:-->|\z)""".r
   private val Blanks = """[\s_]+""".r
   private val Prefix = """(?i)^:? ?template ?: ?""".r

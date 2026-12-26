@@ -39,7 +39,11 @@ Four changes, the first three needed by the metrics bot:
 - A parameter's value can be parsed again, since Sweble leaves the links in it as plain text; `nodesWithValues` reads a page so, at any depth.
 - A parameter without a name is numbered among those without one, as on the wiki; scalawiki counted the named ones too.
 
-**Version:** the original `org.sweble.wikitext` 3.1.9, which scalawiki runs on, with its three pinned libraries. It was last
+Comments are dropped from a call's names and values, as the wiki drops them, and what a `<ref>` or `<poem>` holds is read too.
+
+**Version:** the original `org.sweble.wikitext` 3.1.9, which scalawiki runs on, with the JAXB API it needs. Of scalawiki's other two arrangements
+the version asked for is what Sweble brings by itself, and jsoup is not among its libraries. commons-io and commons-lang3 are
+raised above the old versions that Sweble asks for. It was last
 released in 2018 (<https://repo1.maven.org/maven2/org/sweble/wikitext/swc-engine/>). A maintained fork
 (<https://github.com/rzo1/sweble-wikitext>) gave the same counts on the same pages, so changing to it later is a change of the
 dependency and its imports.
@@ -50,8 +54,10 @@ Not now: `TableParser`, and changing a page (`SwTemplate`, `replace`). They come
 ## In the metrics bot
 
 `AuthorField` keeps its rule and loses its regular expressions: the first `{{Information}}`, its `author`, and in it the
-first user link, user template or transcluded user page. Its specs stay. One case changes: in an `{{Information}}` that is
-never closed the wiki shows plain text, so it names nobody. The stored form of a file's author gets a new number, so
+first user link, user template or transcluded user page. Its specs stay. In an `{{Information}}` that is
+never closed the wiki shows plain text, so it names nobody; nor does a link that is never closed, or one in `<nowiki>`. A
+user template's argument is found as the wiki numbers it (`{{U|lang=de|…}}`). Known gap: after a `<nowiki>`, `<pre>` or
+`<ref>` that is never closed Sweble reads nothing, while the wiki shows the tag as text, so the uploader counts there. The stored form of a file's author gets a new number, so
 authors are read again, from the kept answers where they are kept.
 
 `artist` stays unread: on Commons it is the parameter of `{{Artwork}}`, for who made the work shown, not who took the photo

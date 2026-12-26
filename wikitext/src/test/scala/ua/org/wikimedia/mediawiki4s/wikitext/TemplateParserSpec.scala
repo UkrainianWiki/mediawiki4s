@@ -169,3 +169,21 @@ class TemplateParserSpec extends AnyFlatSpec with Matchers:
       withClue(text)(TemplateParser.parseOne(text) shouldBe None)
     }
   }
+
+  it should "drop the comments of names and values, and none inside nowiki" in {
+    one("{{T<!-- c -->|<!-- c -->a<!-- d -->=1 <!-- e -->|x<nowiki><!-- y --></nowiki>}}") shouldBe
+      Some(("T", Map("a" -> "1", "1" -> "x<nowiki><!-- y --></nowiki>")))
+  }
+
+  it should "find the templates in a reference and in a parameter's name" in {
+    TemplateParser
+      .parse("x<ref name=\"a\">{{cite web|url=u}}</ref><ref name=\"a\" />", "cite web")
+      .flatMap(_.getParamOpt("url")) shouldBe Vector("u")
+    TemplateParser.parse("{{Box|a=<Ref>{{Cite web|url=u}}</Ref>}}", "cite web") should have size 1
+    TemplateParser.parse("{{A|{{T}}=1}}", "T") should have size 1
+  }
+
+  it should "read a parser function as a call with its first argument in the name" in {
+    TemplateParser.parseOne("{{#if:x|{{T}}}}").map(_.templateName) shouldBe Some("#if:x")
+    TemplateParser.parse("{{#if:x|{{T}}}}", "T") should have size 1
+  }

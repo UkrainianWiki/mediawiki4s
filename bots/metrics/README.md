@@ -661,7 +661,7 @@ Some more things to know:
   the same save is not counted either. Edits that were reverted never count.
 - A photo's author is read from the `{{Information}}` template of the file page, from links to user
   pages and user templates; in a template that is never closed, which the wiki shows as plain text, nobody
-  is named. A link to another Wikimedia wiki (`[[:de:Benutzer:…]]`) is read by what that wiki
+  is named, nor behind a `<nowiki>`, `<pre>` or `<ref>` that is never closed. A link to another Wikimedia wiki (`[[:de:Benutzer:…]]`) is read by what that wiki
   calls its user pages, so the bot asks it, and when that wiki does not answer the activity is not counted:
   run again later. Otherwise the uploader counts.
 - An account that the activity's wikis do not know is not new: an author who has no account on them
@@ -673,7 +673,9 @@ Some more things to know:
 - Nor is an account new when the rule needs what cannot be known: for `global` the date of the unified
   account, for `no-edits-before` a unified account that is missing or hidden. `notes.txt` says how many
   there are.
-- IP addresses, temporary accounts and bots are left out of the people.
+- IP addresses, temporary accounts and bots are left out of the people. A temporary account is told by how
+  the wikis of its activity name them; for an activity without a wiki nobody can tell, so such a name counts
+  as any other.
 
 ### Working with differences.tsv
 

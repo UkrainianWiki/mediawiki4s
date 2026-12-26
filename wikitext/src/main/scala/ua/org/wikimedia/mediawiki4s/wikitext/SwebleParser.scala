@@ -1,18 +1,22 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
+import java.util.Locale
+
 import scala.jdk.CollectionConverters.*
 
 import org.sweble.wikitext.engine.config.WikiConfig
 import org.sweble.wikitext.engine.nodes.{EngPage, EngProcessedPage}
 import org.sweble.wikitext.engine.{PageId, PageTitle, WtEngineImpl}
-import org.sweble.wikitext.parser.nodes.{WtNode, WtTemplate, WtTemplateArgument}
+import org.sweble.wikitext.parser.nodes.{WtNode, WtTagExtension, WtTemplate, WtTemplateArgument}
 import org.sweble.wikitext.parser.utils.WtRtDataPrinter
 
 /** Reads wikitext with the [[https://github.com/sweble/sweble-wikitext Sweble parser]], into
   * Sweble's own nodes. Templates are found and not expanded, so nothing is asked of a wiki.
   *
-  * A text that Sweble cannot read fails with its `EngineException`; broken markup is no such text,
-  * it is read as the plain text that it is.
+  * Broken markup is read as the plain text that it is, with one exception of Sweble's: a
+  * `<nowiki>`, `<pre>` or `<ref>` that is never closed takes the rest of the text, where a wiki
+  * shows the tag as text. A text that Sweble cannot read, such as one with templates nested some
+  * hundreds deep, fails with its `EngineException`.
   */
 trait SwebleParser:
 
@@ -21,7 +25,9 @@ trait SwebleParser:
     */
   def config: WikiConfig
 
-  /** The parsed page of the name `title`. */
+  /** The parsed page of the name `title`; a `title` that no page can have fails with Sweble's
+    * `LinkTargetException`.
+    */
   def parsePage(title: String, text: String): EngProcessedPage =
     // The engine takes null for a page whose templates are not expanded.
     WtEngineImpl(config).postprocess(
@@ -52,16 +58,25 @@ trait SwebleParser:
   def nodes(node: WtNode): Iterator[WtNode] =
     Iterator.single(node) ++ children(node).flatMap(nodes)
 
-  /** `node` and every node in it, in the order of the text, with the value of each template's
-    * parameter parsed as a text of its own, at any depth. The nodes of a value belong to that text
-    * and not to the page of `node`. The parsing goes on as the iterator is read.
+  /** `node` and the nodes in it, in the order of the text, with what Sweble keeps as plain text
+    * parsed as a text of its own, at any depth: the value of each template's parameter, and what a
+    * `<ref>` or a `<poem>` holds. The nodes of such a text belong to it and not to the page of
+    * `node`, and Sweble's nodes for the parameter itself are left out. The markup in the default of
+    * a `{{{parameter}}}` stays plain text, as [[nodes]] has it. The parsing goes on as the iterator
+    * is read.
     */
   def nodesWithValues(node: WtNode): Iterator[WtNode] =
     Iterator.single(node) ++ (node match
       case template: WtTemplate =>
         nodesWithValues(template.getName) ++ arguments(template).flatMap { argument =>
-          nodesWithValues(parsePage(getText(argument.getValue)))
+          val name =
+            if argument.hasName then children(argument.getName).flatMap(nodesWithValues)
+            else Iterator.empty
+          name ++ nodesWithValues(parsePage(getText(argument.getValue)))
         }
+      case tag: WtTagExtension
+          if tag.hasBody && SwebleParser.WikitextTags(tag.getName.toLowerCase(Locale.ROOT)) =>
+        nodesWithValues(parsePage(tag.getBody.getContent))
       case other => children(other).flatMap(nodesWithValues))
 
   /** The wikitext of a node. */
@@ -81,3 +96,6 @@ object SwebleParser:
   /** The name of a page whose name does not matter. */
   private val SomeTitle = "Some title"
   private val NoRevision = -1L
+
+  /** The tags whose content a wiki reads as wikitext and Sweble as plain text. */
+  private val WikitextTags = Set("ref", "poem")

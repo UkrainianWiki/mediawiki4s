@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 import upickle.default.{ReadWriter, read, write}
 
 import InstantCodec.given
@@ -44,6 +45,12 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       cached(Some(wiki), method, args)(ask(under(wiki)))
 
     def userPages: Vector[String] = of("userPages")(_.userPages)
+
+    /** Of the wiki itself, so what is read with it is no older for its age, which is not noted. */
+    def temporaryNames: TemporaryNames =
+      TemporaryNames(
+        answerOf(Some(wiki), "temporaryNames", Seq.empty)(under(wiki).temporaryNames.patterns).value
+      )
 
     def category(title: String): CategoryRead = of("category", title)(_.category(title))
 
@@ -180,15 +187,20 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
   /** The kept answer of this read while it may be used, else the answer of `ask`, then kept. */
   private def cached[A: ReadWriter](wiki: Option[String], method: String, args: Seq[String])(
       ask: => A
-  ): A =
+  ): A = give(answerOf(wiki, method, args)(ask))
+
+  /** As [[cached]], with the answer's age, which is not noted. */
+  private def answerOf[A: ReadWriter](wiki: Option[String], method: String, args: Seq[String])(
+      ask: => A
+  ): Kept[A] =
     val path = pathOf(wiki, method, args)
     val time = now()
-    give(usable[A](path, time).getOrElse {
+    usable[A](path, time).getOrElse {
       val (value, oldest) = under.timed(ask)
       val fresh = Kept(earliest(time, oldest), value)
       keepAt(path, fresh)
       fresh
-    })
+    }
 
   /** The value of an answer that is given, its age noted. */
   private def give[A](answer: Kept[A]): A =
@@ -222,7 +234,8 @@ object CachedReads:
     * one, so that no file of an earlier form is read. Since 8 pages are asked for by themselves,
     * what is asked of a page is kept by its id, one file a page, accounts and tagged edits have
     * ids, and a file's title has the canonical prefix. Since 9 a file's author is told by what the
-    * wiki that the link leads to calls its user pages.
+    * wiki that the link leads to calls its user pages. Since 10 the page is read by the Sweble
+    * parser.
     */
   private val Format = 10
 

@@ -4,8 +4,8 @@ import scala.collection.immutable.SeqMap
 
 /** A template's call: its name as the page writes it, without blanks around it, and its parameters
   * by their names, in the order of the page. A parameter without a name has its number, from `1`.
-  * The values are wikitext, without blanks around them; of a name given twice the last value
-  * counts, as on the wiki.
+  * The values are wikitext, without blanks around them. Comments are in none of these. Of a name
+  * given twice the last value counts, as on the wiki.
   */
 final case class Template(templateName: String, params: SeqMap[String, String]):
 

@@ -6,8 +6,12 @@ import org.sweble.wikitext.engine.config.WikiConfig
 import org.sweble.wikitext.engine.utils.DefaultConfigEnWp
 import org.sweble.wikitext.parser.nodes.{WtNode, WtTemplate}
 
-/** The templates that a wikitext calls, those inside other templates' parameters too, in the order
-  * of the text. Names are compared as the wiki does ([[TemplateName.canonical]]).
+/** The templates that a wikitext calls, in the order of the text, those inside other templates'
+  * parameters and in a `<ref>` too: every one that [[SwebleParser.nodesWithValues]] reads. Names
+  * are compared as the wiki does ([[TemplateName.canonical]]).
+  *
+  * A parser function reads as a call too, its first argument in the name: `{{#if:x|y}}` is the
+  * template `#if:x`.
   */
 object TemplateParser extends SwebleParser:
 
@@ -47,10 +51,13 @@ object TemplateParser extends SwebleParser:
     val numbers = Iterator.from(1)
     val params = arguments(node).map { argument =>
       val name =
-        if argument.hasName then getText(argument.getName).trim else numbers.next().toString
-      name -> getText(argument.getValue).trim
+        if argument.hasName then plain(argument.getName) else numbers.next().toString
+      name -> plain(argument.getValue)
     }
-    Template(getText(node.getName).trim, params.to(VectorMap))
+    Template(plain(node.getName), params.to(VectorMap))
+
+  /** The wikitext of a part of a call, without comments and the blanks around it. */
+  private def plain(node: WtNode): String = Comments.dropped(getText(node)).trim
 
   private def templates(page: WtNode): Iterator[Template] =
     nodesWithValues(page).collect { case call: WtTemplate => nodeToTemplate(call) }

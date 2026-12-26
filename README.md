@@ -233,7 +233,7 @@ val links = author.toVector.flatMap { value =>
 println(links) // Vector(User:ExampleUser)
 ```
 
-Templates are found, not expanded: what a template shows, only the wiki knows (`Parse`, `ExpandTemplates`). Sweble leaves the markup in a parameter's value as plain text, so parse the value, as here, or read a page with `nodesWithValues`. It knows the namespaces of the English Wikipedia; another wiki's word for `Template:` is not dropped from a name. The module brings Sweble 3.1.9 and its Java libraries, which log through `slf4j`.
+Templates are found, not expanded: what a template shows, only the wiki knows (`Parse`, `ExpandTemplates`). Sweble leaves the markup in a parameter's value as plain text, so parse the value, as here, or read a page with `nodesWithValues`. A `<nowiki>`, `<pre>` or `<ref>` that is never closed takes the rest of the page with it, where a wiki shows the tag as text. It knows the namespaces of the English Wikipedia; another wiki's word for `Template:` is not dropped from a name. The module brings Sweble 3.1.9 and its Java libraries, which log through `slf4j`.
 
 ## Page views
 

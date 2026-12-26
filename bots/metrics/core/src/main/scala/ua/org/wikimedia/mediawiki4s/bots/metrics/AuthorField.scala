@@ -49,7 +49,7 @@ object AuthorField:
   private def accountOf(mention: Mention, userOf: String => Option[String]): Option[String] =
     mention match
       case call: Template if UserTemplates(TemplateName.canonical(call.templateName)) =>
-        call.getParamOpt("1").flatMap(AccountName.normal)
+        call.getParamOpt("1").map(_.takeWhile(!Markup(_))).flatMap(AccountName.normal)
       case call: Template => userOf(oneLine(call.templateName))
       case target: String => userOf(oneLine(target))
 
@@ -57,6 +57,11 @@ object AuthorField:
   private def oneLine(target: String): String = Blanks.replaceAllIn(target, " ").trim
 
   private val Blanks = """\s+""".r
+
+  /** What no account's name has: where it begins, a user template's argument stops being a name. A
+    * link or a template in it is a mention of its own.
+    */
+  private val Markup = "[]{}|<>".toSet
 
   /** The templates of Commons whose first argument is an account's name. */
   private val UserTemplates =

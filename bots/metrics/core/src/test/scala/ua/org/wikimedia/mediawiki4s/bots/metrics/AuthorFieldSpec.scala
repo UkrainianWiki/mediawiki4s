@@ -77,6 +77,32 @@ class AuthorFieldSpec extends AnyFlatSpec with Matchers:
     in("{{Information|description=[[An example|author=[[User:ExampleUser]]}}") shouldBe Example
   }
 
+  it should "read past the comments in names and arguments" in {
+    of("|<!-- who -->author=[[User:ExampleUser]]") shouldBe Example
+    of("|author<!-- who -->=[[User:ExampleUser]]") shouldBe Example
+    of("|author={{U|<!-- who -->ExampleUser}}") shouldBe Example
+    of("|author={{User:ExampleUser<!-- who -->/Credit}}") shouldBe Example
+  }
+
+  it should "take no markup in a user template's argument for a name" in {
+    of("|author={{U|[[User:ExampleUser]]}}") shouldBe Example
+    of("|author={{user at project|[[User:ExampleUser|E]]|wikipedia|de}}") shouldBe Example
+    of("|author={{U|ExampleUser {{flag|x}}}}") shouldBe Example
+    of("|author={{U|<br>}}") shouldBe None
+  }
+
+  it should "give the argument that the wiki would show" in {
+    of("|author={{U|lang=de|ExampleUser}}") shouldBe Example
+    of("|author={{U|OtherUser|1=ExampleUser}}") shouldBe Example
+    of("|author=<nowiki>[[User:OtherUser]]</nowiki> [[User:ExampleUser]]") shouldBe Example
+    of("|author=Someone<ref>[[User:ExampleUser]]</ref>") shouldBe Example
+  }
+
+  it should "give none for a page that the parser cannot read" in {
+    val depth = 20000
+    of("|author=[[User:ExampleUser]]" + "{{a|" * depth + "}}" * depth) shouldBe None
+  }
+
   it should "give none for a template that is never closed, which the wiki shows as text" in {
     in("{{information|author=[[User:ExampleUser]]") shouldBe None
   }

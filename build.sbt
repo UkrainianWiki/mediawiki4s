@@ -570,8 +570,7 @@ lazy val cache = project
   )
 
 // Reading wikitext with the Sweble parser, as legacy scalawiki does. A module of its own, since
-// Sweble brings several Java libraries. The three beside it are pinned as scalawiki pins them: JAXB
-// left the JDK, and Sweble's own POM asks for versions with known trouble.
+// Sweble brings several Java libraries.
 lazy val wikitextSweble = project
   .in(file("wikitext"))
   .settings(
@@ -580,9 +579,12 @@ lazy val wikitextSweble = project
     name := "mediawiki4s-wikitext-sweble",
     description := "Reads templates, links and the other parts of a wikitext with the Sweble parser",
     libraryDependencies ++= Seq(
-      ("org.sweble.wikitext" % "swc-engine" % SwebleVersion).exclude("org.jsoup", "jsoup"),
+      "org.sweble.wikitext" % "swc-engine" % SwebleVersion,
+      // Sweble needs JAXB's API, which has left the JDK.
       "javax.xml.bind" % "jaxb-api" % "2.3.1",
-      "de.fau.cs.osr.ptk" % "ptk-common" % "3.0.8",
+      // Sweble asks for commons-io 1.4 and commons-lang3 3.4, which have known vulnerabilities.
+      "commons-io" % "commons-io" % "2.20.0",
+      "org.apache.commons" % "commons-lang3" % "3.18.0",
       // Sweble logs through slf4j: nothing is logged here, and no line says so.
       "org.slf4j" % "slf4j-nop" % Slf4jVersion % Test,
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test

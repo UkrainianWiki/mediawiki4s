@@ -166,7 +166,7 @@ println(response.body)
 
 ## Templates of a page's text
 
-`mediawiki4s-wikitext-sweble` has the old `TemplateParser` and `SwebleParser` on the same version of Sweble ([README](../README.md#reading-wikitext)). Four things differ. A template's name is compared as the wiki compares it, and calls inside other templates are found too. A parameter without a name is numbered among those without one (`{{T|a=x|y}}` has `1`, where the old one had `2`). `findNode` and `collectNodes` take the function in a list of its own. `getParam`, which gave `""` for a missing parameter, is gone: use `getParamOpt`. `TableParser` and changing a page (`SwTemplate`, `replace`) are not there yet.
+`mediawiki4s-wikitext-sweble` has the old `TemplateParser` and `SwebleParser` on the same version of Sweble ([README](../README.md#reading-wikitext)). These things differ. A template's name is compared as the wiki compares it, and calls inside other templates are found too. A parameter without a name is numbered among those without one (`{{T|a=x|y}}` has `1`, where the old one had `2`). `findNode` and `collectNodes` take the function in a list of its own. Comments are not in names and values. `parseOne` and `getTemplate` take the name as a `String` or not at all, and what gave a `Buffer` gives a `Vector`. `getParam`, which gave `""` for a missing parameter, `hasTemplateParam`, `getTemplateName` and `nodesToText` are gone: use `getParamOpt`, `nodeToTemplate` and `collectNodes`. `TableParser` and changing a page or a template (`SwTemplate`, `replace`, `Template.text`, `setTemplateParam`) are not there yet.
 
 ## A response cache around the bot
 

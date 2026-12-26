@@ -7,7 +7,9 @@ import scala.concurrent.{Await, ExecutionContext, Future}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import org.sweble.wikitext.engine.EngineException
 import org.sweble.wikitext.parser.nodes.{WtInternalLink, WtNode, WtTemplate}
+import org.sweble.wikitext.parser.parser.LinkTargetException
 
 class SwebleParserSpec extends AnyFlatSpec with Matchers:
 
@@ -39,6 +41,16 @@ class SwebleParserSpec extends AnyFlatSpec with Matchers:
   it should "read broken markup as text" in {
     val page = parsePage("a ]] b }} [[ c {{ d [[Link]]")
     nodesWithValues(page).collect(target).toVector shouldBe Vector("Link")
+  }
+
+  it should "lose what follows a tag that is never closed, as Sweble reads it" in {
+    val page = parsePage("[[First]] <nowiki> [[Second]]")
+    nodesWithValues(page).collect(target).toVector shouldBe Vector("First")
+  }
+
+  it should "fail with Sweble's own errors for a text or a title it cannot read" in {
+    an[EngineException] should be thrownBy parsePage("{{a|" * 20000 + "}}" * 20000)
+    a[LinkTargetException] should be thrownBy parsePage("", "text")
   }
 
   it should "read several texts at once" in {

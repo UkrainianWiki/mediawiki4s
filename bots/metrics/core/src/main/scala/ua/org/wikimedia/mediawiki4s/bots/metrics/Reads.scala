@@ -5,6 +5,7 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 import upickle.default.{ReadWriter, readwriter}
 
 /** How the values of the port, and what is kept of them, write an instant: as ISO-8601 text. */
@@ -171,6 +172,9 @@ trait WikiReads:
     * other that it takes, those for a user's gender among them.
     */
   def userPages: Vector[String]
+
+  /** How the wiki names its temporary accounts. */
+  def temporaryNames: TemporaryNames
 
   /** The members of the category `title` now; none for a category the wiki does not have. */
   def category(title: String): CategoryRead
