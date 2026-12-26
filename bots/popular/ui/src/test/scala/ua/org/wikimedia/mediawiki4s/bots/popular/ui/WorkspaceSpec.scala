@@ -14,7 +14,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{CardSvg, DisplayName}
-import ua.org.wikimedia.mediawiki4s.bots.popular.review.Decision
+import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Verdict}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class WorkspaceSpec extends AnyFlatSpec with Matchers:
@@ -420,7 +420,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
     workspace.count(options, review) shouldBe Right(())
     armed.set(true)
     val deciding = Thread.ofPlatform().start { () =>
-      workspace.decide(PageId(1), Some("a duplicate"), None): Unit
+      workspace.decide(PageId(1), true, Some("a duplicate"), None): Unit
     }
     entered.await()
     // Stored, not yet saved: a count now would read the table without the decision.
@@ -432,7 +432,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
       case Stage.Counted(run) =>
         // The saved table has a row per counted article; the decision is in it.
         run.decisions.find(_.pageId.contains(PageId(1))) shouldBe
-          Some(Decision(Some(PageId(1)), PageTitle("One"), None, Some("a duplicate")))
+          Some(Decision(Some(PageId(1)), PageTitle("One"), None, Verdict.Out(Some("a duplicate"))))
       case other => fail(s"not counted: ${other.toString}")
   }
 

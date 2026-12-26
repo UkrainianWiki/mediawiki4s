@@ -21,7 +21,7 @@ class ReviewSpec extends AnyFlatSpec with Matchers:
   private def ids(rows: Vector[Ranked]) = rows.map(_.article.pageId)
 
   private def leaveOut(pageId: Option[PageId], title: String, why: String) =
-    Decision(pageId, PageTitle(title), None, Some(why))
+    Decision(pageId, PageTitle(title), None, Verdict.Out(Some(why)))
 
   "apply" should "leave out what the table says, by page id first" in {
     val reviewed =
@@ -72,7 +72,7 @@ class ReviewSpec extends AnyFlatSpec with Matchers:
   it should "take a card name" in {
     Review(
       counted,
-      Vector(Decision(Some(PageId(1)), PageTitle("One"), Some("Uno"), None)),
+      Vector(Decision(Some(PageId(1)), PageTitle("One"), Some("Uno"), Verdict.Open)),
       Selection.Top(3)
     ).cardNames shouldBe
       Map(PageId(1) -> "Uno")
@@ -98,8 +98,8 @@ class ReviewSpec extends AnyFlatSpec with Matchers:
 
   "table" should "write the count's rows with their decisions, then the rows it lacks" in {
     val decisions = Vector(
-      Decision(Some(PageId(2)), PageTitle("Old Two"), None, Some("technical")),
-      Decision(Some(PageId(1)), PageTitle("One"), Some("Uno"), None),
+      Decision(Some(PageId(2)), PageTitle("Old Two"), None, Verdict.Out(Some("technical"))),
+      Decision(Some(PageId(1)), PageTitle("One"), Some("Uno"), Verdict.Open),
       leaveOut(Some(PageId(99)), "Gone Page", "technical")
     )
     val table =
@@ -121,10 +121,10 @@ class ReviewSpec extends AnyFlatSpec with Matchers:
         false,
         Some("Перший"),
         Some("Uno"),
-        None
+        Verdict.Open
       )
     table(1).title shouldBe PageTitle("Two")
-    table(1).leaveOut shouldBe Some("technical")
+    table(1).leaveOut shouldBe Verdict.Out(Some("technical"))
     table(5).flagged shouldBe true
     table(5).mobile shouldBe Some(0)
     table.last shouldBe
@@ -138,14 +138,43 @@ class ReviewSpec extends AnyFlatSpec with Matchers:
         false,
         None,
         None,
-        Some("technical")
+        Verdict.Out(Some("technical"))
       )
+  }
+
+  "prefilled" should "leave out the flagged articles nobody decided on, and no other" in {
+    def six(verdict: Verdict) = Decision(Some(PageId(6)), PageTitle("Six"), Some("Sixth"), verdict)
+    def filled(decisions: Decision*) =
+      Review.prefilled(counted, decisions.toVector, MobileFlag.Default)
+    filled() shouldBe Vector(Decision(Some(PageId(6)), PageTitle("Six"), None, Verdict.Flagged))
+    filled(six(Verdict.Open)) shouldBe Vector(six(Verdict.Flagged))
+    val byTitle = six(Verdict.Open).copy(pageId = None)
+    filled(byTitle) shouldBe Vector(byTitle.copy(leaveOut = Verdict.Flagged))
+    Vector(Verdict.Keep, Verdict.Out(None), Verdict.Out(Some("x"))).foreach { verdict =>
+      filled(six(verdict)) shouldBe Vector(six(verdict))
+    }
+  }
+
+  it should "forget what earlier limits left out" in {
+    val before = Decision(Some(PageId(1)), PageTitle("One"), None, Verdict.Flagged)
+    val gone = Decision(Some(PageId(99)), PageTitle("Gone Page"), None, Verdict.Flagged)
+    Review.prefilled(counted, Vector(before, gone), MobileFlag(0, 100)) shouldBe
+      Vector(before.copy(leaveOut = Verdict.Open), gone.copy(leaveOut = Verdict.Open))
+  }
+
+  "an article left out" should "have the reason given, or say that there is none" in {
+    def excluded(verdict: Verdict) =
+      val decisions = Vector(Decision(Some(PageId(1)), PageTitle("One"), None, verdict))
+      Review(counted, decisions, Selection.Top(3)).leftOut.map(_.reason)
+    excluded(Verdict.Out(None)) shouldBe Vector(Reason.Excluded("no reason given"))
+    excluded(Verdict.Flagged) shouldBe Vector(Reason.Excluded("perhaps not readers"))
+    excluded(Verdict.Keep) shouldBe Vector.empty
   }
 
   "notes" should "say what the review did" in {
     val decisions = Vector(
       leaveOut(Some(PageId(2)), "Two", "technical"),
-      Decision(Some(PageId(1)), PageTitle("One"), Some("Uno"), None),
+      Decision(Some(PageId(1)), PageTitle("One"), Some("Uno"), Verdict.Open),
       leaveOut(Some(PageId(99)), "Gone Page", "technical")
     )
     Review.notes(Review(counted, decisions, Selection.Top(3)), Selection.Top(3)) shouldBe Vector(

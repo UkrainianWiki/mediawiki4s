@@ -25,6 +25,8 @@ each leave-out was argued in a conversation and applied by hand.
 ## Non-goals
 
 - The bot does not decide what to leave out. The flag ("perhaps not readers") stays a hint.
+  (Amended 2026-12-26: on the page of `popular ui` a flagged article is left out until a person
+  unticks it; the command line still only flags.)
 - No editing of numbers: a changed number in the table is rewritten by the next run.
 - No settings file of rules applied blind (the owner's option 2).
 - The cards' layouts do not change, beyond dividing their bar area by a parameter.
@@ -55,7 +57,7 @@ their own, which the bot keeps in no way (it rewrites only its columns, see belo
 | `flag` | bot | `perhaps not readers` when the share is outside the cut-offs, else empty |
 | `suggested_name` | bot | the name a card would use: the Wikidata label, else the title, the patronymic rule applied |
 | `card_name` | person | the name a card uses instead; empty means the suggestion |
-| `leave_out` | person | a reason to leave the article out; empty keeps it |
+| `leave_out` | person | a reason to leave the article out, or `yes` without one; `no` keeps it; empty keeps it, but see the amendment above |
 
 - **Rows:** the first `--top` + `--spare` articles of the count, excluded or not, in the count's
   order; then every row of the review read in whose article is not among them, with `place` empty,

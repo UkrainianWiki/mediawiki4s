@@ -10,7 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Cards, DisplayName}
-import ua.org.wikimedia.mediawiki4s.bots.popular.review.Decision
+import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Verdict}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Guard, Response}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
@@ -57,8 +57,13 @@ class UiRunSpec extends AnyFlatSpec with Matchers:
       "review" -> review.toString
     )
     post("count", form*).status shouldBe 200
-    post("review/1", "leave_out" -> "", "card_name" -> "Uno & one").status shouldBe 200
-    post("review/2", "leave_out" -> "a stub", "card_name" -> "").status shouldBe 200
+    post("review/1", "reason" -> "", "card_name" -> "Uno & one").status shouldBe 200
+    post(
+      "review/2",
+      "leave_out" -> "on",
+      "reason" -> "a stub",
+      "card_name" -> ""
+    ).status shouldBe 200
     val page = folder.resolve("page")
     Files.createDirectories(page)
     val written = post(
@@ -79,8 +84,8 @@ class UiRunSpec extends AnyFlatSpec with Matchers:
       cards = counted.head.cards.map(_.copy(folder = line.resolve("cards")))
     )
     val decisions = Vector(
-      Decision(Some(PageId(1)), PageTitle("One"), Some("Uno & one"), None),
-      Decision(Some(PageId(2)), PageTitle("Two"), None, Some("a stub"))
+      Decision(Some(PageId(1)), PageTitle("One"), Some("Uno & one"), Verdict.Open),
+      Decision(Some(PageId(2)), PageTitle("Two"), None, Verdict.Out(Some("a stub")))
     )
     val printed = Vector.newBuilder[String]
     Engine(FakeSources(suggested), _ => ()).run(options, Right(decisions), printed += _) shouldBe

@@ -14,7 +14,7 @@ class ReviewFilesSpec extends AnyFlatSpec with Matchers:
     val file = Files.createTempFile("review", ".tsv")
     Files.writeString(file, "title\tleave_out\nExample Page\ttechnical\n", UTF_8)
     ReviewFiles.read(file) shouldBe
-      Right(Vector(Decision(None, PageTitle("Example Page"), None, Some("technical"))))
+      Right(Vector(Decision(None, PageTitle("Example Page"), None, Verdict.Out(Some("technical")))))
   }
 
   it should "name a file it cannot read" in {

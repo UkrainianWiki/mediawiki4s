@@ -78,7 +78,7 @@ final class Handlers(
       case (Method.Get, Vector("progress"))          => answered(Ok, progressAnswer)
       case (Method.Get, Vector("progress", at))      => progressSince(at)
       case (Method.Post, Vector("review", id))       => decide(id, fields)
-      case (Method.Get, Vector("cards"))             => answered(Ok, drawn)
+      case (Method.Get, Vector("cards"))             => answered(Ok, drawn(false))
       case (Method.Post, Vector("cards"))            => redraw(fields)
       case (Method.Post, Vector("flags"))            => flag(fields)
       case (Method.Post, Vector("write"))            => write(fields)
@@ -236,7 +236,7 @@ final class Handlers(
       case Stage.Counted(run) =>
         val reviewed = review(run, now.unsaved, true)
         val publish = desk.toVector.map(publishStep(_, true))
-        html"$reviewed${Pages.drawing(true)}${writeStep(run, true)}$publish"
+        html"$reviewed${cardsStep(run, true)}${writeStep(run, true)}$publish"
       case _ => html""
 
   private def writeStep(run: CountedRun, oob: Boolean): Html =
@@ -251,13 +251,8 @@ final class Handlers(
       oob
     )
 
-  /** The Cards step drawn: the previews of an ended count, loading the fonts and logos the first
-    * time; before a count has ended, the step's placeholder.
-    */
-  private def drawn: Html =
-    workspace.stage match
-      case Stage.Counted(run) => cards(run, false)
-      case _                  => Pages.noCards
+  /** The cards drawn, loading the fonts and logos the first time, or why there are none. */
+  private def drawn(oob: Boolean): Html = Pages.drawings(workspace.previews, oob)
 
   private def review(run: CountedRun, unsaved: Option[String], oob: Boolean): Html =
     val limits = Pages.flagForm(RunForm.flagFields(run.options))
@@ -283,9 +278,8 @@ final class Handlers(
   private def heldBack(run: CountedRun): Vector[String] =
     Workspace.held(run, run.reviewed).getOrElse(Vector.empty)
 
-  private def cards(run: CountedRun, oob: Boolean): Html =
-    val settings = Pages.cardForm(RunForm.cardFields(run.options))
-    Pages.cards(workspace.previews, settings, oob)
+  private def cardsStep(run: CountedRun, oob: Boolean): Html =
+    Pages.cards(Pages.cardForm(RunForm.cardFields(run.options)), oob)
 
   /** The cards drawn with the settings of the form, which stays as it is, or why they were refused
     * (422); 409 while a count runs or before one has ended.
@@ -295,18 +289,19 @@ final class Handlers(
       case Right(_) =>
         answered(
           Ok,
-          html"${Pages.drawings(workspace.previews)}${Pages.settingsMessage("cards", true)}"
+          html"${drawn(false)}${Pages.settingsMessage("cards", true)}"
         )
       case Left(why) => notAdjusted(why)
 
-  /** The review's table with the flags the limits of the form give, which stays as it is, or why
-    * they were refused (422); 409 while a count runs or before one has ended.
+  /** The review's table with the flags the limits of the form give, which stays as it is, and the
+    * summary and the cards, whose list the flags change; or why the limits were refused (422); 409
+    * while a count runs or before one has ended.
     */
   private def flag(fields: Vector[(String, String)]): Response =
     workspace.adjust(RunForm.withFlags(fields)) match
       case Right(run) =>
         val cleared = Pages.settingsMessage("flags", true)
-        answered(Ok, html"${Pages.reviewTable(run.table)}${told(run)}$cleared")
+        answered(Ok, html"${Pages.reviewTable(run.table)}${told(run)}$cleared${drawn(true)}")
       case Left(why) => notAdjusted(why)
 
   /** The answer to refused settings, for the message below them. */
@@ -328,7 +323,7 @@ final class Handlers(
     val publish = Html.join(desk.map(publishStep(_, false)))
     val (reviewed, cards, write) = now.stage match
       case Stage.Counted(run) =>
-        (review(run, now.unsaved, false), Pages.drawing(false), writeStep(run, false))
+        (review(run, now.unsaved, false), cardsStep(run, false), writeStep(run, false))
       case _ => (Pages.noReview, Pages.noCards, WritePage.waiting)
     val open = now.stage match
       case Stage.Idle                                          => Step.Run
@@ -339,9 +334,10 @@ final class Handlers(
       Pages.page(now.stage, open, account, form, progress(now), reviewed, cards, write, publish)
     )
 
-  /** The decision on the page `id` names, answered with its row as saved (which the page does not
-    * swap in: the person may be typing in it) and, out of band, the review's message cleared, the
-    * summary and the cards; a page id that is not a whole positive number, or not counted, is 404.
+  /** The decision on the page `id` names, answered out of band with the review's message cleared,
+    * the summary and the cards; a page id that is not a whole positive number, or not counted, is
+    * 404. The answer has no table row: a browser that reads one first takes what follows for a part
+    * of a table, where it closes a form before its fields.
     */
   private def decide(id: String, fields: Vector[(String, String)]): Response =
     val pageId =
@@ -349,13 +345,13 @@ final class Handlers(
     pageId.filter(_ > 0).map(PageId(_)) match
       case None         => answered(NotFound, Pages.refusal(Workspace.NotInCount))
       case Some(chosen) =>
-        val leaveOut = Form.value(fields, "leave_out")
+        val leaveOut = Form.value(fields, "leave_out").isDefined
+        val why = Form.value(fields, "reason")
         val cardName = Form.value(fields, "card_name")
-        workspace.decide(chosen, leaveOut, cardName) match
+        workspace.decide(chosen, leaveOut, why, cardName) match
           case Right(run) =>
-            val row = Html.join(run.table.filter(_.pageId.contains(chosen)).map(Pages.row))
             val cleared = Pages.reviewMessage(true)
-            answered(Ok, html"$row$cleared${told(run)}${cards(run, true)}")
+            answered(Ok, html"$cleared${told(run)}${drawn(true)}")
           case Left(Workspace.NotInCount) =>
             answered(NotFound, Pages.refusal(Workspace.NotInCount))
           case Left(why) => answered(Conflict, Pages.refusal(why))
