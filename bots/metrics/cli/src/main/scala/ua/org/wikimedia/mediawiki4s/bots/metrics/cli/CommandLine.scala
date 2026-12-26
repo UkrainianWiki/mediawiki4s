@@ -9,7 +9,13 @@ import cats.data.Validated
 import cats.syntax.all.*
 import com.monovore.decline.{Command, Help, Opts}
 import ua.org.wikimedia.mediawiki4s.bots.Messages
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{AffiliateFiles, HistoryChoice, Labels, Options}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{
+  AffiliateFiles,
+  HistoryChoice,
+  Labels,
+  Options,
+  TargetsFile
+}
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 
 /** What a line asks for. */
@@ -115,14 +121,27 @@ object CommandLine:
     (
       Opts.option[Path]("programmes", "the affiliate's programmes, to report the year").orNone,
       Opts.option[Path]("directions", "the directions of the programmes").orNone,
-      Opts.option[Path]("targets", "the year's targets").orNone
+      Opts.option[Path]("targets", "the targets, each with its year").orNone,
+      targetsOf
     ).tupled.mapValidated {
-      case (Some(programmes), Some(directions), targets) =>
-        Some(AffiliateFiles(programmes, directions, targets)).validNel
-      case (None, None, None) => None.validNel
-      case _                  =>
+      case (_, _, None, Some(_)) => "--targets-of chooses a year of --targets: give both".invalidNel
+      case (Some(programmes), Some(directions), targets, of) =>
+        Some(AffiliateFiles(programmes, directions, targets.map(TargetsFile(_, of)))).validNel
+      case (None, None, None, None) => None.validNel
+      case _                        =>
         "--programmes and --directions go together, and --targets with them".invalidNel
     }
+
+  private def targetsOf: Opts[Option[Int]] =
+    Opts
+      .option[Int](
+        "targets-of",
+        "compare with the targets of this year; without it with those of --year, and with none " +
+          "when it has none",
+        metavar = "yyyy"
+      )
+      .validate("--targets-of is a year of four digits")(FourDigits.contains)
+      .orNone
 
   private def history: Opts[HistoryChoice] =
     val off = Opts

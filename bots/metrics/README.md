@@ -30,7 +30,7 @@ The page finds the tables by these names:
 |---|---|
 | `activities.tsv` | [the register](#the-register) of activities, the one file you must have |
 | `programmes.tsv`, `directions.tsv` | [for the report of the year](#programmes-directions-and-targets), both or neither: the page warns when one is missing |
-| `targets.tsv` | your targets, if you have any |
+| `targets.tsv` | your targets, each with its year, if you have any |
 | `rules.tsv` | [other rules](#who-counts-rules-compared-values-and-decisions) than the built-in ones |
 | `not-people.txt` | names of accounts that are not people, one a line |
 
@@ -55,16 +55,61 @@ runs: whoever uses your computer with it can open your files' tables and lists o
 
 1. Choose the year. The page has checked the files already. Under *problems* it shows each mistake with its
    row: correct it in your spreadsheet or text editor, save, come back to the page and press *Check again*.
-2. Under *Settings* choose the time zone of the register's days and the language of the report. They are kept
-   in the file `project.json` in your folder.
+2. Under *Settings* choose the time zone of the register's days and the language of the report. There you can
+   also give the address of your grant request and that of the report you published for each year: the page
+   then links to them. They are kept [in the file `project.json`](#the-settings-in-projectjson) in your folder.
 3. When there are no problems, press *Count*. The first count of a year downloads
-   [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes; the page says
-   what it is doing. Where the dumps are [in a folder](#on-toolforge) it downloads nothing. *Stop* ends it, and the last report stays as it was.
-4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
-   people. A dotted word beside a number, such as *incomplete*, opens what it means. *Copy the wikitext* gives
-   you the report for a wiki page. When you change your files afterwards, the page says so and offers
-   *Recount*. The files are in the folder `report-{year}` in your folder and
-   [are described below](#what-to-look-at-first).
+   [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes, and a contest
+   with tens of thousands of photos longer still. Where the dumps are [in a folder](#on-toolforge) it downloads
+   nothing. The page shows the step, how much is done, the time so far and, once it can tell, about how long is
+   left. The percentage is the time gone of all that the count takes, as far as the bot can tell. It goes by the times of the last count of the year that had
+   all the work to do: one that failed in part, or took most answers from those saved before, is not used, and
+   counts that read [the wikis' replicas](#on-toolforge-the-wikis-replicas) go by the last of their own. While
+   only a long list tells how long the count takes, the page says *at least*.
+   An activity that is being counted shows its own steps, and a long list how long it has left. Below each
+   activity the page shows how much its lists have and, once the activity is counted, its figures; *Nothing
+   found* may mean a wrong category or template in the register. *Stop* ends the count, and the last report
+   stays as it was: the figures shown until then are not saved, so the page asks first when there are some.
+   Above *Count* the page says of which year the targets are. When only other years have targets, nothing is
+   compared unless you choose one of them there.
+
+   What is only typed in the register is counted at once. The rest goes wiki by wiki: activities that share a
+   wiki are read one after another, those of other wikis at the same time, so the first figures come while a
+   long list is still being read. An activity whose lists are read may wait for the edit history of its wiki;
+   its line then names the wiki. The histories of several wikis are read one at a time.
+
+   If one activity takes too long, press *Later* beside it: the bot goes on with the others and reads this one
+   when you press *Continue*. If it was reading the activity already, it begins its lists again with the answers
+   it has saved, and asks the wikis only for what is missing or too old. When the count can go no further
+   without such an activity, it waits for you. *Skip* leaves an activity out of this count, and *Finish with
+   what is counted* leaves out all that are not read yet, and who edited later where that is still looked for.
+   The report is then a **partial** one: it names what is missing, and its totals are marked incomplete. If the
+   year has a report already, the partial one does not replace it. You find it under *Results*, where you can
+   save it. Until you do, the bot keeps it only as long as it runs and you start no other count. *Count the
+   missing* counts the year again and uses the saved answers, so that it asks mostly for what is missing.
+4. *Results* shows the report. You can open it while the bot counts: it then shows what is counted so far beside
+   the targets of the year, *waiting* where nothing is counted yet, and *Target reached* only where counting
+   more cannot change that; where it can, the *i* of the figure says that the number may still fall. None of it
+   is saved before the count ends. A button there shows the saved report instead, and *Activities and details*
+   leads back to the activities, where you can skip one or put it off.
+
+   The figures are one table: the whole year, then its directions. Open a direction to see its programmes, a
+   programme to see its activities, and an activity to see its notes and, when you ask, its people. *Open all*
+   and *Close all* do it for the whole table. *Everything* has all figures side by side; *People* and *Pages and
+   files* have a half each. A figure with a target stands beside it with its percentage, and *Only what is
+   behind its target* leaves those whose target is not reached or may turn out not to be, among the columns of
+   the tab that is open. Pages and files are not counted for a direction, so its cells are empty there. *Other
+   rules* shows where another rule would give another number. *How it is counted* has the year's people in three
+   ways, the coefficients, the rules used, the activities of other years and those whose editors could not be
+   followed. *Files* has the report's files and *Copy the wikitext*, which gives you the report for a wiki page.
+   Activities that were not counted are told above the tabs, with a link to their places.
+
+   The *i* beside the name of a measure opens what it counts, whether the bot finds it or you enter it in the
+   register, and what a grant's report form calls it; beside a figure also how that figure was counted. A dotted
+   word beside a number, such as *incomplete*, opens what it means. When the targets are of another year, the
+   heading and the *i* of each figure say so. When you change your files afterwards, the page says so and offers
+   *Recount*, which compares with the targets of the same year as before while the file has some. The files are
+   in the folder `report-{year}` in your folder and [are described below](#what-to-look-at-first).
 
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.
@@ -89,9 +134,30 @@ With a text there that has no contact the page opens and checks your files, but 
 The page counts as the command below does, with the decisions from `report-{year}/local/differences.tsv` when that file is there, so you can use
 either on the same folder. To open another folder than the one you are in, give its path after `ui`.
 
+The problems found in your files are told in English, also when the page is in Ukrainian.
+
 (For a program that shows the page itself there is `ui --no-browser`: no browser is opened, the address
 stands alone on the first line of the standard output, everything else goes to the standard error, and the
 bot stops with status 0 when its standard input closes, also while a count runs.)
+
+### The settings in `project.json`
+
+The page writes this file, and you can also edit it yourself:
+
+```json
+{
+  "zone": "Europe/Paris",
+  "language": "en",
+  "links": {
+    "grant": "https://example.org/grant",
+    "reports": { "2025": "https://example.org/report-2025" }
+  }
+}
+```
+
+`links` and everything in it may be left out. An address begins with `https://`: the page saves no other, and
+makes no link of another that it finds in the file. No figure depends on the links. What else the file holds
+stays when the page writes it.
 
 ## Running it
 
@@ -126,14 +192,15 @@ again. It does the same when the report would be written over one of the files y
 | `--out` | required: the folder the report is written to |
 | `--programmes` | your programmes; with `--directions`, for the report of the year |
 | `--directions` | the directions of your programmes |
-| `--targets` | your targets for the year, if you have any |
+| `--targets` | your targets, each with its year, if you have any |
+| `--targets-of` | compare with the targets of this year instead ([below](#programmes-directions-and-targets)); without it, with those of `--year`, or with none when it has none |
 | `--language` | the language of `report.wiki`: `en` (without it) or `uk` ([another one](#adding-a-language)) |
 | `--rules` | the rules file, where you want other rules than the built-in ones |
 | `--decisions` | a `differences.tsv` in which you wrote decisions |
 | `--not-people` | a file of names that are not people, one a line |
 | `--zone` | the time zone of the register's days, as `Europe/Paris`; `UTC` without it |
 | `--cache` | the folder that keeps the wikis' answers and the edits picked from the files of edit history |
-| `--keep` | reuse kept answers however old they are, to repeat a count (see below) |
+| `--keep` | use saved answers, however old, to repeat a count (see below); without it, answers older than a day are asked for again |
 | `--no-history` | ask the wikis for every edit, and read no [files of edit history](#where-the-edits-come-from) |
 | `--history-version` | the version of these files, as `2026-11`; the newest without it |
 | `--no-replicas` | ask the wikis for everything, and read no [replicas of their databases](#on-toolforge-the-wikis-replicas) |
@@ -386,7 +453,7 @@ first row.
 
 | column | meaning |
 |---|---|
-| `activity` | a short id, the same on each row of the activity |
+| `activity` | a short id, the same on each row of the activity; it cannot start with `#` |
 | `name`, `programme` | the shown name, and the id of the programme it belongs to |
 | `start`, `end` | the first and the last day, both included, as `2025-03-01` |
 | `wiki` | `en.wikipedia`, `commons.wikimedia`, … |
@@ -410,10 +477,17 @@ first row.
 `auto` means: an article begun during the activity's days is created, one begun before is improved.
 A typed number may count `editors`, `new_editors`, `non_editors`, `pages_created:wikipedia`,
 `pages_improved:wikipedia` (or another project), `files`, `objects`, `objects_first`, `organisers`,
-`partnerships`, or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only, and
-`pages_validated:wikisource` for a `proofread` row only. When you type `editors`, type `new_editors` too,
-`0` when there were none: without it the activity's new and returning editors are not known, and their
-cells are empty.
+`partnerships`, or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only,
+and `pages_validated:wikisource` for a `proofread` row only. A typed number is added to what the bot finds for
+the same activity, so type only what it cannot find. Two things cannot be typed beside a row that finds them, and a
+register with both is refused: `pages_created:wikisource` beside a `proofread` row, and `objects` or
+`objects_first` beside a `wlx` row. When you type `editors`,
+type `new_editors` too, `0` when there were none: without it the activity's new and returning editors are not
+known, and their cells are empty.
+
+When an activity has parts (`within` names it), a number typed for the whole stands in the place of what the
+bot found for its parts, in the exact count of people and in the year's totals of pages, files and objects: so
+type for the whole also what only its parts have.
 
 ### A contest with a results table
 
@@ -631,17 +705,25 @@ ExampleTool
 For the report of the year the bot needs to know how your programmes are grouped, and the
 coefficients by which your organisation takes off people counted twice. If you use none, leave the
 cells empty: nothing is taken off then. Write a coefficient with a point, from 0 to 1. Each file
-needs all its columns; you may add your own.
+needs all its columns, but `section` may be left out; you may add your own.
 
 ```tsv programmes.tsv
-programme	name	direction	overlap
-contests	Photo contests	content	
-community	Community	content	0.8
-education	Education	learning	
+programme	name	direction	overlap	section
+contests	Photo contests	content		Contests and campaigns
+marathons	Article marathons	content		Contests and campaigns
+community	Community	content	0.8	
+education	Education	learning		
 ```
 
-`programme` is the id that the register uses, and `overlap` the coefficient for the sum of the
-programme's editors.
+`programme` is the id that the register uses (it cannot start with `#`), and `overlap` the coefficient
+for the sum of the programme's editors.
+
+`section` is the part of your own report or grant in which the programme stands. The activities are shown
+under their directions, and in each under its sections, in the order in which the file first names them; a
+programme without a section stands after them under its own name. So above *Community* comes *Contests and
+campaigns*, with the activities of two programmes. In a direction without sections they are shown by programme.
+A section changes no figure and has none of its own, since the same people may be in several activities: only
+the number of its activities stands beside it.
 
 ```tsv directions.tsv
 direction	name	people	organisers	partnerships	partnerships_to
@@ -653,16 +735,40 @@ learning	Learning
 what partnerships are rounded to (10 when empty).
 
 ```tsv targets.tsv
-metric	programme	target	basis
-participants		1000	
-new_editors		200	exact
-pages_created:wikipedia	community	100	
+year	metric	programme	target	basis
+2025	participants		1000	
+2025	new_editors		200	exact
+2025	pages_created:wikipedia	community	100	
+2026	participants		1200	
+2026	new_editors		250	exact
 ```
 
+`year` is the year that a target is for, of four digits, and every row needs one; a year may have one target
+for a metric and a programme. A file made before there was this column is refused: put `year` first in its
+header and the year first in every other line, each with a tab after it.
+
 `metric` is one of those a typed number may count (not a measure of your own), or `participants` or
-`returning_editors`. An empty
-`programme` stands for the whole organisation. `basis` says which figure of people the target is
-compared with: `method` (also when empty), your organisation's method, or `exact`, the exact count.
+`returning_editors`. An empty `programme` stands for the whole organisation. Any other must be in
+`programmes.tsv`, in the rows of every year: when you take a programme out there, take its old targets out
+too, or no year can be counted. `basis` says which figure of people the target is compared with: `method`
+(also when empty), your organisation's method, or `exact`, the exact count.
+
+The target of a programme is compared with everybody who took part in that programme, also in an activity
+that is `within` one of another programme and so counts in the year's totals there. Say a national contest had
+138 participants, and 124 of them are also in the international contest that it is a part of, in another
+programme. With a target of 150 the national programme has reached 138, which is 92%. The page says that 124 of
+them count in the year's totals under the other programme. So the figures beside the programmes' targets may
+add up to more than the whole organisation has. When the international contest only types a number, say 100
+editors, no more than 100 are told to count there, however many the national one found: the year's totals have
+the 100, and a note tells that the typed number is lower than what was counted for its parts. The totals of the
+year and of the directions have each activity once, as below, and a part of an activity in the *same* programme
+is not added there either.
+
+A report is compared with the targets of its own year. With the file above the report of 2025 has three
+targets and that of 2026 two. The report of 2027 has none and says so: the bot never takes another year's by
+itself. To see how 2027 does against the targets of 2026, add `--targets-of 2026`, or choose them on the page
+beside *Count*. The report then says at each place of which year the targets are. A year that has none in the
+file is refused before any wiki is asked.
 
 People are counted in three ways, side by side:
 
@@ -674,11 +780,15 @@ People are counted in three ways, side by side:
 
 An activity `within` another is not added again, also when the two are in different programmes: the
 figures of the other should have its people already. Those whom the other lacks, such as the editors of a
-hashtag week within a month that has only a list of who signed up, are in the exact count but not in the
-sum or the method, so the exact count can be the higher one. The report says how many they are. A number
-typed for the part is in no total. When the other has no such number, or a smaller one, the report says
-that too. What you type in is matched to no account or page. For the objects of a photo contest see
-[above](#the-objects-of-a-photo-contest).
+hashtag week within a month that has only a list of who signed up, are in the exact count of the year but
+not in its sum or its total by the method, so the exact count can be the higher one. The report says how many
+they are. The figure that a target of the part's own programme is compared with has them, as above, unless
+the part is within an activity of that programme that lacks them too. A number
+typed for the part is not added to the totals of the year: it should be in the other's number. When the
+other has no such number, or a smaller one, the report says that the year lacks it. The figure that a target
+of the part's own programme is compared with has the number, unless the part is within an activity of the
+same programme that lacks it: the report says that too. What you type in is matched to no account or page.
+For the objects of a photo contest see [above](#the-objects-of-a-photo-contest).
 
 ## Who counts: rules, compared values and decisions
 
@@ -916,18 +1026,21 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 | in `report.wiki` | in the data | means |
 |---|---|---|
 | not known | an empty cell | nothing was counted or typed for it, or it could not be found out; it is not 0. A 0 is a count that found nothing, or a 0 you typed |
-| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. The objects of [a photo contest](#the-objects-of-a-photo-contest) are so too, or those pictured for the first time alone, where its page does not tell them: `notes.txt` says why. So are the pages created on Wikisource where [pages proofread](#a-proofreading-contest-on-wikisource) could not be counted: run again when the files cover the contest |
+| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted, or was skipped on the page: run again. The objects of [a photo contest](#the-objects-of-a-photo-contest) are so too, or those pictured for the first time alone, where its page does not tell them: `notes.txt` says why. So are the pages created on Wikisource where [pages proofread](#a-proofreading-contest-on-wikisource) could not be counted: run again when the files cover the contest |
 | so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted, or when what the count used was made. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
 | at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new. |
 | see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, people of a part whom the whole activity lacks, or a coefficient that leaves fewer editors than are new |
 
 In `report.json` a figure that is not known is `null`, and the other marks are `incomplete`, `so-far`,
 `at-least`, `at-most` and `see-notes`. Its `completeness` is `count-again` when an activity could not be
-counted or its editors followed, `gaps` when something is marked incomplete though nothing failed, so that a
+counted or its editors followed, or was skipped on the page (its `failure` is then `skipped`), `gaps` when something is marked incomplete though nothing failed, so that a
 new count may lack it too, and else `complete`. `historyAllowed` tells whether the count might use the edit
 history files (`--no-history` turns them off), and `historyVersion` which version it read, if any. A file of
 another shape, such as one that an earlier version of the bot wrote, is read as none, and the local page then
-asks for a new count. The file is for the local page, not for publishing: it names no account, but whoever has
+asks for a new count; one that lacks only the `section`, the `direction` or the `inAll` of the programmes, or the
+`year` or the `underOthers` of the targets, is read: its activities are shown by programme, and its targets
+without a year. Without `inAll`, all that a programme has, a programme's target was compared with its row
+alone, so the page says that a new count gives the rest. The file is for the local page, not for publishing: it names no account, but whoever has
 it can test a guess at whom your decisions are about.
 
 In the report's table of activities an empty cell is a figure that the activity's rows do not give, such as
@@ -941,11 +1054,13 @@ The table of the directions has their coefficients and what they give, so a read
 totals of your own method from the table of the programmes. The comparison of the rules is made before
 your decisions on the rule compared; the totals follow them.
 
-In `totals.tsv` one row is one figure. `programme` is empty for the whole organisation, and `figure` is
-one of these:
+In `totals.tsv` one row is one figure. `programme` is empty for the whole organisation, `target_year` is the
+year that the `target` beside it was set for, and `figure` is one of these:
 
 - `sum`, `method` and `exact`, as above. The `method` of a programme is its row in the report, before
   the coefficients of its direction, so the programmes do not add up to the year.
+- `in_all`: all that a programme has, by your method or counted, also what counts under another programme. The
+  targets of the programmes stand here, or at `exact`, which for a programme has these people too.
 - `exact_accounts`: the accounts of `exact` alone, without the people you typed in.
 - `count`: pages, files and objects, each once, and the ones you typed.
 
@@ -995,8 +1110,9 @@ cache folder: they hold account names too, and are safe to delete once no run is
 
 ## The final count, and the same figures again
 
-The wikis change: pages are deleted and accounts renamed. The bot keeps their answers and reuses
-them for a day; after a day it asks again. The edits it picked from the files of edit history do not age,
+The wikis change: pages are deleted and accounts renamed. The bot saves their answers and uses the saved
+ones for a day; after a day it asks again, unless it is told to use saved answers, however old: with `--keep`,
+or by that choice on the page. The edits it picked from the files of edit history do not age,
 since a version never changes: they are used with and without `--keep`, and the bot never deletes them. Their
 files begin with the version, as `2026-11-….jsonl.gz`, so you can delete those of versions you no longer need.
 
@@ -1010,8 +1126,10 @@ are not the last ones.
    folder in `--cache`.
 2. To get the same figures again later, run the same jar with `--keep`, the same files, the same cache and
    `--history-version` with the version that `notes.txt` names. It then takes the answers of the final
-   count, however old they are. A newer jar may read more or something else from the answers; it then takes
-   them from the wikis' own answers, which the bot keeps too, and asks the wikis only for what is not among them. The table [who still edits](#who-still-edits) may change all the same: a window that was
+   count, however old they are. A newer jar may read more or something else from one kind of answer, the
+   files of a category say; it then takes that kind from the wikis' own answers, which the bot keeps too, and
+   asks the wikis only for what is not among them. The other kinds it takes as they are kept. The table
+   [who still edits](#who-still-edits) may change all the same: a window that was
    `not yet` over then has a number once it is over, and the bot asks the wikis for it.
 3. **Keep the files of edit history of that version with your register and the other files of the report.**
    Their names begin with the version, as `2026-11.ukwiki.2025.tsv.bz2`. The site has a version for about

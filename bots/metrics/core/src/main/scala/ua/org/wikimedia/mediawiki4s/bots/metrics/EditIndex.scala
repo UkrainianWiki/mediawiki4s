@@ -430,40 +430,53 @@ private[metrics] object EditIndex:
     * `IllegalArgumentException` before any is opened: an edit could be there twice.
     */
   def read(parts: Vector[HistoryPart], wanted: Vector[Wanted]): EditIndex =
-    read(parts, wanted)((_, read) => read())
+    read(parts, wanted)((_, read) => read(_ => ()))
 
   /** The same, each file read by `around`, which is given its name and has to call the read once:
-    * it may tell of the read, or name the file of its failure.
+    * it may tell of the read, or name the file of its failure. The read is given what to tell how
+    * many bytes of the file are read so far.
     */
   def read(parts: Vector[HistoryPart], wanted: Vector[Wanted])(
-      around: (PartName, () => Unit) => Unit
+      around: (PartName, (Long => Unit) => Unit) => Unit
   ): EditIndex =
     refuseMixed(parts.map(_.name))
     val reading = Reading(wanted)
     val periods = wanted.map(_.period)
-    val levels = wanted.exists(_.works.nonEmpty)
     // Only of them is anything kept of a deleted edit, so no other run fails for one that is odd.
     val named = wanted.exists(_.accounts.nonEmpty)
     for
       first <- periods.map(_.from).minOption
       until <- periods.map(_.until).maxOption
-      from = if levels then Instant.MIN else first
+      from = if needsLevels(wanted) then Instant.MIN else first
     do
-      parts
-        .filter(part =>
-          if levels then part.name.span.overlaps(from, until)
-          else periods.exists(of => part.name.span.overlaps(of.from, of.until))
-        )
+      partsRead(parts, wanted)
         .sortBy(_.name.span.text)
         .foreach(part =>
           around(
             part.name,
-            () =>
-              if named then part.edits(from, until)(reading.add, reading.addDeleted): Unit
-              else part.revisions(from, until)(reading.add): Unit
+            seen =>
+              if named then part.edits(from, until, seen)(reading.add, reading.addDeleted): Unit
+              else part.revisions(from, until, seen)(reading.add): Unit
           )
         )
     reading.result
+
+  /** Those of `parts` that [[read]] opens for what is `wanted`, each up to the end of the last
+    * period.
+    */
+  private[metrics] def partsRead(
+      parts: Vector[HistoryPart],
+      wanted: Vector[Wanted]
+  ): Vector[HistoryPart] =
+    val periods = wanted.map(_.period)
+    periods.map(_.until).maxOption.fold(Vector.empty) { until =>
+      parts.filter(part =>
+        if needsLevels(wanted) then part.name.span.overlaps(Instant.MIN, until)
+        else periods.exists(of => part.name.span.overlaps(of.from, of.until))
+      )
+    }
+
+  private def needsLevels(wanted: Vector[Wanted]): Boolean = wanted.exists(_.works.nonEmpty)
 
   private def refuseMixed(parts: Vector[PartName]): Unit =
     for

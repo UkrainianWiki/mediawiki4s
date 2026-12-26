@@ -1,0 +1,275 @@
+==== activity-figures.tsv
+activity	name	programme	start	end	within	final	participants	editors	new_editors	returning_editors	non_editors	organisers	partnerships	pages_created:wikipedia	pages_created:wikiquote	pages_created:wikisource	pages_improved:wikipedia	pages_improved:wikiquote	pages_validated:wikisource	files	edits	typed
+meeting	meeting name	contests	2026-03-10	2026-03-20		yes						7										organisers=7
+one	one name	contests	2026-03-10	2026-03-20		yes	2	2	0	2				1			1					
+quoted	quoted name	contests	2026-03-10	2026-03-20		yes	2	2	0	2					1			1				
+photos	photos name	contests	2026-03-10	2026-03-20		yes	2	2	0	2										2		
+tagged	tagged name	contests	2026-03-10	2026-03-20		yes	0	0	0	0				0			0				0	
+training	training name	contests	2026-03-10	2026-03-20		yes						7										organisers=7
+late	late name	contests	2026-12-01	2026-12-03		yes	1	1	0	1					0			2				
+part	part name	contests	2026-03-10	2026-03-20	one	yes	2	2	0	2					1			1				
+scans	scans name	contests	2026-03-10	2026-03-20		yes	2	2	0	2												
+
+==== local/differences.tsv
+activity	rule	account	value	compare	by_value	by_compare	detail	decision	reason
+
+==== local/people.tsv
+activity	account	counts_as
+one	ExampleMarchLive	returning_editors
+one	ExampleStarter	returning_editors
+quoted	ExampleMarchLive	returning_editors
+quoted	ExampleStarter	returning_editors
+photos	ExampleHelper	returning_editors
+photos	ExampleUploader	returning_editors
+late	ExampleOngoingLive	returning_editors
+part	ExampleMarchLive	returning_editors
+part	ExampleStarter	returning_editors
+scans	ExampleMarchFiled	returning_editors
+scans	ExampleMarchLive	returning_editors
+
+==== notes.txt
+Year 2026. Days are in UTC, as no time zone was given.
+Counted on 2026-12-05T12:00:00Z.
+The oldest answer used was read on 2026-12-05T12:00:00Z.
+
+Rules used:
+- photo-person = uploader
+- new = wiki:0
+- improved = added:1000
+- small-group = 1, not the built-in value
+
+meeting: meeting name
+- Decisions applied: 0
+
+one: one name
+- Decisions applied: 0
+
+quoted: quoted name
+- Decisions applied: 0
+
+photos: photos name
+- Decisions applied: 0
+- Line 5 of the register: the pages of the category's subcategories are not counted. Subcategories: 1
+
+tagged: tagged name
+- Decisions applied: 0
+- Line 6 of the register gave nothing: check its wiki and value.
+
+training: training name
+- Decisions applied: 0
+
+late: late name
+- Decisions applied: 0
+- Articles counted as improved without an edit in the activity's days, reverted edits and undos aside: 1
+
+part: part name
+- Decisions applied: 0
+
+scans: scans name
+- Decisions applied: 0
+- Editors named by the register, whatever is found of their work: 2
+- Whether those named as editors edited was not checked
+- Pages proofread were not counted: only the edit history files tell of them, and they were not read for this activity
+
+==== report.json
+{"format":1,"year":2026,"countedOn":"2026-12-05T12:00:00Z","oldestAnswer":"2026-12-05T12:00:00Z","keptAnswers":false,"oldAnswers":false,"completeness":"gaps","historyAllowed":false,"historyVersion":null,"from":{"register":"c231695159f6adb9f7f45281e129107684df8064cfabebcbf1efafe7452ca0d1","programmes":"a3316a0a037d356cd1e29734c5610ada92721db1dc4b02c418c41664d6a6d51e","language":"en","zone":"UTC","accounts":"7d87e7a5bd000c5722d3b73622fd403bae20383e1fbff454a4b0b01e072f2543","directions":"9a44fc144d5b607a8418a74a3f9c443cf6e3e7415b8d2cadb3ee258f311ae1dc","rules":"67d24131b2cd26da711b08848052d1aab6c8080b4c61c294bd02f091aeda4838"},"activities":[{"id":"meeting","name":"meeting name","programme":"contests","start":"2026-03-10","end":"2026-03-20","within":null,"wikis":[],"figures":[{"metric":"organisers","value":7,"marks":[]}],"typed":{"organisers":7},"marks":[],"notes":["Decisions applied: 0"]},{"id":"one","name":"one name","programme":"contests","start":"2026-03-10","end":"2026-03-20","within":null,"wikis":["uk.wikipedia"],"figures":[{"metric":"participants","value":2,"marks":[]},{"metric":"editors","value":2,"marks":[]},{"metric":"new_editors","value":0,"marks":[]},{"metric":"returning_editors","value":2,"marks":[]},{"metric":"pages_created:wikipedia","value":1,"marks":[]},{"metric":"pages_improved:wikipedia","value":1,"marks":[]}],"typed":{},"marks":[],"notes":["Decisions applied: 0"]},{"id":"quoted","name":"quoted name","programme":"contests","start":"2026-03-10","end":"2026-03-20","within":null,"wikis":["uk.wikiquote"],"figures":[{"metric":"participants","value":2,"marks":[]},{"metric":"editors","value":2,"marks":[]},{"metric":"new_editors","value":0,"marks":[]},{"metric":"returning_editors","value":2,"marks":[]},{"metric":"pages_created:wikiquote","value":1,"marks":[]},{"metric":"pages_improved:wikiquote","value":1,"marks":[]}],"typed":{},"marks":[],"notes":["Decisions applied: 0"]},{"id":"photos","name":"photos name","programme":"contests","start":"2026-03-10","end":"2026-03-20","within":null,"wikis":["commons.wikimedia"],"figures":[{"metric":"participants","value":2,"marks":[]},{"metric":"editors","value":2,"marks":[]},{"metric":"new_editors","value":0,"marks":[]},{"metric":"returning_editors","value":2,"marks":[]},{"metric":"files","value":2,"marks":[]}],"typed":{},"marks":[],"notes":["Decisions applied: 0","Line 5 of the register: the pages of the category's subcategories are not counted. Subcategories: 1"]},{"id":"tagged","name":"tagged name","programme":"contests","start":"2026-03-10","end":"2026-03-20","within":null,"wikis":["uk.wikipedia"],"figures":[{"metric":"participants","value":0,"marks":[]},{"metric":"editors","value":0,"marks":[]},{"metric":"new_editors","value":0,"marks":[]},{"metric":"returning_editors","value":0,"marks":[]},{"metric":"pages_created:wikipedia","value":0,"marks":[]},{"metric":"pages_improved:wikipedia","value":0,"marks":[]},{"metric":"edits","value":0,"marks":[]}],"typed":{},"marks":[],"notes":["Decisions applied: 0","Line 6 of the register gave nothing: check its wiki and value."]},{"id":"training","name":"training name","programme":"contests","start":"2026-03-10","end":"2026-03-20","within":null,"wikis":[],"figures":[{"metric":"organisers","value":7,"marks":[]}],"typed":{"organisers":7},"marks":[],"notes":["Decisions applied: 0"]},{"id":"late","name":"late name","programme":"contests","start":"2026-12-01","end":"2026-12-03","within":null,"wikis":["uk.wikiquote"],"figures":[{"metric":"participants","value":1,"marks":[]},{"metric":"editors","value":1,"marks":[]},{"metric":"new_editors","value":0,"marks":[]},{"metric":"returning_editors","value":1,"marks":[]},{"metric":"pages_created:wikiquote","value":0,"marks":[]},{"metric":"pages_improved:wikiquote","value":2,"marks":[]}],"typed":{},"marks":[],"notes":["Decisions applied: 0","Articles counted as improved without an edit in the activity's days, reverted edits and undos aside: 1"]},{"id":"part","name":"part name","programme":"contests","start":"2026-03-10","end":"2026-03-20","within":"one","wikis":["uk.wikiquote"],"figures":[{"metric":"participants","value":2,"marks":[]},{"metric":"editors","value":2,"marks":[]},{"metric":"new_editors","value":0,"marks":[]},{"metric":"returning_editors","value":2,"marks":[]},{"metric":"pages_created:wikiquote","value":1,"marks":[]},{"metric":"pages_improved:wikiquote","value":1,"marks":[]}],"typed":{},"marks":[],"notes":["Decisions applied: 0"]},{"id":"scans","name":"scans name","programme":"contests","start":"2026-03-10","end":"2026-03-20","within":null,"wikis":["uk.wikisource"],"figures":[{"metric":"participants","value":2,"marks":[]},{"metric":"editors","value":2,"marks":[]},{"metric":"new_editors","value":0,"marks":[]},{"metric":"returning_editors","value":2,"marks":[]},{"metric":"pages_created:wikisource","value":null,"marks":[]},{"metric":"pages_validated:wikisource","value":null,"marks":[]}],"typed":{},"marks":["incomplete"],"notes":["Decisions applied: 0","Editors named by the register, whatever is found of their work: 2","Whether those named as editors edited was not checked","Pages proofread were not counted: only the edit history files tell of them, and they were not read for this activity"]}],"notCounted":[],"elsewhere":[],"notFollowed":[],"comparisons":[],"rules":[{"scope":"","rule":"photo-person","value":"uploader","builtIn":true},{"scope":"","rule":"new","value":"wiki:0","builtIn":true},{"scope":"","rule":"improved","value":"added:1000","builtIn":true},{"scope":"","rule":"small-group","value":"1","builtIn":false}],"whole":{"day":339,"days":365,"targets":[],"people":[{"metric":"participants","sum":{"metric":"participants","value":9,"marks":[]},"method":{"metric":"participants","value":10,"marks":[]},"exact":{"metric":"participants","value":6,"marks":[]}},{"metric":"editors","sum":{"metric":"editors","value":9,"marks":[]},"method":{"metric":"editors","value":10,"marks":[]},"exact":{"metric":"editors","value":6,"marks":[]}},{"metric":"new_editors","sum":{"metric":"new_editors","value":0,"marks":[]},"method":{"metric":"new_editors","value":0,"marks":[]},"exact":{"metric":"new_editors","value":0,"marks":[]}},{"metric":"returning_editors","sum":{"metric":"returning_editors","value":9,"marks":[]},"method":{"metric":"returning_editors","value":10,"marks":[]},"exact":{"metric":"returning_editors","value":6,"marks":[]}},{"metric":"non_editors","sum":{"metric":"non_editors","value":null,"marks":[]},"method":{"metric":"non_editors","value":null,"marks":[]},"exact":{"metric":"non_editors","value":null,"marks":[]}}],"programmes":[{"id":"contests","name":"C","direction":"c","section":null,"overlap":"1","figures":[{"metric":"participants","value":9,"marks":[]},{"metric":"editors","value":9,"marks":[]},{"metric":"new_editors","value":0,"marks":[]},{"metric":"returning_editors","value":9,"marks":[]},{"metric":"non_editors","value":null,"marks":[]},{"metric":"organisers","value":14,"marks":[]},{"metric":"pages_created:wikipedia","value":1,"marks":[]},{"metric":"pages_created:wikiquote","value":1,"marks":[]},{"metric":"pages_created:wikisource","value":null,"marks":["incomplete"]},{"metric":"pages_improved:wikipedia","value":1,"marks":[]},{"metric":"pages_improved:wikiquote","value":1,"marks":[]},{"metric":"files","value":2,"marks":[]}],"inAll":[{"figure":{"metric":"participants","value":9,"marks":[]},"exact":{"metric":"participants","value":6,"marks":[]},"underOthers":null},{"figure":{"metric":"editors","value":9,"marks":[]},"exact":{"metric":"editors","value":6,"marks":[]},"underOthers":null},{"figure":{"metric":"new_editors","value":0,"marks":[]},"exact":{"metric":"new_editors","value":0,"marks":[]},"underOthers":null},{"figure":{"metric":"returning_editors","value":9,"marks":[]},"exact":{"metric":"returning_editors","value":6,"marks":[]},"underOthers":null},{"figure":{"metric":"non_editors","value":null,"marks":[]},"exact":{"metric":"non_editors","value":null,"marks":[]},"underOthers":null},{"figure":{"metric":"organisers","value":14,"marks":[]},"exact":null,"underOthers":null},{"figure":{"metric":"pages_created:wikipedia","value":1,"marks":[]},"exact":null,"underOthers":null},{"figure":{"metric":"pages_created:wikiquote","value":1,"marks":[]},"exact":null,"underOthers":null},{"figure":{"metric":"pages_created:wikisource","value":null,"marks":["incomplete"]},"exact":null,"underOthers":null},{"figure":{"metric":"pages_improved:wikipedia","value":1,"marks":[]},"exact":null,"underOthers":null},{"figure":{"metric":"pages_improved:wikiquote","value":1,"marks":[]},"exact":null,"underOthers":null},{"figure":{"metric":"files","value":2,"marks":[]},"exact":null,"underOthers":null}]}],"directions":[{"id":"c","name":"C","programmes":["C"],"people":"1","organisers":"1","partnerships":"1","partnershipsTo":"10","figures":[{"metric":"participants","value":10,"marks":[]},{"metric":"editors","value":10,"marks":[]},{"metric":"new_editors","value":0,"marks":[]},{"metric":"returning_editors","value":10,"marks":[]},{"metric":"non_editors","value":null,"marks":[]},{"metric":"organisers","value":10,"marks":[]}]}],"content":[{"metric":"organisers","value":10,"marks":[]},{"metric":"partnerships","value":null,"marks":[]},{"metric":"pages_created:wikipedia","value":1,"marks":[]},{"metric":"pages_created:wikiquote","value":1,"marks":[]},{"metric":"pages_created:wikisource","value":null,"marks":["incomplete"]},{"metric":"pages_improved:wikipedia","value":1,"marks":[]},{"metric":"pages_improved:wikiquote","value":1,"marks":[]},{"metric":"files","value":2,"marks":[]}],"marks":["incomplete"],"notes":["An activity that is a part of another is shown, but its figures are not added to the totals again.","Measures of single activities, never added up: Edits with the hashtag."]}}
+
+==== report.wiki
+* This report counts the activities that began in 2026.
+* The year is not over: this count was made on day 339 of 365.
+* “not known”: nothing was counted or typed in for this figure, or it could not be found out. It does not mean 0.
+* “incomplete” also stands beside numbers of pages created on Wikisource that leave out pages proofread. The bot could not count these where it did not read Wikimedia’s files of edit history, or where the wiki does not mark pages as proofread. The activities: “scans name”.
+* Some numbers were typed in by hand, as the organisers gave them. They are not matched to accounts or pages, so wherever they are included the same person or page may be counted more than once.
+
+== Totals ==
+{| class="wikitable"
+! Figure !! Programme !! Total !! How it is counted !! Exact count of people !! Remarks
+|-
+| Participants || whole affiliate || 10 || affiliate’s method || 6 ||
+|-
+| Editors || whole affiliate || 10 || affiliate’s method || 6 ||
+|-
+| New editors || whole affiliate || 0 || affiliate’s method || 0 ||
+|-
+| Returning editors || whole affiliate || 10 || affiliate’s method || 6 ||
+|-
+| Came or signed up, no edits || whole affiliate || not known || affiliate’s method || not known ||
+|-
+| Organisers || whole affiliate || 10 || affiliate’s method || – ||
+|-
+| Partnerships || whole affiliate || not known || affiliate’s method || – ||
+|-
+| Pages created, Wikipedia || whole affiliate || 1 || count || – ||
+|-
+| Pages created, Wikiquote || whole affiliate || 1 || count || – ||
+|-
+| Pages created, Wikisource || whole affiliate || not known || count || – || incomplete
+|-
+| Pages improved, Wikipedia || whole affiliate || 1 || count || – ||
+|-
+| Pages improved, Wikiquote || whole affiliate || 1 || count || – ||
+|-
+| Files || whole affiliate || 2 || count || – ||
+|}
+* There are no targets for 2026.
+* The affiliate’s method rounds the figures of each direction, most of them to tens, so a small number can become 0 in the totals of the whole affiliate.
+
+== People, counted in three ways ==
+{| class="wikitable"
+! Figure !! Sum of the activities !! Affiliate’s method (estimate) !! Exact count of people
+|-
+| Participants || 9 || 10 || 6
+|-
+| Editors || 9 || 10 || 6
+|-
+| New editors || 0 || 0 || 0
+|-
+| Returning editors || 9 || 10 || 6
+|-
+| Came or signed up, no edits || not known || not known || not known
+|}
+* Participants are the editors and those who signed up or came and did not edit. Where one of the two is not known, the participants are the other alone.
+* Returning editors are all the editors less the new ones. This is not retention: it does not say that they came back.
+* Sum of the activities: whoever took part in several activities is counted in each of them.
+* Affiliate’s method: an estimate. The editors of each programme are multiplied by the programme’s coefficient, then the people of each direction by the direction’s, and rounded to tens. Organisers and partnerships have coefficients of their own and are rounded too.
+* Exact count: each account once for the whole year.
+
+== Programmes ==
+{| class="wikitable"
+! Programme !! Coefficient !! Participants !! Editors !! New editors !! Returning editors !! Came or signed up, no edits !! Organisers !! Pages created, Wikipedia !! Pages created, Wikiquote !! Pages created, Wikisource !! Pages improved, Wikipedia !! Pages improved, Wikiquote !! Files !! Remarks
+|-
+| C || 1 || 9 || 9 || 0 || 9 || not known || 14 || 1 || 1 || not known || 1 || 1 || 2 || incomplete
+|}
+* Editors are the sum of the programme’s activities multiplied by its coefficient, the affiliate’s estimate for people who took part in several of them. Returning editors are what is left of these without the new ones.
+* The rows do not add up to the totals of the year: the coefficients of the directions are applied after them, and a page or file of several programmes counts once for the year.
+
+== Directions ==
+{| class="wikitable"
+! Direction !! Programmes !! Coefficient for people !! Coefficient for organisers !! Coefficient for partnerships !! Partnerships rounded to !! Participants !! Editors !! New editors !! Returning editors !! Came or signed up, no edits !! Organisers
+|-
+| C || C || 1 || 1 || 1 || 10 || 10 || 10 || 0 || 10 || not known || 10
+|}
+* These are the figures after the coefficients. To work them out from the programmes above, add up the returning editors of the direction’s programmes, multiply them by the coefficient for people and round to tens, a half up; then do the same for the new editors, and for those who came or signed up without editing. Editors and participants are the sums of these rounded numbers. Organisers and partnerships are worked out in the same way, each by its own coefficient; partnerships are rounded to the number given in the table.
+* The directions added up are the totals of the whole affiliate by its method. A figure that is not known adds nothing.
+
+== Activities ==
+{| class="wikitable"
+! Activity !! Programme !! Days !! Part of !! Participants !! Editors !! New editors !! Returning editors !! Came or signed up, no edits !! Organisers !! Pages created, Wikipedia !! Pages created, Wikiquote !! Pages improved, Wikipedia !! Pages improved, Wikiquote !! Files !! Edits with the hashtag !! Of these, typed in by hand !! Remarks
+|-
+! colspan="18" | C
+|-
+! colspan="18" style="text-align: left" | C: 9 activities
+|-
+| meeting name || C || 2026-03-10 – 2026-03-20 ||  ||  ||  ||  ||  ||  || 7 ||  ||  ||  ||  ||  ||  || Organisers: 7 ||
+|-
+| one name || C || 2026-03-10 – 2026-03-20 ||  || 2 || 2 || 0 || 2 ||  ||  || 1 ||  || 1 ||  ||  ||  ||  ||
+|-
+| quoted name || C || 2026-03-10 – 2026-03-20 ||  || 2 || 2 || 0 || 2 ||  ||  ||  || 1 ||  || 1 ||  ||  ||  ||
+|-
+| photos name || C || 2026-03-10 – 2026-03-20 ||  || 2 || 2 || 0 || 2 ||  ||  ||  ||  ||  ||  || 2 ||  ||  ||
+|-
+| tagged name || C || 2026-03-10 – 2026-03-20 ||  || 0 || 0 || 0 || 0 ||  ||  || 0 ||  || 0 ||  ||  || 0 ||  ||
+|-
+| training name || C || 2026-03-10 – 2026-03-20 ||  ||  ||  ||  ||  ||  || 7 ||  ||  ||  ||  ||  ||  || Organisers: 7 ||
+|-
+| late name || C || 2026-12-01 – 2026-12-03 ||  || 1 || 1 || 0 || 1 ||  ||  ||  || 0 ||  || 2 ||  ||  ||  ||
+|-
+| part name || C || 2026-03-10 – 2026-03-20 || one name || 2 || 2 || 0 || 2 ||  ||  ||  || 1 ||  || 1 ||  ||  ||  ||
+|-
+| scans name || C || 2026-03-10 – 2026-03-20 ||  || 2 || 2 || 0 || 2 ||  ||  ||  ||  ||  ||  ||  ||  ||  || incomplete
+|}
+* An empty cell under a figure: it was not counted for that activity, and nothing was typed in. It does not mean 0.
+* An activity that is a part of another is shown, but its figures are not added to the totals again.
+* Measures of single activities, never added up: Edits with the hashtag.
+
+== Who still edits ==
+{| class="wikitable"
+! Activity !! Days !! Group !! People !! After 1 month !! After 3 months !! After 6 months !! After 12 months
+|-
+| quoted name || 2026-03-10 – 2026-03-20 || New editors || 0 || 0 || 0 || 0 || not yet
+|-
+| quoted name || 2026-03-10 – 2026-03-20 || Returning editors || 2 || 1 || 0 || 0 || not yet
+|}
+* The numbers after so many months, as of 2026-12-05, are of the people who made at least one edit, on any wiki in the affiliate’s register of activities, in the 30 days that begin that many months after the activity’s last day.
+* “not yet”: these 30 days were not over on that day.
+
+== Rules of the count ==
+{| class="wikitable"
+! Applies to !! Rule !! Setting
+|-
+| all activities || Whose a photo is || the account that uploaded it first
+|-
+| all activities || Who is a new editor || registered on the activity’s wiki on its first day or later
+|-
+| all activities || Who improved an article || whoever added at least 1000 bytes of text to it
+|}
+* Bots, IP addresses and temporary accounts are not counted as people. Edits that were reverted make nobody an editor.
+* Activities with a hashtag (“tagged name”): whoever made an edit with the hashtag is an editor, however small the edit, unless it was reverted or undoes another. Whether they improved an article is not asked. Some participants may be missing, as the tool that finds such edits does not find all of them: people who did not sign up and edited only while it was down are not counted.
+* Activities whose editors are taken from a list of participants (“scans name”): whoever the list names is an editor. Whether they improved an article is not asked.
+
+== Decisions and date ==
+* 0 decisions made by a person about single accounts were applied in place of a rule. There were no decisions without effect.
+* Counted on 2026-12-05. Days are those of the time zone UTC.
+* The oldest data used was read from a wiki on 2026-12-05.
+* Pages are deleted and accounts renamed later, so another count may differ.
+
+==== retention.tsv
+activity	name	start	end	final	group	people	after_1_month	after_3_months	after_6_months	after_12_months
+quoted	quoted name	2026-03-10	2026-03-20	yes	new_editors	0	0	0	0	not yet
+quoted	quoted name	2026-03-10	2026-03-20	yes	returning_editors	2	1	0	0	not yet
+
+==== totals.tsv
+programme	metric	figure	value	bound	target	target_year	incomplete	final	see_notes
+	participants	sum	9				no	yes	no
+	participants	method	10				no	yes	no
+	participants	exact	6				no	yes	no
+	editors	sum	9				no	yes	no
+	editors	method	10				no	yes	no
+	editors	exact	6				no	yes	no
+	editors	exact_accounts	6				no	yes	no
+	new_editors	sum	0				no	yes	no
+	new_editors	method	0				no	yes	no
+	new_editors	exact	0				no	yes	no
+	new_editors	exact_accounts	0				no	yes	no
+	returning_editors	sum	9				no	yes	no
+	returning_editors	method	10				no	yes	no
+	returning_editors	exact	6				no	yes	no
+	non_editors	sum					no	yes	no
+	non_editors	method					no	yes	no
+	non_editors	exact					no	yes	no
+	organisers	sum	14				no	yes	no
+	organisers	method	10				no	yes	no
+	partnerships	sum					no	yes	no
+	partnerships	method					no	yes	no
+	pages_created:wikipedia	count	1				no	yes	no
+	pages_created:wikiquote	count	1				no	yes	no
+	pages_created:wikisource	count					yes	no	no
+	pages_improved:wikipedia	count	1				no	yes	no
+	pages_improved:wikiquote	count	1				no	yes	no
+	files	count	2				no	yes	no
+contests	participants	method	9				no	yes	no
+contests	editors	method	9				no	yes	no
+contests	new_editors	method	0				no	yes	no
+contests	returning_editors	method	9				no	yes	no
+contests	non_editors	method					no	yes	no
+contests	organisers	method	14				no	yes	no
+contests	partnerships	method					no	yes	no
+contests	pages_created:wikipedia	count	1				no	yes	no
+contests	pages_created:wikiquote	count	1				no	yes	no
+contests	pages_created:wikisource	count					yes	no	no
+contests	pages_improved:wikipedia	count	1				no	yes	no
+contests	pages_improved:wikiquote	count	1				no	yes	no
+contests	files	count	2				no	yes	no
+contests	participants	in_all	9				no	yes	no
+contests	editors	in_all	9				no	yes	no
+contests	new_editors	in_all	0				no	yes	no
+contests	returning_editors	in_all	9				no	yes	no
+contests	non_editors	in_all					no	yes	no
+contests	organisers	in_all	14				no	yes	no
+contests	partnerships	in_all					no	yes	no
+contests	pages_created:wikipedia	in_all	1				no	yes	no
+contests	pages_created:wikiquote	in_all	1				no	yes	no
+contests	pages_created:wikisource	in_all					yes	no	no
+contests	pages_improved:wikipedia	in_all	1				no	yes	no
+contests	pages_improved:wikiquote	in_all	1				no	yes	no
+contests	files	in_all	2				no	yes	no

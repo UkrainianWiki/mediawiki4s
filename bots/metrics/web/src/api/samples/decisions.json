@@ -1,0 +1,92 @@
+{
+  "version": "ab12",
+  "cards": [
+    {
+      "activity": "марафон",
+      "activityName": "Example marathon",
+      "wikis": [
+        "uk.wikipedia"
+      ],
+      "rule": "new",
+      "account": "ExampleUser",
+      "compared": [
+        {
+          "value": "wiki:0",
+          "compare": "global:0",
+          "byValue": true,
+          "byCompare": false,
+          "detail": "registered 2025-01-26"
+        },
+        {
+          "value": "wiki:0",
+          "compare": "no-edits-before:0",
+          "byValue": true,
+          "byCompare": false,
+          "detail": "edited before 2025-01-25"
+        }
+      ],
+      "verdict": null,
+      "reason": "",
+      "canDecide": true
+    },
+    {
+      "activity": "photos",
+      "activityName": "Example photos",
+      "wikis": [
+        "commons.wikimedia"
+      ],
+      "rule": "photo-person",
+      "account": "ExampleEditor",
+      "compared": [
+        {
+          "value": "uploader",
+          "compare": "author",
+          "byValue": true,
+          "byCompare": false,
+          "detail": "Example.jpg"
+        }
+      ],
+      "verdict": "count",
+      "reason": "took the photos",
+      "canDecide": true
+    },
+    {
+      "activity": "марафон",
+      "activityName": "Example marathon",
+      "wikis": [
+        "uk.wikipedia"
+      ],
+      "rule": "named",
+      "account": "ExampleSigner",
+      "compared": [
+        {
+          "value": "editors",
+          "compare": "any edit",
+          "byValue": true,
+          "byCompare": false,
+          "detail": "no edit on uk.wikipedia"
+        }
+      ],
+      "verdict": null,
+      "reason": "ask the organiser",
+      "canDecide": false
+    },
+    {
+      "activity": "gone",
+      "activityName": "gone",
+      "wikis": [],
+      "rule": "improved",
+      "account": "ExampleGone",
+      "compared": [],
+      "verdict": "leave-out",
+      "reason": "a bot",
+      "canDecide": true
+    }
+  ],
+  "undecided": 1,
+  "notInFigures": true,
+  "hasMore": true,
+  "compares": true,
+  "keptAside": false,
+  "problems": []
+}

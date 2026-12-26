@@ -16,11 +16,13 @@ import {
 
 import type { ProblemView, ProjectView, Role } from '../api/types'
 import { msg, type MessageKey } from '../i18n/messages'
+import DropHeldDialog from '../parts/DropHeldDialog.vue'
 import NamesDialog from '../parts/NamesDialog.vue'
 import ProblemTable from '../parts/ProblemTable.vue'
 import RunProgress from '../parts/RunProgress.vue'
-import { endOf, runText } from '../parts/runTexts'
+import { endOf, runText, stageText } from '../parts/runTexts'
 import SettingsDialog from '../parts/SettingsDialog.vue'
+import TargetsChoice from '../parts/TargetsChoice.vue'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useCheck } from '../state/useCheck'
@@ -53,6 +55,17 @@ const countButton = useTemplateRef('countButton')
 
 const keep = ref(false)
 const history = ref(true)
+/** The other years whose targets a person chose, by the year to be counted. */
+const chosenTargets = ref(new Map<number, number>())
+/** That of the year shown, while the file has it. */
+const targetsOf = computed({
+  get: () => (year.value === undefined ? undefined : chosenTargets.value.get(year.value)) ?? null,
+  set: (of) => {
+    if (year.value === undefined) return
+    if (of === null) chosenTargets.value.delete(year.value)
+    else chosenTargets.value.set(year.value, of)
+  }
+})
 const notStarted = ref<string>()
 let starting = false
 const names = ref<string>()
@@ -140,11 +153,26 @@ async function checkAgain(): Promise<void> {
   problemsHeading.value?.focus()
 }
 
+/** Whether a person is asked before the count, as it drops a report that is not saved. */
+const asksToDrop = ref(false)
+
+function countAsked(): void {
+  if (run.value?.held) asksToDrop.value = true
+  else void count()
+}
+
+async function dropAndCount(): Promise<void> {
+  asksToDrop.value = false
+  // The dialog gives the focus back to the button first.
+  await nextTick()
+  await count()
+}
+
 async function count(): Promise<void> {
   if (year.value === undefined || starting) return
   starting = true
   notStarted.value = undefined
-  const why = await start(year.value, keep.value, history.value)
+  const why = await start(year.value, keep.value, history.value, targetsOf.value ?? undefined)
   starting = false
   // When one runs already, it is shown instead.
   if (!going.value) notStarted.value = why
@@ -180,6 +208,10 @@ function lookWhenSeen(): void {
 }
 
 watch(year, () => void checkFiles(), { immediate: true })
+watch(checked, (found) => {
+  const chosen = targetsOf.value
+  if (found && chosen !== null && !found.targetYears.includes(chosen)) targetsOf.value = null
+})
 watch(gone, (isGone) => {
   // The year may have been changed while no bot was there to check it.
   if (!isGone && !checked.value && refused.value === undefined) void checkFiles()
@@ -191,10 +223,21 @@ watch(checkText, (text) => {
   if (text) told.value = text
 })
 watch(
+  () => run.value?.waits,
+  (waits) => {
+    if (waits) told.value = msg('run-waits')
+  }
+)
+watch(
   // One count may end, and another begin and end, between two answers.
-  [() => run.value?.state, () => run.value?.startedAt],
-  ([state], [before]) => {
+  [() => run.value?.state, () => run.value?.startedAt, () => run.value?.progress?.stage],
+  ([state, startedAt], [before, startedBefore]) => {
     if (!run.value || before === undefined) return
+    if (state === before && startedAt === startedBefore) {
+      // Only another step; how far it is would be told each second.
+      if (run.value.progress) told.value = stageText(run.value.progress)
+      return
+    }
     // An end that is an error is told by its own message.
     told.value = endOf(run.value)?.type === 'error' ? '' : runText(run.value)
     // There may be a report now, or problems for which the count was refused.
@@ -321,8 +364,17 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
         </cdx-checkbox>
         <cdx-checkbox v-model="history">
           {{ msg('use-history') }}
-          <template #description>{{ msg('use-history-help') }}</template>
+          <template #description>{{
+            msg(project.fromFolder ? 'use-history-help-folder' : 'use-history-help')
+          }}</template>
         </cdx-checkbox>
+        <targets-choice
+          v-if="year !== undefined && checked?.targetYears.length"
+          v-model="targetsOf"
+          class="check__targets"
+          :year="year"
+          :years="checked.targetYears"
+        />
         <div class="check__line">
           <cdx-button
             ref="countButton"
@@ -330,7 +382,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
             weight="primary"
             :disabled="countOff !== undefined"
             :aria-describedby="countOff && `${id}-off`"
-            @click="count"
+            @click="countAsked"
           >
             {{ msg('count-year', year ?? '') }}
           </cdx-button>
@@ -342,13 +394,19 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
       </section>
     </template>
 
-    <run-progress v-if="shownRun" ref="progress" :run="shownRun" @stop="stopCount" />
+    <run-progress v-if="shownRun" ref="progress" :run="shownRun" @stop="stopCount" @told="told = $event" />
 
     <settings-dialog
       v-if="settingsOpen"
       :project="project"
       @close="settingsOpen = false"
       @saved="settingsSaved"
+    />
+    <drop-held-dialog
+      v-if="asksToDrop"
+      :year="run?.year ?? ''"
+      @confirm="dropAndCount"
+      @close="asksToDrop = false"
     />
     <names-dialog v-if="names !== undefined" :file="names" @close="closeNames" />
   </div>
@@ -361,7 +419,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
 
 .check__heading {
   margin: 0;
-  font-size: var(--font-size-large, 1.125rem);
+  font-size: var(--font-size-large);
 }
 
 .check__message {
@@ -405,11 +463,15 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
 }
 
 .check__file-name {
-  color: var(--color-subtle, #54595d);
+  color: var(--color-subtle);
 }
 
 .check__count {
   margin-top: 1.5rem;
+}
+
+.check__targets {
+  margin: 1rem 0 0;
 }
 
 .check__count .check__line {

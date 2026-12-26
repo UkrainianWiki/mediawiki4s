@@ -8,13 +8,13 @@ import scala.annotation.tailrec
 
 import sttp.model.Uri
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.api.Continuation
+import ua.org.wikimedia.mediawiki4s.api.{Continuation, Pager}
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site}
 import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.{Edit as _, *}
-import ua.org.wikimedia.mediawiki4s.query.{ListModule, PageResult}
+import ua.org.wikimedia.mediawiki4s.query.{ListModule, PageResult, TitleMap}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.{TemporaryNames, UserName, UserTarget}
@@ -55,8 +55,16 @@ final class LiveReads(
 
   private def wikiOf(site: Site): Wiki[Identity] = readingOf(site).wiki
 
-  def timed[A](read: => A): (A, Option[Instant]) =
-    answers.fold((read, None))(_.timed(read))
+  def apply(wiki: String): WikiReads = reads(wiki, None)
+
+  private def reads(wiki: String, progress: Option[ReadProgress]): WikiReads =
+    LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)), answers, userOf, progress)
+
+  override def tellingTo(progress: ReadProgress): Wikis = Heard(this, progress)
+
+  def timed[A](read: => A): (A, Option[AnswerAge]) =
+    val (answer, oldest) = ageOf(answers)(read)
+    (answer, oldest.map(AnswerAge(_, wasSaved = true)))
 
   def source: ReadSource = ReadSource.Api
 
@@ -76,9 +84,6 @@ final class LiveReads(
       pages: Set[PageId],
       period: Period
   ): Map[PageId, Begun] = creationsIn(wikiOf(Site.wikimediaWiki(wiki)), period, pages)
-
-  def apply(wiki: String): WikiReads =
-    LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)), answers, userOf)
 
   /** The account whose user page, or a subpage of it, the link `target` written on `wiki` leads to,
     * there or on another Wikimedia wiki, by what the wiki it ends at calls its user pages. Each
@@ -100,7 +105,7 @@ final class LiveReads(
   def registeredGlobally(name: String): Option[Instant] =
     val started = Instant.now()
     val (unified, kept) =
-      timed(wikiOf(Central).call(GlobalUserInfo.byName(UserName(name))))
+      ageOf(answers)(wikiOf(Central).call(GlobalUserInfo.byName(UserName(name))))
     val asked = kept.getOrElse(started)
     unified.map(_.registration).filter(_.isBefore(asked.minus(StandInMargin)))
 
@@ -124,6 +129,11 @@ final class LiveReads(
     Iterator.continually(Option(opened.poll())).takeWhile(_.nonEmpty).flatten.foreach(_.close())
 
 private object LiveReads:
+
+  /** The wikis of `under`, telling `progress` how far their long reads are. */
+  private final class Heard(under: LiveReads, progress: ReadProgress) extends Wikis:
+    export under.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
+    def apply(wiki: String): WikiReads = under.reads(wiki, Some(progress))
 
   /** The address of an interwiki link to a wiki's page. Others lead to tools, such as Phabricator.
     */
@@ -222,7 +232,9 @@ private object LiveReads:
       title: FileTitle,
       versions: Vector[VersionFields.Row],
       author: Option[String]
-  )
+  ):
+    /** Whether there may be more versions than are listed. */
+    def hasHistory: Boolean = versions.size >= TwoVersions
 
   /** The API takes a bound as part of the span it asks for, and a wiki's times are whole seconds.
     */
@@ -264,16 +276,45 @@ private object LiveReads:
   private def ofSite[A](answers: Option[AnswerCache])(read: => A): A =
     answers.fold(read)(_.untimed(read))
 
-  /** The reads of one wiki; `connect` gives it, the same one each time. */
+  /** What `read` gives, and when the oldest of the kept answers it was given was asked for. */
+  private def ageOf[A](answers: Option[AnswerCache])(read: => A): (A, Option[Instant]) =
+    answers.fold((read, None))(_.timed(read))
+
+  /** The reads of one wiki; `connect` gives it, the same one each time. How far the long ones are
+    * is told to `progress`.
+    */
   private final class LiveWiki(
       connect: () => ReadingSite,
       answers: Option[AnswerCache],
-      userOf: (Wiki[Identity], String) => Option[String]
+      userOf: (Wiki[Identity], String) => Option[String],
+      progress: Option[ReadProgress]
   ) extends WikiReads:
 
     private def wiki: Wiki[Identity] = connect().wiki
 
     private def titleCodec: TitleCodec = ofSite(answers)(wiki.site.titleCodec)
+
+    /** What `read` gives; so many more `things` of `step` are then done. */
+    private def done[A](step: ActivityStep, things: Int)(read: => A): A =
+      val (answer, oldest) = ageOf(answers)(read)
+      told(step, things, oldest.nonEmpty)
+      answer
+
+    /** Tells that `things` are done, by an answer that `wasSaved` before or was asked for. */
+    private def told(step: ActivityStep, things: Int, wasSaved: Boolean): Unit =
+      progress.foreach(to => if wasSaved then to.saved(step, things) else to.more(step, things))
+
+    /** Everything that `pager` gives; those of each answer that are `finished` with are done. */
+    private def everyOf[A](pager: Pager[Identity, A], step: ActivityStep)(
+        finished: A => Boolean
+    ): Vector[A] =
+      @tailrec
+      def from(at: Option[Continuation], before: Vector[A]): Vector[A] =
+        val (answer, oldest) = ageOf(answers)(pager.step(at))
+        answer.items.filter(finished).foreach(_ => told(step, 1, oldest.nonEmpty))
+        val all = before ++ answer.items
+        if answer.next.isEmpty then all else from(answer.next, all)
+      from(None, Vector.empty)
 
     /** `title` with the canonical prefix of `ns`, which every wiki takes. A prefix of another
       * namespace is a part of the name.
@@ -296,12 +337,35 @@ private object LiveReads:
     def temporaryNames: TemporaryNames = ofSite(answers)(wiki.site.temporaryNames)
 
     def category(title: String): CategoryRead =
-      wiki
-        .pager(CategoryMembers(Category(nameIn(Namespace.Category, title))))
-        .foldLeft(CategoryRead(Vector.empty, 0)) { (read, member) =>
-          if member.ns == Namespace.Category then read.copy(subcategories = read.subcategories + 1)
-          else read.copy(pages = read.pages :+ PageRef(member.ns, member.title))
-        }
+      val pager = wiki.pager(CategoryMembers(categoryNamed(title)))
+      val (subcategories, pages) =
+        everyOf(pager, ActivityStep.Lists)(_ => true).partition(_.ns == Namespace.Category)
+      CategoryRead(pages.map(page => PageRef(page.ns, page.title)), subcategories.size)
+
+    private def categoryNamed(title: String): CategoryTitle =
+      Category(nameIn(Namespace.Category, title))
+
+    def categorySizes(titles: Vector[String]): Map[String, CategorySize] =
+      if titles.isEmpty then Map.empty
+      else
+        val named = titles.distinct.map(title => title -> categoryNamed(title))
+        val batches =
+          wiki.query
+            .titles(named.map((_, category) => category).distinct)
+            .prop(CategoryInfo())
+            .batches
+            .all
+        val sizes = for
+          case PageResult.Found(_, _, title, props, _) <- batches.flatMap(_.pages)
+          info <- props.categoryinfo
+        yield title -> CategorySize(info.size, info.files)
+        val byTitle = sizes.toMap[PageTitle, CategorySize]
+        val asked = batches.map(_.titles).foldLeft(TitleMap.empty)(_ ++ _)
+        val found = for
+          (title, category) <- named
+          size <- byTitle.get(asked.resolve(category))
+        yield title -> size
+        found.toMap
 
     def template(title: String): Vector[PageRef] =
       val params = EmbeddedInParams()
@@ -355,10 +419,14 @@ private object LiveReads:
 
     def begun(pages: Vector[PageFacts], period: Period): Map[PageId, Begun] =
       val ids = pages.map(_.id).distinct
-      val logged = creationsIn(wiki, period, ids.toSet)
+      val (logged, oldest) = ageOf(answers)(creationsIn(wiki, period, ids.toSet))
+      def inLog(id: PageId) =
+        val begun = logged.get(id)
+        if begun.nonEmpty then told(ActivityStep.Beginnings, 1, oldest.nonEmpty)
+        begun
       val found = for
         id <- ids
-        begun <- logged.get(id).orElse(firstRevision(id))
+        begun <- inLog(id).orElse(done(ActivityStep.Beginnings, 1)(firstRevision(id)))
       yield id -> begun
       found.toMap
 
@@ -377,7 +445,11 @@ private object LiveReads:
       made.toMap
 
     def edits(pages: Vector[PageFacts], period: Period): Map[PageId, Vector[Edit]] =
-      pages.map(_.id).distinct.map(id => id -> editsOf(id, period)).toMap
+      pages
+        .map(_.id)
+        .distinct
+        .map(id => id -> done(ActivityStep.Edits, 1)(editsOf(id, period)))
+        .toMap
 
     private def editsOf(page: PageId, period: Period): Vector[Edit] =
       val params = RevisionsParams()
@@ -414,7 +486,7 @@ private object LiveReads:
 
     def files(category: String, withAuthor: Boolean): Vector[FileFacts] =
       for
-        file <- listed(Category(nameIn(Namespace.Category, category)), withAuthor)
+        file <- listed(categoryNamed(category), withAuthor)
         first <- firstVersion(file)
       yield FileFacts(
         file.title,
@@ -434,7 +506,7 @@ private object LiveReads:
         .prop(Info())
         .prop(ImageInfo(VersionFields, ImageInfoParams().limit(TwoVersions)))
       // Each answer's texts are read for the author and dropped.
-      val answers =
+      val found =
         if withAuthor then
           files.prop(Revisions(Revisions.content)).pages.map {
             case PageResult.Found(_, ns, title, props, _) if !props.info.redirect =>
@@ -456,15 +528,19 @@ private object LiveReads:
               title.asFile(ns).map(ListedFile(_, props.imageinfo, None))
             case _ => None
           }
-      answers.all.flatten
+      // One with a history is done with once that was asked for.
+      everyOf(found, ActivityStep.Files)(!_.exists(_.hasHistory)).flatten
 
     /** The file's oldest version that has a time, else its oldest; `None` only for a page of the
       * namespace without a file.
       */
     private def firstVersion(file: ListedFile): Option[VersionFields.Row] =
       val all =
-        if file.versions.size < TwoVersions then file.versions
-        else wiki.pager(ImageInfo.history(file.title, VersionFields)).all
+        if file.hasHistory then
+          done(ActivityStep.Files, 1)(
+            wiki.pager(ImageInfo.history(file.title, VersionFields)).all
+          )
+        else file.versions
       all.findLast(_.timestamp.nonEmpty).orElse(all.lastOption).orElse(file.versions.lastOption)
 
     def accounts(names: Vector[String]): Map[String, AccountFacts] =
@@ -473,7 +549,11 @@ private object LiveReads:
         else
           names
             .grouped(namesAtOnce)
-            .flatMap(asked => accountsOf(Users.byNames(asked.map(UserName(_)), AccountFields)))
+            .flatMap(asked =>
+              done(ActivityStep.Accounts, asked.size)(
+                accountsOf(Users.byNames(asked.map(UserName(_)), AccountFields))
+              )
+            )
             .map(account => account.name -> account)
             .toMap
       val answered = for

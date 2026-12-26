@@ -47,7 +47,18 @@ describe('A figure', () => {
     expect(shown(null, 'so-far')).toBe('not known, so far')
   })
 
-  it.each([...marks, undefined])('tells what its mark %s means, by keyboard', async (mark) => {
+  it('waits, or tells that something is still to come', async () => {
+    expect(shown(null, 'incomplete', 'waiting')).toBe('waiting')
+    expect(shown(null, 'incomplete')).toBe('not known, incomplete')
+    expect(shown(40, 'incomplete', 'waiting', 'so-far')).toBe('40 incomplete, so far')
+    allByRole('button', 'incomplete').at(-1)!.click()
+    await flushPromises()
+    expect(text(byRole('dialog', 'incomplete'))).toContain('not counted yet')
+  })
+
+  // What waits has no word of its own beside a number.
+  const shownMarks = marks.filter((mark) => mark !== 'waiting')
+  it.each([...shownMarks, undefined])('tells what its mark %s means, by keyboard', async (mark) => {
     shown(mark ? 40 : null, ...(mark ? [mark] : []))
     // A button of the browser, which Enter and the space bar press.
     const button = byRole('button')

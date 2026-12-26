@@ -2,9 +2,16 @@
   "state": "idle",
   "year": null,
   "startedAt": null,
+  "progress": null,
   "step": null,
   "activities": [],
+  "programmes": [],
   "ended": null,
   "written": false,
-  "messages": []
+  "messages": [],
+  "waits": false,
+  "held": null,
+  "live": null,
+  "liveFailed": false,
+  "historyFrom": null
 }

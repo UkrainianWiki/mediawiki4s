@@ -28,10 +28,16 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
   private val Later = Instant.parse("2027-01-01T00:00:00Z")
 
   /** The engine over wikis that have nothing. */
-  private def engine(store: Path)(options: Options, tell: RunEvent => Unit): Outcome =
+  private def engine(store: Path)(
+      options: Options,
+      control: RunControl,
+      tell: RunEvent => Unit
+  ): Outcome =
     val files = HistorySite(Map.empty).files(store)
     val history = HistorySource(files, tell)
-    Engine(FakeReads(), history, tell, () => Later).run(options)
+    Engine(FakeReads(), history, tell, () => Later, Some(Engine.SizesPatience), Some(control)).run(
+      options
+    )
 
   private final class Fixture:
     val dir: Path = Files.createDirectory(folder().resolve("example-project"))
@@ -45,6 +51,7 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
         project(at),
         engine(dir.resolveSibling("history")),
         None,
+        false,
         lines.add(_): Unit,
         opened.add(_): Unit
       )

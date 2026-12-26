@@ -1,9 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 import java.time.{Duration, Instant}
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicReference, LongAdder}
 
 import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
@@ -14,6 +15,19 @@ import upickle.default.{ReadWriter, read, write}
 
 import InstantCodec.given
 
+/** How large the answers are that a run used, in bytes as they are kept: a measure of the work that
+  * they were, whether `saved` before the run or `asked` in it.
+  */
+final class AnswerSizes:
+  private val ofSaved = LongAdder()
+  private val ofAsked = LongAdder()
+
+  def saved: Long = ofSaved.sum
+  def asked: Long = ofAsked.sum
+
+  private[metrics] def addSaved(bytes: Long): Unit = ofSaved.add(bytes)
+  private[metrics] def addAsked(bytes: Long): Unit = ofAsked.add(bytes)
+
 /** The wikis of `under`, with each answer kept in `folder` for [[CachedReads.MaxAge]], or for good
   * with `keep`. An answer read after `now` is used only with `keep`.
   *
@@ -21,18 +35,33 @@ import InstantCodec.given
   * that it was read from, so none is used for longer than [[CachedReads.MaxAge]].
   *
   * An answer is one gzip file of JSON: when it was read, and what. Its name is the SHA-256 of the
-  * stored form's number, the wiki, the method and the arguments, so no title or account is in a
-  * name. The files do hold account names. A list of titles, names or ids is asked sorted and
-  * without repeats, so their order makes no other read. What is asked of pages (when they were
-  * begun, by whom, their edits) is kept a file for each page, so a list asks only for the pages
-  * that no earlier one had, and whether somebody edited is kept a file for each account. A file is
-  * written beside and moved into place, so it is there whole or not at all, also with several
-  * threads; one that cannot be read is read anew. A read that fails keeps nothing. A folder that
-  * cannot be written fails the read.
+  * number in [[CachedReads.Versions]], the wiki, the method and the arguments, so no title or
+  * account is in a name. The files do hold account names. A list of titles, names or ids is asked
+  * sorted and without repeats, so their order makes no other read. What is asked of pages (when
+  * they were begun, by whom, their edits) is kept a file for each page, so a list asks only for the
+  * pages that no earlier one had, and whether somebody edited is kept a file for each account. A
+  * file is written beside and moved into place, so it is there whole or not at all, also with
+  * several threads; one that cannot be read is read anew. A read that fails keeps nothing. A folder
+  * that cannot be written fails the read.
+  *
+  * @param told
+  *   is given, before the rest is asked, the method of a list of which some answers were kept one
+  *   by one, and how many
+  * @param sizes
+  *   is added the size of each answer that is given
   */
-final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Boolean)
-    extends Wikis:
+final class CachedReads(
+    under: Wikis,
+    folder: Path,
+    now: () => Instant,
+    keep: Boolean,
+    told: (String, Int) => Unit,
+    sizes: AnswerSizes
+) extends Wikis:
   import CachedReads.*
+
+  def this(under: Wikis, folder: Path, now: () => Instant, keep: Boolean) =
+    this(under, folder, now, keep, (_, _) => (), AnswerSizes())
 
   private val oldest = AtomicReference(Option.empty[Instant])
 
@@ -53,6 +82,11 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       )
 
     def category(title: String): CategoryRead = of("category", title)(_.category(title))
+
+    def categorySizes(titles: Vector[String]): Map[String, CategorySize] =
+      keptEach("categorySizes", titles, Seq.empty, titles.size.max(1))(title => title)(
+        _.categorySizes(_)
+      )
 
     def template(title: String): Vector[PageRef] = of("template", title)(_.template(title))
 
@@ -107,13 +141,14 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       val asked = things.distinct
       val before = asked.flatMap(one => usable[Option[A]](path(one), time).map(one -> _)).toMap
       val lacking = asked.filterNot(before.contains)
+      if before.nonEmpty then told(method, before.size)
       val groups = if lacking.isEmpty then Iterator.empty else lacking.grouped(atOnce)
       val fresh = groups.flatMap { group =>
         val at = now()
-        val (answers, oldest) = under.timed(ask(under(wiki), group))
+        val (answers, age) = under.timed(ask(under(wiki), group))
         group.map { one =>
-          val answer = Kept(earliest(at, oldest), answers.get(one))
-          keepAt(path(one), answer)
+          val answer = Kept(earliest(at, age), answers.get(one))
+          keepAt(path(one), answer, age.exists(_.wasSaved))
           one -> answer
         }
       }
@@ -189,8 +224,8 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     case ReadSource.Api      => PagesAtOnce
     case ReadSource.Replicas => ReplicaReads.AtOnce
 
-  private def earliest(started: Instant, oldest: Option[Instant]): Instant =
-    oldest.filter(_.isBefore(started)).getOrElse(started)
+  private def earliest(started: Instant, age: Option[AnswerAge]): Instant =
+    age.map(_.at).filter(_.isBefore(started)).getOrElse(started)
 
   /** The kept answer of this read while it may be used, else the answer of `ask`, then kept. */
   private def cached[A: ReadWriter](wiki: Option[String], method: String, args: Seq[String])(
@@ -204,9 +239,9 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     val path = pathOf(wiki, method, args)
     val time = now()
     usable[A](path, time).getOrElse {
-      val (value, oldest) = under.timed(ask)
-      val fresh = Kept(earliest(time, oldest), value)
-      keepAt(path, fresh)
+      val (value, age) = under.timed(ask)
+      val fresh = Kept(earliest(time, age), value)
+      keepAt(path, fresh, age.exists(_.wasSaved))
       fresh
     }
 
@@ -220,9 +255,11 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
 
   /** The answer in `path` when it may be used at `time`. */
   private def usable[A: ReadWriter](path: Path, time: Instant): Option[Kept[A]] =
-    kept[A](path).filter(answer =>
+    val answer = kept[A](path).filter(answer =>
       keep || (!answer.at.isAfter(time) && time.isBefore(answer.at.plus(MaxAge)))
     )
+    if answer.nonEmpty then sizes.addSaved(sizeOf(path))
+    answer
 
   /** The answer in `path`; `None` when there is none or the file does not read whole. A read that
     * an interrupt cancelled says nothing about the file, so it fails.
@@ -230,22 +267,60 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
   private def kept[A: ReadWriter](path: Path): Option[Kept[A]] =
     KeptFile.read(path)(file => read[Kept[A]](file.readAllBytes()))
 
-  private def keepAt[A: ReadWriter](path: Path, answer: Kept[A]): Unit =
+  /** Keeps the answer. One that was read from an answer of the wiki `wasSaved` before took hardly
+    * any time, so it counts as saved and not as asked, also when other answers for it were asked.
+    * What a wiki calls its user pages and its temporary accounts counts as asked all the same: it
+    * is read from the wiki's site info, whose age is not told; it is small.
+    */
+  private def keepAt[A: ReadWriter](path: Path, answer: Kept[A], wasSaved: Boolean): Unit =
     KeptFile.write(path)(_.write(write(answer).getBytes(UTF_8)))
+    if wasSaved then sizes.addSaved(sizeOf(path)) else sizes.addAsked(sizeOf(path))
 
 object CachedReads:
 
   /** How long a kept answer is used without `keep`. */
   val MaxAge: Duration = Duration.ofDays(1)
 
-  /** The number of the stored form. A change of the form, or of what an answer means, takes a new
-    * one, so that no file of an earlier form is read. Since 8 pages are asked for by themselves,
-    * what is asked of a page is kept by its id, one file a page, accounts and tagged edits have
-    * ids, and a file's title has the canonical prefix. Since 9 a file's author is told by what the
-    * wiki that the link leads to calls its user pages. Since 10 the page is read by the Sweble
-    * parser.
+  /** The number of the stored form of each kind of read, by the method's name. A change of the form
+    * of what one kind keeps, or of what its answers mean, takes a new number for that kind alone,
+    * so that no file of its earlier form is read and the answers of the others are still used. A
+    * stored type that several kinds share, such as [[PageFacts]], gives each of them a new one. A
+    * new field with a default needs none, when an earlier answer without it is right as it reads
+    * then. A kind has one number for the wikis' API and their replicas, whose answers are kept
+    * apart: a change of what either gives raises it. CachedReadsSpec shows each form beside its
+    * number, and fails for a kind that has none.
+    *
+    * The first kinds begin at 8, which was the one number of them all, so the files kept until then
+    * are found; a later one begins at 1. A file's author is told since 9 by what the wiki that the
+    * link leads to calls its user pages, and since 10 by the Sweble parser; 9 and 10 were numbers
+    * of all the kinds in another line of the program, so `files` went on from 8 to 11. So did
+    * `works`, since a wiki is asked whether it has ProofreadPage: before, one whose namespaces have
+    * other canonical names was taken for one without.
     */
-  private val Format = 10
+  private[metrics] val Versions: Map[String, Int] = Map(
+    "userPages" -> 1,
+    "temporaryNames" -> 1,
+    "category" -> 8,
+    "categorySizes" -> 1,
+    "template" -> 8,
+    "linkedUsers" -> 8,
+    "pageText" -> 8,
+    "pages" -> 8,
+    "pagesById" -> 8,
+    "begun" -> 8,
+    "creators" -> 8,
+    "edits" -> 8,
+    "files" -> 11,
+    "accounts" -> 8,
+    "accountsById" -> 8,
+    "editedIn" -> 8,
+    "tagged" -> 8,
+    "allTagged" -> 1,
+    "works" -> 11,
+    "registeredGlobally" -> 8,
+    "editedAnywhereBefore" -> 8,
+    "hashtagTool" -> 8
+  )
 
   /** How many pages' edits or creators are read before they are kept, so that a run that is stopped
     * loses no more. The wiki is asked about each page by itself, so it costs no request; a replica
@@ -256,6 +331,11 @@ object CachedReads:
   private val Extension = ".json.gz"
 
   private final case class Kept[A](at: Instant, value: A) derives ReadWriter
+
+  /** The length of the file, 0 when it cannot be looked at: nothing goes by it but a guess. */
+  private def sizeOf(path: Path): Long =
+    try Files.size(path)
+    catch case _: IOException => 0
 
   private def between(period: Period): Seq[String] =
     Seq(period.from.toString, period.until.toString)
@@ -271,8 +351,8 @@ object CachedReads:
       args: Seq[String]
   ): String =
     val read = source match
-      case ReadSource.Api      => write((Format, wiki, method, args))
-      case ReadSource.Replicas => write((Format, OfReplicas, wiki, method, args))
+      case ReadSource.Api      => write((Versions(method), wiki, method, args))
+      case ReadSource.Replicas => write((Versions(method), OfReplicas, wiki, method, args))
     s"${KeptFile.digest(read)}$Extension"
 
   /** Another one when more is read from the replicas, so that no answer of the API is taken for one

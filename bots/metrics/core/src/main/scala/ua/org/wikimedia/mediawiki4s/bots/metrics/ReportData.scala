@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.{Instant, LocalDate}
 
+import scala.util.Try
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.Messages
@@ -37,6 +38,12 @@ private[metrics] object ReportCodecs:
 final case class FigureData(metric: String, value: Option[Long], marks: Vector[Mark])
     derives ReadWriter
 
+object FigureData:
+
+  /** The figures shown of an activity, whose marks stand beside it and not beside each. */
+  private[metrics] def of(count: ActivityCount): Vector[FigureData] =
+    Shown.ofActivity(count).map(metric => FigureData(metric.id, count.value(metric), Vector.empty))
+
 /** An activity that was counted, `start` and `end` the days counted. `figures` lacks those that its
   * rows do not ask for; they have no marks of their own, as `marks` are those of the activity.
   * `wikis` are those whose accounts tell who is new, so not one that `proofread` rows alone name.
@@ -68,36 +75,61 @@ enum Completeness(val id: String):
     */
   case Gaps extends Completeness("gaps")
 
-  /** Something failed, for which the run ended as [[Outcome.Incomplete]]. */
+  /** Something failed or was skipped, for which the run ended as [[Outcome.Incomplete]]. */
   case CountAgain extends Completeness("count-again")
 
 /** An activity that was not counted, or whose editors could not be followed: `why`, the name of an
-  * error, with the kind of the `failure`. Both are `None` for one that was not counted because it
-  * had not begun.
+  * error or that a person skipped it, with the kind of the `failure`. Both are `None` for one that
+  * was not counted because it had not begun. `within`, what it is a part of, and its `programme`
+  * are told only in the report of a part of the year's activities ([[Reached]] needs them), so that
+  * every other one is written as before.
   */
 final case class NotCountedData(
     id: String,
     name: String,
     why: Option[String],
-    failure: Option[FailureKind]
+    failure: Option[FailureKind],
+    within: Option[String] = None,
+    programme: Option[String] = None
 ) derives ReadWriter
 
 /** An activity with days in the year that counts whole in another, `year`. */
 final case class ElsewhereData(id: String, name: String, year: Int) derives ReadWriter
 
-/** A target of the year or of one programme. `basis` is the id of the [[Figure]] it is compared
-  * with, which is `reached`; `exact` is the exact count, for a metric of people. `percent` is the
-  * share reached, as `report.wiki` rounds it; `None` for a target of 0 and for a figure that is not
+/** How many, `n`, of a programme's figure count in the year's totals by activities of other
+  * programmes, by the names of these.
+  */
+final case class UnderOthersData(n: Long, programmes: Vector[String]) derives ReadWriter
+
+/** A figure of all that a programme has, also by the parts of activities in other programmes: what
+  * a target of the programme is compared with. `exact` is the exact count, for a metric of people,
+  * and `underOthers` is of the `figure`, `None` when none of it counts under another programme.
+  */
+final case class InAllData(
+    figure: FigureData,
+    exact: Option[FigureData],
+    underOthers: Option[UnderOthersData]
+) derives ReadWriter
+
+/** A target of the whole affiliate or of one programme. `year` is the one it was set for, which is
+  * another than the report's when a person chose so; a report written before targets had years
+  * lacks it. `basis` is the id of the [[Figure]] by which `reached`, what it is compared with, was
+  * counted; `exact` is the exact count, for a metric of people. For a programme both are of all
+  * that it has, and `underOthers` is as in [[InAllData]]; those of a report whose programmes have
+  * no [[ProgrammeData.inAll]] lack what counts under other programmes. `percent` is the share
+  * reached, as `report.wiki` rounds it; `None` for a target of 0 and for a figure that is not
   * known.
   */
 final case class TargetData(
+    year: Option[Int],
     metric: String,
     programme: Option[String],
     target: Long,
     basis: String,
     reached: FigureData,
     exact: Option[FigureData],
-    percent: Option[Long]
+    percent: Option[Long],
+    underOthers: Option[UnderOthersData]
 ) derives ReadWriter
 
 /** A metric of people for the whole year, counted in three ways. */
@@ -108,12 +140,19 @@ final case class PeopleData(
     exact: FigureData
 ) derives ReadWriter
 
-/** A programme's row, before the coefficients of its direction. */
+/** A programme's row, before the coefficients of its `direction`, an id. `section` is the part of
+  * the affiliate's own report that it stands in, `None` without one. `figures` are those that the
+  * direction is made of, without what a part of an activity in another programme gives, and `inAll`
+  * those with it. A report written before there were these three lacks them.
+  */
 final case class ProgrammeData(
     id: String,
     name: String,
+    direction: Option[String],
+    section: Option[String],
     overlap: String,
-    figures: Vector[FigureData]
+    figures: Vector[FigureData],
+    inAll: Option[Vector[InAllData]]
 ) derives ReadWriter
 
 /** A direction with the names of its programmes, its coefficients, as decimals, and its figures
@@ -170,7 +209,8 @@ final case class YearData(
   * whether the run might use the edit history files, and `historyVersion` which it read, `None`
   * also when no activity needed any. `whole` is `None` for a run without the affiliate's files. A
   * file of another shape, such as one that lacks a field added since, is read as none, and the
-  * local page then asks for a new count.
+  * local page then asks for a new count; only the places of the programmes, all that they have, and
+  * the years of the targets with what counts under others may be missing.
   */
 final case class ReportData(
     format: Int,
@@ -192,6 +232,20 @@ final case class ReportData(
     whole: Option[YearData]
 ) derives ReadWriter:
 
+  /** The metrics of each programme, by its id, whose figure by the affiliate's method is an
+    * estimate by the programme's coefficient; its other figures are plain sums. A coefficient that
+    * is no number, as somebody has changed the file, is taken to change them. The figures of a
+    * direction and of the year by the method are all estimates.
+    */
+  def estimated: Map[String, Vector[String]] =
+    whole
+      .fold(Vector.empty)(_.programmes)
+      .map { of =>
+        val isPlain = Try(BigDecimal(of.overlap)).toOption.contains(BigDecimal(1))
+        of.id -> (if isPlain then Vector.empty else Year.Overlapped.map(_.id).toVector.sorted)
+      }
+      .toMap
+
   /** The file's text. */
   private[metrics] def text: String = write(this) + "\n"
 
@@ -209,11 +263,33 @@ object ReportData:
     */
   def read(text: String): Option[ReportData] =
     try
-      val json = ujson.read(text)
+      val json = withAdded(ujson.read(text))
       Option
         .when(json("format").num == Format)(readJson[ReportData](json))
         .filter(data => isWhole(data) && writeJs(data) == json)
     catch case NonFatal(_) => None
+
+  private val WholeKey = "whole"
+  private val ProgrammesKey = "programmes"
+  private val TargetsKey = "targets"
+
+  /** What the programmes of a report written earlier lack. */
+  private val ProgrammeKeys = Vector("direction", "section", "inAll")
+
+  /** What its targets lack. */
+  private val TargetKeys = Vector("year", "underOthers")
+
+  /** `json`, a report, with a `null` for each of these that a programme or a target of it lacks. */
+  private def withAdded(json: ujson.Value): ujson.Value =
+    for
+      whole <- json(WholeKey).objOpt
+      (list, keys) <- Vector(ProgrammesKey -> ProgrammeKeys, TargetsKey -> TargetKeys)
+      rows <- whole.get(list).flatMap(_.arrOpt)
+      row <- rows.flatMap(_.objOpt)
+      key <- keys
+      if !row.contains(key)
+    do row(key) = ujson.Null
+    json
 
   /** Whether no value in `of` is `null`. */
   private def isWhole(of: Any): Boolean = Option(of).exists {
@@ -237,6 +313,13 @@ object ReportData:
     )
     val notBegun =
       counted.notBegun.map(activity => NotCountedData(activity.id, activity.name, None, None))
+    val notCounted = withWhy(counted.failed) ++ notBegun
+    val missing = counted.failed.map((activity, _) => activity) ++ counted.notBegun
+    val placed = notCounted
+      .zip(missing)
+      .map((of, activity) =>
+        of.copy(within = activity.within, programme = Some(activity.programme))
+      )
     val activities = counted.counts.map(activity(counted, _))
     val ofYear = year.map(whole(_, counted, labels, today))
     ReportData(
@@ -251,7 +334,7 @@ object ReportData:
       counted.historyOfYear.map(_.text),
       from,
       activities,
-      withWhy(counted.failed) ++ notBegun,
+      if counted.incomplete.isOfPart then placed else notCounted,
       counted.leftOut.map((activity, year) => ElsewhereData(activity.id, activity.name, year)),
       withWhy(counted.retention.failed),
       counted.counts.flatMap(count => count.comparisons.map(comparison(count.activity, _))),
@@ -288,9 +371,7 @@ object ReportData:
       of.lastCounted,
       of.within,
       of.wikis,
-      Shown
-        .ofActivity(count)
-        .map(metric => FigureData(metric.id, count.value(metric), Vector.empty)),
+      FigureData.of(count),
       count.typed.map((metric, n) => metric.id -> n),
       Marks.ofActivity(counted, count),
       Report.notesOf(counted, count)
@@ -313,19 +394,29 @@ object ReportData:
       val known = bound.filter(_ => value.nonEmpty)
       FigureData(metric.id, value, Marks.of(year, programmes, Set(metric), known))
     def ofYear(metric: Metric, value: Option[Long]) =
-      figure(None, Bound.of(metric, year.newUnknown))(metric, value)
+      figure(None, year.bounds.of(None, metric, year.newUnknown))(metric, value)
+
+    /** A figure of all that a programme has. */
+    def inAll(programme: String, bound: Option[Bound])(metric: Metric, value: Option[Long]) =
+      val known = bound.filter(_ => value.nonEmpty)
+      FigureData(metric.id, value, Marks.inAll(year, programme, metric, known))
+    def underOthers(of: UnderOthers) = UnderOthersData(of.n, of.programmes.map(_.name))
     val content = Shown.ofYear(year)
     val targets = year.targets.map { row =>
       val metric = row.target.metric
-      val of = figure(row.target.programme.map(Set(_)), row.bound)(metric, _)
+      def of(value: Option[Long]) = row.target.programme.fold(
+        figure(None, row.bound)(metric, value)
+      )(id => inAll(id, row.bound)(metric, value))
       TargetData(
+        Some(row.target.year),
         metric.id,
         row.target.programme,
         row.target.target,
         Totals.figureOf(row.target).id,
         of(row.reached),
         Option.when(People.Metrics(metric))(of(row.exact)),
-        Shown.percent(row.target.target, row.reached, row.bound)
+        Shown.percent(row.target.target, row.reached, row.bound),
+        row.underOthers.map(underOthers)
       )
     }
     val programmes = year.programmes.map { row =>
@@ -333,13 +424,29 @@ object ReportData:
       ProgrammeData(
         of.id,
         of.name,
+        Some(of.direction),
+        of.section,
         Shown.coefficient(of.overlap),
         Shown
           .ofProgrammes(year)
           .map(metric =>
-            val bound = Bound.of(metric, row.newUnknown)
-            figure(Some(Set(of.id)), bound)(metric, Shown.value(row, metric))
-          )
+            val own = Some(Set(of.id))
+            val bound = year.bounds.of(own, metric, row.newUnknown)
+            figure(own, bound)(metric, Shown.value(row, metric))
+          ),
+        Some(
+          Shown
+            .inAll(year)
+            .map { metric =>
+              val bound = year.bounds.inAll(of.id, metric, row.inAll.newUnknown)
+              val all = inAll(of.id, bound)(metric, _)
+              InAllData(
+                all(row.inAll.of(metric)),
+                Option.when(People.Metrics(metric))(all(row.inAll.exact.of(metric))),
+                row.inAll.underOthers.get(metric).map(underOthers)
+              )
+            }
+        )
       )
     }
     val directions = year.directions.map { row =>
@@ -356,8 +463,9 @@ object ReportData:
         Shown
           .ofDirections(year)
           .map(metric =>
-            val bound = Bound.of(metric, row.newUnknown)
-            figure(Some(own.map(_.id).toSet), bound)(metric, row.figures.of(metric))
+            val ids = Some(own.map(_.id).toSet)
+            val bound = year.bounds.of(ids, metric, row.newUnknown)
+            figure(ids, bound)(metric, row.figures.of(metric))
           )
       )
     }

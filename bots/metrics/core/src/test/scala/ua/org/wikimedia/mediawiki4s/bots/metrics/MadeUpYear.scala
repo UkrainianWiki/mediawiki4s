@@ -20,23 +20,23 @@ trait MadeUpYear extends InputFiles with EitherValues:
 
   protected val Articles = Metric.PagesCreated("wikipedia")
   protected val Everyone =
-    Target(Metric.Participants, None, 1000, Basis.Method)
+    Target(2025, Metric.Participants, None, 1000, Basis.Method)
 
   protected val Made = Affiliate(
     Vector(
-      Programme("contests", "Contests", "content", BigDecimal("0.80")),
-      Programme("community", "Community", "content", 1),
-      Programme("education", "Education", "learning", 1),
-      Programme("talks", "Talks", "learning", 1)
+      Programme("contests", "Contests", "content", BigDecimal("0.80"), None),
+      Programme("community", "Community", "content", 1, None),
+      Programme("education", "Education", "learning", 1, None),
+      Programme("talks", "Talks", "learning", 1, None)
     ),
     Vector(Content, Learning),
     Vector(
       Everyone,
-      Target(Metric.NewEditors, None, 200, Basis.Exact),
-      Target(Articles, Some("community"), 100, Basis.Method),
-      Target(Metric.Editors, Some("contests"), 150, Basis.Method),
-      Target(Metric.Partnerships, Some("contests"), 5, Basis.Method),
-      Target(Metric.Organisers, None, 20, Basis.Method)
+      Target(2025, Metric.NewEditors, None, 200, Basis.Exact),
+      Target(2025, Articles, Some("community"), 100, Basis.Method),
+      Target(2025, Metric.Editors, Some("contests"), 150, Basis.Method),
+      Target(2025, Metric.Partnerships, Some("contests"), 5, Basis.Method),
+      Target(2025, Metric.Organisers, None, 20, Basis.Method)
     )
   )
 

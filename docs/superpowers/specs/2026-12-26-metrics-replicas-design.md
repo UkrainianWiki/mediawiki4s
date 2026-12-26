@@ -113,12 +113,16 @@ A `ReplicaError` names hosts and tables, never an account or a value, so its tex
 
 ## Inside
 
-- `ReplicaReads(under: Wikis, tables, titles, now)`, a `Wikis`: the reads above from `tables`, the
+- `ReplicaReads(under: Wikis, tables, titles, creations, now)`, a `Wikis`: the reads above from `tables`, the
   rest from `under`.
 - `WikiTables`, the port with the lookups the bot asks of one replica and its lag; `LiveTables` is
   `WikiReplica` behind it, and the specs have one in memory.
 - `Wikis.source` tells `Api` or `Replicas`, for the kept answers' key and `notes.txt`;
-  `Wikis.ready(wikis)` is the check before counting.
+  `Wikis.ready(wikis)` is the check before counting; `Wikis.timed` gives an answer's age and whether
+  it was saved before, which a replica's never is, however far that is behind, nor one for which a
+  replica was asked beside a saved answer of the wiki.
+- `ReplicaReads.tellingTo(progress)` tells how much of an activity's lists, files, beginnings, edits
+  and accounts is read, as `LiveReads` does; a page that the wiki is asked about is told by that.
 - `Counting` chooses by the environment and the option, before anything is sent.
 
 ## Tests

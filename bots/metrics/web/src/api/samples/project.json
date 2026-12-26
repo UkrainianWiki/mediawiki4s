@@ -2,7 +2,13 @@
   "name": "example-project",
   "settings": {
     "zone": "Europe/Paris",
-    "language": "uk"
+    "language": "uk",
+    "links": {
+      "grant": "https://example.org/grant",
+      "reports": {
+        "2025": "https://example.org/report-2025"
+      }
+    }
   },
   "languages": [
     "en",
@@ -48,5 +54,6 @@
     2024
   ],
   "cannotCount": null,
-  "settingsProblem": null
+  "settingsProblem": null,
+  "fromFolder": false
 }

@@ -469,7 +469,7 @@ describe('The names of a list', () => {
 
 describe('The settings', () => {
   it('are changed in a dialog, after which the files are checked again', async () => {
-    const changed = { ...project, settings: { zone: 'UTC', language: 'en' } }
+    const changed = { ...project, settings: { ...project.settings, zone: 'UTC', language: 'en' } }
     bot.replies['PUT api/project/settings'] = () => [200, changed]
     await opened()
     await click(byRole('button', 'Settings'))
@@ -479,10 +479,97 @@ describe('The settings', () => {
     await new DOMWrapper(zone).setValue('UTC')
     await choose('Language of the report', 'English')
     await click(byRole('button', 'Save'))
-    expect(bot.bodies('PUT api/project/settings')).toEqual([{ zone: 'UTC', language: 'en' }])
+    expect(bot.bodies('PUT api/project/settings')).toEqual([
+      { zone: 'UTC', language: 'en', links: project.settings.links }
+    ])
     expect(allByRole('dialog')).toEqual([])
     expect(bot.count('POST api/check')).toBe(2)
     expect(document.activeElement).toBe(byRole('button', 'Settings'))
+  })
+
+  describe('take addresses', () => {
+    const grant = 'Address of the grant request'
+    const wrong = 'This is not an address of a page. It begins with https://'
+
+    function field(name: string): HTMLInputElement {
+      return byRole('textbox', name) as HTMLInputElement
+    }
+
+    async function type(name: string, value: string): Promise<void> {
+      await new DOMWrapper(field(name)).setValue(value)
+    }
+
+    function sent(): unknown[] {
+      return bot
+        .bodies('PUT api/project/settings')
+        .map((body) => (body as typeof project.settings).links)
+    }
+
+    beforeEach(() => {
+      bot.replies['PUT api/project/settings'] = () => [200, project]
+    })
+
+    it('of the grant request, and of the report of each year', async () => {
+      const links = { ...project.settings.links, reports: { 2019: 'https://example.org/2019' } }
+      const settings = { ...project.settings, links }
+      bot.replies['GET api/project'] = () => [
+        200,
+        { ...project, years: [2025, 2026], reports: [2024], settings }
+      ]
+      await opened()
+      await click(byRole('button', 'Settings'))
+      expect(field(grant).value).toBe('https://example.org/grant')
+      const years = allByRole('textbox', /^Address of the report of/).map(
+        (one) => (one as HTMLInputElement).labels![0]!.textContent!.match(/\d+/)![0]
+      )
+      expect(years).toEqual(['2026', '2025', '2024', '2019'])
+      expect(field('Address of the report of 2019').value).toBe('https://example.org/2019')
+      await type(grant, ' https://example.org/new ')
+      await type('Address of the report of 2019', '')
+      await type('Address of the report of 2025', 'https://example.org/2025')
+      await click(byRole('button', 'Save'))
+      expect(sent()).toEqual([
+        { grant: 'https://example.org/new', reports: { 2025: 'https://example.org/2025' } }
+      ])
+    })
+
+    it('and none of them is needed', async () => {
+      await opened()
+      await click(byRole('button', 'Settings'))
+      await type(grant, ' ')
+      await type('Address of the report of 2025', '')
+      await click(byRole('button', 'Save'))
+      expect(sent()).toEqual([{ grant: null, reports: {} }])
+    })
+
+    it('but nothing else, which is told beside its field', async () => {
+      await opened()
+      await click(byRole('button', 'Settings'))
+      const report = 'Address of the report of 2025'
+      await type(report, 'http://example.org/report')
+      expect(text(byRole('dialog'))).not.toContain(wrong)
+      await click(byRole('button', 'Save'))
+      expect(sent()).toEqual([])
+      expect(document.activeElement).toBe(field(report))
+      expect(field(report).getAttribute('aria-invalid')).toBe('true')
+      expect(describedBy(field(report))).toContain(wrong)
+      expect(field(grant).getAttribute('aria-invalid')).not.toBe('true')
+      expect(describedBy(field(grant))).not.toContain(wrong)
+      await type(report, 'https://example.org/report')
+      expect(text(byRole('dialog'))).not.toContain(wrong)
+      await click(byRole('button', 'Save'))
+      expect(sent()).toHaveLength(1)
+    })
+
+    it('and show at once one in the file that is wrong', async () => {
+      const links = { grant: 'http://example.org', reports: {} }
+      const settings = { ...project.settings, links }
+      bot.replies['GET api/project'] = () => [200, { ...project, settings }]
+      await opened()
+      await click(byRole('button', 'Settings'))
+      expect(field(grant).value).toBe('http://example.org')
+      expect(describedBy(field(grant))).toContain(wrong)
+    })
   })
 
   it('that are refused stay in the dialog, with the reason', async () => {
@@ -556,9 +643,110 @@ describe('Without a contact', () => {
       ['On a Mac or Linux:', `export MEDIAWIKI4S_USER_AGENT=${contact}`],
       ['On Windows:', `$env:MEDIAWIKI4S_USER_AGENT = ${contact}`]
     ])
+    expect(shown()).toContain('MEDIAWIKI4S_USER_AGENT is set')
+    expect(shown()).toContain('remove it')
     expect(allByRole('button', /^Count/)).toEqual([])
     expect(allByRole('checkbox')).toEqual([])
     expect(bot.count('POST api/check')).toBe(1)
+  })
+})
+
+describe('The targets of a count', () => {
+  const start = 'POST api/runs'
+
+  function withTargets(...targetYears: number[]): void {
+    bot.replies['POST api/check'] = () => [200, { ...checkNone, targetYears }]
+    bot.replies[start] = () => [202, runCounting]
+  }
+
+  /** What can be chosen in `list`, which is open. */
+  function options(list: Element): string[] {
+    const menu = document.getElementById(list.getAttribute('aria-controls')!)!
+    return [...menu.querySelectorAll('[role="option"]')].map(text)
+  }
+
+  async function counted(): Promise<unknown> {
+    await click(byRole('button', /^Count 20/))
+    return bot.bodies(start).at(-1)
+  }
+
+  it('are those of the year, without a choice when there are no others', async () => {
+    withTargets(2025)
+    await opened()
+    expect(shown()).toContain('Targets: of 2025')
+    expect(allByRole('combobox', 'Targets')).toEqual([])
+    expect(await counted()).toEqual({ year: 2025, keep: false, history: true })
+  })
+
+  it('are those of the year until others are chosen, with the years that have some', async () => {
+    withTargets(2024, 2025, 2026)
+    await opened()
+    const list = byRole('combobox', 'Targets')
+    expect(text(list)).toBe('of 2025')
+    expect(shown()).toContain('Years with targets in targets.tsv: 2024, 2025, and 2026')
+    await click(list)
+    expect(options(list)).toEqual(['of 2024', 'of 2025', 'of 2026'])
+    await click(list)
+    expect(await counted()).toEqual({ year: 2025, keep: false, history: true })
+  })
+
+  it('are of another year only when a person chooses it', async () => {
+    withTargets(2025, 2026)
+    await opened()
+    await choose('Targets', 'of 2026')
+    expect(await counted()).toEqual({ year: 2025, keep: false, history: true, targetsOf: 2026 })
+  })
+
+  it('are none for a year without them, until those of another are chosen', async () => {
+    withTargets(2026)
+    await opened()
+    const list = byRole('combobox', '2025 has no targets')
+    expect(text(list)).toBe('Do not compare')
+    await click(list)
+    expect(options(list)).toEqual(['Do not compare', 'Compare with those of 2026'])
+    await click(list)
+    await choose('2025 has no targets', 'Compare with those of 2026')
+    expect(await counted()).toEqual({ year: 2025, keep: false, history: true, targetsOf: 2026 })
+  })
+
+  it('are not compared when none are chosen', async () => {
+    withTargets(2026)
+    await opened()
+    expect(await counted()).toEqual({ year: 2025, keep: false, history: true })
+  })
+
+  it('are not spoken of when no year has any', async () => {
+    await opened()
+    expect(shown()).not.toContain('Targets: of')
+    expect(shown()).not.toContain('has no targets')
+  })
+
+  it('are chosen for each year by itself, and anew when the chosen ones are gone', async () => {
+    withTargets(2023, 2026)
+    await opened()
+    const chosen = 'Compare with those of 2026'
+    await choose('2025 has no targets', chosen)
+    await choose('Year', '2024')
+    expect(text(byRole('combobox', '2024 has no targets'))).toBe('Do not compare')
+    await choose('2024 has no targets', chosen)
+    await choose('Year', '2025')
+    expect(text(byRole('combobox', '2025 has no targets'))).toBe(chosen)
+    await choose('Year', '2024')
+    expect(text(byRole('combobox', '2024 has no targets'))).toBe(chosen)
+    withTargets(2023)
+    await click(byRole('button', 'Check again'))
+    expect(text(byRole('combobox', '2024 has no targets'))).toBe('Do not compare')
+    expect(await counted()).toEqual({ year: 2024, keep: false, history: true })
+  })
+
+  it('are told in Ukrainian too', async () => {
+    withTargets(2026)
+    setLanguage('uk')
+    await opened()
+    await choose('На 2025 рік цілей немає', 'Порівняти з цілями 2026 року')
+    withTargets(2025)
+    await click(byRole('button', 'Перевірити ще раз'))
+    expect(shown()).toContain('Цілі: 2025 року')
   })
 })
 
@@ -578,13 +766,31 @@ describe('A count', () => {
     bot.replies['GET api/runs/current'] = () => [200, view]
   }
 
+  /** Stops a count that has something counted, of which a person is asked. */
+  async function stopAnyway(): Promise<void> {
+    await click(byRole('button', 'Stop'))
+    const buttons = [...byRole('dialog').querySelectorAll<HTMLElement>('button')]
+    await click(buttons.find((one) => text(one) === 'Stop')!)
+  }
+
+  it.each([
+    [false, 'hundreds of megabytes', 'MEDIAWIKI4S_DUMPS'],
+    [true, 'MEDIAWIKI4S_DUMPS', 'hundreds of megabytes']
+  ])('tells of its history files what is true with a folder: %s', async (fromFolder, told, not) => {
+    bot.replies['GET api/project'] = () => [200, { ...project, fromFolder }]
+    await openedAt()
+    const help = describedBy(byRole('checkbox', 'Use the edit history files'))
+    expect(help).toContain(told)
+    expect(help).not.toContain(not)
+  })
+
   it('is started with the choices, each explained', async () => {
     bot.replies['POST api/runs'] = () => [202, runCounting]
     await openedAt()
-    const keep = byRole('checkbox', 'Use kept answers') as HTMLInputElement
+    const keep = byRole('checkbox', 'Use saved answers, however old') as HTMLInputElement
     const history = byRole('checkbox', 'Use the edit history files') as HTMLInputElement
     expect([keep.checked, history.checked]).toEqual([false, true])
-    expect(describedBy(keep)).toContain('up to a day old are used anyway')
+    expect(describedBy(keep)).toContain('answers older than a day are asked for again')
     runs(runCounting)
     await click(byRole('button', 'Count 2025'))
     expect(bot.bodies('POST api/runs')).toEqual([{ year: 2025, keep: false, history: true }])
@@ -658,7 +864,7 @@ describe('A count', () => {
     runs(runCounting)
     await openedAt()
     bot.running = false
-    await click(byRole('button', 'Stop'))
+    await stopAnyway()
     expect(allByRole('button', 'Stop')).toEqual([])
     expect(document.activeElement).toBe(byRole('button', 'Check again'))
   })
@@ -691,7 +897,7 @@ describe('A count', () => {
     await openedAt()
     bot.replies['POST api/runs/current/stop'] = () => [409, { why: 'no count is running' }]
     runs({ ...runEnded, ended: 'done', written: true })
-    await click(byRole('button', 'Stop'))
+    await stopAnyway()
     expect(document.activeElement).toBe(byRole('heading', 'Count of 2025'))
   })
 
@@ -712,17 +918,302 @@ describe('A count', () => {
     expect(alerts + (told().includes('of 2025') ? 1 : 0)).toBe(1)
   })
 
+  function items(list: string): string[] {
+    return [...byRole('list', list).children].map(text)
+  }
+
   it('shows what it does, for how long, and each activity', async () => {
     runs(runCounting)
     await openedAt()
     byRole('progressbar', 'Counting 2025')
     expect(shown()).toContain('3 minutes so far')
-    expect(shown()).toContain('Downloading the edit history file example.tsv.bz2, 240 MB')
-    expect([...byRole('list', 'Activities').children].map(text)).toEqual([
-      'Example photos counted',
-      'Example contest lists read',
-      'Example training waiting'
+    expect(allByRole('heading').map(text).slice(-3)).toEqual([
+      'Content 1 of 4 counted',
+      'Contests and campaigns 1 of 3 counted',
+      'Training 0 of 1 counted'
     ])
+    expect(items('Contests and campaigns 1 of 3 counted')).toEqual([
+      'Example photos counted incomplete, so far Editors: 100 · New editors: not known · Files: 400',
+      'Example contest to be counted Waiting for the edit history of uk.wikipedia, 60% read. ' +
+        'Found: 1,240 articles, 35 people signed up. ' +
+        'Still to be looked for: edits with #ExampleWeek, proofread pages of uk.wikisource',
+      'Example monuments counting Later Skip Photos and their authors: 31,500 of about 82,000, about 40 minutes left ' +
+        'Finding its articles, photos and people: 82,000 done ' +
+        'Photos and their authors: 31,500 of about 82,000, about 40 minutes left Checking the participants'
+    ])
+    expect(items('Training 0 of 1 counted')).toEqual([
+      'Example training waiting Later Skip Waiting for Example monuments (the same wiki)'
+    ])
+  })
+
+  it('shows its step, its percentage and about how long is left', async () => {
+    runs(runCounting)
+    await openedAt()
+    const bar = byRole('progressbar', 'Counting 2025')
+    expect([bar.getAttribute('aria-valuenow'), bar.getAttribute('aria-valuemax')]).toEqual([
+      '45',
+      '100'
+    ])
+    expect(shown()).toContain('3 minutes so far, about 15 minutes left')
+    expect(shown()).toContain('about 45%')
+    expect(shown()).toContain('Step 2 of 4: reading and counting the activities, 1 of 4 done')
+    expect(document.title).toBe('45% · example-project')
+    const progress = { ...runCounting.progress, stage: 'later', unit: 'percent', done: 60, of: 100 }
+    runs({ ...runCounting, progress })
+    await aSecond()
+    expect(shown()).toContain("Step 3 of 4: checking who kept editing, 60%")
+    runs({ ...runEnded, activities: [], messages: [] })
+    await aSecond()
+    expect(document.title).toBe('example-project')
+  })
+
+  it.each([
+    [59, 'less than a minute left'],
+    [60, 'about 1 minute left'],
+    [440, 'about 7 minutes left'],
+    [620, 'about 10 minutes left'],
+    [800, 'about 15 minutes left'],
+    [4400, 'about 75 minutes left']
+  ])('with %d seconds left rounds them', async (secondsLeft, words) => {
+    runs({ ...runCounting, progress: { ...runCounting.progress, secondsLeft } })
+    await openedAt()
+    expect(shown()).toContain(`3 minutes so far, ${words}`)
+  })
+
+  it('says at least how long is left while only a long list tells it', async () => {
+    runs({ ...runCounting, progress: { ...runCounting.progress, secondsLeft: 2400, atLeast: true } })
+    await openedAt()
+    expect(shown()).toContain('3 minutes so far, at least about 40 minutes left')
+  })
+
+  it('says nothing of the time left while it is not known, nor of steps before there are any', async () => {
+    const progress = { ...runCounting.progress, secondsLeft: null }
+    runs({ ...runCounting, activities: [], progress })
+    await openedAt()
+    expect(shown()).toContain('3 minutes so far')
+    expect(shown()).not.toContain('left')
+    runs({ ...runCounting, progress: null })
+    await aSecond()
+    expect(shown()).not.toContain('Step ')
+    expect(byRole('progressbar', 'Counting 2025').hasAttribute('aria-valuenow')).toBe(false)
+    expect(document.title).toBe('example-project')
+  })
+
+  it('says what is waited for before there are any steps, without the details', async () => {
+    const step = { kind: 'user-pages', file: null, size: null }
+    runs({ ...runCounting, activities: [], programmes: [], progress: null, step })
+    await openedAt()
+    expect(shown()).toContain('Asking the wikis what they call their user pages')
+    expect(allByRole('button', 'Details')).toEqual([])
+    byRole('button', 'Stop')
+    setLanguage('uk')
+    await nextTick()
+    expect(shown()).toContain('З’ясовується, як вікі називають сторінки користувачів')
+  })
+
+  it('refused for decisions that the check cannot find says what to do', async () => {
+    const why = 'decisions.tsv: two rows on photos and new decide differently'
+    const messages = [why]
+    runs({ ...runCounting, state: 'ended', step: null, progress: null, ended: 'decisions-differ', messages })
+    await opened()
+    expect(shown()).toContain('some of your decisions contradict each other')
+    expect(shown()).toContain(why)
+    expect(shown()).not.toContain('shows the problems')
+    setLanguage('uk')
+    await nextTick()
+    expect(shown()).toContain('деякі ваші рішення суперечать одне одному')
+  })
+
+  it('tells a screen reader of another step, and of no percentage', async () => {
+    runs(runCounting)
+    await openedAt()
+    const before = told()
+    runs({ ...runCounting, progress: { ...runCounting.progress, percent: 46, done: 3 } })
+    await aSecond()
+    expect(told()).toBe(before)
+    runs({ ...runCounting, progress: { ...runCounting.progress, stage: 'later' } })
+    await aSecond()
+    expect(told()).toBe('Step 3 of 4: checking who kept editing')
+  })
+
+  it('tells of files, versions and sizes only in the details, which are closed at first', async () => {
+    const step = { kind: 'download', file: 'example.tsv.bz2', size: 240_000_000 }
+    runs({ ...runCounting, step, progress: { ...runCounting.progress, pass: null } })
+    await openedAt()
+    expect(shown()).not.toContain('example.tsv.bz2')
+    expect(shown()).not.toContain('MB')
+    await click(byRole('button', 'Details'))
+    expect(shown()).toContain('Downloading the edit history file example.tsv.bz2, 240 MB')
+  })
+
+  it('tells of the edit history that is being read in the details', async () => {
+    runs(runCounting)
+    await openedAt()
+    await click(byRole('button', 'Details'))
+    expect(shown()).toContain('Reading the edit history of uk.wikipedia: 60%')
+    runs({ ...runCounting, progress: { ...runCounting.progress, pass: null } })
+    await aSecond()
+    expect(shown()).toContain('Reading and counting the activities')
+    expect(shown()).not.toContain('Reading the edit history of')
+  })
+
+  it('tells what each activity is at: its lists, the edit history or the counting', async () => {
+    const [, contest, monuments] = runCounting.activities
+    const row = () => text(document.querySelector('.activity')!)
+    const shows = async (activity: object) => {
+      runs({ ...runCounting, programmes: [], activities: [activity] })
+      await aSecond()
+      return row()
+    }
+    runs(runCounting)
+    await openedAt()
+    expect(await shows({ ...monuments!, state: 'reading' })).toMatch(
+      /^Example monuments reading its lists Later Skip Photos and their authors: 31,500/
+    )
+    const waiting = { ...contest!, history: { wikis: ['uk.wikipedia', 'uk.wikiquote'], percent: null } }
+    expect(await shows(waiting)).toMatch(
+      /^Example contest to be counted Waiting for the edit history of uk.wikipedia, uk.wikiquote. Found: /
+    )
+    expect(await shows({ ...contest!, history: null })).toMatch(
+      /^Example contest to be counted Found: /
+    )
+    const blocked = { ...contest!, history: null, waitsFor: 'monuments' }
+    expect(await shows(blocked)).toMatch(/^Example contest to be counted Found: /)
+    runs({ ...runCounting, activities: [blocked, monuments!], programmes: [] })
+    await aSecond()
+    expect(row()).toMatch(
+      /^Example contest to be counted Waiting for “?Example monuments”? \(the same wiki\)\.? Found: /
+    )
+    const nothingYet = { ...contest!.listed!, articles: 0, signedUp: 0, hashtags: [], proofread: [] }
+    expect(await shows({ ...contest!, listed: nothingYet })).toBe(
+      'Example contest to be counted Waiting for the edit history of uk.wikipedia, 60% read'
+    )
+    setLanguage('uk')
+    await shows(contest!)
+    expect(shown()).toContain('Чекає на історію редагувань uk.wikipedia, прочитано 60%')
+  })
+
+  it('opens an activity of many pages by itself, unless a person closed it', async () => {
+    const [monuments] = runCounting.activities.filter((one) => one.id === 'monuments')
+    const files = (of: number) => [
+      { step: 'files', done: 10, of, state: 'doing', rows: null, secondsLeft: null }
+    ]
+    const view = (of: number) => ({
+      ...runCounting,
+      activities: [{ ...monuments!, steps: files(of) }]
+    })
+    const isOpen = () =>
+      byRole('button', 'Example monuments').getAttribute('aria-expanded') === 'true'
+    runs(view(5000))
+    await openedAt()
+    expect(isOpen()).toBe(false)
+    runs(view(5001))
+    await aSecond()
+    expect(isOpen()).toBe(true)
+    await click(byRole('button', 'Example monuments'))
+    await aSecond()
+    expect(isOpen()).toBe(false)
+  })
+
+  it('tells what an activity does whose number of things is not known, without a bar', async () => {
+    const [monuments] = runCounting.activities.filter((one) => one.id === 'monuments')
+    const steps = (done: number) => [
+      { step: 'lists', done, of: null, state: 'doing', rows: null, secondsLeft: null }
+    ]
+    const row = () => byRole('list', 'Activities').children[0]!
+    runs({ ...runCounting, programmes: [], activities: [{ ...monuments!, steps: steps(0) }] })
+    await openedAt()
+    expect(text(row())).toBe('Example monuments counting Later Skip Finding its articles, photos and people')
+    expect(row().querySelector('[role=progressbar]')).toBeNull()
+    runs({ ...runCounting, programmes: [], activities: [{ ...monuments!, steps: steps(1500) }] })
+    await aSecond()
+    expect(text(row())).toContain('Finding its articles, photos and people: 1,500 so far')
+  })
+
+  it('tells of a group how many of its activities failed', async () => {
+    const [counted, contest] = runCounting.activities
+    const failed = { ...contest!, state: 'failed', why: 'HttpError(503)', failure: 'wiki' }
+    runs({ ...runCounting, activities: [counted, failed] })
+    await openedAt()
+    byRole('heading', 'Contests and campaigns 1 of 2 counted, 1 failed')
+  })
+
+  it('shows all the figures of an activity that is opened, whatever its state is then', async () => {
+    const contest = runCounting.activities[1]!
+    runs(runCounting)
+    await openedAt()
+    const name = byRole('button', 'Example contest')
+    await click(name)
+    expect(items('Example contest')).toEqual([
+      '1,240 articles',
+      '35 people signed up',
+      'Still to be looked for: edits with #ExampleWeek, proofread pages of uk.wikisource'
+    ])
+    const figures = [
+      { metric: 'organisers', value: 3, marks: [] },
+      { metric: 'pages_created:wikipedia', value: 1200, marks: [] },
+      { metric: 'editors', value: 20, marks: [] }
+    ]
+    const counted = { ...contest, state: 'counted', figures }
+    runs({ ...runCounting, activities: [counted] })
+    await aSecond()
+    expect(name.isConnected).toBe(true)
+    expect(items('Example contest')).toEqual([
+      'Editors: 20',
+      'Organisers: 3',
+      'Pages created, Wikipedia: 1,200'
+    ])
+    expect(shown()).toContain('Editors: 20 · Pages created, Wikipedia: 1,200')
+  })
+
+  it.each([
+    [{ articles: 1, files: 2, signedUp: 1, named: 1, objects: 61 }, 'Found: 1 article, 2 files, 1 person signed up, 1 person named, 61 objects'],
+    [{ hashtags: ['#ExampleWeek'] }, 'Still to be looked for: edits with #ExampleWeek'],
+    [{ nothing: true }, 'Nothing found'],
+    [{}, '']
+  ])('whose lists gave %o says so', async (sizes, words) => {
+    const none = { articles: 0, files: 0, signedUp: 0, named: 0, objects: null }
+    const listed = { ...none, hashtags: [], proofread: [], nothing: false, ...sizes }
+    const activities = [{ ...runCounting.activities[1]!, listed, history: null }]
+    runs({ ...runCounting, activities, programmes: [] })
+    await openedAt()
+    expect(items('Activities')).toEqual([`Example contest to be counted ${words}`.trim()])
+  })
+
+  it.each([
+    ['stopped', false, true],
+    ['failed', false, true],
+    ['incomplete', false, true],
+    ['incomplete', true, false]
+  ])('that ends as %s, written: %s, keeps its figures: %s', async (ended, written, kept) => {
+    runs({ ...runCounting, state: 'ended', step: null, progress: null, ended, written })
+    await opened()
+    expect(shown().includes('These figures are not saved')).toBe(kept)
+    expect(shown().includes('Editors: 100')).toBe(kept)
+    expect(shown()).not.toContain('Example training')
+    if (kept) byRole('heading', 'Contests and campaigns 1 activity')
+  })
+
+  it('without the affiliate’s files shows its activities in one list', async () => {
+    runs({ ...runCounting, programmes: [] })
+    await openedAt()
+    expect(items('Activities')).toHaveLength(4)
+  })
+
+  it('closes and opens a group of its activities, which stays so', async () => {
+    runs(runCounting)
+    await openedAt()
+    const part = byRole('button', /^Contests and campaigns/)
+    await click(part)
+    expect(part.getAttribute('aria-expanded')).toBe('false')
+    await aSecond()
+    expect(shown()).not.toContain('Example contest')
+    expect(shown()).toContain('Example training')
+    await click(byRole('button', /^Content /))
+    expect(shown()).not.toContain('Example training')
+    await click(byRole('button', /^Content /))
+    expect(shown()).toContain('Example training')
+    expect(shown()).not.toContain('Example contest')
   })
 
   it('is asked about each second only while it runs, and told only when its state changes', async () => {
@@ -763,7 +1254,7 @@ describe('A count', () => {
     const stopping = { ...runCounting, state: 'stopping' }
     bot.replies['POST api/runs/current/stop'] = () => [200, stopping]
     await openedAt()
-    await click(byRole('button', 'Stop'))
+    await stopAnyway()
     expect(bot.count('POST api/runs/current/stop')).toBe(1)
     expect(isDisabled(byRole('button', 'Stop'))).toBe(true)
     expect(document.activeElement).toBe(byRole('heading', 'Stopping the count of 2025'))
@@ -883,8 +1374,10 @@ describe('A count', () => {
     runs(runCounting)
     setLanguage('uk')
     await openedAt('2025-06-01T12:05:00Z')
-    expect(text(byRole('main'))).toMatch(/Триває підрахунок за 2025 рік ?5 хвилин/)
-    expect(shown()).toContain('240 МБ')
+    expect(text(byRole('main'))).toMatch(/Триває підрахунок за 2025 рік ?минуло 5 хвилин/)
+    expect(shown()).toContain('залишилося близько 15 хвилин')
+    expect(shown()).toContain('Крок 2 з 4: читання й підрахунок заходів, опрацьовано 1 з 4')
+    expect(shown()).toContain('Фотографії та їхні автори: 31 500 з приблизно 82 000')
   })
 })
 

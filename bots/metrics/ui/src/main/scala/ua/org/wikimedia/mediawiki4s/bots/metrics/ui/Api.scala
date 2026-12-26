@@ -4,7 +4,8 @@ import java.time.Instant
 
 import scala.util.control.NonFatal
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.ReportData
+import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ReportCodecs.given
 import upickle.default.{ReadWriter, Writer, macroRW, readwriter}
 
 /** Why a request was not done. It never holds a path. */
@@ -14,7 +15,8 @@ final case class Refusal(why: String) derives ReadWriter
 final case class FileView(role: String, file: String, there: Boolean) derives ReadWriter
 
 /** The project as the page opens it. `settingsProblem` tells why `project.json` holds no settings,
-  * when it does not, and `cannotCount` why no count can be started.
+  * when it does not, and `cannotCount` why no count can be started. `fromFolder` tells whether the
+  * counts read the edit history files from a folder of dumps, and so download none.
   */
 final case class ProjectView(
     name: String,
@@ -24,7 +26,8 @@ final case class ProjectView(
     years: Vector[Int],
     reports: Vector[Int],
     cannotCount: Option[String],
-    settingsProblem: Option[String]
+    settingsProblem: Option[String],
+    fromFolder: Boolean
 )
 
 /** The table of one of the project's files. */
@@ -79,28 +82,79 @@ final case class NotUsedView(files: Vector[String], missing: Vector[String]) der
 
 /** What a check found. `keptAside` tells that a table of an earlier count was kept aside and none
   * is in its place, whether or not it holds a decision. `notUsed` is no problem: a count can start.
+  * `targetYears` are the years that a count can be compared with the targets of, ascending.
   */
 final case class CheckView(
     problems: Vector[ProblemView],
     keptAside: Boolean,
-    notUsed: Option[NotUsedView]
+    notUsed: Option[NotUsedView],
+    targetYears: Vector[Int]
 ) derives ReadWriter
+
+/** What a report lacks. `part` is how much it has of the activities that had begun; `partial` tells
+  * whether a person left something out, `failed` whether something failed, and `laterEdits` whether
+  * a person left out who stayed for an activity that is counted all the same.
+  */
+final case class LacksView(part: PartView, partial: Boolean, failed: Boolean, laterEdits: Boolean)
+
+object LacksView:
+  private[ui] def of(report: ReportData): LacksView =
+    val withWhy = (report.notCounted ++ report.notFollowed).filter(_.why.nonEmpty)
+    val (skipped, failed) = withWhy.partition(_.failure.contains(FailureKind.Skipped))
+    val notCounted = report.notCounted.map(_.id).toSet
+    LacksView(
+      PartView.of(report),
+      skipped.nonEmpty,
+      failed.nonEmpty,
+      report.notFollowed.exists(one =>
+        one.failure.contains(FailureKind.Skipped) && !notCounted(one.id)
+      )
+    )
 
 /** The report of a year. `report` is there when `state` is [[ReportView.Ready]], and `changed` then
   * has the keys of the inputs and settings that are not as they were counted
   * ([[ua.org.wikimedia.mediawiki4s.bots.metrics.Fingerprint Fingerprint]]). `files` are the names
   * that `files/{name}` gives now, and `newer` those of the report's files, `people.tsv` too, that
-  * were changed after `report.json`, so that they may say something else.
+  * were changed after `report.json`, so that they may say something else. `certain` has the targets
+  * that are reached whatever is counted beside what the report has
+  * ([[ua.org.wikimedia.mediawiki4s.bots.metrics.Reached Reached]]). `lacks` tells what the report
+  * is without, and `estimated` has by the id of each programme the metrics whose figure by the
+  * affiliate's method is an estimate; the others are plain sums ([[ReportData.estimated]]).
   */
 final case class ReportView(
     state: String,
     report: Option[ReportData],
     changed: Vector[String],
     files: Vector[String],
-    newer: Vector[String]
+    newer: Vector[String],
+    certain: Vector[ReachedTarget],
+    lacks: Option[LacksView],
+    estimated: Map[String, Vector[String]]
 )
 
 object ReportView:
+
+  /** That of a report which is in memory alone, so without files. */
+  private[ui] def inMemory(data: ReportData, changed: Vector[String]): ReportView =
+    of(Some(data), changed, Vector.empty, Vector.empty)
+
+  /** That of the `data` of a report, `None` for one that cannot be read. */
+  private[ui] def of(
+      data: Option[ReportData],
+      changed: Vector[String],
+      files: Vector[String],
+      newer: Vector[String]
+  ): ReportView =
+    ReportView(
+      if data.isEmpty then Old else Ready,
+      data,
+      changed,
+      files,
+      newer,
+      data.fold(Vector.empty)(Reached.certain),
+      data.map(LacksView.of),
+      data.fold(Map.empty)(_.estimated)
+    )
 
   val Ready: String = "ready"
 
@@ -109,44 +163,196 @@ object ReportView:
     */
   val Old: String = "old"
 
+/** The report of the last count, which is kept in memory since the year has one already: `existing`
+  * tells how much that has, `None` when it cannot be read. The `report` has no files.
+  */
+final case class HeldReportView(report: ReportView, existing: Option[PartView])
+
+/** The report of what a count that runs has so far, which is in no file: it says `waiting` of what
+  * is not counted yet. `number` is the one that [[RunView.live]] tells.
+  */
+final case class LiveReportView(number: Int, report: ReportView)
+
 /** An account of an activity; `countsAs` is the id of a metric, as `new_editors`. */
 final case class PersonView(account: String, countsAs: String) derives ReadWriter
 
 /** Whom an activity counted; nobody for one that the report's people lack. It holds accounts. */
 final case class PeopleView(activity: String, people: Vector[PersonView]) derives ReadWriter
 
+/** What two values of a rule, `value` and `compare`, say of an account: `byValue` and `byCompare`
+  * whether each counts it.
+  */
+final case class ComparedView(
+    value: String,
+    compare: String,
+    byValue: Boolean,
+    byCompare: Boolean,
+    detail: String
+) derives ReadWriter
+
+object ComparedView:
+
+  private[ui] def of(found: Difference): ComparedView =
+    ComparedView(found.value, found.compare, found.byValue, found.byCompare, found.detail)
+
+/** An account on which a person decides for one rule of one activity, with every value compared,
+  * none for a decision that meets no difference now. `wikis` are those to look at its edits on,
+  * `rule` is the id of a rule and `verdict` the word of one. `canDecide` is false for a named
+  * editor, on whom there can be a reason and no verdict. It holds an account.
+  */
+final case class CardView(
+    activity: String,
+    activityName: String,
+    wikis: Vector[String],
+    rule: String,
+    account: String,
+    compared: Vector[ComparedView],
+    verdict: Option[String],
+    reason: String,
+    canDecide: Boolean
+) derives ReadWriter:
+
+  private[ui] def isUndecided: Boolean = compared.nonEmpty && canDecide && verdict.isEmpty
+
+object CardView:
+
+  /** The cards of `file`: those with a difference in the file's order, then the others. `about`
+    * tells of an activity for a rule.
+    */
+  private[ui] def of(
+      file: DifferencesFile,
+      about: (String, RuleName) => AboutActivity
+  ): Vector[CardView] =
+    val differences = file.differences.groupBy(Decisions.key)
+    val decided = file.decisions.map(decision => Decisions.key(decision) -> decision).toMap
+    val keys = file.differences.map(Decisions.key) ++ file.decisions.map(Decisions.key)
+    keys.distinct.map { case key @ (activity, rule, account) =>
+      val of = about(activity, rule)
+      val decision = decided.get(key)
+      CardView(
+        activity,
+        of.name,
+        of.wikis,
+        rule.id,
+        account,
+        differences.getOrElse(key, Vector.empty).map(ComparedView.of),
+        decision.flatMap(_.verdict).map(_.word),
+        decision.fold("")(_.reason),
+        rule != RuleName.Named
+      )
+    }
+
+/** The differences and decisions of a year's report. It holds accounts. `version` is that of the
+  * file read, which a save gives back, and empty when there is none or it is not opened.
+  * `undecided` counts the cards with a difference on which a person can decide and has not.
+  * `notInFigures` tells that the decisions are not those that the report was counted with,
+  * `hasMore` that the file holds what a save would not keep, `compares` whether a rule has a value
+  * to compare, also when the rules cannot be read, and `keptAside` that there is no table but one
+  * of an earlier count that can be put back. A file that cannot be read has `problems` and no
+  * cards.
+  */
+final case class DecisionsView(
+    version: String,
+    cards: Vector[CardView],
+    undecided: Int,
+    notInFigures: Boolean,
+    hasMore: Boolean,
+    compares: Boolean,
+    keptAside: Boolean,
+    problems: Vector[ProblemView]
+) derives ReadWriter
+
+/** What a person says on one card of the table's `version`. */
+final case class DecisionRequest(
+    version: String,
+    activity: String,
+    rule: String,
+    account: String,
+    verdict: Option[Verdict],
+    reason: String
+)
+
 /** What a check asks. */
 final case class CheckRequest(year: Int)
 
-/** What a count asks. */
-final case class RunRequest(year: Int, keep: Boolean, history: Boolean)
+/** What a count asks. `targetsOf` is the year whose targets a person chose to compare with, `None`
+  * for the year's own.
+  */
+final case class RunRequest(year: Int, keep: Boolean, history: Boolean, targetsOf: Option[Int])
 
 /** The JSON of the API: how its answers are written and its requests read. */
 object Api:
 
   private val YearKey = "year"
+  private val TargetsOfKey = "targetsOf"
 
   given ReadWriter[Instant] = readwriter[String].bimap[Instant](_.toString, Instant.parse(_))
+  given ReadWriter[Links] = readwriter[ujson.Value].bimap[Links](Links.json, Links.asked)
   given ReadWriter[Settings] = macroRW
   given ReadWriter[TableRow] = macroRW
   given ReadWriter[ProjectView] = macroRW
   given ReadWriter[DocumentView] = macroRW
   given ReadWriter[StepView] = macroRW
+  given ReadWriter[ProgrammePlace] = macroRW
+  given ReadWriter[ListedSizes] = macroRW
+  given ReadWriter[RowsView] = macroRW
+  given ReadWriter[ActivityStepView] = macroRW
+  given ReadWriter[PassView] = macroRW
+  given ReadWriter[ProgressView] = macroRW
+  given ReadWriter[HistoryView] = macroRW
   given ReadWriter[RunActivity] = macroRW
+  given ReadWriter[PartView] = macroRW
   given ReadWriter[RunView] = macroRW
+  given ReadWriter[ReachedTarget] = macroRW
+  given ReadWriter[LacksView] = macroRW
   given ReadWriter[ReportView] = macroRW
+  given ReadWriter[LiveReportView] = macroRW
+  given ReadWriter[HeldReportView] = macroRW
 
   def text[A: Writer](view: A): String = upickle.default.write(view)
 
   /** The settings in `body`; `None` for a body that does not hold them. */
   def settings(body: Vector[Byte]): Option[Settings] =
-    parsed(body)(json => Settings(json("zone").str, json("language").str))
+    parsed(body)(json =>
+      Settings(json("zone").str, json("language").str, Links.asked(json("links")))
+    )
 
   def checkRequest(body: Vector[Byte]): Option[CheckRequest] =
-    parsed(body)(json => CheckRequest(year(json)))
+    parsed(body)(json => CheckRequest(year(json, YearKey)))
 
   def runRequest(body: Vector[Byte]): Option[RunRequest] =
-    parsed(body)(json => RunRequest(year(json), json("keep").bool, json("history").bool))
+    parsed(body)(json =>
+      RunRequest(
+        year(json, YearKey),
+        json("keep").bool,
+        json("history").bool,
+        json.obj.get(TargetsOfKey).map(_ => year(json, TargetsOfKey))
+      )
+    )
+
+  def decisionRequest(body: Vector[Byte]): Option[DecisionRequest] =
+    parsed(body)(json =>
+      DecisionRequest(
+        json("version").str,
+        json("activity").str,
+        json("rule").str,
+        json("account").str,
+        json("verdict") match
+          case ujson.Null => None
+          case word       =>
+            val verdict = Verdict.of(word.str)
+            if verdict.isEmpty then throw IllegalArgumentException("a word that is no verdict")
+            verdict
+        ,
+        json("reason").str
+      )
+    )
+
+  /** The id of the activity that something is said of. */
+  def activityAsked(body: Vector[Byte]): Option[String] = parsed(body)(_("activity").str)
+
+  /** An object that asks nothing more. */
+  def nothingAsked(body: Vector[Byte]): Option[Unit] = parsed(body)(json => json.obj: Unit)
 
   /** What `read` takes of the JSON in `body`, by hand, since a derived reader takes `null` for a
     * text.
@@ -155,8 +361,8 @@ object Api:
     try Some(read(ujson.read(body.toArray)))
     catch case NonFatal(_) => None
 
-  private def year(json: ujson.Value): Int =
-    val number = json(YearKey).num
+  private def year(json: ujson.Value, key: String): Int =
+    val number = json(key).num
     if number != number.toInt.toDouble then
       throw IllegalArgumentException("a year is a whole number")
     number.toInt

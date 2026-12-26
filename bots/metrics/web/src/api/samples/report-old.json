@@ -6,5 +6,8 @@
     "activity-figures.tsv",
     "notes.txt"
   ],
-  "newer": []
+  "newer": [],
+  "certain": [],
+  "lacks": null,
+  "estimated": {}
 }

@@ -71,12 +71,23 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       programme <- whole.programmes
       of <- programme.figures
     yield (programme.id, of.metric, figureOf(of.metric)) -> of
+    val inAll = for
+      programme <- whole.programmes
+      of <- programme.inAll.toVector.flatten
+      (figure, found) <- ("in_all" -> of.figure) +: of.exact.toVector.map("exact" -> _)
+      // Only a target asks for the exact figure of a programme there.
+      if figure == "in_all" || whole.targets.exists(target =>
+        target.programme.contains(programme.id) && target.metric == of.figure.metric
+      )
+    yield (programme.id, of.figure.metric, figure) -> found
     val targets = whole.targets.flatMap { target =>
       val programme = target.programme.getOrElse("")
-      ((programme, target.metric, target.basis) -> target.reached) +:
+      val figure =
+        if programme.isEmpty || target.basis == "exact" then target.basis else "in_all"
+      ((programme, target.metric, figure) -> target.reached) +:
         target.exact.toVector.map((programme, target.metric, "exact") -> _)
     }
-    val all = people ++ content ++ programmes ++ targets
+    val all = people ++ content ++ programmes ++ inAll ++ targets
     for (place, found) <- all.groupMap((place, _) => place)((_, of) => of) do
       withClue(place)(found.distinct should have size 1)
     all.toMap
@@ -112,10 +123,10 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   private val Unread =
     count(Scans, accounts(1)).copy(notProofread = true, notes = Vector(Note.NotProofread))
 
-  /** The numbers typed for the part are in no total. */
+  /** The numbers typed for the part are in no total of the year. */
   private val Odd = OfNational.copy(typed = Map(Metric.Organisers -> 4))
-  private val OfFiles = Target(Metric.Objects, None, 5, Basis.Method)
-  private val OfReturning = Target(Metric.ReturningEditors, None, 90, Basis.Method)
+  private val OfFiles = Target(2025, Metric.Objects, None, 5, Basis.Method)
+  private val OfReturning = Target(2025, Metric.ReturningEditors, None, 90, Basis.Method)
 
   "report.json" should "have the figures of totals.tsv, each with its marks" in {
     agree(Whole)
@@ -309,7 +320,7 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     def percentsOf(targets: Target*) =
       wholeOf(counted(OfContest, OfTraining), Made.copy(targets = targets.toVector)).targets
         .map(_.percent)
-    def files(target: Long) = Target(Metric.Files, None, target, Basis.Method)
+    def files(target: Long) = Target(2025, Metric.Files, None, target, Basis.Method)
     percentsOf(files(401), files(300), files(0), OfFiles, OfReturning) shouldBe
       Vector(Some(99), Some(133), None, None, Some(67))
     withClue("a share too large for the data is the largest there: ") {
@@ -322,13 +333,15 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     val now = wholeOf(counted(OfContest))
     now.day shouldBe Some(182)
     now.targets.head shouldBe TargetData(
+      Some(2025),
       "participants",
       None,
       1000,
       "method",
       FigureData("participants", Some(80), Vector.empty),
       Some(FigureData("participants", Some(100), Vector.empty)),
-      Some(8)
+      Some(8),
+      None
     )
     now.targets.map(_.basis) shouldBe
       Vector("method", "exact", "count", "method", "method", "method")
@@ -434,6 +447,73 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     )
     ReportData.read(alone.text) shouldBe Some(alone)
     ReportData.read(data.copy(format = ReportData.Format + 1).text) shouldBe None
+  }
+
+  it should "have the section and the direction of each programme" in {
+    val named =
+      Made.copy(programmes = Made.programmes.map(_.copy(section = Some("Meetings"))))
+    val programmes = json(dataOf(Whole, named))("whole")("programmes")
+    (programmes(0)("section").str, programmes(0)("direction").str) shouldBe ("Meetings", "content")
+    json(dataOf(Whole))("whole")("programmes")(0)("section") shouldBe ujson.Null
+  }
+
+  it should "be read as it was written before its programmes had sections" in {
+    val data = dataOf(Whole)
+    val earlier = json(data)
+    for programme <- earlier("whole")("programmes").arr do
+      programme.obj.remove("section")
+      programme.obj.remove("direction")
+    val programmes = ReportData.read(earlier.render()).flatMap(_.whole).get.programmes
+    programmes.map(_.name) shouldBe data.whole.get.programmes.map(_.name)
+    programmes.flatMap(of => of.section ++ of.direction) shouldBe empty
+    earlier("whole")("programmes")(0).obj.remove("name")
+    ReportData.read(earlier.render()) shouldBe None
+  }
+
+  private val OfCommunity =
+    Made.copy(targets = Vector(Target(2025, Metric.Editors, Some("community"), 150, Basis.Method)))
+
+  it should "have all of each programme, with how many of it count under others" in {
+    val whole = wholeOf(Whole, OfCommunity)
+    val target = whole.targets.head
+    (target.reached.value, target.exact.flatMap(_.value), target.percent) shouldBe
+      (Some(110), Some(105), Some(73))
+    target.reached.marks shouldBe Vector(Mark.SoFar)
+    // The national part's 30 are in the contest, which is of the other programme.
+    target.underOthers shouldBe Some(UnderOthersData(30, Vector("Contests")))
+    val inAll = whole.programmes(1).inAll.get
+    inAll.map(_.figure.metric) shouldBe whole.programmes(1).figures.map(_.metric)
+    val editors = inAll.find(_.figure.metric == "editors").get
+    editors shouldBe InAllData(target.reached, target.exact, target.underOthers)
+    inAll.find(_.figure.metric == "files").get shouldBe InAllData(
+      FigureData("files", Some(120), Vector(Mark.SoFar)),
+      None,
+      Some(UnderOthersData(120, Vector("Contests")))
+    )
+    whole.programmes.head.inAll.get.flatMap(_.underOthers) shouldBe empty
+    withClue("the row stays: ") {
+      whole.programmes(1).figures.find(_.metric == "editors").flatMap(_.value) shouldBe Some(80)
+    }
+  }
+
+  it should "be read as it was written before its programmes had all of theirs" in {
+    val data = dataOf(Whole, OfCommunity)
+    ReportData.read(data.text) shouldBe Some(data)
+    val earlier = json(data)
+    for programme <- earlier("whole")("programmes").arr do programme.obj.remove("inAll")
+    for target <- earlier("whole")("targets").arr do target.obj.remove("underOthers")
+    val whole = ReportData.read(earlier.render()).flatMap(_.whole).get
+    whole.programmes.map(_.inAll).distinct shouldBe Vector(None)
+    whole.targets.map(_.copy(underOthers = data.whole.get.targets.head.underOthers)) shouldBe
+      data.whole.get.targets
+  }
+
+  it should "be read as it was written before its targets had years" in {
+    val data = dataOf(Whole)
+    val earlier = json(data)
+    for target <- earlier("whole")("targets").arr do target.obj.remove("year")
+    val targets = ReportData.read(earlier.render()).flatMap(_.whole).get.targets
+    targets shouldBe data.whole.get.targets.map(_.copy(year = None))
   }
 
   it should "not be read from a text that is no report" in {

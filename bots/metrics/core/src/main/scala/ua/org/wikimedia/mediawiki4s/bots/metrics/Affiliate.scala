@@ -5,9 +5,27 @@ import java.nio.file.Path
 import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Record}
 
 /** A programme of the affiliate, in one of its directions. `overlap` is the affiliate's coefficient
-  * for the sum of the programme's editors.
+  * for the sum of the programme's editors, and `section` the part of the affiliate's own report
+  * that it stands in, which changes no figure.
   */
-final case class Programme(id: String, name: String, direction: String, overlap: BigDecimal)
+final case class Programme(
+    id: String,
+    name: String,
+    direction: String,
+    overlap: BigDecimal,
+    section: Option[String]
+)
+
+/** Where the activities of a programme stand in the affiliate's report: `direction` is the
+  * direction's id, since two directions may have one name.
+  */
+final case class ProgrammePlace(
+    id: String,
+    name: String,
+    direction: String,
+    directionName: String,
+    section: Option[String]
+)
 
 /** A direction, with the affiliate's coefficients for the sums of its programmes. Partnerships are
   * rounded to `partnershipsTo`.
@@ -25,19 +43,54 @@ final case class Direction(
 enum Basis:
   case Method, Exact
 
-/** A target for the year, of one programme or, without one, of the whole affiliate. */
-final case class Target(metric: Metric, programme: Option[String], target: Long, basis: Basis)
+/** A target for `year`, of one programme or, without one, of the whole affiliate. */
+final case class Target(
+    year: Int,
+    metric: Metric,
+    programme: Option[String],
+    target: Long,
+    basis: Basis
+)
 
-/** The affiliate's programmes, directions and targets. */
+/** The affiliate's programmes, directions and targets: as read, those of every year, and for a
+  * count those that it is compared with ([[comparedWith]]).
+  */
 final case class Affiliate(
     programmes: Vector[Programme],
     directions: Vector[Direction],
     targets: Vector[Target]
-)
+):
+
+  /** Where each programme stands, by the order of the directions and then by its own. */
+  def places: Vector[ProgrammePlace] =
+    for
+      direction <- directions
+      programme <- programmes
+      if programme.direction == direction.id
+    yield ProgrammePlace(
+      programme.id,
+      programme.name,
+      direction.id,
+      direction.name,
+      programme.section
+    )
+
+  /** The affiliate with the targets for `year` alone, maybe none, or with those for the year that
+    * `targets` chooses, which must have some.
+    */
+  private[metrics] def comparedWith(year: Int, targets: TargetsFile): Checked[Affiliate] =
+    val of = targets.of.getOrElse(year)
+    val compared = copy(targets = this.targets.filter(_.year == of))
+    Either.cond(
+      targets.of.isEmpty || compared.targets.nonEmpty,
+      compared,
+      Vector(Affiliate.noTargets(targets.file, of, this.targets.map(_.year).distinct.sorted))
+    )
 
 /** The three files of an affiliate, TSV files that staff edit, the columns found by their header. A
   * header must have every column of its file, so that a misspelt one is not read as empty; a cell
-  * may be empty where there is a default. Other columns are not read.
+  * may be empty where there is a default. Only the programmes' `section` may be missing. Other
+  * columns are not read.
   */
 object Affiliate:
 
@@ -47,10 +100,12 @@ object Affiliate:
   private val NameColumn = "name"
   private val DirectionColumn = "direction"
   private val OverlapColumn = "overlap"
+  private val SectionColumn = "section"
   private val PeopleColumn = "people"
   private val OrganisersColumn = "organisers"
   private val PartnershipsColumn = "partnerships"
   private val PartnershipsToColumn = "partnerships_to"
+  private val YearColumn = "year"
   private val MetricColumn = "metric"
   private val TargetColumn = "target"
   private val BasisColumn = "basis"
@@ -61,6 +116,9 @@ object Affiliate:
   private val ProgrammeColumns =
     Vector(ProgrammeColumn, NameColumn, DirectionColumn, OverlapColumn)
 
+  /** What the file of programmes may leave out. */
+  private val OptionalProgrammeColumns = Vector(SectionColumn)
+
   private val DirectionColumns = Vector(
     DirectionColumn,
     NameColumn,
@@ -70,7 +128,19 @@ object Affiliate:
     PartnershipsToColumn
   )
 
-  private val TargetColumns = Vector(MetricColumn, ProgrammeColumn, TargetColumn, BasisColumn)
+  /** The year is the first, so that a file made before there was one is told to add it. */
+  private val TargetColumns =
+    Vector(YearColumn, MetricColumn, ProgrammeColumn, TargetColumn, BasisColumn)
+
+  /** For who made the file before it had years: all that there is to do. Its example has no tabs,
+    * which a terminal is shown escaped.
+    */
+  private val WithoutYears =
+    "there is no column year, the year that a target is for: put \"year\" first in the header " +
+      "and the year first in every other line, as in \"2026 files contests 500 method\", with a " +
+      "tab, not a space, between the parts"
+
+  private val FourDigits = "[1-9][0-9]{3}".r
 
   private val UnknownProgramme = "programme is not a programme of the programmes file"
 
@@ -87,12 +157,10 @@ object Affiliate:
     */
   def read(programmes: Path, directions: Path, targets: Option[Path]): Checked[Affiliate] =
     val programmeRows =
-      InputFile.records(programmes, ProgrammeColumns, Vector.empty, "the programmes cannot be read")
+      programmeRecords(programmes)
     val directionRows =
       InputFile.records(directions, DirectionColumns, Vector.empty, "the directions cannot be read")
-    val targetRows = targets.fold[Checked[Vector[Record]]](Right(Vector.empty))(
-      InputFile.records(_, TargetColumns, Vector.empty, "the targets cannot be read")
-    )
+    val targetRows = targets.fold[Checked[Vector[Record]]](Right(Vector.empty))(targetRecords)
     val readProgrammes = programmeRows.flatMap(rows =>
       checked(
         rows,
@@ -117,8 +185,8 @@ object Affiliate:
       checked(
         rows,
         target,
-        givenAgain(rows, MetricColumn, "the target")(row =>
-          (cell(row, MetricColumn), cell(row, ProgrammeColumn))
+        givenAgain(rows.filter(yearOf(_).nonEmpty), MetricColumn, "the target")(row =>
+          (yearOf(row), cell(row, MetricColumn), cell(row, ProgrammeColumn))
         ) ++ unknown(rows, ProgrammeColumn, programmeRows, UnknownProgramme)
       )
     )
@@ -134,10 +202,52 @@ object Affiliate:
     * its rows cannot be read.
     */
   private[metrics] def programmeIds(programmes: Path): Option[Set[String]] =
+    programmeRecords(programmes).toOption.map(_.map(cell(_, ProgrammeColumn)).toSet)
+
+  /** The years for which the file has targets, ascending, whatever is wrong with its other cells;
+    * none when its rows cannot be read.
+    */
+  def targetYears(targets: Path): Vector[Int] =
+    targetRecords(targets).fold(_ => Vector.empty, _.flatMap(yearOf).distinct.sorted)
+
+  /** The targets that the file has for `year`, whatever is wrong with those of other years. */
+  private[metrics] def targetsFor(targets: Path, year: Int): Checked[Vector[Target]] =
+    targetRecords(targets).flatMap(rows =>
+      checked(rows.filter(yearOf(_).contains(year)), target, Vector.empty)
+    )
+
+  private def targetRecords(file: Path): Checked[Vector[Record]] =
     InputFile
-      .records(programmes, ProgrammeColumns, Vector.empty, "the programmes cannot be read")
-      .toOption
-      .map(_.map(cell(_, ProgrammeColumn)).toSet)
+      .records(file, TargetColumns, Vector.empty, "the targets cannot be read")
+      .left
+      .map(_.map { problem =>
+        val lacksYears = problem.line.isEmpty && problem.column.contains(YearColumn)
+        if lacksYears then problem.copy(message = WithoutYears) else problem
+      })
+
+  private def yearOf(record: Record): Option[Int] =
+    Some(cell(record, YearColumn)).filter(FourDigits.matches).map(_.toInt)
+
+  /** That `file` has no targets for `year`, but maybe for the `others`. */
+  private def noTargets(file: Path, year: Int, others: Vector[Int]): ReadError =
+    val there =
+      if others.isEmpty then "the file has none"
+      else s"the file has those for ${others.mkString(", ")}"
+    val message = s"there are no targets for ${year.toString}: $there"
+    ReadError(file.toString, None, Some(YearColumn), message)
+
+  private def programmeRecords(file: Path): Checked[Vector[Record]] =
+    val unread = "the programmes cannot be read"
+    InputFile.records(file, ProgrammeColumns, OptionalProgrammeColumns, unread)
+
+  /** The programme that `column` names, whose rows in a file of rules that begins with the scope
+    * would be comments when it started with `#`: the rule would be lost without a word.
+    */
+  private[metrics] def programmeId(record: Record, column: String): Either[ReadError, String] =
+    val message =
+      "a programme's id cannot start with #: its row in the rules would be a comment"
+    filled(record, column)
+      .flatMap(id => Either.cond(!InputFile.isComment(id), id, problem(record, column, message)))
 
   /** The activities of the register `file` whose programme is not a `known` one, each by the line
     * of its first row.
@@ -198,13 +308,14 @@ object Affiliate:
     }
 
   private def programme(record: Record): Checked[Programme] =
-    val id = filled(record, ProgrammeColumn)
+    val id = programmeId(record, ProgrammeColumn)
     val name = filled(record, NameColumn)
     val in = filled(record, DirectionColumn)
     val overlap = coefficient(record, OverlapColumn)
     (id, name, in, overlap) match
       case (Right(of), Right(shown), Right(direction), Right(times)) =>
-        Right(Programme(of, shown, direction, times))
+        val section = Some(cell(record, SectionColumn)).filter(_.nonEmpty)
+        Right(Programme(of, shown, direction, times, section))
       case _ => Left(Vector(id, name, in, overlap).flatMap(_.left.toOption))
 
   private def direction(record: Record): Checked[Direction] =
@@ -249,6 +360,15 @@ object Affiliate:
           )
 
   private def target(record: Record): Checked[Target] =
+    val year = yearOf(record).toRight(
+      problem(
+        record,
+        YearColumn,
+        if cell(record, YearColumn).isEmpty then
+          "no year: write the year that the target is for, as in 2026"
+        else "year is a year of four digits, as in 2026"
+      )
+    )
     val metric = added(record)
     val count = cell(record, TargetColumn).toLongOption
       .filter(_ >= 0)
@@ -259,11 +379,11 @@ object Affiliate:
       case _                =>
         val words = s"$MethodBasis, $ExactBasis"
         Left(problem(record, BasisColumn, s"$BasisColumn is $words or empty"))
-    (metric, count, basis) match
-      case (Right(of), Right(number), Right(on)) =>
+    (year, metric, count, basis) match
+      case (Right(in), Right(of), Right(number), Right(on)) =>
         val programme = Some(cell(record, ProgrammeColumn)).filter(_.nonEmpty)
-        Right(Target(of, programme, number, on))
-      case _ => Left(Vector(metric, count, basis).flatMap(_.left.toOption))
+        Right(Target(in, of, programme, number, on))
+      case _ => Left(Vector(year, metric, count, basis).flatMap(_.left.toOption))
 
   /** The target's metric, which must be one that a year adds up. */
   private def added(record: Record): Either[ReadError, Metric] =

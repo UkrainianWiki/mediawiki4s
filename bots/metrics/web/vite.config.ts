@@ -2,6 +2,7 @@ import vue from '@vitejs/plugin-vue'
 import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 
+import { darkMode } from './bundle/darkMode.ts'
 import { licences } from './bundle/licences.ts'
 
 /** Where the bot looks for the page among its resources. */
@@ -17,7 +18,7 @@ function botAddress(mode: string): string {
 export default defineConfig(({ command, mode, isPreview }) => ({
   // The token stands in the page's address, so everything the page loads is relative to it.
   base: './',
-  plugins: [vue(), licences()],
+  plugins: [vue(), darkMode(), licences()],
   build: {
     outDir,
     emptyOutDir: true,
@@ -32,9 +33,12 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           host: '127.0.0.1',
           proxy: { '/api': { target: botAddress(mode), changeOrigin: true } }
         }
-      : {},
+      : // A test reads the bot's README, which is beside this project.
+        { fs: { allow: ['..'] } },
   test: {
     environment: 'jsdom',
+    // Read by tests; any other style is left empty.
+    css: { include: /codex-design-tokens/ },
     include: ['{src,bundle}/**/*.test.ts'],
     restoreMocks: true,
     unstubGlobals: true

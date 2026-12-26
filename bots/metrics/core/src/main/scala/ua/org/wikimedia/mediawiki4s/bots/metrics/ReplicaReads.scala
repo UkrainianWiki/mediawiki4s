@@ -38,6 +38,7 @@ final class ReplicaReads private[metrics] (
     creations: (String, Set[PageId], Period) => Map[PageId, Begun],
     now: () => Instant
 ) extends Wikis:
+  all =>
   import ReplicaReads.*
 
   /** Why the run is to stop; `None` while it goes on. */
@@ -45,6 +46,15 @@ final class ReplicaReads private[metrics] (
 
   /** How old what this thread was given in the [[timed]] read that runs is. */
   private val oldest = ThreadLocal.withInitial[Option[Instant]](() => None)
+
+  /** The replicas tell `progress` of a read once it is whole. */
+  override def tellingTo(progress: ReadProgress): Wikis = Heard(progress)
+
+  /** These same wikis, telling `progress`: a refusal stops them all. */
+  private final class Heard(progress: ReadProgress) extends Wikis:
+    private val live = under.tellingTo(progress)
+    export all.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
+    def apply(wiki: String): WikiReads = readsOf(wiki, live, Some(progress))
 
   def source: ReadSource = ReadSource.Replicas
 
@@ -54,16 +64,22 @@ final class ReplicaReads private[metrics] (
       ask(wiki, _.lag)(_ => ())
       ask(wiki, _.linksLag)(_ => ())
 
-  def apply(wiki: String): WikiReads =
-    goOn()
-    ReplicaWiki(wiki, under(wiki))
+  def apply(wiki: String): WikiReads = readsOf(wiki, under, None)
 
-  def timed[A](read: => A): (A, Option[Instant]) =
+  private def readsOf(wiki: String, live: Wikis, progress: Option[ReadProgress]): WikiReads =
+    goOn()
+    ReplicaWiki(wiki, live(wiki), progress)
+
+  /** An answer of a replica is asked for now, however far that is behind, and so is one for which a
+    * replica was asked beside a kept answer of the wiki.
+    */
+  def timed[A](read: => A): (A, Option[AnswerAge]) =
     val before = oldest.get
     oldest.set(None)
     try
       val (answer, ofUnder) = under.timed(read)
-      answer -> (ofUnder.toVector ++ oldest.get).minOption
+      val at = (ofUnder.map(_.at).toVector ++ oldest.get).minOption
+      answer -> at.map(AnswerAge(_, oldest.get.isEmpty && ofUnder.exists(_.wasSaved)))
     finally oldest.set((before.toVector ++ oldest.get).minOption)
 
   def registeredGlobally(name: String): Option[Instant] =
@@ -105,8 +121,15 @@ final class ReplicaReads private[metrics] (
     val refused = ReplicaRefused(s"the replica of $wiki cannot be read: $why: $InsteadOfReplicas")
     throw refusal.updateAndGet(_.orElse(Some(refused))).getOrElse(refused)
 
-  /** One wiki: what its replica tells, and all else from `live`. */
-  private final class ReplicaWiki(wiki: String, live: WikiReads) extends WikiReads:
+  /** One wiki: what its replica tells, and all else from `live`. How many things of a step a read
+    * of the replica has done is told to `progress`, as [[LiveReads]] tells it of the same read;
+    * what the wiki is asked in the replica's place, `live` tells.
+    */
+  private final class ReplicaWiki(
+      wiki: String,
+      live: WikiReads,
+      progress: Option[ReadProgress]
+  ) extends WikiReads:
 
     // An account's own edits with a hashtag (`tagged`) are never asked: `allTagged` has everybody's.
     export live.{
@@ -124,6 +147,8 @@ final class ReplicaReads private[metrics] (
       *
     }
 
+    private def told(step: ActivityStep, things: Int): Unit = progress.foreach(_.more(step, things))
+
     def namesAtOnce: Int = AtOnce
 
     def accounts(names: Vector[String]): Map[String, AccountFacts] =
@@ -135,6 +160,7 @@ final class ReplicaReads private[metrics] (
       else
         val found =
           ask(wiki, _.lag)(_.accounts(written.map((_, normal) => normal).distinct))
+        told(ActivityStep.Accounts, names.size)
         written.flatMap((name, normal) => found.get(normal).map(name -> factsOf(_))).toMap
 
     def accountsById(ids: Vector[UserId]): Map[UserId, AccountFacts] =
@@ -146,6 +172,7 @@ final class ReplicaReads private[metrics] (
     def category(title: String): CategoryRead =
       titleIn(Namespace.Category, title).fold(live.category(title)) { category =>
         val members = ask(wiki, _.linksLag)(_.members(nameOf(category)))
+        told(ActivityStep.Lists, members.size)
         val (subcategories, pages) = members.partition(_.title.ns == Namespace.Category)
         CategoryRead(refsOf(pages), subcategories.size)
       }
@@ -166,11 +193,13 @@ final class ReplicaReads private[metrics] (
       if withAuthor then live.files(category, withAuthor)
       else
         titleIn(Namespace.Category, category).fold(live.files(category, withAuthor)) { of =>
-          val names = ask(wiki, _.linksLag)(_.members(nameOf(of), Namespace.File))
+          val members = ask(wiki, _.linksLag)(_.members(nameOf(of), Namespace.File))
+          val names = members
             .filterNot(_.redirect)
             .map(page => FileName(page.title.text.value))
             .sortBy(_.value)
           val versions = uploadsOf(names)
+          told(ActivityStep.Files, members.size)
           for
             name <- names
             file <- versions.get(name)
@@ -191,8 +220,12 @@ final class ReplicaReads private[metrics] (
       if ids.isEmpty then Map.empty
       else
         goOn()
-        val logged = creations(wiki, ids.toSet, period)
+        val (logged, age) = under.timed(creations(wiki, ids.toSet, period))
+        if age.exists(_.wasSaved) then
+          progress.foreach(_.saved(ActivityStep.Beginnings, logged.size))
+        else told(ActivityStep.Beginnings, logged.size)
         val first = firstOf(ids.filterNot(logged.contains))
+        told(ActivityStep.Beginnings, first.size)
         val known =
           logged ++ first.map((id, one) => id -> Begun(one.record.timestamp, Some(madeBy(one))))
         known ++ ofWiki(pages.filterNot(page => known.contains(page.id)))(live.begun(_, period))
@@ -243,6 +276,7 @@ final class ReplicaReads private[metrics] (
             )
           page.id -> edits
         }
+        told(ActivityStep.Edits, whole.size)
         known.toMap ++ ofWiki(lacking)(live.edits(_, period))
 
     /** The edits on a page deleted since are not in the replica, and nothing tells of them. The

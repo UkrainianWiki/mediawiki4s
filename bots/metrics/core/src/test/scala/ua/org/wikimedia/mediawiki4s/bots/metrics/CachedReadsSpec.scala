@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.IOException
 import java.nio.channels.ClosedByInterruptException
+import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{FileSystems, Files, Path}
 import java.time.{Duration, Instant}
 import java.util.concurrent.{CyclicBarrier, TimeUnit}
@@ -12,8 +13,10 @@ import scala.util.{Try, Using}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title as TitleOf, TitleText}
+import upickle.default.{ReadWriter, read, write as json}
 
 class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
 
@@ -32,6 +35,10 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   private val facts = ArticleFacts(page, Start, Some(Actor.Account(User)))
   private val second = PageFacts(PageId(102), Namespace.Main, PageTitle("Second article"), false)
   private val gone = PageFacts(PageId(109), Namespace.Main, PageTitle("Gone"), false)
+  private val byIp = PageFacts(PageId(103), Namespace.Main, PageTitle("By an address"), false)
+  private val byTemporary =
+    PageFacts(PageId(104), Namespace.Main, PageTitle("By a temporary account"), false)
+  private val byNobody = PageFacts(PageId(105), Namespace.Main, PageTitle("By nobody"), false)
   private val edits = Vector(
     Edit(Actor.Account(User), Start, 120, false, false),
     Edit(Actor.Ip, Start.plusSeconds(1), -40, true, false),
@@ -46,6 +53,9 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       Some(User)
     )
   private val undatedFile = FileFacts(PageTitle("File:Undated.jpg"), Actor.Hidden, None, None)
+  private val ipFile = FileFacts(PageTitle("File:Ip.jpg"), Actor.Ip, Some(Start), None)
+  private val temporaryFile =
+    FileFacts(PageTitle("File:Temporary.jpg"), Actor.Temporary, Some(Start), None)
   private val account = AccountFacts(UserId(1001), User, Some(Start), false)
   private val Tag = Hashtag.of("#ExampleWeek").get
   private val tagged =
@@ -54,23 +64,50 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   private val text = PageText(page.id, RevisionId(7001), Start, "{|\n| Total || 5\n|}")
 
+  private def begunBy(page: PageFacts, by: Option[Actor]) =
+    (Wiki, page.title) -> ArticleFacts(page, Start.plusSeconds(9), by)
+
   private def fake(broken: Option[String] = None): FakeReads = FakeReads(
     categories = Map((Wiki, "Example category") -> category),
     templates = Map((Wiki, "Example template") -> category.pages),
     links = Map((Wiki, "Project:Example") -> Vector(User)),
+    everyTagged = Some(
+      AllTagged(
+        Vector(
+          Actor.Account(User) -> tagged,
+          Actor.Ip -> tagged.copy(pageId = None),
+          Actor.Temporary -> tagged,
+          Actor.Hidden -> tagged
+        ),
+        Vector(
+          GonePage(gone.id, Some(TitleOf(Namespace.Talk, TitleText("Gone")))),
+          GonePage(PageId(110), None)
+        )
+      )
+    ),
     texts = Map((Wiki, "Project:Example") -> text),
     works = Map((Wiki, Some("Project:Example")) -> WorksRead(Namespace(250), Set("Example.djvu"))),
     pages = Map(
       (Wiki, Title) -> facts,
-      (Wiki, second.title) -> ArticleFacts(second, Start.plusSeconds(9), Some(Actor.Hidden))
+      begunBy(second, Some(Actor.Hidden)),
+      begunBy(byIp, Some(Actor.Ip)),
+      begunBy(byTemporary, Some(Actor.Temporary)),
+      begunBy(byNobody, None)
     ),
     history = Map((Wiki, Title) -> edits),
-    uploads = Map((Wiki, "Example files") -> Vector(file, undatedFile)),
+    uploads = Map(
+      (Wiki, "Example files") -> Vector(file, undatedFile),
+      (Wiki, "Files of others") -> Vector(ipFile, temporaryFile)
+    ),
     users = Map((Wiki, User) -> account, (Wiki, "ExampleBot") -> undated),
     activity = Map((Wiki, User) -> Vector(Start)),
     registrations = Map(User -> Start),
     firstEdits = Map(User -> Some(Start)),
-    hashtagged = Map((Wiki, User) -> Vector(tagged)),
+    userPrefixes = Map(Wiki -> Vector("Benutzer", "Benutzerin")),
+    hashtagged = Map(
+      (Wiki, User) -> Vector(tagged),
+      (Wiki, "ExampleBot") -> Vector(tagged.copy(pageId = None))
+    ),
     tool = Map(Wiki -> ToolRead(Map(User -> 3))),
     broken = broken
   )
@@ -92,6 +129,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     Vector(
       wiki.temporaryNames,
       wiki.category("Example category"),
+      wiki.categorySizes(Vector("Example category")),
       wiki.template("Example template"),
       wiki.linkedUsers("Project:Example"),
       wiki.pageText("Project:Example"),
@@ -381,6 +419,20 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     )
   }
 
+  it should "keep the size of each category, and ask only about the others" in {
+    val in = folder()
+    val under = fake()
+    val clock = Clock()
+    def sizes(titles: String*) = cached(under, in, clock)(Wiki).categorySizes(titles.toVector)
+    val known = Map("Example category" -> CategorySize(3, 0))
+    sizes("Example category", "Gone") shouldBe known
+    sizes("Example category", "Gone", "Another") shouldBe known
+    under.calls shouldBe Vector(
+      Call.CategorySizes(Wiki, Vector("Example category", "Gone")),
+      Call.CategorySizes(Wiki, Vector("Another"))
+    )
+  }
+
   it should "keep who edited a group at a time, so that a run that stops loses one at most" in {
     val in = folder()
     val people = (1 to 5).map(n => s"ExampleUser$n").toSet
@@ -452,7 +504,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
         under.editedAnywhereBefore(name, at)
       def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead =
         under.hashtagTool(wiki, tag, period)
-      def timed[A](read: => A): (A, Option[Instant]) = under.timed(read)
+      def timed[A](read: => A): (A, Option[AnswerAge]) = under.timed(read)
     val ticks = AtomicReference(Start)
     val reads = CachedReads(gated, in, () => ticks.getAndUpdate(_.plusSeconds(1)), false)
     val answers = AtomicReference(Vector.empty[Option[Instant]])
@@ -468,3 +520,441 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     cached(later, in, Clock(), keep = true).registeredGlobally(User) shouldBe Some(Start)
     later.calls shouldBe empty
   }
+
+  /** What is kept of one read: its `kind` with the `version` of that, the name of the file without
+    * its ending, and the answer in it.
+    */
+  private final case class Form(
+      kind: String,
+      version: Int,
+      read: Wikis => Any,
+      file: String,
+      answer: String
+  ):
+    /** The wikis `under`, read from where they tell this kind. */
+    def of(under: FakeReads): Wikis = if kind == "allTagged" then replicated(under) else under
+    def name: String = s"$file.json.gz"
+    def json: String =
+      s"""{"at":"2025-03-01T10:00:00Z","value":${answer.stripMargin.replace("\n", "")}}"""
+
+  /** The same wikis, read from their replicas. */
+  private def replicated(under: FakeReads): Wikis = new Wikis:
+    export under.{apply, editedAnywhereBefore, hashtagTool, ready, registeredGlobally, timed}
+    def source: ReadSource = ReadSource.Replicas
+
+  "The answers kept of a list" should "be told, by their method, before the others are asked" in {
+    val in = folder()
+    val told = AtomicReference(Vector.empty[(String, Int)])
+    val under = fake()
+    def reads() = CachedReads(
+      under,
+      in,
+      () => Start,
+      false,
+      (method, answers) => told.updateAndGet(_ :+ (method -> answers)): Unit,
+      AnswerSizes()
+    )
+    reads()(Wiki).creators(Sixty.take(10)): Unit
+    told.get shouldBe empty
+    reads()(Wiki).creators(Sixty): Unit
+    told.get shouldBe Vector("creators" -> 10)
+  }
+
+  "The sizes of the answers" should "tell those saved before from those asked now" in {
+    val in = folder()
+    val under = fake()
+    def sizesOf(use: Wikis => Any): (Long, Long) =
+      val sizes = AnswerSizes()
+      use(CachedReads(under, in, () => Start, false, (_, _) => (), sizes)): Unit
+      (sizes.saved, sizes.asked)
+    def onDisk = in.toFile.listFiles.map(_.length).sum
+    sizesOf(_(Wiki).creators(Sixty.take(10))) shouldBe (0L, onDisk)
+    val before = onDisk
+    before should be > 0L
+    val (saved, asked) = sizesOf { reads =>
+      reads(Wiki).creators(Sixty): Unit
+      reads(Wiki).category("Example category")
+    }
+    withClue("ten of the pages were saved: ")((saved, asked) shouldBe (before, onDisk - before))
+    sizesOf(_(Wiki).category("Example category")) match
+      case (again, none) => (again > 0, none) shouldBe (true, 0L)
+  }
+
+  it should "tell an answer read from a wiki's saved one as saved, and as old as that" in {
+    val under = fake()
+    val before = Start.minus(Duration.ofHours(3))
+    // The wikis' own answers were kept for the category alone.
+    val saved = new Wikis:
+      export under.{apply, editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source}
+      def timed[A](read: => A): (A, Option[AnswerAge]) =
+        val calls = under.calls.size
+        val answer = read
+        val asked = under.calls.drop(calls)
+        answer ->
+          Option.when(asked.exists(_.isInstanceOf[Call.Category]))(AnswerAge(before, true))
+    val in = folder()
+    val sizes = AnswerSizes()
+    val reads = CachedReads(saved, in, () => Start, false, (_, _) => (), sizes)
+    reads(Wiki).creators(Sixty.take(10))
+    val asked = sizes.asked
+    (sizes.saved, asked > 0, reads.oldestRead) shouldBe (0L, true, Some(Start))
+    reads(Wiki).category("Example category")
+    (sizes.saved > 0, sizes.asked, reads.oldestRead) shouldBe (true, asked, Some(before))
+  }
+
+  /** A failure over these means that the name or the form of what is kept changed. For another form
+    * give every kind that keeps the type a new number in `CachedReads.Versions`, one whose spec
+    * still passes too, and write it here with the new name; else a run takes the answers of the
+    * earlier program for its own. A name must not change without its number: every file kept so far
+    * would be lost.
+    */
+  private val Forms = Vector(
+    Form(
+      "userPages",
+      1,
+      _(Wiki).userPages,
+      "41ebe8b2dbe59951dd81a85c9818027100cc695b83b34c462aee1290fa27667c",
+      """["User","Benutzer","Benutzerin"]"""
+    ),
+    Form(
+      "temporaryNames",
+      1,
+      _(Wiki).temporaryNames,
+      "d9296f9a59369201bb17e7592577a33fbdad48b8782c6c718e11e65c84884619",
+      """["~2$1"]"""
+    ),
+    Form(
+      "category",
+      8,
+      _(Wiki).category("Example category"),
+      "5d1ef80ebb6c701d5303c182c62353a966aae0cd0a2262e715b79a9c2afc1e44",
+      """{"pages":[{"ns":1,"title":"Talk:Example article"}],"subcategories":2}"""
+    ),
+    Form(
+      "categorySizes",
+      1,
+      _(Wiki).categorySizes(Vector("Example category")),
+      "5df8f5d6d6715d2851588e19192a73d5f5aa8f60d10354ad9a9608823439638e",
+      """{"members":3,"files":0}"""
+    ),
+    Form(
+      "template",
+      8,
+      _(Wiki).template("Example template"),
+      "407af21c3f7c3caf0ddb8ffae8d223ae01434f1c53aa38dca5caf88319c09fa8",
+      """[{"ns":1,"title":"Talk:Example article"}]"""
+    ),
+    Form(
+      "linkedUsers",
+      8,
+      _(Wiki).linkedUsers("Project:Example"),
+      "2c75367713882a409ccec8ac8ee74cffdd9912ac74437d7c3e481cd126825402",
+      """["ExampleUser"]"""
+    ),
+    Form(
+      "pageText",
+      8,
+      _(Wiki).pageText("Project:Example"),
+      "abdfc234ae44838ce219264048d1dbad22d0e9e31ef1b011de879dff7d63cf24",
+      """{"id":101,"revision":7001,"at":"2025-03-01T10:00:00Z",
+        |"text":"{|\n| Total || 5\n|}"}"""
+    ),
+    Form(
+      "pageText",
+      8,
+      _(Wiki).pageText("Missing page"),
+      "fc3f3d5b06da572a926b97d9b7d115fc05efaf730a1f735510f4f2c34795f57b",
+      """null"""
+    ),
+    Form(
+      "pages",
+      8,
+      _(Wiki).pages(Vector(Title, PageTitle("Missing page"))),
+      "5d2a7e8c6660fa5595f6c351d8731d5bc1d8c17f840737103740f7f540f0739e",
+      """{"found":[{"id":101,"ns":0,"title":"Example article","redirect":false}],
+        |"missing":1}"""
+    ),
+    Form(
+      "pagesById",
+      8,
+      _(Wiki).pagesById(Vector(page.id, gone.id)),
+      "01a0f5942fc8c5b1e991d168df76d3eec756088ca53ba1e47cd6a34702121b27",
+      """{"found":[{"id":101,"ns":0,"title":"Example article","redirect":false}],
+        |"missing":1}"""
+    ),
+    Form(
+      "begun",
+      8,
+      _(Wiki).begun(Vector(page), March),
+      "8bd2b2a44f25539d163a8487e22d7b51a3a6e1028d36903a98b20e89cbbaaf48",
+      """{"at":"2025-03-01T10:00:00Z","by":{"$type":"Account","name":"ExampleUser"}}"""
+    ),
+    Form(
+      "begun",
+      8,
+      _(Wiki).begun(Vector(gone), March),
+      "d5328c1e2a9b21f73bee52e2f372dd5aee6399cb8e6f6a85bc50be76edf0f4d7",
+      """null"""
+    ),
+    Form(
+      "begun",
+      8,
+      _(Wiki).begun(Vector(byIp), March),
+      "d14ce73e46add36617be3aa8f59ab5989a63e6b5038b8668df84c89db597c2e1",
+      """{"at":"2025-03-01T10:00:09Z","by":"Ip"}"""
+    ),
+    Form(
+      "begun",
+      8,
+      _(Wiki).begun(Vector(byTemporary), March),
+      "7bfea322f8f8e446d483a9f1d986929236126302d0d1d70d3530f3c4bc26a3e2",
+      """{"at":"2025-03-01T10:00:09Z","by":"Temporary"}"""
+    ),
+    Form(
+      "begun",
+      8,
+      _(Wiki).begun(Vector(second), March),
+      "57505fa77b107d0a53be5371ad9e7188094771cee20b655eea6befffa7bd7dcc",
+      """{"at":"2025-03-01T10:00:09Z","by":"Hidden"}"""
+    ),
+    Form(
+      "begun",
+      8,
+      _(Wiki).begun(Vector(byNobody), March),
+      "22c0d681510629577af882bae1ef44da75907a0463fb138579daf336cec580c8",
+      """{"at":"2025-03-01T10:00:09Z","by":null}"""
+    ),
+    Form(
+      "creators",
+      8,
+      _(Wiki).creators(Vector(page)),
+      "f661ad89d87e07167bd09099b2b80119cc3f3e919b81b99ca9248ca7674cb26f",
+      """{"$type":"Account","name":"ExampleUser"}"""
+    ),
+    Form(
+      "creators",
+      8,
+      _(Wiki).creators(Vector(byIp)),
+      "6da332761a821c48e1cc2f5d46272bf584c1d2e3db01299a7a28eca8655f7570",
+      """"Ip""""
+    ),
+    Form(
+      "creators",
+      8,
+      _(Wiki).creators(Vector(byTemporary)),
+      "b2362ff995de8844c252a8510eee719901ac2449262958c5255f3416354187b4",
+      """"Temporary""""
+    ),
+    Form(
+      "creators",
+      8,
+      _(Wiki).creators(Vector(second)),
+      "2d5ea2d056e56fcb8561860d07da10aea95e23f8fcb236c1073a0cb7e1c01a04",
+      """"Hidden""""
+    ),
+    Form(
+      "edits",
+      8,
+      _(Wiki).edits(Vector(page), March),
+      "141be99c39225782d57867f480223c9ce6b1213c27c76125acd119fdef7b0001",
+      """[{"actor":{"$type":"Account","name":"ExampleUser"},"at":"2025-03-01T10:00:00Z",
+        |"delta":120,"reverted":false,"restores":false},{"actor":"Ip",
+        |"at":"2025-03-01T10:00:01Z","delta":-40,"reverted":true,"restores":false},
+        |{"actor":"Temporary","at":"2025-03-01T10:00:02Z","delta":0,"reverted":false,
+        |"restores":true},{"actor":"Hidden","at":"2025-03-01T10:00:03Z",
+        |"delta":5000000000,"reverted":false,"restores":false}]"""
+    ),
+    Form(
+      "files",
+      11,
+      _(Wiki).files("Example files", true),
+      "b05708d8da11256deca97daf40d7f22c7ce49915e51d7b4532428c46c0b292e6",
+      """[{"title":"File:Example.jpg","uploader":{"$type":"Account",
+        |"name":"ExampleUploader"},"uploaded":"2025-03-01T10:00:00Z",
+        |"author":"ExampleUser"},{"title":"File:Undated.jpg","uploader":"Hidden",
+        |"uploaded":null,"author":null}]"""
+    ),
+    Form(
+      "files",
+      11,
+      _(Wiki).files("Files of others", true),
+      "071b64486c82c20b149a2a06b436b1b657be4b303b6b4eb3ba234e8a51ba7060",
+      """[{"title":"File:Ip.jpg","uploader":"Ip","uploaded":"2025-03-01T10:00:00Z",
+        |"author":null},{"title":"File:Temporary.jpg","uploader":"Temporary",
+        |"uploaded":"2025-03-01T10:00:00Z","author":null}]"""
+    ),
+    Form(
+      "accounts",
+      8,
+      _(Wiki).accounts(Vector("ExampleBot", User, "Nobody")),
+      "e92a548a6907a3a618a26ae981dd5f91ee571aa58b575885b43ccd03a741ef40",
+      """{"ExampleBot":{"id":1002,"name":"ExampleBot","registered":null,"bot":true},
+        |"ExampleUser":{"id":1001,"name":"ExampleUser",
+        |"registered":"2025-03-01T10:00:00Z","bot":false}}"""
+    ),
+    Form(
+      "accountsById",
+      8,
+      _(Wiki).accountsById(Vector(account.id, UserId(1009))),
+      "7c7e798032ef18111cfb1a0ee7b3c74561c136d90341d46683e79914e9d7792b",
+      """[[1001,{"id":1001,"name":"ExampleUser","registered":"2025-03-01T10:00:00Z",
+        |"bot":false}]]"""
+    ),
+    Form(
+      "accountsById",
+      8,
+      _(Wiki).accountsById(Vector(undated.id)),
+      "f6fe3cd92314cdf5f97ca1629f6ca56bc7752433f4583efa3d0b16c894a69746",
+      """[[1002,{"id":1002,"name":"ExampleBot","registered":null,"bot":true}]]"""
+    ),
+    Form(
+      "editedIn",
+      8,
+      _(Wiki).editedIn(Set(User), March),
+      "1e2d66b874473233153ad8ede074dd119d4c68e259b4c29525d8ccf7ebe27e9b",
+      """true"""
+    ),
+    Form(
+      "tagged",
+      8,
+      _(Wiki).tagged(User, Tag, March),
+      "46786c213dc46b1ddb69cd1f8d3a9b9d0d2b71f4d70700105be058fa3d3b53ce",
+      """[{"pageId":101,"page":{"ns":0,"title":"Example article"},
+        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}]"""
+    ),
+    Form(
+      "tagged",
+      8,
+      _(Wiki).tagged("ExampleBot", Tag, March),
+      "835d850a8e6ff5b347540a02a13778c241c6b72aeecad8b167d2123476316de7",
+      """[{"pageId":null,"page":{"ns":0,"title":"Example article"},
+        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}]"""
+    ),
+    Form(
+      "works",
+      11,
+      _(Wiki).works(Some("Project:Example")),
+      "b8220a937bff003b2a797fd00864ab39c5102d5e77275d2ed9491333f8ef81ac",
+      """{"pages":250,"titles":["Example.djvu"]}"""
+    ),
+    Form(
+      "works",
+      11,
+      _(Wiki).works(None),
+      "06771e9edbcff98c6627d8d315ec2810e2b9ccb14b43cd18af671369a6419f54",
+      """null"""
+    ),
+    Form(
+      "allTagged",
+      1,
+      _(Wiki).allTagged(Tag, March),
+      "4310e5782386488378f914decbf0f2d397c4bed216c6b5e953c179fa2a6d9c46",
+      """{"edits":[[{"$type":"Account","name":"ExampleUser"},{"pageId":101,"page":{"ns":0,"title":"Example article"},
+        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}],
+        |["Ip",{"pageId":null,"page":{"ns":0,"title":"Example article"},
+        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}],
+        |["Temporary",{"pageId":101,"page":{"ns":0,"title":"Example article"},
+        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}],
+        |["Hidden",{"pageId":101,"page":{"ns":0,"title":"Example article"},
+        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}]],
+        |"gone":[[109,[1,"Gone"]],[110,null]]}"""
+    ),
+    Form(
+      "hashtagTool",
+      8,
+      _.hashtagTool(Wiki, Tag, March),
+      "7e00745df94bf985b9f267d1d8aaf88230193254847f3183f91841f3b2f8b797",
+      """{"edits":{"ExampleUser":3}}"""
+    ),
+    Form(
+      "registeredGlobally",
+      8,
+      _.registeredGlobally(User),
+      "0192f7fbd80c649c5298ce455f271d94bcdaa3121565beebc5d10cb3babb10e6",
+      """"2025-03-01T10:00:00Z""""
+    ),
+    Form(
+      "editedAnywhereBefore",
+      8,
+      _.editedAnywhereBefore(User, March.until),
+      "73ac08cc90ec9209e0544ab54364a365520a032b849b6ce47c8d79d8ad6ddb5d",
+      """true"""
+    )
+  )
+
+  "What is kept" should "be found and read in the files of an earlier run" in {
+    val in = folder()
+    Forms.foreach(form => KeptFile.write(in.resolve(form.name))(_.write(form.json.getBytes(UTF_8))))
+    val under = fake()
+    Forms.foreach(form =>
+      withClue(s"${form.kind}: ")(
+        form.read(cached(form.of(under), in, Clock())) shouldBe form.read(fake())
+      )
+    )
+    under.calls shouldBe empty
+  }
+
+  // A spec for each kind. The forms have every case of a type that several kinds keep, so that a
+  // change of one fails for each of them; raise every kind that keeps the type all the same.
+  Forms.map(_.kind).distinct.foreach { kind =>
+    it should s"have the name and the form of its number for $kind" in {
+      Forms.filter(_.kind == kind).foreach { form =>
+        CachedReads.Versions.get(kind) shouldBe Some(form.version)
+        val in = folder()
+        form.read(cached(form.of(fake()), in, Clock())): Unit
+        names(in) shouldBe Vector(form.name)
+        KeptFile.read(in.resolve(form.name))(file => String(file.readAllBytes(), UTF_8)) shouldBe
+          Some(form.json)
+      }
+    }
+  }
+
+  /** What [[CachedReads]] passes on or does not answer, so that nothing of it is kept. */
+  private val NotKept =
+    Set(
+      "apply",
+      "timed",
+      "tellingTo",
+      "source",
+      "ready",
+      "namesAtOnce",
+      "editedPages",
+      "proofread",
+      "editedWorks"
+    )
+
+  it should "have a number and a form shown here for every kind of read" in {
+    val methods = classOf[WikiReads].getMethods ++ classOf[Wikis].getMethods
+    // Of a method with a body the compiler makes a second one, with a dollar sign.
+    val kinds = methods.map(_.getName).filterNot(_.contains('$')).toSet -- NotKept
+    CachedReads.Versions.keySet shouldBe kinds
+    Forms.map(_.kind).toSet shouldBe kinds
+  }
+
+  it should "be nothing of what is only passed on" in {
+    val in = folder()
+    val reads = cached(fake(), in, Clock())(Wiki)
+    val works = WorksRead(Namespace(250), Set("Example.djvu"))
+    reads.allTagged(Tag, March) shouldBe None
+    reads.editedPages(Set(account.id), March) shouldBe None
+    reads.proofread(works, false, Set(account.id), March) shouldBe None
+    reads.editedWorks(works, false, Set(account.id), March) shouldBe None
+    reads.namesAtOnce shouldBe 50
+    names(in) shouldBe empty
+  }
+
+  it should "need no other number for a new field that may be missing" in {
+    val earlier = json(CachedReadsSpec.Earlier(User))
+    read[CachedReadsSpec.Later](earlier) shouldBe CachedReadsSpec.Later(User, None)
+    // An answer without the field is still written as before.
+    json(CachedReadsSpec.Later(User, None)) shouldBe earlier
+    // An option alone is not enough: without the default the old file does not read.
+    Try(read[CachedReadsSpec.WithoutDefault](earlier)).isFailure shouldBe true
+  }
+
+object CachedReadsSpec:
+
+  /** A stored type as it was, and as it is with one more field. */
+  private final case class Earlier(name: String) derives ReadWriter
+  private final case class Later(name: String, added: Option[String] = None) derives ReadWriter
+  private final case class WithoutDefault(name: String, added: Option[String]) derives ReadWriter

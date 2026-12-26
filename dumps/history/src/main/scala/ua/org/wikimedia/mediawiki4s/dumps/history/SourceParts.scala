@@ -18,8 +18,9 @@ private[history] trait SourceParts:
   /** The files of `wiki` in `version`, in the order of time. */
   def parts(version: HistoryVersion, wiki: String): Vector[PartFile]
 
-  /** The file of `part`, on this computer. */
-  def file(part: PartFile): HistoryPart
+  /** The file of `part`, on this computer; `seen` is told how many bytes of a download have come.
+    */
+  def file(part: PartFile, seen: Long => Unit): HistoryPart
 
 /** The files of the site whose dumps are at `root`, downloaded into `store`, one request at a time.
   */
@@ -49,13 +50,13 @@ private[history] final class SiteParts(http: Http, root: Uri, store: HistoryStor
       yield PartFile(name, file.size)
     PartFile.of(files, version, database)
 
-  def file(part: PartFile): HistoryPart =
+  def file(part: PartFile, seen: Long => Unit): HistoryPart =
     // Looked at again in its turn: another thread may have downloaded it while this one waited.
     if store.has(part) then store.file(part.name)
     else
       alone {
         if store.has(part) then store.file(part.name)
-        else store.download(http, addressOf(part.name), part)
+        else store.download(http, addressOf(part.name), part, seen)
       }
 
   private def addressOf(name: PartName): Uri =
@@ -77,7 +78,7 @@ private[history] final class FolderParts(root: Path, store: HistoryStore) extend
   def parts(version: HistoryVersion, wiki: String): Vector[PartFile] =
     orMissing(store.parts(version, wiki))
 
-  def file(part: PartFile): HistoryPart =
+  def file(part: PartFile, seen: Long => Unit): HistoryPart =
     if !store.has(part.name) then requireHistory()
     val found = store.file(part.name)
     if part.size.exists(_ != found.size) then throw DumpError.Mismatch(found.path.toString)

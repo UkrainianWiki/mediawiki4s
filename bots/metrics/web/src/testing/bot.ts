@@ -34,6 +34,7 @@ export class FakeBot {
     'GET api/project': () => [200, project],
     'POST api/check': () => [200, checkNone],
     'GET api/runs/current': () => [200, runIdle],
+    'GET api/runs/current/live': () => [404, { why: 'there is no report of a count that runs' }],
     'GET api/reports/2025': () => [404, { why: 'there is no report of this year' }]
   }
 

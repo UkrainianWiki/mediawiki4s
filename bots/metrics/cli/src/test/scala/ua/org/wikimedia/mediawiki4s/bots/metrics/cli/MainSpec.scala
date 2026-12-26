@@ -30,7 +30,14 @@ import sttp.model.HeaderNames
 import sttp.monad.{IdentityMonad, MonadError}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{HistoryChoice, Labels, Options, WikiRefused}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{
+  AffiliateFiles,
+  HistoryChoice,
+  Labels,
+  Options,
+  TargetsFile,
+  WikiRefused
+}
 import ua.org.wikimedia.mediawiki4s.bots.ui.Serving
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
@@ -101,6 +108,30 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     val (_, told) = run(asked, Contact)
     told should contain("a\\u001b[2J\\u202e: not counted: NotAWikimediaWiki")
     told.mkString should not include "\u001b"
+  }
+
+  it should "tell how to mend targets without years in a line that can be copied" in {
+    val asked = options()
+    def file(name: String, lines: String*) =
+      Files.writeString(asked.register.resolveSibling(name), lines.mkString("", "\n", "\n"), UTF_8)
+    val targets = file("targets.tsv", "metric\tprogramme\ttarget\tbasis", "files\t\t5\t")
+    val files = AffiliateFiles(
+      file("programmes.tsv", "programme\tname\tdirection\toverlap", "p\tP\td\t"),
+      file(
+        "directions.tsv",
+        "direction\tname\tpeople\torganisers\tpartnerships\tpartnerships_to",
+        "d\tD\t\t\t\t"
+      ),
+      Some(TargetsFile(targets, None))
+    )
+    val (status, told) = run(asked.copy(affiliate = Some(files)), Contact)
+    status shouldBe ExitStatus.Usage
+    val line = told.find(_.contains("no column year")).get
+    line should include("targets.tsv")
+    line should endWith(
+      "as in \"2026 files contests 500 method\", with a tab, not a space, between the parts"
+    )
+    line should not include "\\u"
   }
 
   it should "be refused when the site has no history files, asking no wiki" in {
@@ -204,12 +235,15 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
       throw IllegalStateException("it waits for ever")
     def close(): Unit = closed.countDown()
 
-  /** `metrics ui` on a folder of its own, serving in a thread of its own. */
+  /** `metrics ui` on a folder of its own, serving in a thread of its own. Each line it tells goes
+    * through `terminal` first.
+    */
   private final class Page(
       env: Map[String, String],
       browser: Boolean,
       in: InputStream,
-      backend: () => Backend[Identity]
+      backend: () => Backend[Identity],
+      terminal: String => Unit = _ => ()
   ):
     val dir: Path = Files.createTempDirectory("metrics")
     private val bytes = ByteArrayOutputStream()
@@ -232,7 +266,10 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
         env + ("XDG_CACHE_HOME" -> dir.resolve("cache").toString),
         source,
         backend,
-        told.add(_): Unit,
+        line =>
+          terminal(line)
+          told.add(line): Unit
+        ,
         surroundings
       )
     )
@@ -346,6 +383,14 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     a[ConnectException] should be thrownBy page.json("api/project")
   }
 
+  it should "tell whether the history files come from a folder, also from one that is not there" in {
+    val dumps = Files.createTempDirectory("dumps").toString
+    for (of, isFolder) <- Vector("site" -> false, dumps -> true, "no-such-folder" -> true) do
+      val page = Page(Contact + (Dumps -> of), true, ended, () => fail("a backend was made"))
+      page.json("api/project")("fromFolder").bool shouldBe isFolder
+      page.exit()
+  }
+
   it should "end with its input also while a count runs" in {
     val writer = PipedOutputStream()
     val waiting = Waiting()
@@ -393,6 +438,41 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     eventually(page.json("api/runs/current")("ended") shouldBe ujson.Str("incomplete"))
     page.told.asScala should contain("a: not counted: NotAWikimediaWiki")
     page.stdout shouldBe empty
+    page.exit()
+  }
+
+  it should "let a person skip an activity while the terminal takes no line, and keep their order" in {
+    val shut = CountDownLatch(1)
+    val waiting = Waiting()
+    val page = Page(
+      Contact,
+      browser = true,
+      ended,
+      () => waiting,
+      line => if line.startsWith("a: not counted") then shut.await()
+    )
+    page.address
+    val refused = OfAWiki.replace("xx.wikipedia", "xx.wikipeda")
+    val asked = OfAWiki.linesIterator.toVector.last.replace("a\tA", "b\tB")
+    Files.writeString(page.dir.resolve("activities.tsv"), s"$refused$asked\n", UTF_8)
+    page.post("api/runs", """{"year": 2025, "keep": false, "history": false}""")
+    waiting.asked.await(WaitSeconds, TimeUnit.SECONDS) shouldBe true
+    try
+      eventually(page.json("api/runs/current")("activities")(0)("state").str shouldBe "failed")
+      val skipped =
+        CompletableFuture.supplyAsync(() =>
+          page.post("api/runs/current/skip", """{"activity": "b"}""")
+        )
+      skipped.get(WaitSeconds, TimeUnit.SECONDS)("activities")(1)("state").str shouldBe "skipped"
+      withClue("the count does not wait for the terminal for ever: ")(
+        eventually(page.json("api/runs/current")("ended").str shouldBe "nothing-counted")
+      )
+      page.told.asScala.count(_.contains("not counted")) shouldBe 0
+    finally shut.countDown()
+    eventually(
+      page.told.asScala.toVector.filter(_.contains("not counted")) shouldBe
+        Vector("a: not counted: NotAWikimediaWiki", "b: not counted: skipped")
+    )
     page.exit()
   }
 

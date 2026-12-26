@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.{Duration, Instant}
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.duration.DurationInt
 
@@ -50,6 +51,29 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       (_, pages, _) => creations.filter((id, _) => pages(id)),
       () => Now
     )
+
+  /** Hears how much was asked for, and how much was kept from before. */
+  private final class Listener extends ReadProgress:
+    private val ofAsked = AtomicReference(Vector.empty[(ActivityStep, Int)])
+    private val ofKept = AtomicReference(Vector.empty[(ActivityStep, Int)])
+    def asked: Vector[(ActivityStep, Int)] = ofAsked.get
+    def kept: Vector[(ActivityStep, Int)] = ofKept.get
+    def more(step: ActivityStep, things: Int): Unit = add(ofAsked, step, things)
+    def saved(step: ActivityStep, things: Int): Unit = add(ofKept, step, things)
+    private def add(
+        to: AtomicReference[Vector[(ActivityStep, Int)]],
+        step: ActivityStep,
+        things: Int
+    ): Unit = if things > 0 then to.updateAndGet(_ :+ (step, things)): Unit
+
+  /** The replica `tables` over a wiki whose answers were all saved an hour ago. */
+  private def overSaved(creations: Map[PageId, Begun], tables: FakeTables): ReplicaReads =
+    val inner = FakeReads()
+    val under = new Wikis:
+      export inner.{apply, editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source}
+      def timed[A](read: => A): (A, Option[AnswerAge]) =
+        (read, Some(AnswerAge(Now.minus(Duration.ofHours(1)), wasSaved = true)))
+    new ReplicaReads(under, _ => tables, _ => codec, (_, _, _) => creations, () => Now)
 
   private def account(id: Long, name: String, groups: UserGroup*) =
     Account(UserId(id), UserName(name), Some(Uploaded), Some(5), false, groups.toSet)
@@ -382,7 +406,7 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val tables = FakeTables(behind = 30.seconds, linksBehind = 2.hours)
     val all = reads(FakeReads(), Wiki -> tables)
     def age(read: => Any) = all.timed(read) match
-      case (_, at) => at.map(Duration.between(_, Now))
+      case (_, at) => at.map(age => Duration.between(age.at, Now))
     age(all(Wiki).accounts(Vector("ExampleUser"))) shouldBe Some(Duration.ofSeconds(30))
     age(all(Wiki).template("Example")) shouldBe Some(Duration.ofHours(2))
     age {
@@ -390,6 +414,16 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       all(Wiki).accounts(Vector("ExampleUser"))
     } shouldBe Some(Duration.ofHours(2))
     age(all(Wiki).linkedUsers("Project:Example")) shouldBe None
+  }
+
+  it should "be as old as a saved one of the wiki beside it, but count as asked for now" in {
+    val log = Map(PageId(1) -> Begun(inDays(1), None))
+    val all = overSaved(log, FakeTables(revisions = Vector(revision(2, 2, inDays(1), named))))
+    val saved = Now.minus(Duration.ofHours(1))
+    def ageOf(pages: PageFacts*) = all.timed(all(Wiki).begun(pages.toVector, Dates)) match
+      case (_, age) => age
+    ageOf(facts(1)) shouldBe Some(AnswerAge(saved, wasSaved = true))
+    ageOf(facts(1), facts(2)) shouldBe Some(AnswerAge(saved, wasSaved = false))
   }
 
   "A replica" should "be refused when it is over a day behind, and used when a day" in {
@@ -415,6 +449,118 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     tables.calls shouldBe empty
   }
 
+  "The reads of a replica" should "tell how many things of a step they have done" in {
+    val photos = Vector(
+      page(11, Namespace.File, "A.jpg"),
+      page(12, Namespace.File, "Missing.jpg"),
+      page(13, Namespace.File, "Moved.jpg", redirect = true)
+    )
+    val tables = FakeTables(
+      people = Vector(example),
+      categories =
+        Map(CategoryName("Example") -> articles, CategoryName("Example photos") -> photos),
+      files = Map(file("A.jpg", Uploaded, named))
+    )
+    val told = Listener()
+    val wiki = reads(FakeReads(), Commons -> tables).tellingTo(told)(Commons)
+    wiki.category("Example")
+    wiki.files("Example photos", false)
+    wiki.accounts(Vector("ExampleUser", "Nobody"))
+    withClue("the redirect and the page without a file are done with too: ")(
+      told.asked shouldBe
+        Vector(ActivityStep.Lists -> 5, ActivityStep.Files -> 3, ActivityStep.Accounts -> 2)
+    )
+    told.kept shouldBe empty
+  }
+
+  they should "tell each page once whose beginning or edits they have, and leave the rest to the wiki" in {
+    val tables = FakeTables(revisions =
+      Vector(
+        revision(7001, 1, inDays(1), named),
+        revision(7002, 2, inDays(1), named),
+        revision(7003, 3, inDays(2), named, None)
+      )
+    )
+    val byLog = Map(PageId(1) -> Begun(inDays(1), None))
+    val told = Listener()
+    val under = FakeReads()
+    val wiki = logged(under, byLog, Wiki -> tables).tellingTo(told)(Wiki)
+    val pages = Vector(1L, 2L, 3L, 9L).map(facts)
+    wiki.begun(pages, Dates)
+    told.asked shouldBe Vector(ActivityStep.Beginnings -> 1, ActivityStep.Beginnings -> 2)
+    wiki.edits(pages, Dates)
+    told.asked.drop(2) shouldBe Vector(ActivityStep.Edits -> 3)
+    withClue("what the wiki is asked for it tells itself: ")(
+      under.calls shouldBe Vector(
+        Call.Begun(Wiki, Vector(PageId(9)), Dates),
+        Call.Edits(Wiki, Vector(PageId(3)), Dates)
+      )
+    )
+    val before = told.asked
+    wiki.creators(pages)
+    wiki.allTagged(Tag, Dates)
+    wiki.editedIn(Set("ExampleUser"), Dates)
+    told.asked shouldBe before
+    told.kept shouldBe empty
+  }
+
+  they should "tell pages of a log of the wiki that was saved before as kept" in {
+    val told = Listener()
+    val tables = FakeTables(revisions = Vector(revision(7002, 2, inDays(1), named)))
+    val all = overSaved(Map(PageId(1) -> Begun(inDays(1), None)), tables)
+    all.tellingTo(told)(Wiki).begun(Vector(facts(1), facts(2)), Dates) should have size 2
+    told.kept shouldBe Vector(ActivityStep.Beginnings -> 1)
+    told.asked shouldBe Vector(ActivityStep.Beginnings -> 1)
+  }
+
+  they should "be told of by the wiki when it answers in the replica's place" in {
+    val heard = AtomicReference(false)
+    val inner = FakeReads()
+    val under = new Wikis:
+      export inner.{
+        apply,
+        editedAnywhereBefore,
+        hashtagTool,
+        ready,
+        registeredGlobally,
+        source,
+        timed
+      }
+      override def tellingTo(progress: ReadProgress): Wikis =
+        heard.set(true)
+        inner
+    val all =
+      new ReplicaReads(under, _ => FakeTables(), _ => codec, (_, _, _) => Map.empty, () => Now)
+    all.tellingTo(StepCounter.silent)(Commons).files("Example photos", true)
+    heard.get shouldBe true
+    inner.calls shouldBe Vector(Call.Files(Commons, "Example photos", true))
+  }
+
+  they should "be stopped by a refusal, whomever they tell" in {
+    val down = FakeTables(broken = Some(ReplicaError.Unreachable("ukwiki")))
+    val all = reads(FakeReads(), Wiki -> down)
+    val why = refused(all.tellingTo(StepCounter.silent)(Wiki).template("Example"))
+    refused(all(Wiki)) shouldBe why
+    refused(all.tellingTo(StepCounter.silent)(Wiki)) shouldBe why
+  }
+
+  "An interrupt" should "end one read and refuse no other" in {
+    val tables = FakeTables(categories = Map(CategoryName("Example") -> articles))
+    val held = HeldTables(tables, held = "Held")
+    val all =
+      new ReplicaReads(FakeReads(), _ => held, _ => codec, (_, _, _) => Map.empty, () => Now)
+    val ended = AtomicReference(Option.empty[Throwable])
+    val thread = Thread.ofVirtual.start { () =>
+      try all(Wiki).category("Held"): Unit
+      catch case error: Throwable => ended.set(Some(error))
+    }
+    held.isAsked shouldBe true
+    thread.interrupt()
+    thread.join()
+    ended.get.map(_.getClass) shouldBe Some(classOf[InterruptedException])
+    all(Wiki).category("Example").pages should have size 4
+  }
+
   "All of a run's replicas" should "be asked whether they answer" in {
     val all = reads(
       FakeReads(),
@@ -437,4 +583,18 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     kept(under).accounts(name) shouldBe empty
     tables.calls shouldBe Vector("accounts")
     under.calls should have size 1
+  }
+
+  they should "be of answers asked for now, however far the replica is behind" in {
+    val sizes = AnswerSizes()
+    val tables = FakeTables(people = Vector(example), behind = 30.seconds)
+    def kept =
+      CachedReads(reads(FakeReads(), Wiki -> tables), in, () => Now, false, (_, _) => (), sizes)
+    lazy val in = folder()
+    val first = kept
+    first(Wiki).accounts(Vector("ExampleUser"))
+    val asked = sizes.asked
+    (sizes.saved, asked > 0, first.oldestRead) shouldBe (0L, true, Some(Now.minusSeconds(30)))
+    kept(Wiki).accounts(Vector("ExampleUser"))
+    (sizes.saved, sizes.asked) shouldBe (asked, asked)
   }

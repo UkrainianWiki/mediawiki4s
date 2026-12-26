@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.{IOException, UncheckedIOException}
 import java.nio.file.{FileSystemException, Path}
-import java.time.ZoneOffset
+import java.time.{Duration, Instant, LocalDate, ZoneOffset}
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.util.control.NonFatal
 
@@ -24,12 +25,14 @@ enum HistoryChoice:
   case Off
 
 /** The files that a run reads, all of them in the folder, by the wiki's id as the register has it.
-  * `windows` are the periods after an activity of which they also tell who edited, by the wiki.
+  * `windows` are the periods after an activity of which they also tell who edited, by the wiki, and
+  * `periods` those of the activities that they cover.
   */
 final case class HistoryPlan(
     version: HistoryVersion,
     parts: Map[String, Vector[HistoryPart]],
-    windows: Map[String, Vector[Period]] = Map.empty
+    windows: Map[String, Vector[Period]] = Map.empty,
+    periods: Map[String, Vector[Period]] = Map.empty
 ):
 
   /** Whether the edits of `period` on `wiki` are read from the files. */
@@ -41,12 +44,15 @@ final case class HistoryPlan(
 private[metrics] final class HistoryRefused(val line: String) extends RuntimeException(line)
 
 /** Chooses, downloads and reads the edit history files of a run. `tell` is told where the `files`
-  * are from, and of each download and each read before it begins; of a folder none is downloaded. A
-  * file or a listing that cannot be had or read is a [[HistoryRefused]], which names the folder
-  * where there is one; an interrupt stays what it is.
+  * are from, and of each download and each read before it begins, and, at most once a second by
+  * `now`, how far they are; of a folder none is downloaded. A file or a listing that cannot be had
+  * or read is a [[HistoryRefused]], which names the folder where there is one; an interrupt stays
+  * what it is.
   */
-final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
+final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit, now: () => Instant):
   import HistorySource.*
+
+  def this(files: HistoryFiles, tell: RunEvent => Unit) = this(files, tell, () => Instant.now())
 
   /** The folder that the site's files are downloaded into, or that of the dumps. */
   private val store = files.kept
@@ -75,34 +81,134 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
       counted: Set[String],
       proofread: Set[String],
       windows: Vector[Period]
+  ): Option[HistoryPlan] = plan(choice, needs, counted, proofread, windows, _ => ())
+
+  /** The same; `chosen` is told, once the files are chosen and before any is downloaded, whether
+    * there is one to download. It is not called when the run has no files.
+    */
+  private[metrics] def plan(
+      choice: HistoryChoice,
+      needs: Map[String, Vector[Period]],
+      counted: Set[String],
+      proofread: Set[String],
+      windows: Vector[Period],
+      chosen: Boolean => Unit
   ): Option[HistoryPlan] =
     val without = Without(counted, proofread)
     val asked = needs.filter((_, periods) => periods.nonEmpty)
     if asked.isEmpty then None
     else
-      val chosen = choice match
+      val found = choice match
         case HistoryChoice.Newest      => newest(asked, windows, without)
         case HistoryChoice.Of(version) => of(version, asked, windows, without)
         case HistoryChoice.Off         => None
-      chosen.flatMap(downloaded(_, without))
+      found.flatMap(downloaded(_, without, chosen))
 
   /** The edits that `wanted` has by wiki, each planned wiki's files read once for all of them. A
     * wiki of which nothing is wanted is not read. What is picked is kept in `cache` as
     * [[KeptEdits]] does, and a wiki of which an earlier run kept the very same is not read again:
-    * `tell` is told so. That it cannot be kept is told too, and fails nothing.
+    * `tell` is told so. That it cannot be kept is told too, and fails nothing. `measured` is given
+    * how many of all the bytes are done that are to be read.
     */
   private[metrics] def read(
       plan: HistoryPlan,
       wanted: Vector[Map[String, Wanted]],
-      cache: Path
+      cache: Path,
+      measured: (Long, Long) => Unit
   ): Map[String, EditIndex] =
     val kept = KeptEdits(cache)
-    val indexes = for
+    val reads = for
       (wiki, parts) <- plan.parts.toVector.sortBy((wiki, _) => wiki)
       asked = wanted.flatMap(_.get(wiki))
       if asked.nonEmpty
-    yield wiki -> indexOf(wiki, plan.version, parts, asked, kept)
+    yield (wiki, parts, asked, toRead(parts, asked))
+    val measure = Measure(reads.flatMap((_, _, _, bytes) => bytes.values).sum, measured)
+    val indexes = reads.map { (wiki, parts, asked, bytes) =>
+      val index = indexOf(
+        wiki,
+        plan.version,
+        parts,
+        asked,
+        kept,
+        // A file is read a little beyond the end of what is asked.
+        (name, read) => measure.reached(name, math.min(read, atMost(bytes.getOrElse(name, 0L))))
+      )
+      // Also those that nothing was read of.
+      bytes.foreach(measure.done)
+      wiki -> index
+    }
     indexes.toMap
+
+  /** Whether an earlier run seems to have kept in `cache` all that `wanted` has of the `wikis`, so
+    * that [[read]] will need no pass; `false` when that cannot be told.
+    */
+  private[metrics] def areKept(
+      plan: HistoryPlan,
+      wikis: Vector[String],
+      wanted: Vector[Map[String, Wanted]],
+      cache: Path
+  ): Boolean =
+    val kept = KeptEdits(cache)
+    wikis.forall { wiki =>
+      val asked = wanted.flatMap(_.get(wiki))
+      asked.isEmpty || plan.parts.get(wiki).exists { parts =>
+        try kept.seemsToHave(questionOf(wiki, plan.version, parts, asked))
+        catch case _: HistoryRefused => false
+      }
+    }
+
+  /** About how much is to be read of the files of `wikis` for all that the `plan` is made for. */
+  private[metrics] def bytes(plan: HistoryPlan, wikis: Vector[String]): Long =
+    val each = for
+      wiki <- wikis
+      parts <- plan.parts.get(wiki)
+      asked = Vector(plan.periods, plan.windows).flatMap(_.getOrElse(wiki, Vector.empty))
+    yield toRead(parts, asked.map(Wanted.editorsIn)).values.sum
+    each.sum
+
+  /** About how many bytes are read of each of the `parts` of one wiki that a read for what is
+    * `wanted` opens. It ends with the last period, so of a year's file only the share of the year
+    * before that counts, the year being over with the version. Where in a file of all time that is
+    * nobody knows, so all of it counts.
+    */
+  private def toRead(parts: Vector[HistoryPart], wanted: Vector[Wanted]): Map[PartName, Long] =
+    val read = for
+      until <- wanted.map(_.period.until).maxOption.toVector
+      part <- EditIndex.partsRead(parts, wanted)
+    yield part.name -> math.round(sizeOf(part) * shareBefore(until, part.name))
+    read.toMap
+
+  /** Gives `measured` how much is done of the `all` bytes of some files. */
+  private final class Measure(all: Long, measured: (Long, Long) => Unit):
+    private val pace = OnceASecond(now)
+    private val files = AtomicReference(Map.empty[PartName, Long])
+
+    /** So many `bytes` of the file are done so far. */
+    def reached(name: PartName, bytes: Long): Unit =
+      set(name, bytes)
+      pace.maybe(told())
+
+    /** The file, of so many `bytes`, is done with. */
+    def done(name: PartName, bytes: Long): Unit =
+      if !files.get.get(name).contains(bytes) then set(name, bytes)
+      pace.always(told())
+
+    private def set(name: PartName, bytes: Long): Unit =
+      files.updateAndGet(_.updated(name, bytes)): Unit
+
+    // A file may turn out larger than its listing said.
+    private def told(): Unit =
+      measured(math.min(files.get.values.sum, all), all)
+
+  /** How much of a file's `bytes` may be told as read while it is being read: a little less than
+    * all, since the part of a year that is read may have more edits than its share of the days.
+    */
+  private def atMost(bytes: Long): Long = bytes - bytes / UntoldPart
+
+  /** The part's length, 0 when it cannot be looked at: the read then says why. */
+  private def sizeOf(part: HistoryPart): Long =
+    try part.size
+    catch case _: (DumpError | IOException) => 0
 
   /** The index of `parts`, as an earlier run kept it or by reading them. */
   private def indexOf(
@@ -110,21 +216,18 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
       version: HistoryVersion,
       parts: Vector[HistoryPart],
       wanted: Vector[Wanted],
-      kept: KeptEdits
+      kept: KeptEdits,
+      reached: (PartName, Long) => Unit
   ): EditIndex =
-    def question = PickedFrom(
-      version,
-      wiki,
-      parts.map(part => part.name -> had(part.name.fileName)(part.size)),
-      wanted
-    )
+    def question = questionOf(wiki, version, parts, wanted)
     val asked = question
     kept.find(asked) match
       case Some(index) =>
         tell(RunEvent.PickedUsed(wiki))
         index
       case None =>
-        val index = EditIndex.read(parts, wanted)(readOne)
+        val index =
+          EditIndex.read(parts, wanted)((name, read) => readOne(name, () => read(reached(name, _))))
         // Not of a file that another run replaced meanwhile: its size is then another.
         try
           if question == asked then kept.keep(asked, index)
@@ -134,6 +237,15 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
           case NonFatal(e) if !Http.interrupted(e) =>
             tell(RunEvent.PickedNotKept(wiki, SafeError.describe(e)))
         index
+
+  private def questionOf(
+      wiki: String,
+      version: HistoryVersion,
+      parts: Vector[HistoryPart],
+      wanted: Vector[Wanted]
+  ): PickedFrom =
+    val sized = parts.map(part => part.name -> had(part.name.fileName)(part.size))
+    PickedFrom(version, wiki, sized, wanted)
 
   private[metrics] def readOne(name: PartName, read: () => Unit): Unit =
     val file = name.fileName
@@ -170,7 +282,8 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
         .map(version => version -> covered(needs, version))
         .filter((_, wanted) => wanted.nonEmpty)
         .map((version, wanted) =>
-          Chosen(version, wanted.map((wiki, of) => wiki -> listed(version, wiki, of, windows)))
+          val found = wanted.map((wiki, of) => wiki -> listed(version, wiki, of, windows))
+          Chosen(version, found, wanted)
         )
       val chosen = tried
         .find(one => if folder.isEmpty then one.lacking.isEmpty else one.missing.isEmpty)
@@ -198,7 +311,7 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
     else
       val has = if folder.isEmpty then downloadedFirst else fromSource
       val found = wanted.map((wiki, periods) => wiki -> has(version, wiki, periods, windows))
-      Some(whole(Chosen(version, found)))
+      Some(whole(Chosen(version, found, wanted)))
 
   private def downloadedFirst(
       version: HistoryVersion,
@@ -248,7 +361,11 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
     }
     chosen
 
-  private def downloaded(chosen: Chosen, without: Without): Option[HistoryPlan] =
+  private def downloaded(
+      chosen: Chosen,
+      without: Without,
+      any: Boolean => Unit
+  ): Option[HistoryPlan] =
     val found = chosen.found.toVector.sortBy((wiki, _) => wiki)
     found.foreach { (wiki, of) =>
       if of.split == Split.Monthly then
@@ -258,24 +375,38 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
     }
     val wanted = found.collect { case (wiki, Found(Split.Files(parts), _, _, _)) => wiki -> parts }
     Option.when(wanted.nonEmpty) {
-      tell(RunEvent.HistoryFrom(files.source.line))
+      tell(RunEvent.HistoryFrom(files.source.line, isFolder = folder.isDefined))
       tell(RunEvent.HistoryUsed(chosen.version.text))
+      // Of a folder of dumps none is downloaded, also when it was replaced since the look at it.
+      val lacking =
+        if folder.isDefined then Vector.empty
+        else wanted.flatMap((_, parts) => parts).filterNot(part => ofFolder(store.has(part)))
+      any(lacking.nonEmpty)
+      val measure = Measure(
+        lacking.flatMap(_.size).sum,
+        (done, of) => tell(RunEvent.Measured(RunStage.Download, done, of))
+      )
       HistoryPlan(
         chosen.version,
-        wanted.map((wiki, parts) => wiki -> parts.map(fileOf)).toMap,
-        chosen.found.map((wiki, of) => wiki -> of.windows)
+        wanted.map((wiki, parts) => wiki -> parts.map(fileOf(_, measure))).toMap,
+        chosen.found.map((wiki, of) => wiki -> of.windows),
+        chosen.periods
       )
     }
 
-  private def fileOf(part: PartFile): HistoryPart =
+  private def fileOf(part: PartFile, measure: Measure): HistoryPart =
     // By its name alone: one that was replaced since the look at the folder is as good.
     if folder.isDefined then had(part.name.fileName)(files.file(part.copy(size = None)))
-    else download(part)
+    else download(part, measure)
 
-  private def download(part: PartFile): HistoryPart =
+  private def download(part: PartFile, measure: Measure): HistoryPart =
     val file = part.name.fileName
-    if !ofFolder(store.has(part)) then tell(RunEvent.Downloading(file, part.size))
-    orAgain(file)(written(file)(files.file(part)))
+    val lacking = !ofFolder(store.has(part))
+    if lacking then tell(RunEvent.Downloading(file, part.size))
+    val downloaded =
+      orAgain(file)(written(file)(files.file(part, measure.reached(part.name, _))))
+    if lacking then measure.done(part.name, part.size.getOrElse(0))
+    downloaded
 
   /** The versions there are, the newest first; none also when the site has no listing of them. */
   private def versions: Vector[HistoryVersion] =
@@ -306,6 +437,9 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
     folder.fold(orRefused(what)(ask))(_.had(what)(ask))
 
 private[metrics] object HistorySource:
+
+  /** So small a part of a file, one of so many, is told as read only once the file is. */
+  private val UntoldPart = 100
 
   /** What every refusal ends with. */
   private val Instead = "run with --no-history to ask the wikis instead"
@@ -371,8 +505,12 @@ private[metrics] object HistorySource:
       .map((wiki, periods) => wiki -> periods.filter(_.isOverBy(version.until)))
       .filter((_, periods) => periods.nonEmpty)
 
-  /** The files of a version that a run would read, by wiki. */
-  private final case class Chosen(version: HistoryVersion, found: Map[String, Found]):
+  /** The files of a version that a run would read for the `periods`, by wiki. */
+  private final case class Chosen(
+      version: HistoryVersion,
+      found: Map[String, Found],
+      periods: Map[String, Vector[Period]]
+  ):
 
     /** The first wiki, by its id, that has no files for its periods. */
     def lacking: Option[String] =
@@ -383,6 +521,17 @@ private[metrics] object HistorySource:
       found.collect {
         case (wiki, of) if of.split == Split.Lacking || !of.complete => wiki
       }.minOption
+
+  /** The share of the time of a year's file that lies before `until`; 1 for any other. */
+  private def shareBefore(until: Instant, name: PartName): Double = name.span match
+    case PartSpan.OfYear(year) =>
+      def startOf(year: Int) = LocalDate.of(year, 1, 1).atStartOfDay(ZoneOffset.UTC).toInstant
+      val start = startOf(year)
+      val end = Vector(startOf(year + 1), name.version.until).min
+      if until.isBefore(end) then
+        Duration.between(start, until).toMillis.toDouble / Duration.between(start, end).toMillis
+      else 1
+    case PartSpan.AllTime | PartSpan.OfMonth(_) => 1
 
   /** What a list of a wiki's files has: those for the periods needed and for `windows`, and the
     * windows `unlisted`, for which it lacks a file. `complete` says that no other year is seen to

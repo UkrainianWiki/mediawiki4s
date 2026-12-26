@@ -2,35 +2,185 @@
   "state": "counting",
   "year": 2025,
   "startedAt": "2025-06-01T12:00:00Z",
+  "progress": {
+    "stage": "counting",
+    "done": 1,
+    "of": 4,
+    "skipped": 0,
+    "cohorts": 0,
+    "unit": "activities",
+    "percent": 45,
+    "secondsLeft": 900,
+    "atLeast": false,
+    "stages": [
+      "download",
+      "counting",
+      "later",
+      "writing"
+    ],
+    "pass": {
+      "wikis": [
+        "uk.wikipedia"
+      ],
+      "percent": 60
+    }
+  },
   "step": {
-    "kind": "download",
-    "file": "example.tsv.bz2",
-    "size": 240000000
+    "kind": "count",
+    "file": null,
+    "size": null
   },
   "activities": [
     {
       "id": "photos",
       "name": "Example photos",
+      "programme": "contests",
       "state": "counted",
       "why": null,
-      "failure": null
+      "failure": null,
+      "listed": {
+        "articles": 0,
+        "files": 400,
+        "signedUp": 0,
+        "named": 0,
+        "objects": 61,
+        "hashtags": [],
+        "proofread": [],
+        "nothing": false
+      },
+      "figures": [
+        {
+          "metric": "editors",
+          "value": 100,
+          "marks": []
+        },
+        {
+          "metric": "new_editors",
+          "value": null,
+          "marks": []
+        },
+        {
+          "metric": "files",
+          "value": 400,
+          "marks": []
+        }
+      ],
+      "marks": [
+        "incomplete",
+        "so-far"
+      ],
+      "steps": [],
+      "waitsFor": null,
+      "history": null
     },
     {
       "id": "contest",
       "name": "Example contest",
+      "programme": "contests",
       "state": "listed",
       "why": null,
-      "failure": null
+      "failure": null,
+      "listed": {
+        "articles": 1240,
+        "files": 0,
+        "signedUp": 35,
+        "named": 0,
+        "objects": null,
+        "hashtags": [
+          "#ExampleWeek"
+        ],
+        "proofread": [
+          "uk.wikisource"
+        ],
+        "nothing": false
+      },
+      "figures": null,
+      "marks": [],
+      "steps": [],
+      "waitsFor": null,
+      "history": {
+        "wikis": [
+          "uk.wikipedia"
+        ],
+        "percent": 60
+      }
+    },
+    {
+      "id": "monuments",
+      "name": "Example monuments",
+      "programme": "contests",
+      "state": "counting",
+      "why": null,
+      "failure": null,
+      "listed": null,
+      "figures": null,
+      "marks": [],
+      "steps": [
+        {
+          "step": "lists",
+          "done": 82000,
+          "of": 82000,
+          "state": "done",
+          "rows": null,
+          "secondsLeft": null
+        },
+        {
+          "step": "files",
+          "done": 31500,
+          "of": 82000,
+          "state": "doing",
+          "rows": null,
+          "secondsLeft": 2400
+        },
+        {
+          "step": "accounts",
+          "done": 0,
+          "of": null,
+          "state": "waiting",
+          "rows": null,
+          "secondsLeft": null
+        }
+      ],
+      "waitsFor": null,
+      "history": null
     },
     {
       "id": "training",
       "name": "Example training",
+      "programme": "training",
       "state": "waiting",
       "why": null,
-      "failure": null
+      "failure": null,
+      "listed": null,
+      "figures": null,
+      "marks": [],
+      "steps": [],
+      "waitsFor": "monuments",
+      "history": null
+    }
+  ],
+  "programmes": [
+    {
+      "id": "contests",
+      "name": "Contests",
+      "direction": "content",
+      "directionName": "Content",
+      "section": "Contests and campaigns"
+    },
+    {
+      "id": "training",
+      "name": "Training",
+      "direction": "content",
+      "directionName": "Content",
+      "section": null
     }
   ],
   "ended": null,
   "written": false,
-  "messages": []
+  "messages": [],
+  "waits": false,
+  "held": null,
+  "live": 3,
+  "liveFailed": false,
+  "historyFrom": "the history files are those of the dumps' site"
 }

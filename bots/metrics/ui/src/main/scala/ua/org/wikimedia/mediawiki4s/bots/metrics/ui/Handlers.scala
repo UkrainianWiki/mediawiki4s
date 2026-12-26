@@ -6,7 +6,7 @@ import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, Labels, Options}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, Labels, Options, Report}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response, Routes}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import upickle.default.Writer
@@ -14,13 +14,18 @@ import upickle.default.Writer
 import Api.given
 
 /** The routes of the API, all under `api`; what none of them matches is asked of `assets`. A route
-  * takes one method and answers any other with 405. A request that changes something must be
+  * answers a method that it does not take with 405. A request that changes something must be
   * `application/json`, so that no form of another site can send it. Every answer of the API is JSON
   * but a report's file, which is plain text; a refusal is a [[Refusal]] that holds no path. Only
-  * `GET api/names/{file}` and `GET api/reports/{year}/people/{activity}` name accounts.
+  * `GET api/names/{file}`, `GET api/reports/{year}/people/{activity}`,
+  * `GET api/runs/current/people/{activity}` and the three requests of
+  * `api/reports/{year}/decisions` (`GET`, `PUT` and `POST …/restore`) name accounts, and a refusal
+  * of theirs names none.
   *
   * @param cannotCount
   *   why no count can be started, when none can
+  * @param fromFolder
+  *   whether the counts read the edit history files from a folder of dumps
   * @param now
   *   the time, for the current year
   */
@@ -28,27 +33,27 @@ final class Handlers(
     project: ProjectFolder,
     workspace: Workspace,
     cannotCount: Option[String],
+    fromFolder: Boolean,
     now: () => Instant,
     assets: Assets
 ) extends Routes:
   import Handlers.*
 
   def apply(request: Request): Response =
-    route(request.path) match
-      case Some(found) =>
-        if request.method == found.method then found.answer(request)
-        else notAllowed(found.method)
-      case None =>
-        assets.file(request.path) match
-          case Some(file) if request.method == Method.Get => file
-          case Some(_)                                    => notAllowed(Method.Get)
-          case None => refused(NotFound, "there is nothing at this address")
+    val found = routes(request.path)
+    if found.nonEmpty then
+      found
+        .find(_.method == request.method)
+        .fold(notAllowed(found.map(_.method)))(_.answer(request))
+    else
+      assets.file(request.path) match
+        case Some(file) if request.method == Method.Get => file
+        case Some(_)                                    => notAllowed(Vector(Method.Get))
+        case None => refused(NotFound, "there is nothing at this address")
 
   def allowed(path: Vector[String]): Vector[Method] =
-    route(path)
-      .map(_.method)
-      .orElse(assets.file(path).map(_ => Method.Get))
-      .toVector
+    val found = routes(path).map(_.method)
+    if found.nonEmpty then found else assets.file(path).map(_ => Method.Get).toVector
 
   /** `error` as the page shows it: the role of its file, its name as [[ProblemView]] has it, and
     * the page's words where the engine's are for the command line. `out` is the folder of the
@@ -86,12 +91,34 @@ final class Handlers(
       case Vector("api", "runs", "current")     =>
         Some(Route(Method.Get, _ => answered(Ok, workspace.view)))
       case Vector("api", "runs", "current", "stop") => Some(Route(Method.Post, stop))
-      case Vector("api", "reports", year)           => Some(Route(Method.Get, _ => report(year)))
+      case Vector("api", "runs", "current", "skip") =>
+        Some(Route(Method.Post, ofActivity(workspace.skip)))
+      case Vector("api", "runs", "current", "later") =>
+        Some(Route(Method.Post, ofActivity(workspace.later)))
+      case Vector("api", "runs", "current", "continue") =>
+        Some(Route(Method.Post, ofActivity(workspace.resume)))
+      case Vector("api", "runs", "current", "finish") => Some(Route(Method.Post, finish))
+      case Vector("api", "runs", "current", "report") => Some(Route(Method.Get, _ => held))
+      case Vector("api", "runs", "current", "live")   => Some(Route(Method.Get, _ => live))
+      case Vector("api", "runs", "current", "people", activity) =>
+        Some(Route(Method.Get, _ => peopleSoFar(activity)))
+      case Vector("api", "runs", "current", "report", "save") =>
+        Some(Route(Method.Post, saveHeld))
+      case Vector("api", "reports", year) => Some(Route(Method.Get, _ => report(year)))
       case Vector("api", "reports", year, "files", name) =>
         Some(Route(Method.Get, _ => reportFile(year, name)))
       case Vector("api", "reports", year, "people", activity) =>
         Some(Route(Method.Get, _ => people(year, activity)))
       case _ => None
+
+  /** The routes of an address, one for each method it takes. */
+  private def routes(path: Vector[String]): Vector[Route] =
+    path match
+      case Vector("api", "reports", year, "decisions") =>
+        Vector(Route(Method.Get, _ => decisions(year)), Route(Method.Put, decide(year)))
+      case Vector("api", "reports", year, "decisions", "restore") =>
+        Vector(Route(Method.Post, restore(year)))
+      case _ => route(path).toVector
 
   private def view: ProjectView =
     ProjectView(
@@ -102,7 +129,8 @@ final class Handlers(
       project.yearsOffered(now()),
       project.reports,
       cannotCount,
-      project.settingsProblem
+      project.settingsProblem,
+      fromFolder
     )
 
   private def save(request: Request): Response =
@@ -136,8 +164,7 @@ final class Handlers(
 
   private def report(year: String): Response =
     yearOf(year).flatMap(project.yearReport).fold(refused(NotFound, NoReport)) { of =>
-      val state = if of.data.isEmpty then ReportView.Old else ReportView.Ready
-      answered(Ok, ReportView(state, of.data, of.changed, of.files, of.newer))
+      answered(Ok, ReportView.of(of.data, of.changed, of.files, of.newer))
     }
 
   private def reportFile(year: String, name: String): Response =
@@ -147,14 +174,64 @@ final class Handlers(
         Response.asset(TextType, bytes.toArray)
       )
 
+  /** Whom the saved report has. */
   private def people(year: String, activity: String): Response =
     yearOf(year)
       .flatMap(project.people(_, activity))
       .fold(refused(NotFound, "there is no table of the report's people, or it cannot be read"))(
-        people =>
-          val views = people.map(person => PersonView(person.account, person.as.id))
-          answered(Ok, PeopleView(activity, views))
+        named(activity, _)
       )
+
+  /** Whom the count that runs has. */
+  private def peopleSoFar(activity: String): Response =
+    workspace
+      .people(activity)
+      .fold(refused(NotFound, "the count has no such activity yet"))(named(activity, _))
+
+  private def named(activity: String, people: Vector[Report.Person]): Response =
+    val views = people.map(person => PersonView(person.account, person.as.id))
+    answered(Ok, PeopleView(activity, views))
+
+  private def decisions(year: String): Response =
+    folderOf(year).fold(refused(NotFound, NoReport))(of =>
+      answered(Ok, decisionsView(of, project.decisions(of)))
+    )
+
+  private def decide(year: String)(request: Request): Response =
+    changing(request)(Api.decisionRequest)(asked => saving(year)(project.decide(_, asked)))
+
+  private def restore(year: String)(request: Request): Response =
+    changing(request)(Api.nothingAsked)(_ => saving(year)(project.restore))
+
+  /** The table that `act` leaves of the year's decisions, or why it did nothing. */
+  private def saving(year: String)(act: Int => Either[NotSaved, DecisionsTable]): Response =
+    // The view is made within it too, so that no count begins to write the table meanwhile.
+    workspace
+      .saving(
+        folderOf(year).fold(refused(NotFound, NoReport))(of =>
+          act(of).fold(notSaved, table => answered(Ok, decisionsView(of, Some(table))))
+        )
+      )
+      .getOrElse(refused(Conflict, Busy))
+
+  private def decisionsView(year: Int, table: Option[DecisionsTable]): DecisionsView =
+    val file = table.flatMap(_.content.toOption)
+    val cards = file.fold(Vector.empty)(CardView.of(_, project.about(year)))
+    val problems = table.flatMap(_.content.left.toOption).getOrElse(Vector.empty)
+    DecisionsView(
+      table.fold("")(_.version),
+      cards,
+      cards.count(_.isUndecided),
+      project.decidedSince(year),
+      file.exists(_.hasMore),
+      project.compares,
+      project.keptAside(year),
+      problems.map(problem(_, project.out(year)))
+    )
+
+  /** The year that a part of an address names, when it has a folder for its report. */
+  private def folderOf(part: String): Option[Int] =
+    project.reportFolders.find(_.toString == part)
 
   /** The year that a part of an address names, when it has a report. */
   private def yearOf(part: String): Option[Int] = project.reports.find(_.toString == part)
@@ -163,17 +240,16 @@ final class Handlers(
   private def check(request: Request): Response =
     changing(request)(Api.checkRequest) { asked =>
       // A check asks no wiki, so how a count would use answers and history files says nothing.
-      project.options(asked.year, keep = false, history = true) match
+      project.options(asked.year, keep = false, history = true, None) match
         case Left(why)      => refused(Unprocessable, why)
         case Right(options) => answered(Ok, checked(options))
     }
 
   private def checked(options: Options): CheckView =
     val problems = Engine.check(options).map(problem(_, options.out))
-    val differences = options.out.resolve(Engine.DifferencesFile)
     val notUsed =
       project.notUsed.map(of => NotUsedView(of.files.map(_.file), of.missing.map(_.file)))
-    CheckView(problems, Engine.lastDifferences(options.out).exists(_ != differences), notUsed)
+    CheckView(problems, project.keptAside(options.year), notUsed, project.targetYears)
 
   private def start(request: Request): Response =
     changing(request)(Api.runRequest) { asked =>
@@ -193,7 +269,7 @@ final class Handlers(
         (),
         s"the project has no year ${asked.year.toString} to count"
       )
-      options <- project.options(asked.year, asked.keep, asked.history)
+      options <- project.options(asked.year, asked.keep, asked.history, asked.targetsOf)
     yield options
 
   /** A stop takes no body. */
@@ -201,6 +277,46 @@ final class Handlers(
     changing(request)(_ => Some(())) { _ =>
       if workspace.stop() then answered(Ok, workspace.view)
       else refused(Conflict, "no count runs, or its report is being written")
+    }
+
+  /** Says something of the activity that the body names. Its id is no part of the address, as one
+    * may be any text.
+    */
+  private def ofActivity(act: String => Boolean)(request: Request): Response =
+    changing(request)(Api.activityAsked) { id =>
+      if act(id) then answered(Ok, workspace.view)
+      else refused(Conflict, "the activity is counted, or its lists are read, or no count runs")
+    }
+
+  private def finish(request: Request): Response =
+    changing(request)(Api.nothingAsked) { _ =>
+      if workspace.finish() then answered(Ok, workspace.view)
+      else refused(Conflict, "no count runs, or it has nothing left to skip")
+    }
+
+  /** The report that waits to be saved, beside how much the year's has now. */
+  private def held: Response =
+    workspace.held.fold(refused(NotFound, NoneHeld)) { data =>
+      val existing = yearOf(data.year.toString).flatMap(project.yearReport).flatMap(_.data)
+      val changed = project.changedSince(data.year, data)
+      val report = ReportView.inMemory(data, changed)
+      answered(Ok, HeldReportView(report, existing.map(PartView.of)))
+    }
+
+  /** The report of what the count that runs has so far. */
+  private def live: Response =
+    workspace.live.fold(refused(NotFound, "there is no report of a count that runs"))(of =>
+      answered(Ok, LiveReportView(of.number, ReportView.inMemory(of.data, Vector.empty)))
+    )
+
+  private def saveHeld(request: Request): Response =
+    changing(request)(Api.nothingAsked) { _ =>
+      workspace.saveHeld() match
+        case HeldSave.Saved      => answered(Ok, workspace.view)
+        case HeldSave.NoneHeld   => refused(NotFound, NoneHeld)
+        case HeldSave.Busy       => refused(Conflict, Busy)
+        case HeldSave.NotWritten =>
+          refused(Unprocessable, "the report cannot be written, and is still held")
     }
 
   /** What `act` answers to the body that `read` takes of a changing request. */
@@ -220,12 +336,14 @@ object Handlers:
   private val NotFound = 404
   private val MethodNotAllowed = 405
   private val Conflict = 409
+  private val PreconditionFailed = 412
   private val UnsupportedType = 415
   private val Unprocessable = 422
 
   private val JsonType = "application/json"
   private val TextType = "text/plain; charset=utf-8"
   private val NoReport = "there is no report of this year"
+  private val NoneHeld = "no report waits to be saved"
   private val Busy = "a count is running, or something is being saved"
 
   /** A route of the API: the one method it takes, and its answer. */
@@ -236,9 +354,37 @@ object Handlers:
 
   private def refused(status: Int, why: String): Response = answered(status, Refusal(why))
 
-  private def notAllowed(method: Method): Response =
-    refused(MethodNotAllowed, s"this address takes only ${method.wire}")
-      .copy(headers = Vector("Allow" -> method.wire))
+  private def notAllowed(methods: Vector[Method]): Response =
+    val words = methods.map(_.wire)
+    refused(MethodNotAllowed, s"this address takes only ${words.mkString(" and ")}")
+      .copy(headers = Vector("Allow" -> words.mkString(", ")))
+
+  /** Why nothing was saved. None of the texts holds a name or a reason. */
+  private def notSaved(why: NotSaved): Response = why match
+    case NotSaved.NoTable      => refused(NotFound, "the report has no table of differences")
+    case NotSaved.OtherVersion =>
+      refused(
+        PreconditionFailed,
+        "the table of differences was changed since it was opened, or is gone: nothing was saved"
+      )
+    case NotSaved.NoCard =>
+      refused(NotFound, "the table has nothing on this account for this activity and rule")
+    case NotSaved.Unread  => refused(Unprocessable, "the table of differences cannot be read")
+    case NotSaved.OnNamed =>
+      refused(
+        Unprocessable,
+        "there is no decision on an editor whom the register names: take the name off the list"
+      )
+    case NotSaved.WouldLose =>
+      refused(
+        Unprocessable,
+        "nothing was saved, as the table holds something that would be lost if the page wrote it " +
+          "again: an activity's id in it may start with #"
+      )
+    case NotSaved.IsThere  => refused(Conflict, "there is a table of differences already")
+    case NotSaved.NoneKept => refused(NotFound, "no table of an earlier count was kept aside")
+    case NotSaved.NotWritten(error) =>
+      refused(Unprocessable, s"the table of differences cannot be written: $error")
 
   /** Whether the media type of a `Content-Type`, its parameters left out, is JSON's. */
   private def isJson(contentType: Option[String]): Boolean =

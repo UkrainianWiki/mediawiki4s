@@ -1,5 +1,5 @@
 import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import App from '../App.vue'
 import checkNone from '../api/samples/check-none.json'
@@ -46,7 +46,9 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function opened(): Promise<void> {
+/** Opens the results, at `tab` of theirs when one is given. */
+async function opened(tab?: string): Promise<void> {
+  if (tab !== undefined) history.replaceState(null, '', `#results/${tab}`)
   mount(App, { attachTo: document.body })
   await flushPromises()
 }
@@ -67,6 +69,20 @@ function panel(): HTMLElement {
   return document.querySelector<HTMLElement>('[role=tabpanel]:not([aria-hidden=true])')!
 }
 
+/** The tabs in the results, and the one that is chosen. */
+function tabs(): string[] {
+  return [...panel().querySelectorAll('[role=tab]')].map(text)
+}
+
+function chosen(): string {
+  return text(panel().querySelector('[role=tab][aria-selected=true]')!)
+}
+
+/** Whether the figures of a report are there. */
+function hasFigures(): boolean {
+  return tabs().includes('Everything')
+}
+
 function shown(): string {
   return text(panel())
 }
@@ -79,6 +95,21 @@ function headings(): string[] {
 function rows(name: string | RegExp): string[][] {
   const table = byRole('region', name).querySelector('table')!
   return [...table.rows].map((row) => [...row.cells].map(text))
+}
+
+/** The row of the table `name` whose first cell begins with `first`, by the names of its columns. */
+function rowOf(name: string, first: string): Record<string, string> {
+  const table = byRole('region', name).querySelector('table')!
+  const found = [...table.tBodies]
+    .flatMap((body) => [...body.rows])
+    .filter((row) => text(row.cells[0]!).startsWith(first))
+  expect(found, first).toHaveLength(1)
+  const cells = [...found[0]!.cells].slice(1).filter((cell) => text(cell))
+  return Object.fromEntries(cells.map((cell) => [cell.dataset.measure ?? '', text(cell)]))
+}
+
+async function openAll(): Promise<void> {
+  await click(byRole('button', 'Open all'))
 }
 
 function messages(): HTMLElement[] {
@@ -114,7 +145,7 @@ function calmReport(change: (view: typeof ready) => void): void {
 
 describe('The report', () => {
   it('is that of the year of the page, which can be chosen here too', async () => {
-    bot.replies['GET api/project'] = () => [200, project]
+    bot.replies['GET api/project'] = () => [200, { ...project, reports: [2024, 2025] }]
     bot.replies['GET api/reports/2024'] = () => [200, old]
     await opened()
     expect(headings()).toContain('Results of 2025')
@@ -129,6 +160,7 @@ describe('The report', () => {
 
   it('that is not there says so and leads to the count', async () => {
     bot = new FakeBot()
+    bot.replies['GET api/project'] = () => [200, { ...project, reports: [] }]
     await opened()
     expect(shown()).toContain('There is no report of 2025 yet.')
     expect(byRole('link', 'Open “Check and count”').getAttribute('href')).toBe('#check')
@@ -152,7 +184,7 @@ describe('The report', () => {
 
   it('of the year chosen last is shown, whichever answer comes last', async () => {
     let answer: (reply: [number, object]) => void = () => undefined
-    bot.replies['GET api/project'] = () => [200, project]
+    bot.replies['GET api/project'] = () => [200, { ...project, reports: [2024, 2025] }]
     bot.replies[report] = () => new Promise((resolve) => (answer = resolve))
     bot.replies['GET api/reports/2024'] = () => [200, old]
     await opened()
@@ -163,7 +195,7 @@ describe('The report', () => {
     answer([200, ready])
     await flushPromises()
     expect(shown()).toContain('There are no figures to show here')
-    expect(allByRole('heading', 'Activities')).toEqual([])
+    expect(hasFigures()).toBe(false)
   })
 
   it('is read again when the person comes back to the tab, and not by a timer', async () => {
@@ -181,7 +213,7 @@ describe('The report', () => {
     await opened()
     bot.running = false
     await visibility('visible')
-    expect(headings()).toContain('Activities')
+    expect(hasFigures()).toBe(true)
   })
 
   it('is read when the bot is back if there was none', async () => {
@@ -192,82 +224,358 @@ describe('The report', () => {
     location.hash = '#results'
     await vi.waitFor(() => expect(bot.count(report)).toBe(1))
     await flushPromises()
-    expect(headings()).not.toContain('Activities')
+    expect(hasFigures()).toBe(false)
     bot.running = true
     // Any answer tells that it is back.
     await click(again)
-    expect(headings()).toContain('Activities')
+    expect(hasFigures()).toBe(true)
   })
 
   it('has the times of its count in the time zone of the project', async () => {
     await opened()
     expect(shown()).toContain('Counted: June 1, 2025 at 2:00 PM (time zone Europe/Paris)')
+    await click(byRole('tab', 'How it is counted'))
     expect(shown()).toContain('Oldest answer of a wiki: May 31, 2025 at 2:00 PM')
     expect(shown()).toContain('Edit history files: version 2025-05')
   })
 
   it('has its times in UTC when the browser does not know the zone', async () => {
-    const settings = { zone: 'Nowhere/Example', language: 'en' }
+    const settings = { ...project.settings, zone: 'Nowhere/Example' }
     bot.replies['GET api/project'] = () => [200, { ...project, years: [2025], settings }]
     await opened()
     expect(shown()).toContain('Counted: June 1, 2025 at 12:00 PM (time zone UTC)')
   })
 })
 
-describe('The figures', () => {
-  it('stand in the order targets, people, programmes, directions, activities, comparison', async () => {
+describe('The tabs of the results', () => {
+  it('are everything, its two halves, the other rules, how it is counted, and the files', async () => {
     await opened()
-    const order = [
-      'Targets',
-      'People, counted in three ways',
-      'Programmes',
-      'Directions',
-      'Activities',
-      'What another rule would give'
-    ]
-    expect(headings().filter((heading) => order.includes(heading))).toEqual(order)
+    expect(tabs()).toEqual([
+      'Everything',
+      'People',
+      'Pages and files',
+      'Other rules (1)',
+      'How it is counted',
+      'Files'
+    ])
+    expect(chosen()).toBe('Everything')
   })
 
-  it('of a target have its share, as the bot gives it, and the day of the year', async () => {
+  it.each([
+    ['everything', 'Everything'],
+    ['people', 'People'],
+    ['pages', 'Pages and files'],
+    ['rules', 'Other rules (1)'],
+    ['counted', 'How it is counted'],
+    ['files', 'Files'],
+    ['nothing', 'Everything']
+  ])('are in the address: %s', async (part, name) => {
+    await opened(part)
+    expect(chosen()).toBe(name)
+  })
+
+  it('have the one that is open in the middle where they are wider than the window', async () => {
+    /** Where a tab stands from the beginning of the list, in English and in Ukrainian. */
+    const places: Record<string, number> = { Files: 700, People: 150, Люди: 100 }
+    const box = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element
+    ) {
+      const scrolled = this.closest('[role=tablist]')?.scrollLeft ?? 0
+      const place = places[text(this)]
+      const isTab = this.getAttribute('role') === 'tab' && place !== undefined
+      return isTab ? new DOMRect(place - scrolled, 0, 80, 32) : new DOMRect(0, 0, 200, 32)
+    })
+    onTestFinished(() => box.mockRestore())
+    const list = () => panel().querySelector('[role=tablist]')!
+    await opened('files')
+    expect(list().scrollLeft).toBe(640)
+    await click(byRole('tab', 'People'))
+    expect(list().scrollLeft).toBe(90)
+    setLanguage('uk')
+    await flushPromises()
+    expect(list().scrollLeft).toBe(40)
+  })
+
+  it('lead to what they show with the arrow down, also when their number changed', async () => {
+    await opened()
+    changedReport((view) => (view.report.comparisons = []))
+    await visibility('visible')
+    const tab = byRole('tab', 'Everything')
+    tab.focus()
+    await new DOMWrapper(tab).trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(document.getElementById(tab.getAttribute('aria-controls')!))
+    expect(document.activeElement!.getAttribute('role')).toBe('tabpanel')
+  })
+
+  it('leave the arrow down to what is open in them', async () => {
+    await opened()
+    await click(byRole('button', 'Content 2 programmes'))
+    const toggle = byRole('button', 'Content 2 programmes')
+    expect(toggle.getAttribute('aria-controls')).not.toBeNull()
+    const down = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+    toggle.dispatchEvent(down)
+    expect(down.defaultPrevented).toBe(false)
+    expect(document.activeElement).toBe(toggle)
+  })
+
+  it('are kept in the address, and follow it', async () => {
+    await opened()
+    await click(byRole('tab', 'People'))
+    expect(location.hash).toBe('#results/people')
+    expect(chosen()).toBe('People')
+    location.hash = '#results/pages'
+    await vi.waitFor(() => expect(chosen()).toBe('Pages and files'))
+    // The tab of the page that is open already leads nowhere.
+    await click(byRole('tab', 'Results'))
+    expect(location.hash).toBe('#results/pages')
+  })
+
+  it('show one at a time, the tree with the columns of each', async () => {
+    await opened()
+    const columns = () => [...panel().querySelectorAll('thead tr')].map((row) => [...row.children].map(text))
+    const people = ['Participants', 'Editors', 'New editors', 'Returning editors', 'Organisers']
+    const pages = [
+      'Pages created, Wikipedia',
+      'Files',
+      'Objects pictured',
+      'Objects pictured for the first time'
+    ]
+    const name = 'Direction, programme, activity'
+    expect(columns()).toEqual([
+      [name, 'People', 'Pages and files', 'Other measures'],
+      // What the person named has no text of its own.
+      [...people, ...pages, 'course_completed']
+    ])
+    await click(byRole('tab', 'People'))
+    expect(columns()).toEqual([[name, ...people]])
+    await click(byRole('tab', 'Pages and files'))
+    expect(columns()).toEqual([[name, ...pages]])
+    expect(panel().querySelectorAll('table')).toHaveLength(1)
+  })
+
+  it('share what is open in the tree, and what is left out of it', async () => {
+    await opened()
+    await click(byRole('button', 'Content 2 programmes'))
+    await click(byRole('tab', 'People'))
+    byRole('button', 'Contests 2 activities')
+    await new DOMWrapper(byRole('checkbox', 'Only what is behind its target')).setValue(true)
+    await click(byRole('tab', 'Everything'))
+    expect((byRole('checkbox', 'Only what is behind its target') as HTMLInputElement).checked).toBe(true)
+    expect(allByRole('button', 'Contests 2 activities')).toEqual([])
+  })
+
+  it('say where a target is behind when they have none of these', async () => {
+    calmReport((view) => {
+      const { targets } = view.report.whole
+      // The participants reach theirs, and the files of the whole year do not.
+      view.report.whole.targets = targets.filter((one) => one.programme === null)
+      view.report.whole.targets[0]!.reached.value = 250
+    })
+    await opened('people')
+    await new DOMWrapper(byRole('checkbox', 'Only what is behind its target')).setValue(true)
+    expect(shown()).toContain('Every target that this tab shows is reached.')
+    await click(byRole('link', 'Pages and files'))
+    expect(chosen()).toBe('Pages and files')
+    expect(text(byRole('region', 'Pages and files'))).toContain('400 / 500')
+  })
+
+  it('are only those with something to show', async () => {
+    calmReport((view) => {
+      view.files = []
+      view.report.comparisons = []
+      for (const one of view.report.activities) {
+        one.figures = one.figures.filter(({ metric }) => metric === 'editors')
+      }
+      view.report.whole = null as never
+    })
+    await opened()
+    expect(tabs()).toEqual(['Everything', 'People', 'How it is counted'])
+  })
+
+  it('have names that lead to what they show also when their number changes', async () => {
+    await opened()
+    changedReport((view) => (view.report.comparisons = []))
+    await visibility('visible')
+    expect(tabs()).not.toContain('Other rules (1)')
+    const buttons = [...panel().querySelectorAll('[role=tab]')]
+    const panels = [...panel().querySelectorAll('[role=tabpanel]')]
+    expect(panels.map((one) => one.getAttribute('aria-labelledby'))).toEqual(
+      buttons.map((one) => one.id)
+    )
+    expect(panels.map((one) => one.id)).toEqual(
+      buttons.map((one) => one.getAttribute('aria-controls'))
+    )
+  })
+})
+
+describe('The figures', () => {
+  it('of the year, the directions, the programmes and the activities are one tree', async () => {
     changedReport((view) => (view.report.whole.targets[0]!.percent = 51))
     await opened()
-    const [participants, newEditors, files] = [...byRole('list', 'Targets').children].map(text)
-    expect(participants).toContain('Participants')
-    expect(participants).toContain('whole affiliate')
-    expect(participants).toContain('104 incomplete, so far')
-    expect(participants).toContain('Target: 200')
-    expect(participants).toContain('Reached: 51%, on day 152 of 365')
-    expect(participants).toContain('By the affiliate’s method, an estimate')
-    expect(participants).toContain('Exact count: 110')
-    expect(newEditors).toContain('Training')
-    expect(newEditors).toContain('not known')
-    expect(newEditors).not.toContain('Reached')
-    expect(newEditors).toContain('By the exact count')
-    expect(newEditors).not.toContain('Exact count:')
-    expect(files).toContain('Reached: 80%, on day 152 of 365')
-    expect(files).not.toContain('exact count')
+    expect(byRole('region', 'Everything').querySelectorAll('tbody tr')).toHaveLength(3)
+    await openAll()
+    expect(rows('Everything').slice(2).map(([name]) => name)).toEqual([
+      'Whole year',
+      'Content 2 programmes',
+      'Contests and campaigns',
+      'Contests 2 activities',
+      'Example photos March 1 – 31, 2025',
+      'Example monuments incomplete April 1 – 30, 2025',
+      'Training 1 activity',
+      'Example marathon incomplete, so far May 25 – June 5, 2025',
+      'Activities whose programme this report does not tell 2 activities',
+      'Example lost contest',
+      'Example autumn contest'
+    ])
+    expect(rowOf('Everything', 'Whole year')).toEqual({
+      Participants: '104 / 200 51% incomplete, so far',
+      'New editors': 'not known',
+      'Returning editors': 'not known',
+      Organisers: '3',
+      'Pages created, Wikipedia': '50',
+      Files: '400 / 500 80%',
+      'Objects pictured': '61',
+      'Objects pictured for the first time': 'not known, incomplete'
+    })
+    expect(rowOf('Everything', 'Content')).toEqual({
+      Participants: '104 incomplete, so far',
+      Files: '400'
+    })
+    expect(rowOf('Everything', 'Contests 2')).toEqual({ Participants: '80 incomplete', Files: '400' })
+    expect(rowOf('Everything', 'Training')).toEqual({
+      Participants: '30 / 40 75% so far',
+      'New editors': 'not known, so far Target: 20'
+    })
+    expect(rowOf('Everything', 'Example photos')).toEqual({
+      Editors: '100',
+      'New editors': '40',
+      Files: '400'
+    })
+    expect(rowOf('Everything', 'Example marathon')).toEqual({
+      Editors: '15',
+      'New editors': 'not known',
+      Organisers: '3',
+      'Pages created, Wikipedia': '50',
+      course_completed: '18'
+    })
+    expect(shown()).toContain('Counted on day 152 of 365. The targets are for the whole year.')
   })
 
-  it('of a target after its year have no day, and a share of a bound is a bound too', async () => {
+  it('of the targets after their year have no day', async () => {
     changedReport((view) => {
       const { whole } = view.report as { whole: { day: number | null } }
       whole.day = null
-      view.report.whole.targets[2]!.reached.marks = ['at-least'] as never[]
     })
     await opened()
-    const files = text([...byRole('list', 'Targets').children][2]!)
-    expect(files).toContain('Reached: at least 80%')
-    expect(files).not.toContain('on day')
+    expect(shown()).not.toContain('Counted on day')
   })
 
-  it('without targets have no heading for them', async () => {
+  it('of a programme tell how they were counted, and what counts under another', async () => {
+    await opened()
+    await openAll()
+    await click(byRole('button', 'About “Participants”: Training'))
+    const info = text(byRole('dialog', 'Participants'))
+    expect(info).not.toContain('estimate')
+    expect(info).toContain('Exact count: 28 (so far)')
+    expect(info).toContain('15 of them count in the year’s totals under the programme Contests.')
+    expect(info).toContain('Everybody who took part')
+    await new DOMWrapper(document.activeElement!).trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    await click(byRole('button', 'About “New editors”: Training'))
+    const exact = text(byRole('dialog', 'New editors'))
+    expect(exact).not.toContain('Exact count:')
+    expect(exact).not.toContain('of them count')
+    expect(shown()).toContain('People by the exact count: New editors (Training).')
+  })
+
+  it('tell how many count under another programme as an estimate, by a coefficient', async () => {
+    changedReport((view) => {
+      view.estimated.training = ['participants'] as never
+    })
+    await opened()
+    await openAll()
+    await click(byRole('button', 'About “Participants”: Training'))
+    expect(text(byRole('dialog', 'Participants'))).toContain(
+      'About 15 of them count in the year’s totals under the programme Contests.'
+    )
+  })
+
+  it('of an older report are shown as they are, and a new count gives those of all', async () => {
+    calmReport((view) => {
+      for (const programme of view.report.whole.programmes as { inAll: unknown }[]) {
+        programme.inAll = null
+      }
+      for (const target of view.report.whole.targets as { underOthers: unknown }[]) {
+        target.underOthers = null
+      }
+      view.report.whole.targets[3]!.reached.value = 15
+      view.report.whole.targets[3]!.percent = 38
+    })
+    await opened()
+    const told = message('may lack people, pages or files that count under another programme')
+    expect(text(told)).toContain('Recount')
+    await openAll()
+    expect(rowOf('Everything', 'Training').Participants).toBe('15 / 40 38% so far')
+    // Without a target of a programme there is nothing to say.
+    calmReport((view) => {
+      for (const programme of view.report.whole.programmes as { inAll: unknown }[]) {
+        programme.inAll = null
+      }
+      view.report.whole.targets = view.report.whole.targets.filter((one) => one.programme === null)
+    })
+    await visibility('visible')
+    expect(shown()).not.toContain('that count under another programme')
+  })
+
+  it('tell beside those of a programme what the totals of the year have of them', async () => {
+    await opened()
+    await openAll()
+    await click(byRole('button', 'About “Participants”: Training'))
+    expect(text(byRole('dialog', 'Participants'))).toContain(
+      'Counted for the year’s totals under this programme: 15 (so far)'
+    )
+    changedReport((view) => {
+      view.report.whole.targets = view.report.whole.targets.filter((one) => one.programme === null)
+    })
+    await visibility('visible')
+    await openAll()
+    expect(rowOf('Everything', 'Training').Participants).toBe('15 so far')
+    await click(byRole('button', 'About “Participants”: Training'))
+    expect(text(byRole('dialog', 'Participants'))).toContain(
+      'With those that count in the year’s totals under other programmes: 30 (so far)'
+    )
+  })
+
+  it('without targets say so once', async () => {
     changedReport((view) => (view.report.whole.targets = []))
     await opened()
-    expect(headings()).not.toContain('Targets')
+    expect(shown().split('There are no targets for 2025.')).toHaveLength(2)
   })
 
-  it('of people have three columns, and the other totals one', async () => {
+  it('of targets of another year say of which, above the tabs and in the info of each', async () => {
+    changedReport((view) => {
+      for (const target of view.report.whole.targets) target.year = 2024
+    })
     await opened()
+    expect(shown()).toContain('Targets of 2024, not of 2025')
+    // The days are of the year of the report.
+    expect(shown()).toContain('Counted on day 152 of 365.')
+    await click(byRole('button', 'About “Files”: Whole year'))
+    expect(text(byRole('dialog', 'Files'))).toContain('Target of 2024: 500')
+  })
+
+  it('of targets that do not tell their year are shown as before', async () => {
+    changedReport((view) => {
+      for (const target of view.report.whole.targets as { year: number | null }[]) target.year = null
+    })
+    await opened()
+    expect(rowOf('Everything', 'Whole year').Participants).toContain('104 / 200')
+    await click(byRole('button', 'About “Files”: Whole year'))
+    expect(text(byRole('dialog', 'Files'))).not.toContain('Target of')
+  })
+
+  it('of people are counted in three ways, which stand apart', async () => {
+    await opened('counted')
     expect(rows('People, counted in three ways')).toEqual([
       ['Figure', 'Sum of the activities', 'Affiliate’s method (estimate)', 'Exact count'],
       [
@@ -279,66 +587,34 @@ describe('The figures', () => {
       ['New editors', 'at least 40', 'not known', 'at least 40'],
       ['Returning editors', 'at most 75', 'not known', 'at most 70']
     ])
-    expect(rows('Other totals of the year')).toEqual([
-      ['Figure', 'Total'],
-      ['Organisers', '3'],
-      ['Pages created, Wikipedia', '50'],
-      ['Files', '400'],
-      ['Objects pictured', '61'],
-      ['Objects pictured for the first time', 'not known, incomplete']
-    ])
   })
 
-  it('of programmes and directions stand beside their coefficients', async () => {
+  it('of the coefficients stand by direction, each with its programmes', async () => {
     setLanguage('uk')
-    await opened()
-    expect(rows('Програми')).toEqual([
-      ['Програма', 'Коефіцієнт', 'Взяли участь', 'Файли'],
-      ['Contests', '0,8', '80 неповні дані', '400'],
-      ['Training', '1', '15 ще не остаточно', 'невідомо']
+    await opened('counted')
+    expect(rows('Коефіцієнти')).toEqual([
+      [
+        'Напрям, програма',
+        'Коефіцієнт',
+        'Коефіцієнт для людей',
+        'Коефіцієнт для тих, хто організовував',
+        'Коефіцієнт для партнерств',
+        'Партнерства заокруглено до'
+      ],
+      ['Content 2 програми', '', '0,9', '0,5', '0,5', '10']
     ])
-    expect(rows('Напрями')[1]).toEqual([
-      'Content',
-      'Contests, Training',
-      '0,9',
-      '0,5',
-      '0,5',
-      '10',
-      '104 неповні дані, ще не остаточно',
-      '400'
-    ])
-  })
-
-  it('of activities leave empty what an activity does not give', async () => {
-    await opened()
-    const [header, photos, marathon] = rows('Activities')
-    expect(header).toEqual([
-      'Activity',
-      'Days',
-      'Editors',
-      'New editors',
-      'Organisers',
-      'Pages created, Wikipedia',
-      'Files',
-      'Objects pictured',
-      'Objects pictured for the first time',
-      // What the person named has no text of its own.
-      'course_completed'
-    ])
-    expect(photos).toEqual(
-      ['Example photos', 'March 1 – 31, 2025', '100', '40', '', '', '400', '', '', '']
-    )
-    expect(marathon!.slice(0, 4)).toEqual([
-      'Example marathon incomplete, so far',
-      'May 25 – June 5, 2025',
-      '15',
-      'not known'
+    await click(byRole('button', 'Content 2 програми'))
+    expect(rows('Коефіцієнти').slice(2)).toEqual([
+      ['Contests', '0,8', '', '', '', ''],
+      ['Training', '1', '', '', '', '']
     ])
   })
 
-  it('by another rule stand beside those by the rule used', async () => {
-    await opened()
-    expect(rows('What another rule would give')[1]).toEqual([
+  it('by another rule stand beside those by the rule used, in their programme', async () => {
+    await opened('rules')
+    const [, direction, programme, first] = rows('What another rule would give')
+    expect([direction, programme]).toEqual([['Content 1 comparison'], ['Contests']])
+    expect(first).toEqual([
       'Example photos',
       'Whose a photo is',
       'Editors',
@@ -348,17 +624,114 @@ describe('The figures', () => {
   })
 })
 
+describe('By another rule', () => {
+  function comparisons(...figures: [activity: string, byValue: number, byCompare: number][]): void {
+    changedReport((view) => {
+      const [first] = view.report.comparisons
+      view.report.comparisons = figures.map(([activity, byValue, byCompare]) => ({
+        ...first!,
+        activity,
+        byValue,
+        byCompare
+      }))
+    })
+  }
+
+  it('only what differs is shown, and how many do not is told', async () => {
+    comparisons(['photos', 100, 99], ['photos', 100, 100], ['марафон', 15, 15])
+    await opened('rules')
+    expect(chosen()).toBe('Other rules (1)')
+    expect(rows('What another rule would give').map(([name]) => name)).toEqual([
+      'Activity',
+      'Content 1 comparison',
+      'Contests',
+      'Example photos'
+    ])
+    expect(shown()).toContain('2 other comparisons gave the same number by both rules.')
+  })
+
+  it('the tab stays when nothing differs, with that line alone', async () => {
+    comparisons(['photos', 100, 100])
+    await opened('rules')
+    expect(chosen()).toBe('Other rules (0)')
+    expect(allByRole('table')).toEqual([])
+    expect(shown()).toContain('1 other comparison gave the same number by both rules.')
+  })
+
+  it('many are closed at first', async () => {
+    comparisons(...Array.from({ length: 13 }, (_, at) => ['photos', at, 99] as [string, number, number]))
+    await opened('rules')
+    expect(rows('What another rule would give')).toHaveLength(2)
+    await click(byRole('button', 'Content 13 comparisons'))
+    expect(rows('What another rule would give')).toHaveLength(16)
+  })
+})
+
+describe('The groups of the activities', () => {
+  /** The first cell of each row of the tree. */
+  function outline(): string[] {
+    const table = byRole('region', 'Everything').querySelector('table')!
+    return [...table.tBodies].flatMap((body) => [...body.rows]).map((row) => text(row.cells[0]!))
+  }
+
+  it('go by the programmes in a report written before there were sections', async () => {
+    changedReport((view) => {
+      for (const one of view.report.whole.programmes) {
+        Object.assign(one, { direction: null, section: null })
+      }
+    })
+    await opened()
+    await openAll()
+    expect(outline().slice(1, 3)).toEqual(['Content 2 programmes', 'Contests 2 activities'])
+  })
+
+  it('have last the activities whose programme is not in the list', async () => {
+    calmReport((view) => (view.report.activities[0]!.programme = 'other'))
+    await opened()
+    await openAll()
+    expect(outline().slice(-2)).toEqual([
+      'Not in the list of programmes 1 activity',
+      'Example photos March 1 – 31, 2025'
+    ])
+  })
+
+  it('have the directions apart when nothing tells of which a programme is', async () => {
+    changedReport((view) => {
+      const { whole } = view.report
+      for (const one of whole.programmes) Object.assign(one, { direction: null, section: null })
+      whole.directions.push({ ...whole.directions[0]!, id: 'other', name: 'Other' })
+    })
+    await opened()
+    expect(outline().slice(1, 6)).toEqual([
+      'Content',
+      'Other',
+      'Programmes whose direction this report does not tell',
+      'Contests 2 activities',
+      'Training 1 activity'
+    ])
+  })
+
+  it('are not there in a report without programmes', async () => {
+    bot.replies[report] = () => [200, activitiesOnly]
+    await opened()
+    const { activities, notCounted } = activitiesOnly.report
+    expect(outline()).toHaveLength(activities.length + notCounted.length)
+  })
+})
+
 describe('An activity', () => {
   it('opens to its notes and its typed numbers', async () => {
     await opened()
+    await openAll()
     const button = byRole('button', 'Example marathon')
     expect(button.getAttribute('aria-expanded')).toBe('false')
-    expect(shown()).not.toContain('Of these, typed in by hand')
+    expect(shown()).not.toContain('Of these, entered by hand')
     await click(button)
     expect(button.getAttribute('aria-expanded')).toBe('true')
     expect(shown()).toContain('Part of: Example photos')
-    expect(shown()).toContain('Programme: Training')
-    const typed = byRole('list', 'Of these, typed in by hand:')
+    // The tree says it already.
+    expect(shown()).not.toContain('Programme: Training')
+    const typed = byRole('list', 'Of these, entered by hand:')
     expect([...typed.children].map(text)).toEqual([
       'Editors: 15',
       'Organisers: 3',
@@ -368,11 +741,19 @@ describe('An activity', () => {
     expect(shown()).not.toContain('Part of')
   })
 
+  it('tells its programme where the tree does not', async () => {
+    bot.replies[report] = () => [200, activitiesOnly]
+    await opened()
+    await click(byRole('button', activitiesOnly.report.activities[0]!.name))
+    expect(shown()).toContain(`Programme: ${activitiesOnly.report.activities[0]!.programme}`)
+  })
+
   it('has no typed number that only JavaScript knows by its name', async () => {
     changedReport((view) => (view.report.activities[1]!.figures[4]!.metric = 'constructor'))
     await opened()
+    await openAll()
     await click(byRole('button', 'Example marathon'))
-    const typed = byRole('list', 'Of these, typed in by hand:')
+    const typed = byRole('list', 'Of these, entered by hand:')
     expect([...typed.children].map(text)).toEqual(['Editors: 15', 'Organisers: 3'])
   })
 
@@ -380,6 +761,7 @@ describe('An activity', () => {
     bot.replies[peopleOf] = () => [200, people]
     changedReport((view) => (view.report.year = 2024))
     await opened()
+    await openAll()
     await click(byRole('button', 'Example marathon'))
     await click(byRole('button', 'Show the people'))
     expect(bot.count(peopleOf)).toBe(1)
@@ -388,6 +770,7 @@ describe('An activity', () => {
   it('has its notes in English, with their addresses as links', async () => {
     setLanguage('uk')
     await opened()
+    await click(byRole('button', 'Розгорнути все'))
     await click(byRole('button', 'Example monuments'))
     const notes = byRole('list', 'Примітки')
     expect(notes.lang).toBe('en')
@@ -400,13 +783,14 @@ describe('An activity', () => {
   it('shows its people only when asked, and forgets them when it is closed', async () => {
     bot.replies[peopleOf] = () => [200, people]
     await opened()
+    await openAll()
     await click(byRole('button', 'Example marathon'))
     expect(bot.count(peopleOf)).toBe(0)
     await click(byRole('button', 'Show the people'))
     expect(rows('People of Example marathon')).toEqual([
       ['Account', 'Group'],
       ['ExampleEditor', 'Returning editors'],
-      ['ExampleSigner', 'Participants who did not edit'],
+      ['ExampleSigner', 'Came or signed up, no edits'],
       ['ExampleUser', 'New editors']
     ])
     expect(document.activeElement).not.toBe(document.body)
@@ -419,6 +803,7 @@ describe('An activity', () => {
   it('keeps its people while the same report is read again, and not with another', async () => {
     bot.replies[peopleOf] = () => [200, people]
     await opened()
+    await openAll()
     await click(byRole('button', 'Example marathon'))
     await click(byRole('button', 'Show the people'))
     await visibility('visible')
@@ -436,6 +821,7 @@ describe('An activity', () => {
     const view = status === 200 ? { activity: 'марафон', people: [] } : { why }
     bot.replies[peopleOf] = () => [status, view]
     await opened()
+    await openAll()
     await click(byRole('button', 'Example marathon'))
     await click(byRole('button', 'Show the people'))
     expect(shown()).toContain(words)
@@ -475,6 +861,7 @@ describe('Above the figures', () => {
     const told = message('This report is incomplete')
     expect(told.classList).toContain('cdx-message--warning')
     expect(told.contains(byRole('button', 'Recount'))).toBe(true)
+    await click(byRole('tab', 'Files'))
     const files = byRole('region', 'Files of the report')
     expect(text(files)).toContain('The report is incomplete.')
   })
@@ -487,6 +874,7 @@ describe('Above the figures', () => {
     expect(told.classList).toContain('cdx-message--notice')
     expect(allByRole('button', 'Recount')).toEqual([])
     expect(shown()).not.toContain('Do not publish')
+    await click(byRole('tab', 'Files'))
     const files = byRole('region', 'Files of the report')
     expect(text(files)).toContain('Some figures are incomplete.')
     expect(text(files)).not.toContain('The report is incomplete.')
@@ -515,7 +903,8 @@ describe('Above the figures', () => {
       view.report.notCounted = [{ id: 'autumn', name: 'Autumn', why: null, failure: null }]
     })
     await opened()
-    expect(shown()).toContain('Autumn: has not begun')
+    await click(byRole('link', 'Show in the table'))
+    expect(rows('Everything').at(-1)).toEqual(['Autumn', 'has not begun'])
     expect(shown()).not.toContain('is incomplete')
   })
 
@@ -538,8 +927,8 @@ describe('Above the figures', () => {
     lacking('directions')
     await opened()
     message('because the folder has no directions.tsv.')
-    expect(headings()).not.toContain('Programmes')
-    expect(headings()).toContain('Activities')
+    expect(allByRole('button', /programme/)).toEqual([])
+    expect(hasFigures()).toBe(true)
     lacking('programmes', 'directions')
     await visibility('visible')
     message('because the folder has no programmes.tsv and directions.tsv.')
@@ -562,7 +951,7 @@ describe('Above the figures', () => {
   })
 })
 
-describe('Below the figures', () => {
+describe('Beside the figures', () => {
   it.each([
     ['wiki', 'NewFailure(7)', 'a wiki could not be read or did not answer'],
     ['other', 'IOException', 'counting failed because of an error']
@@ -571,9 +960,10 @@ describe('Below the figures', () => {
       view.report.notCounted = [{ id: 'lost', name: 'Lost', why, failure }]
     })
     await opened()
-    const [lost] = byRole('list', 'Activities that were not counted').children
-    expect(text(lost!)).toBe(`Lost: ${means} (${why})`)
-    expect(text(lost!.querySelector('[lang=en]')!)).toBe(why)
+    await openAll()
+    expect(rows('Everything').at(-1)).toEqual(['Lost', `not counted: ${means} (${why})`])
+    const cells = byRole('region', 'Everything').querySelectorAll('td')
+    expect(text([...cells].at(-1)!.querySelector('[lang=en]')!)).toBe(why)
   })
 
   it('a reason that is a sentence stands as it is', async () => {
@@ -582,7 +972,8 @@ describe('Below the figures', () => {
       view.report.notCounted = [{ id: 'lost', name: 'Lost', why, failure: null as never }]
     })
     await opened()
-    expect(text(byRole('list', 'Activities that were not counted'))).toBe(`Lost: ${why}`)
+    await openAll()
+    expect(rows('Everything').at(-1)).toEqual(['Lost', `not counted: ${why}`])
   })
 
   it('the numbers of a rule are written as the page writes numbers', async () => {
@@ -592,30 +983,79 @@ describe('Below the figures', () => {
         { scope: '', rule: 'small-group', value: '1', builtIn: false }
       ]
     })
-    await opened()
+    await opened('counted')
     const cells = [...panel().querySelectorAll('details td')].map(text)
     expect(cells).toContain('whoever added at least 1,000 bytes of text to it')
     expect(cells).toContain('1 person')
   })
 
-  it('stand the activities that are not in them, with the reasons', async () => {
-    await opened()
-    const failed = [...byRole('list', 'Activities that were not counted').children].map(text)
-    expect(failed).toEqual([
-      'Example lost contest: a wiki could not be read or did not answer (HttpError(503))',
-      'Example autumn contest: has not begun'
+  it('are told how many activities are not in them, with a link to their places', async () => {
+    await opened('files')
+    expect(shown()).toContain('2 activities were not counted.')
+    await click(byRole('link', 'Show in the table'))
+    expect(chosen()).toBe('Everything')
+    expect(rows('Everything').slice(-2)).toEqual([
+      [
+        'Example lost contest',
+        'not counted: a wiki could not be read or did not answer (HttpError(503))'
+      ],
+      ['Example autumn contest', 'has not begun']
     ])
-    expect(text(byRole('list', 'Counted in another year'))).toBe(
-      'Example winter contest: counted whole in 2026'
-    )
-    expect(text(byRole('list', 'Activities whose editors could not be followed'))).toBe(
-      'Example photos: a wiki could not be read or did not answer (HttpError(503))'
-    )
+    expect(text(document.activeElement!)).toBe('Example lost contest')
+  })
+
+  it('add nothing to go back through when the tab with their places is open', async () => {
+    await opened()
+    await click(byRole('link', 'Show in the table'))
+    expect(location.hash).toBe('#results')
+  })
+
+  it('say of what was followed from another year only that its programme is not told', async () => {
+    changedReport(({ report }) => {
+      const followed = { why: 'HttpError(503)', failure: 'wiki' }
+      const of = (id: string, name: string) => ({ ...followed, id, name })
+      report.notFollowed.push(of('before', 'Example contest of 2024'))
+      report.notFollowed.push({ ...of('gone', 'Example gone'), programme: 'gone' } as never)
+    })
+    await opened('counted')
+    const why = 'a wiki could not be read or did not answer (HttpError(503))'
+    expect(rows('Activities whose editors could not be followed').slice(4)).toEqual([
+      ['Not in the list of programmes'],
+      ['Example gone', why],
+      ['Activities whose programme this report does not tell'],
+      ['Example contest of 2024', why]
+    ])
+  })
+
+  it('are told so also where only what is behind is shown, in the tab that is open', async () => {
+    changedReport((view) => {
+      Object.assign(view.report.notCounted[0]!, { programme: 'contests' })
+    })
+    await opened('people')
+    await new DOMWrapper(byRole('checkbox', 'Only what is behind its target')).setValue(true)
+    await click(byRole('link', 'Show in the table'))
+    expect(chosen()).toBe('People')
+    byRole('button', 'Contests 3 activities')
+    expect(text(document.activeElement!)).toBe('Example lost contest')
+  })
+
+  it('stand the activities of other years, and those whose editors were not followed', async () => {
+    await opened('counted')
+    expect(rows('Counted in another year')).toEqual([
+      ['Activity', 'Year'],
+      ['Example winter contest', '2026']
+    ])
+    expect(rows('Activities whose editors could not be followed')).toEqual([
+      ['Activity', 'Why'],
+      ['Content 1 activity'],
+      ['Contests'],
+      ['Example photos', 'a wiki could not be read or did not answer (HttpError(503))']
+    ])
   })
 
   it('stand the notes on the totals, in the language of the report', async () => {
     changedReport((view) => (view.report.from.language = 'uk'))
-    await opened()
+    await opened('counted')
     const notes = byRole('list', 'Notes on the totals')
     expect(notes.lang).toBe('uk')
     expect(notes.children).toHaveLength(1)
@@ -626,25 +1066,24 @@ describe('Below the figures', () => {
       view.report.elsewhere = []
       view.report.comparisons = []
       view.report.whole.notes = []
+      view.report.oldestAnswer = null as never
+      view.report.historyVersion = null as never
     })
-    await opened()
+    await opened('counted')
     expect(headings()).toEqual([
       'example-project',
       'Results of 2025',
-      'Targets',
       'People, counted in three ways',
-      'Other totals of the year',
-      'Programmes',
-      'Directions',
-      'Activities',
-      'Rules used',
-      'Files of the report'
+      'Coefficients',
+      'Rules used'
     ])
   })
 
   it('stand the rules used, folded shut', async () => {
-    await opened()
-    const folded = panel().querySelector('details')!
+    await opened('counted')
+    const folded = [...panel().querySelectorAll('details')].find((part) =>
+      text(part.querySelector('summary')!).startsWith('Rules used')
+    )!
     expect(folded.open).toBe(false)
     expect([...folded.querySelectorAll('tr')].map((row) => [...row.cells].map(text))).toEqual([
       ['Applies to', 'Rule', 'Setting', 'Set by'],
@@ -670,7 +1109,7 @@ describe('Below the figures', () => {
   })
 
   it('stand the files that are there, to be downloaded', async () => {
-    await opened()
+    await opened('files')
     const files = byRole('region', 'Files of the report')
     const links = [...files.querySelectorAll('a')]
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
@@ -682,7 +1121,7 @@ describe('Below the figures', () => {
 
   it('stands no file and no button to copy that is not there', async () => {
     bot.replies[report] = () => [200, activitiesOnly]
-    await opened()
+    await opened('files')
     expect(byRole('region', 'Files of the report').querySelectorAll('a')).toHaveLength(3)
     expect(allByRole('button', 'Copy the wikitext')).toEqual([])
   })
@@ -723,7 +1162,7 @@ describe('Copying', () => {
     })
     const { writeText } = promised(write)
     bot.replies[wikitext] = () => new Promise((resolve) => (answer = resolve))
-    await opened()
+    await opened('files')
     await click(byRole('button', 'Copy the wikitext'))
     expect(write).toHaveBeenCalledOnce()
     expect(shown()).not.toContain('Copied.')
@@ -736,7 +1175,7 @@ describe('Copying', () => {
   it('takes the plain way when the browser refuses a text to come', async () => {
     const { writeText } = promised(async () => Promise.reject(new Error('not allowed')))
     bot.replies[wikitext] = () => [200, '== Report ==\n']
-    await opened()
+    await opened('files')
     await click(byRole('button', 'Copy the wikitext'))
     expect(writeText).toHaveBeenCalledExactlyOnceWith('== Report ==\n')
     expect(shown()).toContain('Copied.')
@@ -745,7 +1184,7 @@ describe('Copying', () => {
   it('says why the text could not be had also where the browser waits for it', async () => {
     const { writeText } = promised(async ([item]) => void (await item!.text))
     bot.replies[wikitext] = () => [404, { why: 'the report has no such file' }]
-    await opened()
+    await opened('files')
     await click(byRole('button', 'Copy the wikitext'))
     expect(shown()).toContain('The report could not be read: the report has no such file')
     expect(shown()).not.toContain('Copied.')
@@ -757,7 +1196,7 @@ describe('Copying', () => {
     const write = vi.fn(async () => undefined)
     clipboard(write)
     bot.replies[wikitext] = () => new Promise((resolve) => (answer = resolve))
-    await opened()
+    await opened('files')
     const button = byRole('button', 'Copy the wikitext')
     await click(button)
     await click(button)
@@ -774,7 +1213,7 @@ describe('Copying', () => {
     const write = vi.fn(async () => undefined)
     clipboard(write)
     bot.replies[wikitext] = () => [200, '== Звіт ==\n']
-    await opened()
+    await opened('files')
     await click(byRole('button', 'Copy the wikitext'))
     expect(write).toHaveBeenCalledExactlyOnceWith('== Звіт ==\n')
     expect(shown()).toContain('Copied.')
@@ -787,7 +1226,7 @@ describe('Copying', () => {
   ])('when the clipboard is %s shows the text, selected', async (_, write) => {
     clipboard(write)
     bot.replies[wikitext] = () => [200, '== Report ==\n']
-    await opened()
+    await opened('files')
     await click(byRole('button', 'Copy the wikitext'))
     const field = byRole('textbox', 'Wikitext of the report') as HTMLTextAreaElement
     expect(field.value).toBe('== Report ==\n')
@@ -803,7 +1242,7 @@ describe('Copying', () => {
   ])('%s is of one report, and not of the next', async (_, write, words) => {
     clipboard(write)
     bot.replies[wikitext] = () => [200, '== Report ==\n']
-    await opened()
+    await opened('files')
     await click(byRole('button', 'Copy the wikitext'))
     expect(shown()).toContain(words)
     await visibility('visible')
@@ -818,7 +1257,7 @@ describe('Copying', () => {
     let answer: (reply: [number, string]) => void = () => undefined
     clipboard(async () => undefined)
     bot.replies[wikitext] = () => new Promise((resolve) => (answer = resolve))
-    await opened()
+    await opened('files')
     await click(byRole('button', 'Copy the wikitext'))
     changedReport((view) => (view.report.countedOn = '2025-06-02T12:00:00Z'))
     await visibility('visible')
@@ -841,7 +1280,7 @@ describe('Copying', () => {
         writeText = promised(write).writeText as typeof writeText
       }
       bot.replies[wikitext] = () => new Promise((resolve) => (answer = resolve))
-      await opened()
+      await opened('files')
       await click(byRole('button', 'Copy the wikitext'))
       changedReport((view) => (view.report.countedOn = '2025-06-02T12:00:00Z'))
       await visibility('visible')
@@ -857,7 +1296,7 @@ describe('Copying', () => {
   it('says why the text could not be had', async () => {
     clipboard(async () => undefined)
     bot.replies[wikitext] = () => [404, { why: 'the report has no such file' }]
-    await opened()
+    await opened('files')
     await click(byRole('button', 'Copy the wikitext'))
     expect(shown()).toContain('The report could not be read: the report has no such file')
   })
@@ -879,10 +1318,11 @@ describe('Recount', () => {
     expect(bot.bodies(start)).toEqual([{ year: 2025, keep: false, history: true }])
     byRole('progressbar')
     expect(document.activeElement!.textContent).toContain('2025')
-    expect(headings()).toContain('Activities')
+    expect(hasFigures()).toBe(true)
     expect(allByRole('button', 'Recount')).toEqual([])
 
     bot.replies[current] = () => [200, { ...runEnded, ended: 'done', written: true }]
+    await openAll()
     changedReport((view) => (view.report.activities[0]!.name = 'Counted anew'))
     await vi.advanceTimersByTimeAsync(1000)
     expect(shown()).toContain('Counted anew')
@@ -900,6 +1340,23 @@ describe('Recount', () => {
     await opened()
     await click(byRole('button', 'Recount'))
     expect(bot.bodies(start)).toEqual([{ year: 2025, keep: false, history }])
+  })
+
+  it.each([
+    ['those of another year, which are still there', 2024, [2024, 2026], 2024],
+    ['those of another year, also when it has its own', 2024, [2024, 2025], 2024],
+    ['its own, when those of the other year are gone', 2024, [2025, 2026], undefined],
+    ['none, when those of the other year are gone', 2024, [2026], undefined],
+    ['its own as before', 2025, [2024, 2025], undefined]
+  ])('compares with %s', async (_, of, targetYears, targetsOf) => {
+    changedReport((view) => {
+      for (const target of view.report.whole.targets) target.year = of
+    })
+    bot.replies['POST api/check'] = () => [200, { ...checkNone, targetYears }]
+    bot.replies[start] = () => [200, runCounting]
+    await opened()
+    await click(byRole('button', 'Recount'))
+    expect(bot.bodies(start)).toEqual([{ year: 2025, keep: false, history: true, targetsOf }])
   })
 
   it('is asked for once however often it is pressed', async () => {
@@ -986,7 +1443,7 @@ describe('Recount', () => {
 
   it('that did not start is told of its own year alone', async () => {
     let answer: (reply: [number, object]) => void = () => undefined
-    bot.replies['GET api/project'] = () => [200, project]
+    bot.replies['GET api/project'] = () => [200, { ...project, reports: [2024, 2025] }]
     bot.replies['GET api/reports/2024'] = () => [200, old]
     bot.replies[start] = () => new Promise((resolve) => (answer = resolve))
     await opened()
@@ -1044,7 +1501,7 @@ describe('Recount', () => {
     const done = { ...runCounting, state: 'ended', ended: 'done', written: true, messages: ['x'] }
     bot.replies[current] = () => [200, done]
     await opened()
-    expect(headings()).toContain('Activities')
+    expect(hasFigures()).toBe(true)
     expect(headings()).not.toContain('What the bot said, in English')
   })
 
@@ -1056,6 +1513,99 @@ describe('Recount', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(shown()).toContain('broke off because of an error')
     expect(shown()).toContain('made up')
-    expect(headings()).toContain('Activities')
+    expect(hasFigures()).toBe(true)
+  })
+})
+
+describe('What a measure means', () => {
+  function infoIn(name: string | RegExp, measure: string): HTMLElement {
+    const inside = [...byRole('region', name).querySelectorAll<HTMLElement>('button')]
+    const found = inside.filter((one) => one.getAttribute('aria-label') === `About “${measure}”`)
+    expect(found, measure).toHaveLength(1)
+    return found[0]!
+  }
+
+  function withLinks(links: { grant: string | null; reports: Record<string, string> }): void {
+    const settings = { ...project.settings, links }
+    bot.replies['GET api/project'] = () => [200, { ...project, years: [2025], settings }]
+  }
+
+  it('opens from a button by its name, wherever the measure heads figures', async () => {
+    await opened()
+    for (const measure of ['Participants', 'Files']) infoIn('Everything', measure)
+    await click(byRole('tab', 'People'))
+    infoIn('People', 'Returning editors')
+    await click(byRole('tab', 'Pages and files'))
+    infoIn('Pages and files', 'Objects pictured for the first time')
+    await click(byRole('tab', 'How it is counted'))
+    infoIn(/^People, counted/, 'New editors')
+  })
+
+  it('is a dialog with the focus in it, which goes back to the button', async () => {
+    await opened()
+    const button = infoIn('Everything', 'Participants')
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    await click(button)
+    const dialog = byRole('dialog', 'Participants')
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(text(dialog)).toContain('Everybody who took part')
+    expect(text(dialog)).toContain('In a grant’s report form: Number of all participants')
+    expect(text(dialog.querySelector('[lang=en]')!)).toBe('Number of all participants')
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    await new DOMWrapper(document.activeElement!).trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(allByRole('dialog')).toEqual([])
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('is not offered for a measure of the register’s own', async () => {
+    await opened()
+    expect(rows('Everything')[1]).toContain('course_completed')
+    expect(allByRole('button', /course_completed/)).toEqual([])
+  })
+
+  it('leads to the grant request and the report of the year, in a new tab', async () => {
+    await opened()
+    const links = (within: Element): string[][] =>
+      [...within.querySelectorAll<HTMLElement>('a[target]')].map((one) => [
+        text(one),
+        one.getAttribute('href')!,
+        one.getAttribute('target')!,
+        one.getAttribute('rel')!
+      ])
+    const both = [
+      ['Grant request', 'https://example.org/grant', '_blank', 'noopener noreferrer'],
+      [
+        'Published report of 2025',
+        'https://example.org/report-2025',
+        '_blank',
+        'noopener noreferrer'
+      ]
+    ]
+    expect(links(byRole('list', 'Links of 2025'))).toEqual(both)
+    await click(infoIn('Everything', 'Participants'))
+    expect(links(byRole('dialog', 'Participants'))).toEqual(both)
+  })
+
+  it('has the links where there is no report of the bot’s yet', async () => {
+    bot = new FakeBot()
+    bot.replies['GET api/project'] = () => [200, { ...project, reports: [] }]
+    await opened()
+    expect(shown()).toContain('There is no report of 2025 yet.')
+    byRole('link', 'Grant request')
+  })
+
+  it('has no link, and no place for one, without an address', async () => {
+    withLinks({ grant: null, reports: { 2024: 'https://example.org/report-2024' } })
+    await opened()
+    expect(allByRole('list', 'Links of 2025')).toEqual([])
+    await click(infoIn('Everything', 'Participants'))
+    expect(byRole('dialog', 'Participants').querySelectorAll('a, ul')).toHaveLength(0)
+  })
+
+  it('makes no link of what is no address with https', async () => {
+    withLinks({ grant: 'javascript:alert(1)', reports: { 2025: 'http://example.org/report' } })
+    await opened()
+    expect(allByRole('link', /Grant request|Published report/)).toEqual([])
   })
 })

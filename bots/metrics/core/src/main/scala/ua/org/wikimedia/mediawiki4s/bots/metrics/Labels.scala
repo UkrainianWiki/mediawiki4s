@@ -22,6 +22,7 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case YearNotBegun extends Label("metrics-intro-year-not-begun")
   case NotKnownMeans extends Label("metrics-intro-not-known", Text)
   case IncompleteMeans extends Label("metrics-intro-incomplete", Text, Text, Number)
+  case SkippedMeans extends Label("metrics-intro-skipped", Text, Text, Number)
   case ObjectsUnknownMeans extends Label("metrics-intro-objects", Text, Text)
   case FirstUnknownMeans extends Label("metrics-intro-objects-first", Text, Text)
   case NotProofreadMeans extends Label("metrics-intro-not-proofread", Text, Text)
@@ -30,6 +31,7 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case SeeNotesMeans extends Label("metrics-intro-see-notes", Text)
   case TypedMeans extends Label("metrics-intro-typed")
   case TargetsHeading extends Label("metrics-heading-targets")
+  case TargetsOfHeading extends Label("metrics-heading-targets-of", Number)
   case TotalsHeading extends Label("metrics-heading-totals")
   case PeopleHeading extends Label("metrics-heading-people")
   case ProgrammesHeading extends Label("metrics-heading-programmes")
@@ -42,6 +44,7 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case FigureColumn extends Label("metrics-column-figure")
   case ProgrammeColumn extends Label("metrics-column-programme")
   case TargetColumn extends Label("metrics-column-target")
+  case TargetOfColumn extends Label("metrics-column-target-of", Number)
   case ReachedColumn extends Label("metrics-column-reached")
   case TotalColumn extends Label("metrics-column-total")
   case ShareColumn extends Label("metrics-column-share")
@@ -95,6 +98,8 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case ByCount extends Label("metrics-totals-by-count")
   case ByCountTyped extends Label("metrics-totals-by-count-typed")
   case ByTyped extends Label("metrics-totals-by-typed")
+  case NoTargets extends Label("metrics-totals-no-targets", Number)
+  case TargetsOfAnother extends Label("metrics-totals-targets-of-another", Number, Number)
   case ProgrammeTargets extends Label("metrics-totals-programme-targets")
   case SharesDown extends Label("metrics-totals-shares")
   case MethodRounds extends Label("metrics-totals-rounded")
@@ -106,20 +111,39 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case ExactTyped extends Label("metrics-people-exact-typed", Text)
   case NewUnknown extends Label("metrics-people-new-unknown", Number)
   case NewNotKnown extends Label("metrics-people-new-not-known", Number)
+  case NewSoFar extends Label("metrics-people-new-so-far", Number)
   case RowsMean extends Label("metrics-programmes-rows")
   case RowsDoNotAdd extends Label("metrics-programmes-not-added")
   case OverlapTooLow extends Label("metrics-programmes-overlap-too-low", Text)
   case PartElsewhere extends Label("metrics-programmes-part-elsewhere", Text, Text, Text)
+  case PartElsewhereLacking
+      extends Label("metrics-programmes-part-elsewhere-lacking", Text, Text, Text)
   case PeopleNotInRow
       extends Label("metrics-programmes-people-not-added", Text, Text, Number, Text, Text)
+  case PartNotInTarget
+      extends Label("metrics-programmes-part-not-added", Text, Text, Number, Text, Text)
   case DirectionsMean extends Label("metrics-directions-rows")
   case DirectionsAdd extends Label("metrics-directions-add")
+  case ActivitiesGroup extends Label("metrics-activities-group", Text, Number)
+  case NoProgramme extends Label("metrics-activities-no-programme")
   case PartsMean extends Label("metrics-activities-parts")
   case EmptyCell extends Label("metrics-activities-empty")
   case NoFigures extends Label("metrics-activities-no-figures")
   case PartAdded extends Label("metrics-activities-part-added", Text, Text)
   case PartNotAdded extends Label("metrics-activities-part-not-added", Text, Text, Number)
+  case PartInTargetAlone
+      extends Label("metrics-activities-part-in-target", Text, Text, Number, Text, Text)
   case PeopleNotAdded extends Label("metrics-activities-people-not-added", Text, Number, Text, Text)
+  case PeopleInTargets
+      extends Label(
+        "metrics-activities-people-in-targets",
+        Text,
+        Number,
+        Text,
+        Text,
+        Text,
+        Number
+      )
   case ContestsNotAdded
       extends Label("metrics-activities-contests-not-added", Text, Text, Number, Text)
   case TypedTooLow extends Label("metrics-activities-typed-too-low", Text, Text)

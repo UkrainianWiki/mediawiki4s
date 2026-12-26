@@ -68,7 +68,8 @@ class HistoryFolderSpec extends AnyFlatSpec with Matchers:
       source.read(
         plan(Newest, Wikipedia -> March).get,
         Vector(Map(Wikipedia -> wanted)),
-        cache
+        cache,
+        (_, _) => ()
       )
 
   /** `test` over a folder of dumps that has `files`, each without rows. */
@@ -89,6 +90,44 @@ class HistoryFolderSpec extends AnyFlatSpec with Matchers:
         s"the history files are those of the dumps in ${of.folder}",
         "edits are read from the history files of version 2026-11"
       )
+    }
+
+  they should "be measured as read alone, also when one was replaced since the look at the folder" in
+    over(years(November, 2024, 2025, 2026)) { of =>
+      val name = year(2025)
+      of.meanwhile = {
+        case RunEvent.HistoryUsed(_) =>
+          val edit = HistoryLines.edit(1, Instant.parse("2025-03-15T12:00:00Z"))
+          HistoryLines.part(of.folder, name)(edit, edit): Unit
+        case _ => ()
+      }
+      val toDownload = ConcurrentLinkedQueue[Boolean]()
+      val plan = of.source
+        .plan(
+          Newest,
+          Map(Wikipedia -> Vector(March)),
+          Set(Wikipedia),
+          Set.empty,
+          Vector.empty,
+          toDownload.add(_): Unit
+        )
+        .get
+      toDownload.asScala.toVector shouldBe Vector(false)
+      val measured = ConcurrentLinkedQueue[(Long, Long)]()
+      val wanted = Wanted(March, Set(PageId(101)), Set.empty, Set.empty)
+      of.source.read(
+        plan,
+        Vector(Map(Wikipedia -> wanted)),
+        of.folder.resolve("cache"),
+        (done, all) => measured.add(done -> all): Unit
+      ): Unit
+      val all = of.source.bytes(plan, Vector(Wikipedia))
+      all should be > 0L
+      measured.asScala.toVector.last shouldBe (all, all)
+      of.told.filter {
+        case RunEvent.Downloading(_, _) | RunEvent.Measured(_, _, _) => true
+        case _                                                       => false
+      } shouldBe empty
     }
 
   they should "not be told as used when none is" in over(years(November, 2025, 2026)) { of =>

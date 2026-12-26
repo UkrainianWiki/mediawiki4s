@@ -3,23 +3,41 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ApiFailure,
   check,
+  finishRun,
+  getDecisions,
   getDocument,
+  getHeldReport,
+  getLivePeople,
   getNames,
   getPeople,
   getProject,
   getReport,
   getReportFile,
   getRun,
+  putDecision,
   putSettings,
+  restoreDecisions,
+  saveHeldReport,
   startRun,
-  stopRun
+  stopRun,
+  tellOfActivity
 } from './client'
 import project from './samples/project.json'
+import type { DecisionRequest } from './types'
 
 const fetched = vi.fn<typeof fetch>()
 
 function answers(status: number, body: string, type = 'application/json; charset=utf-8'): void {
   fetched.mockResolvedValue(new Response(body, { status, headers: { 'Content-Type': type } }))
+}
+
+const decision: DecisionRequest = {
+  version: 'ab12',
+  activity: 'photos',
+  rule: 'new',
+  account: 'ExampleUser',
+  verdict: null,
+  reason: ''
 }
 
 const plain = 'text/plain; charset=utf-8'
@@ -38,6 +56,8 @@ beforeEach(() => {
   fetched.mockReset()
   vi.stubGlobal('fetch', fetched)
 })
+
+const links = { grant: null, reports: { 2025: 'https://example.org/r' } }
 
 describe('The client', () => {
   it('gives the answer of the API', async () => {
@@ -61,7 +81,7 @@ describe('The client', () => {
     expect(await failure(getRun())).toMatchObject({ kind: 'gone', status })
   })
 
-  it.each([404, 409])('takes a %i in JSON as refused, with its reason', async (status) => {
+  it.each([404, 409, 412])('takes a %i in JSON as refused, with its reason', async (status) => {
     answers(status, '{"why":"a count is running"}')
     expect(await failure(startRun(2025, false, true))).toMatchObject({
       kind: 'refused',
@@ -108,10 +128,10 @@ describe('The client', () => {
       return [request?.method, address, request?.body]
     }
     expect(await asked(getProject)).toEqual(['GET', 'api/project', undefined])
-    expect(await asked(() => putSettings({ zone: 'UTC', language: 'uk' }))).toEqual([
+    expect(await asked(() => putSettings({ zone: 'UTC', language: 'uk', links }))).toEqual([
       'PUT',
       'api/project/settings',
-      '{"zone":"UTC","language":"uk"}'
+      '{"zone":"UTC","language":"uk","links":{"grant":null,"reports":{"2025":"https://example.org/r"}}}'
     ])
     expect(await asked(() => getDocument('not-people'))).toEqual([
       'GET',
@@ -124,9 +144,35 @@ describe('The client', () => {
       'api/runs',
       '{"year":2025,"keep":true,"history":false}'
     ])
+    expect(await asked(() => startRun(2025, false, true, 2024))).toEqual([
+      'POST',
+      'api/runs',
+      '{"year":2025,"keep":false,"history":true,"targetsOf":2024}'
+    ])
     expect(await asked(() => getReport(2025))).toEqual(['GET', 'api/reports/2025', undefined])
+    const decisions = 'api/reports/2025/decisions'
+    expect(await asked(() => getDecisions(2025))).toEqual(['GET', decisions, undefined])
+    expect(await asked(() => putDecision(2025, decision))).toEqual([
+      'PUT',
+      decisions,
+      '{"version":"ab12","activity":"photos","rule":"new","account":"ExampleUser","verdict":null,"reason":""}'
+    ])
+    expect(await asked(() => restoreDecisions(2025))).toEqual([
+      'POST',
+      `${decisions}/restore`,
+      '{}'
+    ])
     expect(await asked(getRun)).toEqual(['GET', 'api/runs/current', undefined])
     expect(await asked(stopRun)).toEqual(['POST', 'api/runs/current/stop', undefined])
+    const current = 'api/runs/current'
+    expect(await asked(() => tellOfActivity('skip', 'a/b'))).toEqual([
+      'POST',
+      `${current}/skip`,
+      '{"activity":"a/b"}'
+    ])
+    expect(await asked(finishRun)).toEqual(['POST', `${current}/finish`, '{}'])
+    expect(await asked(getHeldReport)).toEqual(['GET', `${current}/report`, undefined])
+    expect(await asked(saveHeldReport)).toEqual(['POST', `${current}/report/save`, '{}'])
   })
 
   it('sends a name with its slashes as one segment', async () => {
@@ -141,6 +187,9 @@ describe('The client', () => {
     answers(200, '{}')
     await getPeople(2025, 'photos/2025 100%')
     expect(fetched.mock.calls[0]![0]).toBe('api/reports/2025/people/photos%2F2025%20100%25')
+    answers(200, '{}')
+    await getLivePeople('photos/2025 100%')
+    expect(fetched.mock.calls.at(-1)![0]).toBe('api/runs/current/people/photos%2F2025%20100%25')
   })
 
   it('gives the text of a file of a report as it is, also one that reads as JSON', async () => {
@@ -166,9 +215,11 @@ describe('The client', () => {
 
   it('marks every changing request as JSON, a stop without a body too', async () => {
     for (const call of [
-      () => putSettings({ zone: 'UTC', language: 'en' }),
+      () => putSettings({ zone: 'UTC', language: 'en', links }),
       () => check(2025),
       () => startRun(2025, false, true),
+      () => putDecision(2025, decision),
+      () => restoreDecisions(2025),
       stopRun
     ]) {
       answers(200, '{}')
