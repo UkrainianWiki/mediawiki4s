@@ -6,8 +6,8 @@ import java.util.Locale
   * names of its `extensionTags` (`ref`, in lower case and without `<` and `>`), the words that call
   * its parser `functions` (without a closing colon) and name its `variables`, and the `protocols`
   * an external link may begin with (`https://`, `mailto:`), as the wiki lists them. A function's
-  * word has a `#` only where the wiki's own word has one, though a page writes most functions with
-  * it (`{{#if:`), and the wiki does not tell which.
+  * word is all that a call has before the `:`: `#if` with its `#`, which most functions need, and
+  * `lc` without.
   *
   * `wiki.site.markupWords` asks a wiki for its own.
   */

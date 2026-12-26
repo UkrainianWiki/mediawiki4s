@@ -3,6 +3,9 @@
 # is removed at the end. See CONTRIBUTING.md, "The wikitext parser".
 #   trees {in.jsonl} {out.jsonl}  from lines {"id","text"} to lines {"id","text","tree"}: the
 #                                 preprocessor's tree of each text, in the form of TreeJson
+#   transcluded {in.jsonl} {out.jsonl}
+#                                 the same with "transcluded":true in each line: the trees of the
+#                                 texts as the pages get them that call them as templates
 #   links {in.jsonl} {out.jsonl}  from the same lines to lines {"id","text","links"}: the text with
 #                                 each template call as `x`, and the links, files and categories
 #                                 that MediaWiki records for it; the first line {"site"} tells the
@@ -12,6 +15,9 @@
 #                                 MediaWiki's version and the seed, then the trees of 3,000 texts of
 #                                 Generated (through sbt) and of the texts of more.jsonl, in that
 #                                 order, as many as fit in 2 MB
+#   save-transcluded {seed} {out.jsonl} [{more.jsonl}]
+#                                 the same for transcluded texts: 1,000 of Generated's texts full of
+#                                 <noinclude> and its kin, as many as fit in 1 MB
 # The texts are shared among 4 processes of the one container.
 # Exit status: 0 done; 2 a usage error; 3 refused before anything was started (an input that cannot
 # be read, no folder for the output, no docker); 1 any other failure. The output is written only
@@ -23,13 +29,11 @@ cd "$(dirname "$0")/.."
 IMAGE=mediawiki:1.47
 NAME="mediawiki4s-wikitext-truth-$$"
 PARTS=4
-GENERATED=3000
-MOST_BYTES=2000000
 NOT_STARTED=3
 
 usage() {
-  echo "usage: scripts/wikitext-truth.sh trees|links {in.jsonl} {out.jsonl}" >&2
-  echo "       scripts/wikitext-truth.sh save {seed} {out.jsonl} [{more.jsonl}]" >&2
+  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links {in.jsonl} {out.jsonl}" >&2
+  echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   exit 2
 }
 
@@ -52,13 +56,13 @@ readable() {
 
 COMMAND="${1:-}" SEED="" IN="" MORE=""
 case "$COMMAND" in
-  trees | links)
+  trees | transcluded | links)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
     readable "$IN"
     ;;
-  save)
+  save | save-transcluded)
     if [ "$#" -lt 3 ] || [ "$#" -gt 4 ]; then usage; fi
     SEED="$2"
     if ! [[ "$SEED" =~ ^(0|[1-9][0-9]{0,17})$ ]]; then usage; fi
@@ -149,9 +153,11 @@ trees_or_links() {
   publish
 }
 
+# save {mode} {count} {most bytes} [marked]: {count} texts, of the kind that WriteGenerated is told.
 save() {
+  local mode="$1" count="$2" most="$3" kind="${4:+ $4}"
   local main=ua.org.wikimedia.mediawiki4s.wikitext.WriteGenerated version
-  sbt -batch "wikitext/Test/runMain $main $SEED $GENERATED $WORK/in" > "$WORK/sbt.log" 2>&1 || {
+  sbt -batch "wikitext/Test/runMain $main $SEED $count $WORK/in$kind" > "$WORK/sbt.log" 2>&1 || {
     cat "$WORK/sbt.log" >&2
     fail "the texts could not be made"
   }
@@ -159,11 +165,11 @@ save() {
   start
   version="$(truth version 0 1 < /dev/null)" || fail "MediaWiki did not tell its version"
   : > "$WORK/trees"
-  in_parts trees "$WORK/in" "$WORK/trees"
+  in_parts "$mode" "$WORK/in" "$WORK/trees"
   check_count "$WORK/trees" "$(texts "$WORK/in")"
   printf '{"mediawiki":"%s","seed":%s}\n' "$version" "$SEED" > "$WORK/out" ||
     fail "the saved trees could not be put together"
-  LC_ALL=C awk -v size="$(wc -c < "$WORK/out")" -v most="$MOST_BYTES" \
+  LC_ALL=C awk -v size="$(wc -c < "$WORK/out")" -v most="$most" \
     '{ size += length($0) + 1; if (size > most) exit; print }' "$WORK/trees" >> "$WORK/out" ||
     fail "the saved trees could not be put together"
   publish
@@ -171,6 +177,7 @@ save() {
 }
 
 case "$COMMAND" in
-  save) save ;;
+  save) save trees 3000 2000000 ;;
+  save-transcluded) save transcluded 1000 1000000 marked ;;
   *) trees_or_links ;;
 esac

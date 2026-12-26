@@ -6,8 +6,9 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** A `{{…}}` of a page: a call of a template, and also of a parser function or a variable, which
   * only the wiki's words tell from one. Its name and values are the source's text without what
-  * MediaWiki removes (comments, `<noinclude>` marks): templates inside are left as written, and
-  * nothing is expanded. An extension's tag is kept with all that is in it.
+  * MediaWiki removes (comments, and the [[Node.Ignored]] of that reading of the page): templates
+  * inside are left as written, and nothing is expanded. An extension's tag is kept with all that is
+  * in it.
   */
 final class TemplateCall private[wikitext] (
     document: Document,
@@ -34,10 +35,9 @@ final class TemplateCall private[wikitext] (
     case CalledName.Page(title) => Some(title)
     case _                      => None
 
-  /** Whether this is a parser function or a variable. A name with `#` first is taken for a
-    * function, and so is a function's word before a `:`, with `#` or without it, since the wiki
-    * does not tell which of the two it takes: `{{if:x}}` is read so too. A word without `#` that
-    * names a namespace of the wiki is that namespace's: `{{Special:A}}` is a page.
+  /** Whether this is a parser function or a variable. `{{#if:x}}` is one and `{{if:x}}` calls a
+    * template: most functions need their `#`. Any name with `#` first is taken for a function, also
+    * one that the wiki does not know and shows as text.
     */
   def isFunction: Boolean = called == CalledName.Function
 
@@ -83,6 +83,7 @@ final class TemplateCall private[wikitext] (
     *   - in a call with such a mark in it, a new parameter and any value with markup;
     *   - a parameter without a name after this one that would lose its blanks with a name;
     *   - a call of a function or a variable, or of a name that no page can have;
+    *   - a call of a page read with [[Wikitext.parseTranscluded]];
     *   - an old value that holds another call of the same template; the form with [[Swallowed]] may
     *     drop it;
     *   - a value or a new name with a call, a parameter or a link, in a page that nests nearly as
@@ -107,6 +108,7 @@ final class TemplateCall private[wikitext] (
     * value of itself needs it. All else that is refused is refused then too.
     */
   def set(name: String, value: String, swallowed: Swallowed): Edit =
+    requireViewed()
     ArgumentEdit(document, this, name, value, swallowed).edit
 
   /** Removes the parameter `name`; [[Document.edited]] puts the change in the page. All arguments
@@ -127,7 +129,8 @@ final class TemplateCall private[wikitext] (
     *     arguments;
     *   - an argument that holds another call of the same template; the form with [[Swallowed]] may
     *     drop it;
-    *   - a call of a function or a variable, or of a name that no page can have.
+    *   - a call of a function or a variable, or of a name that no page can have;
+    *   - a call of a page read with [[Wikitext.parseTranscluded]].
     */
   def remove(name: String): Edit = remove(name, Swallowed.Refuse)
 
@@ -135,7 +138,13 @@ final class TemplateCall private[wikitext] (
     * [[set]]: [[Swallowed.Refuse]] refuses the removal, and [[Swallowed.Drop]] takes them away too.
     */
   def remove(name: String, swallowed: Swallowed): Edit =
+    requireViewed()
     ArgumentRemoval(document, this, name, swallowed).edit
+
+  private def requireViewed(): Unit = require(
+    document.reading == Reading.Viewed,
+    "a page read as it is transcluded is not changed: read it with Wikitext.parse"
+  )
 
   /** The arguments with their names, a number for one without a name. */
   private[wikitext] lazy val parameters: Vector[CallParameter] =

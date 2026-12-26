@@ -15,6 +15,30 @@ object Generated:
     val maker = Maker(random)
     Vector.fill(count)(maker.page)
 
+  /** The same kind of texts with one to four marks of what a page gives to those that transclude
+    * it, each at any place.
+    */
+  def marked(seed: Long, count: Int): Vector[String] =
+    val random = Random(seed)
+    val maker = Maker(random)
+    Vector.fill(count):
+      (0 to random.nextInt(MostMarks)).foldLeft(maker.page): (text, _) =>
+        val at = text.offsetByCodePoints(0, random.nextInt(text.codePointCount(0, text.length) + 1))
+        s"${text.take(at)}${Marks(random.nextInt(Marks.size))}${text.drop(at)}"
+
+  private val MostMarks = 4
+  private val Pieces = Vector("<onlyinclude>", "</onlyinclude>")
+  private val Marks = Pieces ++ Pieces ++ Vector(
+    "<noinclude>",
+    "</noinclude>",
+    "<includeonly>",
+    "</includeonly>",
+    "<noinclude/>",
+    "<NoInclude>",
+    "<onlyinclude >",
+    "</onlyinclude >"
+  )
+
   private val Words = Vector("alpha", "beta", "Файл", "ї", "𝒳", "😀", "x", "1")
   private val Spaces = Vector(" ", "\n", "  ", "\t", "\u00a0")
   private val Brackets = "{}[]<>"

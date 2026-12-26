@@ -140,6 +140,48 @@ class TreeReaderSpec extends AnyFlatSpec with Matchers:
   it should "lose nothing of the source" in texts.foreach: text =>
     withClue(s"$text: ")(Spans.areWhole(Span(0, text.length), read(text)) shouldBe true)
 
+  /** The same for a page that is transcluded (`DOM_FOR_INCLUSION`). */
+  private val transcluded = Vector(
+    "a<noinclude>b</noinclude>c" -> """["a",["ignore","<noinclude>b</noinclude>"],"c"]""",
+    "<includeonly>{{a}}</includeonly>" ->
+      """[["ignore","<includeonly>"],["template",["a"],[]],["ignore","</includeonly>"]]""",
+    "a<noinclude>{{b}}" -> """["a",["ignore","<noinclude>{{b}}"]]""",
+    "<NOINCLUDE>b" -> """["<NOINCLUDE>b"]""",
+    "<noinclude/>b" -> """[["ignore","<noinclude/>"],"b"]""",
+    "a<onlyinclude>b</onlyinclude>c<onlyinclude>d</onlyinclude>e" ->
+      """[["ignore","a<onlyinclude>"],"b",["ignore","</onlyinclude>c<onlyinclude>"],"d",["ignore","</onlyinclude>e"]]""",
+    "<onlyinclude>{{a|</onlyinclude>x<onlyinclude>b}}</onlyinclude>" ->
+      """[["ignore","<onlyinclude>"],["template",["a"],[[null,[["ignore","</onlyinclude>x<onlyinclude>"],"b"]]]],["ignore","</onlyinclude>"]]""",
+    "x<onlyinclude>== a ==\n</onlyinclude>" ->
+      """[["ignore","x<onlyinclude>"],["h",2,["== a =="]],"\n",["ignore","</onlyinclude>"]]""",
+    "<onlyinclude>== a </onlyinclude>b==" ->
+      """[["ignore","<onlyinclude>"],"== a ",["ignore","</onlyinclude>b=="]]""",
+    "<onlyinclude>a\n</onlyinclude>x<onlyinclude>== b ==\nc</onlyinclude>" ->
+      """[["ignore","<onlyinclude>"],"a\n",["ignore","</onlyinclude>x<onlyinclude>"],"== b ==\nc",["ignore","</onlyinclude>"]]""",
+    "a<onlyinclude>b<onlyinclude>c</onlyinclude>d" ->
+      """[["ignore","a<onlyinclude>"],"b<onlyinclude>c",["ignore","</onlyinclude>d"]]""",
+    "a<onlyinclude>b" -> """["a<onlyinclude>b"]""",
+    "a<onlyinclude >b</onlyinclude>" -> """["a<onlyinclude >b</onlyinclude>"]""",
+    "a<ONLYINCLUDE>b</ONLYINCLUDE>" -> """["a<ONLYINCLUDE>b</ONLYINCLUDE>"]"""
+  )
+
+  private def readTranscluded(text: String): Vector[Node] =
+    TreeReader.read(text, Span(0, text.length), syntax, Reading.Transcluded)
+
+  it should "read a page that is transcluded as MediaWiki does" in transcluded.foreach:
+    (text, tree) =>
+      withClue(s"$text: "):
+        TreeJson.of(text, readTranscluded(text)) shouldBe ujson.read(tree)
+        Spans.areWhole(Span(0, text.length), readTranscluded(text)) shouldBe true
+
+  it should "read the content of a tag as transcluded too" in {
+    val source = "<ref>a<includeonly>b</includeonly><noinclude>c</noinclude></ref>"
+    val content = readTranscluded(source).collect { case tag: Node.Extension => tag.children }
+    TreeJson.of(source, content.flatten) shouldBe ujson.read(
+      """["a",["ignore","<includeonly>"],"b",["ignore","</includeonly>"],["ignore","<noinclude>c</noinclude>"]]"""
+    )
+  }
+
   it should "give neighbouring texts as one node" in {
     read("a [[b|c]] -{d}- {{e") shouldBe Vector(Node.Text(Span(0, 19)))
   }

@@ -9,10 +9,11 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
 
 ### Templates and functions
 
-- **Functions without `#`:** the API does not tell which functions need the `#`, so a function's word before a `:` counts with it or without it.
-  `{{if:x}}` is a function here, while the wiki reads the template `If:x`.
-- **A function's word** is kept as the wiki gives it, a leading `#` included.
-- **Namespaces first:** a word without `#` that names a namespace of the wiki is no function: `{{Special:A}}` is a page.
+- **Functions with and without `#`:** `{{#if:x}}` is a function and `{{if:x}}` a template. No wiki tells which functions take no `#`, so those are a list
+  kept by hand in `modules.SiteInfo` of `core`, asked of ten Wikimedia wikis, with the one of MediaWiki itself that they switch off; any other function gets the `#`, as in MediaWiki. A function that an extension
+  outside Wikimedia's wikis registers without it is read as a template.
+- **A name with `#` first** is always a function's. The wiki shows `{{#nosuch:x}}` as text, but `WikiSyntax.wikimedia` does not know the words of a wiki's own
+  language, so it could not tell `{{#якщо:x}}` from that.
 - **`subst:`, `safesubst:`, `msg:`, `msgnw:`, `raw:`** are known in English only. A call with the wiki's own word for one reads as a template of that
   name.
 - **Capital letters and length:** on a wiki whose template namespace alone keeps the case of the first letter, a name of nearly 255 bytes whose capital
@@ -25,6 +26,14 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
 - **`WikiSyntax.wikimedia`** has the tags of ten wikis together, so a tag that one wiki lacks is read as a tag there too. `WikiSyntax.of` with the wiki's
   own words is exact.
 - **`<ref=`** opens no tag, as in MediaWiki, so it may stand in a value.
+
+### Pages as they are transcluded
+
+- `Wikitext.parseTranscluded` is for reading. A change is made on the page as it is viewed, whose edits heed the pages that transclude it anyway.
+- **A function only where it is transcluded:** `{{<includeonly>#</includeonly>if:x|b}}`, or `lc:` in the marks, is a template's call on the page as it is
+  viewed, so `set` changes its value, which the function then gets. A function in the page itself is refused.
+- **`<onlyinclude>`** counts only in exactly this form and with a `</onlyinclude>` somewhere, as in MediaWiki. `<onlyinclude >` and `<ONLYINCLUDE>` are text
+  there, though a page that is viewed drops them as tags.
 
 ### Links and categories
 

@@ -361,3 +361,24 @@ differ, each with markup or a new line in it: MediaWiki records what it makes of
 The scripts, texts and results are in `$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-26-parser-comparison/` and `…/2026-12-26-monument-lists/` and `…/2026-12-26-whole-wikis/`
 (else `~/.cache/…`). They hold texts that name accounts, so they stay out of the repository. Those of section 9 are in `…/2026-12-26-wikitext-truth/`,
 `…/2026-12-26-monument-lists-stage-1/` and `…/2026-12-26-only-what-is-asked/`.
+
+## 10. Pages as they are transcluded
+
+Measured on 2026-12-27 with `Wikitext.parseTranscluded` and MediaWiki 1.47.1's preprocessor (`DOM_FOR_INCLUSION`), whole trees compared:
+
+| texts | trees | differ |
+| --- | --- | --- |
+| made-up texts with marks such as `<noinclude>` at random places | 30,000 | 0 |
+| every template page of the Ukrainian Wikipedia, content of 2026-12-01 | 186,617 | 0 |
+| every template page of the seven small wikis of section 7 and of the Ukrainian Wikisource | 26,615 | 0 |
+
+**Functions and their `#`.** Each word of each function that ten of Wikimedia's wikis list was expanded there with `#` and without it, on 2026-12-26: no
+function answered to both, and the ten agreed. In the templates of the Ukrainian Wikipedia, read with that wiki's own words, 152,627 calls are of functions.
+In 16 of them the word is not among the wiki's: typing errors after a `#`, which the wiki shows as text. Of the words of functions that need a `#`,
+19 stand in a call without it: 18 are special pages (`{{Special:…}}`) and one is `{{if:…}}`, a template for the wiki too.
+
+**Speed.** Reading 5,000 templates (11 million characters) as they are viewed took 259 ms before the change and 259 ms after it: the middle of five runs
+each, in turn, each the median of 15 rounds; 249 to 261 ms and 250 to 284 ms.
+
+The scripts are beside the others in `$XDG_CACHE_HOME/mediawiki4s/perf/`: `2026-12-26-transcluded-templates/` and
+`2026-12-26-functions-without-hash/`. The texts name accounts and stay out of the repository.

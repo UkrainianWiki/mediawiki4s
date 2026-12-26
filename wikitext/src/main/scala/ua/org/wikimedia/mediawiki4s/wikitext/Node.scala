@@ -26,7 +26,9 @@ enum Node:
   case Comment(span: Span)
 
   /** What a page that is viewed does not take as text: `<noinclude>`, `<onlyinclude>` and their
-    * closing tags, each a node of its own, and an `<includeonly>` with all that is in it.
+    * closing tags, each a node of its own, and an `<includeonly>` with all that is in it. In a page
+    * read as it is transcluded these are a `<noinclude>` with all that is in it, the tags
+    * `<includeonly>` and `</includeonly>`, and what stands outside `<onlyinclude>`.
     */
   case Ignored(span: Span)
 
