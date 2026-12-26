@@ -221,8 +221,10 @@ const lines = computed(() => {
       room.value,
       msg('yes')
     )
-    // Its two tags, one under the other.
-    if (row.removed && props.drafts.has(row.key)) layout.height = Math.max(layout.height, 3.25)
+    // Its button and its tags, one under the other.
+    if (row.removed) {
+      layout.height = Math.max(layout.height, props.drafts.has(row.key) ? 4.5 : 3.5)
+    }
     const broken = asText(row) ? brokenOf(row) : undefined
     if (broken) {
       const across = room.value - numberWidth.value
@@ -926,9 +928,13 @@ function follow(event: Event): void {
   }
 }
 
-/* A removed row has no box: its button to bring it back takes that place. */
+/* A removed row has no box: its button to bring it back takes that place, its tags stand below. */
 .ml-grid .ml-row--removed .ml-cell--number .ml-rowmenu {
   inset-inline-start: 0.25rem;
+}
+
+.ml-grid .ml-row--removed .ml-cell--number .ml-cell__content {
+  padding-top: 2rem;
 }
 
 /* The open menu lies over the rows below, whose own numbers would else cover it. */

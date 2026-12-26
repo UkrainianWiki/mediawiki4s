@@ -260,8 +260,7 @@ describe('where the wiki can be asked for a free id', () => {
     const elsewhere: Elsewhere = { lists: ['01-007'], down: 'search' }
     const { editor } = await openAsking(elsewhere)
     await added(editor)
-    expect(editor.text()).toContain('01-008 is free on this page and in other lists')
-    expect(editor.text()).toContain('could not be checked on Commons')
+    expect(editor.text()).toContain('01-008 is free in lists; Commons, Wikidata not checked')
     elsewhere.down = undefined
     const fix = rows(editor)[1]!.find('.ml-quickfix')
     await fix.find('button').trigger('click')
@@ -274,8 +273,7 @@ describe('where the wiki can be asked for a free id', () => {
   test('says that other lists were not searched, where that is what failed', async () => {
     const { editor } = await openAsking({ down: 'lists' })
     await added(editor)
-    expect(editor.text()).toContain('01-003 is free on this page')
-    expect(editor.text()).toContain('other lists could not be searched')
+    expect(editor.text()).toContain('01-003 is free here; lists, Commons, Wikidata not checked')
   })
 
   // Where the page writes its numbers shorter than the series, the search writes another id than

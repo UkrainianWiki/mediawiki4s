@@ -213,7 +213,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
    * not carried to it or kept. They are still shown meanwhile: without them the rows would be seen
    * as they were before the save.
    */
-  let onPage = false
+  let afterSave = false
   /** Whether the storage has been taken in, so that it is not taken twice. */
   let restored = false
   /** The wikitexts not applied, kept beside the changes; undefined until the record is taken in. */
@@ -228,7 +228,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     for (const { revision, conflict } of pending.value) {
       held.set(revision, [...(held.get(revision) ?? []), conflict.change])
     }
-    const own = onPage ? { entries: [], mends: [] } : { entries: entries.value, mends: mends.value }
+    const own = afterSave ? { entries: [], mends: [] } : { entries: entries.value, mends: mends.value }
     const record = {
       revision: base.value?.revision.id ?? 0,
       changes: own.entries.map(entry => entry.change),
@@ -263,8 +263,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       const own = {
         revision: current.revision.id,
         page: current.read,
-        mends: onPage ? [] : mends.value,
-        changes: onPage ? [] : entries.value.map(entry => entry.change)
+        mends: afterSave ? [] : mends.value,
+        changes: afterSave ? [] : entries.value.map(entry => entry.change)
       }
       return { groups: [...conflicted, own], sent: sent.value, lost: lost.value }
     }
@@ -354,7 +354,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       }
       // What was read before is still good to work on, unless it was to be replaced.
       if (anew) base.value = undefined
-      if (onPage) {
+      if (afterSave) {
         entries.value = []
         mends.value = []
       }
@@ -933,11 +933,11 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     }
     if (result.kind === 'saved' || result.kind === 'unchanged') {
       arrivalUnknown.value = false
-      onPage = true
+      afterSave = true
       history.value = []
       persist()
       await load(true)
-      onPage = false
+      afterSave = false
       return result
     }
     persist()

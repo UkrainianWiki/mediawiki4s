@@ -249,8 +249,9 @@ function keydown(event: KeyboardEvent): void {
 <template>
   <section ref="root" class="ml-form" :aria-labelledby="'ml-form-heading'" @keydown="keydown">
     <header class="ml-form__head">
-      <h3 id="ml-form-heading" ref="heading" tabindex="-1">{{ msg('row-of', number, count) }}</h3>
+      <!-- First, so that its menu, which starts at it, has the form's width. -->
       <RowMenu :key="view.key" :row="view.key" :number="number" />
+      <h3 id="ml-form-heading" ref="heading" tabindex="-1">{{ msg('row-of', number, count) }}</h3>
       <CdxButton
         weight="quiet"
         :disabled="previous === undefined"
@@ -374,6 +375,19 @@ function keydown(event: KeyboardEvent): void {
   gap: 0.25rem;
   border-bottom: 1px solid var(--border-color-base, #a2a9b1);
   background-color: var(--background-color-base, #fff);
+}
+
+/* The menu is placed by the heading line, from its left end, and is no wider than it. */
+.ml-form__head .ml-rowmenu,
+.ml-form__head .cdx-menu-button,
+.ml-form__head .cdx-menu-button__menu-wrapper {
+  position: static;
+}
+
+.ml-form__head .ml-rowmenu .cdx-menu {
+  left: 0 !important;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .ml-form__head h3 {
