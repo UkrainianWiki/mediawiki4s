@@ -56,6 +56,23 @@ lazy val model = project
     description := "Shared data model of mediawiki4s: ids, titles, namespaces and page, revision, file and account records, without HTTP or JSON"
   )
 
+// A parser of wikitext of our own, in which every node is a span of the source. Pure, on the shared
+// model; its specs read the page dumps and JSON cases, so the test dependencies hold the readers.
+lazy val wikitext = project
+  .in(file("wikitext"))
+  .dependsOn(model)
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext",
+    description := "A parser of wikitext for mediawiki4s: a page's templates and links as spans of its source",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1" % Test,
+      "org.apache.commons" % "commons-compress" % CommonsCompressVersion % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
 // Tables: a row described once as typed columns, written as a text table, TSV, wikitext, HTML, CSV
 // or JSON and read back from CSV or TSV by its header. The base module depends on nothing; CSV and
 // JSON are modules of their own, so a tool takes FastCSV or ujson only with the format it uses.
@@ -946,6 +963,7 @@ lazy val root = project
   .in(file("."))
   .aggregate(
     model,
+    wikitext,
     tables,
     core,
     testkit,
