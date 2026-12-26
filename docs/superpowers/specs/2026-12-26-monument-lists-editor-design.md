@@ -300,9 +300,11 @@ own and a button to take it.
 - **The register is copied** to the site's server for matching, under its CC BY 4.0, slowly and with the source named
   in the panel. An existing export made by a member of the Ukrainian team may save the reading. A value taken into
   a list names the register in the edit summary **(my call)**.
-- **To Wikidata nothing goes straight from the register** **(my call)**: Wikidata is CC0, which asks for no
-  attribution, and CC BY does. Scans and photos in the records may have other authors, so they are linked and
-  not copied.
+- **To Wikidata go single facts that a person has confirmed** **(my call)**: a number, a date, a point, the deciding
+  document, each with a reference to the register's record, which also names the source as CC BY asks. This is
+  no looser than what was done before: the lists are CC BY-SA and their facts are on Wikidata, which is CC0. Not
+  sent are descriptions and other texts, and nothing is imported there in bulk before the ministry has agreed.
+  Scans and photos in the records may have other authors, so they are linked and not copied.
 - **Each country's register** is a small adapter on the server that gives records in one common form. Only
   Ukraine's is written.
 
@@ -342,8 +344,8 @@ The first plan is for stage 1 only.
 ## Risks and open points
 
 - **The register's licence** is read from the footer of its main site. A short question to the ministry, whether it
-  covers the records at the `arches.` address and whether facts may go to Wikidata, would settle both; the work
-  on the lists does not wait for it.
+  covers the records at the `arches.` address and whether facts may go to Wikidata in bulk under CC0, would settle
+  both; neither the lists nor single confirmed facts wait for it.
 - **The consumer on Meta** is the owner's to register before stage 2. The popular bot waits for one too; they are
   separate, since the addresses differ.
 - **One person makes most edits.** A clickable first version is shown to the regular editors before stage 1's
