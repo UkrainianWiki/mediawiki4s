@@ -314,7 +314,7 @@ object Scenarios:
       kept ++ account ++ counted ++ lines ++ written ++ out ++ button
 
     private def form(day: String, review: String): Vector[(String, String)] = Vector(
-      "wiki" -> OfflineSites.WikiName,
+      "language" -> OfflineSites.WikiName,
       "period" -> "dates",
       "from" -> day,
       "to" -> day,

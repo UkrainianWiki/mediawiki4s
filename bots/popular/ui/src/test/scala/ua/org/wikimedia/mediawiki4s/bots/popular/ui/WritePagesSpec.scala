@@ -23,7 +23,7 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
 
   /** The fake wiki's period: one article in the list and one spare, a card of one row. */
   private def form(review: Path): Vector[(String, String)] = Vector(
-    "wiki" -> "xx.wiki",
+    "language" -> "xx.wiki",
     "period" -> "dates",
     "from" -> "2026-01-01",
     "to" -> "2026-02-01",
@@ -239,7 +239,7 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     val response = write(fixture)
     response.status shouldBe 422
     element(text(response), "write-message").getTextContent should include(
-      "list short by 1: raise spare"
+      "list short by 1: raise Extra articles and count again"
     )
     Files.exists(fixture.list) shouldBe false
     Files.exists(fixture.table) shouldBe false

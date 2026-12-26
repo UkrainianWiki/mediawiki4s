@@ -436,7 +436,9 @@ object Workspace:
   /** Why the review leaves `run`'s list unfit to write, as the summary tells it. */
   private def held(run: CountedRun, reviewed: Reviewed): Option[Vector[String]] =
     val short =
-      Option.when(reviewed.shortBy > 0)(s"list short by ${reviewed.shortBy.toString}: raise spare")
+      Option.when(reviewed.shortBy > 0)(
+        s"list short by ${reviewed.shortBy.toString}: raise Extra articles and count again"
+      )
     val why = run.conflicts ++ short
     Option.when(why.nonEmpty)(why)
 
