@@ -124,7 +124,8 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val under = FakeReads()
     val wiki = reads(under, Wiki -> tables)(Wiki)
     val names =
-      Vector("Category:%D0%9F", "A &amp; B", "A&#39;s", "A ~~~", "./A", "Category:../A", "A/..")
+      Vector("Category:%D0%9F", "A &amp; B", "A&#39;s", "A ~~~", "./A", "Category:../A", "A/..") ++
+        Vector("Category: ./A", "A/..#x", "A&\u0440\u043e\u043b;")
     names.foreach(wiki.category)
     under.calls shouldBe names.map(Call.Category(Wiki, _))
     for name <- Vector("100% A", "A & B; C", "A...", "St. A/B", "~A") do wiki.category(name)

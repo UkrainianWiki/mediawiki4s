@@ -316,14 +316,15 @@ All else comes from the wikis and the files of edit history as before.
 member (`TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, or the file `replica.my.cnf`). On your own computer it reads
 them only through an SSH tunnel, which you open and describe in `MEDIAWIKI4S_REPLICA_TUNNEL`: a port for each wiki,
 and one for Commons' links, as `ukwiki=3307,commonswiki=3308,links.commonswiki=3309`. Open it with
-`ssh -o ServerAliveInterval=30 …`, so that a broken connection is noticed at once. The run then begins with
+`ssh -o ServerAliveInterval=30 …`, so that a broken connection is noticed within two minutes. The run then begins with
 
 ```text
 accounts, categories, templates and who uploaded files are read from the wikis' replicas
 ```
 
 and `notes.txt` says so too. Without this line everything is asked of the wikis. `--no-replicas` turns the
-replicas off; for the page, unset the tunnel's variable.
+replicas off; for the page, unset the tunnel's variable (on Toolforge the page has no way to
+turn them off: count on the command line).
 
 **A replica is a little behind its wiki**, mostly by seconds. The bot asks how far and takes the answers to be
 that much older, so an activity that ended an hour ago is `Not final` when the replica is two hours behind.

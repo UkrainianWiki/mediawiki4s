@@ -224,7 +224,8 @@ object ReplicaReads:
     * percent sequence, a character reference, a signature and a relative path.
     */
   private val OnlyByTheWiki =
-    """%[0-9A-Fa-f]{2}|&(?:#\d+|#[xX][0-9A-Fa-f]+|\w+);|~~~|(?:^|[:/])\.{1,2}(?:/|$)""".r
+    ("""%[0-9A-Fa-f]{2}|&(?:#\d+|#[xX][0-9A-Fa-f]+|[\w\x{80}-\x{10FFFF}]+);|~~~""" +
+      """|(?:^|[:/])[\s_]*\.{1,2}(?:/|[\s_]*(?:#|$))""").r
 
   private val Commons = "commons.wikimedia"
 
