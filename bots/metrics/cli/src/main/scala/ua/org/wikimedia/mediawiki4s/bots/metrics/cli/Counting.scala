@@ -11,8 +11,8 @@ import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
-import ua.org.wikimedia.mediawiki4s.dumps.Http
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryFiles
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
 /** One count over Wikimedia's wikis, as the command line and the page both run it. It only reads
@@ -76,8 +76,8 @@ private[cli] object Counting:
     val connected = backend()
     try
       val http = Http(connected, userAgent, wait => Thread.sleep(wait.toMillis))
-      val store = HistoryStore(HistoryStore.defaultFolder(env))
-      val history = HistorySource(HistoryFiles(http, store), store, tell)
+      val files = HistoryFiles(http, DumpSource.site(env))
+      val history = HistorySource(files, files.kept, tell)
       // The wikis' own answers, below those that the bot has read into its types: a new version of
       // the bot, whose types have changed, is given them without a request.
       val answers =

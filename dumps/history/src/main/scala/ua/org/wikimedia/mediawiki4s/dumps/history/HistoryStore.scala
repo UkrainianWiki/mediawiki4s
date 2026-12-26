@@ -1,19 +1,20 @@
 package ua.org.wikimedia.mediawiki4s.dumps.history
 
-import java.nio.file.{Files, Path}
-
-import scala.jdk.CollectionConverters.*
-import scala.util.Using
+import java.nio.file.Path
 
 import sttp.model.Uri
-import ua.org.wikimedia.mediawiki4s.dumps.{CacheFolder, DatabaseDumps, DumpError, Http, PartialFile}
+import ua.org.wikimedia.mediawiki4s.dumps.*
 
-/** The edit history files kept in `folder`, each under the site's name for it
-  * (`2026-11.ukwiki.2025.tsv.bz2`), and read from there without the site. [[HistoryFiles]]
-  * downloads into it; files put there by hand are read as well.
+/** The edit history files under `root`, the root of a folder of dumps, each where the site has it
+  * (`other/mediawiki_history/2026-11/ukwiki/2026-11.ukwiki.2025.tsv.bz2`), and read from there
+  * without the site. [[HistoryFiles]] downloads into it; files put there by hand are read as well.
+  * Files that an older version kept in a folder of their own, all side by side, are neither read
+  * nor removed. What may not be read fails as the `IOException` that names it, never taken for
+  * absent.
   *
-  * A download goes to a temporary file of its own in the folder (`.mediawiki4s-*.part`), is checked
-  * by its length and only then renamed; one that fails is removed and starts over the next time.
+  * A download goes to a temporary file of its own beside its place (`.mediawiki4s-*.part`), is
+  * checked by its length and only then renamed, so a file under its name is whole, also when two
+  * programs use one folder. One that fails is removed and starts over the next time.
   * [[HistoryFiles.file]] downloads a kept file again, and replaces it, when its size is not the one
   * the site lists. Opened from the folder alone, by [[file]], a file is not checked: a damaged one
   * fails when it is read, each time, until somebody deletes it, and one put here by hand that was
@@ -25,38 +26,40 @@ import ua.org.wikimedia.mediawiki4s.dumps.{CacheFolder, DatabaseDumps, DumpError
   * shared between accounts. A process that is killed can leave its `.part` file, which is never
   * read and is safe to delete.
   */
-final class HistoryStore(folder: Path):
+final class HistoryStore(root: Path):
 
-  /** The versions with a file in the folder, the newest first; none when there is no folder. */
+  /** The versions with a file under the root, the newest first; none when there is no folder of the
+    * history.
+    */
   def versions: Vector[HistoryVersion] =
-    HistoryVersion.newestFirst(files.map(_.name.version))
+    val found =
+      for
+        folder <- listed(SiteLayout.History)
+        version <- HistoryVersion.parse(folder.getFileName.toString)
+        if hasFiles(version)
+      yield version
+    HistoryVersion.newestFirst(found)
 
-  /** The files of `wiki` (`{language}.{project}`) in the folder, in the order of time: maybe not
-    * all that the version has at the site.
+  /** The files of `wiki` (`{language}.{project}`) under the root, in the order of time, each with
+    * its size as it is now: maybe not all that the version has at the site.
     */
   def parts(version: HistoryVersion, wiki: String): Vector[PartFile] =
-    PartFile.of(files, version, DatabaseDumps.database(wiki))
+    filesOf(version, DatabaseDumps.database(wiki))
 
   /** Whether the folder has the file. */
-  def has(name: PartName): Boolean = pathOf(name).exists(Files.isRegularFile(_))
+  def has(name: PartName): Boolean = sizeOf(name).isDefined
 
   /** Whether the folder has the file of `part`, with the size that `part` gives: when not,
-    * [[HistoryFiles.file]] downloads it.
+    * [[HistoryFiles.file]] downloads it, from a site.
     */
-  def has(part: PartFile): Boolean = whole(part).isDefined
+  def has(part: PartFile): Boolean =
+    sizeOf(part.name).exists(size => part.size.forall(_ == size))
 
-  /** The file; [[DumpError.NoFile]] when the folder does not have it. */
+  /** The file; [[DumpError.NoFile]], naming its place, when it is not there. */
   def file(name: PartName): HistoryPart =
-    pathOf(name)
-      .filter(Files.isRegularFile(_))
-      .map(HistoryPart(name, _))
-      .getOrElse(throw DumpError.NoFile(name.fileName))
-
-  /** The file of `part` when the folder has it, with the size of `part` where that is known. */
-  private[history] def whole(part: PartFile): Option[HistoryPart] =
-    pathOf(part.name)
-      .filter(path => Files.isRegularFile(path) && part.size.forall(_ == Files.size(path)))
-      .map(HistoryPart(part.name, _))
+    val path = pathOf(name).getOrElse(throw DumpError.NoFile(name.fileName))
+    if !FolderFiles.isFile(path) then throw DumpError.NoFile(path.toString)
+    HistoryPart(name, path)
 
   /** Downloads `part` from `address`. Its length must be the one the listing gave and the one the
     * answer announces; without either nothing tells a whole file from a cut one, and it is refused.
@@ -64,7 +67,7 @@ final class HistoryStore(folder: Path):
   private[history] def download(http: Http, address: Uri, part: PartFile): HistoryPart =
     val name = part.name.fileName
     val path = pathOf(part.name).getOrElse(throw DumpError.NoFile(name))
-    PartialFile.write(folder, name) { partial =>
+    PartialFile.write(path.getParent, name) { partial =>
       val downloaded =
         PartialFile.download(http, address, partial, part.size.getOrElse(Long.MaxValue))((_, _) =>
           ()
@@ -78,21 +81,25 @@ final class HistoryStore(folder: Path):
     }
     HistoryPart(part.name, path)
 
-  /** Where the file is or would be; `None` for a name that no file of the site has, which could
-    * lead out of the folder.
-    */
-  private def pathOf(name: PartName): Option[Path] =
-    Option.when(PartName.parse(name.fileName).contains(name))(folder.resolve(name.fileName))
+  private def filesOf(version: HistoryVersion, database: String): Vector[PartFile] =
+    val files =
+      for
+        path <- PartName.folder(version, database).fold(Vector.empty)(listed)
+        name <- PartName.parse(path.getFileName.toString)
+        size <- FolderFiles.sizeOf(path)
+      yield PartFile(name, Some(size))
+    PartFile.of(files, version, database)
 
-  private def files: Vector[PartFile] =
-    if !Files.isDirectory(folder) then Vector.empty
-    else
-      Using
-        .resource(Files.list(folder))(_.iterator.asScala.filter(Files.isRegularFile(_)).toVector)
-        .flatMap(path => PartName.parse(path.getFileName.toString))
-        .map(PartFile(_, None))
+  /** Whether any wiki has a file in `version`; no more wikis are looked at than it takes. */
+  private def hasFiles(version: HistoryVersion): Boolean =
+    listed(SiteLayout.History :+ version.text)
+      .exists(folder => filesOf(version, folder.getFileName.toString).nonEmpty)
 
-object HistoryStore:
+  /** What stands in the folder of `parts`; nothing when it is not there or is no folder. */
+  private def listed(parts: Vector[String]): Vector[Path] =
+    FolderFiles.listed(SiteLayout.in(root, parts)).getOrElse(Vector.empty)
 
-  /** `$XDG_CACHE_HOME/mediawiki4s/history`, or `~/.cache/mediawiki4s/history` without it. */
-  def defaultFolder(env: Map[String, String]): Path = CacheFolder.of("history", env)
+  private def sizeOf(name: PartName): Option[Long] = pathOf(name).flatMap(FolderFiles.sizeOf)
+
+  /** Where the file is or would be; `None` for a name that no file of the site has. */
+  private def pathOf(name: PartName): Option[Path] = name.place.map(SiteLayout.in(root, _))

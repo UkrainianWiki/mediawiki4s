@@ -87,8 +87,8 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
   it should "tell that its file is gone" in withPart(bzip2(text(inside(1, 0)))) { (path, part) =>
     Files.delete(path)
     the[DumpError.NoFile] thrownBy part.revisions(From, Until)(_ => ()) shouldBe
-      DumpError.NoFile(Name.fileName)
-    the[DumpError.NoFile] thrownBy part.size shouldBe DumpError.NoFile(Name.fileName)
+      DumpError.NoFile(path.toString)
+    the[DumpError.NoFile] thrownBy part.size shouldBe DumpError.NoFile(path.toString)
   }
 
   it should "tell the length of its file as it is now" in withPart("seven b".getBytes) {

@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.{InputStream, UncheckedIOException}
 import java.nio.file.attribute.BasicFileAttributes
-import java.nio.file.{Files, NoSuchFileException, NotDirectoryException, Path}
+import java.nio.file.{FileSystemException, Files, NoSuchFileException, NotDirectoryException, Path}
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import java.util.stream.Stream
@@ -105,11 +105,10 @@ final class DumpFolder(root: Path, verify: Boolean):
     * an empty one.
     */
   private def listed(folder: Path): Vector[Path] =
-    try FolderFiles.entries(Files.list(folder))
-    catch
-      case _: (NoSuchFileException | NotDirectoryException) =>
-        requireRoot()
-        Vector.empty
+    FolderFiles.listed(folder).getOrElse {
+      requireRoot()
+      Vector.empty
+    }
 
   /** Fails as [[DumpError.NoFile]] of `root` when that is no folder: one mistyped, or a mount that
     * has gone, is not a copy of the site without dumps.
@@ -192,6 +191,13 @@ private[dumps] final class FolderFiles(
 
 private[dumps] object FolderFiles:
 
+  /** What stands in `folder`; `None` when it is not there or is no folder. One that may not be read
+    * fails as the `IOException` that names it.
+    */
+  def listed(folder: Path): Option[Vector[Path]] =
+    try Some(entries(Files.list(folder)))
+    catch case _: (NoSuchFileException | NotDirectoryException) => None
+
   /** What `listing` gives; it is closed. One that breaks off fails as the `IOException` it is, not
     * as the `UncheckedIOException` that the stream wraps it in.
     */
@@ -204,9 +210,22 @@ private[dumps] object FolderFiles:
     */
   def isFile(path: Path): Boolean = attributes(path).exists(_.isRegularFile)
 
+  /** The length of the file at `path`, `None` when there is none, by the same rules. */
+  def sizeOf(path: Path): Option[Long] = attributes(path).filter(_.isRegularFile).map(_.size)
+
   /** Whether `path` is a folder, by the same rules as [[isFile]]. */
   def isFolder(path: Path): Boolean = attributes(path).exists(_.isDirectory)
 
   private def attributes(path: Path): Option[BasicFileAttributes] =
     try Some(Files.readAttributes(path, classOf[BasicFileAttributes]))
-    catch case _: NoSuchFileException => None
+    catch
+      case _: NoSuchFileException                    => None
+      case _: FileSystemException if underFile(path) => None
+
+  /** Whether what should be a folder above `path` is a file, so that nothing can be at `path`. The
+    * system tells that by no exception of its own.
+    */
+  private def underFile(path: Path): Boolean =
+    Iterator
+      .unfold(path)(below => Option(below.getParent).map(above => above -> above))
+      .exists(Files.isRegularFile(_))

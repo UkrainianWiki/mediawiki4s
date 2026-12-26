@@ -6,7 +6,7 @@ import java.time.{Instant, ZoneId}
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 
 class FingerprintSpec
     extends AnyFlatSpec
@@ -67,8 +67,8 @@ class FingerprintSpec
 
   /** The report of a run that counts, as data. */
   private def run(options: Options): ReportData =
-    val store = HistoryStore(folder())
-    val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, _ => ())
+    val files = HistorySite(Map.empty).files(folder())
+    val history = HistorySource(files, files.kept, _ => ())
     val now = Instant.parse("2025-06-01T12:00:00Z")
     Engine(FakeReads(), history, _ => (), () => now).run(options) shouldBe Outcome.Done
     ReportData.read(Files.readString(options.out.resolve(ReportData.FileName))).get

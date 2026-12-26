@@ -17,7 +17,8 @@ sealed trait DumpSource:
 object DumpSource:
 
   /** The site at `root`, Wikimedia's or a mirror of it. Downloaded files are kept in the folder
-    * `keptIn`, in the site's layout ([[DumpStore]]); without one a file is read as it streams.
+    * `keptIn`, in the site's layout ([[DumpStore]]); without one a file is read as it streams. The
+    * edit history files are always kept, so they need one.
     */
   final case class Site(root: Uri, keptIn: Option[Path]) extends DumpSource:
 

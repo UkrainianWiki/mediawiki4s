@@ -147,9 +147,9 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     )
 
     def run(of: Options = options, at: Instant = Now): Outcome =
-      val store = HistoryStore(kept)
+      val files = site.files(kept)
       val told: RunEvent => Unit = _.line.foreach(lines.add(_): Unit)
-      val source = HistorySource(HistoryFiles(site.http, store), store, told)
+      val source = HistorySource(files, files.kept, told)
       Engine(reads, source, told, () => at).run(of)
 
     /** The names of the files in the cache folder. */
@@ -431,7 +431,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
 
   it should "take a given version from the folder without a request" in {
     val fixture = Fixture(HistoryLines.site(Map.empty), Seq(Contest))
-    Files.write(fixture.kept.resolve(Year.fileName), WikipediasFile)
+    HistorySite.put(fixture.kept, Year, WikipediasFile)
     fixture.run(fixture.options.copy(history = HistoryChoice.Of(November))) shouldBe Outcome.Done
     fixture.requests shouldBe empty
     fixture.editors shouldBe Set("contest" -> InFiles)
@@ -1343,7 +1343,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       edited(Early, "2025-03-16"),
       edited(InFiles, "2025-05-10")
     )
-    Files.write(fixture.kept.resolve(Old.fileName), old)
+    HistorySite.put(fixture.kept, Old, old)
     val chosen = In2025(fixture.showing).copy(history = HistoryChoice.Of(November))
     fixture.run(chosen) shouldBe Outcome.Done
     fixture.retention(1) shouldBe

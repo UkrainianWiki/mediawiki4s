@@ -277,12 +277,11 @@ The example downloads one file of about 180 MB, ukwiki's `page` table (182,967,2
 import java.time.ZoneOffset
 import scala.collection.mutable
 import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.dumps.Http
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpSource, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryFiles
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
-val store = HistoryStore(HistoryStore.defaultFolder(sys.env))
-val files = HistoryFiles(Http(DefaultSyncBackend()), store)
+val files = HistoryFiles(Http(DefaultSyncBackend()), DumpSource.site(sys.env))
 files.versions.headOption.foreach { version =>
   // the last month the newest version covers
   val from = version.month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant

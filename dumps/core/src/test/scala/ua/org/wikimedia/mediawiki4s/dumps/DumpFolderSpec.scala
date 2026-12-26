@@ -281,7 +281,7 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
 
   it should "be told when it does not exist or is no folder" in temporary { root =>
     val file = write(root.resolve("file"), Array.emptyByteArray)
-    Vector(root.resolve("missing"), file).foreach { path =>
+    Vector(root.resolve("missing"), file, file.resolve("under")).foreach { path =>
       val told = DumpError.NoFile(path.toString)
       (the[DumpError.NoFile] thrownBy DumpFolder(path).runs(Wiki)) shouldBe told
       (the[DumpError.NoFile] thrownBy DumpFolder(path).run(Wiki, December)) shouldBe told

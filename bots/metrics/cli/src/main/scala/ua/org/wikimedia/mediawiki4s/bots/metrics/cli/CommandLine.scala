@@ -129,7 +129,7 @@ object CommandLine:
       .option[String](
         "history-version",
         "the version of the edit history files, as 2026-11; the newest without it. The files are " +
-          "kept in mediawiki4s/history of the user's cache folder",
+          "kept in mediawiki4s/dumps of the user's cache folder",
         metavar = "yyyy-mm"
       )
       .mapValidated(text =>
