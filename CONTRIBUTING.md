@@ -672,6 +672,9 @@ Docker, but the network once, for the suites below. `SavedTreesSpec` compares th
 `wikitext/src/test/resources/trees/mediawiki-1.47.jsonl`, and needs no network. **Only the script writes that file.** A text that finds a
 bug goes into the table of `TreeReaderSpec` with the tree MediaWiki gives for it.
 
+`HostileInputSpec` reads long and deep texts, up to 100,000 openings that never close, and allows 10 s of CPU time for each text, so that it never fails by chance on a
+busy computer. It finds quadratic time, not a parser that has become a few times slower: measure that by hand.
+
 A change to how the parser reads is compared again, by hand, with `scripts/wikitext-truth.sh`. It asks a throw-away
 `mediawiki:1.47` of its own, without network (the container `mediawiki4s-wikitext-truth-{process id}`, removed at
 the end), and reads and writes JSON lines, a text a line:
