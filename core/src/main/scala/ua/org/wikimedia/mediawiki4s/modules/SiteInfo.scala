@@ -1,10 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import java.util.Locale
+
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.title
 import ua.org.wikimedia.mediawiki4s.title.SiteInfo.{Extension, General, Interwiki, NamespaceAlias}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{MarkupWords, Namespace, NamespaceInfo, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
 /** The parameters of `meta=siteinfo`, generated from the snapshot.
@@ -46,6 +48,46 @@ object SiteInfo:
         case several         => several.arr.map(_.str).toVector
       patterns.fold(TemporaryNames.None)(TemporaryNames(_))
     }
+
+  /** The words of the wiki's markup (`siprop=extensiontags|functionhooks|variables|protocols|
+    * magicwords`). A function or a variable is every alias of the magic word of its name, without
+    * the closing colon that a function's may have, or, when the wiki lists no such magic word, its
+    * name in any case. A section the answer lacks is empty. A malformed magic word fails with an
+    * `IllegalArgumentException` that names it.
+    */
+  def markupWords(): ApiCall[MarkupWords] =
+    val params = SiteInfoParams().prop(
+      SiteInfoParams.Prop.Extensiontags,
+      SiteInfoParams.Prop.Functionhooks,
+      SiteInfoParams.Prop.Variables,
+      SiteInfoParams.Prop.Protocols,
+      SiteInfoParams.Prop.Magicwords
+    )
+    ApiCall(ApiRequest("query", ("meta" -> Single("siteinfo")) +: params.toParams)) { response =>
+      readMarkupWords(response.body.obj.get("query").fold(ujson.Obj())(q => ujson.Obj(q.obj)))
+    }
+
+  private def readMarkupWords(query: ujson.Obj): MarkupWords =
+    def strings(name: String): Vector[String] =
+      query.value.get(name).fold(Vector.empty)(_.arr.toVector.map(_.str))
+    val magicWords = arraySection(query, "magicwords") { (i, w) =>
+      entry("magicwords", w.objOpt.flatMap(_.get("name")).flatMap(_.strOpt).getOrElse(s"#$i")) {
+        val caseSensitive = bool(w.obj, "case-sensitive")
+        w("name").str -> w("aliases").arr.toVector.map(a => MarkupWords.Word(a.str, caseSensitive))
+      }
+    }.toMap
+    def words(section: String): Vector[MarkupWords.Word] =
+      strings(section).flatMap { name =>
+        magicWords.getOrElse(name, Vector(MarkupWords.Word(name, caseSensitive = false)))
+      }
+    MarkupWords(
+      extensionTags = strings("extensiontags")
+        .map(_.stripPrefix("<").stripSuffix(">").toLowerCase(Locale.ROOT))
+        .toSet,
+      functions = words("functionhooks").map(w => w.copy(text = w.text.stripSuffix(":"))).toSet,
+      variables = words("variables").toSet,
+      protocols = strings("protocols")
+    )
 
   /** `query` is the `query` object of a `meta=siteinfo` response. `general` is required (a missing
     * one is a `NoSuchElementException`); a section that was not requested is empty. A malformed
