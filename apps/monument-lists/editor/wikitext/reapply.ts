@@ -56,7 +56,8 @@ export interface Conflict {
    * stand where it did (between the same followed rows, or one of them and its table's start or
    * end) or have a value of it, of a field that is neither an id's nor common. Those with both come
    * first, then those with a value, the ones with more values before, then those in its place; in
-   * page order otherwise. Absent when there are none. A candidate may be broken (its row has a
+   * page order otherwise. Left out is a row elsewhere that has one value of it only, when that
+   * value is on more than COMMON_HOLDERS such rows. Absent when there are none. A candidate may be broken (its row has a
    * `problem`, or it stands in another): it is to be mended before the change can be made.
    */
   candidates?: number[]
@@ -78,6 +79,12 @@ export interface Conflict {
    */
   mine?: Change
 }
+
+/**
+ * A value that more of the rows that nothing was followed to have is a shared name or the like: by
+ * itself it singles no row out, and such rows made most of the lists of candidates on long pages.
+ */
+const COMMON_HOLDERS = 10
 
 type Add = Extract<Change, { kind: 'add' }>
 type Move = Extract<Change, { kind: 'move' }>
@@ -229,17 +236,22 @@ export function reapply(
     if (row === undefined) return []
     /** The number of values of the old row that a row of the new page has. */
     const equal = new Map<number, number>()
+    /** The rows with a value of the old one that few of them have. */
+    const rare = new Set<number>()
     for (const name of new Set(row.params.map(p => p.name))) {
       if (idFields.includes(name) || common.has(name)) continue
       const value = valueOf(row, name)
       if (value === '') continue
-      for (const at of holdingOf(name, value)) equal.set(at, (equal.get(at) ?? 0) + 1)
+      const holders = holdingOf(name, value)
+      for (const at of holders) equal.set(at, (equal.get(at) ?? 0) + 1)
+      if (holders.length <= COMMON_HOLDERS) for (const at of holders) rare.add(at)
     }
     const there = new Set(placeOf(index)?.rows)
     const rank = (at: number): number => (equal.has(at) ? (there.has(at) ? 0 : 1) : 2)
-    return [...new Set([...there, ...equal.keys()])].sort(
-      (a, b) => rank(a) - rank(b) || (equal.get(b) ?? 0) - (equal.get(a) ?? 0) || a - b
-    )
+    const worth = (at: number): boolean => there.has(at) || rare.has(at) || equal.get(at)! > 1
+    return [...new Set([...there, ...equal.keys()])]
+      .filter(worth)
+      .sort((a, b) => rank(a) - rank(b) || (equal.get(b) ?? 0) - (equal.get(a) ?? 0) || a - b)
   }
 
   /**

@@ -1388,6 +1388,18 @@ describe('the rows that a row not found may be', () => {
     expect(conflict).toEqual({ change: del(1), reason: 'row-gone', candidates: [2, 6, 5, 1] })
   })
 
+  test('are not those elsewhere that share with it one value that many rows have', () => {
+    const house = (id: string, more = ''): string => full(id, `|name=house${more}`)
+    const mine = house('2', '|street=S|view=V|date=1900|type=T|photo=m.jpg')
+    // Twelve of the same name, and two that have its street too, after a row that stayed.
+    const others = Array.from({ length: 12 }, (_, i) => house(`${20 + i}`, '|street=Z')).join('')
+    const same = house('40', '|street=S') + house('41', '|street=S')
+    const before = church + mine + park
+    const after = church + house('5') + park + others + same
+    const [conflict] = conflicts(before, after, [del(1)])
+    expect(conflict).toEqual({ change: del(1), reason: 'row-gone', candidates: [1, 15, 16] })
+  })
+
   test.each([
     ['nothing stands there and no value is shared', park, []],
     ['only a common value is shared', park + full('9', '|name=barn|street=S'), ['street']]
