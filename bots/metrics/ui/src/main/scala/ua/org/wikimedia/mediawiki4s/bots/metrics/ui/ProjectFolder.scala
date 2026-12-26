@@ -15,6 +15,7 @@ import scala.util.{Try, Using}
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import ua.org.wikimedia.mediawiki4s.bots.{Messages, SafeError}
+import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 
 /** What a file of the project is for, by which the page names it, and the file's name. */
 enum Role(val id: String, val file: String):

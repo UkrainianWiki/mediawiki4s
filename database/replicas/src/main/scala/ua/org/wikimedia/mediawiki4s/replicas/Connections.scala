@@ -10,8 +10,8 @@ import java.sql.{
   SQLFeatureNotSupportedException
 }
 import java.util.Properties
-import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
+import java.util.concurrent.{Semaphore, TimeUnit}
 import java.util.logging.Logger
 import javax.sql.DataSource
 
@@ -22,8 +22,20 @@ import scala.util.control.NonFatal
 import org.mariadb.jdbc.Driver
 import ua.org.wikimedia.mediawiki4s.dumps.RowView
 
-/** What a session is told before its first query. */
-private[replicas] final case class Settings(seconds: Option[Long], readOnly: Boolean):
+/** What a session is told before its first query. When its queries are stopped after `seconds`, the
+  * driver waits `margin` longer for the server and then takes the connection as dead.
+  */
+private[replicas] final case class Settings(
+    seconds: Option[Long],
+    readOnly: Boolean,
+    margin: FiniteDuration
+):
+
+  /** How long, in milliseconds, one read may wait for the server. A caller that is slow to take
+    * rows does not count, since nothing is read meanwhile.
+    */
+  def readTimeout: Option[Int] = seconds.map: limit =>
+    (TimeUnit.SECONDS.toMillis(limit) + margin.toMillis).min(Int.MaxValue).toInt
 
   /** The statements that set it, in order. */
   def statements: Vector[String] =
@@ -39,6 +51,14 @@ private[replicas] object Settings:
   /** How long, in seconds, the server waits for a caller that does not read. */
   private val WriteTimeout = 600
 
+  /** How much longer than a query's time limit its answer is waited for: enough for the server to
+    * stop the query and say so, over a slow network too.
+    */
+  private val Margin = 30.seconds
+
+  def apply(seconds: Option[Long], readOnly: Boolean): Settings =
+    Settings(seconds, readOnly, Margin)
+
 /** Opens a connection to an address, waiting for the server no longer than the time given: for the
   * connecting, and then for each answer until the login is done.
   */
@@ -46,9 +66,16 @@ private[replicas] type Open = (Address, FiniteDuration) => Connection
 
 /** The connections of lookups: one for each, opened for it and ended with it, and no more at once
   * than there are `permits`. A lookup inside another on the same thread takes no permit, since
-  * threads that each hold one could else wait for each other for ever.
+  * threads that each hold one could else wait for each other for ever. `settings` gives those of a
+  * session whose queries are stopped after so many seconds.
   */
-private[replicas] final class Connections(permits: Semaphore, open: Open):
+private[replicas] final class Connections(
+    permits: Semaphore,
+    open: Open,
+    settings: Option[Long] => Settings
+):
+
+  def this(permits: Semaphore, open: Open) = this(permits, open, Settings(_, readOnly = true))
 
   /** How many lookups the thread is inside of. */
   private val depth: ThreadLocal[Int] = ThreadLocal.withInitial(() => 0)
@@ -75,13 +102,13 @@ private[replicas] final class Connections(permits: Semaphore, open: Open):
 
   /** The connections of a caller's own SQL, which take no permit. */
   def dataSource(address: Address, seconds: Option[Long]): DataSource =
-    Connections.dataSource(open, address, Settings(seconds, readOnly = true))
+    Connections.dataSource(open, address, settings(seconds))
 
   private def over[A](address: Address, seconds: Option[Long])(f: Session => A): A =
     val connection = Connections.opened(
       open(_, Connections.LoginWait),
       address,
-      Settings(seconds, readOnly = true)
+      settings(seconds)
     ): (e, about) =>
       Connections.failure(e, about, address, started = false)
     val session = Session(connection, address)
@@ -180,8 +207,9 @@ private[replicas] object Connections:
   private[replicas] def loginWait(seconds: Int): FiniteDuration =
     if seconds == 0 then LoginWait else seconds.seconds.min(LoginWait)
 
-  /** A connection with `settings`. One that cannot be set up is aborted. `failed` gives what is
-    * thrown for the driver's failure of what its second argument says.
+  /** A connection with `settings`, whose read timeout holds for the setting up too. One that cannot
+    * be set up is aborted. `failed` gives what is thrown for the driver's failure of what its
+    * second argument says.
     */
   private def opened(open: Address => Connection, address: Address, settings: Settings)(
       failed: (SQLException, String) => Throwable
@@ -189,7 +217,9 @@ private[replicas] object Connections:
     val connection =
       try open(address)
       catch case e: SQLException => throw failed(e, Login)
-    try settings.statements.foreach(run(connection, _))
+    try
+      settings.readTimeout.foreach(connection.setNetworkTimeout(_.run(), _))
+      settings.statements.foreach(run(connection, _))
     catch
       case e: Throwable =>
         val failure = e match

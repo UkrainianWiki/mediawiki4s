@@ -1,5 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.user
 
+import java.text.Normalizer
+
+import scala.util.matching.Regex
+
 import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
@@ -18,6 +22,36 @@ object UserName:
 
   /** `name` with every underscore a space. */
   def apply(name: String): UserName = name.replace('_', ' ')
+
+  /** The name that a person typed or pasted as `text`, written as a wiki keeps it, so that one
+    * account typed two ways is one name: its letters composed (Unicode's NFC), no direction marks,
+    * one space for each run of spaces and `_`, its first letter a capital, and no `User:` before
+    * it, in any case. `None` when nothing is left. A prefix in a wiki's own language stays a part
+    * of the name: only that wiki's `TitleCodec.userName` knows it.
+    */
+  def typed(text: String): Option[UserName] = typed(text, _ => false)
+
+  /** As the other, with every prefix that `isUser` knows taken off as `User:` is. */
+  private[mediawiki4s] def typed(text: String, isUser: String => Boolean): Option[UserName] =
+    val unmarked = DirectionMarks.replaceAllIn(text, "")
+    val composed = Normalizer.normalize(unmarked, Normalizer.Form.NFC)
+    val spaced = Blanks.replaceAllIn(composed, " ").trim
+    val bare = spaced.indexOf(':') match
+      case -1 => spaced
+      case at =>
+        val prefix = spaced.take(at).trim
+        if prefix.equalsIgnoreCase(Canonical) || isUser(prefix) then spaced.drop(at + 1).trim
+        else spaced
+    Option.when(bare.nonEmpty) {
+      val first = bare.codePointAt(0)
+      // The title case, since Georgian letters have capitals that no name begins with.
+      Character.toString(Character.toTitleCase(first)) + bare.substring(Character.charCount(first))
+    }
+
+  private val Canonical = "User"
+  private val DirectionMarks: Regex =
+    "[\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]".r
+  private val Blanks: Regex = "[\\p{Z}\\s_]+".r
 
   extension (name: UserName)
     def value: String = name
@@ -58,10 +92,9 @@ object UserTarget:
     * `#` and digits an id ([[Id]]), a text with `>` an imported author ([[Interwiki]],
     * `ExternalUserNames::isExternal`), a range ([[Range.parse]]), an address ([[Ip.parse]]), else a
     * name ([[Name]], an underscore read as a space). Read as text alone: a temporary account's
-    * name, which only the wiki's own pattern tells apart (`$wgAutoCreateTempUser['matchPattern']`),
-    * reads as a [[Name]], sent the same; a name the wiki would refuse is still a [[Name]], refused
-    * when sent. For text that comes untyped (a command line, a form, a file); code that knows the
-    * form builds it.
+    * name, which only the wiki's own patterns tell apart ([[TemporaryNames]]), reads as a [[Name]],
+    * sent the same; a name the wiki would refuse is still a [[Name]], refused when sent. For text
+    * that comes untyped (a command line, a form, a file); code that knows the form builds it.
     */
   def parse(text: String): UserTarget =
     idOf(text)
@@ -141,6 +174,19 @@ object UserTarget:
       */
     def parse(text: String): Option[Ip] =
       Option.when(Address.isV4(text) || Address.isV6(text))(Ip(text))
+
+    /** Whether `name` has the form of an IP address, so that no account has it (MediaWiki's
+      * `UserNameUtils::isIP`): any that [[parse]] reads, one of version 4 with numbers over 255 or
+      * its end hidden, as old wikis wrote them (`192.0.2.xxx`), and one of version 6 that ends as
+      * one of version 4. One of version 6 has all its groups or a `::`, so a time of day is none.
+      */
+    def isLike(name: String): Boolean = Like.matches(name)
+
+    private val Quad = """\d{1,3}(?:\.\d{1,3}){2}\.(?:\d{1,3}|xxx)"""
+    private val Group = "[0-9a-fA-F]{0,4}"
+    private val Like: Regex =
+      (s"$Quad|$Group(?::$Group){7}|$Group(?::$Group){5}:$Quad|" +
+        s"(?=.*::)$Group(?::$Group){2,8}(?::$Quad)?").r
 
   object Range:
 

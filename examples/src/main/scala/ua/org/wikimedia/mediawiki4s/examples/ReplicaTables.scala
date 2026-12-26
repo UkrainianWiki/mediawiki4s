@@ -20,10 +20,11 @@ object ReplicaTables:
   def lookups(): Unit =
     import java.time.Instant
     import ua.org.wikimedia.mediawiki4s.replicas.Replicas
-    import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, TitleText}
+    import ua.org.wikimedia.mediawiki4s.title.{CategoryName, FileName, Namespace, Title, TitleText}
     import ua.org.wikimedia.mediawiki4s.user.UserName
 
-    val wiki = Replicas.fromEnv().wiki("uk.wikiquote")
+    val replicas = Replicas.fromEnv()
+    val wiki = replicas.wiki("uk.wikiquote")
     val from = Instant.parse("2026-01-01T00:00:00Z")
     val until = Instant.parse("2026-02-01T00:00:00Z")
 
@@ -38,6 +39,15 @@ object ReplicaTables:
     println(s"$reverted of them were reverted")
     val tagged = wiki.revisionsMentioning("#example", from, until).toVector
     println(s"${tagged.size} edits with the hashtag")
+
+    val members = wiki.categoryMembers(CategoryName("Example category"), Namespace.Main).toVector
+    val template = Title(Namespace.Template, TitleText("Example"))
+    val withTemplate = wiki.embeddedIn(template).foreach(_ => ())
+    println(s"${members.size} articles in the category, $withTemplate pages with the template")
+
+    val commons = replicas.wiki("commons.wikimedia")
+    val files = commons.uploads(Seq(FileName("Example.jpg")))
+    files.values.flatMap(_.first).flatMap(_.contributor).foreach(who => println(s"first by $who"))
 
   def notes(): Unit =
     import scala.util.Using

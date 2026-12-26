@@ -53,9 +53,6 @@ private[replicas] object Sql:
   /** `text` as the tables hold a title, with `_` for each space. */
   def title(text: TitleText): String = text.value.replace(' ', '_')
 
-  /** `sql` when `on`, else nothing. */
-  def when(on: Boolean)(sql: => Sql): Sql = if on then sql else Sql("")
-
   /** `text` as a `LIKE` pattern that matches it alone. */
   def like(text: String): String =
     text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

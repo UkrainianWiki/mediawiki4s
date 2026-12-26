@@ -4,10 +4,90 @@ body {
   max-width: 60rem;
   margin: 0 auto;
   padding: 1rem;
+  font-family: sans-serif;
 }
 
-section + section {
-  margin-top: 2rem;
+/* The steps as tabs: each a radio button that shows its section. */
+#steps {
+  margin: 1.5rem 0 1rem;
+}
+
+#steps .cdx-tabs__list {
+  flex-wrap: wrap;
+}
+
+#steps input {
+  position: absolute;
+  opacity: 0;
+}
+
+#steps label {
+  position: relative;
+  cursor: pointer;
+}
+
+#steps label:has(:disabled) {
+  color: var(--color-disabled, #a2a9b1);
+  cursor: default;
+}
+
+#steps label:has(:disabled) .cdx-info-chip {
+  border-color: var(--border-color-disabled, #c8ccd1);
+}
+
+#steps label:hover:not(:has(:disabled)),
+#steps label:has(:checked) {
+  color: #36c;
+  box-shadow: inset 0 -2px 0 0 #36c;
+}
+
+#steps label:has(:focus-visible) {
+  box-shadow: inset 0 0 0 2px #36c;
+}
+
+:is(#run, #progress, #review, #cards, #write, #publish) {
+  display: none;
+}
+
+body:has(#step-run:checked) #run,
+body:has(#step-progress:checked) #progress,
+body:has(#step-review:checked) #review,
+body:has(#step-cards:checked) #cards,
+body:has(#step-write:checked) #write,
+body:has(#step-publish:checked) #publish {
+  display: block;
+}
+
+#steps .cdx-info-chip {
+  min-width: 1.5rem;
+  margin-right: 0.25rem;
+}
+
+#steps label:has(:checked) .cdx-info-chip {
+  background-color: var(--background-color-progressive, #36c);
+  border-color: var(--border-color-progressive, #36c);
+  color: var(--color-inverted-fixed, #fff);
+}
+
+/* The tab names the step; a screen reader still finds the section's heading. */
+:is(#run, #progress, #review, #cards, #write, #publish) > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+}
+
+.settings .cdx-field:not(.cdx-field--is-fieldset) {
+  margin-top: 0;
 }
 
 .card-previews {
@@ -35,4 +115,71 @@ section + section {
 pre {
   overflow-x: auto;
   white-space: pre-wrap;
+}
+
+/* Only the fields that the period and the kind of list take. */
+#run-form:has(#input-period option[value="year"]:checked) :is(#field-from, #field-to),
+#run-form:has(#input-period option[value="dates"]:checked) #field-year,
+#run-form:has(#input-selection option[value="top"]:checked) #field-min-views,
+#run-form:has(#input-selection option[value="min-views"]:checked) :is(#field-top, #field-spare) {
+  display: none;
+}
+
+#more-settings {
+  margin: 1rem 0;
+}
+
+/* Codex shows its popover by adding it to the page; the browser's own is there from the start. */
+.cdx-popover[popover] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  max-width: 28rem;
+}
+
+.cdx-popover[popover]:not(:popover-open) {
+  display: none;
+}
+
+/* The help button beside its label, the line of explanation below both. */
+.cdx-label:has(> [popovertarget]) {
+  flex-flow: row wrap;
+  align-items: center;
+}
+
+.cdx-label > .cdx-label__description {
+  flex-basis: 100%;
+}
+
+/* A field is as wide as what goes in it; a file's path takes the most. */
+form .cdx-text-input {
+  max-width: 32rem;
+}
+
+form .cdx-text-input:has(> [type="date"]),
+#field-language .cdx-text-input {
+  max-width: 16rem;
+}
+
+form .cdx-text-input:has(> [type="number"]),
+form .cdx-text-input > [type="number"] {
+  min-width: 0;
+  max-width: 8rem;
+}
+
+/* Where the browser can, the explanation opens under its button, else in the middle. */
+@supports (position-area: bottom) {
+  .cdx-popover[popover] {
+    inset: auto;
+    margin: 0.25rem 0;
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block;
+  }
+}
+
+/* Both columns of decisions fit beside the numbers. */
+#review td .cdx-text-input {
+  min-width: 9rem;
 }

@@ -13,6 +13,7 @@ import scala.util.{Try, Using}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import upickle.default.{ReadWriter, read, write as json}
@@ -88,6 +89,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     activity = Map((Wiki, User) -> Vector(Start)),
     registrations = Map(User -> Start),
     firstEdits = Map(User -> Some(Start)),
+    userPrefixes = Map(Wiki -> Vector("Benutzer", "Benutzerin")),
     hashtagged = Map(
       (Wiki, User) -> Vector(tagged),
       (Wiki, "ExampleBot") -> Vector(tagged.copy(pageId = None))
@@ -111,6 +113,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   private def everything(reads: Wikis): Vector[Any] =
     val wiki = reads(Wiki)
     Vector(
+      wiki.temporaryNames,
       wiki.category("Example category"),
       wiki.categorySizes(Vector("Example category")),
       wiki.template("Example template"),
@@ -141,6 +144,20 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   "FakeReads" should "count a missing title once" in {
     fake()(Wiki).pages(Vector(PageTitle("Missing page"), Title, PageTitle("Missing page"))) shouldBe
       PagesRead(Vector(page), 1)
+  }
+
+  "The names of temporary accounts" should "be kept, their age not noted" in {
+    val in = folder()
+    val clock = Clock()
+    val first = cached(fake(), in, clock, keep = true)(Wiki).temporaryNames
+    clock.pass(Duration.ofDays(40))
+    val under = fake()
+    val later = cached(under, in, clock, keep = true)
+    later(Wiki).temporaryNames shouldBe first
+    under.calls shouldBe empty
+    later.oldestRead shouldBe None
+    later(Wiki).category("Example category")
+    later.oldestRead shouldBe Some(clock.read())
   }
 
   "CachedReads" should "ask once, and give the same answers from disk to a later run" in {
@@ -472,6 +489,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
         under.editedAnywhereBefore(name, at)
       def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead =
         under.hashtagTool(wiki, tag, period)
+      def timed[A](read: => A): (A, Option[Instant]) = under.timed(read)
     val ticks = AtomicReference(Start)
     val reads = CachedReads(gated, in, () => ticks.getAndUpdate(_.plusSeconds(1)), false)
     val answers = AtomicReference(Vector.empty[Option[Instant]])
@@ -547,6 +565,20 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     * would be lost.
     */
   private val Forms = Vector(
+    Form(
+      "userPages",
+      1,
+      _(Wiki).userPages,
+      "41ebe8b2dbe59951dd81a85c9818027100cc695b83b34c462aee1290fa27667c",
+      """["User","Benutzer","Benutzerin"]"""
+    ),
+    Form(
+      "temporaryNames",
+      1,
+      _(Wiki).temporaryNames,
+      "d9296f9a59369201bb17e7592577a33fbdad48b8782c6c718e11e65c84884619",
+      """["~2$1"]"""
+    ),
     Form(
       "category",
       8,
@@ -690,9 +722,9 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     ),
     Form(
       "files",
-      8,
+      11,
       _(Wiki).files("Example files", true),
-      "1950dd1ef5ca61277b19a953fa14dfb5b987f55f6c681e78c4d7d509ff8f1330",
+      "b05708d8da11256deca97daf40d7f22c7ce49915e51d7b4532428c46c0b292e6",
       """[{"title":"File:Example.jpg","uploader":{"$type":"Account",
         |"name":"ExampleUploader"},"uploaded":"2025-03-01T10:00:00Z",
         |"author":"ExampleUser"},{"title":"File:Undated.jpg","uploader":"Hidden",
@@ -700,9 +732,9 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     ),
     Form(
       "files",
-      8,
+      11,
       _(Wiki).files("Files of others", true),
-      "03cdaca56e6425b31fd81b62f1215674f89cddbbbd748b692803cde8903add03",
+      "071b64486c82c20b149a2a06b436b1b657be4b303b6b4eb3ba234e8a51ba7060",
       """[{"title":"File:Ip.jpg","uploader":"Ip","uploaded":"2025-03-01T10:00:00Z",
         |"author":null},{"title":"File:Temporary.jpg","uploader":"Temporary",
         |"uploaded":"2025-03-01T10:00:00Z","author":null}]"""
@@ -817,7 +849,16 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   /** What [[CachedReads]] passes on or does not answer, so that nothing of it is kept. */
   private val NotKept =
-    Set("apply", "tellingTo", "namesAtOnce", "allTagged", "editedPages", "proofread", "editedWorks")
+    Set(
+      "apply",
+      "timed",
+      "tellingTo",
+      "namesAtOnce",
+      "allTagged",
+      "editedPages",
+      "proofread",
+      "editedWorks"
+    )
 
   it should "have a number and a form shown here for every kind of read" in {
     val methods = classOf[WikiReads].getMethods ++ classOf[Wikis].getMethods

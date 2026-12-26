@@ -21,6 +21,14 @@ enum RunEvent:
   /** A problem of an input file, named by its name. */
   case Problem(error: ReadError)
 
+  /** Decisions that contradict one another, which shows only once the wikis have told what they
+    * call their user pages: so the run stops for it, and [[Engine.check]] does not find it.
+    */
+  case DecisionsDiffer(error: ReadError)
+
+  /** Names in the input files are taken as written, since no wiki knows their prefix. */
+  case NamesAsWritten(left: PrefixesLeft)
+
   /** The activities that are to be counted, and the affiliate's programmes as the run read them, in
     * the order of the report; none when it was given none.
     */
@@ -168,20 +176,22 @@ enum RunEvent:
 
   /** What the command line prints of the event; `None` when it prints nothing. */
   def line: Option[String] = this match
-    case Begun(_, _)          => None
-    case AnswersUsed(_, _)    => None
-    case Stages(_)            => None
-    case InTurn(_)            => None
-    case SizesInPart(_)       => None
-    case SizesKnown(_)        => None
-    case StageBegun(_, _)     => None
-    case Measured(_, _, _)    => None
-    case ActivityBegun(_)     => None
-    case ActivitySteps(_, _)  => None
-    case PutOff(_)            => None
-    case Resumed(_)           => None
-    case Problem(error)       => Some(error.text)
-    case HistoryUsed(version) =>
+    case Begun(_, _)            => None
+    case AnswersUsed(_, _)      => None
+    case Stages(_)              => None
+    case InTurn(_)              => None
+    case SizesInPart(_)         => None
+    case SizesKnown(_)          => None
+    case StageBegun(_, _)       => None
+    case Measured(_, _, _)      => None
+    case ActivityBegun(_)       => None
+    case ActivitySteps(_, _)    => None
+    case PutOff(_)              => None
+    case Resumed(_)             => None
+    case Problem(error)         => Some(error.text)
+    case DecisionsDiffer(error) => Some(error.text)
+    case NamesAsWritten(left)   => Some(left.lines.mkString(" "))
+    case HistoryUsed(version)   =>
       Some(s"edits are read from the history files of version $version")
     case HistoryNotCovering(version, instead) =>
       Some(s"no activity was over by the end of the history files of version $version: $instead")

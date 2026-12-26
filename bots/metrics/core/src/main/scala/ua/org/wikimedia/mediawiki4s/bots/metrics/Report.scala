@@ -24,7 +24,7 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Record, Tsv}
   * edits were read from them, and `ofWikis` has, by id, the wikis whose edits an activity counted
   * was given by the wiki itself or the hashtag tool: all its wikis, or those without files.
   * `retention` has the cohorts, of this year's activities and of last year's, which are in none of
-  * the figures.
+  * the figures. `prefixesLeft` is what is not known of the names in the input files.
   */
 final case class Counted(
     year: Int,
@@ -42,7 +42,8 @@ final case class Counted(
     history: Option[HistoryVersion],
     ofFiles: Set[String],
     ofWikis: Map[String, Vector[String]],
-    retention: Cohorts
+    retention: Cohorts,
+    prefixesLeft: PrefixesLeft
 ):
 
   /** Whether something was to be counted, or somebody followed, and could not be, so that a new
@@ -250,6 +251,7 @@ object Report:
         "Decisions for an activity of the register that this run did not count (it failed, has " +
           s"not begun or is of another year): ${counted.uncountedDecisions.toString}"
       ) ++
+      counted.prefixesLeft.lines ++
       keptEarlier.map(name =>
         "The earlier local/differences.tsv held decisions or notes that this run does not " +
           s"have as they were. It is kept as $name."

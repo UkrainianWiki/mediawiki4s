@@ -98,9 +98,22 @@ runs: whoever uses your computer with it can open your files' tables and lists o
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.
 
-Wikimedia asks every program for a contact. The page gives this project's page on GitHub, so you need not set
-one. If you would rather be reached yourself, set your own [as for the command](#running-it) before you start
-the page. When what you set has no page or address in it, the page checks your files but does not count.
+Wikimedia asks every program for [a contact](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy), the place it writes to when a
+program causes trouble. The bot names this project's page. To give your own, stop the bot, write a name for
+your tool, its version, and a page or an address where you can be reached in the place of the words in
+braces, and start the bot again in the same terminal. On a Mac or Linux:
+
+```bash
+export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
+```
+
+On Windows:
+
+```powershell
+$env:MEDIAWIKI4S_USER_AGENT = "{tool}/{version} ({contact page or address})"
+```
+
+With a text there that has no contact the page opens and checks your files, but does not count.
 
 The page counts as the command below does, with the decisions from `report-{year}/local/differences.tsv` when that file is there, so you can use
 either on the same folder. To open another folder than the one you are in, give its path after `ui`.
@@ -136,12 +149,8 @@ This is the bot as a command, without the page. You need Java 21 or newer and th
 who builds the project makes with `sbt botsMetricsCli/assembly`
 (`bots/metrics/cli/target/mediawiki4s-metrics.jar`). Building it also needs Node 26 and npm, for the page.
 
-Wikimedia asks every program to say who runs it. Set this once in the terminal, with your own
-contact; without it the bot does not count:
-
-```bash
-export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
-```
+The bot names this project's page as its contact; [to give your own](#the-page), set
+`MEDIAWIKI4S_USER_AGENT`.
 
 Put your files in one folder, open a terminal there and run:
 
@@ -379,7 +388,7 @@ Third example
   of the year it is one person, whatever else it took part in.
 - `wiki` is where the bot looks up who is new and whether they edited, so give the wiki they worked on, for a
   file of accounts too. Without any wiki in the activity it is not known who is new: they count as
-  returning, and `notes.txt` says so. (For accounts of a file that only signed up, the `wiki` of the row is not used.)
+  returning, and `notes.txt` says so. (For accounts of a file that only signed up, nobody is looked up on the `wiki` of the row.)
 - If the page or the category with the names is on another wiki than their work, put the names into a file.
 - A `people-page` gives everyone whose user or talk page it links to, the jury and the organisers too. Use a
   file when it names others than the editors.
@@ -559,6 +568,12 @@ The accounts file of the marathon above:
 ExampleUser
 User:Another example
 ```
+
+A name may be written with or without the prefix of a user page, here, among the names that are not people
+and in your decisions. `User:` is always understood. When a name has another prefix (`Benutzer:`,
+`Користувачка:`), the bot asks the wikis of the register what they call their user pages and takes it off.
+`notes.txt` says how many names still have a prefix that none of them knows: these are taken as written.
+Two decisions that differ for one account, written with and without its prefix, stop the run.
 
 And the names that are not people, for `--not-people` (bots with a bot flag are left out anyway):
 
@@ -744,7 +759,10 @@ Some more things to know:
 - An edit that only undoes another adds nothing, and an edit that undoes something and adds text in
   the same save is not counted either. Edits that were reverted never count.
 - A photo's author is read from the `{{Information}}` template of the file page, from links to user
-  pages and user templates in the languages the bot knows. Otherwise the uploader counts.
+  pages and user templates; in a template that is never closed, which the wiki shows as plain text, nobody
+  is named, nor behind a `<nowiki>`, `<pre>` or `<ref>` that is never closed. A link to another Wikimedia wiki (`[[:de:Benutzer:…]]`) is read by what that wiki
+  calls its user pages, so the bot asks it, and when that wiki does not answer the activity is not counted:
+  run again later. Otherwise the uploader counts.
 - An account that the activity's wikis do not know is not new: an author who has no account on them
   is not new.
 - An account that a wiki has without a date of registration is not new either. MediaWiki keeps these
@@ -754,7 +772,9 @@ Some more things to know:
 - Nor is an account new when the rule needs what cannot be known: for `global` the date of the unified
   account, for `no-edits-before` a unified account that is missing or hidden. `notes.txt` says how many
   there are.
-- IP addresses, temporary accounts and bots are left out of the people.
+- IP addresses, temporary accounts and bots are left out of the people. A temporary account is told by how
+  the wikis of its activity name them; for an activity without a wiki nobody can tell, so such a name counts
+  as any other.
 
 ### Working with differences.tsv
 
@@ -962,8 +982,9 @@ whose editors could not be followed; `report.json` has them under `notFollowed`,
 
 **Do not publish `local/`, the cache folder or the files of edit history: they hold account names.** Unless
 `--cache` says otherwise, the cache is `$XDG_CACHE_HOME/mediawiki4s/metrics`, or
-`~/.cache/mediawiki4s/metrics` when `XDG_CACHE_HOME` is not set. It holds the wikis' answers and the edits
-picked from the files of edit history. A stopped run may leave files that end in `.part` in `local/` and in the
+`~/.cache/mediawiki4s/metrics` when `XDG_CACHE_HOME` is not set. It holds the wikis' answers, each
+as it came (`….answer.gz`) and as the bot read it (`….json.gz`), and the edits picked from the files of edit
+history. The bot never deletes any of them. A stopped run may leave files that end in `.part` in `local/` and in the
 cache folder: they hold account names too, and are safe to delete once no run is going.
 
 ## The final count, and the same figures again
@@ -984,9 +1005,10 @@ are not the last ones.
    folder in `--cache`.
 2. To get the same figures again later, run the same jar with `--keep`, the same files, the same cache and
    `--history-version` with the version that `notes.txt` names. It then takes the answers of the final
-   count, however old they are. A newer jar may keep one kind of answer, the files of a category say, in
-   another form; it then reads that kind anew, even with `--keep`, and takes the others as they
-   are kept. The table [who still edits](#who-still-edits) may change all the same: a window that was
+   count, however old they are. A newer jar may read more or something else from one kind of answer, the
+   files of a category say; it then takes that kind from the wikis' own answers, which the bot keeps too, and
+   asks the wikis only for what is not among them. The other kinds it takes as they are kept. The table
+   [who still edits](#who-still-edits) may change all the same: a window that was
    `not yet` over then has a number once it is over, and the bot asks the wikis for it.
 3. **Keep the files of edit history of that version with your register and the other files of the report.**
    Their names begin with the version, as `2026-11.ukwiki.2025.tsv.bz2`. The site has a version for about

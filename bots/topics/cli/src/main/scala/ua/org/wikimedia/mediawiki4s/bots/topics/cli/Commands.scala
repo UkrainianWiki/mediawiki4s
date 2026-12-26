@@ -5,10 +5,9 @@ import java.time.LocalDate
 
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.bots.Shown
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, ResolvedTopic, Rulebook}
+import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.DatabaseDumps
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryGraph, CategoryNode}
@@ -71,7 +70,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
         )
         held.flatMap(Warnings.apart(run, _)).foreach(wiring.tell)
       case None =>
-        val userAgent = UserAgent.from(wiring.env)
+        val userAgent = BotConfig.userAgent("topics", wiring.env)
         // As the other bots do for a Wikimedia host.
         if !userAgent.hasContact then
           throw UsageError("set MEDIAWIKI4S_USER_AGENT with an operator contact")

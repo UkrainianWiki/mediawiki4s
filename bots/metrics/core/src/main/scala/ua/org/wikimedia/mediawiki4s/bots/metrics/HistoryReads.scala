@@ -32,7 +32,7 @@ private[metrics] final class HistoryReads(
   private val told = ConcurrentHashMap.newKeySet[(String, Period)]()
   private val unsized = ConcurrentHashMap[(String, PageId), Unit]()
 
-  export under.{editedAnywhereBefore, hashtagTool, registeredGlobally}
+  export under.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
 
   /** Whether the edits of `period` on `wiki` are read from the files. */
   def usedFor(wiki: String, period: Period): Boolean =
@@ -72,6 +72,8 @@ private[metrics] final class HistoryReads(
       pages,
       tagged,
       template,
+      temporaryNames,
+      userPages,
       works
     }
 

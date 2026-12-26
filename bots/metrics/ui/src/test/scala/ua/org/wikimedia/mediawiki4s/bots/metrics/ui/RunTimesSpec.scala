@@ -9,6 +9,7 @@ import scala.util.Using
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import upickle.default.write as json
 
 class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:

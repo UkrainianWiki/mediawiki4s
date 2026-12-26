@@ -512,6 +512,8 @@ object Workspace:
       case RunEvent.CohortCounted(_)          => at(StepView.of(StepView.Count))
       case RunEvent.LaterEdits(_, _, _, _)    => at(StepView.of(StepView.LaterEdits))
       case RunEvent.Writing                   => view.copy(state = RunView.Writing, step = None)
+      case RunEvent.DecisionsDiffer(_)        => said
+      case RunEvent.NamesAsWritten(_)         => said
       case RunEvent.HistoryByMonth(_, _)      => said
       case RunEvent.HistoryLacksWindows(_, _) => said
       case RunEvent.PickedOfChangedFile(_)    => said

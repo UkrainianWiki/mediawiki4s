@@ -381,8 +381,10 @@ that contest is not a default cohort.
 | `botsMetrics` (`bots/metrics/core`, package `bots.metrics`) | the register, the rules, the report; no `Main` |
 | `botsMetricsCli` (`bots/metrics/cli`) | the options (decline), `Main`, one jar |
 
-- `Register`, `RuleBook`, `Decisions`: files to checked values, no network. `AccountName` writes every
-  name one way.
+- `Register`, `RuleBook`, `Decisions`: files to checked values, no network. The library's
+  `UserName.typed` writes every name one way (amended 2026-12-25: it was the bot's own, with a list of
+  prefixes kept by hand). The prefixes of the wikis' languages come from the wikis' siteinfo, asked after
+  the files are read and only when a name has a prefix that is not `User:` (`TypedNames`).
 - `Wikis` and `WikiReads`: a port that gives plain values (an article's first revision, its edits, a
   file, an account). `CachedReads` keeps the answers. The live one, `LiveReads`, uses the bindings `CategoryMembers`, `EmbeddedIn`, `ImageInfo`,
   `Revisions`, `LogEvents`, `Links`, `Users`, `UserContribs` and, for `global`, the Wikimedia pack's `GlobalUserInfo`; specs use one in memory.

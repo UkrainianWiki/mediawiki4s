@@ -908,6 +908,14 @@
       ]
     },
     {
+      "type": "ua.org.wikimedia.mediawiki4s.bots.popular.ui.Languages$",
+      "fields": [
+        {
+          "name": "all$lzy1"
+        }
+      ]
+    },
+    {
       "type": "ua.org.wikimedia.mediawiki4s.id.PageId$package$PageId$",
       "fields": [
         {
@@ -1271,6 +1279,9 @@
     },
     {
       "glob": "ua/org/wikimedia/mediawiki4s/bots/popular/ui/assets/page.css"
+    },
+    {
+      "glob": "ua/org/wikimedia/mediawiki4s/bots/popular/ui/languages.tsv"
     },
     {
       "module": "java.base",

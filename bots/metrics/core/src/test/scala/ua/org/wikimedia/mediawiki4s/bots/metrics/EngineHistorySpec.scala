@@ -721,6 +721,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       fixture.run(fixture.options.copy(history = choice)) shouldBe Outcome.Done
       fixture.reads.calls shouldBe
         Vector(
+          Call.TemporaryNames(wiki),
           Call.Accounts(
             wiki,
             Vector("ExampleFiled", "ExampleGuest", "ExampleLive", "ExampleUnknown")

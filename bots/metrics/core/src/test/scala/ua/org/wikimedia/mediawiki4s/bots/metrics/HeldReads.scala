@@ -42,7 +42,7 @@ final class HeldReads(under: Wikis, titles: Set[String])(ended: InterruptedExcep
         }
         inner.category(title)
 
-  export under.{editedAnywhereBefore, hashtagTool, registeredGlobally}
+  export under.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
 
 object HeldReads:
   private val LimitSeconds = 20L

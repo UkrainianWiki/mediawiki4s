@@ -164,9 +164,13 @@ val response = wiki.request(
 println(response.body)
 ```
 
+## Templates of a page's text
+
+`mediawiki4s-wikitext-sweble` has the old `TemplateParser` and `SwebleParser` on the same version of Sweble ([README](../README.md#reading-wikitext)). These things differ. A template's name is compared as the wiki compares it, and calls inside other templates are found too. A parameter without a name is numbered among those without one (`{{T|a=x|y}}` has `1`, where the old one had `2`). `findNode` and `collectNodes` take the function in a list of its own. Comments are not in names and values. `parseOne` and `getTemplate` take the name as a `String` or not at all, and what gave a `Buffer` gives a `Vector`. `getParam`, which gave `""` for a missing parameter, `hasTemplateParam`, `getTemplateName` and `nodesToText` are gone: use `getParamOpt`, `nodeToTemplate` and `collectNodes`. `TableParser` and changing a page or a template (`SwTemplate`, `replace`, `Template.text`, `setTemplateParam`) are not there yet.
+
 ## A response cache around the bot
 
-The library has none. Cache in your code, keyed by what `wiki.pages.revisionIds` gives: a page is unchanged while its revision id is.
+`mediawiki4s-cache` keeps a wiki's answers in a folder for a time you choose, for the blocking backend ([README](../README.md#keeping-answers)). To keep a page for as long as it is unchanged, cache in your code, keyed by what `wiki.pages.revisionIds` gives: a page is unchanged while its revision id is.
 
 ## Process-wide switches for dry run and write limits
 

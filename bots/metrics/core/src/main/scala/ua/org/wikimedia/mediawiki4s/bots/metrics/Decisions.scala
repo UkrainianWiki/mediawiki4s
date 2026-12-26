@@ -144,6 +144,22 @@ object Decisions:
     */
   def read(file: Path): Checked[Vector[Decision]] = contents(file).map(_.decisions)
 
+  /** `decisions` with the accounts' names as `names` reads them, one for each account, activity and
+    * rule as [[read]] gives them; or the activity and rule of each account that has two verdicts.
+    */
+  private[metrics] def named(
+      decisions: Vector[Decision],
+      names: TypedNames
+  ): Either[Vector[(String, RuleName)], Vector[Decision]] =
+    val read = decisions.map(decision =>
+      decision.copy(account = names.name(decision.account).getOrElse(decision.account))
+    )
+    val same = read.groupBy(key)
+    val keys = read.map(key).distinct
+    val differing = keys.filter(of => same(of).flatMap(_.verdict).distinct.sizeIs > 1)
+    if differing.isEmpty then Right(keys.map(of => one(same(of))))
+    else Left(differing.map((activity, rule, _) => (activity, rule)).distinct)
+
   /** The whole of `file`: its decisions as [[read]] gives them, and a difference for each row that
     * holds a whole one. It refuses the files that [[read]] refuses, and no others.
     */

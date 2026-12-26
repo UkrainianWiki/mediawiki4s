@@ -10,13 +10,14 @@ import sttp.model.Uri
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.Continuation
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site}
+import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.{Edit as _, *}
 import ua.org.wikimedia.mediawiki4s.query.{ListModule, PageResult, TitleMap}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.*
-import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
+import ua.org.wikimedia.mediawiki4s.user.{TemporaryNames, UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 
@@ -25,9 +26,15 @@ import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
   *
   * Each wiki is opened with `open` on its first read, once, also when several threads ask at the
   * same time; a wiki that fails to open is tried again by the next read. [[close]] closes those
-  * that were opened, once no read is running.
+  * that were opened, once no read is running. `answers` keeps the wikis' answers, when `open` gives
+  * wikis whose backend it is over; every read asks on the caller's thread, so it tells their age.
   */
-final class LiveReads(open: Site => ReadingSite, tool: HashtagTool) extends Wikis, AutoCloseable:
+final class LiveReads(
+    open: Site => ReadingSite,
+    tool: HashtagTool,
+    answers: Option[AnswerCache] = None
+) extends Wikis,
+      AutoCloseable:
   import LiveReads.*
 
   private val wikis = ConcurrentHashMap[Uri, OnFirstRead]()
@@ -49,16 +56,36 @@ final class LiveReads(open: Site => ReadingSite, tool: HashtagTool) extends Wiki
   def apply(wiki: String): WikiReads = reads(wiki, None)
 
   private def reads(wiki: String, progress: Option[ReadProgress]): WikiReads =
-    LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)), progress)
+    LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)), answers, userOf, progress)
 
   override def tellingTo(progress: ReadProgress): Wikis = Heard(this, progress)
 
+  def timed[A](read: => A): (A, Option[Instant]) =
+    answers.fold((read, None))(_.timed(read))
+
+  /** The account whose user page, or a subpage of it, the link `target` written on `wiki` leads to,
+    * there or on another Wikimedia wiki, by what the wiki it ends at calls its user pages. Each
+    * wiki on the way is asked only when the rest of the link may still have a prefix. A wiki that
+    * only its members read tells nothing, so a link there names nobody.
+    */
+  @tailrec
+  private def userOf(wiki: Wiki[Identity], target: String): Option[String] =
+    ofSite(answers)(wiki.site.titleCodec).parse(target).toOption match
+      case Some(Title(_, rest, _, Some(prefix))) if rest.value.contains(':') =>
+        wikiAt(ofSite(answers)(wiki.site.info), prefix) match
+          case Some(site) if ofSite(answers)(isReadable(wikiOf(site))) =>
+            userOf(wikiOf(site), rest.value)
+          case _ => None
+      case Some(Title(Namespace.User, text, _, None)) =>
+        AccountName.normal(text.value.takeWhile(_ != '/'))
+      case _ => None
+
   def registeredGlobally(name: String): Option[Instant] =
     val started = Instant.now()
-    wikiOf(Central)
-      .call(GlobalUserInfo.byName(UserName(name)))
-      .map(_.registration)
-      .filter(_.isBefore(started.minus(StandInMargin)))
+    val (unified, kept) =
+      timed(wikiOf(Central).call(GlobalUserInfo.byName(UserName(name))))
+    val asked = kept.getOrElse(started)
+    unified.map(_.registration).filter(_.isBefore(asked.minus(StandInMargin)))
 
   def editedAnywhereBefore(name: String, at: Instant): Option[Boolean] =
     for unified <- wikiOf(Central).call(
@@ -83,8 +110,27 @@ private object LiveReads:
 
   /** The wikis of `under`, telling `progress` how far their long reads are. */
   private final class Heard(under: LiveReads, progress: ReadProgress) extends Wikis:
-    export under.{editedAnywhereBefore, hashtagTool, registeredGlobally}
+    export under.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
     def apply(wiki: String): WikiReads = under.reads(wiki, Some(progress))
+
+  /** The address of an interwiki link to a wiki's page. Others lead to tools, such as Phabricator.
+    */
+  private val PagesAddress = """https://([^/]+)/wiki/\$1""".r
+
+  /** The code by which a private wiki refuses everybody else. */
+  private val PrivateWiki = "readapidenied"
+
+  /** Whether the wiki lets this reader see what it says of itself; it is asked once. */
+  private def isReadable(wiki: Wiki[Identity]): Boolean =
+    try wiki.site.info.namespaces.nonEmpty
+    catch case ApiError(PrivateWiki, _, _, _, _) => false
+
+  /** The Wikimedia wiki to which `prefix` leads from the wiki of `info`. */
+  private def wikiAt(info: SiteInfo, prefix: String): Option[Site] =
+    info.interwikiMap.find(_.prefix.equalsIgnoreCase(prefix)).map(_.url).collect {
+      case PagesAddress(host) if Site.isWikimediaHost(host) =>
+        Site.wikimedia(host.stripSuffix(".org"), s"https://$host")
+    }
 
   /** Any wiki of the unified accounts answers about them; Commons is one. */
   private val Central = Site.wikimediaWiki("commons.wikimedia")
@@ -184,13 +230,25 @@ private object LiveReads:
         Some(PageFacts(id, ns, title, redirect(props)))
       case _ => None
 
+  /** What `read` tells of a wiki itself: its namespaces, its prefixes and how it writes a title.
+    * What is read with them is no older for their age, which is not told.
+    */
+  private def ofSite[A](answers: Option[AnswerCache])(read: => A): A =
+    answers.fold(read)(_.untimed(read))
+
   /** The reads of one wiki; `connect` gives it, the same one each time. How far the long ones are
     * is told to `progress`.
     */
-  private final class LiveWiki(connect: () => ReadingSite, progress: Option[ReadProgress])
-      extends WikiReads:
+  private final class LiveWiki(
+      connect: () => ReadingSite,
+      answers: Option[AnswerCache],
+      userOf: (Wiki[Identity], String) => Option[String],
+      progress: Option[ReadProgress]
+  ) extends WikiReads:
 
     private def wiki: Wiki[Identity] = connect().wiki
+
+    private def titleCodec: TitleCodec = ofSite(answers)(wiki.site.titleCodec)
 
     /** What `read` gives; so many more `things` of `step` are then done. */
     private def done[A](step: ActivityStep, things: Int)(read: => A): A =
@@ -206,7 +264,17 @@ private object LiveReads:
 
     /** `title` without the prefix of `ns`, written with or without it. */
     private def nameIn(ns: Namespace, title: String): String =
-      wiki.site.titleCodec.parse(title).toOption.filter(_.ns == ns).fold(title)(_.text.value)
+      titleCodec.parse(title).toOption.filter(_.ns == ns).fold(title)(_.text.value)
+
+    def userPages: Vector[String] =
+      val info = ofSite(answers)(wiki.site.info)
+      val names = info.namespaces
+        .filter(_.id == Namespace.User)
+        .flatMap(of => of.name +: of.canonical.toVector)
+      val others = info.namespaceAliases.filter(_.id == Namespace.User).map(_.alias)
+      (names ++ others).distinct
+
+    def temporaryNames: TemporaryNames = ofSite(answers)(wiki.site.temporaryNames)
 
     def category(title: String): CategoryRead =
       wiki
@@ -409,7 +477,13 @@ private object LiveReads:
               val text = props.revisions.headOption.flatMap(_.content)
               title
                 .asFile(ns)
-                .map(asListed(_, props.imageinfo, text.flatMap(AuthorField.account)))
+                .map(
+                  asListed(
+                    _,
+                    props.imageinfo,
+                    text.flatMap(AuthorField.account(_)(userOf(wiki, _)))
+                  )
+                )
             case _ => done(ActivityStep.Files, 1)(None)
           }
         else
@@ -544,7 +618,7 @@ private object LiveReads:
 
     def works(page: Option[String]): Option[WorksRead] =
       def namespace(canonical: String): Option[Namespace] =
-        wiki.site.info.namespaces.find(_.canonical.contains(canonical)).map(_.id)
+        ofSite(answers)(wiki.site.info).namespaces.find(_.canonical.contains(canonical)).map(_.id)
       for
         scanned <- namespace(ScannedPages)
         index <- namespace(IndexPages)
@@ -567,7 +641,7 @@ private object LiveReads:
         val titles = for
           link <- linked
           title <- led.path(link)
-          of <- wiki.site.titleCodec.parse(title.value).toOption
+          of <- titleCodec.parse(title.value).toOption
           if of.ns == index
         yield of.text.value
         titles.toSet

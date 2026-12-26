@@ -36,14 +36,13 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
   /** The fake wiki's period, the review table at a path that names nothing. */
   private def form(changes: (String, String)*): Vector[(String, String)] =
     val base = Vector(
-      "wiki" -> "xx.wiki",
+      "language" -> "xx.wiki",
       "period" -> "dates",
       "from" -> "2026-01-01",
       "to" -> "2026-02-01",
       "selection" -> "top",
       "top" -> "1",
       "spare" -> "1",
-      "card-rows" -> "1",
       "review" -> folder.resolve("review.tsv").toString
     )
     val changed = changes.map((name, _) => name).toSet
@@ -74,16 +73,107 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     element(page, "input-spare").getAttribute("value") shouldBe "50"
   }
 
+  it should "offer the languages by their code, their own name and the English one" in {
+    val page = text(get(handlers(FakeSources(suggested))))
+    element(page, "input-language").getAttribute("list") shouldBe "languages"
+    page should include("""<option value="uk">українська, Ukrainian</option>""")
+    page should include("""<option value="en">English</option>""")
+    element(page, "input-project").getTextContent should include("Wiktionary")
+  }
+
+  it should "explain a field in the popover its help button opens" in {
+    val page = text(get(handlers(FakeSources(suggested))))
+    for name <- Vector("spare", "review", "connections") do
+      element(page, s"help-button-$name").getAttribute("popovertarget") shouldBe s"help-$name"
+      element(page, s"help-$name").getTextContent should not be empty
+  }
+
+  /** The step whose tab is chosen in `markup`. */
+  private def chosen(markup: String): Vector[String] =
+    Vector("run", "progress", "review", "cards", "write", "publish").filter(step =>
+      Markup.parse(markup).byId(s"step-$step").exists(_.hasAttribute("checked"))
+    )
+
+  "the review table's file" should "be asked for only under More settings" in {
+    val page = text(get(handlers(FakeSources(suggested))))
+    val more = element(page, "more-settings").getElementsByTagName("input")
+    Vector.tabulate(more.getLength)(more.item).collect { case input: Element =>
+      input.getAttribute("name")
+    } should contain("review")
+  }
+
+  "the steps" should "be tabs, opened at Run, then at Progress once a count starts" in {
+    val routes = handlers(FakeSources(suggested))
+    val page = text(get(routes))
+    chosen(page) shouldBe Vector("run")
+    Markup.parse(page).byId("step-publish") shouldBe None
+    val started = text(post(routes, form(), "count"))
+    chosen(started) shouldBe Vector("progress")
+    element(started, "steps").getAttribute("hx-swap-oob") shouldBe "true"
+    // A page opened after the count is for the review.
+    chosen(text(get(routes))) shouldBe Vector("review")
+  }
+
+  it should "each show its number as a chip beside its name" in {
+    val labels = element(text(get(handlers(FakeSources(suggested)))), "steps")
+      .getElementsByTagName("label")
+    Vector.tabulate(labels.getLength)(labels.item).collect { case label: Element =>
+      val chip = label.getElementsByTagName("span").item(0)
+      (chip.getTextContent, chip.getNextSibling.getTextContent.trim)
+    } shouldBe Vector(
+      "1" -> "Run",
+      "2" -> "Progress",
+      "3" -> "Review",
+      "4" -> "Cards",
+      "5" -> "Write"
+    )
+  }
+
+  /** The steps whose tab in `markup` cannot be chosen. */
+  private def closed(markup: String): Vector[String] =
+    Step.values.toVector
+      .map(_.id)
+      .filter(step => Markup.parse(markup).byId(s"step-$step").exists(_.hasAttribute("disabled")))
+
+  it should "be closed while they have nothing to show" in {
+    val routes = handlers(FakeSources(suggested))
+    closed(text(get(routes))) shouldBe Vector("progress", "review", "cards", "write")
+    closed(Pages.steps(Stage.Counting(0, 0), Step.Progress, true, true).text) shouldBe
+      Vector("review", "cards", "write", "publish")
+    closed(Pages.steps(Stage.Failed("stopped"), Step.Progress, false, true).text) shouldBe
+      Vector("review", "cards", "write")
+    post(routes, form(), "count").status shouldBe 200
+    closed(text(get(routes))) shouldBe Vector.empty[String]
+  }
+
+  it should "be opened by the progress of an ended count, the chosen one left as it is" in {
+    val routes = handlers(FakeSources(suggested))
+    post(routes, form(), "count").status shouldBe 200
+    val polled = text(get(routes, "progress", "0-1-0-0"))
+    for step <- Vector("review", "cards", "write") do
+      element(polled, s"tab-$step").getAttribute("hx-swap-oob") shouldBe "true"
+    closed(polled) shouldBe Vector.empty[String]
+    Markup.parse(polled).byId("steps") shouldBe None
+    Markup.parse(polled).byId("tab-run") shouldBe None
+    Markup.parse(polled).byId("tab-progress") shouldBe None
+  }
+
+  it should "stay where they are when the form is refused" in {
+    val refused = text(post(handlers(FakeSources(suggested)), form("top" -> "0"), "count"))
+    Markup.parse(refused).byId("steps") shouldBe None
+  }
+
   "the progress fragment" should "poll only while a count runs" in {
     val counting =
-      element(Pages.progress(Stage.Counting(1, 2), Vector.empty).text, "progress-fragment")
-    counting.getAttribute("hx-get") shouldBe "progress"
+      element(Pages.progress(Stage.Counting(1, 2), Vector.empty).text, "progress-status")
+    counting.getAttribute("hx-get") shouldBe
+      s"progress/${ProgressMark.of(Stage.Counting(1, 2), Vector.empty)}"
     counting.getAttribute("hx-trigger") shouldBe "every 1s"
     // A poll the bot fails to answer leaves the fragment, which polls on.
     counting.getAttribute("hx-status:5xx") shouldBe "swap:none"
     counting.getTextContent should include("1 of 2 files")
     Vector(Stage.Idle, Stage.Failed("stopped: DecodeError")).foreach { stage =>
-      val still = element(Pages.progress(stage, Vector.empty).text, "progress-fragment")
+      val still = element(Pages.progress(stage, Vector.empty).text, "progress-status")
       still.hasAttribute("hx-get") shouldBe false
       still.hasAttribute("hx-trigger") shouldBe false
     }
@@ -93,8 +183,23 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     val line = """a <b> & "c" 'd'"""
     val fragment = Pages.progress(Stage.Failed("stopped: <x>"), Vector(line)).text
     fragment should not include "<b>"
-    element(fragment, "progress-lines").getTextContent shouldBe line
+    element(fragment, "progress-lines").getTextContent shouldBe s"$line\n"
     element(fragment, "progress-fragment").getTextContent should include("stopped: <x>")
+  }
+
+  it should "be sent only the lines it lacks, after those it shows" in {
+    val shown = Vector("one", "two")
+    val stage = Stage.Counting(1, 2)
+    ProgressMark.added(ProgressMark.of(stage, shown), shown :+ "three") shouldBe
+      Some(Vector("three"))
+    ProgressMark.added(ProgressMark.of(stage, shown), shown) shouldBe Some(Vector.empty)
+    // Another count's lines, those of a page left open, or a mark nobody gave: all of them anew.
+    ProgressMark.added(ProgressMark.of(stage, shown), Vector("one", "2", "three")) shouldBe None
+    ProgressMark.added(ProgressMark.of(stage, shown), Vector("one")) shouldBe None
+    ProgressMark.added("x", shown) shouldBe None
+    val sent = Pages.newLines(Vector("three")).text
+    sent should include("""hx-swap-oob="beforeend:#progress-lines"""")
+    sent should include("three\n")
   }
 
   it should "be what GET progress answers" in {
@@ -107,8 +212,8 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     val routes = handlers(FakeSources(suggested))
     val response = post(routes, form(), "count")
     response.status shouldBe 200
-    val fragment = element(text(response), "progress-fragment")
-    fragment.hasAttribute("hx-trigger") shouldBe false
+    element(text(response), "progress-fragment")
+    element(text(response), "progress-status").hasAttribute("hx-trigger") shouldBe false
     element(text(response), "progress-lines").getTextContent should include(
       "counted pageviews-202601-user.bz2"
     )
@@ -150,12 +255,23 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  it should "refuse an empty review path at its field" in {
-    val response = post(handlers(FakeSources(suggested)), form("review" -> ""), "count")
+  it should "ask for a language at its field" in {
+    val response = post(handlers(FakeSources(suggested)), form("language" -> ""), "count")
     response.status shouldBe 422
-    element(text(response), "field-review").getTextContent should include(
-      "give the review table's path"
+    element(text(response), "field-language").getTextContent should include(
+      "choose the wiki's language"
     )
+  }
+
+  it should "open the settings seldom changed when one of them is refused" in {
+    def more(change: (String, String)) =
+      element(
+        text(post(handlers(FakeSources(suggested)), form(change), "count")),
+        "more-settings"
+      ).hasAttribute("open")
+    more("connections" -> "9") shouldBe true
+    more("review" -> folder.toString) shouldBe true
+    more("top" -> "0") shouldBe false
   }
 
   it should "refuse a review path that is not a path at its field" in {
@@ -196,8 +312,13 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     val routes = Handlers(workspace, () => today, folder)
     post(routes, form(), "count").status shouldBe 200
     entered.await()
-    val polled = element(text(get(routes, "progress")), "progress-fragment")
+    val polled = element(text(get(routes, "progress")), "progress-status")
     polled.getAttribute("hx-trigger") shouldBe "every 1s"
+    // Nothing new: nothing is swapped, so a text selected in the lines stays selected.
+    val shown = polled.getAttribute("hx-get").split('/').toVector
+    val again = get(routes, shown*)
+    again.status shouldBe 204
+    again.body.length shouldBe 0
     val refused = post(routes, form(), "count")
     refused.status shouldBe 409
     element(text(refused), "run-message").getTextContent should include("a count is running")
@@ -220,8 +341,9 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
   it should "answer 405 for the other method of a route and 404 for no route" in {
     val routes = handlers(FakeSources(suggested))
     // Each 405 names the one method its route takes.
-    val posted = Vector(Vector("count"), Vector("review", "1"), Vector("write"))
-    val fetched = Vector(Vector.empty, Vector("progress"), Vector("cards"), Vector("assets", "x"))
+    val posted = Vector(Vector("count"), Vector("review", "1"), Vector("flags"), Vector("write"))
+    val fetched =
+      Vector(Vector.empty, Vector("progress"), Vector("progress", "x"), Vector("assets", "x"))
     for path <- posted do
       val refused = get(routes, path*)
       refused.status shouldBe 405
@@ -248,10 +370,10 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
 
   "a posted form" should "give the same field for raw UTF-8 bytes and percent-encoded ones" in {
     val routes = handlers(FakeSources(suggested))
-    Vector("wiki=вікі", "wiki=%D0%B2%D1%96%D0%BA%D1%96").foreach { body =>
+    Vector("language=вікі", "language=%D0%B2%D1%96%D0%BA%D1%96").foreach { body =>
       val response = routes(Sent.post(body, Vector("count")))
       response.status shouldBe 422
-      element(text(response), "input-wiki").getAttribute("value") shouldBe "вікі"
+      element(text(response), "input-language").getAttribute("value") shouldBe "вікі"
     }
   }
 

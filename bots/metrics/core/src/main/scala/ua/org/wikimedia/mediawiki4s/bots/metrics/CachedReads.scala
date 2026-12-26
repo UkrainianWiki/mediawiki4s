@@ -6,9 +6,11 @@ import java.nio.file.{Files, Path}
 import java.time.{Duration, Instant}
 import java.util.concurrent.atomic.{AtomicReference, LongAdder}
 
+import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 import upickle.default.{ReadWriter, read, write}
 
 import InstantCodec.given
@@ -28,6 +30,9 @@ final class AnswerSizes:
 
 /** The wikis of `under`, with each answer kept in `folder` for [[CachedReads.MaxAge]], or for good
   * with `keep`. An answer read after `now` is used only with `keep`.
+  *
+  * `under` may itself have kept the wikis' answers: an answer here is as old as the oldest of them
+  * that it was read from, so none is used for longer than [[CachedReads.MaxAge]].
   *
   * An answer is one gzip file of JSON: when it was read, and what. Its name is the SHA-256 of the
   * number in [[CachedReads.Versions]], the wiki, the method and the arguments, so no title or
@@ -67,6 +72,14 @@ final class CachedReads(
 
     private def of[A: ReadWriter](method: String, args: String*)(ask: WikiReads => A): A =
       cached(Some(wiki), method, args)(ask(under(wiki)))
+
+    def userPages: Vector[String] = of("userPages")(_.userPages)
+
+    /** Of the wiki itself, so what is read with it is no older for its age, which is not noted. */
+    def temporaryNames: TemporaryNames =
+      TemporaryNames(
+        answerOf(Some(wiki), "temporaryNames", Seq.empty)(under(wiki).temporaryNames.patterns).value
+      )
 
     def category(title: String): CategoryRead = of("category", title)(_.category(title))
 
@@ -132,9 +145,9 @@ final class CachedReads(
       val groups = if lacking.isEmpty then Iterator.empty else lacking.grouped(atOnce)
       val fresh = groups.flatMap { group =>
         val at = now()
-        val answers = ask(under(wiki), group)
+        val (answers, oldest) = under.timed(ask(under(wiki), group))
         group.map { one =>
-          val answer = Kept(at, answers.get(one))
+          val answer = Kept(earliest(at, oldest), answers.get(one))
           keepAt(path(one), answer)
           one -> answer
         }
@@ -188,6 +201,8 @@ final class CachedReads(
         period: Period
     ): Option[WorksEditors] = None
 
+  def timed[A](read: => A): (A, Option[Instant]) = under.timed(read)
+
   def registeredGlobally(name: String): Option[Instant] =
     cached(None, "registeredGlobally", Seq(name))(under.registeredGlobally(name))
 
@@ -201,17 +216,26 @@ final class CachedReads(
       under.hashtagTool(wiki, tag, period)
     )
 
+  private def earliest(started: Instant, oldest: Option[Instant]): Instant =
+    oldest.filter(_.isBefore(started)).getOrElse(started)
+
   /** The kept answer of this read while it may be used, else the answer of `ask`, then kept. */
   private def cached[A: ReadWriter](wiki: Option[String], method: String, args: Seq[String])(
       ask: => A
-  ): A =
+  ): A = give(answerOf(wiki, method, args)(ask))
+
+  /** As [[cached]], with the answer's age, which is not noted. */
+  private def answerOf[A: ReadWriter](wiki: Option[String], method: String, args: Seq[String])(
+      ask: => A
+  ): Kept[A] =
     val path = pathOf(wiki, method, args)
     val time = now()
-    give(usable[A](path, time).getOrElse {
-      val fresh = Kept(time, ask)
+    usable[A](path, time).getOrElse {
+      val (value, oldest) = under.timed(ask)
+      val fresh = Kept(earliest(time, oldest), value)
       keepAt(path, fresh)
       fresh
-    })
+    }
 
   /** The value of an answer that is given, its age noted. */
   private def give[A](answer: Kept[A]): A =
@@ -252,9 +276,13 @@ object CachedReads:
     * then. CachedReadsSpec shows each form beside its number, and fails for a kind that has none.
     *
     * The first kinds begin at 8, which was the one number of them all, so the files kept until then
-    * are found; a later one begins at 1.
+    * are found; a later one begins at 1. A file's author is told since 9 by what the wiki that the
+    * link leads to calls its user pages, and since 10 by the Sweble parser; 9 and 10 were numbers
+    * of all the kinds in another line of the program, so `files` went on from 8 to 11.
     */
   private[metrics] val Versions: Map[String, Int] = Map(
+    "userPages" -> 1,
+    "temporaryNames" -> 1,
     "category" -> 8,
     "categorySizes" -> 1,
     "template" -> 8,
@@ -265,7 +293,7 @@ object CachedReads:
     "begun" -> 8,
     "creators" -> 8,
     "edits" -> 8,
-    "files" -> 8,
+    "files" -> 11,
     "accounts" -> 8,
     "accountsById" -> 8,
     "editedIn" -> 8,

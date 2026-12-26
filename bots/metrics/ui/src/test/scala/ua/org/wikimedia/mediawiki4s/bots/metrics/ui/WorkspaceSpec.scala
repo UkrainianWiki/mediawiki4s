@@ -13,6 +13,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
 
@@ -617,6 +618,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       RunEvent.DifferencesChanged("a.tsv"),
       RunEvent.SavedMeanwhile("b.tsv"),
       RunEvent.DecisionsKept("c.tsv"),
+      RunEvent.DecisionsDiffer(ReadError("decisions.tsv", None, None, "they differ")),
+      RunEvent.NamesAsWritten(PrefixesLeft(1, Vector.empty)),
       RunEvent.OfEarlierRun(Vector("totals.tsv")),
       RunEvent.NotWritten("IOException"),
       RunEvent.NotPutBack("d.tsv"),

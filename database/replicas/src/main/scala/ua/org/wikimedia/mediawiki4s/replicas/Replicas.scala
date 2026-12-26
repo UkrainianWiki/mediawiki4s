@@ -22,6 +22,12 @@ import scala.concurrent.duration.{Duration, DurationLong, FiniteDuration}
   * caller has already stopped the answer, as [[Rows.take]] does at its last row, ends nothing: the
   * answer is given, and the flag stays set.
   *
+  * '''A dead network''' is noticed only under a limit of [[within]]: when the server is silent for
+  * half a minute longer than the limit, the lookup fails as [[ReplicaError.Lost]]. Without a limit
+  * a connection whose other end is gone without a word may hold a lookup, and its place among the
+  * connections, for hours. So set a limit, and open a tunnel with `ssh -o ServerAliveInterval=30`,
+  * which then ends by itself, and its connections with it.
+  *
   * '''Errors''' of the lookups are [[ReplicaError]]s, which hold no value, no account and no SQL;
   * those of a caller's own SQL are the driver's, see [[WikiReplica.dataSource]]. The driver itself
   * logs the text of each error that a server sends, which names the account when a login is refused
@@ -35,14 +41,21 @@ final class Replicas private (
 ):
 
   /** The replica of a wiki, named by its id (`uk.wikipedia`) or its database's name (`ukwiki`).
-    * Nothing is opened yet.
+    * Nothing is opened yet. The name may come from a user of a tool: one that is no wiki's name is
+    * refused and never leads to another server, and one of a wiki that does not exist fails at the
+    * first question.
+    *
+    * @throws IllegalArgumentException
+    *   for a name whose database would have anything but `a` to `z`, digits and `_` in its name;
+    *   the message does not repeat it
     */
   def wiki(name: String): WikiReplica =
     WikiReplica(Host.main(name), Host.links(name), access.address(_, cluster), connections, seconds)
 
   /** The same replicas, sharing these connections and their number, with each query stopped by the
     * server after `limit`, rounded up to whole seconds. A query stopped fails as
-    * [[ReplicaError.TimedOut]]. The limit replaces an earlier one.
+    * [[ReplicaError.TimedOut]], and one whose server is silent for half a minute longer as
+    * [[ReplicaError.Lost]]. The limit replaces an earlier one.
     *
     * @throws IllegalArgumentException
     *   for a limit that is not positive

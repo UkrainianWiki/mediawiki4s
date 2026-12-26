@@ -36,9 +36,10 @@ Five jobs run on every pull request and on every push to `main`:
 
 The workflow `Native` builds the popular bot's native executable for five targets and checks each
 against the bot's jar, on a pull request that touches the bot, what it is built of or the build, and on
-every push to `main` (macOS on Apple silicon only when a maintainer starts it); see [the bot's README](bots/popular/README.md#the-native-executable). Its
-`app` jobs then make the installers of [the desktop app](apps/popular-desktop/README.md) with those
-executables, install one on each system and check that it runs. It uses no secret and asks no wiki.
+every push to `main` (macOS on Apple silicon only for a release's tag and when a maintainer starts it); see [the bot's README](bots/popular/README.md#the-native-executable). Its
+`app` jobs, which run only for a release's tag and when a maintainer starts the workflow, then make the
+installers of [the desktop app](apps/popular-desktop/README.md) with those executables, install one on
+each system and check that it runs; start it on the branch of a pull request that changes the app. It uses no secret and asks no wiki.
 
 The workflow `Snapshot refresh` runs only when a maintainer starts it; see
 [Generated code](#generated-code). The workflow `Release` runs from a `v{version}` tag; see
@@ -106,8 +107,8 @@ follows these rules:
   `ApiRequest`, a hand-built `ApiRequest`, `ApiCall`, `PagedCall` or `ListModule`, `param(…)` on a
   request, reading `response.body`) is there for the library's users, to reach what is not typed
   yet. A bot of this repository that needs a module, a parameter or a field the bindings lack
-  extends the binding in `core` or the pack (`ext-wikimedia`, `ext-wikibase`), with its fixtures,
-  spec and oracle line, and uses it, so every caller gets it. Exceptions are tools whose job is
+  extends the binding in `core` or the pack (`ext-wikimedia`, `ext-wikibase`, `ext-wikisource`),
+  with its fixtures, spec and oracle line, and uses it, so every caller gets it. Exceptions are tools whose job is
   the raw API itself, such as an API explorer that shows everything a wiki exposes, or the
   snapshot crawler. A raw call a bot cannot avoid yet carries
   `// scalafix:ok DisableSyntax.rawRequest` and a comment naming the binding it waits for, and
@@ -178,7 +179,7 @@ file there without its header, on a symbolic link and on file names that differ 
 same snapshot, name files and generator give byte-identical files.
 
 `apidocsGen` then reads the fresh `docs.json` of the built-in sets, those of `ApiDocs.Sets`
-(`core`, `wikibase` and `wikimedia`; not every set with a `docsOutput`), and writes each one's
+(`core`, `wikibase`, `wikimedia` and `wikisource`; not every set with a `docsOutput`), and writes each one's
 examples (those of its help, without the ones `droppedExamples` lists or `excludedExamples` names)
 as code: `{Set}Examples.scala` under `apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated`,
 one entry per example, its query and a function that builds it through `Snippet`. It rewrites a file
@@ -413,7 +414,8 @@ pull request as its first `docs.json`:
    in the order `ApiDocs()` searches the sets: `WriteExamples` then writes its
    `{Set}Examples.scala` beside the others;
 2. put its pack on `apidocs`' test classpath in `build.sbt` (`.dependsOn(core, extWikibase % Test,
-   extWikimedia % Test, …)`), so its examples, which build the pack's classes, compile;
+   extWikimedia % Test, extWikisource % Test, …)`), so its examples, which build the pack's classes,
+   compile;
 3. add its `{Set}Examples.all` to `all` in `ExamplesSpec` and to the two lists of every set's
    examples in `ExplainSpec`;
 4. run `sbt generateModules` and commit the new examples file with the rest.
@@ -531,9 +533,10 @@ module's generated metadata lists, or the binding refuses it.
 
 ## Extension packs
 
-`snapshots/` holds three sets: `core` (the stock container), `wikibase` (recorded from
-`www.wikidata.org`) and `wikimedia` (recorded from `commons.wikimedia.org`); the packs
-`ext-wikibase` and `ext-wikimedia` generate their request sides from the last two. What a set's
+`snapshots/` holds four sets: `core` (the stock container), `wikibase` (recorded from
+`www.wikidata.org`), `wikimedia` (recorded from `commons.wikimedia.org`) and `wikisource`
+(recorded from `en.wikisource.org`); the packs `ext-wikibase`, `ext-wikimedia` and
+`ext-wikisource` generate their request sides from the last three. What a set's
 `set.json` holds (`moduleSources`, `enumsAsString`, `excludedExamples`, `excludedValues`,
 `docsOutput`) is under
 [A second snapshot set](#a-second-snapshot-set).
@@ -637,7 +640,7 @@ The output of this `env` contains a generated password too: do not print or save
 
 When `env` fails, because a server is not running or its set-up did not finish, `eval` sets nothing and `sbt` passes with these specs silently excluded: check that they ran.
 
-No test asks Wikimedia's replicas.
+None of these asks Wikimedia's replicas: only the specs tagged `Replica` do, by hand with `MEDIAWIKI4S_REPLICA=1`, a tunnel and one's own account ([README](README.md#the-wiki-replicas)).
 
 A pull request that changes a typed core read binding, its model, `snapshots/core/` or `docker/mediawiki/` runs the response oracle locally, with the container up and its variables set (`sbt "core/testOnly *oracle.ResponseOracleSpec"`), and says so in its description: a new difference is fixed in the binding or entered in `OracleTable` with its reason, and a new refusal of the server in `OracleRefusals` with its reason.
 
@@ -721,5 +724,5 @@ from a live wiki get their account names and ids replaced. A person's contact fo
 from the environment (`MEDIAWIKI4S_USER_AGENT`), never from the code; the only contact in the code is
 the project page, in three places, each used unless that variable is set: the snapshot crawler's
 (`codegen.Main.ProjectAgent`), the popular bot's desktop app's (`agent` in
-`apps/popular-desktop/src-tauri/src/bot.rs`) and the metrics page's (`Counting.ofPage`). A real hit is
-fixed, not bypassed (no `--no-verify`).
+`apps/popular-desktop/src-tauri/src/bot.rs`) and the popular, topics and metrics bots'
+(`BotConfig.userAgent`). A real hit is fixed, not bypassed (no `--no-verify`).

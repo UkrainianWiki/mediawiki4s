@@ -349,7 +349,7 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     val (failing, skipping) = (Project(whole, part), Project(whole, part))
     val inner = wikis
     val broken = new Wikis:
-      export inner.{editedAnywhereBefore, hashtagTool, registeredGlobally}
+      export inner.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
       def apply(wiki: String): WikiReads =
         if wiki == Quotes then throw IllegalStateException("example") else inner(wiki)
     Running(failing, broken).ended shouldBe Right(Outcome.Incomplete)
@@ -863,7 +863,7 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     val lost = lists("lost", Quotes)
     val inner = wikis
     val reads = new Wikis:
-      export inner.{editedAnywhereBefore, hashtagTool, registeredGlobally}
+      export inner.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
       def apply(wiki: String): WikiReads =
         if wiki == Quotes then throw IllegalStateException("example") else inner(wiki)
     val run = Running(Project(One, lost), reads)

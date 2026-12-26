@@ -53,6 +53,9 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
   private val Contact =
     Map("MEDIAWIKI4S_USER_AGENT" -> "ExampleBot/1.0 (https://example.org/ExampleBot)")
 
+  /** A User-Agent that somebody set without a way to reach them. */
+  private val NoContact = Map("MEDIAWIKI4S_USER_AGENT" -> "ExampleBot/1.0")
+
   /** A register whose one activity names a wiki that is not Wikimedia's. */
   private def options(): Options =
     val dir = Files.createTempDirectory("metrics")
@@ -157,9 +160,9 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
       SafeError.describe(refused) shouldBe "NotHttps"
   }
 
-  "A run" should "be refused without an operator contact, writing nothing" in {
+  "A run" should "be refused for a User-Agent without a contact, writing nothing" in {
     val asked = options()
-    val (status, told) = run(asked, Map.empty)
+    val (status, told) = run(asked, NoContact)
     status shouldBe ExitStatus.Usage
     told.mkString should include("MEDIAWIKI4S_USER_AGENT")
     Files.exists(asked.out) shouldBe false
@@ -266,7 +269,7 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
       page.json("api/project")("cannotCount") shouldBe ujson.Null
       page.exit()
       page.status shouldBe None
-      val agent = UserAgent.from(Counting.ofPage(unset))
+      val agent = Counting.agent(unset)
       agent.hasContact shouldBe true
       agent.value should fullyMatch regex
         """mediawiki4s-metrics/\S+ \(https://github\.com/UkrainianWiki/mediawiki4s\)"""
@@ -282,13 +285,13 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     page.post("api/runs/current/stop", "{}")
     waiting.closed.await(WaitSeconds, TimeUnit.SECONDS) shouldBe true
     waiting.agents.asScala.toVector.distinct shouldBe
-      Vector(UserAgent.from(Counting.ofPage(Map.empty)).value)
+      Vector(Counting.agent(Map.empty).value)
     page.exit()
     page.status shouldBe None
   }
 
   it should "keep a User-Agent that the person set" in {
-    Counting.ofPage(Contact) shouldBe Contact
+    Counting.agent(Contact) shouldBe UserAgent.from(Contact)
   }
 
   it should "open with a User-Agent that has no contact, and say that it cannot count" in {
@@ -300,11 +303,12 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     page.status shouldBe None
   }
 
-  it should "count with a contact" in {
-    val page = Page(Contact, browser = true, ended, () => fail("a backend was made"))
-    page.json("api/project")("cannotCount") shouldBe ujson.Null
-    page.exit()
-    page.status shouldBe None
+  it should "count with a contact, and with the project's when none is set" in {
+    for env <- Vector(Contact, Map.empty[String, String]) do
+      val page = Page(env, browser = true, ended, () => fail("a backend was made"))
+      page.json("api/project")("cannotCount") shouldBe ujson.Null
+      page.exit()
+      page.status shouldBe None
   }
 
   it should "be opened in the browser and outlast an input at its end" in {

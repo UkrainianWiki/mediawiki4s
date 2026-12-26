@@ -16,7 +16,7 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
   /** The form as the page posts it, `changes` replacing or adding fields. */
   private def form(changes: (String, String)*): Vector[(String, String)] =
     val base = Vector(
-      "wiki" -> "xx.wiki",
+      "language" -> "xx.wiki",
       "period" -> "year",
       "year" -> "2025",
       "from" -> "",
@@ -25,10 +25,6 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
       "top" -> "10",
       "spare" -> "5",
       "min-views" -> "",
-      "card-rows" -> "5",
-      "bar-width" -> "",
-      "flag-below" -> "5",
-      "flag-above" -> "95",
       "connections" -> "3",
       "review" -> "t.tsv"
     )
@@ -39,7 +35,7 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
     RunForm.options(fields, today, cache).left.getOrElse(fail("the form was taken"))
 
   "options" should "give what the command line gives for the same settings" in {
-    // --wiki xx.wiki --year 2025 --top 10 --spare 5 --card-rows 5 --review t.tsv, the cards'
+    // --wiki xx.wiki --year 2025 --top 10 --spare 5 --review t.tsv, the cards'
     // folder left to Write and nothing written by the count.
     RunForm.options(form(), today, cache) shouldBe Right(
       (
@@ -57,7 +53,7 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
           out = None,
           cache,
           connections = 3,
-          cards = Some(CardOptions(Path.of(""), None, 5)),
+          cards = Some(CardOptions(Path.of(""), None, 10)),
           publish = None
         ),
         Path.of("t.tsv")
@@ -65,15 +61,14 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  it should "read two dates, the views' least, all traffic and a bar width" in {
+  it should "read two dates, the views' least, and all traffic" in {
     val fields = form(
       "period" -> "dates",
       "from" -> "2026-01-01",
       "to" -> "2026-02-01",
       "selection" -> "min-views",
       "min-views" -> "1000",
-      "all-traffic" -> "on",
-      "bar-width" -> "600"
+      "all-traffic" -> "on"
     )
     RunForm.options(fields, today, cache) match
       case Left(refused)            => fail(s"refused: ${refused.toString}")
@@ -83,7 +78,6 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
         options.selection shouldBe Selection.AtLeast(1000)
         options.spare shouldBe 0
         options.allTraffic shouldBe true
-        options.cards shouldBe Some(CardOptions(Path.of(""), Some(600), 5))
         review shouldBe Path.of("t.tsv")
   }
 
@@ -100,25 +94,54 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
       Vector(Field.To -> "To is a date, yyyy-mm-dd")
   }
 
-  it should "refuse a number that does not parse and an empty review path" in {
-    refusals(form("spare" -> "many", "review" -> " ")) shouldBe Vector(
-      Field.Spare -> "Spare is a whole number",
-      Field.ReviewIn -> "give the review table's path"
+  it should "refuse a number that does not parse" in {
+    refusals(form("spare" -> "many")) shouldBe Vector(
+      Field.Spare -> "Extra articles is a whole number"
     )
+  }
+
+  it should "name the review table by its wiki when the field is empty" in {
+    RunForm.options(form("review" -> " "), today, cache).map((_, review) => review) shouldBe
+      Right(Path.of("review-xx.wiki.tsv").toAbsolutePath)
+  }
+
+  it should "join the language and the project, and take a whole address for both" in {
+    def wiki(language: String, project: String) =
+      RunForm
+        .options(form("language" -> language, "project" -> project), today, cache)
+        .map((options, _) => options.wiki)
+    wiki("uk", "wiktionary") shouldBe Right("uk.wiktionary")
+    for address <- Vector(
+        " UK ",
+        "uk.wikipedia",
+        "uk.wikipedia.org",
+        "https://uk.wikipedia.org/wiki/Example?action=edit",
+        "uk.m.wikipedia.org/wiki/Example"
+      )
+    do wiki(address, "wikipedia") shouldBe Right("uk.wikipedia")
+    wiki("uk.wikisource.org", "wikipedia") shouldBe Right("uk.wikisource")
+  }
+
+  it should "count the current year up to yesterday" in {
+    def last(year: String, day: LocalDate) =
+      RunForm.options(form("year" -> year), day, cache).map((options, _) => options.to)
+    last("2026", today) shouldBe Right(LocalDate.of(2026, 12, 20))
+    last("2025", today) shouldBe Right(LocalDate.of(2025, 12, 31))
+    last("2026", LocalDate.of(2026, 1, 1)).isLeft shouldBe true
+    last("2027", today).isLeft shouldBe true
   }
 
   it should "refuse what does not parse and what breaks a rule in one answer" in {
     val first =
       RunForm.defaults(today).map((name, value) => name -> (if name == "top" then "0" else value))
     refusals(first) shouldBe Vector(
-      Field.ReviewIn -> "give the review table's path",
-      Field.Wiki -> "Wiki is a language code and a project, {language}.{project}",
+      Field.Wiki -> "choose the wiki's language",
       Field.Top -> "Top is at least 1"
     )
-    refusals(form("top" -> "many", "spare" -> "lots", "flag-below" -> "200")) shouldBe Vector(
+    refusals(form("top" -> "many", "spare" -> "lots", "connections" -> "9")) shouldBe Vector(
       Field.Top -> "Top is a whole number",
-      Field.Spare -> "Spare is a whole number",
-      Field.FlagBelow -> "Flag mobile below is a whole percent, 0 to 100"
+      Field.Spare -> "Extra articles is a whole number",
+      Field.Connections -> "Connections is 1 to 3: the dumps' site blocks more"
     )
     refusals(form("period" -> "dates", "from" -> "2010-01-01", "to" -> "")) shouldBe Vector(
       Field.To -> "To is a date, yyyy-mm-dd",
@@ -144,6 +167,12 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
       Right(Path.of(card))
   }
 
+  it should "draw no more rows on a card than the list has" in {
+    RunForm
+      .options(form("top" -> "3"), today, cache)
+      .map((options, _) => options.cards.map(_.rows)) shouldBe Right(Some(3))
+  }
+
   it should "ignore fields it does not know" in {
     RunForm.options(form("extra" -> "x"), today, cache).isRight shouldBe true
   }
@@ -154,8 +183,8 @@ class RunFormSpec extends AnyFlatSpec with Matchers:
       "From",
       "To",
       "Top",
-      "Min views",
-      "Spare",
+      "Minimum views",
+      "Extra articles",
       "Flag mobile below",
       "Flag mobile above",
       "Connections",

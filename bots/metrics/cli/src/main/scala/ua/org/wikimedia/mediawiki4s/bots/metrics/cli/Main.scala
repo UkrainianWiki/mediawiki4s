@@ -71,7 +71,6 @@ object Main:
       surroundings: Serving.Surroundings
   ): Option[ExitStatus] =
     val say = shown(tell)
-    val ofPage = Counting.ofPage(env)
     val printer = LinePrinter(say)
     def count(options: Options, control: RunControl, watch: RunEvent => Unit): Outcome =
       // The page first: once the count is to stop, it takes no event and nothing is told. The events
@@ -79,12 +78,12 @@ object Main:
       def told(event: RunEvent): Unit =
         watch(event)
         event.line.foreach(printer.print)
-      try Counting.run(options, ofPage, backend, told, printer.print, Some(control))
+      try Counting.run(options, env, backend, told, printer.print, Some(control))
       finally printer.settle()
     try
       val project = ProjectFolder(ui.folder, CacheFolder.of(CacheName, env))
       val inputEnded = Serving.run(ui.browser, surroundings, () => ()) { open =>
-        Ui.start(project, count, Counting.cannotCount(ofPage), say, open)
+        Ui.start(project, count, Counting.cannotCount(env), say, open)
       }
       Option.when(inputEnded)(ExitStatus.Ok)
     catch case NonFatal(e) => Some(failed(e, say))

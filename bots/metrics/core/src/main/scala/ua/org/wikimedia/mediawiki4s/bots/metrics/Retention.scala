@@ -288,7 +288,7 @@ private[metrics] final class Following(
 
 /** The wikis of `under`; `asking` is called before each question about who edited. */
 private final class Telling(under: Wikis, asking: () => Unit) extends Wikis:
-  export under.{editedAnywhereBefore, hashtagTool, registeredGlobally}
+  export under.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
 
   def apply(wiki: String): WikiReads = TellingWiki(under(wiki))
 
