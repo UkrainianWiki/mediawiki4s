@@ -1,0 +1,45 @@
+{
+  "classname": "ProofreadPage\\Api\\ApiQueryPagesInIndex",
+  "generator": true,
+  "group": "list",
+  "name": "proofreadpagesinindex",
+  "parameters": [
+    {
+      "default": "ids|title",
+      "deprecatedvalues": [
+        "formattedPageNumber"
+      ],
+      "highlimit": 500,
+      "index": 1,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "prop",
+      "required": false,
+      "type": [
+        "formattedpagenumber",
+        "ids",
+        "title",
+        "formattedPageNumber"
+      ]
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "title",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "pageid",
+      "required": false,
+      "type": "integer"
+    }
+  ],
+  "path": "query+proofreadpagesinindex",
+  "prefix": "prppii",
+  "readrights": true,
+  "source": "ProofreadPage",
+  "templatedparameters": []
+}
