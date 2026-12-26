@@ -12,6 +12,7 @@ const ends: Record<RunEnd, EndText> = {
   incomplete: { key: 'run-incomplete', type: 'warning' },
   refused: { key: 'run-refused', type: 'error' },
   'no-history': { key: 'run-no-history', type: 'error' },
+  'no-replicas': { key: 'run-no-replicas', type: 'error' },
   stopped: { key: 'run-stopped', type: 'notice' },
   failed: { key: 'run-failed', type: 'error' }
 }

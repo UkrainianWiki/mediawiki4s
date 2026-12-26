@@ -73,10 +73,10 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       ofEach("begun", pages, between(period), pages.size.max(1))(_.begun(_, period))
 
     def creators(pages: Vector[PageFacts]): Map[PageId, Actor] =
-      ofEach("creators", pages, Seq.empty, PagesAtOnce)(_.creators(_))
+      ofEach("creators", pages, Seq.empty, pagesAtOnce)(_.creators(_))
 
     def edits(pages: Vector[PageFacts], period: Period): Map[PageId, Vector[Edit]] =
-      ofEach("edits", pages, between(period), PagesAtOnce)(_.edits(_, period))
+      ofEach("edits", pages, between(period), pagesAtOnce)(_.edits(_, period))
 
     /** The answers about `pages`, kept one for each page. */
     private def ofEach[A: ReadWriter](
@@ -146,7 +146,11 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit] =
       of("tagged", between(period) ++ Seq(tag.text, account)*)(_.tagged(account, tag, period))
 
-    def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = None
+    /** The wikis' API never tells them. */
+    def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = source match
+      case ReadSource.Api      => None
+      case ReadSource.Replicas =>
+        of("allTagged", between(period) :+ tag.text*)(_.allTagged(tag, period))
 
     def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] = None
 
@@ -166,7 +170,7 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
         period: Period
     ): Option[WorksEditors] = None
 
-  def timed[A](read: => A): (A, Option[Instant]) = under.timed(read)
+  export under.{ready, source, timed}
 
   def registeredGlobally(name: String): Option[Instant] =
     cached(None, "registeredGlobally", Seq(name))(under.registeredGlobally(name))
@@ -180,6 +184,10 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     cached(Some(wiki), "hashtagTool", between(period) :+ tag.text)(
       under.hashtagTool(wiki, tag, period)
     )
+
+  private def pagesAtOnce: Int = source match
+    case ReadSource.Api      => PagesAtOnce
+    case ReadSource.Replicas => ReplicaReads.AtOnce
 
   private def earliest(started: Instant, oldest: Option[Instant]): Instant =
     oldest.filter(_.isBefore(started)).getOrElse(started)
@@ -208,7 +216,7 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     answer.value
 
   private def pathOf(wiki: Option[String], method: String, args: Seq[String]): Path =
-    folder.resolve(fileName(wiki, method, args))
+    folder.resolve(fileName(source, wiki, method, args))
 
   /** The answer in `path` when it may be used at `time`. */
   private def usable[A: ReadWriter](path: Path, time: Instant): Option[Kept[A]] =
@@ -240,7 +248,8 @@ object CachedReads:
   private val Format = 10
 
   /** How many pages' edits or creators are read before they are kept, so that a run that is stopped
-    * loses no more. The wiki is asked about each page by itself, so it costs no request.
+    * loses no more. The wiki is asked about each page by itself, so it costs no request; a replica
+    * is asked about [[ReplicaReads.AtOnce]].
     */
   private val PagesAtOnce = 50
 
@@ -252,7 +261,21 @@ object CachedReads:
     Seq(period.from.toString, period.until.toString)
 
   /** The read written as JSON, so that no two reads give one text, then hashed. A read of no one
-    * wiki has a null for it.
+    * wiki has a null for it, and one of the replicas their name, so that a run never uses answers
+    * of both sources.
     */
-  private def fileName(wiki: Option[String], method: String, args: Seq[String]): String =
-    s"${KeptFile.digest(write((Format, wiki, method, args)))}$Extension"
+  private def fileName(
+      source: ReadSource,
+      wiki: Option[String],
+      method: String,
+      args: Seq[String]
+  ): String =
+    val read = source match
+      case ReadSource.Api      => write((Format, wiki, method, args))
+      case ReadSource.Replicas => write((Format, OfReplicas, wiki, method, args))
+    s"${KeptFile.digest(read)}$Extension"
+
+  /** Another one when more is read from the replicas, so that no answer of the API is taken for one
+    * of theirs.
+    */
+  private val OfReplicas = "replicas 2"

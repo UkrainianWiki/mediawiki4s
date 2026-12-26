@@ -240,6 +240,13 @@ class HistoryReadsSpec extends AnyFlatSpec with Matchers:
       Vector(Vector(PageId(3), PageId(4)))
   }
 
+  "Edits with a hashtag that the files do not cover" should "be those of the reads below" in {
+    val known = Some(AllTagged(Vector.empty, Vector(GonePage(PageId(8), None))))
+    val under = FakeReads(everyTagged = known)
+    reads(under, Unasked, After.minusSeconds(1))(Wikipedia).allTagged(Tag, Dates) shouldBe known
+    reads(under, Unasked, After)(Quotes).allTagged(Tag, Dates) shouldBe known
+  }
+
   "Every edit with a hashtag" should "come with its page as it is today, looked up once" in {
     val draft = Old.copy(page = Old.page.copy(ns = Namespace.User, title = PageTitle("User:A/Old")))
     val under = FakeReads(pages = existing(draft, New), users = Map(account(7, "Renamed")))

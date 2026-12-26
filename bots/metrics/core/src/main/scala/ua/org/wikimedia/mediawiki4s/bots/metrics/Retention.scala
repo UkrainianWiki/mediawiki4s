@@ -99,6 +99,16 @@ object Retention:
       .map(months => months -> window(activity.end, months, zone))
       .filter((_, period) => period.isOverBy(now))
 
+  /** The wikis that may be asked who edited in the windows of `cohorts` over at `now`. */
+  private[metrics] def asked(
+      cohorts: Vector[Activity],
+      register: Register,
+      zone: ZoneId,
+      now: Instant
+  ): Vector[String] =
+    val everywhere = register.activities.flatMap(_.workWikis)
+    cohorts.filter(over(_, zone, now).nonEmpty).flatMap(placesOf(_, everywhere)).distinct
+
   /** The windows over at `now` of all `cohorts`, each once. */
   private[metrics] def windows(
       cohorts: Vector[Activity],
@@ -232,7 +242,8 @@ private[metrics] final class Following(
             .copy(ofFiles = told(activity, reads).map(FromFiles(version, _)))
       Right(cohort -> kept.oldestRead)
     catch
-      case NonFatal(e) =>
+      case refused: ReplicaRefused => throw refused
+      case NonFatal(e)             =>
         val failure = Failure.of(e)
         tell(RunEvent.CohortNotCounted(activity.id, failure.why))
         Left(activity -> failure)
@@ -255,7 +266,7 @@ private[metrics] final class Following(
 
 /** The wikis of `under`; `asking` is called before each question about who edited. */
 private final class Telling(under: Wikis, asking: () => Unit) extends Wikis:
-  export under.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
+  export under.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
 
   def apply(wiki: String): WikiReads = TellingWiki(under(wiki))
 

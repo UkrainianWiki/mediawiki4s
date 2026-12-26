@@ -31,6 +31,7 @@ export const runEnds = [
   'incomplete',
   'refused',
   'no-history',
+  'no-replicas',
   'stopped',
   'failed'
 ] as const

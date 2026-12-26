@@ -30,7 +30,7 @@ final case class Hashtag private (text: String):
 
 object Hashtag:
 
-  private val Sign = "#"
+  private[metrics] val Sign = "#"
 
   /** A letter with its marks, a digit or `_`. */
   private val Letter = "[\\p{L}\\p{M}\\p{N}_]"
