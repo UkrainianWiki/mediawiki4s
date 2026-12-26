@@ -73,10 +73,18 @@ private[metrics] object Finding:
       if read.contains(None) then Vector.empty else read.flatten
     case RuleName.PhotoPerson | RuleName.Improved | RuleName.Tagged =>
       text match
-        case ""                     => Vector.empty
-        case WithMore(titles, more) => more.toIntOption.map(Works(titles, _)).toVector
-        case titles                 => Vector(Works(titles, 0))
+        case ""                                            => Vector.empty
+        case WithMore(titles, more) if mayHaveMore(titles) =>
+          more.toIntOption.map(Works(titles, _)).toVector
+        case titles => Vector(Works(titles, 0))
     case _ => Vector.empty
+
+  /** Whether there may be more than `titles`: only after so many is their number told, and with
+    * fewer it is the end of a title. A title may hold the separator too, so there can be more
+    * parts.
+    */
+  private def mayHaveMore(titles: String): Boolean =
+    titles.split(Separator).length >= NamedWorks
 
   /** The texts that hold no day, each with its finding. */
   private val WithoutDay: Map[String, Finding] =

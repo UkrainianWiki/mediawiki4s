@@ -1080,8 +1080,9 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       Vector(dated("edited", day), dated("not-edited", day))
     found("new", "no-edits-before:0", s"not known whether edited before $day") shouldBe
       Vector(dated("edited-unknown", day))
-    found("photo-person", "author", "File:A.jpg; and 3 more") shouldBe
-      Vector(("works", "", "File:A.jpg", 3))
+    val files = Vector.tabulate(10)(at => s"File:$at.jpg").mkString("; ")
+    found("photo-person", "author", s"$files; and 3 more") shouldBe
+      Vector(("works", "", files, 3))
     found("tagged", "source", "Example article; Another") shouldBe
       Vector(("works", "", "Example article; Another", 0))
     found("new", "global:0", "a note of an older bot") shouldBe empty

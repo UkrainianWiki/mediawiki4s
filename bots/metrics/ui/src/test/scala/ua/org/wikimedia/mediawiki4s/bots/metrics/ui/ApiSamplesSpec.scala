@@ -860,6 +860,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   sample("report-live", LiveReportView(3, ReportView.inMemory(LiveSample.Report, Vector.empty)))
 
+  /** As many as the bot names before it tells how many more there are. */
+  private lazy val TenArticles = (1 to 10).map(at => s"Example article $at").mkString("; ")
+
   /** Of an activity that asks for the sources of its edits with a hashtag, without rules. */
   sample(
     "decisions-tagged",
@@ -874,7 +877,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           RuleName.Tagged.id,
           "ExampleUser",
           Vector(
-            compared(RuleName.Tagged, "tag", "source", "Example article; Another; and 2 more")
+            compared(RuleName.Tagged, "tag", "source", s"$TenArticles; and 2 more")
           ),
           None,
           "",

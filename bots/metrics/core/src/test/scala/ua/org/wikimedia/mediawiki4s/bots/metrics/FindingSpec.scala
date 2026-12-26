@@ -58,6 +58,16 @@ class FindingSpec extends AnyFlatSpec with Matchers:
       Finding.read(rule, "") shouldBe empty
   }
 
+  it should "not take the end of a title for a number, where the bot writes none" in {
+    val title = "Example; and 2 more"
+    for rule <- Vector(RuleName.PhotoPerson, RuleName.Improved, RuleName.Tagged) do
+      for before <- Vector(Vector.empty, Vector("Other"), Vector.tabulate(8)(at => s"Other $at")) do
+        val works = Finding.works(before :+ title)
+        withClue(works.text)(Finding.read(rule, works.text) shouldBe Vector(works))
+      val many = Finding.works(Vector.fill(10)(title) :+ "Another")
+      Finding.read(rule, many.text) shouldBe Vector(many)
+  }
+
   "What is said of a named editor" should "be left as the bot's text" in {
     Finding.read(RuleName.Named, "no edit on uk.wikipedia") shouldBe empty
   }
