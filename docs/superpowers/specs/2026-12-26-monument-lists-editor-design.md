@@ -307,8 +307,8 @@ screen says so.
 the same settlement with the same kind and dates, a change to the first may reach the second. In a test on real pages where the id was
 reused on purpose for a copy of a neighbouring row, this happened in 13 of 565 WLM, 3 of 252 WLE and 167 of 2,182 other rows. The review before the
 save shows the row's name, so it can be seen. With ordinary edits by the other person (values
-changed, rows added and removed) on made-up short pages, some 284,000 changes: 2 reached a wrong row when the versions in between were
-known and 22 when they were not, and at most about 1% were asked about without need. Both numbers were 30 and 112 as long as a town on one row
+changed, rows added and removed) on made-up short pages, some 284,000 changes in each of two runs: 2 and 8 reached a wrong row when the versions in between were
+known, rows whose id is a placeholder such as `S/N`, and 22 and 32 when they were not, and at most about 1% were asked about without need. Both numbers were 30 and 112 as long as a town on one row
 alone counted as that row's own value; fields whose values are common by nature (a place, a kind) never do now.
 
 The save itself names its base revision. MediaWiki merges edits to different parts silently, so an edit made in
