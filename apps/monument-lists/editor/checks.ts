@@ -42,7 +42,7 @@ export interface Known {
 
 const comment = /<!--[\s\S]*?(?:-->|$)/g
 // Comments and nowiki, whichever opens first.
-const unread = /<!--[\s\S]*?(?:-->|$)|<nowiki\s*>[\s\S]*?<\/nowiki\s*>/gi
+const unparsed = /<!--[\s\S]*?(?:-->|$)|<nowiki\s*>[\s\S]*?<\/nowiki\s*>/gi
 const reference = /<ref(?=[\s/>])[^>]*?\/>|<ref(?=[\s/>])[^>]*>[\s\S]*?<\/ref\s*>/gi
 const innerTemplate = /\{\{[^{}]*\}\}/g
 // The start of a call of a template: its name, up to its bar or its end.
@@ -153,7 +153,8 @@ function numbers(rows: RowValues[], config: ListConfig): Finding[] {
 function coordinates(rows: RowValues[], config: ListConfig): Finding[] {
   const [lat] = fieldsOfKind(config, 'lat')
   const [lon] = fieldsOfKind(config, 'lon')
-  const [south, west, north, east] = config.bounds ?? [-Infinity, -Infinity, Infinity, Infinity]
+  // Without the country's box, the globe's.
+  const [south, west, north, east] = config.bounds ?? [-90, -180, 90, 180]
   const axes = [
     { field: lat, other: lon, least: south, most: north },
     { field: lon, other: lat, least: west, most: east }
@@ -213,9 +214,13 @@ function unknownReferences(
   const names = references.map(({ template }) => template)
   const templateOf = templateNames({ row: names, header: [], prefixes: templates.prefixes })
   const unknown = (value: string): boolean => {
-    const read = value.replace(unread, '')
+    // A comment is nothing anywhere; nowiki stays, as it is part of a parameter.
+    const read = value.replace(unparsed, piece => (piece.startsWith('<!--') ? '' : piece))
+    const nowikis = [...read.matchAll(unparsed)]
+    const inNowiki = (at: number): boolean =>
+      nowikis.some(({ index, 0: piece }) => index <= at && at < index + piece.length)
     return [...read.matchAll(call)].some(found => {
-      if (templateOf(found[1]!) === undefined) return false
+      if (templateOf(found[1]!) === undefined || inNowiki(found.index)) return false
       const first = firstParameter(partsFrom(read, found.index + found[0].length))
       // One that holds a template or a parameter can't be read here.
       return !first.includes('{{') && !orders.has(first.trim())

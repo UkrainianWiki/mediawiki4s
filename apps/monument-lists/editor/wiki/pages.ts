@@ -84,8 +84,8 @@ export async function latestRevision(api: WikiApi, title: string): Promise<numbe
 }
 
 /**
- * The revisions of a page after one and before another, oldest first; null when they are more than
- * 50. Those whose text is hidden are left out.
+ * The revisions of a page after one and before another, oldest first. Null when they are more than
+ * 50, or when the text of one of them is hidden from the reader: a list with a gap is not given.
  */
 export async function revisionsBetween(
   api: WikiApi,
@@ -122,10 +122,8 @@ export async function revisionsBetween(
     }
     more = answer.continue
   }
-  return ids.flatMap(id => {
-    const text = texts.get(id)
-    return text === undefined ? [] : [{ title, id, text }]
-  })
+  if (ids.some(id => !texts.has(id))) return null
+  return ids.map(id => ({ title, id, text: texts.get(id)! }))
 }
 
 interface Edited {

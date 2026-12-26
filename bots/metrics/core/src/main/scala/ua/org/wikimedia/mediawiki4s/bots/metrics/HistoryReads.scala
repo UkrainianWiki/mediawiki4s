@@ -63,6 +63,7 @@ private[metrics] final class HistoryReads(
       accounts,
       accountsById,
       category,
+      categorySizes,
       creators,
       files,
       linkedUsers,

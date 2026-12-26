@@ -93,16 +93,28 @@ describe('the revisions between two', () => {
         ...pageAnswer({ revid: 17, slots: slot('c') }, { revid: 12, slots: slot('a') }),
         continue: { rvcontinue: '15', continue: '||' }
       }),
-      get(
-        { ...texts, rvcontinue: '15', continue: '||' },
-        // A revision whose text is hidden is passed over.
-        pageAnswer({ revid: 15, slots: { main: { texthidden: true } } })
-      )
+      get({ ...texts, rvcontinue: '15', continue: '||' }, pageAnswer({ revid: 15, slots: slot('b') }))
     )
     expect(await revisionsBetween(api, title, 10, 20)).toEqual([
       { title, id: 12, text: 'a' },
+      { title, id: 15, text: 'b' },
       { title, id: 17, text: 'c' }
     ])
+    api.done()
+  })
+
+  test('are not given when the text of one is hidden', async () => {
+    const api = scripted(
+      get(ids, revisionIds(10, 12, 15, 20)),
+      get(
+        { action: 'query', revids: '12|15', ...content },
+        pageAnswer(
+          { revid: 12, slots: slot('a') },
+          { revid: 15, slots: { main: { texthidden: true } } }
+        )
+      )
+    )
+    expect(await revisionsBetween(api, title, 10, 20)).toBeNull()
     api.done()
   })
 

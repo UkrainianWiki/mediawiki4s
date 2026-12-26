@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.vue'
 import project from './api/samples/project.json'
 import { setLanguage } from './i18n/messages'
+import { setTheme } from './theme'
 import { FakeBot } from './testing/bot'
+import { byRole } from './testing/find'
 
 let bot: FakeBot
 let page: VueWrapper
@@ -22,7 +24,10 @@ function chosen(): string {
 beforeEach(() => {
   history.replaceState(null, '', '#')
   setLanguage('en')
+  setTheme('system')
   bot = new FakeBot()
+  // So that the results open on 2025 too.
+  bot.replies['GET api/project'] = () => [200, { ...project, reports: [] }]
   // Codex scrolls to the chosen tab, which jsdom cannot.
   Element.prototype.scrollBy = () => undefined
 })
@@ -65,6 +70,12 @@ describe('The page', () => {
     expect(chosen()).toBe('Results')
   })
 
+  it('opens the results by an address that names a tab of theirs too', async () => {
+    history.replaceState(null, '', '#results/pages')
+    await opened()
+    expect(chosen()).toBe('Results')
+  })
+
   it('keeps the chosen tab in its address, and follows the address', async () => {
     await opened()
     await page.findAll('[role=tab]')[1]!.trigger('click')
@@ -90,14 +101,17 @@ describe('The page', () => {
     expect(link.attributes('href')).toBe('licences.txt')
   })
 
-  it('changes its language by a list with a name', async () => {
+  it('changes its language and its theme beside its name', async () => {
     await opened()
-    const list = page.get('[role=combobox]')
-    expect(list.attributes('aria-label')).toBe('Language of the page')
-    await list.trigger('click')
-    const ukrainian = page.findAll('[role=option]').find((one) => one.text() === 'Українська')
-    await ukrainian!.trigger('mousedown')
-    await ukrainian!.trigger('click')
+    expect(byRole('group', 'Theme').closest('header')).toBe(page.get('h1').element.parentElement)
+    byRole('button', 'Dark').click()
+    expect(document.documentElement.dataset['theme']).toBe('dark')
+    byRole('button', 'Language: English').click()
+    await flushPromises()
+    byRole('menuitemradio', 'Українська').click()
+    await flushPromises()
     expect(chosen()).toBe('Перевірка й підрахунок')
+    expect(document.documentElement.lang).toBe('uk')
+    expect(byRole('button', 'Темна').getAttribute('aria-pressed')).toBe('true')
   })
 })

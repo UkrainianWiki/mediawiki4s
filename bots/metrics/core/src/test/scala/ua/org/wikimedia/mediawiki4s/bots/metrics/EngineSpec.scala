@@ -4,8 +4,8 @@ import java.io.IOException
 import java.nio.charset.StandardCharsets.{UTF_16LE, UTF_8}
 import java.nio.file.{Files, Path}
 import java.time.{Duration, Instant}
-import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
+import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -38,7 +38,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
   private val ProgrammeHeader = "programme\tname\tdirection\toverlap"
   private val DirectionHeader =
     "direction\tname\tpeople\torganisers\tpartnerships\tpartnerships_to"
-  private val TargetHeader = "metric\tprogramme\ttarget\tbasis"
+  private val TargetHeader = "year\tmetric\tprogramme\ttarget\tbasis"
 
   private val Accounts = Vector("ExampleUploader", "ExampleAuthor", "ExampleSigner")
 
@@ -106,7 +106,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
         AffiliateFiles(
           file("programmes.tsv", ProgrammeHeader, "contests\tContests\tcontent\t"),
           file("directions.tsv", DirectionHeader, "content\tContent\t\t\t\t"),
-          Some(file("targets.tsv", TargetHeader, "files\t\t2\t"))
+          Some(TargetsFile(file("targets.tsv", TargetHeader, "2025\tfiles\t\t2\t"), None))
         )
       )
     )
@@ -231,6 +231,10 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     people should not include ":"
     fixture.text("notes.txt") should not include NamesOfWikis
     fixture.reads.calls.count(_ == Call.UserPages(Wikipedia)) shouldBe 1
+    // A person sees what is waited for before the activities are told.
+    fixture.events.take(2) match
+      case Vector(RunEvent.AskingUserPages, RunEvent.Begun(_, _)) => succeed
+      case others                                                 => fail(s"told: $others")
   }
 
   it should "stay as typed, and be told without its name, when no wiki knows the prefix" in {
@@ -251,6 +255,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     fixture.file("guests.txt", "Guest", "User:Other", "2001:db8::1"): Unit
     fixture.run() shouldBe Outcome.Done
     fixture.reads.calls.collect { case Call.UserPages(wiki) => wiki } shouldBe empty
+    fixture.events should not contain RunEvent.AskingUserPages
   }
 
   it should "refuse decisions that contradict one another once it is read" in {
@@ -263,7 +268,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     )
     val errors = refused(fixture.run(fixture.options.copy(decisions = Some(decisions))))
     errors.map(_.file) shouldBe Vector("decisions.tsv")
-    fixture.events shouldBe errors.map(RunEvent.DecisionsDiffer(_))
+    fixture.events shouldBe RunEvent.AskingUserPages +: errors.map(RunEvent.DecisionsDiffer(_))
     val message = errors.map(_.message).mkString
     message should include("photos")
     message should not include "ExampleSigner"
@@ -548,9 +553,270 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     fixture.run() shouldBe Outcome.Done
     val events = fixture.events
     events.collect { case begun: RunEvent.Begun => begun } shouldBe
-      Vector(RunEvent.Begun(Vector("photos" -> "photos name")))
+      Vector(
+        RunEvent.Begun(Vector(BegunActivity("photos", "photos name", "contests")), Vector.empty)
+      )
     events.indexWhere(_.isInstanceOf[RunEvent.Begun]) should be <
-      events.indexOf(RunEvent.Counted("photos"))
+      events.indexWhere(_.isInstanceOf[RunEvent.Counted])
+  }
+
+  it should "tell its stages, then each as it begins, and what is counted in turn" in {
+    val fixture = Fixture(Seq(Photos, Lost, row("more", Commons, "category", "Example photos")))
+    fixture.run() shouldBe Outcome.Incomplete
+    val stages = Vector(RunStage.Counting, RunStage.Writing)
+    fixture.events.collect { case RunEvent.Stages(all) => all } shouldBe Vector(stages)
+    fixture.events.collect { case begun: RunEvent.StageBegun => begun } shouldBe Vector(
+      YearEvents.StageBegun(
+        RunStage.Counting,
+        Vector(Vector("lost"), Vector("photos", "more"))
+      )
+    )
+    val ofPhotos = fixture.events.collect {
+      case RunEvent.ActivityBegun(of)    => s"${of.activity} begun"
+      case RunEvent.Counted(id, _, _)    => s"$id counted"
+      case RunEvent.NotCounted(id, _)    => s"$id not counted"
+      case RunEvent.ActivitySteps(of, _) => s"${of.activity} steps"
+    }
+    ofPhotos.filter(_.startsWith("lost")) shouldBe
+      Vector("lost begun", "lost steps", "lost not counted")
+    val inTurn = ofPhotos.filterNot(_.startsWith("lost"))
+    inTurn.distinct shouldBe Vector(
+      "photos begun",
+      "photos steps",
+      "photos counted",
+      "more begun",
+      "more steps",
+      "more counted"
+    )
+  }
+
+  /** What `fixture` told of the sizes, with the stages begun before that. */
+  private def sizesTold(fixture: Fixture): Vector[(Map[String, Int], Int)] =
+    val events = fixture.events
+    events.zipWithIndex.collect { case (RunEvent.SizesKnown(things), at) =>
+      things -> events.take(at).count(_.isInstanceOf[RunEvent.StageBegun])
+    }
+
+  private def sizesAsked(fixture: Fixture): Set[Call] =
+    fixture.reads.calls.collect { case call: Call.CategorySizes => call }.toSet
+
+  it should "ask for the sizes of all categories before any activity is read" in {
+    val more = row("more", Commons, "category", "Example photos")
+    val rows = Seq(Photos, SignUp, more, row("gone", Commons, "category", "Gone"))
+    val fixture = Fixture(rows)
+    fixture.run() shouldBe Outcome.Done
+    sizesTold(fixture) shouldBe Vector(Map("photos" -> 1, "more" -> 1) -> 0)
+    val asked = Call.CategorySizes(Commons, Vector("Example photos", "Gone"))
+    withClue("one question for each wiki: ")(sizesAsked(fixture) shouldBe Set(asked))
+    fixture.reads.calls.head shouldBe asked
+    fixture.run() shouldBe Outcome.Done
+    withClue("the answers are kept: ")(fixture.reads.calls.count(_ == asked) shouldBe 1)
+  }
+
+  it should "count the same without the sizes of a wiki that does not answer" in {
+    val fixture = Fixture(Seq(Photos, Lost))
+    fixture.run() shouldBe Outcome.Incomplete
+    sizesTold(fixture) shouldBe Vector(Map("photos" -> 1) -> 0)
+    fixture.told.filter(_.startsWith("lost")) should have size 1
+    fixture.text(Figures) should include("\nphotos\t")
+  }
+
+  it should "end at a stop while it asks for the sizes" in {
+    val fixture = Fixture(Seq(Lost))
+    val stopped = FakeReads(
+      broken = Some(Broken),
+      failure = _ => IOException(InterruptedException())
+    )
+    an[IOException] should be thrownBy fixture.run(over = stopped)
+    stopped.calls shouldBe Vector(Call.CategorySizes(Broken, Vector("Example articles")))
+  }
+
+  it should "tell a size that is of some rows only as the least, before it" in {
+    val more = row("more", Commons, "category", "Example photos")
+    val fixture = Fixture(Seq(Photos, SignUp, more))
+    fixture.run() shouldBe Outcome.Done
+    val events = fixture.events
+    withClue("the page of those who signed up tells no size: ")(
+      events.collect { case RunEvent.SizesInPart(of) => of } shouldBe Vector(Set("photos"))
+    )
+    events.indexWhere(_.isInstanceOf[RunEvent.SizesInPart]) should be <
+      events.indexWhere(_.isInstanceOf[RunEvent.SizesKnown])
+  }
+
+  it should "tell with the sizes which activities are counted in turn" in {
+    val fixture = Fixture(Seq(Photos, Lost, row("more", Commons, "category", "Example photos")))
+    fixture.run() shouldBe Outcome.Incomplete
+    val events = fixture.events
+    events.collect { case RunEvent.InTurn(groups) => groups.map(_.map(_.activity)) } shouldBe
+      Vector(Vector(Vector("lost"), Vector("photos", "more")))
+    events.indexWhere(_.isInstanceOf[RunEvent.InTurn]) should be <
+      events.indexWhere(_.isInstanceOf[RunEvent.SizesKnown])
+  }
+
+  /** `reads`, but for the sizes of the categories of `wiki`: that question waits until `open` is,
+    * having told `asked`, and tells `ended` when it is interrupted meanwhile.
+    */
+  private final class SlowSizes(reads: Wikis, wiki: String) extends Wikis:
+    val asked: CountDownLatch = CountDownLatch(1)
+    val open: CountDownLatch = CountDownLatch(1)
+    val ended: CountDownLatch = CountDownLatch(1)
+
+    def apply(of: String): WikiReads =
+      val inner = reads(of)
+      if of != wiki then inner
+      else
+        new WikiReads:
+          export inner.{categorySizes as _, *}
+          def categorySizes(titles: Vector[String]): Map[String, CategorySize] =
+            asked.countDown()
+            try open.await()
+            catch
+              case stopped: InterruptedException =>
+                ended.countDown()
+                throw stopped
+            inner.categorySizes(titles)
+
+    export reads.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
+
+  private val LimitSeconds = 20L
+
+  private def reached(gate: CountDownLatch): Boolean = gate.await(LimitSeconds, TimeUnit.SECONDS)
+
+  /** A run of the register of `fixture` over `wikis` on a thread of its own, which waits so long
+    * for the sizes and gives each event to `tell`.
+    */
+  private final class Running(fixture: Fixture, wikis: Wikis, patience: Option[Duration])(
+      tell: RunEvent => Unit
+  ):
+    private val heard = ConcurrentLinkedQueue[RunEvent]()
+    private val result = AtomicReference(Option.empty[Either[Throwable, Outcome]])
+    val over: CountDownLatch = CountDownLatch(1)
+    val thread: Thread = Thread.ofVirtual.start { () =>
+      val files = HistorySite(Map.empty).files(fixture.dir.resolve("history"))
+      val history = HistorySource(files, _ => ())
+      def told(event: RunEvent): Unit =
+        heard.add(event): Unit
+        tell(event)
+      val engine = Engine(wikis, history, told, () => Now, patience, None)
+      // Of any kind, an interrupt too: the spec reads how it ended.
+      try result.set(Some(Right(engine.run(fixture.options))))
+      catch case error: Throwable => result.set(Some(Left(error)))
+      finally over.countDown()
+    }
+
+    def events: Vector[RunEvent] = heard.asScala.toVector
+
+    /** How it ended, when it has. */
+    def ended: Option[Either[Throwable, Outcome]] =
+      reached(over): Unit
+      result.get
+
+  private def sizesOf(events: Vector[RunEvent]): Vector[(Map[String, Int], Int)] =
+    events.zipWithIndex.collect { case (RunEvent.SizesKnown(things), at) =>
+      things -> events.take(at).count(_.isInstanceOf[RunEvent.StageBegun])
+    }
+
+  it should "not wait for the sizes of a wiki that does not answer, and end its question" in {
+    val fixture = Fixture(Seq(Photos))
+    val slow = SlowSizes(fixture.reads, Commons)
+    try
+      val run = Running(fixture, slow, Some(Duration.ZERO)) {
+        // The run goes on once the wiki is being asked, so that the order is the same each time.
+        case RunEvent.InTurn(_) => reached(slow.asked): Unit
+        case _                  => ()
+      }
+      run.ended shouldBe Some(Right(Outcome.Done))
+      sizesOf(run.events) shouldBe Vector(Map.empty -> 0)
+      fixture.text(Figures) should include("\nphotos\t")
+      withClue("the question is over with the run: ")(reached(slow.ended) shouldBe true)
+    finally slow.open.countDown()
+  }
+
+  it should "ask for no sizes when nobody is shown how far it is" in {
+    val fixture = Fixture(Seq(Photos))
+    val run = Running(fixture, fixture.reads, None)(_ => ())
+    run.ended shouldBe Some(Right(Outcome.Done))
+    sizesAsked(fixture) shouldBe empty
+    fixture.text(Figures) should include("\nphotos\t")
+  }
+
+  it should "take in the sizes that a wiki tells later, when they come" in {
+    val fixture = Fixture(Seq(Photos))
+    val slow = SlowSizes(fixture.reads, Commons)
+    val came = CountDownLatch(1)
+    try
+      val run = Running(fixture, slow, Some(Duration.ZERO)) {
+        case RunEvent.StageBegun(RunStage.Counting, _)      => slow.open.countDown()
+        case RunEvent.SizesKnown(things) if things.nonEmpty => came.countDown()
+        // The activity goes on once its size has come, so that the order is the same each time.
+        case RunEvent.ActivityBegun(_) => reached(came): Unit
+        case _                         => ()
+      }
+      run.ended shouldBe Some(Right(Outcome.Done))
+      sizesOf(run.events) shouldBe Vector(Map.empty -> 0, Map("photos" -> 1) -> 1)
+      val steps = run.events.collectFirst {
+        case RunEvent.ActivitySteps(RunUnit("photos", _), steps) => steps
+      }
+      withClue("an activity that begins after them goes by them: ")(
+        steps.flatMap(_.headOption) shouldBe
+          Some(StepAt(ActivityStep.Lists, 0, Some(1), StepState.Doing))
+      )
+    finally
+      slow.open.countDown()
+      came.countDown()
+  }
+
+  it should "end the question about the sizes when it is stopped while it waits for them" in {
+    val fixture = Fixture(Seq(Photos))
+    val slow = SlowSizes(fixture.reads, Commons)
+    try
+      val run = Running(fixture, slow, Some(Duration.ofSeconds(LimitSeconds)))(_ => ())
+      reached(slow.asked) shouldBe true
+      run.thread.interrupt()
+      run.ended.map(_.left.map(_.getClass)) shouldBe Some(Left(classOf[InterruptedException]))
+      reached(slow.ended) shouldBe true
+      run.events.collect { case begun: RunEvent.ActivityBegun => begun } shouldBe empty
+    finally slow.open.countDown()
+  }
+
+  it should "tell, before it writes, how much was saved before and how much it asked" in {
+    val fixture = Fixture(Seq(Photos, SignUp))
+    def used(run: => Outcome): (Long, Long) =
+      val before = fixture.events.size
+      run shouldBe Outcome.Done
+      val events = fixture.events.drop(before)
+      events.indexWhere(_.isInstanceOf[RunEvent.AnswersUsed]) should be <
+        events.indexOf(RunEvent.Writing)
+      events.collect { case RunEvent.AnswersUsed(saved, asked) => (saved, asked) } match
+        case Vector(one) => one
+        case other       => fail(other.toString)
+    val (saved, asked) = used(fixture.run())
+    saved shouldBe 0
+    asked should be > 0L
+    used(fixture.run()) shouldBe (asked, 0L)
+  }
+
+  it should "tell of a counted activity the figures that the report has" in {
+    val open = "open\tOpen\tcontests\t2025-05-20\t2025-06-10\t\ttyped\t5\torganisers\t\t"
+    val contests = Map(Monuments -> page((2025, 61, 11)))
+    val rows = Seq(Photos, SignUp, Typed, open, wlx("lost", "Commons:Lost"), wlx("won"))
+    val fixture = Fixture(contests, rows*)
+    fixture.run() shouldBe Outcome.Done
+    val told = fixture.events.collect { case counted: RunEvent.Counted => counted }
+    val report = ReportData.read(fixture.text("report.json")).get.activities
+    told.map(of => of.activity -> of.figures).toMap shouldBe
+      report.map(of => of.id -> of.figures).toMap
+    told.map(of => of.activity -> of.marks).toMap shouldBe
+      report.map(of => of.id -> of.marks).toMap
+    report.filter(_.marks.contains(Mark.SoFar)).map(_.id) shouldBe Vector("open")
+  }
+
+  it should "tell that figures from a contest's page of before its end are not final" in {
+    val early = Example.contestPage(1, Inside, (2025, 61, 11))
+    val fixture = Fixture(Map(Monuments -> early), wlx("one"))
+    fixture.run() shouldBe Outcome.Done
+    fixture.events.collect { case of: RunEvent.Counted => of.marks } shouldBe
+      Vector(Vector(Mark.SoFar))
   }
 
   it should "not count an activity that has not begun, and say so" in {
@@ -619,7 +885,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     fixture.run(fixture.yearly) shouldBe Outcome.Done
     fixture.text("report.wiki") should include("day 152 of 365")
     fixture.text("report.wiki") should include("| Files || whole affiliate || 2 || 1 || 50% ||")
-    fixture.text("totals.tsv") should include("\tfiles\tcount\t1\t\t2\tno\tyes\tno")
+    fixture.text("totals.tsv") should include("\tfiles\tcount\t1\t\t2\t2025\tno\tyes\tno")
     for
       name <- Written ++ Yearly :+ "report.json"; account <- Accounts
       if !name.startsWith("local/")
@@ -711,10 +977,43 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       ("two.tsv", Some(3), Some("programme")),
       ("rules.tsv", Some(2), Some("value"))
     )
-    fixture.file("targets.tsv", TargetHeader, "files\t\tmany\t")
+    fixture.file("targets.tsv", TargetHeader, "2025\tfiles\t\tmany\t")
     // A mistake in the targets hides none in the register: the programmes alone tell of it.
     refused(fixture.run(good.copy(register = register))).map(_.file) shouldBe
       Vector("two.tsv", "targets.tsv")
+    fixture.reads.calls shouldBe empty
+    Files.exists(fixture.out) shouldBe false
+  }
+
+  /** The options of `fixture` for targets of 2024 alone, compared with those of the year `of`. */
+  private def withTargetsOf(fixture: Fixture, of: Option[Int]): Options =
+    val options = fixture.yearly
+    val file = fixture.file("targets.tsv", TargetHeader, "2024\tfiles\t\t2\t")
+    withFiles(options, options.affiliate.get.copy(targets = Some(TargetsFile(file, of))))
+
+  it should "use no targets of another year by itself, and say that there are none" in {
+    val fixture = Fixture(Seq(Photos))
+    fixture.run(withTargetsOf(fixture, None)) shouldBe Outcome.Done
+    fixture.text("report.wiki") should include("* There are no targets for 2025.\n")
+    data(fixture).whole.map(_.targets) shouldBe Some(Vector.empty)
+    data(fixture).from.keySet should not contain "targets-of"
+  }
+
+  it should "compare with the targets of another year when asked, and say of which" in {
+    val fixture = Fixture(Seq(Photos))
+    fixture.run(withTargetsOf(fixture, Some(2024))) shouldBe Outcome.Done
+    fixture.text("report.wiki") should include("== Totals against the targets of 2024 ==\n")
+    fixture.text("totals.tsv") should include("\tfiles\tcount\t1\t\t2\t2024\tno\tyes\tno")
+    data(fixture).whole.map(_.targets.flatMap(_.year)) shouldBe Some(Vector(2024))
+    data(fixture).from.get("targets-of") shouldBe Some("2024")
+  }
+
+  it should "refuse a year chosen for its targets that has none, and ask no wiki" in {
+    val fixture = Fixture(Seq(Photos))
+    val chosen = withTargetsOf(fixture, Some(2023))
+    refused(fixture.run(chosen)).map(_.text) shouldBe
+      Vector("targets.tsv: there are no targets for 2023: the file has those for 2024")
+    Engine.check(chosen).map(_.column) shouldBe Vector(Some("year"))
     fixture.reads.calls shouldBe empty
     Files.exists(fixture.out) shouldBe false
   }
@@ -736,10 +1035,20 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     keeps(fixture, withFiles(here, files.copy(programmes = totals)), totals, "totals.tsv")
     val report = Files.copy(files.directions, fixture.dir.resolve("report.wiki"))
     keeps(fixture, withFiles(here, files.copy(directions = report)), report, "report.wiki")
-    val notes = Files.copy(files.targets.get, fixture.dir.resolve("notes.txt"))
-    keeps(fixture, withFiles(here, files.copy(targets = Some(notes))), notes, "notes.txt")
+    val notes = Files.copy(files.targets.get.file, fixture.dir.resolve("notes.txt"))
+    keeps(
+      fixture,
+      withFiles(here, files.copy(targets = Some(TargetsFile(notes, None)))),
+      notes,
+      "notes.txt"
+    )
     val link = Files.createSymbolicLink(fixture.dir.resolve("linked.tsv"), notes)
-    keeps(fixture, withFiles(here, files.copy(targets = Some(link))), notes, "linked.tsv")
+    keeps(
+      fixture,
+      withFiles(here, files.copy(targets = Some(TargetsFile(link, None)))),
+      notes,
+      "linked.tsv"
+    )
   }
 
   private def withFiles(options: Options, files: AffiliateFiles): Options =

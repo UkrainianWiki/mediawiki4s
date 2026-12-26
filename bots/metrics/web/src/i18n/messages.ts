@@ -1,6 +1,7 @@
 import Banana from 'banana-i18n'
 import { readonly, ref } from 'vue'
 
+import { keepInCookie } from '../state/cookies'
 import en from './en.json'
 import uk from './uk.json'
 
@@ -13,12 +14,8 @@ export const languages = [
 ] as const
 export type Language = (typeof languages)[number]['value']
 
-/**
- * The cookie that keeps the choice. The bot takes another port at each start, and the browser's
- * storage is kept for each port, while a cookie is shared by all ports of a host.
- */
+/** The cookie that keeps the choice. */
 const cookie = 'metrics-language'
-const aYear = 365 * 24 * 60 * 60
 
 const banana = new Banana('en', { messages: { en, uk } })
 
@@ -32,11 +29,7 @@ export const language = readonly(current)
 export function setLanguage(code: Language): void {
   use(code)
   current.value = code
-  try {
-    document.cookie = `${cookie}=${code}; path=/; max-age=${aYear}; SameSite=Strict`
-  } catch {
-    // A browser that refuses cookies shows the page in its own language the next time.
-  }
+  keepInCookie(cookie, code)
 }
 
 /**

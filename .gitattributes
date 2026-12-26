@@ -14,3 +14,4 @@ apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/** linguis
 
 # Golden files compared byte for byte: the same line ends on every checkout.
 bots/popular/core/src/test/resources/**/golden/*.svg text eol=lf
+bots/metrics/core/src/test/resources/**/whole-reports/*.txt text eol=lf

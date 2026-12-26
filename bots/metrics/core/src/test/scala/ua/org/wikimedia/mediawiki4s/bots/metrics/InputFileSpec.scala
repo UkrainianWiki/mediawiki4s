@@ -34,7 +34,7 @@ class InputFileSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     ),
     (
       ofAffiliate((file, other) => Affiliate.read(other, other, Some(file))),
-      Vector("metric", "programme", "target", "basis"),
+      Vector("year", "metric", "programme", "target", "basis"),
       None
     )
   )

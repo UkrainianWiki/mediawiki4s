@@ -1,5 +1,6 @@
 // Splitting a piece of wikitext at its bars, where a value or a page holds a template, a switch or a
 // link. Reading a whole list page into spans is wikitext/page.ts's.
+import { afterTag } from './wikitext/page.ts'
 
 export interface Part {
   text: string
@@ -7,44 +8,83 @@ export interface Part {
   equals?: number
 }
 
-const nowiki = String.raw`<nowiki\s*>[\s\S]*?<\/nowiki\s*>`
-const token = new RegExp(
-  String.raw`${nowiki}|\[\[|\{\{\{|\{\{|\}\}\}|\}\}|[|=]|[^<[\]{}|=]+|[\s\S]`,
-  'iy'
-)
-const linkToken = new RegExp(String.raw`${nowiki}|\[\[|\]\]`, 'ig')
-const linkStart = new RegExp(String.raw`${nowiki}|\[\[`, 'ig')
+// Of three `[` or more the last two open a link. A `<` may open a comment or a tag.
+const token = /<|\[\[(?!\[)|\{\{\{|\{\{|\}\}\}|\}\}|[|=]|[^<[\]{}|=]+|[\s\S]/y
+const linkToken = /<|\[\[(?!\[)|\]\]|\[|\]/g
+const linkStart = /<|\[\[(?!\[)/g
+const unparsed = /<!--|<nowiki(?=[\s/>])/iy
 
-/** Where the link ends whose `[[` stands before `from`; nothing when it is not closed. */
-function linkEnd(wikitext: string, from: number): number | undefined {
-  linkToken.lastIndex = from
-  let depth = 1
-  for (let found = linkToken.exec(wikitext); found; found = linkToken.exec(wikitext)) {
-    if (found[0] === '[[') depth += 1
-    else if (found[0] === ']]') depth -= 1
-    if (depth > 0) continue
-    const end = linkToken.lastIndex
-    // Of `]]]` after a label with an open `[` the first closes that one.
-    const label = wikitext.slice(from, end - 2)
-    const bracketOpen = label.split('[').length > label.split(']').length
-    return wikitext[end] === ']' && bracketOpen ? end + 1 : end
+/**
+ * Where reading goes on after the `<` at `at`: past a comment, past a tag whose content the
+ * preprocessor does not read, else past the `<`. The places of one reading are asked in order.
+ */
+function afterOpaque(wikitext: string): (at: number) => number {
+  // What the page reader keeps, so that no search for an end is made twice.
+  const tags = { unclosed: new Set<string>(), nextEnd: 0 }
+  return at => {
+    if (!wikitext.startsWith('<!--', at)) return afterTag(wikitext, at, tags)
+    const closed = wikitext.indexOf('-->', at + 4)
+    return closed < 0 ? wikitext.length : closed + 3
   }
-  return undefined
+}
+
+/**
+ * Where the link ends whose `[[` stands at `start`; nothing when it is not closed. The starts are
+ * asked in order. The wikitext is read once for all of them, and no further than needed.
+ */
+function linkEnds(wikitext: string): (start: number) => number | undefined {
+  const ends = new Map<number, number>()
+  const open: { start: number; brackets: number }[] = []
+  const skip = afterOpaque(wikitext)
+  /** The single `[` read so far, less the single `]`. */
+  let brackets = 0
+  let at: number | undefined
+  return start => {
+    at ??= start
+    while (!ends.has(start) && at < wikitext.length) {
+      linkToken.lastIndex = at
+      const found = linkToken.exec(wikitext)
+      if (found === null) {
+        at = wikitext.length
+        break
+      }
+      const [next] = found
+      at = linkToken.lastIndex
+      if (next === '<') at = skip(found.index)
+      else if (next === '[[') open.push({ start: found.index, brackets })
+      else if (next !== ']]') brackets += next === '[' ? 1 : -1
+      else {
+        const link = open.pop()
+        if (link === undefined) continue
+        // Of `]]]` after a label with an open `[` the first closes that one.
+        if (wikitext[at] === ']' && brackets > link.brackets) {
+          at += 1
+          brackets -= 1
+        }
+        ends.set(link.start, at)
+      }
+    }
+    return ends.get(start)
+  }
 }
 
 /**
  * The parts between the bars from `from` on, up to the end or to a closing of braces that was not
- * opened there. The bars of templates, parameters, links and nowiki inside part nothing.
+ * opened there. The bars of templates, parameters, links, comments and tags whose content the
+ * preprocessor does not read part nothing.
  */
 export function partsFrom(wikitext: string, from: number): Part[] {
   const parts: Part[] = [{ text: '' }]
   /** The closings that are awaited, of the templates and parameters inside. */
   const open: string[] = []
+  const skip = afterOpaque(wikitext)
+  const linkEnd = linkEnds(wikitext)
   let at = from
   while (at < wikitext.length) {
     token.lastIndex = at
     let next = token.exec(wikitext)![0]
-    if (next === '[[') next = wikitext.slice(at, linkEnd(wikitext, at + 2) ?? at + 2)
+    if (next === '<') next = wikitext.slice(at, skip(at))
+    else if (next === '[[') next = wikitext.slice(at, linkEnd(at) ?? at + 2)
     else if (next === '{{{') open.push('}}}')
     else if (next === '{{') open.push('}}')
     else if (next === '}}}' || next === '}}') {
@@ -65,21 +105,31 @@ export function partsFrom(wikitext: string, from: number): Part[] {
   return parts
 }
 
-/** The wikitext with each link replaced by its label. */
+/** The wikitext with each link replaced by its label; those of comments and nowiki stay. */
 export function unlinked(wikitext: string): string {
+  const skip = afterOpaque(wikitext)
+  const linkEnd = linkEnds(wikitext)
   let written = ''
   let done = 0
-  linkStart.lastIndex = 0
-  for (let found = linkStart.exec(wikitext); found; found = linkStart.exec(wikitext)) {
-    if (found[0] !== '[[') continue
-    const from = linkStart.lastIndex
-    const end = linkEnd(wikitext, from)
+  let at = 0
+  for (;;) {
+    linkStart.lastIndex = at
+    const found = linkStart.exec(wikitext)
+    if (found === null) return written + wikitext.slice(done)
+    const start = found.index
+    at = linkStart.lastIndex
+    if (found[0] === '<') {
+      // A link in a reference is a link; in a comment or nowiki it is text.
+      unparsed.lastIndex = start
+      if (unparsed.test(wikitext)) at = skip(start)
+      continue
+    }
+    const end = linkEnd(start)
     if (end === undefined) continue
     // The last part is the label, of a link to a file the caption.
-    const label = partsFrom(wikitext.slice(from, end - 2), 0).at(-1)!.text
-    written += wikitext.slice(done, found.index) + unlinked(label)
+    const label = partsFrom(wikitext.slice(start + 2, end - 2), 0).at(-1)!.text
+    written += wikitext.slice(done, start) + unlinked(label)
     done = end
-    linkStart.lastIndex = end
+    at = end
   }
-  return written + wikitext.slice(done)
 }

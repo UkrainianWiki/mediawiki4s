@@ -145,10 +145,18 @@ describe('coordinates', () => {
     expect(kinds({ [lat]: '44.0', [lon]: '40.3' }, { [lat]: '52.5', [lon]: '22.0' })).toEqual([])
   })
 
-  test('anywhere without bounds', () => {
+  test('anywhere on the globe without bounds, and not off it', () => {
     const config = { ...wlm, bounds: undefined }
-    const page = rows({ [lat]: '10', [lon]: '10' })
-    expect(check(page, config, { missingFiles: new Set() })).toEqual([])
+    const checked = (latitude: string, longitude: string) =>
+      check(rows({ [lat]: latitude, [lon]: longitude }), config, { missingFiles: new Set() }).map(
+        f => [f.kind, f.field]
+      )
+    expect(checked('-90', '180')).toEqual([])
+    expect(checked('90.5', '-180')).toEqual([['coord-outside', lat]])
+    expect(checked('1000', '181')).toEqual([
+      ['coord-outside', lat],
+      ['coord-outside', lon]
+    ])
   })
 
   test('only one of two, naming the empty one', () => {
@@ -241,6 +249,14 @@ describe('references', () => {
     for (const written of ['{{нмку2|}}', '{{нмку2|стор=5}}', '{{нмку2|1=}}', '{{нмку2']) {
       expect(referenced(written), written).toHaveLength(1)
     }
+  })
+
+  test('with everything its first parameter holds, comments aside', () => {
+    expect(referenced('{{нмку2|999-2000<nowiki>extra</nowiki>}}')).toHaveLength(1)
+    expect(referenced('{{нмку2|999-2000<ref>a|b</ref>}}')).toHaveLength(1)
+    expect(referenced('{{нмку2|999-2000<!-- a|b -->}}')).toEqual([])
+    expect(referenced('{{нмку2<!-- c -->|999-2000}}')).toEqual([])
+    expect(referenced('{{нмку2|<nowiki><!--</nowiki>}}')).toHaveLength(1)
   })
 
   test('not within nowiki', () => {

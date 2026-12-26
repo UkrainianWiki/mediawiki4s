@@ -191,6 +191,7 @@
       "days": 365,
       "targets": [
         {
+          "year": 2025,
           "metric": "participants",
           "programme": null,
           "target": 200,
@@ -211,9 +212,11 @@
               "so-far"
             ]
           },
-          "percent": 52
+          "percent": 52,
+          "underOthers": null
         },
         {
+          "year": 2025,
           "metric": "new_editors",
           "programme": "training",
           "target": 20,
@@ -232,9 +235,11 @@
               "so-far"
             ]
           },
-          "percent": null
+          "percent": null,
+          "underOthers": null
         },
         {
+          "year": 2025,
           "metric": "files",
           "programme": null,
           "target": 500,
@@ -245,7 +250,36 @@
             "marks": []
           },
           "exact": null,
-          "percent": 80
+          "percent": 80,
+          "underOthers": null
+        },
+        {
+          "year": 2025,
+          "metric": "participants",
+          "programme": "training",
+          "target": 40,
+          "basis": "method",
+          "reached": {
+            "metric": "participants",
+            "value": 30,
+            "marks": [
+              "so-far"
+            ]
+          },
+          "exact": {
+            "metric": "participants",
+            "value": 28,
+            "marks": [
+              "so-far"
+            ]
+          },
+          "percent": 75,
+          "underOthers": {
+            "n": 15,
+            "programmes": [
+              "Contests"
+            ]
+          }
         }
       ],
       "people": [
@@ -326,6 +360,8 @@
         {
           "id": "contests",
           "name": "Contests",
+          "direction": "content",
+          "section": "Contests and campaigns",
           "overlap": "0.8",
           "figures": [
             {
@@ -340,11 +376,41 @@
               "value": 400,
               "marks": []
             }
+          ],
+          "inAll": [
+            {
+              "figure": {
+                "metric": "participants",
+                "value": 80,
+                "marks": [
+                  "incomplete"
+                ]
+              },
+              "exact": {
+                "metric": "participants",
+                "value": 100,
+                "marks": [
+                  "incomplete"
+                ]
+              },
+              "underOthers": null
+            },
+            {
+              "figure": {
+                "metric": "files",
+                "value": 400,
+                "marks": []
+              },
+              "exact": null,
+              "underOthers": null
+            }
           ]
         },
         {
           "id": "training",
           "name": "Training",
+          "direction": "content",
+          "section": null,
           "overlap": "1",
           "figures": [
             {
@@ -358,6 +424,39 @@
               "metric": "files",
               "value": null,
               "marks": []
+            }
+          ],
+          "inAll": [
+            {
+              "figure": {
+                "metric": "participants",
+                "value": 30,
+                "marks": [
+                  "so-far"
+                ]
+              },
+              "exact": {
+                "metric": "participants",
+                "value": 28,
+                "marks": [
+                  "so-far"
+                ]
+              },
+              "underOthers": {
+                "n": 15,
+                "programmes": [
+                  "Contests"
+                ]
+              }
+            },
+            {
+              "figure": {
+                "metric": "files",
+                "value": null,
+                "marks": []
+              },
+              "exact": null,
+              "underOthers": null
             }
           ]
         }
@@ -444,5 +543,23 @@
   "newer": [
     "notes.txt",
     "people.tsv"
-  ]
+  ],
+  "certain": [],
+  "lacks": {
+    "part": {
+      "counted": 3,
+      "of": 4
+    },
+    "partial": false,
+    "failed": true,
+    "laterEdits": false
+  },
+  "estimated": {
+    "contests": [
+      "editors",
+      "participants",
+      "returning_editors"
+    ],
+    "training": []
+  }
 }

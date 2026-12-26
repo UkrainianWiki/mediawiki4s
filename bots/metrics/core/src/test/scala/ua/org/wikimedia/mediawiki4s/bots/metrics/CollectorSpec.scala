@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.nio.file.Path
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -87,23 +88,29 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
   }
 
   /** An article begun before, in and after the period. */
-  private val Three = FakeReads(
-    categories = category(Articles, article("Old"), article("New"), article("Late")),
-    pages = existing(
-      facts(1, "Old", "Founder", First.minusSeconds(1)),
-      facts(2, "New", "ExampleUser", First),
-      facts(3, "Late", "ThirdUser", After)
-    ),
-    history = Map(
-      (Wikipedia, PageTitle("Old")) -> Vector(
-        edit("OtherUser", 5000),
-        edit("OtherUser", 9000, After)
-      ),
-      (Wikipedia, PageTitle("Late")) -> Vector(edit("ThirdUser", 5000, After))
-    ),
-    users =
-      Vector("Founder", "ExampleUser", "OtherUser", "ThirdUser").map(account(Wikipedia, _)).toMap
-  )
+  private val Three = threeOn(Wikipedia)
+
+  /** The same three on each of `wikis`. */
+  private def threeOn(wikis: String*): FakeReads =
+    def each[A](of: (String, A)*): Seq[((String, String), A)] =
+      wikis.flatMap(wiki => of.map((name, one) => (wiki, name) -> one))
+    val listed = CategoryRead(Vector(article("Old"), article("New"), article("Late")), 0)
+    FakeReads(
+      categories = each(Articles -> listed).toMap,
+      pages = each(
+        "Old" -> facts(1, "Old", "Founder", First.minusSeconds(1)),
+        "New" -> facts(2, "New", "ExampleUser", First),
+        "Late" -> facts(3, "Late", "ThirdUser", After)
+      ).map { case ((wiki, title), of) => (wiki, PageTitle(title)) -> of }.toMap,
+      history = each(
+        "Old" -> Vector(edit("OtherUser", 5000), edit("OtherUser", 9000, After)),
+        "Late" -> Vector(edit("ThirdUser", 5000, After))
+      ).map { case ((wiki, title), of) => (wiki, PageTitle(title)) -> of }.toMap,
+      users = (for
+        wiki <- wikis
+        name <- Vector("Founder", "ExampleUser", "OtherUser", "ThirdUser")
+      yield account(wiki, name)).toMap
+    )
 
   it should "tell a created article from an improved one by its beginning" in {
     val found = collect(Three, Seq(pages(Listed.Auto)))
@@ -112,6 +119,87 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     found.notes shouldBe Vector(Note.CreatedAfter(1))
     Rules.count(found, RuleSet.BuiltIn, Vector.empty).editors shouldBe
       Set("ExampleUser", "OtherUser")
+  }
+
+  it should "tell the steps of its work, each with how much it has to do" in {
+    val told = AtomicReference(Vector.empty[Vector[StepAt]])
+    def steps(of: Activity) =
+      StepCounter(of, CategorySizes.Unknown, () => Inside, all => told.updateAndGet(_ :+ all): Unit)
+    def begun(wikis: Wikis, readings: (String, Reading)*): Vector[(ActivityStep, Option[Int])] =
+      told.set(Vector.empty)
+      val of = activity(readings*)
+      Collector(wikis, RuleBook.BuiltIn, Vector.empty, Set.empty, None, Zone, steps(of))
+        .collect(of): Unit
+      told.get.flatMap(_.find(_.state == StepState.Doing)).map(at => at.step -> at.of)
+
+    begun(Three, pages(Listed.Auto)) shouldBe Vector(
+      ActivityStep.Lists -> None,
+      ActivityStep.Beginnings -> Some(3),
+      ActivityStep.Edits -> Some(1),
+      ActivityStep.Accounts -> Some(2)
+    )
+    val files = Vector.tabulate(4)(n => file(n.toString, "ExampleUser"))
+    begun(withPhotos(files*)(account(Commons, "ExampleUser")), PhotoRow) shouldBe Vector(
+      ActivityStep.Lists -> None,
+      ActivityStep.Files -> Some(4),
+      ActivityStep.Accounts -> Some(1)
+    )
+  }
+
+  /** What `steps` tell of the first of several rows of photos, then of all of them. */
+  private def toldOf(wikis: Wikis, readings: (String, Reading)*): Vector[Vector[StepAt]] =
+    val told = AtomicReference(Vector.empty[Vector[StepAt]])
+    val of = activity(readings*)
+    val steps =
+      StepCounter(of, CategorySizes.Unknown, () => Inside, all => told.updateAndGet(_ :+ all): Unit)
+    Collector(wikis, RuleBook.BuiltIn, Vector.empty, Set.empty, None, Zone, steps)
+      .collect(of): Unit
+    told.get
+
+  private def of(step: ActivityStep, told: Vector[Vector[StepAt]]) =
+    told.flatMap(_.find(_.step == step)).map(at => (at.done, at.of, at.state)).distinct
+
+  it should "have found the photos only after the last of its categories" in {
+    val files = Vector.tabulate(4)(n => file(n.toString, "ExampleUser"))
+    val (one, more) = files.splitAt(1)
+    def listed(name: String, all: Vector[FileFacts]) =
+      (Commons, name) -> CategoryRead(all.map(file => PageRef(Namespace.File, file.title)), 0)
+    val wikis = FakeReads(
+      categories = Map(listed("One", one), listed("More", more), listed("None", Vector.empty)),
+      uploads = Map((Commons, "One") -> one, (Commons, "More") -> more),
+      users = Map(account(Commons, "ExampleUser"))
+    )
+    def row(name: String) = Commons -> Reading.Category(name, Listed.Auto)
+    val told = toldOf(wikis, row("One"), row("More"))
+    of(ActivityStep.Files, told) shouldBe Vector(
+      (0, None, StepState.Waiting),
+      (0, None, StepState.Doing),
+      (1, None, StepState.Waiting),
+      (1, Some(4), StepState.Doing),
+      (4, Some(4), StepState.Done)
+    )
+    withClue("a category without files is a row too: ")(
+      of(ActivityStep.Files, toldOf(wikis, row("One"), row("None"))).last shouldBe
+        (1, Some(1), StepState.Done)
+    )
+  }
+
+  it should "have read the articles only after those of its last wiki" in {
+    val other = "en.wikipedia"
+    val told = toldOf(
+      threeOn(Wikipedia, other),
+      pages(Listed.Auto),
+      other -> Reading.Category(Articles, Listed.Auto)
+    )
+    of(ActivityStep.Beginnings, told) shouldBe Vector(
+      (0, None, StepState.Waiting),
+      (0, Some(6), StepState.Doing),
+      (3, Some(6), StepState.Waiting),
+      (3, Some(6), StepState.Doing),
+      (6, Some(6), StepState.Done)
+    )
+    of(ActivityStep.Edits, told).map((_, _, state) => state).distinct shouldBe
+      Vector(StepState.Waiting, StepState.Doing, StepState.Done)
   }
 
   it should "take the organisers' word where they give it" in {
@@ -797,6 +885,83 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     gathered.wanted shouldBe Map(
       Wikipedia -> Wanted(Dates, Set.empty, Set.empty, ids("ExampleUser", "OtherUser")),
       Quotes -> Wanted(Dates, Set.empty, Set.empty, ids("ExampleUser"))
+    )
+  }
+
+  /** What is told of the lists of an activity with `readings`, as of a day after its end. */
+  private def listed(wikis: Wikis, readings: (String, Reading)*): ListedSizes =
+    Collector(wikis, RuleBook.BuiltIn, Vector.empty, Set.empty, Some(After), Zone)
+      .gather(activity(readings*), _ => true)
+      .listed
+
+  "What the lists gave" should "be the articles, files and people, each once" in {
+    val (categories, uploads) = photos(file("A", "ExampleUser"), file("B", "ExampleUser"))
+    val wikis = FakeReads(
+      categories =
+        categories ++ category(Articles, article("Example"), talk("Example"), article("Lost")),
+      templates = Map((Wikipedia, "Example") -> Vector(article("Example"), article("Other"))),
+      uploads = uploads
+    )
+    def names(as: PeopleAs, of: String*) =
+      Wikipedia -> Reading.Accounts(Guests, of.toVector, as)
+    listed(
+      wikis,
+      pages(Listed.Auto),
+      Wikipedia -> Reading.Template("Example", Listed.Improved),
+      PhotoRow,
+      PhotoRow,
+      names(PeopleAs.SignedUp, "ExampleUser", "example User", "OtherUser"),
+      names(PeopleAs.SignedUp, "OtherUser"),
+      names(PeopleAs.Editors, "ExampleUser")
+    ) shouldBe ListedSizes(3, 2, 3, 1, None, Vector.empty, Vector.empty, nothing = false)
+  }
+
+  it should "have the objects of a contest's page, and none where it does not tell them" in {
+    val year = Example.activity().end.getYear
+    val contest = Commons -> Reading.Wlx("Example")
+    val other = Commons -> Reading.Wlx("Other")
+    val page = Example.contestPage(1, After, (year, 61, 11))
+    val wikis = FakeReads(texts = Map((Commons, "Example") -> page))
+    val all = listed(wikis, contest)
+    (all.objects, all.nothing) shouldBe (Some(61L), false)
+    listed(wikis, contest, other).objects shouldBe None
+    val lost = listed(wikis, other)
+    (lost.objects, lost.nothing) shouldBe (None, false)
+  }
+
+  it should "name the hashtags and the wikis whose pages are still to be looked for" in {
+    val source = "uk.wikisource"
+    val works = WorksRead(Namespace(250), Set("Example.djvu"))
+    val wikis = FakeReads(works = Map((source, Some("Project:Example")) -> works))
+    val tag = Reading.Hashtag(Hashtag.of("#ExampleWeek").get)
+    val found = listed(
+      wikis,
+      Wikipedia -> tag,
+      Quotes -> tag,
+      source -> Reading.Proofread(Some("Project:Example"))
+    )
+    found shouldBe
+      ListedSizes(0, 0, 0, 0, None, Vector("#ExampleWeek"), Vector(source), nothing = false)
+  }
+
+  it should "be nothing only where lists were read and all are empty" in {
+    val empty = FakeReads(categories = category(Articles))
+    val typed = Wikipedia -> Reading.Typed(Metric.Organisers, 3)
+    listed(empty, pages(Listed.Auto)).nothing shouldBe true
+    listed(empty, pages(Listed.Auto), typed).nothing shouldBe true
+    listed(empty, typed).nothing shouldBe false
+    val tag = Wikipedia -> Reading.Hashtag(Hashtag.of("#ExampleWeek").get)
+    listed(empty, pages(Listed.Auto), tag).nothing shouldBe false
+    val works = WorksRead(Namespace(250), Set("A"))
+    val scans = "uk.wikisource" -> Reading.Proofread(Some("Project:Example"))
+    val withWorks = FakeReads(
+      categories = category(Articles),
+      works = Map(("uk.wikisource", Some("Project:Example")) -> works)
+    )
+    listed(withWorks, pages(Listed.Auto), scans).nothing shouldBe false
+    val without = listed(empty, scans)
+    withClue("a wiki without proofreading: ")(
+      (without.proofread, without.nothing) shouldBe (Vector.empty, false)
     )
   }
 
