@@ -10,7 +10,7 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
 ### Templates and functions
 
 - **Functions with and without `#`:** `{{#if:x}}` is a function and `{{if:x}}` a template. No wiki tells which functions take no `#`, so those are a list
-  kept by hand in `modules.SiteInfo` of `core`, asked of ten Wikimedia wikis; any other function gets the `#`, as in MediaWiki. A function that an extension
+  kept by hand in `modules.SiteInfo` of `core`, asked of ten Wikimedia wikis, with the one of MediaWiki itself that they switch off; any other function gets the `#`, as in MediaWiki. A function that an extension
   outside Wikimedia's wikis registers without it is read as a template.
 - **A name with `#` first** is always a function's. The wiki shows `{{#nosuch:x}}` as text, but `WikiSyntax.wikimedia` does not know the words of a wiki's own
   language, so it could not tell `{{#якщо:x}}` from that.

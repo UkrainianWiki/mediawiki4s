@@ -101,6 +101,7 @@ object SiteInfo:
   /** The functions that a page calls without a `#`, by their names in `functionhooks`. No wiki
     * tells them, so this list is kept by hand: what ten of Wikimedia's wikis answered on 2026-12-26
     * when every word was called in both ways. `MarkupWordsIntegrationSpec` asks two of them again.
+    * `pagesinnamespace` is from `CoreParserFunctions` of 1.47, since Wikimedia has it switched off.
     */
   private val FunctionsWithoutHash: Set[String] =
     """anchorencode basepagename basepagenamee bidi canonicalurl canonicalurle cascadingsources
@@ -108,7 +109,7 @@ object SiteInfo:
       |fullurl fullurle gender grammar int lc lcfirst localurl localurle namespace namespacee
       |namespacenumber noexternallanglinks ns nse numberingroup numberofactiveusers
       |numberofadmins numberofarticles numberofedits numberoffiles numberofpages numberofusers
-      |padleft padright pageid pagename pagenamee pagesincategory pagesize pendingchangelevel
+      |padleft padright pageid pagename pagenamee pagesincategory pagesinnamespace pagesize pendingchangelevel
       |plural protectionexpiry protectionlevel revisionday revisionday2 revisionid
       |revisionmonth revisionmonth1 revisiontimestamp revisionuser revisionyear rootpagename
       |rootpagenamee shortdesc subjectpagename subjectpagenamee subjectspace subjectspacee

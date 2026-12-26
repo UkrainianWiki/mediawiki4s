@@ -54,6 +54,15 @@ class MarkupWordsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "know the function without # that Wikimedia's wikis have switched off" in {
+    val words = read(
+      """{"batchcomplete":true,"query":{"functionhooks":["pagesinnamespace"],"magicwords":[
+        |{"name":"pagesinnamespace","aliases":["PAGESINNAMESPACE:","PAGESINNS:"],
+        |"case-sensitive":true}]}}""".stripMargin
+    )
+    words.functions shouldBe Set(Word("PAGESINNAMESPACE", true), Word("PAGESINNS", true))
+  }
+
   it should "give nothing for a section the answer lacks" in {
     read("""{"batchcomplete":true,"query":{}}""") shouldBe
       MarkupWords(Set.empty, Set.empty, Set.empty, Vector.empty)

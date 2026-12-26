@@ -6,8 +6,9 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** A `{{…}}` of a page: a call of a template, and also of a parser function or a variable, which
   * only the wiki's words tell from one. Its name and values are the source's text without what
-  * MediaWiki removes (comments, `<noinclude>` marks): templates inside are left as written, and
-  * nothing is expanded. An extension's tag is kept with all that is in it.
+  * MediaWiki removes (comments, and the [[Node.Ignored]] of that reading of the page): templates
+  * inside are left as written, and nothing is expanded. An extension's tag is kept with all that is
+  * in it.
   */
 final class TemplateCall private[wikitext] (
     document: Document,

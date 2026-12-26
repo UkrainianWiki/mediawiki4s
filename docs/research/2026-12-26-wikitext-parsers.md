@@ -364,7 +364,7 @@ The scripts, texts and results are in `$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-
 
 ## 10. Pages as they are transcluded
 
-Measured on 2026-12-27 with `Wikitext.parseTranscluded` and MediaWiki 1.47.0's preprocessor (`DOM_FOR_INCLUSION`), whole trees compared:
+Measured on 2026-12-27 with `Wikitext.parseTranscluded` and MediaWiki 1.47.1's preprocessor (`DOM_FOR_INCLUSION`), whole trees compared:
 
 | texts | trees | differ |
 | --- | --- | --- |
@@ -377,8 +377,8 @@ function answered to both, and the ten agreed. In the templates of the Ukrainian
 In 16 of them the word is not among the wiki's: typing errors after a `#`, which the wiki shows as text. Of the words of functions that need a `#`,
 19 stand in a call without it: 18 are special pages (`{{Special:…}}`) and one is `{{if:…}}`, a template for the wiki too.
 
-**Speed.** Reading 5,000 templates as they are viewed took 287 to 572 ms before the change and 279 to 484 ms after it (three runs each in turn, medians
-of 15, on a busy computer): no slower.
+**Speed.** Reading 5,000 templates (11 million characters) as they are viewed took 259 ms before the change and 259 ms after it: the middle of five runs
+each, in turn, each the median of 15 rounds; 249 to 261 ms and 250 to 284 ms.
 
 The scripts are beside the others in `$XDG_CACHE_HOME/mediawiki4s/perf/`: `2026-12-26-transcluded-templates/` and
 `2026-12-26-functions-without-hash/`. The texts name accounts and stay out of the repository.
