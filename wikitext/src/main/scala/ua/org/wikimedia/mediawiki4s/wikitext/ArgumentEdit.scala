@@ -1,13 +1,15 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
+import ArgumentEdit.*
+
 /** Sets the parameter `name` of `call` to `value`, as [[TemplateCall.set]] tells.
   *
   * What follows a `|` of a call reads the same whatever stands around it, but for the few things
   * that [[Surroundings]] knows. So a new argument is read alone, in a call of its own, and refused
   * when that does not give the name and the value.
   *
-  * The change of an argument that is there begins with the mark before its value, a `=` or a `|`:
-  * then any two changes of one argument overlap, also when its value is empty.
+  * The change of an argument that is there begins with its `|`: then any two changes of one
+  * argument overlap, also when its value is empty, and so does a change inside its name.
   */
 private[wikitext] final class ArgumentEdit(
     page: Document,
@@ -21,8 +23,16 @@ private[wikitext] final class ArgumentEdit(
     else if !call.isCallable then refuse("the call has a name that no page can have")
     else
       call.position(name) match
-        case Some(n) => Edit(changes(n))
-        case None    => Edit(Vector(added))
+        case Some(n) if call.valueAt(n) == value =>
+          Edit(Vector(unchanged(call.parameters(n).argument)))
+        case Some(n) =>
+          checkMarks(value)
+          if call.isCut then checkPlain()
+          Edit(changes(n))
+        case None =>
+          checkMarks(name + value)
+          if call.isCut then refuse("the call has a mark such as <noinclude> in it")
+          Edit(Vector(added))
 
   private def refuse(why: String): Nothing =
     throw IllegalArgumentException(s"""parameter "$name" cannot be set: $why""")
@@ -31,22 +41,26 @@ private[wikitext] final class ArgumentEdit(
 
   private def changes(n: Int): Vector[Edit.Change] =
     val old = call.parameters(n).argument
-    if call.valueAt(n) == value then Vector(unchanged(old.value))
-    else
-      old.name match
-        case Some(written) => Vector(changed(written, old.value))
-        case None          => changedWithoutName(n, old.value)
+    old.name match
+      case Some(written) => Vector(changed(written, old.value))
+      case None          => changedWithoutName(n, old.value)
 
   /** Writes the value that is there once more, so that no other edit can change it. */
-  private def unchanged(old: Part): Edit.Change =
-    val span = Span(old.span.start - 1, old.span.end)
+  private def unchanged(old: Argument): Edit.Change =
+    val span = Span(startOf(old), old.value.span.end)
     Edit.Change(span, page.text(span))
+
+  /** The place of the `|` of an argument. */
+  private def startOf(argument: Argument): Int =
+    argument.name.getOrElse(argument.value).span.start - 1
 
   /** Changes a value that has a name, `written` so. */
   private def changed(written: Part, old: Part): Edit.Change =
     val place = placeInNamed(old)
-    checkNamed(s"${page.text(written.span)}=${around(old, place)}", old.span.start)
-    Edit.Change(Span(old.span.start - 1, place.end), s"=${before(old, place)}$value")
+    val asWritten = page.text(written.span)
+    checkNamed(s"$asWritten=${around(old, place)}", old.span.start)
+    checkLoss(place)
+    Edit.Change(Span(written.span.start - 1, place.end), s"|$asWritten=${before(old, place)}$value")
 
   /** Changes a value without a name. One that needs a name, since it has a `=`, gets its number,
     * and so do those without a name after it, which would count from 1 again.
@@ -55,10 +69,13 @@ private[wikitext] final class ArgumentEdit(
     val place = placeInUnnamed(old)
     val written = around(old, place)
     val span = Span(old.span.start - 1, place.end)
+    checkLoss(place)
     if readsAs(written, None, value) then
       checkSurroundings(written, old.span.start)
       Vector(Edit.Change(span, s"|${before(old, place)}$value"))
     else
+      if call.isCut then
+        refuse("it needs a name, and the call has a mark such as <noinclude> in it")
       checkNamed(s"$name=$written", old.span.start)
       Edit.Change(span, s"|$name=${before(old, place)}$value") +: namesAfter(n)
 
@@ -136,6 +153,19 @@ private[wikitext] final class ArgumentEdit(
 
   // Checks
 
+  /** A mark in a value could hide the rest of the page from those that transclude it. */
+  private def checkMarks(text: String): Unit =
+    if Surroundings.mayBeMark(text) then refuse("a mark such as <noinclude> is in it")
+
+  /** Where the page is transcluded, a call with a mark in it may be read otherwise, so that a value
+    * with any markup could be a part of what stands around it.
+    */
+  private def checkPlain(): Unit =
+    if value.exists(Markup.contains(_)) then
+      refuse("the call has a mark such as <noinclude> in it, and the value has markup")
+
+  private def checkLoss(old: Span): Unit = page.surroundings.loss(old).foreach(refuse)
+
   private def checkNamed(argument: String, at: Int): Unit =
     if !readsAs(argument, Some(name), value) then
       refuse("the name or the value would not be read back as given")
@@ -153,3 +183,7 @@ private[wikitext] final class ArgumentEdit(
         read.name.isDefined == name.isDefined && name.forall(call.position(_).isDefined) &&
         call.valueAt(0) == value
       case _ => false
+
+private object ArgumentEdit:
+
+  private val Markup = "[]{}|=<>\n"

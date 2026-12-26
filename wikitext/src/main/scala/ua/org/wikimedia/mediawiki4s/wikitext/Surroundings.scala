@@ -1,97 +1,155 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
+import scala.util.matching.Regex
+
 import Surroundings.*
 
-/** What a new argument could change outside its call, though it reads well alone: a tag before it
-  * that is still open, which it could close, and the number of brackets that MediaWiki reads. It is
-  * made once for a page and then asked about each change.
+/** What a changed argument could do outside its call, though it reads well alone: end a tag or a
+  * comment that began before it, or open more brackets than MediaWiki reads. It is made once for a
+  * page and then asked about each change.
+  *
+  * A page that others transclude is read in two ways: they do not see its `<noinclude>`, but what
+  * is in its `<includeonly>`. So the beginnings and ends of tags are looked for in the source
+  * itself, wherever they stand, and hold for both.
   */
 private[wikitext] final class Surroundings(page: Document):
 
-  private val looseTags = looseTagsIn(page)
+  private val openings: Vector[Tag] = openingsIn(page.source, page.syntax)
 
-  /** Where each tag first stands as text, since nothing closes it. */
-  private val firstLoose: Map[String, Int] =
-    looseTags.groupMapReduce(_.name)(_.start)((first, _) => first)
+  private val comments: Vector[Tag] = commentMarksIn(page.source)
 
-  /** The contents of the tags that hold wikitext. A tag cannot hold itself, so those of one tag
-    * never overlap.
-    */
-  private val contents: Map[String, Places] =
-    page.all
-      .collect {
-        case Node.Extension(_, tag, Some(content), children) if children.nonEmpty =>
-          tag -> content
-      }
-      .toVector
-      .groupMap((tag, _) => tag)((_, content) => content)
-      .view
-      .mapValues(Places(_))
-      .toMap
+  /** The opening tags that do not close themselves, and the closing ones, each up to its `>`. */
+  private val begins: Map[String, Places] =
+    placesByName(openings.filterNot(_.closesItself) ++ comments.filter(_.name == CommentStart))
 
-  /** From each loose tag to the next `>`, which would end it. */
+  private val ends: Map[String, Places] =
+    placesByName(closingsIn(page.source) ++ comments.filter(_.name == CommentEnd))
+
+  /** From each opening tag to the next `>`, which ends it. */
   private val unfinished: Places = Places:
-    looseTags.foldLeft(Vector.empty[Span]): (found, tag) =>
-      if found.lastOption.exists(tag.start < _.end) then found
-      else
-        val end = page.source.indexOf('>', tag.start)
-        found :+ Span(tag.start, if end < 0 then page.source.length else end)
+    openings.foldLeft(Vector.empty[Span]): (found, tag) =>
+      if found.lastOption.exists(_.end == tag.span.end) then found else found :+ tag.span
 
   /** How many more brackets may be open at once anywhere in the page, at least. */
-  private val room: Int = TreeReader.MostOpen - deepest(page) - textsOf(page).map(openings).sum
+  private val room: Int =
+    TreeReader.MostOpen - deepest(page) - allTextsOf(page).map(openBrackets).sum
+
+  private val hasMarks: Boolean = mayBeMark(page.source)
 
   /** Why `argument` cannot be put at `at`, or `None` when it can. */
   def conflict(argument: String, at: Int): Option[String] =
     if mayOpenTag(Wikitext.parse(argument, page.syntax)) then
       Some("a tag in it is not closed, so it could take what follows the call")
-    else if closedIn(argument).exists(isOpen(_, at)) then
-      Some("it closes a tag that is open before it")
-    else if argument.contains('>') && unfinished.hold(at) then
-      Some("its > ends a tag that begins before it")
-    else if openings(argument) >= room then Some("too many brackets are open")
+    else if endsWhatIsOpen(argument, at) then Some("it ends a tag that is open before it")
+    else if openBrackets(argument) >= room then Some("too many brackets are open")
     else None
 
-  private def isOpen(tag: String, at: Int): Boolean =
-    firstLoose.get(tag).exists(_ < at) || contents.get(tag).exists(_.hold(at))
+  /** Why the source in `span` cannot be taken away, or `None` when it can. */
+  def loss(span: Span): Option[String] =
+    val old = page.text(span)
+    if mayBeMark(old) then Some("the old value has a mark such as <noinclude>")
+    else if hasMarks &&
+      (endsWhatIsOpen(old, span.start) || mayOpenTag(Wikitext.parse(old, page.syntax)))
+    then Some("the old value has a part of a tag, which may count where the page is transcluded")
+    else None
+
+  /** Whether the call in `span` may be no call, or another one, where the page is transcluded. */
+  def isCut(span: Span): Boolean =
+    hasMarks && {
+      val call = page.text(span)
+      mayBeMark(call) || endsWhatIsOpen(call, span.start)
+    }
+
+  private def endsWhatIsOpen(text: String, at: Int): Boolean =
+    closingsIn(text).exists(closing => isOpen(closing.name, closing.name, at)) ||
+      (text.contains(CommentEnd) && isOpen(CommentStart, CommentEnd, at)) ||
+      (text.contains('>') && unfinished.lastBefore(at).exists(at <= _.end))
+
+  /** Whether the last `begin` before `at` has no `end` after it. An `end` inside the tag that
+    * begins does not count.
+    */
+  private def isOpen(begin: String, end: String, at: Int): Boolean =
+    lastBefore(begins, begin, at).exists: opened =>
+      !lastBefore(ends, end, at).exists(_.start > opened.end)
+
+  private def lastBefore(places: Map[String, Places], name: String, at: Int): Option[Span] =
+    places.get(name).flatMap(_.lastBefore(at))
 
 private[wikitext] object Surroundings:
 
-  /** An opening tag that is text at `start`. */
-  private final case class LooseTag(name: String, start: Int)
+  /** An opening or a closing tag, or a mark of a comment, from its first character to its last one,
+    * or to the end of the text when it has no `>`.
+    */
+  private final case class Tag(name: String, span: Span, closesItself: Boolean)
+
+  /** Whether `text` has a mark that decides what is seen where a page is transcluded. */
+  def mayBeMark(text: String): Boolean = InclusionMark.findFirstIn(text).isDefined
+
+  private val InclusionMark = "(?i)</?(?:noinclude|onlyinclude|includeonly)".r
 
   /** Whether `page` has an opening tag as text, which a text after it could make a tag. */
-  def mayOpenTag(page: Document): Boolean = looseTagsIn(page).nonEmpty
+  def mayOpenTag(page: Document): Boolean =
+    textsOf(page).exists(openingsIn(_, page.syntax).nonEmpty)
 
-  private def looseTagsIn(page: Document): Vector[LooseTag] =
-    for
-      span <- textSpansOf(page).toVector
-      found <- TagStart.findAllMatchIn(page.text(span)).toVector
-      name = Stretch.lowerCase(found.group(1))
-      if TreeReader.isTag(name, page.syntax)
-    yield LooseTag(name, span.start + found.start)
+  private def textsOf(page: Document): Iterator[String] =
+    page.all.collect { case Node.Text(span) => page.text(span) }
 
-  private def textSpansOf(page: Document): Iterator[Span] =
-    page.all.collect { case Node.Text(span) => span }
+  /** The texts, and what is not read as wikitext but may be where the page is transcluded. */
+  private def allTextsOf(page: Document): Iterator[String] =
+    textsOf(page) ++ page.all.collect:
+      case Node.Comment(span)                                       => page.text(span)
+      case Node.Ignored(span)                                       => page.text(span)
+      case Node.Extension(span, _, _, children) if children.isEmpty => page.text(span)
 
-  private def textsOf(page: Document): Iterator[String] = textSpansOf(page).map(page.text)
+  /** The opening tags of `text`, wherever they stand, in order. */
+  private def openingsIn(text: String, syntax: WikiSyntax): Vector[Tag] =
+    TagStart
+      .findAllMatchIn(text)
+      .map(found => (Stretch.lowerCase(found.group(1)), found.start))
+      .filter((name, _) => TreeReader.isTag(name, syntax))
+      .foldLeft(Vector.empty[Tag]):
+        case (found, (name, start)) =>
+          // One `>` ends all tags before it, so it is looked for once.
+          val end = found.lastOption.map(_.span.end).filter(_ > start).getOrElse(endOf(text, start))
+          found :+ Tag(name, Span(start, end), text.charAt(end - 1) == '/')
+
+  private def endOf(text: String, tag: Int): Int =
+    val end = text.indexOf('>', tag)
+    if end < 0 then text.length else end
+
+  private def placesByName(tags: Vector[Tag]): Map[String, Places] =
+    tags.groupMap(_.name)(_.span).view.mapValues(Places(_)).toMap
 
   /** `<` and a name with a blank, a `>` or a `/>` after it, or the end of the text, which may be
     * followed by one.
     */
   private val TagStart = """<([^\s<>]+?)(?=\s|/?>|\z)""".r
 
-  /** The names in the closing tags of `text`, wherever they stand: the end of a tag is looked for
-    * in comments and in other tags too.
+  /** The closing tags of `text`, wherever they stand: the end of a tag is looked for in comments
+    * and in other tags too.
     */
-  private def closedIn(text: String): Iterator[String] =
-    ClosingTag.findAllMatchIn(text).map(found => Stretch.lowerCase(found.group(1)))
+  private def closingsIn(text: String): Vector[Tag] =
+    ClosingTag
+      .findAllMatchIn(text)
+      .map(found => tagOf(Stretch.lowerCase(found.group(1)), found))
+      .toVector
 
-  private val ClosingTag = """</([^\s<>]+)""".r
+  private def commentMarksIn(text: String): Vector[Tag] =
+    CommentMark.findAllMatchIn(text).map(found => tagOf(found.matched, found)).toVector
+
+  private def tagOf(name: String, found: Regex.Match): Tag =
+    Tag(name, Span(found.start, found.end - 1), closesItself = false)
+
+  private val ClosingTag = """</([^\s<>]+)\s*+>""".r
+
+  private val CommentStart = "<!--"
+  private val CommentEnd = "-->"
+  private val CommentMark = s"$CommentStart|$CommentEnd".r
 
   /** How many brackets may open in `text`. */
-  private def openings(text: String): Int = Opening.findAllMatchIn(text).size
+  private def openBrackets(text: String): Int = Bracket.findAllMatchIn(text).size
 
-  private val Opening = """\{\{+|\[\[+|-\{""".r
+  private val Bracket = """\{\{+|\[\[+|-\{""".r
 
   /** How many calls, parameters and links of `page` stand in one another, at most. */
   private def deepest(page: Document): Int =
@@ -108,12 +166,12 @@ private[wikitext] object Surroundings:
       val now = depth - closed.size + 1
       Nesting(span.end :: around, now, math.max(deepest, now))
 
-  /** Spans in the order of the text, none in another. */
+  /** Spans in the order of the text. */
   private final class Places(spans: Vector[Span]):
 
     private val starts = spans.map(_.start).toArray
 
-    /** Whether one of the spans has `at` in it. */
-    def hold(at: Int): Boolean =
-      val n = Siblings.lastUpTo(starts, at)
-      n >= 0 && at <= spans(n).end
+    /** The last span that begins before `at`. */
+    def lastBefore(at: Int): Option[Span] =
+      val n = Siblings.lastUpTo(starts, at - 1)
+      Option.when(n >= 0)(spans(n))

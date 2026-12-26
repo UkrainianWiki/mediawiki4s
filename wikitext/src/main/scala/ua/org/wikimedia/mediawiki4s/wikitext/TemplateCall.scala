@@ -61,13 +61,17 @@ final class TemplateCall private[wikitext] (document: Document, val node: Node.T
     * those without a name after it get theirs too.
     *
     * The page read again has this value for this name, and every other parameter and call as
-    * before. Where that cannot be promised, the change is refused with an
-    * `IllegalArgumentException` whose message tells the name and not the value:
+    * before, also where another page transcludes it. Where that cannot be promised, the change is
+    * refused with an `IllegalArgumentException` whose message tells the name and not the value:
     *   - a value or a name that would read differently: with a `|` or a `}}` outside links and
     *     calls, a bracket or a tag that is not closed, a comment, or, but for the value of a
     *     parameter without a name, blanks at its ends;
-    *   - a value that closes a tag which is open before it, as a `<ref>` in a call inside a
-    *     `<ref>`;
+    *   - a value that ends a tag or a comment which is open before it, as a `<ref>` in a call
+    *     inside a `<ref>`. An opening tag that only stands in a comment or a `<nowiki>` counts as
+    *     open;
+    *   - a value with a `<noinclude>`, `<onlyinclude>` or `<includeonly>`, whole or not, and one
+    *     that would replace such a mark. Marks at the ends of the old value stay, as comments do;
+    *   - in a call with such a mark in it, a new parameter and any value with markup;
     *   - a parameter without a name after this one that would lose its blanks with a name;
     *   - a call of a function or a variable, or of a name that no page can have;
     *   - a page with nearly as many open brackets as MediaWiki reads.
@@ -91,6 +95,9 @@ final class TemplateCall private[wikitext] (document: Document, val node: Node.T
   private[wikitext] def position(name: String): Option[Int] = positions.get(name)
 
   private[wikitext] def repeatsName: Boolean = positions.size < parameters.size
+
+  /** Whether the page may have another call here, or none, where it is transcluded. */
+  private[wikitext] lazy val isCut: Boolean = document.surroundings.isCut(node.span)
 
   /** The value of the parameter at `n`. */
   private[wikitext] def valueAt(n: Int): String =

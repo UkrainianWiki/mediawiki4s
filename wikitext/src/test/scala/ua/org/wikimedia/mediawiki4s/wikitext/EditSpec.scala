@@ -161,12 +161,47 @@ class EditSpec extends AnyFlatSpec with Matchers:
     refusal("<ref>{{t|a=1}}</ref>", "a", "<ref>b</ref>")
     refusal("<ref>{{t}}</ref>", "a", "</REF >")
     refusal("<pre> {{t|a=1}}", "a", "<pre>b</pre>")
+    refusal("<pre </pre>{{t|a=1}}", "a", "</pre>")
     refusal("{{t|b=<pre>|a=1}}", "a", "<nowiki></pre></nowiki>")
     refusal("<INCLUDEONLY>{{t|a=1}}", "a", "</includeonly>")
     check(
       Row("<ref>b</ref>{{t|a=1}}", "a", "<ref>c</ref>", "<ref>b</ref>{{t|a=<ref>c</ref>}}"),
       Row("{{t|a=1}}<pre>", "a", "<pre>c</pre>", "{{t|a=<pre>c</pre>}}<pre>")
     )
+  }
+
+  it should "refuse to take away one half of a pair of marks" in
+    Vector(
+      "{{t|a=<noinclude>1</noinclude>2}} rest",
+      "{{t|a=<onlyinclude>1</onlyinclude>2|b=3}} rest",
+      "{{t|a=1<noinclude>2</noinclude>}}",
+      "{{t|a=1<includeonly>2</includeonly>3}}"
+    ).foreach: source =>
+      refusal(source, "a", "9")
+
+  it should "refuse every mark of transclusion in a value" in
+    Vector(
+      "<noinclude>",
+      "1</noinclude>",
+      "<onlyinclude>",
+      "<includeonly>",
+      "</includeonly>",
+      "<noinclude>1</noinclude>",
+      "<nowiki></onlyinclude></nowiki>",
+      "<ref><NOINCLUDE /></ref>"
+    ).foreach: value =>
+      refusal("{{t|a=1}}", "a", value)
+      refusal("{{t}}", "a", value)
+
+  it should "refuse what would change the page where it is transcluded" in {
+    refusal("<includeonly><pre></includeonly>{{t|a=1}}", "a", "<pre>b</pre>")
+    refusal("<includeonly><pre></includeonly>{{t|a=b</pre>}}", "a", "1")
+    refusal("<includeonly><!--</includeonly>{{t|a=1}}", "a", "b --> c")
+    refusal("[[c|<noinclude>{{t|a=</noinclude>1<noinclude>}}</noinclude>", "a", "b]]")
+    refusal("{{b|<noinclude>{{t|</noinclude>x}}", "c", "1")
+    refusal("{{t|<includeonly>a=</includeonly>x|y}}", "1", "b=c")
+    val closed = "<noinclude>{{c}}</noinclude><ref name=b /><ref>c</ref>"
+    check(Row(s"$closed{{t|a=1}}", "a", "<ref>[[c]]</ref>", s"$closed{{t|a=<ref>[[c]]</ref>}}"))
   }
 
   it should "refuse a > that would end a tag before the value" in {
@@ -223,6 +258,13 @@ class EditSpec extends AnyFlatSpec with Matchers:
     refused(page, inner.set("c", "3"), outer.set("b", "4"))
     refused(page, outer.set("1", "a=b"), outer.set("2", " z"))
     refused(page, outer.set("1", "a=b"), outer.set("2", "a=b"))
+  }
+
+  it should "refuse an edit inside the name of a parameter that is set" in {
+    val page = parse("{{t|{{x|a=1}}=2}}")
+    val outer = page.templates.head
+    refused(page, outer.set("{{x|a=1}}", "3"), page.templates.last.set("a", "4"))
+    page.edited(Vector(outer.set("{{x|a=1}}", "3"))) shouldBe "{{t|{{x|a=1}}=3}}"
   }
 
   it should "refuse a change that is outside the page" in {

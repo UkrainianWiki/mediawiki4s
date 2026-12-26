@@ -55,6 +55,17 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
     ">",
     "/>",
     "<noinclude>",
+    "</noinclude>",
+    "<noinclude>n</noinclude>",
+    "<onlyinclude>",
+    "</onlyinclude>",
+    "<onlyinclude>o</onlyinclude>",
+    "<includeonly>",
+    "<includeonly>i</includeonly>",
+    "<includeonly><pre></includeonly>",
+    "<includeonly>[[</includeonly>",
+    "<includeonly>{{</includeonly>",
+    "<includeonly><!--</includeonly>",
     "</noinclude",
     "<INCLUDEONLY>",
     "</includeonly>",
@@ -105,6 +116,10 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
   private def moved(at: Int, changes: Vector[Edit.Change]): Int =
     at + changes.filter(_.span.end <= at).map(change => change.text.length - size(change.span)).sum
 
+  /** The same for the end of something: what is added there comes after it. */
+  private def movedEnd(at: Int, changes: Vector[Edit.Change]): Int =
+    moved(at, changes.filter(change => change.span.start < at))
+
   private def size(span: Span): Int = span.end - span.start
 
   private def touches(span: Span, changes: Vector[Edit.Change]): Boolean =
@@ -144,10 +159,96 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
         val added = changes.count(_.span == endOf(was))
         is.parameters.size shouldBe was.parameters.size + added
         was.parameters.zipWithIndex.foreach: (parameter, n) =>
-          if !parameter.argument.name.exists(part => touches(part.span, changes)) then
+          val nameIsKept = !parameter.argument.name.exists(part => touches(part.span, changes))
+          if nameIsKept || isSet(was, parameter.name) then
             is.parameters(n).name shouldBe parameter.name
           if !isSet(was, parameter.name) && !touches(parameter.argument.value.span, changes) then
             is.valueAt(n) shouldBe was.valueAt(n)
+
+  /** What a page has at a place of its source: a node, or a parameter with its name. */
+  private final case class Mark(what: String, span: Span)
+
+  /** `span` without the blanks at its ends: whether they belong to a comment or to the text beside
+    * it, and to a value or to a new parameter after it, may change.
+    */
+  private def withoutBlanks(page: Document, span: Span): Span =
+    val text = page.text(span)
+    val start = span.start + Blanks.leading(text).length
+    Span(start, math.max(start, span.end - Blanks.trailing(text).length))
+
+  /** What stands in `page` as it is transcluded, but for what begins in one of `spans` and for the
+    * parameters that hold one of them in the name or are set.
+    */
+  private def included(page: Document, spans: Vector[Span]): Vector[Mark] =
+    val inclusion = Inclusion(page.source, syntax)
+    def inSource(span: Span) =
+      if span.start == span.end then Span(inclusion.place(span.start), inclusion.place(span.start))
+      else Span(inclusion.place(span.start), inclusion.place(span.end - 1) + 1)
+    val read = parse(inclusion.text)
+    val nodes = read.all
+      .collect:
+        case node: Node.Template  => Mark("call", node.span)
+        case node: Node.Parameter => Mark("parameter", node.span)
+        case node: Node.Extension => Mark(node.tag, node.span)
+        case node: Node.Heading   => Mark("heading", node.span)
+        case node: Node.Link      => Mark("link", node.span)
+        case node: Node.Comment   => Mark("comment", withoutBlanks(read, node.span))
+      .toVector
+    def isChanged(span: Span) =
+      val written = inSource(span)
+      spans.exists(changed => changed.start < written.end && written.start < changed.end)
+    val arguments =
+      for
+        call <- read.templates
+        parameter <- call.parameters
+        value = parameter.argument.value.span
+        // The mark before a value belongs to a change of the value.
+        if !isChanged(Span(value.start - 1, value.start))
+        if !parameter.argument.name.exists(name => isChanged(name.span))
+      yield
+        val filled = withoutBlanks(read, value)
+        // The end of what holds a change depends on the blanks of the new value.
+        val kept = if isChanged(value) then filled.copy(end = filled.start) else filled
+        Mark(s"= ${parameter.name}", kept)
+    (nodes ++ arguments ++ inclusion.leftOut.map(Mark(LeftOut, _)))
+      .map(mark => if mark.what == LeftOut then mark else mark.copy(span = inSource(mark.span)))
+      .filterNot(mark => spans.exists(span => begins(mark.span, span)))
+
+  private val LeftOut = "left out"
+
+  /** Whether `inner` begins in `span`; an empty one at its end counts, since the value before the
+    * `}}` of a call may be empty.
+    */
+  private def begins(inner: Span, span: Span): Boolean =
+    span.start <= inner.start &&
+      (inner.start < span.end || (inner.start == inner.end && inner.start == span.end))
+
+  /** Whether a change only writes the number of a parameter, which is no other parameter then. */
+  private def isNumber(change: Edit.Change): Boolean =
+    size(change.span) == 1 && change.text.matches("\\|[0-9]+=")
+
+  /** Checks that the page reads the same for the pages that transclude it, outside the changes. */
+  private def isIncludedTheSame(
+      before: Document,
+      after: Document,
+      changes: Vector[Edit.Change]
+  ): Unit =
+    val values = changes.filterNot(isNumber)
+    val was = included(before, values.map(_.span))
+      .map(mark =>
+        mark.copy(span = Span(moved(mark.span.start, changes), movedEnd(mark.span.end, changes)))
+      )
+    val texts = changes.sortBy(change => (change.span.start, change.span.end)).zip(written(changes))
+    val now = included(
+      after,
+      texts.collect {
+        // The new line before an added parameter belongs to the one before it.
+        case (change, span) if !isNumber(change) =>
+          span.copy(start = span.start + Blanks.leading(change.text).length)
+      }
+    )
+    withClue("lost: ")(was.diff(now) shouldBe empty)
+    withClue("new: ")(now.diff(was) shouldBe empty)
 
   /** Where a parameter is added to `call`. */
   private def endOf(call: TemplateCall): Span =
@@ -170,6 +271,7 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
           Some(setting.value)
       val set = settings.map(setting => (calls(setting.n).node.span, setting.name)).toSet
       othersAreSame(page, after, changes, (call, name) => set((call.node.span, name)))
+      isIncludedTheSame(page, after, changes)
       outsideIsSame(source, changed, settings.map(setting => calls(setting.n).node.span))
     done.isSuccess
 
