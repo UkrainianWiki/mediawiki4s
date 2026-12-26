@@ -39,15 +39,25 @@ private[pages] final case class ContentFolder(database: String, date: LocalDate)
     * and `sizeOf` gives a file's length by its name.
     *
     * Only a name that a file of this run has is taken: with another one, which could also lead out
-    * of the folder, the list is [[DumpError.Damaged]], as it is with a line that does not read and
-    * without any file.
+    * of the folder, the list is [[DumpError.Damaged]], as it is with a line that does not read,
+    * without any file, and with files whose ranges of page ids overlap, which would give pages
+    * twice. A gap between two ranges is no fault: those pages are deleted ones.
     */
   def files(list: Array[Byte], source: String)(sizeOf: String => Long): Vector[ContentFile] =
     val listed =
       String(list, UTF_8).linesIterator.filterNot(_.isBlank).map(file(_, source)).toVector
     if listed.isEmpty then throw DumpError.Damaged(s"$source lists no files")
-    listed.distinct
-      .sortBy(file => (file.first.value, file.last.value))
+    val files = listed.distinct.sortBy(file => (file.first.value, file.last.value))
+    files.find(file => file.first.value > file.last.value).foreach { file =>
+      throw DumpError.Damaged(s"$source lists '${file.name}', which ends before it begins")
+    }
+    files.zip(files.drop(1)).find((one, next) => next.first.value <= one.last.value).foreach {
+      (one, next) =>
+        throw DumpError.Damaged(
+          s"$source lists pages twice, in '${one.name}' and '${next.name}'"
+        )
+    }
+    files
       .map(file => file.copy(bytes = sizeOf(file.name)))
 
   /** The file of a line, its length not known yet. */

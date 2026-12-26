@@ -150,13 +150,19 @@ private[pages] final class SiteContent(http: Http, root: Uri, store: Option[Cont
       made.fold(throw _, identity)
 
 /** The body of an answer, whose checksum is taken as it is read. One that breaks off ends there, so
-  * that what came before is not lost: the text then lacks its end, which its reader tells. An
-  * interrupt stays the failure it is.
+  * that what came before is not lost: the text then lacks its end, which its reader tells with what
+  * [[brokenOff]] says. An interrupt stays the failure it is.
   */
-private final class SummedBody(in: InputStream) extends InputStream:
+private final class SummedBody(in: InputStream) extends InputStream, BrokenOff:
 
   private val digest: MessageDigest = Sha256.digest()
   private val single = new Array[Byte](1)
+
+  // scalafix:off DisableSyntax.var
+  private var failure = Option.empty[IOException]
+  // scalafix:on DisableSyntax.var
+
+  def brokenOff: Option[String] = failure.map(_.getClass.getSimpleName)
 
   /** The checksum of what was read; asked once. */
   def sha256: String = Sha256.text(digest)
@@ -166,15 +172,21 @@ private final class SummedBody(in: InputStream) extends InputStream:
   override def read(bytes: Array[Byte], from: Int, length: Int): Int =
     val count =
       try in.read(bytes, from, length)
-      catch case e: IOException if !Http.interrupted(e) => -1
+      catch
+        case e: IOException if !Http.interrupted(e) =>
+          failure = Some(e)
+          -1
     if count > 0 then digest.update(bytes, from, count)
     count
+
+/** A file that was found to have the checksum `sha256`. */
+private final case class Verified(file: CheckedFile, sha256: String)
 
 /** The files under `root`, a folder of dumps, which is only read. */
 private[pages] final class FolderContent(root: Path, verify: Boolean) extends ContentParts:
 
-  /** The files found to have the checksum listed, as they were then. */
-  private val verified = ConcurrentHashMap.newKeySet[CheckedFile]()
+  /** The files found to have a checksum, as they were then, with that checksum. */
+  private val verified = ConcurrentHashMap.newKeySet[Verified]()
 
   def runs(database: String): Option[Vector[LocalDate]] =
     val found = FolderFiles.listed(SiteLayout.in(root, SiteLayout.Content :+ database))
@@ -212,9 +224,10 @@ private[pages] final class FolderContent(root: Path, verify: Boolean) extends Co
     catch case _: NoSuchFileException => throw DumpError.NoFile(path.toString)
 
   private def isVerified(checked: CheckedFile, file: ContentFile): Boolean =
-    verified.contains(checked) || {
+    val listed = Verified(checked, file.sha256)
+    verified.contains(listed) || {
       val same = Sha256.of(checked.path) == file.sha256
-      if same then verified.add(checked): Unit
+      if same then verified.add(listed): Unit
       same
     }
 

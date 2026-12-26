@@ -10,8 +10,8 @@ import java.time.LocalDate
   * Besides what [[Pages]] says, a read may fail with `DumpError.NoFile` when a file is no longer
   * there, `DumpError.Http` when the site refuses it, and `DumpError.Mismatch` when it is not the
   * one listed. Of a file that streams, that is told only after all its pages were given, and a
-  * connection that breaks off is `DumpError.Damaged`, as a file cut short is; the site may cut one
-  * whose pages are taken too slowly.
+  * connection that breaks off is `DumpError.Damaged`, as a file cut short is, with the failure
+  * named; the site may cut one whose pages are taken too slowly.
   *
   * While a run streams, the functions given to `foreach`, `fold` and `pages` may ask neither it nor
   * its [[PageDumps]] for anything, which is an `IllegalStateException`: take what they need, such

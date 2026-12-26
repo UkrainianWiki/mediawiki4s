@@ -16,11 +16,20 @@ import ua.org.wikimedia.mediawiki4s.dumps.*
   * others. A list that cannot be written is left out without a failure; a file is then hashed each
   * time it is read. Nothing else is ever removed.
   *
-  * Two programs may use one folder. What stays open is that the site makes a run again while one of
-  * them still downloads a file of the old one: that file can then lie under the new list, and is
-  * downloaded again when its size is another.
+  * Two programs may use one folder without a lock. The one that keeps a newer list looks at the
+  * files first, and the one that downloads looks at the list just before and just after its
+  * renaming: when that has another checksum for the file since the download began, the file does
+  * not stay, and the download is a [[DumpError.Mismatch]]. What stays open is a process killed
+  * between its renaming and that look, which can leave an older file under a newer list; one of
+  * another size is downloaded again.
+  *
+  * `placing` and `placed` are told of a download just before and just after its renaming, so that a
+  * spec can hold it there.
   */
-private[pages] final class ContentStore(root: Path):
+private[pages] final class ContentStore(root: Path, placing: () => Unit, placed: () => Unit):
+
+  /** The store of the files under `root`. */
+  def this(root: Path) = this(root, () => (), () => ())
 
   /** The kept `file` of the run in `folder`, opened, the very one that was checked; `download` puts
     * it there first when it is not.
@@ -45,16 +54,29 @@ private[pages] final class ContentStore(root: Path):
         (keptSums(folder).get(file.name).contains(file.sha256) || Sha256.of(path) == file.sha256)
     yield CheckedFile(path, state)
 
-  /** Downloads `file` from `address`; what is not the file described is [[DumpError.Mismatch]], and
-    * nothing of it is kept.
+  /** Downloads `file` from `address`; what is not the file described is [[DumpError.Mismatch]], as
+    * is one that a list kept meanwhile describes otherwise, and nothing of it is kept.
     */
   def download(http: Http, address: Uri, folder: ContentFolder, file: ContentFile): Unit =
+    val described = keptSums(folder).get(file.name)
+    // The checksum of a newer list, kept by another program since the download began.
+    def overtaking: Option[String] =
+      keptSums(folder).get(file.name).filter(now => now != file.sha256 && !described.contains(now))
     PartialFile.write(SiteLayout.in(root, folder.parts), file.name) { partial =>
       val digest = Sha256.digest()
       val downloaded =
         PartialFile.download(http, address, partial, file.bytes)(digest.update(_, 0, _))
       if downloaded.length != file.bytes || Sha256.text(digest) != file.sha256 then
         throw DumpError.Mismatch(file.name)
+      if overtaking.isDefined then throw DumpError.Mismatch(file.name)
+      placing()
+    }
+    placed()
+    overtaking.foreach { newer =>
+      val path = place(folder, file)
+      // The other program may have put its own file there by now.
+      if Sha256.of(path) != newer then Files.deleteIfExists(path): Unit
+      throw DumpError.Mismatch(file.name)
     }
 
   /** Keeps `sums`, the list of the run in `folder`, which has these `files`. */

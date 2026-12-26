@@ -15,6 +15,15 @@ private[pages] trait TextParts extends AutoCloseable:
   /** The next part; `None` when the file has ended, whole. */
   def next(): Option[Array[Byte]]
 
+  /** The failure that ended the file before its end, by its class; `None` when none is known. */
+  def brokenOff: Option[String] = None
+
+/** A file that ends where it could not be read further, so that what came before is not lost. */
+private[pages] trait BrokenOff:
+
+  /** The failure that ended it, by its class; `None` when it has ended by itself, or not yet. */
+  def brokenOff: Option[String]
+
 private[pages] object TextParts:
 
   /** How a packed file is damaged: which of the two it is cannot be told. */
@@ -26,18 +35,32 @@ private[pages] object TextParts:
     * before the first part is asked for. The file is closed with it, the threads are not.
     */
   def ofFile(in: InputStream, name: String, threads: PageThreads): TextParts =
-    OfFile(PushbackInputStream(in, PackedStart.length), name, threads)
+    OfFile(
+      PushbackInputStream(in, PackedStart.length),
+      name,
+      threads,
+      () =>
+        in match
+          case broken: BrokenOff => broken.brokenOff
+          case _                 => None
+    )
 
   /** What a file packed with bzip2 begins with, before the size of its blocks, a digit. */
   private val PackedStart = "BZh".getBytes(US_ASCII)
 
-  private final class OfFile(in: PushbackInputStream, name: String, threads: PageThreads)
-      extends TextParts:
+  private final class OfFile(
+      in: PushbackInputStream,
+      name: String,
+      threads: PageThreads,
+      failure: () => Option[String]
+  ) extends TextParts:
     // scalafix:off DisableSyntax.var
     private var opened = Option.empty[TextParts]
     // scalafix:on DisableSyntax.var
 
     def next(): Option[Array[Byte]] = opened.getOrElse(open()).next()
+
+    override def brokenOff: Option[String] = failure()
 
     def close(): Unit =
       try opened.foreach(_.close())

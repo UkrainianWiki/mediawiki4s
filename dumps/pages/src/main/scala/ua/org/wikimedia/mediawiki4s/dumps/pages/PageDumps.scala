@@ -42,8 +42,9 @@ final class PageDumps(http: Http, source: DumpSource):
     content.runs(database).getOrElse(throw noFiles(database, wiki))
 
   /** `wiki`'s run of `date`; [[DumpError.NoFile]] when it has no `SHA256SUMS`, which is written
-    * once all files are there. A list that does not read, or names what is no file of the run, is
-    * [[DumpError.Damaged]]. In a folder a listed file that is not there is [[DumpError.NoFile]].
+    * once all files are there. A list that does not read, or names what is no file of the run or
+    * files whose pages overlap, is [[DumpError.Damaged]]. In a folder a listed file that is not
+    * there is [[DumpError.NoFile]].
     */
   def run(wiki: String, date: LocalDate): PageRun =
     opened(wiki, date).getOrElse {

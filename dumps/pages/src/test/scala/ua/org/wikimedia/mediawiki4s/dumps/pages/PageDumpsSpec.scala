@@ -12,6 +12,7 @@ import scala.util.Random
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import sttp.client4.UriContext
 
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSource}
@@ -153,6 +154,19 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
     listed("\n") should endWith("lists no files")
   }
 
+  it should "refuse a list that gives pages twice, and take one with a gap" in {
+    def line(first: Long, last: Long, digit: Int = 0): String =
+      s"${digit.toString * 64}  xxwiki-$December-p${first}p$last.xml.bz2\n"
+    listed(line(1, 9) + line(1, 9, 1)) should include("twice")
+    listed(line(10, 19) + line(1, 10)) should include("twice")
+    listed(line(1, 100) + line(20, 30) + line(101, 110)) should include("twice")
+    listed(line(9, 1)) should include("ends before it begins")
+    // The made files have one, and a line that is there twice is one file.
+    val some = both
+    some.answer(sums(December), sumsOf(high, low, high))
+    some.streamed.run(XX, Newest).files should have size 2
+  }
+
   it should "refuse a file whose size the listing does not give" in {
     val some = both
     some.answer(folder(December), listing(high))
@@ -241,7 +255,8 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
     found should not be empty
     found shouldBe expected
     end.left.toOption.map(_.getMessage) shouldBe Some(
-      s"damaged dump: ${low.name}: cut short or corrupt (the last whole page is ${found.last})"
+      s"damaged dump: ${low.name}: cut short or corrupt, " +
+        s"the connection broke off with IOException (the last whole page is ${found.last})"
     )
     some.requests should have size 3
   }
@@ -421,6 +436,44 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
       names(root) shouldBe Set("SHA256SUMS")
   }
 
+  it should "not lie under a newer list that another program kept during the download" in
+    temporary { root =>
+      val newer = otherOf(low)
+      val remade = site(newer)
+      def another(): Unit = remade.keptIn(root).run(XX, Newest): Unit
+      def sumsKept = Files.readAllBytes(placeOf(root, December).resolve("SHA256SUMS"))
+      val some = site(low)
+      some.answer(
+        folder(December) + low.name,
+        () =>
+          another()
+          ByteArrayInputStream(low.bytes)
+      )
+      read(some.keptIn(root).run(XX, Newest)) shouldBe
+        (Vector.empty, Left(DumpError.Mismatch(low.name)))
+      names(root) shouldBe Set("SHA256SUMS")
+      sumsKept shouldBe sumsOf(newer)
+
+      // Between the look at the list and the renaming.
+      val day = ContentFolder("xxwiki", Newest)
+      val file = fileOf(low, 2, 30)
+      val address = uri"${folder(December) + low.name}"
+      for alsoItsFile <- Vector(false, true) do
+        val site = ContentSite()
+        site.answer(folder(December) + low.name, low.bytes)
+        val store = ContentStore(
+          root,
+          () => another(),
+          () => if alsoItsFile then put(root, December, low.name, newer.bytes): Unit
+        )
+        ContentStore(root).keepSums(day, sumsOf(low), Vector(file))
+        the[DumpError.Mismatch] thrownBy store.download(site.http, address, day, file) shouldBe
+          DumpError.Mismatch(low.name)
+        sumsKept shouldBe sumsOf(newer)
+        // The other program's own file stays.
+        names(root) shouldBe Set("SHA256SUMS") ++ Option.when(alsoItsFile)(low.name)
+    }
+
   it should "be downloaded once by two threads" in temporary { root =>
     val some = both
     val dumps = some.keptIn(root)
@@ -485,6 +538,15 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
     assertWhole(folderOf(root).latest(XX))
     read(verifying(root).latest(XX)) shouldBe
       (Vector.empty, Left(DumpError.Mismatch(place.toString)))
+  }
+
+  it should "compare a file again when the list has another checksum for it" in temporary { root =>
+    fill(root, low)
+    val dumps = verifying(root)
+    read(dumps.latest(XX)) shouldBe (lowIds, Right(lowIds.size.toLong))
+    put(root, December, "SHA256SUMS", sumsOf(otherOf(low))): Unit
+    val place = placeOf(root, December).resolve(low.name).toString
+    read(dumps.latest(XX)) shouldBe (Vector.empty, Left(DumpError.Mismatch(place)))
   }
 
   it should "tell a file that is not there, or another since the run was opened" in

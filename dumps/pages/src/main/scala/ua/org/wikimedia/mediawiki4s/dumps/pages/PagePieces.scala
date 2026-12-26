@@ -80,8 +80,16 @@ private[pages] final class PagePieces private (
     try piece()
     catch
       case e: Throwable =>
-        failure = Some(e)
-        throw e
+        val told = withCause(e)
+        failure = Some(told)
+        throw told
+
+  /** Damage with the failure that ended the file, when one did. */
+  private def withCause(error: Throwable): Throwable =
+    (error, parts.brokenOff) match
+      case (DumpError.Damaged(what), Some(cause)) =>
+        DumpError.Damaged(s"$what, the connection broke off with $cause")
+      case _ => error
 
   /** Closes the file, having ended the threads of its own and waited for the blocks they are at.
     * Unless the last piece was given, `next` fails from now on. Closing it again does nothing.

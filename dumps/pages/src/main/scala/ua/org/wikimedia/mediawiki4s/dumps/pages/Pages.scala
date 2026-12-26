@@ -22,10 +22,10 @@ trait Pages:
   def foreach(use: PageText => Unit): Long
 
   /** Folds every page on `threads` threads, which unpack the file and read its pages, beside the
-    * caller's, which reads the file from the disk. The file is cut where a page ends; the pages of
-    * each part are folded from a `zero` of its own with `add`, and `join` puts the results together
-    * in the file's order. A file without pages gives `zero`. For a result that does not depend on
-    * the cuts, joining a `zero` must change nothing.
+    * caller's, which reads its bytes, from the disk or the network. The file is cut where a page
+    * ends; the pages of each part are folded from a `zero` of its own with `add`, and `join` puts
+    * the results together in the file's order. A file without pages gives `zero`. For a result that
+    * does not depend on the cuts, joining a `zero` must change nothing.
     *
     * `zero`, `add` and a filter run on several threads at once, so they must not touch what they
     * share; what `zero` makes is one part's alone and may be changed by `add`. `join` runs on the
