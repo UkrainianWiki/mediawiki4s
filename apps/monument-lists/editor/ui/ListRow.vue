@@ -12,7 +12,7 @@ import type { Sign } from '../signs.ts'
 import type { RowView } from '../state/useList.ts'
 import type { Span } from '../wikitext/page.ts'
 import type { Action } from './actions.ts'
-import BrokenRow from './BrokenRow.vue'
+import BrokenRow, { type Draft } from './BrokenRow.vue'
 import type { Column } from './columns.ts'
 import { belowOf, type RowLayout } from './layout.ts'
 import ListCell, { type Ending } from './ListCell.vue'
@@ -44,6 +44,8 @@ const props = defineProps<{
     known: string
     whole: boolean
     most: number
+    lines: number[]
+    draft?: Draft
   }
   narrow: boolean
   /** The ways to mend what a cell's warnings, or without a field the row's, tell of. */
@@ -59,6 +61,7 @@ const emit = defineEmits<{
   showAll: [key: number]
   mend: [key: number, span?: Span]
   rewrite: [key: number, text: string]
+  draft: [key: number, draft?: Draft]
   go: [key: number]
 }>()
 
@@ -69,10 +72,8 @@ const words = computed(() => props.notes?.row.map(note => note.text).join(' '))
 const below = computed(() =>
   props.narrow
     ? belowOf(props.notes, props.columns, (label, text) => msg('row-word', label, text))
-    : []
+    : (props.notes?.row ?? [])
 )
-
-const rowFixes = computed(() => props.notes?.row.some(note => note.fix) === true)
 
 /** By hand is in the cell of the field, where it has one. */
 function manualOf(field?: string): (() => void) | undefined {
@@ -119,31 +120,10 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         <span class="ml-cell__value">{{ number }}</span>
         <span v-if="view.added" class="ml-tag">{{ msg('row-new') }}</span>
         <span v-else-if="view.moved" class="ml-tag">{{ msg('row-moved') }}</span>
-        <template v-if="words">
-          <span v-if="narrow" class="ml-cell__value">
-            <CdxIcon :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
-            <span class="ml-hidden">{{ words }}</span>
-          </span>
-          <span v-else class="ml-note" :style="{ '--ml-lines': layout.words }">
-            <QuickFix
-              v-if="rowFixes"
-              :ask="() => ask(view.key)"
-              :of="notes"
-              :icon="stops ? cdxIconError : cdxIconAlert"
-              :tabbable="active === 0"
-            />
-            <CdxIcon v-else :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
-            <span>
-              <NoteText
-                v-for="(note, at) in notes!.row"
-                :key="at"
-                :note="note"
-                :tabbable="active === 0"
-                @go="emit('go', $event)"
-              />
-            </span>
-          </span>
-        </template>
+        <span v-if="words" class="ml-cell__value">
+          <CdxIcon :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
+          <span class="ml-hidden">{{ words }}</span>
+        </span>
       </div>
     </div>
     <div
@@ -158,6 +138,7 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
     >
       <BrokenRow
         v-bind="broken"
+        @update:draft="draft => emit('draft', view.key, draft)"
         :lang="lang"
         :ui-lang="language"
         :label="msg('broken-wikitext', number)"
@@ -198,6 +179,7 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         :key="at"
         class="ml-note"
         :class="{ 'ml-note--stops': note.stops }"
+        :style="{ '--ml-lines': layout.belows[at] }"
       >
         <QuickFix
           v-if="note.fix"

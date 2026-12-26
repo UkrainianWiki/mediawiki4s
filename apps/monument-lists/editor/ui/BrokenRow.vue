@@ -12,7 +12,7 @@ import { useMessages } from '../i18n/messages.ts'
 import type { Fix, Sign } from '../signs.ts'
 import type { Span } from '../wikitext/page.ts'
 import type { Action } from './actions.ts'
-import { boxHeight, brokenLines, signText } from './broken.ts'
+import { areaHeight, boxHeight, brokenLines, signText } from './broken.ts'
 import BrokenLines from './BrokenLines.vue'
 import QuickFix from './QuickFix.vue'
 
@@ -33,6 +33,8 @@ const props = defineProps<{
   /** The language of the wiki's text, and that of the interface's words within it. */
   lang?: string
   uiLang?: string
+  /** The lines each sign's message is given, so that it takes no more than its row has. */
+  lines?: number[]
 }>()
 const emit = defineEmits<{
   showAll: []
@@ -40,6 +42,16 @@ const emit = defineEmits<{
   mend: [span?: Span]
   rewrite: [text: string]
 }>()
+
+/**
+ * The wikitext as the person is writing it, and the sign it was opened at, where its buttons then
+ * stand; none while they are not. Kept by the table, since a row scrolled away is drawn anew.
+ */
+export interface Draft {
+  text: string
+  sign: number
+}
+const draft = defineModel<Draft | undefined>('draft')
 
 const msg = useMessages()
 
@@ -52,21 +64,16 @@ const shown = computed(() => ({
   most: props.most,
   preview: preview.value
 }))
-const lines = computed(() => brokenLines(shown.value))
+const pieces = computed(() => brokenLines(shown.value))
 // The height is that of the text as it is, so that looking at a fix moves nothing.
 const height = computed(() => boxHeight({ ...shown.value, preview: undefined }))
 
-/** The wikitext as the person is writing it; none while they are not. */
-const draft = shallowRef<string>()
-/** The sign it was opened at, where its buttons then stand. */
-const mending = shallowRef<Sign>()
 const area = useTemplateRef<HTMLTextAreaElement>('area')
 
 async function byHand(sign: Sign): Promise<void> {
   const span = sign.at[0]
   emit('mend', span)
-  draft.value = props.wikitext
-  mending.value = sign
+  draft.value = { text: props.wikitext, sign: props.signs.indexOf(sign) }
   await nextTick()
   const box = area.value
   if (!box) return
@@ -88,11 +95,8 @@ function leave(): void {
   root.value?.closest<HTMLElement>('[data-col]')?.focus()
 }
 
-function take(): void {
-  const text = draft.value!
-  leave()
-  emit('rewrite', text)
-}
+// The draft stays until the text is taken: a refused one is not to be written again.
+const take = (): void => emit('rewrite', draft.value!.text)
 
 /** A sign's marked lines, short enough for its menu. */
 const marked = (sign: Sign) =>
@@ -118,7 +122,9 @@ const marked = (sign: Sign) =>
     <div v-for="(sign, at) in signs" :key="at" class="ml-sign">
       <p class="ml-sign__text">
         <CdxIcon :icon="cdxIconAlert" size="x-small" />
-        <span>{{ signText(msg, sign) }}</span>
+        <span class="ml-sign__words" :style="{ '--ml-lines': lines?.[at] }">{{
+          signText(msg, sign)
+        }}</span>
       </p>
       <QuickFix
         v-if="draft === undefined"
@@ -135,7 +141,7 @@ const marked = (sign: Sign) =>
           /></span>
         </template>
       </QuickFix>
-      <span v-else-if="mending === sign" class="ml-mend__buttons">
+      <span v-else-if="draft.sign === at" class="ml-mend__buttons">
         <CdxButton action="progressive" weight="primary" @click="take">
           {{ msg('mend-apply') }}
         </CdxButton>
@@ -145,13 +151,14 @@ const marked = (sign: Sign) =>
     <textarea
       v-if="draft !== undefined"
       ref="area"
-      v-model="draft"
+      :value="draft.text"
       class="ml-mend__text"
-      :style="{ height: `${height}rem` }"
+      :style="{ height: `${areaHeight(wikitext)}rem` }"
       :aria-label="label"
       :lang="lang"
       wrap="off"
       spellcheck="false"
+      @input="draft = { ...draft, text: ($event.target as HTMLTextAreaElement).value }"
       @keydown.escape.stop.prevent="leave"
     />
     <pre
@@ -162,7 +169,7 @@ const marked = (sign: Sign) =>
       role="group"
       :lang="lang"
       tabindex="-1"
-    ><BrokenLines :lines="lines" :ui-lang="uiLang" /></pre>
+    ><BrokenLines :lines="pieces" :ui-lang="uiLang" /></pre>
   </div>
 </template>
 
@@ -200,6 +207,14 @@ const marked = (sign: Sign) =>
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.ml-sign__words {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--ml-lines, 6);
 }
 
 .ml-sign__text {

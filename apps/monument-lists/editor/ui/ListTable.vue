@@ -14,11 +14,13 @@ import type { ListFinding, Offer, RowView } from '../state/useList.ts'
 import { unlinked } from '../parts.ts'
 import type { Span } from '../wikitext/page.ts'
 import type { Action } from './actions.ts'
-import { brokenHeight, fixLabel } from './broken.ts'
+import { brokenHeight, fixLabel, signLines } from './broken.ts'
+import type { Draft } from './BrokenRow.vue'
 import { columnsOf, labelIn, sizeColumns } from './columns.ts'
 import { belowOf, rowLayout, type RowLayout } from './layout.ts'
 import type { Ending } from './ListCell.vue'
 import ListRow from './ListRow.vue'
+import { framed, widthTaker } from './measure.ts'
 import { rowNotes } from './notes.ts'
 import { useInView } from './virtual.ts'
 
@@ -49,7 +51,8 @@ const emit = defineEmits<{
   open: [key: number]
   apply: [offers: Offer[]]
   mend: [key: number, span?: Span]
-  rewrite: [key: number, text: string]
+  /** `done` closes the person's text, once it is taken. */
+  rewrite: [key: number, text: string, done: () => void]
   /** A row is gone to that the search has left out. */
   reveal: []
 }>()
@@ -80,11 +83,7 @@ const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1
 const room = shallowRef(80)
 const narrow = computed(() => room.value < 40)
 
-const worded = computed(
-  () => !narrow.value && [...notes.value.values()].some(note => note.row.length > 0)
-)
-/** The number column, wider while a row has something to tell in words there. */
-const numberWidth = computed(() => (worded.value ? 8 : narrow.value ? 2.5 : 3))
+const numberWidth = computed(() => (narrow.value ? 2.5 : 3))
 const warned = computed(
   () => new Set([...notes.value.values()].flatMap(note => Object.keys(note.cells)))
 )
@@ -172,8 +171,12 @@ function ask(key: number, field?: string): Action[] {
     )
 }
 
+// By what it says and not by itself: a row that looks the same keeps the sign it was drawn with.
 const askSign = (key: number, sign: Sign): Action[] => {
-  const finding = props.findings.find(one => one.row === key && one.sign === sign)
+  const told = JSON.stringify(sign)
+  const finding = props.findings.find(
+    one => one.row === key && one.sign && JSON.stringify(one.sign) === told
+  )
   return finding ? fixesFor(finding) : []
 }
 
@@ -198,7 +201,26 @@ function brokenOf(row: RowView) {
     .join(' · ')
   // As many characters as the box holds, so that the fault is never out of sight to the side.
   const most = Math.max(24, Math.min(120, Math.floor((room.value - numberWidth.value - 3) / 0.46)))
-  return { wikitext, offset, signs, known, whole: whole.value.has(row.key), most }
+  const across = room.value - numberWidth.value
+  return {
+    wikitext,
+    offset,
+    signs,
+    known,
+    whole: whole.value.has(row.key),
+    most,
+    lines: signs.map(sign => signLines(msg, sign, across, narrow.value)),
+    draft: drafts.value.get(row.key)
+  }
+}
+
+/** The wikitext that the person is writing, by the key of its row. */
+const drafts = shallowRef<ReadonlyMap<number, Draft>>(new Map())
+function setDraft(key: number, draft?: Draft): void {
+  const next = new Map(drafts.value)
+  if (draft) next.set(key, draft)
+  else next.delete(key)
+  drafts.value = next
 }
 
 interface Line {
@@ -217,9 +239,9 @@ const lines = computed(() => {
       row,
       row.problem ? [] : columns.value,
       widths.value,
-      numberWidth.value,
       note,
-      narrow.value ? belowOf(note, columns.value, word) : [],
+      // A warning about a row as a whole stands under it; a narrow screen puts all of them there.
+      narrow.value ? belowOf(note, columns.value, word) : (note?.row ?? []),
       narrow.value,
       room.value,
       msg('yes')
@@ -227,7 +249,7 @@ const lines = computed(() => {
     const broken = row.problem ? brokenOf(row) : undefined
     if (broken) {
       const across = room.value - numberWidth.value
-      const height = brokenHeight(msg, broken, across, narrow.value)
+      const height = brokenHeight(msg, broken, across, narrow.value, !!broken.draft)
       layout.height = Math.max(layout.height, height + layout.below)
     }
     const line = { layout, broken }
@@ -283,17 +305,30 @@ const head = useTemplateRef<HTMLElement>('head')
 const body = useTemplateRef<HTMLElement>('body')
 const { offsets, start, end } = useInView(body, () => items.value.map(item => item.height))
 
+// The table's own width and not that of its rows: a scroll bar of theirs would make the width
+// depend on how high they came out.
+const grid = useTemplateRef<HTMLElement>('grid')
+const take = widthTaker()
 function measure(): void {
-  const width = body.value?.clientWidth
-  // 0 while the table is hidden, which tells nothing.
-  if (width) room.value = width / rem
+  const width = take(grid.value?.clientWidth ?? 0, window.innerWidth)
+  if (width !== undefined) room.value = width / rem
 }
+const measured = framed(measure)
+let sized: ResizeObserver | undefined
 onMounted(() => {
   measure()
-  window.addEventListener('resize', measure)
+  window.addEventListener('resize', measured.ask)
+  if (typeof ResizeObserver !== 'undefined') {
+    sized = new ResizeObserver(measured.ask)
+    sized.observe(grid.value!)
+  }
 })
-onUpdated(measure)
-onBeforeUnmount(() => window.removeEventListener('resize', measure))
+onUpdated(measured.ask)
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', measured.ask)
+  sized?.disconnect()
+  measured.cancel()
+})
 
 // The columns are other ones now, and a cell is known by its place among them.
 watch(
@@ -500,6 +535,7 @@ function follow(event: Event): void {
 
 <template>
   <div
+    ref="grid"
     class="ml-grid"
     :class="{ 'ml-grid--narrow': narrow }"
     role="grid"
@@ -585,7 +621,8 @@ function follow(event: Event): void {
             @open="emit('open', $event)"
             @show-all="showAll"
             @mend="(key: number, span?: Span) => emit('mend', key, span)"
-            @rewrite="(key: number, text: string) => emit('rewrite', key, text)"
+            @rewrite="(key: number, text: string) => emit('rewrite', key, text, () => setDraft(key))"
+            @draft="setDraft"
             @go="go"
           />
         </template>
@@ -701,7 +738,7 @@ function follow(event: Event): void {
   scroll-margin-inline-start: var(--ml-ids);
 }
 
-/* The warnings of a narrow screen, under the values and as wide as the screen. */
+/* The warnings under the values, as wide as the screen. */
 .ml-grid .ml-below {
   position: sticky;
   left: 0;
@@ -709,6 +746,7 @@ function follow(event: Event): void {
   box-sizing: border-box;
   width: 100cqw;
   padding: 0 0.5rem;
+  overflow: hidden;
 }
 
 /* Its content lies over the cell, so that on focus it can grow over the rows below. */
@@ -939,6 +977,8 @@ function follow(event: Event): void {
 /* In sight however far the table is scrolled sideways. */
 .ml-grid .ml-broken .ml-broken__inner {
   position: sticky;
+  max-height: 100%;
+  overflow: hidden;
   left: var(--ml-number);
   width: calc(100cqw - var(--ml-number) - 1.5rem);
 }
@@ -957,6 +997,10 @@ function follow(event: Event): void {
 /* The menu of fixes lies over the rows around. */
 .ml-grid .ml-broken:has(.ml-quickfix [aria-expanded='true']) {
   z-index: 5;
+}
+
+.ml-grid .ml-broken:has(.ml-quickfix [aria-expanded='true']) .ml-broken__inner {
+  overflow: visible;
 }
 
 .ml-grid .ml-goto {

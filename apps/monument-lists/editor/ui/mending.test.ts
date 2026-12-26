@@ -103,10 +103,10 @@ describe('on a narrow screen', () => {
 describe('a warning at the row’s number', () => {
   test('mends text after the row', async () => {
     const { editor } = await open(listOf(row('99-999-001', 'Mill').replace('}}\n', '}}}}\n')))
-    const number = rows(editor)[0]!.find('[role="rowheader"]')
-    await choose(number as ReturnType<typeof cell>, 'Remove “}}”')
+    const below = () => rows(editor)[0]!.find('[data-below]')
+    await choose(below() as ReturnType<typeof cell>, 'Remove “}}”')
     expect(changes(editor)).toBe('1 change')
-    expect(number.find('.ml-quickfix').exists()).toBe(false)
+    expect(below().exists()).toBe(false)
   })
 })
 

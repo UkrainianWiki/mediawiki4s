@@ -162,7 +162,11 @@ function commit(key: number, field: string, value: string): void {
 }
 
 const apply = (offers: Offer[]) => made(list.apply(offers))
-const rewrite = (key: number, text: string) => made(list.rewrite(key, text))
+function rewrite(key: number, text: string, done: () => void): void {
+  const applied = list.rewrite(key, text)
+  if (applied === 'done') done()
+  void made(applied)
+}
 
 /** What the search and the filter leave, told as it changes. */
 const found = computed(() => {

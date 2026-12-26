@@ -165,7 +165,13 @@ describe('a broken row', () => {
     await area.setValue(wikitext.replace('|thumb', ''))
     await row.findAll('.ml-mend__buttons button')[0]!.trigger('click')
     expect(row.emitted('rewrite')).toEqual([[wikitext.replace('|thumb', '')]])
-    expect(row.find('textarea').exists()).toBe(false)
+    // What is refused is not to be written again: the table closes it once it is taken.
+    expect(row.find('textarea').exists()).toBe(true)
+  })
+
+  test('gives each message only the lines its row has for it', () => {
+    const row = show([sign], { lines: [3] })
+    expect(row.find('.ml-sign__words').attributes('style')).toContain('--ml-lines: 3')
   })
 
   test('leaves the wikitext as it was when the person gives it up', async () => {

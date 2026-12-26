@@ -201,16 +201,30 @@ const tallest = 12
 export const boxHeight = (shown: Shown): number =>
   Math.min(tallest, brokenLines(shown).length + (shown.whole ? 2 : 0)) + 0.625
 
+/** The text area for mending by hand in rem: as high as the row's wikitext. */
+export const areaHeight = (wikitext: string): number =>
+  Math.min(tallest, wikitext.replace(/\n+$/, '').split('\n').length) + 0.625
+
+/** The lines a sign's message is given, in a room of that many rem. */
+export function signLines(msg: Msg, sign: Sign, room: number, narrow: boolean): number {
+  // Beside the message the button takes its room, under it its own line.
+  return linesIn(signText(msg, sign), room - 2.5 - (narrow ? 0 : 15), 6)
+}
+
 /** How high the whole of a broken row's content is in rem, in a room of that many rem. */
-export function brokenHeight(msg: Msg, shown: Shown, room: number, narrow: boolean): number {
+export function brokenHeight(
+  msg: Msg,
+  shown: Shown,
+  room: number,
+  narrow: boolean,
+  byHand = false
+): number {
   const signs = shown.signs.reduce((sum, sign) => {
     // Each has its button, if only for the fix by hand.
     const fix = 2
-    // Beside the message the button takes its room, under it its own line.
-    const width = room - 2.5 - (narrow ? 0 : 15)
-    const words = linesIn(signText(msg, sign), width, 6)
+    const words = signLines(msg, sign, room, narrow)
     return sum + (narrow ? words + fix : Math.max(words, fix))
   }, 0)
   // The padding, the line with the id and the button, the signs and the box.
-  return 0.75 + 2 + signs + 0.25 + boxHeight(shown)
+  return 0.75 + 2 + signs + 0.25 + (byHand ? areaHeight(shown.wikitext) : boxHeight(shown))
 }
