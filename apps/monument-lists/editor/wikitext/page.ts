@@ -225,7 +225,7 @@ interface Tags {
 }
 
 /** Where reading goes on after a `<` that opens no comment: past an opaque tag, else past it. */
-function afterTag(text: string, at: number, tags: Tags): number {
+export function afterTag(text: string, at: number, tags: Tags): number {
   opaqueTag.lastIndex = at
   const tag = opaqueTag.exec(text)?.[1]?.toLowerCase()
   if (tag === undefined) return at + 1
@@ -301,7 +301,7 @@ function nameAt(text: string, at: number): string {
 }
 
 /** Tells the row and header templates by a name as it stands in the text. */
-function templateNames(templates: Templates): (name: string) => 'row' | 'header' | undefined {
+export function templateNames(templates: Templates): (name: string) => 'row' | 'header' | undefined {
   const prefixes = new Set(
     ['Template', ...(templates.prefixes ?? [])].map(prefix => spaced(prefix.replace(/:$/, '')).toLowerCase())
   )
