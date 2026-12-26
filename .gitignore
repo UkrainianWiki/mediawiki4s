@@ -55,3 +55,6 @@ research_notes/
 ### The metrics bot's page ###
 node_modules/
 bots/metrics/web/dist/
+
+### The monument lists editor ###
+apps/monument-lists/dist/
