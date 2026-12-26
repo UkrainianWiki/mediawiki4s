@@ -98,6 +98,7 @@ final class Engine(
     else
       val asked = inputs.register.activities.flatMap(_.workWikis).distinct
       val reads = CachedReads(wikis, options.cache, now, options.keep)
+      if asked.nonEmpty then tell(RunEvent.AskingUserPages)
       val answers = asked.zip(FanOut.each(asked, None)(reads(_).userPages))
       val names = TypedNames.of(answers.flatMap((_, answer) => answer.getOrElse(Vector.empty)))
       val silent = answers.collect { case (wiki, Left(_)) => wiki }

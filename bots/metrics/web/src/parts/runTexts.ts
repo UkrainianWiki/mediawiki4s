@@ -24,6 +24,7 @@ const ends: Record<RunEnd, EndText> = {
   done: { key: 'run-done', type: 'success' },
   incomplete: { key: 'run-incomplete', type: 'warning' },
   refused: { key: 'run-refused', type: 'error' },
+  'decisions-differ': { key: 'run-decisions-differ', type: 'error' },
   'no-history': { key: 'run-no-history', type: 'error' },
   stopped: { key: 'run-stopped', type: 'notice' },
   failed: { key: 'run-failed', type: 'error' },

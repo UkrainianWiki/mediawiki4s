@@ -643,6 +643,8 @@ describe('Without a contact', () => {
       ['On a Mac or Linux:', `export MEDIAWIKI4S_USER_AGENT=${contact}`],
       ['On Windows:', `$env:MEDIAWIKI4S_USER_AGENT = ${contact}`]
     ])
+    expect(shown()).toContain('MEDIAWIKI4S_USER_AGENT is set')
+    expect(shown()).toContain('remove it')
     expect(allByRole('button', /^Count/)).toEqual([])
     expect(allByRole('checkbox')).toEqual([])
     expect(bot.count('POST api/check')).toBe(1)
@@ -971,6 +973,31 @@ describe('A count', () => {
     expect(shown()).not.toContain('Step ')
     expect(byRole('progressbar', 'Counting 2025').hasAttribute('aria-valuenow')).toBe(false)
     expect(document.title).toBe('example-project')
+  })
+
+  it('says what is waited for before there are any steps, without the details', async () => {
+    const step = { kind: 'user-pages', file: null, size: null }
+    runs({ ...runCounting, activities: [], programmes: [], progress: null, step })
+    await openedAt()
+    expect(shown()).toContain('Asking the wikis what they call their user pages')
+    expect(allByRole('button', 'Details')).toEqual([])
+    byRole('button', 'Stop')
+    setLanguage('uk')
+    await nextTick()
+    expect(shown()).toContain('З’ясовується, як вікі називають сторінки користувачів')
+  })
+
+  it('refused for decisions that the check cannot find says what to do', async () => {
+    const why = 'decisions.tsv: two rows on photos and new decide differently'
+    const messages = [why]
+    runs({ ...runCounting, state: 'ended', step: null, progress: null, ended: 'decisions-differ', messages })
+    await opened()
+    expect(shown()).toContain('some of your decisions contradict each other')
+    expect(shown()).toContain(why)
+    expect(shown()).not.toContain('shows the problems')
+    setLanguage('uk')
+    await nextTick()
+    expect(shown()).toContain('деякі ваші рішення суперечать одне одному')
   })
 
   it('tells a screen reader of another step, and of no percentage', async () => {

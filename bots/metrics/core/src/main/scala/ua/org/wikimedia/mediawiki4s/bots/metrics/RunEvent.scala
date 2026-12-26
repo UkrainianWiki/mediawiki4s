@@ -21,6 +21,11 @@ enum RunEvent:
   /** A problem of an input file, named by its name. */
   case Problem(error: ReadError)
 
+  /** The register's wikis are asked what they call their user pages, since names in the input files
+    * have other prefixes than `User:`. Told before anything else, and only when they are asked.
+    */
+  case AskingUserPages
+
   /** Decisions that contradict one another, which shows only once the wikis have told what they
     * call their user pages: so the run stops for it, and [[Engine.check]] does not find it.
     */
@@ -176,6 +181,7 @@ enum RunEvent:
 
   /** What the command line prints of the event; `None` when it prints nothing. */
   def line: Option[String] = this match
+    case AskingUserPages        => None
     case Begun(_, _)            => None
     case AnswersUsed(_, _)      => None
     case Stages(_)              => None

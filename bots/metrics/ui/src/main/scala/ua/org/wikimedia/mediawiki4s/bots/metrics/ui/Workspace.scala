@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.time.Instant
-import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 import java.util.concurrent.locks.ReentrantLock
 
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
@@ -13,6 +13,9 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 final case class StepView(kind: String, file: Option[String], size: Option[Long])
 
 object StepView:
+
+  /** The wikis are asked what they call their user pages, before any activity is known. */
+  val UserPages: String = "user-pages"
   val Lists: String = "lists"
   val Download: String = "download"
   val Read: String = "read"
@@ -133,6 +136,9 @@ object RunView:
   val Done: String = "done"
   val Incomplete: String = "incomplete"
   val Refused: String = "refused"
+
+  /** Decisions contradict one another, which only the wikis' answers showed, not the check. */
+  val DecisionsDiffer: String = "decisions-differ"
   val NoHistory: String = "no-history"
   val Stopped: String = "stopped"
   val Failed: String = "failed"
@@ -297,17 +303,27 @@ final class Workspace(
 
   /** The body of the count's thread. */
   private def count(options: Options, control: RunControl): Unit =
+    val differ = AtomicBoolean(false)
+    val take = told(options, Thread.currentThread)
+    def heard(event: RunEvent): Unit =
+      event match
+        case RunEvent.DecisionsDiffer(_) => differ.set(true)
+        case _                           => ()
+      take(event)
     val (how, why, held) =
       try
         val last = RunTimes.read(options)
         locked(state.set(state.get.copy(progress = RunProgress.of(last))))
-        val outcome = run(options, control, told(options, Thread.currentThread))
+        val outcome = run(options, control, heard)
         if outcome == Outcome.Done then
           state.get.progress.timesToKeep.foreach(RunTimes.keep(options, _))
         val held = outcome match
           case Outcome.Held(report) => Some(report)
           case _                    => None
-        (endOf(outcome), None, held)
+        val end = outcome match
+          case Outcome.Refused(_) if differ.get => RunView.DecisionsDiffer
+          case other                            => endOf(other)
+        (end, None, held)
       catch
         case _: InterruptedException => (RunView.Stopped, None, None)
         // Of any kind: a count whose end is not told would run for ever.
@@ -472,6 +488,7 @@ object Workspace:
           ),
           programmes = programmes
         )
+      case RunEvent.AskingUserPages          => at(StepView.of(StepView.UserPages))
       case RunEvent.HistoryUsed(_)           => at(StepView.of(StepView.Lists))
       case RunEvent.HistoryNotCovering(_, _) => said.copy(step = Some(StepView.of(StepView.Count)))
       case RunEvent.Downloading(file, size)  => at(StepView(StepView.Download, Some(file), size))

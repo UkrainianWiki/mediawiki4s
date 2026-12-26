@@ -164,6 +164,10 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     people should not include ":"
     fixture.text("notes.txt") should not include NamesOfWikis
     fixture.reads.calls.count(_ == Call.UserPages(Wikipedia)) shouldBe 1
+    // A person sees what is waited for before the activities are told.
+    fixture.events.take(2) match
+      case Vector(RunEvent.AskingUserPages, RunEvent.Begun(_, _)) => succeed
+      case others                                                 => fail(s"told: $others")
   }
 
   it should "stay as typed, and be told without its name, when no wiki knows the prefix" in {
@@ -184,6 +188,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     fixture.file("guests.txt", "Guest", "User:Other", "2001:db8::1"): Unit
     fixture.run() shouldBe Outcome.Done
     fixture.reads.calls.collect { case Call.UserPages(wiki) => wiki } shouldBe empty
+    fixture.events should not contain RunEvent.AskingUserPages
   }
 
   it should "refuse decisions that contradict one another once it is read" in {
@@ -196,7 +201,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     )
     val errors = refused(fixture.run(fixture.options.copy(decisions = Some(decisions))))
     errors.map(_.file) shouldBe Vector("decisions.tsv")
-    fixture.events shouldBe errors.map(RunEvent.DecisionsDiffer(_))
+    fixture.events shouldBe RunEvent.AskingUserPages +: errors.map(RunEvent.DecisionsDiffer(_))
     val message = errors.map(_.message).mkString
     message should include("photos")
     message should not include "ExampleSigner"

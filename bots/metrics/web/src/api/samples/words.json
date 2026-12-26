@@ -60,6 +60,7 @@
     "done"
   ],
   "stepKinds": [
+    "user-pages",
     "lists",
     "download",
     "read",
@@ -70,6 +71,7 @@
     "done",
     "incomplete",
     "refused",
+    "decisions-differ",
     "no-history",
     "stopped",
     "failed",

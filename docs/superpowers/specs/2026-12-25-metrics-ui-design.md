@@ -131,7 +131,7 @@ A project is a folder, and its files have the names the README uses:
 with UTC and English, and the file is written when a setting is first changed. A person's contact and
 any bot password still come from the environment only, never from this file. Without
 `MEDIAWIKI4S_USER_AGENT` the page's requests name the project's page as the contact, as the popular bot's
-desktop app does (amended 2026-12-25; the command line still asks for one). With one that holds no contact the
+desktop app does (amended 2026-12-25, and 2026-12-26: so do the command line's). With one that holds no contact the
 page opens and checks files, and says how to set it where the count would start.
 
 A run takes the decisions from `report-{year}/local/differences.tsv` when it is there. If a run was stopped

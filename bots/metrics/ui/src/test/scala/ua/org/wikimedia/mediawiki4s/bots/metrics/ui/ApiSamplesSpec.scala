@@ -872,6 +872,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       activitySteps = ActivityStep.values.toVector.map(_.id),
       activityStepStates = StepState.values.toVector.map(ActivityStepView.stateOf),
       stepKinds = Vector(
+        StepView.UserPages,
         StepView.Lists,
         StepView.Download,
         StepView.Read,
@@ -882,6 +883,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         RunView.Done,
         RunView.Incomplete,
         RunView.Refused,
+        RunView.DecisionsDiffer,
         RunView.NoHistory,
         RunView.Stopped,
         RunView.Failed,

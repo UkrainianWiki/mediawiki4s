@@ -619,6 +619,34 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     asked.listings shouldBe 2
   }
 
+  "What the wikis are asked before the activities are known" should "end when the count is stopped" in {
+    val project = Project(
+      One,
+      s"named\tNamed\tcontests\t2026-03-10\t2026-03-20\t$Wikipedia\taccounts\tpeople.txt\t\t\t"
+    )
+    write(project.dir.resolve("people.txt"), Vector("Benutzer:ExampleUser")): Unit
+    val (asked, open) = (CountDownLatch(1), CountDownLatch(1))
+    val inner = wikis
+    val reads = new Wikis:
+      export inner.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
+      def apply(wiki: String): WikiReads =
+        val under = inner(wiki)
+        new WikiReads:
+          export under.{userPages as _, *}
+          def userPages: Vector[String] =
+            asked.countDown()
+            open.await()
+            under.userPages
+    val run = Running(project, reads)
+    asked.await(LimitSeconds, TimeUnit.SECONDS) shouldBe true
+    run.events shouldBe Vector(RunEvent.AskingUserPages)
+    // There is nothing to skip or to finish with yet.
+    (run.control.skip("one"), run.control.finish()) shouldBe (false, false)
+    run.thread.interrupt()
+    run.ended.left.map(_.getClass) shouldBe Left(classOf[InterruptedException])
+    Files.exists(project.out) shouldBe false
+  }
+
   "Finishing" should "skip the rest and count those whose lists are read, from the files" in {
     val line = HistoryLines.edit(
       1,

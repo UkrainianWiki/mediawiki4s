@@ -30,6 +30,7 @@ export const runEnds = [
   'done',
   'incomplete',
   'refused',
+  'decisions-differ',
   'no-history',
   'stopped',
   'failed',
@@ -79,7 +80,14 @@ export const activityStepStates = ['waiting', 'doing', 'done'] as const
 export type ActivityStepState = (typeof activityStepStates)[number]
 
 /** The details of what a count is doing. */
-export const stepKinds = ['lists', 'download', 'read', 'count', 'later-edits'] as const
+export const stepKinds = [
+  'user-pages',
+  'lists',
+  'download',
+  'read',
+  'count',
+  'later-edits'
+] as const
 export type StepKind = (typeof stepKinds)[number]
 
 /** `ready`, or `old` for one without a `report.json` of its year that can be read. */

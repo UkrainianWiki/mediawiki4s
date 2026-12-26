@@ -177,6 +177,8 @@ function stageLine(progress: ProgressView): string {
 
 function stepText({ kind, file, size }: StepView): string {
   switch (kind) {
+    case 'user-pages':
+      return msg('step-user-pages')
     case 'lists':
       return msg('step-lists')
     case 'download':
@@ -244,12 +246,14 @@ defineExpose({ focus: () => heading.value?.focus() })
         {{ stage }}
         <span class="run__percent">{{ msg('run-percent', percentText(run.progress.percent)) }}</span>
       </p>
+      <!-- Before the count has its steps, this is what it waits for. -->
+      <p v-else-if="details && run.state === 'counting'" class="run__step">{{ details }}</p>
       <!-- The screen tells it in a live region of its own. -->
       <cdx-message v-if="run.waits" type="warning" class="run__waits" aria-live="off">
         {{ msg('run-waits') }}
       </cdx-message>
       <p v-if="run.state === 'writing'" :id="`${id}-writing`">{{ msg('stop-off-writing') }}</p>
-      <div v-else-if="details && !short">
+      <div v-else-if="details && run.progress && !short">
         <group-toggle
           :name="msg('details')"
           :open="detailsOpen"

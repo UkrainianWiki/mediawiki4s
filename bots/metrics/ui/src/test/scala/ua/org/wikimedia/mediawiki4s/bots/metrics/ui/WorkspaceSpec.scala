@@ -564,6 +564,21 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     reportOf(broken) shouldBe reportOf(_ => ())
   }
 
+  it should "tell decisions that differ apart from the problems that the check shows" in {
+    val error = ReadError("decisions.tsv", None, None, "they differ")
+    def endAfter(event: RunEvent) =
+      val workspace = running { tell =>
+        tell(event)
+        Outcome.Refused(Vector(error))
+      }
+      workspace.start(options) shouldBe true
+      eventually(workspace.view.state shouldBe "ended")
+      (workspace.view.ended, workspace.view.messages)
+    endAfter(RunEvent.DecisionsDiffer(error)) shouldBe
+      (Some("decisions-differ"), Vector(error.text))
+    endAfter(RunEvent.Problem(error)) shouldBe (Some("refused"), Vector.empty)
+  }
+
   it should "keep the figures of what was counted when it ends without a report" in {
     val workspace = running { tell =>
       tell(Begun)
@@ -589,6 +604,10 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     def step(events: RunEvent*) = viewAfter(options, events*).step
     val reading = RunEvent.Reading("example.tsv.bz2")
     step() shouldBe None
+    step(RunEvent.AskingUserPages) shouldBe Some(StepView("user-pages", None, None))
+    step(RunEvent.AskingUserPages, RunEvent.NamesAsWritten(PrefixesLeft(1, Vector.empty))) shouldBe
+      Some(StepView("user-pages", None, None))
+    step(RunEvent.AskingUserPages, Begun) shouldBe Some(StepView("lists", None, None))
     step(Begun) shouldBe Some(StepView("lists", None, None))
     step(RunEvent.HistoryNotCovering("2025-05", "example")) shouldBe
       Some(StepView("count", None, None))
@@ -626,6 +645,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       RunEvent.NoHistory("example")
     )
     val others = Vector(
+      RunEvent.AskingUserPages,
       Begun,
       RunEvent.HistoryUsed("2025-05"),
       RunEvent.PickedUsed("en.wikipedia"),

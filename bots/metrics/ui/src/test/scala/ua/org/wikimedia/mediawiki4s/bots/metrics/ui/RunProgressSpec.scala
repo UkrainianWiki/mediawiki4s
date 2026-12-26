@@ -5,6 +5,7 @@ import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 class RunProgressSpec extends AnyFlatSpec with Matchers:
 
@@ -839,6 +840,18 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     )
     val view = after(Some(last), events*).view(at(600)).get
     (view.secondsLeft.exists(_ >= 1800), view.atLeast) shouldBe (true, true)
+  }
+
+  "What is asked and found before the count" should "change nothing of how far it is" in {
+    val events = Vector(
+      AskingUserPages,
+      NamesAsWritten(PrefixesLeft(1, Vector("en.wikipedia"))),
+      DecisionsDiffer(ReadError("decisions.tsv", None, None, "they differ"))
+    )
+    after(None, events.map(0L -> _)*).view(at(1)) shouldBe None
+    val told = Whole.flatMap((seconds, event) => (events :+ event).map(seconds -> _))
+    views(None, told*).distinct shouldBe views(None, Whole*).distinct
+    after(None, told*).times shouldBe after(None, Whole*).times
   }
 
   "The times to keep" should "be those of a run that asked the wikis at least half of it" in {
