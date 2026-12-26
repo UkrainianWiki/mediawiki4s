@@ -45,9 +45,9 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
   /** A folder, what the site was asked and what was told. */
   private final class Fixture(val folder: Path, site: HistorySite):
     private val lines = ConcurrentLinkedQueue[String]()
-    private val store = HistoryStore(folder)
+    private val files = site.files(folder)
     val source: HistorySource =
-      HistorySource(HistoryFiles(site.http, store), store, _.line.foreach(lines.add(_): Unit))
+      HistorySource(files, _.line.foreach(lines.add(_): Unit))
 
     def requests: Vector[String] = site.requests
     def told: Vector[String] = lines.asScala.toVector
@@ -200,7 +200,10 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
       names(of.plan(Given, Wikipedia -> March, Quotes -> March)) shouldBe
         Map(Wikipedia -> Vector(year(2025)), Quotes -> Vector(quotes()))
       of.requests shouldBe empty
-      of.told shouldBe Vector("edits are read from the history files of version 2026-11")
+      of.told shouldBe Vector(
+        "the history files are those of the dumps' site",
+        "edits are read from the history files of version 2026-11"
+      )
     }
 
   it should "be asked of the site only for what the folder lacks" in
@@ -302,9 +305,12 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "stop the run when the folder cannot be written" in temporary { folder =>
-    val file = Files.writeString(folder.resolve("a file"), "")
+    // A file where the wiki's folder should be.
+    val wiki = HistorySite.placeOf(folder, November.text, "ukwiki")
+    Files.createDirectories(wiki.getParent)
+    Files.writeString(wiki, "")
     val site = HistoryLines.site(Map(year(2025) -> HistoryLines.packed()))
-    Fixture(file, site).refused(Newest, Wikipedia -> March) shouldBe
+    Fixture(folder, site).refused(Newest, Wikipedia -> March) shouldBe
       unwritten("FileAlreadyExistsException")
   }
 
@@ -373,11 +379,10 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
 
   it should "end as an interrupt when it is interrupted" in temporary { folder =>
     HistoryLines.part(folder, year(2025))(): Unit
-    val store = HistoryStore(folder)
+    val files = HistoryLines.site(Map.empty).files(folder)
     def interrupt() = Thread.currentThread.interrupt()
     val source = HistorySource(
-      HistoryFiles(HistoryLines.site(Map.empty).http, store),
-      store,
+      files,
       event => if event.line.exists(_.startsWith("reading ")) then interrupt()
     )
     val plan = source
@@ -396,19 +401,22 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     finally Thread.interrupted(): Unit
   }
 
-  /** The refusal of a read of the file after `spoil` was done to it. */
+  /** The refusal of a read of the file after `spoil` was done to it, the file's place as `{file}`.
+    */
   private def readRefused(spoil: Path => Any): String =
     temporary { folder =>
       HistoryLines.part(folder, year(2025))(): Unit
       val of = Fixture(folder, HistoryLines.site(Map.empty))
       val plan = of.plan(Given, Wikipedia -> March).get
-      spoil(folder.resolve(year(2025).fileName)): Unit
+      val file = HistorySite.place(folder, year(2025))
+      spoil(file): Unit
       intercept[HistoryRefused](of.read(plan, wants(Wikipedia))).line
+        .replace(file.toString, "{file}")
     }
 
   it should "say of a damaged file to delete it" in {
     readRefused(Files.writeString(_, "no bzip2")) shouldBe
-      "damaged dump: 2026-11.ukwiki.2025.tsv.bz2: cut short or corrupt: delete the file from the " +
+      "damaged dump: {file}: cut short or corrupt: delete the file from the " +
       "folder of the history files and run again, or run with --no-history to ask the wikis instead"
   }
 
@@ -451,7 +459,10 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     )
     val read = of.read(plan, asked.map(one => Map(Wikipedia -> one))*)
     read(Wikipedia).ofPages(Set(Article), March)(Article).size ->
-      of.told.drop(before).filterNot(_.startsWith("edits are read"))
+      of.told.drop(before).filterNot(line => Planned.exists(line.startsWith))
+
+  /** How the lines that a plan tells begin. */
+  private val Planned = Vector("the history files are", "edits are read")
 
   private val Pass =
     "reading 2026-11.ukwiki.2025.tsv.bz2: a year of a large wiki takes a minute or more"
@@ -461,7 +472,7 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
   "What a read picked" should "be used by the next one of the same question, and told" in withFile {
     of =>
       readAs(of, Asked)() shouldBe (1, Vector(Pass))
-      val file = of.folder.resolve(year(2025).fileName)
+      val file = HistorySite.place(of.folder, year(2025))
       Files.write(file, Array.fill(Files.size(file).toInt)('x'.toByte)): Unit
       withClue("the file, now no bzip2, is not opened: ")(
         readAs(of, Asked)() shouldBe (1, Vector(Used))
@@ -530,10 +541,9 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
       val told = ConcurrentLinkedQueue[String]()
       val edit = HistoryLines.edit(1, InMarch)
       HistoryLines.part(folder, year(2025))(edit): Unit
-      val store = HistoryStore(folder)
+      val files = HistoryLines.site(Map.empty).files(folder)
       val source = HistorySource(
-        HistoryFiles(HistoryLines.site(Map.empty).http, store),
-        store,
+        files,
         _.line.foreach { line =>
           told.add(line): Unit
           if line.startsWith("reading ") then
@@ -552,16 +562,15 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
 
   it should "not be kept when a file is gone after the read, and told so" in temporary { folder =>
     val told = ConcurrentLinkedQueue[String]()
-    val files = Vector(2024, 2025).map(year(_))
-    val parts = files.map(HistoryLines.part(folder, _)(HistoryLines.edit(1, InMarch)))
-    val store = HistoryStore(folder)
+    val names = Vector(2024, 2025).map(year(_))
+    val parts = names.map(HistoryLines.part(folder, _)(HistoryLines.edit(1, InMarch)))
+    val files = HistoryLines.site(Map.empty).files(folder)
     val source = HistorySource(
-      HistoryFiles(HistoryLines.site(Map.empty).http, store),
-      store,
+      files,
       _.line.foreach { line =>
         told.add(line): Unit
-        if line.startsWith(s"reading ${files.last.fileName}") then
-          Files.deleteIfExists(folder.resolve(files.head.fileName)): Unit
+        if line.startsWith(s"reading ${names.last.fileName}") then
+          Files.deleteIfExists(HistorySite.place(folder, names.head)): Unit
       }
     )
     val plan = HistoryPlan(November, Map(Wikipedia -> parts))
@@ -587,7 +596,7 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not be kept of a read that fails" in withFile { of =>
-    Files.writeString(of.folder.resolve(year(2025).fileName), "no bzip2"): Unit
+    Files.writeString(HistorySite.place(of.folder, year(2025)), "no bzip2"): Unit
     a[HistoryRefused] should be thrownBy readAs(of, Asked)()
     Files.exists(of.cache) shouldBe false
   }

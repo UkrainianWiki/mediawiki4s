@@ -137,22 +137,24 @@ final class Workspace(
         catch case NonFatal(e) => Left(Workspace.notDrawn(e))
     yield rendered
 
-  /** Writes the ended count's list in `format` to `list`, its review table to `table` and its cards
-    * to the folder `cards`, through the engine as the command line writes them, and gives what each
-    * wrote, every file named by its absolute path (a relative path is taken from the working
-    * directory). Refused, with nothing written, while a count runs or before one has ended
-    * ([[WriteRefusal.NoRun]]), when the paths break the rule that the files are apart, or the list
-    * file or the table is the cards' folder ([[WriteRefusal.Fields]]), and when the review has two
-    * rows for one article or leaves the list short ([[WriteRefusal.Held]]). The run is taken as it
-    * stands, no decision landing halfway, and its cards are drawn afresh. A file that cannot be
-    * written ends the write with a line saying why, the files before it kept; the cards that cannot
-    * be drawn or written are a line too, the list and the table kept.
+  /** Writes the ended count's list in `format` to `list`, a copy of its review table to `table`,
+    * when there is one, and its cards to the folder `cards`, through the engine as the command line
+    * writes them, and gives what each wrote, every file named by its absolute path (a relative path
+    * is taken from the working directory; a list or table path that is a folder gets the file
+    * inside it, under its usual name). Refused, with nothing written, while a count runs or before
+    * one has ended ([[WriteRefusal.NoRun]]), when the paths break the rule that the files are
+    * apart, or the list file or the table is the cards' folder ([[WriteRefusal.Fields]]), and when
+    * the review has two rows for one article or leaves the list short ([[WriteRefusal.Held]]). The
+    * run is taken as it stands, no decision landing halfway, and its cards are drawn afresh. A file
+    * that cannot be written, and cards that cannot be drawn, are a line saying why, and the others
+    * are written. Decisions that could not be saved when they were made are saved first, as far as
+    * they can be now, which a line tells.
     */
   def write(
       format: Format,
       list: Path,
       cards: Path,
-      table: Path
+      table: Option[Path]
   ): Either[WriteRefusal, Vector[String]] =
     deciding.lock()
     try
@@ -162,8 +164,8 @@ final class Workspace(
         )
         options = run.options.copy(
           format = format,
-          out = Some(list.toAbsolutePath),
-          reviewOut = Some(table.toAbsolutePath),
+          out = Some(Workspace.inFolder(list, WritePage.listName(run))),
+          reviewOut = table.map(Workspace.inFolder(_, run.reviewPath.getFileName.toString)),
           cards = run.options.cards.map(_.copy(folder = cards.toAbsolutePath))
         )
         _ <- Workspace.filesApart(options).toLeft(()).left.map(WriteRefusal.Fields(_))
@@ -172,20 +174,20 @@ final class Workspace(
       yield written(run, options, reviewed)
     finally deciding.unlock()
 
-  /** Writes the list, then the table, then the cards, stopping at the first file that fails. */
+  /** Writes the list, the table and the cards, each whether or not another fails. */
   private def written(run: CountedRun, options: Options, reviewed: Reviewed): Vector[String] =
     val lines = Vector.newBuilder[String]
     val engine = engineFor(event => lines += event.text)
-    def step(what: String, path: Path, body: () => Unit): Boolean =
-      try
-        body()
-        true
+    def step(what: String, path: Path, body: () => Unit): Unit =
+      try body()
       catch
-        case e: IOException =>
-          lines += Workspace.notWritten(what, path, e)
-          false
+        case e: IOException => lines += Workspace.notWritten(what, path, e)
+    // Decisions that could not be saved when they were made: the list and the cards have them.
+    if unsaved.nonEmpty then
+      save(run)
+      lines += unsaved.getOrElse(s"decisions saved: ${run.reviewPath.toString}")
     val names = run.names.getOrElse(Map.empty)
-    val wrote = options.out.forall(path =>
+    options.out.foreach(path =>
       step(
         "the list",
         path,
@@ -193,17 +195,17 @@ final class Workspace(
           engine.writeList(options, reviewed, _ => ())
           lines += s"list: ${path.toString}"
       )
-    ) && options.reviewOut.forall(path =>
+    )
+    options.reviewOut.foreach(path =>
       step(
         "the review table",
         path,
         () => engine.writeTable(path, run.report, run.decisions, names, options)
       )
     )
-    if wrote then
-      options.cards.foreach(card =>
-        engine.writeCards(options, card, reviewed, run.names, () => cardAssets(options.cache)): Unit
-      )
+    options.cards.foreach(card =>
+      engine.writeCards(options, card, reviewed, run.names, () => cardAssets(options.cache)): Unit
+    )
     lines.result()
 
   /** The ended count when its list is fit to publish, as it is to write, or why not. */
@@ -432,6 +434,11 @@ object Workspace:
     */
   private[ui] def unclaimed(before: Snapshot, now: Snapshot): Snapshot =
     before.copy(lines = (before.lines ++ now.lines).takeRight(LineLimit))
+
+  /** `path` from the working directory, or the file `name` in it when it is a folder. */
+  private def inFolder(path: Path, name: String): Path =
+    val absolute = path.toAbsolutePath
+    if Files.isDirectory(absolute) then absolute.resolve(name) else absolute
 
   /** Why `what` was not written to `path`: the path and the kind of failure, no stack trace. */
   private def notWritten(what: String, path: Path, error: IOException): String =

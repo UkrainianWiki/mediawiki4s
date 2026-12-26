@@ -19,6 +19,14 @@ enum RunEvent:
   /** The activities that are to be counted, each by its id and name. */
   case Begun(activities: Vector[(String, String)])
 
+  /** The history files that are read are those of `source`, as a `DumpSource` names itself. */
+  case HistoryFrom(source: String)
+
+  /** The files of `version` are not read although it is newer than those that are: the folder of
+    * dumps lacks some of `wiki`.
+    */
+  case HistoryPassedOver(version: String, wiki: String)
+
   /** Edits are read from the history files of `version`. */
   case HistoryUsed(version: String)
 
@@ -110,11 +118,17 @@ enum RunEvent:
 
   /** What the command line prints of the event; `None` when it prints nothing. */
   def line: Option[String] = this match
-    case Begun(_)               => None
-    case Problem(error)         => Some(error.text)
-    case DecisionsDiffer(error) => Some(error.text)
-    case NamesAsWritten(left)   => Some(left.lines.mkString(" "))
-    case HistoryUsed(version)   =>
+    case Begun(_)                         => None
+    case Problem(error)                   => Some(error.text)
+    case DecisionsDiffer(error)           => Some(error.text)
+    case NamesAsWritten(left)             => Some(left.lines.mkString(" "))
+    case HistoryFrom(source)              => Some(s"the history files are those of $source")
+    case HistoryPassedOver(version, wiki) =>
+      Some(
+        s"version $version of the history files is passed over: the folder lacks files of $wiki " +
+          "in it, and may still be being filled"
+      )
+    case HistoryUsed(version) =>
       Some(s"edits are read from the history files of version $version")
     case HistoryNotCovering(version, instead) =>
       Some(s"no activity was over by the end of the history files of version $version: $instead")

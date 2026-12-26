@@ -21,7 +21,7 @@ class OfflineRunSpec extends AnyFlatSpec with Matchers:
       "ui/review.tsv",
       "ui/list.txt"
     )
-    for folder <- Vector("count/cards", "ui/cards") do
+    for folder <- Vector("count/cards", "folder/cards", "ui/cards") do
       outputs.files.keySet.count(name =>
         name.startsWith(folder) && name.endsWith(".svg")
       ) shouldBe 4

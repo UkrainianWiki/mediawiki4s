@@ -50,7 +50,7 @@ private[cli] final class LinkText(graph: CategoryGraph, decisions: Decisions):
         s"$state by ${by.entry}$contested"
     s"${name(link)}: $what"
 
-/** What a person is warned of, in every command. */
+/** What a person is warned of. */
 private[cli] object Warnings:
 
   def unchecked(run: LocalDate): String =
@@ -62,19 +62,30 @@ private[cli] object Warnings:
         s"${Kept.stamp(run)}): a rule may follow or stop a link by what Wikidata said at another time"
     }
 
+  /** Of a graph whose files were not checked, unless they were a mounted copy of the site: there
+    * nobody can do anything about it, so only `prepare` and `status` tell it ([[ofStatus]]).
+    */
   def of(prepared: Prepared): Vector[String] =
+    warned(prepared, prepared.checking == Checking.Unchecked)
+
+  def ofStatus(prepared: Prepared): Vector[String] =
+    warned(prepared, prepared.checking != Checking.Checked)
+
+  private def warned(prepared: Prepared, ofFiles: Boolean): Vector[String] =
     val run = prepared.graph.date
-    Option.when(!prepared.checked)(unchecked(run)).toVector ++
-      apart(run, prepared.statements.date)
+    Option.when(ofFiles)(unchecked(run)).toVector ++ apart(run, prepared.statements.date)
 
 /** What `prepare` tells as it goes. */
 private[cli] object PrepareText:
 
   /** The lines of `step`. */
   def apply(step: Preparing): Vector[String] = step match
-    case Preparing.Reading(run, false)      => Vector(line(step), Warnings.unchecked(run))
-    case Preparing.GraphKept(run, _, false) => Vector(line(step), Warnings.unchecked(run))
-    case _                                  => Vector(line(step))
+    case Preparing.Reading(run, checking)      => line(step) +: unchecked(run, checking)
+    case Preparing.GraphKept(run, _, checking) => line(step) +: unchecked(run, checking)
+    case _                                     => Vector(line(step))
+
+  private def unchecked(run: LocalDate, checking: Checking): Vector[String] =
+    Option.when(checking != Checking.Checked)(Warnings.unchecked(run)).toVector
 
   private def line(step: Preparing): String = step match
     case Preparing.Reading(run, _)         => s"reading the run ${Kept.stamp(run)}"

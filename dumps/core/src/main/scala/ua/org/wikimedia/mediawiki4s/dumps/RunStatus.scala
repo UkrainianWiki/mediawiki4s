@@ -1,5 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.{Files, NoSuchFileException, Path}
+
 import scala.util.control.NonFatal
 
 import sttp.model.Uri
@@ -20,6 +23,9 @@ private[dumps] final case class RunStatus(
 
   /** The finished tables of all jobs, by table name. */
   def finished: Map[String, TableDump] = jobs.values.flatten.toMap
+
+  /** Every finished file the library reads: the tables' and the site info's. */
+  def files: Vector[TableDump] = finished.values.toVector ++ siteInfo
 
   /** Whether the run has a job for `table`, finished or not. */
   def publishes(table: DumpTable): Boolean = jobs.contains(table.job)
@@ -47,6 +53,7 @@ private[dumps] object RunStatus:
       value.flatMap(_.objOpt).getOrElse(damaged(s"$what is not an object"))
 
     def dump(table: String, file: String, entry: ujson.Value): TableDump =
+      if !SiteLayout.isName(file) then damaged("the name of a file is not one name")
       val described = fields(Some(entry), s"the entry of $file")
       val size = described
         .get("size")
@@ -92,6 +99,21 @@ private[dumps] object RunStatus:
     }
     RunStatus(jobs.map((name, job) => name -> tables(name, job)).toMap, siteInfo)
 
+  /** The status in the folder of `run` ([[SiteLayout.run]]) under `root`; `None` when it is not
+    * there. One that does not read is [[DumpError.Damaged]], naming the file; one that may not be
+    * read fails as the `IOException` that names it, so that it is not taken for a missing one.
+    */
+  def kept(root: Path, run: Vector[String]): Option[RunStatus] =
+    val file = SiteLayout.in(root, run :+ SiteLayout.StatusName)
+    val bytes =
+      try
+        val found = Files.readAttributes(file, classOf[BasicFileAttributes])
+        Option.when(found.isRegularFile)(Files.readAllBytes(file))
+      catch case _: NoSuchFileException => None
+    bytes.map { found =>
+      read(found, file.toString, SiteLayout.filePrefix(run), name => Uri.relative(Seq(name)))
+    }
+
   /** The name of the site info's file of the run whose files start with `prefix`. */
   def siteInfoName(prefix: String): String = s"$prefix${SiteInfoFile.Name}${SiteInfoFile.Suffix}"
 
@@ -101,12 +123,13 @@ private[dumps] object RunStatus:
   /** The status of a job whose files are complete. */
   private val Done = "done"
 
-  private val Suffix = ".sql.gz"
-
   /** 2^63, the first whole number past a `Long`. */
   private val LongBound = Long.MaxValue.toDouble
 
-  private def tableOf(file: String, prefix: String): Option[String] =
-    Option.when(file.startsWith(prefix) && file.endsWith(Suffix))(
-      file.stripPrefix(prefix).stripSuffix(Suffix)
+  /** The table whose file is named `file` in a run whose files start with `prefix`; `None` for
+    * another file.
+    */
+  def tableOf(file: String, prefix: String): Option[String] =
+    Option.when(file.startsWith(prefix) && file.endsWith(SiteLayout.TableSuffix))(
+      file.stripPrefix(prefix).stripSuffix(SiteLayout.TableSuffix)
     )

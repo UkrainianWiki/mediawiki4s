@@ -304,6 +304,31 @@ its open branches land first or take the change with them. The mounted
 folder has the site's layout and, on the day of the check, its newest runs of `ukwiki` and both history
 versions.
 
+**Built (2026-12-26)**, as above but for these points:
+
+- `DumpSource.Site(root, keptIn)` has the folder of downloads with it, or none, and then a table is read
+  as it streams; `DumpSource.Folder(root, verify)` has `verify`. `DumpSource.site(env)` and
+  `DumpSource.folder(root)` are the usual ones. `DumpFolder` and `HistoryStore` stay as classes
+  over the one layout; `DumpStore` is the library's own.
+- A chosen folder that is not there any more is a `NoFile` that names it. `MEDIAWIKI4S_DUMPS` naming no folder
+  is an error at once, and the site is not taken instead.
+- A page view file in a folder has no ETag, so its size, time of change and inode number tell whether what
+  was computed from it still holds. The files of the history and the page views have no checksums at the
+  site, so `verify` changes nothing for them.
+- The popular bot streams the redirect tables from the site and keeps none; from a folder it reads them
+  where they lie.
+- The topics tool's `--folder` compares the SHA-1s, since such a folder is filled by hand. A graph made
+  from the mounted folder is marked as made from unchecked files.
+- The metrics bot passes over a version of the history files that lacks a year's file in a folder, takes
+  an older whole one and says so.
+
+Not established yet:
+
+- a run in a Toolforge job: nothing was run there, only made-up folders in the tests;
+- whether a version of the history files is ever seen in the mounted folder before all of it is copied.
+  The metrics bot notices a year missing after the first one that is there; it does not notice
+  the first years missing, a file still growing, or a file of a wiki split by month.
+
 ## Tests
 
 - **Offline** (`sbt test`): the text and values of every lookup's queries, the choice of host, `Access`

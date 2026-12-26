@@ -12,7 +12,7 @@ import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -119,8 +119,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       }
 
     def run(of: Options = options, at: Instant = Now): Outcome =
-      val store = HistoryStore(dir.resolve("history"))
-      val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, told)
+      val files = HistorySite(Map.empty).files(dir.resolve("history"))
+      val history = HistorySource(files, told)
       Engine(reads, history, told, () => at).run(of)
 
     def text(name: String): String = Files.readString(out.resolve(name), UTF_8)

@@ -359,7 +359,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
         Format.Text,
         place.resolve("list.txt"),
         place.resolve("cards"),
-        place.resolve("review.tsv")
+        Some(place.resolve("review.tsv"))
       ): Unit
     }
     entered.await()

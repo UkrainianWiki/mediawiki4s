@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
+import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,7 +17,7 @@ import sttp.client4.testing.{BackendStub, ResponseStub, StubBody}
 import sttp.model.{Header, Method, StatusCode}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.dumps.Http
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The dumps and the REST API over a stubbed backend. */
@@ -42,6 +43,8 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
   private val file = DumpBytes.bzip2(lines)
   private val dump = DumpFile(DumpSpan.Month(YearMonth.of(2026, 1)), Agent.User)
 
+  private val Example = DumpSource.Site(uri"https://example.org", None)
+
   private def range(request: GenericRequest[?, ?]): Array[Byte] =
     request.header("Range") match
       case Some(s"bytes=$from-$last") => file.slice(from.toInt, last.toInt + 1)
@@ -51,12 +54,7 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
     withFolder(folder => test(SliceStore(folder)))
 
   private def withFolder(test: Path => Unit): Unit =
-    val folder: Path = Files.createTempDirectory("dumps")
-    try test(folder)
-    finally
-      val files = Files.walk(folder)
-      try files.iterator.asScala.toVector.reverse.foreach(Files.delete)
-      finally files.close()
+    DumpBytes.temporary(test)
 
   private def dumpServer(etag: Int => String) =
     val reads = AtomicInteger(0)
@@ -78,12 +76,15 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
   "Dumps" should "count a wiki's part of a file, and read it from the network once" in withStore {
     store =>
       val server = dumpServer(_ => "\"a\"")
-      val dumps = Dumps(server.http, store, uri"https://example.org/dumps", 3)
+      val dumps =
+        Dumps(server.http, store, DumpSource.Site(uri"https://example.org/dumps", None), 3)
       val counts = dumps.counts("xx.wiki", dump)
       counts.pages.size shouldBe 500
       counts.total shouldBe (1 to 500).sum
       server.sent.asScala.map(_.uri.toString).toSet shouldBe
-        Set("https://example.org/dumps/monthly/2026/2026-01/pageviews-202601-user.bz2")
+        Set(
+          "https://example.org/dumps/other/pageview_complete/monthly/2026/2026-01/pageviews-202601-user.bz2"
+        )
       server.sent.asScala.flatMap(_.header("User-Agent")).toSet shouldBe
         Set("Example/1.0 (https://example.org)")
       server.sent.clear()
@@ -93,7 +94,7 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
 
   it should "count again from the kept lines, not from the network" in withFolder { folder =>
     val server = dumpServer(_ => "\"a\"")
-    val dumps = Dumps(server.http, SliceStore(folder), uri"https://example.org", 3)
+    val dumps = Dumps(server.http, SliceStore(folder), Example, 3)
     val counts = dumps.counts("xx.wiki", dump)
     // As after a change of the way of counting: the counts are gone, the lines kept.
     Files.delete(folder.resolve("xx.wiki").resolve("pageviews-202601-user.counts-2.tsv.gz"))
@@ -104,7 +105,7 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
 
   it should "read the network again when the kept lines are damaged" in withFolder { folder =>
     val server = dumpServer(_ => "\"a\"")
-    val dumps = Dumps(server.http, SliceStore(folder), uri"https://example.org", 3)
+    val dumps = Dumps(server.http, SliceStore(folder), Example, 3)
     val counts = dumps.counts("xx.wiki", dump)
     val kept = folder.resolve("xx.wiki").resolve("pageviews-202601-user.lines.gz")
     Files.write(kept, Files.readAllBytes(kept).dropRight(12))
@@ -115,7 +116,7 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give the wiki's lines as the dump has them" in withStore { store =>
-    val dumps = Dumps(dumpServer(_ => "\"a\"").http, store, uri"https://example.org", 3)
+    val dumps = Dumps(dumpServer(_ => "\"a\"").http, store, Example, 3)
     val expected = DumpBytes.rows("xx.wiki", 500).toVector
     def read() =
       val got = Vector.newBuilder[String]
@@ -149,7 +150,7 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
       val files =
         (1 to 4).map(month => DumpFile(DumpSpan.Month(YearMonth.of(2026, month)), Agent.User))
       val seen = Vector.newBuilder[DumpFile]
-      Dumps(server.http, store, uri"https://example.org", 3).counts("xx.wiki", files) { slice =>
+      Dumps(server.http, store, Example, 3).counts("xx.wiki", files) { slice =>
         slice.total shouldBe (1 to 500).sum
         seen += slice.file
       }
@@ -160,22 +161,53 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
   it should "take another number of connections, at most the site's at its address" in withStore {
     store =>
       val http = dumpServer(_ => "\"a\"").http
-      Dumps(http, store, uri"https://example.org", 1).counts("xx.wiki", dump).total shouldBe
+      Dumps(http, store, Example, 1).counts("xx.wiki", dump).total shouldBe
         (1 to 500).sum
-      an[IllegalArgumentException] should be thrownBy Dumps(http, store, 4)
       an[IllegalArgumentException] should be thrownBy Dumps(
         http,
         store,
-        uri"https://example.org",
+        DumpSource.Site(DatabaseDumps.Root, None),
+        4
+      )
+      an[IllegalArgumentException] should be thrownBy Dumps(
+        http,
+        store,
+        Example,
         0
       )
-      Dumps(http, store, uri"https://mirror.example.org", 8): Unit
+      for spelling <- Vector(
+          uri"https://dumps.wikimedia.org/",
+          uri"http://dumps.wikimedia.org",
+          uri"https://DUMPS.wikimedia.org",
+          uri"https://dumps.wikimedia.org.",
+          uri"https://dumps.wikimedia.org:443/other"
+        )
+      do
+        withClue(spelling) {
+          an[IllegalArgumentException] should be thrownBy
+            Dumps(http, store, DumpSource.Site(spelling, None), 4)
+        }
+      Dumps(http, store, DumpSource.Site(uri"https://mirror.example.org", None), 8): Unit
   }
 
   it should "stop when the file is replaced while it is read" in withStore { store =>
     val server = dumpServer(n => if n < 3 then "\"a\"" else "\"b\"")
     a[PageviewsError.Replaced] should be thrownBy
-      Dumps(server.http, store, uri"https://example.org", 3).counts("xx.wiki", dump)
+      Dumps(server.http, store, Example, 3).counts("xx.wiki", dump)
+  }
+
+  it should "keep nothing of a file that is replaced in the middle of a count" in withFolder {
+    folder =>
+      val whole = dumpServer(_ => "\"a\"")
+      Dumps(whole.http, SliceStore(folder.resolve("whole")), Example, 1).counts("xx.wiki", dump)
+      val reads = whole.sent.asScala.count(_.method == Method.GET)
+      reads should be > 1
+      for last <- 1 until reads do
+        val slices = folder.resolve(s"slices-$last")
+        val server = dumpServer(n => if n <= last then "\"a\"" else "\"b\"")
+        a[PageviewsError.Replaced] should be thrownBy
+          Dumps(server.http, SliceStore(slices), Example, 1).counts("xx.wiki", dump)
+        withClue(s"after $last reads: ")(contents(slices) shouldBe empty)
   }
 
   it should "keep a slice whose views belong to no page" in withStore { store =>
@@ -186,7 +218,7 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
         ResponseStub.adjust(Array.emptyByteArray, StatusCode.Ok, headers)
       case _ => ResponseStub.adjust(only, StatusCode.PartialContent, headers)
     }
-    Dumps(server.http, store, uri"https://example.org", 3).counts("xx.wiki", dump).total shouldBe 50
+    Dumps(server.http, store, Example, 3).counts("xx.wiki", dump).total shouldBe 50
   }
 
   it should "tell a missing file and a missing wiki" in withStore { store =>
@@ -194,13 +226,99 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
       Dumps(
         Server { case _ => failure(StatusCode.NotFound) }.http,
         store,
-        uri"https://example.org",
+        Example,
         3
       )
         .counts("xx.wiki", dump)
     a[PageviewsError.NoWiki] should be thrownBy
-      Dumps(dumpServer(_ => "\"a\"").http, store, uri"https://example.org", 3)
+      Dumps(dumpServer(_ => "\"a\"").http, store, Example, 3)
         .counts("mm.wiki", dump)
+  }
+
+  /** A client whose requests all fail the test. */
+  private def noNetwork: Http = Server(PartialFunction.empty).http
+
+  /** Every file under `root` with its content. */
+  private def contents(root: Path): Map[Path, Vector[Byte]] =
+    Using.resource(Files.walk(root)) {
+      _.iterator.asScala
+        .filter(Files.isRegularFile(_))
+        .map(path => path -> Files.readAllBytes(path).toVector)
+        .toMap
+    }
+
+  "Dumps of a folder" should "count as those of the site, asking and writing nothing" in
+    withFolder { folder =>
+      val root = folder.resolve("dumps")
+      DumpBytes.put(root, dump.path, file)
+      val before = contents(root)
+      val slices = SliceStore(folder.resolve("slices"))
+      val local = Dumps(noNetwork, slices, DumpSource.folder(root)).counts("xx.wiki", dump)
+      val site = Dumps(dumpServer(_ => "\"a\"").http, SliceStore(folder.resolve("site")), Example)
+        .counts("xx.wiki", dump)
+      local.copy(version = site.version) shouldBe site
+      contents(root) shouldBe before
+      contents(folder.resolve("slices")).keySet.map(_.getFileName.toString) shouldBe
+        Set("pageviews-202601-user.lines.gz", "pageviews-202601-user.counts-2.tsv.gz")
+    }
+
+  it should "count a file once, and give its lines from the store" in withFolder { folder =>
+    val root = folder.resolve("dumps")
+    val place = DumpBytes.put(root, dump.path, file)
+    val dumps = Dumps(noNetwork, SliceStore(folder.resolve("slices")), DumpSource.folder(root))
+    val counts = dumps.counts("xx.wiki", dump)
+    // The same file by all that is looked at, though it no longer reads.
+    val time = Files.getLastModifiedTime(place)
+    Files.write(place, Array.fill[Byte](file.length)(1))
+    Files.setLastModifiedTime(place, time)
+    dumps.counts("xx.wiki", dump) shouldBe counts
+    val lines = Vector.newBuilder[String]
+    dumps.lines("xx.wiki", dump)(lines += _)
+    lines.result() shouldBe DumpBytes.rows("xx.wiki", 500)
+  }
+
+  it should "not use the slices of a file that another of its size and time replaced" in
+    withFolder { folder =>
+      def views(count: Int) = DumpBytes.bzip2(Seq(s"xx.wiki Приклад 101 desktop $count A$count"))
+      val root = folder.resolve("dumps")
+      val place = DumpBytes.put(root, dump.path, views(50))
+      val dumps = Dumps(noNetwork, SliceStore(folder.resolve("slices")), DumpSource.folder(root))
+      dumps.counts("xx.wiki", dump).total shouldBe 50
+      assume(place.getFileSystem.supportedFileAttributeViews.contains("unix"), "no inodes here")
+      val time = Files.getLastModifiedTime(place)
+      views(60).length shouldBe views(50).length
+      DumpBytes.replace(place, views(60))
+      Files.getLastModifiedTime(place) shouldBe time
+      dumps.counts("xx.wiki", dump).total shouldBe 60
+    }
+
+  it should "tell a missing file, and a missing root, by its place" in withFolder { folder =>
+    val slices = SliceStore(folder.resolve("slices"))
+    def missing(root: Path) =
+      val dumps = Dumps(noNetwork, slices, DumpSource.folder(root))
+      val one = the[PageviewsError.NoFile] thrownBy dumps.counts("xx.wiki", dump)
+      the[PageviewsError.NoFile] thrownBy dumps.lines("xx.wiki", dump)(_ => ()) shouldBe one
+      the[PageviewsError.NoFile] thrownBy dumps.counts("xx.wiki", Seq(dump))(_ => ()) shouldBe one
+      one.path
+    val absent = folder.resolve("absent")
+    missing(absent) shouldBe absent.toString
+    val root = folder.resolve("dumps")
+    val place = DumpBytes.put(root, dump.path, file)
+    Files.delete(place)
+    missing(root) shouldBe place.toString
+    Files.exists(folder.resolve("slices")) shouldBe false
+  }
+
+  it should "take any number of reads at once from one" in withFolder { folder =>
+    val root = folder.resolve("dumps")
+    DumpBytes.put(root, dump.path, file)
+    for reads <- Vector(1, Dumps.SiteConnections + 1, 16) do
+      val slices = SliceStore(folder.resolve(s"slices-$reads"))
+      Dumps(noNetwork, slices, DumpSource.folder(root), reads)
+        .counts("xx.wiki", dump)
+        .total shouldBe (1 to 500).sum
+    an[IllegalArgumentException] should be thrownBy
+      Dumps(noNetwork, SliceStore(folder), DumpSource.folder(root), 0)
   }
 
   "Http" should "wait as the server asks and try again" in {

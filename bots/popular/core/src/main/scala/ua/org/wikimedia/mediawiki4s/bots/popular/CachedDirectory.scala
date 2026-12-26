@@ -39,9 +39,14 @@ final class CachedDirectory(
         updated
       case None => fresh()
 
+  /** The wiki's list, saved with where its targets lead as far as `directory` knows without asking:
+    * a later count reads the list from the store and no longer has the dump it came from.
+    */
   private def fresh(): RedirectTargets =
     val read = directory.redirectTargets()
     store.saveRedirects(wiki, read)
+    val known = directory.known(read.distinctTargets)
+    if known.nonEmpty then store.saveArticles(wiki, read.readAt, known)
     read
 
   def redirectTargets(): RedirectTargets = redirects
@@ -53,10 +58,9 @@ final class CachedDirectory(
     val kept = store.loadArticles(wiki, redirects.readAt)
     val asked = titles.distinct.filterNot(kept.contains)
     val fresh = if asked.isEmpty then Map.empty else directory.resolve(asked)
-    if fresh.nonEmpty then store.saveArticles(wiki, redirects.readAt, kept ++ fresh)
-    titles
-      .map(title => title -> (kept ++ fresh).getOrElse(title, Resolution(None, Vector.empty)))
-      .toMap
+    val all = kept ++ fresh
+    if fresh.nonEmpty then store.saveArticles(wiki, redirects.readAt, all)
+    titles.map(title => title -> all.getOrElse(title, Resolution(None, Vector.empty))).toMap
 
   def lookup(ids: Vector[PageId]): Map[PageId, PageNow] = directory.lookup(ids)
 
