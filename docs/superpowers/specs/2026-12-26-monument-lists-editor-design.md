@@ -210,6 +210,14 @@ banana-i18n, with the interface in English and Ukrainian first.
   Used means on any list, looked up by the wiki's own search in stage 1 and in the site's copy from stage 2, and
   on Commons, where photos may carry the id of a row since removed. The search lags behind the newest edits, so
   the number is a proposal and is checked again just before the save.
+- **Changing or removing an id that a row had** warns at once and shows where the old id is used: photos and categories on Commons,
+  local files of the wiki, other lists, and the row's Wikidata item. (On 2026-12-26 Commons had some 491,000 files and 35,000
+  categories with the Ukrainian monument template, and the Ukrainian Wikipedia 1,357 local files.) Once the list is saved, the
+  editor offers to change the id in those files and categories: thumbnails with a tick each, all ticked when the old
+  id is now nobody's, none when another row still has it, since each photo then belongs to one of the two. Each page is
+  an edit of the person's own account, at a gentle pace, only the id in the template changed; it can be stopped, says
+  what was not done, and goes on from there later. Photos beyond 200 are given as a list for a bot instead **(my call)**.
+  The Wikidata item is shown with the value to change, by hand until stage 4.
 - **A move to another page** is two edits, so it comes with the site, which first adds the row, then removes it, and
   says so when the second did not succeed.
 - **Checks:** an id missing, of the wrong form or used twice, a number used twice (in stage 1 on the page, from

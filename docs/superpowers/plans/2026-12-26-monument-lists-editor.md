@@ -20,7 +20,7 @@
 - Interface texts in `en.json`, `uk.json` and `qqq.json`, every key in all three.
 - No account names, personal contacts, local paths or real people's data in the repository; made-up fixtures (`ExampleUser`, ids of the prefix `99-999`).
 - No test writes to a real wiki. Nothing is posted on a wiki by an agent.
-- Pull requests as CLAUDE.md says: squash, merged only on the owner's approval of that one. One pull request each: tasks 1 to 3, 4 to 6, 7 to 9, 10 and 11.
+- Pull requests as CLAUDE.md says: squash, merged only on the owner's approval of that one. One pull request each: tasks 1 to 3, 4 to 6, 7 to 9, 10 and 11, 12.
 
 ## Review Focus
 
@@ -286,6 +286,16 @@ export function wikidataValues(apis: Apis, items: string[]): Promise<Map<string,
 - [ ] **Step 1:** With `nl_nl` and no `more` file but labels, the made-up page is read, a value changed, a row added on one line and a wrong latitude reported; the test holds those four. A field name of Ukraine in `editor/` fails a test that searches the folder's sources for every field name of `config/sources/ua*.json` with a letter beyond ASCII.
 - [ ] **Step 2:** `npm run corpus` over the fetched Dutch pages: no difference in the text.
 - [ ] **Step 3:** Run every check: `npm run check`, `npm test`, `npm run build:gadget`, `python3 scripts/check-private-strings.py --all`. Expected: all pass. **Step 4: Commit** `Monument lists: a second country, and the documentation`.
+
+### Task 12: The photos of a changed id
+
+A pull request of its own, after task 11. **Files:** Create `editor/wiki/uses.ts`, `editor/state/useIdChange.ts`, `editor/ui/IdChangeDialog.vue`; tests beside them; modify `config/more/ua_uk*.json` (`photoTemplates`, the names of the templates that hold the id on Commons and on the wiki), `editor/checks.ts` (kind `id-changed`, a warning with the number of uses).
+
+**Interfaces:**
+- Produces: `usesOf(apis, config, id): Promise<{ wiki: 'commons' | 'list'; title: string; thumb?: string }[]>` and `replaceId(text, templates, from, to): string | null`, which changes only the first parameter of a call of one of `photoTemplates` that equals `from`, and gives `null` when there is none.
+
+- [ ] **Step 1: Write the failing tests:** `replaceId` keeps every other character, a second template with another id and an id in the description's text; the offer comes only after the list is saved and never after a refused save; all are ticked when the old id is in no list any more, none when another row has it; each page is read, changed and saved by its base revision with `nocreate`; a page whose id was changed meanwhile is passed over; one refusal does not stop the others, but a block or a rate limit does; stopping leaves a list of what is left, which comes back after a reload; over 200 uses give the list and no edits; nothing is sent to Wikidata, whose item and new value are shown.
+- [ ] **Step 2: Implement, run `npm test`, try it on the disposable wiki, commit** `Monument lists: the photos of a changed id`.
 
 ## After stage 1
 
