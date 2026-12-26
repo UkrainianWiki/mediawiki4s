@@ -23,6 +23,8 @@ export interface ListFinding extends Omit<Finding, 'row' | 'kind'> {
    * and `candidate` tell what it could not ask.
    */
   search?: 'running' | 'found' | 'lists' | 'candidate'
+  /** Of what is told as it is, and is no warning. */
+  calm?: true
   /** Asks again what could not be asked. */
   retry?: () => void
   /** Of an id found elsewhere or not checked, the id, and where it was found. */

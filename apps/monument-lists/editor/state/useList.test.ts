@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { watch } from 'vue'
 
 import { listConfig } from '../../config/lists.ts'
 import { edit, get, scripted, type Expected } from '../testing/wiki.ts'
@@ -1188,4 +1189,17 @@ describe('many fixes at once', () => {
     const [first] = safe(list)
     expect(list.apply([first!, first!])).toEqual({ kind: 'left', offers: [first] })
   })
+})
+
+test('while the page is read again after a save, no change is counted', async () => {
+  const sent = text.replace('Mill', 'x')
+  const { list, keys } = await opened(text, latest(1), saved(1, sent), newest(11, sent))
+  list.set(keys[0]!, 'name', 'x')
+  const counted: number[] = []
+  const stop = watch(list.status, status => status === 'loading' && counted.push(list.count.value), {
+    flush: 'sync'
+  })
+  await list.save('s')
+  stop()
+  expect(counted).toEqual([0])
 })

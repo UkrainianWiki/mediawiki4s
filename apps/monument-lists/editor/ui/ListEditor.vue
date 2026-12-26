@@ -109,7 +109,11 @@ const {
   canUndo
 } = list
 
-const findings = useIdChecks(
+const {
+  findings,
+  unchecked,
+  again: checkAgain
+} = useIdChecks(
   props.apis,
   props.config,
   props.title,
@@ -130,7 +134,9 @@ const onlyProblems = ref(false)
 const allFields = ref(false)
 const opened = shallowRef<number>()
 
-const troubled = computed(() => new Set(findings.value.map(finding => finding.row)))
+const troubled = computed(
+  () => new Set(findings.value.filter(finding => !finding.calm).map(finding => finding.row))
+)
 const filtering = computed(() => query.value.trim() !== '' || onlyProblems.value)
 
 /** Every row is shown again. */
@@ -755,6 +761,10 @@ async function dropStored(): Promise<void> {
         {{ asked.count ? msg('rewrite-splits', asked.count) : msg('rewrite-removes') }}
       </p>
     </CdxDialog>
+    <CdxMessage v-if="unchecked" class="ml-unchecked" type="warning">
+      <p>{{ msg('ids-unchecked', unchecked) }}</p>
+      <CdxButton @click="checkAgain">{{ msg('try-again') }}</CdxButton>
+    </CdxMessage>
     <CdxMessage v-if="arrivalUnknown" type="warning">{{ msg('arrival-unknown') }}</CdxMessage>
     <CdxMessage v-if="versionsUnused" type="warning">{{ msg('versions-unused') }}</CdxMessage>
     <CdxMessage v-if="storageFailed" type="warning">{{ msg('storage-failed') }}</CdxMessage>

@@ -4,7 +4,6 @@
  * changes. A row with broken markup shows its wikitext and has no inputs.
  */
 import { CdxIcon } from '@wikimedia/codex'
-import { cdxIconAlert, cdxIconError } from '@wikimedia/codex-icons'
 import { computed } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
@@ -19,6 +18,7 @@ import { belowOf, type RowLayout } from './layout.ts'
 import ListCell, { type Ending } from './ListCell.vue'
 import type { RowNotes } from './notes.ts'
 import NoteText from './NoteText.vue'
+import { noteIcon } from './noteIcon.ts'
 import QuickFix from './QuickFix.vue'
 import RowMenu from './RowMenu.vue'
 import TickBox from './TickBox.vue'
@@ -160,7 +160,7 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         <span v-else-if="view.added" class="ml-tag">{{ msg('row-new') }}</span>
         <span v-else-if="view.moved" class="ml-tag">{{ msg('row-moved') }}</span>
         <span v-if="words" class="ml-cell__value">
-          <CdxIcon :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
+          <CdxIcon :icon="noteIcon(notes?.row ?? [])" size="x-small" />
           <span class="ml-hidden">{{ words }}</span>
         </span>
       </div>
@@ -229,10 +229,10 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
           :ask="() => ask(view.key, note.field)"
           :of="note"
           :manual="manualOf(note.field)"
-          :icon="note.stops ? cdxIconError : cdxIconAlert"
+          :icon="noteIcon([note])"
           :tabbable="active !== null"
         />
-        <CdxIcon v-else :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
+        <CdxIcon v-else :icon="noteIcon([note])" size="x-small" />
         <span><NoteText :note="note" :tabbable="active !== null" @go="emit('go', $event)" /></span>
       </p>
     </div>

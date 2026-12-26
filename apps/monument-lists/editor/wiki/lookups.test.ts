@@ -648,3 +648,23 @@ describe('the ids that the lists have', () => {
     wiki.done()
   })
 })
+
+test('a list that the search names and whose text never comes is told as not read', async () => {
+  const wiki: any = {
+    get: async () => ({
+      query: {
+        pages: [
+          { title: 'One', revisions: [{ slots: { main: { content: '{{Row\n| ID = 99-999-0001\n}}' } } }] },
+          { title: 'Two' }
+        ]
+      }
+    })
+  }
+  const { complete, ids } = await idsOnLists(
+    { list: wiki, commons: wiki, wikidata: wiki },
+    config,
+    '99-999'
+  )
+  expect(ids).toEqual(['99-999-0001'])
+  expect(complete).toBe(false)
+})

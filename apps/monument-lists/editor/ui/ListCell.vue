@@ -10,7 +10,7 @@ export type Ending = 'enter' | 'escape' | 'next' | 'previous' | 'leave'
  * a keystroke should.
  */
 import { CdxButton, CdxIcon } from '@wikimedia/codex'
-import { cdxIconAlert, cdxIconError, cdxIconImageAdd } from '@wikimedia/codex-icons'
+import { cdxIconImageAdd } from '@wikimedia/codex-icons'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
@@ -21,6 +21,7 @@ import FieldInput from './FieldInput.vue'
 import { linked } from './links.ts'
 import type { Note } from './notes.ts'
 import NoteText from './NoteText.vue'
+import { noteIcon } from './noteIcon.ts'
 import QuickFix from './QuickFix.vue'
 import Thumb from './Thumb.vue'
 
@@ -257,7 +258,7 @@ function focusout(event: FocusEvent): void {
         :lang="flag ? undefined : lang"
         ><CdxIcon
           v-if="told && narrow"
-          :icon="stops ? cdxIconError : cdxIconAlert"
+          :icon="noteIcon(notes ?? [])"
           size="x-small"
         /><template v-for="(piece, at) in written" :key="at"
           ><span v-if="piece.target" class="ml-link" :title="piece.target">{{ piece.text }}</span
@@ -271,11 +272,11 @@ function focusout(event: FocusEvent): void {
           v-if="fixes"
           :ask="ask"
           :of="notes"
-          :icon="stops ? cdxIconError : cdxIconAlert"
+          :icon="noteIcon(notes ?? [])"
           :manual="() => emit('edit', index)"
           :tabbable="active"
         />
-        <CdxIcon v-else :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
+        <CdxIcon v-else :icon="noteIcon(notes ?? [])" size="x-small" />
         <span>
           <NoteText
             v-for="(note, at) in notes"

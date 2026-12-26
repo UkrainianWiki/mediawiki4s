@@ -267,14 +267,14 @@ interface Members {
 interface Listed {
   query?: {
     searchinfo?: { totalhits: number }
-    pages?: { revisions?: { slots: { main: { content?: string } } }[] }[]
+    pages?: { title: string; revisions?: { slots: { main: { content?: string } } }[] }[]
   }
   continue?: Params
 }
 
 /**
  * The ids that the lists have under a prefix, read from the pages that one search finds with it;
- * `complete` unless there are more such pages than are read. Numbers in use are so found with few
+ * `complete` unless there are more such pages than are read, or the text of one does not come. Numbers in use are so found with few
  * requests, where one asked of each in turn is many, and the search soon says it is too busy.
  */
 export async function idsOnLists(
@@ -297,13 +297,17 @@ export async function idsOnLists(
     rvslots: 'main'
   }
   const ids: string[] = []
+  const named = new Set<string>()
+  const read = new Set<string>()
   let more: Params | undefined = {}
   // The pages' texts may come in parts. More pages than one search gives are not asked for.
   for (let part = 0; more && !('gsroffset' in more) && part < mostParts; part++) {
     const answer: Listed = await apis.list.get({ ...asked, ...more })
     for (const page of answer.query?.pages ?? []) {
+      named.add(page.title)
       const content = page.revisions?.[0]?.slots.main.content
       if (content === undefined) continue
+      read.add(page.title)
       for (const row of readPage(content, templates).rows) {
         const id = valueOf(row, idFields[0]!).replace(comment, '').trim()
         if (id.startsWith(start)) ids.push(id)
@@ -311,7 +315,8 @@ export async function idsOnLists(
     }
     more = answer.continue
   }
-  return { ids, complete: more === undefined }
+  const complete = more === undefined && [...named].every(title => read.has(title))
+  return { ids, complete }
 }
 
 /**

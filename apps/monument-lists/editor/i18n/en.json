@@ -233,5 +233,9 @@
 	"paste-cell": "Put it all into this one cell",
 	"paste-other-cell": "The one cell is of another field. Choose its field, or untick the box.",
 	"paste-gone": "A row that this paste was made for is no longer there. Paste again.",
-	"stored-kept": "Unfinished wikitexts are kept ($1): they do not need that version."
+	"stored-kept": "Unfinished wikitexts are kept ($1): they do not need that version.",
+	"ids-unchecked": "The wiki’s search is too busy: {{PLURAL:$1|the id of $1 row was|the ids of $1 rows were}} not checked.",
+	"finding-id-known-both": "Is on Commons and in Wikidata.",
+	"finding-id-known-photos": "Is on Commons.",
+	"finding-id-known-items": "Is in Wikidata."
 }

@@ -5,7 +5,7 @@
  * mounted.
  */
 import { CdxButton, CdxIcon } from '@wikimedia/codex'
-import { cdxIconAdd, cdxIconAlert, cdxIconError, cdxIconNext } from '@wikimedia/codex-icons'
+import { cdxIconAdd, cdxIconNext } from '@wikimedia/codex-icons'
 import {
   computed,
   inject,
@@ -29,6 +29,7 @@ import type { Draft } from './drafts.ts'
 import { belowOf } from './layout.ts'
 import { plain } from './links.ts'
 import type { Note, RowNotes } from './notes.ts'
+import { noteIcon } from './noteIcon.ts'
 import QuickFix from './QuickFix.vue'
 import { rowsKey } from './rowMenu.ts'
 import RowMenu from './RowMenu.vue'
@@ -319,10 +320,10 @@ defineExpose({ focusRow, refocus })
               v-if="note.fix"
               :ask="() => ask(item.row.key, note.field)"
               :of="note"
-              :icon="note.stops ? cdxIconError : cdxIconAlert"
+              :icon="noteIcon([note])"
               :manual="() => emit('open', item.row.key)"
             />
-            <CdxIcon v-else :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
+            <CdxIcon v-else :icon="noteIcon([note])" size="x-small" />
             <span>{{ note.text }}</span>
           </p>
         </div>

@@ -213,7 +213,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
    * not carried to it or kept. They are still shown meanwhile: without them the rows would be seen
    * as they were before the save.
    */
-  let afterSave = false
+  const afterSave = shallowRef(false)
   /** Whether the storage has been taken in, so that it is not taken twice. */
   let restored = false
   /** The wikitexts not applied, kept beside the changes; undefined until the record is taken in. */
@@ -228,7 +228,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     for (const { revision, conflict } of pending.value) {
       held.set(revision, [...(held.get(revision) ?? []), conflict.change])
     }
-    const own = afterSave ? { entries: [], mends: [] } : { entries: entries.value, mends: mends.value }
+    const own = afterSave.value ? { entries: [], mends: [] } : { entries: entries.value, mends: mends.value }
     const record = {
       revision: base.value?.revision.id ?? 0,
       changes: own.entries.map(entry => entry.change),
@@ -263,8 +263,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       const own = {
         revision: current.revision.id,
         page: current.read,
-        mends: afterSave ? [] : mends.value,
-        changes: afterSave ? [] : entries.value.map(entry => entry.change)
+        mends: afterSave.value ? [] : mends.value,
+        changes: afterSave.value ? [] : entries.value.map(entry => entry.change)
       }
       return { groups: [...conflicted, own], sent: sent.value, lost: lost.value }
     }
@@ -354,7 +354,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       }
       // What was read before is still good to work on, unless it was to be replaced.
       if (anew) base.value = undefined
-      if (afterSave) {
+      if (afterSave.value) {
         entries.value = []
         mends.value = []
       }
@@ -392,8 +392,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   const changes = computed(() => entries.value.map(entry => entry.change))
   const conflicts = computed(() => pending.value.map(p => p.conflict))
   const revision = computed(() => base.value?.revision)
-  /** The changes of the person: those of rows and those of the text. */
-  const count = computed(() => entries.value.length + mends.value.length)
+  /** The changes of the person still to be saved: those of rows and those of the text. */
+  const count = computed(() => (afterSave.value ? 0 : entries.value.length + mends.value.length))
 
   const findings = computed(() =>
     base.value
@@ -933,11 +933,11 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     }
     if (result.kind === 'saved' || result.kind === 'unchanged') {
       arrivalUnknown.value = false
-      afterSave = true
+      afterSave.value = true
       history.value = []
       persist()
       await load(true)
-      afterSave = false
+      afterSave.value = false
       return result
     }
     persist()

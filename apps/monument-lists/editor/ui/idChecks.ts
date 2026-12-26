@@ -1,13 +1,16 @@
 // What the wiki beyond the page knows of ids. A new row's id is proposed from the page; where the
 // wiki can be asked, the numbers that the lists have under its prefix are read first, then Commons
 // and Wikidata are asked about the one above them. An id that a person types or changes is asked
-// about once. Nothing is asked of an id that nobody touched, and one question runs at a time.
+// about once. Nothing is asked of an id that nobody touched, and one question runs at a time: the
+// searches for a free id first, since a new row waits on them. A wiki that says it is too busy is
+// asked no more until the person says to try again.
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
 import { shownText } from '../checks.ts'
 import { nextId as following } from '../ids.ts'
 import type { ListFinding, RowView } from '../state/useList.ts'
+import { WikiError } from '../wiki/api.ts'
 import { idsOnLists, idTaken, nextId, type Apis } from '../wiki/lookups.ts'
 
 /** The search for a free id of a series under a prefix. */
@@ -22,6 +25,16 @@ interface Search {
 }
 
 type Use = Awaited<ReturnType<typeof idTaken>>
+
+/** The answers by which the wiki asks to be left alone. */
+const tooBusy = (error: unknown): boolean =>
+  error instanceof WikiError && /too-busy|ratelimited|maxlag/.test(error.code)
+
+interface Job {
+  run: () => Promise<void>
+  /** Told in place of running while the wiki is too busy. */
+  skip: () => void
+}
 
 export function useIdChecks(
   apis: Apis,
@@ -39,11 +52,29 @@ export function useIdChecks(
 
   const searches = shallowRef<ReadonlyMap<string, Search>>(new Map())
   const uses = shallowRef<ReadonlyMap<string, Use | 'running' | 'failed'>>(new Map())
-  let queue: Promise<unknown> = Promise.resolve()
+  const searching: Job[] = []
+  const checking: Job[] = []
+  let running = false
+  const busy = shallowRef(false)
   let closed = false
   onScopeDispose(() => (closed = true))
-  const inTurn = (ask: () => Promise<void>): void => {
-    queue = queue.then(() => (closed ? undefined : ask()))
+
+  function inTurn(queue: Job[], job: Job): void {
+    queue.push(job)
+    void work()
+  }
+
+  async function work(): Promise<void> {
+    if (running) return
+    running = true
+    // So that all that is asked for at once is seen before the first is chosen.
+    await Promise.resolve()
+    let job: Job | undefined
+    while (!closed && (job = searching.shift() ?? checking.shift())) {
+      if (busy.value) job.skip()
+      else await job.run()
+    }
+    running = false
   }
 
   const idIn = (row: RowView): string => shownText(row.values.get(field!) ?? '')
@@ -60,9 +91,20 @@ export function useIdChecks(
     return { key: `${prefix} ${series.from}`, prefix, series }
   }
 
+  /** The ids that a check has found anywhere: none of them is offered. */
+  const inUse = computed(() =>
+    [...uses.value].flatMap(([id, use]) =>
+      typeof use === 'object' && use.pages + use.lists.length + use.photos + use.items.length > 0
+        ? [id]
+        : []
+    )
+  )
+
   /** The page's proposal, raised above what has been found in use. */
-  const raised = (proposal: string, used: readonly string[]): string | undefined =>
-    used.length ? following(proposal, [...onPage(), ...used], config) : proposal
+  function raised(proposal: string, used: readonly string[]): string | undefined {
+    const all = [...used, ...inUse.value]
+    return all.length ? following(proposal, [...onPage(), ...all], config) : proposal
+  }
 
   const searchOf = (key: string): Search => searches.value.get(key) ?? { used: [] }
   const put = (key: string, search: Search): void => {
@@ -79,46 +121,49 @@ export function useIdChecks(
     const { key, prefix, series } = seriesOf(proposal)
     const used = new Set(searchOf(key).used)
     put(key, { running: true, used: [...used] })
-    inTurn(async () => {
+    let asking: 'lists' | 'candidate' = 'lists'
+    const failed = (): void => put(key, { used: [...used], failed: asking })
+    const run = async (): Promise<void> => {
       try {
         let found = listed.get(prefix)
         if (!found) {
           const { ids, complete } = await idsOnLists(apis, config, prefix)
           ids.forEach(id => used.add(id))
-          if (!complete) return put(key, { used: [...used], failed: 'lists' })
+          if (!complete) return failed()
           listed.set(prefix, (found = ids))
         }
         found.forEach(id => used.add(id))
-      } catch {
-        return put(key, { used: [...used], failed: 'lists' })
-      }
-      try {
-        const known = [...onPage(), ...used]
+        asking = 'candidate'
+        const known = [...onPage(), ...used, ...inUse.value]
         const free = await nextId(apis, config, prefix, known, series, id => used.add(id))
         // Found free, it is not asked about again when it is taken.
         tell(free, { pages: 0, lists: [], photos: 0, items: [] })
         put(key, { used: [...used], free })
-      } catch {
-        put(key, { used: [...used], failed: 'candidate' })
+      } catch (error) {
+        if (tooBusy(error)) busy.value = true
+        failed()
       }
-    })
+    }
+    inTurn(searching, { run, skip: failed })
   }
 
-  function again(proposal: string): void {
+  function searchAgain(proposal: string): void {
+    busy.value = false
     const { key } = seriesOf(proposal)
     put(key, { used: searchOf(key).used })
     search(proposal)
   }
 
   watch(
-    () => [findings(), searches.value] as const,
+    () => [findings(), searches.value, inUse.value] as const,
     ([all]) => {
       if (!can) return
       for (const { proposal } of all) {
         if (proposal === undefined) continue
         const { running, failed, free } = searchOf(seriesOf(proposal).key)
         // Again only when the one found has been given to a row.
-        if (!running && !failed && (free === undefined || onPage().includes(free))) {
+        const taken = free !== undefined && (onPage().includes(free) || inUse.value.includes(free))
+        if (!running && !failed && (free === undefined || taken)) {
           search(proposal)
         }
       }
@@ -139,13 +184,28 @@ export function useIdChecks(
 
   function check(id: string): void {
     tell(id, 'running')
-    inTurn(async () => {
+    const skip = (): void => tell(id, 'failed')
+    const run = async (): Promise<void> => {
       try {
         tell(id, await idTaken(apis, config, id))
-      } catch {
-        tell(id, 'failed')
+      } catch (error) {
+        if (tooBusy(error)) busy.value = true
+        skip()
       }
-    })
+    }
+    inTurn(checking, { run, skip })
+  }
+
+  /** The ids of rows that could not be checked for the wiki being too busy. */
+  const unchecked = computed(() =>
+    busy.value ? touched.value.filter(({ id }) => uses.value.get(id) === 'failed').length : 0
+  )
+
+  /** Asks again all that a busy wiki left unasked. */
+  function again(): void {
+    busy.value = false
+    for (const [key, search] of searches.value) if (search.failed) put(key, { used: search.used })
+    for (const { id } of touched.value) if (uses.value.get(id) === 'failed') check(id)
   }
 
   watch(
@@ -163,7 +223,9 @@ export function useIdChecks(
       const use = uses.value.get(id)
       const at = { row, field: field!, stops: false }
       if (use === 'failed') {
-        return [{ ...at, kind: 'id-unchecked', id, retry: () => check(id) }]
+        // With the wiki busy there is one button for all of them.
+        const retry = busy.value ? undefined : () => check(id)
+        return [{ ...at, kind: 'id-unchecked', id, ...(retry && { retry }) }]
       }
       if (use === undefined || use === 'running') return []
       const lists = use.lists.filter(name => spaced(name) !== spaced(title))
@@ -171,9 +233,9 @@ export function useIdChecks(
       const own = asRead.value.has(id) ? 1 : 0
       const pages = Math.max(0, use.pages - use.lists.length - (use.lists.length ? 0 : own))
       const used = lists.length + pages + use.photos + use.items.length
-      return used
-        ? [{ ...at, kind: 'id-used', id, use: { ...use, lists, pages } }]
-        : []
+      // Files and an item are what a right id has: only other lists and pages speak against it.
+      const calm = lists.length + pages === 0 ? ({ calm: true } as const) : {}
+      return used ? [{ ...at, ...calm, kind: 'id-used', id, use: { ...use, lists, pages } }] : []
     })
   )
 
@@ -184,12 +246,17 @@ export function useIdChecks(
     if (failed) {
       const next = raised(proposal, used)
       if (next === undefined) return rest
-      return { ...finding, proposal: next, search: failed, retry: () => again(proposal) }
+      const retry = busy.value ? {} : { retry: () => searchAgain(proposal) }
+      return { ...finding, proposal: next, search: failed, ...retry }
     }
-    return !running && free !== undefined && !onPage().includes(free)
+    return !running && free !== undefined && !onPage().includes(free) && !inUse.value.includes(free)
       ? { ...finding, proposal: free, search: 'found' }
       : { ...rest, search: 'running' }
   }
 
-  return computed((): ListFinding[] => [...findings().map(searched), ...elsewhere.value])
+  return {
+    findings: computed((): ListFinding[] => [...findings().map(searched), ...elsewhere.value]),
+    unchecked,
+    again
+  }
 }

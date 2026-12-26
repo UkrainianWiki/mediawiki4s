@@ -1,0 +1,155 @@
+import { flushPromises } from '@vue/test-utils'
+import { effectScope, shallowRef } from 'vue'
+import { describe, expect, test } from 'vitest'
+
+import type { ListConfig } from '../../config/lists.ts'
+import type { ListFinding, RowView } from '../state/useList.ts'
+import { WikiError, type Params, type WikiApi } from '../wiki/api.ts'
+import { useIdChecks } from './idChecks.ts'
+import { config } from './testing.ts'
+
+const asking: ListConfig = {
+  ...config,
+  idPrefixLength: 2,
+  idSeparator: '-',
+  idSeries: [{ from: 1, to: 999, label: { en: 'all' } }],
+  commonsTrackerCategory: 'Known ids',
+  wikidataPrefix: 'XX-'
+}
+
+/** A row whose id the person typed, or a new one. */
+const view = (key: number, id: string, added = false): RowView => ({
+  key,
+  values: new Map([['ID', id]]),
+  table: 0,
+  added,
+  moved: false,
+  changed: new Set(added ? [] : ['ID'])
+})
+
+interface Wiki {
+  /** The ids that stand on another list, have files, or items. */
+  lists?: string[]
+  photos?: string[]
+  items?: string[]
+  /** What the searches of the lists' wiki fail with. */
+  fail?: () => Error | undefined
+}
+
+function wikiOf(wiki: Wiki) {
+  const asked: string[] = []
+  const has = (ids: string[] = [], query: string) => ids.some(id => query.includes(id))
+  const hits = (titles: string[]) => ({
+    query: { searchinfo: { totalhits: titles.length }, search: titles.map(title => ({ title })) }
+  })
+  const api: WikiApi = {
+    async get(params: Params) {
+      await Promise.resolve()
+      if (params.list === 'categorymembers') return { query: { categorymembers: [] } }
+      if (params.generator === 'search') {
+        asked.push('lists')
+        return { query: { searchinfo: { totalhits: 0 }, pages: [] } }
+      }
+      const query = String(params.srsearch)
+      asked.push(query)
+      const failure = wiki.fail?.()
+      if (failure) throw failure
+      if (query.startsWith('haswbstatement')) return hits(has(wiki.items, query) ? ['Q5'] : [])
+      if (params.srnamespace === '6|14') return hits(has(wiki.photos, query) ? ['File:A.jpg'] : [])
+      return hits(has(wiki.lists, query) ? ['Other list'] : [])
+    },
+    edit: async () => ({})
+  }
+  return { api, asked }
+}
+
+function checking(
+  wiki: Wiki,
+  given: RowView[],
+  found: () => ListFinding[] = () => []
+) {
+  const { api, asked } = wikiOf(wiki)
+  const rows = shallowRef(given)
+  const scope = effectScope()
+  const checks = scope.run(() =>
+    useIdChecks(
+      { list: api, commons: api, wikidata: api },
+      asking,
+      'This list',
+      found,
+      () => rows.value,
+      () => []
+    )
+  )!
+  return { ...checks, rows, asked, scope }
+}
+
+const settle = async () => {
+  for (let i = 0; i < 40; i++) await flushPromises()
+}
+const missing = (row: number): ListFinding => ({
+  row,
+  field: 'ID',
+  kind: 'id-missing',
+  stops: false,
+  proposal: '01-002'
+})
+
+describe('an id that the person typed', () => {
+  test('is not offered to a new row once it was found in use', async () => {
+    const found = shallowRef<ListFinding[]>([])
+    const { findings, rows } = checking(
+      { photos: ['01-004'] },
+      [view(1, '01-001'), view(2, '01-004')],
+      () => found.value
+    )
+    await settle()
+    // The row that had it gets another, so it stands on the page no more.
+    rows.value = [view(1, '01-001'), view(2, '01-002'), view(3, '', true)]
+    found.value = [missing(3)]
+    await settle()
+    expect(findings.value.find(one => one.kind === 'id-missing')!.proposal).toBe('01-005')
+  })
+
+  test('with files and an item alone is told calmly, not as a warning', async () => {
+    const { findings } = checking({ photos: ['01-004'], items: ['01-004'] }, [view(1, '01-004')])
+    await settle()
+    const [told] = findings.value
+    expect(told).toMatchObject({ kind: 'id-used', calm: true })
+  })
+
+  test('on another list is a warning still', async () => {
+    const { findings } = checking({ lists: ['01-004'], photos: ['01-004'] }, [view(1, '01-004')])
+    await settle()
+    expect(findings.value[0]).toMatchObject({ kind: 'id-used' })
+    expect(findings.value[0]!.calm).toBeUndefined()
+  })
+})
+
+describe('with many rows to check', () => {
+  const many = Array.from({ length: 20 }, (_, i) => view(i + 1, `01-${String(i + 1).padStart(3, '0')}`))
+
+  test('the search for a free id goes before the checks', async () => {
+    const { asked } = checking({}, [...many, view(99, '', true)], () => [missing(99)])
+    await settle()
+    expect(asked[0]).toBe('lists')
+  })
+
+  test('a wiki that is too busy is asked no more, until asked to try again', async () => {
+    let busy = true
+    const wiki = { fail: () => (busy ? new WikiError('cirrussearch-too-busy-error', 'x') : undefined) }
+    const { findings, unchecked, again, asked } = checking(wiki, many)
+    await settle()
+    // The four questions of the first id and nothing of the others.
+    expect(asked).toHaveLength(4)
+    expect(unchecked.value).toBe(20)
+    expect(findings.value.filter(one => one.kind === 'id-unchecked')).toHaveLength(20)
+    expect(findings.value.some(one => one.retry)).toBe(false)
+    busy = false
+    again()
+    await settle()
+    expect(unchecked.value).toBe(0)
+    expect(findings.value).toEqual([])
+    expect(asked.length).toBe(4 + 20 * 4)
+  })
+})

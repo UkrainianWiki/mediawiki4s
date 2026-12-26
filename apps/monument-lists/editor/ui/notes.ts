@@ -12,6 +12,8 @@ export interface Note {
   text: string
   /** Whether the page cannot be saved with it. */
   stops: boolean
+  /** It tells what is so, and warns of nothing. */
+  calm?: true
   /** The words of the text that name another row, and that row. */
   link?: { label: string; key: number }
   /** Whether there may be a way to mend it from the table. */
@@ -66,6 +68,10 @@ export function findingText(
   if (kind === 'id-unchecked') return msg('finding-id-unchecked', finding.id!)
   if (kind === 'id-used') {
     const { lists, pages, photos, items } = finding.use!
+    if (finding.calm) {
+      const where = photos ? (items.length ? 'both' : 'photos') : 'items'
+      return msg(`finding-id-known-${where}`)
+    }
     const where = [
       lists.length ? msg('id-used-lists', lists.join(', ')) : '',
       pages ? msg('id-used-pages', pages) : '',
@@ -140,6 +146,7 @@ export function rowNotes(): (
     }
     for (const finding of findings) {
       const { row, field, stops, other } = finding
+      const calm = finding.calm ? ({ calm: true } as const) : undefined
       if (row === undefined) continue
       // A broken row tells its own signs, over its wikitext.
       if (finding.sign && finding.kind !== 'value-unsafe' && broken.has(row)) continue
@@ -155,10 +162,11 @@ export function rowNotes(): (
         finding.retry !== undefined
       const fix = mendable ? ({ fix: true } as const) : undefined
       if (field !== undefined && shown.has(field)) {
-        ;(notes.cells[field] ??= []).push({ text, stops, link, ...fix })
+        ;(notes.cells[field] ??= []).push({ text, stops, link, ...fix, ...calm })
       } else {
         const worded = field === undefined ? text : msg('row-word', label(field), text)
-        notes.row.push({ text: worded, stops, link, ...fix, ...(field !== undefined && { field }) })
+        const at = field !== undefined && { field }
+        notes.row.push({ text: worded, stops, link, ...fix, ...calm, ...at })
       }
     }
     const next: typeof cache = new Map()
