@@ -185,12 +185,15 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
       throw IllegalStateException("it waits for ever")
     def close(): Unit = closed.countDown()
 
-  /** `metrics ui` on a folder of its own, serving in a thread of its own. */
+  /** `metrics ui` on a folder of its own, serving in a thread of its own. Each line it tells goes
+    * through `terminal` first.
+    */
   private final class Page(
       env: Map[String, String],
       browser: Boolean,
       in: InputStream,
-      backend: () => Backend[Identity]
+      backend: () => Backend[Identity],
+      terminal: String => Unit = _ => ()
   ):
     val dir: Path = Files.createTempDirectory("metrics")
     private val bytes = ByteArrayOutputStream()
@@ -212,7 +215,10 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
         Invocation.Ui(dir, browser),
         env + ("XDG_CACHE_HOME" -> dir.resolve("cache").toString),
         backend,
-        told.add(_): Unit,
+        line =>
+          terminal(line)
+          told.add(line): Unit
+        ,
         surroundings
       )
     )
@@ -372,6 +378,41 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     eventually(page.json("api/runs/current")("ended") shouldBe ujson.Str("incomplete"))
     page.told.asScala should contain("a: not counted: NotAWikimediaWiki")
     page.stdout shouldBe empty
+    page.exit()
+  }
+
+  it should "let a person skip an activity while the terminal takes no line, and keep their order" in {
+    val shut = CountDownLatch(1)
+    val waiting = Waiting()
+    val page = Page(
+      Contact,
+      browser = true,
+      ended,
+      () => waiting,
+      line => if line.startsWith("a: not counted") then shut.await()
+    )
+    page.address
+    val refused = OfAWiki.replace("xx.wikipedia", "xx.wikipeda")
+    val asked = OfAWiki.linesIterator.toVector.last.replace("a\tA", "b\tB")
+    Files.writeString(page.dir.resolve("activities.tsv"), s"$refused$asked\n", UTF_8)
+    page.post("api/runs", """{"year": 2025, "keep": false, "history": false}""")
+    waiting.asked.await(WaitSeconds, TimeUnit.SECONDS) shouldBe true
+    try
+      eventually(page.json("api/runs/current")("activities")(0)("state").str shouldBe "failed")
+      val skipped =
+        CompletableFuture.supplyAsync(() =>
+          page.post("api/runs/current/skip", """{"activity": "b"}""")
+        )
+      skipped.get(WaitSeconds, TimeUnit.SECONDS)("activities")(1)("state").str shouldBe "skipped"
+      withClue("the count does not wait for the terminal for ever: ")(
+        eventually(page.json("api/runs/current")("ended").str shouldBe "nothing-counted")
+      )
+      page.told.asScala.count(_.contains("not counted")) shouldBe 0
+    finally shut.countDown()
+    eventually(
+      page.told.asScala.toVector.filter(_.contains("not counted")) shouldBe
+        Vector("a: not counted: NotAWikimediaWiki", "b: not counted: skipped")
+    )
     page.exit()
   }
 
