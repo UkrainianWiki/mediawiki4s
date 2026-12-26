@@ -376,8 +376,13 @@ describe('findings', () => {
 
   test('a refusal that names no change is of the whole page', async () => {
     // Without the first row the text after it reads as a heading, which moves the second.
-    const { list, keys } = await opened(`{{Head}}\n{{Row|ID=1}}== x ==\n{{Row|ID=2}}\n`)
-    list.remove(keys[0]!)
+    const page = `{{Head}}\n{{Row|ID=1}}== x ==\n{{Row|ID=2}}\n`
+    // Not offered on the screen any more, so it is a change that the browser has kept.
+    const storage = memory()
+    const changes = [{ kind: 'delete', row: 0, source: { kind: 'person' } }]
+    storage.setItem(key, JSON.stringify({ version: 1, revision: 1, held: [], changes }))
+    const list = start(scripted(newest(1, page)), storage)
+    await list.ready
     expect(list.findings.value).toEqual([{ kind: 'change-refused', reason: 'wikitext', stops: true }])
   })
 })

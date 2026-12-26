@@ -237,5 +237,8 @@
 	"ids-unchecked": "Over the table, with a button to try again. $1: a number of rows.",
 	"finding-id-known-both": "Told calmly at a row's id: files on Commons and an item of Wikidata have it, which is as it should be.",
 	"finding-id-known-photos": "As finding-id-known-both, for files alone.",
-	"finding-id-known-items": "As finding-id-known-both, for an item alone."
+	"finding-id-known-items": "As finding-id-known-both, for an item alone.",
+	"row-why-remove": "Why a row cannot be removed, under the entry of its menu.",
+	"row-why-saving": "Why nothing can be done with rows, under each entry of a row's menu and on the buttons that add one.",
+	"row-why-uncertain": "As row-why-saving, after a save that got no answer."
 }

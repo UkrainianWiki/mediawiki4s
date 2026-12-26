@@ -237,5 +237,8 @@
 	"ids-unchecked": "The wiki’s search is too busy: {{PLURAL:$1|the id of $1 row was|the ids of $1 rows were}} not checked.",
 	"finding-id-known-both": "Is on Commons and in Wikidata.",
 	"finding-id-known-photos": "Is on Commons.",
-	"finding-id-known-items": "Is in Wikidata."
+	"finding-id-known-items": "Is in Wikidata.",
+	"row-why-remove": "Without it the page’s markup would break. Mend the markup beside it first.",
+	"row-why-saving": "The page is being read or saved.",
+	"row-why-uncertain": "It is not known whether the page was saved. Read it again first."
 }

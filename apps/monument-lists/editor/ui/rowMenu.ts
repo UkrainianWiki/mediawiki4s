@@ -14,6 +14,8 @@ export interface Rows {
   items: (key: number) => MenuButtonItemData[]
   run: (key: number, action: RowAction) => void
   addAtEnd: (table: number) => void
+  /** Why no row can be changed now, in words; nothing where they can. */
+  closed: () => string | undefined
 }
 
 export const rowsKey: InjectionKey<Rows> = Symbol('rows')
@@ -40,12 +42,14 @@ export function menuItems(
   msg: Msg,
   view: RowView,
   blocks: RowBlocks,
-  config: ListConfig
+  config: ListConfig,
+  closed?: string
 ): MenuButtonItemData[] {
   return entries.map(([value, label]) => {
     const why = blocks[value]
     const note = value === 'duplicate' ? msg('row-duplicate-note') : undefined
-    const description = why ? blockedText(msg, why, view, config) : note
-    return { value, label: msg(label), ...(description && { description }), disabled: !!why }
+    const description = closed ?? (why ? blockedText(msg, why, view, config) : note)
+    const disabled = !!closed || !!why
+    return { value, label: msg(label), ...(description && { description }), disabled }
   })
 }

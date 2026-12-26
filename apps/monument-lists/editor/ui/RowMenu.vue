@@ -43,7 +43,8 @@ function choose(value: unknown): void {
       v-if="removed"
       weight="quiet"
       :aria-label="msg('row-restore')"
-      :title="msg('row-restore')"
+      :title="rows!.closed() ?? msg('row-restore')"
+      :disabled="!!rows!.closed()"
       :tabindex="skipped ? -1 : 0"
       @click="rows!.run(row, 'restore')"
     >

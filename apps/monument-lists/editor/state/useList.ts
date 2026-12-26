@@ -100,6 +100,8 @@ export type Blocked =
   | { kind: 'nested' }
   /** No row can be put there, for the broken markup that stands by it. */
   | { kind: 'place' }
+  /** Without it the markup around it would read otherwise. */
+  | { kind: 'remove' }
   /** It is the first, or the last, of its section. */
   | { kind: 'first' | 'last' }
   /** The page has no other section. */
@@ -526,7 +528,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     // A new row is not on the page, and goes whatever it holds.
     const why = view.added ? undefined : unchangeable(view)
     if (why) return why
-    return { next: removeRow(base.value!, entries.value, key), key }
+    const next = tried((sheet, list) => removeRow(sheet, list, key))
+    return next ? { next, key } : { kind: 'remove' }
   }
 
   function planMove(key: number, after: number | 'start', table: number): Plan {
@@ -615,12 +618,16 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     return view ? otherTables(view).filter(at => !why(planToEnd(key, at))) : []
   }
 
-  /** What a row's menu cannot do, and why. */
+  /**
+   * What a row's menu cannot do, and why. The sections that would take it are not tried here:
+   * each is tried by writing and reading the whole page, which takes long with many of them.
+   * `sectionsFor` does it, when they are to be chosen from.
+   */
   function blocked(key: number): RowBlocks {
     const view = viewOf(key)
     if (!view) return {}
-    const elsewhere = otherTables(view).map(at => why(planToEnd(key, at)))
-    const closed: Blocked = elsewhere[0] ?? { kind: 'one' }
+    const toSection: Blocked | undefined =
+      unchangeable(view) ?? (otherTables(view).length ? undefined : { kind: 'one' })
     const found: [keyof RowBlocks, Blocked | undefined][] = [
       ['add', why(planAdd(key, view.table, []))],
       ['addEnd', blockedEnd(view.table)],
@@ -628,7 +635,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       ['remove', why(planRemove(key))],
       ['up', why(planBy(key, 'up'))],
       ['down', why(planBy(key, 'down'))],
-      ['toSection', elsewhere.every(Boolean) ? closed : undefined]
+      ['toSection', toSection]
     ]
     return Object.fromEntries(found.filter(([, one]) => one))
   }

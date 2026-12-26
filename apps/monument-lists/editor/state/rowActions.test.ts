@@ -398,3 +398,23 @@ describe('a row moved below one that is then removed', () => {
     expect(seen(list)).toEqual(['Mill', 'Barn'])
   })
 })
+
+describe('a row whose removal would break the page', () => {
+  // With a heading right after it on one line, what is left would not be a table's end.
+  const tight = `== A ==\n{{Head}}\n${row(id(1), 'Mill')}${row(id(2), 'Barn').trimEnd()}== B ==\n{{Head}}\n${row(id(3), 'Kiln')}`
+
+  test('is told so beforehand, and is not removed', async () => {
+    const { list, key } = await opened(tight)
+    expect(list.blocked(key('Barn')).remove).toEqual({ kind: 'remove' })
+    expect(list.remove(key('Barn'))).toEqual({ kind: 'remove' })
+    expect(list.count.value).toBe(0)
+  })
+})
+
+describe('the sections of a row', () => {
+  test('are tried when asked for, not as its menu is opened', async () => {
+    const { list, key } = await opened(table('A', row(id(1), 'Mill')) + table('B', open))
+    expect(list.blocked(key('Mill')).toSection).toBeUndefined()
+    expect(list.sectionsFor(key('Mill'))).toEqual([])
+  })
+})

@@ -444,7 +444,36 @@ async function focusOn(position: Position): Promise<void> {
   const cell = cellOf({ key: position.key, col: colIn(row, position.col) })
   cell?.focus({ preventScroll: true })
   cell?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  if (cell) keepInSight(cell)
 }
+
+// Rows above the one gone to may still grow, as their notes and pictures come, and push it out of
+// the window. It is brought back for a while, until the person does anything themselves.
+const followFor = 3000
+const theirs = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+let followed: HTMLElement | undefined
+let following: ReturnType<typeof setTimeout> | undefined
+
+function letGo(): void {
+  followed = undefined
+  clearTimeout(following)
+  for (const type of theirs) window.removeEventListener(type, letGo, true)
+}
+function keepInSight(cell: HTMLElement): void {
+  letGo()
+  followed = cell
+  following = setTimeout(letGo, followFor)
+  for (const type of theirs) window.addEventListener(type, letGo, true)
+}
+onBeforeUnmount(letGo)
+watch(
+  offsets,
+  () => {
+    if (followed === undefined || followed !== document.activeElement) return
+    followed.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  },
+  { flush: 'post' }
+)
 
 function activate(key: number, col: number): void {
   const row = rowsShown.value.find(one => one.key === key)
@@ -757,6 +786,7 @@ function follow(event: Event): void {
                 class="ml-add"
                 weight="quiet"
                 :disabled="readonly"
+                :title="rowActions!.closed()"
                 :aria-label="msg('row-add-to', item.heading)"
                 :tabindex="keysOfTable.has(item.table) ? -1 : 0"
                 @click="rowActions!.addAtEnd(item.table)"

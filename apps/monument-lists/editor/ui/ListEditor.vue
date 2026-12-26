@@ -509,10 +509,19 @@ function runRow(key: number, action: RowAction): void {
   }
 }
 
+const rowsClosed = (): string | undefined => {
+  if (!readonly.value) return undefined
+  return msg(uncertain.value ? 'row-why-uncertain' : 'row-why-saving')
+}
+
 provide(rowsKey, {
+  closed: rowsClosed,
   items: key => {
     const view = rows.value.find(row => row.key === key)
-    return view ? menuItems(msg, view, list.blocked(key), props.config) : []
+    if (!view) return []
+    // Nothing is tried on the page where nothing can be done.
+    const why = rowsClosed()
+    return menuItems(msg, view, why ? {} : list.blocked(key), props.config, why)
   },
   run: runRow,
   addAtEnd: at => {
@@ -882,7 +891,9 @@ async function dropStored(): Promise<void> {
       @default="stay"
       @update:open="stay"
     >
+      <p v-if="moving !== undefined && sections.length === 0">{{ msg('row-why-place') }}</p>
       <CdxSelect
+        v-else
         v-model:selected="section"
         :menu-items="sections"
         :default-label="msg('section-field')"

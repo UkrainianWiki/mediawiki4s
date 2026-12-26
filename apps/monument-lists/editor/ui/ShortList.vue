@@ -272,6 +272,8 @@ defineExpose({ focusRow, refocus })
         <CdxButton
           class="ml-add"
           weight="quiet"
+          :disabled="!!rowActions!.closed()"
+          :title="rowActions!.closed()"
           :aria-label="msg('row-add-to', item.heading)"
           @click="rowActions!.addAtEnd(item.table)"
         >
