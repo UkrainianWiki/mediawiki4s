@@ -280,3 +280,62 @@ describe('the form’s search', () => {
     expect(editor.find('.ml-form .ml-photo__said').text()).toBe('')
   })
 })
+
+// A browser gives the focus to the cell itself where something in it that takes none is clicked:
+// the words of the search, the gap between its results, the room below an input.
+describe('a click within an edited cell that lands on no control', () => {
+  async function typed(column: string, text: string) {
+    const { editor } = await openList([mill()])
+    await cell(editor, 0, column).trigger('click')
+    await flushPromises()
+    await type(text)
+    return { editor, at: cell(editor, 0, column).element as HTMLElement }
+  }
+
+  const outside = (): HTMLElement => {
+    const elsewhere = document.body.appendChild(document.createElement('button'))
+    elsewhere.focus()
+    return elsewhere
+  }
+
+  test.each([
+    ['Photo', 'My photo.jpg'],
+    ['Name', 'Water mill']
+  ])('leaves a cell of %s to be ended by leaving it', async (column, text) => {
+    const { editor, at } = await typed(column, text)
+    at.focus()
+    await flushPromises()
+    expect(edited(editor).element.value).toBe(text)
+    outside()
+    await flushPromises()
+    expect(edited(editor).exists()).toBe(false)
+    expect(cell(editor, 0, column).text()).toContain(text)
+    expect(changes(editor)).toBe('1 change')
+  })
+
+  test('keeps what was typed when another cell is opened', async () => {
+    const { editor, at } = await typed('Photo', 'My photo.jpg')
+    at.focus()
+    await cell(editor, 0, 'Name').trigger('click')
+    await flushPromises()
+    expect(cell(editor, 0, 'Photo').text()).toContain('My photo.jpg')
+    expect(changes(editor)).toBe('1 change')
+  })
+
+  // Whatever way the editing is ended from outside, what was typed is not dropped.
+  test('keeps what was typed when the cell is closed without having lost the focus', async () => {
+    const { editor } = await typed('Photo', 'My photo.jpg')
+    await cell(editor, 0, 'Name').trigger('click')
+    await flushPromises()
+    expect(cell(editor, 0, 'Photo').text()).toContain('My photo.jpg')
+    expect(changes(editor)).toBe('1 change')
+  })
+
+  test('still drops it on Escape', async () => {
+    const { editor, at } = await typed('Photo', 'My photo.jpg')
+    at.focus()
+    await press(editor, 'Escape')
+    expect(edited(editor).exists()).toBe(false)
+    expect(changes(editor)).toBe('')
+  })
+})

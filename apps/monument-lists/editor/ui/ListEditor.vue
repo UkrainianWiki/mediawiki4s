@@ -122,8 +122,14 @@ function holds(row: RowView, sought: string): boolean {
   return values.some(value => value.toLocaleLowerCase().includes(sought))
 }
 
+const { drafts, setDraft, orphans, dismiss } = useDrafts(() => rows.value, list.wikitext, props.config, {
+  kept: () => list.drafts.value,
+  keep: list.keepDrafts
+})
+
 // A row stays in sight once shown, though an edit leaves it matching no more, until what is asked
-// for changes: it would else vanish from under the person who mends it.
+// for changes: it would else vanish from under the person who mends it. A row with a text not
+// applied is shown whatever is asked for: the text must not be out of sight.
 let kept = { asked: '', keys: new Set<number>() }
 const shown = computed(() => {
   if (!filtering.value) {
@@ -135,8 +141,10 @@ const shown = computed(() => {
   if (kept.asked !== asked) kept = { asked, keys: new Set() }
   return rows.value.filter(row => {
     if (!kept.keys.has(row.key)) {
-      if (sought !== '' && !holds(row, sought)) return false
-      if (onlyProblems.value && !row.problem && !troubled.value.has(row.key)) return false
+      if (!drafts.value.has(row.key)) {
+        if (sought !== '' && !holds(row, sought)) return false
+        if (onlyProblems.value && !row.problem && !troubled.value.has(row.key)) return false
+      }
       kept.keys.add(row.key)
     }
     return true
@@ -216,8 +224,6 @@ watch(phone, async narrow => {
 
 const numbers = computed(() => new Map(rows.value.map((row, at) => [row.key, at + 1])))
 const numberOf = (key: number): number => numbers.value.get(key) ?? 0
-
-const { drafts, setDraft, orphans, dismiss } = useDrafts(() => rows.value, list.wikitext, props.config)
 
 const openRow = computed(() => rows.value.find(row => row.key === opened.value))
 // A row that is no more has no form: the page was read again, or the row removed.
@@ -326,8 +332,11 @@ async function made(applied: Rewritten | Partly): Promise<void> {
 
 // The button that was pressed goes with its fault, and a dialog gives the focus back to what is
 // gone: asked again once those have had their turn.
+let refocusing: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(refocusing))
 function keepFocus(): void {
-  setTimeout(() => {
+  clearTimeout(refocusing)
+  refocusing = setTimeout(() => {
     const held = document.activeElement
     if (held !== null && held !== document.body && held.isConnected) return
     if (openRow.value) form.value?.focusHeading()

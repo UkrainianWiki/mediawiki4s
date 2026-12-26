@@ -70,6 +70,8 @@ function find(): void {
   emit('edit', props.index)
 }
 let ended = true
+/** The column as the editing began: what was typed is of its field, whatever the cell is now. */
+let edited = props.column
 /** Whether something was told of a value typed in the cell since it was opened. */
 let toldOf = false
 function tellOf(text: string): void {
@@ -85,9 +87,13 @@ watch(
   () => props.editing,
   editing => {
     if (!editing) {
+      // Closed without the cell having been left or ended: what was typed is taken all the same.
+      // Escape and a picked file have ended it, so that this takes nothing after them.
+      end('leave')
       seek.value = false
       return unheard()
     }
+    edited = props.column
     draft.value = initial.value = props.value
     ended = toldOf = false
     window.addEventListener('pagehide', leaving)
@@ -120,7 +126,7 @@ function end(how: Ending): void {
   ended = true
   // A value that was not typed in is left as it is, whatever it holds.
   if (how !== 'escape' && draft.value !== initial.value) {
-    const { field, files } = props.column
+    const { field, files } = edited
     const { value, told } = settled(msg, field, draft.value, files)
     if (value !== initial.value) emit('commit', field.name, value)
     if (told) tellOf(told)
@@ -171,10 +177,12 @@ function focusout(event: FocusEvent): void {
   const cell = event.currentTarget as HTMLElement
   const to = event.relatedTarget as Node | null
   if (!props.editing || (to && cell.contains(to))) return
-  // Only the input's: what goes from the cell as the editing begins, a menu's entry, tells the same.
-  if (!(event.target as Element).closest('.ml-cell__input')) return
-  // The window lost the focus, not the input: the person may be fetching what to paste.
-  if (to === null && document.activeElement === event.target) return
+  // Only the input's, or the cell's own, which has the focus after a click on what takes none:
+  // what goes from the cell as the editing begins, a menu's entry, tells the same.
+  if (event.target !== cell && !(event.target as Element).closest('.ml-cell__input')) return
+  // The focus still stands in the cell: it is the window that lost it, as when the person goes to
+  // fetch what to paste.
+  if (to === null && cell.contains(document.activeElement)) return
   end('leave')
 }
 </script>

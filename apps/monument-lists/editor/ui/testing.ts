@@ -85,6 +85,12 @@ export async function openEditor(
   return { editor, wiki }
 }
 
+/** Closes one editor, as the person does, leaving what the browser keeps. */
+export function shut(editor: VueWrapper): void {
+  open.splice(open.indexOf(editor), 1)
+  editor.unmount()
+}
+
 export function closeEditors(): void {
   for (const editor of open.splice(0)) editor.unmount()
   localStorage.clear()

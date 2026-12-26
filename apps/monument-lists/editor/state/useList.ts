@@ -46,7 +46,8 @@ import {
   recordText,
   removeRecord,
   writeRecord,
-  type Group
+  type Group,
+  type Kept
 } from './record.ts'
 import {
   addRow,
@@ -159,6 +160,9 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   let saving = false
   /** Whether the storage has been taken in, so that it is not taken twice. */
   let restored = false
+  /** The wikitexts not applied, kept beside the changes; undefined until the record is taken in. */
+  const drafts = shallowRef<readonly Kept[]>()
+  let storedDrafts: Kept[] = []
   /** The record as this tab last read or wrote it. */
   let seen: string | null = null
   const newKey = (): number => nextKey++
@@ -178,7 +182,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
         ...(origins.get(revision)?.mends.length && { mends: origins.get(revision)!.mends })
       })),
       ...(sending !== undefined && { sent: sending }),
-      ...(lost.value.length > 0 && { lost: lost.value })
+      ...(lost.value.length > 0 && { lost: lost.value }),
+      ...(drafts.value?.length && { drafts: [...drafts.value] })
     }
     // After a failed write the storage may hold another tab's record, which is not ours to remove.
     if (writeRecord(storage, storageKey, record)) seen = recordText(storage, storageKey)
@@ -211,6 +216,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     if (failed) storageFailed.value = true
     // What cannot be read is left as it is: it may be of a newer version of the editor.
     seen = stored ? recordText(storage, storageKey) : null
+    storedDrafts = stored?.drafts ?? []
     return stored
       ? { groups: [...stored.held, stored], sent: stored.sent, lost: stored.lost }
       : { groups: [] }
@@ -272,6 +278,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
         count.value === 0 &&
         pending.value.length === 0 &&
         lost.value.length === 0 &&
+        !drafts.value?.length &&
         seen !== null
       ) {
         // The page has every change already: kept longer, they would be asked about again.
@@ -303,6 +310,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     origins = carried.origins
     versionsUnused.value = carried.versionsUnused
     history.value = []
+    drafts.value ??= storedDrafts
     restored = true
     sent.value = undefined
     failure.value = null
@@ -639,8 +647,19 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     history.value = []
     sent.value = undefined
     arrivalUnknown.value = false
+    drafts.value = []
     restored = true
     persist()
+  }
+
+  /**
+   * Takes the wikitexts not applied, and writes them unless a save is on its way: the record then
+   * tells what was sent, and is written again when the save ends.
+   */
+  function keepDrafts(next: readonly Kept[], write: boolean): void {
+    if (JSON.stringify(next) === JSON.stringify(drafts.value ?? [])) return
+    drafts.value = next
+    if (write && base.value && status.value !== 'saving') persist()
   }
 
   /** The only way to the text to save: what is made is checked against what is meant. */
@@ -770,6 +789,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     count,
     lost,
     dismiss,
+    drafts,
+    keepDrafts,
     /** The page with its mends, another one after each. */
     page: computed(() => base.value?.page),
     offers,

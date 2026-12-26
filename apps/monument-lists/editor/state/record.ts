@@ -19,6 +19,23 @@ export interface Stored extends Group {
   sent?: string
   /** Mends that found no place in a newer page, until the person has seen to them. */
   lost?: Mend[]
+  /** Wikitexts begun and not applied. A record without them has none. */
+  drafts?: Kept[]
+}
+
+/** A wikitext that the person is writing for a row. */
+export interface Draft {
+  text: string
+  /** The sign it was opened at, where its buttons stand. */
+  sign: number
+  /** The row's wikitext when it was opened, by which a change made meanwhile is told. */
+  from: string
+}
+
+/** A draft as it is kept: rows are known anew at each opening, so it says how to find its own. */
+export interface Kept extends Draft {
+  /** Whether the id of its row stood on that row alone, so that the id finds it again. */
+  alone: boolean
 }
 
 const version = 1
@@ -58,8 +75,8 @@ export function removeRecord(storage: Storage, key: string, text: string): boole
 /** Removes the record when there is nothing to keep. False when the storage threw. */
 export function writeRecord(storage: Storage, key: string, stored: Stored): boolean {
   try {
-    const { changes, mends = [], held, sent, lost = [] } = stored
-    const empty = [changes, mends, held, lost].every(list => list.length === 0)
+    const { changes, mends = [], held, sent, lost = [], drafts = [] } = stored
+    const empty = [changes, mends, held, lost, drafts].every(list => list.length === 0)
     if (empty && sent === undefined) storage.removeItem(key)
     else storage.setItem(key, JSON.stringify({ version, ...stored }))
     return true
@@ -110,6 +127,13 @@ function isChange(value: unknown): boolean {
 const isMend = (value: unknown): boolean =>
   isObject(value) && isIndex(value.at) && isText(value.from) && isText(value.to)
 
+const isKept = (value: unknown): boolean =>
+  isObject(value) &&
+  isText(value.text) &&
+  isText(value.from) &&
+  isIndex(value.sign) &&
+  typeof value.alone === 'boolean'
+
 function isGroup(value: unknown): boolean {
   return (
     isObject(value) &&
@@ -120,11 +144,12 @@ function isGroup(value: unknown): boolean {
 }
 
 function isStored(value: Fields): value is Fields & Stored {
-  const { held, sent, lost } = value
+  const { held, sent, lost, drafts } = value
   return (
     isGroup(value) &&
     isList(held, isGroup) &&
     (sent === undefined || isText(sent)) &&
-    (lost === undefined || isList(lost, isMend))
+    (lost === undefined || isList(lost, isMend)) &&
+    (drafts === undefined || isList(drafts, isKept))
   )
 }
