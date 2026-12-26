@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- The newest revision only: a page with a second revision, or a text left out though its length is given, is `DumpError.Damaged`, which says what kind of file it seems to be.
+- The newest revision only: a page with a second revision, or a text of which only the `id` or `location` is given, is `DumpError.Damaged`, which says what kind of file it seems to be. A length without a text and without those is a page whose `textMissing` is true.
 - An error names files and page ids, never a title, an account or a text.
 - `foreach` runs on the caller's thread in the file's order and returns the number of pages only when the file was read to its end. `fold` joins in the file's order; `zero` and `add` share nothing.
 - Memory: a few blocks for each thread and the longest page. Never a list of all pages.
@@ -100,7 +100,7 @@ final case class PageText(
     slots: Vector[SlotText], visibility: Visibility
 ):
   def toRecords(codec: TitleCodec): Either[TitleError, (PageRecord, RevisionRecord)]
-final case class SlotText(role: String, model: String, text: String, bytes: Long, sha1: Option[Sha1])
+final case class SlotText(role: String, model: String, text: String, bytes: Long, sha1: Option[Sha1], hidden: Boolean)
 
 final case class FileHead(
     siteName: String, database: String, generator: String,

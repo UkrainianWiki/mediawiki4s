@@ -203,7 +203,14 @@ class PageXmlSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "have the main text, and the other slots apart" in {
-    val slot = SlotText("mediainfo", "wikibase-mediainfo", "{}", 2, Sha1.fromBase36(OtherSha1))
+    val slot = SlotText(
+      "mediainfo",
+      "wikibase-mediainfo",
+      "{}",
+      2,
+      Sha1.fromBase36(OtherSha1),
+      hidden = false
+    )
     val empty = """<text bytes="0" />"""
     Vector(Text + MediaInfo -> "main", empty + MediaInfo -> "", MediaInfo + Text -> "main")
       .foreach { (body, text) =>
@@ -236,15 +243,54 @@ class PageXmlSpec extends AnyFlatSpec with Matchers:
       PageXml.pages(bytesOf(page(one + one)), Name, _ => false).toVector
   }
 
-  it should "be refused with a length and no text" in {
+  it should "be refused when a text is only told where to find" in {
     Vector(
       """<text bytes="12" id="7" />""",
       """<text bytes="12" sha1="x" location="tt:7" id="7" />""",
+      """<text bytes="12" location="tt:7" />""",
+      """<text bytes="0" location="tt:7" />""",
       """<text id="7" />""",
-      Text + MediaInfo.replace(">{}</text>", "></text>")
+      Text + MediaInfo.replace("bytes=\"2\"", "location=\"tt:7\"").replace(">{}</text>", "></text>")
     ).foreach { body =>
       damage(withText(body)) should (include("page 101") and include("holds no texts"))
     }
+    only(withText("""<text bytes="1" id="7">x</text>""")).text shouldBe "x"
+  }
+
+  it should "be given with a text that the wiki could not give, and tell so" in {
+    val attributes = s"""bytes="12" sha1="$MainSha1""""
+    Vector(s"<text $attributes />", s"""<text $attributes xml:space="preserve"></text>""").foreach {
+      body =>
+        val found = only(withText(body + MediaInfo))
+        found.textMissing shouldBe true
+        found.text shouldBe ""
+        found.bytes shouldBe 12
+        found.sha1 shouldBe Sha1.fromBase36(MainSha1)
+        found.visibility shouldBe Visibility()
+        found.slots.map(_.textMissing) shouldBe Vector(false)
+        only(withText(body))
+          .toRecords(codec)
+          .map((page, r) => (page.length, r.bytes, r.sha1)) shouldBe
+          Right((Some(12L), Some(12L), Sha1.fromBase36(MainSha1)))
+    }
+    val slot = only(withText(Text + MediaInfo.replace(">{}</text>", "></text>")))
+    slot.textMissing shouldBe false
+    slot.slots.map(s => (s.textMissing, s.text, s.bytes)) shouldBe Vector((true, "", 2L))
+  }
+
+  it should "not take another text for one that the wiki could not give" in {
+    val empty = """<text bytes="0" />"""
+    val hidden = """<text bytes="12" deleted="deleted" />"""
+    // A size that is not the text's length, as some content models have.
+    val odd = """<text bytes="99">main</text>"""
+    Vector(empty, hidden, odd, Text, """<text />""").foreach { body =>
+      val found = only(withText(body + MediaInfo.replaceAll("<text.*</text>", body)))
+      withClue(body)(
+        (found.textMissing, found.slots.map(_.textMissing)) shouldBe (false, Vector(false))
+      )
+    }
+    only(withText(hidden + MediaInfo.replaceAll("<text.*</text>", hidden))).slots
+      .map(_.hidden) shouldBe Vector(true)
   }
 
   it should "be refused when a part is missing or does not read" in {

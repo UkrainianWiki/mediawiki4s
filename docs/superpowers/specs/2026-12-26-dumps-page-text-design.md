@@ -53,13 +53,15 @@ val calls = run.pages(_.namespace == Namespace.Main)
   passed over by `latest`. A wiki without an export is `DumpError.NoFile`, which names the wiki; `pages-articles` is never read in its place
   unasked.
 - `PageFile(path)` reads a file that the caller has: XML packed with bzip2 or not packed, with one revision a page, as the content files and
-  `pages-articles` are. A page with a second revision, or a text left out though its length is given (a file of stubs), is refused as
-  `DumpError.Damaged`, which says what kind of file it seems to be. A guess at which revision was meant would be a silent mistake.
+  `pages-articles` are. A page with a second revision, or a text of which only the `id` or `location` is given (a file of stubs), is refused
+  as `DumpError.Damaged`, which says what kind of file it seems to be. A guess at which revision was meant would be a silent mistake.
+  A text that the wiki itself could not give (a length without a text; one page in the 5.4 million of the Ukrainian Wikipedia) closes no
+  file: the page comes with `""`, and `textMissing` tells it from an empty one.
 - `PageText`, one page: `id: PageId`, `namespace: Namespace`, `title: PageTitle`, `redirect: Option[PageTitle]`, `revision: RevisionId`,
   `parent: Option[RevisionId]`, `time: Instant`, `contributor: Contributor`, `comment: Option[String]`, `minor: Boolean`, `model: String`,
   `text: String`, `bytes: Long`, `sha1: Option[Sha1]`, `slots: Vector[SlotText]`, `visibility: Visibility`. An empty page has the text `""` and
   no SHA-1; a hidden text is `""` too and `visibility.contentHidden` says so. `text` is always the main one; `slots` has the others (`role`,
-  `model`, `text`, `bytes`, `sha1`), which on Commons is the structured data as JSON.
+  `model`, `text`, `bytes`, `sha1`, `hidden`), which on Commons is the structured data as JSON.
 - `toRecords(codec)` gives the shared `PageRecord` and `RevisionRecord`, their titles read by a `TitleCodec` that the caller chooses.
 - `pages(filter)` takes a `PageHead` (id, namespace, title, redirect), which comes first in the XML: the text of a page left out is never made
   into a string.

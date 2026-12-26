@@ -282,7 +282,7 @@ private final class PageReader(xml: XmlCursor, wanted: PageHead => Boolean):
       text = content.text,
       bytes = content.bytes,
       sha1 = content.sha1,
-      slots = parts.slots.map(_.slot),
+      slots = parts.slots,
       visibility = Visibility(
         contentHidden = content.hidden || parts.slots.exists(_.hidden),
         commentHidden = parts.commentHidden,
@@ -290,7 +290,7 @@ private final class PageReader(xml: XmlCursor, wanted: PageHead => Boolean):
       )
     )
 
-  private def readSlot(): Slot =
+  private def readSlot(): SlotText =
     val parts = xml.children(NoParts) {
       case (before, element @ ("role" | "model")) => before.having(element, xml.text())
       case (before, "text")                       => before.copy(content = Some(readContent()))
@@ -301,7 +301,7 @@ private final class PageReader(xml: XmlCursor, wanted: PageHead => Boolean):
     val content = parts.content.getOrElse(throw xml.damaged(PageXml.missing("text")))
     val role = value(parts.values, "role")
     val model = value(parts.values, "model")
-    Slot(SlotText(role, model, content.text, content.bytes, content.sha1), content.hidden)
+    SlotText(role, model, content.text, content.bytes, content.sha1, content.hidden)
 
   /** Reads a `<text>`. */
   private def readContent(): Content =
@@ -313,9 +313,9 @@ private final class PageReader(xml: XmlCursor, wanted: PageHead => Boolean):
       .attribute("sha1")
       .filter(_.nonEmpty)
       .map(Sha1.fromBase36(_).getOrElse(throw xml.damaged("the SHA-1 of a text does not read")))
-    val elsewhere = StubMarks.exists(xml.attribute(_).isDefined)
+    val isStub = StubMarks.exists(xml.attribute(_).isDefined)
     val text = xml.text()
-    if text.isEmpty && !hidden && length.fold(elsewhere)(_ > 0) then throw xml.damaged(Stubs)
+    if text.isEmpty && isStub then throw xml.damaged(Stubs)
     Content(text, length.getOrElse(text.getBytes(UTF_8).length.toLong), sha1, hidden)
 
   private def readContributor(): Contributor =
@@ -364,19 +364,20 @@ private object PageReader:
     */
   private val ImportMark = '>'
 
-  /** The attributes of a `<text>` that tell where the wiki keeps it. */
+  /** The attributes of a `<text>` that tell where the wiki keeps it. MediaWiki's
+    * `XmlDumpWriter::writeSlot` writes them only in a file of stubs, and `TextPassDumper`, which
+    * puts the texts into one, takes them out.
+    */
   private val StubMarks = Vector("id", "location")
 
   private val OlderRevisions =
     "a second revision: the file holds older revisions too, and only one with the newest alone reads"
 
   private val Stubs =
-    "a text is left out: the file seems to be one of stubs, which holds no texts"
+    "only where a text is kept: the file is one of stubs, which holds no texts"
 
   /** What a `<text>` holds. */
   private final case class Content(text: String, bytes: Long, sha1: Option[Sha1], hidden: Boolean)
-
-  private final case class Slot(slot: SlotText, hidden: Boolean)
 
   /** What has been read of a revision, or of a slot beside its main one. */
   private final case class Parts(
@@ -385,7 +386,7 @@ private object PageReader:
       commentHidden: Boolean,
       minor: Boolean,
       content: Option[Content],
-      slots: Vector[Slot]
+      slots: Vector[SlotText]
   ):
     def having(element: String, text: String): Parts = copy(values = values.updated(element, text))
 

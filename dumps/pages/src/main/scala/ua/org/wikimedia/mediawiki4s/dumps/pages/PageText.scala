@@ -37,7 +37,8 @@ final case class PageHead(
   * @param model
   *   the content model of `text`: `wikitext`, `Scribunto`, `css` and others
   * @param text
-  *   the main text; `""` when the page is empty or its text hidden, which `visibility` tells
+  *   the main text; `""` when the page is empty, its text hidden, which `visibility` tells, or not
+  *   there, which [[textMissing]] tells
   * @param bytes
   *   the size that the wiki gives the text, also a hidden one. For most models that is the length
   *   of `text` in UTF-8, but not for all: Wikisource's `proofread-page` is one that differs
@@ -65,6 +66,16 @@ final case class PageText(
     slots: Vector[SlotText],
     visibility: Visibility
 ):
+
+  /** Whether the wiki has a text here that it could not give when the file was written: the file
+    * has its size, mostly its SHA-1 too, but `text` is `""`, though the page is not empty.
+    * MediaWiki's `XmlDumpWriter::writeSlot` writes so when it cannot load a text. A hidden text is
+    * not missing.
+    *
+    * That `bytes` is another number than the length of `text` does not mean this: some content
+    * models count otherwise.
+    */
+  def textMissing: Boolean = SlotText.isMissing(text, bytes, visibility.contentHidden)
 
   /** The page and its revision as the records that every source gives, the titles read by `codec`;
     * `Left` when it refuses one of them. The page's length is `bytes`, and the revision's that of
@@ -113,16 +124,29 @@ final case class PageText(
   * @param model
   *   its content model, such as `wikibase-mediainfo`
   * @param text
-  *   as the file gives it, the structured data as JSON; `""` when hidden
+  *   as the file gives it, the structured data as JSON; `""` when hidden or [[textMissing]]
   * @param bytes
   *   the size that the wiki gives it, for structured data another number than the length of `text`
   * @param sha1
   *   as in [[PageText]]
+  * @param hidden
+  *   whether an administrator has hidden it, with the revision's other texts
   */
 final case class SlotText(
     role: String,
     model: String,
     text: String,
     bytes: Long,
-    sha1: Option[Sha1]
-)
+    sha1: Option[Sha1],
+    hidden: Boolean
+):
+
+  /** Whether the wiki could not give this text, as [[PageText.textMissing]] tells of the main one.
+    */
+  def textMissing: Boolean = SlotText.isMissing(text, bytes, hidden)
+
+object SlotText:
+
+  /** The one rule for the main text and the others. */
+  private[pages] def isMissing(text: String, bytes: Long, hidden: Boolean): Boolean =
+    text.isEmpty && bytes > 0 && !hidden
