@@ -30,6 +30,8 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
 ### Pages as they are transcluded
 
 - `Wikitext.parseTranscluded` is for reading. A change is made on the page as it is viewed, whose edits heed the pages that transclude it anyway.
+- **A function only where it is transcluded:** `{{<includeonly>#</includeonly>if:x|b}}`, or `lc:` in the marks, is a template's call on the page as it is
+  viewed, so `set` changes its value, which the function then gets. A function in the page itself is refused.
 - **`<onlyinclude>`** counts only in exactly this form and with a `</onlyinclude>` somewhere, as in MediaWiki. `<onlyinclude >` and `<ONLYINCLUDE>` are text
   there, though a page that is viewed drops them as tags.
 

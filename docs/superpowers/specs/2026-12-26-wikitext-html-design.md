@@ -99,6 +99,8 @@ tags are kept as a list and not as finished text.
 - a file's size, and its address at a width;
 - the wiki's own words: interface messages in its language, namespaces, prefixes of other wikis.
 
+Wikidata's step needs a fifth: which item a page has, and the item's statements and labels with its revision. They are no page's wikitext, so that step's plan adds the question.
+
 "I do not know" is an answer of its own and becomes a problem; it never reads as "there is no such page". The time is given too, so the same input gives the same HTML.
 Sources are a map in memory, `mediawiki4s-dumps-pages`, and the API over `mediawiki4s-cache`. Templates are few and shared by all lists, so after the first page little is asked.
 
