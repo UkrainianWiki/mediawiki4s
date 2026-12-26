@@ -111,5 +111,6 @@
   "messages": [],
   "waits": true,
   "held": null,
-  "live": null
+  "live": null,
+  "liveFailed": false
 }

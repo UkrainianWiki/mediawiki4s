@@ -20,6 +20,8 @@ export interface Project {
    * that of both screens, and each opens on its own before.
    */
   year: WritableComputedRef<number | undefined>
+  /** Makes `year` that of both screens, as when a person picks it. */
+  pick(year: number | undefined): void
   /** Why the project could not be read the last time, when the bot said so. */
   problem: Readonly<Ref<string | undefined>>
   reload(): Promise<void>
@@ -61,10 +63,12 @@ export function newProject(bot: Bot, { isResults, run }: Seen): Project {
         (isResults.value ? yearOfResults(project.value, run.value) : yearToCount(project.value))
       )
     },
-    set: (chosen) => {
-      picked.value = chosen
-    }
+    set: pick
   })
+
+  function pick(chosen: number | undefined): void {
+    picked.value = chosen
+  }
 
   // The results look anew each time they are opened.
   watch(isResults, () => (ofResults.value = undefined), { flush: 'sync' })
@@ -94,7 +98,7 @@ export function newProject(bot: Bot, { isResults, run }: Seen): Project {
     })
   }
 
-  return { project: readonly(project) as Project['project'], year, problem, reload, save }
+  return { project: readonly(project) as Project['project'], year, pick, problem, reload, save }
 }
 
 /** The year on which the first screen opens: the newest without a report, or the newest. */

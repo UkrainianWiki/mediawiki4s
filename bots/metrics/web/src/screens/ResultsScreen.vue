@@ -5,7 +5,6 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
-  provide,
   ref,
   shallowRef,
   useId,
@@ -37,7 +36,6 @@ import { endOf, pendingText, runText } from '../parts/runTexts'
 import { targetRowsOf, type PendingActivity } from '../parts/targetRows'
 import TargetTree from '../parts/TargetTree.vue'
 import TotalsTable from '../parts/TotalsTable.vue'
-import { waitsKey } from '../parts/waitsKey'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useCheck } from '../state/useCheck'
@@ -82,7 +80,7 @@ const settledByCount: Notice['name'][] = [
 /** The files without which there are no figures of a year. */
 const ofAYear: Role[] = ['programmes', 'directions']
 
-const { year } = useProject()
+const { year, pick } = useProject()
 const { run, start, stop, saveHeld, gone } = useRun()
 const { checked, refused: checkRefused, again: checkFiles } = useCheck()
 const { view: saved, missing, refused, again } = useReport(year)
@@ -116,10 +114,12 @@ const report = computed(() => view.value?.report ?? undefined)
 const whole = computed(() => report.value?.whole ?? undefined)
 const zone = computed(() => knownZone(props.project.settings.zone))
 const going = computed(() => isGoing(run.value))
-/** Whether the count that runs is of the year shown, so that the bot has its people and no others. */
-const isCounted = computed(() => going.value && run.value?.year === year.value)
-/** Whether the first report of that count is still to come. */
-const comesSoon = computed(() => isCounted.value && run.value?.state === 'counting' && !live.value)
+/** Whether the first report of a count of this year is still to come, and not known to fail. */
+const comesSoon = computed(() => {
+  const { value } = run
+  const isCounted = value?.state === 'counting' && value.year === year.value
+  return isCounted && !live.value && !value.liveFailed
+})
 
 /** The count that goes on, or that ended without a report, as it is not seen here otherwise. */
 const shownRun = computed(() => {
@@ -157,8 +157,6 @@ const pending = computed<PendingActivity[]>(() => {
     return { id, name, programme: activity?.programme ?? '', far }
   })
 })
-const waits = computed(() => pending.value.length > 0)
-provide(waitsKey, waits)
 
 /** What was not counted and is no more to come. */
 const notCounted = computed(() =>
@@ -190,10 +188,7 @@ const reportKey = computed(() =>
 )
 
 /** Why the people of the report shown are nowhere to be read. */
-const noPeople = computed(() => {
-  if (showsHeld.value) return 'people-once-saved'
-  return isCounted.value && !showsLive.value ? 'people-after-count' : undefined
-})
+const noPeople = computed(() => (showsHeld.value ? 'people-once-saved' : undefined))
 
 /** What of the report was not counted or followed though it had begun. */
 const lacking = computed(() =>
@@ -271,7 +266,7 @@ function filesText(found: ProjectView['files']): string {
 
 /** The first screen is to be of this year too when a link here leads there. */
 function keepYear(): void {
-  year.value = year.value
+  pick(year.value)
 }
 
 /** Leads to the first screen, which shows why nothing can be counted. */
@@ -429,7 +424,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
     </template>
     <template v-else>
       <year-select />
-      <run-progress v-if="shownRun" ref="progress" :run="shownRun" @stop="stopCount" @told="told = $event" />
+      <run-progress v-if="shownRun" ref="progress" :run="shownRun" short @stop="stopCount" @told="told = $event" />
       <h2 ref="heading" class="results__year" tabindex="-1">{{ msg('results-of', year) }}</h2>
       <project-links />
 
@@ -570,6 +565,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
             :key="reportKey"
             :report="report"
             :no-people="noPeople"
+            :live="showsLive"
             :labelledby="`${id}-activities`"
           />
           <p>{{ msg('empty-cell') }}</p>

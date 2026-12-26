@@ -94,5 +94,6 @@
     "counted": 1,
     "of": 3
   },
-  "live": null
+  "live": null,
+  "liveFailed": false
 }

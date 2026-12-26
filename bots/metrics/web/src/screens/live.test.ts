@@ -15,12 +15,13 @@ import { allByRole, byRole, text } from '../testing/find'
 const current = 'GET api/runs/current'
 const liveReport = 'GET api/runs/current/live'
 const report = 'GET api/reports/2025'
-const peopleOf = 'GET api/reports/2025/people/photos'
+const livePeople = 'GET api/runs/current/people/photos'
+const savedPeople = 'GET api/reports/2025/people/photos'
 const aSecond = 1000
 
 type Live = typeof live
 /** The count of the sample, with whatever a test says of it. */
-type Run = Omit<typeof runCounting, 'ended'> & { ended: string | null }
+type Run = Omit<typeof runCounting, 'ended' | 'messages'> & { ended: string | null; messages: string[] }
 
 let bot: FakeBot
 
@@ -92,15 +93,15 @@ function nothingCounted(view: Live): void {
   const { report, certain } = view.report
   const { activities, notCounted, whole } = report
   view.number = 1
-  notCounted.unshift({ id: 'photos', name: 'Example photos', why: 'not counted yet', failure: 'waiting' })
+  notCounted.unshift({ id: 'photos', name: 'Example photos', why: 'not counted yet', failure: 'waiting', programme: 'contests' })
   activities.length = 0
   certain.length = 0
   for (const target of whole.targets) {
-    const none = { metric: target.metric, value: null, marks: ['incomplete'] }
+    const none = { metric: target.metric, value: null, marks: ['incomplete', 'waiting'] }
     Object.assign(target, { reached: none, exact: null, percent: null })
   }
   for (const programme of whole.programmes) {
-    for (const { figure } of programme.inAll) Object.assign(figure, { value: null, marks: ['incomplete'] })
+    for (const { figure } of programme.inAll) Object.assign(figure, { value: null, marks: ['incomplete', 'waiting'] })
   }
 }
 
@@ -108,6 +109,11 @@ function nothingCounted(view: Live): void {
 function ofContests({ report }: Live): void {
   const { targets } = report.report.whole
   targets.push({ ...structuredClone(targets[1]!), programme: 'contests' } as unknown as (typeof targets)[number])
+}
+
+/** The part of the screen that tells how far the count is. */
+function progress(): HTMLElement {
+  return byRole('progressbar').closest('section')!
 }
 
 /** The rows of the table `name`, each as its cells. */
@@ -207,6 +213,58 @@ describe('The report of a count that runs', () => {
     expect(text(byRole('dialog', 'incomplete'))).toContain('not counted yet')
   })
 
+  it('tells what waits from what failed, by the figure and not by the report', async () => {
+    liveWith((view) => {
+      ofContests(view)
+      nothingCounted(view)
+      const { notCounted, whole } = view.report.report
+      for (const one of notCounted) {
+        if (one.id !== 'training') Object.assign(one, { why: 'HttpError(503)', failure: 'wiki' })
+      }
+      const failed = { value: null, marks: ['incomplete'] }
+      Object.assign(whole.targets.find((one) => one.programme === 'contests')!.reached, failed)
+      const contests = whole.programmes.find((one) => one.id === 'contests')!
+      for (const { figure } of contests.inAll) Object.assign(figure, failed)
+      for (const figure of contests.figures) Object.assign(figure, failed)
+      // Something is counted, so that the tables are there.
+      view.report.report.activities.push(structuredClone(live.report.report.activities[0]!))
+    })
+    await opened()
+    await click(inRegion('Targets', 'Content 2 programmes'))
+    const rowIn = (table: string, name: string): string =>
+      rows(table).find(([cell]) => cell === name)!.join()
+    expect(rowIn('Targets', 'Contests')).toContain('not known, incomplete')
+    expect(rowIn('Targets', 'Contests')).not.toContain('waiting')
+    expect(rowIn('Targets', 'Training')).toContain('waiting')
+    expect(rowIn('Programmes', 'Contests')).toContain('not known, incomplete')
+    expect(rowIn('Programmes', 'Contests')).not.toContain('waiting')
+    expect(rowIn('Programmes', 'Training')).toContain('waiting')
+    const row = [...byRole('region', 'Programmes').querySelectorAll('tr')].find((one) =>
+      [...one.cells].map(text)[0] === 'Contests'
+    )!
+    await click([...row.querySelectorAll('button')].find((one) => text(one) === 'incomplete')!)
+    expect(text(byRole('dialog', 'incomplete'))).toContain('could not be counted')
+  })
+
+  it('says of an activity that was counted that it lacks something for good', async () => {
+    liveWith(({ report }) => {
+      report.report.activities[0]!.marks = ['incomplete'] as never[]
+    })
+    await opened()
+    const words = [...byRole('region', 'Activities').querySelectorAll('button')]
+    await click(words.find((one) => text(one) === 'incomplete')!)
+    expect(text(byRole('dialog', 'incomplete'))).toContain('could not be counted')
+  })
+
+  it('says why a target that is met so far is not told as reached', async () => {
+    liveWith(({ report }) => (report.certain.length = 0))
+    await opened()
+    expect(rowOf('Targets', 'Whole year').join()).not.toContain('Target reached')
+    const table = byRole('region', 'Targets')
+    await click(table.querySelector<HTMLElement>('button[aria-label*="Files"][aria-label*="Whole year"]')!)
+    expect(text(byRole('dialog', 'Files'))).toContain('may still fall')
+  })
+
   it('offers nothing that a saved report has', async () => {
     await opened()
     expect(allByRole('button', /Recount|Copy the wikitext|missing/)).toEqual([])
@@ -220,6 +278,37 @@ describe('The report of a count that runs', () => {
     await opened()
     expect(shown()).not.toContain('Counting: ')
     byRole('region', 'Targets')
+  })
+})
+
+describe('The count that runs stands above its report', () => {
+  it('in short: how far it is, a button to stop it, and where its activities are', async () => {
+    await opened()
+    const run = progress()
+    expect(text(run)).toMatch(/\d+%/)
+    byRole('progressbar')
+    expect([...run.querySelectorAll('button')].map(text)).toEqual(['Stop'])
+    expect(text(run)).not.toMatch(/Later|Skip|Finish|Example/)
+    await click(byRole('link', 'Activities and details'))
+    await openTab('check')
+    expect(allByRole('button', /^Skip/).length).toBeGreaterThan(0)
+  })
+
+  it('and says that it waits for a person', async () => {
+    runWith({ live: 3, waits: true })
+    await opened()
+    expect(text(progress())).toContain('put off')
+  })
+
+  it('and why there is no report of it, instead of that one is loading', async () => {
+    const why = 'the report of what is counted so far cannot be made: OutOfMemoryError'
+    runWith({ live: null, liveFailed: true, messages: [why] })
+    await opened()
+    expect(shown()).toContain(why)
+    expect(shown()).not.toContain('is being read')
+    runWith({ live: null })
+    await aSecondLater()
+    expect(shown()).toContain('is being read')
   })
 })
 
@@ -284,7 +373,7 @@ describe('The live report is asked for', () => {
 
 describe('When the live report is made again', () => {
   it('what was opened and the focus stay', async () => {
-    bot.replies[peopleOf] = () => [200, people]
+    bot.replies[livePeople] = () => [200, people]
     liveWith(ofContests)
     await opened()
     await click(inRegion('Targets', 'Content 2 programmes'))
@@ -303,7 +392,7 @@ describe('When the live report is made again', () => {
     expect(shown()).toContain('60% so far')
     expect(document.activeElement).toBe(toggle)
     expect(shown()).toContain('ExampleUser')
-    expect(bot.count(peopleOf)).toBe(1)
+    expect(bot.count(livePeople)).toBe(1)
   })
 
   it('the last one stays when the bot cannot give it', async () => {
@@ -320,14 +409,28 @@ describe('Beside the live report', () => {
     bot.replies[report] = () => [200, ready]
   })
 
-  it('the saved one can be shown, without its people while the count runs', async () => {
+  it('each has its own people', async () => {
+    const saved = structuredClone(people)
+    saved.people = [{ account: 'ExampleEarlier', countsAs: 'editors' }]
+    bot.replies[savedPeople] = () => [200, saved]
+    bot.replies[livePeople] = () => [200, people]
+    await opened()
+    await click(inRegion('Activities', 'Example photos'))
+    await click(byRole('button', 'Show the people'))
+    expect(shown()).toContain('ExampleUser')
+    await click(byRole('button', 'Show the saved report'))
+    expect(shown()).not.toContain('ExampleUser')
+    await click(inRegion('Activities', 'Example photos'))
+    await click(byRole('button', 'Show the people'))
+    expect(shown()).toContain('ExampleEarlier')
+    expect(shown()).not.toContain('ExampleUser')
+  })
+
+  it('the saved one can be shown', async () => {
     await opened()
     await click(byRole('button', 'Show the saved report'))
     expect(shown()).toContain('Counted: ')
     byRole('checkbox', 'Only what is behind its target')
-    await click(inRegion('Activities', text(byRole('region', 'Activities').querySelector('tbody th[scope=row] button')!)))
-    expect(allByRole('button', 'Show the people')).toEqual([])
-    expect(shown()).toContain('can be shown when the count has ended')
     await click(byRole('button', 'Show the count so far'))
     expect(shown()).toContain('50% so far')
   })
@@ -413,7 +516,10 @@ describe('The year on which the results open', () => {
 
 describe('A partial report', () => {
   it('has its targets with what is so far and what is reached', async () => {
-    const partial = structuredClone(live.report)
+    // Nothing waits any more.
+    const partial: Live['report'] = JSON.parse(
+      JSON.stringify(live.report).replaceAll('"incomplete","waiting"', '"incomplete"')
+    )
     for (const one of partial.report.notCounted) Object.assign(one, { why: 'skipped', failure: 'skipped' })
     Object.assign(partial, { files: ['notes.txt'] })
     bot.replies[current] = () => [200, runIdle]

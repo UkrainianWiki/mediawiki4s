@@ -103,7 +103,8 @@ object PartView:
   * others may wait behind them. `held` is there while the report of the count is kept in memory,
   * since activities were skipped and the year has a report already: how much it has. `live` is
   * there while a count runs that has a report of what is counted so far: the number of that report,
-  * another one each time it is made again. It names no account.
+  * another one each time it is made again; `liveFailed` tells that the last could not be made, for
+  * which `messages` has the reason. It names no account.
   */
 final case class RunView(
     state: String,
@@ -118,7 +119,8 @@ final case class RunView(
     messages: Vector[String],
     waits: Boolean,
     held: Option[PartView],
-    live: Option[Int]
+    live: Option[Int],
+    liveFailed: Boolean
 )
 
 object RunView:
@@ -156,7 +158,8 @@ object RunView:
       Vector.empty,
       false,
       None,
-      None
+      None,
+      false
     )
 
 /** What became of the held report that a person asked to save. */
@@ -200,16 +203,16 @@ final class Workspace(
         activities = waiting(as, now()),
         waits = as.view.state == RunView.Counting && as.progress.waits,
         messages = as.view.messages ++ as.live.flatMap(_.problem).map(notMade),
-        live = as.live.flatMap(_.report).map(_.number)
+        live = as.live.flatMap(_.report).map(_.number),
+        liveFailed = as.live.exists(_.problem.nonEmpty)
       )
 
   /** The report of what the count that runs has so far; `None` when none runs. */
   private[ui] def live: Option[LiveReport] = state.get.live.flatMap(_.report)
 
-  /** What the count that runs has so far, when it is one of `year`. */
-  private[ui] def counting(year: Int): Option[LiveCount] =
-    val as = state.get
-    as.live.filter(_ => as.view.year.contains(year))
+  /** Whom the count that runs has counted for the activity; `None` for one not counted yet. */
+  private[ui] def people(activity: String): Option[Vector[Report.Person]] =
+    state.get.live.flatMap(_.people(activity))
 
   /** Starts a count; `false` when one runs or something is being saved. A report that was held is
     * dropped.
@@ -222,7 +225,7 @@ final class Workspace(
         year = Some(options.year),
         startedAt = Some(now())
       )
-      val live = LiveCount(() => liveReports.incrementAndGet())
+      val live = LiveCount(() => liveReports.incrementAndGet(), LiveCount.onThread)
       val control = RunControl(live.add(_))
       // What it tells waits for the lock, so it finds the state that is set here.
       val thread = Thread.ofVirtual.name(CountThread).start(() => count(options, control))

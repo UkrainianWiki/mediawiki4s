@@ -23,6 +23,8 @@ const props = defineProps<{
   labelledby: string
   /** Why its people are nowhere to be read now, when they are not. */
   noPeople?: MessageKey
+  /** Whether the report is that of the count that runs, which then has its people. */
+  live?: boolean
 }>()
 
 const id = useId()
@@ -112,6 +114,7 @@ function shownIf(open: boolean): { visibility?: 'collapse' } {
           >
             <td :colspan="columns" class="activities__more">
               <activity-details
+                :live="live"
                 class="activities__details"
                 :activity="activity"
                 :report="report"

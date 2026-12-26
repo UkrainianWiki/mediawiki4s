@@ -101,6 +101,7 @@
   ],
   "marks": [
     "incomplete",
+    "waiting",
     "so-far",
     "at-least",
     "at-most",

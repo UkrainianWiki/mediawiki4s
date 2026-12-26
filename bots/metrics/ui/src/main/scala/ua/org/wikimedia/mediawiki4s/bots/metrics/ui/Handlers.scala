@@ -6,7 +6,7 @@ import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, Labels, Options, Reached}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, Labels, Options, Reached, Report}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response, Routes}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import upickle.default.Writer
@@ -17,7 +17,8 @@ import Api.given
   * answers a method that it does not take with 405. A request that changes something must be
   * `application/json`, so that no form of another site can send it. Every answer of the API is JSON
   * but a report's file, which is plain text; a refusal is a [[Refusal]] that holds no path. Only
-  * `GET api/names/{file}`, `GET api/reports/{year}/people/{activity}` and the three requests of
+  * `GET api/names/{file}`, `GET api/reports/{year}/people/{activity}`,
+  * `GET api/runs/current/people/{activity}` and the three requests of
   * `api/reports/{year}/decisions` (`GET`, `PUT` and `POST …/restore`) name accounts, and a refusal
   * of theirs names none.
   *
@@ -93,9 +94,11 @@ final class Handlers(
         Some(Route(Method.Post, ofActivity(workspace.later)))
       case Vector("api", "runs", "current", "continue") =>
         Some(Route(Method.Post, ofActivity(workspace.resume)))
-      case Vector("api", "runs", "current", "finish")         => Some(Route(Method.Post, finish))
-      case Vector("api", "runs", "current", "report")         => Some(Route(Method.Get, _ => held))
-      case Vector("api", "runs", "current", "live")           => Some(Route(Method.Get, _ => live))
+      case Vector("api", "runs", "current", "finish") => Some(Route(Method.Post, finish))
+      case Vector("api", "runs", "current", "report") => Some(Route(Method.Get, _ => held))
+      case Vector("api", "runs", "current", "live")   => Some(Route(Method.Get, _ => live))
+      case Vector("api", "runs", "current", "people", activity) =>
+        Some(Route(Method.Get, _ => peopleSoFar(activity)))
       case Vector("api", "runs", "current", "report", "save") =>
         Some(Route(Method.Post, saveHeld))
       case Vector("api", "reports", year) => Some(Route(Method.Get, _ => report(year)))
@@ -169,17 +172,23 @@ final class Handlers(
         Response.asset(TextType, bytes.toArray)
       )
 
-  /** While a count of the year runs, whom it has counted so far, never the saved report's. */
+  /** Whom the saved report has. */
   private def people(year: String, activity: String): Response =
-    val found = year.toIntOption.flatMap(workspace.counting) match
-      case Some(count) => count.people(activity)
-      case None        => yearOf(year).flatMap(project.people(_, activity))
-    found
+    yearOf(year)
+      .flatMap(project.people(_, activity))
       .fold(refused(NotFound, "there is no table of the report's people, or it cannot be read"))(
-        people =>
-          val views = people.map(person => PersonView(person.account, person.as.id))
-          answered(Ok, PeopleView(activity, views))
+        named(activity, _)
       )
+
+  /** Whom the count that runs has. */
+  private def peopleSoFar(activity: String): Response =
+    workspace
+      .people(activity)
+      .fold(refused(NotFound, "the count has no such activity yet"))(named(activity, _))
+
+  private def named(activity: String, people: Vector[Report.Person]): Response =
+    val views = people.map(person => PersonView(person.account, person.as.id))
+    answered(Ok, PeopleView(activity, views))
 
   private def decisions(year: String): Response =
     folderOf(year).fold(refused(NotFound, NoReport))(of =>

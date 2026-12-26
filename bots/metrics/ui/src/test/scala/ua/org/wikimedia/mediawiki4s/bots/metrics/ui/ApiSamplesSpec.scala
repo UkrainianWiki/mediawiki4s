@@ -278,7 +278,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Vector.empty,
       false,
       None,
-      Some(3)
+      Some(3),
+      false
     )
   )
 
@@ -316,7 +317,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Vector.empty,
       true,
       None,
-      None
+      None,
+      false
     )
   )
 
@@ -339,7 +341,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Vector.empty,
       false,
       Some(PartView(1, 3)),
-      None
+      None,
+      false
     )
   )
 
@@ -373,7 +376,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Vector("the report cannot be written: AccessDeniedException"),
       false,
       None,
-      None
+      None,
+      false
     )
   )
 
@@ -672,7 +676,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
   )
 
   it should "have every mark in the sample of a report" in {
-    val text = upickle.default.write(WholeYear)
+    val text = upickle.default.write((WholeYear, SoFar))
     for mark <- Mark.values do text should include(s"\"${mark.id}\"")
   }
 
@@ -803,6 +807,27 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     )
   )
 
+  /** A figure of which something has still to be counted. */
+  private def waiting(of: FigureData): FigureData =
+    of.copy(marks = Vector(Mark.Incomplete, Mark.Waiting))
+
+  private def waiting(of: YearData): YearData = of.copy(
+    people = of.people.map(row =>
+      row.copy(sum = waiting(row.sum), method = waiting(row.method), exact = waiting(row.exact))
+    ),
+    programmes = of.programmes.map(row =>
+      row.copy(
+        figures = row.figures.map(waiting),
+        inAll = row.inAll.map(
+          _.map(all => all.copy(figure = waiting(all.figure), exact = all.exact.map(waiting)))
+        )
+      )
+    ),
+    directions = of.directions.map(row => row.copy(figures = row.figures.map(waiting))),
+    content = of.content.map(waiting),
+    marks = Vector(Mark.Incomplete, Mark.Waiting)
+  )
+
   /** The activities of `run-counting`, of which the photos alone are counted. */
   private val SoFar = Ready.copy(
     activities = Vector(Photos),
@@ -811,13 +836,14 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         id,
         s"Example $id",
         Some(Failure.Waiting.why),
-        Some(FailureKind.Waiting)
+        Some(FailureKind.Waiting),
+        programme = Some(if id == "training" then "training" else "contests")
       )
     ),
     elsewhere = Vector.empty,
     notFollowed = Vector.empty,
     whole = Some(
-      WholeYear.copy(
+      waiting(WholeYear).copy(
         targets = Vector(
           TargetData(
             Some(2025),
@@ -825,8 +851,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
             None,
             200,
             "method",
-            figure("participants", 100, Mark.Incomplete),
-            Some(figure("participants", 100, Mark.Incomplete)),
+            figure("participants", 100, Mark.Incomplete, Mark.Waiting),
+            Some(figure("participants", 100, Mark.Incomplete, Mark.Waiting)),
             Some(50),
             None
           ),
@@ -836,7 +862,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
             None,
             300,
             "count",
-            figure("files", 400, Mark.Incomplete),
+            figure("files", 400, Mark.Incomplete, Mark.Waiting),
             None,
             Some(133),
             None
@@ -847,8 +873,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
             Some("training"),
             20,
             "exact",
-            notKnown("new_editors", Mark.Incomplete),
-            Some(notKnown("new_editors", Mark.Incomplete)),
+            notKnown("new_editors", Mark.Incomplete, Mark.Waiting),
+            Some(notKnown("new_editors", Mark.Incomplete, Mark.Waiting)),
             None,
             None
           )

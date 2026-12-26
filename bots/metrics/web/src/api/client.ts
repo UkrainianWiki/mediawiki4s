@@ -108,6 +108,11 @@ export function getLiveReport(): Promise<LiveReportView> {
   return ask('GET', ['runs', 'current', 'live'])
 }
 
+/** Whom that count has counted so far for the activity of that id. */
+export function getLivePeople(activity: string): Promise<PeopleView> {
+  return ask('GET', ['runs', 'current', 'people', activity])
+}
+
 /** Writes the partial report over the year's. */
 export function saveHeldReport(): Promise<RunView> {
   return ask('POST', ['runs', 'current', 'report', 'save'], {})
@@ -125,7 +130,7 @@ export async function getReportFile(year: number, name: ReportFile): Promise<str
   throw failure(answer)
 }
 
-/** Whom the activity of that id counted. */
+/** Whom the activity of that id counted, by the year's saved report. */
 export function getPeople(year: number, activity: string): Promise<PeopleView> {
   return ask('GET', ['reports', `${year}`, 'people', activity])
 }

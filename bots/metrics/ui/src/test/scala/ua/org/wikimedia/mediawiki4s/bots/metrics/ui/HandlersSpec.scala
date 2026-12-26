@@ -1522,7 +1522,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     status(get("api/reports/2025"), 200)("certain") shouldBe files
   }
 
-  "The people of an activity" should "be those of the count while it runs, from memory" in {
+  "The people of an activity" should "be the count's by its own address, and the saved report's by the year's" in {
     val (fixture, reads) = controlled("held")
     import fixture.*
     val signUp = accounts("contest", "signed-up.txt")
@@ -1536,15 +1536,40 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     status(post("api/runs", """{"year": 2025, "keep": false, "history": false}"""), 202)
     reads.isAsked("held") shouldBe true
     eventually(status(get(Live), 200)("report")("report")("activities").arr should have size 1)
-    val people = status(get("api/reports/2025/people/contest"), 200)
-    people("people").arr.map(_("account").str) shouldBe Seq("ExampleUser")
-    status(get("api/reports/2025/people/held"), 404)
+    def accountsAt(path: String) = status(get(path), 200)("people").arr.map(_("account").str)
+    accountsAt(s"$Current/people/contest") shouldBe Seq("ExampleUser")
+    accountsAt("api/reports/2025/people/contest") shouldBe Seq("ExampleEarlier")
+    status(get(s"$Current/people/held"), 404)("why").str shouldBe
+      "the count has no such activity yet"
     status(get("api/reports/2024/people/contest"), 404)
+    status(post(s"$Current/people/contest", "{}"), 405)
     for answer <- Vector(get(Live), get(Current), get("api/reports/2025")) do
       text(answer) should not include "ExampleUser"
     status(post(s"$Current/stop", "{}"), 200)
     eventually(status(get(Current), 200)("ended").str shouldBe "stopped")
-    text(get("api/reports/2025/people/contest")) should include("ExampleEarlier")
+    accountsAt("api/reports/2025/people/contest") shouldBe Seq("ExampleEarlier")
+    text(get(s"$Current/people/contest")) should not include "ExampleUser"
+    status(get(s"$Current/people/contest"), 404)
+  }
+
+  "A report whose file somebody has changed" should "be shown without a target reached for certain" in {
+    val fixture = Fixture()
+    import fixture.*
+    affiliate()
+    targets(2025 -> 3)
+    register(typed("photos", "2025-03-10", "2025-03-20"))
+    count(keep = false, history = false)
+    val path = dir.resolve("report-2025/report.json")
+    val good = ujson.read(Files.readString(path))
+    status(get("api/reports/2025"), 200)("certain").arr should have size 1
+    def changed(change: ujson.Value => Unit) =
+      val data = ujson.copy(good)
+      change(data)
+      Files.writeString(path, ujson.write(data)): Unit
+      val report = status(get("api/reports/2025"), 200)
+      (report("state").str, report("certain").arr.size)
+    changed(_("whole")("programmes")(0)("overlap") = "most") shouldBe ("ready", 0)
+    changed(_("activities")(0)("within") = "photos") shouldBe ("ready", 0)
   }
 
   "No answer" should "hold an account but those of names, people and decisions, nor the folder's path" in {

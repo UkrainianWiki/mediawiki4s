@@ -10,7 +10,7 @@ import { groupsOf, type Part } from './groups'
 import GroupToggle from './GroupToggle.vue'
 import MarkWords from './MarkWords.vue'
 import MeasureName from './MeasureName.vue'
-import { metricsOf, metricText } from './reportTexts'
+import { isToCome, metricsOf, metricText } from './reportTexts'
 import TableBox from './TableBox.vue'
 import TargetFigure from './TargetFigure.vue'
 import { isBehind, type TargetCell, type TargetRow } from './targetRows'
@@ -98,7 +98,7 @@ function hasActivities({ activities, pending }: TargetRow): boolean {
 /** What to say in place of a figure that there is not. */
 function insteadOf(row: TargetRow, cell: TargetCell): string | undefined {
   if (cell.figure.value !== null) return undefined
-  if (row.pending?.length) return msg('activity-waiting')
+  if (isToCome(cell.figure)) return msg('activity-waiting')
   return hasNothing(row, cell) ? msg('nothing-counted', props.year) : undefined
 }
 </script>

@@ -14,9 +14,10 @@ private[ui] final case class LiveReport(number: Int, data: ReportData)
 /** What one count has so far, and the report made of it: in memory alone, and gone with the count.
   * The report is made on a thread of its own when something was added, one at a time; of what comes
   * meanwhile the last state is made next, and nothing between. It calls nobody while it holds its
-  * lock but `next`, which gives each report its number.
+  * lock but `next`, which gives each report its number, and `start`, which runs what it is given on
+  * another thread. An error of either thread stays here: the count never meets it.
   */
-private[ui] final class LiveCount(next: () => Int):
+private[ui] final class LiveCount(next: () => Int, start: (() => Unit) => Unit):
   import LiveCount.*
 
   private val lock = ReentrantLock()
@@ -52,8 +53,12 @@ private[ui] final class LiveCount(next: () => Int):
       val as = state.get
       if as.isStale && !as.isMaking && as.latest.nonEmpty then
         state.set(as.copy(isMaking = true))
-        // No virtual thread: it would keep a carrier from those of the count while it computes.
-        Thread.ofPlatform.daemon.name(Workspace.LiveThread).start(() => make()): Unit
+        // The next state tries again.
+        try start(() => make())
+        catch
+          case error: Throwable =>
+            val why = SafeError.describe(error)
+            state.set(state.get.copy(isMaking = false, problem = Some(why)))
   }
 
   /** Makes the report of the last state until nothing is newer. */
@@ -88,7 +93,13 @@ private[ui] final class LiveCount(next: () => Int):
     try act
     finally lock.unlock()
 
-private object LiveCount:
+private[ui] object LiveCount:
+
+  /** Starts `make` on a thread of its own. It is no virtual one, which would keep a carrier from
+    * those of the count while it computes.
+    */
+  def onThread(make: () => Unit): Unit =
+    Thread.ofPlatform.daemon.name(Workspace.LiveThread).start(() => make()): Unit
 
   /** The last state told and what was skipped, the report made and why the last could not be;
     * whether something is newer than what was made last, whether a thread is at it, and whether the

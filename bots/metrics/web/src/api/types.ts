@@ -112,8 +112,10 @@ export const inputs = [
 ] as const
 export type Input = (typeof inputs)[number]
 
-/** What stands beside a figure that is not a plain count, or beside an activity. */
-export const marks = ['incomplete', 'so-far', 'at-least', 'at-most', 'see-notes'] as const
+/** What stands beside a figure that is not a plain count, or beside an activity. `waiting`, beside
+ * `incomplete`, only in the report of a count that runs: something of the figure is to be counted
+ * yet, while without it what is missing is so for good. */
+export const marks = ['incomplete', 'waiting', 'so-far', 'at-least', 'at-most', 'see-notes'] as const
 export type Mark = (typeof marks)[number]
 
 /**
@@ -339,6 +341,8 @@ export interface RunView {
   /** The number of the report of what is counted so far, another each time it is made; `null` while
    * there is none. */
   live: number | null
+  /** Whether that report could not be made the last time, of which `messages` has the reason. */
+  liveFailed: boolean
 }
 
 /** How many of the year's activities a report has. */
@@ -382,6 +386,9 @@ export interface NotCountedData {
   why: string | null
   /** There when `why` is the name of a failure. */
   failure: Failure | null
+  /** What it is a part of, and its programme: only in the report of a part of the activities. */
+  within?: string | null
+  programme?: string | null
 }
 
 /** An activity with days in the year that counts whole in another. */

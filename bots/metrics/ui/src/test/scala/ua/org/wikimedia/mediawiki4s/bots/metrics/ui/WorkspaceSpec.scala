@@ -108,7 +108,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         Vector.empty,
         false,
         None,
-        None
+        None,
+        false
       )
     workspace.stop() shouldBe false
   }

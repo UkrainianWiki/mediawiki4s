@@ -7,7 +7,7 @@ import { listText, numberText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 import ProjectLinks from './ProjectLinks.vue'
 import { figureWords, measureHint, metricText } from './reportTexts'
-import type { TargetCell } from './targetRows'
+import { mayStillFall, type TargetCell } from './targetRows'
 import { useMeaning } from './useMeaning'
 import WithReason from './WithReason.vue'
 
@@ -41,6 +41,7 @@ const ofCell = computed(() => {
   const { exact, basis, target, of, underOthers } = props.cell
   return [
     ...(target !== null && of !== undefined ? [msg('target-of', of, numberText(target))] : []),
+    ...(mayStillFall(props.cell) ? [msg('target-may-fall')] : []),
     ...(bases[basis] ? [msg(bases[basis])] : []),
     ...(exact && basis !== 'exact' ? [`${msg('exact-count')} ${figureWords(exact)}`] : []),
     ...(underOthers

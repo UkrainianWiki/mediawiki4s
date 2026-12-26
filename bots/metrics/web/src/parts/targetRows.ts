@@ -143,6 +143,12 @@ export function isUnsure({ figure, target }: TargetCell): boolean {
   return BigInt(target) > 0n && BigInt(figure.value) >= BigInt(target)
 }
 
+/** Whether the target is met by what is counted so far, though that may still be fewer. */
+export function mayStillFall({ figure, target, isSoFar, isReached }: TargetCell): boolean {
+  if (target === null || figure.value === null || !isSoFar || isReached) return false
+  return BigInt(figure.value) >= BigInt(target)
+}
+
 /** The measures of people that a programme's coefficient changes. */
 const overlapped = ['participants', 'editors', 'returning_editors']
 

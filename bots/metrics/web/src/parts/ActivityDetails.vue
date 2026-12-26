@@ -2,7 +2,7 @@
 import { CdxButton, CdxMessage } from '@wikimedia/codex'
 import { computed, nextTick, ref, shallowRef, useId, useTemplateRef } from 'vue'
 
-import { getPeople } from '../api/client'
+import { getLivePeople, getPeople } from '../api/client'
 import type { ActivityData, PeopleView, ReportData } from '../api/types'
 import { numberText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
@@ -19,6 +19,8 @@ const props = defineProps<{
   report: ReportData
   /** Why its people are nowhere to be read now, when they are not. */
   noPeople?: MessageKey
+  /** Whether the report is that of the count that runs, which then has its people. */
+  live?: boolean
 }>()
 
 const notFound = 404
@@ -58,7 +60,10 @@ async function showPeople(): Promise<void> {
   if (asking || of === undefined) return
   asking = true
   problem.value = undefined
-  const { answer, why, status } = await ask(() => getPeople(of, props.activity.id))
+  const { live, activity } = props
+  const { answer, why, status } = await ask(() =>
+    live ? getLivePeople(activity.id) : getPeople(of, activity.id)
+  )
   asking = false
   people.value = answer?.people
   if (why !== undefined) problem.value = { status, why }
@@ -109,7 +114,7 @@ async function showPeople(): Promise<void> {
     </div>
     <cdx-button v-else @click="showPeople">{{ msg('show-people') }}</cdx-button>
     <cdx-message v-if="problem" type="error" class="details__problem">
-      <template v-if="problem.status === notFound">{{ msg('people-not-there') }}</template>
+      <template v-if="problem.status === notFound && !live">{{ msg('people-not-there') }}</template>
       <with-reason v-else message="people-not-opened" :why="problem.why" />
     </cdx-message>
   </div>

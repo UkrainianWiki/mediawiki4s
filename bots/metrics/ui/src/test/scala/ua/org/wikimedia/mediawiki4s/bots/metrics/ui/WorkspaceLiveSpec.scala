@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
-import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, LinkedBlockingQueue, TimeUnit}
 
@@ -14,40 +13,22 @@ import org.scalatest.time.{Seconds, Span}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 
 /** The report of what a count has so far, which is made while the count goes on. */
-class WorkspaceLiveSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
+class WorkspaceLiveSpec
+    extends AnyFlatSpec
+    with Matchers
+    with Eventually
+    with InputFiles
+    with LiveReports:
 
   private val LimitSeconds = 30L
 
   override implicit val patienceConfig: PatienceConfig =
     PatienceConfig(timeout = Span(LimitSeconds, Seconds))
 
-  private val Now = Instant.parse("2025-06-01T12:00:00Z")
-
   private val options =
     ProjectFolder(folder(), folder())
       .options(2025, keep = false, history = true, None)
       .fold(why => throw IllegalStateException(why), identity)
-
-  /** A report that says how many activities it has by its rules, and whom it skipped. */
-  private def report(done: Int, skipped: Set[String]): ReportData = ReportData(
-    ReportData.Format,
-    2025,
-    Now,
-    None,
-    false,
-    false,
-    Completeness.CountAgain,
-    false,
-    None,
-    Map.empty,
-    Vector.empty,
-    skipped.toVector.sorted.map(NotCountedData(_, "", None, None)),
-    Vector.empty,
-    Vector.empty,
-    Vector.empty,
-    Vector(RuleData("", "done", done.toString, true)),
-    None
-  )
 
   private val Begun =
     RunEvent.Begun(
@@ -91,17 +72,13 @@ class WorkspaceLiveSpec extends AnyFlatSpec with Matchers with Eventually with I
 
     /** The count has `done` activities, whose report `make` gives. */
     def counts(done: Int)(make: Set[String] => ReportData = report(done, _)): Unit =
-      does((control, _) => control.tellSoFar(soFar(done)(make)))
+      does((control, _) => control.tellSoFar(noting(done)(make)))
 
-    def soFar(done: Int)(make: Set[String] => ReportData): CountSoFar =
-      CountSoFar(
-        done,
-        skipped =>
-          making.add((done, Thread.currentThread)): Unit
-          make(skipped)
-        ,
-        Vector.empty
-      )
+    def noting(done: Int)(make: Set[String] => ReportData): CountSoFar =
+      soFar(done) { skipped =>
+        making.add((done, Thread.currentThread)): Unit
+        make(skipped)
+      }
 
     /** Of how many activities the report is that is shown. */
     def shown: Option[String] = live.map(_.rules.head.value)
@@ -196,13 +173,16 @@ class WorkspaceLiveSpec extends AnyFlatSpec with Matchers with Eventually with I
       )
     )
     (workspace.view.live, shown, workspace.view.state) shouldBe (before, Some("1"), "counting")
+    workspace.view.liveFailed shouldBe true
     counts(4)()
     eventually(shown shouldBe Some("4"))
     workspace.view.messages shouldBe empty
+    workspace.view.liveFailed shouldBe false
     counts(5)(_ => throw OutOfMemoryError("example"))
     eventually(workspace.view.messages should have size 1)
     ends()
     (workspace.view.ended, workspace.view.messages) shouldBe (Some("done"), Vector.empty)
+    workspace.view.liveFailed shouldBe false
   }
 
   it should "be gone at the end, also when one is being made then" in {
@@ -220,7 +200,7 @@ class WorkspaceLiveSpec extends AnyFlatSpec with Matchers with Eventually with I
     }
     reached(begun)
     ends()
-    (workspace.view.live, workspace.live, workspace.counting(2025)) shouldBe (None, None, None)
+    (workspace.view.live, workspace.live, workspace.people("one")) shouldBe (None, None, None)
     workspace.start(options) shouldBe true
     open.countDown()
     reached(over)
@@ -243,7 +223,7 @@ class WorkspaceLiveSpec extends AnyFlatSpec with Matchers with Eventually with I
     eventually(workspace.view.ended shouldBe Some("stopped"))
     begin()
     // Of the count that was stopped.
-    controls.get.get.tellSoFar(soFar(9)(report(9, _)))
+    controls.get.get.tellSoFar(noting(9)(report(9, _)))
     counts(0)()
     eventually(shown shouldBe Some("0"))
     workspace.view.live.get should be > before

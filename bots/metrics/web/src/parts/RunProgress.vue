@@ -26,7 +26,14 @@ import { controlKey } from './runControl'
 import { activityTexts, endOf, isOpen, leftText, runText, stageText } from './runTexts'
 
 /** A count that goes on or has ended. */
-const props = defineProps<{ run: RunView }>()
+const props = defineProps<{
+  run: RunView
+  /**
+   * Whether it is told in short while it goes on, with a link to where its activities are: for the
+   * screen that has something else to show.
+   */
+  short?: boolean
+}>()
 const emit = defineEmits<{
   stop: []
   /** Something changed that a screen reader is to be told. */
@@ -212,7 +219,7 @@ defineExpose({ focus: () => heading.value?.focus() })
         {{ going ? runText(run) : msg('run-ended', year) }}
       </h2>
       <span v-if="going && times">{{ times }}</span>
-      <cdx-button v-if="leftOut.length" class="run__finish" @click="asked = 'finish'">
+      <cdx-button v-if="leftOut.length && !short" class="run__finish" @click="asked = 'finish'">
         {{ msg('finish') }}
       </cdx-button>
       <cdx-button
@@ -242,7 +249,7 @@ defineExpose({ focus: () => heading.value?.focus() })
         {{ msg('run-waits') }}
       </cdx-message>
       <p v-if="run.state === 'writing'" :id="`${id}-writing`">{{ msg('stop-off-writing') }}</p>
-      <div v-else-if="details">
+      <div v-else-if="details && !short">
         <group-toggle
           :name="msg('details')"
           :open="detailsOpen"
@@ -251,6 +258,9 @@ defineExpose({ focus: () => heading.value?.focus() })
         />
         <p v-if="detailsOpen" :id="`${id}-details`" class="run__details">{{ details }}</p>
       </div>
+      <p v-if="short" class="run__more">
+        <a class="page__link" href="#check">{{ msg('run-more') }}</a>
+      </p>
     </template>
     <!-- The screen tells an end that is no error in a live region of its own. -->
     <cdx-message
@@ -261,7 +271,7 @@ defineExpose({ focus: () => heading.value?.focus() })
       <p>{{ msg(end.key, year) }}</p>
       <p v-if="run.written || run.held"><a class="page__link" href="#results">{{ msg('see-results') }}</a></p>
     </cdx-message>
-    <template v-if="going && run.activities.length">
+    <template v-if="going && !short && run.activities.length">
       <h3 :id="`${id}-activities`">{{ msg('activities') }}</h3>
       <run-groups
         :activities="run.activities"
@@ -335,6 +345,10 @@ defineExpose({ focus: () => heading.value?.focus() })
   gap: 0 1rem;
   margin: 0.5rem 0;
   font-variant-numeric: tabular-nums;
+}
+
+.run__more {
+  margin: 0.5rem 0;
 }
 
 .run__percent {

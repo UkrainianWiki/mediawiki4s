@@ -7,6 +7,7 @@ import {
   getDecisions,
   getDocument,
   getHeldReport,
+  getLivePeople,
   getNames,
   getPeople,
   getProject,
@@ -186,6 +187,9 @@ describe('The client', () => {
     answers(200, '{}')
     await getPeople(2025, 'photos/2025 100%')
     expect(fetched.mock.calls[0]![0]).toBe('api/reports/2025/people/photos%2F2025%20100%25')
+    answers(200, '{}')
+    await getLivePeople('photos/2025 100%')
+    expect(fetched.mock.calls.at(-1)![0]).toBe('api/runs/current/people/photos%2F2025%20100%25')
   })
 
   it('gives the text of a file of a report as it is, also one that reads as JSON', async () => {

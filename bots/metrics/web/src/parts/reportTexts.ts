@@ -170,24 +170,44 @@ export function partialMeans(report: ReportData): string {
   ].join(' ')
 }
 
+/** A mark that is shown as a word, or a word in the place of a number. */
+export type MarkWord = Exclude<Mark, 'waiting'> | 'incomplete-yet' | 'not-known'
+
 /** A word that stands for a number or beside it, and what it means. */
 export const markTexts = {
   'not-known': { word: 'mark-not-known', means: 'mark-not-known-means' },
   incomplete: { word: 'mark-incomplete', means: 'mark-incomplete-means' },
+  'incomplete-yet': { word: 'mark-incomplete', means: 'mark-incomplete-yet-means' },
   'so-far': { word: 'mark-so-far', means: 'mark-so-far-means' },
   'at-least': { word: 'mark-at-least', means: 'mark-at-least-means' },
   'at-most': { word: 'mark-at-most', means: 'mark-at-most-means' },
   'see-notes': { word: 'mark-see-notes', means: 'mark-see-notes-means' }
-} as const satisfies Record<Mark | 'not-known', { word: MessageKey; means: MessageKey }>
+} as const satisfies Record<MarkWord, { word: MessageKey; means: MessageKey }>
 
 /** The marks that say on which side of a number the true one is. */
-export function isBound(mark: Mark): boolean {
+export function isBound(mark: Mark): mark is 'at-least' | 'at-most' {
   return mark === 'at-least' || mark === 'at-most'
 }
 
+/** The words for `marks`: of what is still to be counted, that it is no failure. */
+export function wordsOf(marks: (Mark | 'not-known')[]): MarkWord[] {
+  const waits = marks.includes('waiting')
+  return marks.flatMap((mark) => {
+    if (mark === 'waiting') return []
+    return mark === 'incomplete' && waits ? 'incomplete-yet' : mark
+  })
+}
+
+/** Whether a number is not there only because nothing of it is counted yet. */
+export function isToCome({ value, marks }: FigureData): boolean {
+  return value === null && marks.includes('waiting')
+}
+
 /** A number with the words of its marks, for where these cannot be opened. */
-export function figureWords({ value, marks }: FigureData): string {
-  const words = (of: Mark[]): string[] => of.map((mark) => msg(markTexts[mark].word))
+export function figureWords(figure: FigureData): string {
+  if (isToCome(figure)) return msg('activity-waiting')
+  const { value, marks } = figure
+  const words = (of: Mark[]): string[] => wordsOf(of).map((word) => msg(markTexts[word].word))
   const number = value === null ? msg('mark-not-known') : numberText(value)
   const after = words(marks.filter((mark) => !isBound(mark)))
   const beside = after.length ? [`(${after.join(', ')})`] : []

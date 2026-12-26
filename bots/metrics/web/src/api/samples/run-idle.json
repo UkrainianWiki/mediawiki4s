@@ -11,5 +11,6 @@
   "messages": [],
   "waits": false,
   "held": null,
-  "live": null
+  "live": null,
+  "liveFailed": false
 }
