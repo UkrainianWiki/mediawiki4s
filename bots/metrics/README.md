@@ -69,6 +69,15 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    found* may mean a wrong category or template in the register. *Stop* ends the count, and the last report
    stays as it was: the figures shown until then are not saved. Above *Count* the page says of which year the
    targets are. When only other years have targets, nothing is compared unless you choose one of them there.
+
+   If one activity takes too long, press *Later* beside it: the bot goes on with the others and reads this
+   one when you press *Continue*. Once only such activities are left, the count waits for you. *Skip* leaves
+   an activity out of this count, and *Finish with what is counted* leaves out all that are not read yet. If
+   the bot was reading the activity, what it had read of the list is lost. The report is then a **partial**
+   one: it names what is missing, and its totals are marked incomplete. If the year has a report already,
+   the partial one does not replace it. You find it under *Results*, where you can save it. Until you do,
+   the bot keeps it only as long as it runs and you start no other count. *Count the missing* counts the
+   year again and uses the saved answers, so that it asks mostly for what is missing.
 4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
    people. The targets are a table: open a direction to see its programmes, and a programme to see its
    activities. *Only what is behind its target* leaves those whose target is not reached. The *i* beside the
@@ -868,14 +877,14 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 | in `report.wiki` | in the data | means |
 |---|---|---|
 | not known | an empty cell | nothing was counted or typed for it, or it could not be found out; it is not 0. A 0 is a count that found nothing, or a 0 you typed |
-| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted: run again. The objects of [a photo contest](#the-objects-of-a-photo-contest) are so too, or those pictured for the first time alone, where its page does not tell them: `notes.txt` says why. So are the pages created on Wikisource where [pages proofread](#a-proofreading-contest-on-wikisource) could not be counted: run again when the files cover the contest |
+| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted, or was skipped on the page: run again. The objects of [a photo contest](#the-objects-of-a-photo-contest) are so too, or those pictured for the first time alone, where its page does not tell them: `notes.txt` says why. So are the pages created on Wikisource where [pages proofread](#a-proofreading-contest-on-wikisource) could not be counted: run again when the files cover the contest |
 | so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted, or when what the count used was made. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
 | at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new. |
 | see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, people of a part whom the whole activity lacks, or a coefficient that leaves fewer editors than are new |
 
 In `report.json` a figure that is not known is `null`, and the other marks are `incomplete`, `so-far`,
 `at-least`, `at-most` and `see-notes`. Its `completeness` is `count-again` when an activity could not be
-counted or its editors followed, `gaps` when something is marked incomplete though nothing failed, so that a
+counted or its editors followed, or was skipped on the page (its `failure` is then `skipped`), `gaps` when something is marked incomplete though nothing failed, so that a
 new count may lack it too, and else `complete`. `historyAllowed` tells whether the count might use the edit
 history files (`--no-history` turns them off), and `historyVersion` which version it read, if any. A file of
 another shape, such as one that an earlier version of the bot wrote, is read as none, and the local page then

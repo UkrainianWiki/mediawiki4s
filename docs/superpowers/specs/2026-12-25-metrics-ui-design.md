@@ -156,6 +156,10 @@ it does not open it. The engine and the command line do not change.
 | `POST api/runs` | starts a count: the year, whether to use saved answers, however old, whether to use the history files; 409 while one runs |
 | `GET api/runs/current` | the count's state, asked once a second while it runs |
 | `POST api/runs/current/stop` | stops it |
+| `POST api/runs/current/skip`, `…/later`, `…/continue` | leaves the activity that the body names out of the count, puts it off, or takes it up again, and gives the count's state; 409, and nothing changed, when its lists are read, it is counted, or no count runs |
+| `POST api/runs/current/finish` | skips every activity whose lists are not read or that is not counted, so that the count goes on to its report; 409 when there is none |
+| `GET api/runs/current/report` | the partial report that waits to be saved, and how many activities the year's own has; 404 when none waits |
+| `POST api/runs/current/report/save` | writes it over the year's; 404 when none waits, 409 while a count runs, 422 when it cannot be written, and then it still waits |
 | `GET api/reports/{year}` | `report.json`; `changed`, the inputs and settings that are not as they were counted; `files`, the names that can be fetched now; `newer`, the report's files changed after `report.json`, `people.tsv` among them |
 | `GET api/reports/{year}/files/{name}` | `report.wiki`, `totals.tsv`, `activity-figures.tsv`, `retention.tsv` or `notes.txt`, when `files` has it; the first two only for a report of the year as a whole |
 | `GET api/reports/{year}/people/{activity}` | who an activity counted, and as what, from `local/people.tsv`; **names accounts** |
@@ -210,6 +214,8 @@ problems and the notes come from the engine and are in English at first (see "Kn
 - One count at a time. It goes on when the tab is closed, and the page finds it again. `Stop` interrupts it
   and leaves the last report as it was. Once the report is being written it can no longer be stopped.
 - An activity that failed says why, and the results open all the same, marked incomplete.
+- An activity whose lists are not read yet can be skipped or put off, and a count finished with what is counted
+  (see "Skipping, putting off and finishing").
 
 ### 2. Results
 
@@ -315,7 +321,7 @@ and 8.1 and 7.7 s after.
 Added by the owner on 26 December 2026:
 
 - One activity can be skipped, or put off until the others are done, and taken up again. A report without the skipped
-  ones is marked incomplete.
+  ones is marked incomplete. How it works is below.
 - Results can be opened at any moment of a count and show what is there so far, with the targets from the start. Nothing
   is saved by it, and a partial report never replaces a fuller one unless a person says so.
 - Targets are of a year, which `targets.tsv` must name. Those of another year are used only when chosen, and are marked.
@@ -326,6 +332,30 @@ Added by the owner on 26 December 2026:
   year's report, set in the project's settings.
 - The page is light, dark or as the system is, in Codex's own colours.
 - Each kind of kept answer has its own version, so that a change of one asks the wikis only for that kind.
+
+#### Skipping, putting off and finishing
+
+- *Skip* leaves an activity out of this count, *Later* puts it off, *Continue* puts it first in the queue of its wiki,
+  *Finish with what is counted* skips all that is left. They hold until the lists of the activity are read or, for one
+  read from the wikis alone, until it is counted. The pass over the edit history is one for all activities and is not
+  cut. Of an activity that is being read, what was read of the list is lost, which the page says before.
+- When only activities are left that were put off, the count waits for the person and says so. That may be before the
+  edit history is read, though activities read from the wikis alone are still to come after it.
+- The engine has one `RunControl` for a run, which only the page gives it: the command line counts as before. Each
+  activity is then read on a thread of its own, and only that one is interrupted. Each event of an activity goes
+  through the control under one lock, so an activity is either counted or skipped, whichever came first, and the
+  answer to the request says which.
+- A skipped activity goes the way of one that failed, with a kind of its own (`skipped`): the report names it, each
+  total that it belongs to is marked incomplete, and `completeness` is `count-again`. The parts of a skipped whole
+  count for themselves, as when the whole fails.
+- A partial report is written when the year has none. Otherwise the server holds it in memory, and the year's report
+  stays as it is until a person presses *Save this report* and confirms, having been told which of the two has more
+  activities. It is lost when the bot ends or another count begins, and the page asks before that. Until it is saved
+  the page gives no files of it, no wikitext to copy and no names.
+- *Count the missing* counts the whole year with the saved answers, so the wikis are asked mostly for what is missing.
+- When nothing was counted there is no report, and the last one stays.
+- Skipped activities are neither done nor failed in the progress. Once one is put off no time left is told for
+  that step, and the times of a count in which one was skipped or put off are not kept.
 
 ### 3. Decisions
 
@@ -491,6 +521,7 @@ each of them untrue.
 - The local server is moved out of the popular bot into a project both use.
 - The built page is not committed, so building the jar needs Node.
 - A running count can be stopped.
+- A partial report is held in memory alone, never in a file, until it is saved.
 - The people of an activity can be listed in the results, by a request of its own.
 - The page opens accounts files only inside the project's folder.
 - A recount from the decisions uses kept answers of any age; every other count does not.
