@@ -25,6 +25,11 @@ class SiteLayoutSpec extends AnyFlatSpec with Matchers:
     SiteLayout.Pageviews shouldBe Vector("other", "pageview_complete")
   }
 
+  it should "have the site's path of a run of the content files" in {
+    SiteLayout.content("ukwiki", Date) shouldBe
+      Vector("other", "mediawiki_content_current", "ukwiki", "2026-12-01", "xml", "bzip2")
+  }
+
   it should "give the same path under a folder and under an address" in {
     val page = SiteLayout.table("ukwiki", Date, "page")
     SiteLayout.in(Root, page) shouldBe
