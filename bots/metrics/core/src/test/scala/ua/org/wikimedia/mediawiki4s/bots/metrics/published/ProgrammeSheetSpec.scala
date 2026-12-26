@@ -300,10 +300,35 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
     of(without, Level.Programme, "new_editors").size shouldBe 4
     of(without, Level.Rows, "new_editors").size shouldBe 2
     of(without, Level.Direction, "new_editors") shouldBe Vector("Example lessons" -> 70L)
-    of(Results.withoutRows(8, 9), Level.Programme, "new_editors") shouldBe
+  }
+
+  private val NoBounds =
+    "it cannot be told where a direction begins, so its totals are not read"
+
+  private val NotItsTotals =
+    "its totals are not one preliminary total and one total below it, so they are not read"
+
+  "Directions without totals between them" should "have their rows read, and be told once" in {
+    val without = Results.withoutRows(8, 9)
+    of(without, Level.Programme, "new_editors") shouldBe
       of(Results, Level.Programme, "new_editors")
-    at(Results.withoutRows(8, 9), "B4").direction shouldBe Some("Example contests")
-    at(Results.withoutRows(8, 9), "B12").direction shouldBe Some("Example lessons")
+    reading(without).figures.flatMap(_.direction) shouldBe empty
+    told(without) shouldBe Vector("2025 Results!A11" -> NoBounds)
+  }
+
+  "A direction without a preliminary total" should "be told, and its total not read" in {
+    val without = Results.having("A8", "Example maps").withoutRows(3)
+    told(without) shouldBe Vector("2025 Results!A9" -> NotItsTotals)
+    of(without, Level.Direction, "new_editors") shouldBe Vector("Example lessons" -> 70L)
+    at(without, "B8").direction shouldBe None
+    at(without, "B2").sum shouldBe None
+    told(Results.withoutRows(8)) shouldBe Vector("2025 Results!A9" -> NotItsTotals)
+  }
+
+  "Totals below an empty row" should "be told and not read" in {
+    val apart = Results.withoutRows(7)
+    told(apart) shouldBe Vector("2025 Results!A8" -> NotItsTotals)
+    of(apart, Level.Rows, "new_editors") shouldBe Vector("Example lessons" -> 70L)
   }
 
   "Two rows of one name" should "both be told in one direction, and neither read" in {
@@ -322,12 +347,17 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
   }
 
   "A row that may be a total, or has no name," should "be told and not read" in {
-    told(Results.having("A6", "Total of grants")) shouldBe
-      Vector("2025 Results!A6" -> "it may be a total, and is not one that the bot knows")
+    val other = Results.having("A6", "Total of grants")
+    told(other) shouldBe Vector(
+      "2025 Results!A6" -> "it may be a total, and is not one that the bot knows",
+      "2025 Results!A6" -> NoBounds
+    )
     val unnamed = Results.having("A6", "")
-    told(unnamed) shouldBe Vector("2025 Results!A6" -> "a row without a name")
-    at(unnamed, "B8").sum.map(_.rows.size) shouldBe Some(2)
-    at(unnamed, "E8").sum shouldBe None
+    told(unnamed) shouldBe
+      Vector("2025 Results!A6" -> "a row without a name", "2025 Results!A6" -> NoBounds)
+    Vector(other, unnamed).foreach(sheet =>
+      of(sheet, Level.Direction, "new_editors") shouldBe Vector("Example lessons" -> 70L)
+    )
   }
 
   "The grand total" should "be told when there is none, or more than one" in {
@@ -367,32 +397,18 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
   /** The third programme has a name alone. */
   private val Bare = Results.withoutRows(6).having("A6", "Example grants")
 
-  "A name without figures among the rows" should "be a programme where the total takes those above" in {
-    told(Bare) shouldBe empty
-    at(Bare, "B7").direction shouldBe Some("Example contests")
-    at(Bare, "B8").sum.map(_.rows.size) shouldBe Some(3)
+  "A name without figures among the rows" should "leave the totals unread" in {
+    told(Bare) shouldBe Vector("2025 Results!A6" -> NoBounds)
+    at(Bare, "B4").direction shouldBe None
+    of(Bare, Level.Rows, "new_editors") shouldBe Vector("Example lessons" -> 70L)
+    of(Bare, Level.Direction, "new_editors") shouldBe Vector("Example lessons" -> 70L)
+    at(Bare, "B2").sum shouldBe None
   }
 
-  it should "leave the totals unread where nothing tells whether it is a heading" in {
-    val typed =
-      Vector("B", "E", "H").foldLeft(Bare)((sheet, column) => sheet.having(s"${column}8", "10"))
-    told(typed) shouldBe Vector(
-      "2025 Results!A6" -> "it cannot be told where a direction begins, so its totals are not read"
-    )
-    at(typed, "B4").direction shouldBe None
-    of(typed, Level.Rows, "new_editors") shouldBe Vector("Example lessons" -> 70L)
-    of(typed, Level.Direction, "new_editors") shouldBe Vector("Example lessons" -> 70L)
-    at(typed, "B2").sum shouldBe None
-  }
-
-  "Rows after an empty one" should "leave the totals unread unless a total takes those above" in {
+  "Rows after an empty one" should "leave the totals unread" in {
     val apart = Results.withoutRows(6)
-    told(apart) shouldBe empty
-    val short = Vector("B", "E", "H").foldLeft(apart)((sheet, column) =>
-      sheet.formula(s"${column}8", s"SUM(${column}7:${column}7)")
-    )
-    told(short).map((place, _) => place) shouldBe Vector("2025 Results!A7")
-    of(short, Level.Direction, "new_editors") shouldBe Vector("Example lessons" -> 70L)
+    told(apart) shouldBe Vector("2025 Results!A7" -> NoBounds)
+    of(apart, Level.Direction, "new_editors") shouldBe Vector("Example lessons" -> 70L)
   }
 
   "Rows right below a preliminary total" should "leave the next totals unread" in {
@@ -407,19 +423,13 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
     val more = Results.having("A16", "Example maps").having("A17", "Total").having("B17", "80")
     told(more) shouldBe Vector("2025 Results!A17" -> "a total without rows of its own")
     told(Results.having("A16", "Total").having("B16", "80")) shouldBe
-      Vector("2025 Results!A14" -> Several, "2025 Results!A16" -> Several)
+      Vector("2025 Results!A13" -> NotItsTotals)
   }
 
-  private val Several = "several totals follow each other"
-
-  "Totals that follow each other" should "all be told, and none of that kind read" in {
-    val more = Results
-      .having("A9", "Total 2024")
-      .having("A10", "Total 2025")
-      .having("B10", "30")
-    told(more) shouldBe Vector("2025 Results!A9" -> Several, "2025 Results!A10" -> Several)
-    of(more, Level.Rows, "new_editors") shouldBe
-      Vector("Example contests" -> 10L, "Example lessons" -> 70L)
+  "Totals that follow each other" should "be told once, and none of them read" in {
+    val more = Results.having("A10", "Total 2025").having("B10", "30")
+    told(more) shouldBe Vector("2025 Results!A8" -> NotItsTotals)
+    of(more, Level.Rows, "new_editors") shouldBe Vector("Example lessons" -> 70L)
     of(more, Level.Direction, "new_editors") shouldBe Vector("Example lessons" -> 70L)
   }
 
@@ -427,9 +437,9 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
     val old = Results.having("A9", "Total 2024").having("A2", "Grand total 2024")
     told(old).toSet shouldBe Set(
       "2025 Results!A9" -> "a total of another year",
-      "2025 Results!A2" -> "a total of another year",
-      "2025 Results!A3" -> """the direction has no row "Total""""
+      "2025 Results!A2" -> "a total of another year"
     )
+    of(old, Level.Direction, "new_editors") shouldBe Vector("Example lessons" -> 70L)
     reading(old).figures.map(_.level) should not contain Level.Year
     told(Results.having("A9", "Total 2025")) shouldBe empty
   }
@@ -450,7 +460,7 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
     reading(above).figures.map(_.level).toSet shouldBe Set(Level.Year, Level.Programme)
     reading(above).figures.flatMap(_.direction) shouldBe empty
     told(above).map((place, _) => place) should contain allOf
-      ("2025 Results!A3", "2025 Results!A4", "2025 Results!A7")
+      ("2025 Results!A3", "2025 Results!A7", "2025 Results!A9")
   }
 
   "Text between the two totals" should "take the total to no other direction" in {
@@ -478,10 +488,8 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
   }
 
   "A direction after one that is not sure" should "have no number, but its own heading" in {
-    val typed =
-      Vector("B", "E", "H").foldLeft(Bare)((sheet, column) => sheet.having(s"${column}8", "10"))
-    at(typed, "B14").name shouldBe "Example lessons"
-    val unheaded = typed.withoutRows(11)
+    at(Bare, "B14").name shouldBe "Example lessons"
+    val unheaded = Bare.withoutRows(11)
     of(unheaded, Level.Direction, "new_editors") shouldBe empty
     at(unheaded, "B12").direction shouldBe None
     told(unheaded).lastOption shouldBe Some(
@@ -500,13 +508,6 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
     val empty = Results.uncalculated("B8")
     told(empty) shouldBe Vector("2025 Results!B8" -> lacking)
     at(empty, "B9").sum.map(_.rows) shouldBe Some(Vector("Preliminary total"))
-    val unnamed = Results
-      .having("A6", "")
-      .having("B6", "1")
-      .formula("B6", "B4")
-      .uncalculated("B6")
-    at(unnamed, "B2").sum.isDefined shouldBe true
-    at(unnamed, "B8").sum shouldBe None
   }
 
   "A second row of headings" should "end what is read, and be told" in {
@@ -520,6 +521,13 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
       Vector("2025 Results!A16" -> "a second table, of which nothing is read")
     reading(both).figures.map(_.place) shouldBe reading(Results).figures.map(_.place)
     told(Results.having("D16", "Editors (new)")).size shouldBe 1
+  }
+
+  it should "not be a comment that says only a metric's name" in {
+    val said =
+      Results.having("I12", "Editors (new)").having("I4", "Organizers (volunteers + staff)")
+    told(said) shouldBe empty
+    reading(said).figures.map(_.place) shouldBe reading(Results).figures.map(_.place)
   }
 
   "The sheet's own comments" should "stand after those of the row's name, each once" in {
@@ -541,7 +549,7 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
     told(Results.merging("D4:E4")) shouldBe
       Vector("2025 Results!D4" -> merged, "2025 Results!E4" -> merged)
     told(Results.merging("A6:A7")).map((place, _) => place) shouldBe
-      Vector("2025 Results!A6", "2025 Results!A7")
+      Vector("2025 Results!A6", "2025 Results!A7", "2025 Results!A6")
     told(Results.merging("A3:H3")) shouldBe empty
   }
 
@@ -558,14 +566,6 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
     )
     told(bare) shouldBe Vector("2025 Results" -> s"${Ordered}direction 1")
     at(bare, "B8").sum.map(_.rows.size) shouldBe Some(3)
-  }
-
-  "A name without figures right above what a total takes" should "leave the totals unread" in {
-    val short = Vector("B", "E", "H").foldLeft(Bare)((sheet, column) =>
-      sheet.formula(s"${column}8", s"SUM(${column}7:${column}7)")
-    )
-    told(short).map((place, _) => place) shouldBe Vector("2025 Results!A6")
-    of(short, Level.Rows, "new_editors") shouldBe Vector("Example lessons" -> 70L)
   }
 
   "The names' column" should "be the one with the grand total where two have totals" in {
@@ -590,16 +590,13 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
 
   "A sheet made to be slow" should "be read within bounds" in {
     val many = grid("2025 Results", Rows.take(2)*)
-    val totals = (0 until 4000).flatMap { at =>
-      val row = 2 + at * 2
-      Vector(CellRef(0, row) -> SheetCell(s"n$at", None, None)) ++
-        Vector(1, 2, 3, 4).map(CellRef(_, row) -> SheetCell("1", None, None)) ++
-        Vector(CellRef(0, row + 1) -> SheetCell("Total", None, None)) ++
-        Vector("B", "C", "D", "E").zipWithIndex.map((letter, column) =>
-          CellRef(column + 1, row + 1) ->
-            SheetCell("1", Some(s"SUM(${letter}3:${letter}10002)"), None)
-        )
-    }
+    val totals = for
+      at <- (0 until 3000).toVector
+      (name, below) <- Vector(s"n$at", "Preliminary total", "Total").zipWithIndex
+      (letter, column) <- Vector("A", "B", "C", "D", "E").zipWithIndex
+      sum = Option.when(below > 0 && column > 0)(s"SUM(${letter}3:${letter}10002)")
+    yield CellRef(column, 2 + at * 3 + below) ->
+      SheetCell(if column == 0 then name else "1", sum, None)
     val long = "x" * 1_000_000
     val texts = (0 until 5000).map(at => CellRef(9, at) -> SheetCell(long, None, Some(long)))
     failAfter(30.seconds) {
@@ -612,12 +609,27 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
         .comment("B1", "x" * 32_767)
         .comment("B2", "of the cell")
       told(loud).count((_, why) => why.startsWith("it has more comments")) shouldBe 1
+      // Far more letters than an Int counts.
+      val louder = loud.comment("B1", long).comment("C1", long)
+      reading(louder).figures.count(_.comment.contains(long)) should be < 11
+      val headings = (0 until 9000).map(at =>
+        CellRef(if at % 2 == 0 then 0 else 1, 2 + at) -> SheetCell(s"$at", None, None)
+      )
+      val below = totals.map((at, cell) => at.copy(row = at.row + 9000) -> cell)
+      told(many.copy(cells = many.cells ++ headings ++ below)) should not be empty
     }
   }
 
-  it should "be of no form when it has far more cells than any table of programmes" in {
+  it should "be told when it has far more cells than any table of programmes" in {
     val cells = (0 until 50_001).map(at => CellRef(12, at) -> SheetCell("x", None, None))
-    read(Results.copy(cells = Results.cells ++ cells)) shouldBe None
+    val large = Results.copy(cells = Results.cells ++ cells)
+    told(large) shouldBe Vector(
+      "2025 Results" -> "the sheet is too large, so nothing of it is read"
+    )
+    reading(large).figures shouldBe empty
+    read(large.copy(name = "2024 Results")) shouldBe None
+    read(large.copy(name = "Answers")) shouldBe None
+    read(large.copy(name = "2025 answers")) shouldBe None
   }
 
   "Text below the table" should "be no direction" in {

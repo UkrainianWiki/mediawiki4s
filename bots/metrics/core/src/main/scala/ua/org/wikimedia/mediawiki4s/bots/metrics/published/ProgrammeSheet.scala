@@ -20,18 +20,30 @@ object ProgrammeSheet extends PublishedForm:
 
   def read(document: Document, year: Int): Option[Reading] = document match
     case Document.Grid(sheet) if PublishedText.years(sheet.name).forall(_ == year) =>
-      for
-        view <- SheetView.of(sheet)
-        found <- SheetHead.of(view)
-        reading <- found match
-          case Left(why)   => Some(Reading(name, Vector.empty, Vector.empty, Vector(why)))
-          case Right(head) =>
-            partOf(view.name, head.metrics).map(part =>
-              Tab(view, head, part)
-                .reading(year, yearsNamed(view, head, year).toVector ++ otherPart(view, head, part))
-            )
-      yield reading
+      SheetView.of(sheet).fold(tooLarge(sheet, year))(read(_, year))
     case _ => None
+
+  private def read(view: SheetView, year: Int): Option[Reading] =
+    SheetHead.of(view).flatMap {
+      case Left(why)   => Some(notRead(why))
+      case Right(head) =>
+        partOf(view.name, head.metrics).map(part =>
+          Tab(view, head, part)
+            .reading(year, yearsNamed(view, head, year).toVector ++ otherPart(view, head, part))
+        )
+    }
+
+  private def notRead(why: NotRead): Reading =
+    Reading(name, Vector.empty, Vector.empty, Vector(why))
+
+  /** Told only of a tab that has the name of one by programmes, since nothing else of it was looked
+    * at.
+    */
+  private def tooLarge(sheet: Sheet, year: Int): Option[Reading] =
+    val tab = PublishedText.short(sheet.name)
+    Option.when(PublishedText.years(tab).contains(year) && partOf(tab, Vector.empty).isDefined)(
+      notRead(NotRead(tab, "the sheet is too large, so nothing of it is read"))
+    )
 
   private val Plan = """\b(?:plans?|planned|targets?)\b""".r
   private val Results = """\bresults?\b""".r
@@ -150,20 +162,17 @@ object ProgrammeSheet extends PublishedForm:
       * ones before it can be counted.
       */
     private def called(directions: Vector[SheetDirection]): Vector[Called] =
-      val times = directions.flatMap(_.headings).groupMapReduce(_.key)(_ => 1)(_ + _)
-      val areCounted = directions.scanLeft(true)((before, of) => before && of.isOne && !of.isBare)
+      val times = directions.flatMap(_.heading).groupMapReduce(_.key)(_ => 1)(_ + _)
+      val areCounted = directions.scanLeft(true)((before, of) => before && of.unsure.isEmpty)
       directions.zip(areCounted).zipWithIndex.map { case ((direction, isCounted), at) =>
-        val own = Option(direction.headings).collect {
-          case Vector(one)
-              if times(one.key) == 1 && !direction.rows.exists(_.key == one.key) &&
-                !LikeByOrder.matches(one.key) =>
-            one.name.stripSuffix(":").trim
-        }
-        val byOrder = Option.when(isCounted && direction.headings.sizeIs <= 1)(
-          s"$ByOrder ${(at + 1).toString}"
-        )
-        val isKnown = direction.unsure.isEmpty && !direction.isBare
-        Called(direction, own.orElse(byOrder).filter(_ => isKnown), own.isEmpty)
+        val own = direction.heading
+          .filter(line =>
+            times(line.key) == 1 && !direction.rows.exists(_.key == line.key) &&
+              !LikeByOrder.matches(line.key)
+          )
+          .map(_.name.stripSuffix(":").trim)
+        val byOrder = Option.when(isCounted)(s"$ByOrder ${(at + 1).toString}")
+        Called(direction, own.orElse(byOrder).filter(_ => direction.unsure.isEmpty), own.isEmpty)
       }
 
     private def unheaded(directions: Vector[Called]): Option[NotRead] =
@@ -201,22 +210,16 @@ object ProgrammeSheet extends PublishedForm:
           case _ => figures(line, Owner(Level.Programme, line.name, of.name, Map.empty))
       )
       val named = rows.filter(line => line.kind == LineKind.Named && times(line.key) == 1)
-      val leftOut = of.direction.notRead.map(total => told(total.line, total.why))
-      Partly.all(
-        read ++ leftOut :+ of.name.fold(untotalled(of.direction))(totals(of.direction, named, _))
-      )
+      Partly.all(read :+ of.name.fold(untotalled(of.direction))(totals(of.direction, named, _)))
 
     private def untotalled(direction: SheetDirection): Partly =
-      val totals = direction.totals
-      if direction.isBare then Partly.all(totals.map(told(_, "a total without rows of its own")))
-      else
-        direction.unsure
-          .orElse(
-            direction.first.map(
-              Told(_, "it cannot be told which direction this is, so its totals are not read")
-            )
+      direction.unsure
+        .orElse(
+          direction.first.map(
+            Told(_, "it cannot be told which direction this is, so its totals are not read")
           )
-          .fold(Partly.Nothing)(of => told(of.line, of.why))
+        )
+        .fold(Partly.Nothing)(of => told(of.line, of.why))
 
     private def totals(
         direction: SheetDirection,
@@ -227,10 +230,8 @@ object ProgrammeSheet extends PublishedForm:
       val withPreliminary = rows ++ direction.preliminary.map(line => line.row -> line.name)
       def read(line: Option[SheetLine], level: Level, known: Known): Partly =
         line.fold(Partly.Nothing)(figures(_, Owner(level, name, Some(name), known)))
-      val lacksTotal = direction.total.isEmpty &&
-        !direction.notRead.exists(of => of.line.kind == LineKind.Total && !of.line.isOtherYear)
       val lacking = direction.first
-        .filter(_ => lacksTotal)
+        .filter(_ => direction.total.isEmpty)
         .fold(Partly.Nothing)(told(_, """the direction has no row "Total""""))
       Partly.all(
         Vector(
@@ -277,7 +278,8 @@ object ProgrammeSheet extends PublishedForm:
         commentOf(at.copy(column = head.names)) ++
         own.flatMap(sheet.cell(_).map(_.value)) ++
         commentOf(at.copy(row = head.row))).filterNot(_.isBlank).distinct
-      letters -= all.map(_.length).sum
+      // Nothing is taken away once they are spent, however many follow.
+      if letters >= 0 then letters -= all.map(_.length).sum
       if letters < 0 then None
       else
         all match

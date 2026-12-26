@@ -8,9 +8,8 @@ private[published] enum LineKind:
   case OtherTotal
 
 /** A row with a name or a figure. `hasFigures` too when it says of one that there is none, as `-`
-  * does; `isApart` when something that may end a direction stands right above it: an empty row, a
-  * total of another name or a row without a name; `isOtherYear` for a total that names another
-  * year.
+  * does; `isApart` when an empty row stands right above it; `isOtherYear` for a total that names
+  * another year.
   */
 private[published] final case class SheetLine(
     row: Int,
@@ -30,8 +29,6 @@ private[published] object SheetLine:
   private val PreliminaryTotal = "preliminary total"
   private val LikeTotal = """.*\b(?:sub-?)?totals?\b.*""".r
 
-  private val MayEnd = Set(LineKind.OtherTotal, LineKind.Unnamed)
-
   /** The rows of the table, from the top. */
   def all(sheet: SheetView, head: SheetHead, year: Int): Vector[SheetLine] =
     val counted = head.counted.toSet
@@ -49,7 +46,7 @@ private[published] object SheetLine:
             own.name,
             own.kind,
             figures.exists(at => sheet.lacksValue(at) || !sheet.text(at).isBlank),
-            above.lastOption.exists(last => last.row + 1 < row || MayEnd(last.kind)),
+            above.lastOption.exists(_.row + 1 < row),
             years.nonEmpty && !years.contains(year)
           )
       }

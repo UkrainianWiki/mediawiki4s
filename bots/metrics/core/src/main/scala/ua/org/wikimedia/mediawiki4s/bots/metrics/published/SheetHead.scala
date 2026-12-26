@@ -47,13 +47,20 @@ private[published] object SheetHead:
     for
       own <- headings.find(_.isHead)
       first <- own.metrics.map(_.at).minOption
-      // A row with the name of any column of figures begins another table.
-      second = headings.find(of => of.row > own.row && of.metrics.exists(_.at >= first))
+      second = headings.find(of => of.row > own.row && isSecond(own, of))
       end = second.fold(Int.MaxValue)(_.row)
       names <- namesColumn(headings.filter(of => of.row > own.row && of.row < end), first)
     yield names match
       case None     => Left(NotRead(sheet.name, "several columns name totals"))
       case Some(at) => Right(head(sheet, own, Below(end, at)))
+
+  /** Whether a row below the headings has those of another table: one in a column of figures, or
+    * several anywhere. A comment may be the name of a metric too.
+    */
+  private def isSecond(own: HeadingRow, row: HeadingRow): Boolean =
+    val figures = own.metrics.map(_.at)
+    val names = row.metrics.map(_.at).filter(at => figures.minOption.exists(_ <= at))
+    names.sizeIs > 1 || names.exists(figures.contains)
 
   private final case class Heading(at: Int, text: String)
 
