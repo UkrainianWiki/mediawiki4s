@@ -665,6 +665,62 @@ scripts/version-scan.sh all [{version}…]         # request, response, report a
 - **A full run takes about 2 hours:** the request layer 22 × about 3.5 min, the response layer 7 × about 6 min, the report under a minute; about 2.5 hours on a machine without the images (21 pulls of about 250 MB and the 1.48 build of 10 to 20 min). A version whose install fails gets `up-failed.txt` and the run goes on with the next.
 - **The census** (`docs/version-scan/census.md`) is no part of the tool: it is refreshed by hand, with one read-only request per site and the project's User-Agent, and copied into each report verbatim. The report's "Conclusions" section is written empty: the conclusions are a person's.
 
+## The wikitext parser
+
+`mediawiki4s-wikitext` reads wikitext as MediaWiki does, so MediaWiki judges it. Its decisions and known gaps are listed in
+[wikitext/DECISIONS.md](wikitext/DECISIONS.md). `sbt "wikitext/test"` needs no
+Docker, but the network once, for the suites below. `SavedTreesSpec` compares the parser with about 3,900 of MediaWiki 1.47's own trees, kept in
+`wikitext/src/test/resources/trees/mediawiki-1.47.jsonl`, and needs no network. **Only the script writes that file.** A text that finds a
+bug goes into the table of `TreeReaderSpec` with the tree MediaWiki gives for it.
+
+A change to how the parser reads is compared again, by hand, with `scripts/wikitext-truth.sh`. It asks a throw-away
+`mediawiki:1.47` of its own, without network (the container `mediawiki4s-wikitext-truth-{process id}`, removed at
+the end), and reads and writes JSON lines, a text a line:
+
+```bash
+M=ua.org.wikimedia.mediawiki4s.wikitext
+sbt "wikitext/Test/runMain $M.WriteGenerated {seed} 30000 $PWD/target/generated.jsonl"   # made-up texts; take a new seed
+scripts/wikitext-truth.sh trees target/generated.jsonl target/trees.jsonl                # MediaWiki's preprocessor
+sbt "wikitext/Test/runMain $M.CompareTrees $PWD/target/trees.jsonl"                      # exits 1 when a tree differs
+scripts/wikitext-truth.sh links {pages}.jsonl target/links.jsonl                         # MediaWiki's recorded links
+sbt "wikitext/Test/runMain $M.CompareLinks $PWD/target/links.jsonl"                      # exits 1 when a text differs
+```
+
+The input is lines `{"id","text"}` (the id may be left out). `trees` expects `0 differ` for any text: a difference is
+a bug of the parser. `links` compares the pages that the links of a text name, with its template calls taken out;
+some texts differ for known reasons, listed with their kinds in
+[the research note](docs/research/2026-12-26-wikitext-parsers.md#9-the-parser-of-stage-1). Pages of a wiki name
+accounts: keep them, and what is made of them, out of the repository.
+
+The saved trees are written again, after a change to `Generated` or for a new MediaWiki, with
+
+```bash
+scripts/wikitext-truth.sh save {seed} wikitext/src/test/resources/trees/mediawiki-1.47.jsonl [{more}.jsonl]
+```
+
+which makes 3,000 texts of `Generated` from the seed, adds the texts of `{more}.jsonl` (made-up texts only: they are
+committed) and keeps as many as fit in 2 MB. The file now in the repository has the seed 20261228 and, as `{more}`,
+the random texts on which a parser of the research note differed from MediaWiki. The extension tags that the
+throw-away wiki knows are listed in `docker/wikitext/Truth.php`; they are those of `WikiSyntax.wikimedia`, which
+`SavedTreesSpec` checks.
+
+The tests of two other parsers, mwparserfromhell and Sweble, are run too (`TokenSuiteSpec`, `SwebleSuiteSpec`). Their
+files hold whole pages that name accounts, so they are never copied into the repository: `SuiteFiles` downloads each
+suite once from GitHub, at a pinned commit, into `$XDG_CACHE_HOME/mediawiki4s/suites/{name}-{commit}/` (else
+`~/.cache/…`) and checks at every run that the files are the pinned ones; files that were changed are downloaded
+again. A case that does not pass whole has a line in `wikitext/src/test/resources/suites/{suite}.tsv`: its kind
+(`exception`, or `stage 2` or `stage 3` for what the parser reads from then on), in how many pieces it differs, why,
+and what MediaWiki gives. A case that needs a line and has none fails, and so does a line that is not needed.
+
+To renew a pin:
+
+1. Put the new `commit` in the suite's entry of `SuiteFiles` and run its spec. It fails and tells the `hash` of the
+   files that it got. Look at what changed between the two commits, then put that hash in `sha256`.
+2. Run the spec again, and correct the numbers of cases that it states and the lines of the table. A new `exception`
+   needs MediaWiki's answer (`scripts/wikitext-truth.sh`). In Sweble's table a real page's case is named by a number
+   (`page-1`), in the order of the files, so a page added there moves the numbers after it.
+3. Remove the old folder from the cache; nothing else does.
+
 ## Benchmarks
 
 `benchmarks/` holds JMH benchmarks (sbt-jmh) of the page views' hot paths: a dump row's parsing,

@@ -286,6 +286,47 @@ final class TemplateCall private[wikitext] (document: Document, val node: Node.T
 - [ ] **Step 6: Links.** `links` over the 10,000 pages without their templates; every page that differs is listed in the research note by kind of reason, none unexplained.
 - [ ] **Step 7:** A section "The wikitext parser" in `CONTRIBUTING.md`: how to run both, and that the saved file is written only by the script. **Commit** `wikitext: compared with MediaWiki's preprocessor`.
 
+### Task 8b: Values without needless work, a parameter removed, a page's categories
+
+Added on 2026-12-26 at the owner's word, after the timing of `values-without-tree` (the figures below).
+
+**Files:**
+- Modify: `W/Document.scala`, `W/Wikitext.scala`, `W/TemplateCall.scala`, `W/TemplateNames.scala`, `W/ArgumentEdit.scala`, `W/Edit.scala`; Create: `W/CategoryLink.scala`
+- Test: `T/DocumentSpec.scala`, `T/TemplateCallSpec.scala`, `T/EditSpec.scala`, `T/EditPropertySpec.scala`, `T/HostileInputSpec.scala`
+
+**Interfaces:**
+- Produces: `TemplateCall.remove(name: String): Edit`; `Document.categories: Vector[CategoryLink]`; `final case class CategoryLink(name: CategoryName, sortKey: Option[String], node: Node.Link)`. Nothing else public changes, neither signatures nor results.
+
+**Part 1, no needless work.** Measured per step, CPU time and allocation, on 1,650 monument lists (66.9 M characters) and 45,679 file pages of Commons (28.1 M): one value of each call took 9.5 s and 19.4 GB, and 3.8 s and 7.8 GB. A trial that did the three things below took 1.3 s and 2.5 GB, and 0.6 s and 1.0 GB, with the same values on every page.
+
+- [ ] **Step 1: Links are read when asked for.** `templates`, `templates(name)`, `value`, `values` read no links. `nodes`, `all`, `links`, `categories` and `TemplateCall.node` give what they give today, links included. Test: a call whose name holds a link with a template in it (`{{a[[{{b}}]]}}`) is as before, and `TemplateCall.node` equals the node in `Document.all`.
+- [ ] **Step 2: A name is resolved once** for each way it is written, in one document. The memory goes with the document and is safe for several threads that read one document.
+- [ ] **Step 3: `value(name)` makes only that value;** `values` is as today. Asking for each of n parameters in turn costs no n² of anything but short comparisons of names: a call with 20,000 parameters, each asked once, is a row of `HostileInputSpec`.
+- [ ] **Step 4: Setting.** Measure `set` and `edited` in the same way (one call of each page; every call), find what takes the time, and take away what is repeated without need. `Surroundings.isCut`, whose cost grows with depth times length on pages with marks (43 s at 4,000 nested calls), is part of this, with a row in `HostileInputSpec`. No refusal may be lost or added.
+- [ ] **Step 5: Prove that nothing changed.** Before you begin, keep the compiled classes of the base commit. A program in the experiment's folder runs old and new side by side over the monument lists, the Commons pages, the experiment's 10,000 pages, the suites' inputs and 300,000 texts of `Generated`: names, titles, `isFunction`, `isCallable`, all values, `node`, `links`, and for a `set` in each call the text or the refusal's message. Expected: 0 differ, with the numbers compared.
+
+**Part 2, `remove`.** The call has the parameter no longer: every argument of that name goes, each from its `|` to the next `|` or the `}}`, with its blanks and the comments in it. After reading again `value(name)` is `None`, and every other parameter and call is as before, also where another page transcludes it; where that cannot be promised it is refused with an `IllegalArgumentException` that names the parameter and no value, by the same rules as `set`. A call that lacks the parameter gives an edit that changes nothing.
+
+- [ ] **Step 6: Tests first:**
+
+| page | remove | after |
+| --- | --- | --- |
+| `{{t\n\| a = 1\n\| b = 2\n}}` | `a` | `{{t\n\| b = 2\n}}` |
+| `{{t\n\| a = 1\n\| b = 2\n}}` | `b` | `{{t\n\| a = 1\n}}` |
+| `{{t\n\| a = 1\n\| b = 2}}` | `b` | `{{t\n\| a = 1\n}}` |
+| `{{t\|a=1}}` | `a` | `{{t}}` |
+| `{{t\|a=1\|b=2\|a=3}}` | `a` | `{{t\|b=2}}` |
+| `{{t\|x\|y\|z}}` | `1` | `{{t\|2=y\|3=z}}` |
+| `{{t\|x\|y\|z}}` | `3` | `{{t\|x\|y}}` |
+| `{{t\|a=1}}` | `b` | `{{t\|a=1}}` |
+
+  And: `{{t|x| y }}` without `1` is refused (`y` would lose its blanks with a name); a call of a function, one that no page can have, and an argument with a `<noinclude>` in it are refused; `set` of another parameter, adding one and `remove` of a neighbour go together in one `edited`; `set` and `remove` of one parameter are refused; `EditPropertySpec` makes removals too, alone and beside other edits. The scaladoc says that all arguments of the name go, since an earlier one would count again.
+
+**Part 3, `categories`.** The links that put the page in a category, in the order of the text, at any depth: `[[Category:A]]`, with the wiki's own word too, its sort key the text after the first `|`, `None` without one. `[[Category:A|]]` is no link for MediaWiki, so no category. Not `[[:Category:A]]`, nor one of another wiki, nor one that a template would add (say so in the scaladoc). A category named twice is given twice.
+
+- [ ] **Step 7: Tests first,** those cases, one in a template's value and one in a `<ref>`, `_` and a small first letter in the name, a comment in the sort key, and `[[Category:A{{b}}]]`, which has no name that can be told and is left out. MediaWiki's own answer (`scripts/wikitext-truth.sh links`) decides each.
+- [ ] **Step 8:** The figures before and after go into the research note, "Speed", with the conditions. Run `sbt scalafmtAll "wikitext/scalafixAll --check" wikitext/test`: PASS. **Commit** each part on its own: `wikitext: …`.
+
 ### Task 9: The two suites and the monument lists
 
 **Files:**
