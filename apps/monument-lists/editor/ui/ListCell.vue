@@ -1,0 +1,153 @@
+<script lang="ts">
+/** How the editing of a cell ended. */
+export type Ending = 'enter' | 'escape' | 'next' | 'previous' | 'leave'
+</script>
+
+<script setup lang="ts">
+/**
+ * A cell of a field: its value with what is to be told about it, or its input. What is typed stays
+ * here until the person is done with the cell, since taking it into the page costs much more than
+ * a keystroke should.
+ */
+import { CdxIcon } from '@wikimedia/codex'
+import { cdxIconAlert, cdxIconError } from '@wikimedia/codex-icons'
+import { computed, ref, watch } from 'vue'
+
+import { useMessages } from '../i18n/messages.ts'
+import { labelIn, type Column } from './columns.ts'
+import FieldInput from './FieldInput.vue'
+import type { Note } from './notes.ts'
+
+const props = defineProps<{
+  column: Column
+  index: number
+  value: string
+  changed: boolean
+  notes?: Note[]
+  /** Whether it is the one cell of the grid that Tab reaches. */
+  active: boolean
+  editing: boolean
+  language: string
+}>()
+const emit = defineEmits<{
+  activate: [index: number]
+  edit: [index: number]
+  commit: [field: string, value: string]
+  done: [index: number, how: Ending]
+}>()
+
+const msg = useMessages()
+
+const draft = ref('')
+const initial = ref('')
+let ended = true
+watch(
+  () => props.editing,
+  editing => {
+    if (!editing) return
+    draft.value = initial.value = props.value
+    ended = false
+  },
+  { immediate: true }
+)
+
+const choiceLabels = computed(() => {
+  const { choices, several } = props.column.field
+  if (!choices) return ''
+  const parts = several === undefined ? [props.value] : props.value.split(several.trim() || several)
+  return parts
+    .map(part => choices.find(choice => choice.value === part.trim()))
+    .flatMap(choice => (choice ? [labelIn(choice.label, props.language)] : []))
+    .join('; ')
+})
+const stops = computed(() => props.notes?.some(note => note.stops) === true)
+const told = computed(() => props.notes?.map(note => note.text).join(' '))
+const written = computed(() =>
+  props.column.field.kind === 'flag' && props.value !== '' ? msg('yes') : props.value
+)
+
+function end(how: Ending): void {
+  if (ended) return
+  ended = true
+  if (how !== 'escape' && draft.value !== initial.value) {
+    emit('commit', props.column.field.name, draft.value)
+  }
+  emit('done', props.index, how)
+}
+
+// Heard before the input hears it: a menu of the input would otherwise take Enter for itself.
+function keydown(event: KeyboardEvent): void {
+  if (!props.editing || event.isComposing) return
+  const { key, shiftKey } = event
+  const input = event.target as HTMLElement
+  if (key !== 'Enter' && key !== 'Tab' && key !== 'Escape') return
+  if (key === 'Enter' && shiftKey && input.tagName === 'TEXTAREA') return
+  const how: Ending =
+    key === 'Escape' ? 'escape' : key === 'Enter' ? 'enter' : shiftKey ? 'previous' : 'next'
+  event.preventDefault()
+  const choosing =
+    how !== 'escape' &&
+    input.getAttribute('aria-expanded') === 'true' &&
+    !!input.getAttribute('aria-activedescendant')
+  // The menu takes the choice first, and then the cell is done with. A task, since a browser runs
+  // microtasks between one listener of a key and the next.
+  if (choosing) setTimeout(() => end(how))
+  else {
+    event.stopPropagation()
+    end(how)
+  }
+}
+
+function focusout(event: FocusEvent): void {
+  const cell = event.currentTarget as HTMLElement
+  const to = event.relatedTarget as Node | null
+  if (!props.editing || (to && cell.contains(to))) return
+  // The window lost the focus, not the input: the person may be fetching what to paste.
+  if (to === null && document.activeElement === event.target) return
+  end('leave')
+}
+</script>
+
+<template>
+  <div
+    class="ml-cell"
+    :class="{
+      'ml-cell--id': column.id,
+      'ml-cell--changed': changed,
+      'ml-cell--noted': notes,
+      'ml-cell--stops': stops,
+      'ml-cell--editing': editing,
+      [`ml-cell--${column.field.kind}`]: true
+    }"
+    role="gridcell"
+    :aria-colindex="index + 1"
+    :data-col="index"
+    :tabindex="active && !editing ? 0 : -1"
+    :title="editing ? undefined : choiceLabels || undefined"
+    @focus="emit('activate', index)"
+    @click="editing || emit('edit', index)"
+    @keydown.capture="keydown"
+    @focusout="focusout"
+  >
+    <FieldInput
+      v-if="editing"
+      v-model="draft"
+      class="ml-cell__input"
+      :field="column.field"
+      :initial="initial"
+      :language="language"
+      :label="column.label"
+    />
+    <div v-else class="ml-cell__content">
+      <span class="ml-cell__value" :class="{ 'ml-cell__value--alone': !told && !choiceLabels }">{{
+        written
+      }}</span>
+      <span v-if="changed" class="ml-hidden">, {{ msg('changed') }}</span>
+      <span v-if="told" class="ml-note">
+        <CdxIcon :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
+        <span>{{ told }}</span>
+      </span>
+      <span v-else-if="choiceLabels" class="ml-cell__label">{{ choiceLabels }}</span>
+    </div>
+  </div>
+</template>

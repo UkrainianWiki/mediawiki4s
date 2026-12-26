@@ -111,6 +111,19 @@ describe('reading', () => {
     wiki.done()
   })
 
+  test('gives the wikitext of a row as it stands', async () => {
+    const broken = '{{Row\n| ID = 4\n| Example.jpg|thumb\n| name = Barn\n}}'
+    const { list, wiki } = await opened(`${text}${broken}\n`)
+    const view = list.rows.value[3]!
+    expect(view.problem).toBe('positional')
+    expect(list.wikitext(view.row!)).toBe(broken)
+    // As read, whatever has been changed since; nothing for a row that the page lacks.
+    list.set(list.rows.value[0]!.key, 'name', 'x')
+    expect(list.wikitext(0)).toBe(row('1', 'Mill').trimEnd())
+    expect(list.wikitext(9)).toBe('')
+    wiki.done()
+  })
+
   test('that fails is told, and can be tried again', async () => {
     let answering = scripted({ ...newest(1, text), error: new Error('offline') })
     const list = start({ get: p => answering.get(p), edit: p => answering.edit(p) })

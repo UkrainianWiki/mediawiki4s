@@ -383,6 +383,13 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     return read ? valuesOf(read) : new Map()
   }
 
+  /** A row of the page as read, as it stands in the wikitext; '' for none. */
+  function wikitext(row: number): string {
+    const page = base.value?.page
+    const span = page?.rows[row]?.span
+    return span ? page!.text.slice(span.start, span.end) : ''
+  }
+
   function summary(): string {
     const sheet = base.value
     if (!sheet) return ''
@@ -487,6 +494,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     drop,
     diff,
     original,
+    wikitext,
     summary,
     save,
     reload

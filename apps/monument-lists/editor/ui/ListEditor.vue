@@ -1,0 +1,265 @@
+<script setup lang="ts">
+/**
+ * The editor of one list page, to be put into a wiki's page or a site. The page it is for is taken
+ * once: give it a `key` by the page, and another is made for another page.
+ */
+import {
+  CdxButton,
+  CdxIcon,
+  CdxMessage,
+  CdxProgressBar,
+  CdxSearchInput,
+  CdxToggleButton
+} from '@wikimedia/codex'
+import { cdxIconClose, cdxIconUndo } from '@wikimedia/codex-icons'
+import { computed, provide, ref, shallowRef } from 'vue'
+
+import type { ListConfig } from '../../config/lists.ts'
+import { messagesIn, messagesKey } from '../i18n/messages.ts'
+import { useList, type RowView } from '../state/useList.ts'
+import type { Apis } from '../wiki/lookups.ts'
+import type { Change } from '../wikitext/change.ts'
+import { labelIn } from './columns.ts'
+import ListTable from './ListTable.vue'
+import { findingText } from './notes.ts'
+
+const props = defineProps<{
+  apis: Apis
+  config: ListConfig
+  title: string
+  language: string
+}>()
+const emit = defineEmits<{ close: [] }>()
+defineSlots<{
+  /** The way to the review of the changes, in the place of the button that does nothing yet. */
+  review?(props: { list: ReturnType<typeof useList> }): unknown
+  /** The form of the row whose number was chosen. */
+  'row-form'?(props: {
+    list: ReturnType<typeof useList>
+    row: number
+    close: () => void
+  }): unknown
+}>()
+
+const msg = messagesIn(() => props.language)
+provide(messagesKey, msg)
+
+/** A browser may refuse even to name its storage; the editor then goes on without it. */
+function browserStorage(): Storage {
+  try {
+    return window.localStorage
+  } catch {
+    const refuse = (): never => {
+      throw new Error('no storage')
+    }
+    return { length: 0, key: refuse, getItem: refuse, setItem: refuse, removeItem: refuse, clear: refuse }
+  }
+}
+
+const list = useList(props.apis, props.config, props.title, browserStorage())
+const {
+  rows,
+  tables,
+  changes,
+  findings,
+  conflicts,
+  status,
+  revision,
+  failure,
+  uncertain,
+  arrivalUnknown,
+  storageFailed,
+  versionsUnused
+} = list
+
+const query = ref('')
+const onlyProblems = ref(false)
+const opened = shallowRef<number>()
+
+const troubled = computed(() => new Set(findings.value.map(finding => finding.row)))
+const filtering = computed(() => query.value.trim() !== '' || onlyProblems.value)
+
+function holds(row: RowView, sought: string): boolean {
+  const values = [...row.values.values()]
+  if (row.problem) values.push(list.wikitext(row.row!))
+  return values.some(value => value.toLocaleLowerCase().includes(sought))
+}
+
+// A row stays in sight once shown, though an edit leaves it matching no more, until what is asked
+// for changes: it would else vanish from under the person who mends it.
+let kept = { asked: '', keys: new Set<number>() }
+const shown = computed(() => {
+  if (!filtering.value) {
+    kept = { asked: '', keys: new Set() }
+    return rows.value
+  }
+  const sought = query.value.trim().toLocaleLowerCase()
+  const asked = JSON.stringify([sought, onlyProblems.value])
+  if (kept.asked !== asked) kept = { asked, keys: new Set() }
+  return rows.value.filter(row => {
+    if (!kept.keys.has(row.key)) {
+      if (sought !== '' && !holds(row, sought)) return false
+      if (onlyProblems.value && !row.problem && !troubled.value.has(row.key)) return false
+      kept.keys.add(row.key)
+    }
+    return true
+  })
+})
+
+const readonly = computed(() => status.value !== 'ready' || uncertain.value)
+const failed = computed(() => failure.value?.code ?? msg('no-answer'))
+const pageFindings = computed(() => findings.value.filter(finding => finding.row === undefined))
+
+/** A change kept in the browser that cannot be put on the page, in words. */
+function told(change: Change): string {
+  const label = (name: string): string => {
+    const field = props.config.fields.find(one => one.name === name)
+    return field ? labelIn(field.label, props.language, name) : name
+  }
+  if (change.kind === 'add') {
+    const filled = change.values.filter(([, value]) => value !== '')
+    return msg('stored-add', filled.map(([name, value]) => `${label(name)}: ${value}`).join('; '))
+  }
+  const number = change.row + 1
+  if (change.kind === 'set') {
+    return msg('stored-set', number, label(change.field), change.from, change.to)
+  }
+  return msg(`stored-${change.kind}`, number)
+}
+
+async function dropStored(): Promise<void> {
+  list.drop()
+  await list.reload()
+}
+</script>
+
+<template>
+  <div class="ml-editor" :lang="language">
+    <header class="ml-bar">
+      <h2 class="ml-bar__title">{{ title }}</h2>
+      <CdxSearchInput
+        v-model="query"
+        class="ml-bar__search"
+        :aria-label="msg('search')"
+        :placeholder="msg('search')"
+        clearable
+      />
+      <CdxToggleButton v-model="onlyProblems">{{ msg('only-problems') }}</CdxToggleButton>
+      <span class="ml-bar__changes" role="status">{{ msg('changes', changes.length) }}</span>
+      <CdxButton :disabled="readonly" @click="list.undo">
+        <CdxIcon :icon="cdxIconUndo" />
+        {{ msg('undo') }}
+      </CdxButton>
+      <slot name="review" :list="list">
+        <CdxButton action="progressive" weight="primary" disabled>{{ msg('review') }}</CdxButton>
+      </slot>
+      <CdxButton weight="quiet" :aria-label="msg('close')" @click="emit('close')">
+        <CdxIcon :icon="cdxIconClose" />
+      </CdxButton>
+    </header>
+
+    <CdxMessage v-if="failure?.stored" type="error">
+      <p>{{ msg('stored-unreadable') }}</p>
+      <ul>
+        <li v-for="(change, at) in failure.stored.changes" :key="at">{{ told(change) }}</li>
+      </ul>
+      <CdxButton action="destructive" @click="dropStored">{{ msg('stored-drop') }}</CdxButton>
+    </CdxMessage>
+    <CdxMessage v-else-if="failure" type="error">
+      <p>{{ msg('load-failed', failed) }}</p>
+      <CdxButton @click="list.reload">{{ msg('try-again') }}</CdxButton>
+    </CdxMessage>
+    <CdxMessage v-if="uncertain" type="warning">
+      <p>{{ msg('outcome-unknown') }}</p>
+      <CdxButton @click="list.reload">{{ msg('read-again') }}</CdxButton>
+    </CdxMessage>
+    <CdxMessage v-if="conflicts.length" type="warning">
+      {{ msg('conflicts', conflicts.length) }}
+    </CdxMessage>
+    <CdxMessage v-if="arrivalUnknown" type="warning">{{ msg('arrival-unknown') }}</CdxMessage>
+    <CdxMessage v-if="versionsUnused" type="warning">{{ msg('versions-unused') }}</CdxMessage>
+    <CdxMessage v-if="storageFailed" type="warning">{{ msg('storage-failed') }}</CdxMessage>
+    <CdxMessage v-for="(finding, at) in pageFindings" :key="at" type="error">
+      {{ findingText(msg, finding, () => 0) }}
+    </CdxMessage>
+
+    <div v-if="status === 'loading'" class="ml-loading">
+      <CdxProgressBar :aria-label="msg('loading')" />
+      <p>{{ msg('loading') }}</p>
+    </div>
+    <template v-if="revision">
+      <p v-if="rows.length === 0" class="ml-empty">{{ msg('no-rows') }}</p>
+      <p v-else-if="shown.length === 0" class="ml-empty">{{ msg('no-rows-match') }}</p>
+      <ListTable
+        v-show="shown.length"
+        :rows="rows"
+        :shown="shown"
+        :filtering="filtering"
+        :tables="tables"
+        :findings="findings"
+        :config="config"
+        :language="language"
+        :label="title"
+        :readonly="readonly"
+        :wikitext="list.wikitext"
+        @commit="list.set"
+        @open="opened = $event"
+      />
+      <slot
+        v-if="opened !== undefined"
+        name="row-form"
+        :list="list"
+        :row="opened"
+        :close="() => (opened = undefined)"
+      />
+    </template>
+  </div>
+</template>
+
+<style>
+.ml-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  color: var(--color-base, #202122);
+  background-color: var(--background-color-base, #fff);
+}
+
+.ml-editor .ml-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ml-editor .ml-bar__title {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.ml-editor .ml-bar__search {
+  flex: 1 1 12rem;
+  max-width: 24rem;
+  min-width: 0;
+}
+
+.ml-editor .ml-bar__changes {
+  color: var(--color-subtle, #54595d);
+  white-space: nowrap;
+}
+
+.ml-editor .cdx-message p {
+  margin: 0 0 0.5rem;
+}
+
+.ml-editor .ml-loading,
+.ml-editor .ml-empty {
+  padding: 1rem 0;
+  text-align: center;
+}
+</style>
