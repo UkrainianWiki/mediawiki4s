@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, TitleCodec}
 class HostileInputSpec extends AnyFlatSpec with Matchers:
 
   private val Times = 100_000
+  private val NestedTimes = 20_000
 
   /** Far above the time of a reader whose time grows with the text, on a slow machine too, and
     * below that of one that looks at the rest of the text again and again.
@@ -32,6 +33,12 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
   private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector(files)))
 
   private def times(text: String): String = text * Times
+
+  /** `opening` and `closing` around each other, deep enough that a reader which looks at all that
+    * is inside once more at each level needs far more than [[MostSeconds]].
+    */
+  private def nested(opening: String, closing: String): String =
+    opening * NestedTimes + "a" + closing * NestedTimes
 
   /** Unclosed tags of every name the wiki has, one after another. */
   private val everyTag =
@@ -102,6 +109,11 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "headings with links" -> times("\n== [[a]] =="),
     "headings around headings" -> times("== [[a|\n"),
     "headings in headings" -> (times("== -{b\n") + times("\n}- ==")),
+    "links in headings of names" -> nested("[[x{{\n=", "=\n}}]]"),
+    "links around headings of names" -> nested("=[[x{{\n", "\n}}]]=\n"),
+    "headings in headings of names" -> nested("[[x{{\n=-{\n=", "=\n}-=\n}}]]"),
+    "names with comments and marks in headings" ->
+      nested("[[x{{<!--c-->\n=<noinclude>", "</noinclude>=<!--c-->\n}}]]"),
     "single [" -> times("[ "),
     "open links in tags" -> times("<ref>[[File:a|</ref>")
   )

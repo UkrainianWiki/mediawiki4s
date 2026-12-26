@@ -60,10 +60,17 @@ private[wikitext] object TemplateNames:
         case _                                   => false
     case _ => false
 
-  /** A link has `[` and a tag `<`, which no title has. */
+  /** Whether no title can have `node`: a link has `[` and a tag `<`, and between a heading's line
+    * and a heading in it stands an open bracket. So what is left for [[Document.kept]] to read
+    * holds no other nodes, and names in names are not read again at every level.
+    */
   private def isNeverInName(node: Node): Boolean = node match
     case _: (Node.Link | Node.Extension) => true
-    case _                               => false
+    case Node.Heading(_, _, children)    =>
+      children.exists:
+        case _: (Node.Link | Node.Extension | Node.Heading) => true
+        case _                                              => false
+    case _ => false
 
   private val Substitutions = Vector("safesubst:", "subst:")
   private val Messages = Vector("msgnw:", "msg:")

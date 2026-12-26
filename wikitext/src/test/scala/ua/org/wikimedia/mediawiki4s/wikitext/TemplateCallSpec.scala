@@ -140,6 +140,9 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
       "{{a&lt;b}}",
       "{{[[a]]}}",
       "{{a<nowiki/>}}",
+      "{{\n== [[a]] ==\n}}",
+      "{{\n== a<nowiki/> ==\n}}",
+      "{{\n== -{a\n== b ==\n}- ==\n}}",
       "{{/a[b}}",
       "{{talk:file:a}}",
       "{{Шаблон:}}"
