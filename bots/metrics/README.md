@@ -70,15 +70,15 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    stays as it was: the figures shown until then are not saved. Above *Count* the page says of which year the
    targets are. When only other years have targets, nothing is compared unless you choose one of them there.
 
-   If one activity takes too long, press *Later* beside it: the bot goes on with the others and reads this
-   one when you press *Continue*. When the count can go no further without such an activity, it waits for
-   you. *Skip* leaves an activity out of this count, and *Finish with what is counted* leaves out all that
-   are not read yet. If the bot was reading the activity, what it had read of the list is lost. The report
-   is then a **partial** one: it names what is missing, and its totals are marked incomplete. If the year
-   has a report already, the partial one does not replace it. You find it under *Results*, where you can
-   save it. Until you do, the bot keeps it only as long as it runs and you start no other count. *Count
-   the missing* counts the year again and uses the saved answers, so that it asks mostly for what is
-   missing.
+   If one activity takes too long, press *Later* beside it: the bot goes on with the others and reads this one
+   when you press *Continue*. If it was reading the activity already, it begins its lists again with the answers
+   it has saved, and asks the wikis only for what is missing or too old. When the count can go no further
+   without such an activity, it waits for you. *Skip* leaves an activity out of this count, and *Finish with
+   what is counted* leaves out all that are not read yet. The report is then a **partial** one: it names what is
+   missing, and its totals are marked incomplete. If the year has a report already, the partial one does not
+   replace it. You find it under *Results*, where you can save it. Until you do, the bot keeps it only as long
+   as it runs and you start no other count. *Count the missing* counts the year again and uses the saved
+   answers, so that it asks mostly for what is missing.
 4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
    people. You can open it while the bot counts: it then shows what is counted so far beside the targets of
    the year, *waiting* where nothing is counted yet, and *Target reached* only where counting more cannot

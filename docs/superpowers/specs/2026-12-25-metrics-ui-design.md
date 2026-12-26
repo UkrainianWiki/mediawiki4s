@@ -375,7 +375,8 @@ Added by the owner on 26 December 2026:
 - *Skip* leaves an activity out of this count, *Later* puts it off, *Continue* puts it first in the queue of its wiki,
   *Finish with what is counted* skips all that is left. They hold until the lists of the activity are read or, for one
   read from the wikis alone, until it is counted. The pass over the edit history is one for all activities and is not
-  cut. Of an activity that is being read, what was read of the list is lost, which the page says before.
+  cut. The lists of an activity that was being read are begun again from the saved answers of the wikis, and only what
+  is missing or too old is asked. So *Later* asks nothing before; *Skip* does, since the report will lack the activity.
 - When nothing can be read before an activity that was put off, the count waits for the person and says so. That may be
   before the edit history is read, though activities read from the wikis alone are still to come after it.
 - The engine has one `RunControl` for a run, which only the page gives it: the command line counts as before. Each

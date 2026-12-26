@@ -55,8 +55,8 @@ final class RunControl(soFar: CountSoFar => Unit):
       case _ => false
   }
 
-  /** Ends the reading of the activity, or keeps it from beginning, until it is [[resume]]d. What
-    * was read of its lists is lost.
+  /** Ends the reading of the activity, or keeps it from beginning, until it is [[resume]]d. Its
+    * lists are then begun again, over the answers of the wikis that were kept.
     */
   def later(activity: String): Boolean = locked {
     placeOf(activity) match

@@ -14,7 +14,6 @@ import { FakeBot, type Reply } from '../testing/bot'
 import { allByRole, byRole, text } from '../testing/find'
 
 const current = 'GET api/runs/current'
-const lost = 'What was read of this list is lost.'
 
 let bot: FakeBot
 
@@ -104,12 +103,14 @@ describe('An activity of a count', () => {
     expect(names('button', /^Skip: /)).toEqual(['Skip: Example training'])
   })
 
-  it('that is being read is skipped once a person knows what is lost', async () => {
+  it('that is being read is skipped once a person knows what the report lacks', async () => {
     const after = changed(runCounting, 'monuments', { state: 'skipped', steps: [] })
     const route = takes('skip', after)
     await opened('check', runCounting)
     await click(byRole('button', 'Skip: Example monuments'))
-    expect(dialog()).toContain(lost)
+    expect(dialog()).toContain(
+      'The report will lack this activity. If you count it later, the bot uses the answers it has saved'
+    )
     await click(inDialog('Cancel'))
     expect(bot.count(route)).toBe(0)
     await click(byRole('button', 'Skip: Example monuments'))
@@ -119,6 +120,16 @@ describe('An activity of a count', () => {
     expect(names('button', /Example monuments$/)).not.toContain('Skip: Example monuments')
     expect(text(byRole('status'))).toBe('Example monuments: skipped')
     expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('that is being read is put off without a question', async () => {
+    const off = changed(runCounting, 'monuments', { state: 'put-off', steps: [] })
+    const route = takes('later', off)
+    await opened('check', runCounting)
+    await click(byRole('button', 'Later: Example monuments'))
+    expect(allByRole('dialog')).toEqual([])
+    expect(bot.bodies(route)).toEqual([{ activity: 'monuments' }])
+    expect(document.activeElement).toBe(byRole('button', 'Continue: Example monuments'))
   })
 
   it('that only waits is put off at once, and its button then takes it up again', async () => {

@@ -259,7 +259,7 @@ final class Workspace(
     */
   def skip(activity: String): Boolean = controlled(_.skip(activity))
 
-  /** Puts an activity off until it is [[resume]]d; what was read of its lists is lost. */
+  /** Puts an activity off until it is [[resume]]d, as [[RunControl.later]] does. */
   def later(activity: String): Boolean = controlled(_.later(activity))
 
   /** Lets an activity that was put off be read. */

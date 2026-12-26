@@ -89,14 +89,14 @@ const notSaved = computed(() =>
 
 const { run: latest, tell: tellOf, finish } = useRun()
 
-/** What a person is asked about before it is done: an activity, or the whole count without one. */
-const asked = ref<{ word: ActivityWord; activity: RunActivity } | 'finish'>()
+/** What a person is asked about before it is done: to skip an activity, or to finish the count. */
+const asked = ref<RunActivity | 'finish'>()
 
 provide(controlKey, {
   isOn: computed(() => props.run.state === 'counting'),
   tell(word, activity) {
-    // Of one that is not read yet nothing is lost.
-    if (activity.state === 'counting') asked.value = { word, activity }
+    // One put off is taken up again; one that only waits has taken no time yet.
+    if (word === 'skip' && activity.state === 'counting') asked.value = activity
     else void say(word, activity)
   }
 })
@@ -119,19 +119,13 @@ const question = computed(() => {
       action: msg('finish')
     }
   }
-  const { word, activity } = asked.value
+  const activity = asked.value
   if (!props.run.activities.some((one) => one.id === activity.id && isOpen(one))) return undefined
-  return word === 'skip'
-    ? {
-        title: msg('skip-title', activity.name),
-        means: `${msg('list-lost')} ${msg('skip-means')}`,
-        action: msg('skip')
-      }
-    : {
-        title: msg('later-title', activity.name),
-        means: `${msg('list-lost')} ${msg('later-means')}`,
-        action: msg('later')
-      }
+  return {
+    title: msg('skip-title', activity.name),
+    means: msg('skip-means'),
+    action: msg('skip')
+  }
 })
 
 watch(question, async (now) => {
@@ -152,7 +146,7 @@ async function confirmed(): Promise<void> {
   // The dialog gives the focus back to the button first.
   await nextTick()
   if (what === 'finish') await finish()
-  else if (what) await say(what.word, what.activity)
+  else if (what) await say('skip', what)
   await keepFocus()
 }
 
