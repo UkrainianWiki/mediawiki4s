@@ -48,13 +48,15 @@ final case class NotRead(place: String, why: String)
 final case class SheetAddress(document: String, tab: Option[Long])
 
 /** What a form reads in a document: the figures, the sheets that it links to, each once, and what
-  * was not read.
+  * was not read. `part` is that of a document which has one alone, known also where it gives no
+  * figure.
   */
 final case class Reading(
     form: String,
     figures: Vector[PublishedFigure],
     sheets: Vector[SheetAddress],
-    notRead: Vector[NotRead]
+    notRead: Vector[NotRead],
+    part: Option[Part]
 )
 
 /** A form in which figures are published. It finds tables, rows and columns by their names, never

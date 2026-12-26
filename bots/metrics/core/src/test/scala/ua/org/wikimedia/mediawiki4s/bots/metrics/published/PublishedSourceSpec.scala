@@ -248,13 +248,19 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "take the year and the title from the page that the address leads to" in {
-    def moved(title: String): Either[ReadProblem, ReadReport] =
+    def moved(title: String): Either[ReadProblem, ReadReport] = from(Address.title, title)
+    def from(asked: String, title: String): Either[ReadProblem, ReadReport] =
       val source = new PublishedSource:
         def page(address: PageAddress): Either[FetchProblem, PublishedPage] =
           Right(PublishedPage(title, pageOf()))
         def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]] =
           Left(FetchProblem.Gone)
-      ReadReport.of(source, Address, Year, None)
+      ReadReport.of(source, Address.copy(title = asked), Year, None)
+    // The address named another year, and the page that came names none.
+    from("Example/Yearly Report (2024)", "Example/Yearly Report") shouldBe Left(
+      ReadProblem.Form(FormProblem.Unknown(Vector(FundReport.name, ProgrammeSheet.name)))
+    )
+    from("Example/Yearly Report", "Example/Yearly Report (2025)").isRight shouldBe true
     moved("Grants:Example fund/Yearly Report (2024)") shouldBe Left(
       ReadProblem.Form(FormProblem.Unknown(Vector(FundReport.name, ProgrammeSheet.name)))
     )
@@ -314,6 +320,23 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     report.notRead should contain(
       NotRead("2025 Results (old)", "the page links to another tab with the year's results")
     )
+  }
+
+  it should "read no draft in place of a linked tab that gave no figure" in {
+    val draft = tab("2025 Results (old)", 1200, "SUM(C6)")
+    val blank = Results.copy(cells = Results.cells.filter((at, _) => at.row == 0 || at.column == 0))
+    val whole = SheetAddress(Document1, None) -> Right(Vector(draft, Plan))
+    val links = Right(pageOf("", "#gid=11"))
+    val report = read(Script(links, Map(whole, ResultsTab -> Right(Vector(blank)))))
+    participants(report) should contain theSameElementsAs OfPage ++ ofTab(Part.Target, 900)
+    val why = "the page links to another tab with the year's results, which gave no figure"
+    report.notRead should contain(NotRead("2025 Results (old)", why))
+    // A linked tab that has figures is read beside one that gave none.
+    val both = Script(
+      Right(pageOf("#gid=11", "#gid=12")),
+      Map(ResultsTab -> Right(Vector(blank)), PlanTab -> Right(Vector(draft)))
+    )
+    participants(read(both)) should contain theSameElementsAs OfPage ++ ofTab(Part.Result, 1200)
   }
 
   it should "know a tab by its document and name, though its cells came otherwise" in {

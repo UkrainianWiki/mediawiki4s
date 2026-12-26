@@ -197,6 +197,28 @@ class PairsSpec extends AnyFlatSpec with Matchers with EitherValues with InputFi
       programmes("photos")
   }
 
+  it should "pair with none where two rows of one direction differ by quotation marks alone" in {
+    val in = Some("Example contests")
+    val first = figure(Level.Programme, "Example photos", in).copy(place = "2025 Results!B5")
+    val quoted =
+      first.copy(name = "\"Example photos\"", metric = "editors", place = "2025 Results!C6")
+    def paired(pairs: Pairs, all: PublishedFigure*) =
+      all.toVector.map(pairs.pairing(all.toVector, Ours).of)
+
+    paired(NoneYet, first, quoted) shouldBe Vector(None, None)
+    NoneYet.pairing(Vector(first, quoted), Ours).unpaired.programmes shouldBe
+      Vector(ProgrammeName("Example photos", in))
+    paired(ofProgrammes(anywhere("Example photos") -> Vector("photos")), first, quoted) shouldBe
+      Vector(programmes("photos"), programmes("photos"))
+    // One row, and one of the plan's tab, are of one programme.
+    paired(
+      NoneYet,
+      first,
+      first.copy(metric = "editors", place = "2025 Results!C5"),
+      quoted.copy(part = Part.Target, place = "2025 Plan!C6")
+    ) shouldBe Vector.fill(3)(programmes("photos"))
+  }
+
   "The unpaired names" should "be told once each, without the year and those of none of ours" in {
     val contests = Some("Example contests")
     val pairs = ofProgrammes(anywhere("Example grants") -> Vector.empty)

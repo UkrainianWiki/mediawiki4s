@@ -52,7 +52,10 @@ private[published] object SheetHead:
       names <- namesColumn(headings.filter(of => of.row > own.row && of.row < end), first)
     yield names match
       case None     => Left(NotRead(sheet.name, "several columns name totals"))
-      case Some(at) => Right(head(sheet, own, Below(end, at)))
+      case Some(at) =>
+        val below = sheet.rows.filter((row, _) => row > own.row && row < end)
+        val unknown = unknownHeadings(sheet, below, own.metrics.map(_.at), at)
+        Right(head(sheet, own, Below(unknown.getOrElse(end), at)))
 
   /** Whether a row below the headings has those of another table: one in a column of figures, or
     * several anywhere. A comment may be the name of a metric too.
@@ -61,6 +64,33 @@ private[published] object SheetHead:
     val figures = own.metrics.map(_.at)
     val names = row.metrics.map(_.at).filter(at => figures.minOption.exists(_ <= at))
     names.sizeIs > 1 || names.exists(figures.contains)
+
+  /** The first of `rows` that names the columns of another table, though none of them is known: a
+    * row with words alone in the columns of `figures`, below one that has a number there. With a
+    * name of its own it has to have two different words, since a programme may have a word in place
+    * of its figures.
+    */
+  private def unknownHeadings(
+      sheet: SheetView,
+      rows: Vector[(Int, Vector[Int])],
+      figures: Vector[Int],
+      names: Int
+  ): Option[Int] =
+    def isHeadings(row: Int, cells: Vector[CellRef]): Boolean =
+      val words = cells
+        .filterNot(sheet.isBlank)
+        .map(at => PublishedText.heading(sheet.text(at)))
+        .distinct
+      val isNamed = !sheet.isBlank(CellRef(names, row))
+      !cells.exists(isNumber(sheet, _)) && words.forall(Word.matches) &&
+      words.nonEmpty && (!isNamed || words.sizeIs > 1)
+    rows
+      .map((row, columns) => row -> columns.filter(figures.contains).map(CellRef(_, row)))
+      .dropWhile((_, cells) => !cells.exists(isNumber(sheet, _)))
+      .collectFirst { case (row, cells) if isHeadings(row, cells) => row }
+
+  /** What may name a column: letters, no digit, and no error of a formula. */
+  private val Word = """[^#0-9][^0-9]*""".r
 
   private final case class Heading(at: Int, text: String)
 

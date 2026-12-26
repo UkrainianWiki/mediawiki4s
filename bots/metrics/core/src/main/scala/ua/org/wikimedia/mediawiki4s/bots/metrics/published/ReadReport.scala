@@ -66,10 +66,9 @@ object ReadReport:
     for
       began = clock()
       PublishedPage(title, text) <- source.page(page).left.map(ReadProblem.Fetch(_))
-      reading <- PublishedForm
-        .read(Document.Page(title, text.text), year)
-        .left
-        .map(ReadProblem.Form(_))
+      // Where the address led to another page, neither title may name another year.
+      _ <- if title == page.title then Right(()) else read(page.title, text.text, year)
+      reading <- read(title, text.text, year)
     yield
       val had = workbook.fold(
         fetched(source, reading.sheets, year, () => clock() - began > Patience)
@@ -95,6 +94,9 @@ object ReadReport:
         ) ++ missing
       )
 
+  private def read(title: String, text: String, year: Int): Either[ReadProblem, Reading] =
+    PublishedForm.read(Document.Page(title, text), year).left.map(ReadProblem.Form(_))
+
   /** A tab that a form reads. `isLinked` when the page links to this very tab, and not to the
     * document that it stands in.
     */
@@ -104,7 +106,11 @@ object ReadReport:
       reading: Reading,
       isLinked: Boolean
   ):
-    def part: Option[Part] = reading.figures.headOption.map(_.part)
+    def has(part: Part): Boolean = reading.figures.exists(_.part == part)
+
+    /** Whether nothing is read of a tab that has this part, or may have it. */
+    def isSilent(part: Part): Boolean =
+      reading.figures.isEmpty && reading.part.forall(_ == part)
     def isNamed(year: Int): Boolean = PublishedText.years(sheet.name).contains(year)
 
     /** One tab may come by several addresses, its formulas written in another way. */
@@ -167,16 +173,29 @@ object ReadReport:
     (linked ++ found).distinctBy(_.tab)
 
   /** Of several tabs that all have the results, or the targets, the one that the page links to is
-    * read, and otherwise none.
+    * read, and otherwise none. Where that one gave no figure, no other is read in its place.
     */
   private def onePerPart(tabs: Vector[TabRead]): (Vector[TabRead], Vector[NotRead]) =
+    val (linked, found) = tabs.partition(_.isLinked)
     val left = for
       (part, what) <- Vector(Part.Result -> "results", Part.Target -> "targets")
-      same = tabs.filter(_.part.contains(part))
-      if same.size > 1
-    yield same.partition(_.isLinked) match
-      case (Vector(_), others) =>
-        others -> NotRead(names(others), s"the page links to another tab with the year's $what")
-      case _ => same -> NotRead(names(same), s"several tabs have the year's $what")
-    val leftOut = left.flatMap((tabs, _) => tabs)
-    (tabs.filterNot(leftOut.contains), left.map((_, told) => told))
+      others = found.filter(_.has(part))
+      out <- linked.filter(_.has(part)) match
+        case Vector() if linked.exists(_.isSilent(part)) =>
+          leftOut(
+            others,
+            s"the page links to another tab with the year's $what, which gave no figure"
+          )
+        case Vector() if others.sizeIs > 1 =>
+          leftOut(others, s"several tabs have the year's $what")
+        case Vector()  => None
+        case Vector(_) => leftOut(others, s"the page links to another tab with the year's $what")
+        case several   => leftOut(several ++ others, s"several tabs have the year's $what")
+    yield out
+    val out = left.flatMap(_.tabs)
+    (tabs.filterNot(out.contains), left.map(_.told))
+
+  private final case class LeftOut(tabs: Vector[TabRead], told: NotRead)
+
+  private def leftOut(tabs: Vector[TabRead], why: String): Option[LeftOut] =
+    Option.when(tabs.nonEmpty)(LeftOut(tabs, NotRead(names(tabs), why)))

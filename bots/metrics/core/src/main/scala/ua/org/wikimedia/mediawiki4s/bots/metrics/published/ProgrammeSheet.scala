@@ -25,7 +25,7 @@ object ProgrammeSheet extends PublishedForm:
 
   private def read(view: SheetView, year: Int): Option[Reading] =
     SheetHead.of(view).flatMap {
-      case Left(why)   => Some(notRead(why))
+      case Left(why)   => Some(notRead(why, partOf(view.name, Vector.empty)))
       case Right(head) =>
         partOf(view.name, head.metrics).map(part =>
           Tab(view, head, part)
@@ -33,17 +33,19 @@ object ProgrammeSheet extends PublishedForm:
         )
     }
 
-  private def notRead(why: NotRead): Reading =
-    Reading(name, Vector.empty, Vector.empty, Vector(why))
+  private def notRead(why: NotRead, part: Option[Part]): Reading =
+    Reading(name, Vector.empty, Vector.empty, Vector(why), part)
 
   /** Told only of a tab that has the name of one by programmes, since nothing else of it was looked
     * at.
     */
   private def tooLarge(sheet: Sheet, year: Int): Option[Reading] =
     val tab = PublishedText.short(sheet.name)
-    Option.when(PublishedText.years(tab).contains(year) && partOf(tab, Vector.empty).isDefined)(
-      notRead(NotRead(tab, "the sheet is too large, so nothing of it is read"))
-    )
+    partOf(tab, Vector.empty)
+      .filter(_ => PublishedText.years(tab).contains(year))
+      .map(part =>
+        notRead(NotRead(tab, "the sheet is too large, so nothing of it is read"), Some(part))
+      )
 
   private val Plan = """\b(?:plans?|planned|targets?)\b""".r
   private val Results = """\bresults?\b""".r
@@ -134,7 +136,8 @@ object ProgrammeSheet extends PublishedForm:
         name,
         read.figures,
         Vector.empty,
-        notes ++ head.notRead ++ unheaded(directions) ++ spent ++ read.notRead
+        notes ++ head.notRead ++ unheaded(directions) ++ spent ++ read.notRead,
+        Some(part)
       )
 
     private def spent: Vector[NotRead] =

@@ -523,6 +523,36 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
     told(Results.having("D16", "Editors (new)")).size shouldBe 1
   }
 
+  it should "end what is read though the bot knows none of them" in {
+    val second = "a second table, of which nothing is read"
+    val places = reading(Results).figures.map(_.place)
+    val nameless = Results
+      .having("B16", "Hours")
+      .having("C16", "Budget 2025")
+      .having("A17", "Example maps")
+      .having("B17", "500")
+    val named = nameless.having("A16", "Activity")
+    Vector(nameless, named).foreach { both =>
+      told(both) shouldBe Vector("2025 Results!A16" -> second)
+      reading(both).figures.map(_.place) shouldBe places
+    }
+  }
+
+  it should "not be words in place of a programme's figures, or below the headings" in {
+    val second = "a second table, of which nothing is read"
+    val words = Vector(
+      Results.having("B5", "later").having("C5", "Later").having("E5", "").having("H5", ""),
+      Results.having("B5", "later").having("C5", "unknown"),
+      Results.having("B5", "#REF!").having("C5", "#NAME?").having("E5", "").having("H5", ""),
+      Results.having("B5", "n/a").having("C5", "-").having("E5", "").having("H5", ""),
+      Results.having("A2", "").having("B2", "all new ones").having("C2", "all of them")
+    )
+    words.foreach { sheet =>
+      told(sheet).map((_, why) => why) should not contain second
+      at(sheet, "B12").figure shouldBe 70L
+    }
+  }
+
   it should "not be a comment that says only a metric's name" in {
     val said =
       Results.having("I12", "Editors (new)").having("I4", "Organizers (volunteers + staff)")

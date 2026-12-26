@@ -24,7 +24,8 @@ object FundReport extends PublishedForm:
           name,
           parts.flatMap(_.figures),
           headed.flatMap(sheets).distinct,
-          yearsNamed(text, headed, year).toVector ++ parts.flatMap(_.notRead)
+          yearsNamed(text, headed, year).toVector ++ parts.flatMap(_.notRead),
+          None
         )
       }
     case _ => None

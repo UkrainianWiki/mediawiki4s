@@ -60,12 +60,25 @@ final class Pairing private[published] (
     case NotOurs
 
   /** A row with figures of the programme `name`, as compared. */
-  private final case class SheetRow(name: String, part: Part, tab: String, row: Int)
+  private final case class SheetRow(name: ProgrammeName, part: Part, tab: String, row: Int)
 
   private val ofProgrammes = pairs.programmes.map((name, ids) => key(name) -> ids)
   private val ofDirections = pairs.directions.map((name, id) => KeptCell.key(name) -> id)
 
   private val programmeFigures = figures.filter(_.level == Level.Programme)
+
+  /** The names that several rows of one sheet have, as compared: in one direction they differ by
+    * quotation marks alone.
+    */
+  private val onSeveralRows: Set[ProgrammeName] =
+    val rows = for
+      figure <- programmeFigures
+      cell <- PublishedTable.cellOf(figure)
+    yield SheetRow(key(nameOf(figure)), figure.part, cell.tab, cell.at.row)
+    rows.distinct
+      .groupBy(of => (of.name, of.part, of.tab))
+      .collect { case ((name, _, _), several) if several.sizeIs > 1 => name }
+      .toSet
 
   /** The names that stand in several published directions, as compared. */
   private val inSeveral: Set[String] =
@@ -76,23 +89,16 @@ final class Pairing private[published] (
       .groupMapReduce(_.name)(_ => 1)(_ + _)
       .collect { case (name, times) if times > 1 => name }
     // Without a direction, two rows of a sheet with one name may be of two.
-    val rows = for
-      figure <- programmeFigures
-      if figure.direction.isEmpty
-      cell <- PublishedTable.cellOf(figure)
-    yield SheetRow(KeptCell.key(figure.name), figure.part, cell.tab, cell.at.row)
-    val byRow = rows.distinct
-      .groupBy(of => (of.name, of.part, of.tab))
-      .collect { case ((name, _, _), several) if several.sizeIs > 1 => name }
-    (byDirection ++ byRow).toSet
+    (byDirection ++ onSeveralRows.filter(_.direction.isEmpty).map(_.name)).toSet
 
   /** What a figure is of; `None` for one of the year, and for a name that is not paired: with
     * nothing said and no equal name, or with what the project has no more.
     *
     * A person's row for the programme's direction comes before one for any. An equal name alone
     * pairs with one programme only: with that of the published direction where that is paired; with
-    * none in a direction that is not the project's; and with none where the name stands in several
-    * published directions and its own is not paired.
+    * none in a direction that is not the project's; with none where the name stands in several
+    * published directions and its own is not paired; and with none where two rows of a sheet have
+    * it in one direction.
     */
   def of(figure: PublishedFigure): Option[PairedWith] = figure.level match
     case Level.Year                   => None
@@ -127,9 +133,10 @@ final class Pairing private[published] (
       case None =>
         val equal = affiliate.programmes.filter(of => KeptCell.key(of.name) == own.name)
         val candidates = name.direction.fold(Within.Any)(within) match
-          case Within.Ours(id) => equal.filter(_.direction == id)
-          case Within.Any      => if inSeveral(own.name) then Vector.empty else equal
-          case Within.NotOurs  => Vector.empty
+          case _ if onSeveralRows(own) => Vector.empty
+          case Within.Ours(id)         => equal.filter(_.direction == id)
+          case Within.Any              => if inSeveral(own.name) then Vector.empty else equal
+          case Within.NotOurs          => Vector.empty
         Option(candidates).collect { case Vector(one) => PairedWith.Programmes(Vector(one.id)) }
 
   private def within(direction: String): Within = directionOf(direction) match
