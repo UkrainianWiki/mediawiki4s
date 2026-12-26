@@ -1,0 +1,94 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.published
+
+/** What an affiliate published its figures in: a wiki's page by its wikitext, or a tab of a
+  * spreadsheet.
+  */
+enum Document:
+  case Page(title: String, text: String)
+  case Grid(sheet: Sheet)
+
+/** What was reached, or what was meant to be. */
+enum Part:
+  case Result, Target
+
+/** What a figure is of. `Rows` is the sum of a direction's rows before its coefficient. */
+enum Level:
+  case Year, Direction, Programme, Rows
+
+/** What a published total is made of: the names of the rows that it adds, and `without` of those
+  * that it takes away; then its coefficient, and what it is rounded to.
+  */
+final case class PublishedSum(
+    rows: Vector[String],
+    without: Vector[String],
+    times: Option[BigDecimal],
+    roundedTo: Option[Int]
+)
+
+/** A published figure. The `name` is that of its programme or direction as published, empty for the
+  * year; `metric` is the bot's id; `place` is where it was read, the table and the row or the cell;
+  * `comment` what is written beside it; and `sum` what a total is made of, where that is known.
+  */
+final case class PublishedFigure(
+    part: Part,
+    level: Level,
+    name: String,
+    direction: Option[String],
+    metric: String,
+    figure: Long,
+    place: String,
+    comment: Option[String],
+    sum: Option[PublishedSum]
+)
+
+/** Something at a `place` that gave no figure, or that is to be known about those read, and why. */
+final case class NotRead(place: String, why: String)
+
+/** A tab of a spreadsheet, by the ids of its address; without a `tab` the first one. */
+final case class SheetAddress(document: String, tab: Option[Long])
+
+/** What a form reads in a document: the figures, the sheets that it links to, each once, and what
+  * was not read.
+  */
+final case class Reading(
+    form: String,
+    figures: Vector[PublishedFigure],
+    sheets: Vector[SheetAddress],
+    notRead: Vector[NotRead]
+)
+
+/** A form in which figures are published. It finds tables, rows and columns by their names, never
+  * by where they stand, and what is not certain is told and never guessed.
+  */
+trait PublishedForm:
+
+  /** As a person is told of it. */
+  def name: String
+
+  /** The figures of `year`, `None` when the document is not of this form or not of this year. */
+  def read(document: Document, year: Int): Option[Reading]
+
+/** Why no form reads a document. */
+enum FormProblem:
+  /** None of the forms that the bot knows. */
+  case Unknown(known: Vector[String])
+
+  /** All of these. */
+  case Several(names: Vector[String])
+
+object PublishedForm:
+
+  val All: Vector[PublishedForm] = Vector(FundReport)
+
+  /** The figures of `year`, by the one form that the document has. */
+  def read(document: Document, year: Int): Either[FormProblem, Reading] = read(document, year, All)
+
+  private[published] def read(
+      document: Document,
+      year: Int,
+      forms: Vector[PublishedForm]
+  ): Either[FormProblem, Reading] =
+    forms.flatMap(_.read(document, year)) match
+      case Vector(one) => Right(one)
+      case Vector()    => Left(FormProblem.Unknown(forms.map(_.name)))
+      case several     => Left(FormProblem.Several(several.map(_.form)))

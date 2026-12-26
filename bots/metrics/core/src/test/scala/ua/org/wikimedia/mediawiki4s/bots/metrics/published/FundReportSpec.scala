@@ -1,0 +1,375 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.published
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+/** The page of a fund's report in its real form, with made-up figures. */
+class FundReportSpec extends AnyFlatSpec with Matchers:
+
+  private val Results = "https://docs.google.com/spreadsheets/d/Example_Sheet-1"
+
+  private val People =
+    s"""{| class="wikitable sortable"
+       ||+'''9. Wikimedia Metrics: Participants, editors, organizers.'''
+       |!Wikimedia Metrics
+       |!Target (Year 2)
+       |!Results (Year 2)
+       |!Comments and tools used
+       ||-
+       ||'''Number of all participants'''
+       ||{{#switch:Year 2|Year 1 = 900|Year 2 =800 |Year 3 =N/A}}
+       ||1,250
+       ||Two notes:
+       |* Details: $Results/edit?gid=11#gid=11
+       ||-
+       ||'''Number of all editors'''
+       ||{{#switch:Year 2|Year 1 = 700|Year 2 =600 |Year 3 =N/A}}
+       ||6 330
+       || rowspan="3" | About editors
+       ||-
+       ||'''Number of new editors'''
+       ||{{#switch:Year 2|Year 1 = 500|Year 2 =N/A |Year 3 =N/A}}
+       ||410
+       ||-
+       ||'''Number of retained editors'''
+       ||{{#switch:Year 2|Year 1 = N/A|Year 2 =N/A |Year 3 =N/A}}
+       ||220
+       ||-
+       ||'''Number of all organizers'''
+       ||{{#switch:Year 2|Year 1 = 70|Year 2 =60 |Year 3 =N/A}}
+       ||50
+       || rowspan="2" |
+       ||-
+       ||'''Number of new organizers'''
+       ||{{#switch:Year 2|Year 1 = N/A|Year 2 =N/A |Year 3 =N/A}}
+       ||
+       ||}
+       |""".stripMargin
+
+  private val Projects =
+    """{| class="wikitable sortable"
+      ||+'''10. Wikimedia Metrics: Contributions to Wikimedia Projects'''
+      |!Wikimedia project
+      |!Target - Number of created pages (Year 2)
+      |!Target - Number of improved pages (Year 2)
+      |!Result - Number of created pages (Year 2)
+      |!Result - Number of improved pages (Year 2)
+      ||-
+      ||Wikipedia
+      ||{{#switch:Year 2|Year 1 = 31|Year 2 = 32|Year 3 = }}
+      ||{{#switch:Year 2|Year 1 = 41|Year 2 = 42|Year 3 = }}
+      ||33
+      ||43
+      ||-
+      ||Wikimedia Commons
+      ||{{#switch:Year 2|Year 1 = 51|Year 2 = |Year 3 = }}
+      ||{{#switch:Year 2|Year 1 = 61|Year 2 = |Year 3 = }}
+      ||5000
+      ||0
+      ||-
+      ||Wikifunctions or Abstract Wikipedia
+      ||{{#switch:Year 2|Year 1 = |Year 2 = |Year 3 = }}
+      ||{{#switch:Year 2|Year 1 = |Year 2 = |Year 3 = }}
+      ||
+      ||7
+      ||}
+      |""".stripMargin
+
+  private val Others =
+    s"""{| class="wikitable sortable"
+       |!Other Metrics
+       |!Description
+       |!Target
+       |!Results
+       |!Comments
+       |!Methodology
+       ||-
+       ||{{#switch:Year 2|Year 1 = '''Partnerships''' |Year 2 = '''Partnerships'''|Year 3 = '''N/A'''}}
+       ||{{#switch:Year 2|Year 1 = Of the plan.
+       |
+       |See $Results/edit#gid=9 |Year 2 = Of the plan.
+       |
+       |See $Results/edit?gid=12, and $Results/edit?gid=11#gid=11 |Year 3 = N/A }}
+       ||{{#switch:Year 2|Year 1 = 44|Year 2 = 13 |Year 3 = N/A}}
+       ||10
+       ||N/A
+       ||N/A
+       ||-
+       ||{{#switch:Year 2|Year 1 = '''N/A''' |Year 2 = '''N/A'''|Year 3 = '''N/A'''}}
+       ||N/A
+       ||N/A
+       ||N/A
+       ||N/A
+       ||N/A
+       ||-
+       ||'''N/A'''
+       ||N/A
+       ||N/A
+       ||-
+       ||N/A
+       ||N/A
+       ||}
+       |""".stripMargin
+
+  private val Text = s"== Part 2: Metrics for Year 2 ==\n$People\n$Projects\n$Others\n"
+
+  private val Title = "Grants:Example Fund/Example work, 2024 and beyond/Yearly Report (2025)"
+
+  private val InPeople = "Participants, editors, organizers: "
+  private val InProjects = "Contributions to Wikimedia Projects: "
+  private val InOthers = "Other Metrics: "
+
+  private def read(text: String): Option[Reading] =
+    FundReport.read(Document.Page(Title, text), 2025)
+
+  private def reading(text: String): Reading = read(text).getOrElse(fail("not of this form"))
+
+  private def of(reading: Reading, part: Part): Map[String, Long] =
+    reading.figures.filter(_.part == part).map(figure => figure.metric -> figure.figure).toMap
+
+  private def results(text: String): Map[String, Long] = of(reading(text), Part.Result)
+
+  private def told(text: String): Vector[(String, String)] =
+    reading(text).notRead.map(of => of.place -> of.why)
+
+  private val AllResults = Map(
+    "participants" -> 1250L,
+    "editors" -> 6330L,
+    "new_editors" -> 410L,
+    "returning_editors" -> 220L,
+    "organisers" -> 50L,
+    "pages_created:wikipedia" -> 33L,
+    "pages_improved:wikipedia" -> 43L,
+    "files" -> 5000L,
+    "pages_improved:commons" -> 0L,
+    "pages_improved:wikifunctions" -> 7L,
+    "partnerships" -> 10L
+  )
+
+  "A fund's report" should "give every figure of its tables, and tell nothing" in {
+    val whole = reading(Text)
+    whole.form shouldBe FundReport.name
+    of(whole, Part.Result) shouldBe AllResults
+    of(whole, Part.Target) shouldBe Map(
+      "participants" -> 800L,
+      "editors" -> 600L,
+      "organisers" -> 60L,
+      "pages_created:wikipedia" -> 32L,
+      "pages_improved:wikipedia" -> 42L,
+      "partnerships" -> 13L
+    )
+    whole.notRead shouldBe empty
+    whole.figures
+      .map(of => (of.part, of.metric))
+      .distinct should have size whole.figures.size.toLong
+  }
+
+  it should "give the place of a figure, and the comment beside it" in {
+    val figures = reading(Text).figures
+    figures.find(of => of.metric == "editors" && of.part == Part.Result) shouldBe Some(
+      PublishedFigure(
+        Part.Result,
+        Level.Year,
+        "",
+        None,
+        "editors",
+        6330,
+        s"${InPeople}Number of all editors",
+        Some("About editors"),
+        None
+      )
+    )
+    def comment(metric: String) = figures.filter(_.metric == metric).map(_.comment).distinct
+    comment("returning_editors") shouldBe Vector(Some("About editors"))
+    comment("organisers") shouldBe Vector(None)
+    comment("partnerships") shouldBe Vector(None)
+    figures.map(_.place) should contain allOf (
+      s"${InPeople}Number of all participants",
+      s"${InPeople}Number of new editors",
+      s"${InPeople}Number of retained editors",
+      s"${InPeople}Number of all organizers",
+      s"${InProjects}Wikipedia",
+      s"${InProjects}Wikimedia Commons",
+      s"${InProjects}Wikifunctions or Abstract Wikipedia",
+      s"${InOthers}Partnerships"
+    )
+  }
+
+  it should "name the sheets of its year's texts, each once" in {
+    val sheet = "Example_Sheet-1"
+    reading(Text).sheets shouldBe Vector(
+      SheetAddress(sheet, Some(11)),
+      SheetAddress(sheet, Some(12))
+    )
+    reading(Text.replace("?gid=12", "")).sheets.map(_.tab) shouldBe Vector(Some(11), None)
+    // A sheet that is published in another way has no such address.
+    reading(Text.replace("/d/Example_Sheet-1", "/d/e/2PACX-example/pubhtml")).sheets shouldBe empty
+  }
+
+  it should "be read by the names of the columns, one more or in another order" in {
+    val moved =
+      """{|
+        |! Comments and tools used !! RESULTS (Year 2) !! Seen by !! wikimedia  metrics !! Target
+        ||-
+        || rowspan=2 | Both || 5 || 77 || Number of all editors || 6
+        ||-
+        || 3 || 78 || '''Number of New Editors''' || 4
+        ||}
+        |""".stripMargin
+    val whole = reading(moved + Projects + Others)
+    of(whole, Part.Result).filter((metric, _) => metric.contains("editors")) shouldBe
+      Map("editors" -> 5L, "new_editors" -> 3L)
+    of(whole, Part.Target).filter((metric, _) => metric.contains("editors")) shouldBe
+      Map("editors" -> 6L, "new_editors" -> 4L)
+    whole.notRead shouldBe empty
+  }
+
+  private def withEditors(cell: String): String = Text.replace("|6 330\n", s"| $cell\n")
+
+  it should "read a number with spaces or commas between its thousands" in {
+    for cell <- Vector("6330", "6,330", "6 330", "6&nbsp;330", "6\u00a0330", "'''6330'''") do
+      withClue(cell)(results(withEditors(cell)) shouldBe AllResults)
+    results(withEditors("1,006,330"))("editors") shouldBe 1006330
+    results(withEditors("0"))("editors") shouldBe 0
+  }
+
+  it should "take an empty cell, N/A and a dash for no figure" in {
+    for cell <- Vector("", "N/A", "n/a", "-", "–") do
+      withClue(cell) {
+        results(withEditors(cell)) shouldBe AllResults - "editors"
+        told(withEditors(cell)) shouldBe empty
+      }
+  }
+
+  it should "tell what is no whole number, and guess none" in {
+    val cells = Vector(
+      "~120",
+      "6330+",
+      "6,33",
+      "6.330",
+      "63,30",
+      "0,330",
+      "1 000,000",
+      "120 (about)",
+      "{{n|120}}",
+      "5<ref>6</ref>",
+      "<s>5</s> 6",
+      "-5",
+      "5 %",
+      "5\n6",
+      "5\n{|\n| 6\n|}",
+      "9" * 30
+    )
+    for cell <- cells do
+      withClue(cell) {
+        results(withEditors(cell)) shouldBe AllResults - "editors"
+        told(withEditors(cell)) shouldBe Vector(
+          s"${InPeople}Number of all editors, Results (Year 2)" -> "not a whole number"
+        )
+      }
+  }
+
+  it should "tell a figure that the bot does not count" in {
+    val organisers = Text.replace("|\n|}", "|40\n|}")
+    results(organisers) shouldBe AllResults
+    told(organisers) shouldBe
+      Vector(s"${InPeople}Number of new organizers" -> "the bot does not count this")
+    told(Text.replace("|Wikipedia\n", "|Example wiki\n")) shouldBe
+      Vector(s"${InProjects}Example wiki" -> "the bot does not count this")
+  }
+
+  it should "tell two rows of one metric and read neither" in {
+    val twice = Text.replace("Number of retained editors", "Number of new editors")
+    results(twice) shouldBe AllResults - "new_editors" - "returning_editors"
+    told(twice).distinct shouldBe
+      Vector(s"${InPeople}Number of new editors" -> "several rows have this name")
+    told(twice) should have size 2
+  }
+
+  it should "tell two columns of one name and read neither" in {
+    val twice = Text.replace("!Comments and tools used", "!Results (Year 1)")
+    val figures = reading(twice)
+    of(figures, Part.Result).keySet should contain noneOf ("participants", "editors")
+    of(figures, Part.Target)("editors") shouldBe 600
+    figures.notRead.map(_.place) should contain("Participants, editors, organizers, Results")
+    told(Text.replace("!Results (Year 2)", "!Results of three years")) shouldBe Vector(
+      "Participants, editors, organizers, Results" -> "the table has no column of this name alone"
+    )
+  }
+
+  it should "tell a row with a cell too few, whose figures may stand under another name" in {
+    val short = Text.replace("|{{#switch:Year 2|Year 1 = 900|Year 2 =800 |Year 3 =N/A}}\n", "")
+    results(short) shouldBe AllResults - "participants"
+    told(short) shouldBe Vector(
+      s"${InPeople}Number of all participants" -> "the row has not as many cells as the table has columns"
+    )
+  }
+
+  it should "tell a figure of a cell that several rows share" in {
+    val shared = Text
+      .replace("|410\n", "|rowspan=2|410\n")
+      .replace("|220\n", "")
+    results(shared) shouldBe AllResults - "new_editors" - "returning_editors"
+    told(shared) shouldBe Vector("new", "retained").map(which =>
+      s"${InPeople}Number of $which editors, Results (Year 2)" -> "the cell is merged with another"
+    )
+  }
+
+  private def isRead(title: String, year: Int): Boolean =
+    FundReport.read(Document.Page(title, Text), year).isDefined
+
+  "The year" should "be that of the page's title" in {
+    isRead(Title, 2025) shouldBe true
+    isRead(Title, 2024) shouldBe false
+    isRead(Title, 2026) shouldBe false
+    isRead("Grants:Example/2025/Report", 2025) shouldBe true
+    isRead("Grants:Example/2025/Report", 2026) shouldBe false
+    isRead("Grants:Example, 2024 and beyond", 2025) shouldBe false
+  }
+
+  it should "be the one asked for where the title has none" in {
+    isRead("Grants:Example/Report", 2025) shouldBe true
+    isRead("Grants:Example, 2024 and beyond/Report", 2025) shouldBe true
+  }
+
+  it should "not be taken from a caption or a heading, which are told once" in {
+    val heading = Text.replace("!Results (Year 2)", "!Results (Year 1)")
+    results(heading) shouldBe AllResults
+    told(heading) shouldBe Vector("Headings" -> "they name Year 1, Year 2; read as 2025")
+    val old = Text
+      .replace("organizers.'''", "organizers, 2024'''")
+      .replace("!Results (Year 2)", "!Results (2024)")
+      .replace("!Target (Year 2)", "!Target 2024")
+    results(old) shouldBe AllResults
+    told(old) shouldBe Vector("Headings" -> "they name 2024; read as 2025")
+    told(Text.replace("#switch:Year 2|Year 1 = 700", "#switch:Year 1|Year 1 = 700")) shouldBe
+      Vector("Headings" -> "they name Year 1, Year 2; read as 2025")
+    told(Text.replace("Year 2)", "2025)")) shouldBe empty
+  }
+
+  "A page without the first table" should "not be of this form, nor one with two" in {
+    read(Projects + Others) shouldBe None
+    read(People + Text) shouldBe None
+    read("") shouldBe None
+    // The page of a grant has targets under a heading of its own.
+    read(Text.replace("!Wikimedia Metrics", "!Metrics name")) shouldBe None
+    FundReport.read(Document.Grid(Sheet("2025 Results", Map.empty)), 2025) shouldBe None
+  }
+
+  "Another table" should "be told when it is missing or there twice" in {
+    results(People + Projects) shouldBe AllResults - "partnerships"
+    told(People + Projects) shouldBe Vector("Other Metrics" -> "the page has no such table")
+    told(People + Others) shouldBe
+      Vector("Contributions to Wikimedia Projects" -> "the page has no such table")
+    results(Text + Others) shouldBe AllResults - "partnerships"
+    told(Text + Others) shouldBe Vector("Other Metrics" -> "the page has several such tables")
+  }
+
+  "A document" should "be read by the only form that knows it" in {
+    val page = Document.Page(Title, Text)
+    PublishedForm.read(page, 2025).map(_.form) shouldBe Right(FundReport.name)
+    PublishedForm.read(page, 2024) shouldBe
+      Left(FormProblem.Unknown(PublishedForm.All.map(_.name)))
+    PublishedForm.read(page, 2025, Vector(FundReport, FundReport)) shouldBe
+      Left(FormProblem.Several(Vector(FundReport.name, FundReport.name)))
+  }
