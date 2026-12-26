@@ -159,6 +159,17 @@ body {
   color: var(--color-progressive);
 }
 
+/*
+ * Codex takes a tab for hidden when the page is scrolled past it, and lays its arrows over the
+ * tabs, so there are none while all tabs fit; see useShownTab.
+ */
+.cdx-tabs:not([data-overflows]) > .cdx-tabs__header > :is(
+  .cdx-tabs__prev-scroller,
+  .cdx-tabs__next-scroller
+) {
+  display: none;
+}
+
 /* For a screen reader only. */
 .page__unseen {
   position: absolute;

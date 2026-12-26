@@ -1,4 +1,5 @@
-import { nextTick, onMounted, useId, watch, type ShallowRef, type WatchSource } from 'vue'
+import { useResizeObserver } from '@wikimedia/codex'
+import { computed, nextTick, onMounted, useId, watch, type ShallowRef, type WatchSource } from 'vue'
 
 type TabList = Readonly<ShallowRef<{ $el: unknown } | null>>
 
@@ -58,12 +59,22 @@ export function useTabPanels(
 /**
  * Keeps the chosen one of `tabs` in sight. Codex scrolls to it only when it is chosen, and by an id
  * that it may have no more. In the middle it is clear of the arrows, which lie over both ends of the
- * tabs. `source` changes with the chosen tab and with the labels.
+ * tabs. `source` changes with the chosen tab and with the labels. The tabs have `data-overflows`
+ * while they do not fit, without which `App.vue` hides the arrows.
  */
 export function useShownTab(tabs: TabList, source: () => string): void {
+  const root = computed(() => tabs.value?.$el as HTMLElement | undefined)
+  const listed = computed(() => root.value?.querySelector<HTMLElement>('[role=tablist]') ?? undefined)
+  const size = useResizeObserver(listed)
+
+  function measure(): void {
+    const list = listed.value
+    if (list) root.value?.toggleAttribute('data-overflows', list.scrollWidth > list.clientWidth)
+  }
+
   function show(): void {
-    const root = tabs.value?.$el as HTMLElement | undefined
-    const list = root?.querySelector('[role=tablist]')
+    measure()
+    const list = listed.value
     const chosen = list?.querySelector('[role=tab][aria-selected=true]')
     if (!list || !chosen) return
     const around = list.getBoundingClientRect()
@@ -72,6 +83,7 @@ export function useShownTab(tabs: TabList, source: () => string): void {
   }
 
   onMounted(show)
+  watch(size, measure, { flush: 'post' })
   watch(
     source,
     async () => {

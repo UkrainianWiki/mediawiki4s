@@ -56,6 +56,8 @@ program on this computer: stop it when you are done.
   miss the click that left it. The screen is kept alive while another tab is open. Why somebody is asked is
   one sentence for each pair of values, in `src/parts/decisionTexts.ts`; a new rule or kind of value needs its own there.
   An account's name goes only into the page and into the link to its contributions.
+- Codex shows arrows over tabs that fit once the page is scrolled past them, so `useShownTab` marks the tabs that do not
+  fit and `App.vue` hides the arrows of the others.
 - An address that a person typed makes a link only through `src/parts/links.ts`. The bot asks for the same form
   (`Links.scala`), and the sample `addresses.json` holds both to it; the page also asks the browser whether it can read
   the address.
