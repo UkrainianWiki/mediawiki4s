@@ -229,7 +229,9 @@ banana-i18n, with the interface in English and Ukrainian first.
   and 174 more WLE names are equal to a name on the map; 8,975 WLE rows give an area, whose circle has a radius of 198 m at the
   median and over 1 km for 12%. The borders come by Wikidata item from Wikimedia's own
   [map server](https://www.mediawiki.org/wiki/Help:Extension:Kartographer), which answers a wiki's page, so the script asks no
-  outside service; it limits requests, so a border is asked for the row at hand only. The row's map shows it, a row's point outside its
+  outside service; it limits requests, so a border is asked for the row at hand only. The row's map shows it, read only: borders are
+  detailed, so nobody draws or changes one here, a wrong or missing one is mended in OpenStreetMap, to which the map links, and one with
+  very many points is thinned for the display alone, never for measuring. A row's point outside its
   own border is a warning, and the matching of stage 3 uses borders for places without an address.
 - **A move to another page** is two edits, so it comes with the site, which first adds the row, then removes it, and
   says so when the second did not succeed.
