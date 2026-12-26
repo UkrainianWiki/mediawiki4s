@@ -1263,7 +1263,7 @@ describe('a row that stands there broken', () => {
     reapply(page(before), page(after), gone.map(del), numbered).conflicts.map(c => [c.reason, c.row])
 
   test.each(['', '99-999-000', '99-999- 0002', 'S/N'])(
-    'and with the id "%s" is told where it can be no other',
+    'and with the id "%s" is told by its place and its name',
     id => {
       const three = church + mill + school
       expect(reasons(three, church + spoilt(id) + school, 1)).toEqual([['row-broken', 1]])
@@ -1287,6 +1287,32 @@ describe('a row that stands there broken', () => {
     const before = church + mill + park + school
     const lost = [['row-gone', undefined], ['row-gone', undefined]]
     expect(reasons(before, church + spoilt('') + school, 1, 2)).toEqual(lost)
+  })
+
+  test.each(['99-999-0002', 'S/N'])(
+    'is row-gone where the broken row in the place of "%s" has another name',
+    id => {
+      // Another monument's row, added where the lost one stood.
+      const mine = row(id, 'mill')
+      const other = row('S/N', 'barn', '|photo=Example.jpg|thumb')
+      const gone = [['row-gone', undefined]]
+      expect(reasons(church + mine + school, church + other + school, 1)).toEqual(gone)
+      expect(reasons(church + mine, church + other, 1)).toEqual(gone)
+    }
+  )
+
+  test.each([
+    ['its name, though fields are common', ['city'], '|name=mill|city=Q', 'row-broken'],
+    ['a common value alone', ['city'], '|name=barn|city=P', 'row-gone'],
+    ['a value that another row has too', [], '|name=barn|city=P', 'row-gone']
+  ])('beside its place a row is told by %s', (_, commonFields, values, reason) => {
+    const made = (id: string, rest: string, more = ''): string => `{{Row|ID=${id}${rest}${more}}}
+`
+    const before = [made('99-999-0001', '|name=church|city=P'), made('S/N', '|name=mill|city=P')]
+    const after = [before[0]!, made('S/N', values, '|photo=Example.jpg|thumb')]
+    const rules = { ...numbered, commonFields }
+    const result = reapply(page(before.join('')), page(after.join('')), [del(1)], rules)
+    expect(result.conflicts.map(c => c.reason)).toEqual([reason])
   })
 
   test('is row-gone for a row that the page as read lacks', () => {

@@ -23,9 +23,9 @@ export interface Conflict {
    * that an add or a set would give.
    *
    * Of the row of a set, a delete or a move: 'which-row', it must be chosen; 'row-broken', it is
-   * there, or a row with its id is, or one with no id to tell it by stands where it did and can be
-   * no other, but cannot be changed as it is written; 'row-gone', it was not found, which includes
-   * a broken one without a usable id that could be another.
+   * there, or a row with its id is, or one with no id to tell it by stands where it did and has a
+   * value of it that tells, but cannot be changed as it is written; 'row-gone', it was not found,
+   * which includes a broken one without a usable id that could be another.
    *
    * Of the place of an add or of a move whose row is found: 'which-section', a table must be chosen,
    * as when the row to go after is gone or cannot be changed, or a table or a row to go after, as
@@ -129,10 +129,11 @@ export function reapply(
       : undefined
 
   /**
-   * The broken row without a telling id that stands where the old one did and can be no other: that
-   * one is the only row lost between the rows followed around it, or between one of them and the
-   * start or the end of its table, and the broken one is the only row there that none was followed
-   * to. No row of the new page may have the old one's ids.
+   * The broken row without a telling id that stands where the old one did and shows that it is
+   * that one. By its place: the old one is the only row lost between the rows followed around it,
+   * or between one of them and the start or the end of its table, the broken one is the only row
+   * there that none was followed to, and no row of the new page has the old one's ids. And by a
+   * value (see `sharesValue`), since another row may have been added where the old one went.
    */
   const brokenInPlace = (index: number): number | undefined => {
     const table = old.tables.find(t => t.rows.includes(index))
@@ -163,8 +164,25 @@ export function reapply(
       .filter(row => !found.includes(row))
     const [only] = there
     if (there.length !== 1 || !unusable.has(only!)) return undefined
-    return tells(idsOf(fresh.rows[only!]!)) ? undefined : only
+    const broken = fresh.rows[only!]!
+    return !tells(idsOf(broken)) && sharesValue(old.rows[index]!, broken) ? only : undefined
   }
+
+  const common = new Set(rules.commonFields)
+  /**
+   * Whether a row of the new page has a value of an old one, of a field that is no id's and whose
+   * values are not common. Where no fields are named as common, the value must be one that no other
+   * row of either page has there.
+   */
+  const sharesValue = (was: Row, now: Row): boolean =>
+    was.params.some(({ name }) => {
+      if (idFields.includes(name) || common.has(name)) return false
+      const value = valueOf(was, name)
+      if (value === '' || valueOf(now, name) !== value) return false
+      const alone = (page: Page): boolean =>
+        page.rows.filter(row => valueOf(row, name) === value).length === 1
+      return common.size > 0 || (alone(old) && alone(fresh))
+    })
 
   /**
    * The row of the new page that cannot be changed and is that of an old one: the one it was
