@@ -30,7 +30,7 @@ final class ApiDocs private (sets: Vector[String]):
 object ApiDocs:
 
   /** The sets whose docs resources this project holds, in the order `apply()` searches them. */
-  val Sets: Vector[String] = Vector("core", "wikibase", "wikimedia")
+  val Sets: Vector[String] = Vector("core", "wikibase", "wikimedia", "wikisource")
 
   /** The resource's file name in a set's folder. */
   private val FileName = "docs.json"

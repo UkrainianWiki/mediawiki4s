@@ -1,0 +1,46 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+proofread-summary",
+        "params": [
+          "",
+          "proofread",
+          "query+proofread"
+        ]
+      },
+      {
+        "key": "apihelp-query+proofread-extended-description",
+        "params": [
+          "",
+          "proofread",
+          "query+proofread"
+        ]
+      }
+    ],
+    "text": "Returns information about the current proofread status of the given pages.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+proofread-example-1",
+            "params": [
+              "",
+              "proofread",
+              "query+proofread"
+            ]
+          }
+        ],
+        "text": "Return proofread status for pages in namespace 250"
+      },
+      "query": "action=query&generator=allpages&gapnamespace=250&prop=proofread"
+    }
+  ],
+  "helpurls": [],
+  "licenselink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [],
+  "path": "query+proofread"
+}

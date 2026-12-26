@@ -135,7 +135,10 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
    Amended 2026-12-25: the wiki is a language, found by its code or name, and a project; the
    current year is counted up to yesterday; only the fields that the period and the kind of list
    take are shown, those seldom changed are under "More settings", and a help button explains a
-   field; an empty review path is `review-{wiki}.tsv` in the folder the bot was started in.
+   field; an empty review path is `review-{wiki}.tsv` in the folder the bot was started in, and the
+   field is under "More settings", since the Review step is where decisions are made. The steps are
+   tabs (radio buttons and CSS, no script). The cards' rows and bar width are set in the Cards step
+   (`POST cards`) and the mobile limits in the Review step (`POST flags`), both on an ended count.
 2. **Progress:** the run's lines as the command line prints them (`counted …`, the check, the
    notes), and the files counted of all. A count runs on a thread of its own; closing the tab does
    not stop it, and the page shows where it is when opened again. One count at a time: a second

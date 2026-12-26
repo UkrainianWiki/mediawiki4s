@@ -180,6 +180,8 @@ class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
 
   it should "name only modules of the recorded sets" in {
     val known =
-      Vector("core", "wikibase", "wikimedia").flatMap(SetSnapshot(_).paths).toSet + "*"
+      Vector("core", "wikibase", "wikimedia", "wikisource")
+        .flatMap(SetSnapshot(_).paths)
+        .toSet + "*"
     IdKeyCheck.lines.map(_.module).filterNot(known) shouldBe empty
   }
