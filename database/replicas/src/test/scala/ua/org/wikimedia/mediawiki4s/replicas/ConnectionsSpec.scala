@@ -11,7 +11,7 @@ import java.util.concurrent.{CountDownLatch, CyclicBarrier, FutureTask, Semaphor
 
 import scala.collection.mutable
 import scala.concurrent.duration.*
-import scala.util.{Try, Using}
+import scala.util.{Failure, Try, Using}
 
 import ua.org.wikimedia.mediawiki4s.dumps.RowView
 
@@ -65,6 +65,7 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     read(over(jdbc)) shouldBe Vector(1L)
 
     jdbc.prepared shouldBe Vector(Names, Zone, ReadOnly, Query.text)
+    jdbc.networkTimeouts shouldBe Vector.empty
     jdbc.fetchSizes shouldBe Vector(1000)
 
   it should "set a time limit only when there is one" in:
@@ -73,6 +74,20 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
 
     jdbc.prepared shouldBe
       Vector(Names, Zone, ReadOnly, "SET SESSION max_statement_time = 30", Query.text)
+    jdbc.networkTimeouts shouldBe Vector(60000)
+
+  it should "have its time limit for the setting up too" in:
+    val atSetUp = mutable.ArrayBuffer.empty[Int]
+    lazy val jdbc: FakeJdbc = FakeJdbc: text =>
+      if text == Names then atSetUp ++= jdbc.networkTimeouts
+      Vector.empty
+    over(jdbc).use(Place, Some(30L))(_ => ())
+
+    atSetUp.toVector shouldBe Vector(60000)
+
+  it should "wait for the server as long as the driver can, for a limit beyond that" in:
+    Settings(Some(Int.MaxValue.toLong), readOnly = true).readTimeout shouldBe Some(Int.MaxValue)
+    Settings(None, readOnly = true).readTimeout shouldBe None
 
   it should "be named without the account, with TLS as its access says" in:
     val account = DbAccount("s1", "p1")
@@ -400,6 +415,43 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
       received should include(password)
     finally Vector(keys, folder).foreach(path => Files.deleteIfExists(path))
 
+  /** What a lookup limited to 1 s, with no margin, gives over a server that falls silent after
+    * `rows` rows, and how many rows came. It fails when the lookup still waits long after.
+    */
+  private def overSilence(rows: Int)(use: Int => Unit): (Try[Long], Int) =
+    val permits = Semaphore(1)
+    val connections = new Connections(
+      permits,
+      Connections.driver(DbAccount("s1", "p1"), Tls.Off),
+      Settings(_, readOnly = true, Duration.Zero)
+    )
+    val seen = AtomicInteger()
+    Using.resource(FakeSilentServer(rows)): server =>
+      val asked = started:
+        Try:
+          connections.use(server.address, Some(1L)):
+            _.rows(Query, About): _ =>
+              use(seen.incrementAndGet())
+              true
+      val result = asked.get(5, TimeUnit.SECONDS)
+      permits.availablePermits shouldBe 1
+      (result, seen.get)
+
+  it should "be Lost when the server falls silent before its answer" in:
+    val (result, seen) = overSilence(0)(_ => ())
+
+    result shouldBe Failure(ReplicaError.Lost(About))
+    seen shouldBe 0
+
+  it should "be Lost when the server falls silent amid the rows, but not for a slow caller" in:
+    // The driver reads 1000 rows at a time. The caller takes longer over the first than one read may
+    // wait, and still gets all that came.
+    val (result, seen) = overSilence(2500): row =>
+      if row == 1 then Thread.sleep(1200)
+
+    result shouldBe Failure(ReplicaError.Lost(About))
+    seen shouldBe 2000
+
   "a data source" should "set a connection up, without a permit and with no fetch size" in:
     val jdbc = fake(numbers(1))
     val source =
@@ -412,6 +464,7 @@ class ConnectionsSpec extends AnyFlatSpec with Matchers:
     val connection: Connection = source.getConnection
     connection.close()
     jdbc.prepared shouldBe Vector(Names, Zone, "SET SESSION max_statement_time = 30")
+    jdbc.networkTimeouts shouldBe Vector(60000)
     jdbc.fetchSizes shouldBe Vector.empty
     source.toString shouldBe s"DataSource($Server/ukwiki_p)"
 

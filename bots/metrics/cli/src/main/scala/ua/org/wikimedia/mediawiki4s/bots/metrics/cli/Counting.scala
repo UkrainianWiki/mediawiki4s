@@ -2,11 +2,14 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.cli
 
 import java.time.Instant
 
+import scala.jdk.DurationConverters.*
+
 import sttp.client4.Backend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore}
@@ -68,8 +71,20 @@ private[cli] object Counting:
       val http = Http(connected, userAgent, wait => Thread.sleep(wait.toMillis))
       val store = HistoryStore(HistoryStore.defaultFolder(env))
       val history = HistorySource(HistoryFiles(http, store), store, tell)
+      // The wikis' own answers, below those that the bot has read into its types: a new version of
+      // the bot, whose types have changed, is given them without a request.
+      val answers =
+        AnswerCache(
+          options.cache,
+          Option.unless(options.keep)(CachedReads.MaxAge.toScala),
+          () => Instant.now()
+        )
       val reads =
-        LiveReads(opening(credentials, userAgent, connected, warn), HashtagTool(http))
+        LiveReads(
+          opening(credentials, userAgent, answers.over(connected), warn),
+          HashtagTool(http),
+          Some(answers)
+        )
       try Engine(reads, history, tell, () => Instant.now()).run(options)
       finally reads.close()
     finally connected.close()

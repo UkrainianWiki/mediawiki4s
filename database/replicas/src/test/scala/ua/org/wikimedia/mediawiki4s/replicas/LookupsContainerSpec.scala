@@ -7,9 +7,9 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.Container
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Visibility}
+import ua.org.wikimedia.mediawiki4s.record.*
 import ua.org.wikimedia.mediawiki4s.session.UserGroup
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The lookups on the two servers of `scripts/replica-container.sh`, whose rows are in
@@ -18,6 +18,9 @@ import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaContainer:
 
   private def uk: WikiReplica = ReplicaContainer.replicas.wiki("uk.wikipedia")
+
+  /** Its links tables are on the server of their own. */
+  private def commons: WikiReplica = ReplicaContainer.replicas.wiki("commons.wikimedia")
 
   private val quoted =
     Page(
@@ -246,3 +249,161 @@ class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaCo
         RevisionId(7001) -> Set("mw-reverted", "приклад"),
         RevisionId(7002) -> Set("mw-reverted")
       )
+
+  it should "be given of a deleted revision, which no other lookup finds" taggedAs Container in:
+    uk.tagsOf(Seq(RevisionId(6999))) shouldBe Map(RevisionId(6999) -> Set("mw-reverted"))
+    val all = uk.revisionsOf(Seq(PageId(104)), Instant.EPOCH, Instant.parse("2027-01-01T00:00:00Z"))
+    all.toVector.map(_.record.revId.value).sorted shouldBe Vector(7003L, 7004L, 7008L)
+
+  private def pageIds(pages: Rows[Page]): Vector[Long] = pages.toVector.map(_.id.value).sorted
+
+  "a category's members" should "be its files and subcategories, from Commons' links host" taggedAs
+    Container in:
+      val category = CategoryName("Example files")
+      val file = Page(
+        PageId(201),
+        Title(Namespace.File, TitleText("Приклад.jpg")),
+        redirect = false,
+        30,
+        RevisionId(7101)
+      )
+
+      pageIds(commons.categoryMembers(category)) shouldBe Vector(201, 202)
+      commons.categoryMembers(category, Namespace.File).toVector shouldBe Vector(file)
+      pageIds(commons.categoryMembers(category, Namespace.Category)) shouldBe Vector(202)
+      commons.categoryMembers(category, Namespace.Main).toVector shouldBe Vector.empty
+      commons.categoryMembers(category).take(1).size shouldBe 1
+
+  it should "be its pages on a wiki of one host, a redirect among them, a deleted one not" taggedAs
+    Container in:
+      val category = Category("Приклад з 'лапками'")
+
+      pageIds(uk.categoryMembers(category)) shouldBe Vector(101, 103)
+      uk.categoryMembers(category, Namespace.Talk).toVector.map(_.redirect) shouldBe Vector(true)
+
+  it should "be none for a category that no page is in" taggedAs Container in:
+    // The pattern signs of a name are plain characters, and its case counts.
+    for name <- Vector("Missing", "Unused example", "example files", "Example%") do
+      commons.categoryMembers(CategoryName(name)).toVector shouldBe Vector.empty
+    uk.categoryMembers(CategoryName("Missing")).toVector shouldBe Vector.empty
+
+  "the pages with a template" should "be found on a wiki of one host" taggedAs Container in:
+    val template = Title(Namespace.Template, TitleText("Приклад з 'лапками'"))
+
+    pageIds(uk.embeddedIn(template)) shouldBe Vector(102, 103, 104)
+    pageIds(uk.embeddedIn(template, Namespace.Main)) shouldBe Vector(102, 104)
+    uk.embeddedIn(template.copy(ns = Namespace.Main)).toVector shouldBe Vector.empty
+
+  it should "leave out of both namespaces a page whose move the links do not know yet" taggedAs
+    Container in:
+      val template = Title(Namespace.Template, TitleText("Moved example"))
+
+      pageIds(uk.embeddedIn(template)) shouldBe Vector(101)
+      uk.embeddedIn(template, Namespace.Main).toVector shouldBe Vector.empty
+      uk.embeddedIn(template, Namespace.Talk).toVector shouldBe Vector.empty
+
+  it should "be found on Commons' links host" taggedAs Container in:
+    val template = Title(Namespace.Template, TitleText("Example box"))
+
+    pageIds(commons.embeddedIn(template)) shouldBe Vector(201)
+    pageIds(commons.embeddedIn(template, Namespace.File)) shouldBe Vector(201)
+    commons.embeddedIn(template, Namespace.Main).toVector shouldBe Vector.empty
+
+  "uploads" should "have the first and the latest of three versions by three people" taggedAs
+    Container in:
+      val name = FileName("Приклад з 'лапками'.jpg")
+      val file = Title(Namespace.File, TitleText("Приклад з 'лапками'.jpg"))
+      val first = FileVersionRecord(
+        file,
+        Some(Instant.parse("2025-01-02T03:04:05Z")),
+        Some(Contributor.Named(UserId(1101), UserName("ExampleUploader"))),
+        Some("перша версія"),
+        bytes = Some(1000),
+        width = Some(640),
+        height = Some(480),
+        sha1 = Sha1.fromHex("a9993e364706816aba3e25717850c26c9cd0d89d"),
+        mime = Some("image/jpeg"),
+        url = None,
+        archiveName = Some("20260102030405!Приклад_з_'лапками'.jpg")
+      )
+      val latest = first.copy(
+        timestamp = Some(Instant.parse("2026-01-02T03:04:06Z")),
+        contributor = Some(Contributor.Temporary(UserId(1102), UserName("~2026-2"))),
+        comment = Some("остання версія"),
+        bytes = Some(3000),
+        sha1 = Sha1.fromHex("da39a3ee5e6b4b0d3255bfef95601890afd80709"),
+        archiveName = None
+      )
+
+      commons.uploads(Seq(name)) shouldBe Map(
+        name -> FileSummary(
+          file,
+          Some(PageId(203)),
+          Some(402),
+          Some(first),
+          Some(latest),
+          versions = Some(3)
+        )
+      )
+
+  they should "count a hidden version, and leave out what is hidden in one" taggedAs Container in:
+    val name = FileName("Hidden versions.png")
+    val found = commons.uploads(Seq(name))(name)
+
+    found.versions shouldBe Some(3)
+    found.pageId shouldBe None
+    found.first.map(_.visibility) shouldBe Some(Visibility(contentHidden = true))
+    found.first.flatMap(_.bytes) shouldBe None
+    found.first.flatMap(_.width) shouldBe None
+    found.first.flatMap(_.height) shouldBe None
+    found.first.flatMap(_.sha1) shouldBe None
+    found.first.flatMap(_.comment) shouldBe Some("перша версія")
+    found.latest.map(_.visibility) shouldBe
+      Some(Visibility(commentHidden = true, contributorHidden = true))
+    found.latest.flatMap(_.contributor) shouldBe Some(Contributor.Hidden)
+    found.latest.flatMap(_.comment) shouldBe None
+    found.latest.flatMap(_.bytes) shouldBe Some(30)
+
+  they should "have two versions of one second in the order of their ids" taggedAs Container in:
+    val name = FileName("One second.oga")
+    val found = commons.uploads(Seq(name))(name)
+
+    found.first.flatMap(_.bytes) shouldBe Some(10)
+    found.latest shouldBe Some(
+      FileVersionRecord(
+        Title(Namespace.File, TitleText("One second.oga")),
+        Some(Instant.parse("2026-01-02T03:04:05Z")),
+        Some(Contributor.Named(UserId(1101), UserName("ExampleUploader"))),
+        Some("перша версія"),
+        bytes = Some(20),
+        width = Some(0),
+        height = Some(0),
+        sha1 = None,
+        mime = None,
+        url = None,
+        archiveName = None
+      )
+    )
+
+  they should "have an old version whose archive name was lost before the current one" taggedAs
+    Container in:
+      val name = FileName("Lost version.jpg")
+      val found = commons.uploads(Seq(name))(name)
+
+      found.versions shouldBe Some(2)
+      found.first.flatMap(_.bytes) shouldBe Some(10)
+      found.first.flatMap(_.archiveName) shouldBe Some("")
+      found.first.flatMap(_.sha1) shouldBe None
+      found.latest.flatMap(_.bytes) shouldBe Some(20)
+      found.latest.flatMap(_.archiveName) shouldBe None
+
+  they should "be found in a list longer than one query takes, but for a deleted file" taggedAs
+    Container in:
+      // A name is looked for as it is: its case counts, and its pattern signs are plain characters.
+      val absent = Vector("Deleted example.jpg", "приклад.jpg", "%", "Missing.jpg")
+      val names = FileName("Приклад.jpg") +: (1 to 500).map(n => FileName(s"$n.jpg")) :+
+        FileName("One second.oga")
+
+      commons.uploads(absent.map(FileName(_)) ++ names).keySet shouldBe
+        Set(FileName("Приклад.jpg"), FileName("One second.oga"))
+      uk.uploads(names) shouldBe Map.empty
