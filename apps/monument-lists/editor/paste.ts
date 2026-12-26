@@ -44,5 +44,7 @@ export function pastedLines(pasted: string): string[][] {
     lines.push(line)
     line = []
   }
-  return lines
+  // One cell with empty lines after it is one value copied with its line ends, not a column.
+  const trailing = lines.slice(1).every(more => more.length === 1 && more[0] === '')
+  return lines.length > 1 && trailing ? lines.slice(0, 1) : lines
 }

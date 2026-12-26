@@ -152,6 +152,14 @@ describe('a row that was not found for sure', () => {
     ])
   })
 
+  test('takes an id for taken though a comment stands by it', () => {
+    const newer = two.replace('ID=3', 'ID=3<!-- kept -->')
+    const { state, answer } = reading(newer, [rename, set('ID', '2', '3')])
+    expect(answer(state, 0, 'mine', { row: 1 }).next!.pending.map(p => p.conflict.reason)).toEqual([
+      'id-taken'
+    ])
+  })
+
   test('cannot be insisted on where no row may be it', () => {
     const { state, answer } = reading(listOf(church, park), [rename])
     expect(state.pending[0]!.conflict.candidates).toBeUndefined()

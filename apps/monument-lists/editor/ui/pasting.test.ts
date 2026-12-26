@@ -187,6 +187,34 @@ describe('several lines pasted', () => {
     expect(changes(editor)).toBe('1 change')
   })
 
+  test('for one cell do not become a column when another field is chosen', async () => {
+    const { editor } = await openEditor(page, { settings })
+    ;(cell(editor, 1, 'Name').element as HTMLElement).focus()
+    await pasteAt(focused(), 'One\nTwo')
+    await intoOneCell()
+    await choose(editor, 'note')
+    expect(confirm().disabled).toBe(true)
+    expect(dialog()!.querySelector('tbody')).toBeNull()
+    expect(changes(editor)).toBe('')
+  })
+
+  test.each([
+    ['for one cell', true],
+    ['as a column', false]
+  ])('%s write nothing once a row they were for is gone', async (_, one) => {
+    const { editor } = await openEditor(page, { settings })
+    ;(cell(editor, 1, 'Name').element as HTMLElement).focus()
+    await pasteAt(focused(), 'One\nTwo')
+    if (one) await intoOneCell()
+    const { list } = editor.vm as unknown as {
+      list: { rows: { value: { key: number }[] }; remove: (key: number) => void }
+    }
+    list.remove(list.rows.value[1]!.key)
+    await settle()
+    expect(confirm().disabled).toBe(true)
+    expect(told()).toContain('Paste again')
+  })
+
   test('say why the one cell cannot take them', async () => {
     const { editor } = await openEditor(page, { settings })
     ;(cell(editor, 1, 'Name').element as HTMLElement).focus()

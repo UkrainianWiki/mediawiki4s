@@ -238,6 +238,7 @@ defineExpose({ focusRow, refocus })
       <div
         v-if="!item.row"
         class="ml-short__heading"
+        :data-table="item.table"
         :style="{ height: `${item.height}px` }"
         role="listitem"
       >

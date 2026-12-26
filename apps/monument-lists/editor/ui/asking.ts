@@ -1,5 +1,6 @@
 // What the warnings of a row offer to do, the same in the table, in the form and on a phone.
 import type { ListConfig } from '../../config/lists.ts'
+import { shownText } from '../checks.ts'
 import type { Msg } from '../i18n/messages.ts'
 import { nextId } from '../ids.ts'
 import type { Sign } from '../signs.ts'
@@ -55,7 +56,7 @@ export function asking({ findings, rows, config, msg, numberOf, offers, ...done 
       safe: false,
       run: () => done.go(other!)
     }
-    const idOf = (view: RowView): string => view.values.get(field!) ?? ''
+    const idOf = (view: RowView): string => shownText(view.values.get(field!) ?? '')
     const freeNow = (): string | undefined => {
       const view = rows().find(one => one.key === row)
       return view && nextId(idOf(view), rows().map(idOf), config)

@@ -1,6 +1,7 @@
 // What the table tells about each row in words: its warnings at their cells, and at the row's
 // number those that have no cell. A row's notes stay the same object while they say the same, so
 // that the other rows are not drawn again.
+import { shownText } from '../checks.ts'
 import type { ListConfig } from '../../config/lists.ts'
 import type { MessageKey, Msg } from '../i18n/messages.ts'
 import type { ListFinding, RowView } from '../state/useList.ts'
@@ -62,7 +63,9 @@ const namedRows = 3
 /** The first of the id fields that a row written in a text has. */
 export function idIn(text: string, { idFields }: ListConfig): string | undefined {
   for (const field of idFields) {
-    const found = new RegExp(`\\|\\s*${field}\\s*=[ \\t]*([^|}\\n<]*)`).exec(text)?.[1]?.trim()
+    // A comment may hold the signs that end a value, and is no part of the id.
+    const value = `\\|\\s*${field}\\s*=[ \\t]*((?:<!--[\\s\\S]*?(?:-->|$)|[^|}\\n<])*)`
+    const found = shownText(new RegExp(value).exec(text)?.[1] ?? '')
     if (found) return found
   }
   return undefined

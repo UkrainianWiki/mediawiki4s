@@ -26,6 +26,7 @@ import {
 } from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
+import { shownText } from '../checks.ts'
 import { messagesIn, messagesKey } from '../i18n/messages.ts'
 import {
   useList,
@@ -158,7 +159,9 @@ const shown = computed(() => {
 
 const readonly = computed(() => status.value !== 'ready' || uncertain.value)
 
-const ticks = useTicks(() => rows.value)
+const idOf = (row: RowView): string =>
+  props.config.idFields.map(field => shownText(row.values.get(field) ?? '')).join(' ').trim()
+const ticks = useTicks(() => rows.value, idOf)
 const tickedRows = computed(() => rows.value.filter(row => ticks.ticked.value.has(row.key)))
 const shownKeys = computed(() => new Set(shown.value.map(row => row.key)))
 const tickedText = computed(() => {
@@ -265,11 +268,30 @@ watch(
 )
 onBeforeUnmount(() => barSized?.disconnect())
 
+/** The box in the other layout that does what the one focused does, for all rows or a section. */
+function boxLike(held: HTMLElement, narrow: boolean): string | undefined {
+  if (!held.closest('.ml-tick')) return undefined
+  if (held.closest('.ml-head, .ml-short__all')) {
+    return narrow ? '.ml-short__all input' : '.ml-head .ml-tick input'
+  }
+  const table = held.closest<HTMLElement>('[data-table]')?.dataset.table
+  const layout = narrow ? '.ml-short' : '.ml-main__table'
+  return table === undefined ? undefined : `${layout} [data-table="${table}"] .ml-tick input`
+}
+
 // The table or the list goes, and with it what had the focus: what a cell holds is taken while it
 // still stands, and the row gets the focus in what takes its place.
 watch(phone, async narrow => {
   const held = document.activeElement
   if (!(held instanceof HTMLElement) || !editor.value?.contains(held)) return
+  const like = boxLike(held, narrow)
+  if (like) {
+    held.blur()
+    await nextTick()
+    editor.value?.querySelector<HTMLElement>(like)?.focus()
+    keepFocus()
+    return
+  }
   const line = held.closest<HTMLElement>(
     narrow ? '.ml-main__table [data-key]' : '.ml-short [data-key]'
   )

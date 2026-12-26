@@ -1,4 +1,5 @@
 // Settling the conflicts that reapplying left: the person's change is made after all, or dropped.
+import { shownText } from '../checks.ts'
 import {
   applyChanges,
   ChangeError,
@@ -242,7 +243,7 @@ function held(
   if (reason === 'id-taken' || !rules.idFields.includes(field)) return undefined
   const idsOf = (at: number): string[] =>
     rules.idFields.map(f =>
-      trimmed(planned.values.get(cell(at, f)) ?? current(sheet, entries, at, f))
+      shownText(planned.values.get(cell(at, f)) ?? current(sheet, entries, at, f))
     )
   const ids = idsOf(row)
   if (ids.every(id => id === '') || placeholders(rules, [sheet.page])(ids)) return undefined

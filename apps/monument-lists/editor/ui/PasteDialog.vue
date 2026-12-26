@@ -85,6 +85,14 @@ watch(
 
 const lines = computed(() => pastedLines(text.value))
 
+/** A row that the paste was made for is no more: what was meant for it may not go to another. */
+const gone = computed(() => {
+  const keys = new Set(props.given.rows.map(row => row.key))
+  const from = props.pasted?.key
+  const lost = from !== undefined && !keys.has(from)
+  return open.value && (lost || held.value.some(key => !keys.has(key)))
+})
+
 const targets = computed((): RowView[] => {
   const byKey = new Map(props.given.rows.map(row => [row.key, row]))
   const keys = props.pasted?.down ? held.value.slice(0, lines.value.length) : held.value
@@ -99,13 +107,13 @@ const cellRow = computed(() => {
 })
 
 const cell = computed(() => {
-  if (!open.value || !whole.value || !cellRow.value) return undefined
+  if (!open.value || gone.value || !whole.value || !cellRow.value) return undefined
   const value = `${props.pasted!.before ?? ''}${text.value}${props.pasted!.after ?? ''}`
   return planCell(props.given, { row: cellRow.value, field: field.value, value })
 })
 
 const plan = computed(() =>
-  open.value && field.value && !cell.value
+  open.value && !gone.value && !whole.value && field.value
     ? planPaste(props.given, { targets: targets.value, field: field.value, lines: lines.value })
     : undefined
 )
@@ -169,8 +177,10 @@ function write(writes: Write[]): void {
         rows="5"
       />
     </div>
-    <p v-if="!field">{{ msg('paste-no-field') }}</p>
-    <CdxCheckbox v-if="cellRow" v-model="whole" class="ml-bulk__whole">
+    <p v-if="gone" class="ml-bulk__problem" role="alert">{{ msg('paste-gone') }}</p>
+    <p v-else-if="!field">{{ msg('paste-no-field') }}</p>
+    <p v-else-if="whole && !cellRow" class="ml-bulk__problem">{{ msg('paste-other-cell') }}</p>
+    <CdxCheckbox v-if="cellRow || whole" v-model="whole" class="ml-bulk__whole">
       {{ msg('paste-cell') }}
     </CdxCheckbox>
     <div v-if="cell" class="ml-bulk__plan">

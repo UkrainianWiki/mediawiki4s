@@ -42,14 +42,28 @@ describe('ticking rows', () => {
     expect(editor.findAll('[role="status"]').map(one => one.text())).toContain('No row is ticked')
   })
 
-  test('takes a range with Shift', async () => {
+  test('gives a range the tick of the row it starts from, with Shift', async () => {
     const { editor } = await openEditor(page)
     await tick(editor, 1)
     await tick(editor, 3, true)
     expect(ticked(editor)).toEqual([false, true, true, true, false])
-    // A range gives each row what the one clicked takes, here no tick.
-    await tick(editor, 1, true)
-    expect(ticked(editor)).toEqual([false, false, false, false, false])
+    // Unticked last, the third row gives the range to the last its lack of a tick.
+    await tick(editor, 2)
+    await tick(editor, 4, true)
+    expect(ticked(editor)).toEqual([false, true, false, false, false])
+  })
+
+  test('forgets where a range starts once all are unticked', async () => {
+    const { editor } = await openEditor(page)
+    await tick(editor, 1)
+    await pressButton(editor, 'Untick all')
+    await tick(editor, 3, true)
+    expect(ticked(editor)).toEqual([false, false, false, true, false])
+  })
+
+  test('tells in its hint what Shift gives', async () => {
+    const { editor } = await openEditor(page)
+    expect(editor.text()).toContain('the tick of the row it starts from')
   })
 
   test('takes all of a section, and all that the search shows', async () => {
@@ -94,16 +108,17 @@ describe('ticking rows', () => {
     expect(focused().dataset.col).toBe('0')
   })
 
-  test('is lost with its row, and is not moved to another', async () => {
+  test('stays by the row’s id over a new reading, where one row has it before and after', async () => {
     const { editor, wiki } = await openEditor(page)
-    await tick(editor, 1)
-    expect(count(editor)).toBe('1 ticked')
-    // The page read anew has other rows, though they read alike.
-    wiki.change(title, text => text.replace('Well', 'Pond'))
+    for (const at of [1, 2, 3]) await tick(editor, at)
+    // Barn keeps its id; Kiln's is given to a second row; Well's is changed.
+    wiki.change(title, text =>
+      text.replace('02-002', '01-003').replace('02-001', '02-009')
+    )
     await (editor.vm as unknown as { list: { reload(): Promise<void> } }).list.reload()
     await settle()
-    expect(count(editor)).toBe('')
-    expect(ticked(editor)).toEqual([false, false, false, false, false])
+    expect(ticked(editor)).toEqual([false, true, false, false, false])
+    expect(count(editor)).toBe('1 ticked')
   })
 
   test('is allowed where the page takes no change, which the bar does not offer', async () => {
@@ -125,6 +140,31 @@ describe('ticking rows', () => {
     await editor.find('input[type="search"]').setValue('no such row')
     await settle()
     expect(editor.find('.ml-short__all').exists()).toBe(false)
+  })
+
+  test.each([
+    ['all shown', '.ml-head .ml-tick input', '.ml-short__all input'],
+    [
+      'a section',
+      '.ml-main__table [data-table="1"] .ml-tick input',
+      '.ml-short [data-table="1"] .ml-tick input'
+    ]
+  ])('keeps the focus on the box of %s when the layout turns', async (_, wide, narrow) => {
+    let width = 1000
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => width)
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width)
+    const resize = async (next: number) => {
+      width = next
+      window.dispatchEvent(new Event('resize'))
+      await settle()
+    }
+    const { editor } = await openEditor(page)
+    const box = (selector: string) => editor.find(selector).element as HTMLElement
+    box(wide).focus()
+    await resize(360)
+    expect(document.activeElement).toBe(box(narrow))
+    await resize(1000)
+    expect(document.activeElement).toBe(box(wide))
   })
 
   test('is in the entries of a narrow screen too', async () => {

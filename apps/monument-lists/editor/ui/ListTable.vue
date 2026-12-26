@@ -692,6 +692,7 @@ function follow(event: Event): void {
             v-if="!item.row"
             class="ml-heading"
             role="row"
+            :data-table="item.table"
             :aria-rowindex="line"
             :style="{ height: `${item.height}px` }"
           >

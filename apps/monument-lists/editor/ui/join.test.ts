@@ -383,12 +383,12 @@ describe('one editor of a row at a time', () => {
   })
 })
 
-describe('a removal that is refused', () => {
-  test('is told above the table, naming the row', async () => {
+describe('a removal of a row that holds others', () => {
+  test('is refused at once, with how many it holds', async () => {
     const { editor } = await open(held)
-    ;(editor.vm as unknown as { list: { remove(key: number): void } }).list.remove(0)
+    const { list } = editor.vm as unknown as { list: { remove(key: number): unknown } }
+    expect(list.remove(0)).toEqual({ kind: 'held', count: 2 })
     await flushPromises()
-    expect(editor.text()).toContain('Row 99-999-001 could not be removed')
-    expect(editor.text()).toContain('rows hidden inside')
+    expect(editor.text()).not.toContain('could not be removed')
   })
 })

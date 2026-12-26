@@ -4,7 +4,7 @@
  * click from what lies under it, which would open the row.
  */
 import { CdxCheckbox } from '@wikimedia/codex'
-import { onMounted, onUpdated, useTemplateRef } from 'vue'
+import { nextTick, onMounted, onUpdated, useTemplateRef } from 'vue'
 
 const props = defineProps<{
   checked: boolean
@@ -22,6 +22,13 @@ const held = (event: MouseEvent): void => void (shift = event.shiftKey)
 // The library gives its input no attribute of the caller's, and a label of its own would stand in
 // the cell's text.
 const root = useTemplateRef<HTMLElement>('root')
+// A range from an unticked row leaves this box as it was, though the browser has turned it over.
+async function ticked(): Promise<void> {
+  emit('tick', shift)
+  await nextTick()
+  const input = root.value?.querySelector('input')
+  if (input) input.checked = props.checked
+}
 function attribute(): void {
   const input = root.value?.querySelector('input')
   if (!input) return
@@ -40,7 +47,7 @@ onUpdated(attribute)
       :indeterminate="some && !checked"
       inline
       :aria-label="label"
-      @update:model-value="emit('tick', shift)"
+      @update:model-value="ticked"
     />
   </span>
 </template>
