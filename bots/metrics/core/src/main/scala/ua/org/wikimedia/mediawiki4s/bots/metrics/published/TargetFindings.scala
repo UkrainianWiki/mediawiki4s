@@ -1,0 +1,88 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.published
+
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Metric, Target, TargetMetric}
+
+/** The published targets against those of the project's file. A target that only the file has is
+  * not told: the page and the sheet need not have the same ones.
+  */
+private[published] final class TargetFindings(
+    targets: Vector[Target],
+    year: Vector[PublishedFigure],
+    rows: Vector[PairedRows]
+):
+
+  def all: Vector[Finding] =
+    if targets.isEmpty then Vector.empty
+    else
+      val ofYear = differing(year, None)
+      val ofProgrammes = for
+        row <- rows
+        id <- row.only.toVector
+        finding <- differing(row.figures, Some(id))
+      yield finding
+      val (missing, others) = ofProgrammes.partition(_.other.isEmpty)
+      ofYear ++ others ++ missing.groupBy(_.metric).values.map(together)
+
+  private def differing(figures: Vector[PublishedFigure], programme: Option[String]) =
+    val ours = targets
+      .filter(_.programme == programme)
+      .map(of => of.metric -> of.target)
+      .toMap
+    for
+      figure <- joined(figures, ours.keySet)
+      metric <- TargetMetric.of(figure.metric).toOption.toVector
+      other = known(metric, ours)
+      if figure.figure > 0 && !other.contains(figure.figure) && !isApart(metric, ours)
+    yield Finding.of(FindingKind.TargetDiffers, figure, other, Vector.empty, Vector.empty)
+
+  /** The file's target; for pages created and improved together those of each, added. */
+  private def known(metric: TargetMetric, ours: Map[TargetMetric, Long]): Option[Long] =
+    ours
+      .get(metric)
+      .orElse(metric match
+        case TargetMetric.Pages(_) =>
+          metric.metrics.toVector.map(TargetMetric.Counted(_)).flatMap(ours.get).reduceOption(_ + _)
+        case TargetMetric.Counted(_) => None)
+
+  /** Whether the file has only the two together of which `metric` is one, so that nothing can be
+    * said of one alone.
+    */
+  private def isApart(metric: TargetMetric, ours: Map[TargetMetric, Long]): Boolean =
+    !ours.contains(metric) && TargetFindings.togetherOf(metric).exists(ours.contains)
+
+  /** The published figures, and as one those of pages created and improved, where the file has one
+    * target for both and the report has not.
+    */
+  private def joined(
+      figures: Vector[PublishedFigure],
+      ours: Set[TargetMetric]
+  ): Vector[PublishedFigure] =
+    val both = for
+      pages <- ours.toVector.collect { case pages: TargetMetric.Pages => pages }
+      if !figures.exists(_.metric == pages.id)
+      parts = figures.filter(of => pages.metrics.exists(_.id == of.metric))
+      if parts.size == pages.metrics.size
+      first <- parts.headOption
+    yield first.copy(metric = pages.id, figure = parts.map(_.figure).sum)
+    figures ++ both
+
+  /** One finding for the programmes that have no target of a metric in the file. */
+  private def together(missing: Vector[Finding]): Finding =
+    val names = missing.flatMap(of => of.name.zip(of.published))
+    val all = names.map((_, figure) => figure).sum
+    missing.head.copy(
+      name = None,
+      direction = None,
+      published = Some(all),
+      names = names,
+      place = None,
+      comments = Vector.empty,
+      isSmall = Finding.isSmall(all, all)
+    )
+
+private[published] object TargetFindings:
+
+  private def togetherOf(metric: TargetMetric): Option[TargetMetric] = metric match
+    case TargetMetric.Counted(Metric.PagesCreated(project))  => Some(TargetMetric.Pages(project))
+    case TargetMetric.Counted(Metric.PagesImproved(project)) => Some(TargetMetric.Pages(project))
+    case _                                                   => None

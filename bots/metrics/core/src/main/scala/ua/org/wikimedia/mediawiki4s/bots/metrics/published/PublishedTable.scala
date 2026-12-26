@@ -27,11 +27,11 @@ object PublishedTable:
   private val SumsColumn = "sums"
   private val TimesColumn = "times"
 
-  private def word(part: Part): String = part match
+  private[published] def word(part: Part): String = part match
     case Part.Result => "result"
     case Part.Target => "target"
 
-  private def word(level: Level): String = level match
+  private[published] def word(level: Level): String = level match
     case Level.Year      => "year"
     case Level.Direction => "direction"
     case Level.Programme => "programme"
@@ -196,8 +196,11 @@ object PublishedTable:
     )
 
   /** The cell that a figure was read in; `None` where its place is no cell. */
-  private[published] def cellOf(figure: PublishedFigure): Option[TabCell] =
-    val (tab, cell) = figure.place.splitAt(figure.place.lastIndexOf('!'))
+  private[published] def cellOf(figure: PublishedFigure): Option[TabCell] = cellAt(figure.place)
+
+  /** The cell that a place names, `None` for any other place. */
+  private[published] def cellAt(place: String): Option[TabCell] =
+    val (tab, cell) = place.splitAt(place.lastIndexOf('!'))
     CellRef.read(cell.stripPrefix("!")).filter(_ => tab.nonEmpty).map(TabCell(tab, _))
 
   private def givenAgain(rows: Vector[(Record, PublishedFigure)]): Vector[ReadError] =

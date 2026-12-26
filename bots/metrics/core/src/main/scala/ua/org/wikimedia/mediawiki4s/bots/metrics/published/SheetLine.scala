@@ -29,6 +29,9 @@ private[published] object SheetLine:
   private val PreliminaryTotal = "preliminary total"
   private val LikeTotal = """.*\b(?:sub-?)?totals?\b.*""".r
 
+  /** Whether a row of this name has the sum of a direction before its coefficient. */
+  def isPreliminary(name: String): Boolean = kind(name) == LineKind.Preliminary
+
   /** The rows of the table, from the top. */
   def all(sheet: SheetView, head: SheetHead, year: Int): Vector[SheetLine] =
     val counted = head.counted.toSet

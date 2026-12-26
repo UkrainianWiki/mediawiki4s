@@ -482,7 +482,7 @@ private object YearCount:
 object Year:
 
   /** What people and organisers are rounded to, once a direction's coefficients are applied. */
-  private val RoundedTo = 10
+  private[metrics] val RoundedTo = 10
 
   /** What a contest's page tells by a number alone. */
   private val OfContests = Vector(Metric.Objects, Metric.ObjectsFirst)
@@ -830,7 +830,7 @@ object Year:
     )
 
   /** `n` by a coefficient, rounded to a multiple of `to`, a half up. */
-  private def times(n: Long, coefficient: BigDecimal, to: Int): Long =
+  private[metrics] def times(n: Long, coefficient: BigDecimal, to: Int): Long =
     ((BigDecimal(n) * coefficient / to).setScale(0, RoundingMode.HALF_UP) * to).toLong
 
   /** What each activity is within, followed through those that were not counted. */
