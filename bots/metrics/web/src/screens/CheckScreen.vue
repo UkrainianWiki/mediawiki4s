@@ -19,6 +19,7 @@ import { msg, type MessageKey } from '../i18n/messages'
 import DropHeldDialog from '../parts/DropHeldDialog.vue'
 import NamesDialog from '../parts/NamesDialog.vue'
 import ProblemTable from '../parts/ProblemTable.vue'
+import RestoreDecisions from '../parts/RestoreDecisions.vue'
 import RunProgress from '../parts/RunProgress.vue'
 import { endOf, runText, stageText } from '../parts/runTexts'
 import SettingsDialog from '../parts/SettingsDialog.vue'
@@ -76,7 +77,6 @@ const told = ref('')
 const hasRegister = computed(() =>
   props.project.files.some((file) => file.role === 'register' && file.there)
 )
-const reportFolder = computed(() => `report-${year.value}`)
 const going = computed(() => isGoing(run.value))
 
 const checkText = computed(() => {
@@ -188,6 +188,13 @@ async function closeNames(): Promise<void> {
   names.value = undefined
   // The dialog gives the focus back, but not to a button that went.
   await keepFocus()
+}
+
+/** The table that was kept aside is in its place, and may have problems of its own. */
+async function restored(): Promise<void> {
+  if (!(await checkFiles())) return
+  await keepFocus()
+  told.value = [msg('decisions-restored'), checkText.value].join(' ')
 }
 
 /** Leads the focus of a button that went, as the bot was gone, to where the next step is. */
@@ -331,9 +338,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
         <cdx-message v-if="notUsedText" type="warning" class="check__message">
           {{ notUsedText }}
         </cdx-message>
-        <cdx-message v-if="checked.keptAside" type="warning" class="check__message">
-          {{ msg('kept-aside', `${reportFolder}/local`) }}
-        </cdx-message>
+        <restore-decisions v-if="checked.keptAside" :year="checked.year" :restored="restored" />
       </section>
       <!-- The one reason that is told above already. -->
       <cdx-message

@@ -1,0 +1,160 @@
+<script setup lang="ts">
+import { computed, ref, useId, watch } from 'vue'
+
+import type { CardView, ProgrammePlace } from '../api/types'
+import { msg } from '../i18n/messages'
+import { useClosed } from '../state/useClosed'
+import { isUndecided } from '../state/useDecisions'
+import DecisionList from './DecisionList.vue'
+import { toDecideText } from './decisionTexts'
+import { groupsOf, type Part } from './groups'
+import GroupToggle from './GroupToggle.vue'
+
+/** Cards under their activities, and these under the directions and the parts of the report. */
+const props = defineProps<{
+  /** Those that are shown. */
+  cards: CardView[]
+  /** All of the year, by which each group tells how many wait. */
+  all: CardView[]
+  places: ProgrammePlace[]
+  /** Changes when a person chooses to see others. */
+  chosen: string
+}>()
+
+/** An activity with its cards. */
+interface Item {
+  id: string
+  name: string
+  programme: string
+  cards: CardView[]
+}
+
+/** With more cards than these a person first sees the activities alone. */
+const few = 20
+
+const id = useId()
+const { isOpen, toggle } = useClosed()
+const opened = ref(new Set<string>())
+
+const items = computed(() => {
+  const found = new Map<string, Item>()
+  for (const card of props.cards) {
+    const item = found.get(card.activity)
+    if (item) item.cards.push(card)
+    else {
+      const { activity, activityName, programme } = card
+      found.set(activity, { id: activity, name: activityName, programme, cards: [card] })
+    }
+  }
+  return [...found.values()]
+})
+const groups = computed(() => groupsOf(items.value, props.places))
+
+/** How many each activity has and how many of them wait. */
+const sizes = computed(() => {
+  const found = new Map<string, { waiting: number; all: number }>()
+  for (const card of props.all) {
+    const size = found.get(card.activity) ?? { waiting: 0, all: 0 }
+    found.set(card.activity, {
+      waiting: size.waiting + (isUndecided(card) ? 1 : 0),
+      all: size.all + 1
+    })
+  }
+  return found
+})
+
+function sizeText(of: Item[]): string {
+  const found = of.map((item) => sizes.value.get(item.id) ?? { waiting: 0, all: 0 })
+  return toDecideText(
+    found.reduce((sum, { waiting }) => sum + waiting, 0),
+    found.reduce((sum, { all }) => sum + all, 0)
+  )
+}
+
+function itemsOf(parts: Part<Item>[]): Item[] {
+  return parts.flatMap((part) => part.items)
+}
+
+function toggleActivity(of: string): void {
+  if (!opened.value.delete(of)) opened.value.add(of)
+}
+
+watch(
+  () => props.chosen,
+  () => {
+    if (props.cards.length > few && items.value.length > 1) return
+    for (const item of items.value) opened.value.add(item.id)
+  },
+  { immediate: true }
+)
+</script>
+
+<template>
+  <template v-for="(group, at) in groups" :key="group.key">
+    <h3 v-if="group.name !== null" class="group">
+      <group-toggle :name="group.name" :open="isOpen(group.key)" @toggle="toggle(group.key)">
+        <span class="group__size">{{ sizeText(itemsOf(group.parts)) }}</span>
+      </group-toggle>
+    </h3>
+    <div v-for="(part, of) in isOpen(group.key) ? group.parts : []" :key="part.key">
+      <h4 v-if="places.length" class="group group--part">
+        <group-toggle
+          :name="part.name ?? msg('no-programme')"
+          :open="isOpen(part.key)"
+          @toggle="toggle(part.key)"
+        >
+          <span class="group__size">{{ sizeText(part.items) }}</span>
+        </group-toggle>
+      </h4>
+      <div
+        v-for="(item, index) in isOpen(part.key) ? part.items : []"
+        :key="item.id"
+        :class="{ group__items: places.length }"
+      >
+        <h5 :id="`${id}-${at}-${of}-${index}`" class="group">
+          <group-toggle
+            :name="item.name"
+            :open="opened.has(item.id)"
+            @toggle="toggleActivity(item.id)"
+          >
+            <span class="group__size">{{ sizeText([item]) }}</span>
+          </group-toggle>
+        </h5>
+        <decision-list
+          v-if="opened.has(item.id)"
+          :key="chosen"
+          :cards="item.cards"
+          :labelledby="`${id}-${at}-${of}-${index}`"
+        />
+      </div>
+    </div>
+  </template>
+</template>
+
+<style scoped>
+.group {
+  margin: 0.75rem 0 0.25rem;
+  font-size: var(--font-size-medium);
+}
+
+.group--part {
+  margin-inline-start: 1.25rem;
+}
+
+.group__items {
+  margin-inline-start: 2.5rem;
+}
+
+@media (max-width: 40rem) {
+  .group--part,
+  .group__items {
+    margin-inline-start: 0.5rem;
+  }
+}
+
+.group__size {
+  flex: none;
+  color: var(--color-subtle);
+  font-weight: var(--font-weight-normal);
+}
+</style>

@@ -6,6 +6,7 @@ import App from '../App.vue'
 import checkNone from '../api/samples/check-none.json'
 import checkNotUsed from '../api/samples/check-not-used.json'
 import checkProblems from '../api/samples/check-problems.json'
+import decisions from '../api/samples/decisions.json'
 import register from '../api/samples/document-register.json'
 import names from '../api/samples/names.json'
 import projectEmpty from '../api/samples/project-empty.json'
@@ -396,12 +397,28 @@ describe('A check', () => {
     expect(isDisabled(byRole('button', 'Count 2025'))).toBe(true)
   })
 
-  it('says how to use a table that was kept aside, and not what it holds', async () => {
+  it('offers to take back a table that was kept aside, and does not claim to know what it holds', async () => {
     bot.replies['POST api/check'] = () => [200, { ...checkNone, keptAside: true }]
+    bot.replies['POST api/reports/2025/decisions/restore'] = () => {
+      bot.replies['POST api/check'] = () => [200, checkNone]
+      return [200, decisions]
+    }
     await opened()
-    expect(shown()).toContain('rename the newest such file to differences.tsv')
+    expect(shown()).toContain('the file with your decisions, if you made any')
     expect(shown()).toContain('report-2025/local')
-    expect(shown()).not.toContain('decision')
+    await click(byRole('button', 'Take the decisions back'))
+    expect(allByRole('button', 'Take the decisions back')).toEqual([])
+    expect(told()).toBe('The decisions are back. No problems in the files.')
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('says why a table that was kept aside could not be taken back', async () => {
+    bot.replies['POST api/check'] = () => [200, { ...checkNone, keptAside: true }]
+    bot.replies['POST api/reports/2025/decisions/restore'] = () => [409, { why: 'a count runs' }]
+    await opened()
+    await click(byRole('button', 'Take the decisions back'))
+    expect(text(byRole('alert'))).toBe('The decisions could not be taken back: a count runs')
+    byRole('button', 'Take the decisions back')
   })
 
   it('warns of files that are not used until another is there, and lets a count start', async () => {

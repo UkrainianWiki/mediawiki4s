@@ -110,6 +110,20 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    heading and the *i* of each figure say so. When you change your files afterwards, the page says so and offers
    *Recount*, which compares with the targets of the same year as before while the file has some. The files are
    in the folder `report-{year}` in your folder and [are described below](#what-to-look-at-first).
+5. *Decisions* asks you about the accounts that one value of a rule counts and another does not, and the number
+   in its name is how many wait for you. Each says why you are asked and links to what the account did. Press
+   *Count* or *Do not count* (for a new editor *Count as new* or *Do not count as new*), and write a reason if you
+   like. Both are saved at once, in the file [`local/differences.tsv`](#working-with-differencestsv) of the report.
+   The figures change with the next count: *Recount* above the accounts counts the year again with the saved answers.
+   While a count runs nothing can be decided. *Names on your lists to look at* are editors you named whose edits
+   the bot did not find; they count until you take them off the list that is told there. *Decisions that nothing
+   needs now* can be cleared or left for a later count.
+
+   You can go on using a spreadsheet for the same file. If you save it there while the page is open, the page
+   writes nothing over it: it shows what the file says now beside what you typed, and *Save again* takes yours.
+   Comments, columns and rows of your own in this file are not kept once the page saves a decision; it warns you.
+   When no rule has [a second value to compare](#working-with-differencestsv) there is nothing to decide, and the page
+   shows a line for `rules.tsv` that sets one.
 
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.

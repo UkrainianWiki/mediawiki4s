@@ -8,6 +8,10 @@ import runIdle from '../api/samples/run-idle.json'
 type Answer = [status: number, view: object | string]
 export type Reply = Answer | Promise<Answer>
 
+/** The decisions of a year that a test says nothing of: there is no report. */
+const noDecisions = /^GET api\/reports\/\d+\/decisions$/
+const noReport = (): Reply => [404, { why: 'there is no report of this year' }]
+
 /** A request as the bot got it: the method with the address, and the body. */
 interface Request {
   route: string
@@ -65,7 +69,8 @@ export class FakeBot {
     const body = init.body === undefined ? undefined : JSON.parse(init.body as string)
     this.asked.push({ route, body })
     if (!this.running) throw new TypeError('no connection')
-    const reply = this.replies[route]
+    // Each year shown is asked about for the number in the name of the decisions' tab.
+    const reply = this.replies[route] ?? (noDecisions.test(route) ? noReport : undefined)
     if (!reply) {
       this.unanswered.push(route)
       throw new Error(`no answer to ${route}`)

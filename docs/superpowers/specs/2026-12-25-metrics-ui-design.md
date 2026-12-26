@@ -186,7 +186,7 @@ problems and the notes come from the engine and are in English at first (see "Kn
 ### 1. Check and count
 
 ```
-┌ Example affiliate 2025 ─────────── [Check and count] [Results] [Decisions 12] ┐
+┌ Example affiliate 2025 ───────── [Check and count] [Results] [Decisions (12)] ┐
 │ Year [2025 ▾]   Files: register ✓  programmes ✓  directions ✓  targets –      │
 │                                                                               │
 │ ✗ 2 problems in activities.tsv                              [Check again]     │
@@ -474,12 +474,17 @@ Added by the owner on 26 December 2026:
 ### 3. Decisions
 
 ```
-│ 12 accounts differ, 9 undecided    [All activities ▾] [All rules ▾] [Undecided ▾] │
-│ ExampleUser        Example marathon · new                          contributions ↗│
-│   wiki:0 counts · global:0 does not      registered 2025-01-26                    │
-│   [ Count | Leave out ]   Reason [ first edits were in the contest   ]   [Clear]  │
-│                                                                                   │
-│ Some decisions are not in the figures yet                              [Recount]  │
+│ 9 accounts wait for your decision.                                                │
+│ The figures were counted with other decisions than these.            [Recount]    │
+│ Activity [All ▾]   Question [All ▾]   Show [What waits for you ▾]                 │
+│ ⌃ Training                                              to decide: 1 of 2         │
+│   ⌃ Example marathon                                    to decide: 1 of 2         │
+│     ExampleUser   Who is a new editor   contributions                             │
+│     This account is new on the activity's wiki, but its owner had an account      │
+│     on another wiki before.        The bot found: registered 2025-01-26           │
+│     [ Count as new | Do not count as new ]  Reason [ first edits in the contest ] [Clear] │
+│ ⌄ Names on your lists to look at (1)                                              │
+│ ⌄ Decisions that nothing needs now (2)                                            │
 ```
 
 - One card for each account, activity and rule, with every compared value on it, since a decision holds for
@@ -497,6 +502,13 @@ Added by the owner on 26 December 2026:
   a reason and no choice, and is not among the undecided.
 - When no compared value is set there are no differences of that kind: the page says what a compared value is and how to
   set one in `rules.tsv`.
+
+- The cards stand under their activities, and these under the directions and programmes, as on the other
+  screens. With more than 20 cards the activities are closed at first, and an open one shows 50 cards at a time.
+- A card says why the person is asked in a sentence; the values as `rules.tsv` has them are under its details.
+- What waits for a decision is shown first. One just decided stays in sight until other cards are chosen.
+- The number of undecided is in the tab's name, for the year on which the results and the decisions open.
+- *Recount* uses the saved answers, waits for a save that is under way, and is off while something was refused.
 
 ### 4. Editing the register
 

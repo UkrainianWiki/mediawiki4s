@@ -48,6 +48,14 @@ program on this computer: stop it when you are done.
   more entry of the list `tabs` of `ResultsTabs.vue`. The open tabs are in the address (`src/state/address.ts`: `#results/pages`).
   While a count runs the rows keep the register's order, and those that say the same as before are the same objects
   (`src/state/shared.ts`), so that a new report every few seconds changes only what differs.
+- The decisions are one state for all screens, `src/state/useDecisions.ts`, since the tab's name has their number. What a
+  person typed or chose stands in `unsaved` until the bot has saved it, by the year and the card, so it outlives a
+  reload, a refusal and another tab. Reads and saves go one after another, each save with the version of the last answer.
+  After 412 the cards are read anew, and what was refused waits for *Save again*. *Recount* waits for the saves
+  (`settled`), and goes off only when one takes longer than a moment: a button that went off as a field is left would
+  miss the click that left it. The screen is kept alive while another tab is open. Why somebody is asked is
+  one sentence for each pair of values, in `src/parts/decisionTexts.ts`; a new rule or kind of value needs its own there.
+  An account's name goes only into the page and into the link to its contributions.
 - An address that a person typed makes a link only through `src/parts/links.ts`. The bot asks for the same form
   (`Links.scala`), and the sample `addresses.json` holds both to it; the page also asks the browser whether it can read
   the address.

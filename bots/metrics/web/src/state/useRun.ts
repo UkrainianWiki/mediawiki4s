@@ -21,6 +21,11 @@ export function isGoing(run: RunView | undefined): boolean {
   return run !== undefined && going.includes(run.state)
 }
 
+/** Whether a count ended with no report, saved or held, so that only its end can tell of it. */
+export function isUnseen({ state, written, held }: RunView): boolean {
+  return state === 'ended' && !written && !held
+}
+
 export interface Run {
   /** The last count of the bot, asked for each second while it goes on. */
   run: Readonly<Ref<RunView | undefined>>

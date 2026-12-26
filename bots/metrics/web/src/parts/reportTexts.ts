@@ -87,6 +87,7 @@ const rules: Record<string, MessageKey> = {
   'photo-person': 'rule-photo-person',
   new: 'rule-new',
   improved: 'rule-improved',
+  named: 'rule-named',
   year: 'rule-year',
   'small-group': 'rule-small-group'
 }
