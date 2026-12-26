@@ -9,6 +9,7 @@ import scala.util.Using
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import upickle.default.write as json
 
 class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:
 
@@ -46,6 +47,14 @@ class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:
     for other <- others :+ """{"stages":{"lists":-1},"activities":{}}""" do
       KeptFile.write(file)(_.write(other.getBytes(UTF_8)))
       withClue(s"$other: ")(RunTimes.read(of) shouldBe None)
+  }
+
+  it should "not be read from a file of the first form, which short recounts wrote too" in {
+    val of = options(folder(), folder().resolve("cache"), 2025)
+    val key = json((1, of.register.toAbsolutePath.toString, of.year))
+    val file = of.cache.resolve(s"run-times-${KeptFile.digest(key)}.json.gz")
+    KeptFile.write(file)(_.write(json(Times).getBytes(UTF_8)))
+    RunTimes.read(of) shouldBe None
   }
 
   it should "fail nothing when they cannot be kept" in {

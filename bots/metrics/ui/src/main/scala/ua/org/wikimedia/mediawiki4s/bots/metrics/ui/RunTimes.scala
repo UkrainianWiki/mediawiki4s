@@ -22,8 +22,8 @@ final case class RunTimes(stages: Map[String, Double], activities: Map[String, M
   */
 object RunTimes:
 
-  /** Changes with the form of the file. */
-  private val Format = 1
+  /** Changes with the form of the file, and with the rule for which times are kept. */
+  private val Format = 2
 
   /** The times for the project and the year of `options`; `None` when there are none, or the file
     * does not read.

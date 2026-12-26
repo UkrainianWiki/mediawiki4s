@@ -328,6 +328,28 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "give no pace to the stages after the one it failed in" in {
+    val last = RunTimes(
+      Map("lists" -> 600, "history" -> 10, "counting" -> 2400, "writing" -> 1),
+      Map(
+        "lists" -> Map("a" -> 550, "b" -> 50),
+        "counting" -> Map("a" -> 10, "b" -> 10, "photos" -> 2400)
+      )
+    )
+    def left(ofFirst: RunEvent) =
+      val events = Vector(
+        0L -> Stages(Vector(Lists, History, Counting, Writing)),
+        0L -> StageBegun(Lists, Vector(Vector("a", "b"))),
+        10L -> ofFirst,
+        60L -> ListsRead("b", NoSizes),
+        60L -> StageBegun(History, Vector.empty),
+        70L -> StageBegun(Counting, Vector(Vector("a", "b"), Vector("photos")))
+      )
+      after(Some(last), events*).view(at(70)).get.secondsLeft.get
+    withClue("a tenth of the last time: ")(left(ListsRead("a", NoSizes)) should be < 300)
+    left(failed("a")) should be >= 2400
+  }
+
   "A stage longer than the last time" should "tell no time left before it has a pace" in {
     val quick = RunTimes(
       Map("lists" -> 5, "history" -> 1, "counting" -> 5, "writing" -> 1),
@@ -347,6 +369,136 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     left(begun :+ (50L -> files("a", 820, 82000)), 50) shouldBe None
     val paced = begun :+ (100L -> files("a", 8200, 82000))
     withClue("a tenth in 100 s: ")(left(paced, 100).get should be >= 900)
+  }
+
+  /** What a listing of so many articles gives. */
+  private def articles(size: Int): ListedSizes = NoSizes.copy(articles = size)
+
+  private val Small = Vector.tabulate(30)(n => s"a$n")
+  private val Photos = 82000
+
+  /** The steps of the contest of `photos` at `second` of its counting: its list is read in three
+    * minutes, then 34 photos a second.
+    */
+  private def contest(second: Long): RunEvent =
+    val listing = 180L
+    if second < listing then
+      ActivitySteps(
+        "photos",
+        Vector(
+          StepAt(
+            ActivityStep.Lists,
+            (Photos * second / listing).toInt,
+            Some(Photos),
+            StepState.Doing
+          ),
+          StepAt(ActivityStep.Files, 0, None, StepState.Waiting),
+          StepAt(ActivityStep.Accounts, 0, None, StepState.Waiting)
+        )
+      )
+    else photos(((second - listing) * 34).toInt, Photos)
+
+  /** A first count: 30 small activities on one wiki, listed before and counted in the first minute
+    * of the stage, which begins at 100, beside a contest alone on Commons. The events until
+    * `second` of the stage, the contest's told every ten seconds.
+    */
+  private def beside(second: Long): Vector[(Long, RunEvent)] =
+    val small = Small.zipWithIndex.flatMap((id, n) =>
+      Vector(n * 2L -> ActivityBegun(id), n * 2L + 2 -> counted(id))
+    )
+    val large = (0L to second by 10).toVector.map(at => at -> contest(at))
+    val counting = (small ++ large).filter((at, _) => at <= second).sortBy((at, _) => at)
+    Vector(
+      0L -> Stages(Vector(Lists, History, Counting, Writing)),
+      0L -> StageBegun(Lists, Vector(Small))
+    ) ++ Small.map(id => 50L -> ListsRead(id, articles(100))) ++ Vector(
+      50L -> StageBegun(History, Vector.empty),
+      100L -> StageBegun(Counting, Vector(Small, Vector("photos"))),
+      100L -> ActivityBegun("photos")
+    ) ++ counting.map((at, event) => (100 + at, event))
+
+  "A first count of one large contest beside many small activities" should
+    "go by the contest" in {
+      def told(second: Long) =
+        val view = after(None, beside(second)*).view(at(100 + second)).get
+        (second, view.percent, view.secondsLeft, view.atLeast)
+      // The counting is the part from 79 to 97 of a count with these stages.
+      Vector(30L, 60L, 180L, 290L, 310L, 1300L, 2480L).map(told) shouldBe Vector(
+        (30, 79, None, false),
+        (60, 79, Some(121), true),
+        (180, 80, None, false),
+        (290, 81, None, false),
+        (310, 81, Some(2282), true),
+        (1300, 87, Some(1465), false),
+        (2480, 95, Some(345), false)
+      )
+      val percents = views(None, beside(2590)*).map(_.percent)
+      percents shouldBe percents.sorted
+    }
+
+  it should "not run ahead while the size of the contest is not known" in {
+    val unknown = ActivitySteps(
+      "photos",
+      Vector(StepAt(ActivityStep.Lists, 5000, None, StepState.Doing))
+    )
+    val events = beside(60).filter { case (_, event) => event != contest(0) }.collect {
+      case (second, ActivitySteps(_, _)) => second -> unknown
+      case other                         => other
+    }
+    val view = after(None, events*).view(at(160)).get
+    (view.percent, view.secondsLeft) shouldBe (79, None)
+  }
+
+  "Activities counted in turn" should "weigh as much as their lists have" in {
+    def percent(sizes: Int*) =
+      val ids = sizes.indices.map(n => s"a$n").toVector
+      val listed = ids.zip(sizes).map((id, size) => 1L -> ListsRead(id, articles(size)))
+      val events = Vector(
+        0L -> Stages(Vector(Lists, Counting)),
+        0L -> StageBegun(Lists, Vector(ids))
+      ) ++ listed ++ Vector(2L -> StageBegun(Counting, Vector(ids)), 3L -> counted("a0"))
+      after(None, events*).view(at(3)).get.percent
+    // The lists are 75 of the hundred, the counting 25.
+    percent(100, 100) shouldBe 87
+    percent(900, 100) shouldBe 97
+    percent(100, 900) shouldBe 77
+    withClue("people and files are as much as articles: ") {
+      val people = NoSizes.copy(files = 300, signedUp = 400, named = 200)
+      val events = Vector(
+        0L -> Stages(Vector(Lists, Counting)),
+        0L -> StageBegun(Lists, Vector(Vector("a", "b"))),
+        1L -> ListsRead("a", people),
+        1L -> ListsRead("b", articles(100)),
+        2L -> StageBegun(Counting, Vector(Vector("a", "b"))),
+        3L -> counted("a")
+      )
+      after(None, events*).view(at(3)).get.percent shouldBe 97
+    }
+  }
+
+  "An activity without a pace of its own" should "leave a first count without a time" in {
+    val events = onlyCounting(10, 60, 5)
+    after(None, events*).view(at(300)).get.secondsLeft should not be empty
+    after(None, events :+ (300L -> ActivityBegun("a5"))*)
+      .view(at(300))
+      .get
+      .secondsLeft shouldBe None
+  }
+
+  "A step that has nothing to do" should "hold nothing back while more of it may come" in {
+    def percent(of: Int) =
+      val steps = Vector(
+        StepAt(ActivityStep.Beginnings, of, Some(of), StepState.Waiting),
+        StepAt(ActivityStep.Accounts, 0, None, StepState.Waiting)
+      )
+      val events = Vector(
+        0L -> Stages(Vector(Counting)),
+        0L -> StageBegun(Counting, Vector(Vector("a"))),
+        1L -> ActivitySteps("a", steps)
+      )
+      after(None, events*).view(at(1)).get.percent
+    percent(3) shouldBe 50
+    percent(0) shouldBe 50
   }
 
   "A long list" should "tell its own time once a twentieth and a minute of it are done" in {
@@ -390,6 +542,23 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     )
     left(20500, 600, Some(Times)) match
       case (known, atLeast) => (known.nonEmpty, atLeast) shouldBe (true, false)
+  }
+
+  it should "be told as the least also after a last count, when it takes longer than the rest" in {
+    val last = RunTimes(
+      Map("lists" -> 900, "history" -> 1, "counting" -> 1, "writing" -> 1),
+      Map("lists" -> Map("a" -> 900, "photos" -> 100))
+    )
+    val events = Vector(
+      0L -> Stages(Vector(Lists, History, Counting, Writing)),
+      0L -> StageBegun(Lists, Vector(Vector("a"), Vector("photos"))),
+      0L -> ActivityBegun("photos"),
+      0L -> photos(0, 82000),
+      500L -> ListsRead("a", NoSizes),
+      600L -> photos(20500, 82000)
+    )
+    val view = after(Some(last), events*).view(at(600)).get
+    (view.secondsLeft.exists(_ >= 1800), view.atLeast) shouldBe (true, true)
   }
 
   "The times to keep" should "be those of a run that asked the wikis at least half of it" in {
