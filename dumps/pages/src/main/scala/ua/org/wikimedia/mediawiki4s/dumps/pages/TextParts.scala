@@ -2,12 +2,10 @@ package ua.org.wikimedia.mediawiki4s.dumps.pages
 
 import java.io.{IOException, InputStream, PushbackInputStream}
 import java.nio.charset.StandardCharsets.US_ASCII
-import java.util.concurrent.{CompletableFuture, ExecutionException, Future}
 import java.util.{Arrays, NoSuchElementException}
 
 import scala.annotation.tailrec
 import scala.collection.mutable
-import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.dumps.{Bzip2, DumpError, Http}
 
@@ -134,23 +132,22 @@ private[pages] final class UnpackedText(
   def this(blocks: Iterator[Bzip2.Block], name: String, threads: PageThreads) =
     this(blocks, name, threads, _.data)
 
-  /** The blocks begun and not given yet, one fewer than may be held: the caller has the last. */
-  private val begun = mutable.Queue.empty[Future[Unpacked]]
-  private val most = HeldPerThread.toLong * threads.count - 1
-
-  // scalafix:off DisableSyntax.var
-  private var allBegun = false
-  // scalafix:on DisableSyntax.var
+  /** One fewer than may be held: the caller has the last. */
+  private val unpacked = WorkInOrder(
+    blocks.map(block => () => unpack(block).toRight(block)),
+    threads,
+    HeldPerThread.toLong * threads.count - 1
+  )
 
   def next(): Option[Array[Byte]] =
-    nextUnpacked().map {
+    unpacked.next().map {
       case Right(text) => text
       case Left(block) => repaired(block, MostJoined)
     }
 
   def close(): Unit =
     threads.close()
-    begun.clear()
+    unpacked.clear()
 
   /** The text of a block that does not unpack: a mark by accident may have parted it, and then it
     * goes on in the next ones, none of which unpacks alone either. The block's checksum tells when
@@ -160,41 +157,13 @@ private[pages] final class UnpackedText(
   private def repaired(block: Bzip2.Block, tries: Int): Array[Byte] =
     val longer =
       if tries == 0 then None
-      else nextUnpacked().flatMap(_.left.toOption).flatMap(block.joined)
+      else unpacked.next().flatMap(_.left.toOption).flatMap(block.joined)
     longer match
       case None        => throw TextParts.damaged(name, TextParts.CutShort)
       case Some(whole) =>
         unpack(whole) match
           case Some(text) => text
           case None       => repaired(whole, tries - 1)
-
-  private def nextUnpacked(): Option[Unpacked] =
-    readAhead()
-    Option.when(begun.nonEmpty) {
-      try begun.dequeue().get
-      catch case e: ExecutionException => throw e.getCause
-    }
-
-  @tailrec
-  private def readAhead(): Unit =
-    if !allBegun && begun.size < most then
-      if Thread.interrupted() then throw InterruptedException()
-      begin()
-      readAhead()
-
-  /** Gives the next block to the threads. A failure to take it stands in its place; an interrupt
-    * does not wait for the blocks before it.
-    */
-  private def begin(): Unit =
-    try
-      if blocks.hasNext then
-        val block = blocks.next()
-        begun += threads.submit(() => unpack(block).toRight(block))
-      else allBegun = true
-    catch
-      case NonFatal(e) if !Http.interrupted(e) =>
-        allBegun = true
-        begun += CompletableFuture.failedFuture(e)
 
 private[pages] object UnpackedText:
 
@@ -203,6 +172,3 @@ private[pages] object UnpackedText:
 
   /** How often a block that does not unpack is joined with the next one. */
   private val MostJoined = 3
-
-  /** A block's text, or the block itself when it does not unpack. */
-  private type Unpacked = Either[Bzip2.Block, Array[Byte]]

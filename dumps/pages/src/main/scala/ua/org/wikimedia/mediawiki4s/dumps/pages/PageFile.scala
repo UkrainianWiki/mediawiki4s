@@ -2,14 +2,11 @@ package ua.org.wikimedia.mediawiki4s.dumps.pages
 
 import java.io.InputStream
 import java.nio.file.{Files, NoSuchFileException, Path}
-import java.util.concurrent.{CompletableFuture, ExecutionException, Future}
 
 import scala.annotation.tailrec
-import scala.collection.mutable
 import scala.util.Using
-import scala.util.control.NonFatal
 
-import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.DumpError
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The pages in the file at `path`: XML as MediaWiki exports it, with one revision for each page,
@@ -75,7 +72,11 @@ private[pages] final class FilePages(
   def fold[A](threads: Int)(zero: => A)(add: (A, PageText) => A, join: (A, A) => A): A =
     reading(threads) { (pieces, workers) =>
       pieces.next(): Unit
-      val parts = Parts(pieces, workers, piece => folded(piece)(zero)(add))
+      val work = piecesWithPages(pieces).map {
+        case Right(piece) => () => folded(piece)(zero)(add)
+        case Left(damage) => () => Part(Left(damage), None)
+      }
+      val parts = WorkInOrder(work, workers, HeldPerThread.toLong * workers.count)
 
       @tailrec
       def go(before: Option[A], last: Option[PageId]): Option[A] =
@@ -146,52 +147,16 @@ private object FilePages:
       DumpError.Damaged(s"${damage.what} (the last whole page is ${page.value})")
     }
 
-  /** What comes of each piece with pages, in their order, `read` on the threads as soon as fewer
-    * than [[HeldPerThread]] for each of them are held, also while results wait to be joined.
+  /** The pieces that are left but the last, which has no pages. Damage that ends them is given
+    * again and again, as [[PagePieces]] does.
     */
-  private final class Parts[A](
-      pieces: PagePieces,
-      workers: PageThreads,
-      read: Array[Byte] => Part[A]
-  ):
-    private val held = mutable.Queue.empty[Future[Part[A]]]
-    private val most = HeldPerThread.toLong * workers.count
-
-    // scalafix:off DisableSyntax.var
-    private var allBegun = false
-    // scalafix:on DisableSyntax.var
-
-    /** It looks for an interrupt each time, also when all is read and nothing is waited for. */
-    def next(): Option[Part[A]] =
-      readAhead()
-      if Thread.interrupted() then throw InterruptedException()
-      Option.when(held.nonEmpty) {
-        try held.dequeue().get
-        catch case e: ExecutionException => throw e.getCause
-      }
-
-    /** Takes pieces until enough are held. */
-    @tailrec
-    private def readAhead(): Unit =
-      if !allBegun && held.size < most then
-        begin()
-        readAhead()
-
-    /** Gives the next piece to the threads. A failure to take it stands in its place, so that those
-      * of the pieces before it come first; an interrupt does not wait for them.
-      */
-    private def begin(): Unit =
-      try
-        val piece = pieces.next()
-        if pieces.hasNext then held += workers.submit(() => read(piece))
-        else allBegun = true
-      catch
-        case damage: DumpError.Damaged =>
-          allBegun = true
-          held += CompletableFuture.completedFuture(Part(Left(damage), None))
-        case NonFatal(e) if !Http.interrupted(e) =>
-          allBegun = true
-          held += CompletableFuture.failedFuture(e)
+  private def piecesWithPages(
+      pieces: PagePieces
+  ): Iterator[Either[DumpError.Damaged, Array[Byte]]] =
+    def next(): Either[DumpError.Damaged, Array[Byte]] =
+      try Right(pieces.next())
+      catch case damage: DumpError.Damaged => Left(damage)
+    Iterator.continually(next()).takeWhile(_ => pieces.hasNext)
 
   /** How many pieces, or what came of them, are held for each thread. */
   private val HeldPerThread = 2
