@@ -22,7 +22,7 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.publish.{
   PageDiff,
   Publishing
 }
-import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Review, ReviewTable}
+import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Review, ReviewTable, Verdict}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class EngineSpec extends AnyFlatSpec with Matchers:
@@ -115,8 +115,8 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     val fx = Fixture(sources)
     val options = fx.options.copy(review = Some(Path.of("t.tsv")))
     val decisions = Vector(
-      Decision(Some(PageId(1)), PageTitle("One"), None, None),
-      Decision(None, PageTitle("One"), Some("Uno"), None)
+      Decision(Some(PageId(1)), PageTitle("One"), None, Verdict.Open),
+      Decision(None, PageTitle("One"), Some("Uno"), Verdict.Open)
     )
     fx.run(options, Right(decisions)) shouldBe Outcome.Conflicts(Vector(PageTitle("One")))
     // The command line's line names only what applies to it: no decision is saved by a run.
@@ -133,7 +133,8 @@ class EngineSpec extends AnyFlatSpec with Matchers:
   it should "write nothing when the list is short" in {
     val fx = Fixture(FakeSources(names))
     val options = fx.options.copy(selection = Selection.Top(3), spare = 0)
-    val decisions = Vector(Decision(Some(PageId(2)), PageTitle("Two"), None, Some("technical")))
+    val decisions =
+      Vector(Decision(Some(PageId(2)), PageTitle("Two"), None, Verdict.Out(Some("technical"))))
     fx.run(options, Right(decisions)) shouldBe Outcome.Short(1)
     fx.texts.last shouldBe "list short by 1: raise --spare"
     Files.exists(fx.list) shouldBe false
@@ -204,7 +205,7 @@ class EngineSpec extends AnyFlatSpec with Matchers:
   "cardNames" should "take the review's name, else the suggested one, told when shortened" in {
     val fx = Fixture(FakeSources(names))
     val report = reportOf(fx.options.copy(selection = Selection.Top(3), spare = 0))
-    val decisions = Vector(Decision(Some(PageId(1)), PageTitle("One"), Some("Uno"), None))
+    val decisions = Vector(Decision(Some(PageId(1)), PageTitle("One"), Some("Uno"), Verdict.Open))
     val reviewed = Review(report.ranking.rows, decisions, Selection.Top(3))
     val suggested = Map(PageId(2) -> DisplayName("Second", Some("Second Full Name")))
     fx.engine.cardNames(reviewed, suggested, 3) shouldBe Vector("Uno", "Second", "Three")
@@ -474,11 +475,12 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     val fx = Fixture(FakeSources(names), Some(port))
     val both = publishing(fx, list = true, Some(cardPublish))
     val short = both.copy(selection = Selection.Top(3), spare = 0)
-    val leftOut = Vector(Decision(Some(PageId(2)), PageTitle("Two"), None, Some("technical")))
+    val leftOut =
+      Vector(Decision(Some(PageId(2)), PageTitle("Two"), None, Verdict.Out(Some("technical"))))
     fx.run(short, Right(leftOut)) shouldBe Outcome.Short(1)
     val conflicting = Vector(
-      Decision(Some(PageId(1)), PageTitle("One"), None, None),
-      Decision(None, PageTitle("One"), Some("Uno"), None)
+      Decision(Some(PageId(1)), PageTitle("One"), None, Verdict.Open),
+      Decision(None, PageTitle("One"), Some("Uno"), Verdict.Open)
     )
     fx.run(both.copy(review = Some(Path.of("t.tsv"))), Right(conflicting)) shouldBe
       Outcome.Conflicts(Vector(PageTitle("One")))

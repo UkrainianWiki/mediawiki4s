@@ -425,7 +425,7 @@ java -jar "$JAR" --wiki uk.wikipedia --year 2026 --review review-2026.tsv \
 | `flag` | the bot | `perhaps not readers` when the share is outside `--flag-mobile-below` and `--flag-mobile-above` |
 | `suggested_name` | the bot | the name a card would use: the Wikidata label, else the title, without a patronymic |
 | `card_name` | a person | the name a card uses instead; empty takes the suggestion |
-| `leave_out` | a person | why the article is left out of the list; empty keeps it |
+| `leave_out` | a person | why the article is left out of the list, or `yes` without a reason; `no` keeps it, flagged or not; empty keeps it on the command line, while the page (`popular ui`) leaves a flagged article out until somebody decides |
 
 - The bot counts `--top` + `--spare` articles and writes them in the count's order, left out or not,
   then every row of the table read in whose article this count does not have, with `place` empty, so
@@ -437,6 +437,9 @@ java -jar "$JAR" --wiki uk.wikipedia --year 2026 --review review-2026.tsv \
   the table and run again. The UI's line adds that a count must come before the next decision,
   whose save would write both rows back. The numbers always come from the count: one changed in the table is rewritten by the
   next run.
+- An article that the page left out by its limits alone has the flag's text, `perhaps not readers`, in
+  `leave_out`. The command line reads it as any reason, so the same table gives the same list; the
+  page decides such an article anew by the limits it has then.
 - Columns are found by their header, so they may be reordered; the bot writes only its own columns
   back. `title` and `leave_out` must be there; blank lines and lines that start with `#` are skipped,
   and cells are trimmed. Two rows for one article are refused, naming the file.
@@ -514,10 +517,12 @@ Progress opens when a count starts:
    lines. One count runs at a time; closing the tab does not stop it, and the page shows where it is
    when opened again. **Stop** ends it: the months and days fetched whole stay on the disk, so the
    next count is quicker, and no list is made.
-3. **Review:** every counted article with its numbers and flag, and the fields `leave_out` and
-   `card_name`. Each decision is saved into the review table as it is made, so the table on disk
+3. **Review:** every counted article with its numbers and flag, a box **Leave out** with an optional
+   reason, and a card name. The box of a flagged article is ticked from the start, so the article is
+   left out unless somebody unticks it, which later counts remember. Each decision is saved into the review table as it is made, so the table on disk
    stays the record and a spreadsheet can still edit it between sessions. The limits of the mobile
-   share that flag an article can be changed here, without another count.
+   share that flag an article can be changed here, without another count; the boxes that nobody
+   touched follow them.
 4. **Cards:** the cards as they would be written, drawn again after each decision and each change of
    their settings: the rows of a card and, for `cards.csv` alone, the bar width of a Figma template.
    A click opens a card in full, and a link saves it as SVG. What was changed here or

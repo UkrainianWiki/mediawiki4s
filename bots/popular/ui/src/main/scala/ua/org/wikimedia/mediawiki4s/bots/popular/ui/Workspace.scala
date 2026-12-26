@@ -96,13 +96,15 @@ final class Workspace(
 
   /** Sets the decision on one counted article and saves the table; refused while counting
     * ([[Workspace.Running]]), before a count has ended ([[Workspace.NoCount]]) or for a page id the
-    * count does not hold ([[Workspace.NotInCount]]). An empty or blank field is `None`; a tab or
-    * line break in one is a space, as the table would read it back. The table is written after the
-    * decision is stored: a write that fails keeps the decision and tells why in [[unsaved]].
+    * count does not hold ([[Workspace.NotInCount]]). `leaveOut` and the reason `why` are read by
+    * `Verdict.chosen`. An empty or blank field is `None`; a tab or line break in one is a space, as
+    * the table would read it back. The table is written after the decision is stored: a write that
+    * fails keeps the decision and tells why in [[unsaved]].
     */
   def decide(
       pageId: PageId,
-      leaveOut: Option[String],
+      leaveOut: Boolean,
+      why: Option[String],
       cardName: Option[String]
   ): Either[String, CountedRun] =
     deciding.lock()
@@ -112,11 +114,13 @@ final class Workspace(
         row <- run.report.ranking.rows
           .find(_.article.pageId == pageId)
           .toRight(Workspace.NotInCount)
+        was = run.table.find(_.pageId.contains(pageId)).fold(Verdict.Open)(_.leaveOut)
+        flagged = run.options.flag.flags(row.views)
         decision = Decision(
           Some(pageId),
           row.article.title,
           Workspace.cell(cardName),
-          Workspace.cell(leaveOut)
+          Verdict.chosen(was, leaveOut, Workspace.cell(why), flagged)
         )
         decided = run.copy(decisions = Workspace.replaced(run.decisions, row.article, decision))
         _ <- stored(run, decided)
@@ -148,11 +152,20 @@ final class Workspace(
 
   /** The four cards of the ended count's list as they would be written, or why there are none. The
     * fonts and logos are loaded once, on the first call that needs them, and loaded again after a
-    * failure.
+    * failure. A decision or a setting changed while they are drawn has them drawn again, so that of
+    * two answers the later one never shows the older cards.
     */
-  def previews: Either[String, Rendered] =
+  def previews: Either[String, Rendered] = counted.flatMap(newest)
+
+  @tailrec
+  private def newest(run: CountedRun): Either[String, Rendered] =
+    val cards = drawn(run)
+    counted match
+      case Right(now) if now ne run => newest(now)
+      case _                        => cards
+
+  private def drawn(run: CountedRun): Either[String, Rendered] =
     for
-      run <- counted
       cards <- run.options.cards.toRight(Workspace.NoCards)
       reviewed = run.reviewed
       _ <- Cards.skipped(reviewed.list).toLeft(())
@@ -234,7 +247,7 @@ final class Workspace(
       step(
         "the review table",
         path,
-        () => engine.writeTable(path, run.report, run.decisions, names, options)
+        () => engine.writeTable(path, run.report, run.settled, names, options)
       )
     )
     options.cards.foreach(card =>
