@@ -612,13 +612,40 @@ export interface PeopleView {
   people: PersonView[]
 }
 
+/** What may be found of an account, `works` its files or articles. */
+export const foundKinds = [
+  'registered',
+  'registered-unknown',
+  'registered-long-ago',
+  'unified',
+  'unified-unknown',
+  'edited',
+  'not-edited',
+  'edited-unknown',
+  'works'
+] as const
+export type FoundKind = (typeof foundKinds)[number]
+
+export interface FoundView {
+  kind: FoundKind
+  /** The day it is about, as `2025-01-31`; `null` for a kind without one. */
+  date: string | null
+  /** The names of the first files or articles, as one text. */
+  works: string
+  /** How many others there are. */
+  more: number
+}
+
 /** What two values of a rule say of an account: `byValue` and `byCompare` whether each counts it. */
 export interface ComparedView {
   value: string
   compare: string
   byValue: boolean
   byCompare: boolean
+  /** What the bot wrote of it, in English. */
   detail: string
+  /** The same as data; empty when that text tells something else. */
+  found: FoundView[]
 }
 
 /** The kinds of the lists that name editors, in the register's words. */
@@ -635,8 +662,8 @@ export interface EditorList {
 /** An account on which a person decides, for one rule of one activity. It holds an account. */
 export interface CardView {
   activity: string
-  /** The activity's id when nothing tells its name. */
-  activityName: string
+  /** `null` when neither the register nor the report has the activity. */
+  activityName: string | null
   /** Its id; empty when nothing tells it. */
   programme: string
   /** The wikis to look at the account's edits on, as `uk.wikipedia`; maybe none. */
@@ -672,6 +699,11 @@ export interface DecisionsView {
   keptAside: boolean
   /** Why the file cannot be read; there are then no cards. */
   problems: ProblemView[]
+}
+
+/** How many decisions wait, naming nobody; `null` without a report or a table that can be read. */
+export interface UndecidedView {
+  undecided: number | null
 }
 
 /** What a person says on one card of the table's `version`; neither a verdict nor a reason takes

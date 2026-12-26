@@ -27,6 +27,7 @@ import TargetsChoice from '../parts/TargetsChoice.vue'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useCheck } from '../state/useCheck'
+import { useDecisions } from '../state/useDecisions'
 import { useProject } from '../state/useProject'
 import { isGoing, useRun } from '../state/useRun'
 
@@ -44,9 +45,10 @@ const roleTexts: Record<Role, MessageKey> = {
   'not-people': 'role-not-people'
 }
 
-const { year, reload } = useProject()
+const { year, reload, pick } = useProject()
 const { run, start, stop, refresh, gone } = useRun()
 const { checked, refused, again } = useCheck()
+const { settled } = useDecisions()
 
 const id = useId()
 const problemsHeading = useTemplateRef('problemsHeading')
@@ -169,11 +171,20 @@ async function dropAndCount(): Promise<void> {
 }
 
 async function count(): Promise<void> {
-  if (year.value === undefined || starting) return
+  const of = year.value
+  if (of === undefined || starting) return
   starting = true
   notStarted.value = undefined
-  const why = await start(year.value, keep.value, history.value, targetsOf.value ?? undefined)
+  const targets = targetsOf.value ?? undefined
+  // What was said on the third screen belongs to the count, or a person sees first why not.
+  const isSettled = await settled(of)
+  const why = isSettled ? await start(of, keep.value, history.value, targets) : undefined
   starting = false
+  if (!isSettled) {
+    pick(of)
+    location.hash = '#decisions'
+    return
+  }
   // When one runs already, it is shown instead.
   if (!going.value) notStarted.value = why
   if (gone.value) await keepFocus()

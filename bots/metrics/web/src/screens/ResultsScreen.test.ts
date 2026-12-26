@@ -985,7 +985,7 @@ describe('Beside the figures', () => {
     })
     await opened('counted')
     const cells = [...panel().querySelectorAll('details td')].map(text)
-    expect(cells).toContain('whoever added at least 1,000 bytes of text to it')
+    expect(cells).toContain('whoever added at least 1,000 bytes of text to the article')
     expect(cells).toContain('1 person')
   })
 

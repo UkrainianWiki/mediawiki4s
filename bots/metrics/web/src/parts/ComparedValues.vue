@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { CdxButton } from '@wikimedia/codex'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 
 import type { RuleData } from '../api/types'
 import { msg } from '../i18n/messages'
+import { valueText } from './reportTexts'
 
 /** What a value to compare is, with a line of the rules that sets one. */
 const props = defineProps<{
@@ -11,7 +12,12 @@ const props = defineProps<{
   rules: RuleData[]
   /** Whether the project has a file of rules. */
   hasFile: boolean
+  /** What `told` said last. */
+  told: string
 }>()
+
+/** What came of copying the line, for the one place where the screen tells of a change. */
+const emit = defineEmits<{ told: [text: string] }>()
 
 const byWiki = 'wiki:0'
 const byAll = 'global:0'
@@ -26,15 +32,13 @@ const text = computed(() =>
   props.hasFile ? line.value : `${['rule', 'scope', 'value', 'compare'].join('\t')}\n${line.value}`
 )
 
-const told = ref<'copied' | 'copy-failed'>()
-
 async function copy(): Promise<void> {
-  told.value = undefined
+  emit('told', '')
   try {
     await navigator.clipboard.writeText(`${text.value}\n`)
-    told.value = 'copied'
+    emit('told', msg('copied'))
   } catch {
-    told.value = 'copy-failed'
+    emit('told', msg('copy-failed'))
   }
 }
 </script>
@@ -42,11 +46,11 @@ async function copy(): Promise<void> {
 <template>
   <section>
     <p>{{ msg('compare-means') }}</p>
-    <p>{{ msg('compare-example') }}</p>
+    <p>{{ msg('compare-example', valueText('new', value), valueText('new', compare)) }}</p>
     <pre class="compared__line" tabindex="0">{{ text }}</pre>
     <p>
-      <cdx-button @click="copy">{{ msg('compare-copy') }}</cdx-button>
-      {{ ' ' }}<span role="status">{{ told ? msg(told) : '' }}</span>
+      <cdx-button @click="copy">{{ msg('compare-copy') }}</cdx-button>{{ ' ' }}
+      <span aria-hidden="true">{{ told }}</span>
     </p>
     <p v-if="hasFile">{{ msg('compare-example-file', compare) }}</p>
   </section>

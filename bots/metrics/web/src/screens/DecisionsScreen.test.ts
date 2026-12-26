@@ -1,4 +1,4 @@
-import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import App from '../App.vue'
@@ -8,6 +8,7 @@ import none from '../api/samples/decisions-none.json'
 import withProblems from '../api/samples/decisions-problems.json'
 import project from '../api/samples/project.json'
 import ready from '../api/samples/report-ready.json'
+import held2025 from '../api/samples/report-held.json'
 import runCounting from '../api/samples/run-counting.json'
 import runHeld from '../api/samples/run-held.json'
 import runIdle from '../api/samples/run-idle.json'
@@ -19,9 +20,12 @@ import { allByRole, byRole, text } from '../testing/find'
 const read = 'GET api/reports/2025/decisions'
 const save = 'PUT api/reports/2025/decisions'
 const current = 'GET api/runs/current'
+const count = 'GET api/reports/2025/undecided'
+const start = 'POST api/runs'
 const elsewhere = 'the file was changed elsewhere'
 
 const cards = sample.cards as CardView[]
+const comparison = { activity: 'photos', rule: 'new', value: 'wiki:0', compare: 'global:0', byValue: 1 }
 const waiting = cards[0]!
 
 let bot: FakeBot
@@ -38,6 +42,7 @@ beforeEach(() => {
   bot.replies['GET api/project'] = () => [200, { ...project, years: [2025] }]
   bot.replies['GET api/reports/2025'] = () => [200, ready]
   bot.replies[read] = () => [200, table]
+  bot.replies[count] = () => [200, { undecided: table.undecided }]
   bot.replies[save] = (body) => saves(body as DecisionRequest)
   vi.stubGlobal(
     'ResizeObserver',
@@ -90,8 +95,14 @@ function many(count: number): CardView[] {
 }
 
 async function opened(): Promise<void> {
-  mount(App, { attachTo: document.body })
+  page = mount(App, { attachTo: document.body })
   await flushPromises()
+}
+
+/** Takes the page away, so that it can be opened anew. */
+let page: VueWrapper
+function enough(): void {
+  page.unmount()
 }
 
 async function click(element: HTMLElement): Promise<void> {
@@ -139,8 +150,25 @@ function card(account: string): HTMLElement {
   return found[0]!
 }
 
+/** Holds every save until the function that is given back is called, once for each. */
+function held(): () => Promise<void> {
+  const waiting: (() => void)[] = []
+  bot.replies[save] = (body) =>
+    new Promise((resolve) =>
+      waiting.push(() => resolve(saves(body as DecisionRequest) as [number, object]))
+    )
+  return async () => {
+    waiting.shift()?.()
+    await flushPromises()
+  }
+}
+
 function accounts(): string[] {
   return [...document.querySelectorAll('.decision__account')].map(text)
+}
+
+function chosenTab(): string {
+  return text(document.querySelector('[role=tab][aria-selected=true]')!)
 }
 
 /** A button of the card of `account`. */
@@ -169,10 +197,10 @@ describe('The decisions', () => {
     await opened()
     expect(accounts()).toEqual(['ExampleUser'])
     const words = text(card('ExampleUser'))
-    expect(words).toContain('its owner had an account on another wiki before')
+    expect(words).toContain('The ways of telling who is new disagree on this account.')
     expect(words).toContain('Counts as new until you decide.')
     expect(words).not.toContain('wiki:0')
-    expect(shown()).toContain('1 account waits for your decision.')
+    expect(shown()).toContain('1 question waits for your decision.')
     byRole('heading', /^Example marathon/)
     expect(allByRole('heading', /^Example photos/)).toEqual([])
     expect(allByRole('status')).toHaveLength(1)
@@ -186,11 +214,40 @@ describe('The decisions', () => {
     expect(shown()).toContain('Everything is decided.')
   })
 
-  it('have no number before they are read, nor without a report', async () => {
+  it('have no number while it is not known', async () => {
     history.replaceState(null, '', '#check')
-    bot.replies[read] = () => new Promise(() => undefined)
+    bot.replies[count] = () => [200, { undecided: null }]
     await opened()
     byRole('tab', 'Decisions')
+  })
+
+  it('are read, with the names in them, only once their tab is opened', async () => {
+    history.replaceState(null, '', '#check')
+    await opened()
+    byRole('tab', 'Decisions (1)')
+    await goTo('Results')
+    byRole('tab', 'Decisions (1)')
+    table = changed(({ cards }) => (cards[1]!.verdict = null))
+    await seen()
+    byRole('tab', 'Decisions (2)')
+    expect(bot.count(read)).toBe(0)
+    await goTo('Decisions')
+    expect(bot.count(read)).toBe(1)
+    expect(accounts()).toEqual(['ExampleEditor', 'ExampleUser'])
+  })
+
+  it('have the number of a count that ended while another tab was open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => void vi.useRealTimers())
+    history.replaceState(null, '', '#check')
+    bot.replies[current] = () => [200, runCounting]
+    await opened()
+    table = changed(({ cards }) => (cards[1]!.verdict = null))
+    bot.replies[current] = () => [200, { ...runIdle, state: 'ended', written: true, year: 2025 }]
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    byRole('tab', 'Decisions (2)')
+    expect(bot.count(read)).toBe(0)
   })
 
   it('tell the ids of the rule in the details alone', async () => {
@@ -244,6 +301,29 @@ describe('The decisions', () => {
     await opened()
     expect(shown()).toContain('There is no report')
     expect(byRole('link', 'Open “Check and count”').getAttribute('href')).toBe('#check')
+  })
+
+  it('have headings one under another, with and without the report’s directions', async () => {
+    const levels = () => allByRole('heading').map((one) => Number(one.tagName.slice(1)))
+    const skips = (of: number[]) => of.some((level, at) => at > 0 && level > of[at - 1]! + 1)
+    table.cards = [...many(2), { ...waiting, programme: 'elsewhere', account: 'ExampleOther' }]
+    await opened()
+    expect(Math.max(...levels())).toBe(5)
+    expect(skips(levels()), String(levels())).toBe(false)
+    enough()
+    bot.replies['GET api/reports/2025'] = () => [
+      200,
+      { ...ready, report: { ...ready.report, whole: null } }
+    ]
+    await opened()
+    expect(Math.max(...levels())).toBe(3)
+    expect(skips(levels()), String(levels())).toBe(false)
+  })
+
+  it('of an activity that nothing names tell its id as such', async () => {
+    table.cards = [{ ...waiting, activity: 'lost-one', activityName: null, programme: '' }]
+    await opened()
+    byRole('heading', /^An activity that is not in the register now \(lost-one\)/)
   })
 
   it('that cannot be read tell where the file is wrong', async () => {
@@ -437,6 +517,65 @@ describe('A reason', () => {
     expect(document.activeElement).not.toBe(document.body)
   })
 
+  it('typed back while it is being saved is saved as it was', async () => {
+    await opened()
+    const answer = held()
+    await leaves(await types('ExampleUser', 'met in person'))
+    const field = await types('ExampleUser', '')
+    await leaves(field)
+    await answer()
+    await answer()
+    expect(table.cards[0]!.reason).toBe('')
+    expect(field.value).toBe('')
+    expect(asks()).toBe(false)
+  })
+
+  it('typed back and not left yet while it is being saved is not lost', async () => {
+    await opened()
+    const answer = held()
+    await leaves(await types('ExampleUser', 'met in person'))
+    const field = await types('ExampleUser', '')
+    await answer()
+    expect(table.cards[0]!.reason).toBe('met in person')
+    expect(field.value).toBe('')
+    expect(asks()).toBe(true)
+    await leaves(field)
+    await answer()
+    expect(table.cards[0]!.reason).toBe('')
+  })
+
+  it('that was saved leaves the page where a person looks', async () => {
+    await opened()
+    await leaves(await types('ExampleUser', 'met in person'))
+    expect(text(byRole('status'))).toBe('ExampleUser: saved')
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('whose card went when it was left leads to the heading', async () => {
+    await opened()
+    await click(byRole('button', /^Decisions without a question/))
+    table.cards.find((card) => card.account === 'ExampleGone')!.verdict = null
+    table.version = 'other'
+    await seen()
+    const field = await types('ExampleGone', '')
+    field.focus()
+    await new DOMWrapper(field).trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(accounts()).not.toContain('ExampleGone')
+    expect(document.activeElement).toBe(byRole('heading', 'Decisions for 2025'))
+  })
+
+  it('stays told while the file cannot be read', async () => {
+    await opened()
+    const field = await types('ExampleUser', 'mine')
+    bot.replies[read] = () => [200, withProblems]
+    await seen()
+    expect(shown()).toContain('mine')
+    expect(shown()).toContain('as the file with the decisions cannot be read now')
+    expect(shown()).not.toContain('there is no such question')
+    expect(field.isConnected).toBe(false)
+  })
+
   it('is kept when no bot answers', async () => {
     await opened()
     const field = await types('ExampleUser', 'mine')
@@ -447,6 +586,134 @@ describe('A reason', () => {
   })
 })
 
+describe('A save that is refused', () => {
+  const other = 'GET api/reports/2024/decisions'
+
+  beforeEach(() => {
+    bot.replies['GET api/project'] = () => [200, { ...project, years: [2024, 2025], reports: [2024, 2025] }]
+    bot.replies['GET api/reports/2024'] = () => [200, ready]
+    bot.replies['GET api/reports/2024/undecided'] = () => [200, { undecided: 0 }]
+    bot.replies[other] = () => [200, { ...none, keptAside: false }]
+  })
+
+  it('is told to a screen reader', async () => {
+    await opened()
+    bot.replies[save] = () => [422, { why: 'the disk is full' }]
+    await click(button('ExampleUser', 'Count as new'))
+    expect(text(byRole('status'))).toBe('ExampleUser: not saved')
+  })
+
+  it('is told on another tab too, and leads back', async () => {
+    await opened()
+    let refuse = (): void => undefined
+    bot.replies[save] = () => new Promise((resolve) => (refuse = () => resolve([422, { why: 'full' }])))
+    await click(button('ExampleUser', 'Count as new'))
+    await goTo('Results')
+    refuse()
+    await flushPromises()
+    expect(text(document.querySelector('.page__unsaved')!)).toContain(
+      'Some decisions for 2025 are not saved.'
+    )
+    await click(byRole('link', 'Open “Decisions”'))
+    await vi.waitFor(() => expect(chosenTab()).toMatch(/^Decisions/))
+    await flushPromises()
+    expect(document.querySelector('.page__unsaved')).toBeNull()
+    expect(text(card('ExampleUser'))).toContain('Not saved: full')
+  })
+
+  it('is told while another year is shown, and leads to its own', async () => {
+    await opened()
+    let refuse = (): void => undefined
+    bot.replies[save] = () => new Promise((resolve) => (refuse = () => resolve([422, { why: 'full' }])))
+    await click(button('ExampleUser', 'Count as new'))
+    await choose('Year', '2024')
+    refuse()
+    await flushPromises()
+    expect(shown()).toContain('Decisions for 2024')
+    expect(text(byRole('status'))).not.toContain('ExampleUser')
+    expect(text(document.querySelector('.page__unsaved')!)).toContain('Some decisions for 2025')
+    await click(byRole('link', 'Open “Decisions”'))
+    expect(shown()).toContain('Decisions for 2025')
+    expect(text(card('ExampleUser'))).toContain('Not saved: full')
+  })
+
+  it('and one that is saved while another year is shown says nothing of its card there', async () => {
+    const answer = held()
+    await opened()
+    await click(button('ExampleUser', 'Count as new'))
+    const theirs = structuredClone(table)
+    bot.replies[other] = () => [200, theirs]
+    await choose('Year', '2024')
+    await answer()
+    expect(text(byRole('status'))).not.toContain('saved')
+    expect(text(card('ExampleUser'))).not.toContain('Saved')
+    byRole('tab', 'Decisions (1)')
+  })
+
+  it.each(['Results', 'Check and count'])('stops a count from “%s” and leads to it', async (tab) => {
+    bot.replies['POST api/check'] = () => [200, checkNone]
+    bot.replies[start] = () => [202, runCounting]
+    await opened()
+    let refuse = (): void => undefined
+    bot.replies[save] = () => new Promise((resolve) => (refuse = () => resolve([422, { why: 'full' }])))
+    await click(button('ExampleUser', 'Count as new'))
+    bot.replies['GET api/reports/2025'] = () => [
+      200,
+      { ...ready, report: { ...ready.report, completeness: 'count-again' } }
+    ]
+    await goTo(tab)
+    if (tab !== 'Results') await choose('Year', '2025')
+    await click(byRole('button', tab === 'Results' ? /^Recount/ : 'Count 2025'))
+    expect(bot.count(start)).toBe(0)
+    refuse()
+    await flushPromises()
+    expect(bot.count(start)).toBe(0)
+    await vi.waitFor(() => expect(chosenTab()).toMatch(/^Decisions/))
+    await flushPromises()
+    expect(text(card('ExampleUser'))).toContain('Not saved: full')
+  })
+
+  it('and a year picked meanwhile is not counted in the place of the other', async () => {
+    bot.replies['POST api/check'] = () => [200, checkNone]
+    bot.replies[start] = () => [202, runCounting]
+    const answer = held()
+    await opened()
+    await types('ExampleUser', 'met')
+    await click(byRole('button', 'Recount'))
+    await choose('Year', '2024')
+    await answer()
+    expect(bot.count(start)).toBe(0)
+  })
+})
+
+describe('A second window', () => {
+  const busy = 'a count is running'
+
+  it('learns that a count runs when it is seen', async () => {
+    await opened()
+    bot.replies[current] = () => [200, runCounting]
+    await seen()
+    expect(button('ExampleUser', 'Count as new').disabled).toBe(true)
+  })
+
+  it('learns it from a save that is refused, which waits for its end', async () => {
+    await opened()
+    bot.replies[save] = () => [409, { why: busy }]
+    bot.replies[current] = () => [200, runCounting]
+    await click(button('ExampleUser', 'Count as new'))
+    expect(text(card('ExampleUser'))).toContain('Not saved yet.')
+    expect(shown()).not.toContain(busy)
+    expect(button('ExampleUser', 'Count as new').disabled).toBe(true)
+  })
+
+  it('tells why when no count runs any more', async () => {
+    await opened()
+    bot.replies[save] = () => [409, { why: busy }]
+    await click(button('ExampleUser', 'Count as new'))
+    expect(text(card('ExampleUser'))).toContain(`Not saved: ${busy}`)
+  })
+})
+
 describe('A name on a list', () => {
   it('has no choice but the list to take it off, and a reason', async () => {
     await opened()
@@ -454,7 +721,7 @@ describe('A name on a list', () => {
     await click(byRole('button', 'Names on your lists to look at (1)'))
     const words = text(card('ExampleSigner'))
     expect(words).toContain('take the name off the file people.txt')
-    expect(words).toContain('Example marathon · Named, but without an edit')
+    expect(words).toContain('Example marathon · On your list, to look at')
     expect(allByRole('group', 'Your decision on ExampleSigner')).toEqual([])
     await leaves(await types('ExampleSigner', 'asked'))
     expect(bot.bodies(save)[0]).toMatchObject({ rule: 'named', verdict: null, reason: 'asked' })
@@ -465,10 +732,10 @@ describe('A decision that nothing needs', () => {
   it('stands apart and can be cleared', async () => {
     await opened()
     expect(accounts()).not.toContain('ExampleGone')
-    await click(byRole('button', 'Decisions that nothing needs now (1)'))
+    await click(byRole('button', 'Decisions without a question now (1)'))
     await click(byRole('button', 'ExampleGone: clear the decision'))
     expect(table.cards.map(({ account }) => account)).not.toContain('ExampleGone')
-    expect(allByRole('button', /^Decisions that nothing needs/)).toEqual([])
+    expect(allByRole('button', /^Decisions without a question/)).toEqual([])
     expect(document.activeElement).toBe(byRole('heading', 'Decisions for 2025'))
   })
 })
@@ -484,11 +751,21 @@ describe('What is shown', () => {
     await choose('Question', 'Who is a new editor')
     expect(accounts()).toEqual(['ExampleUser'])
   })
+
+  it('has the numbers of the question that is chosen', async () => {
+    table.cards = [
+      waiting,
+      { ...waiting, rule: 'photo-person', compared: cards[1]!.compared },
+      { ...cards[1]!, verdict: null }
+    ]
+    await opened()
+    expect(text(byRole('heading', /^Example marathon/))).toContain('to decide: 2 of 2')
+    await choose('Question', 'Who is a new editor')
+    expect(text(byRole('heading', /^Example marathon/))).toContain('to decide: 1 of 1')
+  })
 })
 
 describe('Counting again', () => {
-  const start = 'POST api/runs'
-
   beforeEach(() => {
     bot.replies['POST api/check'] = () => [200, checkNone]
     bot.replies[start] = () => {
@@ -544,6 +821,39 @@ describe('Counting again', () => {
     expect(shown()).toContain('Something you said below is not saved.')
   })
 
+  it('keeps what was typed as it began, and saves it when a person says so', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => void vi.useRealTimers())
+    await opened()
+    const field = await types('ExampleUser', 'met')
+    bot.replies[current] = () => [200, runCounting]
+    await seen()
+    await leaves(field)
+    expect(bot.count(save)).toBe(0)
+    expect(text(card('ExampleUser'))).toContain('Not saved yet.')
+    bot.replies[current] = () => [200, { ...runIdle, state: 'ended', written: true, year: 2025 }]
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    await click(button('ExampleUser', 'Save again'))
+    expect(table.cards[0]!.reason).toBe('met')
+  })
+
+  it('reads the decisions anew when the report that was held is saved', async () => {
+    bot.replies[current] = () => [200, runHeld]
+    bot.replies['GET api/runs/current/report'] = () => [200, held2025]
+    bot.replies['POST api/runs/current/report/save'] = () => {
+      table = changed(({ cards }) => (cards[0]!.account = 'ExampleNew'))
+      return [200, { ...runHeld, held: null, written: true }]
+    }
+    await opened()
+    await goTo('Results')
+    await click(byRole('button', 'Save this report'))
+    const replace = [...byRole('dialog').querySelectorAll('button')]
+    await click(replace.find((one) => text(one) === 'Replace the saved report')!)
+    await goTo('Decisions')
+    expect(accounts()).toEqual(['ExampleNew'])
+  })
+
   it('is not offered when the figures have the decisions', async () => {
     table.notInFigures = false
     await opened()
@@ -573,6 +883,31 @@ describe('Counting again', () => {
   })
 })
 
+describe('What the bot found', () => {
+  it('is told by data, and an older text only in the details, as English', async () => {
+    table.cards[0]!.compared = [
+      { ...waiting.compared[0]!, detail: 'a note of an older bot', found: [] }
+    ]
+    await opened()
+    expect(text(card('ExampleUser'))).not.toContain('older bot')
+    await click(byRole('button', 'ExampleUser: details'))
+    expect(text(card('ExampleUser'))).toContain(
+      'In the bot’s own words, in English: a note of an older bot'
+    )
+  })
+
+  it('has the days as the page writes them', async () => {
+    setLanguage('uk')
+    await opened()
+    const words = text(card('ExampleUser'))
+    expect(words).toContain('Уперше зареєстровано у вікі заходу: 26 січня 2025')
+    expect(words).toContain('Єдиний для всіх вікі обліковий запис створено: 3 травня 2014')
+    expect(words).not.toMatch(/registered|2025-01-26/)
+    // A day ends with a full stop of its own there.
+    expect(words).not.toContain('..')
+  })
+})
+
 describe('What the file needs', () => {
   it('is told before a save drops something of it', async () => {
     await opened()
@@ -592,6 +927,15 @@ describe('What the file needs', () => {
     expect(document.activeElement).not.toBe(document.body)
   })
 
+  it('and why a table was not taken back', async () => {
+    bot.replies[read] = () => [200, { ...none, compares: true }]
+    bot.replies['POST api/reports/2025/decisions/restore'] = () => [422, { why: 'no space is left' }]
+    await opened()
+    await click(byRole('button', 'Take the decisions back'))
+    expect(shown()).toContain('The decisions could not be taken back: no space is left')
+    byRole('button', 'Take the decisions back')
+  })
+
   it('is a value to compare, when there is none, with a line to copy', async () => {
     const copied: string[] = []
     vi.stubGlobal('navigator', {
@@ -600,9 +944,91 @@ describe('What the file needs', () => {
     })
     bot.replies[read] = () => [200, { ...none, keptAside: false }]
     await opened()
-    expect(shown()).toContain('only when a rule has two values to compare')
+    expect(shown()).toContain('only when a rule has two ways of counting to compare')
     await click(byRole('button', 'Copy'))
+    expect(text(byRole('status'))).toBe('Copied.')
     expect(copied[0]).toMatch(/^rule\tscope\tvalue\tcompare\nnew\t\t\S+\t(global|wiki):0\n$/)
+  })
+})
+
+describe('Nothing to decide', () => {
+  const agree = 'the ways of counting that are compared agree on everybody'
+  const again = 'does not tell yet whom you are to decide on'
+
+  /** A report counted with ways to compare, but for `change`. */
+  function report(change: object, data: object = {}): void {
+    const compared = { ...ready.report, comparisons: [{ ...comparison, byCompare: 1 }], ...data }
+    bot.replies['GET api/reports/2025'] = () => [
+      200,
+      { ...ready, changed: [], report: compared, ...change }
+    ]
+  }
+
+  beforeEach(() => {
+    table = { ...table, cards: [], undecided: 0, notInFigures: false, compares: true }
+  })
+
+  it('is said when the count compared and found no difference', async () => {
+    report({})
+    await opened()
+    expect(shown()).toContain(agree)
+    expect(shown()).not.toContain(again)
+  })
+
+  it('is not said while the report is not read', async () => {
+    bot.replies['GET api/reports/2025'] = () => new Promise(() => undefined)
+    await opened()
+    expect(shown()).not.toContain(agree)
+    expect(shown()).not.toContain(again)
+  })
+
+  it('is not said of rules changed since, which the year is to be counted by', async () => {
+    report({ changed: ['rules'] })
+    bot.replies['POST api/check'] = () => [200, checkNone]
+    bot.replies[start] = () => [202, runCounting]
+    await opened()
+    expect(shown()).not.toContain(agree)
+    expect(shown()).toContain(again)
+    await click(byRole('button', 'Recount'))
+    expect(bot.count(start)).toBe(1)
+  })
+
+  it('offers one button to count when the decisions changed too', async () => {
+    report({ changed: ['rules', 'decisions'] })
+    table.notInFigures = true
+    await opened()
+    expect(shown()).toContain(again)
+    expect(allByRole('button', 'Recount')).toHaveLength(1)
+  })
+
+  it('is not said without a table, nor by a report that the page cannot read', async () => {
+    report({})
+    table.version = ''
+    await opened()
+    expect(shown()).toContain(again)
+    enough()
+    table.version = 'ab12'
+    report({ state: 'old', report: null })
+    await opened()
+    expect(shown()).toContain(again)
+  })
+
+  it('is said otherwise when the count had nothing to compare', async () => {
+    report({}, { comparisons: [] })
+    await opened()
+    expect(shown()).toContain('have nothing that the rules compare')
+    expect(shown()).not.toContain(agree)
+  })
+
+  it('goes by the report as it is when a person comes back from changing the rules', async () => {
+    report({})
+    table.compares = false
+    await opened()
+    table = { ...table, compares: true }
+    report({ changed: ['rules'] })
+    await seen()
+    expect(shown()).toContain(again)
+    expect(shown()).not.toContain(agree)
   })
 })
 
@@ -619,6 +1045,6 @@ describe('Names', () => {
 it('The decisions are told in Ukrainian too', async () => {
   setLanguage('uk')
   await opened()
-  expect(shown()).toContain('На ваше рішення чекає 1 обліковий запис.')
+  expect(shown()).toContain('На ваше рішення чекає 1 питання.')
   byRole('button', 'Вважати новим')
 })

@@ -1,15 +1,24 @@
 <script setup lang="ts">
 import { CdxButton, CdxMessage } from '@wikimedia/codex'
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useId,
+  useTemplateRef,
+  watch
+} from 'vue'
 
-import type { CardView, ProjectView } from '../api/types'
+import type { ProjectView } from '../api/types'
 import { numberText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import ComparedValues from '../parts/ComparedValues.vue'
 import DecisionFilters from '../parts/DecisionFilters.vue'
 import DecisionGroups from '../parts/DecisionGroups.vue'
 import DecisionList from '../parts/DecisionList.vue'
-import { saidText } from '../parts/decisionTexts'
+import { activityText, saidText } from '../parts/decisionTexts'
 import DropHeldDialog from '../parts/DropHeldDialog.vue'
 import { placesOf } from '../parts/groups'
 import GroupToggle from '../parts/GroupToggle.vue'
@@ -19,7 +28,7 @@ import RunProgress from '../parts/RunProgress.vue'
 import { endOf, runText } from '../parts/runTexts'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
-import { isUndecided, keyOfCard, useDecisions } from '../state/useDecisions'
+import { isUndecided, keyOfCard, useDecisions, type Outcome } from '../state/useDecisions'
 import { useProject } from '../state/useProject'
 import { useRecount } from '../state/useRecount'
 import { useReport } from '../state/useReport'
@@ -33,7 +42,7 @@ const props = defineProps<{ project: ProjectView }>()
 
 const { reportYear: year, pick } = useProject()
 const { run, stop, gone } = useRun()
-const { view, missing, refused, undecided, unsaved, saving, settled, saved, locked, drop } =
+const { view, missing, refused, undecided, unsaved, saving, saved, refusal, locked, drop } =
   useDecisions()
 const { view: report, missing: noReport, again: readReport } = useReport(year)
 
@@ -59,6 +68,10 @@ const namedOpen = ref(false)
 const goneOpen = ref(false)
 /** What a screen reader is told of a change. */
 const told = ref('')
+/** What came of copying the line of the rules, which stands beside the button too. */
+const copied = ref('')
+/** What had the focus last. */
+let focused: Element | undefined
 
 const cards = computed(() => view.value?.cards ?? [])
 const questions = computed(() => cards.value.filter((card) => card.compared.length && card.canDecide))
@@ -69,11 +82,12 @@ const chosen = computed(() =>
       (rule.value === null || card.rule === rule.value)
   )
 )
+const chosenQuestions = computed(() =>
+  chosen.value.filter((card) => card.compared.length && card.canDecide)
+)
 const shown = computed(() =>
-  chosen.value.filter(
+  chosenQuestions.value.filter(
     (card) =>
-      card.compared.length &&
-      card.canDecide &&
       (!onlyUndecided.value ||
         isUndecided(card) ||
         justDecided.value.has(keyOfCard(card)) ||
@@ -90,7 +104,7 @@ const places = computed(() => placesOf(report.value?.report?.whole ?? null))
 
 /** What was typed on cards that are there no more. */
 const lost = computed(() => {
-  if (!view.value && !missing.value) return []
+  if (!view.value && !missing.value && refused.value === undefined) return []
   const there = new Set(cards.value.map(keyOfCard))
   return [...unsaved.value].filter(([key]) => !there.has(key)).map(([key, draft]) => ({ key, draft }))
 })
@@ -99,6 +113,14 @@ const hasRefused = computed(() =>
   [...unsaved.value.values()].some(({ problem }) => problem !== undefined)
 )
 const problems = computed(() => view.value?.problems ?? [])
+const isUnread = computed(() => problems.value.length > 0 || refused.value !== undefined)
+/** What is said when there is no question, once the report tells whether it was looked for any. */
+const nothing = computed(() => {
+  const { value } = report
+  if (!view.value?.compares || questions.value.length || view.value.keptAside || !value) return
+  if (view.value.version === '' || !value.report || value.changed.includes('rules')) return 'count'
+  return value.report.comparisons.length ? 'agree' : 'nothing-compared'
+})
 const going = computed(() => isGoing(run.value))
 /** The count that goes on, or that ended with nothing to show for it. */
 const shownRun = computed(() =>
@@ -109,20 +131,26 @@ const hasRules = computed(() =>
   props.project.files.some(({ role, there }) => role === 'rules' && there)
 )
 
-/** Counts with what was said just now too; when that was refused, a person sees it first. */
-async function recount(): Promise<void> {
-  if (await settled()) recountAsked(true)
-}
-
 async function stopCount(): Promise<void> {
   await stop()
   await keepFocus()
 }
 
-/** Leads the focus of what went to the heading. */
+/** Leads the focus of what went to the heading, and leaves that of a person who left it. */
 async function keepFocus(): Promise<void> {
   await nextTick()
-  if (document.activeElement === document.body) heading.value?.focus()
+  const isGone = focused !== undefined && !focused.isConnected
+  if (isGone && document.activeElement === document.body) heading.value?.focus()
+}
+
+/** Tells it, also when the same was told before. */
+function tell(text: string, { number }: Outcome): void {
+  told.value = text + (number % 2 ? '' : '\u00A0')
+}
+
+/** A person may come back from changing the rules. */
+function lookWhenSeen(): void {
+  if (document.visibilityState === 'visible' && !going.value) void readReport()
 }
 
 async function dropLost(key: string): Promise<void> {
@@ -133,10 +161,6 @@ async function dropLost(key: string): Promise<void> {
 function restored(): void {
   told.value = msg('decisions-restored')
   void keepFocus()
-}
-
-function accountOf(key: string): CardView | undefined {
-  return cards.value.find((card) => keyOfCard(card) === key)
 }
 
 watch(year, () => {
@@ -158,11 +182,15 @@ watch(
   (now) => {
     if (!now) return
     justDecided.value.add(now.key)
-    const { account } = accountOf(now.key) ?? {}
-    const text = account === undefined ? msg('said-saved') : msg('said-saved-of', account)
-    // Else the same words again would not be told.
-    told.value = text + (now.count % 2 ? '' : '\u00A0')
+    tell(msg('said-saved-of', now.account), now)
     void keepFocus()
+  },
+  { flush: 'sync' }
+)
+watch(
+  refusal,
+  (now) => {
+    if (now) tell(msg('not-saved-of', now.account), now)
   },
   { flush: 'sync' }
 )
@@ -177,10 +205,13 @@ watch(
     void keepFocus()
   }
 )
+
+onMounted(() => document.addEventListener('visibilitychange', lookWhenSeen))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenSeen))
 </script>
 
 <template>
-  <div class="decisions">
+  <div class="decisions" @focusin="focused = $event.target as Element">
     <p class="page__unseen" role="status">{{ told }}</p>
 
     <template v-if="year === undefined">
@@ -212,9 +243,9 @@ watch(
         <p>
           {{
             msg(
-              'unsaved-gone',
+              isUnread ? 'unsaved-unread' : 'unsaved-gone',
               draft.card.account,
-              draft.card.activityName,
+              activityText(draft.card),
               saidText(draft.card.rule, draft)
             )
           }}
@@ -257,7 +288,7 @@ watch(
         <cdx-message v-if="view.notInFigures && !locked" type="warning" class="decisions__notice">
           <p>{{ msg('decisions-not-in-figures', year) }}</p>
           <p>
-            <cdx-button :disabled="saving || hasRefused" @click="recount">{{ msg('recount') }}</cdx-button>
+            <cdx-button :disabled="saving || hasRefused" @click="recountAsked(true)">{{ msg('recount') }}</cdx-button>
           </p>
           <p v-if="hasRefused">{{ msg('recount-unsaved') }}</p>
         </cdx-message>
@@ -265,7 +296,16 @@ watch(
           {{ msg('decisions-drops-more', folder) }}
         </cdx-message>
 
-        <p v-if="view.compares && !questions.length">{{ msg('decisions-none') }}</p>
+        <p v-if="nothing === 'agree'">{{ msg('decisions-none') }}</p>
+        <p v-else-if="nothing === 'nothing-compared'">{{ msg('decisions-nothing-compared') }}</p>
+        <template v-else-if="nothing === 'count' && !locked">
+          <p>{{ msg('decisions-count-first', year) }}</p>
+          <p v-if="!view.notInFigures">
+            <cdx-button :disabled="saving || hasRefused" @click="recountAsked(true)">{{
+              msg('recount')
+            }}</cdx-button>
+          </p>
+        </template>
 
         <decision-filters
           v-if="questions.length"
@@ -278,7 +318,7 @@ watch(
           v-if="shown.length"
           :key="year"
           :cards="shown"
-          :all="questions"
+          :all="chosenQuestions"
           :places="places"
           :chosen="chosenKey"
         />
@@ -311,6 +351,8 @@ watch(
           v-if="!view.compares"
           :rules="report?.report?.rules ?? []"
           :has-file="hasRules"
+          :told="copied"
+          @told="told = copied = $event"
         />
       </template>
     </template>

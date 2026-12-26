@@ -527,10 +527,10 @@ describe('A held report', () => {
         if (reads === 1) throw new TypeError('no connection')
         return [200, held.report]
       }
-      // The decisions are read anew too, and would find the bot again.
-      bot.replies['GET api/reports/2025/decisions'] = () => {
+      // How many decisions wait is asked anew too, and would find the bot again.
+      bot.replies['GET api/reports/2025/undecided'] = () => {
         if (!isFound) throw new TypeError('no connection')
-        return [404, { why: 'there is no report of this year' }]
+        return [200, { undecided: null }]
       }
       return [200, saved]
     }

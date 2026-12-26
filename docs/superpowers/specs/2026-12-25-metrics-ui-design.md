@@ -166,6 +166,7 @@ it does not open it. The engine and the command line do not change.
 | `GET api/reports/{year}/files/{name}` | `report.wiki`, `totals.tsv`, `activity-figures.tsv`, `retention.tsv` or `notes.txt`, when `files` has it; the first two only for a report of the year as a whole |
 | `GET api/reports/{year}/people/{activity}` | who an activity counted, and as what, from the saved report's `local/people.tsv`; **names accounts** |
 | `GET api/reports/{year}/decisions` | the differences and decisions, a card for each activity, rule and account, with the activity's programme and, for `named`, the lists of the register that name its editors; `version`, the SHA-256 of the file read; `problems` and no cards when the file cannot be read or is a link; 404 without the report's folder; **names accounts** |
+| `GET api/reports/{year}/undecided` | how many decisions wait, as the answer above tells it, and nothing else; `null` without a report or a table that can be read |
 | `PUT api/reports/{year}/decisions` | saves one card's decision on the `version` read and gives them all; 409 while a count runs, 412 for another version, 404 for no report, table or card, 422 for a verdict on `named`, a file that cannot be read and one that cannot be written; **names accounts** |
 | `POST api/reports/{year}/decisions/restore` | puts back a copy of the last `differences-before-…` and gives the decisions; 409 while a count runs or when there is a `differences.tsv`, 404 when none was kept aside, 422 when it cannot be written; **names accounts** |
 
@@ -480,11 +481,11 @@ Added by the owner on 26 December 2026:
 │ ⌃ Training                                              to decide: 1 of 2         │
 │   ⌃ Example marathon                                    to decide: 1 of 2         │
 │     ExampleUser   Who is a new editor   contributions                             │
-│     This account is new on the activity's wiki, but its owner had an account      │
-│     on another wiki before.        The bot found: registered 2025-01-26           │
+│     The ways of telling who is new disagree on this account. It is new if …       │
+│     First registered on a wiki of the activity: January 26, 2025.                 │
 │     [ Count as new | Do not count as new ]  Reason [ first edits in the contest ] [Clear] │
 │ ⌄ Names on your lists to look at (1)                                              │
-│ ⌄ Decisions that nothing needs now (2)                                            │
+│ ⌄ Decisions without a question now (2)                                            │
 ```
 
 - One card for each account, activity and rule, with every compared value on it, since a decision holds for
@@ -496,8 +497,9 @@ Added by the owner on 26 December 2026:
 - Saving replaces the file whole or not at all, and keeps its "incomplete" line. As with a recount,
   comments and extra columns in this one file are not kept, which the page says when the file has any.
 - Nothing can be decided while a count runs.
-- A decision that no longer meets a difference is listed apart, and can be cleared.
-- The rule `named` (the third pull request of the history files) lists named editors without an edit, and
+- A decision that no longer meets a difference is listed apart, and can be cleared. It still applies to each count, which
+  the page says.
+- The rule `named` (the third pull request of the history files) lists named editors without an edit, or with deleted ones only, and
   the engine takes no verdict on them. Such a card says to take the name off the list, and which list. It has
   a reason and no choice, and is not among the undecided.
 - When no compared value is set there are no differences of that kind: the page says what a compared value is and how to
@@ -507,7 +509,13 @@ Added by the owner on 26 December 2026:
   screens. With more than 20 cards the activities are closed at first, and an open one shows 50 cards at a time.
 - A card says why the person is asked in a sentence; the values as `rules.tsv` has them are under its details.
 - What waits for a decision is shown first. One just decided stays in sight until other cards are chosen.
-- The number of undecided is in the tab's name, for the year on which the results and the decisions open.
+- The number of undecided is in the tab's name, for the year on which the results and the decisions open. It comes from
+  a request that names nobody; the names are asked for only when the tab is opened.
+- What the bot found is told in the page's language. The values of a rule each say what they give, and no more: that an
+  account is not taken for new may also mean that it is not known.
+- "The ways of counting agree on everybody" is said only of a count that compared them by the rules as they are now;
+  else the year is to be counted first.
+- A save that was refused is told on every tab, with its year, and no count starts before a person has seen it.
 - *Recount* uses the saved answers, waits for a save that is under way, and is off while something was refused.
 
 ### 4. Editing the register

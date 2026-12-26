@@ -48,13 +48,15 @@ program on this computer: stop it when you are done.
   more entry of the list `tabs` of `ResultsTabs.vue`. The open tabs are in the address (`src/state/address.ts`: `#results/pages`).
   While a count runs the rows keep the register's order, and those that say the same as before are the same objects
   (`src/state/shared.ts`), so that a new report every few seconds changes only what differs.
-- The decisions are one state for all screens, `src/state/useDecisions.ts`, since the tab's name has their number. What a
+- The decisions are one state for all screens, `src/state/useDecisions.ts`, since the tab's name has their number. That
+  number is a request of its own that names nobody (`getUndecided`); the names are asked for only while the tab is open. What a
   person typed or chose stands in `unsaved` until the bot has saved it, by the year and the card, so it outlives a
   reload, a refusal and another tab. Reads and saves go one after another, each save with the version of the last answer.
-  After 412 the cards are read anew, and what was refused waits for *Save again*. *Recount* waits for the saves
-  (`settled`), and goes off only when one takes longer than a moment: a button that went off as a field is left would
+  After 412 the cards are read anew, and what was refused waits for *Save again*. Every count waits for the saves
+  (`settled`) and does not start when one was refused; *Recount* goes off only when one takes longer than a moment: a button that went off as a field is left would
   miss the click that left it. The screen is kept alive while another tab is open. Why somebody is asked is
-  one sentence for each pair of values, in `src/parts/decisionTexts.ts`; a new rule or kind of value needs its own there.
+  told in `src/parts/decisionTexts.ts`: a sentence for each rule, and for a new editor what each of the values says. What
+  the bot found comes as data (`found`), so a new rule, value or kind of finding needs its text there.
   An account's name goes only into the page and into the link to its contributions.
 - Codex shows arrows over tabs that fit once the page is scrolled past them, so `useShownTab` marks the tabs that do not
   fit and `App.vue` hides the arrows of the others.

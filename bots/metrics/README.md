@@ -115,9 +115,11 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    *Count* or *Do not count* (for a new editor *Count as new* or *Do not count as new*), and write a reason if you
    like. Both are saved at once, in the file [`local/differences.tsv`](#working-with-differencestsv) of the report.
    The figures change with the next count: *Recount* above the accounts counts the year again with the saved answers.
-   While a count runs nothing can be decided. *Names on your lists to look at* are editors you named whose edits
-   the bot did not find; they count until you take them off the list that is told there. *Decisions that nothing
-   needs now* can be cleared or left for a later count.
+   While a count runs nothing can be decided. *Names on your lists to look at* are editors you named of whom the bot
+   found no edit, or only edits deleted since; they count until you take them off the list that is told there.
+   *Decisions without a question now* still apply to every count, so clearing one may change the figures. When you
+   have changed the rules since the count, the page asks you to count again before it tells whom to decide on. A
+   decision that could not be saved is told on every tab, and nothing is counted until you have looked at it.
 
    You can go on using a spreadsheet for the same file. If you save it there while the page is open, the page
    writes nothing over it: it shows what the file says now beside what you typed, and *Save again* takes yours.

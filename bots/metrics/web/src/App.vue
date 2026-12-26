@@ -34,11 +34,17 @@ provide(botKey, bot)
 provide(projectKey, projectState)
 provide(runKey, runState)
 provide(checkKey, newCheck(bot, projectState.year))
-const decisions = newDecisions(bot, projectState.reportYear, runState.run)
+const decisions = newDecisions(bot, {
+  year: projectState.reportYear,
+  run: runState.run,
+  refresh: runState.refresh,
+  isOpen: computed(() => tab.value === 'decisions')
+})
 provide(decisionsKey, decisions)
 
 const { gone } = bot
-const { project, problem } = projectState
+const { project, problem, pick } = projectState
+const { unsavedYears } = decisions
 const tabList = useTemplateRef('tabList')
 /** With how many accounts wait for a decision, once that is known. */
 const decisionsLabel = computed(() => {
@@ -79,6 +85,15 @@ onMounted(() => {
     <cdx-message v-if="gone" type="error" class="page__failure">{{ msg('bot-gone') }}</cdx-message>
     <cdx-message v-else-if="problem !== undefined" type="error" class="page__failure">
       <with-reason message="project-not-opened" :why="problem" />
+    </cdx-message>
+    <cdx-message
+      v-for="year in unsavedYears"
+      :key="year"
+      type="error"
+      class="page__failure page__unsaved"
+    >
+      {{ msg('unsaved-year', year) }}{{ ' ' }}
+      <a class="page__link" href="#decisions" @click="pick(year)">{{ msg('to-decisions') }}</a>
     </cdx-message>
     <main>
       <cdx-tabs

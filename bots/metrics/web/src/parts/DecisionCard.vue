@@ -7,8 +7,10 @@ import { verdicts, type CardView, type Verdict } from '../api/types'
 import { msg, type MessageKey } from '../i18n/messages'
 import { isUndecided, keyOfCard, useDecisions } from '../state/useDecisions'
 import {
+  activityText,
   countsNow,
-  evidenceOf,
+  foundTexts,
+  ownWords,
   saidText,
   takeOffText,
   verdictText,
@@ -104,7 +106,7 @@ onDeactivated(gone)
     <p class="decision__who">
       <bdi class="decision__account">{{ card.account }}</bdi>
       <span class="decision__rule">
-        <template v-if="named">{{ card.activityName }} · </template>{{ ruleText(card.rule) }}
+        <template v-if="named">{{ activityText(card) }} · </template>{{ ruleText(card.rule) }}
       </span>
       <span v-for="link in links" :key="link.name">
         <a
@@ -118,13 +120,7 @@ onDeactivated(gone)
     <template v-if="card.compared.length">
       <p v-for="reason in whyAsked(card)" :key="reason">{{ reason }}</p>
       <template v-if="card.canDecide">
-        <p v-for="detail in evidenceOf(card)" :key="detail" class="decision__found">
-          <with-reason v-if="card.rule === 'new'" message="evidence-found" :why="detail" />
-          <template v-else-if="card.rule === 'photo-person'">{{
-            msg('evidence-photo-person', detail)
-          }}</template>
-          <template v-else>{{ msg('evidence-improved', detail) }}</template>
-        </p>
+        <p v-for="one in foundTexts(card)" :key="one" class="decision__found">{{ one }}</p>
         <p v-if="isUndecided(card)" class="decision__found">{{ countsNow(card) }}</p>
       </template>
       <p v-else>{{ takeOffText(card.lists) }}</p>
@@ -199,8 +195,8 @@ onDeactivated(gone)
         <p>{{ msg('details-in-rules', inRules) }}</p>
         <p v-if="card.rule !== 'new'">{{ msg('details-still-editor') }}</p>
       </template>
-      <p v-for="detail in card.canDecide ? [] : evidenceOf(card)" :key="detail">
-        <with-reason message="evidence-found" :why="detail" />
+      <p v-for="words in ownWords(card)" :key="words">
+        <with-reason message="details-in-english" :why="words" />
       </p>
     </div>
   </li>

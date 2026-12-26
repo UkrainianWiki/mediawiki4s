@@ -1,16 +1,27 @@
-import type { CardView, ComparedView, DecisionRule, EditorList, Verdict } from '../api/types'
-import { listText, numberText } from '../i18n/formats'
+import type {
+  CardView,
+  ComparedView,
+  DecisionRule,
+  EditorList,
+  FoundKind,
+  FoundView,
+  Verdict
+} from '../api/types'
+import { dayText, listText, numberText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 import type { Said } from '../state/useDecisions'
+import { valueText } from './reportTexts'
 
-/** Why somebody is asked about a new editor: by what the account is new, then by what it is not. */
-const newness: Record<string, MessageKey> = {
-  'wiki global': 'differs-wiki-global',
-  'wiki no-edits-before': 'differs-wiki-no-edits',
-  'global wiki': 'differs-global-wiki',
-  'global no-edits-before': 'differs-global-no-edits',
-  'no-edits-before wiki': 'differs-no-edits-wiki',
-  'no-edits-before global': 'differs-no-edits-global'
+/** What was found of a new editor, that with a day or without one. */
+const found: Record<Exclude<FoundKind, 'works'>, MessageKey> = {
+  registered: 'found-registered',
+  'registered-unknown': 'found-registered-unknown',
+  'registered-long-ago': 'found-registered-long-ago',
+  unified: 'found-unified',
+  'unified-unknown': 'found-unified-unknown',
+  edited: 'found-edited',
+  'not-edited': 'found-not-edited',
+  'edited-unknown': 'found-edited-unknown'
 }
 
 /** What a named editor lacks, by the bot's word for it. */
@@ -22,20 +33,30 @@ const named: Record<string, MessageKey> = {
 
 /** Why a person is asked about the account of `card`, each reason once. */
 export function whyAsked({ rule, compared }: CardView): string[] {
-  return [...new Set(compared.map((one) => msg(whyKey(rule, one))))]
+  if (rule === 'new') return [msg('differs-new'), ...compared.flatMap(newBy)].filter(isFirst)
+  return compared.map((one) => msg(whyKey(rule, one))).filter(isFirst)
 }
 
-function whyKey(rule: DecisionRule, one: ComparedView): MessageKey {
-  const { value, compare, byValue } = one
+/** What each of two values says of a new editor. An account that is not new may be one of which it
+ * is not known, so the text says no more than what counts. */
+function newBy({ value, compare, byValue, byCompare }: ComparedView): string[] {
+  const ways: [string, boolean][] = [
+    [value, byValue],
+    [compare, byCompare]
+  ]
+  return ways
+    .map(([way, isNew]) => ({ words: valueText('new', way), way, isNew }))
+    .filter(({ words, way }) => words !== way)
+    .map(({ words, isNew }) => msg(isNew ? 'new-when' : 'new-not-when', words))
+}
+
+function whyKey(
+  rule: Exclude<DecisionRule, 'new'>,
+  { value, compare, byValue }: ComparedView
+): MessageKey {
   switch (rule) {
     case 'photo-person':
       return (byValue ? value : compare) === 'uploader' ? 'differs-uploader' : 'differs-author'
-    case 'new': {
-      const kinds = [value, compare].map((text) => text.split(':')[0] ?? '')
-      const [met, unmet] = byValue ? kinds : kinds.toReversed()
-      if (met === unmet) return 'differs-days'
-      return keyIn(newness, `${met} ${unmet}`) ?? 'differs-other'
-    }
     case 'improved':
       return byValue ? 'differs-improved-first' : 'differs-improved-second'
     case 'named':
@@ -50,9 +71,30 @@ export function countsNow({ rule, compared }: CardView): string {
   return msg(isCounted ? 'counts-now' : 'counts-now-not')
 }
 
-/** What the bot found of the account, each once: names of works, or a text in English. */
-export function evidenceOf({ compared }: CardView): string[] {
-  return [...new Set(compared.map(({ detail }) => detail))].filter((detail) => detail !== '')
+/** What the bot found of the account, each once, in the language of the page. */
+export function foundTexts({ rule, compared }: CardView): string[] {
+  return compared.flatMap((one) => one.found.map((of) => foundText(rule, of))).filter(isFirst)
+}
+
+function foundText(rule: DecisionRule, { kind, date, works, more }: FoundView): string {
+  if (kind !== 'works') return msg(found[kind], date === null ? '' : dayText(date))
+  const names = more ? msg('found-more', works, numberText(more)) : works
+  return msg(rule === 'improved' ? 'evidence-improved' : 'evidence-photo-person', names)
+}
+
+/** What the bot wrote of the account and the page has no words for, in English. */
+export function ownWords({ compared }: CardView): string[] {
+  return compared
+    .filter((one) => !one.found.length && one.detail !== '')
+    .map(({ detail }) => detail)
+    .filter(isFirst)
+}
+
+/** The name of an activity, or that nothing tells it. */
+export function activityText(
+  { activity, activityName }: Pick<CardView, 'activity' | 'activityName'>
+): string {
+  return activityName ?? msg('activity-unknown', activity)
 }
 
 /** What a decision does to the figures. */
@@ -85,4 +127,8 @@ export function toDecideText(waiting: number, all: number): string {
 
 function keyIn(texts: Record<string, MessageKey>, id: string): MessageKey | undefined {
   return Object.hasOwn(texts, id) ? texts[id] : undefined
+}
+
+function isFirst(text: string, at: number, all: string[]): boolean {
+  return all.indexOf(text) === at
 }

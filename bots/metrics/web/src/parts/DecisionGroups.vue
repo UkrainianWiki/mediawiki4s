@@ -6,15 +6,15 @@ import { msg } from '../i18n/messages'
 import { useClosed } from '../state/useClosed'
 import { isUndecided } from '../state/useDecisions'
 import DecisionList from './DecisionList.vue'
-import { toDecideText } from './decisionTexts'
-import { groupsOf, type Part } from './groups'
+import { activityText, toDecideText } from './decisionTexts'
+import { groupsOf, type Group, type Part } from './groups'
 import GroupToggle from './GroupToggle.vue'
 
 /** Cards under their activities, and these under the directions and the parts of the report. */
 const props = defineProps<{
   /** Those that are shown. */
   cards: CardView[]
-  /** All of the year, by which each group tells how many wait. */
+  /** Those too that are not shown as they were decided, by which each group tells how many wait. */
   all: CardView[]
   places: ProgrammePlace[]
   /** Changes when a person chooses to see others. */
@@ -42,8 +42,8 @@ const items = computed(() => {
     const item = found.get(card.activity)
     if (item) item.cards.push(card)
     else {
-      const { activity, activityName, programme } = card
-      found.set(activity, { id: activity, name: activityName, programme, cards: [card] })
+      const { activity, programme } = card
+      found.set(activity, { id: activity, name: activityText(card), programme, cards: [card] })
     }
   }
   return [...found.values()]
@@ -75,6 +75,17 @@ function itemsOf(parts: Part<Item>[]): Item[] {
   return parts.flatMap((part) => part.items)
 }
 
+/** The heading of a part, one below what is above it: the year's, or a direction's. */
+function partHeading({ name }: Group<Item>): string {
+  return name === null ? 'h3' : 'h4'
+}
+
+/** That of an activity, which stands below a part only when the report has any. */
+function activityHeading(group: Group<Item>): string {
+  if (!props.places.length) return 'h3'
+  return group.name === null ? 'h4' : 'h5'
+}
+
 function toggleActivity(of: string): void {
   if (!opened.value.delete(of)) opened.value.add(of)
 }
@@ -97,7 +108,7 @@ watch(
       </group-toggle>
     </h3>
     <div v-for="(part, of) in isOpen(group.key) ? group.parts : []" :key="part.key">
-      <h4 v-if="places.length" class="group group--part">
+      <component :is="partHeading(group)" v-if="places.length" class="group group--part">
         <group-toggle
           :name="part.name ?? msg('no-programme')"
           :open="isOpen(part.key)"
@@ -105,13 +116,17 @@ watch(
         >
           <span class="group__size">{{ sizeText(part.items) }}</span>
         </group-toggle>
-      </h4>
+      </component>
       <div
         v-for="(item, index) in isOpen(part.key) ? part.items : []"
         :key="item.id"
         :class="{ group__items: places.length }"
       >
-        <h5 :id="`${id}-${at}-${of}-${index}`" class="group">
+        <component
+          :is="activityHeading(group)"
+          :id="`${id}-${at}-${of}-${index}`"
+          class="group"
+        >
           <group-toggle
             :name="item.name"
             :open="opened.has(item.id)"
@@ -119,7 +134,7 @@ watch(
           >
             <span class="group__size">{{ sizeText([item]) }}</span>
           </group-toggle>
-        </h5>
+        </component>
         <decision-list
           v-if="opened.has(item.id)"
           :key="chosen"

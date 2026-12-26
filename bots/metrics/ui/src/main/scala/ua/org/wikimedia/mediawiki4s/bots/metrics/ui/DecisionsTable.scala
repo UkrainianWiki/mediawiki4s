@@ -37,11 +37,12 @@ enum NotSaved:
   /** The file could not be written for `why`, the name of an error: it is as it was. */
   case NotWritten(why: String)
 
-/** What an activity is called, the id of its programme, empty when nothing tells it, the wikis on
-  * which an account's edits are looked at and, for a named editor, the lists that may name it.
+/** What an activity is called, `None` when nothing tells it, the id of its programme, empty when
+  * nothing tells it, the wikis on which an account's edits are looked at and, for a named editor,
+  * the lists that may name it.
   */
 final case class AboutActivity(
-    name: String,
+    name: Option[String],
     programme: String,
     wikis: Vector[String],
     lists: Vector[EditorList]

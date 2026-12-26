@@ -4,6 +4,7 @@ import { computed } from 'vue'
 
 import type { CardView } from '../api/types'
 import { msg } from '../i18n/messages'
+import { activityText } from './decisionTexts'
 import { ruleText } from './reportTexts'
 
 /** Which of the `cards` are shown: those of an activity, of a rule, and those that wait. */
@@ -18,7 +19,7 @@ const onlyUndecided = defineModel<boolean>('onlyUndecided', { required: true })
 const all = ''
 
 const activities = computed(() => {
-  const names = new Map(props.cards.map((card) => [card.activity, card.activityName]))
+  const names = new Map(props.cards.map((card) => [card.activity, activityText(card)]))
   return [
     { value: all, label: msg('filter-all-activities') },
     ...[...names].map(([value, label]) => ({ value, label }))

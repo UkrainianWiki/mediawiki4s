@@ -2,6 +2,7 @@ import { computed, ref, watch, type Ref } from 'vue'
 
 import type { ReportData } from '../api/types'
 import { useCheck } from './useCheck'
+import { useDecisions } from './useDecisions'
 import { useProject } from './useProject'
 import { isGoing, useRun } from './useRun'
 
@@ -36,6 +37,7 @@ export function useRecount(
   const { project, pick } = useProject()
   const { run, start, gone } = useRun()
   const { checked, refused, again: checkFiles } = useCheck()
+  const { settled } = useDecisions()
 
   const notStarted = ref<string>()
   const startedHere = ref<string | null>()
@@ -73,13 +75,16 @@ export function useRecount(
   async function checkAndCount(keep: boolean): Promise<void> {
     const of = year.value
     if (of === undefined) return
-    if (project.value?.cannotCount !== null) return leadToCheck()
+    // Counts with what was said just now too; when that was refused, a person sees it first.
+    if (!(await settled(of))) return leadTo('#decisions', of)
+    if (year.value !== of) return
+    if (project.value?.cannotCount !== null) return leadTo('#check', of)
     // Once more when a newer check took the place of this one.
     while (!(await checkFiles())) {
       if (gone.value || year.value !== of) return
     }
     if (year.value !== of) return
-    if (refused.value !== undefined || checked.value?.problems.length) return leadToCheck()
+    if (refused.value !== undefined || checked.value?.problems.length) return leadTo('#check', of)
     // With the history files, as the first screen offers, when the report cannot tell.
     const history = report.value?.historyAllowed ?? true
     const why = await start(of, keep, history, targetsAgain())
@@ -91,10 +96,10 @@ export function useRecount(
     if (isGoingNow) await begun()
   }
 
-  /** Leads to the first screen, which shows why nothing can be counted. */
-  function leadToCheck(): void {
-    pick(year.value)
-    location.hash = '#check'
+  /** Leads to the tab that shows why the year cannot be counted. */
+  function leadTo(tab: string, of: number): void {
+    pick(of)
+    location.hash = tab
   }
 
   /** The other year whose targets a new count is compared with: the report's, while it has some. */

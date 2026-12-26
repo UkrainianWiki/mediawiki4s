@@ -30,6 +30,7 @@ private final case class Words(
     peopleCountAs: Vector[String],
     decisionRules: Vector[String],
     verdicts: Vector[String],
+    foundKinds: Vector[String],
     listSources: Vector[String]
 ) derives Writer
 
@@ -739,6 +740,14 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     )
   )
 
+  /** An account that the first value counts and the other does not. */
+  private def compared(rule: RuleName, value: String, compare: String, detail: String) =
+    ComparedView.of(
+      Difference("photos", rule, "ExampleUser", value, compare, true, false, detail)
+    )
+
+  sample("undecided", UndecidedView(Some(1)))
+
   sample(
     "decisions",
     DecisionsView(
@@ -746,14 +755,24 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       cards = Vector(
         CardView(
           "марафон",
-          "Example marathon",
+          Some("Example marathon"),
           "training",
           Vector("uk.wikipedia"),
           RuleName.New.id,
           "ExampleUser",
           Vector(
-            ComparedView("wiki:0", "global:0", true, false, "registered 2025-01-26"),
-            ComparedView("wiki:0", "no-edits-before:0", true, false, "edited before 2025-01-25")
+            compared(
+              RuleName.New,
+              "wiki:0",
+              "global:0",
+              "registered 2025-01-26; unified account registered 2014-05-03"
+            ),
+            compared(
+              RuleName.New,
+              "wiki:0",
+              "no-edits-before:0",
+              "registered 2025-01-26; edited before 2025-01-25"
+            )
           ),
           None,
           "",
@@ -762,12 +781,12 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         ),
         CardView(
           "photos",
-          "Example photos",
+          Some("Example photos"),
           "contests",
           Vector("commons.wikimedia"),
           RuleName.PhotoPerson.id,
           "ExampleEditor",
-          Vector(ComparedView("uploader", "author", true, false, "Example.jpg")),
+          Vector(compared(RuleName.PhotoPerson, "uploader", "author", "File:Example.jpg")),
           Some(Verdict.Count.word),
           "took the photos",
           true,
@@ -775,13 +794,13 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         ),
         CardView(
           "марафон",
-          "Example marathon",
+          Some("Example marathon"),
           "training",
           Vector("uk.wikipedia"),
           RuleName.Named.id,
           "ExampleSigner",
           Vector(
-            ComparedView("editors", "any-edit", true, false, "no edit on uk.wikipedia")
+            compared(RuleName.Named, "editors", "any-edit", "no edit on uk.wikipedia")
           ),
           None,
           "ask the organiser",
@@ -793,7 +812,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         ),
         CardView(
           "gone",
-          "gone",
+          None,
           "",
           Vector.empty,
           RuleName.Improved.id,
@@ -932,6 +951,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       peopleCountAs = Report.PeopleCountAs.map(_.id),
       decisionRules = Decisions.Rules.map(_.id),
       verdicts = Verdict.values.toVector.map(_.word),
+      foundKinds = FoundView.Kinds,
       listSources =
         Vector(Register.PeopleCategorySource, Register.PeoplePageSource, Register.AccountsSource)
     )
