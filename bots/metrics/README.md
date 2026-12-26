@@ -876,8 +876,8 @@ correct it, or fill it in yourself for a report that the bot cannot read. This o
 ```tsv published-2025.tsv
 part	level	name	direction	metric	figure	place	comment	sums	times
 result	year			editors	270	2025 Results!C2			
-result	direction	Example contests		editors	270	2025 Results!C7		Example photos; Example articles	0.9 to 10
-result	rows	Example contests		editors	300	2025 Results!C6		Example photos; Example articles	
+result	direction	Example contests	Example contests	editors	270	2025 Results!C7		Preliminary total	0.9 to 10
+result	rows	Example contests	Example contests	editors	300	2025 Results!C6		Example photos; Example articles	
 result	programme	Example photos	Example contests	editors	200	2025 Results!C4	with the workshops		
 result	programme	Example articles	Example contests	editors	100	2025 Results!C5			
 target	year			pages:wikipedia	900	2025 Plan!D2			
@@ -888,12 +888,12 @@ target	year			pages:wikipedia	900	2025 Plan!D2
 | `part` | `result` or `target` |
 | `level` | `year`, `direction`, `programme`, or `rows`: the sum of a direction's rows before its coefficient |
 | `name` | the programme or direction as published; empty for the year |
-| `direction` | the published direction that a programme stands in; empty where it is not known, and for the year |
+| `direction` | the published direction that a programme stands in, empty where it is not known; for a direction its own name, which you may leave out; empty for the year |
 | `metric` | a metric as in [`targets.tsv`](#programmes-directions-and-targets), `pages:{project}` too |
 | `figure` | a whole number |
 | `place` | where it was read: the table and its row, or the cell |
-| `comment` | what is written beside it |
-| `sums` | for a total, the rows that it adds, with `;` between them and `-` before one that it takes away; empty when not known. In a name, put `\` before a `;`, a `\` or a `-` that begins it |
+| `comment` | what is written beside it, on one line |
+| `sums` | for a total, the rows that it adds, with `;` between them and `-` before one that it takes away; for a direction it may be the row "Preliminary total" alone, as in the sheet; empty when not known. In a name, put `\` before a `;`, a `\` or a `-` that begins it |
 | `times` | the coefficient of that total and what it is rounded to, `0.9 to 10`, or one of the two |
 
 You may change any cell, but the header needs every column. A row that does not read, and a figure given twice,
@@ -930,7 +930,9 @@ What the bot can read, and what it cannot:
 - **No comments of cells:** Google's public link leaves them out. A column "Comment" of the sheet is read.
 - **One tab for the results and one for the targets.** When several tabs could be the year's, the one that the page
   links to is read, else none, and that is told.
-- **Limits:** a sheet of at most 10 MB and 50,000 cells, 30 seconds for the page and for each sheet, 20 linked
+- **One year:** a page whose title names another year than the one asked for is refused, and so is one that an
+  address leads on to.
+- **Limits:** a sheet of at most 10 MB and 50,000 cells, for a workbook unpacked 50 MB a part and 100 MB together, 30 seconds for the page and for each sheet, 20 linked
   tabs, and about three minutes for all. What is over a limit is told as not read.
 
 ## Who counts: rules, compared values and decisions
