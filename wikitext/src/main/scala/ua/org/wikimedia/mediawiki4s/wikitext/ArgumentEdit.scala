@@ -18,23 +18,23 @@ private[wikitext] final class ArgumentEdit(
     value: String
 ) extends ArgumentChange(page, call, name, "set"):
 
-  def edit: Edit =
+  protected def changes: Vector[Edit.Change] =
     checkCall()
     call.position(name) match
       case Some(n) if call.valueAt(n) == value =>
-        Edit(Vector(unchanged(call.parameters(n).argument)))
+        Vector(unchanged(call.parameters(n).argument))
       case Some(n) =>
         checkMarks(value)
         if call.isCut then checkPlain()
-        Edit(changes(n))
+        changesOf(n)
       case None =>
         checkMarks(name + value)
         if call.isCut then refuse("the call has a mark such as <noinclude> in it")
-        Edit(Vector(added))
+        Vector(added)
 
   // A parameter that is there
 
-  private def changes(n: Int): Vector[Edit.Change] =
+  private def changesOf(n: Int): Vector[Edit.Change] =
     val old = call.parameters(n).argument
     old.name match
       case Some(written) => Vector(changed(written, old.value))

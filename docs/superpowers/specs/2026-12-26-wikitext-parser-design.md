@@ -59,7 +59,10 @@ page.edited(rows.filter(_.value("фото").isEmpty).map(_.set("фото", "Exam
 **Changing a page**
 
 - `set(name, value)` gives an `Edit`: one or more spans with their new texts. It changes the last parameter of that name and keeps the blanks around the
-  value. A missing parameter is added at the end, laid out as the last one is.
+  value; those of a value without a name are part of it. A missing parameter is added at the end, laid out as the last one is.
+- An `Edit` is for the document whose call made it. `edited` of any other refuses it with an `IllegalArgumentException`, of one parsed from the same text
+  too, since the spans of one text mean nothing in another. Only `set` and `remove` make an `Edit`. It knows its document by a mark and does not
+  keep it.
 - A value that would break the call (a `|` or `}}` outside links and templates) is refused with an `IllegalArgumentException`; so are two
   edits that overlap. A value with `=` for a parameter without a name is written with its number, and the ones without a name after it get
   theirs too, or they would count from 1 again.

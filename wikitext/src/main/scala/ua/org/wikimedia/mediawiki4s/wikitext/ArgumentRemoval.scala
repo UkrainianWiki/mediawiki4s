@@ -9,11 +9,11 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 private[wikitext] final class ArgumentRemoval(page: Document, call: TemplateCall, name: String)
     extends ArgumentChange(page, call, name, "removed"):
 
-  def edit: Edit =
+  protected def changes: Vector[Edit.Change] =
     checkCall()
     val removed = call.positionsOf(name)
     if removed.nonEmpty && call.isCut then refuse("the call has a mark such as <noinclude> in it")
-    Edit(removed.map(removal) ++ numbersAfter(removed))
+    removed.map(removal) ++ numbersAfter(removed)
 
   private def removal(n: Int): Edit.Change =
     val span = whole(call.parameters(n).argument)

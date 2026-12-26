@@ -1,10 +1,18 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
-/** Pieces of a page's source, each with the text to put in its place. [[TemplateCall.set]] and
-  * [[TemplateCall.remove]] make one, and [[Document.edited]] of the same document puts it in. It
-  * means nothing in any other document, the same page read again after a change included.
+/** Pieces of a page's source, each with the text to put in its place. Only [[TemplateCall.set]] and
+  * [[TemplateCall.remove]] make one, and only [[Document.edited]] of the document whose call it was
+  * puts it in: any other refuses it, one parsed from the same text too. It does not keep the
+  * document. Two edits are equal only when they are the same one.
   */
-final case class Edit(changes: Vector[Edit.Change])
+final class Edit private[wikitext] (
+    private[wikitext] val madeFor: Document.Mark,
+    val changes: Vector[Edit.Change]
+):
+
+  /** How many changes it has, and nothing of the page or of the new values. */
+  override def toString: String =
+    if changes.size == 1 then "Edit(1 change)" else s"Edit(${changes.size} changes)"
 
 object Edit:
 
@@ -13,8 +21,12 @@ object Edit:
 
   /** The source of `page` with all `edits`, as [[Document.edited]] tells. */
   private[wikitext] def applied(page: Document, edits: Iterable[Edit]): String =
-    val changes = inOrder(edits)
-    require(changes.forall(change => isIn(page, change.span)), "a change is outside the page")
+    val made = edits.toVector
+    require(
+      made.forall(_.madeFor eq page.mark),
+      "an edit is of another document: a page that is parsed again is another one"
+    )
+    val changes = inOrder(made)
     require(!overlap(changes), "two edits change the same place")
     require(!addTwice(page, changes), "two edits add a parameter of one name to the same call")
     put(inPlaceOfRemoved(changes), page.source)
@@ -42,9 +54,6 @@ object Edit:
       change.span.end
     out ++= source.substring(rest)
     out.result()
-
-  private def isIn(page: Document, span: Span): Boolean =
-    0 <= span.start && span.start <= span.end && span.end <= page.source.length
 
   /** Whether two of `changes`, which are in the order of the text, share a character. Texts added
     * at one place share none.

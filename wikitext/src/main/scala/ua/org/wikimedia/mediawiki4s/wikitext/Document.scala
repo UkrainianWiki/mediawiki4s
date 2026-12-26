@@ -16,6 +16,9 @@ import Document.*
   */
 final class Document private[wikitext] (val source: String, val syntax: WikiSyntax):
 
+  /** By this an [[Edit]] knows its document without keeping it. */
+  private[wikitext] val mark: Mark = Mark()
+
   /** What the page is made of, one after another. */
   lazy val nodes: Vector[Node] =
     TreeReader.read(source, whole, syntax, LinkReader.read(source, _, syntax))
@@ -77,7 +80,9 @@ final class Document private[wikitext] (val source: String, val syntax: WikiSynt
   def text(span: Span): String = span.in(source)
 
   /** The source with `edits` made and nothing else changed. They have to be of this document's own
-    * calls, and may come in any order.
+    * calls, and may come in any order. An edit of another document is refused with an
+    * `IllegalArgumentException`. The page read again is another one, with the same text too: find
+    * the calls in it and make the edits anew.
     *
     * Edits that overlap are refused with an `IllegalArgumentException`: two of one parameter, one
     * of a call that stands in the name or the value of a parameter which another sets or removes,
@@ -134,6 +139,9 @@ final class Document private[wikitext] (val source: String, val syntax: WikiSynt
     out.result()
 
 object Document:
+
+  /** Stands for one document. Two are never equal. */
+  private[wikitext] final class Mark
 
   /** `first` and every node they hold, each found by `inside`. The siblings still to come at each
     * depth are kept, those of the deepest on top.

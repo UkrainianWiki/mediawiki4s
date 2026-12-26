@@ -10,7 +10,10 @@ private[wikitext] abstract class ArgumentChange(
     done: String
 ):
 
-  def edit: Edit
+  /** The change, for [[Document.edited]] of `page`. */
+  final def edit: Edit = Edit(page.mark, changes)
+
+  protected def changes: Vector[Edit.Change]
 
   protected def refuse(why: String): Nothing =
     throw IllegalArgumentException(s"""parameter "$name" cannot be $done: $why""")

@@ -406,9 +406,52 @@ class EditSpec extends AnyFlatSpec with Matchers:
     page.edited(Vector(outer.set("{{x|a=1}}", "3"))) shouldBe "{{t|{{x|a=1}}=3}}"
   }
 
-  it should "refuse a change that is outside the page" in {
-    refused(parse("a"), Edit(Vector(Edit.Change(Span(1, 2), "b"))))
-    refused(parse("a"), Edit(Vector(Edit.Change(Span(1, 0), "b"))))
+  it should "refuse an edit of another document" in {
+    val page = parse("some text {{t|a=1}} here")
+    val other = parse("{{t|a=1}} some text here").templates.head
+    val own = page.templates.head
+    refused(page, other.set("a", "2"))
+    refused(page, other.set("b", "2"))
+    refused(page, other.remove("a"))
+    refused(page, other.remove("b"))
+    refused(page, own.set("b", "2"), other.set("a", "2"))
+    val message = the[IllegalArgumentException].thrownBy(page.edited(Vector(other.set("a", "2"))))
+    message.getMessage should include("another document")
+    message.getMessage should not include "text"
+  }
+
+  it should "refuse an edit of the same text read once more" in {
+    val source = "{{t|a=1|b={{t|a=2}}}}"
+    val page = parse(source)
+    val again = parse(source)
+    again.templates.foreach(call => refused(page, call.set("a", "3")))
+    again.edited(again.templates.map(_.set("a", "3"))) shouldBe "{{t|a=3|b={{t|a=3}}}}"
+  }
+
+  it should "refuse the edits of a page for what they made of it" in {
+    val page = parse("{{t|a=1}} {{t|a=1}}")
+    val edits = page.templates.map(_.set("a", "10"))
+    val changed = parse(page.edited(edits))
+    refused(changed, edits*)
+    changed.edited(changed.templates.map(_.set("a", "2"))) shouldBe "{{t|a=2}} {{t|a=2}}"
+  }
+
+  it should "take the edits of its calls however these were found" in {
+    val page = parse("{{t|a=1|b=[[c]] {{x|a=2}}}}")
+    val before = page.templates("t").head.set("a", "3")
+    page.links.size shouldBe 1
+    val after = page.templates("x").head.set("a", "4")
+    page.edited(Vector(before, after)) shouldBe "{{t|a=3|b=[[c]] {{x|a=4}}}}"
+    page.edited(Vector(before)) shouldBe "{{t|a=3|b=[[c]] {{x|a=2}}}}"
+  }
+
+  behavior of "Edit"
+
+  it should "print nothing of the page or of the new values" in {
+    val call = parse("{{t|name=old|b}}").templates.head
+    Vector(call.set("name", "old"), call.set("name", "new"), call.remove("1")).foreach:
+      _.toString shouldBe "Edit(1 change)"
+    call.remove("c").toString shouldBe "Edit(0 changes)"
   }
 
   private def refused(page: Document, edits: Edit*): Unit =
