@@ -1,6 +1,7 @@
 # An editor for monument lists: a gadget and a site (design, 26 December 2026)
 
-**Status:** draft, waiting for the owner's approval. Nothing is built. Points marked **(my call)** were
+**Status:** approved by the owner, 26 December 2026. The plan for stage 1 is in
+[docs/superpowers/plans/2026-12-26-monument-lists-editor.md](../plans/2026-12-26-monument-lists-editor.md). Points marked **(my call)** were
 decided by the writer of this document and not by the owner.
 
 ## Intent
@@ -22,6 +23,8 @@ the national team of any country whose lists have the same shape.
 - The app is a site on Toolforge, not a program that people install.
 - The tool should be useful for any national team, with the monuments database (ErfgoedBot) looked at for how.
 - The state register (e-Pamiatka) and the primary documents should be mapped to the lists.
+- Addresses on renamed streets should be updated in the lists.
+- The matching is to be planned well, with a cross-check by several databases.
 - Showing the first version to the regular editors and putting the script on the wiki is arranged by the owner and
   the team, not by this project.
 
@@ -316,6 +319,16 @@ with a design of its own, written from a trial on real orders, and this document
   match counts as much worse than a missed one.
 - **To be settled there:** reading Word, Excel and PDF files, scans, a page for a place that has none, complexes
   and their parts, and orders that remove or change monuments.
+
+### Addresses on renamed streets
+
+The site lists the rows whose street has only a former name in OpenStreetMap, within the row's settlement, and
+proposes the new one in the form the lists already use in 8,167 rows, the new name and the old one in brackets:
+`вул. Антоновича (Горького), 3`. A person confirms each, with the council's decision to be looked up where the
+map is doubted; several new names for one old, or a name that is both a former and a current one, are shown as a
+choice. A street renamed later shows up at the next look. A first try on five towns found 14 of 1,407 rows with a
+street to be out of date in this way, and 19 whose street name is both. It comes with stage 3, since it uses
+the same places and streets as the matching. A renamed settlement is found by the place code in the same way.
 
 ### The state register and the documents
 
