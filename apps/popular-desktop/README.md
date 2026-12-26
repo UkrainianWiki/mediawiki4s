@@ -33,6 +33,8 @@ The app does not update itself: install a newer one over it.
 - Closing the window ends the bot, a count that is running included; so does a crash of the app.
 - A path typed without a folder, such as `review.tsv`, is in your Documents folder (your home folder
   when there is none).
+- "Download" on the page saves the file in your Downloads folder, under another name when that one is
+  there already, and the window says where it is.
 - "Sign in with Wikimedia", for publishing from the page, opens your own browser
   ([Signing in and publishing](../../bots/popular/README.md#signing-in-and-publishing)). The app keeps
   the sign-in for the next start in the system's credential store, under `mediawiki4s-popular`: Keychain
@@ -70,5 +72,5 @@ opens the bot's page and that no bot stays behind (on Linux under `xvfb-run -a`,
 `cargo test -- --ignored` tries the system's credential store, in an entry of its own that it removes.
 
 The code is small on purpose: `src/bot.rs` starts, watches and ends the bot, `src/window.rs` is the
-window, `src/keeper.rs` keeps the sign-in, and `ui/` is the page shown while the bot starts or when it has ended. The icons are made from
+window (`src/notice.js` its notice of a saved file), `src/keeper.rs` keeps the sign-in, and `ui/` is the page shown while the bot starts or when it has ended. The icons are made from
 `app-icon.svg` with `npx tauri icon`.
