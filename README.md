@@ -194,7 +194,7 @@ val wikidata = Wiki("www.wikidata.org")
 println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))
 ```
 
-`wiki.site.require` fails with `ModuleUnavailable` for the first module the wiki lacks; a typed call of an absent module fails the same way. A pack describes Wikidata or Commons on the day of its snapshot: another wiki may have other parameters. Wikibase edits and a Wikibase datamodel are not provided.
+`wiki.site.require` fails with `ModuleUnavailable` for the first module the wiki lacks; a typed call of an absent module fails the same way. A pack describes Wikidata, Commons or English Wikisource on the day of its snapshot: another wiki may have other parameters. Wikibase edits and a Wikibase datamodel are not provided.
 
 ## Keeping answers
 

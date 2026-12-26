@@ -130,7 +130,8 @@ object WriteExamples:
 
   /** The source of a set's file. The object is `@nowarn("cat=deprecation")` only when an example
     * sets a parameter or a value the docs mark deprecated: the compiler refuses an annotation that
-    * suppresses nothing.
+    * suppresses nothing. The docs do not tell a deprecated module, so a set whose examples use one
+    * and nothing else deprecated would not compile; no set is so.
     */
   def source(set: String, docs: ApiDocs): String =
     val rendered = for
