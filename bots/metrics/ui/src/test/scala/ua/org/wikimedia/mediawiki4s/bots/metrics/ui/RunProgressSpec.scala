@@ -1302,6 +1302,31 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     isOfTheTime(Some(last), 502, events)
   }
 
+  it should "learn how long those take whose size nobody knew, once three of them are counted" in {
+    val each = 20L
+    val whole = Ten.size * each
+    // By template, each tells how much it has as its turn comes.
+    val events = Vector(
+      0L -> Stages(Vector(Counting, Writing)),
+      0L -> StageBegun(Counting, Vector(Ten))
+    ) ++ Ten.zipWithIndex.flatMap { (id, n) =>
+      Vector(
+        n * each -> ActivityBegun(id),
+        n * each + 1 -> files(id, 0, 100),
+        (n + 1) * each -> counted(id)
+      )
+    }
+    isOfTheTime(None, whole, events)
+    for second <- 3 * each until whole do
+      val view =
+        after(None, events.takeWhile((at, _) => at <= second)*).view(at(second)).get
+      // The percentage is that of the last event, and one lasts as long as those before it.
+      val told = second / each * each
+      withClue(s"at ${second.toString}: ${view.toString}: ")(
+        view.percent.toDouble should be >= (100.0 * told / whole - 4)
+      )
+  }
+
   it should "go on in a first count while the size of one list is not known" in {
     val small = Vector.tabulate(30)(n => s"a$n")
     val events = Vector(

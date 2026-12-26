@@ -4,7 +4,8 @@ import java.io.{IOException, UncheckedIOException}
 import java.nio.channels.ClosedByInterruptException
 import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.{AccessDeniedException, Files, Path}
-import java.time.{Instant, YearMonth}
+import java.time.temporal.ChronoUnit
+import java.time.{Duration, Instant, YearMonth}
 import java.util.Collections
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicReference
@@ -540,8 +541,11 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
       HistoryLines.part(folder, year(2025))(HistoryLines.edit(1, InMarch) +: later*): Unit
       HistoryLines.part(folder, quotes())(): Unit
       val needs = Map(Wikipedia -> Vector(March), Quotes -> Vector(March))
-      val sizes =
-        Vector(year(2025), quotes()).map(name => Files.size(folder.resolve(name.fileName)))
+      // March 20, 22:00, is 78 days and 22 hours after the year began.
+      val share = (78 * 24 + 22) / (365 * 24.0)
+      val sizes = Vector(year(2025) -> share, quotes() -> 1.0).map((name, share) =>
+        math.round(Files.size(folder.resolve(name.fileName)) * share)
+      )
       for kept <- Vector(false, true) do
         val (source, _) = measuring(folder, HistoryLines.site(Map.empty))
         val plan = source.plan(Given, needs, Set.empty, Set.empty, Vector.empty).get
@@ -555,6 +559,46 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
           done.last shouldBe sizes.sum
           done should contain(sizes.head)
         }
+    }
+
+  it should "count of a year's file only what lies before the end of what is asked" in
+    temporary { folder =>
+      val rows = 8000
+      def written(name: PartName, from: String, until: String): Long =
+        val first = Instant.parse(from)
+        val step = Duration.between(first, Instant.parse(until)).dividedBy(rows)
+        val edits = Vector.tabulate(rows)(n =>
+          HistoryLines.edit(
+            1,
+            first.plus(step.multipliedBy(n)).truncatedTo(ChronoUnit.SECONDS),
+            "summary" -> Random(n).alphanumeric.take(40).mkString
+          )
+        )
+        HistoryLines.part(folder, name)(edits*): Unit
+        Files.size(folder.resolve(name.fileName))
+      val whole = written(year(2025), "2025-01-01T00:00:00Z", "2026-01-01T00:00:00Z")
+      // The version ends with November, 334 days after the year began.
+      val begun = written(year(2026), "2026-01-01T00:00:00Z", "2026-12-01T00:00:00Z")
+      val asked = period("2025-01-01T00:00:00Z", "2026-02-01T00:00:00Z")
+      val all = whole + math.round(begun * 31 / 334.0)
+      val (source, _) = measuring(folder, HistoryLines.site(Map.empty))
+      val plan =
+        source.plan(Given, Map(Wikipedia -> Vector(asked)), Set.empty, Set.empty, Vector.empty).get
+      source.bytes(plan, Vector(Wikipedia)) shouldBe all
+      val measured = ConcurrentLinkedQueue[(Long, Long)]()
+      source.read(
+        plan,
+        Vector(Map(Wikipedia -> Asked.copy(period = asked))),
+        folder.resolve("cache"),
+        (done, of) => measured.add(done -> of): Unit
+      ): Unit
+      val read = measured.asScala.toVector
+      read.map((_, of) => of).distinct shouldBe Vector(all)
+      val done = 0L +: read.map((done, _) => done)
+      done.last shouldBe all
+      withClue("evenly, a piece of the file at a time: ")(
+        done.zip(done.tail).map((before, now) => now - before).max should be <= 65536L
+      )
     }
 
   it should "tell nothing twice within a second" in temporary { folder =>

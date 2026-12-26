@@ -39,12 +39,13 @@ final case class PassView(wikis: Vector[String], percent: Int)
   * `sizes` has how much there is to do for each activity, once that is known: the people, articles
   * and files of its lists together. Of an activity of which that is known of some rows only,
   * `atLeast` has what those rows have: the least that its lists can have, which is not its size;
-  * `inPart` are the activities of which the sizes that are told next are such. An activity counted
-  * for its cohort too is two units of work, each done, skipped or put off by itself, with the same
-  * lists. The groups go on at once, and make their `passes` over the history files one after
-  * another; [[RunReckoning]] tells how far they are together. Those counted `before` the stage
-  * begins, as they are typed alone, are work of no time. `seenAt` is when the last event came.
-  * `isWhole` tells whether the times of this count are those of the whole work.
+  * `inPart` are the activities of which the sizes that are told next are such, and `foreseen` those
+  * whose size was known before they told it themselves. An activity counted for its cohort too is
+  * two units of work, each done, skipped or put off by itself, with the same lists. The groups go
+  * on at once, and make their `passes` over the history files one after another; [[RunReckoning]]
+  * tells how far they are together. Those counted `before` the stage begins, as they are typed
+  * alone, are work of no time. `seenAt` is when the last event came. `isWhole` tells whether the
+  * times of this count are those of the whole work.
   */
 private[ui] final case class RunProgress private (
     last: Option[RunTimes],
@@ -57,6 +58,7 @@ private[ui] final case class RunProgress private (
     sizes: Map[String, Int],
     atLeast: Map[String, Int],
     inPart: Set[String],
+    foreseen: Set[String],
     passes: Vector[PassWork],
     before: Set[RunUnit],
     seenAt: Option[Instant],
@@ -85,7 +87,11 @@ private[ui] final case class RunProgress private (
       case RunEvent.SizesKnown(things) =>
         things.foldLeft(this) { case (run, (id, size)) =>
           if inPart(id) then run.copy(atLeast = run.atLeast.updated(id, size))
-          else run.sized(id, Some(size))
+          else
+            val isNew = !run.sizes.contains(id)
+            run
+              .sized(id, Some(size))
+              .copy(foreseen = if isNew then run.foreseen + id else run.foreseen)
         }
       case RunEvent.StageBegun(stage, inTurn)  => begun(stage, inTurn, at)
       case RunEvent.Writing                    => begun(RunStage.Writing, Vector.empty, at)
@@ -317,7 +323,7 @@ private[ui] final case class RunProgress private (
         .fold(0.0)(reckoned(_).whole)
 
   private def reckoned(run: StageRun): RunReckoning =
-    RunReckoning(last, sizes, atLeast, failed, run.inTurn, run.works, passes)
+    RunReckoning(last, sizes, atLeast, foreseen, failed, run.inTurn, run.works, passes)
 
   /** The percentage that the time gone by `at` is of all the time that the count takes: with the
     * time left that is told, or while none is, or only the least, with what is to be expected.
@@ -462,6 +468,7 @@ private[ui] object RunProgress:
       Set.empty,
       Map.empty,
       Map.empty,
+      Set.empty,
       Set.empty,
       Vector.empty,
       Set.empty,

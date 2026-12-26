@@ -266,9 +266,11 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.stages shouldBe whole
     fixture.begun shouldBe whole.init
     fixture.measured(RunStage.Download) shouldBe WikipediasFile.length
+    // The files are read up to March 20, the 79th of the 334 days that the version has of 2026.
+    val ofMarch = math.round(WikipediasFile.length * 79 / 334.0)
     fixture.events.collect { case RunEvent.PassMeasured(Vector(Wikipedia), done, of) =>
       done -> of
-    }.last shouldBe (WikipediasFile.length, WikipediasFile.length)
+    }.last shouldBe (ofMarch, ofMarch)
 
     val before = fixture.events.size
     fixture.run() shouldBe Outcome.Done

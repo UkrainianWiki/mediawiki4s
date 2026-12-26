@@ -7,12 +7,13 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 /** Reckons how long the reading and counting of the activities still takes, by what is done of the
   * `works`, in the groups `inTurn`, and of the `passes` over the history files. Those that `failed`
   * are neither work done nor work to do, and their time is nobody's. `last` has the times of the
-  * last whole count, and `sizes` and `atLeast` are those of [[RunProgress]].
+  * last whole count, and `sizes`, `atLeast` and `foreseen` are those of [[RunProgress]].
   */
 private[ui] final class RunReckoning(
     last: Option[RunTimes],
     sizes: Map[String, Int],
     atLeast: Map[String, Int],
+    foreseen: Set[String],
     failed: Set[RunUnit],
     inTurn: Vector[Vector[RunUnit]],
     works: Map[RunUnit, UnitWork],
@@ -41,6 +42,30 @@ private[ui] final class RunReckoning(
     groups.flatMap(_.units).exists { (unit, work) =>
       work.phases.exists((phase, _) => weigh(phase)(unit.activity).nonEmpty)
     }
+
+  /** How many seconds one that waits takes of which nobody knows how much work it is, while it is
+    * known of others: as long as those did on average that were such, once there are enough of
+    * them, or else what is [[Usual]].
+    */
+  private val learned: Map[Phase, Double] =
+    val units = groups.flatMap(_.units).toMap
+    val took = for
+      (unit, work) <- units.toVector
+      // What is counted for its cohort too has its answers from the year's count.
+      if !foreseen(unit.activity) &&
+        (!unit.ofCohort || !units.contains(RunUnit.ofYear(unit.activity)))
+      (phase, ofPhase) <- work.phases
+      if ofPhase.isDone && !isOfLast(phase, unit.activity)
+      seconds <- ofPhase.took
+    yield phase -> seconds
+    Usual ++ took
+      .groupMap((phase, _) => phase)((_, seconds) => seconds)
+      .filter((_, all) => all.size >= FewestToLearn)
+      .view
+      .mapValues(all => math.max(all.sum / all.size, LeastSeconds))
+
+  private def isOfLast(phase: Phase, id: String): Boolean =
+    last.flatMap(_.activities.get(phase.id)).exists(_.contains(id))
 
   /** How long all of it takes, in the seconds of the last count: the longest way of a group. */
   def whole: Double = longest(groups.map(wayOf(_, _.cost, pass => Some(costOf(pass)))))
@@ -233,10 +258,16 @@ private[ui] final class RunReckoning(
       .map(Piece(phase, ofPhase, _, isGuess = false))
       .getOrElse(unknown(phase, ofPhase))
 
-  /** Beside others that are known one that is done tells nothing any more. */
+  /** Beside others that are known one that is done tells nothing any more. One that is being done
+    * and has not told how much it has may be larger than those before it.
+    */
   private def unknown(phase: Phase, work: Work): Piece =
     val isOver = work.isDone && (isAnyKnown || work.took.isEmpty)
-    Piece(phase, work, if isOver then LeastSeconds else Usual(phase), isAnyKnown)
+    val seconds =
+      if isOver then LeastSeconds
+      else if isAnyKnown && work.isWaiting then learned(phase)
+      else Usual(phase)
+    Piece(phase, work, seconds, isAnyKnown)
 
   private def costOf(pass: PassWork): Double =
     if pass.seemsKept then LeastSeconds else secondsOf(pass.of)
@@ -277,11 +308,14 @@ private[ui] final class RunReckoning(
 
 private[ui] object RunReckoning:
 
-  /** How many seconds an activity takes of which nobody knows how much work it is: rather too many,
-    * so that the percentage does not run ahead of what turns out to be large.
+  /** How many seconds such an activity takes while no others tell it: rather too many, so that the
+    * percentage does not run ahead of what turns out to be large.
     */
   private val Usual: Map[Phase, Double] =
     Map(Phase.Lists -> 450.0, Phase.Rest -> 150.0, Phase.Whole -> 600.0)
+
+  /** So many of them tell how long the others take. */
+  private val FewestToLearn = 3
 
   /** So little a stage or an activity takes at least, as a share of nothing tells nothing. */
   val LeastSeconds: Double = 0.05

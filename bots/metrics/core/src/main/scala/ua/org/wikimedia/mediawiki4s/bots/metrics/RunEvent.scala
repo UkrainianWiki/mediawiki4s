@@ -79,8 +79,8 @@ enum RunEvent:
   /** The pass over the files of these `wikis` has its turn. */
   case PassBegun(wikis: Vector[String])
 
-  /** So many of the bytes of the pass over the files of `wikis` are done: those of the files alone
-    * that it has a question for.
+  /** So many of the bytes of the pass over the files of `wikis` are done: those alone that it is to
+    * read for what it is asked.
     */
   case PassMeasured(wikis: Vector[String], done: Long, of: Long)
 

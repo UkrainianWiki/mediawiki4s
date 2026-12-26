@@ -59,9 +59,9 @@ class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:
       withClue(s"$other: ")(RunTimes.read(of) shouldBe None)
   }
 
-  it should "not be read from a file of an earlier form: short recounts, no sizes, or stages in turn" in {
+  it should "not be read from a file of an earlier form: short recounts, no sizes, stages in turn, or whole files" in {
     val of = options(folder(), folder().resolve("cache"), 2025)
-    for form <- 1 to 3 do
+    for form <- 1 to 4 do
       val key = json((form, of.register.toAbsolutePath.toString, of.year))
       val file = of.cache.resolve(s"run-times-${KeptFile.digest(key)}.json.gz")
       KeptFile.write(file)(_.write(json(Times).getBytes(UTF_8)))

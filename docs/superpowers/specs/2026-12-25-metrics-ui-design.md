@@ -335,12 +335,14 @@ until then the pass is in the time left. Time in which the count waited for a pe
 
 While no time is told, or only the least, the percentage goes by what is to be expected (`RunReckoning.expected`): what
 has no pace takes as long as in the last count, or as it usually does, and what was begun lasts at least as long again
-as it did so far. An activity whose size nobody knows yet is taken to need ten minutes, rather too many, while the
-others weigh what is known of them: the percentage never falls, so an early one that is too high would stand for long
-beside a time that contradicts it. For the same reason the time told by the last count's times is "at least" as long,
-and the percentage goes by what is to be expected, while that is more and the way that ends last has shown no pace of
-its own: the last times may be much too short. The percentage is that of the last event, the time left that of the
-moment of asking.
+as it did so far. An activity whose size nobody knows yet is taken to need ten minutes, rather too many, or, while it
+waits and three such are done, as long as those took on average, while the others weigh what is known of them: the
+percentage never falls, so an early one that is too high would stand for long beside a time that contradicts it. For
+the same reason the time told by the last count's times is "at least" as long, and the percentage goes by what is to be
+expected, while that is more and the way that ends last has shown no pace of its own: the last times may be much too
+short. A pass weighs the bytes that it is to read: of a year's file the share of the year up to the end of the last
+period asked, as the read ends there (`HistorySource.bytes`); a file of all time counts whole, as nobody knows where
+that end is in it. The percentage is that of the last event, the time left that of the moment of asking.
 
 The work of an activity is its size: the people, articles and files of its lists together, and ten for each account that
 is asked for its edits with a hashtag. The sizes of all categories are asked before the first stage that goes by

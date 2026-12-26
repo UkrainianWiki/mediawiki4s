@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 import upickle.default.{ReadWriter, read as parse, write}
 
-/** How many seconds a pass over the edit history files took that has so many `bytes`. */
+/** How many seconds a pass over the edit history files took that has so many `bytes` to read. */
 final case class PassTime(seconds: Double, bytes: Long) derives ReadWriter
 
 /** How many seconds each stage of a count took, by its id; in the counting each activity, by the id
@@ -38,7 +38,7 @@ final case class RunTimes(
 object RunTimes:
 
   /** Changes with the form of the file, and with the rule for which times are kept. */
-  private val Format = 4
+  private val Format = 5
 
   /** By what the time of the pass over the files of `wikis` is kept. */
   private[ui] def keyOf(wikis: Vector[String]): String = wikis.sorted.mkString(" ")

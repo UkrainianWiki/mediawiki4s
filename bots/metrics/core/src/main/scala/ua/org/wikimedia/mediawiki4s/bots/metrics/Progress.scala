@@ -25,9 +25,9 @@ enum RunStage(val id: String):
 
   case Writing extends RunStage("writing")
 
-/** One pass over the edit history files of `wikis`, `bytes` of them, for the `units` whose edits
-  * come from these: it begins once the lists of all of them are read. A run makes one pass at a
-  * time, and reads each wiki's files in one alone.
+/** One pass over the edit history files of `wikis`, about `bytes` of which are to be read, for the
+  * `units` whose edits come from these: it begins once the lists of all of them are read. A run
+  * makes one pass at a time, and reads each wiki's files in one alone.
   */
 final case class HistoryPass(wikis: Vector[String], units: Vector[RunUnit], bytes: Long)
 

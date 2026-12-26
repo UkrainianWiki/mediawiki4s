@@ -450,19 +450,14 @@ private[metrics] object EditIndex:
     refuseMixed(parts.map(_.name))
     val reading = Reading(wanted)
     val periods = wanted.map(_.period)
-    val levels = wanted.exists(_.works.nonEmpty)
     // Only of them is anything kept of a deleted edit, so no other run fails for one that is odd.
     val named = wanted.exists(_.accounts.nonEmpty)
     for
       first <- periods.map(_.from).minOption
       until <- periods.map(_.until).maxOption
-      from = if levels then Instant.MIN else first
+      from = if needsLevels(wanted) then Instant.MIN else first
     do
-      parts
-        .filter(part =>
-          if levels then part.name.span.overlaps(from, until)
-          else periods.exists(of => part.name.span.overlaps(of.from, of.until))
-        )
+      partsRead(parts, wanted)
         .sortBy(_.name.span.text)
         .foreach(part =>
           around(
@@ -473,6 +468,23 @@ private[metrics] object EditIndex:
           )
         )
     reading.result
+
+  /** Those of `parts` that [[read]] opens for what is `wanted`, each up to the end of the last
+    * period.
+    */
+  private[metrics] def partsRead(
+      parts: Vector[HistoryPart],
+      wanted: Vector[Wanted]
+  ): Vector[HistoryPart] =
+    val periods = wanted.map(_.period)
+    periods.map(_.until).maxOption.fold(Vector.empty) { until =>
+      parts.filter(part =>
+        if needsLevels(wanted) then part.name.span.overlaps(Instant.MIN, until)
+        else periods.exists(of => part.name.span.overlaps(of.from, of.until))
+      )
+    }
+
+  private def needsLevels(wanted: Vector[Wanted]): Boolean = wanted.exists(_.works.nonEmpty)
 
   private def refuseMixed(parts: Vector[PartName]): Unit =
     for
