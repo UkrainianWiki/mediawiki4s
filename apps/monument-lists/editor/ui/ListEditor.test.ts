@@ -105,7 +105,7 @@ describe('the table', () => {
     expect(all().attributes('aria-expanded')).toBe('false')
     await all().trigger('click')
     expect(shown.find('pre').text()).toContain('| name = Barn')
-    expect(shown.find('input, textarea').exists()).toBe(false)
+    expect(shown.find('input:not([type="checkbox"]), textarea').exists()).toBe(false)
   })
 })
 
@@ -305,7 +305,7 @@ describe('a warning', () => {
     await link.trigger('click')
     await flushPromises()
     expect(document.activeElement).toBe(cell(editor, 2, 'ID').element)
-    expect(editor.find('[role="grid"] input').exists()).toBe(false)
+    expect(editor.find('[role="grid"] input:not([type="checkbox"])').exists()).toBe(false)
   })
 
   test('shows the other row also when the search had left it out', async () => {

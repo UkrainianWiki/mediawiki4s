@@ -173,6 +173,15 @@ function keydown(event: KeyboardEvent): void {
   }
 }
 
+// A click on no control would take the caret out of the input, and Space would then scroll the
+// page.
+function mousedown(event: MouseEvent): void {
+  if (!props.editing) return
+  const on = event.target as HTMLElement
+  if (on.closest('input, textarea, button:not(:disabled), label, a, [role="option"]')) return
+  event.preventDefault()
+}
+
 function focusout(event: FocusEvent): void {
   const cell = event.currentTarget as HTMLElement
   const to = event.relatedTarget as Node | null
@@ -208,6 +217,7 @@ function focusout(event: FocusEvent): void {
     @click="editing || emit('edit', index)"
     @keydown.capture="keydown"
     @focusout="focusout"
+    @mousedown="mousedown"
   >
     <FieldInput
       v-if="editing"

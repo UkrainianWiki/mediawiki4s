@@ -31,6 +31,7 @@ import type { Note, RowNotes } from './notes.ts'
 import QuickFix from './QuickFix.vue'
 import { smallSize, valueSize, wrappedLines } from './text.ts'
 import Thumb from './Thumb.vue'
+import TickBox from './TickBox.vue'
 import { useInView } from './virtual.ts'
 
 const props = defineProps<{
@@ -49,8 +50,14 @@ const props = defineProps<{
   ask: (key: number, field?: string) => Action[]
   /** The wikitext being written, by the key of its row. */
   drafts: ReadonlyMap<number, Draft>
+  /** The keys of the ticked rows. */
+  ticked: ReadonlySet<number>
 }>()
-const emit = defineEmits<{ open: [key: number] }>()
+const emit = defineEmits<{
+  open: [key: number]
+  tick: [key: number, range: boolean, shown: number[]]
+  tickAll: [keys: number[], on: boolean]
+}>()
 
 const msg = useMessages()
 const uid = useId()
@@ -89,8 +96,16 @@ onBeforeUnmount(() => {
   observed?.disconnect()
 })
 
-/** The room for a line of an entry in rem: the list without the entry's padding. */
-const room = computed(() => Math.max(1, width.value - 2.5))
+/** The room for a line of an entry in rem: the list without the entry's padding and its box. */
+const room = computed(() => Math.max(1, width.value - 4.25))
+
+const keysShown = computed(() => props.rows.map(row => row.key))
+const keysOf = (table: number): number[] =>
+  props.rows.filter(row => row.table === table).map(row => row.key)
+const allTicked = (keys: readonly number[]): boolean =>
+  keys.length > 0 && keys.every(key => props.ticked.has(key))
+const someTicked = (keys: readonly number[]): boolean => keys.some(key => props.ticked.has(key))
+const tickKeys = (keys: number[]): void => emit('tickAll', keys, !allTicked(keys))
 /** Bold letters are wider than the plain ones that widths are reckoned for. */
 const bold = 1.08
 
@@ -130,7 +145,7 @@ function heightOf(entry: ReturnType<typeof shortOf>, number: number): number {
 }
 
 type Item =
-  | { id: string; heading: string; row?: undefined; height: number }
+  | { id: string; table: number; heading: string; row?: undefined; height: number }
   | {
       id: number
       row: RowView
@@ -147,9 +162,10 @@ const items = computed<Item[]>(() =>
     return [
       {
         id: `table ${table}`,
+        table,
         heading: title,
         height: Math.round(
-          Math.max(2.25, 1 + 1.25 * wrappedLines(title, (width.value - 1) / bold, valueSize)) *
+          Math.max(2.25, 1 + 1.25 * wrappedLines(title, (width.value - 2.75) / bold, valueSize)) *
             rem.value
         )
       },
@@ -207,6 +223,15 @@ defineExpose({ focusRow, refocus })
 </script>
 
 <template>
+  <div v-if="rows.length" class="ml-short__all">
+    <TickBox
+      :checked="allTicked(keysShown)"
+      :some="someTicked(keysShown)"
+      :label="msg('tick-shown')"
+      @tick="tickKeys(keysShown)"
+    />
+    <span aria-hidden="true">{{ msg('tick-shown') }}</span>
+  </div>
   <div ref="body" class="ml-short" role="list" :aria-label="label">
     <template v-for="{ item, above } in mounted" :key="item.id">
       <div v-if="above" :style="{ height: `${above}px` }" role="presentation" />
@@ -216,6 +241,12 @@ defineExpose({ focusRow, refocus })
         :style="{ height: `${item.height}px` }"
         role="listitem"
       >
+        <TickBox
+          :checked="allTicked(keysOf(item.table))"
+          :some="someTicked(keysOf(item.table))"
+          :label="msg('tick-section', item.heading)"
+          @tick="tickKeys(keysOf(item.table))"
+        />
         <span :lang="config.lang">{{ item.heading }}</span>
       </div>
       <div
@@ -226,6 +257,11 @@ defineExpose({ focusRow, refocus })
         :style="{ height: `${item.height}px` }"
         @focusin="active = item.row.key"
       >
+        <TickBox
+          :checked="ticked.has(item.row.key)"
+          :label="msg('tick-row', numberOf(item.row.key))"
+          @tick="shift => emit('tick', item.row!.key, shift, keysShown)"
+        />
         <div class="ml-short__head">
           <span class="ml-short__number">{{ numberOf(item.row.key) }}</span>
           <span class="ml-short__id" :lang="config.lang">{{ item.entry.id }}</span>
@@ -284,6 +320,7 @@ defineExpose({ focusRow, refocus })
 .ml-short__heading {
   display: flex;
   align-items: center;
+  gap: 0.5rem;
   box-sizing: border-box;
   padding: 0 0.5rem;
   border-bottom: 1px solid var(--border-color-base, #a2a9b1);
@@ -291,12 +328,29 @@ defineExpose({ focusRow, refocus })
   font-weight: 700;
 }
 
+.ml-short__all {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.875rem;
+}
+
+/* The box of an entry stands above the button that is laid over the whole of it. */
+.ml-short__entry > .ml-tick {
+  position: absolute;
+  top: 0.25rem;
+  inset-inline-start: 0;
+  z-index: 2;
+  padding: 0 0.5rem 0.75rem;
+}
+
 .ml-short__entry {
   position: relative;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  padding: 0.25rem 2rem 0.25rem 0.5rem;
+  padding: 0.25rem 2rem 0.25rem 2.25rem;
   overflow: hidden;
   border-bottom: 1px solid var(--border-color-muted, #dadde3);
 }

@@ -334,7 +334,7 @@ describe('one editor of a row at a time', () => {
       const [, giveUp] = editor.find('.ml-grid .ml-mend__buttons').findAll('button')
       await giveUp!.trigger('click')
       await flushPromises()
-      expect(editor.find('.ml-grid input').exists()).toBe(false)
+      expect(editor.find('.ml-grid input:not([type="checkbox"])').exists()).toBe(false)
       expect(document.activeElement).toBe(at(keys[0]!, 1))
       await press(editor, 'ArrowDown')
       expect(document.activeElement).toBe(at(keys[1]!, 1))

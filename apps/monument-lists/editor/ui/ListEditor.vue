@@ -32,12 +32,14 @@ import {
   type Offer,
   type Partly,
   type Rewritten,
-  type RowView
+  type RowView,
+  type Write
 } from '../state/useList.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import type { Change } from '../wikitext/change.ts'
 import type { Span } from '../wikitext/page.ts'
 import { asking } from './asking.ts'
+import type { Given } from './bulk.ts'
 import { brokenRow, fixLabel, signsByRow, signText } from './broken.ts'
 import { columnsOf, labelIn } from './columns.ts'
 import { contextKey } from './context.ts'
@@ -45,9 +47,12 @@ import { useDrafts, type Draft } from './drafts.ts'
 import { fileLookups, lookUpOrders } from './known.ts'
 import ListTable from './ListTable.vue'
 import { findingText, rowNotes } from './notes.ts'
+import PasteDialog, { type Pasted } from './PasteDialog.vue'
 import RowForm from './RowForm.vue'
 import SafeFixes from './SafeFixes.vue'
+import SetFieldDialog from './SetFieldDialog.vue'
 import ShortList from './ShortList.vue'
+import { useTicks } from './ticks.ts'
 
 const props = defineProps<{
   apis: Apis
@@ -152,6 +157,29 @@ const shown = computed(() => {
 })
 
 const readonly = computed(() => status.value !== 'ready' || uncertain.value)
+
+const ticks = useTicks(() => rows.value)
+const tickedRows = computed(() => rows.value.filter(row => ticks.ticked.value.has(row.key)))
+const shownKeys = computed(() => new Set(shown.value.map(row => row.key)))
+const tickedText = computed(() => {
+  const all = tickedRows.value
+  if (all.length === 0) return ''
+  const unseen = all.filter(row => !shownKeys.value.has(row.key)).length
+  return unseen ? msg('ticked-unseen', all.length, unseen) : msg('ticked', all.length)
+})
+/** Said aloud only: the bar goes with the last tick, and cannot tell of it. */
+const unticked = ref('')
+watch(tickedText, (now, before) => (unticked.value = now || !before ? '' : msg('ticked-none')))
+
+function untick(): void {
+  ticks.clear()
+  // The bar goes, and with it the button that had the focus.
+  keepFocus()
+}
+
+/** The dialog open over the ticked rows, or over a paste. */
+const setting = ref(false)
+const pasting = shallowRef<Pasted>()
 const failed = computed(() => failure.value?.code ?? msg('no-answer'))
 const pageFindings = computed(() => findings.value.filter(finding => finding.row === undefined))
 
@@ -191,7 +219,18 @@ const narrowRoom = (narrow: boolean): boolean =>
   (editor.value?.offsetWidth || window.innerWidth) <
   (narrow ? 42 : 40) * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
 const phone = shallowRef(narrowRoom(false))
-const resized = (): void => void (phone.value = narrowRoom(phone.value))
+/**
+ * Whether the bar has room for the safe fixes' words: by the editor's own room, which a wiki's
+ * sidebar narrows. With two bounds, as the words may change what the page's scroll bar takes.
+ */
+const roomyRoom = (roomy: boolean): boolean =>
+  (editor.value?.offsetWidth || window.innerWidth) >=
+  (roomy ? 87 : 88) * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+const roomy = shallowRef(false)
+const resized = (): void => {
+  phone.value = narrowRoom(phone.value)
+  roomy.value = roomyRoom(roomy.value)
+}
 let observed: ResizeObserver | undefined
 onMounted(() => {
   resized()
@@ -207,23 +246,41 @@ onBeforeUnmount(() => {
 })
 const form = useTemplateRef<InstanceType<typeof RowForm>>('form')
 
-// The table goes, and with it what had the focus: what a cell holds is taken while it still
-// stands, and the row's entry gets the focus.
+// The table or the list goes, and with it what had the focus: what a cell holds is taken while it
+// still stands, and the row gets the focus in what takes its place.
 watch(phone, async narrow => {
   const held = document.activeElement
-  if (!narrow || !(held instanceof HTMLElement) || !editor.value?.contains(held)) return
-  const line = held.closest<HTMLElement>('.ml-main__table [data-key]')
+  if (!(held instanceof HTMLElement) || !editor.value?.contains(held)) return
+  const line = held.closest<HTMLElement>(
+    narrow ? '.ml-main__table [data-key]' : '.ml-short [data-key]'
+  )
   if (!line) return
   const key = Number(line.dataset.key)
   held.blur()
   await nextTick()
-  // With a form open the list is not drawn: the form has the focus.
+  // With a form open neither is drawn anew: the form has the focus.
   if (openRow.value) form.value?.focusHeading()
-  else await short.value?.focusRow(key)
+  else await (narrow ? short.value : table.value)?.focusRow(key)
 })
 
 const numbers = computed(() => new Map(rows.value.map((row, at) => [row.key, at + 1])))
 const numberOf = (key: number): number => numbers.value.get(key) ?? 0
+
+/** The rows shown as their wikitext, which take no value from outside it. */
+const asText = computed(
+  () =>
+    new Set(rows.value.filter(row => row.problem || drafts.value.has(row.key)).map(row => row.key))
+)
+const given = computed(
+  (): Given => ({
+    msg,
+    config: props.config,
+    rows: rows.value,
+    asText: asText.value,
+    numberOf,
+    language: props.language
+  })
+)
 
 const openRow = computed(() => rows.value.find(row => row.key === opened.value))
 // A row that is no more has no form: the page was read again, or the row removed.
@@ -355,6 +412,21 @@ function commitAll(key: number, values: [string, string][]): void {
 }
 
 const apply = (offers: Offer[]) => made(list.apply(offers))
+
+function write(writes: Write[]) {
+  done.value = ''
+  return list.setEach(writes)
+}
+
+/** A dialog is closed: the focus goes back to where the paste was, else to where it was. */
+async function closed(): Promise<void> {
+  const { key: from, field } = pasting.value ?? {}
+  setting.value = false
+  pasting.value = undefined
+  await nextTick()
+  if (from !== undefined && !phone.value) await table.value?.focusCell(from, field)
+  keepFocus()
+}
 /** The person's text that waits to be agreed to. */
 const asked = shallowRef<{ key: number; text: string; done: () => void; count: number }>()
 
@@ -406,7 +478,16 @@ async function dropStored(): Promise<void> {
 </script>
 
 <template>
-  <div ref="editor" class="ml-editor" :class="{ 'ml-editor--row': phone && openRow }" :lang="language">
+  <div
+    ref="editor"
+    class="ml-editor"
+    :class="{
+      'ml-editor--row': phone && openRow,
+      'ml-editor--roomy': roomy,
+      'ml-editor--ticked': tickedText
+    }"
+    :lang="language"
+  >
     <header class="ml-bar">
       <h2 class="ml-bar__title" :lang="config.lang">{{ title }}</h2>
       <CdxSearchInput
@@ -454,6 +535,7 @@ async function dropStored(): Promise<void> {
 
     <CdxMessage v-if="failure?.stored" type="error">
       <p>{{ msg('stored-unreadable') }}</p>
+      <p v-if="failure.kept">{{ msg('stored-kept', failure.kept) }}</p>
       <ul>
         <li v-for="(change, at) in failure.stored.changes" :key="at">{{ told(change) }}</li>
         <li v-for="(mend, at) in failure.stored.mends" :key="`mend ${at}`">
@@ -548,6 +630,9 @@ async function dropStored(): Promise<void> {
             :label="title"
             :ask="askShort"
             :drafts="drafts"
+            :ticked="ticks.ticked.value"
+            @tick="ticks.toggle"
+            @tick-all="ticks.set"
             @open="opened = $event"
           />
         </template>
@@ -569,6 +654,10 @@ async function dropStored(): Promise<void> {
             :offers="list.offers"
             :drafts="drafts"
             :current="opened"
+            :ticked="ticks.ticked.value"
+            @tick="ticks.toggle"
+            @tick-all="ticks.set"
+            @paste="pasting = $event"
             @apply="apply"
             @mend="(key: number, span?: Span) => emit('mend', key, span)"
             @draft="setDraft"
@@ -606,6 +695,35 @@ async function dropStored(): Promise<void> {
         />
       </div>
     </template>
+    <span class="ml-hidden" role="status">{{ tickedText || unticked }}</span>
+    <div v-if="tickedText && !(phone && openRow)" class="ml-ticked">
+      <span class="ml-ticked__count">{{ tickedText }}</span>
+      <CdxButton :disabled="readonly" @click="setting = true">{{ msg('set-field') }}</CdxButton>
+      <CdxButton :disabled="readonly" @click="pasting = { text: '' }">
+        {{ msg('paste-column') }}
+      </CdxButton>
+      <CdxButton weight="quiet" @click="untick">{{ msg('untick-all') }}</CdxButton>
+    </div>
+    <SetFieldDialog
+      :open="setting"
+      :given="given"
+      :targets="tickedRows"
+      :shown="shownKeys"
+      :language="language"
+      :readonly="readonly"
+      :apply="write"
+      @close="closed"
+    />
+    <PasteDialog
+      :pasted="pasting"
+      :given="given"
+      :ticked="tickedRows"
+      :shown="shown"
+      :language="language"
+      :readonly="readonly"
+      :apply="write"
+      @close="closed"
+    />
   </div>
 </template>
 
@@ -699,15 +817,13 @@ async function dropStored(): Promise<void> {
   display: none;
 }
 
-/* The safe fixes' words are long: beside them the bar of a narrower window takes two lines. */
-@media (max-width: 88rem) {
-  .ml-editor .ml-safe .ml-bar__word {
-    display: none;
-  }
+/* The safe fixes' words are long: beside them the bar of a narrower editor takes two lines. */
+.ml-editor:not(.ml-editor--roomy) .ml-safe .ml-bar__word {
+  display: none;
+}
 
-  .ml-editor .ml-safe__count {
-    display: inline;
-  }
+.ml-editor:not(.ml-editor--roomy) .ml-safe__count {
+  display: inline;
 }
 
 /* The icon alone on a narrow screen; the button keeps its name. */
@@ -715,6 +831,30 @@ async function dropStored(): Promise<void> {
   .ml-editor .ml-bar__word {
     display: none;
   }
+}
+
+/* At the window's foot while the page has more below, so that ticking a row moves none. */
+.ml-editor .ml-ticked {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border-color-progressive, #36c);
+  background-color: var(--background-color-progressive-subtle, #eaf3ff);
+}
+
+.ml-editor .ml-ticked__count {
+  font-weight: 700;
+}
+
+/* A cell or an entry brought into sight stands clear of the bar. */
+.ml-editor--ticked .ml-grid .ml-body .ml-cell,
+.ml-editor--ticked .ml-short__open {
+  scroll-margin-bottom: 4rem;
 }
 
 .ml-editor .ml-lost textarea {

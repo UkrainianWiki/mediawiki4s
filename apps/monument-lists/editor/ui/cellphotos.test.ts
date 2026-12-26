@@ -113,6 +113,15 @@ describe('a photo cell being edited', () => {
       tells.at(-1)!()
       await flushPromises()
       expect(scrolled).toEqual([['ml-cell__input', { block: 'nearest', inline: 'nearest' }]])
+      // Told again of results no higher, as at each key typed, the page is left where it is.
+      scrolled.length = 0
+      tells.at(-1)!()
+      await flushPromises()
+      expect(scrolled).toEqual([])
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ height: 90 } as DOMRect)
+      tells.at(-1)!()
+      await flushPromises()
+      expect(scrolled).toHaveLength(1)
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
       vi.unstubAllGlobals()

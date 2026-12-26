@@ -4,11 +4,22 @@
  * are mounted, and the rows that hold the focus or an input; `aria-rowcount` and `aria-rowindex`
  * tell the rest to a screen reader. The keys move as in the ARIA grid pattern.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  onUpdated,
+  shallowRef,
+  useId,
+  useTemplateRef,
+  watch
+} from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
 import type { ListFinding, Offer, RowView } from '../state/useList.ts'
+import { pastedLines } from '../paste.ts'
 import { unlinked } from '../parts.ts'
 import type { Span } from '../wikitext/page.ts'
 import type { Action } from './actions.ts'
@@ -21,6 +32,8 @@ import type { Ending } from './ListCell.vue'
 import ListRow from './ListRow.vue'
 import { framed, widthTaker } from './measure.ts'
 import { rowNotes } from './notes.ts'
+import type { Pasted } from './PasteDialog.vue'
+import TickBox from './TickBox.vue'
 import { useEditor } from './context.ts'
 import { useInView } from './virtual.ts'
 
@@ -46,6 +59,8 @@ const props = defineProps<{
   current?: number
   /** The wikitext being written, by the key of its row. */
   drafts: ReadonlyMap<number, Draft>
+  /** The keys of the ticked rows. */
+  ticked: ReadonlySet<number>
   /** The fixes of a finding that is a sign. */
   offers: (finding: ListFinding) => Offer[]
 }>()
@@ -62,9 +77,15 @@ const emit = defineEmits<{
   reveal: []
   /** What was done to a value pasted or typed in a cell. */
   told: [text: string]
+  /** A row's tick is turned over; `shown` is the order a range is taken in. */
+  tick: [key: number, range: boolean, shown: number[]]
+  tickAll: [keys: number[], on: boolean]
+  /** Several lines were pasted: they are to be shown as a column before anything is written. */
+  paste: [pasted: Pasted]
 }>()
 
 const msg = useMessages()
+const uid = useId()
 
 const columns = computed(() => columnsOf(props.config, props.language, props.all))
 const numbers = computed(() => new Map(props.rows.map((row, i) => [row.key, i + 1])))
@@ -90,7 +111,10 @@ const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1
 const room = shallowRef(80)
 const narrow = computed(() => room.value < 40)
 
-const numberWidth = computed(() => (narrow.value ? 2.5 : 3))
+// The tick box stands beside the number; four figures take more.
+const numberWidth = computed(
+  () => (narrow.value ? 3.5 : 3.75) + (props.rows.length > 999 ? 0.5 : 0)
+)
 const warned = computed(
   () => new Set([...notes.value.values()].flatMap(note => Object.keys(note.cells)))
 )
@@ -206,7 +230,7 @@ const lines = computed(() => {
 const pixels = (height: number): number => Math.round(height * rem)
 
 type Item =
-  | { id: string; heading: string; row?: undefined; height: number }
+  | { id: string; table: number; heading: string; row?: undefined; height: number }
   | { id: number; row: RowView; height: number; heading?: undefined }
 
 const items = computed<Item[]>(() =>
@@ -215,7 +239,7 @@ const items = computed<Item[]>(() =>
     if (props.filtering && rows.length === 0) return []
     const name = unlinked(heading) || msg('table', table + 1)
     return [
-      { id: `table ${table}`, heading: name, height: pixels(2.5) },
+      { id: `table ${table}`, table, heading: name, height: pixels(2.5) },
       ...rows.map(row => ({
         id: row.key,
         row,
@@ -234,6 +258,68 @@ const active = shallowRef<Position>()
 const editing = shallowRef<Position>()
 
 const rowsShown = computed(() => items.value.flatMap(item => (item.row ? [item.row] : [])))
+const keysShown = computed(() => rowsShown.value.map(row => row.key))
+
+const keysOfTable = computed(() => {
+  const tables = new Map<number, number[]>()
+  for (const row of rowsShown.value) {
+    const keys = tables.get(row.table)
+    if (keys) keys.push(row.key)
+    else tables.set(row.table, [row.key])
+  }
+  return tables
+})
+const allTicked = (keys: readonly number[] = []): boolean =>
+  keys.length > 0 && keys.every(key => props.ticked.has(key))
+const someTicked = (keys: readonly number[] = []): boolean =>
+  keys.some(key => props.ticked.has(key))
+const tickKeys = (keys: number[] = []): void => emit('tickAll', keys, !allTicked(keys))
+
+const tick = (key: number, range: boolean): void => emit('tick', key, range, keysShown.value)
+
+/** A click on a box leaves the focus on it, where the arrows would not move. */
+function clicked(key: number, range: boolean): void {
+  tick(key, range)
+  void focusOn({ key, col: 0 })
+}
+
+/**
+ * Several lines pasted into a cell, or into its input, are a column. One line is pasted as
+ * anywhere, and so is anything into a box whose value has lines already.
+ */
+function pasted(event: ClipboardEvent): void {
+  const target = event.target as HTMLElement
+  const cell = target.closest<HTMLElement>('[data-col]')
+  const line = cell?.closest<HTMLElement>('[data-key]')
+  if (props.readonly || !cell || !line) return
+  const key = Number(line.dataset.key)
+  const row = rowsShown.value.find(one => one.key === key)
+  if (!row || asText(row)) return
+  const text = event.clipboardData?.getData('text/plain') ?? ''
+  if (pastedLines(text).length < 2) return
+  const box =
+    target instanceof HTMLTextAreaElement ||
+    (target instanceof HTMLInputElement && target.type !== 'checkbox')
+      ? target
+      : undefined
+  if (box?.value.includes('\n')) return
+  event.preventDefault()
+  event.stopPropagation()
+  const field = columns.value[Number(cell.dataset.col) - 1]?.field.name
+  const from: Pasted = {
+    text,
+    key,
+    down: !props.ticked.has(key),
+    ...(field !== undefined && { field }),
+    ...(box && {
+      before: box.value.slice(0, box.selectionStart ?? 0),
+      after: box.value.slice(box.selectionEnd ?? box.value.length)
+    })
+  }
+  // The cell is closed first, so that what was typed in it is taken before anything is shown.
+  editing.value = undefined
+  void nextTick(() => emit('paste', from))
+}
 
 /** The one cell that Tab reaches: the last that had the focus, else the first. */
 const tabbable = computed((): Position | undefined => {
@@ -418,7 +504,10 @@ function keydown(event: KeyboardEvent): void {
   const col = Number(cell.dataset.col)
   // In the wikitext of a broken row, on a button and in a menu the keys are their own.
   const target = event.target as HTMLElement
-  if (['PRE', 'BUTTON', 'TEXTAREA'].includes(target.tagName) || target.closest('.ml-quickfix')) {
+  if (
+    ['PRE', 'BUTTON', 'TEXTAREA', 'INPUT'].includes(target.tagName) ||
+    target.closest('.ml-quickfix')
+  ) {
     if (event.key === 'Escape') cell.focus()
     return
   }
@@ -432,6 +521,10 @@ function keydown(event: KeyboardEvent): void {
   // The column held, which a broken row on the way may show as its only cell.
   const held = active.value?.col ?? col
   const moves: Partial<Record<string, () => void>> = {
+    ' ': () => {
+      if (event.ctrlKey) tickKeys(keysOfTable.value.get(row.table))
+      else tick(row.key, event.shiftKey)
+    },
     ArrowUp: () => to(at - 1, held),
     ArrowDown: () => to(at + 1, held),
     ArrowLeft: () => to(at, Math.max(0, col - 1)),
@@ -457,6 +550,9 @@ function keydown(event: KeyboardEvent): void {
 // A value that grows past the last row would give the rows a scrolling box of their own, with a
 // second scroll bar beside the page's: room is made under them instead.
 const under = shallowRef(0)
+
+/** How high what a search told of was when it was last brought into sight. */
+const brought = new WeakMap<Element, number>()
 
 // A text area grows after it is opened, and as it is typed in: the room follows what is grown.
 let watched: ResizeObserver | undefined
@@ -499,7 +595,15 @@ function measureRoom(table: HTMLElement, grown: NodeListOf<HTMLElement>): void {
   // What a search told of hangs under its cell, on a low row out of the window: the person asked
   // for it, so it is brought there, once the room for it is made.
   const told = [...grown].find(one => one.querySelector('.ml-found, .ml-photo__said:not(:empty)'))
-  if (told) void nextTick(() => told.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))
+  const results = told?.querySelector('.ml-found, .ml-photo__said:not(:empty)')
+  if (told && results) {
+    // Only as they come or grow: each key typed makes room anew, and would pull the page back.
+    const height = results.getBoundingClientRect().height
+    if (height > (brought.get(results) ?? -1)) {
+      void nextTick(() => told.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))
+    }
+    brought.set(results, height)
+  }
   // With the room made there is nothing to scroll to: the rows go back to their place.
   if (table.scrollTop && under.value) void nextTick(() => (table.scrollTop = 0))
 }
@@ -511,7 +615,10 @@ function refocus(): void {
 }
 /** The focus goes to a row's number, as when its form is closed. */
 const focusRow = (key: number): Promise<void> => focusOn({ key, col: 0 })
-defineExpose({ refocus, focusRow })
+/** To a row's cell of a field, or to its number where the field has no column. */
+const focusCell = (key: number, field?: string): Promise<void> =>
+  focusOn({ key, col: columns.value.findIndex(column => column.field.name === field) + 1 })
+defineExpose({ refocus, focusRow, focusCell })
 
 /** The header and the rows are scrolled sideways together. */
 function follow(event: Event): void {
@@ -531,9 +638,12 @@ function follow(event: Event): void {
     :aria-rowcount="items.length + 1"
     :aria-colcount="columns.length + 1"
     :aria-readonly="readonly || undefined"
+    aria-multiselectable="true"
+    :aria-describedby="`${uid}-keys`"
     :style="{ '--ml-number': `${numberWidth}rem`, '--ml-ids': `${idsWidth}rem` }"
     @keydown="keydown"
   >
+    <span :id="`${uid}-keys`" class="ml-hidden">{{ msg('tick-keys') }}</span>
     <div ref="head" class="ml-head" role="rowgroup" tabindex="-1" @scroll="follow">
       <div
         class="ml-row"
@@ -542,6 +652,12 @@ function follow(event: Event): void {
         :style="{ gridTemplateColumns: template, width: total }"
       >
         <div class="ml-cell ml-cell--number" role="columnheader" aria-colindex="1">
+          <TickBox
+            :checked="allTicked(keysShown)"
+            :some="someTicked(keysShown)"
+            :label="msg('tick-shown')"
+            @tick="tickKeys(keysShown)"
+          />
           {{ msg('row-number') }}
         </div>
         <div
@@ -567,6 +683,7 @@ function follow(event: Event): void {
       @focusin="makeRoom"
       @focusout="makeRoom"
       @input="makeRoom"
+      @paste.capture="pasted"
     >
       <div :style="{ width: total }" role="presentation">
         <template v-for="{ item, line, above } in mounted" :key="item.id">
@@ -579,6 +696,13 @@ function follow(event: Event): void {
             :style="{ height: `${item.height}px` }"
           >
             <div role="gridcell" :aria-colspan="columns.length + 1">
+              <TickBox
+                :checked="allTicked(keysOfTable.get(item.table))"
+                :some="someTicked(keysOfTable.get(item.table))"
+                :label="msg('tick-section', item.heading)"
+                skipped
+                @tick="tickKeys(keysOfTable.get(item.table))"
+              />
               <span :lang="config.lang">{{ item.heading }}</span>
             </div>
           </div>
@@ -603,6 +727,8 @@ function follow(event: Event): void {
             :readonly="readonly"
             :monument="monumentOf(item.row.values, config)"
             :current="current === item.row.key"
+            :ticked="ticked.has(item.row.key)"
+            @tick="clicked"
             @told="emit('told', $event)"
             :ask="ask"
             :ask-sign="askSign"
@@ -713,6 +839,31 @@ function follow(event: Event): void {
   color: var(--color-subtle, #54595d);
   text-align: end;
   cursor: pointer;
+}
+
+/* A disabled button keeps its clicks from the cell, and the caret would go: let them through. */
+.ml-grid .ml-cell__input button:disabled {
+  pointer-events: none;
+}
+
+/* The box is out of the flow, so that no row is higher for it. */
+.ml-grid .ml-cell--number .ml-tick {
+  position: absolute;
+  top: 0.5rem;
+  inset-inline-start: 0.25rem;
+  z-index: 1;
+}
+
+.ml-grid .ml-head .ml-cell--number {
+  padding-inline: 0.25rem;
+}
+
+.ml-grid .ml-head .ml-cell--number .ml-tick {
+  top: 0.25rem;
+}
+
+.ml-grid .ml-row--ticked .ml-cell--number {
+  background-color: var(--background-color-progressive-subtle, #eaf3ff);
 }
 
 .ml-grid .ml-cell--id {
@@ -1020,7 +1171,10 @@ function follow(event: Event): void {
 .ml-grid .ml-heading [role='gridcell'] {
   position: sticky;
   left: 0;
-  padding: 0 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.5rem 0 0.25rem;
 }
 
 .ml-grid .ml-broken {

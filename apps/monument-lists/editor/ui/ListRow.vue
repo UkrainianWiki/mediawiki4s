@@ -20,6 +20,7 @@ import ListCell, { type Ending } from './ListCell.vue'
 import type { RowNotes } from './notes.ts'
 import NoteText from './NoteText.vue'
 import QuickFix from './QuickFix.vue'
+import TickBox from './TickBox.vue'
 
 const props = defineProps<{
   view: RowView
@@ -55,6 +56,7 @@ const props = defineProps<{
   monument: string
   /** Whether its form is open. */
   current?: boolean
+  ticked: boolean
   /** The ways to mend what a cell's warnings, or without a field the row's, tell of. */
   ask: (key: number, field?: string) => Action[]
   askSign: (key: number, sign: Sign) => Action[]
@@ -71,6 +73,8 @@ const emit = defineEmits<{
   draft: [key: number, draft?: Draft]
   go: [key: number]
   told: [text: string]
+  /** `range` where Shift was held. */
+  tick: [key: number, range: boolean]
 }>()
 
 const msg = useMessages()
@@ -109,9 +113,11 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
       'ml-row--added': view.added,
       'ml-row--current': current,
       'ml-row--broken': broken,
-      'ml-row--editing': editing !== null
+      'ml-row--editing': editing !== null,
+      'ml-row--ticked': ticked
     }"
     role="row"
+    :aria-selected="ticked"
     :aria-rowindex="line"
     :data-key="view.key"
     :style="{
@@ -132,6 +138,12 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
       @focus="activate(0)"
       @click="emit('open', view.key)"
     >
+      <TickBox
+        :checked="ticked"
+        :label="msg('tick-row', number)"
+        skipped
+        @tick="shift => emit('tick', view.key, shift)"
+      />
       <div class="ml-cell__content">
         <span class="ml-cell__value">{{ number }}</span>
         <span v-if="view.added" class="ml-tag">{{ msg('row-new') }}</span>
