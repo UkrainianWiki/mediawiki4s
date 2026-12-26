@@ -30,7 +30,7 @@ import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.wikitext.TemplateParser
+import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 
 /** A consumer's view of the published artifacts: public API only. */
 @main def smoke(): Unit =
@@ -174,9 +174,11 @@ import ua.org.wikimedia.mediawiki4s.wikitext.TemplateParser
     require(cached.query.titles(Seq(PageTitle("Example page"))).prop(Info()).pages.all.isEmpty)
   once.assertExhausted()
 
-  // mediawiki4s-wikitext-sweble: a template's parameter, with Sweble's own libraries
-  val call = TemplateParser.parseOne("{{Box|{{Example_name|a=1}}}}", "example name")
-  require(call.flatMap(_.getParamOpt("a")) == Some("1"), s"wikitext-sweble: $call")
+  // mediawiki4s-wikitext: a template's parameter
+  val calls = Wikitext
+    .parse("{{Box|{{Example_name|a=1}}}}", WikiSyntax.wikimedia(TitleCodec(Vector.empty)))
+    .templates("Example name")
+  require(calls.flatMap(_.value("a")) == Vector("1"), s"wikitext: $calls")
 
   // the effect adapters compile against the published artifacts
   locally:

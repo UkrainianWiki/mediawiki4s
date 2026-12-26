@@ -1,5 +1,7 @@
 # Reading wikitext: `mediawiki4s-wikitext-sweble`
 
+Replaced on 2026-12-26: the module was removed before any release for `mediawiki4s-wikitext`, a parser of our own ([its design](2026-12-26-wikitext-parser-design.md)).
+
 Status: approved by the owner and built, 2026-12-26. The owner asked (2026-12-26) to reuse Sweble as it is for now, and the
 integration that legacy scalawiki has.
 
