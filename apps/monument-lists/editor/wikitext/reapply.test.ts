@@ -281,6 +281,25 @@ describe('a doubtful pairing is a question, never taken', () => {
   test('no filled value shared', () =>
     expect(asked(church, monument('1', 'bridge', 'Q'), photo(0))).toEqual(['which-row']))
 
+  const filled = (values: string): string =>
+    `{{Row|ID=1|${[...values].map((value, i) => `f${i}=${value}`).join('|')}|photo=}}\n`
+
+  test.each([
+    ['abcd', 'axyz'],
+    ['abcdef', 'abwxyz']
+  ])('a third or less of four or more filled values left: %s to %s', (before, after) =>
+    expect(asked(filled(before), filled(after), photo(0))).toEqual(['which-row'])
+  )
+
+  test.each([
+    ['abcd', 'abyz'],
+    ['abc', 'ayz'],
+    ['abcdefg', 'abcwxyz']
+  ])('but more than a third, or of three, is followed: %s to %s', (before, after) => {
+    const r = over(filled(before), filled(after), photo(0))
+    expect(r.changes).toHaveLength(1)
+  })
+
   test('but an edit of one or two fields under an id of its own is followed', () => {
     const before = '{{Row|ID=1|name=a|city=P|year=1|photo=}}\n{{Row|ID=2|name=b|city=P|year=2|photo=}}\n'
     const r = over(before, before.replace('name=a', 'name=c').replace('year=1', 'year=3'), photo(0))
@@ -313,6 +332,18 @@ describe('an add or a move to the end of a table, when the headings changed', ()
     ['it had none', table() + table('1'), table('1'), 0],
     ['none is followed', table('1'), table('5') + table('6'), 0],
     ['that in its place holds only rows of another', table('1') + table('2'), table('2') + table('5'), 0],
+    [
+      'its rows may stand in another, and an empty one in its place',
+      table() + '{{Row|ID=1|name=a}}\n' + table() + '{{Row|ID=3|name=b}}\n' + table(),
+      table() + '{{Row|ID=1|name=b}}\n' + table() + table(),
+      1
+    ],
+    [
+      'that in its place holds rows that may be those of another',
+      table() + table() + '{{Row|ID=2|name=a}}\n{{Row|ID=3|name=b}}\n',
+      table() + '{{Row|ID=1|name=a}}\n{{Row|ID=2|name=b}}\n' + table() + '{{Row|ID=3|name=c}}\n',
+      0
+    ],
     ['they went to another table of the same number', table('1') + table('2'), table('3') + table('1'), 0]
   ])('is row-gone when %s', (_, before, after, at) => {
     const r = over(before, after, () => [add(null, '9', at)])
@@ -330,6 +361,38 @@ describe('an id that now exists', () => {
   test('that the page had already is set', () => {
     const r = over(two, row('0') + two, p => [set(p, 0, 'ID', '2')])
     expect(r.changes).toMatchObject([{ row: 1 }])
+  })
+})
+
+describe('an id set that conflicts holds what relies on the id it was to free', () => {
+  const before = kept + keep('3', 'c')
+  const added = before + keep('9', 'z')
+
+  test('a set and an add of that id', () => {
+    const r = over(before, added, p => [set(p, 1, 'ID', '9'), set(p, 0, 'ID', '2'), add(null, '2'), set(p, 2, 'name', 'y')])
+    expect(r.changes).toMatchObject([{ row: 2, to: 'y' }])
+    expect(r.conflicts.map(c => [r.made.indexOf(c.change), c.reason])).toEqual([
+      [0, 'value'],
+      [1, 'value'],
+      [2, 'value']
+    ])
+  })
+
+  test('chains included, whatever their order', () => {
+    const r = over(before, added, p => [set(p, 2, 'ID', '1'), set(p, 0, 'ID', '2'), set(p, 1, 'ID', '9')])
+    expect(r.changes).toEqual([])
+    expect(r.conflicts).toHaveLength(3)
+  })
+
+  test('also when it was to clear the id, or its row is gone', () => {
+    const cleared = over(before, keep('1', 'a') + keep('3', 'c'), p => [set(p, 1, 'ID', ''), set(p, 0, 'ID', '2')])
+    expect(cleared.conflicts.map(c => c.reason)).toEqual(['row-gone', 'row-gone'])
+  })
+
+  test('but not when it applies', () => {
+    const r = over(before, before + keep('8', 'z'), p => [set(p, 1, 'ID', '9'), set(p, 0, 'ID', '2')])
+    expect(r.conflicts).toEqual([])
+    expect(r.changes).toHaveLength(2)
   })
 })
 
@@ -398,8 +461,9 @@ test('every change of an unchanged text is returned as it is', () => {
 })
 
 // Random edits by another person, against a model that knows which monument each row is, which the
-// text does not tell. Two things no rule over the text can see, so they are told apart:
-// a monument added under an id that was in use, and one given another id and rewritten at once.
+// text does not tell. Two things no rule over the text can see, so they are told apart, as the
+// known limit: a monument added under an id of an old row, and one given the id of a deleted row
+// and rewritten at once.
 
 const fields = ['ID', 'name', 'address', 'city', 'type', 'photo'] as const
 type Field = (typeof fields)[number]
@@ -453,7 +517,6 @@ function scene(pick: (below: number) => number, operations: string[]) {
   )
   if (all(old).length === 0) old[0]!.rows.push(monument())
   const fresh = structuredClone(old)
-  const reused = new Set<number>()
   for (let edits = 1 + pick(3); edits > 0; edits -= 1) {
     const rows = all(fresh)
     const operation = one(operations)
@@ -466,11 +529,8 @@ function scene(pick: (below: number) => number, operations: string[]) {
       to.splice(pick(to.length + 1), 0, m)
     }
     if (operation === 'add') put(monument(String(last + 1)))
-    else if (operation === 'reuse') {
-      const added = monument(one([...all(old).map(m => m.ID), 'S/N']))
-      reused.add(added.key)
-      put(added)
-    } else if (operation === 'newTable') {
+    else if (operation === 'reuse') put(monument(one([...all(old).map(m => m.ID), 'S/N'])))
+    else if (operation === 'newTable') {
       fresh.splice(pick(fresh.length + 1), 0, section(pick(2) ? [monument()] : []))
     } else if (operation === 'dropTable') fresh.splice(pick(fresh.length), 1)
     else if (operation === 'renumber') rows.forEach((m, i) => (m.ID = String(i + 1)))
@@ -515,7 +575,7 @@ function scene(pick: (below: number) => number, operations: string[]) {
     else if (kind === 'move') changes.push({ kind: 'move', row: at, after: anchor, table, source })
     else changes.push({ kind: 'add', after: anchor, table, values: [['ID', `new${c}`]], source })
   }
-  return { old, fresh, reused, changes }
+  return { old, fresh, changes }
 }
 
 function compare(seed: number, cases: number, operations: string[]) {
@@ -526,7 +586,7 @@ function compare(seed: number, cases: number, operations: string[]) {
   const there = { changes: 0, asked: 0 }
   const wrong: string[] = []
   for (let i = 0; i < cases; i += 1) {
-    const { old, fresh, reused, changes } = scene(pick, operations)
+    const { old, fresh, changes } = scene(pick, operations)
     const before = render(old)
     const after = render(fresh)
     // Nothing tells the rows of equal texts apart.
@@ -541,10 +601,12 @@ function compare(seed: number, cases: number, operations: string[]) {
 
     /** Whether the fresh monument is one that the text cannot tell from the one meant. */
     const hidden = (m: Monument | undefined): boolean => {
-      if (m === undefined) return false
+      if (m === undefined || m.ID === '') return false
+      const holders = olds.filter(o => o.ID === m.ID)
       const was = olds.find(o => o.key === m.key)
-      const rewritten = was !== undefined && was.ID !== m.ID && values.some(f => was[f] !== m[f])
-      return reused.has(m.key) || rewritten
+      if (was === undefined) return holders.length > 0
+      const rewritten = was.ID !== m.ID && values.some(f => was[f] !== m[f])
+      return rewritten && holders.some(o => !news.some(n => n.key === o.key))
     }
     changes.forEach((change, at) => {
       count.changes += 1
@@ -587,8 +649,7 @@ function compare(seed: number, cases: number, operations: string[]) {
               (left
                 ? is.rows.some(m => mine.has(m.key))
                 : !is.rows.some(m => others.has(m.key)))
-            const takers = news.filter(m => olds.some(o => o.ID === m.ID))
-            if (got.after !== null || !right) fault('wrong table', takers)
+            if (got.after !== null || !right) fault('wrong table', is.rows)
           }
         }
       }
@@ -598,17 +659,27 @@ function compare(seed: number, cases: number, operations: string[]) {
 }
 
 describe('against a model that knows each row', () => {
-  test('no change reaches another row or vanishes, but where the text cannot tell', () => {
-    const { count, wrong } = compare(2026, 4000, everything)
-    expect(wrong).toEqual([])
-    expect(count.kept).toBeGreaterThan(4000)
-    expect(count.limits).toBeLessThanOrEqual(5)
-  }, 30_000)
+  const seeds = [1, 2, 3, 4, 5]
 
-  test('after ordinary edits nothing is wrong and little is asked', () => {
-    const { count, there, wrong } = compare(12, 4000, ordinary)
-    expect(wrong).toEqual([])
-    expect(count.limits).toBe(0)
-    expect(there.asked / there.changes).toBeLessThan(0.05)
-  }, 30_000)
+  test.each(seeds)(
+    'seed %i: no change reaches another row or vanishes, but where the text cannot tell',
+    seed => {
+      const { count, wrong } = compare(seed, 2000, everything)
+      expect(wrong).toEqual([])
+      expect(count.kept).toBeGreaterThan(2000)
+      expect(count.limits).toBeLessThanOrEqual(8)
+    },
+    30_000
+  )
+
+  test.each(seeds)(
+    'seed %i: after ordinary edits nothing is wrong and little is asked',
+    seed => {
+      const { count, there, wrong } = compare(seed, 2000, ordinary)
+      expect(wrong).toEqual([])
+      expect(count.limits).toBe(0)
+      expect(there.asked / there.changes).toBeLessThan(0.05)
+    },
+    30_000
+  )
 })

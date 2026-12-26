@@ -124,8 +124,10 @@ export function reapply(
 }
 
 /**
- * A delete that conflicts keeps with it the other changes of its row, and what would bring its id
- * to another: applied without it, they would leave the list with the row twice or half changed.
+ * A delete that conflicts keeps with it the other changes of its row, since applied without it they
+ * would leave the list with the row half changed. And a delete or a set of an id that conflicts
+ * leaves its row with its id, so what would bring that id to another row is held too, and so on
+ * along a chain of such.
  */
 function holdBack(
   old: Page,
@@ -134,25 +136,36 @@ function holdBack(
   broughtIds: (change: Change) => string[] | undefined,
   idFields: string[]
 ): Outcome[] {
-  const rows = new Map<number, Conflict['reason']>()
-  const ids = new Map<string, Conflict['reason']>()
-  for (const outcome of outcomes) {
-    if (outcome === undefined || !('reason' in outcome) || outcome.change.kind !== 'delete') continue
-    const { row } = outcome.change
-    rows.set(row, outcome.reason)
-    const deleted = old.rows[row]
-    if (deleted === undefined) continue
-    const values = idFields.map(field => valueOf(deleted, field))
-    if (values.some(id => id !== '')) ids.set(JSON.stringify(values), outcome.reason)
+  const deletes = new Map<number, Conflict['reason']>()
+  /** The ids that stay on their rows, by the conflict that keeps them there. */
+  const kept = new Map<string, Conflict['reason']>()
+  const keep = ({ change, reason }: Conflict): void => {
+    if (change.kind === 'delete') deletes.set(change.row, reason)
+    else if (change.kind !== 'set' || !idFields.includes(change.field)) return
+    const row = old.rows[change.row]
+    if (row === undefined) return
+    const ids = idFields.map(field => valueOf(row, field))
+    if (ids.some(id => id !== '')) kept.set(JSON.stringify(ids), reason)
   }
-  return outcomes.map((outcome, i) => {
-    if (outcome === undefined || 'reason' in outcome) return outcome
-    const change = changes[i]!
-    const reason =
-      (change.kind === 'add' ? undefined : rows.get(change.row)) ??
-      ids.get(JSON.stringify(broughtIds(change)))
-    return reason === undefined ? outcome : { change, reason }
-  })
+  const held = [...outcomes]
+  for (const outcome of held) if (outcome && 'reason' in outcome) keep(outcome)
+  let more = true
+  while (more) {
+    more = false
+    held.forEach((outcome, i) => {
+      if (outcome === undefined || 'reason' in outcome) return
+      const change = changes[i]!
+      const reason =
+        (change.kind === 'add' ? undefined : deletes.get(change.row)) ??
+        kept.get(JSON.stringify(broughtIds(change)))
+      if (reason === undefined) return
+      const conflict: Conflict = { change, reason }
+      held[i] = conflict
+      keep(conflict)
+      more = true
+    })
+  }
+  return held
 }
 
 function lost(change: Change, found: Exclude<Found, number>): Conflict {
@@ -165,8 +178,9 @@ function tableOf(page: Page, row: number): number {
 
 /**
  * The table of the new page that an old one is. While as many tables have its heading, it is the
- * same in order among them, unless its rows went to another of them or that one holds only rows of
- * other tables; else the one table that holds the rows that are found. Nothing when neither tells.
+ * same in order among them, unless its rows went, or may have gone, to another of them, or that
+ * one holds rows of other tables, or may hold them, and none of its own; else the one table that
+ * holds the rows that are found. Nothing when neither tells.
  */
 function tableIn(old: Page, fresh: Page, table: number, found: Found[]): number | undefined {
   const source = old.tables[table]
@@ -186,8 +200,18 @@ function tableIn(old: Page, fresh: Page, table: number, found: Found[]): number 
   if (before.length !== after.length) return holding.size === 1 ? [...holding][0] : undefined
   const same = after[before.indexOf(table)]!
   if (holding.has(same)) return same
-  const others = tablesWith(old.tables.flatMap((t, i) => (i === table ? [] : t.rows)))
-  return others.has(same) || after.some(t => holding.has(t)) ? undefined : same
+  const elsewhere = old.tables.flatMap((t, i) => (i === table ? [] : t.rows))
+  const unfound = (rows: number[]): boolean => rows.some(row => typeof found[row] !== 'number')
+  const claimed = new Set(found)
+  // Rows of another table that are not found may be the ones that stand there now, and rows of
+  // this one that are not found may be those that no old row accounts for in another.
+  const doubtful =
+    (fresh.tables[same]!.rows.length > 0 && unfound(elsewhere)) ||
+    (unfound(source.rows) &&
+      after.some(t => t !== same && fresh.tables[t]!.rows.some(row => !claimed.has(row))))
+  return doubtful || tablesWith(elsewhere).has(same) || after.some(t => holding.has(t))
+    ? undefined
+    : same
 }
 
 /** The rows that applyChanges refuses to change: with a problem, or standing one in another. */
@@ -315,6 +339,8 @@ function follow(old: Row[], fresh: Row[], unusable: Set<number>, idFields: strin
     const doubtful =
       // Nothing but the id says that it is the row.
       (row.filled.size > 0 && agreed === 0) ||
+      // Too little of a row with much in it is left.
+      (row.filled.size >= 4 && agreed * 3 <= row.filled.size) ||
       // Many rows have the id, and most of this one is not there.
       (held.some(counts => (counts.get(row.key) ?? 0) > 1) && agreed * 2 < row.filled.size) ||
       // A row that may not be taken has the id too.
