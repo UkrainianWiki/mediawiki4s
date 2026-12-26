@@ -2,13 +2,16 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.util.Locale
 
-import scala.util.matching.Regex
+import org.sweble.wikitext.engine.EngineException
+import org.sweble.wikitext.parser.nodes.{WtInternalLink, WtTemplate}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Template, TemplateName, TemplateParser}
 
 /** The account that a file's description page names as its author. */
 object AuthorField:
 
   /** The account of the first user link or user template in the `author` parameter of the page's
-    * first `{{Information}}`; `None` when there is no such parameter or it names no account.
+    * first `{{Information}}`; `None` when there is no such parameter or it names no account, and
+    * for a page that the parser cannot read.
     *
     * A link may lead to a subpage or to another wiki (`[[:de:Benutzer:…]]`). A user page
     * transcluded as a credit (`{{User:…/Credit}}`) names its user. `userOf` gives the account whose
@@ -16,73 +19,50 @@ object AuthorField:
     * pages. It is asked of one target after another, up to the first that is one.
     */
   def account(wikitext: String)(userOf: String => Option[String]): Option[String] =
-    val text = Comment.replaceAllIn(wikitext, "")
-    for
-      start <- Information.findFirstMatchIn(text)
-      author <- parameter(text.substring(start.end), Author)
-      name <- Mention.findAllMatchIn(author).flatMap(mentioned(_, userOf)).nextOption()
-    yield name
+    mentions(wikitext).iterator.flatMap(accountOf(_, userOf)).nextOption()
+
+  /** What may name an account: the target of a link, or a call of a template. */
+  private type Mention = String | Template
 
   private val Author = "author"
-  private val Comment = """(?s)<!--.*?(?:-->|\z)""".r
-  private val Information = """(?i)\{\{\s*(?:template\s*:\s*)?information\s*(?=\||\}\}|\z)""".r
+  private val Information = "Information"
 
-  /** The target of a link, or the name of a template and its first argument, if any. */
-  private val Mention =
-    """\[\[(?<link>[^\[\]|]+)|\{\{(?<template>[^\[\]{}|]+)(?:\|(?<argument>[^\[\]{}|]+))?""".r
-
-  /** What a template's text is cut by. */
-  private val Mark = """\{\{|\}\}|\[\[|\]\]|\|""".r
-  private val Pipe = "|"
-  private val End = "}}"
-  private val Nesting = Map("{{" -> 1, "[[" -> 1, "}}" -> -1, "]]" -> -1)
-
-  /** The last value of the parameter `name` in `text`, which follows a template's name. Any pipe
-    * outside a link or a template ends it, as it does on the page.
-    */
-  private def parameter(text: String, name: String): Option[String] =
-    arguments(text)
-      .findLast(nameOf(_).exists(_.equalsIgnoreCase(name)))
-      .map(part => part.drop(part.indexOf('=') + 1))
-
-  /** The arguments up to the template's end, or to the text's when the template is not closed. */
-  private def arguments(text: String): Vector[String] =
-    val marks = Mark.findAllMatchIn(text).toVector
-    // How deep in links and templates each mark stands.
-    val depths =
-      marks.scanLeft(0)((depth, mark) => (depth + Nesting.getOrElse(mark.matched, 0)).max(0))
-    val inside = marks.zip(depths).takeWhile((mark, depth) => depth > 0 || mark.matched != End)
-    val end = marks.lift(inside.size).fold(text.length)(_.start)
-    val pipes = inside.collect { case (mark, 0) if mark.matched == Pipe => mark.start }
-    pipes.zip(pipes.drop(1) :+ end).map((pipe, next) => text.substring(pipe + 1, next))
-
-  /** The name before an argument's `=`; `None` for an argument without one. */
-  private def nameOf(argument: String): Option[String] =
-    argument.indexOf('=') match
-      case -1 => None
-      case at => Some(argument.take(at).trim).filterNot(_.exists(NotInNames))
-
-  private val NotInNames = "[]{}".toSet
-
-  private def mentioned(
-      mention: Regex.Match,
-      userOf: String => Option[String]
-  ): Option[String] =
-    Option(mention.group("link")).orElse(Option(mention.group("template"))).flatMap { target =>
-      if UserTemplates(TemplatePrefix.replaceFirstIn(folded(target), "")) then
-        Option(mention.group("argument"))
-          .map(FirstArgument.replaceFirstIn(_, ""))
-          .flatMap(AccountName.normal)
-      else userOf(Blanks.replaceAllIn(target, " ").trim)
+  /** The parameter by its name in any case, as Commons reads it. */
+  private def author(wikitext: String): Option[String] =
+    TemplateParser.parseOne(wikitext, Information).flatMap { call =>
+      call.params.toVector.collect {
+        case (name, value) if name.toLowerCase(Locale.ROOT) == Author => value
+      }.lastOption
     }
 
-  /** A template's name may stand on lines of its own. */
-  private val Blanks = """\s+""".r
-  private val TemplatePrefix = """^template\s*:\s*""".r
-  private val FirstArgument = """^\s*1\s*=""".r
+  /** Those of the author's text, in its order. */
+  private def mentions(wikitext: String): Vector[Mention] =
+    try
+      author(wikitext).toVector.flatMap { text =>
+        TemplateParser.nodesWithValues(TemplateParser.parsePage(text)).collect {
+          case link: WtInternalLink => TemplateParser.getText(link.getTarget)
+          case call: WtTemplate     => TemplateParser.nodeToTemplate(call)
+        }
+      }
+    catch case _: EngineException => Vector.empty
 
-  private def folded(name: String): String =
-    name.replace('_', ' ').trim.toLowerCase(Locale.ROOT)
+  private def accountOf(mention: Mention, userOf: String => Option[String]): Option[String] =
+    mention match
+      case call: Template if UserTemplates(TemplateName.canonical(call.templateName)) =>
+        call.getParamOpt("1").map(_.takeWhile(!Markup(_))).flatMap(AccountName.normal)
+      case call: Template => userOf(oneLine(call.templateName))
+      case target: String => userOf(oneLine(target))
+
+  /** A target or a template's name may stand on lines of its own. */
+  private def oneLine(target: String): String = Blanks.replaceAllIn(target, " ").trim
+
+  private val Blanks = """\s+""".r
+
+  /** What no account's name has: where it begins, a user template's argument stops being a name. A
+    * link or a template in it is a mention of its own.
+    */
+  private val Markup = "[]{}|<>".toSet
 
   /** The templates of Commons whose first argument is an account's name. */
-  private val UserTemplates = Set("u", "ul", "user", "user2", "user at project")
+  private val UserTemplates =
+    Set("U", "Ul", "User", "User2", "User at project")
