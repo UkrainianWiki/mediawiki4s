@@ -255,7 +255,7 @@ println(article.categories.map(category => category.name -> category.sortKey))
 // Vector((Example files,Some(key)))
 ```
 
-Templates are found, not expanded: what a template shows, only the wiki knows (`Parse`, `ExpandTemplates`). Tables, lists, HTML tags, links to the web, bold and italic are still text. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own.
+Templates are found, not expanded: what a template shows, only the wiki knows (`Parse`, `ExpandTemplates`). Tables, lists, HTML tags, links to the web, bold and italic are still text. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](wikitext/DECISIONS.md).
 
 ## Page views
 

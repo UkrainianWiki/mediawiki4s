@@ -667,13 +667,11 @@ scripts/version-scan.sh all [{version}…]         # request, response, report a
 
 ## The wikitext parser
 
-`mediawiki4s-wikitext` reads wikitext as MediaWiki does, so MediaWiki judges it. `sbt "wikitext/test"` needs no
+`mediawiki4s-wikitext` reads wikitext as MediaWiki does, so MediaWiki judges it. Its decisions and known gaps are listed in
+[wikitext/DECISIONS.md](wikitext/DECISIONS.md). `sbt "wikitext/test"` needs no
 Docker, but the network once, for the suites below. `SavedTreesSpec` compares the parser with about 3,900 of MediaWiki 1.47's own trees, kept in
 `wikitext/src/test/resources/trees/mediawiki-1.47.jsonl`, and needs no network. **Only the script writes that file.** A text that finds a
 bug goes into the table of `TreeReaderSpec` with the tree MediaWiki gives for it.
-
-`HostileInputSpec` reads long and deep texts, up to 100,000 openings that never close, and allows 10 s of CPU time for each text, so that it never fails by chance on a
-busy computer. It finds quadratic time, not a parser that has become a few times slower: measure that by hand.
 
 A change to how the parser reads is compared again, by hand, with `scripts/wikitext-truth.sh`. It asks a throw-away
 `mediawiki:1.47` of its own, without network (the container `mediawiki4s-wikitext-truth-{process id}`, removed at

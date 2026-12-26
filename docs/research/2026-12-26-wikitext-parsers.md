@@ -220,10 +220,6 @@ The bot reads the author of a photo from its file page with this parser in place
 author on every page. No wiki was asked what it calls its user pages: four names stood in for that, `User`, `Benutzer`, `Користувач` and `Участник`. By these 41,574 of the
 pages hold one plain link in the author field and 283 one template that names nobody, so this says nothing about other forms.
 
-Three made-up pages of the bot's tests are read otherwise than with Sweble's parser, each as MediaWiki 1.47 reads it: a `[[` that is never closed keeps the
-`}}` after it from ending the template, so the page names no author; a page with 20,000 templates in one another is read, where Sweble's parser gave up; and
-`[[User:ExampleUser\t]]`, with a tab, is no link.
-
 ### Whole wikis, with links
 
 On 2026-12-26 every page of the wikis below was read by the parser and by MediaWiki 1.47, none left out but what is no wikitext or empty. Compared
