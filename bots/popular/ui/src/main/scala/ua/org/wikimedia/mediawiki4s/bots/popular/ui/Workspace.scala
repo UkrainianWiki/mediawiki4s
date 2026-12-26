@@ -429,12 +429,12 @@ object Workspace:
   private[ui] def unclaimed(before: Snapshot, now: Snapshot): Snapshot =
     before.copy(lines = (before.lines ++ now.lines).takeRight(LineLimit))
 
-  /** Why `what` was not written to `path`: the path and the kind of failure, no stack trace. */
   /** `path` from the working directory, or the file `name` in it when it is a folder. */
   private def inFolder(path: Path, name: String): Path =
     val absolute = path.toAbsolutePath
     if Files.isDirectory(absolute) then absolute.resolve(name) else absolute
 
+  /** Why `what` was not written to `path`: the path and the kind of failure, no stack trace. */
   private def notWritten(what: String, path: Path, error: IOException): String =
     s"$what could not be written: ${path.toString} (${error.getClass.getSimpleName})"
 
