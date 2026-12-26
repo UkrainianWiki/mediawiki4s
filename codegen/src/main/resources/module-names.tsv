@@ -64,6 +64,7 @@ query+globalrenamestatus	GlobalRenameStatus
 query+globalusage	GlobalUsage
 query+globaluserinfo	GlobalUserInfo
 query+globalusers	GlobalUsers
+query+imageforpage	ImageForPage
 query+imageinfo	ImageInfo
 query+imageusage	ImageUsage
 query+iwbacklinks	IwBacklinks
@@ -82,6 +83,8 @@ query+pageswithprop	PagesWithProp
 query+pageterms	PageTerms
 query+pageviews	PageViews
 query+prefixsearch	PrefixSearch
+query+proofreadinfo	ProofreadInfo
+query+proofreadpagesinindex	ProofreadPagesInIndex
 query+protectedtitles	ProtectedTitles
 query+querypage	QueryPage
 query+recentchanges	RecentChanges

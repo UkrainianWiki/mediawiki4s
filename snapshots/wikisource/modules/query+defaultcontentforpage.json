@@ -1,0 +1,12 @@
+{
+  "classname": "ProofreadPage\\Api\\ApiQueryDefaultContentForPage",
+  "group": "prop",
+  "internal": true,
+  "name": "defaultcontentforpage",
+  "parameters": [],
+  "path": "query+defaultcontentforpage",
+  "prefix": "prppdefaultcontent",
+  "readrights": true,
+  "source": "ProofreadPage",
+  "templatedparameters": []
+}
