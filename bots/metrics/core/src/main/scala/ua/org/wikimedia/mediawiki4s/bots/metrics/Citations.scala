@@ -62,12 +62,16 @@ private[metrics] object Citations:
   ):
 
     /** Whether it is a footnote of a group, which is a comment and no source. */
-    def isGrouped: Boolean = Grouped.findFirstIn(attributes).nonEmpty
+    def isGrouped: Boolean = Grouped.findFirstIn(names).nonEmpty
 
     /** Whether, as a footnote, it cites something. */
     def isUse: Boolean =
-      !isGrouped && (body.exists(!_.isBlank) || Named.findFirstIn(attributes).nonEmpty)
+      !isGrouped && (body.exists(!_.isBlank) || Named.findFirstIn(names).nonEmpty)
 
+    /** The attributes without their quoted values, which may hold anything. */
+    private def names: String = Quoted.replaceAllIn(attributes, " ")
+
+  private val Quoted = """"[^"]*+"|'[^']*+'""".r
   private val Grouped = """(?i)(?<!\S)group\s*=""".r
   private val Named = """(?i)(?<!\S)name\s*=""".r
 

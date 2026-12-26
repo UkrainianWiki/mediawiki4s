@@ -166,6 +166,7 @@
 	"doing-edits": "What is done for an activity. Used as {{msg-mw|doing-beginnings}} is.",
 	"doing-tagged": "What is done for an activity. Used as {{msg-mw|doing-beginnings}} is, and in {{msg-mw|doing-so-far}}.",
 	"doing-accounts": "What is done for an activity: whether the people are new, and whether an account is a bot. Used as {{msg-mw|doing-beginnings}} is.",
+	"doing-sources": "What is done for an activity: reading the articles before and after each edit with its hashtag, for the sources that it added. Used as {{msg-mw|doing-beginnings}} is, and in {{msg-mw|doing-so-far}}.",
 	"doing-of": "How far a step of an activity is. $1 is the step, such as {{msg-mw|doing-edits}}, $2 how many things are done, $3 how many there are.",
 	"doing-of-about": "The same as {{msg-mw|doing-of}} where the number of things is only roughly known: $1 is the step, $2 how many are done, $3 about how many there are.",
 	"doing-so-far": "The same as {{msg-mw|doing-of}} where nobody knows how many there are: $1 is the step, $2 how many are done.",

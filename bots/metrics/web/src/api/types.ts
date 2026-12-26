@@ -72,7 +72,8 @@ export const activitySteps = [
   'beginnings',
   'edits',
   'tagged',
-  'accounts'
+  'accounts',
+  'sources'
 ] as const
 export type ActivityStep = (typeof activitySteps)[number]
 

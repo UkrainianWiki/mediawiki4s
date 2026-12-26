@@ -18,6 +18,11 @@ class CitationsSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Citations(works = 2, uses = 5, links = 0)
   }
 
+  it should "take a footnote for one of a group by the attribute, not by a word in its name" in {
+    of("""A.<ref name="a group = b">Example, A. A book. 2020.</ref>""").works shouldBe 1
+    of("""A.<ref name="b" group="note">Example, A. A book. 2020.</ref>""").works shouldBe 0
+  }
+
   it should "take no comment, nowiki, group of notes or list of footnotes for a source" in {
     works(
       """<!-- <ref>Hidden</ref> --><nowiki><ref>Shown</ref></nowiki>

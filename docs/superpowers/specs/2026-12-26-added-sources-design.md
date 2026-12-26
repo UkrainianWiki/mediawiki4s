@@ -29,7 +29,8 @@ Read from the wikitext by `Citations`:
 
 - a footnote with a text of its own, each text once. One of a group (`group=`) is a comment. One that holds only
   a short citation (`{{sfn}}`, `{{harvnb}}`) cites what is described elsewhere. An empty one, one in a
-  comment and one moved into `<references>` are nothing new;
+  comment and one moved into `<references>` are nothing new (one moved into the parameter `refs` of a
+  template still reads as cited again);
 - an entry of a section of literature or sources, by the headings that the wiki's language uses for
   them (those of the English, Simple English and Ukrainian Wikipedias; on any other wiki only footnotes
   are read, and the notes name it);
@@ -83,12 +84,13 @@ that stood, the history files of 2026-11, texts read on 26 December 2026):
 - **taken for none:** all 99 were read, and 3 had added a source: one under a heading that is not a
   list of sources, one under a heading of publications, one after markup that is never closed. In 3
   more one source took another's place, which is no addition by the definition above.
-  A review then made the reader stricter on comments and empty footnotes; read again, one verdict of
-  982 changed, that of an edit which had put in an empty `<ref />`, and no source was added or lost;
 - The finished bot gave the same figures as the measurement, but for the days, which it takes in the
   affiliate's time zone, and a temporary account, which it leaves out. Its first run took 3 minutes 18 seconds
   for both rounds, the files of a year among them.
 - The stricter rule would leave out one person of the two rounds.
 
-So the reader was kept as it is. A heading added for one of the missed edits would take in lists of a
-person's own works, which are no sources.
+A review then made the reader stricter on comments and empty footnotes. Read again, one verdict of 982
+changed, that of an edit which had put in an empty `<ref />`, and the number of sources stayed the same.
+
+No heading was added for the edits missed: it would take in lists of a person's own works, which are
+no sources.

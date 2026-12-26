@@ -652,7 +652,7 @@ private object LiveReads:
     def sourceChanges(revisions: Vector[RevisionId]): Map[RevisionId, SourceChange] =
       revisions.distinct
         .grouped(TextsAtOnce)
-        .flatMap(of => done(ActivityStep.Tagged, of.size)(changesOf(of)))
+        .flatMap(of => done(ActivityStep.Sources, of.size)(changesOf(of)))
         .toMap
 
     /** Only the changes are given; the texts are in the wiki's own answers, where these are kept.

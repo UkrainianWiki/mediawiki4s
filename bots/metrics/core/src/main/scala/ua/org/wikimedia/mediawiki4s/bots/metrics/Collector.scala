@@ -578,7 +578,7 @@ final class Collector private[metrics] (
       .collect { case ((_, _, _, true), of) => of.edits.map(_.key) }
       .flatten
       .toSet
-    val sources = sourcesOf(kept.filter(of => asked(of.key)))
+    val sources = sourcesOf(activity, kept.filter(of => asked(of.key)))
     val more = articlesOf(kept, rows.flatMap(_.listings), found.pages, days)
     // Whom a compared value alone would count is not told as left out.
     val chosen = credits.byChosenOf(ruleSet)
@@ -635,12 +635,15 @@ final class Collector private[metrics] (
 
   /** What each of `edits` did to the sources of its article; one of another page added none. */
   private def sourcesOf(
+      activity: Activity,
       edits: Vector[HashtagEdit]
   ): Map[(String, RevisionId), Option[SourceChange]] =
     val (ofArticles, others) = edits.partition(_.isOfArticle)
-    val read = byKey(ofArticles)(_.wiki).flatMap { (wiki, onWiki) =>
-      val changes = steps.doing(ActivityStep.Tagged, Some(onWiki.size))(
-        wikis(wiki).sourceChanges(onWiki.map(_.edit.revision))
+    val read = activity.sourcesWikis.flatMap { wiki =>
+      val onWiki = ofArticles.filter(_.wiki == wiki)
+      val changes = steps.doing(ActivityStep.Sources, Some(onWiki.size))(
+        if onWiki.isEmpty then Map.empty
+        else wikis(wiki).sourceChanges(onWiki.map(_.edit.revision))
       )
       onWiki.map(of => of.key -> changes.get(of.edit.revision))
     }

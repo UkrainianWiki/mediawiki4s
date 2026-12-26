@@ -144,6 +144,19 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       ActivityStep.Files -> Some(4),
       ActivityStep.Accounts -> Some(1)
     )
+    val tagging = changing(1L -> AddsTwo)(
+      "ExampleUser" -> Vector(tagged(article("Old"), revision = 1))
+    )(ToolRead(Map("ExampleUser" -> 1)))
+    val other = "en.wikipedia" -> Reading.Hashtag(Tag, sources = true)
+    begun(tagging, SourcesRow, other).filter((step, _) =>
+      Set(ActivityStep.Tagged, ActivityStep.Sources)(step)
+    ) shouldBe Vector(
+      ActivityStep.Tagged -> None,
+      ActivityStep.Tagged -> None,
+      // One wiki's edits are known before the other's.
+      ActivityStep.Sources -> None,
+      ActivityStep.Sources -> Some(1)
+    )
   }
 
   /** What `steps` tell of the first of several rows of photos, then of all of them. */
