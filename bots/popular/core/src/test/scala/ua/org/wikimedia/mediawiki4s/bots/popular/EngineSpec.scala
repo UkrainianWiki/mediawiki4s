@@ -7,6 +7,7 @@ import java.nio.file.{Files, Path}
 import java.time.LocalDate
 
 import scala.collection.mutable.ArrayBuffer
+import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -185,6 +186,21 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     val error = IOException("fonts out of reach")
     fx.engine.writeCards(fx.options, card, reviewed, Some(names), () => throw error) shouldBe false
     fx.texts shouldBe Vector(s"cards not written: ${Cards.describe(error)}")
+    fx.events.clear()
+    // A card whose name a folder with something in it has: told by name, the others written.
+    val taken = Cards.files(fx.cards).head
+    Files.delete(taken)
+    Files.createDirectories(taken.resolve("inside"))
+    val others = Cards.files(fx.cards).tail
+    others.foreach(Files.delete(_))
+    fx.engine.writeCards(fx.options, card, reviewed, Some(names), assets) shouldBe false
+    fx.texts.filter(_.startsWith("card: ")) shouldBe others.map(file => s"card: ${file.toString}")
+    fx.texts.filterNot(_.startsWith("card: ")) should have size 1
+    fx.texts.filterNot(_.startsWith("card: ")).head should startWith(
+      s"card not written: ${taken.toString} ("
+    )
+    others.forall(Files.isRegularFile(_)) shouldBe true
+    Using.resource(Files.list(fx.cards))(_.count) shouldBe 5
     fx.events.clear()
     val none = Review(Vector.empty, Vector.empty, fx.options.selection)
     fx.engine.writeCards(fx.options, card, none, Some(names), assets) shouldBe true

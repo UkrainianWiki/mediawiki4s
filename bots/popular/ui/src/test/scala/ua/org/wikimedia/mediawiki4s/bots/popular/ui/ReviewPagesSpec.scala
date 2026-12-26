@@ -72,10 +72,14 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     case Stage.Counted(run) => run
     case other              => fail(s"not counted: ${other.toString}")
 
+  /** The elements `name` inside `parent`, in order. */
+  private def within(parent: Element, name: String): Vector[Element] =
+    val found = parent.getElementsByTagName(name)
+    Vector.tabulate(found.getLength)(found.item).collect { case child: Element => child }
+
   /** The previews' images in `markup`, in order. */
   private def previews(markup: String): Vector[Element] =
-    val images = element(markup, "cards").getElementsByTagName("img")
-    Vector.tabulate(images.getLength)(images.item).collect { case image: Element => image }
+    within(element(markup, "cards"), "figure").flatMap(within(_, "img").headOption)
 
   /** The SVG of a preview's data address, read as XML. */
   private def svg(image: Element): Element =
@@ -169,8 +173,32 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
       input.getAttribute("hx-status:5xx") shouldBe "target:#review-message swap:innerHTML"
     }
     element(page, "input-card_name-1").getAttribute("placeholder") shouldBe "First"
+    element(page, "input-leave_out-1").getAttribute("placeholder") shouldBe "e.g. main page"
+    element(page, "review").getTextContent should include("An empty field keeps it.")
     element(page, "row-2").getElementsByTagName("svg").getLength shouldBe 1
     element(page, "row-1").getElementsByTagName("svg").getLength shouldBe 0
+  }
+
+  "a card's preview" should "open the card in full at a click and offer its file" in {
+    val fixture = counted(FakeSources(suggested))
+    val markup = text(get(fixture.routes, "cards"))
+    val figures = within(element(markup, "cards"), "figure")
+    figures should have size 4
+    val files = figures.map { figure =>
+      val image = within(figure, "img").head
+      val open = within(figure, "button").head
+      open.getAttribute("aria-label") should endWith("in full")
+      within(open, "img").head shouldBe image
+      val full = element(markup, open.getAttribute("popovertarget"))
+      full.hasAttribute("popover") shouldBe true
+      within(full, "img").map(_.getAttribute("src")) shouldBe Vector(image.getAttribute("src"))
+      within(full, "button").map(_.getAttribute("popovertargetaction")) shouldBe Vector("hide")
+      val file = within(figure, "a").head
+      file.getAttribute("href") shouldBe image.getAttribute("src")
+      file.getAttribute("download")
+    }
+    files shouldBe
+      Vector("blue-square.svg", "blue-story.svg", "codex-square.svg", "codex-story.svg")
   }
 
   "a decision" should "leave an article out: the row, the summary, the previews and the table" in {
@@ -424,21 +452,43 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     val changed =
       post(fixture.routes, Vector("card-rows" -> "1", "bar-width" -> "600"), "cards")
     changed.status shouldBe 200
-    element(text(changed), "input-bar-width").getAttribute("value") shouldBe "600"
-    previews(text(changed)) should have size 4
+    // The form is left as it stands: a person may be typing in it.
+    Markup.parse(text(changed)).byId("input-bar-width") shouldBe None
+    element(text(changed), "cards-message").getAttribute("hx-swap-oob") shouldBe "true"
+    val shown = text(get(fixture.routes, "cards"))
+    element(shown, "input-bar-width").getAttribute("value") shouldBe "600"
+    val figma = element(shown, "figma-settings")
+    figma.hasAttribute("open") shouldBe true
+    figma.getTextContent should include("only the file cards.csv")
+    within(figma, "input").map(_.getAttribute("name")) shouldBe Vector("bar-width")
+    element(text(changed), "card-drawings").getElementsByTagName("figure").getLength shouldBe 4
     run(fixture.workspace).options.cards.flatMap(_.barWidth) shouldBe Some(600)
     post(fixture.routes, form(fixture.review), "count").status shouldBe 200
     run(fixture.workspace).options.cards.flatMap(_.barWidth) shouldBe Some(600)
   }
 
-  it should "refuse a setting at its field, the cards as they were" in {
+  it should "be applied while they are typed, without Enter" in {
+    val markup = text(get(counted(FakeSources(suggested)).routes, "cards"))
+    val form = within(element(markup, "cards"), "form").headOption.getOrElse(fail("no form"))
+    form.getAttribute("hx-trigger") shouldBe "input delay:700ms, change"
+    // What is replaced holds no field, and of two requests the later one counts.
+    form.getAttribute("hx-target") shouldBe "#card-drawings"
+    form.getAttribute("hx-sync") shouldBe "this:replace"
+    within(element(markup, "card-drawings"), "input") shouldBe Vector.empty
+    val page = text(get(counted(FakeSources(suggested)).routes))
+    val limits = within(element(page, "review"), "form").headOption.getOrElse(fail("no form"))
+    limits.getAttribute("hx-target") shouldBe "#review-table"
+    within(element(page, "review-table"), "input").map(_.getAttribute("name")).distinct shouldBe
+      Vector("leave_out", "card_name")
+  }
+
+  it should "refuse a setting beside its field, which stays, and the cards as they were" in {
     val fixture = counted(FakeSources(suggested))
     val refused = post(fixture.routes, Vector("card-rows" -> "40", "bar-width" -> ""), "cards")
     refused.status shouldBe 422
     val markup = text(refused)
-    element(markup, "field-card-rows").getTextContent should include("Card rows is 1 to 13")
-    element(markup, "input-card-rows").getAttribute("value") shouldBe "40"
-    previews(markup) should have size 4
+    markup should include("Card rows is 1 to 13")
+    markup should not include "<input"
     run(fixture.workspace).options.cards.map(_.rows) shouldBe Some(1)
   }
 
@@ -455,15 +505,18 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     val changed =
       post(fixture.routes, Vector("flag-below" -> "99", "flag-above" -> "100"), "flags")
     changed.status shouldBe 200
-    element(text(changed), "input-flag-below").getAttribute("value") shouldBe "99"
+    Markup.parse(text(changed)).byId("input-flag-below") shouldBe None
+    element(text(changed), "review-table").getTextContent should include("One")
+    element(text(changed), "flags-message").getAttribute("hx-swap-oob") shouldBe "true"
+    element(text(changed), "summary").getAttribute("hx-swap-oob") shouldBe "true"
+    element(text(get(fixture.routes)), "input-flag-below").getAttribute("value") shouldBe "99"
     run(fixture.workspace).options.flag shouldBe MobileFlag(99, 100)
     run(fixture.workspace).table.exists(_.flagged) shouldBe true
     Files.readString(fixture.review) shouldBe table(fixture, Vector.empty)
     val refused =
       post(fixture.routes, Vector("flag-below" -> "96", "flag-above" -> "95"), "flags")
     refused.status shouldBe 422
-    element(text(refused), "field-flag-below").getTextContent should include(
-      "Flag mobile below is less than Flag mobile above"
-    )
+    text(refused) should include("Flag mobile below is less than Flag mobile above")
+    text(refused) should not include "<input"
     run(fixture.workspace).options.flag shouldBe MobileFlag(99, 100)
   }
