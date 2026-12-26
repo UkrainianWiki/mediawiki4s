@@ -114,7 +114,7 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       percents.size should be > 20
       percents shouldBe percents.sorted
       percents.head shouldBe 0
-      percents.distinct.size should be > 8
+      percents.distinct.size should be > 6
       percents.last should (be > 85 and be < 100)
       after(times, Whole :+ (90L -> Written)*).view(at(90)).map(_.percent) shouldBe Some(100)
   }
@@ -531,13 +531,13 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
         val view = after(None, beside(second)*).view(at(100 + second)).get
         (second, view.percent, view.secondsLeft, view.atLeast)
       Vector(30L, 60L, 180L, 290L, 310L, 1300L, 2480L).map(told) shouldBe Vector(
-        // It began before anybody knew its size: half at most, until more than that is done.
-        (30, 50, None, false),
-        (60, 50, Some(121), true),
-        (180, 50, None, false),
-        (290, 50, None, false),
-        (310, 50, Some(2282), true),
-        (1300, 50, Some(1465), false),
+        // It began before anybody knew its size, which was guessed to be ten minutes.
+        (30, 14, None, false),
+        (60, 14, Some(121), true),
+        (180, 14, None, false),
+        (290, 15, None, false),
+        (310, 15, Some(2282), true),
+        (1300, 48, Some(1465), false),
         (2480, 88, Some(345), false)
       )
       val percents = views(None, beside(2590)*).map(_.percent)
@@ -554,7 +554,7 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       case other                                  => other
     }
     val view = after(None, events*).view(at(160)).get
-    (view.percent, view.secondsLeft) shouldBe (50, None)
+    (view.percent, view.secondsLeft) shouldBe (21, None)
   }
 
   "Activities counted in turn" should "weigh as much as their lists have" in {
@@ -980,8 +980,8 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     val moments = Vector(30L, 60L, 100L, 118L, 121L, 300L)
     val told = toldOfCampaign(None, SignedUpOnly)(moments*)
     told shouldBe toldOfCampaign(None, Vector(SizesKnown(SmallSizes)))(moments*)
-    withClue("no more than half while nobody knows how much there is: ")(
-      told.map((_, percent, _) => percent).take(5) shouldBe Vector(18, 45, 50, 50, 50)
+    withClue("as if it took ten minutes, while nobody knows how much there is: ")(
+      told.map((_, percent, _) => percent).take(5) shouldBe Vector(3, 8, 13, 15, 16)
     )
     withClue("while it waits, the pace of the others tells nothing of it: ")(
       told.map((_, _, left) => left).take(4) shouldBe Vector(None, None, None, None)
@@ -1248,6 +1248,60 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       }
   }
 
+  /** Checks at every second until `whole`, when `events` are over, that the percentage is no more
+    * than a few points above that of the time gone, and agrees with the time that is told.
+    */
+  private def isOfTheTime(times: Option[RunTimes], whole: Long, events: Vector[(Long, RunEvent)]) =
+    for second <- 0L until whole do
+      val view = after(times, events.takeWhile((at, _) => at <= second)*).view(at(second)).get
+      withClue(s"at ${second.toString} of ${whole.toString}: ${view.toString}: ") {
+        view.percent.toDouble should be <= (100.0 * second / whole + 4)
+        for left <- view.secondsLeft if !view.atLeast do
+          view.percent.toDouble shouldBe (100.0 * second / (second + left) +- 4)
+      }
+
+  it should "not run ahead of a large contest while the size of another is not known" in {
+    val until = 60L + 82000 / 34
+    val listing =
+      ActivitySteps("tagged", Vector(StepAt(ActivityStep.Lists, 0, None, StepState.Doing)))
+    val events = Vector(
+      0L -> Stages(Vector(Counting, Writing)),
+      0L -> SizesKnown(Map("a" -> 2000, "photos" -> 82000)),
+      0L -> StageBegun(Counting, Vector(Vector("tagged"), Vector("a", "photos"))),
+      0L -> ActivityBegun("tagged"),
+      0L -> ActivityBegun("a")
+    ) ++ (1L until 60L).map(at =>
+      at -> (if at % 2 == 0 then listing else files("a", at.toInt * 34, 2000))
+    ) ++
+      Vector(
+        60L -> counted("a"),
+        60L -> ActivityBegun("photos"),
+        60L -> listing,
+        61L -> ListsRead("tagged", articles(500)),
+        62L -> counted("tagged")
+      ) ++ (63L until until).map(at => at -> photos(((at - 60) * 34).toInt, 82000))
+    isOfTheTime(None, until, events)
+  }
+
+  it should "be right when the last times were much too short" in {
+    val last = RunTimes(
+      Map("counting" -> 52, "writing" -> 0.1),
+      Map("lists" -> Map("a" -> 1.0), "counting" -> Map("a" -> 1.0)),
+      Map("uk.wikipedia" -> PassTime(50, 1000)),
+      Map("a" -> 100)
+    )
+    val events = Vector(
+      0L -> Stages(Vector(Counting, Writing)),
+      0L -> pass(1000, Vector("a")),
+      0L -> SizesKnown(Map("a" -> 100)),
+      0L -> StageBegun(Counting, Vector(Vector("a"))),
+      0L -> ActivityBegun("a"),
+      1L -> ListsRead("a", articles(100)),
+      1L -> PassBegun(Wiki)
+    ) ++ (2L to 501L).map(at => at -> read((at - 1) * 2, 1000)) :+ (501L -> PassEnded(Wiki))
+    isOfTheTime(Some(last), 502, events)
+  }
+
   it should "go on in a first count while the size of one list is not known" in {
     val small = Vector.tabulate(30)(n => s"a$n")
     val events = Vector(
@@ -1263,11 +1317,9 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
           Vector(StepAt(ActivityStep.Lists, 5000, None, StepState.Doing))
         ))*
       ).view(at(second)).get.percent
-    withClue("not at 0, though most are counted, nor nearly done: ") {
-      percent(5) should (be > 0 and be < 50)
-      percent(20) should (be > percent(5) and be <= 50)
-      percent(75) shouldBe 50
-    }
+    withClue("as if the list took ten minutes, and then as long again as it did: ")(
+      Vector(5L, 20L, 75L, 600L, 900L).map(percent) shouldBe Vector(0, 3, 11, 50, 50)
+    )
   }
 
   "Activities counted before the files are chosen" should

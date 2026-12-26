@@ -328,10 +328,7 @@ private[ui] final case class RunProgress private (
       .filterNot(_.isLeast)
       .fold(math.max(expectedLeft(run, at), told.fold(0.0)(_.seconds)))(_.seconds)
     val gone = (past :+ run).map(_.spent(at)).sum
-    // What nobody knows the size of may take long: until then no more than half is said to be done.
-    val isOpen = run.isCounting && !reckoned(run).areKnown && told.forall(_.isLeast)
-    val still = if isOpen then math.max(left, gone) else left
-    if still > 0 then math.min(math.floor(Whole * gone / (gone + still)).toInt, Whole - 1)
+    if left > 0 then math.min(math.floor(Whole * gone / (gone + left)).toInt, Whole - 1)
     else Whole - 1
   }
 
@@ -373,12 +370,19 @@ private[ui] final case class RunProgress private (
       Option.unless(run.spent(at) > math.min(whole, weight(run.stage)))(whole * (1 - part(run)))
     val here =
       if run.isCounting then reckoned(run).left(at) else ownLeft(run, at).orElse(byExpected)
-    // The largest may be asked anew, while what has shown a pace came from saved answers.
-    val isLeast = run.isCounting && !reckoned(run).isLargestPaced(at) &&
-      reckoned(run).pace(at).exists(_ < 1)
     here.map(of =>
-      orLongest(of, run, at).leastIf(isLeast).and(stagesAfter(run).map(asBefore(_, run, at)).sum)
+      orLongest(of, run, at)
+        .leastIf(run.isCounting && mayBeLonger(of, run, at))
+        .and(stagesAfter(run).map(asBefore(_, run, at)).sum)
     )
+
+  /** Whether more is to be expected than the `told` seconds, while what ends last has shown no pace
+    * of its own: the last times may be much too short, or what has shown a pace came from saved
+    * answers.
+    */
+  private def mayBeLonger(told: Double, run: StageRun, at: Instant): Boolean =
+    val of = reckoned(run)
+    !of.isLastPaced(at) && of.expected(at) > told
 
   /** Without them only by the pace of the activities counted, once there are enough of them, and
     * while each that is being counted has a pace of its own, or is not too large for that of the
@@ -398,7 +402,10 @@ private[ui] final case class RunProgress private (
         !work.now.isWaiting || sizes.contains(unit.activity)
       )
       here <-
-        if run.isCounting then reckoned(run).left(at).map(orLongest(_, run, at))
+        if run.isCounting then
+          reckoned(run)
+            .left(at)
+            .map(of => orLongest(of, run, at).leastIf(mayBeLonger(of, run, at)))
         else Some(Left(0, isLeast = false))
     yield
       val ofLater =

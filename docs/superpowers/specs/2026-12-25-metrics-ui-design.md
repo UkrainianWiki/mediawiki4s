@@ -335,7 +335,12 @@ until then the pass is in the time left. Time in which the count waited for a pe
 
 While no time is told, or only the least, the percentage goes by what is to be expected (`RunReckoning.expected`): what
 has no pace takes as long as in the last count, or as it usually does, and what was begun lasts at least as long again
-as it did so far. While the size of something still to be done is not known, no more than half is said to be done.
+as it did so far. An activity whose size nobody knows yet is taken to need ten minutes, rather too many, while the
+others weigh what is known of them: the percentage never falls, so an early one that is too high would stand for long
+beside a time that contradicts it. For the same reason the time told by the last count's times is "at least" as long,
+and the percentage goes by what is to be expected, while that is more and the way that ends last has shown no pace of
+its own: the last times may be much too short. The percentage is that of the last event, the time left that of the
+moment of asking.
 
 The work of an activity is its size: the people, articles and files of its lists together, and ten for each account that
 is asked for its edits with a hashtag. The sizes of all categories are asked before the first stage that goes by
@@ -348,7 +353,7 @@ stopped one too. A size that is known of some rows only (a category of those who
 as the least that the lists can have (`SizesInPart`): it may raise what the activity had in the last count, never
 lower it, and makes nothing known of an activity without such a time. The last count only gives the scale: an activity takes as long as it
 did, and what it has more, or all of a new one, as long as so many things took on average; the counting is as long as
-its longest way when that is more than it took. Until the size of each activity still to be done is known, each
+its longest way when that is more than it took. While the size of no activity is known, each
 weighs as much as another. The time left is then from this run's own pace; in a first count once a tenth of the
 activities, three at least, are counted, each being counted has a pace of its own or is at most twenty times what
 is counted by then, once sizes are known none that still waits is without one, and no pass is to come while none has

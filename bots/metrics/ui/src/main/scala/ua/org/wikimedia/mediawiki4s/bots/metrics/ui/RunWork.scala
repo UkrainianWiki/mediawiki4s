@@ -40,9 +40,18 @@ private[ui] final case class Work(
     !doing(steps).exists(_.step == ActivityStep.Lists) && stepLeft(at).nonEmpty
 
   /** Whether enough of the step being done is done to tell how long things take: lists that were
-    * saved tell nothing of the files that are asked after them.
+    * saved tell nothing of the files that are asked after them, nor does what was kept of these.
     */
-  def tellsPace: Boolean = doing(steps).forall(ofStep(_) >= PartWithPace)
+  def tellsPace: Boolean = doing(steps).forall { now =>
+    now.of.fold(ofStep(now) >= PartWithPace)(all => isPartOf(now, all))
+  }
+
+  /** What of the step being done was done before it began, or kept from before. */
+  private def beforehand(now: StepAt): Int =
+    stepBefore.fold(0)(before => before.done - before.kept) + now.kept
+
+  private def isPartOf(now: StepAt, all: Int): Boolean =
+    now.done - beforehand(now) >= (all - beforehand(now)) * PartWithPace
 
   def stepped(now: Vector[StepAt], at: Instant): Work =
     def step(of: Vector[StepAt]) = doing(of).map(_.step)
@@ -73,11 +82,9 @@ private[ui] final case class Work(
       now <- doing(steps)
       all <- now.of
       begun <- stepBegunAt
-      before <- stepBefore
       took = secondsBetween(begun, at)
-      beforehand = before.done + now.kept - before.kept
-      done = now.done - beforehand
-      if took >= LongSeconds && done > 0 && done >= (all - beforehand) * PartWithPace
+      done = now.done - beforehand(now)
+      if took >= LongSeconds && done > 0 && isPartOf(now, all)
     yield took * (all - now.done) / done
 
 private[ui] object Work:
