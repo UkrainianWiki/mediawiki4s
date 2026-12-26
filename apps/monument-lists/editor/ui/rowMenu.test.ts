@@ -248,6 +248,32 @@ describe('a removed row', () => {
   })
 })
 
+describe('a removed row with a text not applied', () => {
+  test('keeps it by the row, told there, until the row is restored', async () => {
+    const broken = listOf(row('01-001', 'Mill').replace('}}\n', '| stray\n}}\n'))
+    const { editor, wiki } = await open(broken)
+    await choice(editor, 0, 'Add a row below')
+    await editor.find('.ml-broken .ml-quickfix button').trigger('click')
+    await settle()
+    const byHand = editor.findAll('.cdx-menu-item').find(one => one.text().startsWith('Fix by hand'))!
+    await byHand.trigger('click')
+    await settle()
+    const area = () => editor.find<HTMLTextAreaElement>('.ml-broken textarea')
+    const mine = `${area().element.value}half a thought`
+    await area().setValue(mine)
+    // Mended by another person meanwhile: the row is sound, and can be removed.
+    wiki.change(title, text => text.replace('| stray\n', ''))
+    await (editor.vm as unknown as { list: { reload(): Promise<void> } }).list.reload()
+    await settle()
+    await choice(editor, 0, 'Remove')
+    expect(rows(editor)[0]!.text()).toContain('unfinished')
+    expect(editor.find('.ml-lost').exists()).toBe(false)
+    await rows(editor)[0]!.find('.ml-rowmenu button').trigger('click')
+    await settle()
+    expect(area().element.value).toBe(mine)
+  })
+})
+
 describe('rows and the search', () => {
   test('shows a new row though it matches nothing', async () => {
     const { editor } = await open()
