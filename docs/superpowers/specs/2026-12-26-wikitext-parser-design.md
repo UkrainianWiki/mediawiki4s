@@ -178,6 +178,7 @@ more than Sweble's full parse. 100,000 openings of each kind that never close ar
 
 - Published, so under the compatibility policy after the first release. Stages 2 and 3 add cases to `Node`; its scaladoc and
   `docs/compatibility.md` say that it may grow and that a `match` needs a last `case _`, so the first release does not wait for stage 3.
+  They also say that until the release with both stages a case may get new fields, such as a tag's attributes, so its fields are read by name.
 - No account names in fixtures, tables of exceptions or messages.
 - The code style rules, `compatCheck`, the smoke test, README and `docs/compatibility.md` as for any published module.
 

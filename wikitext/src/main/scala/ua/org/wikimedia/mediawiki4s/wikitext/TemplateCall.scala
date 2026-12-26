@@ -60,8 +60,9 @@ final class TemplateCall private[wikitext] (
 
   /** Sets the parameter `name`, the last one when the name is given twice; [[Document.edited]] puts
     * the change in the page. Only the value changes: the blanks around it stay, and so do comments
-    * at its ends, while a comment inside it goes with it. For the value that is there already the
-    * page stays as it is.
+    * at its ends, while a comment inside it goes with it. The blanks of a value without a name are
+    * part of it, so a line's end after it goes too. For the value that is there already the page
+    * stays as it is.
     *
     * A parameter that is missing is added at the end, with its name, laid out as the last named one
     * is. A value with a `=` for a parameter without a name is written with its number, and then

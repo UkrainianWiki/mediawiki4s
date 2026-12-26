@@ -57,7 +57,8 @@ lazy val model = project
   )
 
 // A parser of wikitext of our own, in which every node is a span of the source. Pure, on the shared
-// model; its specs read the page dumps and JSON cases, so the test dependencies hold the readers.
+// model; its specs read cases and trees in JSON (ujson) and unpack the archives of two other
+// parsers' test suites (commons-compress).
 lazy val wikitext = project
   .in(file("wikitext"))
   .dependsOn(model)

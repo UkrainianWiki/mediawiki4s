@@ -10,9 +10,11 @@ import Document.*
   * when they are the same one.
   *
   * It reads the source when it is first asked, and only as far as it has to: finding calls, their
-  * values and changing them does not read links. Asking for [[nodes]], [[all]], [[links]],
-  * [[categories]] or a call's `node` as well reads the page a second time, and both readings are
-  * kept as long as the document. Several threads may ask one document.
+  * values and changing them seldom needs the links. They are read for a call with a `[` or a
+  * heading's line in its name, and for some changes: beside a `<`, or in a page with thousands of
+  * brackets. Asking for [[nodes]], [[all]], [[links]], [[categories]] or a call's `node` as well
+  * reads the page a second time, and both readings are kept as long as the document. Several
+  * threads may ask one document.
   */
 final class Document private[wikitext] (val source: String, val syntax: WikiSyntax):
 
@@ -47,7 +49,8 @@ final class Document private[wikitext] (val source: String, val syntax: WikiSynt
 
   /** The calls of the template `name` at any depth, in the order of the text. Names are compared as
     * the wiki compares them: with the namespace's name or without it, `_` as a space, the first
-    * letter by the namespace's rule. None for a `name` that is no page of this wiki.
+    * letter by the namespace's rule. None for a `name` that is no page of this wiki. Calls through
+    * a redirect to the template are not among them: ask once more for each redirect's name.
     */
   def templates(name: String): Vector[TemplateCall] =
     TemplateNames
@@ -90,6 +93,9 @@ final class Document private[wikitext] (val source: String, val syntax: WikiSynt
     * Setting and removing one parameter is refused only where the call has it: where it lacks it,
     * there is nothing to remove and the parameter is added. Several parameters may be added to one
     * call: they come in the order of the edits, and one name twice is refused.
+    *
+    * An edit of a call inside a parameter's name may give it the name of another parameter; of two
+    * equal names the last counts.
     */
   def edited(edits: Iterable[Edit]): String = Edit.applied(this, edits)
 
