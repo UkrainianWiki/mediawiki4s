@@ -47,14 +47,13 @@ class UiRunSpec extends AnyFlatSpec with Matchers:
       )
 
     val form = Vector(
-      "wiki" -> "xx.wiki",
+      "language" -> "xx.wiki",
       "period" -> "dates",
       "from" -> "2026-01-01",
       "to" -> "2026-02-01",
       "selection" -> "top",
       "top" -> "1",
       "spare" -> "1",
-      "card-rows" -> "1",
       "review" -> review.toString
     )
     post("count", form*).status shouldBe 200

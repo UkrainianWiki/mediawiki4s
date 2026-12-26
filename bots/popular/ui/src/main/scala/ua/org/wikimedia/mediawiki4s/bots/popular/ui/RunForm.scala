@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
 import java.nio.file.{InvalidPathException, Path}
 import java.time.{LocalDate, Month, Year}
+import java.util.Locale
 
 import scala.util.Try
 
@@ -22,6 +23,17 @@ object RunForm:
 
   /** The selection's field value of every article above a number of views; any other is a top. */
   val MinViews: String = "min-views"
+
+  /** The projects that have wikis by language, each one's part of the address and its name. */
+  val Projects: Vector[(String, String)] = Vector(
+    "wikipedia" -> "Wikipedia",
+    "wiktionary" -> "Wiktionary",
+    "wikisource" -> "Wikisource",
+    "wikiquote" -> "Wikiquote",
+    "wikibooks" -> "Wikibooks",
+    "wikivoyage" -> "Wikivoyage",
+    "wikiversity" -> "Wikiversity"
+  )
 
   private val FourDigits = 1000 to 9999
 
@@ -44,8 +56,8 @@ object RunForm:
     case Field.From         => "From"
     case Field.To           => "To"
     case Field.Top          => "Top"
-    case Field.MinViews     => "Min views"
-    case Field.Spare        => "Spare"
+    case Field.MinViews     => "Minimum views"
+    case Field.Spare        => "Extra articles"
     case Field.FlagBelow    => "Flag mobile below"
     case Field.FlagAbove    => "Flag mobile above"
     case Field.Connections  => "Connections"
@@ -64,7 +76,8 @@ object RunForm:
   /** The values a new form starts with: last year, the command line's defaults, no review path. */
   def defaults(today: LocalDate): Vector[(String, String)] =
     Vector(
-      "wiki" -> "",
+      "language" -> "",
+      "project" -> "wikipedia",
       "period" -> "year",
       "year" -> (today.getYear - 1).toString,
       "from" -> "",
@@ -73,10 +86,6 @@ object RunForm:
       "top" -> Options.DefaultTop.toString,
       "spare" -> Options.DefaultSpare.toString,
       "min-views" -> "",
-      "card-rows" -> CardSvg.DefaultRows.toString,
-      "bar-width" -> "",
-      "flag-below" -> MobileFlag.Default.below.toString,
-      "flag-above" -> MobileFlag.Default.above.toString,
       "connections" -> Dumps.SiteConnections.toString,
       "review" -> ""
     )
@@ -87,7 +96,7 @@ object RunForm:
   def fieldName(field: Field, fields: Vector[(String, String)]): String =
     val dates = value(fields, "period") == Dates
     field match
-      case Field.Wiki        => "wiki"
+      case Field.Wiki        => "language"
       case Field.From        => if dates then "from" else "year"
       case Field.To          => if dates then "to" else "year"
       case Field.Top         => "top"
@@ -120,29 +129,25 @@ object RunForm:
   ): Either[Vector[Refusal], (Options, Path)] =
     def text(name: String): String = value(fields, name).trim
     val lastYear = Year.of(today.getYear - 1)
-    val period = periodOf(fields, lastYear)
+    val wiki = wikiOf(text("language"), text("project"))
+    val period = periodOf(fields, lastYear, today)
     val atLeast = text("selection") == MinViews
     val top = whole(text("top"), Field.Top, Some(Options.DefaultTop))
     val spare = whole(text("spare"), Field.Spare, Some(Options.DefaultSpare))
     val minViews = long(text("min-views"), Field.MinViews)
-    val below = whole(text("flag-below"), Field.FlagBelow, Some(MobileFlag.Default.below))
-    val above = whole(text("flag-above"), Field.FlagAbove, Some(MobileFlag.Default.above))
     val connections = whole(text("connections"), Field.Connections, Some(Dumps.SiteConnections))
-    val cardRows = whole(text("card-rows"), Field.CardRows, Some(CardSvg.DefaultRows))
-    val barWidth = optionalWhole(text("bar-width"), Field.BarWidth)
-    val review = reviewPath(text("review"))
+    val review = reviewPath(text("review"), wiki)
     val selection =
       if atLeast then refusalsOf(minViews) else refusalsOf(top) ++ refusalsOf(spare)
-    val read = refusalsOf(period.refused) ++ selection ++ refusalsOf(below) ++
-      refusalsOf(above) ++ refusalsOf(connections) ++ refusalsOf(cardRows) ++
-      refusalsOf(barWidth) ++ refusalsOf(review)
+    val read = refusalsOf(wiki) ++ refusalsOf(period.refused) ++ selection ++
+      refusalsOf(connections) ++ refusalsOf(review)
     val articles =
       if atLeast then Selection.AtLeast(minViews.getOrElse(StandInViews))
       else Selection.Top(top.getOrElse(Options.DefaultTop))
     val spared = if atLeast then 0 else spare.getOrElse(Options.DefaultSpare)
     val path = review.getOrElse(StandInReview)
     val taken = Options(
-      text("wiki"),
+      wiki.getOrElse(""),
       period.from,
       period.to,
       articles,
@@ -150,17 +155,12 @@ object RunForm:
       allTraffic = fields.exists((name, _) => name == "all-traffic"),
       review = Some(path),
       reviewOut = None,
-      MobileFlag(
-        below.getOrElse(MobileFlag.Default.below),
-        above.getOrElse(MobileFlag.Default.above)
-      ),
+      MobileFlag.Default,
       Format.Text,
       out = None,
       cache,
       connections.getOrElse(Dumps.SiteConnections),
-      Some(
-        CardOptions(NoFolder, barWidth.getOrElse(None), cardRows.getOrElse(CardSvg.DefaultRows))
-      ),
+      Some(CardOptions(NoFolder, None, rowsWithin(CardSvg.DefaultRows, articles))),
       publish = None
     )
     val refused = read.map((field, _) => field).toSet
@@ -173,12 +173,89 @@ object RunForm:
     val refusals = read ++ problems
     if refusals.isEmpty then Right(taken -> path) else Left(refusals)
 
+  /** `rows` of a card, no more than a list of `selection` has and at least one. */
+  private[ui] def rowsWithin(rows: Int, selection: Selection): Int = selection match
+    case Selection.Top(count) => rows.min(count).max(1)
+    case _                    => rows
+
+  /** The fields of the Cards step's settings as `options` have them. */
+  def cardFields(options: Options): Vector[(String, String)] =
+    Vector(
+      "card-rows" -> options.cards.fold("")(_.rows.toString),
+      "bar-width" -> options.cards.flatMap(_.barWidth).fold("")(_.toString)
+    )
+
+  /** The fields of the Review step's mobile limits as `options` have them. */
+  def flagFields(options: Options): Vector[(String, String)] =
+    Vector(
+      "flag-below" -> options.flag.below.toString,
+      "flag-above" -> options.flag.above.toString
+    )
+
+  /** `options` with the Cards step's settings of the form, or the refusals by field. */
+  def withCards(
+      fields: Vector[(String, String)]
+  )(options: Options): Either[Vector[Refusal], Options] =
+    val usual = rowsWithin(CardSvg.DefaultRows, options.selection)
+    val rows = whole(value(fields, "card-rows").trim, Field.CardRows, Some(usual))
+    val barWidth = optionalWhole(value(fields, "bar-width").trim, Field.BarWidth)
+    val cards = options.cards.map(
+      _.copy(rows = rows.getOrElse(usual), barWidth = barWidth.getOrElse(None))
+    )
+    adjusted(options.copy(cards = cards), refusalsOf(rows) ++ refusalsOf(barWidth), CardFields)
+
+  /** `options` with the Review step's mobile limits of the form, or the refusals by field. */
+  def withFlags(
+      fields: Vector[(String, String)]
+  )(options: Options): Either[Vector[Refusal], Options] =
+    val usual = MobileFlag.Default
+    val below = whole(value(fields, "flag-below").trim, Field.FlagBelow, Some(usual.below))
+    val above = whole(value(fields, "flag-above").trim, Field.FlagAbove, Some(usual.above))
+    val flag = MobileFlag(below.getOrElse(usual.below), above.getOrElse(usual.above))
+    adjusted(options.copy(flag = flag), refusalsOf(below) ++ refusalsOf(above), FlagFields)
+
+  private val CardFields = Set(Field.CardRows, Field.BarWidth)
+  private val FlagFields = Set(Field.FlagBelow, Field.FlagAbove)
+
+  /** `options` when nothing was `refused` and no rule about `about` is broken. */
+  private def adjusted(
+      options: Options,
+      refused: Vector[Refusal],
+      about: Set[Field]
+  ): Either[Vector[Refusal], Options] =
+    def broken = Options
+      .problems(options, LocalDate.MAX)
+      .flatMap(problem => problem.fields.find(about.contains).map(_ -> problem.text(label)))
+    val refusals = if refused.isEmpty then broken else refused
+    if refusals.isEmpty then Right(options) else Left(refusals)
+
   private def refusalsOf[A](read: Either[Vector[Refusal], A]): Vector[Refusal] =
     read.left.getOrElse(Vector.empty)
 
-  /** The review table's path as typed, trimmed, or why it is none. */
-  private def reviewPath(typed: String): Either[Vector[Refusal], Path] =
-    if typed.isBlank then Left(Vector(Field.ReviewIn -> "give the review table's path"))
+  /** The wiki of a language's code and a project. A wiki's name or address, as a browser shows it,
+    * may stand in the language's place and then gives both.
+    */
+  private def wikiOf(language: String, project: String): Either[Vector[Refusal], String] =
+    val name = language
+      .toLowerCase(Locale.ROOT)
+      .replaceFirst("^https?://", "")
+      .takeWhile(!"/?#".contains(_))
+      .stripSuffix(".org")
+      .replace(".m.", ".")
+    if name.isEmpty then Left(Vector(Field.Wiki -> "choose the wiki's language"))
+    else Right(if name.contains('.') then name else s"$name.$project")
+
+  /** The review table's path as typed, trimmed, or why it is none; for an empty field the file of
+    * `wiki` in the folder the bot runs in, so that each wiki has a table of its own.
+    */
+  private def reviewPath(
+      typed: String,
+      wiki: Either[Vector[Refusal], String]
+  ): Either[Vector[Refusal], Path] =
+    if typed.isBlank then
+      // A wiki that no path can hold is refused by its own rule.
+      val named = wiki.toOption.flatMap(name => Try(Path.of(s"review-$name.tsv")).toOption)
+      Right(named.fold(StandInReview)(_.toAbsolutePath))
     else
       try Right(Path.of(typed))
       catch case _: InvalidPathException => Left(Vector(Field.ReviewIn -> s"$typed is not a path"))
@@ -191,9 +268,14 @@ object RunForm:
   )
 
   /** The period the fields ask for, last year's first or last day standing in for a day that does
-    * not parse.
+    * not parse. The current year ends yesterday, the last day whose views are counted; on its first
+    * day it has none, and the whole year is left for the rules to refuse.
     */
-  private def periodOf(fields: Vector[(String, String)], lastYear: Year): Period =
+  private def periodOf(
+      fields: Vector[(String, String)],
+      lastYear: Year,
+      today: LocalDate
+  ): Period =
     def text(name: String): String = value(fields, name).trim
     val first = lastYear.atDay(1)
     val last = lastYear.atMonth(Month.DECEMBER).atEndOfMonth
@@ -206,7 +288,10 @@ object RunForm:
       text("year").toIntOption.filter(FourDigits.contains) match
         case Some(number) =>
           val year = Year.of(number)
-          Period(year.atDay(1), year.atMonth(Month.DECEMBER).atEndOfMonth, Right(()))
+          val yesterday = today.minusDays(1)
+          val end = year.atMonth(Month.DECEMBER).atEndOfMonth
+          val last = if yesterday.getYear == number then yesterday else end
+          Period(year.atDay(1), last, Right(()))
         case None =>
           Period(first, last, Left(Vector(Field.From -> "Year is a year of four digits")))
 

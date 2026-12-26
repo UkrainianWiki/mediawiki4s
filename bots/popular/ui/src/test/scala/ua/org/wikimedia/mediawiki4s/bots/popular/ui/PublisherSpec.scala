@@ -133,7 +133,7 @@ class PublisherSpec extends AnyFlatSpec with Matchers:
     f.workspace.decide(PageId(1), Some("no"), None).isRight shouldBe true
     f.workspace.decide(PageId(2), Some("no"), None).isRight shouldBe true
     f.publisher.preview(PublishAsked.List(page)) shouldBe
-      Left(PublishRefusal.Held(Vector("list short by 1: raise spare")))
+      Left(PublishRefusal.Held(Vector("list short by 1: raise Extra articles and count again")))
   }
 
   it should "end without anything to confirm when the wiki refuses" in {

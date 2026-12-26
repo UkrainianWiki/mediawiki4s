@@ -82,6 +82,12 @@ class ToolsDbSpec extends AnyFlatSpec with Matchers:
       named.getMessage should (not include "x7" and not include "s1")
       an[IllegalArgumentException] should be thrownBy tools.dataSource(name)
 
+  it should "be refused when the account's name could change where it leads" in:
+    for user <- Vector("x7/y", "x7?a=b", "x7 y") do
+      val tools = ToolsDb.fromEnv(Variables + ("TOOL_TOOLSDB_USER" -> user), NoHome)
+      val named = the[IllegalArgumentException] thrownBy tools.dataSource("wlx")
+      named.getMessage should not include "x7"
+
   "a session" should "have utf8mb4 and UTC, and may write" in:
     val jdbc = silent
     val source = ToolsDb.over(Variables, NoHome, _ => (_, _) => jdbc.connection).dataSource("wlx")

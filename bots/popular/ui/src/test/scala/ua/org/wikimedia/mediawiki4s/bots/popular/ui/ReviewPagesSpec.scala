@@ -29,14 +29,13 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
 
   /** The fake wiki's period: one article in the list and one spare, a card of one row. */
   private def form(review: Path): Vector[(String, String)] = Vector(
-    "wiki" -> "xx.wiki",
+    "language" -> "xx.wiki",
     "period" -> "dates",
     "from" -> "2026-01-01",
     "to" -> "2026-02-01",
     "selection" -> "top",
     "top" -> "1",
     "spare" -> "1",
-    "card-rows" -> "1",
     "review" -> review.toString
   )
 
@@ -115,8 +114,8 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     placeholder.getAttribute("hx-trigger") shouldBe "load"
     placeholder.getAttribute("hx-swap") shouldBe "outerHTML"
     // A failure to draw them is told inside the step, which stays for the later previews.
-    placeholder.getAttribute("hx-status:5xx") shouldBe "target:#cards-message swap:innerHTML"
-    element(page, "cards-message").getTextContent shouldBe "Drawing the cards."
+    placeholder.getAttribute("hx-status:5xx") shouldBe "target:#drawing-message swap:innerHTML"
+    element(page, "drawing-message").getTextContent shouldBe "Drawing the cards."
     element(page, "review-message")
     sources.calls.filter(_.startsWith("cardAssets")) shouldBe Vector.empty[String]
     val drawn = get(fixture.routes, "cards")
@@ -146,13 +145,12 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     sources.calls.filter(_.startsWith("cardAssets")) shouldBe Vector.empty[String]
   }
 
-  "GET cards" should "answer a placeholder before a count has ended, and be a GET" in {
+  "GET cards" should "answer a placeholder before a count has ended" in {
     val workspace = Workspace(tell => Engine(FakeSources(suggested), tell), body => body())
     val routes = Handlers(workspace, () => today, folder)
     val response = get(routes, "cards")
     response.status shouldBe 200
     element(text(response), "cards").getTextContent should include("once a count has ended")
-    post(routes, Vector.empty, "cards").status shouldBe 405
   }
 
   it should "post a row's two inputs on change, and flag a row outside the cut-offs" in {
@@ -235,9 +233,11 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     val fixture = counted(FakeSources(suggested))
     decide(fixture, "1", "a duplicate", "").status shouldBe 200
     val short = text(decide(fixture, "2", "a list", ""))
-    element(short, "summary").getTextContent should include("list short by 1: raise spare")
+    element(short, "summary").getTextContent should include(
+      "list short by 1: raise Extra articles and count again"
+    )
     element(text(get(fixture.routes)), "summary").getTextContent should include(
-      "list short by 1: raise spare"
+      "list short by 1: raise Extra articles and count again"
     )
     element(text(decide(fixture, "2", "", "")), "summary").getTextContent should not include
       "list short"
@@ -408,4 +408,62 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     decide(fixture, "1", "", "Uno").status shouldBe 200
     Files.readString(review, UTF_8) should include("Uno")
     Files.readString(review, UTF_8) should include("Second one")
+  }
+
+  "the Review step" should "say that the decisions are kept, and where" in {
+    val fixture = counted(FakeSources(suggested))
+    val kept = element(text(get(fixture.routes)), "review-kept").getTextContent
+    kept should include("saved as you make them")
+    kept should include(fixture.review.toString)
+  }
+
+  "POST cards" should "draw the cards anew with the settings, and keep them for the next count" in {
+    val fixture = counted(FakeSources(suggested))
+    val before = text(get(fixture.routes, "cards"))
+    element(before, "input-card-rows").getAttribute("value") shouldBe "1"
+    val changed =
+      post(fixture.routes, Vector("card-rows" -> "1", "bar-width" -> "600"), "cards")
+    changed.status shouldBe 200
+    element(text(changed), "input-bar-width").getAttribute("value") shouldBe "600"
+    previews(text(changed)) should have size 4
+    run(fixture.workspace).options.cards.flatMap(_.barWidth) shouldBe Some(600)
+    post(fixture.routes, form(fixture.review), "count").status shouldBe 200
+    run(fixture.workspace).options.cards.flatMap(_.barWidth) shouldBe Some(600)
+  }
+
+  it should "refuse a setting at its field, the cards as they were" in {
+    val fixture = counted(FakeSources(suggested))
+    val refused = post(fixture.routes, Vector("card-rows" -> "40", "bar-width" -> ""), "cards")
+    refused.status shouldBe 422
+    val markup = text(refused)
+    element(markup, "field-card-rows").getTextContent should include("Card rows is 1 to 13")
+    element(markup, "input-card-rows").getAttribute("value") shouldBe "40"
+    previews(markup) should have size 4
+    run(fixture.workspace).options.cards.map(_.rows) shouldBe Some(1)
+  }
+
+  it should "be refused before a count has ended" in {
+    val workspace = Workspace(tell => Engine(FakeSources(suggested), tell), body => body())
+    val routes = Handlers(workspace, () => today, folder)
+    post(routes, Vector("card-rows" -> "1"), "cards").status shouldBe 409
+    post(routes, Vector("flag-below" -> "1"), "flags").status shouldBe 409
+  }
+
+  "POST flags" should "mark the articles by the new limits, in the page and the table" in {
+    val fixture = counted(FakeSources(suggested))
+    // Every article has some mobile share under 100 and over 0, so one of the two marks them all.
+    val changed =
+      post(fixture.routes, Vector("flag-below" -> "99", "flag-above" -> "100"), "flags")
+    changed.status shouldBe 200
+    element(text(changed), "input-flag-below").getAttribute("value") shouldBe "99"
+    run(fixture.workspace).options.flag shouldBe MobileFlag(99, 100)
+    run(fixture.workspace).table.exists(_.flagged) shouldBe true
+    Files.readString(fixture.review) shouldBe table(fixture, Vector.empty)
+    val refused =
+      post(fixture.routes, Vector("flag-below" -> "96", "flag-above" -> "95"), "flags")
+    refused.status shouldBe 422
+    element(text(refused), "field-flag-below").getTextContent should include(
+      "Flag mobile below is less than Flag mobile above"
+    )
+    run(fixture.workspace).options.flag shouldBe MobileFlag(99, 100)
   }

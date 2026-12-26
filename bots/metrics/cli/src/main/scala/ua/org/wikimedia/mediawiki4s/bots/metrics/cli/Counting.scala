@@ -2,11 +2,14 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.cli
 
 import java.time.Instant
 
+import scala.jdk.DurationConverters.*
+
 import sttp.client4.Backend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore}
@@ -29,24 +32,17 @@ private[cli] object Counting:
 
   private val SecureScheme = "https"
 
-  private val AgentVariable = "MEDIAWIKI4S_USER_AGENT"
-
-  /** `env` for the page, whose user may have no place to set a contact or not know how: without a
-    * User-Agent of their own the requests name the project's page as the contact.
+  /** The User-Agent of a count, of the command line or the page: that of `env`, else one that names
+    * the project's page as the contact.
     */
-  def ofPage(env: Map[String, String]): Map[String, String] =
-    if env.get(AgentVariable).exists(_.trim.nonEmpty) then env
-    else env + (AgentVariable -> ProjectAgent)
+  def agent(env: Map[String, String]): UserAgent = BotConfig.userAgent("metrics", env)
 
-  private def ProjectAgent: String =
-    // The version is in a packaged jar only.
-    val version = Option(getClass.getPackage.getImplementationVersion).getOrElse("0")
-    s"mediawiki4s-metrics/$version (https://github.com/UkrainianWiki/mediawiki4s)"
-
-  /** Why nothing can be counted with `env`: every wiki would refuse a bot without a contact. */
+  /** Why nothing can be counted with `env`: its User-Agent names no contact, so every wiki would be
+    * refused.
+    */
   def cannotCount(env: Map[String, String]): Option[String] =
-    Option.when(!UserAgent.from(env).hasContact)(
-      s"set $AgentVariable with an operator contact"
+    Option.when(!agent(env).hasContact)(
+      "set MEDIAWIKI4S_USER_AGENT with an operator contact"
     )
 
   /** Counts what `options` ask for with a backend of its own, closed however the count ends. A
@@ -68,15 +64,27 @@ private[cli] object Counting:
   ): Outcome =
     // Said once, before anything is written.
     cannotCount(env).foreach(why => throw UsageError(why))
-    val userAgent = UserAgent.from(env)
+    val userAgent = agent(env)
     val credentials = Credentials.from(env)
     val connected = backend()
     try
       val http = Http(connected, userAgent, wait => Thread.sleep(wait.toMillis))
       val store = HistoryStore(HistoryStore.defaultFolder(env))
       val history = HistorySource(HistoryFiles(http, store), store, tell)
+      // The wikis' own answers, below those that the bot has read into its types: a new version of
+      // the bot, whose types have changed, is given them without a request.
+      val answers =
+        AnswerCache(
+          options.cache,
+          Option.unless(options.keep)(CachedReads.MaxAge.toScala),
+          () => Instant.now()
+        )
       val reads =
-        LiveReads(opening(credentials, userAgent, connected, warn), HashtagTool(http))
+        LiveReads(
+          opening(credentials, userAgent, answers.over(connected), warn),
+          HashtagTool(http),
+          Some(answers)
+        )
       try Engine(reads, history, tell, () => Instant.now()).run(options)
       finally reads.close()
     finally connected.close()

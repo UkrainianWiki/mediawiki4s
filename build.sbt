@@ -36,7 +36,8 @@ val Slf4jVersion = "2.0.18"
 lazy val integrationSettings = Seq(
   Test / testOptions ++= Seq(
     "MEDIAWIKI4S_INTEGRATION" -> "ua.org.wikimedia.mediawiki4s.Integration",
-    "MEDIAWIKI4S_CONTAINER" -> "ua.org.wikimedia.mediawiki4s.Container"
+    "MEDIAWIKI4S_CONTAINER" -> "ua.org.wikimedia.mediawiki4s.Container",
+    "MEDIAWIKI4S_REPLICA" -> "ua.org.wikimedia.mediawiki4s.Replica"
   ).collect {
     case (variable, tag) if !sys.env.get(variable).contains("1") =>
       Tests.Argument(TestFrameworks.ScalaTest, "-l", tag)
@@ -337,6 +338,7 @@ lazy val examples = project
     extWikibase,
     extWikimedia,
     pageviews,
+    cache,
     dumpsCategories,
     dumpsHistory,
     replicas,
@@ -547,6 +549,24 @@ lazy val pageviews = project
     )
   )
 
+// A wiki's answers kept in a folder, as a backend that is asked only for what is not there. A module
+// of its own, since sttp's caching backend brings jsoniter-scala and the slf4j API.
+lazy val cache = project
+  .in(file("cache"))
+  .dependsOn(core % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-cache",
+    description := "Keeps the answers of a MediaWiki API in a folder, so that mediawiki4s sends no read twice",
+    libraryDependencies ++= Seq(
+      "com.softwaremill.sttp.client4" %% "caching-backend" % SttpVersion,
+      // sttp's caching logs through slf4j: nothing is logged here, and no line says so.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
 // The popular-articles bot: the most read articles of a wiki over a period. It only reads. The
 // engine, without a `main`, argument reading or console.
 lazy val botsPopular = project
@@ -634,6 +654,7 @@ lazy val botsMetrics = project
   .in(file("bots/metrics/core"))
   .dependsOn(
     botsCommon % "compile->compile;test->test",
+    cache % "compile->compile;test->test",
     dumpsCore,
     dumpsHistory % "compile->compile;test->test",
     extWikimedia,
@@ -647,7 +668,11 @@ lazy val botsMetrics = project
     botsChecks,
     name := "mediawiki4s-bots-metrics",
     publish / skip := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies ++= Seq(
+      // sttp's caching logs through slf4j: nothing is logged, and no line says that there is no logger.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 // The metrics bot's local page, on the engine: the project's folder and the run in progress.
@@ -678,7 +703,11 @@ lazy val botsMetricsCli = project
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.metrics.cli.Main"),
     run / fork := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+    libraryDependencies ++= Seq(
+      // As for botsMetrics, whose Runtime libraries do not come with it into the jar.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    ),
     botJar,
     assembly / assemblyJarName := "mediawiki4s-metrics.jar",
     pageOfMetrics
@@ -926,6 +955,7 @@ lazy val root = project
     dumps,
     database,
     pageviews,
+    cache,
     benchmarks,
     apidocs,
     apidocsGen,

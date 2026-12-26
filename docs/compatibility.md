@@ -1,6 +1,6 @@
 # Compatibility
 
-This page is the policy for the published artifacts: `mediawiki4s-model`, `-core`, `-testkit`, `-cats`, `-zio`, `-pekko`, `-ox`, `-ext-wikibase`, `-ext-wikimedia`, `-apidocs`, `-cli`, `-dumps`, `-dumps-categories`, `-dumps-history`, `-replicas`, `-pageviews`, `-tables`, `-tables-csv` and `-tables-json`. `sbt compatCheck` (CI's `compat` job) enforces the binary and TASTy part against the last release.
+This page is the policy for the published artifacts: `mediawiki4s-model`, `-core`, `-testkit`, `-cats`, `-zio`, `-pekko`, `-ox`, `-ext-wikibase`, `-ext-wikimedia`, `-apidocs`, `-cli`, `-dumps`, `-dumps-categories`, `-dumps-history`, `-replicas`, `-pageviews`, `-cache`, `-tables`, `-tables-csv` and `-tables-json`. `sbt compatCheck` (CI's `compat` job) enforces the binary and TASTy part against the last release.
 
 ## Versions
 
@@ -70,6 +70,7 @@ The range rests on the version scan of 18 December 2026 against 1.47, which `scr
   | `upload` | `autotext`, `license` | 1.47 |
 
   An older wiki ignores one a caller sets, with a warning (`WikiConfig.onWarning`), and the write succeeds without its effect: a `delete` with `deletetalk` on 1.37 deletes the page and keeps its talk page. The scan sends no write, so these come from the versions' parameter lists. Some values are newer too: `block`'s `pagerestrictions` takes any string on 1.35 and 1.36 and a title from 1.37; up to 1.44, `edit`'s `contentmodel` and `contentformat` lack `vue` (and on 1.35 `unknown` and some formats), and `purge`'s `generator` lacks `trackingcategories`.
+- `wiki.site.temporaryNames` asks for the prop value `autocreatetempuser` of `siteinfo`, new in 1.41 (REL1_40 lacks it, REL1_41 has it). 1.41 and 1.42 give the patterns only while the wiki makes such accounts, under another key, which is read too. An older wiki answers with an `unrecognizedvalues` warning (`WikiConfig.onWarning`), and no name is a temporary account's there.
 - The prop value `tempexpired` of `users` and `allusers` is new in 1.46: 1.35 to 1.45 answer a request that selects `Users.tempexpired` or `AllUsers.tempexpired` with an `unrecognizedvalues` warning (`WikiConfig.onWarning`), and the field reads `None`.
 - Fields whose keys an older version never sends, so they always read none there (the scan rates them "read but never sent" on 1.35, 1.39 and 1.43, which is expected):
 

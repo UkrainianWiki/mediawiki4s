@@ -5,6 +5,7 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 import upickle.default.{ReadWriter, readwriter}
 
 /** How the values of the port, and what is kept of them, write an instant: as ISO-8601 text. */
@@ -172,6 +173,9 @@ trait WikiReads:
     */
   def userPages: Vector[String]
 
+  /** How the wiki names its temporary accounts. */
+  def temporaryNames: TemporaryNames
+
   /** The members of the category `title` now; none for a category the wiki does not have. */
   def category(title: String): CategoryRead
 
@@ -310,6 +314,11 @@ trait Wikis:
     * cannot be known, since there is no unified account that this reader may see.
     */
   def editedAnywhereBefore(name: String, at: Instant): Option[Boolean]
+
+  /** What `read` gives of these wikis, and when the oldest of the wikis' own answers that it was
+    * given from an `AnswerCache` was asked for; `None` when it was given none.
+    */
+  def timed[A](read: => A): (A, Option[Instant])
 
   /** What the hashtag tool has for `tag` on `wiki` in `period`, the day before and the day after,
     * since it goes by days of UTC. It misses edits, whole days of them too, so it tells only whose

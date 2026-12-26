@@ -93,14 +93,13 @@ class UiSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       def cardAssets(cache: Path, tell: Event => Unit): CardAssets = fake.cardAssets(cache, tell)
     serving(sources) { (ui, client) =>
       val body = form(
-        "wiki" -> "xx.wiki",
+        "language" -> "xx.wiki",
         "period" -> "dates",
         "from" -> "2026-01-01",
         "to" -> "2026-02-01",
         "selection" -> "top",
         "top" -> "1",
         "spare" -> "1",
-        "card-rows" -> "1",
         "review" -> folder.resolve("review.tsv").toString
       )
       val request = HttpRequest

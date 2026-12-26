@@ -102,8 +102,11 @@ class ConnectionsContainerSpec extends AnyFlatSpec with Matchers with NeedsRepli
       commons
         .read(LinkTargetTable)(LinkTargetTable.namespace ++ LinkTargetTable.title)
         .toVector
-        .map(target => (target.namespace, target.title)) shouldBe
-        Vector((Namespace.Category, TitleText("Example files")))
+        .map(target => (target.namespace, target.title)) should contain theSameElementsAs
+        Vector(
+          (Namespace.Category, TitleText("Example files")),
+          (Namespace.Template, TitleText("Example box"))
+        )
 
       val refused = Using.resource(commons.dataSource.getConnection): connection =>
         the[SQLException] thrownBy texts(connection, "SELECT lt_id FROM linktarget")
@@ -113,12 +116,14 @@ class ConnectionsContainerSpec extends AnyFlatSpec with Matchers with NeedsRepli
     commons
       .read(CategoryLinksTable)(CategoryLinksTable.timestamp)
       .toVector
-      .map(_.timestamp) shouldBe
+      .map(_.timestamp)
+      .distinct shouldBe
       Vector(Instant.parse("2026-01-02T03:04:05Z"))
 
   "a row" should "read each type of column as the driver gives it" taggedAs Container in:
     val version = Sql(
-      "SELECT fr_id, fr_metadata, fr_timestamp, fr_description_id, fr_deleted FROM filerevision"
+      "SELECT fr_id, fr_metadata, fr_timestamp, fr_description_id, fr_deleted FROM filerevision " +
+        "WHERE fr_file = 401"
     )
     commons
       .main(_.all(version, About) { row =>
