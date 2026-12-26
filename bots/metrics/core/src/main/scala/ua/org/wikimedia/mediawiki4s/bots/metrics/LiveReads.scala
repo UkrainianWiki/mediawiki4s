@@ -58,7 +58,7 @@ final class LiveReads(
   def apply(wiki: String): WikiReads = reads(wiki, None)
 
   private def reads(wiki: String, progress: Option[ReadProgress]): WikiReads =
-    LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)), answers, userOf, progress)
+    LiveWiki(wiki, () => readingOf(Site.wikimediaWiki(wiki)), answers, userOf, progress)
 
   override def tellingTo(progress: ReadProgress): Wikis = Heard(this, progress)
 
@@ -215,6 +215,9 @@ private object LiveReads:
 
   private val RevisionActor = Revisions.user ++ Revisions.userhidden
   private val FirstRevision = Revisions.timestamp ++ RevisionActor
+
+  /** How many edits have their texts in memory at a time: as many as one answer gives texts. */
+  private[metrics] val TextsAtOnce = 50
   private val TextFields = Revisions.ids ++ Revisions.timestamp ++ Revisions.content
   private val EditFields =
     Revisions.ids ++ Revisions.timestamp ++ RevisionActor ++ Revisions.size ++ Revisions.tags
@@ -280,10 +283,11 @@ private object LiveReads:
   private def ageOf[A](answers: Option[AnswerCache])(read: => A): (A, Option[Instant]) =
     answers.fold((read, None))(_.timed(read))
 
-  /** The reads of one wiki; `connect` gives it, the same one each time. How far the long ones are
-    * is told to `progress`.
+  /** The reads of the wiki `id`; `connect` gives it, the same one each time. How far the long ones
+    * are is told to `progress`.
     */
   private final class LiveWiki(
+      id: String,
       connect: () => ReadingSite,
       answers: Option[AnswerCache],
       userOf: (Wiki[Identity], String) => Option[String],
@@ -636,6 +640,7 @@ private object LiveReads:
       yield TaggedEdit(
         Some(edit.pageid),
         PageRef(edit.ns, edit.title),
+        edit.revid,
         edit.timestamp,
         edit.tags.contains(RevertedTag),
         edit.tags.exists(RestoringTags)
@@ -643,6 +648,37 @@ private object LiveReads:
 
     /** The wiki finds an edit by its summary only among an account's contributions. */
     def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = None
+
+    def sourceChanges(revisions: Vector[RevisionId]): Map[RevisionId, SourceChange] =
+      revisions.distinct
+        .grouped(TextsAtOnce)
+        .flatMap(of => done(ActivityStep.Sources, of.size)(changesOf(of)))
+        .toMap
+
+    /** Only the changes are given; the texts are in the wiki's own answers, where these are kept.
+      */
+    private def changesOf(revisions: Vector[RevisionId]): Vector[(RevisionId, SourceChange)] =
+      val after = textsOf(revisions)
+      val before = textsOf(after.flatMap(_.parentid).distinct)
+        .map(row => row.revid -> row.content)
+        .toMap
+      for
+        row <- after
+        text <- row.content
+        earlier <- row.parentid.fold(Some(None))(id => before.get(id).flatten.map(Some(_)))
+      yield row.revid -> SourceChange.between(id, earlier, text)
+
+    /** Those of `revisions` that the wiki still has. */
+    private def textsOf(revisions: Vector[RevisionId]): Vector[TextFields.Row] =
+      if revisions.isEmpty then Vector.empty
+      else
+        wiki.query
+          .revIds(revisions)
+          .prop(Revisions(TextFields))
+          .pages
+          .all
+          .collect { case PageResult.Found(_, _, _, props, _) => props.revisions }
+          .flatten
 
     /** It would take the contributions of each account; only the history files are asked. */
     def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] = None

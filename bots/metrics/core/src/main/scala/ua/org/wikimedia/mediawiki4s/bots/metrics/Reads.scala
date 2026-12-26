@@ -95,13 +95,14 @@ final case class AccountFacts(id: UserId, name: String, registered: Option[Insta
     derives ReadWriter
 
 /** An edit whose summary has a hashtag: its page's id, `None` when the source does not give it, the
-  * page and the time, and `reverted` and `restores` as in [[Edit]]. The namespace of `page` has to
-  * be today's, since it tells first whether the page is an article. Its title may be an earlier one
-  * when `pageId` is set, and is relied on only without an id.
+  * page, the edit's own id and the time, and `reverted` and `restores` as in [[Edit]]. The
+  * namespace of `page` has to be today's, since it tells first whether the page is an article. Its
+  * title may be an earlier one when `pageId` is set, and is relied on only without an id.
   */
 final case class TaggedEdit(
     pageId: Option[PageId],
     page: PageRef,
+    revision: RevisionId,
     at: Instant,
     reverted: Boolean,
     restores: Boolean
@@ -276,6 +277,12 @@ trait WikiReads:
     * all by itself; `None` when it can only tell those of an account, by [[tagged]].
     */
   def allTagged(tag: Hashtag, period: Period): Option[AllTagged]
+
+  /** What each of the edits `revisions` did to the sources of its page, by the texts of the page
+    * before and after it. One of which a text cannot be read, as it is hidden or was deleted, is
+    * left out.
+    */
+  def sourceChanges(revisions: Vector[RevisionId]): Map[RevisionId, SourceChange]
 
   /** How many pages of the wiki, in any namespace, each of `accounts` edited in `period`: every
     * account has an entry. The pages deleted since are told apart. Edits whose author's name is

@@ -474,6 +474,8 @@ private[metrics] final class WikiReport(
     val otherHashtags = counted.source match
       case ReadSource.Api      => Label.ByHashtag
       case ReadSource.Replicas => Label.ByHashtagInReplicas
+    val sources = activities.filter(_.asksForSources)
+    val withSource = sources.filter(rules.of(_).tagged.value == TaggedRule.Source)
     val named = activities.filter(_.hasNamedEditors)
     val divided = activities.filter(_.lacksDays)
     val proofread =
@@ -486,6 +488,12 @@ private[metrics] final class WikiReport(
           labels(Label.ByHashtagInFiles, quoted(inFiles.map(_.name)))
         ) ++
         Option.when(others.nonEmpty)(labels(otherHashtags, quoted(others.map(_.name)))) ++
+        Option.when(sources.nonEmpty)(
+          labels(Label.SourcesMean, quoted(sources.map(_.name)))
+        ) ++
+        Option.when(withSource.nonEmpty)(
+          labels(Label.OnlyWithSource, quoted(withSource.map(_.name)))
+        ) ++
         Option.when(named.nonEmpty)(labels(Label.ByName, quoted(named.map(_.name)))) ++
         Option.when(proofread.nonEmpty)(
           labels(Label.ByProofreading, quoted(proofread.map(_.name)))

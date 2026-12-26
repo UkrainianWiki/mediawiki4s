@@ -1,6 +1,6 @@
-2026-11-3bda9874fce9f3f9105300dbdea12704dff741cd5d09ef5f66224fca86661800.jsonl.gz
-2026-11-84de05807260bc17020e750130086f475f232aacec264680773c62177fc5b714.jsonl.gz
-2026-11-852d687c8771413d546ace48aa9d6f5890064528a19cc66d4aef7a4f3e54ad84.jsonl.gz
+2026-11-460b826e5279029dc2e39820b837c75a55b1d5a8bd854a087e4d81e5dbaa9e14.jsonl.gz
+2026-11-a424b0a4f31f5917d58a79fe102f6ac0b322462e87cf41d95f078ca355b0de1b.jsonl.gz
+2026-11-bab49b59a5834f088cad4f3bde412ce957cc7324018702e36a10a794fa18fa6d.jsonl.gz
 ==== activity-figures.tsv
 # incomplete: not counted: photos
 activity	name	programme	start	end	within	final	participants	editors	new_editors	returning_editors	non_editors	organisers	partnerships	pages_created:wikipedia	pages_created:wikiquote	pages_created:wikisource	pages_improved:wikipedia	pages_improved:wikiquote	pages_validated:wikisource	files	edits	typed
